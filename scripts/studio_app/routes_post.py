@@ -506,16 +506,36 @@ def _book_slug(b: dict) -> str:
 def _ch_save(b):
     import continuity_sync
 
-    char = b.get("character", {})
+    char = dict(b.get("character", {}) or {})
     series = str(char.get("series") or b.get("series") or "").strip()
     cname = str(char.get("name") or "").strip()
     prev = character_tokens.load_character(series, cname) if (series and cname) else None
+
+    prev_vt = str((prev or {}).get("visual_token") or "").strip()
+    prev_desc = str((prev or {}).get("description") or "").strip()
+    cur_vt = str(char.get("visual_token") or "").strip()
+    cur_desc = str(char.get("description") or "").strip()
+
+    # Keep visual_token & description aligned when the user edits/simplifies one of them in Step 08 Cast
+    vt_changed = cur_vt != prev_vt
+    desc_changed = cur_desc != prev_desc
+    if desc_changed and not vt_changed and cur_desc:
+        char["visual_token"] = cur_desc
+        cur_vt = cur_desc
+        char["clothing"] = ""
+    elif vt_changed and not desc_changed and cur_vt:
+        char["description"] = cur_vt
+        cur_desc = cur_vt
+        char["clothing"] = ""
+    elif desc_changed and cur_desc:
+        char["clothing"] = ""
+
     char["stages"] = clean_stages(char.get("stages"))
     saved_path = str(character_tokens.save_character(char))
     sync_report: dict[str, Any] = {"updated_steps": [], "changes": [], "preserved": []}
     if series and cname and SLUG_RE.match(series) and pdir(series, "book").is_dir():
-        old_tok = str((prev or {}).get("visual_token") or (prev or {}).get("description") or "")
-        new_tok = str(char.get("visual_token") or char.get("description") or "")
+        old_tok = prev_desc or prev_vt
+        new_tok = cur_desc or cur_vt
         old_v = str((prev or {}).get("voice") or "")
         new_v = str(char.get("voice") or "")
         sync_report = continuity_sync.sync_character_profile(
@@ -6308,15 +6328,22 @@ def _v2_turnarounds_sync_descriptions(r: Request):
     removed_cast = continuity_book._load_cast_removed(pd)
 
     # 1. Load Step 07 Continuity Book & mtime
+    import character_identity
+
+    id_overrides = character_identity.load_identity_overrides(pd)
     cb_path = continuity_book.continuity_file(pd)
     cb_mtime = cb_path.stat().st_mtime if cb_path.is_file() else 0.0
     cb_doc = continuity_book.load(pd)
     cb_by_key: dict[str, dict[str, Any]] = {}
+    cb_by_canonical: dict[str, dict[str, Any]] = {}
     for c in cb_doc.get("characters") or []:
         if isinstance(c, dict) and str(c.get("name") or "").strip():
             nm = str(c["name"]).strip()
             if nm.lower() not in removed_cast:
                 cb_by_key[nm.lower()] = c
+                ckey = character_identity.canonical_character_key(nm, overrides=id_overrides)
+                if ckey and ckey not in cb_by_canonical:
+                    cb_by_canonical[ckey] = c
 
     # 2. Load Step 06 Screenplay extracted descriptions as fallback / baseline
     scenes, _from_step06 = continuity_book._load_authoritative_scenes(pd)
@@ -6345,11 +6372,13 @@ def _v2_turnarounds_sync_descriptions(r: Request):
     cb_changed = False
     for name in all_names:
         key = name.lower()
-        cb_entry = cb_by_key.get(key)
+        ckey = character_identity.canonical_character_key(name, overrides=id_overrides)
+        cb_entry = cb_by_key.get(key) or cb_by_canonical.get(ckey)
+        is_exact_cb = key in cb_by_key
         cb_tok = str((cb_entry or {}).get("token") or "").strip()
         dossier_pair = existing_dossiers.get(key)
         dossier, d_mtime = dossier_pair if dossier_pair else (None, 0.0)
-        script_tok = str(script_descs.get(key) or "").strip()
+        script_tok = str(script_descs.get(key) or script_descs.get(ckey) or "").strip()
 
         # Pick the most authoritative, freshest description across Step 07 Continuity Book, Step 08 Cast Dossier, and Step 06 Screenplay.
         dos_vt = str((dossier or {}).get("visual_token") or "").strip()
@@ -6358,7 +6387,7 @@ def _v2_turnarounds_sync_descriptions(r: Request):
         dos_best = dos_desc if (dos_desc and len(dos_desc) > len(dos_vt) and dos_vt.lower() in (key, key.replace(" ", "_"))) else (dos_vt or dos_desc)
 
         best_desc = ""
-        if cb_tok and (not dossier or cb_mtime >= d_mtime or not dos_best):
+        if cb_tok and (not dossier or cb_mtime >= d_mtime or not dos_best or not is_exact_cb):
             best_desc = cb_tok
         elif dos_best and d_mtime > cb_mtime:
             best_desc = dos_best
@@ -6386,8 +6415,8 @@ def _v2_turnarounds_sync_descriptions(r: Request):
             character_tokens.save_character(new_ch)
             updated_names.append(name)
 
-        # Keep Step 07 Continuity Book aligned if Step 08 dossier was newer
-        if cb_entry is not None and cb_tok != best_desc:
+        # Keep Step 07 Continuity Book aligned if Step 08 exact dossier was newer
+        if is_exact_cb and cb_entry is not None and cb_tok != best_desc:
             cb_entry["token"] = best_desc[:1000]
             cb_changed = True
 
@@ -6399,12 +6428,12 @@ def _v2_turnarounds_sync_descriptions(r: Request):
 
 @route("POST", "/api/v2_turnaround_delete")
 def _v2_turnaround_delete(r: Request):
-    """Delete one individual turnaround image so it is no longer used as a visual reference."""
+    """Delete one individual turnaround image or 3-panel Pro Sheet so it is no longer used as a visual reference."""
     slug = str(r.body.get("project") or "").strip()
     char_name = str(r.body.get("character") or "").strip()
     view = str(r.body.get("view") or "").strip().lower()
     outfit_id = "".join(c for c in str(r.body.get("outfit_id") or "default").strip().lower() if c.isalnum() or c in "_-") or "default"
-    if not slug or not char_name or view not in ("front", "three_quarter", "profile"):
+    if not slug or not char_name or view not in ("front", "three_quarter", "profile", "sheet"):
         raise PlanError("project, character, and valid view are required")
 
     pd = pdir(slug, "book")

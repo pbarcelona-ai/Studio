@@ -5015,11 +5015,25 @@
         upsert(name, {
           saved: true,
           role: (full && (full.role || full.archetype)) || "",
-          description: (full && (full.description || full.appearance || full.notes)) || "",
+          description: (full && (full.description || full.appearance || full.notes || full.visual_token || full.token)) || "",
           visual_token: (full && (full.visual_token || full.token)) || "",
           rawChar: full,
         }, "Dossier");
       }));
+    } catch (e) {}
+
+    // 1b. Step 07 Continuity Book (authoritative script-synced descriptions take priority over stale Coverage)
+    try {
+      const cb = await callApi(`/api/continuity_book?project=${encodeURIComponent(slug)}`);
+      const cbChars = (cb && cb.book && Array.isArray(cb.book.characters)) ? cb.book.characters : [];
+      cbChars.forEach(c => {
+        if (!c || !c.name) return;
+        const tok = String(c.token || c.description || "").trim();
+        upsert(c.name, {
+          description: tok,
+          visual_token: tok,
+        }, "Continuity");
+      });
     } catch (e) {}
 
     // 2. Coverage characters (from Read It In)
@@ -7757,6 +7771,7 @@
     5: "Step 05: Story Structure & Beats",
     6: "Step 06: Screenplay Continuity",
     7: "Step 07: Continuity Book & Scale",
+    10: "Step 10: Character Appearance & Turnarounds",
     12: "Step 12: Shot List Continuity",
     17: "Step 17: Keyframes & Shot Continuity",
   };
@@ -8063,6 +8078,9 @@
       else if (reportStep === 5 && typeof loadV2StoryBreakdown === "function") await loadV2StoryBreakdown();
       else if (reportStep === 6 && typeof loadV2Screenplay === "function") await loadV2Screenplay();
       else if (reportStep === 7 && typeof loadV2Continuity === "function") await loadV2Continuity();
+      else if (reportStep === 10) {
+        if (typeof loadV2Turnarounds === "function") await loadV2Turnarounds({ skipAutoAudit: true });
+      }
       else if (reportStep === 12) {
         if (typeof loadV2ShotList === "function") await loadV2ShotList();
         if (typeof loadV2Keyframes === "function") await loadV2Keyframes();
@@ -8331,6 +8349,10 @@
           if (stepNum === 12) {
             await loadV2ShotList();
             if (typeof loadV2Keyframes === "function") await loadV2Keyframes();
+          }
+          else if (stepNum === 10) {
+            if (typeof loadV2Turnarounds === "function") await loadV2Turnarounds({ skipAutoAudit: true });
+            if (_v2GetPendingDecisions(res).length > 0) openV2AuditDecisionModal(10, res, 0);
           }
           else if (stepNum === 7 && typeof loadV2Continuity === "function") await loadV2Continuity();
           else if (stepNum === 6 && typeof loadV2Screenplay === "function") await loadV2Screenplay();
@@ -11933,6 +11955,33 @@
           dlLink.style.cssText = "padding:4px 8px;font-size:11px;text-decoration:none;color:#fde68a;";
           dlLink.textContent = "⬇ Export Sheet";
           shCtrls.appendChild(dlLink);
+
+          const btnDelSheet = document.createElement("button");
+          btnDelSheet.type = "button";
+          btnDelSheet.className = "btn btn--ghost";
+          btnDelSheet.style.cssText = "padding:4px 8px;font-size:11px;color:#f87171;border:1px solid rgba(248,113,113,0.35);";
+          btnDelSheet.textContent = "🗑️ Delete Sheet";
+          btnDelSheet.title = `Delete 3-Panel Pro Sheet for ${c.name}`;
+          btnDelSheet.addEventListener("click", async () => {
+            if (!confirm(`Delete the 3-Panel Pro Sheet for ${c.name} (${of.scenes || "All Scenes"})?`)) return;
+            btnDelSheet.disabled = true;
+            try {
+              await callApi("/api/v2_turnaround_delete", {
+                project: v2TurnState.project,
+                character: c.name,
+                outfit_id: of.id || "default",
+                view: "sheet",
+              });
+              of.sheet = { has_image: false, image_url: "" };
+              if (window.loadPCastRefs) window.loadPCastRefs();
+              renderV2Turnarounds();
+              setV2TurnStatus(`🗑️ Deleted 3-Panel Pro Sheet for ${c.name}.`);
+            } catch (err) {
+              setV2TurnStatus("Could not delete 3-Panel Sheet: " + (err.message || err), true);
+              btnDelSheet.disabled = false;
+            }
+          });
+          shCtrls.appendChild(btnDelSheet);
         }
         shMeta.appendChild(shCtrls);
         sheetBar.appendChild(shMeta);
@@ -11951,7 +12000,45 @@
     });
   }
 
-  async function loadV2Turnarounds() {
+  let _v2Step10LastAutoAuditSig = "";
+
+  async function runV2Step10AutoAppearanceAudit(slug, { autoOpen = true } = {}) {
+    if (!slug) return;
+    const outEl = $("v2EarlyAuditOut10");
+    try {
+      const res = await callApi("/api/v2_early_prompt_audit", {
+        project: slug,
+        step: 10,
+        use_llm: false,
+        auto_apply: false,
+        record_bidirectional: false,
+      });
+      window._v2EarlyAuditCache = window._v2EarlyAuditCache || {};
+      window._v2EarlyAuditCache[`${slug}:10`] = res;
+      updateResolveBtnCount(10, res);
+      const pending = _v2GetPendingDecisions(res);
+      if (outEl) {
+        if (pending.length > 0) {
+          renderV2EarlyAuditPanel(10, outEl, res);
+        } else {
+          outEl.classList.add("hidden");
+        }
+      }
+      if (autoOpen && pending.length > 0 && currentStep === 10) {
+        const sig = slug + "|" + pending.map(it => `${it.target}:${it.fingerprint || it.issue || ""}`).join(";");
+        const modal = $("v2AuditDecisionModal");
+        const alreadyOpen = modal && modal.classList.contains("open");
+        if (!alreadyOpen && sig !== _v2Step10LastAutoAuditSig) {
+          _v2Step10LastAutoAuditSig = sig;
+          openV2AuditDecisionModal(10, res, 0);
+        }
+      }
+    } catch (e) {
+      // Non-fatal: Step 10 still renders turnarounds even if audit call fails
+    }
+  }
+
+  async function loadV2Turnarounds(opts = {}) {
     const slug = ($("proj")?.value || "").trim();
     if (!slug) return;
     try {
@@ -11959,6 +12046,9 @@
       const data = await callApi(`/api/v2_turnarounds?project=${encodeURIComponent(slug)}`);
       v2TurnState = { project: slug, look: data.look || "pixar_3d", characters: data.characters || [] };
       renderV2Turnarounds();
+      if (!opts.skipAutoAudit) {
+        await runV2Step10AutoAppearanceAudit(slug, { autoOpen: true });
+      }
     } catch (e) {
       setV2TurnStatus("Could not load turnarounds: " + (e.message || e), true);
     }

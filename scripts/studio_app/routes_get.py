@@ -1060,18 +1060,20 @@ def _v2_turnarounds(r: Request):
                 desc = str(full_ch.get("description") or "").strip()
                 notes = str(full_ch.get("consistency_notes") or "").strip()
                 parts: list[str] = []
-                # Ignore bare name-only visual_token (e.g. "mom") when richer description/notes exist
-                if vt and (vt.lower() != str(ch["name"]).strip().lower() or not (desc or notes or clothing)):
+                # Prefer user's Step 08 Appearance/Wardrobe `description` cleanly when present; only fall back to `visual_token`
+                # if `description` is blank (never glue stale `visual_token` onto a simplified Step 08 description).
+                if desc:
+                    parts.append(desc)
+                elif vt:
                     parts.append(vt)
                 if clothing and clothing.lower() not in " ".join(parts).lower():
                     parts.append(f"wearing {clothing}")
-                extra = desc or notes
-                if extra:
+                if notes and notes.lower() not in " ".join(parts).lower():
                     joined_words = set(re.findall(r"[a-z0-9]+", " ".join(parts).lower()))
-                    extra_words = set(re.findall(r"[a-z0-9]+", extra.lower()))
-                    overlap = (len(joined_words & extra_words) / max(1, len(extra_words))) if joined_words else 0.0
+                    note_words = set(re.findall(r"[a-z0-9]+", notes.lower()))
+                    overlap = (len(joined_words & note_words) / max(1, len(note_words))) if joined_words else 0.0
                     if overlap < 0.65:
-                        parts.append(extra)
+                        parts.append(notes)
                 combined = ". ".join(p.rstrip(". ") for p in parts if p)
                 _add(ch["name"], combined, prefer=True)
                 ck = str(ch["name"]).strip().lower()

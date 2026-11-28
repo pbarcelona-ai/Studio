@@ -700,11 +700,26 @@ def sync_from_book(project_slug: str, series: str | None = None, overwrite: bool
                 removed_cast = {str(x).strip().lower() for x in rdoc["removed"] if str(x or "").strip()}
         except (OSError, ValueError):
             removed_cast = set()
+    synced_by_canonical: dict[str, dict[str, Any]] = {}
+    synced_exact_names: set[str] = set()
+    try:
+        import character_identity
+        overrides = character_identity.load_identity_overrides(book_dir)
+    except Exception:
+        character_identity = None  # type: ignore[assignment]
+        overrides = {}
+
     for char in extract_characters_from_book(book_path):
-        if str(char.get("name") or "").strip().lower() in removed_cast:
+        cname_low = str(char.get("name") or "").strip().lower()
+        if cname_low in removed_cast:
             continue
         report["total"] += 1
         char["series"] = series
+        synced_exact_names.add(cname_low)
+        if character_identity is not None:
+            ckey = character_identity.canonical_character_key(str(char.get("name") or ""), overrides=overrides)
+            if ckey and ckey not in synced_by_canonical:
+                synced_by_canonical[ckey] = dict(char)
         current = load_character(series, char["name"]) if get_character_path(series, char["name"]).exists() else None
         if current is not None and not overwrite:
             report["skipped"] += 1
@@ -725,6 +740,38 @@ def sync_from_book(project_slug: str, series: str | None = None, overwrite: bool
         if not dry_run:
             save_character(char)
         report["updated" if current is not None else "added"] += 1
+
+    # When overwrite=True, also update any role/costume variant dossiers (e.g. CAPTAIN TOMMY, TOMMY (CAPTAIN),
+    # FIRST OFFICER JUDAH, PILOT BITS, SECURITY OFFICER KIBBLE) that share the same canonical identity!
+    if overwrite and character_identity is not None and synced_by_canonical:
+        for existing_meta in list_characters(series) or []:
+            ename = str(existing_meta.get("name") if isinstance(existing_meta, dict) else existing_meta or "").strip()
+            if not ename:
+                continue
+            el = ename.lower()
+            if el in synced_exact_names or el in removed_cast:
+                continue
+            ekey = character_identity.canonical_character_key(ename, overrides=overrides)
+            src_char = synced_by_canonical.get(ekey)
+            if not src_char:
+                continue
+            cur = load_character(series, ename)
+            if not isinstance(cur, dict):
+                continue
+            merged = dict(cur)
+            merged["series"] = series
+            changed = False
+            for key in BOOK_FIELDS:
+                if src_char.get(key) and merged.get(key) != src_char[key]:
+                    merged[key] = src_char[key]
+                    changed = True
+            if src_char.get("visual_token") and not src_char.get("clothing") and merged.get("clothing"):
+                merged["clothing"] = ""
+                changed = True
+            if changed:
+                if not dry_run:
+                    save_character(merged)
+                report["updated"] += 1
     return report
 
 

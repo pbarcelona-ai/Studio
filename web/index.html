@@ -1284,9 +1284,9 @@
         <div class="step-flow-guide" role="note" aria-label="Step 10 workflow order">
           <span class="step-flow-guide__label">Workflow Order</span>
           <ol class="step-flow-guide__list">
-            <li><span>Click <strong>Sync Descriptions</strong> if you updated character looks in Step 06, Step 07, or Step 08.</span></li>
+            <li><span>Review any automatic <strong>Resolve Decisions</strong> appearance/clothing comparison popups (one character at a time) or click <strong>Audit Appearance</strong> / <strong>Sync Descriptions</strong> after edits in Steps 06–08.</span></li>
             <li><span><em>(Optional)</em> Click <strong>3D Turnaround Guides (Blender)</strong> to render true-scale 4-angle guides first.</span></li>
-            <li><span>For each character below, generate or upload a 3-view turnaround sheet (Front, 3/4, Profile) and re-roll until locked.</span></li>
+            <li><span>For each character below, generate, upload, or delete turnaround views and the <strong>3-Panel Pro Sheet</strong> until locked.</span></li>
             <li><span>Verify every cast member's proportions, face, and outfit match Steps 08–09, then click <strong>Approve &amp; Next: Static Sets</strong>.</span></li>
           </ol>
         </div>
@@ -1299,12 +1299,15 @@
               <div id="v2TurnSummary" style="font-size:var(--text-sm);color:#cbd5e1">Loading characters for this book…</div>
               <div style="display:flex;gap:8px;flex-wrap:wrap">
                 <button type="button" class="btn btn--primary" id="bV2TurnSyncDescs" style="padding:5px 12px;font-size:var(--text-xs)" title="Pull the latest character descriptions from Step 06 Screenplay, Step 07 Continuity Book, and Step 08 Cast">🔄 Sync Descriptions</button>
+                <button type="button" class="btn btn--secondary v2-early-audit-btn" data-audit-step="10" style="padding:5px 12px;font-size:var(--text-xs)" title="Compare every character's appearance &amp; clothing across Steps 06, 07, 08, and 09">🔍 Audit Appearance</button>
+                <button type="button" class="btn btn--secondary v2-resolve-decisions-btn" data-resolve-step="10" style="padding:5px 12px;font-size:var(--text-xs);border-color:#f59e0b;color:#fde68a" title="Open popup to resolve character appearance discrepancies with preceding steps one character at a time">⚖️ Resolve Decisions</button>
                 <button type="button" class="btn btn--secondary" id="bV2TurnBlenderGuides" style="padding:5px 12px;font-size:var(--text-xs)" title="Render true-scale 4-angle (Front, 3/4, Profile, Back) 3D character turnaround guides &amp; cast lineup in standalone Blender 5.4">🧊 3D Turnaround Guides (Blender)</button>
                 <button type="button" class="btn btn--ghost v2-blender-live-btn" data-blender-context="cast" style="padding:5px 12px;font-size:var(--text-xs)" title="Launch standalone Blender 5.4 GUI with Live MCP Bridge for cast/turnaround sculpting">🖥️ Launch Blender Live</button>
                 <button type="button" class="btn btn--ghost" id="bV2TurnReload">↻ Reload</button>
               </div>
             </div>
             <div id="v2TurnStatus" style="font-size:var(--text-xs);color:#34d399;margin-top:4px" aria-live="polite"></div>
+            <div id="v2EarlyAuditOut10" class="hidden" style="margin-top:8px;padding:8px 10px;background:#0a0d14;border:1px solid #334155;border-radius:6px;font-size:var(--text-xs);color:#cbd5e1"></div>
             <div id="v2TurnBlenderOut" class="hidden" style="margin-top:8px;padding:8px 10px;background:#0a0d14;border:1px solid #334155;border-radius:6px;font-size:var(--text-xs);color:#cbd5e1"></div>
           </div>
           <div id="v2TurnList" style="display:flex;flex-direction:column;gap:12px"></div>

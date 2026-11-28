@@ -32,6 +32,7 @@ _MULTI_WORD_PREFIXES: tuple[tuple[str, ...], ...] = (
     ("chief", "officer"),
     ("chief", "engineer"),
     ("science", "officer"),
+    ("security", "officer"),
     ("special", "agent"),
     ("secret", "agent"),
     ("space", "captain"),

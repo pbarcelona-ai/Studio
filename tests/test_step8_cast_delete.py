@@ -157,7 +157,7 @@ def test_step08_sync_from_book_overwrites_description_and_preserves_refs(tmp_pat
     monkeypatch.setattr(character_tokens, "PROJECTS", proj_root)
     monkeypatch.setattr(character_tokens, "CHARACTERS_ROOT", char_root)
 
-    # Seed existing Step 08 dossier with stale description + user-saved reference image & archetype
+    # Seed existing Step 08 dossier + role/costume variant dossiers with stale gold uniform
     character_tokens.save_character({
         "name": "Tommy",
         "series": slug,
@@ -166,6 +166,18 @@ def test_step08_sync_from_book_overwrites_description_and_preserves_refs(tmp_pat
         "clothing": "old gold shirt",
         "archetype": "child_explorer",
         "reference_images": ["ref_tommy.png"],
+    })
+    character_tokens.save_character({
+        "name": "CAPTAIN TOMMY",
+        "series": slug,
+        "visual_token": "CAPTAIN TOMMY, solid gold tunic, solid black trousers",
+        "description": "solid gold tunic",
+    })
+    character_tokens.save_character({
+        "name": "TOMMY (CAPTAIN)",
+        "series": slug,
+        "visual_token": "TOMMY, solid gold tunic",
+        "description": "",
     })
 
     # Seed updated Step 07 Continuity Book with new maroon Captain uniform
@@ -176,14 +188,17 @@ def test_step08_sync_from_book_overwrites_description_and_preserves_refs(tmp_pat
     )
 
     rep = character_tokens.sync_from_book(slug, slug, overwrite=True)
-    assert rep["updated"] == 1 and rep["added"] == 0
+    assert rep["updated"] == 3 and rep["added"] == 0
 
-    ch = character_tokens.load_character(slug, "Tommy")
-    assert ch is not None
-    assert ch["visual_token"] == fresh_tok
-    assert ch["description"] == fresh_tok
-    assert ch["clothing"] == ""
-    assert ch["archetype"] == "child_explorer"
-    assert ch["reference_images"] == ["ref_tommy.png"]
+    for nm in ("Tommy", "CAPTAIN TOMMY", "TOMMY (CAPTAIN)"):
+        ch = character_tokens.load_character(slug, nm)
+        assert ch is not None
+        assert ch["visual_token"] == fresh_tok
+        assert ch["description"] == fresh_tok
+        assert (ch.get("clothing") or "") == ""
+    tommy = character_tokens.load_character(slug, "Tommy")
+    assert tommy is not None
+    assert tommy["archetype"] == "child_explorer"
+    assert tommy["reference_images"] == ["ref_tommy.png"]
 
 

@@ -1558,6 +1558,351 @@ def format_shot_audit_report(res: dict[str, Any]) -> dict[str, Any]:
     }
 
 
+_STEP10_COLORS_RE = re.compile(
+    r"(?i)\b(maroon|crimson|scarlet|red|gold|golden|yellow|amber|orange|brown|tan|beige|cream|khaki|"
+    r"blue|navy|teal|cyan|green|olive|emerald|purple|violet|pink|magenta|black|white|gray|grey|silver)\b"
+)
+_STEP10_GARMENTS_RE = re.compile(
+    r"(?i)\b(t-?shirt|shirt|tunic|vest|jacket|coat|cardigan|sweater|hoodie|uniform|fatigues|apron|"
+    r"jeans|trousers|pants|shorts|skirt|dress|boots?|shoes?|slippers|sneakers|socks?|"
+    r"hat|cap|helmet|scarf|collar|badge|glasses|gloves|cape|belt|tie|bowtie|bib)\b"
+)
+_STEP10_TRAITS_RE = re.compile(
+    r"(?i)\b(messy|curly|straight|short|long|tied[- ]back|bald|blonde|blond|brown|black|red|yarn|gray|grey|white)\s+hair|"
+    r"\b(boy|girl|woman|man|child|adult|elder|dog|labrador|cat|rag\s+doll|doll|action\s+figure|soldier|robot|alien)\b|"
+    r"\b(button\s+nose|button\s+eyes|floppy\s+ears|wagging\s+tail|shiny\s+coat|freckles|scar|beard|mustache)\b"
+)
+_STEP10_LOCKS_FILE = "step10_appearance_locks.json"
+
+
+def _step10_fingerprint(parts: list[str]) -> str:
+    import hashlib
+
+    blob = "\n---\n".join(re.sub(r"\s+", " ", str(p or "").strip().lower()) for p in parts)
+    return hashlib.sha1(blob.encode("utf-8", errors="ignore")).hexdigest()[:16]
+
+
+def _step10_extract_attrs(text: str) -> tuple[set[str], set[str], set[str]]:
+    raw = str(text or "")
+    colors = {m.group(1).lower().replace("grey", "gray").replace("golden", "gold") for m in _STEP10_COLORS_RE.finditer(raw)}
+    garments = {m.group(1).lower().rstrip("s") for m in _STEP10_GARMENTS_RE.finditer(raw)}
+    traits = {re.sub(r"\s+", " ", m.group(0).lower()) for m in _STEP10_TRAITS_RE.finditer(raw)}
+    return colors, garments, traits
+
+
+def _step10_word_jaccard(a: str, b: str) -> float:
+    stop = {"the", "a", "an", "and", "or", "in", "on", "at", "of", "to", "with", "his", "her", "is", "are", "he", "she", "as", "into"}
+    wa = {w for w in re.findall(r"[a-z0-9]+", str(a or "").lower()) if len(w) > 1 and w not in stop}
+    wb = {w for w in re.findall(r"[a-z0-9]+", str(b or "").lower()) if len(w) > 1 and w not in stop}
+    if not wa or not wb:
+        return 1.0
+    return len(wa & wb) / float(len(wa | wb))
+
+
+def _audit_step10(
+    pd: Path,
+    slug: str,
+    *,
+    use_llm: bool,
+    auto_apply: bool,
+    record_bidirectional: bool,
+) -> dict[str, Any]:
+    """Step 10 rule: automatically compare EVERY character's appearance (clothing, colors, traits, style) across Steps 06, 07, 08, and 09.
+
+    Produces one actionable `[Needs Decision]` item per character with a discrepancy so the user can resolve them one at a time.
+    """
+    import character_identity
+    import character_tokens
+    import continuity_book
+
+    removed_cast = continuity_book._load_cast_removed(pd)
+    id_overrides = character_identity.load_identity_overrides(pd)
+    locks_doc = _read_json(pd / _STEP10_LOCKS_FILE)
+    locks: dict[str, Any] = locks_doc if isinstance(locks_doc, dict) else {}
+
+    # 1. Step 07 Continuity Book
+    cb_doc = continuity_book.load(pd)
+    cb_by_key: dict[str, dict[str, Any]] = {}
+    cb_by_canon: dict[str, dict[str, Any]] = {}
+    for c in cb_doc.get("characters") or []:
+        if isinstance(c, dict) and str(c.get("name") or "").strip():
+            nm = str(c["name"]).strip()
+            if nm.lower() not in removed_cast:
+                cb_by_key[nm.lower()] = c
+                ck = character_identity.canonical_character_key(nm, overrides=id_overrides)
+                if ck and ck not in cb_by_canon:
+                    cb_by_canon[ck] = c
+
+    # 2. Step 08 Saved Cast Dossiers + wardrobe_states.json
+    dossiers: dict[str, dict[str, Any]] = {}
+    for entry in character_tokens.list_characters(slug) or []:
+        nm = str(entry.get("name") if isinstance(entry, dict) else entry or "").strip()
+        if not nm or nm.lower() in removed_cast:
+            continue
+        full = character_tokens.load_character(slug, nm)
+        if isinstance(full, dict):
+            dossiers[nm.lower()] = full
+
+    raw_ws = _read_json(pd / "wardrobe_states.json")
+    ws_by_key: dict[str, list[dict[str, Any]]] = {}
+    if isinstance(raw_ws, dict):
+        for k, v in raw_ws.items():
+            if isinstance(v, list):
+                ws_by_key[str(k).strip().lower()] = [st for st in v if isinstance(st, dict) and str(st.get("wardrobe") or "").strip()]
+
+    # 3. Step 07 per-scene cast_lock.json
+    cl_doc = _read_json(pd / "cast_lock.json")
+    cl_by_key: dict[str, list[str]] = {}
+    if isinstance(cl_doc, dict) and isinstance(cl_doc.get("scenes"), dict):
+        for sid, sdata in cl_doc["scenes"].items():
+            if isinstance(sdata, dict) and isinstance(sdata.get("characters"), dict):
+                for cname, cdata in sdata["characters"].items():
+                    tok = str((cdata or {}).get("token") or "").strip() if isinstance(cdata, dict) else ""
+                    if tok:
+                        cl_by_key.setdefault(str(cname).strip().lower(), []).append(f"{sid}: {tok}")
+
+    # 4. Step 09 Art Direction look (check for conflicting rendering words)
+    gp = _read_json(pd / "global_params.json")
+    active_look = str((gp or {}).get("look") or "").strip() if isinstance(gp, dict) else ""
+
+    # Collect all active characters sorted alphabetically (same order as Step 10 Turnarounds)
+    name_map: dict[str, str] = {}
+    for k, c in cb_by_key.items():
+        name_map[k] = str(c["name"]).strip()
+    for k, d in dossiers.items():
+        name_map[k] = str(d.get("name") or k).strip()
+
+    all_names = sorted(name_map.values(), key=lambda s: s.lower())
+    if not all_names:
+        return {
+            "ok": True,
+            "step": 10,
+            "label": "Step 10: Character Appearance Audit",
+            "issues": [],
+            "issues_count": 0,
+            "fixes_applied": 0,
+            "ambiguous_count": 0,
+            "checked_characters": 0,
+            "scorecard": [{"criterion": "Cross-Step Character Appearance Sync", "rating": "Pass", "notes": "No characters to audit yet."}],
+            "message": "Step 10 appearance audit: no characters loaded yet.",
+        }
+
+    # 5. Step 06 Authoritative Screenplay extracted descriptions
+    scenes, _ = continuity_book._load_authoritative_scenes(pd)
+    script_descs = continuity_book._extract_script_descriptions(scenes, all_names)
+
+    issues: list[dict[str, Any]] = []
+    clean_count = 0
+    for name in all_names:
+        key = name.lower()
+        ckey = character_identity.canonical_character_key(name, overrides=id_overrides)
+
+        s06_txt = str(script_descs.get(key) or script_descs.get(ckey) or "").strip()
+        cb_entry = cb_by_key.get(key) or cb_by_canon.get(ckey) or {}
+        s07_txt = str(cb_entry.get("token") or "").strip()
+        s07_locks = cl_by_key.get(key) or []
+
+        dos = dossiers.get(key) or {}
+        s08_desc = str(dos.get("description") or "").strip()
+        s08_vt = str(dos.get("visual_token") or "").strip()
+        s08_cloth = str(dos.get("clothing") or "").strip()
+        s08_states = ws_by_key.get(key) or []
+        s08_primary = s08_desc or (s08_vt if (s08_vt and s08_vt.lower() not in (key, key.replace(" ", "_"))) else "")
+
+        fp = _step10_fingerprint([s06_txt, s07_txt, s08_desc, s08_vt, s08_cloth, "; ".join(s07_locks), "; ".join(st.get("wardrobe", "") for st in s08_states)])
+        prev_lock = locks.get(key) if isinstance(locks.get(key), dict) else None
+        if prev_lock and prev_lock.get("fingerprint") == fp:
+            clean_count += 1
+            continue
+
+        reasons: list[str] = []
+        highlights: list[str] = []
+        severity = "major"
+
+        # Check 1: Step 08 internal mismatch (user edited `description` vs old `visual_token` or stale `clothing`)
+        if s08_desc and s08_vt and s08_vt.lower() not in (key, key.replace(" ", "_")):
+            if _step10_word_jaccard(s08_desc, s08_vt) < 0.78:
+                reasons.append("Step 08 Cast 'Appearance & Wardrobe' description differs from its 'Visual Consistency Token'")
+                highlights.append(s08_desc[:80])
+        if s08_cloth and s08_primary and s08_cloth.lower() not in s08_primary.lower():
+            reasons.append(f"Step 08 dossier still has legacy clothing field ('{s08_cloth}') not in the current description")
+            highlights.append(s08_cloth)
+
+        # Check 2: Step 08 (Cast) vs Step 07 (Continuity Book)
+        if s08_primary and s07_txt:
+            sim_78 = _step10_word_jaccard(s08_primary, s07_txt)
+            c8, g8, t8 = _step10_extract_attrs(s08_primary)
+            c7, g7, t7 = _step10_extract_attrs(s07_txt)
+            diff_colors = (c8 ^ c7)
+            diff_garments = (g8 ^ g7)
+            diff_traits = (t8 ^ t7)
+            if sim_78 < 0.78 or diff_colors or diff_garments or diff_traits:
+                detail_bits: list[str] = []
+                if diff_colors:
+                    detail_bits.append(f"colors ({', '.join(sorted(diff_colors)[:6])})")
+                    highlights.extend(sorted(diff_colors)[:2])
+                if diff_garments:
+                    detail_bits.append(f"clothing ({', '.join(sorted(diff_garments)[:6])})")
+                    highlights.extend(sorted(diff_garments)[:2])
+                if diff_traits:
+                    detail_bits.append(f"traits ({', '.join(sorted(diff_traits)[:4])})")
+                if len(s08_primary) < len(s07_txt) * 0.72:
+                    detail_bits.append("Step 08 was simplified vs Step 07")
+                elif len(s07_txt) < len(s08_primary) * 0.72:
+                    detail_bits.append("Step 07 is shorter than Step 08")
+                if diff_colors and diff_garments:
+                    severity = "critical"
+                reasons.append(
+                    "Step 08 (Cast) differs from Step 07 (Continuity Book)"
+                    + (f" in {', '.join(detail_bits)}" if detail_bits else "")
+                )
+
+        # Check 3: Step 08 / Step 07 vs Step 06 (Approved Screenplay)
+        active_desc = s08_primary or s07_txt
+        if active_desc and s06_txt:
+            c_act, g_act, _t_act = _step10_extract_attrs(active_desc)
+            c6, g6, _t6 = _step10_extract_attrs(s06_txt)
+            sim_6 = _step10_word_jaccard(active_desc, s06_txt)
+            # Flag if clothing/colors diverge from Step 06 screenplay OR if significant simplification occurred
+            missing_or_extra_cloth = (g_act ^ g6)
+            missing_or_extra_col = (c_act ^ c6)
+            if (missing_or_extra_cloth and missing_or_extra_col) or sim_6 < 0.55:
+                bits6: list[str] = []
+                if missing_or_extra_col:
+                    bits6.append(f"colors ({', '.join(sorted(missing_or_extra_col)[:6])})")
+                    if not highlights:
+                        highlights.extend(sorted(missing_or_extra_col)[:2])
+                if missing_or_extra_cloth:
+                    bits6.append(f"clothing ({', '.join(sorted(missing_or_extra_cloth)[:6])})")
+                    if not highlights:
+                        highlights.extend(sorted(missing_or_extra_cloth)[:2])
+                src_lbl = "Step 08 (Cast)" if s08_primary else "Step 07 (Continuity Book)"
+                reasons.append(
+                    f"{src_lbl} differs from Step 06 (Screenplay)"
+                    + (f" in {', '.join(bits6)}" if bits6 else "")
+                )
+
+        # Check 4: Step 09 style buzzwords embedded in character appearance
+        if active_desc:
+            bad_style = sorted({m.group(0) for m in _STYLE_BUZZ_RE.finditer(active_desc)})
+            if bad_style:
+                reasons.append(
+                    f"Contains rendering style words ({', '.join(bad_style)}) that can conflict with Step 09 look ({active_look or 'book style'})"
+                )
+                highlights.append(bad_style[0])
+
+        if not reasons:
+            clean_count += 1
+            continue
+
+        # Build side-by-side source comparison for the Resolve Decisions modal
+        comp_lines: list[str] = []
+        if s08_desc:
+            comp_lines.append(f"Step 08 (Cast Description): {s08_desc}")
+        if s08_vt and s08_vt != s08_desc:
+            comp_lines.append(f"Step 08 (Cast Visual Token): {s08_vt}")
+        if s08_cloth:
+            comp_lines.append(f"Step 08 (Legacy Clothing): {s08_cloth}")
+        if s08_states:
+            st_str = "; ".join(f"{st.get('scenes', 'Outfit')}: {st.get('wardrobe', '')}" for st in s08_states)
+            comp_lines.append(f"Step 08 (Wardrobe States): {st_str}")
+        if s07_txt:
+            comp_lines.append(f"Step 07 (Continuity Book): {s07_txt}")
+        if s07_locks:
+            comp_lines.append(f"Step 07 (Scene Locks): {' | '.join(s07_locks[:3])}")
+        if s06_txt:
+            comp_lines.append(f"Step 06 (Approved Screenplay): {s06_txt}")
+
+        # Build clear, deduplicated one-click resolution options (Step 08 simplified first!)
+        options: list[dict[str, str]] = []
+        seen_opt_txt: set[str] = set()
+
+        def _add_opt(
+            lbl: str,
+            summary: str,
+            text: str,
+            _opts: list[dict[str, str]] = options,
+            _seen: set[str] = seen_opt_txt,
+        ) -> None:
+            clean_opt = re.sub(r"\s{2,}", " ", _STYLE_BUZZ_RE.sub("", str(text or ""))).strip(" ,;:-")
+            if not clean_opt or clean_opt.lower() in _seen:
+                return
+            _seen.add(clean_opt.lower())
+            _opts.append({"label": lbl, "summary": summary, "replacement_text": clean_opt})
+
+        if s08_desc:
+            _add_opt(
+                "Use Step 08 (Cast) Appearance (Recommended)",
+                "Apply your Step 08 Cast description to Step 10 Turnarounds and sync it back to Step 07 Continuity Book & Step 08 Visual Token.",
+                s08_desc,
+            )
+        elif s08_primary:
+            _add_opt(
+                "Use Step 08 (Cast) Visual Token",
+                "Apply your Step 08 Cast visual token to Step 10 Turnarounds and sync Step 07 & Step 08.",
+                s08_primary,
+            )
+        if s07_txt:
+            _add_opt(
+                "Use Step 07 (Continuity Book) Appearance",
+                "Apply the Step 07 Continuity Book description to Step 08 Cast and Step 10 Turnarounds.",
+                s07_txt,
+            )
+        if s06_txt:
+            _add_opt(
+                "Use Step 06 (Approved Screenplay) Appearance",
+                "Apply the visual/wardrobe lines from your approved Step 06 Screenplay across Steps 07, 08, and 10.",
+                s06_txt,
+            )
+        if not options and active_desc:
+            _add_opt(
+                "Strip Style Buzzwords & Keep Appearance",
+                "Keep the character's identity/clothing while removing Step 09-conflicting style keywords.",
+                active_desc,
+            )
+
+        issues.append({
+            "severity": severity,
+            "target": f"character:{name}",
+            "character": name,
+            "field": "appearance",
+            "issue": f"{name}: " + "; ".join(reasons) + ".",
+            "risk": "Step 10 turnarounds (and downstream Step 17 keyframes) will render inconsistent appearance or clothing unless one canonical description is chosen and synced across Steps 07, 08, and 10.",
+            "current_text": "\n".join(comp_lines),
+            "highlight": highlights[0] if highlights else name,
+            "fingerprint": fp,
+            "ambiguous": True,
+            "needs_user_decision": True,
+            "fixed": False,
+            "options": options,
+        })
+
+    n_disc = len(issues)
+    scorecard = [
+        {
+            "criterion": "Cross-Step Character Appearance Sync (Steps 06→07→08→10)",
+            "rating": "Pass" if n_disc == 0 else ("Fail" if any(i["severity"] == "critical" for i in issues) else "Needs Work"),
+            "notes": f"{clean_count}/{len(all_names)} character(s) consistent across preceding steps; {n_disc} discrepancy(ies) need decision.",
+        }
+    ]
+    return {
+        "ok": True,
+        "step": 10,
+        "label": "Step 10: Character Appearance Audit",
+        "issues": issues,
+        "issues_count": n_disc,
+        "fixes_applied": 0,
+        "ambiguous_count": n_disc,
+        "checked_characters": len(all_names),
+        "scorecard": scorecard,
+        "message": (
+            f"Step 10 appearance audit: all {len(all_names)} character(s) match across Steps 06–09."
+            if n_disc == 0
+            else f"Step 10 appearance audit: {n_disc} of {len(all_names)} character(s) have appearance/clothing discrepancies with Steps 06–09 — click Resolve Decisions to review one character at a time."
+        ),
+    }
+
+
 def _audit_step12(
     pd: Path,
     slug: str,
@@ -1611,6 +1956,8 @@ def audit_step(
         )
     elif step == 7:
         rep = _audit_step7(pd, slug, use_llm=use_llm, auto_apply=auto_apply, record_bidirectional=record_bidirectional)
+    elif step == 10:
+        rep = _audit_step10(pd, slug, use_llm=use_llm, auto_apply=auto_apply, record_bidirectional=record_bidirectional)
     elif step == 12:
         rep = _audit_step12(
             pd,
@@ -1812,6 +2159,44 @@ def resolve_audit_decision(
             applied_file = continuity_file(pd).name
             if record_bidirectional:
                 _record_sync_if_needed(pd, slug, 7, f"User resolved Step 07 continuity decision for {target}")
+        elif step == 10:
+            import character_tokens
+            import continuity_book
+            from bookkit import continuity_file
+
+            item_name = target.split(":", 1)[1].strip() if ":" in target else target.strip()
+            if not item_name:
+                return {"ok": False, "error": "Character target is required to resolve a Step 10 appearance decision."}
+            if not new_txt:
+                return {"ok": False, "error": "replacement_text cannot be empty unless keep_original=True."}
+            cleaned = re.sub(r"\s{2,}", " ", _STYLE_BUZZ_RE.sub("", new_txt)).strip(" ,;:-")[:1000]
+
+            # 1. Update Step 08 Cast dossier (both visual_token & description; clear stale clothing)
+            existing_ch = character_tokens.load_character(slug, item_name)
+            if isinstance(existing_ch, dict):
+                existing_ch["visual_token"] = cleaned
+                existing_ch["description"] = cleaned
+                existing_ch["clothing"] = ""
+                character_tokens.save_character(existing_ch)
+            else:
+                new_ch = character_tokens.create_character_from_description(slug, item_name, cleaned, cleaned)
+                character_tokens.save_character(new_ch)
+
+            # 2. Update Step 07 Continuity Book so Step 07 & Step 08 match Step 10
+            book = continuity_book.load(pd)
+            if isinstance(book, dict) and isinstance(book.get("characters"), list):
+                cb_updated = False
+                for it in book["characters"]:
+                    if isinstance(it, dict) and str(it.get("name") or "").strip().lower() == item_name.lower():
+                        it["token"] = cleaned
+                        cb_updated = True
+                        break
+                if cb_updated:
+                    _write_json(continuity_file(pd), book)
+
+            applied_file = f"Step 08 Cast & Step 07 Continuity ({item_name})"
+            if record_bidirectional:
+                _record_sync_if_needed(pd, slug, 10, f"User resolved Step 10 appearance decision for {item_name}")
         elif step == 5:
             import adaptation as ad
 
@@ -1923,6 +2308,58 @@ def resolve_audit_decision(
         step_rep["ambiguous_count"] = remaining_amb
         step_rep["fixes_applied"] = sum(1 for it in step_rep["issues"] if isinstance(it, dict) and it.get("fixed"))
         save_step_report(pd, step, step_rep)
+
+    # For Step 10, persist a resolution lock fingerprint for this character so the automatic audit
+    # doesn't re-pop until one of Steps 06–09 changes again for this character.
+    if step == 10:
+        item_name = target.split(":", 1)[1].strip() if ":" in target else target.strip()
+        if item_name:
+            import character_identity
+            import character_tokens
+            import continuity_book
+
+            key = item_name.lower()
+            id_overrides = character_identity.load_identity_overrides(pd)
+            ckey = character_identity.canonical_character_key(item_name, overrides=id_overrides)
+            scenes, _ = continuity_book._load_authoritative_scenes(pd)
+            s06_map = continuity_book._extract_script_descriptions(scenes, [item_name])
+            s06_txt = str(s06_map.get(key) or s06_map.get(ckey) or "").strip()
+            cb_doc = continuity_book.load(pd)
+            cb_entry = next(
+                (
+                    c for c in (cb_doc.get("characters") or [])
+                    if isinstance(c, dict) and (
+                        str(c.get("name") or "").strip().lower() == key
+                        or character_identity.canonical_character_key(str(c.get("name") or ""), overrides=id_overrides) == ckey
+                    )
+                ),
+                {},
+            )
+            s07_txt = str(cb_entry.get("token") or "").strip()
+            dos = character_tokens.load_character(slug, item_name) or {}
+            s08_desc = str(dos.get("description") or "").strip()
+            s08_vt = str(dos.get("visual_token") or "").strip()
+            s08_cloth = str(dos.get("clothing") or "").strip()
+            cl_doc = _read_json(pd / "cast_lock.json")
+            s07_locks: list[str] = []
+            if isinstance(cl_doc, dict) and isinstance(cl_doc.get("scenes"), dict):
+                for sid_k, sdata in cl_doc["scenes"].items():
+                    if isinstance(sdata, dict) and isinstance(sdata.get("characters"), dict):
+                        for cn, cd in sdata["characters"].items():
+                            if str(cn).strip().lower() == key and isinstance(cd, dict) and cd.get("token"):
+                                s07_locks.append(f"{sid_k}: {str(cd['token']).strip()}")
+            raw_ws = _read_json(pd / "wardrobe_states.json")
+            s08_states: list[str] = []
+            if isinstance(raw_ws, dict):
+                for wk, wv in raw_ws.items():
+                    if str(wk).strip().lower() == key and isinstance(wv, list):
+                        s08_states = [str(st.get("wardrobe") or "").strip() for st in wv if isinstance(st, dict) and str(st.get("wardrobe") or "").strip()]
+            fp_now = _step10_fingerprint([s06_txt, s07_txt, s08_desc, s08_vt, s08_cloth, "; ".join(s07_locks), "; ".join(s08_states)])
+            locks_path = pd / _STEP10_LOCKS_FILE
+            locks_doc = _read_json(locks_path)
+            locks_map: dict[str, Any] = locks_doc if isinstance(locks_doc, dict) else {}
+            locks_map[key] = {"fingerprint": fp_now, "chosen": new_txt if not keep_original else (s08_desc or s07_txt), "resolved_at": round(time.time(), 2)}
+            _write_json(locks_path, locks_map)
 
     return {
         "ok": True,
