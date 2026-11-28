@@ -611,7 +611,7 @@
     [/\/api\/v2_beats_save|\/api\/v2_story_breakdown|\/api\/adaptation/, { step: 5, label: "Updated story structure & beats", isEdit: true }],
     [/\/api\/v2_screenplay_save|\/api\/screenplay|\/api\/v2_humanize_script/, { step: 6, label: "Updated screenplay", isEdit: true }],
     [/\/api\/v2_continuity_save|\/api\/continuity_book|\/api\/continuity_bootstrap|\/api\/continuity_edit|\/api\/continuity_approve|\/api\/project_rules/, { step: 7, label: "Updated continuity book", isEdit: true }],
-    [/\/api\/characters(?:\?|$)|\/api\/cast_lock|\/api\/v2_cast_save|\/api\/v2_character_ref_upload|\/api\/v2_character_identity_link|\/api\/v2_wardrobe_states_save|\/api\/v2_wardrobe_save|\/api\/character_token/, { step: 8, label: "Updated cast / wardrobe", isEdit: true, includeUpstream: true }],
+    [/\/api\/characters(?:\?|$)|\/api\/cast_lock|\/api\/v2_cast_save|\/api\/v2_cast_delete|\/api\/v2_character_ref_upload|\/api\/v2_character_identity_link|\/api\/v2_wardrobe_states_save|\/api\/v2_wardrobe_save|\/api\/character_token/, { step: 8, label: "Updated cast / wardrobe", isEdit: true, includeUpstream: true }],
     [/\/api\/global_params|\/api\/v2_style_apply/, { step: 9, label: "Updated visual style recipe", isEdit: true }],
     [/\/api\/v2_turnaround_render|\/api\/v2_turnaround_sheet|\/api\/v2_turnaround_restyle/, { step: 10, label: "Updated character turnaround", isEdit: true }],
     [/\/api\/v2_set_render|\/api\/v2_set_ref_upload|\/api\/v2_set_baseline|\/api\/v2_set_analyze_sync|\/api\/v2_set_save|\/api\/v2_set_view_save|\/api\/v2_set_order/, { step: 11, label: "Updated location / set plate", isEdit: true }],
@@ -3645,18 +3645,19 @@
             det.appendChild(sum);
             items.forEach(item => {
               const row = document.createElement("div");
-              row.style.cssText = "display:flex;gap:8px;align-items:center;margin-top:6px;flex-wrap:wrap;";
+              row.style.cssText = "display:flex;gap:8px;align-items:flex-start;margin-top:8px;flex-wrap:wrap;";
               const nm = document.createElement("strong");
-              nm.style.cssText = "min-width:110px;font-size:var(--text-xs);color:#f8fafc;";
+              nm.style.cssText = "min-width:120px;padding-top:6px;font-size:var(--text-xs);color:#f8fafc;";
               nm.textContent = item.name || "";
-              const inp = document.createElement("input");
-              inp.type = "text";
-              inp.value = item.token || item.description || "";
-              inp.style.cssText = "flex:1;min-width:180px;padding:4px 8px;background:#141b27;color:#e2e8f0;border:1px solid #334155;border-radius:4px;font-size:var(--text-xs);";
+              const val = item.token || item.description || "";
+              const inp = document.createElement("textarea");
+              inp.value = val;
+              inp.rows = Math.max(2, Math.min(6, Math.ceil(Math.max(val.length, 1) / 85)));
+              inp.style.cssText = "flex:1;min-width:240px;padding:6px 8px;background:#141b27;color:#e2e8f0;border:1px solid #334155;border-radius:4px;font:inherit;font-size:var(--text-xs);line-height:1.45;resize:vertical;white-space:pre-wrap;";
               const sv = document.createElement("button");
               sv.type = "button";
               sv.className = "btn btn--ghost";
-              sv.style.cssText = "padding:3px 8px;font-size:var(--text-xs);";
+              sv.style.cssText = "padding:4px 10px;font-size:var(--text-xs);margin-top:2px;";
               sv.textContent = "Save";
               sv.addEventListener("click", async () => {
                 sv.disabled = true;
@@ -4966,11 +4967,13 @@
     // 3. Per-scene cast lock (/api/cast_lock -> scenes[].characters)
     // 4. Screenplay speaking characters (/api/screenplay -> scenes[].screenplay.elements)
     const merged = new Map(); // lowerName -> { name, role, description, visual_token, saved, rawChar, sources: Set }
+    const removedSet = new Set();
 
     const upsert = (name, info, sourceLabel) => {
       const clean = String(name || "").trim();
       if (!clean) return;
       const key = clean.toLowerCase();
+      if (removedSet.has(key)) return;
       const existing = merged.get(key) || {
         name: clean,
         role: "",
@@ -4992,9 +4995,14 @@
       merged.set(key, existing);
     };
 
-    // 1. Saved character dossiers
+    // 1. Saved character dossiers (and any Step 08 removed-cast exclusions)
     try {
       const chList = await callApi(`/api/characters?action=list&series=${encodeURIComponent(slug)}`);
+      const removed = (chList && Array.isArray(chList.removed)) ? chList.removed : [];
+      removed.forEach(rn => {
+        const k = String(rn || "").trim().toLowerCase();
+        if (k) removedSet.add(k);
+      });
       const names = (chList && Array.isArray(chList.characters)) ? chList.characters : [];
       await Promise.all(names.map(async entry => {
         const name = typeof entry === "string" ? entry : (entry && entry.name);
@@ -5491,25 +5499,26 @@
       });
       leftBtns.appendChild(btnSave);
 
-      if (c.saved) {
-        const btnDel = document.createElement("button");
-        btnDel.type = "button";
-        btnDel.className = "btn btn--ghost";
-        btnDel.style.cssText = "padding:5px 10px;font-size:var(--text-xs);color:#f87171;";
-        btnDel.textContent = "🗑️ Delete";
-        btnDel.addEventListener("click", async () => {
-          if (!confirm(`Delete character dossier "${c.name}" from ${slug}?`)) return;
-          btnDel.disabled = true;
-          try {
-            await callApi("/api/characters", { action: "delete", series: slug, name: c.name });
-            await loadV2Cast();
-          } catch (err) {
-            msg.textContent = "Error: " + err.message;
-            btnDel.disabled = false;
-          }
-        });
-        leftBtns.appendChild(btnDel);
-      }
+      const btnDel = document.createElement("button");
+      btnDel.type = "button";
+      btnDel.className = "btn btn--ghost";
+      btnDel.style.cssText = "padding:5px 10px;font-size:var(--text-xs);color:#f87171;border:1px solid rgba(248,113,113,0.35);";
+      btnDel.textContent = "🗑️ Delete";
+      btnDel.title = `Remove ${c.name} from Step 08 Cast`;
+      btnDel.addEventListener("click", async () => {
+        if (!confirm(`Delete character "${c.name}" from Step 08 Cast for ${slug}?`)) return;
+        btnDel.disabled = true;
+        msg.textContent = "Deleting…";
+        try {
+          await callApi("/api/v2_cast_delete", { project: slug, name: c.name });
+          if (window.loadPCastRefs) window.loadPCastRefs();
+          await loadV2Cast();
+        } catch (err) {
+          msg.textContent = "Error: " + (err.message || err);
+          btnDel.disabled = false;
+        }
+      });
+      leftBtns.appendChild(btnDel);
 
       actions.appendChild(leftBtns);
       actions.appendChild(msg);

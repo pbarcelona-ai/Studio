@@ -544,17 +544,143 @@ def _ch_update_lora(b):
                                                          b.get("trigger_word", ""), b.get("base_model", ""))}
 
 
+def _cast_removed_update(slug: str, name: str, *, add: bool) -> None:
+    slug = str(slug or "").strip()
+    key = str(name or "").strip().lower()
+    if not slug or not key or not SLUG_RE.match(slug):
+        return
+    pd = pdir(slug, "book")
+    if not pd.is_dir():
+        return
+    rf = pd / "cast_removed.json"
+    existing: set[str] = set()
+    if rf.is_file():
+        try:
+            doc = json.loads(rf.read_text(encoding="utf-8")) or {}
+            if isinstance(doc, dict) and isinstance(doc.get("removed"), list):
+                existing = {str(x).strip().lower() for x in doc["removed"] if str(x or "").strip()}
+        except Exception:
+            existing = set()
+    if add:
+        existing.add(key)
+    else:
+        existing.discard(key)
+    tmp = rf.with_suffix(".json.tmp")
+    tmp.write_text(json.dumps({"removed": sorted(existing)}, indent=1, ensure_ascii=False), encoding="utf-8")
+    tmp.replace(rf)
+
+
 def _ch_create(b):
-    char = character_tokens.create_character_from_description(b.get("series", ""), b.get("name", ""), b.get("description", ""), b.get("visual_token", ""))
+    series = str(b.get("series", "")).strip()
+    name = str(b.get("name", "")).strip()
+    char = character_tokens.create_character_from_description(series, name, b.get("description", ""), b.get("visual_token", ""))
     if b.get("archetype"):
         char["archetype"] = str(b.get("archetype")).strip()
     if b.get("style_override") is not None:
         char["style_override"] = str(b.get("style_override") or "").strip()
+    _cast_removed_update(series, name, add=False)
     return {"created": True, "character": char, "path": str(character_tokens.save_character(char))}
 
 
 def _ch_delete(b):
     return {"deleted": character_tokens.delete_character(b.get("series", ""), b.get("name", ""))}
+
+
+@route("POST", "/api/v2_cast_delete")
+def _v2_cast_delete(r: Request):
+    """Remove a character from Step 08 Cast across dossiers, continuity book, coverage, cast locks, wardrobe states, and cast exclusion list."""
+    import continuity_book
+
+    slug = str(r.body.get("project") or r.body.get("series") or "").strip()
+    name = str(r.body.get("name") or "").strip()
+    if not slug or not SLUG_RE.match(slug):
+        raise PlanError("unknown project")
+    if not name:
+        raise PlanError("character name is required")
+
+    target = name.lower()
+    removed_from: list[str] = []
+
+    # 1. Delete saved dossier (if any)
+    if character_tokens.delete_character(slug, name):
+        removed_from.append("dossier")
+
+    pd = pdir(slug, "book")
+    if pd.is_dir():
+        # 2. Remove from Step 07 Continuity Book (<book>.json)
+        try:
+            if continuity_book.remove(pd, "characters", name):
+                removed_from.append("continuity_book")
+        except Exception as e:
+            log.debug("continuity_book.remove failed for %s: %s", name, e)
+
+        # 3. Remove from Step 03 coverage.json
+        cov_path = pd / "readin" / "coverage.json"
+        if cov_path.is_file():
+            try:
+                cov = json.loads(cov_path.read_text(encoding="utf-8")) or {}
+                if isinstance(cov, dict) and isinstance(cov.get("characters"), list):
+                    kept = []
+                    dropped = False
+                    for entry in cov["characters"]:
+                        ename = entry.get("name", "") if isinstance(entry, dict) else str(entry or "")
+                        if str(ename).strip().lower() == target:
+                            dropped = True
+                            continue
+                        kept.append(entry)
+                    if dropped:
+                        cov["characters"] = kept
+                        tmp = cov_path.with_suffix(".json.tmp")
+                        tmp.write_text(json.dumps(cov, indent=1, ensure_ascii=False), encoding="utf-8")
+                        tmp.replace(cov_path)
+                        removed_from.append("coverage")
+            except Exception as e:
+                log.debug("coverage.json character removal failed: %s", e)
+
+        # 4. Remove from cast_lock.json
+        cl_path = pd / "cast_lock.json"
+        if cl_path.is_file():
+            try:
+                cl = json.loads(cl_path.read_text(encoding="utf-8")) or {}
+                scenes = cl.get("scenes") if isinstance(cl, dict) else None
+                if isinstance(scenes, dict):
+                    changed = False
+                    for sc_data in scenes.values():
+                        if isinstance(sc_data, dict) and isinstance(sc_data.get("characters"), dict):
+                            del_keys = [k for k in sc_data["characters"] if str(k).strip().lower() == target]
+                            for dk in del_keys:
+                                del sc_data["characters"][dk]
+                                changed = True
+                    if changed:
+                        tmp = cl_path.with_suffix(".json.tmp")
+                        tmp.write_text(json.dumps(cl, indent=1, ensure_ascii=False), encoding="utf-8")
+                        tmp.replace(cl_path)
+                        removed_from.append("cast_lock")
+            except Exception as e:
+                log.debug("cast_lock.json character removal failed: %s", e)
+
+        # 5. Remove from wardrobe_states.json
+        ws_path = pd / "wardrobe_states.json"
+        if ws_path.is_file():
+            try:
+                ws = json.loads(ws_path.read_text(encoding="utf-8")) or {}
+                if isinstance(ws, dict):
+                    del_keys = [k for k in ws if str(k).strip().lower() == target]
+                    if del_keys:
+                        for dk in del_keys:
+                            del ws[dk]
+                        tmp = ws_path.with_suffix(".json.tmp")
+                        tmp.write_text(json.dumps(ws, indent=1, ensure_ascii=False), encoding="utf-8")
+                        tmp.replace(ws_path)
+                        removed_from.append("wardrobe_states")
+            except Exception as e:
+                log.debug("wardrobe_states.json character removal failed: %s", e)
+
+        # 6. Record in cast_removed.json so screenplay/derived scans don't resurrect the deleted character
+        _cast_removed_update(slug, name, add=True)
+        removed_from.append("cast_removed")
+
+    return {"deleted": True, "name": name, "removed_from": removed_from}
 
 
 def _ch_archetypes(b):

@@ -139,6 +139,33 @@ def screenplay_data(slug, sid: str = "") -> dict:
     return {"scenes": scenes, "status": sp.status(d, plan), "text": sp.to_text(d, plan, [sid] if sid else None), "flags": feedback.open_flags(d)}
 
 
+def _mirror_readin_screenplay(d: Path, plan: dict, saved_scenes: dict[str, tuple[str, list]]) -> None:
+    """Keep readin/screenplay.json synced with Step 06 edits and clear stale pre-edit block.wardrobe."""
+    import json as _json
+
+    readin_sp_path = d / "readin" / "screenplay.json"
+    if not saved_scenes or not readin_sp_path.is_file():
+        return
+    try:
+        rd_sp = _json.loads(readin_sp_path.read_text(encoding="utf-8"))
+        if isinstance(rd_sp, dict) and isinstance(rd_sp.get("scenes"), list):
+            for idx0, s_plan in enumerate(ad.active_scenes(plan)):
+                sid = str(s_plan.get("id") or "")
+                if sid in saved_scenes and idx0 < len(rd_sp["scenes"]) and isinstance(rd_sp["scenes"][idx0], dict):
+                    heading, elements = saved_scenes[sid]
+                    if heading:
+                        rd_sp["scenes"][idx0]["heading"] = heading
+                    rd_sp["scenes"][idx0]["elements"] = elements
+                    blk = rd_sp["scenes"][idx0].get("block")
+                    if isinstance(blk, dict):
+                        blk.pop("wardrobe", None)
+            tmp_rd = readin_sp_path.with_suffix(".json.tmp")
+            tmp_rd.write_text(_json.dumps(rd_sp, indent=1, ensure_ascii=False), encoding="utf-8")
+            tmp_rd.replace(readin_sp_path)
+    except (OSError, ValueError):
+        pass
+
+
 def screenplay_edit(b: dict) -> dict:
     """POST body: {project, action: save_scene {scene, heading, elements} | approve | unapprove | rewrite_scene {scene, instructions}}"""
     d = _book(b.get("project"))
@@ -153,15 +180,19 @@ def screenplay_edit(b: dict) -> dict:
             sid = str(b.get("scene", ""))
             if sid not in {s["id"] for s in ad.active_scenes(plan)}:
                 raise PlanError("that scene is not in the plan")
+            heading = str(b.get("heading") or "")
+            raw_els_single = b.get("elements")
+            elements: list = raw_els_single if isinstance(raw_els_single, list) else []
             sp.save_scene(d, sid, {"heading": b.get("heading"), "elements": b.get("elements")}, edited=True)
             feedback.resolve(d, sid)                         # the scene was updated after a storyboard change: its red outline goes
             import continuity_sync
             sync_report = continuity_sync.sync_scene_edit(
                 d, slug, scene_id=sid,
-                heading=str(b.get("heading") or ""),
-                elements=b.get("elements") if isinstance(b.get("elements"), list) else [],
+                heading=heading,
+                elements=elements,
                 source_step="step06",
             )
+            _mirror_readin_screenplay(d, plan, {sid: (heading, elements)})
             ad.sync_beats_from_screenplay(d)
         elif action == "save_all_scenes":
             incoming = b.get("scenes")
@@ -169,10 +200,9 @@ def screenplay_edit(b: dict) -> dict:
                 raise PlanError("scenes list is required for save_all_scenes")
             valid_ids = {s["id"] for s in ad.active_scenes(plan)}
             import continuity_sync
-            import json as _json
 
             saved_count = 0
-            saved_map: dict[str, list] = {}
+            saved_map: dict[str, tuple[str, list]] = {}
             for row in incoming:
                 if not isinstance(row, dict):
                     continue
@@ -181,36 +211,22 @@ def screenplay_edit(b: dict) -> dict:
                     continue
                 heading = str(row.get("heading") or "")
                 raw_els = row.get("elements")
-                elements: list = raw_els if isinstance(raw_els, list) else []
-                sp.save_scene(d, sid, {"heading": heading, "elements": elements}, edited=True)
+                elements_row: list = raw_els if isinstance(raw_els, list) else []
+                sp.save_scene(d, sid, {"heading": heading, "elements": elements_row}, edited=True)
                 feedback.resolve(d, sid)
-                saved_map[sid] = elements
+                saved_map[sid] = (heading, elements_row)
                 saved_count += 1
                 r = continuity_sync.sync_scene_edit(
                     d, slug, scene_id=sid,
                     heading=heading,
-                    elements=elements,
+                    elements=elements_row,
                     source_step="step06",
                 )
                 for k in ("updated_steps", "changes", "preserved"):
                     for item in r.get(k) or []:
                         if item not in sync_report[k]:
                             sync_report[k].append(item)
-            # Mirror saved scenes into readin/screenplay.json if present
-            readin_sp_path = d / "readin" / "screenplay.json"
-            if saved_map and readin_sp_path.is_file():
-                try:
-                    rd_sp = _json.loads(readin_sp_path.read_text(encoding="utf-8"))
-                    if isinstance(rd_sp, dict) and isinstance(rd_sp.get("scenes"), list):
-                        for idx0, s_plan in enumerate(ad.active_scenes(plan)):
-                            sid = str(s_plan.get("id") or "")
-                            if sid in saved_map and idx0 < len(rd_sp["scenes"]) and isinstance(rd_sp["scenes"][idx0], dict):
-                                rd_sp["scenes"][idx0]["elements"] = saved_map[sid]
-                        tmp_rd = readin_sp_path.with_suffix(".json.tmp")
-                        tmp_rd.write_text(_json.dumps(rd_sp, indent=1, ensure_ascii=False), encoding="utf-8")
-                        tmp_rd.replace(readin_sp_path)
-                except (OSError, ValueError):
-                    pass
+            _mirror_readin_screenplay(d, plan, saved_map)
             if saved_count:
                 ad.sync_beats_from_screenplay(d)
         elif action == "approve":

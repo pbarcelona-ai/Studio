@@ -335,3 +335,93 @@ def test_continuity_book_splits_on_cutoff(tmp_path):
     book = cb.write(pd, fake_ask, run_ai_audit=False)
     assert steps_seen == ["continuity book", "continuity book (characters)", "continuity book (locations & props)"]
     assert len(book["characters"]) == 1 and len(book["locations"]) == 1 and len(book["props"]) == 1
+
+
+def test_continuity_book_does_not_chop_full_character_descriptions(tmp_path):
+    import continuity_book as cb
+
+    long_desc = (
+        "A 5-year-old human boy, child-sized (approx. 3.5 feet tall), with messy brown hair. "
+        "At home he wears a solid brown shirt, jeans and white socks. On the starship bridge he becomes "
+        "the Captain in a gold uniform. He is enthusiastic, speaks to camera as host and narrator, "
+        "and drives the plot from living room to Saturn and back."
+    )
+    assert len(long_desc) > 260
+    pd = tmp_path / "full_desc_book"
+    (pd / "readin").mkdir(parents=True)
+    (pd / "readin" / "coverage.json").write_text(
+        json.dumps({"characters": [{"name": "Tommy", "role": "protagonist", "description": long_desc}]}),
+        encoding="utf-8",
+    )
+    (pd / "readin" / "screenplay.json").write_text(json.dumps({"scenes": []}), encoding="utf-8")
+
+    book = cb.bootstrap_from_readin(pd)
+    assert long_desc in book["characters"][0]["token"]
+    # Word-boundary clipping when over max_len never chops mid-word
+    clipped = cb._clean_token("alpha beta gamma delta epsilon", "fallback", max_len=15)
+    assert clipped == "alpha beta"
+
+
+def test_continuity_book_follows_edited_step06_script_over_stale_readin(tmp_path):
+    import continuity_book as cb
+
+    pd = tmp_path / "script_truth"
+    (pd / "readin").mkdir(parents=True)
+    (pd / "screenplay").mkdir(parents=True)
+
+    # Stale Step 03 coverage & readin/screenplay.json with OLD "gold uniform"
+    (pd / "readin" / "coverage.json").write_text(
+        json.dumps({
+            "logline": "A boy flies to Saturn.",
+            "characters": [{"name": "Tommy", "role": "protagonist", "description": "5-year-old boy who becomes Captain in a gold uniform."}],
+        }),
+        encoding="utf-8",
+    )
+    (pd / "readin" / "screenplay.json").write_text(
+        json.dumps({
+            "scenes": [{
+                "heading": "INT. STARSHIP BRIDGE - DAY",
+                "block": {"wardrobe": ["Tommy: solid gold long-sleeved Captain's tunic"]},
+                "elements": [{"type": "action", "text": "Old draft."}],
+            }]
+        }),
+        encoding="utf-8",
+    )
+
+    # Authoritative edited Step 06 screenplay with NEW "solid maroon shirt with a gold C, solid black trousers, solid black boots"
+    (pd / "screenplay" / "scene-S001.json").write_text(
+        json.dumps({
+            "scene": "S001",
+            "heading": "INT. LIVING ROOM - DAY",
+            "elements": [
+                {"type": "action", "text": "TOMMY, five, messy brown hair, in a solid brown t-shirt, blue jeans and white socks, sits on the rug."},
+            ],
+            "edited": True,
+        }),
+        encoding="utf-8",
+    )
+    (pd / "screenplay" / "scene-S007.json").write_text(
+        json.dumps({
+            "scene": "S007",
+            "heading": "INT. STARSHIP BRIDGE - DAY",
+            "elements": [
+                {"type": "action", "text": 'TOMMY sits in the captain\'s chair. Tommy turns into the Captain, as his solid brown t-shirt shimmers and becomes a solid maroon shirt with a gold "C", his blue jeans become solid black trousers, his white socks become solid black boots.'},
+                {"type": "dialogue", "character": "TOMMY", "text": "Set a course for Saturn!"},
+            ],
+            "edited": True,
+        }),
+        encoding="utf-8",
+    )
+
+    # 1. AI material() must contain the Step 06 maroon uniform and MUST NOT contain stale gold uniform / gold tunic!
+    mat = cb.material(pd)
+    assert "solid maroon shirt" in mat
+    assert "solid gold long-sleeved" not in mat
+    assert "Captain in a gold uniform" not in mat
+
+    # 2. Quick-Build bootstrap_from_readin() must also pull the Step 06 maroon uniform (not stale gold uniform)!
+    book = cb.bootstrap_from_readin(pd)
+    tommy = next(c for c in book["characters"] if c["name"] == "Tommy")
+    assert "solid maroon shirt" in tommy["token"]
+    assert "solid black trousers" in tommy["token"]
+    assert "gold uniform" not in tommy["token"]

@@ -264,8 +264,13 @@ def scenes_of(pdir: Path) -> list[dict]:
     for i, s in enumerate(plan.get("scenes", []), 1):
         sc = screenplay.load_scene(pdir, s["id"])
         if sc:
+            if sc.get("edited"):
+                # Edited Step 06 scenes must NEVER inherit stale readin/screenplay.json block.wardrobe or block.location.
+                blk = {"characters": s.get("characters", []), "location": s.get("location", ""), "time_of_day": s.get("time_of_day", "")}
+            else:
+                blk = blocks.get(i, {"characters": s.get("characters", []), "location": s.get("location", ""), "time_of_day": s.get("time_of_day", "")})
             out.append({"id": s["id"], "heading": sc["heading"], "elements": sc["elements"], "seconds": float(s.get("seconds", 30)),
-                        "block": blocks.get(i, {"characters": s.get("characters", []), "location": s.get("location", ""), "time_of_day": s.get("time_of_day", "")})})
+                        "block": blk})
     if not out:
         raise ShotListError("There is no screenplay yet: press Read it in first.")
     return out

@@ -299,8 +299,32 @@ def _ch_list_series(r: Request):
     return {"series": character_tokens.list_series()}
 
 
+def _load_cast_removed(slug: str) -> set[str]:
+    import json
+
+    slug = str(slug or "").strip()
+    if not slug or not SLUG_RE.match(slug):
+        return set()
+    rf = pdir(slug, "book") / "cast_removed.json"
+    if not rf.is_file():
+        return set()
+    try:
+        doc = json.loads(rf.read_text(encoding="utf-8")) or {}
+        items = doc.get("removed") if isinstance(doc, dict) else []
+        if isinstance(items, list):
+            return {str(x).strip().lower() for x in items if str(x or "").strip()}
+    except Exception as e:
+        log.debug("cast_removed.json read failed: %s", e)
+    return set()
+
+
 def _ch_list(r: Request):
-    return {"series": character_tokens.list_series(), "characters": character_tokens.list_characters(r.q("series"))}
+    series = r.q("series")
+    return {
+        "series": character_tokens.list_series(),
+        "characters": character_tokens.list_characters(series),
+        "removed": sorted(_load_cast_removed(series)),
+    }
 
 
 def _ch_get(r: Request):
@@ -979,12 +1003,15 @@ def _v2_turnarounds(r: Request):
         except Exception as e:
             log.debug("global_params.json read failed: %s", e)
 
+    removed_cast = _load_cast_removed(slug)
     chars = {}
     def _add(name, desc="", prefer=False):
         clean = str(name or "").strip()
         if not clean:
             return
         k = clean.lower()
+        if k in removed_cast:
+            return
         if k not in chars:
             chars[k] = {"name": clean, "desc": str(desc or "").strip()}
         elif desc and (prefer or not chars[k]["desc"]):

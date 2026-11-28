@@ -27,7 +27,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import crew  # noqa: E402
 from bookkit import VOICE_MAP, continuity_file  # noqa: E402
 
-TOKEN_MAX = 260
+TOKEN_MAX = 1200
 PERSONALITY = ("temperament", "motivation", "speech", "mannerisms", "movement")
 STYLE_WORDS = re.compile(r"(?i)\b(photo-?realistic|photoreal|hyper-?realistic|claymation|plasticine|3d|cgi|pixar|anime|manga|cartoon\w*|"
                          r"watercolou?r|oil[- ]painting|illustrat\w*|render\w*|cel[- ]shad\w*|stop[- ]motion|noir|black[- ]and[- ]white|comic[- ]book|"
@@ -54,7 +54,7 @@ def check(d) -> None:
             if not isinstance(c, dict) or not str(c.get("name", "")).strip() or not str(c.get("token", "")).strip():
                 raise ValueError(f"every item of '{kind}' needs a name and a token")
             if len(c["token"]) > TOKEN_MAX:
-                raise ValueError(f"the token of {c['name']} is too long ({len(c['token'])} characters; keep it under 200)")
+                raise ValueError(f"the token of {c['name']} is too long ({len(c['token'])} characters; keep it under {TOKEN_MAX})")
             bad = style_words(c["token"])
             if bad:
                 raise ValueError(f"the token of {c['name']} uses rendering words ({', '.join(bad)}): describe identity only, the style is added later")
@@ -66,35 +66,200 @@ def check(d) -> None:
             raise ValueError(f"{c['name']} needs a personality with {', '.join(PERSONALITY)}")
 
 
+_WARDROBE_CUE_RE = re.compile(
+    r"(?i)\b(wears?|wearing|in\s+(?:a|an|his|her|their)\s+|becomes?|turns?\s+into|shimmers?|"
+    r"hair|coat|collar|t-?shirt|shirt|jeans|trousers|pants|boots?|shoes?|socks?|hat|vest|apron|"
+    r"badge|fatigues|tunic|cardigan|slippers|jacket|uniform|dress|skirt|hoodie|scarf|glasses|"
+    r"doll|action\s+figure|figure|dog|labrador|boy|girl|woman|man|year-old|five)\b"
+)
+_TRANSFORM_CUE_RE = re.compile(
+    r"(?i)\b(becomes?|turns?\s+into|shimmers?|transforms?|changes?\s+into|now\s+with|now\s+wearing)\b"
+)
+_OFFSCREEN_NAME_RE = re.compile(r"(?i)\((?:referenced|heard|offstage|voice)\s*(?:only)?\)|\b(?:referenced|heard)\s+only\b")
+
+
+def _load_cast_removed(pdir: Path) -> set[str]:
+    rf = pdir / "cast_removed.json"
+    if not rf.is_file():
+        return set()
+    try:
+        doc = json.loads(rf.read_text(encoding="utf-8")) or {}
+        if isinstance(doc, dict) and isinstance(doc.get("removed"), list):
+            return {str(x).strip().lower() for x in doc["removed"] if str(x or "").strip()}
+    except (OSError, ValueError):
+        pass
+    return set()
+
+
+def _load_authoritative_scenes(pdir: Path) -> tuple[list[dict], bool]:
+    """Load scenes from Step 06 `screenplay/scene-*.json` (authoritative) if present, else `readin/screenplay.json`.
+
+    Returns `(scenes, from_step06)` where `from_step06=True` means the Step 06 edited/approved screenplay files
+    are the single source of truth and any stale `readin/` metadata must NOT override them.
+    """
+    sp_dir = pdir / "screenplay"
+    ordered_ids: list[str] = []
+    adapt_path = pdir / "adaptation" / "adaptation.json"
+    if adapt_path.is_file():
+        try:
+            plan = json.loads(adapt_path.read_text(encoding="utf-8")) or {}
+            for s in plan.get("scenes") or []:
+                sid = str(s.get("id") or "").strip()
+                if sid and (sp_dir / f"scene-{sid}.json").is_file() and sid not in ordered_ids:
+                    ordered_ids.append(sid)
+        except (OSError, ValueError):
+            pass
+    if sp_dir.is_dir():
+        for sf in sorted(sp_dir.glob("scene-*.json")):
+            sid = sf.stem[len("scene-"):]
+            if sid and sid not in ordered_ids:
+                ordered_ids.append(sid)
+
+    step06_scenes: list[dict] = []
+    for sid in ordered_ids:
+        sf = sp_dir / f"scene-{sid}.json"
+        try:
+            sc = json.loads(sf.read_text(encoding="utf-8")) or {}
+            if isinstance(sc, dict) and (sc.get("heading") or sc.get("elements")):
+                step06_scenes.append({
+                    "id": sid,
+                    "heading": str(sc.get("heading") or "").strip(),
+                    "elements": sc.get("elements") if isinstance(sc.get("elements"), list) else [],
+                    "edited": bool(sc.get("edited", True)),
+                })
+        except (OSError, ValueError):
+            continue
+    if step06_scenes:
+        return step06_scenes, True
+
+    rd_sp_path = pdir / "readin" / "screenplay.json"
+    try:
+        sp = json.loads(rd_sp_path.read_text(encoding="utf-8")) or {}
+        rd_scenes = [s for s in (sp.get("scenes") or []) if isinstance(s, dict)]
+        if rd_scenes:
+            return rd_scenes, False
+    except (OSError, ValueError):
+        pass
+    return [], False
+
+
+_CLOTHING_ONLY_RE = re.compile(
+    r"(?i)\b(collar|t-?shirt|shirt|jeans|trousers|pants|boots?|shoes?|socks?|hat|vest|apron|"
+    r"badge|fatigues|tunic|cardigan|slippers|jacket|uniform|dress|skirt|hoodie|scarf|glasses|cape|helmet)\b"
+)
+_PRONOUN_START_RE = re.compile(r"^(?:he|she|her|his|they|their)\b", re.I)
+
+
+def _extract_script_descriptions(scenes: list[dict], char_names: list[str]) -> dict[str, str]:
+    """Extract authoritative visual & wardrobe descriptions (including costume changes) for each character directly from screenplay action lines."""
+    if not scenes or not char_names:
+        return {}
+    patterns: dict[str, re.Pattern[str]] = {}
+    for nm in char_names:
+        base = re.sub(r"\s*\([^)]*\)\s*", " ", nm).strip()
+        if base:
+            patterns[nm.lower()] = re.compile(rf"(?i)\b{re.escape(base)}\b")
+
+    collected: dict[str, list[str]] = {nm.lower(): [] for nm in char_names}
+    has_clothing_intro: dict[str, bool] = {nm.lower(): False for nm in char_names}
+    has_clothing_xf: dict[str, bool] = {nm.lower(): False for nm in char_names}
+
+    for sc in scenes:
+        for el in sc.get("elements") or []:
+            if not isinstance(el, dict) or el.get("type") != "action":
+                continue
+            txt = str(el.get("text") or "").strip()
+            if not txt:
+                continue
+            sents = re.split(r"(?<=[.!?])\s+(?=[A-Z\"'])", txt)
+            active_subject: str | None = None
+            for sent in sents:
+                s = sent.strip()
+                if len(s) < 10:
+                    continue
+                matched_keys = [k for k, pat in patterns.items() if pat.search(s)]
+                if len(matched_keys) == 1:
+                    active_subject = matched_keys[0]
+                elif len(matched_keys) > 1:
+                    active_subject = None
+                elif active_subject and _PRONOUN_START_RE.match(s):
+                    matched_keys = [active_subject]
+                else:
+                    continue
+
+                if not _WARDROBE_CUE_RE.search(s):
+                    continue
+                has_cloth = bool(_CLOTHING_ONLY_RE.search(s))
+                is_xf = bool(_TRANSFORM_CUE_RE.search(s)) and has_cloth
+
+                for key in matched_keys:
+                    cur = collected[key]
+                    joined_low = " ".join(cur).lower()
+                    if s.lower() in joined_low:
+                        continue
+                    if not has_clothing_intro[key]:
+                        if has_cloth:
+                            cur.append(s)
+                            has_clothing_intro[key] = True
+                            if is_xf:
+                                has_clothing_xf[key] = True
+                        elif len(cur) < 1:
+                            cur.append(s)
+                    elif is_xf and not has_clothing_xf[key]:
+                        cur.append(s)
+                        has_clothing_xf[key] = True
+
+    return {k: " ".join(v) for k, v in collected.items() if v}
+
+
 def material(pdir: Path) -> str:
+    scenes, from_step06 = _load_authoritative_scenes(pdir)
+    if not scenes:
+        raise ContinuityError("There is no screenplay yet: press Read it in first.")
     rd = pdir / "readin"
     try:
-        sp = json.loads((rd / "screenplay.json").read_text(encoding="utf-8"))
-    except (OSError, ValueError):
-        raise ContinuityError("There is no screenplay yet: press Read it in first.") from None
-    try:
-        cov = json.loads((rd / "coverage.json").read_text(encoding="utf-8"))
+        cov = json.loads((rd / "coverage.json").read_text(encoding="utf-8")) or {}
     except (OSError, ValueError):
         cov = {}
+
+    # When Step 06 screenplay files exist, NEVER pass stale coverage.characters or stale readin block.wardrobe
+    # that could contradict the user's edited/approved script!
+    if from_step06:
+        cov_meta = {k: cov[k] for k in ("logline", "genre", "tone") if k in cov}
+        lines: list[str] = []
+        for i, s in enumerate(scenes, 1):
+            sid = s.get("id") or f"S{i:03d}"
+            lines.append(f"{i}. [{sid}] {s.get('heading', '')}")
+            for e in s.get("elements") or []:
+                if not isinstance(e, dict):
+                    continue
+                prefix = f"  {e.get('character', '')}: " if e.get("type") == "dialogue" else "  "
+                lines.append(prefix + str(e.get("text") or ""))
+        return (
+            f"FILM OVERVIEW (metadata only — defer to APPROVED SCREENPLAY below for ALL outfits, props, and details):\n"
+            f"{json.dumps(cov_meta, ensure_ascii=False)}\n\n"
+            f"APPROVED STEP 06 SCREENPLAY (SINGLE SOURCE OF TRUTH):\n" + "\n".join(lines)
+        )
+
     lines = []
-    for i, s in enumerate(sp.get("scenes", []), 1):
+    for i, s in enumerate(scenes, 1):
         b = s.get("block", {})
         lines.append(f"{i}. {s['heading']} | characters: {', '.join(b.get('characters', []))} | props: {', '.join(b.get('props', []))} | "
                      f"wardrobe: {'; '.join(b.get('wardrobe', []))} | {b.get('time_of_day', '')}")
-        lines += [("  " + e.get("character", "") + ": " if e["type"] == "dialogue" else "  ") + e["text"] for e in s["elements"]][:14]
+        lines += [("  " + e.get("character", "") + ": " if e["type"] == "dialogue" else "  ") + e["text"] for e in s["elements"]][:20]
     return f"COVERAGE:\n{json.dumps(cov, ensure_ascii=False)}\n\nSCREENPLAY (with each scene's block):\n" + "\n".join(lines)
 
 
-PROMPT = """Write the continuity book for this film from its screenplay: every character who appears, every distinct location, and only the key
-recurring or plot-critical hero props (at most 20 props — omit minor one-off background clutter), described so they look the same in every
-picture of every style.
+PROMPT = """Write the continuity book for this film from its APPROVED SCREENPLAY: every character who appears on screen, every distinct location,
+and only the key recurring or plot-critical hero props (at most 20 props — omit minor one-off background clutter), described so they look the
+same in every picture of every style.
+CRITICAL: The APPROVED SCREENPLAY is the SINGLE SOURCE OF TRUTH. Follow its exact clothing colours, costume transformations, collars, hats,
+badges, boots, aprons, and props verbatim — never invent or fall back to outdated outfits not written in the screenplay.
 Tokens describe IDENTITY, never rendering: age, build, height relative to the others, face shape, hair shape and colour, eye colour, skin tone,
-and a SINGULAR, FULLY SPECIFIED WARDROBE (exact solid/specific colours for top, bottoms, footwear, and accessories — e.g., "solid brown t-shirt,
-blue jeans, white socks", NEVER vague patterns like "striped shirt" or incomplete outfits). Each character wears ONE locked outfit per scene;
-if a character changes clothes, that must happen in a new scene. Location tokens must lock concrete spatial landmarks, wall/ground colours, and
-key furniture so characters remain visually grounded in the exact same location across every shot of a scene until a scene transition moves them.
+and the exact wardrobe specified in the screenplay (including both home and transformed outfits if the script specifies a costume change).
+Location tokens must lock concrete spatial landmarks, wall/ground colours, and key furniture from the screenplay.
 Never use words such as photorealistic, clay, 3D, anime, cartoon, painted: the style is added later. Keep each token concise and self-contained
-(under 180 characters) and avoid double-quote marks inside string values.
+(under 260 characters) and avoid double-quote marks inside string values.
 Every character also gets a concise personality profile (short 4-8 word phrases for temperament, motivation, speech, mannerisms, movement) for
 the director, actors and voice director, and a narration voice: one of {voices}. Add "stages" only for a character who visibly ages.
 Reply ONLY with one complete, valid JSON object (no markdown commentary):
@@ -135,10 +300,44 @@ def _check_locs_props(d: dict) -> None:
             if not isinstance(c, dict) or not str(c.get("name", "")).strip() or not str(c.get("token", "")).strip():
                 raise ValueError(f"every item of '{kind}' needs a name and a token")
             if len(c["token"]) > TOKEN_MAX:
-                raise ValueError(f"the token of {c['name']} is too long ({len(c['token'])} characters; keep it under 200)")
+                raise ValueError(f"the token of {c['name']} is too long ({len(c['token'])} characters; keep it under {TOKEN_MAX})")
             bad = style_words(c["token"])
             if bad:
                 raise ValueError(f"the token of {c['name']} uses rendering words ({', '.join(bad)}): describe identity only, the style is added later")
+
+
+def _sync_book_characters_downstream(pdir: Path, old_book: dict, new_book: dict) -> None:
+    """Propagate updated Step 07 character tokens forward into Step 08 dossiers, Step 12 shots, and unlocked Step 17 keyframes."""
+    import contextlib
+
+    with contextlib.suppress(Exception):
+        import continuity_sync
+
+        old_by_key = {
+            str(c.get("name") or "").strip().lower(): c
+            for c in (old_book.get("characters") or [])
+            if isinstance(c, dict) and c.get("name")
+        }
+        for c in new_book.get("characters") or []:
+            if not isinstance(c, dict) or not c.get("name"):
+                continue
+            cname = str(c["name"]).strip()
+            new_tok = str(c.get("token") or "").strip()
+            new_v = str(c.get("voice") or "").strip()
+            prev = old_by_key.get(cname.lower(), {})
+            old_tok = str(prev.get("token") or "").strip()
+            old_v = str(prev.get("voice") or "").strip()
+            if new_tok and (new_tok != old_tok or new_v != old_v):
+                continuity_sync.sync_character_profile(
+                    pdir,
+                    pdir.name,
+                    name=cname,
+                    old_token=old_tok,
+                    new_token=new_tok,
+                    old_voice=old_v,
+                    new_voice=new_v,
+                    source_step="step07",
+                )
 
 
 def write(pdir: Path, ask: Ask, *, run_ai_audit: bool = False) -> dict:
@@ -180,6 +379,7 @@ def write(pdir: Path, ask: Ask, *, run_ai_audit: bool = False) -> dict:
         reloaded = load(pdir)
         if reloaded:
             book = reloaded
+    _sync_book_characters_downstream(pdir, old, book)
     return book
 
 
@@ -267,44 +467,88 @@ def _dummy() -> dict:
     return {"name": "x", "token": "x", "voice": "narrator", "personality": dict.fromkeys(PERSONALITY, "x")}
 
 
-def _clean_token(text: str, fallback: str) -> str:
+def _clean_token(text: str, fallback: str, max_len: int = 1000) -> str:
     cleaned = STYLE_WORDS.sub("", str(text or "")).strip()
     cleaned = re.sub(r"\s+", " ", cleaned).strip(" ,;:-")
     if not cleaned:
         cleaned = fallback
-    return cleaned[:195]
+    if len(cleaned) <= max_len:
+        return cleaned
+    # Trim cleanly at the last sentence or word boundary so descriptions are never chopped mid-word.
+    clipped = cleaned[:max_len]
+    for sep in (". ", "! ", "? ", "; ", ", ", " "):
+        cut = clipped.rfind(sep)
+        if cut >= max_len // 2:
+            return clipped[: cut + (1 if sep in (". ", "! ", "? ") else 0)].rstrip(" ,;:-")
+    return clipped.rstrip(" ,;:-")
 
 
 def bootstrap_from_readin(pdir: Path) -> dict:
-    """Instantly build a valid, style-neutral continuity book from existing readin/coverage.json & screenplay.json."""
+    """Instantly build a valid, style-neutral continuity book from the authoritative Step 06 screenplay (falling back to readin/)."""
     rd = pdir / "readin"
     cov: dict[str, Any] = {}
-    sp: dict[str, Any] = {}
     try:
         cov = json.loads((rd / "coverage.json").read_text(encoding="utf-8")) or {}
     except (OSError, ValueError):
         cov = {}
-    try:
-        sp = json.loads((rd / "screenplay.json").read_text(encoding="utf-8")) or {}
-    except (OSError, ValueError):
-        sp = {}
 
-    chars_by_key: dict[str, dict] = {}
+    scenes, from_step06 = _load_authoritative_scenes(pdir)
+    removed_cast = _load_cast_removed(pdir)
+
+    # Gather canonical cast names from Step 06 screenplay speakers + coverage names (ignoring removed & offscreen-only entries).
+    cov_by_key: dict[str, dict] = {}
+    ordered_names: list[str] = []
+    seen_lower: set[str] = set()
+
+    def _register_name(raw_name: str) -> None:
+        clean = re.sub(r"\s*\((?:v\.o\.|o\.s\.|cont'd|contd|off-screen|voice over)\)\s*", "", str(raw_name or ""), flags=re.I).strip()
+        if not clean or _OFFSCREEN_NAME_RE.search(clean):
+            return
+        k = clean.lower()
+        if k in removed_cast or k in seen_lower:
+            return
+        seen_lower.add(k)
+        # Prefer Title Case for ALL-CAPS screenplay speaker tags
+        display = clean.title() if clean.isupper() and len(clean) > 2 else clean
+        ordered_names.append(display)
+
     for c in cov.get("characters", []) or []:
         if not isinstance(c, dict) or not str(c.get("name", "")).strip():
             continue
-        name = str(c["name"]).strip()
-        desc = str(c.get("description") or c.get("role") or name)
+        nm = str(c["name"]).strip()
+        cov_by_key[nm.lower()] = c
+        _register_name(nm)
+
+    for s in scenes:
+        for el in s.get("elements") or []:
+            if isinstance(el, dict) and el.get("type") == "dialogue" and el.get("character"):
+                _register_name(str(el["character"]))
+        if not from_step06:
+            blk = s.get("block") or {}
+            for cname in blk.get("characters", []) or []:
+                _register_name(str(cname))
+
+    # Extract authoritative visual & wardrobe descriptions straight from the Step 06 screenplay action lines!
+    script_descs = _extract_script_descriptions(scenes, ordered_names)
+
+    chars_by_key: dict[str, dict] = {}
+    for name in ordered_names:
+        k = name.lower()
+        cov_entry = cov_by_key.get(k, {})
+        # Step 06 screenplay descriptions ALWAYS win over stale readin/coverage.json descriptions!
+        desc = script_descs.get(k) or str(cov_entry.get("description") or cov_entry.get("role") or f"{name}, recurring character")
         low = desc.lower()
         voice = "female" if any(w in low for w in ("woman", "girl", "mom", "mother", "she ", "her ")) else "male"
+        if any(w in low for w in ("5-year-old", "boy", "child-sized", "five,")):
+            voice = "child" if "child" in VOICE_MAP else voice
         if voice not in VOICE_MAP:
             voice = "narrator"
-        chars_by_key[name.lower()] = {
+        chars_by_key[k] = {
             "name": name,
             "token": _clean_token(desc, f"{name}, distinctive character"),
             "voice": voice,
             "personality": {
-                "temperament": str(c.get("role") or "expressive, consistent"),
+                "temperament": str(cov_entry.get("role") or "expressive, consistent"),
                 "motivation": "follows the story arc",
                 "speech": "natural dialogue",
                 "mannerisms": "characteristic posture and gestures",
@@ -314,7 +558,7 @@ def bootstrap_from_readin(pdir: Path) -> dict:
 
     locs_by_key: dict[str, dict] = {}
     props_by_key: dict[str, dict] = {}
-    for s in sp.get("scenes", []) or []:
+    for s in scenes:
         heading = str(s.get("heading") or "").strip()
         if heading:
             m = re.match(r"^(?:INT\.\/EXT\.|EXT\.\/INT\.|INT\.|EXT\.)\s*(.+?)(?:\s*-\s*(.+))?$", heading, re.I)
@@ -325,32 +569,25 @@ def bootstrap_from_readin(pdir: Path) -> dict:
                     "name": loc_name,
                     "token": _clean_token(f"{loc_name}, {tod}" if tod else loc_name, loc_name),
                 }
-        blk = s.get("block") or {}
-        for cname in blk.get("characters", []) or []:
-            cn = str(cname).strip()
-            if cn and cn.lower() not in chars_by_key:
-                chars_by_key[cn.lower()] = {
-                    "name": cn,
-                    "token": _clean_token(f"{cn}, recurring character", cn),
-                    "voice": "narrator",
-                    "personality": dict.fromkeys(PERSONALITY, "consistent with screenplay"),
-                }
-        for pname in blk.get("props", []) or []:
-            pn = str(pname).strip()
-            if pn and pn.lower() not in props_by_key:
-                props_by_key[pn.lower()] = {"name": pn, "token": _clean_token(pn, pn)}
+        if not from_step06:
+            blk = s.get("block") or {}
+            for pname in blk.get("props", []) or []:
+                pn = str(pname).strip()
+                if pn and pn.lower() not in props_by_key:
+                    props_by_key[pn.lower()] = {"name": pn, "token": _clean_token(pn, pn)}
 
     if not chars_by_key:
-        raise ContinuityError("No characters found in readin/coverage.json or screenplay.json yet. Run Read it in first.")
+        raise ContinuityError("No characters found in the Step 06 screenplay or readin/coverage.json yet. Write or import a script first.")
 
+    old = load(pdir)
     book = {
         "title": pdir.name.replace("_", " ").title(),
         "setting": _clean_token(str(cov.get("genre") or cov.get("tone") or "story world"), "story world"),
         "music_theme": _clean_token(str(cov.get("tone") or "cinematic score"), "cinematic score"),
-        "visual_style": "",
+        "visual_style": str(old.get("visual_style") or ""),
         "characters": list(chars_by_key.values()),
         "locations": list(locs_by_key.values()),
-        "props": list(props_by_key.values()),
+        "props": list(props_by_key.values()) if props_by_key else (old.get("props") if isinstance(old.get("props"), list) else []),
         "style_neutral": True,
     }
     check(book)
@@ -365,6 +602,7 @@ def bootstrap_from_readin(pdir: Path) -> dict:
         reloaded = load(pdir)
         if reloaded:
             book = reloaded
+    _sync_book_characters_downstream(pdir, old, book)
     return book
 
 
