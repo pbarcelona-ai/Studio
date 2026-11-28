@@ -86,26 +86,47 @@ COST = {"usd": 0.0, "calls": 0}
 
 def _env():
     env = {k: v for k, v in os.environ.items() if k not in _CLEAN_DROP}
-    parts = [d for d in env.get("PATH", "").split(":") if d and "oss-cad-suite" not in d]
-    env["PATH"] = ":".join([str(Path.home() / ".local/bin"), "/usr/local/bin", "/opt/homebrew/bin"] + parts)
+    raw_path = env.get("PATH", "")
+    sep = ";" if (os.name == "nt" and ";" in raw_path) else ":"
+    parts = [d for d in raw_path.split(sep) if d and "oss-cad-suite" not in d]
+    prefix = [str(Path.home() / ".local" / "bin")] if sep == ";" else [str(Path.home() / ".local/bin"), "/usr/local/bin", "/opt/homebrew/bin"]
+    env["PATH"] = sep.join(prefix + parts)
     return env
 
 
 def extract_json(text):
     """First balanced JSON object in text (Claude sometimes wraps it in a code fence or adds a sentence)."""
-    text = re.sub(r"^```(?:json)?\s*|\s*```$", "", text.strip())
-    start = text.find("{")
+    raw = str(text or "").strip()
+    fence = re.search(r"```(?:json)?\s*(\{.*)", raw, flags=re.S | re.I)
+    if fence:
+        candidate = re.sub(r"\s*```\s*$", "", fence.group(1))
+    else:
+        candidate = re.sub(r"^```(?:json)?\s*|\s*```$", "", raw)
+    start = candidate.find("{")
     if start < 0:
         raise ValueError("no JSON object in the reply")
+
+    dec = json.JSONDecoder()
+    pos = start
+    while pos >= 0:
+        try:
+            obj, _end = dec.raw_decode(candidate, pos)
+            if isinstance(obj, dict):
+                return obj
+        except json.JSONDecodeError:
+            pass
+        pos = candidate.find("{", pos + 1)
+
     depth, in_str, esc = 0, False, False
-    for i in range(start, len(text)):
-        c = text[i]
+    for i in range(start, len(candidate)):
+        c = candidate[i]
         if in_str:
-            esc = (c == "\\") and not esc
-            if c == '"' and not esc:
-                in_str = False
-            elif c != "\\":
+            if esc:
                 esc = False
+            elif c == "\\":
+                esc = True
+            elif c == '"':
+                in_str = False
         elif c == '"':
             in_str = True
         elif c == "{":
@@ -113,7 +134,7 @@ def extract_json(text):
         elif c == "}":
             depth -= 1
             if depth == 0:
-                return json.loads(text[start:i + 1])
+                return json.loads(candidate[start:i + 1])
     raise ValueError("JSON object is cut off")
 
 
@@ -222,7 +243,7 @@ def llm_json(prompt, system, model=None, engine="claude", validate=None, retries
                 "--tools", "Read" if image else "", "--no-session-persistence"] + (["--allowedTools", "Read"] if image else []) + [ "--output-format", "json", "--system-prompt", system,
                 "--strict-mcp-config", "--mcp-config", '{"mcpServers":{}}', "--setting-sources", "", "--disable-slash-commands"]
             try:
-                r = subprocess.run(cmd, input=prompt + feedback, text=True, capture_output=True, env=_env(), timeout=900, cwd=str(img_path) if image else None)
+                r = subprocess.run(cmd, input=prompt + feedback, text=True, encoding="utf-8", errors="replace", capture_output=True, env=_env(), timeout=900, cwd=str(img_path) if image else None)
             except subprocess.TimeoutExpired:
                 last = RuntimeError(f"{cmd_name} timed out (possibly laptop sleep or transient network stall)")
                 feedback = ""
@@ -262,13 +283,13 @@ def llm_json(prompt, system, model=None, engine="claude", validate=None, retries
                 cmd = [exe, "exec", "--skip-git-repo-check", "--ephemeral", "-s", "read-only", "-o", str(out)] + \
                       (["-m", model] if model else []) + (["-i", str(img_path / img_name)] if image else []) + ["-"]
                 try:
-                    r = subprocess.run(cmd, input=f"{system}\n\n{prompt}{feedback}", text=True, capture_output=True,
+                    r = subprocess.run(cmd, input=f"{system}\n\n{prompt}{feedback}", text=True, encoding="utf-8", errors="replace", capture_output=True,
                                        env=_env(), cwd=tmp, timeout=900)
                 except subprocess.TimeoutExpired:
                     last = RuntimeError(f"{cmd_name} timed out (possibly laptop sleep or transient network stall)")
                     feedback = ""
                     continue
-                text = out.read_text() if out.exists() else ""
+                text = out.read_text(encoding="utf-8", errors="replace") if out.exists() else ""
             COST["calls"] += 1
             if r.returncode != 0 or not text.strip():
                 last = RuntimeError(f"{cmd_name} exec failed ({r.returncode}): {(r.stderr or r.stdout)[-300:]}")
@@ -286,7 +307,13 @@ def llm_json(prompt, system, model=None, engine="claude", validate=None, retries
             if refusal(text):                                # the service declined: asking again the same way will not help
                 refused = True
                 break
-            feedback = f"\n\nYour previous reply was rejected: {e}. Reply again with ONLY the corrected JSON object."
+            if "cut off" in str(e).lower():
+                feedback = (
+                    "\n\nYour previous reply was cut off before the JSON object finished. "
+                    "Be more concise (shorter descriptions, focus on the key items) and reply with ONLY one complete, valid JSON object."
+                )
+            else:
+                feedback = f"\n\nYour previous reply was rejected: {e}. Reply again with ONLY the corrected JSON object."
     if img_dir:
         img_dir.cleanup()
     if refused or refusal(str(last)):

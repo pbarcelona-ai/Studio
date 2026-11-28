@@ -85,18 +85,20 @@ def material(pdir: Path) -> str:
     return f"COVERAGE:\n{json.dumps(cov, ensure_ascii=False)}\n\nSCREENPLAY (with each scene's block):\n" + "\n".join(lines)
 
 
-PROMPT = """Write the continuity book for this film from its screenplay: every character who appears, every location and every prop that
-matters, described so they look the same in every picture of every style.
+PROMPT = """Write the continuity book for this film from its screenplay: every character who appears, every distinct location, and only the key
+recurring or plot-critical hero props (at most 20 props — omit minor one-off background clutter), described so they look the same in every
+picture of every style.
 Tokens describe IDENTITY, never rendering: age, build, height relative to the others, face shape, hair shape and colour, eye colour, skin tone,
 and a SINGULAR, FULLY SPECIFIED WARDROBE (exact solid/specific colours for top, bottoms, footwear, and accessories — e.g., "solid brown t-shirt,
 blue jeans, white socks", NEVER vague patterns like "striped shirt" or incomplete outfits). Each character wears ONE locked outfit per scene;
 if a character changes clothes, that must happen in a new scene. Location tokens must lock concrete spatial landmarks, wall/ground colours, and
 key furniture so characters remain visually grounded in the exact same location across every shot of a scene until a scene transition moves them.
-Never use words such as photorealistic, clay, 3D, anime, cartoon, painted: the style is added later. Each token is self-contained (it is pasted
-into prompts on its own), under 200 characters.
-Every character also gets a personality profile (temperament, motivation, speech patterns, mannerisms, how they move) for the director, the
-actors and the voice director, and a narration voice: one of {voices}. Add "stages" only for a character who visibly ages.
-Reply as JSON: {{"title": "...", "setting": "era, region, world", "music_theme": "instruments, mood, tempo",
+Never use words such as photorealistic, clay, 3D, anime, cartoon, painted: the style is added later. Keep each token concise and self-contained
+(under 180 characters) and avoid double-quote marks inside string values.
+Every character also gets a concise personality profile (short 4-8 word phrases for temperament, motivation, speech, mannerisms, movement) for
+the director, actors and voice director, and a narration voice: one of {voices}. Add "stages" only for a character who visibly ages.
+Reply ONLY with one complete, valid JSON object (no markdown commentary):
+{{"title": "...", "setting": "era, region, world", "music_theme": "instruments, mood, tempo",
  "characters": [{{"name": "MARA", "token": "...", "voice": "female", "personality": {{"temperament": "...", "motivation": "...", "speech": "...",
    "mannerisms": "...", "movement": "..."}}}}],
  "locations": [{{"name": "the lighthouse", "token": "..."}}], "props": [{{"name": "the brass lamp", "token": "..."}}]}}
@@ -104,9 +106,59 @@ Reply as JSON: {{"title": "...", "setting": "era, region, world", "music_theme":
 {material}"""
 
 
+PROMPT_CHARS = """Write ONLY the film metadata and character continuity entries from this screenplay.
+Tokens describe IDENTITY, never rendering (no photorealistic, clay, 3D, anime, cartoon, painted). Include age, build, relative height, face,
+hair, eyes, skin tone, and one fully specified solid-colour outfit. Keep each token under 180 characters and each personality field to a short
+4-8 word phrase. Voice must be one of {voices}. Add "stages" only for a character who visibly ages.
+Reply ONLY with one valid JSON object:
+{{"title": "...", "setting": "era, region, world", "music_theme": "instruments, mood, tempo",
+ "characters": [{{"name": "MARA", "token": "...", "voice": "female", "personality": {{"temperament": "...", "motivation": "...", "speech": "...",
+   "mannerisms": "...", "movement": "..."}}}}]}}
+
+{material}"""
+
+
+PROMPT_LOCS_PROPS = """Write ONLY the distinct locations and key recurring/hero props (at most 20 props) from this screenplay.
+Tokens describe IDENTITY, never rendering (no photorealistic, clay, 3D, anime, cartoon, painted). Lock spatial landmarks, wall/ground colours,
+and key furniture for locations. Keep each token concise and under 180 characters.
+Reply ONLY with one valid JSON object:
+{{"locations": [{{"name": "the lighthouse", "token": "..."}}], "props": [{{"name": "the brass lamp", "token": "..."}}]}}
+
+{material}"""
+
+
+def _check_locs_props(d: dict) -> None:
+    if not isinstance(d, dict):
+        raise ValueError("reply with one JSON object")
+    for kind in ("locations", "props"):
+        for c in d.get(kind, []) or []:
+            if not isinstance(c, dict) or not str(c.get("name", "")).strip() or not str(c.get("token", "")).strip():
+                raise ValueError(f"every item of '{kind}' needs a name and a token")
+            if len(c["token"]) > TOKEN_MAX:
+                raise ValueError(f"the token of {c['name']} is too long ({len(c['token'])} characters; keep it under 200)")
+            bad = style_words(c["token"])
+            if bad:
+                raise ValueError(f"the token of {c['name']} uses rendering words ({', '.join(bad)}): describe identity only, the style is added later")
+
+
 def write(pdir: Path, ask: Ask, *, run_ai_audit: bool = False) -> dict:
-    d = ask(PROMPT.format(voices=", ".join(sorted(VOICE_MAP)), material=material(pdir)), ["script_supervisor", "casting_director", "production_designer"],
-            "continuity book", check)
+    voices = ", ".join(sorted(VOICE_MAP))
+    mat = material(pdir)
+    roles = ["script_supervisor", "casting_director", "production_designer"]
+    try:
+        d = ask(PROMPT.format(voices=voices, material=mat), roles, "continuity book", check)
+    except RuntimeError as e:
+        if "cut off" not in str(e).lower():
+            raise
+        # Large screenplay fallback: split into two smaller JSON calls (characters first, then locations + key props).
+        d_chars = ask(PROMPT_CHARS.format(voices=voices, material=mat), roles, "continuity book (characters)", check)
+        d_lp = ask(PROMPT_LOCS_PROPS.format(material=mat), roles, "continuity book (locations & props)", _check_locs_props)
+        d = {
+            **d_chars,
+            "locations": d_lp.get("locations", []),
+            "props": d_lp.get("props", []),
+        }
+        check(d)
     f = continuity_file(pdir)
     old: dict = {}
     if f.is_file():

@@ -44,6 +44,8 @@ class TestExtractJson:
 
     def test_escaped_quotes(self):
         assert bk.extract_json(r'{"a": "say \"hi\" {"}') == {"a": 'say "hi" {'}
+        assert bk.extract_json(r'{"a": "6\" tall rocket", "b": "plain"}') == {"a": '6" tall rocket', "b": "plain"}
+        assert bk.extract_json('Use {name} format.\n```json\n{"a": "one \\"quote"}\n```') == {"a": 'one "quote'}
 
     def test_no_object(self):
         with pytest.raises(ValueError, match="no JSON"):
@@ -282,3 +284,54 @@ def test_timeout_propagates(monkeypatch):
     monkeypatch.setattr(bk.subprocess, "run", FakeRun([subprocess.TimeoutExpired("claude", 1)]))
     with pytest.raises(subprocess.TimeoutExpired):
         bk.llm_json("p", "s")
+
+
+def test_continuity_book_splits_on_cutoff(tmp_path):
+    import continuity_book as cb
+
+    pd = tmp_path / "big_book"
+    (pd / "readin").mkdir(parents=True)
+    (pd / "readin" / "screenplay.json").write_text(
+        json.dumps({"scenes": [{"heading": "INT. ROCKET - DAY", "block": {"characters": ["TOMMY"], "props": ["helmet"]}, "elements": [{"type": "action", "text": "Tommy launches."}]}]}),
+        encoding="utf-8",
+    )
+    (pd / "readin" / "coverage.json").write_text(json.dumps({"logline": "A rocket trip."}), encoding="utf-8")
+
+    steps_seen: list[str] = []
+
+    def fake_ask(prompt, roles, step, validate):
+        steps_seen.append(step)
+        if step == "continuity book":
+            raise RuntimeError("claude did not return usable JSON after 3 tries: JSON object is cut off")
+        if "characters" in step:
+            d = {
+                "title": "Big Book",
+                "setting": "outer space",
+                "music_theme": "warm orchestral strings",
+                "characters": [
+                    {
+                        "name": "TOMMY",
+                        "token": "5-year-old boy, brown t-shirt, blue jeans, white sneakers",
+                        "voice": "child",
+                        "personality": {
+                            "temperament": "curious and brave",
+                            "motivation": "explore Saturn",
+                            "speech": "energetic short sentences",
+                            "mannerisms": "points at stars",
+                            "movement": "bounces on toes",
+                        },
+                    }
+                ],
+            }
+            validate(d)
+            return d
+        d = {
+            "locations": [{"name": "Rocket", "token": "cardboard rocket cabin with painted dials and tape seams"}],
+            "props": [{"name": "Helmet", "token": "white plastic toy astronaut helmet with clear visor"}],
+        }
+        validate(d)
+        return d
+
+    book = cb.write(pd, fake_ask, run_ai_audit=False)
+    assert steps_seen == ["continuity book", "continuity book (characters)", "continuity book (locations & props)"]
+    assert len(book["characters"]) == 1 and len(book["locations"]) == 1 and len(book["props"]) == 1

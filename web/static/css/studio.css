@@ -2013,6 +2013,67 @@
     color: #94a3b8;
   }
 
+  /* Non-interactive ordered workflow guide shown under every step heading */
+  .step-flow-guide {
+    padding: 10px 14px;
+    border-radius: var(--radius);
+    background: rgba(15, 23, 42, 0.72);
+    border: 1px solid rgba(56, 189, 248, 0.22);
+    border-left: 3px solid #38bdf8;
+    cursor: default;
+    user-select: text;
+  }
+  .step-flow-guide--card {
+    margin-bottom: var(--space-4);
+  }
+  .step-flow-guide__label {
+    display: block;
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: #7dd3fc;
+    margin-bottom: 6px;
+  }
+  .step-flow-guide__list {
+    counter-reset: flow-step;
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+    font-size: var(--text-xs);
+    line-height: 1.45;
+    color: #cbd5e1;
+  }
+  .step-flow-guide__list li {
+    counter-increment: flow-step;
+    display: flex;
+    align-items: flex-start;
+    gap: 8px;
+  }
+  .step-flow-guide__list li::before {
+    content: counter(flow-step);
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+    width: 18px;
+    height: 18px;
+    margin-top: 1px;
+    border-radius: 9999px;
+    background: rgba(56, 189, 248, 0.14);
+    color: #7dd3fc;
+    border: 1px solid rgba(56, 189, 248, 0.35);
+    font-size: 10px;
+    font-weight: 700;
+  }
+  .step-flow-guide__list strong {
+    color: #f8fafc;
+    font-weight: 600;
+  }
+
   /* Status Badges */
   .status-badge {
     display: inline-flex;

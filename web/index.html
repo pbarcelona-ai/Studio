@@ -338,6 +338,14 @@
           </div>
           <span class="status-badge status-badge--synced" id="step1Status">✓ Ready to Ingest</span>
         </div>
+        <div class="step-flow-guide" role="note" aria-label="Step 01 workflow order">
+          <span class="step-flow-guide__label">Workflow Order</span>
+          <ol class="step-flow-guide__list">
+            <li><span>Write or paste your story and click <strong>Save Story as Book</strong>, or pick an existing project / upload a <code>.pdf</code>, <code>.epub</code>, <code>.docx</code>, or <code>.txt</code> file below.</span></li>
+            <li><span><em>(Optional)</em> Run <strong>Web Research</strong> for film comparables or screenplay analysis.</span></li>
+            <li><span>Click <strong>Approve &amp; Next: Check Chapters</strong> to continue step by step, or click <strong>Make Full Film</strong> for 1-Click Autopilot.</span></li>
+          </ol>
+        </div>
         <div class="step-zone-autopilot autopilot-badge">
           ✨ <strong>Autopilot Pick:</strong> Qwen 2.5 72B &mdash; <em>Dialogue-first screenplay ingestion with automatic character speech separation.</em>
         </div>
@@ -411,6 +419,15 @@
           </div>
           <span class="status-badge status-badge--synced" id="chapStepBadge">✓ Chapters Ready</span>
         </div>
+        <div class="step-flow-guide" role="note" aria-label="Step 02 workflow order">
+          <span class="step-flow-guide__label">Workflow Order</span>
+          <ol class="step-flow-guide__list">
+            <li><span>Click <strong>Read Book &amp; Split Chapters</strong> if your chapters are not listed yet.</span></li>
+            <li><span>Review the chapter table, tick non-story pages (cover, contents, notes), and click <strong>Drop ticked</strong>.</span></li>
+            <li><span>Open any chapter to rename, join, or place your cursor in the text and click <strong>Split at the cursor</strong>.</span></li>
+            <li><span>Click <strong>Approve &amp; Next: Coverage &amp; Logline</strong>.</span></li>
+          </ol>
+        </div>
         <div class="step-zone-autopilot autopilot-badge">
           ✨ <strong>Autopilot Pick:</strong> Natural Narrative Breakpoint Detection &mdash; <em>Scene headers and chapter headings automatically parsed.</em>
         </div>
@@ -454,6 +471,15 @@
           </div>
           <span class="status-badge status-badge--synced" id="v2CovBadge">Loading…</span>
         </div>
+        <div class="step-flow-guide" role="note" aria-label="Step 03 workflow order">
+          <span class="step-flow-guide__label">Workflow Order</span>
+          <ol class="step-flow-guide__list">
+            <li><span>Click <strong>Generate Coverage</strong> to extract the logline, synopsis, genre, and key story events from your chapters.</span></li>
+            <li><span>Review and edit the <strong>Commercial Logline</strong> and <strong>Synopsis / Premise</strong> as needed.</span></li>
+            <li><span><em>(Optional)</em> Run <strong>Audit Continuity</strong> and use <strong>Resolve Decisions</strong> to fix any flagged issues.</span></li>
+            <li><span>Click <strong>Approve &amp; Next: Format &amp; Scope</strong>.</span></li>
+          </ol>
+        </div>
         <div class="step-zone-autopilot autopilot-badge">
           ✨ <strong>Autopilot Pick:</strong> Qwen 2.5 72B &mdash; <em>Narrative analysis and character motivations.</em>
         </div>
@@ -490,6 +516,15 @@
             <p class="step-goal">Configure target runtime, chapter coverage, pacing, and aspect ratio dynamically tailored to the length of your current book.</p>
           </div>
           <span class="status-badge status-badge--synced" id="v2ScopeBadge">✓ Ready</span>
+        </div>
+        <div class="step-flow-guide" role="note" aria-label="Step 04 workflow order">
+          <span class="step-flow-guide__label">Workflow Order</span>
+          <ol class="step-flow-guide__list">
+            <li><span>Select <strong>Target Runtime &amp; Adaptation Depth</strong> (or enter <strong>Exact Minutes</strong>).</span></li>
+            <li><span>Choose <strong>Story &amp; Chapter Scope</strong> (Full Book, Pilot Chapter 1, Custom Chapter Range, or Trailer).</span></li>
+            <li><span>Pick your <strong>Aspect Ratio</strong>, <strong>Clip Pace</strong>, and shot-chaining preference, then check the live estimate below.</span></li>
+            <li><span><em>(Optional)</em> Run <strong>Audit Scope</strong> &amp; <strong>Resolve Decisions</strong>, then click <strong>Approve &amp; Next: Story Structure</strong>.</span></li>
+          </ol>
         </div>
         <div class="step-zone-autopilot autopilot-badge">
           ✨ <strong>Autopilot Pick:</strong> 16:9 Cinema Widescreen &mdash; <em>Runtime and clip targets dynamically scaled from your book's word count and chapter structure.</em>
@@ -588,6 +623,15 @@
           </div>
           <span class="status-badge status-badge--synced" id="v2BeatsBadge">✓ Outline Loaded</span>
         </div>
+        <div class="step-flow-guide" role="note" aria-label="Step 05 workflow order">
+          <span class="step-flow-guide__label">Workflow Order</span>
+          <ol class="step-flow-guide__list">
+            <li><span>Click <strong>Generate / Rebuild Outline</strong> to create the 3-act beat sheet (or <strong>Sync from Screenplay</strong> if you edited or imported a script in Step 06).</span></li>
+            <li><span>Review the <strong>Act-by-Act Story Beat Sheet</strong> and adjust scene clip counts, order, or summaries in the breakdown table.</span></li>
+            <li><span><em>(Optional)</em> Run <strong>Audit Beats</strong> and <strong>Resolve Decisions</strong> to catch pacing or continuity gaps early.</span></li>
+            <li><span>Click <strong>Approve &amp; Next: Screenplay Editor</strong>.</span></li>
+          </ol>
+        </div>
         <div class="step-zone-autopilot autopilot-badge">
           ✨ <strong>Autopilot Pick:</strong> 3-Act Narrative Arc + Scene-by-Scene Beat Outline (25% Setup / 50% Confrontation / 25% Climax &amp; Resolution)
         </div>
@@ -661,6 +705,15 @@
             <p class="step-goal">Review and refine scene descriptions and character dialogue. Spoken dialogue is prioritized by default.</p>
           </div>
           <span class="status-badge status-badge--synced storyline-drift-badge" id="screenplayDriftBadge">✓ Storyline in sync</span>
+        </div>
+        <div class="step-flow-guide" role="note" aria-label="Step 06 workflow order">
+          <span class="step-flow-guide__label">Workflow Order</span>
+          <ol class="step-flow-guide__list">
+            <li><span>Select a scene pill (or click <strong>Open in Trelby</strong> / <strong>Import .fdx / .fountain</strong> for external screenplay editing).</span></li>
+            <li><span>Edit the slugline, action (<code>A:</code>), and dialogue (<code>D:</code>), or use <strong>Update Scene (AI)</strong> and <strong>Humanize Script &amp; Dialogue</strong>.</span></li>
+            <li><span>Click <strong>Save Scene Changes</strong> or <strong>Save All Scenes</strong> (changes automatically reverse-sync Step 05 beats).</span></li>
+            <li><span>Run <strong>Audit Screenplay Continuity</strong> &amp; <strong>Resolve Decisions</strong>, then click <strong>Approve &amp; Next: Continuity &amp; Rules</strong>.</span></li>
+          </ol>
         </div>
         <div class="step-zone-autopilot autopilot-badge">
           ✨ <strong>Autopilot Pick:</strong> Dialogue-First Parser &mdash; <em>Character speech lines mapped directly to vocal actors.</em>
@@ -793,6 +846,15 @@
             <p class="step-goal">Edit and lock wardrobe, prop, world-building, and lighting/palette rules that stay consistent across every scene of your book.</p>
           </div>
           <span class="status-badge status-badge--synced" id="v2ContBadge">✓ Continuity Ready</span>
+        </div>
+        <div class="step-flow-guide" role="note" aria-label="Step 07 workflow order">
+          <span class="step-flow-guide__label">Workflow Order</span>
+          <ol class="step-flow-guide__list">
+            <li><span>Click <strong>Quick-Build from Script</strong> or <strong>Write with AI</strong> to build the Continuity Book, then run <strong>Audit Tokens &amp; Scale</strong> and click <strong>Approve Continuity Book</strong>.</span></li>
+            <li><span>Click <strong>Pull from Script</strong> (or <strong>Add Prop / Backdrop</strong>) to review and lock dynamic props and backdrops.</span></li>
+            <li><span>Edit and click <strong>Save World Rules</strong> and <strong>Save Lighting &amp; Palette</strong>.</span></li>
+            <li><span>Assign any scene-specific costumes or references in <strong>Scene-by-Scene Continuity Locks</strong>, then click <strong>Approve &amp; Next: Cast &amp; Characters</strong>.</span></li>
+          </ol>
         </div>
         <div class="step-zone-autopilot autopilot-badge">
           ✨ <strong>Autopilot Pick:</strong> Persistent Character Tokens &amp; Global Visual Continuity Engine
@@ -935,6 +997,15 @@
           </div>
           <span class="status-badge status-badge--synced" id="v2CastBadge">Loading Cast…</span>
         </div>
+        <div class="step-flow-guide" role="note" aria-label="Step 08 workflow order">
+          <span class="step-flow-guide__label">Workflow Order</span>
+          <ol class="step-flow-guide__list">
+            <li><span>Click <strong>Sync from Book</strong> to load extracted characters, or use <strong>Add Character</strong> / <strong>+ Custom Type</strong>.</span></li>
+            <li><span>Review and refine each character's appearance, archetype, wardrobe, and visual consistency token.</span></li>
+            <li><span><em>(Optional)</em> Use <strong>Import Photo</strong> to convert a reference photo into your film style, or render a <strong>3D Cast Scale Lineup (Blender)</strong>.</span></li>
+            <li><span>Click <strong>Approve &amp; Next: Art Direction &amp; Style</strong>.</span></li>
+          </ol>
+        </div>
         <div class="step-zone-autopilot autopilot-badge">
           ✨ <strong>Autopilot Pick:</strong> Automatic Character Token Extraction &amp; Identity Dossiers
         </div>
@@ -1071,6 +1142,15 @@
           </div>
           <span class="status-badge status-badge--synced" id="v2StyleBadge">✓ Live Action</span>
         </div>
+        <div class="step-flow-guide" role="note" aria-label="Step 09 workflow order">
+          <span class="step-flow-guide__label">Workflow Order</span>
+          <ol class="step-flow-guide__list">
+            <li><span>Filter by category and pick a visual style card (or click <strong>Add Custom Style</strong>).</span></li>
+            <li><span>Fine-tune <strong>Active Style Keywords</strong>, <strong>Negative Keywords</strong>, and <strong>Motion Cadence</strong>.</span></li>
+            <li><span><em>(Optional)</em> Toggle <strong>"2D Meets Realism" Hybrid Mode</strong> for mixed-media live-action sets with 2D animated cast.</span></li>
+            <li><span>Click <strong>Apply Style to Book</strong>, then click <strong>Approve &amp; Next: Look Development</strong>.</span></li>
+          </ol>
+        </div>
         <div class="step-zone-autopilot autopilot-badge">
           ✨ <strong>Autopilot Pick:</strong> Realistic Live Action &mdash; <em>35mm cinema camera, natural film grain, realistic practical lighting.</em>
         </div>
@@ -1201,6 +1281,15 @@
           </div>
           <span class="status-badge status-badge--synced" id="v2TurnBadge">Loading Cast…</span>
         </div>
+        <div class="step-flow-guide" role="note" aria-label="Step 10 workflow order">
+          <span class="step-flow-guide__label">Workflow Order</span>
+          <ol class="step-flow-guide__list">
+            <li><span><em>(Optional)</em> Click <strong>3D Turnaround Guides (Blender)</strong> to render true-scale 4-angle guides first.</span></li>
+            <li><span>For each character below, generate or upload a 3-view turnaround sheet (Front, 3/4, Profile) and re-roll until locked.</span></li>
+            <li><span>Verify every cast member's proportions, face, and outfit match Steps 08–09.</span></li>
+            <li><span>Click <strong>Approve &amp; Next: Static Sets</strong>.</span></li>
+          </ol>
+        </div>
         <div class="step-zone-autopilot autopilot-badge">
           ✨ <strong>Autopilot Pick:</strong> Gemini Image / FLUX.1-dev + InstantID &mdash; <em>Visual identity locking across all shots.</em>
         </div>
@@ -1233,6 +1322,15 @@
             <p class="step-goal">Review, edit, or add every static set (fixed rooms &amp; permanent environments) in your story so backgrounds and lighting stay consistent across cuts. Dynamic props &amp; backdrops live in Step 07.</p>
           </div>
           <span class="status-badge status-badge--synced" id="v2LocBadge">Loading Sets…</span>
+        </div>
+        <div class="step-flow-guide" role="note" aria-label="Step 11 workflow order">
+          <span class="step-flow-guide__label">Workflow Order</span>
+          <ol class="step-flow-guide__list">
+            <li><span>Click <strong>Extract Sets from Script</strong> (or <strong>Add Set</strong>) to list every fixed room and permanent environment.</span></li>
+            <li><span>Generate empty set plates for each set card, or use <strong>Import Reference Photo</strong> / <strong>Render 3D Multi-Angle Set (Blender)</strong>.</span></li>
+            <li><span>Check lighting, layout, and atmosphere consistency across all set plates.</span></li>
+            <li><span>Click <strong>Approve &amp; Next: Shot List</strong>.</span></li>
+          </ol>
         </div>
         <div class="step-zone-autopilot autopilot-badge">
           ✨ <strong>Autopilot Pick:</strong> Continuity Set Keycards &amp; Spatial Environment Locking
@@ -1331,6 +1429,15 @@
           </div>
           <span class="status-badge status-badge--synced" id="v2ShotsBadge">Loading Shots…</span>
         </div>
+        <div class="step-flow-guide" role="note" aria-label="Step 12 workflow order">
+          <span class="step-flow-guide__label">Workflow Order</span>
+          <ol class="step-flow-guide__list">
+            <li><span>Click <strong>Generate Shot List</strong> to break each screenplay scene into individual shots.</span></li>
+            <li><span>Select a scene pill and review or edit framing, lens, camera motion, action, and duration (add, reorder, or delete shots as needed).</span></li>
+            <li><span><em>(Optional)</em> Run <strong>Audit Continuity &amp; Scale</strong>, <strong>Resolve Decisions</strong>, or render <strong>3D Previs</strong> / <strong>3D Animatic MP4</strong>.</span></li>
+            <li><span>Click <strong>Approve Shot List</strong>, then click <strong>Approve &amp; Next: Hardware &amp; Where to Run</strong>.</span></li>
+          </ol>
+        </div>
         <div class="step-zone-autopilot autopilot-badge">
           ✨ <strong>Autopilot Pick:</strong> 35mm Anamorphic Lens + Dynamic Camera Tracking &amp; Panning
         </div>
@@ -1389,6 +1496,15 @@
             <p class="step-goal">Click any compute backend below to choose where heavy visual and video models execute.</p>
           </div>
           <span class="status-badge status-badge--synced" id="v2HwBadge">✓ Active: Local Computer GPU</span>
+        </div>
+        <div class="step-flow-guide" role="note" aria-label="Step 13 workflow order">
+          <span class="step-flow-guide__label">Workflow Order</span>
+          <ol class="step-flow-guide__list">
+            <li><span>Check your detected <strong>Local Computer GPU</strong> status badge.</span></li>
+            <li><span>Select the compute backend you want for Step 17 Keyframes and Step 18 Video (Local GPU, Gemini Omni API, Hugging Face, Cloud API, or Kaggle).</span></li>
+            <li><span>If using <strong>Google Gemini API</strong>, paste your <code>GEMINI_API_KEY</code> and click <strong>Save Key</strong>.</span></li>
+            <li><span>Click <strong>Approve &amp; Next: Voice Casting</strong>.</span></li>
+          </ol>
         </div>
         <div class="step-zone-autopilot autopilot-badge">
           ✨ <strong>Autopilot Pick:</strong> Local-First Smart Routing &mdash; <em>Kokoro-82M &amp; Audio locally; ComfyUI / sd-cli / Wan 2.2 on this machine's GPU (or Gemini API when selected).</em>
@@ -1451,6 +1567,15 @@
           </div>
           <span class="status-badge status-badge--synced" id="v2VoiceBadge">✓ Dialogue Default</span>
         </div>
+        <div class="step-flow-guide" role="note" aria-label="Step 14 workflow order">
+          <span class="step-flow-guide__label">Workflow Order</span>
+          <ol class="step-flow-guide__list">
+            <li><span><em>(Optional)</em> Pick a project-wide <strong>British</strong> or <strong>American</strong> dialect preset in the toolbar.</span></li>
+            <li><span>Assign and audition an individual voice for each character card below.</span></li>
+            <li><span>Click <strong>Save Voice Cast</strong>.</span></li>
+            <li><span>Click <strong>Approve &amp; Next: Spoken Dialogue</strong>.</span></li>
+          </ol>
+        </div>
         <div class="step-zone-autopilot autopilot-badge">
           ✨ <strong>Autopilot Pick:</strong> Kokoro-82M (Dialogue-First) &mdash; <em>Fast neural character speech with American vs British dialect mapping.</em>
         </div>
@@ -1489,6 +1614,15 @@
             <p class="step-goal">Edit spoken lines, adjust emotion &amp; pacing, and render or play real dialogue audio per line or scene.</p>
           </div>
           <span class="status-badge status-badge--synced" id="v2DialogueBadge">✓ Dialogue Ready</span>
+        </div>
+        <div class="step-flow-guide" role="note" aria-label="Step 15 workflow order">
+          <span class="step-flow-guide__label">Workflow Order</span>
+          <ol class="step-flow-guide__list">
+            <li><span>Choose a synthesis engine (<strong>Gemini Neural TTS</strong>, <strong>Kokoro-82M Local</strong>, or <strong>Fast Scratch Preview</strong>).</span></li>
+            <li><span>Pick a scene pill, edit spoken lines, emotion, or pacing (or click <strong>Humanize Dialogue</strong>), and click <strong>Save Line Edits</strong>.</span></li>
+            <li><span>Click <strong>Render Scene Audio</strong> and play back lines to verify delivery and timing.</span></li>
+            <li><span>Click <strong>Approve &amp; Next: Score &amp; Foley</strong>.</span></li>
+          </ol>
         </div>
         <div class="step-zone-autopilot autopilot-badge">
           ✨ <strong>Autopilot Pick:</strong> Dialogue-First Synthesis &mdash; <em>Uses your Step 14 voice cast &amp; dialect (narration muted unless explicitly selected).</em>
@@ -1553,6 +1687,15 @@
             <p class="step-goal">Design, generate, preview, or upload your video-aligned Foley (SFX) and cinematic orchestral score.</p>
           </div>
           <span class="status-badge status-badge--synced" id="v2SoundBadge">✓ Sound Plan Ready</span>
+        </div>
+        <div class="step-flow-guide" role="note" aria-label="Step 16 workflow order">
+          <span class="step-flow-guide__label">Workflow Order</span>
+          <ol class="step-flow-guide__list">
+            <li><span>Choose your sound strategy (<strong>Hybrid</strong>, <strong>Video-Aligned Native SFX</strong>, or <strong>Scene-by-Scene Custom SFX</strong>).</span></li>
+            <li><span>Select presets or write prompts for <strong>Foley (SFX)</strong> and <strong>Cinematic Soundtrack Score</strong>, then click <strong>Generate &amp; Preview</strong> (or <strong>Upload</strong>).</span></li>
+            <li><span>Customize per-scene cues in the <strong>Scene-by-Scene SFX &amp; Score Cue Sheet</strong> and click <strong>Save Sound Plan</strong>.</span></li>
+            <li><span>Click <strong>Approve &amp; Next: Storyboard Keyframes</strong>.</span></li>
+          </ol>
         </div>
         <div class="step-zone-autopilot autopilot-badge">
           ✨ <strong>Autopilot Pick:</strong> hkchengrex/MMAudio (Foley) + MusicGen Stereo Large (Cinematic Score)
@@ -1685,6 +1828,15 @@
           </div>
           <span class="status-badge status-badge--synced" id="v2KfBadge">Loading Shots…</span>
         </div>
+        <div class="step-flow-guide" role="note" aria-label="Step 17 workflow order">
+          <span class="step-flow-guide__label">Workflow Order</span>
+          <ol class="step-flow-guide__list">
+            <li><span>Select a scene pill (click <strong>Sync Scene Prompts</strong> if you edited Steps 08–12, or render <strong>3D Scale &amp; Depth Guides</strong> for Blender blocking).</span></li>
+            <li><span>Click <strong>Generate Scene Keyframes</strong> to render the scene filmstrip, then re-roll, edit, or upload individual shot stills as needed.</span></li>
+            <li><span><em>(Optional)</em> Run <strong>Audit Continuity &amp; Scale</strong>, <strong>Resolve Decisions</strong>, and <strong>Plate Consistency Sheets</strong> to verify character and set locking.</span></li>
+            <li><span>Click <strong>Approve &amp; Next: Motion &amp; Video</strong>.</span></li>
+          </ol>
+        </div>
         <div class="step-zone-autopilot autopilot-badge">
           ✨ <strong>Autopilot Pick:</strong> Gemini Image / FLUX.1-dev &mdash; <em>16:9 master storyboard stills locked to your visual style &amp; character tokens.</em>
         </div>
@@ -1756,6 +1908,15 @@
             <p class="step-goal">Animate approved keyframes into cinematic video clips with camera movement and physics.</p>
           </div>
           <span class="status-badge status-badge--synced">✓ Video Synthesized</span>
+        </div>
+        <div class="step-flow-guide" role="note" aria-label="Step 18 workflow order">
+          <span class="step-flow-guide__label">Workflow Order</span>
+          <ol class="step-flow-guide__list">
+            <li><span>Choose your video runner (<strong>Local GPU Video Engine</strong> — Auto, Wan 2.2, Wan2GP, ComfyUI, or Animatic — or <strong>Gemini Omni 1.2 Flash</strong>).</span></li>
+            <li><span>Pick a target shot and duration (or build a <strong>Beat-by-Beat Prompt</strong> / <strong>Two-Pass Hybrid Prompts</strong> if needed).</span></li>
+            <li><span>Click <strong>Synthesize Shot Video Locally</strong> or <strong>Render All Keyframed Shots</strong> (or <strong>Generate / Edit with Gemini Omni</strong>).</span></li>
+            <li><span>Review the rendered video clips below, then click <strong>Approve &amp; Next: Lip-Sync &amp; Polish</strong>.</span></li>
+          </ol>
         </div>
         <div class="step-zone-autopilot autopilot-badge">
           ✨ <strong>Autopilot Pick:</strong> Wan-AI/Wan2.1-I2V-14B-720P-Diffusers &mdash; <em>Best physical dynamics, cloth motion, and camera tracking.</em>
@@ -1901,6 +2062,15 @@
           </div>
           <span class="status-badge status-badge--synced" id="v2PolishBadge">Loading…</span>
         </div>
+        <div class="step-flow-guide" role="note" aria-label="Step 19 workflow order">
+          <span class="step-flow-guide__label">Workflow Order</span>
+          <ol class="step-flow-guide__list">
+            <li><span>Select your <strong>Mouth Synchronization (Lip-Sync)</strong> mode (Gemini Native, LivePortrait, or Off).</span></li>
+            <li><span>Choose the <strong>Super-Resolution Upscaling</strong> target (<code>1080p</code>, <code>4K</code>, or Native) and toggle <strong>temporal de-flickering</strong>.</span></li>
+            <li><span>Click <strong>Save Polish Settings</strong>.</span></li>
+            <li><span>Click <strong>Approve &amp; Next: Timeline Sequence</strong>.</span></li>
+          </ol>
+        </div>
         <div class="step-zone-autopilot autopilot-badge">
           ✨ <strong>Autopilot Pick:</strong> Gemini Omni Native Lip-Sync / LivePortrait + Real-ESRGAN x2 Upscaling
         </div>
@@ -1947,6 +2117,15 @@
             <p class="step-goal">Dynamic 3-track timeline built from this book's scenes, shots, dialogue WAVs, and score.</p>
           </div>
           <span class="status-badge status-badge--synced" id="v2TlBadge">Loading…</span>
+        </div>
+        <div class="step-flow-guide" role="note" aria-label="Step 20 workflow order">
+          <span class="step-flow-guide__label">Workflow Order</span>
+          <ol class="step-flow-guide__list">
+            <li><span>Select the <strong>Composer Runtime</strong> and <strong>Cut / Crossfade</strong> transition length.</span></li>
+            <li><span><em>(Optional)</em> Analyze a reference video for editing rhythm, or render <strong>Code-Drawn / 3D Title Cards</strong>.</span></li>
+            <li><span>Click <strong>Pre-Render QA Check</strong>, then click <strong>Assemble Timeline Cut (MP4)</strong> (or <strong>Export EDL</strong>).</span></li>
+            <li><span>Click <strong>Approve &amp; Next: Audio Mix</strong>.</span></li>
+          </ol>
         </div>
         <div class="step-zone-autopilot autopilot-badge">
           ✨ <strong>Autopilot Pick:</strong> Automatic EDL &amp; MP4 Stitching with Crossfade Audio Transitions
@@ -2057,6 +2236,15 @@
           </div>
           <span class="status-badge status-badge--synced" id="v2MixBadge">Loading Stems…</span>
         </div>
+        <div class="step-flow-guide" role="note" aria-label="Step 21 workflow order">
+          <span class="step-flow-guide__label">Workflow Order</span>
+          <ol class="step-flow-guide__list">
+            <li><span>Adjust volume sliders for the <strong>Dialogue</strong>, <strong>Foley SFX</strong>, and <strong>Music Score</strong> stems.</span></li>
+            <li><span>Set <strong>Auto-duck</strong> and <strong>Master to -14 LUFS + Peak Limiter</strong> options.</span></li>
+            <li><span>Click <strong>Mix &amp; Preview Master Audio</strong> (or <strong>Normalize -14 LUFS</strong>) and listen to the master mix.</span></li>
+            <li><span>Click <strong>Approve &amp; Next: Premiere &amp; Export</strong>.</span></li>
+          </ol>
+        </div>
         <div class="step-zone-autopilot autopilot-badge">
           ✨ <strong>Autopilot Pick:</strong> Broadcast Standard (-16 LUFS Integrated Loudness &middot; Auto Dialogue Ducking)
         </div>
@@ -2116,6 +2304,15 @@
             <p class="step-goal">Watch your assembled film, download one-click deliverables, or export NLE files for this book.</p>
           </div>
           <span class="status-badge status-badge--synced" id="v2ExpBadge">Loading…</span>
+        </div>
+        <div class="step-flow-guide" role="note" aria-label="Step 22 workflow order">
+          <span class="step-flow-guide__label">Workflow Order</span>
+          <ol class="step-flow-guide__list">
+            <li><span>Toggle optional post-processing (<strong>Silence Cutter</strong>, <strong>Face-Tracked Auto-Reframe</strong>, or <strong>Burn Safe-Zone Captions</strong>).</span></li>
+            <li><span><em>(Optional)</em> Build and proofread <strong>Frame-Snapped Captions (.srt)</strong> for 9:16 Reels / Shorts.</span></li>
+            <li><span>Click <strong>Build &amp; Download MP4</strong> to watch in the theater, plus export <strong>9:16 Shorts</strong>, <strong>Master Audio</strong>, <strong>Fountain</strong>, <strong>Pitch Deck</strong>, <strong>Breakdown</strong>, or <strong>NLE Stems</strong>.</span></li>
+            <li><span>Click <strong>Film Master Approved</strong> when ready.</span></li>
+          </ol>
         </div>
 
         <div class="step-zone-autopilot autopilot-badge">
@@ -2989,6 +3186,15 @@
                 <p class="card__subtitle">Stand-alone text-to-image or text-to-video. No book needed.</p>
             </div>
             <div class="card__body">
+                <div class="step-flow-guide step-flow-guide--card" role="note" aria-label="Single Prompts workflow order">
+                  <span class="step-flow-guide__label">Workflow Order</span>
+                  <ol class="step-flow-guide__list">
+                    <li><span>Name your <strong>Prompt set</strong> folder and verify the active image/video model target.</span></li>
+                    <li><span>Type one prompt per line (optionally click <strong>Camera</strong> / <strong>Look</strong> chips, add a <strong>Negative prompt</strong>, or use <strong>Expand my idea with AI</strong>).</span></li>
+                    <li><span><em>(Optional)</em> Attach <strong>Reference Picture(s)</strong> (from cast/sets or upload) and choose a <strong>Visual Style</strong>, <strong>Aspect Ratio</strong>, and <strong>Video (sec)</strong>.</span></li>
+                    <li><span>Click <strong>Generate Image / Video with Reference(s)</strong> for instant reference renders, or set <strong>Options</strong> and press <strong>Generate</strong> below — review outputs in <strong>Results</strong>.</span></li>
+                  </ol>
+                </div>
                 <section id="promptpanel">
     <div class="row">
       <div><label class="f" for="pset">Prompt set (a folder: results are saved in projects/prompts/&lt;folder&gt;/)</label><input type="text" id="pset" name="prompt_set_folder" placeholder="my_prompts" spellcheck="false" autocapitalize="off" autocomplete="nope" data-lpignore="true" data-1p-ignore="true" data-bwignore="true" data-form-type="other"></div>
