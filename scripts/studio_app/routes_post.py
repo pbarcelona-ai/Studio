@@ -3029,6 +3029,7 @@ def _try_comfyui_image(
     require_ref: bool = False,
     extra_negative: str = "",
     single_subject: bool | None = None,
+    prefer_angles: bool = False,
 ) -> str:
     """Run ComfyUI locally: `apps/angles` for angle shifts, GGUF FLUX.2 Klein (multi-ref) / Z-Image Turbo, or `apps/z-image`."""
     import shutil
@@ -3064,17 +3065,21 @@ def _try_comfyui_image(
                 return None
         return ad, mf
 
-    # 1. Identity-locked multi-angle rotation via Qwen-Image-Edit for Step 10 views OR Step 17 camera-angle changes
+    # 1. Identity-locked multi-angle rotation via Qwen-Image-Edit for Step 10 views, Step 17 camera-angle changes,
+    # or when ComfyUI Qwen-Edit is explicitly chosen as the step's default model.
     valid_refs = [p for p in (ref_images or []) if p and p.is_file() and p.stat().st_size > 100]
-    if valid_refs and (angle_move or view in ("three_quarter", "profile")):
+    if valid_refs and (angle_move or view in ("three_quarter", "profile") or prefer_angles):
         ready = _app_ready("angles")
         if ready is not None:
             ad, _ = ready
-            move_val = angle_move or (
-                "\u5c06\u955c\u5934\u5411\u5de6\u65cb\u8f6c45\u5ea6 Rotate the camera 45 degrees to the left."
-                if view == "three_quarter"
-                else "\u5c06\u955c\u5934\u5411\u5de6\u65cb\u8f6c45\u5ea6 Rotate the camera 90 degrees to a strict side profile."
-            )
+            if angle_move:
+                move_val = angle_move
+            elif view == "three_quarter":
+                move_val = "\u5c06\u955c\u5934\u5411\u5de6\u65cb\u8f6c45\u5ea6 Rotate the camera 45 degrees to the left."
+            elif view == "profile":
+                move_val = "\u5c06\u955c\u5934\u5411\u5de6\u65cb\u8f6c45\u5ea6 Rotate the camera 90 degrees to a strict side profile."
+            else:
+                move_val = "Maintain the exact visual style and environment of the reference image while framing this shot as described."
             with tempfile.TemporaryDirectory(prefix="studio-comfy-angle-") as tmp_:
                 res = runner.run({
                     "app_dir": str(ad),
@@ -3221,6 +3226,7 @@ def _try_sd_cli_image(
     require_ref: bool = False,
     extra_negative: str = "",
     single_subject: bool | None = None,
+    prefer_angles: bool = False,
 ) -> str:
     """Run local `sd-cli` with the best installed free model on disk (FLUX.1 Kontext Dev / FLUX.2 Klein 9B / 4B)."""
     from local_runners.sd_cli_runner import MODEL_CATALOG, SdCliRunner
@@ -3229,8 +3235,11 @@ def _try_sd_cli_image(
     if not runner.is_installed():
         return ""
     valid_refs = [p for p in (ref_images or []) if p and p.is_file() and p.stat().st_size > 100]
-    chosen = (model_id or "").removeprefix("sd_cli:").strip()
-    if not chosen:
+    explicit = (model_id or "").removeprefix("sd_cli:").strip()
+    candidates: list[str]
+    if explicit:
+        candidates = [explicit]
+    else:
         if valid_refs:
             try:
                 ref_ready = runner.ready_models(require_ref_support=True, prefer_edit=prefer_edit)
@@ -3240,10 +3249,18 @@ def _try_sd_cli_image(
             ref_ready = []
         if require_ref and valid_refs and not ref_ready:
             return ""
-        ready = ref_ready or runner.ready_models()
+        all_ready = runner.ready_models()
+        ready = list(dict.fromkeys([*ref_ready, *all_ready])) if not require_ref else list(ref_ready)
         if not ready:
             return ""
-        chosen = ready[0]
+        # Respect per-step default model saved in <project>/step_models.json when installed,
+        # while keeping remaining ready models as automatic fallbacks if one crashes.
+        step_pref = _infer_step_default_model(out_png)
+        if step_pref and step_pref in ready:
+            candidates = [step_pref, *(m for m in ready if m != step_pref)]
+        else:
+            candidates = ready
+
     is_single = (aspect_ratio == "1:1") if single_subject is None else bool(single_subject)
     neg_prompt = (
         "multiple views, turnaround sheet, character sheet, grid, collage, split screen, multiple people, duplicate figure, text, watermark"
@@ -3252,40 +3269,77 @@ def _try_sd_cli_image(
     )
     if extra_negative.strip():
         neg_prompt = f"{neg_prompt}, {extra_negative.strip()}"
-    spec: dict[str, Any] = {
-        "model": chosen,
-        "prompt": prompt,
-        "negative_prompt": neg_prompt,
-        "aspect_ratio": aspect_ratio,
-        "seed": seed,
-        "output_path": str(out_png),
-    }
-    if valid_refs:
-        spec["ref_images"] = [str(p) for p in valid_refs[:4]]
-    effective_init = init_image if (init_image and init_image.is_file() and init_image.stat().st_size > 100) else (valid_refs[0] if valid_refs else None)
-    entry_kind = str((MODEL_CATALOG.get(chosen) or {}).get("kind") or "")
-    same_as_ref = bool(
-        valid_refs
-        and effective_init is not None
-        and effective_init.resolve() == valid_refs[0].resolve()
-    )
-    # Match _try_comfyui_image: for 4-step FLUX.2 Klein (and FLUX.1 Kontext) with -r reference conditioning,
-    # high-strength style conversion (>= 0.55) MUST start from pure noise (full steps) instead of double-locking
-    # the raw photographic latent with -i + --strength (which leaves only ~2 denoise steps and outputs the raw photo).
-    use_init_latent = (
-        init_strength is not None
-        and effective_init is not None
-        and not (entry_kind in ("flux2", "flux_kontext") and same_as_ref and float(init_strength) >= 0.55)
-    )
-    if use_init_latent and effective_init is not None and init_strength is not None:
-        spec["init_image"] = str(effective_init)
-        spec["strength"] = float(init_strength)
-    if mask_image is not None and mask_image.is_file() and mask_image.stat().st_size > 100:
-        spec["mask_image"] = str(mask_image)
-    res = runner.run(spec)
-    if out_png.is_file() and out_png.stat().st_size > 100:
-        return f"sd_cli:{res.get('model') or chosen}"
+
+    last_err: Exception | None = None
+    for chosen in candidates:
+        spec: dict[str, Any] = {
+            "model": chosen,
+            "prompt": prompt,
+            "negative_prompt": neg_prompt,
+            "aspect_ratio": aspect_ratio,
+            "seed": seed,
+            "output_path": str(out_png),
+        }
+        if valid_refs:
+            spec["ref_images"] = [str(p) for p in valid_refs[:4]]
+        effective_init = init_image if (init_image and init_image.is_file() and init_image.stat().st_size > 100) else (valid_refs[0] if valid_refs else None)
+        entry_kind = str((MODEL_CATALOG.get(chosen) or {}).get("kind") or "")
+        same_as_ref = bool(
+            valid_refs
+            and effective_init is not None
+            and effective_init.resolve() == valid_refs[0].resolve()
+        )
+        # Match _try_comfyui_image: for 4-step FLUX.2 Klein (and FLUX.1 Kontext) with -r reference conditioning,
+        # high-strength style conversion (>= 0.55) MUST start from pure noise (full steps) instead of double-locking
+        # the raw photographic latent with -i + --strength (which leaves only ~2 denoise steps and outputs the raw photo).
+        use_init_latent = (
+            init_strength is not None
+            and effective_init is not None
+            and not (entry_kind in ("flux2", "flux_kontext") and same_as_ref and float(init_strength) >= 0.55)
+        )
+        if use_init_latent and effective_init is not None and init_strength is not None:
+            spec["init_image"] = str(effective_init)
+            spec["strength"] = float(init_strength)
+        if mask_image is not None and mask_image.is_file() and mask_image.stat().st_size > 100:
+            spec["mask_image"] = str(mask_image)
+        try:
+            res = runner.run(spec)
+            if out_png.is_file() and out_png.stat().st_size > 100:
+                return f"sd_cli:{res.get('model') or chosen}"
+        except Exception as exc:
+            last_err = exc
+            log.warning("sd-cli model %s failed (%s); trying next fallback if available", chosen, exc)
+            if getattr(exc, "winerror", None) == 4551 or "Application Control policy" in str(exc):
+                raise
+    if last_err is not None:
+        raise last_err
     return ""
+
+
+def _succinct_image_prompt(prompt: str, max_chars: int = 520) -> str:
+    """Keep all still-image generation prompts succinct, deduplicated, and free of video camera-motion phrases."""
+    text = re.sub(r"\s+", " ", str(prompt or "")).strip()
+    if not text:
+        return ""
+    # Strip camera-motion phrases (camera movement belongs in Step 18 video prompts, not still images)
+    text = re.sub(r",?\s*\b(?:pan|tilt|truck|dolly|push in|pull out|crane|tracking|handheld)\s+camera\s+movement\b", "", text, flags=re.IGNORECASE)
+    # Deduplicate repeated sentences/clauses while preserving order
+    seen: set[str] = set()
+    kept: list[str] = []
+    for seg in re.split(r"(?<=[.!?])\s+|\n+", text):
+        s = seg.strip()
+        if not s:
+            continue
+        norm = re.sub(r"[^a-z0-9]+", " ", s.lower()).strip()
+        if not norm or norm in seen:
+            continue
+        seen.add(norm)
+        kept.append(s)
+    out = " ".join(kept)
+    if len(out) <= max_chars:
+        return out
+    cut = out[:max_chars].rsplit(" ", 1)[0].rstrip(" ,;:")
+    return cut
 
 
 def _render_keyframe_local_or_gemini(
@@ -3312,6 +3366,7 @@ def _render_keyframe_local_or_gemini(
     from local_runners.asset_cache import asset_cache_enabled, compute_cache_key, get_default_asset_cache
     import run_gemini_omni
 
+    prompt = _succinct_image_prompt(prompt)
     eng = str(engine or "auto").strip().lower()
     ref_fingerprints: list[str] = []
     ref_digests: list[str] = []
@@ -3388,6 +3443,9 @@ def _render_keyframe_local_or_gemini(
 
     model_used = ""
     if prefer_local:
+        step_pref = _infer_step_default_model(out_png)
+        wants_comfy_pref = step_pref in ("comfyui", "comfyui:angles", "pack:image-qwen-edit")
+
         def _run_comfy() -> str:
             try:
                 return _try_comfyui_image(
@@ -3403,6 +3461,7 @@ def _render_keyframe_local_or_gemini(
                     require_ref=require_ref,
                     extra_negative=extra_negative,
                     single_subject=(aspect_ratio == "1:1"),
+                    prefer_angles=wants_comfy_pref,
                 )
             except TypeError:
                 return _try_comfyui_image(
@@ -3431,13 +3490,21 @@ def _render_keyframe_local_or_gemini(
             )
 
         # Route priority:
-        # - Explicit angle_move or character rotation -> try ComfyUI `apps/angles` (Qwen-Image-Edit) first, then sd-cli Kontext/FLUX.2
-        # - Reference images or native --mask -> try sd-cli first (if available), automatically falling back to ComfyUI GGUF FLUX.2 Klein multi-ref
+        # - Explicit step default `comfyui` -> try ComfyUI (Qwen-Edit / GGUF) first, then sd-cli fallback
+        # - Explicit angle_move or character rotation -> try ComfyUI `apps/angles` (Qwen-Image-Edit) first, then sd-cli
+        # - Reference images or native --mask -> try sd-cli first (if available), automatically falling back to ComfyUI
         has_valid_refs = any(p and p.is_file() and p.stat().st_size > 100 for p in (ref_images or []))
         has_mask = bool(mask_image and mask_image.is_file() and mask_image.stat().st_size > 100)
         wants_comfy_angles = bool(angle_move or view in ("three_quarter", "profile")) and has_valid_refs and eng != "sd_cli"
-        prefer_sd_for_refs = (has_valid_refs or has_mask) and not wants_comfy_angles and eng != "comfyui"
-        attempts = (_run_sd, _run_comfy) if (eng == "sd_cli" or prefer_sd_for_refs) else (_run_comfy, _run_sd)
+        prefer_sd_for_refs = (
+            (has_valid_refs or has_mask)
+            and not wants_comfy_angles
+            and not wants_comfy_pref
+            and eng != "comfyui"
+        )
+        attempts = (_run_comfy, _run_sd) if (eng == "comfyui" or wants_comfy_pref) else (
+            (_run_sd, _run_comfy) if (eng == "sd_cli" or prefer_sd_for_refs) else (_run_comfy, _run_sd)
+        )
         sd_blocked_policy = False
         for fn in attempts:
             try:
@@ -4332,6 +4399,27 @@ def get_local_model_download_status() -> dict[str, dict[str, Any]]:
     return {k: dict(v) for k, v in _LOCAL_MODEL_DOWNLOADS.items()}
 
 
+@route("POST", "/api/v2_step_sync")
+def _v2_step_sync(r: Request):
+    """Automatically or manually cascade bidirectional sync across all upstream/downstream dependents of a step."""
+    from studio_app import workflow_sync
+
+    slug = str(r.body.get("project") or "").strip()
+    step = int(r.body.get("step") or 1)
+    force = bool(r.body.get("force", False))
+    bidirectional = bool(r.body.get("bidirectional", True))
+    if not slug:
+        raise PlanError("project is required")
+    pd = pdir(slug, "book")
+    return workflow_sync.auto_cascade_sync(
+        pd,
+        slug,
+        step,
+        force=force,
+        include_bidirectional=bidirectional,
+    )
+
+
 @route("POST", "/api/v2_workflow_sync_event")
 def _v2_workflow_sync_event(r: Request):
     """Handle bi-directional workflow events: `preview`, `modify`, `tool_done`, or `approve`."""
@@ -4415,6 +4503,68 @@ def _v2_workflow_sync_event(r: Request):
         "next_step": res["next_step"],
         "origin_step": res["origin_step"],
     }
+
+
+def _infer_step_default_model(out_path: Path) -> str:
+    """Resolve the user's selected default local model for the pipeline step owning `out_path`."""
+    low = out_path.as_posix().lower()
+    step_num = ""
+    if "/assets/props/" in low:
+        step_num = "7"
+    elif "/turnarounds/" in low or "/assets/turnarounds/" in low:
+        step_num = "10"
+    elif "/assets/sets/" in low:
+        step_num = "11"
+    elif "/keyframes/" in low:
+        step_num = "17"
+    elif "/videos/" in low:
+        step_num = "18"
+    if not step_num:
+        return ""
+    for parent in list(out_path.parents)[:4]:
+        sm_path = parent / "step_models.json"
+        if sm_path.is_file():
+            try:
+                doc = json.loads(sm_path.read_text(encoding="utf-8")) or {}
+                if isinstance(doc, dict):
+                    val = str(doc.get(step_num) or "").strip()
+                    pack_aliases = {
+                        "pack:image-z-image-turbo": "z-image-turbo",
+                        "pack:image-flux2-klein": "flux2-klein-4b",
+                        "pack:image-qwen-edit": "comfyui",
+                        "pack:video-wan2": "wan2gp",
+                    }
+                    return pack_aliases.get(val, val)
+            except (OSError, ValueError):
+                return ""
+    return ""
+
+
+@route("POST", "/api/v2_step_models")
+def _v2_step_models_save(r: Request):
+    """Persist the default local model selection for a specific pipeline step (7, 10, 11, 17, 18)."""
+    slug = str(r.body.get("project") or "").strip()
+    step = str(r.body.get("step") or "").strip()
+    model_id = str(r.body.get("model_id") or "").strip()
+    if not slug or not step:
+        raise PlanError("project and step are required")
+    pd = pdir(slug, "book")
+    pd.mkdir(parents=True, exist_ok=True)
+    sm_path = pd / "step_models.json"
+    doc: dict[str, str] = {}
+    if sm_path.is_file():
+        try:
+            raw = json.loads(sm_path.read_text(encoding="utf-8")) or {}
+            if isinstance(raw, dict):
+                doc = {str(k): str(v) for k, v in raw.items()}
+        except (OSError, ValueError):
+            doc = {}
+    if not model_id or model_id == "auto":
+        doc.pop(step, None)
+    else:
+        doc[step] = model_id
+    sm_path.write_text(json.dumps(doc, indent=2), encoding="utf-8")
+    return {"status": "ok", "step": step, "model_id": model_id or "auto", "step_models": doc}
 
 
 @route("POST", "/api/v2_local_consistency_download")
@@ -4507,46 +4657,17 @@ def _v2_keyframe_sync_prompts(r: Request):
     sl_path = pd / "shots" / "shotlist.json"
     if not sl_path.is_file():
         raise PlanError("No shotlist.json found — generate Step 12 Shot List first.")
-    sl_data = json.loads(sl_path.read_text(encoding="utf-8")) or {}
 
-    meta_path = pd / "keyframes_v2.json"
-    meta: dict[str, Any] = {}
-    if meta_path.is_file():
-        try:
-            meta = json.loads(meta_path.read_text(encoding="utf-8")) or {}
-        except Exception:
-            meta = {}
-    locked_ids = {str(x) for x in (meta.get("locked") or [])}
-    prompts: dict[str, Any] = dict(meta.get("prompts") or {})
-
-    ctx = keyframe_context.load_keyframe_project_context(slug, pd)
-    updated_count = 0
-    skipped_locked = 0
-    for sc in sl_data.get("scenes") or []:
-        if not isinstance(sc, dict):
-            continue
-        sc_id = str(sc.get("id") or sc.get("scene") or "S001")
-        if target_scene and sc_id != target_scene:
-            continue
-        heading = str(sc.get("heading") or "")
-        for idx, sh in enumerate(sc.get("shots") or [], start=1):
-            if not isinstance(sh, dict):
-                continue
-            n = int(sh.get("n") or idx)
-            sid = f"{sc_id}-{n:02d}"
-            if sid in locked_ids:
-                skipped_locked += 1
-                continue
-            info = keyframe_context.build_shot_keyframe_info(sh, sc_id, heading, ctx)
-            prompts[sid] = info["default_prompt"]
-            updated_count += 1
-
-    meta["prompts"] = prompts
-    meta_path.write_text(json.dumps(meta, indent=2), encoding="utf-8")
+    res = keyframe_context.sync_unlocked_prompts(
+        slug,
+        pd,
+        target_scene=target_scene,
+        overwrite_user_edited=True,
+    )
     return {
         "status": "ok",
-        "updated": updated_count,
-        "skipped_locked": skipped_locked,
+        "updated": res["updated"],
+        "skipped_locked": res["skipped_locked"],
         "scene": target_scene or "ALL",
     }
 
@@ -4666,13 +4787,16 @@ def _v2_keyframe_prompts_save(r: Request):
         except Exception:
             meta = {}
     prompts = dict(meta.get("prompts") or {})
+    user_edited = {str(x) for x in (meta.get("user_edited") or [])}
     count = 0
     for sid, txt in incoming.items():
         clean_id = "".join(c for c in str(sid).strip() if c.isalnum() or c in "-_")
         if clean_id:
             prompts[clean_id] = str(txt or "").strip()
+            user_edited.add(clean_id)
             count += 1
     meta["prompts"] = prompts
+    meta["user_edited"] = sorted(user_edited)
     meta_path.write_text(json.dumps(meta, indent=2), encoding="utf-8")
     return {"status": "ok", "saved": count}
 
@@ -5319,23 +5443,17 @@ def _v2_turnaround_render(r: Request):
                     f"Preserve the twin facial likeness from the attached reference image while applying {char_name}'s exact described outfit and details, rendered as ONE single figure from a {view_desc}."
                 )
             elif other_names_txt:
-                ref_note = (
-                    f" DISTINCT CHARACTER IDENTITY: {char_name} is a completely separate character (NOT a twin of {other_names_txt}). "
-                    f"Give {char_name} a visibly unique face shape, eyes, nose, hairstyle, and build that does NOT resemble any other cast member.{distinct_clause}"
-                )
+                ref_note = f" Distinct face, hair, and build.{distinct_clause}"
             else:
                 ref_note = distinct_clause
             return (
-                f"A single standalone full-body character portrait of {char_name} shown from a {view_desc}. "
-                f"{subj_desc}.{ref_note}{wardrobe_clause} {_anat_front}. Style: {look_desc}. Consistent soft even studio lighting."
+                f"Solo full-body {view_desc} of {char_name}: {subj_desc}.{ref_note}{wardrobe_clause} {_anat_front}. {look_desc}, soft even studio lighting."
             )
 
-        # Keep local positive prompts free of "turnaround sheet / grid / duplicate" words (CFG=1 models ignore "NO"!)
+        # Keep local positive prompts concise and free of "turnaround sheet / grid / duplicate" words (CFG=1 models ignore "NO"!)
         if ref_imgs and view in ("three_quarter", "profile"):
             return (
-                f"Keep the exact same character ({char_name}) from the reference image — identical face, hair, skin, body proportions, clothing, footwear, and {look_desc} style — "
-                f"rotated to show a solo full-body {view_desc}, {_anat_front}, soft even studio lighting. "
-                f"{subj_desc}.{wardrobe_clause}"
+                f"Same character ({char_name}) from reference, rotated to solo full-body {view_desc}: {subj_desc}.{wardrobe_clause} {_anat_front}. {look_desc}, soft even studio lighting."
             )
         if ref_imgs and ref_reason == "uploaded_cast_photo_restyle":
             restyle_hint = str(style_obj.get("restyle_prompt") or f"Complete style transformation into {look_desc}")
@@ -6887,6 +7005,10 @@ def _v2_video_render(r: Request):
     prompt = str(r.body.get("prompt") or f"Cinematic shot {shot_id}").strip()
     duration = max(2, min(30, int(r.body.get("duration") or 4)))
     engine = str(r.body.get("engine") or "auto").strip().lower()
+    if engine in ("", "auto"):
+        step_vid_pref = _infer_step_default_model(out_mp4)
+        if step_vid_pref:
+            engine = step_vid_pref.lower()
     fresh_seed = bool(r.body.get("fresh_seed", False))
     raw_seed = r.body.get("seed")
     if fresh_seed:

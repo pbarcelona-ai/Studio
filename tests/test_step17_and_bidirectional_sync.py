@@ -1,0 +1,255 @@
+"""Tests for Step 17 keyframe live sync (cast_removed/sets_deleted) and bidirectional auto-cascade."""
+from __future__ import annotations
+
+import json
+import sys
+from pathlib import Path
+from unittest.mock import patch
+
+ROOT = Path(__file__).resolve().parents[1]
+if str(ROOT / "scripts") not in sys.path:
+    sys.path.insert(0, str(ROOT / "scripts"))
+
+from studio_app import keyframe_context, workflow_sync  # noqa: E402
+
+
+def _seed_kf_project(tmp_path: Path) -> Path:
+    pd = tmp_path / "kf_demo"
+    (pd / "shots").mkdir(parents=True)
+    (pd / "keyframes").mkdir(parents=True)
+    (pd / "keyframes" / "S001-01.png").write_bytes(b"png-bytes" * 30)
+
+    (pd / "kf_demo.json").write_text(
+        json.dumps(
+            {
+                "characters": [
+                    {"name": "Tommy", "token": "8-year-old boy in red shirt"},
+                    {"name": "Ghost Extra", "token": "deleted background extra"},
+                ],
+                "locations": [
+                    {"name": "Deleted Attic", "token": "dusty attic with broken mirror"},
+                    {"name": "Kitchen", "token": "sunny kitchen with oak table"},
+                ],
+                "props": [{"name": "Blue Mug", "token": "ceramic blue mug"}],
+            }
+        ),
+        encoding="utf-8",
+    )
+    (pd / "cast_removed.json").write_text(json.dumps({"removed": ["ghost extra"]}), encoding="utf-8")
+    (pd / "sets_deleted.json").write_text(json.dumps({"deleted": ["deleted attic"]}), encoding="utf-8")
+    (pd / "sets_custom.json").write_text(
+        json.dumps(
+            {
+                "Deleted Attic": {"description": "should not appear", "lighting": "dim"},
+                "Kitchen": {"description": "bright farmhouse kitchen with oak island", "lighting": "morning sun"},
+            }
+        ),
+        encoding="utf-8",
+    )
+    (pd / "shots" / "shotlist.json").write_text(
+        json.dumps(
+            {
+                "scenes": [
+                    {
+                        "id": "S001",
+                        "heading": "INT. KITCHEN - MORNING",
+                        "shots": [
+                            {
+                                "n": 1,
+                                "type": "MS",
+                                "lens_mm": 35,
+                                "composition": "Tommy stands by the island",
+                                "action": "Tommy picks up the Blue Mug",
+                                "lighting": "morning sun",
+                                "characters": ["Tommy"],
+                                "props": ["Blue Mug"],
+                            },
+                            {
+                                "n": 2,
+                                "type": "CU",
+                                "lens_mm": 50,
+                                "composition": "Tommy smiles",
+                                "action": "Tommy sips tea",
+                                "lighting": "warm",
+                                "characters": ["Tommy"],
+                                "props": [],
+                            },
+                            {
+                                "n": 3,
+                                "type": "WS",
+                                "lens_mm": 24,
+                                "composition": "Wide shot of kitchen",
+                                "action": "Tommy waves",
+                                "lighting": "bright",
+                                "characters": ["Tommy"],
+                                "props": [],
+                            },
+                        ],
+                    }
+                ]
+            }
+        ),
+        encoding="utf-8",
+    )
+    return pd
+
+
+def test_keyframe_context_filters_cast_removed_and_sets_deleted(tmp_path: Path) -> None:
+    pd = _seed_kf_project(tmp_path)
+    with (
+        patch("character_tokens.list_characters", return_value=[{"name": "Tommy"}, {"name": "Ghost Extra"}]),
+        patch("character_tokens.load_character", side_effect=lambda _s, n: {"name": n, "visual_token": f"dossier:{n}"}),
+    ):
+        ctx = keyframe_context.load_keyframe_project_context("kf_demo", pd)
+
+    assert "tommy" in ctx["cast_profiles"]
+    assert "ghost extra" not in ctx["cast_profiles"]
+    assert "deleted attic" not in ctx["locations"]
+    assert "kitchen" in ctx["locations"]
+    assert "bright farmhouse kitchen with oak island" in ctx["locations"]["kitchen"]["token"]
+
+
+def test_sync_unlocked_prompts_respects_locked_and_user_edited(tmp_path: Path) -> None:
+    pd = _seed_kf_project(tmp_path)
+    (pd / "keyframes_v2.json").write_text(
+        json.dumps(
+            {
+                "prompts": {
+                    "S001-01": "stale auto prompt",
+                    "S001-02": "my custom user prompt",
+                    "S001-03": "locked prompt",
+                },
+                "locked": ["S001-03"],
+                "user_edited": ["S001-02"],
+            }
+        ),
+        encoding="utf-8",
+    )
+
+    with (
+        patch("character_tokens.list_characters", return_value=[]),
+        patch("character_tokens.load_character", return_value=None),
+    ):
+        res_auto = keyframe_context.sync_unlocked_prompts("kf_demo", pd, overwrite_user_edited=False)
+        assert res_auto["updated"] == 1
+        assert res_auto["skipped_locked"] == 1
+        assert res_auto["skipped_user_edited"] == 1
+
+        doc = json.loads((pd / "keyframes_v2.json").read_text(encoding="utf-8"))
+        assert "bright farmhouse kitchen with oak island" in doc["prompts"]["S001-01"]
+        assert doc["prompts"]["S001-02"] == "my custom user prompt"
+        assert doc["prompts"]["S001-03"] == "locked prompt"
+
+        res_force = keyframe_context.sync_unlocked_prompts("kf_demo", pd, overwrite_user_edited=True)
+        assert res_force["updated"] == 2
+        assert res_force["skipped_locked"] == 1
+        doc2 = json.loads((pd / "keyframes_v2.json").read_text(encoding="utf-8"))
+        assert "bright farmhouse kitchen with oak island" in doc2["prompts"]["S001-02"]
+        assert doc2["prompts"]["S001-03"] == "locked prompt"
+
+
+def test_auto_cascade_sync_flows_bidirectionally_and_refreshes_keyframes(tmp_path: Path) -> None:
+    pd = _seed_kf_project(tmp_path)
+    (pd / "keyframes_v2.json").write_text(json.dumps({"prompts": {"S001-01": "old prompt"}}), encoding="utf-8")
+
+    with (
+        patch("character_tokens.list_characters", return_value=[]),
+        patch("character_tokens.load_character", return_value=None),
+    ):
+        res = workflow_sync.auto_cascade_sync(pd, "kf_demo", 8, force=False, include_bidirectional=True)
+
+    assert res["status"] == "ok"
+    assert 7 in res["upstream_steps"]
+    assert 12 in res["downstream_steps"]
+    assert 17 in res["downstream_steps"]
+    assert res["keyframes_updated"] == 3
+    doc = json.loads((pd / "keyframes_v2.json").read_text(encoding="utf-8"))
+    assert "bright farmhouse kitchen with oak island" in doc["prompts"]["S001-01"]
+    queue = workflow_sync.load_queue(pd)
+    assert "17" in (queue.get("step_versions") or {})
+
+
+def test_empty_room_first_shot_locks_init_image_to_step11_set_plate(tmp_path: Path) -> None:
+    pd = _seed_kf_project(tmp_path)
+    (pd / "assets" / "sets").mkdir(parents=True)
+    set_plate = pd / "assets" / "sets" / "kitchen.png"
+    set_plate.write_bytes(b"SETPLATE" * 50)
+    sl_data = json.loads((pd / "shots" / "shotlist.json").read_text(encoding="utf-8"))
+    sl_data["scenes"][0]["shots"][0]["characters"] = []
+
+    with (
+        patch("character_tokens.list_characters", return_value=[]),
+        patch("character_tokens.load_character", return_value=None),
+    ):
+        ctx = keyframe_context.load_keyframe_project_context("kf_demo", pd)
+        refs = keyframe_context.collect_render_references(
+            ctx,
+            "S001-01",
+            "Wide establishing shot of empty kitchen",
+            sl_data,
+            pd / "keyframes",
+            {},
+        )
+
+    assert refs["init_image"] == set_plate
+    assert refs["init_strength"] == 0.35
+
+
+def test_keyframe_prompt_is_succinct_no_camera_movement_and_attaches_3d_angle_view(tmp_path: Path) -> None:
+    pd = _seed_kf_project(tmp_path)
+    (pd / "assets" / "sets").mkdir(parents=True)
+    main_plate = pd / "assets" / "sets" / "kitchen.png"
+    main_plate.write_bytes(b"MAIN" * 50)
+    angle_plate = pd / "assets" / "sets" / "kitchen__view_corner.png"
+    angle_plate.write_bytes(b"ANGLE" * 50)
+
+    with (
+        patch("character_tokens.list_characters", return_value=[]),
+        patch("character_tokens.load_character", return_value=None),
+    ):
+        ctx = keyframe_context.load_keyframe_project_context("kf_demo", pd)
+        shot = {
+            "n": 2,
+            "type": "MS",
+            "lens_mm": 40,
+            "height": "eye",
+            "angle": "slight three-quarter",
+            "movement": "truck",
+            "composition": (
+                "cinematic 3D animated film still, MS shot (40mm lens, truck camera movement). "
+                "LOCKED LOCATION (INT. KITCHEN - MORNING): Huge off-camera room inventory. "
+                "The camera frames the oak island and blue mug."
+            ),
+            "blocking": "Camera passes the island",
+            "action": "Stillness",
+            "lighting": "Morning sun",
+            "characters": [],
+            "props": ["Blue Mug"],
+        }
+        info = keyframe_context.build_shot_keyframe_info(shot, "S001", "INT. KITCHEN - MORNING", ctx)
+        p = info["default_prompt"]
+        assert "camera movement" not in p.lower()
+        assert "Huge off-camera room inventory" not in p
+        assert "Set: Kitchen (match attached reference)" in p
+        assert "The camera frames the oak island and blue mug" in p
+
+        sl_data = {"scenes": [{"id": "S001", "heading": "INT. KITCHEN - MORNING", "shots": [shot]}]}
+        refs = keyframe_context.collect_render_references(ctx, "S001-02", p, sl_data, pd / "keyframes", {})
+        assert main_plate in refs["ref_imgs"]
+        assert angle_plate in refs["ref_imgs"]
+        assert "TV stand" not in refs["continuity_prefix"]
+
+
+def test_succinct_image_prompt_deduplicates_and_strips_camera_motion() -> None:
+    from studio_app import routes_post
+
+    raw = (
+        "3d animated style, MS shot (40mm, truck camera movement). "
+        "Tommy holds a blue mug. "
+        "Tommy holds a blue mug. "
+        + ("Extra filler word " * 40)
+    )
+    out = routes_post._succinct_image_prompt(raw, max_chars=240)
+    assert "camera movement" not in out.lower()
+    assert out.count("Tommy holds a blue mug.") == 1
+    assert len(out) <= 240

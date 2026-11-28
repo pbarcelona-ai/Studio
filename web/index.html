@@ -1515,7 +1515,7 @@
           ✨ <strong>Autopilot Pick:</strong> Local-First Smart Routing &mdash; <em>Kokoro-82M &amp; Audio locally; ComfyUI / sd-cli / Wan 2.2 on this machine's GPU (or Gemini API when selected).</em>
         </div>
         <div class="step-zone-workspace">
-          <div id="v2HwGrid" style="display:grid;grid-template-columns:repeat(auto-fit, minmax(240px, 1fr));gap:var(--space-3)">
+          <div id="v2HwGrid" style="display:grid;grid-template-columns:repeat(auto-fit, minmax(420px, 1fr));gap:var(--space-3)">
             <div class="deliverable-card v2-hw-card" data-hw="computer" data-svc="computer" style="cursor:pointer">
               <span class="deliverable-title">💻 Local Computer GPU (Default)</span>
               <p class="deliverable-desc" id="v2LocalGpuDesc">Run ComfyUI, stable-diffusion.cpp (sd-cli Metal/CUDA), Wan 2.1/2.2 Diffusers, Wan2GP, Kokoro-82M TTS, and FFmpeg locally on this machine.</p>
@@ -3057,22 +3057,11 @@
     <!-- WORKSPACE 4: MODELS & HARDWARE -->
     <div class="tab-panel workspace-panel hidden" id="panel-models" data-workspace-panel="models-hardware" role="tabpanel" aria-hidden="true" aria-labelledby="tab-models">
         <div class="card">
-            <div class="card__header">
-                <h2 class="card__title">Local Model Packs &amp; Hardware VRAM Map</h2>
-                <p class="card__subtitle">Manage Hugging Face model packs, inspect VRAM requirements against your detected GPU profile, and verify HF tokens.</p>
-            </div>
-            <div class="card__body">
-                <div id="packsVramHost"></div>
-            </div>
-        </div>
-        <div class="card">
-            <div class="card__body">
-                <label class="opt"><input type="checkbox" id="adultToggle"><span>Show adult-content models<small>Off by default. Switches on the "Uncensored (adult content)" groups of picture and video models (for clearly adult, fictional work only). While it is off they are hidden here and the Studio refuses to run them.</small></span></label>
-            </div>
-        </div>
-        <div class="card">
-            <div class="card__header">
-                <h2 class="card__title">Where to Run</h2>
+            <div class="card__header card__header--split">
+                <div>
+                    <h2 class="card__title">Where to Run</h2>
+                </div>
+                <label class="opt models-adult-toggle"><input type="checkbox" id="adultToggle"><span>Show adult-content models<small>Off by default. Switches on the "Uncensored (adult content)" groups of picture and video models (for clearly adult, fictional work only). While it is off they are hidden here and the Studio refuses to run them.</small></span></label>
             </div>
             <div class="card__body">
                 <section>
@@ -3096,15 +3085,27 @@
         <p class="warn" id="paidNote">Nothing here has been tried with the Studio. These cannot be picked yet.</p>
         <ul class="paid-list" id="paidProviders" aria-label="Paid GPU providers (unproven)"></ul>
       </div>
-      <div><label class="f" for="gpu">GPU</label><select id="gpu"></select></div>
-      <div id="userbox"><label class="f" for="kuser">Kaggle username</label><input type="text" id="kuser" name="kaggle_account_slug" placeholder="the part after kaggle.com/" spellcheck="false" autocapitalize="off" autocomplete="nope" data-lpignore="true" data-1p-ignore="true" data-bwignore="true" data-form-type="other"></div>
-      <div>
-        <label class="f" for="batch">Rows per run (0 = whole movie in one run)</label><input type="number" id="batch" min="0" value="40" autocomplete="off">
-        <small class="warn" id="gpuhint"></small>
-        <small class="warn" id="batchhint"></small>
+      <div class="models-hw-fields">
+        <div><label class="f" for="gpu">GPU</label><select id="gpu"></select></div>
+        <div id="userbox"><label class="f" for="kuser">Kaggle username</label><input type="text" id="kuser" name="kaggle_account_slug" placeholder="the part after kaggle.com/" spellcheck="false" autocapitalize="off" autocomplete="nope" data-lpignore="true" data-1p-ignore="true" data-bwignore="true" data-form-type="other"></div>
+        <div>
+          <label class="f" for="batch">Rows per run (0 = whole movie in one run)</label><input type="number" id="batch" min="0" value="40" autocomplete="off">
+          <small class="warn" id="gpuhint"></small>
+          <small class="warn" id="batchhint"></small>
+        </div>
       </div>
     </div>
   </section>
+            </div>
+        </div>
+
+        <div class="card">
+            <div class="card__header">
+                <h2 class="card__title">Local Model Packs &amp; Hardware VRAM Map</h2>
+                <p class="card__subtitle">Manage Hugging Face model packs, inspect VRAM requirements against your detected GPU profile, and verify HF tokens.</p>
+            </div>
+            <div class="card__body">
+                <div id="packsVramHost"></div>
             </div>
         </div>
 
@@ -3167,7 +3168,7 @@
 
         <div class="card">
             <div class="card__header">
-                <h2 class="card__title">Regression test</h2>
+                <h2 class="card__title">Regression Test</h2>
             </div>
             <div class="card__body">
                 <label class="opt"><input type="checkbox" id="regOn"><span>Run the prompt from the Single Prompts tab on every video and image model<small>Off by default. Uses the prompt set, prompt, size boxes and the "where to run" choice above. Models that cannot run there are skipped and listed in the log. Audio models are tested with scripts/run_regression.sh.</small></span></label>

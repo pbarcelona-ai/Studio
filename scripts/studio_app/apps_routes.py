@@ -563,3 +563,189 @@ def _save_hf_token(r: Request) -> dict[str, Any]:
     user = str(info.get("user") or "hf_user")
     _save_token_user(user)
     return {"ok": True, "user": user, "username": user, "configured": True}
+
+
+_MODEL_FILE_EXTS = {".safetensors", ".gguf", ".bin", ".pt", ".pth", ".ckpt", ".onnx", ".sft"}
+
+
+def _active_project_model_refs() -> set[str]:
+    """Collect lowercase model IDs/names referenced by saved book configs."""
+    refs: set[str] = set()
+    books_dir = config.ROOT / "projects" / "books"
+    if not books_dir.is_dir():
+        return refs
+    for bdir in books_dir.iterdir():
+        if not bdir.is_dir():
+            continue
+        for fname in ("global_params.json", "options.json", "production.json"):
+            fp = bdir / fname
+            if not fp.is_file():
+                continue
+            try:
+                doc = json.loads(fp.read_text(encoding="utf-8")) or {}
+            except (OSError, ValueError):
+                continue
+            if not isinstance(doc, dict):
+                continue
+            for key in ("look", "keyframe_model", "video_model", "audio_model", "upscaler", "engine"):
+                val = str(doc.get(key) or "").strip().lower()
+                if val:
+                    refs.add(val)
+            for list_key in ("vmodels", "imodels", "amodels", "models"):
+                raw_list = doc.get(list_key)
+                if isinstance(raw_list, list):
+                    for item in raw_list:
+                        sv = str(item or "").strip().lower()
+                        if sv:
+                            refs.add(sv)
+    return refs
+
+
+def _scan_models_disk() -> dict[str, Any]:
+    mdir = _models_root()
+    mdir.mkdir(parents=True, exist_ok=True)
+    profile = gpus.gpu_profile()
+    vram_gb = float(profile.get("vram_gb") or 0.0)
+    catalog = model_packs.load_pack_catalog(_packs_root())
+    hw_by_pack = _aggregate_pack_hardware()
+    proj_refs = _active_project_model_refs()
+
+    pack_by_rel: dict[str, list[tuple[str, float]]] = {}
+    for pid, pdata in catalog.items():
+        hw = hw_by_pack.get(pid, {})
+        min_vram = float(pdata.get("min_vram_gb") or hw.get("min_vram_gb") or 0.0)
+        for m in pdata.get("models") or []:
+            fname = str(m.get("name") or Path(str(m.get("file") or "")).name)
+            if not fname:
+                continue
+            rel = (Path(str(m.get("dir") or "")) / fname).as_posix().lower()
+            pack_by_rel.setdefault(rel, []).append((pid, min_vram))
+
+    files_out: list[dict[str, Any]] = []
+    total_bytes = 0
+    unused_bytes = 0
+    for p in sorted(mdir.rglob("*")):
+        if not p.is_file() or p.name.startswith("."):
+            continue
+        if p.suffix.lower() not in _MODEL_FILE_EXTS:
+            continue
+        try:
+            st = p.stat()
+        except OSError:
+            continue
+        size_bytes = int(st.st_size)
+        total_bytes += size_bytes
+        rel_posix = p.relative_to(mdir).as_posix()
+        rel_low = rel_posix.lower()
+        stem_low = p.stem.lower()
+        matched_packs = pack_by_rel.get(rel_low, [])
+        pack_ids = [pid for pid, _ in matched_packs]
+
+        unused = False
+        reason = "In pack & compatible with current GPU"
+        if not matched_packs:
+            unused = True
+            reason = "Not referenced by any model pack"
+        elif vram_gb > 0 and all(mv > vram_gb for _pid, mv in matched_packs):
+            unused = True
+            reason = f"Exceeds {vram_gb:g} GB GPU VRAM"
+        elif proj_refs and not any(
+            pid.lower() in proj_refs or any(r in stem_low or r in rel_low for r in proj_refs)
+            for pid in pack_ids
+        ):
+            unused = True
+            reason = "Not selected in any project"
+
+        if unused:
+            unused_bytes += size_bytes
+        files_out.append({
+            "rel_path": rel_posix,
+            "name": p.name,
+            "size_bytes": size_bytes,
+            "size_gb": round(size_bytes / 1e9, 3),
+            "packs": pack_ids,
+            "unused": unused,
+            "reason": reason,
+        })
+
+    free_gb = round(shutil.disk_usage(mdir).free / 1e9, 2)
+    return {
+        "files": files_out,
+        "total_count": len(files_out),
+        "unused_count": sum(1 for f in files_out if f["unused"]),
+        "total_gb": round(total_bytes / 1e9, 2),
+        "unused_gb": round(unused_bytes / 1e9, 2),
+        "free_gb": free_gb,
+    }
+
+
+@route("GET", "/api/models/disk")
+def _models_disk(_r: Request) -> dict[str, Any]:
+    return _scan_models_disk()
+
+
+@route("POST", "/api/models/delete")
+def _delete_models(r: Request) -> dict[str, Any]:
+    mdir = _models_root().resolve()
+    mdir.mkdir(parents=True, exist_ok=True)
+
+    rel_paths: list[str] = []
+    raw_paths = r.body.get("paths")
+    if isinstance(raw_paths, list):
+        rel_paths.extend(str(x).strip() for x in raw_paths if str(x or "").strip())
+
+    pack_id = str(r.body.get("pack_id") or "").strip()
+    if pack_id:
+        if not _ID_RE.fullmatch(pack_id):
+            raise HttpError(400, f"Invalid pack_id: {pack_id!r}")
+        catalog = model_packs.load_pack_catalog(_packs_root())
+        pack = catalog.get(pack_id)
+        if not pack:
+            raise HttpError(404, f"Model pack not found: {pack_id}")
+        for m in pack.get("models") or []:
+            fname = str(m.get("name") or Path(str(m.get("file") or "")).name)
+            if fname:
+                rel_paths.append((Path(str(m.get("dir") or "")) / fname).as_posix())
+
+    if bool(r.body.get("delete_unused")):
+        scan = _scan_models_disk()
+        rel_paths.extend(f["rel_path"] for f in scan["files"] if f["unused"])
+
+    deleted: list[str] = []
+    freed_bytes = 0
+    seen: set[str] = set()
+    for rp in rel_paths:
+        if rp in seen:
+            continue
+        seen.add(rp)
+        target = (mdir / rp).resolve()
+        try:
+            target.relative_to(mdir)
+        except ValueError as exc:
+            raise HttpError(400, f"Invalid model path: {rp!r}") from exc
+        if target == mdir or target.name.startswith(".") or not target.is_file():
+            continue
+        if target.suffix.lower() not in _MODEL_FILE_EXTS:
+            raise HttpError(400, f"Refusing to delete non-model file: {rp!r}")
+        try:
+            sz = int(target.stat().st_size)
+            target.unlink()
+            freed_bytes += sz
+            deleted.append(target.relative_to(mdir).as_posix())
+            parent = target.parent
+            while parent != mdir:
+                try:
+                    parent.rmdir()
+                except OSError:
+                    break
+                parent = parent.parent
+        except OSError as exc:
+            raise PlanError(f"Could not delete {rp}: {exc}") from exc
+
+    return {
+        "ok": True,
+        "deleted": deleted,
+        "deleted_count": len(deleted),
+        "freed_gb": round(freed_bytes / 1e9, 3),
+        "free_gb": round(shutil.disk_usage(mdir).free / 1e9, 2),
+    }

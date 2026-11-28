@@ -737,13 +737,39 @@ def _v2_workflow_sync(r: Request):
     return {"queue": doc, "banner": banner}
 
 
+def _read_step_models(pd: Path) -> dict[str, str]:
+    import json as _json
+
+    p = pd / "step_models.json"
+    if not p.is_file():
+        return {}
+    try:
+        raw = _json.loads(p.read_text(encoding="utf-8")) or {}
+        if isinstance(raw, dict):
+            return {str(k): str(v).strip() for k, v in raw.items() if str(k).strip() and str(v or "").strip()}
+    except (OSError, ValueError):
+        pass
+    return {}
+
+
+@route("GET", "/api/v2_step_models")
+def _v2_step_models(r: Request):
+    slug = str(r.q("project") or "").strip()
+    if not slug:
+        return {"step_models": {}}
+    return {"step_models": _read_step_models(pdir(slug, "book"))}
+
+
 @route("GET", "/api/v2_local_consistency_status")
 def _v2_local_consistency_status(r: Request):
-    """Return live status of 100% free local consistency models (sd-cli Kontext/Klein 9B, Ollama Vision QA, ComfyUI Angles)."""
+    """Return live status of 100% free local consistency models (sd-cli Kontext/Klein, Ollama Vision QA, ComfyUI Angles, Video engines) and per-step defaults."""
     import json as _json
     from local_runners.comfyui_runner import ComfyUIRunner
     from local_runners.sd_cli_runner import SdCliRunner
     from studio_app import local_vision_qa, routes_post
+
+    slug = str(r.q("project") or "").strip()
+    step_models = _read_step_models(pdir(slug, "book")) if slug else {}
 
     sd_runner = SdCliRunner()
     sd_models = sd_runner.describe_consistency_models()
@@ -769,10 +795,78 @@ def _v2_local_consistency_status(r: Request):
     except Exception as e:
         log.debug("angles app readiness probe failed: %s", e)
 
+    video_models = [
+        {
+            "id": "auto",
+            "label": "Auto (Best for Detected GPU)",
+            "ready": True,
+            "summary": "Automatically selects the best local video engine available for your GPU.",
+        },
+        {
+            "id": "wan_diffusers",
+            "label": "Wan 2.2 Multi-Segment Diffusers",
+            "ready": True,
+            "summary": "Local 16GB+ VRAM Wan 2.1/2.2 image-to-video synthesis.",
+        },
+        {
+            "id": "wan2gp",
+            "label": "Wan2GP Local CLI / MCP",
+            "ready": True,
+            "summary": "Memory-optimized Wan2GP local video synthesis for 8–24 GB GPUs.",
+        },
+        {
+            "id": "comfyui",
+            "label": "ComfyUI Video Workflow",
+            "ready": comfy_installed,
+            "summary": "Declarative ComfyUI local video workflow.",
+        },
+        {
+            "id": "local_animatic",
+            "label": "Local FFmpeg Motion Animatic",
+            "ready": True,
+            "summary": "Instant CPU/GPU Ken Burns + crossfade motion animatic (works on any machine).",
+        },
+    ]
+
+    # Include additional downloadable packs from packs/*.json so "Show more models" offers more choices
+    extra_image_packs: list[dict[str, Any]] = []
+    extra_video_packs: list[dict[str, Any]] = []
+    try:
+        from local_runners import model_packs
+        from studio_app import apps_routes
+
+        catalog = model_packs.load_pack_catalog(apps_routes._packs_root())
+        models_root_dir = apps_routes._models_root()
+        for pid, pdata in sorted(catalog.items()):
+            models = list(pdata.get("models") or [])
+            missing_gb = 0.0
+            for m in models:
+                fname = str(m.get("name") or Path(str(m.get("file") or "")).name)
+                dest = models_root_dir / str(m.get("dir") or "") / fname
+                if fname and not dest.is_file():
+                    missing_gb += float(m.get("gb") or 0.0)
+            entry = {
+                "id": f"pack:{pid}",
+                "pack_id": pid,
+                "label": str(pdata.get("title") or pid),
+                "ready": missing_gb == 0.0,
+                "missing_gb": round(missing_gb, 2),
+                "summary": f"Model pack ({pid}) · {round(float(pdata.get('download_gb') or missing_gb), 1)} GB",
+            }
+            if pid.startswith("video"):
+                extra_video_packs.append(entry)
+            elif pid.startswith("image") and pid != "image-qwen-edit":
+                extra_image_packs.append(entry)
+    except Exception as e:
+        log.debug("extra packs scan failed: %s", e)
+
     dl_jobs = routes_post.get_local_model_download_status()
     return {
         "sd_cli_installed": sd_runner.is_installed(),
         "sd_cli_models": sd_models,
+        "video_models": video_models + extra_video_packs,
+        "extra_image_packs": extra_image_packs,
+        "step_models": step_models,
         "downloads": dl_jobs,
         "ollama": ollama_info,
         "comfyui": {
@@ -800,6 +894,7 @@ def _v2_keyframes(r: Request):
 
     saved_prompts: dict[str, Any] = {}
     locked_ids: set[str] = set()
+    user_edited_ids: set[str] = set()
     pending_edits_map: dict[str, Any] = {}
     anchors_map: dict[str, str] = {}
     kf_meta = pd / "keyframes_v2.json"
@@ -808,6 +903,7 @@ def _v2_keyframes(r: Request):
             kf_doc = json.loads(kf_meta.read_text(encoding="utf-8")) or {}
             saved_prompts = kf_doc.get("prompts") or {}
             locked_ids = {str(x) for x in (kf_doc.get("locked") or [])}
+            user_edited_ids = {str(x) for x in (kf_doc.get("user_edited") or [])}
             pending_edits_map = kf_doc.get("pending_edits") or {}
             raw_anchors = kf_doc.get("anchors") or {}
             if isinstance(raw_anchors, dict):
@@ -873,10 +969,13 @@ def _v2_keyframes(r: Request):
 
             raw_saved = str(saved_prompts.get(sid) or "").strip()
             is_locked = sid in locked_ids
+            is_user_edited = sid in user_edited_ids
             broken_saved = bool(raw_saved) and not is_locked and keyframe_context.is_saved_prompt_broken_or_stale(raw_saved, info)
-            # Auto-heal clearly broken legacy prompts (e.g. "MOM: mom" or missing matched location details) on unlocked shots
-            effective_prompt = default_prompt if (not raw_saved or broken_saved) else raw_saved
-            prompt_outdated = bool(raw_saved and not broken_saved and not is_locked and raw_saved != default_prompt)
+            # Auto-refresh unlocked auto-generated prompts from live Steps 07-12 context;
+            # preserve manual user_edited or locked prompts unless explicitly synced.
+            auto_refresh = not is_locked and not is_user_edited
+            effective_prompt = default_prompt if (not raw_saved or broken_saved or auto_refresh) else raw_saved
+            prompt_outdated = bool(raw_saved and not broken_saved and not is_locked and not auto_refresh and raw_saved != default_prompt)
 
             cam_mode = "none"
             rec_strength: float | None = None

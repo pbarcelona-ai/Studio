@@ -12,6 +12,7 @@ import stat
 import threading
 import time
 import urllib.error
+import urllib.parse
 import urllib.request
 from typing import Any
 
@@ -147,12 +148,19 @@ def forget_token() -> None:
         pass
 
 
+def _hf_resolve_url(repo: str, file: str) -> str:
+    """Build an ASCII-safe percent-encoded Hugging Face resolve URL (supports non-ASCII filenames)."""
+    safe_repo = "/".join(urllib.parse.quote(seg, safe="") for seg in str(repo).strip("/").split("/"))
+    safe_file = urllib.parse.quote(str(file).lstrip("/"), safe="/")
+    return f"{_hf_endpoint()}/{safe_repo}/resolve/main/{safe_file}"
+
+
 def probe_license(repo: str, file: str, token: str | None = None) -> str:
     """Probe a gated HF file via no-redirect HEAD request.
     Returns `'ok'` (200/302/307), `'token'` (401 or missing token), `'license'` (403), `'missing'` (404), or `'unknown'` (network/5xx).
     """
     tok = token if token is not None else get_token()[0]
-    url = f"{_hf_endpoint()}/{repo}/resolve/main/{file}"
+    url = _hf_resolve_url(repo, file)
     headers: dict[str, str] = {}
     if tok:
         headers["Authorization"] = f"Bearer {tok}"
@@ -266,7 +274,7 @@ def load_pack_catalog(packs_dir: Path | str | None = None) -> dict[str, dict[str
 
 
 def _download_single_file(repo: str, file: str, dest: Path, *, token: str, gated: bool) -> None:
-    url = f"{_hf_endpoint()}/{repo}/resolve/main/{file}"
+    url = _hf_resolve_url(repo, file)
     headers: dict[str, str] = {}
     if token:
         headers["Authorization"] = f"Bearer {token}"

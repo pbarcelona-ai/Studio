@@ -572,3 +572,96 @@ def summarize_banner_state(doc: dict[str, Any], current_step: int) -> dict[str, 
         "reason": str(target.get("reason") or doc.get("change_summary") or ""),
         "items": items,
     }
+
+
+def auto_cascade_sync(
+    pd: Path,
+    slug: str,
+    origin_step: int,
+    *,
+    force: bool = False,
+    include_bidirectional: bool = True,
+) -> dict[str, Any]:
+    """Deterministically propagate updates from `origin_step` to all dependent upstream and downstream steps."""
+    import contextlib
+
+    step = max(1, min(22, int(origin_step or 1)))
+    dep = DEPENDENCY_MAP.get(step, {"upstream": (), "downstream": ()})
+    if include_bidirectional:
+        upstream_steps, _ = resolve_transitive_upstream(pd, slug, list(dep.get("upstream", ())), step)
+    else:
+        upstream_steps = []
+    downstream_steps = [
+        int(st)
+        for st in dep.get("downstream", ())
+        if force or step_has_existing_artifacts(pd, slug, int(st))
+    ]
+    affected = sorted({step, *upstream_steps, *downstream_steps})
+
+    keyframes_updated = 0
+    if step in (7, 8, 9, 10, 11, 12, 17) or 17 in affected:
+        with contextlib.suppress(Exception):
+            from studio_app import keyframe_context
+
+            kf_res = keyframe_context.sync_unlocked_prompts(
+                slug,
+                pd,
+                overwrite_user_edited=bool(force and step == 17),
+            )
+            keyframes_updated = int(kf_res.get("updated") or 0)
+
+    # Bump per-step sync versions in workflow_sync_queue.json so UI auto-reloads stale steps on entry
+    ai_step_labels = {
+        3: "Coverage & Logline (AI)",
+        5: "Story Outline (AI)",
+        6: "Screenplay (AI)",
+        7: "Continuity Book (AI)",
+        12: "Shot List (AI)",
+    }
+    ai_steps_needed = [
+        {
+            "step": st,
+            "title": ai_step_labels[st],
+            "reason": f"Step {step:02d} changed — click Sync & Rebuild in Step {st:02d} (uses AI)",
+        }
+        for st in affected
+        if st != step and st in ai_step_labels
+    ]
+
+    doc = load_queue(pd)
+    versions = doc.get("step_versions")
+    if not isinstance(versions, dict):
+        versions = {}
+    now_ts = int(time.time() * 1000)
+    for st in affected:
+        versions[str(st)] = now_ts
+    doc["step_versions"] = versions
+    ai_req = doc.get("ai_sync_required")
+    if not isinstance(ai_req, dict):
+        ai_req = {}
+    if force and step in ai_step_labels:
+        ai_req.pop(str(step), None)
+    for item in ai_steps_needed:
+        ai_req[str(item["step"])] = item["reason"]
+    doc["ai_sync_required"] = ai_req
+    doc["last_auto_sync"] = {
+        "origin_step": step,
+        "upstream": upstream_steps,
+        "downstream": downstream_steps,
+        "keyframes_updated": keyframes_updated,
+        "ai_steps_needed": ai_steps_needed,
+        "at": now_ts,
+    }
+    save_queue(pd, doc)
+
+    return {
+        "status": "ok",
+        "origin_step": step,
+        "upstream_steps": upstream_steps,
+        "downstream_steps": downstream_steps,
+        "synced_steps": affected,
+        "keyframes_updated": keyframes_updated,
+        "ai_steps_needed": ai_steps_needed,
+        "ai_sync_required": ai_req,
+        "step_versions": versions,
+    }

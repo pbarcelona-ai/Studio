@@ -52,9 +52,22 @@
     saveTokBtn.addEventListener("click", async () => {
       const val = tokInput.value.trim();
       tokInput.value = "";
-      if (!val) return;
-      const r = await fetchJson("/api/hf/token", { token: val }, host);
-      tokStatus.textContent = r.ok ? `Verified HF user: ${(r.data && r.data.user) || "ok"}` : String((r.data && r.data.error) || "Invalid token");
+      if (!val) {
+        tokStatus.textContent = "Paste a Hugging Face token (hf_...) first";
+        return;
+      }
+      saveTokBtn.disabled = true;
+      const prevTxt = saveTokBtn.textContent;
+      saveTokBtn.textContent = "Saving…";
+      try {
+        const r = await fetchJson("/api/hf/token", { token: val }, host);
+        tokStatus.textContent = r.ok ? `Verified HF user: ${(r.data && r.data.user) || "ok"}` : String((r.data && r.data.error) || "Invalid token");
+      } catch (err) {
+        tokStatus.textContent = String((err && err.message) || err || "Failed to save token");
+      } finally {
+        saveTokBtn.disabled = false;
+        saveTokBtn.textContent = prevTxt;
+      }
     });
 
     tokBar.appendChild(tokInput);
@@ -105,21 +118,185 @@
         card.appendChild(diskWarn);
       }
 
+      const btnRow = doc.createElement("div");
+      btnRow.className = "packs-btn-row";
+
       const dlBtn = doc.createElement("button");
       dlBtn.type = "button";
       dlBtn.className = "btn btn--primary";
-      dlBtn.textContent = p.installed && p.missing === 0 ? "Installed" : `Download ${packId}`;
+      dlBtn.textContent = p.installed && p.missing === 0 ? "✓ Installed" : `Download ${packId}`;
       dlBtn.disabled = Boolean(lowDisk || (p.installed && p.missing === 0));
       dlBtn.addEventListener("click", async () => {
         if (dlBtn.disabled) return;
-        await fetchJson(`/api/packs/${encodeURIComponent(packId)}/download`, {}, host);
+        const origText = dlBtn.textContent;
+        dlBtn.disabled = true;
+        dlBtn.textContent = `Downloading ${packId}…`;
+        statusLine.className = "warn";
+        statusLine.textContent = `Starting download for ${packId}…`;
+        try {
+          const r = await fetchJson(`/api/packs/${encodeURIComponent(packId)}/download`, {}, host);
+          if (r.ok) {
+            statusLine.className = "ok";
+            statusLine.textContent = String((r.data && (r.data.message || r.data.status)) || `Downloaded ${packId}`);
+            dlBtn.textContent = `✓ ${packId} Ready`;
+            await initPacksVram(host);
+          } else {
+            statusLine.className = "err";
+            statusLine.textContent = String((r.data && (r.data.error || r.data.message)) || `Download failed (${r.status})`);
+            dlBtn.disabled = false;
+            dlBtn.textContent = origText;
+          }
+        } catch (err) {
+          statusLine.className = "err";
+          statusLine.textContent = String((err && err.message) || err || "Download request failed");
+          dlBtn.disabled = false;
+          dlBtn.textContent = origText;
+        }
       });
+      btnRow.appendChild(dlBtn);
 
-      card.appendChild(dlBtn);
+      if (doneGb > 0) {
+        const delPackBtn = doc.createElement("button");
+        delPackBtn.type = "button";
+        delPackBtn.className = "btn btn--secondary";
+        delPackBtn.textContent = "🗑️ Delete";
+        delPackBtn.title = `Delete downloaded files for ${packId} to free disk space`;
+        delPackBtn.addEventListener("click", async () => {
+          delPackBtn.disabled = true;
+          delPackBtn.textContent = "Deleting…";
+          try {
+            const r = await fetchJson("/api/models/delete", { pack_id: packId }, host);
+            if (r.ok) {
+              await initPacksVram(host);
+            } else {
+              statusLine.className = "err";
+              statusLine.textContent = String((r.data && r.data.error) || "Delete failed");
+              delPackBtn.disabled = false;
+              delPackBtn.textContent = "🗑️ Delete";
+            }
+          } catch (err) {
+            statusLine.className = "err";
+            statusLine.textContent = String((err && err.message) || err || "Delete failed");
+            delPackBtn.disabled = false;
+            delPackBtn.textContent = "🗑️ Delete";
+          }
+        });
+        btnRow.appendChild(delPackBtn);
+      }
+
+      card.appendChild(btnRow);
       list.appendChild(card);
     });
 
     host.appendChild(list);
+
+    // Downloaded & Unused Models Disk Cleanup Section
+    const diskBox = doc.createElement("div");
+    diskBox.className = "packs-header direct-story-card";
+    diskBox.style.marginTop = "16px";
+    const diskHead = doc.createElement("div");
+    diskHead.style.cssText = "display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;";
+    const diskTitle = doc.createElement("strong");
+    diskTitle.textContent = "Downloaded & Unused Models on Disk";
+    const diskBtns = doc.createElement("div");
+    diskBtns.style.cssText = "display:flex;gap:8px;flex-wrap:wrap;";
+    const rescanBtn = doc.createElement("button");
+    rescanBtn.type = "button";
+    rescanBtn.className = "btn btn--secondary";
+    rescanBtn.textContent = "↻ Rescan Disk";
+    const delUnusedBtn = doc.createElement("button");
+    delUnusedBtn.type = "button";
+    delUnusedBtn.className = "btn btn--primary";
+    delUnusedBtn.textContent = "🗑️ Delete All Unused";
+    delUnusedBtn.disabled = true;
+    diskBtns.appendChild(rescanBtn);
+    diskBtns.appendChild(delUnusedBtn);
+    diskHead.appendChild(diskTitle);
+    diskHead.appendChild(diskBtns);
+
+    const diskSummary = doc.createElement("div");
+    diskSummary.className = "warn";
+    diskSummary.textContent = "Scanning models folder…";
+    const diskGrid = doc.createElement("div");
+    diskGrid.className = "packs-grid";
+
+    diskBox.appendChild(diskHead);
+    diskBox.appendChild(diskSummary);
+    diskBox.appendChild(diskGrid);
+    host.appendChild(diskBox);
+
+    async function renderDiskModels() {
+      diskSummary.textContent = "Scanning models folder…";
+      diskGrid.textContent = "";
+      try {
+        const dRes = await fetchJson("/api/models/disk", undefined, host);
+        const info = dRes.data || {};
+        const files = Array.isArray(info.files) ? info.files : [];
+        const unusedCount = Number(info.unused_count || 0);
+        const unusedGb = Number(info.unused_gb || 0);
+        const totalGb = Number(info.total_gb || 0);
+        diskSummary.textContent = files.length
+          ? `${files.length} model file(s) on disk (${totalGb} GB total) · ${unusedCount} unused (${unusedGb} GB reclaimable) · ${info.free_gb ?? freeGb} GB free`
+          : `No downloaded model files found in models/ (${info.free_gb ?? freeGb} GB free)`;
+        delUnusedBtn.disabled = unusedCount === 0;
+        delUnusedBtn.textContent = unusedCount > 0 ? `🗑️ Delete All Unused (${unusedGb} GB)` : "🗑️ No Unused Models";
+
+        files.forEach(f => {
+          const fc = doc.createElement("div");
+          fc.className = "deliverable-card pack-card";
+          const fn = doc.createElement("strong");
+          fn.className = "deliverable-title";
+          fn.textContent = f.name || f.rel_path;
+          const fPath = doc.createElement("div");
+          fPath.className = "warn";
+          fPath.textContent = `${f.rel_path} · ${f.size_gb} GB` + ((f.packs && f.packs.length) ? ` · Packs: ${f.packs.join(", ")}` : "");
+          const fStatus = doc.createElement("div");
+          fStatus.className = f.unused ? "err" : "ok";
+          fStatus.textContent = f.unused ? `⚠️ Unused: ${f.reason}` : `✓ In Use (${f.reason})`;
+          const fDel = doc.createElement("button");
+          fDel.type = "button";
+          fDel.className = "btn btn--secondary";
+          fDel.style.cssText = "margin-top:auto;width:100%;justify-content:center;text-align:center;";
+          fDel.textContent = `🗑️ Delete (${f.size_gb} GB)`;
+          fDel.addEventListener("click", async () => {
+            fDel.disabled = true;
+            fDel.textContent = "Deleting…";
+            const r = await fetchJson("/api/models/delete", { paths: [f.rel_path] }, host);
+            if (r.ok) {
+              await initPacksVram(host);
+            } else {
+              fStatus.className = "err";
+              fStatus.textContent = String((r.data && r.data.error) || "Delete failed");
+              fDel.disabled = false;
+              fDel.textContent = `🗑️ Delete (${f.size_gb} GB)`;
+            }
+          });
+          fc.appendChild(fn);
+          fc.appendChild(fPath);
+          fc.appendChild(fStatus);
+          fc.appendChild(fDel);
+          diskGrid.appendChild(fc);
+        });
+      } catch (err) {
+        diskSummary.textContent = String((err && err.message) || err || "Could not scan models folder");
+      }
+    }
+
+    rescanBtn.addEventListener("click", () => renderDiskModels());
+    delUnusedBtn.addEventListener("click", async () => {
+      if (delUnusedBtn.disabled) return;
+      delUnusedBtn.disabled = true;
+      delUnusedBtn.textContent = "Deleting unused…";
+      const r = await fetchJson("/api/models/delete", { delete_unused: true }, host);
+      if (r.ok) {
+        await initPacksVram(host);
+      } else {
+        diskSummary.textContent = String((r.data && r.data.error) || "Failed to delete unused models");
+        await renderDiskModels();
+      }
+    });
+
+    await renderDiskModels();
   }
 
   w.initPacksVram = initPacksVram;

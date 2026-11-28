@@ -175,8 +175,17 @@ def load_keyframe_project_context(slug: str, pd: Path) -> dict[str, Any]:
             if ref_photo and not rec.get("ref_photo"):
                 rec["ref_photo"] = ref_photo
 
+    # Respect Step 08 cast deletions so removed characters are never resurrected from continuity.json
+    removed_chars: set[str] = {
+        str(x).strip().lower()
+        for x in (_read_json_dict(pd / "cast_removed.json").get("removed") or [])
+        if str(x or "").strip()
+    }
+
     for c in cb.get("characters") or []:
         if isinstance(c, dict) and c.get("name"):
+            if str(c["name"]).strip().lower() in removed_chars:
+                continue
             _upsert_char(str(c["name"]), str(c.get("token") or c.get("description") or ""))
 
     # Scene-specific cast locks (cast_lock.json)
@@ -199,6 +208,8 @@ def load_keyframe_project_context(slug: str, pd: Path) -> dict[str, Any]:
             if not isinstance(ch, dict) or not ch.get("name"):
                 continue
             cname = str(ch["name"]).strip()
+            if cname.lower() in removed_chars:
+                continue
             full_ch = character_tokens.load_character(slug, cname) or ch
             merged_desc = _merge_character_dossier_text(cname, full_ch)
             _upsert_char(
@@ -224,12 +235,25 @@ def load_keyframe_project_context(slug: str, pd: Path) -> dict[str, Any]:
     known_names = [rec["name"] for rec in cast_profiles.values()]
 
     # --- Step 11: Locations / Sets (continuity + sets_custom.json + assets/sets/*.png) ---
+    deleted_set_keys: set[str] = set()
+    for del_fname in ("sets_deleted.json", "sets_state.json"):
+        del_doc = _read_json_dict(pd / del_fname)
+        for x in (del_doc.get("deleted") or []):
+            sx = str(x or "").strip().lower()
+            if sx:
+                deleted_set_keys.add(sx)
+                nkx = _norm_key(sx)
+                if nkx:
+                    deleted_set_keys.add(nkx)
+
     locations: dict[str, dict[str, Any]] = {}
     for loc in cb.get("locations") or []:
         if isinstance(loc, dict) and loc.get("name"):
             lname = str(loc["name"]).strip()
             ltok = str(loc.get("token") or loc.get("description") or "").strip()
             nk = _norm_key(lname)
+            if lname.lower() in deleted_set_keys or nk in deleted_set_keys:
+                continue
             if nk and ltok:
                 locations[nk] = {"name": lname, "token": ltok, "lighting": ""}
 
@@ -241,6 +265,8 @@ def load_keyframe_project_context(slug: str, pd: Path) -> dict[str, Any]:
         desc = str(val.get("description") or val.get("token") or "").strip()
         light = str(val.get("lighting") or "").strip()
         nk = _norm_key(lname)
+        if lname.lower() in deleted_set_keys or nk in deleted_set_keys:
+            continue
         if nk and (desc or light):
             prev = locations.get(nk) or {}
             locations[nk] = {
@@ -250,12 +276,6 @@ def load_keyframe_project_context(slug: str, pd: Path) -> dict[str, Any]:
             }
 
     # Index rendered Step 11 set plates (assets/sets/*.png), preferring newest pinned Baselines from sets_views.json!
-    deleted_sets_doc = _read_json_dict(pd / "sets_deleted.json")
-    deleted_set_keys = {
-        str(x).strip().lower()
-        for x in (deleted_sets_doc.get("deleted") or [])
-        if str(x).strip()
-    }
     set_images: dict[str, Path] = {}
     sets_dir = pd / "assets" / "sets"
     if sets_dir.is_dir():
@@ -863,37 +883,56 @@ def build_shot_keyframe_info(
     loc_tok, set_img_path, matched_loc_names = match_location_context(ctx, heading)
     prop_toks = match_props_tokens(ctx, shot_props)
 
-    # Assemble rich, faithful prompt from Steps 08–12
-    cam_specs = [f"{lens}mm lens"]
+    # Strip any previously baked style/shot/LOCKED LOCATION prefix from `comp` so it never duplicates
+    # or injects a stale room inventory alongside the live Step 11 Set Plate.
+    clean_comp = comp
+    if ctx.get("style_prefix") and clean_comp.lower().startswith(str(ctx["style_prefix"]).lower()):
+        clean_comp = clean_comp[len(str(ctx["style_prefix"])):].lstrip(" ,.")
+    clean_comp = re.sub(r"^(?:[A-Z ]+shot\s*\([^)]*\)\s*[.,]?\s*)+", "", clean_comp, flags=re.IGNORECASE).strip()
+    if re.search(r"LOCKED LOCATION\s*\([^)]*\)\s*:", clean_comp, re.IGNORECASE):
+        # Drop the baked LOCKED LOCATION paragraph if another sentence follows, or keep only the shot framing
+        parts_ll = re.split(r"LOCKED LOCATION\s*\([^)]*\)\s*:\s*", clean_comp, flags=re.IGNORECASE)
+        clean_comp = parts_ll[-1].strip()
+        if set_img_path:
+            sents = [s.strip() for s in re.split(r"(?<=[.!?])\s+", clean_comp) if s.strip()]
+            if len(sents) > 1:
+                clean_comp = sents[-1]
+
+    # Assemble succinct still-image prompt from the approved shot & live refs.
+    # Camera movement (pan/truck/dolly) is reserved for Step 18 Video synthesis, not still keyframes.
+    cam_specs = [f"{stype} shot", f"{lens}mm lens"]
     if height and height.lower() != "eye":
-        cam_specs.append(f"{height} camera height")
+        cam_specs.append(f"{height} angle")
     if angle and angle.lower() != "straight":
         cam_specs.append(angle)
-    if movement and movement.lower() != "static":
-        cam_specs.append(f"{movement} camera movement")
 
-    bits: list[str] = [f"{ctx['style_prefix']}, {stype} shot ({', '.join(cam_specs)})"]
-    if loc_tok:
-        bits.append(f"LOCKED LOCATION ({heading}): {loc_tok}" if heading else f"LOCKED LOCATION: {loc_tok}")
+    bits: list[str] = [f"{ctx['style_prefix']}, {', '.join(cam_specs)}"]
+    loc_label = matched_loc_names[0] if matched_loc_names else heading
+    if set_img_path and set_img_path.is_file():
+        if loc_label:
+            bits.append(f"Set: {loc_label} (match attached reference)")
+    elif loc_tok:
+        bits.append(f"Set ({loc_label}): {loc_tok}" if loc_label else f"Set: {loc_tok}")
     elif heading:
-        bits.append(f"LOCKED LOCATION: {heading}")
-    if comp:
-        bits.append(comp)
-    if blocking and blocking.lower() not in comp.lower():
-        bits.append(f"Blocking: {blocking}")
-    if act and act.lower() not in comp.lower() and act.lower() not in blocking.lower():
-        bits.append(f"Action: {act}")
+        bits.append(f"Set: {heading}")
+
+    if clean_comp:
+        bits.append(clean_comp)
+    if blocking and blocking.lower() not in clean_comp.lower():
+        # Convert camera-motion blocking notes ("Camera passes X") to static framing for still keyframes
+        blk_static = re.sub(r"(?i)^camera\s+(?:passes|tracks|pans|dollies|trucks|moves)\s+", "Framing includes ", blocking).strip()
+        if blk_static and (movement.lower() == "static" or not blk_static.lower().startswith("empty room")):
+            bits.append(blk_static)
+    if act and act.lower() not in clean_comp.lower() and act.lower() not in blocking.lower():
+        bits.append(act)
     if expr:
         bits.append(f"Expression: {expr}")
     if prop_toks:
-        bits.append("LOCKED PROPS: " + "; ".join(prop_toks))
+        bits.append("Props in shot: " + "; ".join(prop_toks))
     if light:
         bits.append(f"Lighting: {light}")
     if toks:
-        bits.append(
-            "LOCKED CHARACTERS & TURNAROUND WARDROBE (match attached turnaround references, exact faces, proportions & clothing): "
-            + "; ".join(toks[:5])
-        )
+        bits.append("Characters: " + "; ".join(toks[:5]))
     default_prompt = ". ".join(b.rstrip(". ") for b in bits if b)
 
     set_ref_url = ""
@@ -1130,9 +1169,12 @@ def collect_render_references(
     # When starting a new scene (no prior rendered keyframe in this scene) and a Step 11 Set Plate exists,
     # explicitly lock the room geometry & furnishings to that Step 11 Set Plate.
     if not primary_ref_id and set_img_path is not None:
+        if init_image is None and not resolved_chars and (user_strength is None or float(user_strength) < 0.99):
+            init_image = set_img_path
+            init_strength = max(0.15, min(0.50, float(user_strength))) if user_strength is not None else 0.35
         continuity_prefix = (
-            f"LOCKED STEP 11 SET PLATE ({set_loc_lbl}): Stage this shot INSIDE THE EXACT ROOM/ENVIRONMENT shown in the attached Step 11 set plate. "
-            f"Preserve the exact furniture, couch/sofa, blankets/pillows, rug, walls, windows, wooden dividers/spindles, cabinets, TV stand, lighting, and architectural layout from the Step 11 set plate — do NOT invent a different room or generic furniture.\n"
+            f"SET LOCK ({set_loc_lbl}): Match the exact room layout, architecture, and lighting of the attached set plate; "
+            "do not invent extra props or furniture.\n"
         )
 
     # 5. Collect character turnaround references within the remaining budget (preserving Set Plate & Spatial slots)
@@ -1186,9 +1228,25 @@ def collect_render_references(
             ref_imgs.append(set_img_path)
             seen_paths.add(set_img_path.resolve())
             legend_parts.append(
-                f"Image {len(ref_imgs)} = LOCKED STEP 11 SET PLATE ({set_loc_lbl}) — match EXACT room architecture, walls, windows, couch, rug, furniture, props & colors from Image {len(ref_imgs)}"
+                f"Image {len(ref_imgs)} = Set plate ({set_loc_lbl}) — match room architecture & lighting"
             )
             set_ref_used = {"name": set_loc_lbl, "url": set_ref_url, "file": set_img_path.name}
+        # On camera movement or angle-change shots, also attach a multi-angle 3D set view if available
+        sh_move = str((target_shot or {}).get("movement") or "").strip().lower()
+        sh_angle = str((target_shot or {}).get("angle") or "").strip().lower()
+        if (sh_move and sh_move != "static") or (sh_angle and sh_angle != "straight") or continuity_mode == "scene_cut":
+            stem_base = re.sub(r"_baseline$", "", set_img_path.stem)
+            sets_dir = set_img_path.parent
+            for view_p in sorted(sets_dir.glob(f"{stem_base}__view_*.png")):
+                if len(ref_imgs) >= max_refs:
+                    break
+                if view_p.is_file() and view_p.stat().st_size > 100 and view_p.resolve() not in seen_paths:
+                    ref_imgs.append(view_p)
+                    seen_paths.add(view_p.resolve())
+                    legend_parts.append(
+                        f"Image {len(ref_imgs)} = Alternate 3D angle of {set_loc_lbl} (full 3D layout)"
+                    )
+                    break
 
     if is_cu and char_ref_items and char_ref_items[0][4]:
         rp0, cname0, rurl0, rsrc0, _ = char_ref_items[0]
@@ -1419,4 +1477,65 @@ def collect_render_references(
         "prop_refs_used": prop_refs_used,
         "resolved_characters": resolved_chars,
         "style_negatives": effective_negatives,
+    }
+
+
+def sync_unlocked_prompts(
+    slug: str,
+    pd: Path,
+    *,
+    target_scene: str = "",
+    overwrite_user_edited: bool = False,
+) -> dict[str, Any]:
+    """Rebuild and persist Step 17 prompts in `keyframes_v2.json` from live Steps 07-12 context."""
+    sl_path = pd / "shots" / "shotlist.json"
+    if not sl_path.is_file():
+        return {"updated": 0, "skipped_locked": 0, "skipped_user_edited": 0}
+    try:
+        sl_data = json.loads(sl_path.read_text(encoding="utf-8")) or {}
+    except (OSError, ValueError):
+        return {"updated": 0, "skipped_locked": 0, "skipped_user_edited": 0}
+
+    meta_path = pd / "keyframes_v2.json"
+    meta = _read_json_dict(meta_path)
+    locked_ids = {str(x) for x in (meta.get("locked") or [])}
+    user_edited_ids = {str(x) for x in (meta.get("user_edited") or [])}
+    prompts: dict[str, Any] = dict(meta.get("prompts") or {})
+
+    ctx = load_keyframe_project_context(slug, pd)
+    updated_count = 0
+    skipped_locked = 0
+    skipped_user_edited = 0
+    for sc in sl_data.get("scenes") or []:
+        if not isinstance(sc, dict):
+            continue
+        sc_id = str(sc.get("id") or sc.get("scene") or "S001")
+        if target_scene and sc_id != target_scene:
+            continue
+        heading = str(sc.get("heading") or "")
+        for idx, sh in enumerate(sc.get("shots") or [], start=1):
+            if not isinstance(sh, dict):
+                continue
+            n = int(sh.get("n") or idx)
+            sid = f"{sc_id}-{n:02d}"
+            if sid in locked_ids:
+                skipped_locked += 1
+                continue
+            if sid in user_edited_ids and not overwrite_user_edited:
+                skipped_user_edited += 1
+                continue
+            info = build_shot_keyframe_info(sh, sc_id, heading, ctx)
+            prompts[sid] = info["default_prompt"]
+            if overwrite_user_edited:
+                user_edited_ids.discard(sid)
+            updated_count += 1
+
+    meta["prompts"] = prompts
+    if overwrite_user_edited:
+        meta["user_edited"] = sorted(user_edited_ids)
+    meta_path.write_text(json.dumps(meta, indent=2), encoding="utf-8")
+    return {
+        "updated": updated_count,
+        "skipped_locked": skipped_locked,
+        "skipped_user_edited": skipped_user_edited,
     }

@@ -303,15 +303,15 @@ class SdCliRunner(LocalRunner):
     ) -> list[str]:
         """Return catalog model IDs whose required weight files exist in `self.models_dir`, ordered best-first."""
         if require_ref_support and prefer_edit:
-            order: tuple[str, ...] = ("flux1-kontext-dev", "flux2-klein-9b", "flux2-klein-4b")
+            order: tuple[str, ...] = ("flux1-kontext-dev", "flux2-klein-4b", "flux2-klein-9b")
         elif require_ref_support:
-            order = ("flux2-klein-9b", "flux1-kontext-dev", "flux2-klein-4b")
+            order = ("flux1-kontext-dev", "flux2-klein-4b", "flux2-klein-9b")
         else:
             order = (
                 "z-image-turbo",
-                "flux2-klein-9b",
                 "flux1-kontext-dev",
                 "flux2-klein-4b",
+                "flux2-klein-9b",
                 "z-image-base",
                 "stable-diffusion-xl-base",
                 "dreamshaper-8",

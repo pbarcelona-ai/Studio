@@ -1060,11 +1060,31 @@
       if (body !== undefined && res && res.sync_report) {
         _showV2SyncToast(res.sync_report);
       }
-      if (body !== undefined && !url.includes("/api/v2_workflow_sync")) {
+      if (body !== undefined && !url.includes("/api/v2_workflow_sync") && !url.includes("/api/v2_step_sync")) {
         const wfHit = V2_API_WORKFLOW_MAP.find(([re]) => re.test(url));
         const slugForWf = (body && (body.project || body.slug)) || _activeBookSlug();
         if (wfHit && slugForWf) {
           const meta = wfHit[1];
+          // Top-priority bidirectional auto-refresh: cascade updates automatically to all upstream & downstream dependents
+          rawCallApi("/api/v2_step_sync", {
+            project: slugForWf,
+            step: meta.step,
+            force: false,
+            bidirectional: true,
+          }).then((syncRes) => {
+            if (syncRes && typeof applyAiSyncStatusBadges === "function") {
+              applyAiSyncStatusBadges(syncRes.ai_sync_required || {});
+            }
+            if (syncRes && Array.isArray(syncRes.ai_steps_needed) && syncRes.ai_steps_needed.length && typeof _showV2SyncToast === "function") {
+              _showV2SyncToast({
+                title: "⚠️ AI Sync Required for Dependent Steps",
+                updated_steps: syncRes.ai_steps_needed.map(x => `${x.title}: ${x.reason}`),
+              });
+            }
+            if (syncRes && Array.isArray(syncRes.synced_steps) && syncRes.synced_steps.includes(currentStep) && currentStep !== meta.step) {
+              if (typeof reloadV2Step === "function") reloadV2Step(currentStep);
+            }
+          }).catch(() => {});
           const q = (v2WorkflowState && v2WorkflowState.queue) || { active: false, items: [] };
           const isPendingThisStep = Boolean(
             q.active && (q.items || []).some(it => it && Number(it.step) === meta.step && it.status === "needs_run")
@@ -1849,6 +1869,134 @@
   }
 
   // ===== NAVIGATION & TOP-TO-BOTTOM STEP CONTROLLER =====
+  function reloadV2Step(stepNum) {
+    const n = Number(stepNum);
+    if (n === 2 && typeof window.loadChapters === "function") {
+      try { window.loadChapters(); } catch (e) {}
+    } else if (n === 3) {
+      loadV2Coverage();
+      resumeV2JobIfRunning(_v2JobConfigForStep(3));
+    } else if (n === 4) {
+      loadV2Scope();
+    } else if (n === 5) {
+      loadV2StoryBreakdown();
+      resumeV2JobIfRunning(_v2JobConfigForStep(5));
+    } else if (n === 6) {
+      loadV2Screenplay();
+    } else if (n === 7) {
+      loadV2Continuity();
+      resumeV2JobIfRunning(_v2JobConfigForStep(7));
+    } else if (n === 8) {
+      loadV2Cast();
+    } else if (n === 10) {
+      loadV2Turnarounds();
+    } else if (n === 11) {
+      loadV2Locations();
+      resumeV2JobIfRunning(_v2JobConfigForStep(11));
+    } else if (n === 12) {
+      loadV2ShotList();
+      resumeV2JobIfRunning(_v2JobConfigForStep(12));
+    } else if (n === 13 || n === 18) {
+      loadV2GeminiStatus();
+      if (n === 18) loadV2VideoClips();
+    } else if (n === 14) {
+      loadV2VoiceCast();
+    } else if (n === 15) {
+      loadV2Dialogue();
+    } else if (n === 16) {
+      loadV2SoundDesign();
+    } else if (n === 17) {
+      loadV2Keyframes();
+    } else if (n >= 19 && n <= 22) {
+      loadV2PostProd();
+    }
+  }
+
+  function applyAiSyncStatusBadges(aiReqMap) {
+    const reqMap = aiReqMap || {};
+    document.querySelectorAll(".step-panel[data-step]").forEach(panel => {
+      const sNum = String(panel.dataset.step || "");
+      const badge = panel.querySelector(".step-zone-header .status-badge");
+      if (!badge) return;
+      const reason = reqMap[sNum];
+      if (reason) {
+        badge.classList.remove("status-badge--synced");
+        badge.classList.add("status-badge--dirty");
+        badge.textContent = "⚠️ AI Rebuild Needed";
+        badge.title = reason;
+      }
+    });
+  }
+
+  async function syncV2Step(stepNum, btnEl) {
+    const slug = ($("proj")?.value || activeProject || "").trim();
+    if (!slug) { alert("Pick or save a book in Step 01 first."); return; }
+    const origText = btnEl ? btnEl.textContent : "🔄 Sync";
+    if (btnEl) {
+      btnEl.disabled = true;
+      btnEl.textContent = "⏳ Syncing…";
+    }
+    try {
+      const res = await rawCallApi("/api/v2_step_sync", {
+        project: slug,
+        step: Number(stepNum),
+        force: true,
+        bidirectional: true,
+      });
+      reloadV2Step(stepNum);
+      checkStepStorylineDrift();
+      renderV2BiDirBanner();
+      if (res) applyAiSyncStatusBadges(res.ai_sync_required || {});
+      if (res && typeof _showV2SyncToast === "function") {
+        const up = (res.upstream_steps || []).map(s => `Step ${String(s).padStart(2, "0")}`);
+        const dn = (res.downstream_steps || []).map(s => `Step ${String(s).padStart(2, "0")}`);
+        const updatedSteps = [...up, ...dn];
+        if (res.keyframes_updated) updatedSteps.push(`Step 17 Keyframes (${res.keyframes_updated} prompts)`);
+        if (Array.isArray(res.ai_steps_needed) && res.ai_steps_needed.length) {
+          res.ai_steps_needed.forEach(x => updatedSteps.push(`⚠️ Uses AI: ${x.reason}`));
+        }
+        _showV2SyncToast({
+          title: (res.ai_steps_needed && res.ai_steps_needed.length)
+            ? `Step ${String(stepNum).padStart(2, "0")} Synced — AI Rebuild Required`
+            : `Step ${String(stepNum).padStart(2, "0")} Bidirectional Sync Complete`,
+          updated_steps: updatedSteps.length ? updatedSteps : ["All upstream & downstream data is up to date"],
+        });
+      }
+      if (btnEl) {
+        btnEl.textContent = "✓ Synced";
+        setTimeout(() => { btnEl.textContent = origText; }, 1600);
+      }
+    } catch (err) {
+      alert("Sync failed: " + (err.message || err));
+      if (btnEl) btnEl.textContent = origText;
+    } finally {
+      if (btnEl) btnEl.disabled = false;
+    }
+  }
+
+  function initUniversalStepSyncButtons() {
+    document.querySelectorAll(".step-panel[data-step]").forEach(panel => {
+      const stepNum = parseInt(panel.dataset.step, 10);
+      if (!stepNum) return;
+      const hdr = panel.querySelector(".step-zone-header");
+      if (!hdr || hdr.querySelector(".btn-step-sync")) return;
+      const btn = document.createElement("button");
+      btn.type = "button";
+      btn.className = "btn btn--secondary btn-step-sync";
+      btn.dataset.syncStep = String(stepNum);
+      btn.style.cssText = "padding:4px 10px;font-size:var(--text-xs);margin-left:auto;margin-right:8px;white-space:nowrap";
+      btn.title = "Force bidirectional sync for this step and cascade updates to all upstream & downstream dependents";
+      btn.textContent = "🔄 Sync";
+      btn.addEventListener("click", () => syncV2Step(stepNum, btn));
+      const badge = hdr.querySelector(".status-badge");
+      if (badge) {
+        hdr.insertBefore(btn, badge);
+      } else {
+        hdr.appendChild(btn);
+      }
+    });
+  }
+
   function activateStep(stepNum) {
     const prevStep = currentStep;
     currentStep = Math.max(1, Math.min(V2_STEPS.length, stepNum));
@@ -1893,91 +2041,8 @@
       localStorage.setItem("studio_v2_active_step", String(currentStep));
     } catch (e) {}
 
-    // If entering Step 2 (Chapters), load chapter data
-    if (currentStep === 2 && typeof window.loadChapters === "function") {
-      try { window.loadChapters(); } catch (e) {}
-    }
-
-    // If entering Step 3 (Coverage & Logline), load active book's coverage
-    if (currentStep === 3) {
-      loadV2Coverage();
-      resumeV2JobIfRunning(_v2JobConfigForStep(3));
-    }
-
-    // If entering Step 4 (Format & Runtime Scope), load dynamic book-based scope options
-    if (currentStep === 4) {
-      loadV2Scope();
-    }
-
-    // If entering Step 5 (Story Structure & Beats), load full beat sheet & scene breakdown
-    if (currentStep === 5) {
-      loadV2StoryBreakdown();
-      resumeV2JobIfRunning(_v2JobConfigForStep(5));
-    }
-
-    // If entering Step 6 (Screenplay), load all screenplay scenes
-    if (currentStep === 6) {
-      loadV2Screenplay();
-    }
-
-    // If entering Step 7 (Continuity & World Rules), load rules, lighting/palette, and scene locks
-    if (currentStep === 7) {
-      loadV2Continuity();
-      resumeV2JobIfRunning(_v2JobConfigForStep(7));
-    }
-
-    // If entering Step 8 (Cast & Characters), load all story characters
-    if (currentStep === 8) {
-      loadV2Cast();
-    }
-
-    // If entering Step 10 (Character Turnarounds), load all book characters' 3-view sheets
-    if (currentStep === 10) {
-      loadV2Turnarounds();
-    }
-
-    // If entering Step 11 (Locations & Sets), load all story locations/sets
-    if (currentStep === 11) {
-      loadV2Locations();
-      resumeV2JobIfRunning(_v2JobConfigForStep(11));
-    }
-
-    // If entering Step 12 (Shot List & Cinematography), load live shot list
-    if (currentStep === 12) {
-      loadV2ShotList();
-      resumeV2JobIfRunning(_v2JobConfigForStep(12));
-    }
-
-    // If entering Step 13 (Hardware) or Step 18 (Video), refresh Gemini & hardware status
-    if (currentStep === 13 || currentStep === 18) {
-      loadV2GeminiStatus();
-      if (currentStep === 18) loadV2VideoClips();
-    }
-
-    // If entering Step 14 (Voice Casting & Dialects), load all story characters' voices
-    if (currentStep === 14) {
-      loadV2VoiceCast();
-    }
-
-    // If entering Step 15 (Spoken Dialogue Delivery), load all spoken lines from screenplay
-    if (currentStep === 15) {
-      loadV2Dialogue();
-    }
-
-    // If entering Step 16 (Score & Foley Sound Design), load saved prompts & rendered tracks
-    if (currentStep === 16) {
-      loadV2SoundDesign();
-    }
-
-    // If entering Step 17 (Storyboard Keyframes), load all scenes & shots filmstrip
-    if (currentStep === 17) {
-      loadV2Keyframes();
-    }
-
-    // If entering Steps 19-22 (Polish, Timeline, Mix, Premiere & Export), load dynamic post-production state
-    if (currentStep >= 19 && currentStep <= 22) {
-      loadV2PostProd();
-    }
+    // Auto-refresh active step data on entry so upstream/downstream edits are always live
+    reloadV2Step(currentStep);
 
     // Check for storyline drift, update bi-directional top banner, and load step autopilot
     checkStepStorylineDrift();
@@ -11199,127 +11264,308 @@
 
   let v2LocalModelsPollTimer = null;
 
-  async function loadV2LocalConsistencyPanel() {
-    const box = $("v2KfLocalModelsBox");
+  async function loadV2LocalConsistencyPanel(stepNum = 17, targetBox = null, showAll = false) {
+    const step = Number(stepNum || 17);
+    const box = targetBox || $("v2KfLocalModelsBox");
     if (!box || box.style.display === "none") return;
+    const slug = ($("proj")?.value || activeProject || "").trim();
     try {
-      const st = await callApi("/api/v2_local_consistency_status");
+      const qs = slug ? `?project=${encodeURIComponent(slug)}` : "";
+      const st = await callApi(`/api/v2_local_consistency_status${qs}`);
+      const activeModel = (st.step_models && st.step_models[String(step)]) || "auto";
       box.textContent = "";
+
       const hdr = document.createElement("div");
       hdr.style.cssText = "display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap";
       const hTitle = document.createElement("strong");
       hTitle.style.cssText = "font-size:12.5px;color:#34d399";
-      hTitle.textContent = "🆓 100% Free Local Consistency Engines (Your RTX GPU — Zero API Fees)";
+      hTitle.textContent = `🆓 Free Local Engines — Step ${String(step).padStart(2, "0")} Default: ${activeModel}`;
+      const hdrBtns = document.createElement("div");
+      hdrBtns.style.cssText = "display:flex;gap:6px;align-items:center;flex-wrap:wrap";
       const btnRef = document.createElement("button");
       btnRef.type = "button";
       btnRef.className = "btn btn--ghost";
       btnRef.style.cssText = "padding:3px 8px;font-size:11px";
       btnRef.textContent = "↻ Refresh Status";
-      btnRef.addEventListener("click", () => loadV2LocalConsistencyPanel());
+      btnRef.addEventListener("click", () => loadV2LocalConsistencyPanel(step, box, showAll));
+      hdrBtns.appendChild(btnRef);
       hdr.appendChild(hTitle);
-      hdr.appendChild(btnRef);
+      hdr.appendChild(hdrBtns);
       box.appendChild(hdr);
 
       const grid = document.createElement("div");
       grid.className = "v2-kf-local-grid";
 
-      const downloads = st.downloads || {};
-      let anyDownloading = false;
-      (st.sd_cli_models || []).forEach(m => {
-        const c = document.createElement("div");
-        c.className = "v2-kf-local-card" + (m.ready ? " is-ready" : "");
-        const top = document.createElement("div");
-        top.style.cssText = "display:flex;justify-content:space-between;align-items:center;gap:6px";
-        const nm = document.createElement("strong");
-        nm.style.color = "#f8fafc";
-        nm.textContent = m.label;
-        const bdg = document.createElement("span");
-        bdg.style.cssText = "font-size:10px;font-weight:700;padding:2px 6px;border-radius:999px;" +
-          (m.ready ? "background:rgba(16,185,129,0.2);color:#6ee7b7" : "background:rgba(245,158,11,0.18);color:#fde68a");
-        bdg.textContent = m.ready ? "✓ Ready" : `${m.missing_gb} GB`;
-        top.appendChild(nm);
-        top.appendChild(bdg);
-        const sm = document.createElement("div");
-        sm.style.cssText = "font-size:10.5px;color:#94a3b8;line-height:1.35";
-        sm.textContent = m.summary;
-        c.appendChild(top);
-        c.appendChild(sm);
-
-        const job = downloads[m.id];
-        if (!m.ready) {
-          if (job && job.state === "downloading") {
-            anyDownloading = true;
-            const prog = document.createElement("div");
-            prog.style.cssText = "font-size:10.5px;color:#38bdf8;margin-top:4px";
-            prog.textContent = `⬇ Downloading ${job.current_file} (${job.pct || 0}%)…`;
-            c.appendChild(prog);
-          } else {
-            const dlBtn = document.createElement("button");
-            dlBtn.type = "button";
-            dlBtn.className = "btn btn--secondary";
-            dlBtn.style.cssText = "margin-top:4px;padding:4px 8px;font-size:11px";
-            dlBtn.textContent = `⬇ Free Download (${m.missing_gb} GB)`;
-            dlBtn.addEventListener("click", async () => {
-              dlBtn.disabled = true;
-              dlBtn.textContent = "Starting free download…";
-              try {
-                await callApi("/api/v2_local_consistency_download", { model_id: m.id });
-                loadV2LocalConsistencyPanel();
-              } catch (err) {
-                setV2KfStatus("Download failed: " + (err.message || err), true);
-                dlBtn.disabled = false;
-              }
-            });
-            c.appendChild(dlBtn);
-            if (job && job.state === "error" && job.error) {
-              const er = document.createElement("div");
-              er.style.cssText = "font-size:10px;color:#f87171";
-              er.textContent = job.error;
-              c.appendChild(er);
+      const makeSelectBtn = (modelId, ready) => {
+        const isSelected = activeModel === modelId;
+        const btn = document.createElement("button");
+        btn.type = "button";
+        btn.className = "btn " + (isSelected ? "btn--primary" : "btn--secondary");
+        btn.style.cssText = "margin-top:6px;padding:4px 8px;font-size:11px;width:100%";
+        btn.textContent = isSelected ? `✓ Default for Step ${String(step).padStart(2, "0")}` : `Use as Step ${String(step).padStart(2, "0")} Default`;
+        btn.disabled = isSelected || !ready;
+        btn.addEventListener("click", async () => {
+          const curSlug = ($("proj")?.value || activeProject || "").trim();
+          if (!curSlug) { alert("Pick or save a book in Step 01 first."); return; }
+          btn.disabled = true;
+          btn.textContent = "Saving default…";
+          try {
+            await callApi("/api/v2_step_models", { project: curSlug, step: String(step), model_id: modelId });
+            if (step === 18 && $("v2LocalVideoEngine")) {
+              $("v2LocalVideoEngine").value = modelId;
             }
+            await loadV2LocalConsistencyPanel(step, box, showAll);
+          } catch (err) {
+            alert("Could not save step model default: " + (err.message || err));
+            btn.disabled = false;
           }
+        });
+        return btn;
+      };
+
+      const makeAutoCard = () => {
+        const ac = document.createElement("div");
+        ac.className = "v2-kf-local-card" + (activeModel === "auto" ? " is-ready" : "");
+        ac.innerHTML = `
+          <div style="display:flex;justify-content:space-between;align-items:center;gap:6px">
+            <strong style="color:#f8fafc">✨ Auto (Smart Default)</strong>
+            <span style="font-size:10px;font-weight:700;padding:2px 6px;border-radius:999px;background:rgba(16,185,129,0.2);color:#6ee7b7">✓ Ready</span>
+          </div>
+          <div style="font-size:10.5px;color:#94a3b8;line-height:1.35">Automatically picks the best installed local engine for this step.</div>`;
+        ac.appendChild(makeSelectBtn("auto", true));
+        return ac;
+      };
+
+      const makePackCard = (pk) => {
+        const pc = document.createElement("div");
+        pc.className = "v2-kf-local-card" + (pk.ready && activeModel === pk.id ? " is-ready" : "");
+        pc.innerHTML = `
+          <div style="display:flex;justify-content:space-between;align-items:center;gap:6px">
+            <strong style="color:#f8fafc">${escapeHtml(pk.label || pk.pack_id)}</strong>
+            <span style="font-size:10px;font-weight:700;padding:2px 6px;border-radius:999px;${pk.ready ? "background:rgba(16,185,129,0.2);color:#6ee7b7" : "background:rgba(245,158,11,0.18);color:#fde68a"}">${pk.ready ? "✓ Ready" : `${pk.missing_gb} GB`}</span>
+          </div>
+          <div style="font-size:10.5px;color:#94a3b8;line-height:1.35">${escapeHtml(pk.summary || "")}</div>`;
+        if (!pk.ready) {
+          const pBtn = document.createElement("button");
+          pBtn.type = "button";
+          pBtn.className = "btn btn--secondary";
+          pBtn.style.cssText = "margin-top:6px;padding:4px 8px;font-size:11px;width:100%";
+          pBtn.textContent = `⬇ Install ${pk.pack_id} (${pk.missing_gb} GB)`;
+          pBtn.addEventListener("click", async () => {
+            pBtn.disabled = true;
+            pBtn.textContent = "Installing pack…";
+            try {
+              await callApi(`/api/packs/${encodeURIComponent(pk.pack_id)}/download`, {});
+              loadV2LocalConsistencyPanel(step, box, showAll);
+            } catch (err) {
+              pBtn.disabled = false;
+              pBtn.textContent = `⬇ Install ${pk.pack_id}`;
+              alert("Pack install failed: " + (err.message || err));
+            }
+          });
+          pc.appendChild(pBtn);
+        } else {
+          pc.appendChild(makeSelectBtn(pk.id, true));
         }
-        grid.appendChild(c);
-      });
+        return pc;
+      };
 
-      // Ollama Free Vision QA card
-      const ol = st.ollama || {};
-      const olReady = Boolean(ol.running && ol.best_model);
-      const olCard = document.createElement("div");
-      olCard.className = "v2-kf-local-card" + (olReady ? " is-ready" : "");
-      olCard.innerHTML = `
-        <div style="display:flex;justify-content:space-between;align-items:center;gap:6px">
-          <strong style="color:#f8fafc">👁️ Ollama Vision QA (Free)</strong>
-          <span style="font-size:10px;font-weight:700;padding:2px 6px;border-radius:999px;${olReady ? "background:rgba(16,185,129,0.2);color:#6ee7b7" : "background:rgba(148,163,184,0.2);color:#cbd5e1"}">${olReady ? "✓ " + ol.best_model : (ol.running ? "No VL model" : "Offline")}</span>
-        </div>
-        <div style="font-size:10.5px;color:#94a3b8;line-height:1.35">
-          ${olReady ? "Automatically checks physics &amp; room continuity locally at $0 cost." : "Install Ollama &amp; run <code>ollama pull qwen2.5vl:7b</code> (or <code>gemma3:12b</code>) for free local Vision QA."}
-        </div>`;
-      grid.appendChild(olCard);
+      let anyDownloading = false;
+      const allCards = [];
+      if (step === 18) {
+        (st.video_models || []).forEach(vm => {
+          if (vm.pack_id) {
+            allCards.push(makePackCard(vm));
+            return;
+          }
+          const vc = document.createElement("div");
+          vc.className = "v2-kf-local-card" + (activeModel === vm.id ? " is-ready" : "");
+          vc.innerHTML = `
+            <div style="display:flex;justify-content:space-between;align-items:center;gap:6px">
+              <strong style="color:#f8fafc">${escapeHtml(vm.label || vm.id)}</strong>
+              <span style="font-size:10px;font-weight:700;padding:2px 6px;border-radius:999px;${vm.ready ? "background:rgba(16,185,129,0.2);color:#6ee7b7" : "background:rgba(245,158,11,0.18);color:#fde68a"}">${vm.ready ? "✓ Ready" : "Not installed"}</span>
+            </div>
+            <div style="font-size:10.5px;color:#94a3b8;line-height:1.35">${escapeHtml(vm.summary || "")}</div>`;
+          vc.appendChild(makeSelectBtn(vm.id, Boolean(vm.ready)));
+          allCards.push(vc);
+        });
+      } else {
+        allCards.push(makeAutoCard());
+        const downloads = st.downloads || {};
+        (st.sd_cli_models || []).forEach(m => {
+          const c = document.createElement("div");
+          c.className = "v2-kf-local-card" + (m.ready ? " is-ready" : "");
+          const top = document.createElement("div");
+          top.style.cssText = "display:flex;justify-content:space-between;align-items:center;gap:6px";
+          const nm = document.createElement("strong");
+          nm.style.color = "#f8fafc";
+          nm.textContent = m.label;
+          const bdg = document.createElement("span");
+          bdg.style.cssText = "font-size:10px;font-weight:700;padding:2px 6px;border-radius:999px;" +
+            (m.ready ? "background:rgba(16,185,129,0.2);color:#6ee7b7" : "background:rgba(245,158,11,0.18);color:#fde68a");
+          bdg.textContent = m.ready ? "✓ Ready" : `${m.missing_gb} GB`;
+          top.appendChild(nm);
+          top.appendChild(bdg);
+          const sm = document.createElement("div");
+          sm.style.cssText = "font-size:10.5px;color:#94a3b8;line-height:1.35";
+          sm.textContent = m.summary;
+          c.appendChild(top);
+          c.appendChild(sm);
 
-      // ComfyUI Qwen-Image-Edit Angles card
-      const cf = st.comfyui || {};
-      const cfCard = document.createElement("div");
-      cfCard.className = "v2-kf-local-card" + (cf.angles_ready ? " is-ready" : "");
-      cfCard.innerHTML = `
-        <div style="display:flex;justify-content:space-between;align-items:center;gap:6px">
-          <strong style="color:#f8fafc">🎥 ComfyUI Angles (Qwen-Edit)</strong>
-          <span style="font-size:10px;font-weight:700;padding:2px 6px;border-radius:999px;${cf.angles_ready ? "background:rgba(16,185,129,0.2);color:#6ee7b7" : "background:rgba(168,85,247,0.2);color:#e9d5ff"}">${cf.angles_ready ? "✓ Ready" : (cf.angles_missing_gb ? cf.angles_missing_gb + " GB pack" : "Not installed")}</span>
-        </div>
-        <div style="font-size:10.5px;color:#94a3b8;line-height:1.35">
-          ${cf.angles_ready ? "Active! New camera angles rotate your Set Plate / Anchor automatically." : "Install the free <code>image-qwen-edit</code> pack in Models &amp; Hardware for native 3D camera rotation (Kontext/FLUX.2 fallback active meanwhile)."}
-        </div>`;
-      grid.appendChild(cfCard);
+          const job = downloads[m.id];
+          if (!m.ready) {
+            if (job && job.state === "downloading") {
+              anyDownloading = true;
+              const prog = document.createElement("div");
+              prog.style.cssText = "font-size:10.5px;color:#38bdf8;margin-top:4px";
+              prog.textContent = `⬇ Downloading ${job.current_file} (${job.pct || 0}%)…`;
+              c.appendChild(prog);
+            } else {
+              const dlBtn = document.createElement("button");
+              dlBtn.type = "button";
+              dlBtn.className = "btn btn--secondary";
+              dlBtn.style.cssText = "margin-top:4px;padding:4px 8px;font-size:11px;width:100%";
+              dlBtn.textContent = `⬇ Free Download (${m.missing_gb} GB)`;
+              dlBtn.addEventListener("click", async () => {
+                dlBtn.disabled = true;
+                dlBtn.textContent = "Starting free download…";
+                try {
+                  await callApi("/api/v2_local_consistency_download", { model_id: m.id });
+                  loadV2LocalConsistencyPanel(step, box, showAll);
+                } catch (err) {
+                  setV2KfStatus("Download failed: " + (err.message || err), true);
+                  dlBtn.disabled = false;
+                }
+              });
+              c.appendChild(dlBtn);
+              if (job && job.state === "error" && job.error) {
+                const er = document.createElement("div");
+                er.style.cssText = "font-size:10px;color:#f87171";
+                er.textContent = job.error;
+                c.appendChild(er);
+              }
+            }
+          } else {
+            c.appendChild(makeSelectBtn(m.id, true));
+          }
+          allCards.push(c);
+        });
 
+        // ComfyUI Qwen-Image-Edit Angles card (top 5)
+        const cf = st.comfyui || {};
+        const cfCard = document.createElement("div");
+        cfCard.className = "v2-kf-local-card" + (cf.angles_ready ? " is-ready" : "");
+        cfCard.innerHTML = `
+          <div style="display:flex;justify-content:space-between;align-items:center;gap:6px">
+            <strong style="color:#f8fafc">🎥 ComfyUI Angles (Qwen-Edit)</strong>
+            <span style="font-size:10px;font-weight:700;padding:2px 6px;border-radius:999px;${cf.angles_ready ? "background:rgba(16,185,129,0.2);color:#6ee7b7" : "background:rgba(168,85,247,0.2);color:#e9d5ff"}">${cf.angles_ready ? "✓ Ready" : (cf.angles_missing_gb ? cf.angles_missing_gb + " GB pack" : "Not installed")}</span>
+          </div>
+          <div style="font-size:10.5px;color:#94a3b8;line-height:1.35">
+            ${cf.angles_ready ? "Active! New camera angles rotate your Set Plate / Anchor automatically." : "Install the free <code>image-qwen-edit</code> pack for native 3D camera rotation."}
+          </div>`;
+        if (!cf.angles_ready) {
+          const cfInstallBtn = document.createElement("button");
+          cfInstallBtn.type = "button";
+          cfInstallBtn.className = "btn btn--secondary";
+          cfInstallBtn.style.cssText = "margin-top:6px;padding:4px 8px;font-size:11px;width:100%";
+          cfInstallBtn.textContent = "⬇ Install image-qwen-edit Pack";
+          cfInstallBtn.addEventListener("click", async () => {
+            cfInstallBtn.disabled = true;
+            cfInstallBtn.textContent = "Installing pack…";
+            try {
+              await callApi("/api/packs/image-qwen-edit/download", {});
+              loadV2LocalConsistencyPanel(step, box, showAll);
+            } catch (err) {
+              cfInstallBtn.disabled = false;
+              cfInstallBtn.textContent = "⬇ Install image-qwen-edit Pack";
+              alert("Pack install failed: " + (err.message || err));
+            }
+          });
+          cfCard.appendChild(cfInstallBtn);
+        } else {
+          cfCard.appendChild(makeSelectBtn("comfyui", true));
+        }
+        allCards.push(cfCard);
+
+        // Additional image packs & Ollama Vision QA (revealed via "Show more models")
+        (st.extra_image_packs || []).forEach(pk => allCards.push(makePackCard(pk)));
+
+        const ol = st.ollama || {};
+        const olReady = Boolean(ol.running && ol.best_model);
+        const olCard = document.createElement("div");
+        olCard.className = "v2-kf-local-card" + (olReady ? " is-ready" : "");
+        olCard.innerHTML = `
+          <div style="display:flex;justify-content:space-between;align-items:center;gap:6px">
+            <strong style="color:#f8fafc">👁️ Ollama Vision QA (Free)</strong>
+            <span style="font-size:10px;font-weight:700;padding:2px 6px;border-radius:999px;${olReady ? "background:rgba(16,185,129,0.2);color:#6ee7b7" : "background:rgba(148,163,184,0.2);color:#cbd5e1"}">${olReady ? "✓ " + ol.best_model : (ol.running ? "No VL model" : "Offline")}</span>
+          </div>
+          <div style="font-size:10.5px;color:#94a3b8;line-height:1.35">
+            ${olReady ? "Automatically checks physics &amp; room continuity locally at $0 cost." : "Install Ollama &amp; run <code>ollama pull qwen2.5vl:7b</code> (or <code>gemma3:12b</code>) for free local Vision QA."}
+          </div>`;
+        allCards.push(olCard);
+      }
+
+      // Cap to at most the top 5 models unless the user asks for more models
+      const MAX_TOP = 5;
+      const visibleCards = showAll ? allCards : allCards.slice(0, MAX_TOP);
+      visibleCards.forEach(cardEl => grid.appendChild(cardEl));
       box.appendChild(grid);
+
+      if (allCards.length > MAX_TOP) {
+        const moreBtn = document.createElement("button");
+        moreBtn.type = "button";
+        moreBtn.className = "btn btn--secondary";
+        moreBtn.style.cssText = "padding:3px 10px;font-size:11px";
+        moreBtn.textContent = showAll ? "▲ Show Top 5 Only" : `➕ More Models (${allCards.length - MAX_TOP} more)`;
+        moreBtn.addEventListener("click", () => loadV2LocalConsistencyPanel(step, box, !showAll));
+        hdrBtns.insertBefore(moreBtn, btnRef);
+      }
 
       if (v2LocalModelsPollTimer) { clearTimeout(v2LocalModelsPollTimer); v2LocalModelsPollTimer = null; }
       if (anyDownloading) {
-        v2LocalModelsPollTimer = setTimeout(() => loadV2LocalConsistencyPanel(), 2500);
+        v2LocalModelsPollTimer = setTimeout(() => loadV2LocalConsistencyPanel(step, box, showAll), 2500);
       }
     } catch (err) {
       box.textContent = "Could not probe local consistency models: " + (err.message || err);
     }
+  }
+
+  function initAllFreeLocalEngineFrames() {
+    [7, 10, 11, 18].forEach(stepNum => {
+      const panel = document.querySelector(`.step-panel[data-step="${stepNum}"]`);
+      if (!panel) return;
+      const hdr = panel.querySelector(".step-zone-header");
+      const ws = panel.querySelector(".step-zone-workspace");
+      if (!hdr || !ws || panel.querySelector(".btn-local-engines-toggle")) return;
+
+      const toggleBtn = document.createElement("button");
+      toggleBtn.type = "button";
+      toggleBtn.className = "btn btn--ghost btn-local-engines-toggle";
+      toggleBtn.dataset.localStep = String(stepNum);
+      toggleBtn.style.cssText = "padding:4px 10px;font-size:var(--text-xs);margin-right:6px;white-space:nowrap";
+      toggleBtn.title = `Select or install free local ${stepNum === 18 ? "video" : "image"} models for Step ${String(stepNum).padStart(2, "0")}`;
+      toggleBtn.textContent = "🆓 Free Local Engines";
+
+      const box = document.createElement("div");
+      box.id = `v2Step${stepNum}LocalModelsBox`;
+      box.className = "v2-kf-local-panel";
+      box.style.display = "none";
+      box.style.marginBottom = "12px";
+
+      toggleBtn.addEventListener("click", () => {
+        const open = box.style.display === "none" || !box.style.display;
+        box.style.display = open ? "flex" : "none";
+        if (open) loadV2LocalConsistencyPanel(stepNum, box);
+      });
+
+      const syncBtn = hdr.querySelector(".btn-step-sync");
+      if (syncBtn) {
+        hdr.insertBefore(toggleBtn, syncBtn);
+      } else {
+        hdr.appendChild(toggleBtn);
+      }
+      ws.insertBefore(box, ws.firstChild);
+    });
   }
 
   function initV2Keyframes() {
@@ -11329,7 +11575,7 @@
       btnLocalToggle.addEventListener("click", () => {
         const open = localBox.style.display === "none" || !localBox.style.display;
         localBox.style.display = open ? "flex" : "none";
-        if (open) loadV2LocalConsistencyPanel();
+        if (open) loadV2LocalConsistencyPanel(17, localBox);
       });
     }
     const btnContAudit = $("bV2KfContAudit");
@@ -12984,8 +13230,10 @@
     initV2PostProd();
     initV2GeminiOmni();
 
-    // Bind step pills in 6-phase bar
+    // Bind step pills in 6-phase bar & universal 🔄 Sync buttons on every step (01-22)
     enableHorizontalWheelScroll($("pipelinePhasesBar"));
+    initUniversalStepSyncButtons();
+    initAllFreeLocalEngineFrames();
     document.querySelectorAll(".step-pill").forEach(pill => {
       pill.addEventListener("click", () => {
         const stepNum = parseInt(pill.dataset.step, 10);

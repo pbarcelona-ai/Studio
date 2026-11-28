@@ -380,8 +380,6 @@
   }
 
   async function exitStudio() {
-    const ok = window.confirm("Exit Pistachio's Studio and cleanly shut down the local server?");
-    if (!ok) return;
     try {
       await api("/api/studio/shutdown", { stop_jobs: true });
     } catch (_) {
