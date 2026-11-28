@@ -555,7 +555,11 @@
         title: "Writing director's breakdown & shot list…",
         doneTitle: "Shot list ready",
         scripts: ["shot_list.py"],
-        onComplete: () => loadV2ShotList(),
+        onComplete: () => {
+          if ($("bV2ShotsBuild")) $("bV2ShotsBuild").disabled = false;
+          if ($("bV2ShotsSync")) $("bV2ShotsSync").disabled = false;
+          loadV2ShotList();
+        },
       };
     }
     return null;
@@ -1814,6 +1818,36 @@
     }
   }
 
+  function enableHorizontalWheelScroll(el) {
+    if (!el || el.dataset.hWheelBound === "1") return;
+    el.dataset.hWheelBound = "1";
+    el.addEventListener("wheel", (e) => {
+      if (el.scrollWidth <= el.clientWidth) return;
+      const delta = Math.abs(e.deltaY) >= Math.abs(e.deltaX) ? e.deltaY : e.deltaX;
+      if (!delta) return;
+      const atStart = el.scrollLeft <= 0 && delta < 0;
+      const atEnd = el.scrollLeft + el.clientWidth >= el.scrollWidth - 1 && delta > 0;
+      if (atStart || atEnd) return;
+      e.preventDefault();
+      el.scrollLeft += delta;
+    }, { passive: false });
+  }
+
+  function preserveHorizontalScroll(el, fn) {
+    enableHorizontalWheelScroll(el);
+    const prevLeft = el ? el.scrollLeft : 0;
+    try {
+      return fn();
+    } finally {
+      if (el) {
+        el.scrollLeft = prevLeft;
+        requestAnimationFrame(() => {
+          el.scrollLeft = prevLeft;
+        });
+      }
+    }
+  }
+
   // ===== NAVIGATION & TOP-TO-BOTTOM STEP CONTROLLER =====
   function activateStep(stepNum) {
     const prevStep = currentStep;
@@ -2192,7 +2226,7 @@
         dynamicOpts.push({
           val: `book_ch1:${ch1Min}`,
           min: ch1Min,
-          label: `🎯 Chapter 1 Pilot (~${ch1Min} min · ~${mkClips(ch1Min)} clips — "${(chapters[0].title || "Chapter 1").slice(0, 32)}")`
+          label: `🎯 Chapter 1 Pilot (~${ch1Min} min · ~${mkClips(ch1Min)} clips — "${chapters[0].title || "Chapter 1"}")`
         });
       }
 
@@ -2247,7 +2281,7 @@
       fromEl.textContent = "";
       toEl.textContent = "";
       chapters.forEach(c => {
-        const label = `Ch ${c.n}: ${(c.title || "").slice(0, 28)} (${c.words || 0}w)`;
+        const label = `Ch ${c.n}: ${c.title || ""} (${c.words || 0}w)`;
         const o1 = document.createElement("option");
         o1.value = String(c.n);
         o1.textContent = label;
@@ -2803,23 +2837,25 @@
     if (prevBtn) prevBtn.disabled = spActiveIdx <= 0;
     if (nextBtn) nextBtn.disabled = spActiveIdx >= spScenesData.length - 1;
 
-    // Render scene pills
-    pills.textContent = "";
-    spScenesData.forEach((s, idx) => {
-      const b = document.createElement("button");
-      b.type = "button";
-      b.className = "step-pill" + (idx === spActiveIdx && spViewMode === "single" ? " active" : "");
-      const hasFlag = spFlagsData && spFlagsData[s.id] && spFlagsData[s.id].length > 0;
-      const isDirty = !!spDraftEdits[s.id];
-      b.textContent = `${s.id}: ${s.title || "Untitled"}${isDirty ? " •" : ""}${hasFlag ? " ⚠️" : ""}`;
-      b.title = s.summary || s.title || s.id;
-      b.addEventListener("click", () => {
-        _spCaptureCurrentSingleDraft();
-        spActiveIdx = idx;
-        spViewMode = "single";
-        renderV2Screenplay();
+    // Render scene pills (preserving horizontal scroll position across selections)
+    preserveHorizontalScroll(pills, () => {
+      pills.textContent = "";
+      spScenesData.forEach((s, idx) => {
+        const b = document.createElement("button");
+        b.type = "button";
+        b.className = "step-pill scene-pill" + (idx === spActiveIdx && spViewMode === "single" ? " active" : "");
+        const hasFlag = spFlagsData && spFlagsData[s.id] && spFlagsData[s.id].length > 0;
+        const isDirty = !!spDraftEdits[s.id];
+        b.textContent = `${s.id}: ${s.title || "Untitled"}${isDirty ? " •" : ""}${hasFlag ? " ⚠️" : ""}`;
+        b.title = s.summary || s.title || s.id;
+        b.addEventListener("click", () => {
+          _spCaptureCurrentSingleDraft();
+          spActiveIdx = idx;
+          spViewMode = "single";
+          renderV2Screenplay();
+        });
+        pills.appendChild(b);
       });
-      pills.appendChild(b);
     });
 
     // View mode toggle buttons
@@ -5876,7 +5912,7 @@
       t.textContent = `${s.icon ? s.icon + " " : ""}${s.name || s.label || s.id}${s.custom ? " ★" : ""}`;
       const p = document.createElement("p");
       p.className = "deliverable-desc";
-      p.textContent = s.summary || (s.positives || "").slice(0, 95);
+      p.textContent = s.summary || s.positives || "";
       btn.appendChild(t);
       btn.appendChild(p);
       btn.addEventListener("click", () => selectV2Style(s.id));
@@ -7184,26 +7220,32 @@
     if (!pills || !tbody) return;
 
     preserveScroll(tbody.parentElement, () => {
-      pills.textContent = "";
       tbody.textContent = "";
     });
 
     if (!v2ShotScenes.length) {
+      preserveHorizontalScroll(pills, () => {
+        pills.textContent = "";
+      });
       if (noteEl) noteEl.textContent = "No shots found yet. Click '✨ Generate Shot List' above (after approving continuity), or build shots from your screenplay.";
       return;
     }
 
     v2ShotActiveSceneIdx = Math.max(0, Math.min(v2ShotScenes.length - 1, v2ShotActiveSceneIdx));
-    v2ShotScenes.forEach((sc, idx) => {
-      const b = document.createElement("button");
-      b.type = "button";
-      b.className = "step-pill" + (idx === v2ShotActiveSceneIdx ? " active" : "");
-      b.textContent = `${sc.id}: ${(sc.heading || sc.title || "").slice(0, 26)} (${(sc.shots || []).length})`;
-      b.addEventListener("click", () => {
-        v2ShotActiveSceneIdx = idx;
-        renderV2ShotList();
+    preserveHorizontalScroll(pills, () => {
+      pills.textContent = "";
+      v2ShotScenes.forEach((sc, idx) => {
+        const b = document.createElement("button");
+        b.type = "button";
+        b.className = "step-pill scene-pill" + (idx === v2ShotActiveSceneIdx ? " active" : "");
+        b.textContent = `${sc.id}: ${sc.heading || sc.title || ""} (${(sc.shots || []).length})`;
+        b.title = sc.heading || sc.title || sc.id;
+        b.addEventListener("click", () => {
+          v2ShotActiveSceneIdx = idx;
+          renderV2ShotList();
+        });
+        pills.appendChild(b);
       });
-      pills.appendChild(b);
     });
 
     const sc = v2ShotScenes[v2ShotActiveSceneIdx];
@@ -7394,32 +7436,45 @@
   function initV2ShotList() {
     const btnReload = $("bV2ShotsReload");
     const btnBuild = $("bV2ShotsBuild");
+    const btnSync = $("bV2ShotsSync");
     const btnApprove = $("bV2ShotsApprove");
     if (btnReload) btnReload.addEventListener("click", () => loadV2ShotList());
 
-    if (btnBuild) {
-      btnBuild.addEventListener("click", async () => {
-        const selProj = $("proj");
-        const slug = (selProj && selProj.value) || activeProject || "";
-        if (!slug) { alert("Pick or save a book in Step 01 first."); return; }
-        btnBuild.disabled = true;
-        const summaryEl = $("v2ShotsSummary");
-        const cfg = _v2JobConfigForStep(12);
-        if (summaryEl) summaryEl.textContent = `Starting director's shot list generation for "${slug}"…`;
-        try {
-          const o = typeof window.options === "function" ? window.options() : {};
-          await callApi("/api/shot_list", { project: slug, engine: o.engine || "claude", claude_model: o.claude_model });
-          watchV2JobProgress({ ...cfg, fresh: true });
-        } catch (err) {
-          if (/already running/i.test(String(err.message || ""))) {
-            watchV2JobProgress({ ...cfg, fresh: false });
-          } else {
-            if (summaryEl) summaryEl.textContent = "Could not start shot list: " + err.message;
-            btnBuild.disabled = false;
-          }
+    const startShotListBuild = async (force) => {
+      const selProj = $("proj");
+      const slug = (selProj && selProj.value) || activeProject || "";
+      if (!slug) { alert("Pick or save a book in Step 01 first."); return; }
+      if (btnBuild) btnBuild.disabled = true;
+      if (btnSync) btnSync.disabled = true;
+      const summaryEl = $("v2ShotsSummary");
+      const cfg = _v2JobConfigForStep(12);
+      if (summaryEl) {
+        summaryEl.textContent = force
+          ? `Syncing upstream Steps 04–11 & rebuilding shot list for "${slug}"…`
+          : `Starting director's shot list generation for "${slug}"…`;
+      }
+      try {
+        const o = typeof window.options === "function" ? window.options() : {};
+        await callApi("/api/shot_list", {
+          project: slug,
+          engine: o.engine || "claude",
+          claude_model: o.claude_model,
+          force: !!force,
+        });
+        watchV2JobProgress({ ...cfg, fresh: true });
+      } catch (err) {
+        if (/already running/i.test(String(err.message || ""))) {
+          watchV2JobProgress({ ...cfg, fresh: false });
+        } else {
+          if (summaryEl) summaryEl.textContent = "Could not start shot list: " + err.message;
+          if (btnBuild) btnBuild.disabled = false;
+          if (btnSync) btnSync.disabled = false;
         }
-      });
-    }
+      }
+    };
+
+    if (btnBuild) btnBuild.addEventListener("click", () => startShotListBuild(false));
+    if (btnSync) btnSync.addEventListener("click", () => startShotListBuild(true));
 
     if (btnApprove) {
       btnApprove.addEventListener("click", async () => {
@@ -8551,7 +8606,7 @@
 
       const desc = document.createElement("p");
       desc.className = "deliverable-desc";
-      desc.textContent = c.hint ? c.hint.slice(0, 110) : "Spoken dialogue voice assignment";
+      desc.textContent = c.hint || "Spoken dialogue voice assignment";
       card.appendChild(desc);
 
       const row = document.createElement("div");
@@ -8889,33 +8944,35 @@
   function renderV2DialogueScenes() {
     const bar = $("v2DialogueScenes");
     if (!bar) return;
-    bar.innerHTML = "";
-    const scenes = v2DialogueState.scenes || [];
-    const allBtn = document.createElement("button");
-    allBtn.type = "button";
-    allBtn.className = "btn " + (v2DialogueState.activeScene === "ALL" ? "btn--primary" : "btn--ghost");
-    allBtn.style.cssText = "padding:4px 10px;font-size:var(--text-xs)";
-    allBtn.textContent = `All Scenes (${v2DialogueState.lines.length} lines)`;
-    allBtn.addEventListener("click", () => {
-      v2DialogueState.activeScene = "ALL";
-      renderV2DialogueScenes();
-      renderV2DialogueList();
-    });
-    bar.appendChild(allBtn);
-
-    scenes.forEach(sc => {
-      const count = v2DialogueState.lines.filter(l => l.scene === sc).length;
-      const b = document.createElement("button");
-      b.type = "button";
-      b.className = "btn " + (v2DialogueState.activeScene === sc ? "btn--primary" : "btn--ghost");
-      b.style.cssText = "padding:4px 10px;font-size:var(--text-xs)";
-      b.textContent = `${sc} (${count})`;
-      b.addEventListener("click", () => {
-        v2DialogueState.activeScene = sc;
+    preserveHorizontalScroll(bar, () => {
+      bar.innerHTML = "";
+      const scenes = v2DialogueState.scenes || [];
+      const allBtn = document.createElement("button");
+      allBtn.type = "button";
+      allBtn.className = "btn " + (v2DialogueState.activeScene === "ALL" ? "btn--primary" : "btn--ghost");
+      allBtn.style.cssText = "padding:4px 10px;font-size:var(--text-xs)";
+      allBtn.textContent = `All Scenes (${v2DialogueState.lines.length} lines)`;
+      allBtn.addEventListener("click", () => {
+        v2DialogueState.activeScene = "ALL";
         renderV2DialogueScenes();
         renderV2DialogueList();
       });
-      bar.appendChild(b);
+      bar.appendChild(allBtn);
+
+      scenes.forEach(sc => {
+        const count = v2DialogueState.lines.filter(l => l.scene === sc).length;
+        const b = document.createElement("button");
+        b.type = "button";
+        b.className = "btn " + (v2DialogueState.activeScene === sc ? "btn--primary" : "btn--ghost");
+        b.style.cssText = "padding:4px 10px;font-size:var(--text-xs)";
+        b.textContent = `${sc} (${count})`;
+        b.addEventListener("click", () => {
+          v2DialogueState.activeScene = sc;
+          renderV2DialogueScenes();
+          renderV2DialogueList();
+        });
+        bar.appendChild(b);
+      });
     });
   }
 
@@ -10056,22 +10113,24 @@
   function renderV2KfScenesBar() {
     const bar = $("v2KfScenes");
     if (!bar) return;
-    bar.innerHTML = "";
-    (v2KfState.scenes || []).forEach(sc => {
-      const isAct = sc.id === v2KfState.activeSceneId;
-      const done = (sc.shots || []).filter(s => s.has_image).length;
-      const btn = document.createElement("button");
-      btn.type = "button";
-      btn.className = "btn " + (isAct ? "btn--primary" : "btn--ghost");
-      btn.style.cssText = "white-space:nowrap;padding:5px 12px;font-size:var(--text-xs)";
-      btn.textContent = `${sc.id} (${done}/${(sc.shots || []).length})`;
-      btn.title = sc.heading || sc.id;
-      btn.addEventListener("click", () => {
-        v2KfState.activeSceneId = sc.id;
-        renderV2KfScenesBar();
-        renderV2KfGrid();
+    preserveHorizontalScroll(bar, () => {
+      bar.innerHTML = "";
+      (v2KfState.scenes || []).forEach(sc => {
+        const isAct = sc.id === v2KfState.activeSceneId;
+        const done = (sc.shots || []).filter(s => s.has_image).length;
+        const btn = document.createElement("button");
+        btn.type = "button";
+        btn.className = "btn " + (isAct ? "btn--primary" : "btn--ghost");
+        btn.style.cssText = "white-space:nowrap;padding:5px 12px;font-size:var(--text-xs)";
+        btn.textContent = `${sc.id} (${done}/${(sc.shots || []).length})`;
+        btn.title = sc.heading || sc.id;
+        btn.addEventListener("click", () => {
+          v2KfState.activeSceneId = sc.id;
+          renderV2KfScenesBar();
+          renderV2KfGrid();
+        });
+        bar.appendChild(btn);
       });
-      bar.appendChild(btn);
     });
   }
 
@@ -12192,7 +12251,7 @@
           bar.style.cssText = "flex:1;background:#1e293b;min-height:26px;border-radius:4px;display:flex;gap:2px;overflow-x:auto;padding:2px";
           items.forEach(([txt, bg, flex]) => {
             const seg = document.createElement("div");
-            seg.style.cssText = `flex:${flex};min-width:54px;background:${bg};padding:4px 6px;font-size:10px;color:#fff;border-radius:3px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis`;
+            seg.style.cssText = `flex:${flex};min-width:54px;background:${bg};padding:4px 6px;font-size:10px;color:#fff;border-radius:3px;white-space:normal;word-break:break-word;line-height:1.25`;
             seg.textContent = txt;
             seg.title = txt;
             bar.appendChild(seg);
@@ -12926,6 +12985,7 @@
     initV2GeminiOmni();
 
     // Bind step pills in 6-phase bar
+    enableHorizontalWheelScroll($("pipelinePhasesBar"));
     document.querySelectorAll(".step-pill").forEach(pill => {
       pill.addEventListener("click", () => {
         const stepNum = parseInt(pill.dataset.step, 10);

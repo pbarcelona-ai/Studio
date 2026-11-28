@@ -254,6 +254,183 @@ def check_continuity_reply(d) -> None:
 
 
 # ---------------------------------------------------------------------------------------------- writing it
+def _read_json_dict(path: Path) -> dict:
+    if not path.is_file():
+        return {}
+    try:
+        raw = json.loads(path.read_text(encoding="utf-8"))
+        return raw if isinstance(raw, dict) else {}
+    except (OSError, ValueError):
+        return {}
+
+
+def _norm_key(s: str) -> str:
+    s2 = re.sub(r"[^a-z0-9]+", " ", str(s or "").lower()).strip()
+    return re.sub(r"^(?:the|a|an)\s+", "", s2).strip()
+
+
+def _load_deleted_set_keys(pdir: Path) -> set[str]:
+    deleted: set[str] = set()
+    for fname in ("sets_deleted.json", "sets_state.json"):
+        doc = _read_json_dict(pdir / fname)
+        raw_del = doc.get("deleted")
+        if isinstance(raw_del, list):
+            for x in raw_del:
+                s = str(x or "").strip().lower()
+                if s:
+                    deleted.add(s)
+                    nk = _norm_key(s)
+                    if nk:
+                        deleted.add(nk)
+    return deleted
+
+
+def _load_live_props_backdrops(pdir: Path) -> tuple[list[dict], list[dict]]:
+    """Return (live_props, live_backdrops) from Step 07 `props_backdrops.json`."""
+    pb_doc = _read_json_dict(pdir / "props_backdrops.json")
+    props_out: list[dict] = []
+    backdrops_out: list[dict] = []
+    for it in pb_doc.get("items") or []:
+        if not isinstance(it, dict):
+            continue
+        iname = str(it.get("name") or "").strip()
+        iprompt = str(it.get("prompt") or "").strip()
+        if not iname:
+            continue
+        entry = {"name": iname, "token": iprompt}
+        if str(it.get("kind") or "prop").strip().lower() == "backdrop":
+            backdrops_out.append(entry)
+        else:
+            props_out.append(entry)
+    return props_out, backdrops_out
+
+
+def live_continuity_book(pdir: Path, book: dict) -> dict:
+    """Overlay live Step 08 Cast, Step 07 Props/Backdrops, and Step 11 Deleted Sets onto `book`."""
+    removed = continuity_book._load_cast_removed(pdir)
+    deleted_sets = _load_deleted_set_keys(pdir)
+
+    # 1. Live Step 08 Cast dossiers + cast_removed.json
+    chars_by_key: dict[str, dict] = {}
+    ordered_keys: list[str] = []
+    for c in book.get("characters") or []:
+        if not isinstance(c, dict):
+            continue
+        cname = str(c.get("name") or "").strip()
+        if not cname or cname.lower() in removed:
+            continue
+        ck = cname.lower()
+        chars_by_key[ck] = dict(c)
+        ordered_keys.append(ck)
+
+    import contextlib
+
+    with contextlib.suppress(Exception):
+        import character_tokens
+
+        for ch in character_tokens.list_characters(pdir.name) or []:
+            if not isinstance(ch, dict):
+                continue
+            cname = str(ch.get("name") or "").strip()
+            if not cname or cname.lower() in removed:
+                continue
+            full_ch = character_tokens.load_character(pdir.name, cname) or ch
+            tok = str(full_ch.get("visual_token") or full_ch.get("description") or "").strip()
+            ck = cname.lower()
+            if ck in chars_by_key:
+                if tok:
+                    chars_by_key[ck]["token"] = tok
+            elif tok:
+                chars_by_key[ck] = {"name": cname, "token": tok, "personality": {}}
+                ordered_keys.append(ck)
+
+    # 2. Live Step 07 Props & Backdrops + Step 11 Deleted Sets
+    live_props, live_backdrops = _load_live_props_backdrops(pdir)
+    props_by_key: dict[str, dict] = {}
+    prop_keys: list[str] = []
+    for p in book.get("props") or []:
+        if not isinstance(p, dict):
+            continue
+        pname = str(p.get("name") or "").strip()
+        nk = _norm_key(pname)
+        if nk:
+            props_by_key[nk] = dict(p)
+            prop_keys.append(nk)
+    for lp in live_props:
+        nk = _norm_key(lp["name"])
+        if not nk:
+            continue
+        if nk in props_by_key:
+            if lp["token"]:
+                props_by_key[nk]["token"] = lp["token"]
+        else:
+            props_by_key[nk] = dict(lp)
+            prop_keys.append(nk)
+
+    locs_by_key: dict[str, dict] = {}
+    loc_keys: list[str] = []
+    for loc in book.get("locations") or []:
+        if not isinstance(loc, dict):
+            continue
+        lname = str(loc.get("name") or "").strip()
+        nk = _norm_key(lname)
+        if not lname or lname.lower() in deleted_sets or nk in deleted_sets:
+            continue
+        if nk:
+            locs_by_key[nk] = dict(loc)
+            loc_keys.append(nk)
+    for lb in live_backdrops:
+        nk = _norm_key(lb["name"])
+        if not nk or lb["name"].lower() in deleted_sets or nk in deleted_sets:
+            continue
+        if nk in locs_by_key:
+            if lb["token"]:
+                locs_by_key[nk]["token"] = lb["token"]
+        else:
+            locs_by_key[nk] = dict(lb)
+            loc_keys.append(nk)
+
+    out = dict(book)
+    out["characters"] = [chars_by_key[k] for k in ordered_keys]
+    out["props"] = [props_by_key[k] for k in prop_keys]
+    out["locations"] = [locs_by_key[k] for k in loc_keys]
+    return out
+
+
+def _scene_wardrobe_context(pdir: Path, sc: dict) -> str:
+    """Resolve live per-scene wardrobe overrides from Step 08 `wardrobe_states.json` and `cast_lock.json`."""
+    sid = str(sc.get("id") or "").strip().upper()
+    blk_loc = _norm_key(str((sc.get("block") or {}).get("location") or ""))
+    lines: list[str] = []
+
+    raw_ws = _read_json_dict(pdir / "wardrobe_states.json")
+    for cname, states in raw_ws.items():
+        if not isinstance(states, list):
+            continue
+        for st in states:
+            if not isinstance(st, dict):
+                continue
+            w_desc = str(st.get("wardrobe") or "").strip()
+            if not w_desc:
+                continue
+            st_scenes = str(st.get("scenes") or "").upper()
+            st_loc = _norm_key(str(st.get("location") or ""))
+            matched = bool(sid and sid in st_scenes) or bool(blk_loc and st_loc and (st_loc in blk_loc or blk_loc in st_loc))
+            if matched:
+                lines.append(f"- SCENE WARDROBE OVERRIDE ({cname}): {w_desc}")
+                break
+
+    raw_lock = _read_json_dict(pdir / "cast_lock.json")
+    scene_lock = (raw_lock.get("scenes") or {}).get(sid) if isinstance(raw_lock.get("scenes"), dict) else None
+    if isinstance(scene_lock, dict) and isinstance(scene_lock.get("characters"), dict):
+        for cname, cdata in scene_lock["characters"].items():
+            tok = str((cdata or {}).get("token") or "").strip() if isinstance(cdata, dict) else ""
+            if tok:
+                lines.append(f"- LOCKED CAST APPEARANCE ({cname}): {tok}")
+
+    return "\n".join(lines)
+
+
 def scenes_of(pdir: Path) -> list[dict]:
     plan = adaptation.load(pdir) or {}
     try:
@@ -264,11 +441,15 @@ def scenes_of(pdir: Path) -> list[dict]:
     for i, s in enumerate(plan.get("scenes", []), 1):
         sc = screenplay.load_scene(pdir, s["id"])
         if sc:
-            if sc.get("edited"):
-                # Edited Step 06 scenes must NEVER inherit stale readin/screenplay.json block.wardrobe or block.location.
-                blk = {"characters": s.get("characters", []), "location": s.get("location", ""), "time_of_day": s.get("time_of_day", "")}
-            else:
-                blk = blocks.get(i, {"characters": s.get("characters", []), "location": s.get("location", ""), "time_of_day": s.get("time_of_day", "")})
+            # Never inherit stale readin/screenplay.json block.wardrobe (even on unedited scenes);
+            # always prefer Step 05 adaptation.json location/characters/time_of_day.
+            cand_blk = blocks.get(i)
+            raw_blk: dict = cand_blk if (not sc.get("edited") and isinstance(cand_blk, dict)) else {}
+            blk = {
+                "characters": s.get("characters") or raw_blk.get("characters") or [],
+                "location": s.get("location") or raw_blk.get("location") or "",
+                "time_of_day": s.get("time_of_day") or raw_blk.get("time_of_day") or "",
+            }
             out.append({"id": s["id"], "heading": sc["heading"], "elements": sc["elements"], "seconds": float(s.get("seconds", 30)),
                         "block": blk})
     if not out:
@@ -276,9 +457,12 @@ def scenes_of(pdir: Path) -> list[dict]:
     return out
 
 
-def people(book: dict) -> str:
-    return "\n".join(f"- {c['name']}: {c['token']}. Personality: " + "; ".join(f"{k} {v}" for k, v in (c.get("personality") or {}).items())
-                     for c in book.get("characters", []))
+def people(book: dict, wardrobe_context: str = "") -> str:
+    base = "\n".join(
+        f"- {c['name']}: {c['token']}. Personality: " + "; ".join(f"{k} {v}" for k, v in (c.get("personality") or {}).items())
+        for c in book.get("characters", [])
+    )
+    return f"{base}\n{wardrobe_context}".strip() if wardrobe_context else base
 
 
 def scene_set_and_props_context(pdir: Path, sc: dict, book: dict) -> str:
@@ -286,47 +470,53 @@ def scene_set_and_props_context(pdir: Path, sc: dict, book: dict) -> str:
     heading_low = str(sc.get("heading") or "").lower()
     blk_loc = str((sc.get("block") or {}).get("location") or "").lower()
     match_blob = f"{heading_low} {blk_loc}".strip()
-
-    def _norm(s: str) -> str:
-        s2 = re.sub(r"[^a-z0-9]+", " ", str(s or "").lower()).strip()
-        return re.sub(r"^(?:the|a|an)\s+", "", s2).strip()
+    deleted_sets = _load_deleted_set_keys(pdir)
+    live_props, live_backdrops = _load_live_props_backdrops(pdir)
 
     lines: list[str] = []
     matched_set = False
     sc_path = pdir / "sets_custom.json"
     if sc_path.is_file():
-        try:
-            sets_custom = json.loads(sc_path.read_text(encoding="utf-8")) or {}
-        except (OSError, ValueError):
-            sets_custom = {}
-        if isinstance(sets_custom, dict):
-            for sk, sv in sets_custom.items():
-                if not isinstance(sv, dict):
-                    continue
-                nk = _norm(sk)
-                if nk and (nk in _norm(match_blob) or _norm(blk_loc) == nk):
-                    desc = str(sv.get("description") or "").strip()
-                    light = str(sv.get("lighting") or "").strip()
-                    if desc:
-                        lines.append(f"- LOCKED BASELINED SET ({sk}): {desc}")
-                        matched_set = True
-                    if light:
-                        lines.append(f"- LOCKED SET LIGHTING: {light}")
-                    if matched_set:
-                        break
+        sets_custom = _read_json_dict(sc_path)
+        for sk, sv in sets_custom.items():
+            if not isinstance(sv, dict):
+                continue
+            nk = _norm_key(sk)
+            if str(sk).strip().lower() in deleted_sets or nk in deleted_sets:
+                continue
+            if nk and (nk in _norm_key(match_blob) or _norm_key(blk_loc) == nk):
+                desc = str(sv.get("description") or "").strip()
+                light = str(sv.get("lighting") or "").strip()
+                if desc:
+                    lines.append(f"- LOCKED BASELINED SET ({sk}): {desc}")
+                    matched_set = True
+                if light:
+                    lines.append(f"- LOCKED SET LIGHTING: {light}")
+                if matched_set:
+                    break
 
     if not matched_set:
-        for loc in book.get("locations", []) or []:
+        for loc in list(book.get("locations", []) or []) + live_backdrops:
             if not isinstance(loc, dict):
                 continue
             lname = str(loc.get("name") or "").strip()
             ltok = str(loc.get("token") or "").strip()
-            nk = _norm(lname)
-            if nk and ltok and (nk in _norm(match_blob) or _norm(blk_loc) == nk):
+            nk = _norm_key(lname)
+            if lname.lower() in deleted_sets or nk in deleted_sets:
+                continue
+            if nk and ltok and (nk in _norm_key(match_blob) or _norm_key(blk_loc) == nk):
                 lines.append(f"- LOCKED LOCATION ({lname}): {ltok}")
                 break
 
-    props = [p for p in (book.get("props") or []) if isinstance(p, dict) and str(p.get("name") or "").strip()]
+    merged_props: dict[str, dict] = {}
+    for p in list(book.get("props") or []) + live_props:
+        if not isinstance(p, dict) or not str(p.get("name") or "").strip():
+            continue
+        nk = _norm_key(p["name"])
+        if nk:
+            prev = merged_props.get(nk) or {}
+            merged_props[nk] = {"name": p["name"], "token": p.get("token") or prev.get("token", "")}
+    props = list(merged_props.values())
     if props:
         lines.append("- LOCKED PROPS: " + "; ".join(f"{p['name']}: {p.get('token', '')}" for p in props[:14]))
 
@@ -359,14 +549,29 @@ THE SCENE:
 {scene}"""
 
 
-def scene_key(sc: dict, book: dict, set_context: str = "") -> str:
-    return hashlib.sha256(json.dumps([sc["heading"], sc["elements"], sc["block"], book.get("characters", []), set_context], sort_keys=True).encode()).hexdigest()[:16]
+def scene_key(sc: dict, book: dict, set_context: str = "", rules: str = "", wardrobe_context: str = "") -> str:
+    return hashlib.sha256(
+        json.dumps(
+            [
+                sc["heading"],
+                sc["elements"],
+                sc["block"],
+                round(float(sc.get("seconds", 30)), 2),
+                rules,
+                book.get("characters", []),
+                set_context,
+                wardrobe_context,
+            ],
+            sort_keys=True,
+        ).encode()
+    ).hexdigest()[:16]
 
 
 def write(pdir: Path, ask: Ask, say: Callable[[str], None] = print, force: bool = False, *, run_ai_audit: bool = False) -> dict:
-    book = continuity_book.load(pdir)
-    if not book.get("characters"):
+    raw_book = continuity_book.load(pdir)
+    if not raw_book.get("characters"):
         raise ShotListError("There is no continuity book yet: make it first (Continuity book card).")
+    book = live_continuity_book(pdir, raw_book)
     settings = production.load(pdir)
     rules = (f"Aspect ratio {settings['aspect']}. Rating {production.RATINGS[settings['rating']]}.")
     scenes = scenes_of(pdir)
@@ -375,7 +580,8 @@ def write(pdir: Path, ask: Ask, say: Callable[[str], None] = print, force: bool 
     out_scenes = []
     for i, sc in enumerate(scenes, 1):
         set_ctx = scene_set_and_props_context(pdir, sc, book)
-        key = scene_key(sc, book, set_ctx)
+        wardrobe_ctx = _scene_wardrobe_context(pdir, sc)
+        key = scene_key(sc, book, set_ctx, rules=rules, wardrobe_context=wardrobe_ctx)
         cache = cache_dir / f"{sc['id']}-{key}.json"
         if cache.is_file() and not force:
             d = json.loads(cache.read_text(encoding="utf-8"))
@@ -383,7 +589,8 @@ def write(pdir: Path, ask: Ask, say: Callable[[str], None] = print, force: bool 
             say(f"Your director and cinematographer are breaking down scene {i} of {len(scenes)}")
             text = sc["heading"] + "\n" + "\n".join((f"{e['character']}: " if e["type"] == "dialogue" else "") + e["text"] for e in sc["elements"])
             d = ask(SCENE_PROMPT.format(n=i, of=len(scenes), types=", ".join(SHOT_TYPES), heights=", ".join(HEIGHTS), moves=", ".join(MOVES),
-                                        transitions=", ".join(TRANSITIONS), seconds=round(sc["seconds"]), rules=rules, people=people(book),
+                                        transitions=", ".join(TRANSITIONS), seconds=round(sc["seconds"]), rules=rules,
+                                        people=people(book, wardrobe_ctx),
                                         set_context=set_ctx, scene=text + f"\nBLOCK: {json.dumps(sc['block'], ensure_ascii=False)}"),
                     ["director", "cinematographer", "editor"], f"shot list: scene {i}", check_scene_reply)
             cache.write_text(json.dumps(d, ensure_ascii=False), encoding="utf-8")

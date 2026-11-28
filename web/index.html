@@ -1436,7 +1436,7 @@
         <div class="step-flow-guide" role="note" aria-label="Step 12 workflow order">
           <span class="step-flow-guide__label">Workflow Order</span>
           <ol class="step-flow-guide__list">
-            <li><span>Click <strong>Generate Shot List</strong> to break each screenplay scene into individual shots.</span></li>
+            <li><span>Click <strong>Generate Shot List</strong> to break each screenplay scene into individual shots, or <strong>Sync &amp; Rebuild Shot List</strong> to force a fresh rebuild from updated upstream steps.</span></li>
             <li><span>Select a scene pill and review or edit framing, lens, camera motion, action, and duration (add, reorder, or delete shots as needed).</span></li>
             <li><span><em>(Optional)</em> Run <strong>Audit Continuity &amp; Scale</strong>, <strong>Resolve Decisions</strong>, or render <strong>3D Previs</strong> / <strong>3D Animatic MP4</strong>.</span></li>
             <li><span>Click <strong>Approve Shot List</strong>, then click <strong>Approve &amp; Next: Hardware &amp; Where to Run</strong>.</span></li>
@@ -1452,6 +1452,7 @@
               <div id="v2ShotsSummary" style="font-size:var(--text-sm);color:#e2e8f0">Loading shot list for this book…</div>
               <div style="display:flex;gap:8px;flex-wrap:wrap">
                 <button type="button" class="btn btn--primary" id="bV2ShotsBuild" style="padding:5px 12px;font-size:var(--text-xs)">✨ Generate Shot List</button>
+                <button type="button" class="btn btn--secondary" id="bV2ShotsSync" style="padding:5px 12px;font-size:var(--text-xs)" title="Force a full rebuild from live upstream Step 04-11 edits (Screenplay, Props/Backdrops, Cast/Wardrobe, and Sets)">🔄 Sync &amp; Rebuild Shot List</button>
                 <button type="button" class="btn btn--secondary v2-early-audit-btn" data-audit-step="12" style="padding:5px 12px;font-size:var(--text-xs)" title="AI frame-by-frame audit for prop persistence, grounded surfaces, and character/prop scale across shots">🔍 Audit Continuity &amp; Scale</button>
                 <button type="button" class="btn btn--secondary v2-resolve-decisions-btn" data-resolve-step="12" style="padding:5px 12px;font-size:var(--text-xs);border-color:#f59e0b;color:#fde68a" title="Open popup to inspect highlighted Step 12 shot issues and resolve [Needs Decision] conflicts">⚖️ Resolve Decisions</button>
                 <button type="button" class="btn btn--secondary" id="bV2ShotsBlenderPrevis" style="padding:5px 12px;font-size:var(--text-xs)" title="Render headless Blender 3D previs stills, .blend &amp; .glb for active scene">🎯 3D Previs (Blender)</button>

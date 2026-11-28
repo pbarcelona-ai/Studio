@@ -523,7 +523,7 @@
           (c.review && c.review.note ? `<small class="warn">${esc(c.review.note)}</small>` : "");
         return `<article class="pz-tile" id="sbShot-${c.n}" data-status="${st}">${still}<div class="pz-body"><span class="pz-cat">${esc(c.chapter)} · shot ${esc(c.shot)}</span>` +
           (c.characters && c.characters.length ? `<span class="pz-cat">${c.characters.map(esc).join(" · ")}</span>` : "") +
-          ($("sbShowPrompts").checked ? `<span title="${esc(c.prompt)}">${esc(c.prompt.length > 160 ? c.prompt.slice(0, 160) + "…" : c.prompt)}</span>` : "") +
+          ($("sbShowPrompts").checked ? `<span title="${esc(c.prompt)}">${esc(c.prompt)}</span>` : "") +
           (c.narration ? `<em style="color:var(--fg-muted)">“${esc(c.narration)}”</em>` : "") + faceBadge(c, esc) + verdict +
           clipLenHtml(c) +
           // one line each: move the shot; edit its words; a new picture (retake, or an old one); the pictures it has had, to swap in one click

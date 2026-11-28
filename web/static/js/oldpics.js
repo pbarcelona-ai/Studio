@@ -34,7 +34,7 @@
       const cap = el("figcaption");
       cap.append(el("strong", `${p.source}, was shot ${p.was_shot}${p.take ? ` (take ${p.take})` : ""}`));
       if (p.score) cap.append(el("span", ` ${Math.round(p.score * 100)}% like this shot`, "oldpics__match"));
-      if (p.prompt) cap.append(el("small", p.prompt.length > 140 ? p.prompt.slice(0, 140) + "…" : p.prompt));
+      if (p.prompt) cap.append(el("small", p.prompt));
       const use = el("button", "Use this", "btn btn--primary"); use.type = "button";
       use.addEventListener("click", () => assign(p));
       fig.append(a, cap, use);

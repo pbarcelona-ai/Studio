@@ -68,7 +68,7 @@
   .pz-body { padding: 10px 12px 12px; display: flex; flex-direction: column; gap: 6px; flex: 1; }
   .pz-title { font-weight: 600; }
   .pz-cat { font-size: .72rem; text-transform: uppercase; letter-spacing: .05em; color: var(--fg-muted); }
-  .pz-prompt { font-size: var(--text-sm); color: var(--fg-muted); display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+  .pz-prompt { font-size: var(--text-sm); color: var(--fg-muted); }
   .pz-row { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; margin-top: auto; }
   .pz-stars button { background: none; border: none; padding: 0 1px; font-size: 1.3rem; cursor: pointer; color: var(--fg-muted); line-height: 1; }
   .pz-stars button.on { color: #f5b301; }

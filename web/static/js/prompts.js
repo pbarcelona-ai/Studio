@@ -505,7 +505,7 @@ function renderPStyleGallery() {
     t.textContent = `${s.icon ? s.icon + " " : ""}${s.name || s.label || s.id}${s.custom ? " ★" : ""}`;
     const p = document.createElement("p");
     p.className = "deliverable-desc";
-    p.textContent = s.summary || (s.positives || "").slice(0, 95);
+    p.textContent = s.summary || s.positives || "";
     btn.appendChild(t);
     btn.appendChild(p);
     btn.addEventListener("click", () => selectPStyle(s.id));

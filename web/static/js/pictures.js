@@ -28,7 +28,7 @@
         <button type="button" class="btn btn--ghost" data-a="old">Old pictures that could fit</button></div><div class="pxOld" data-for="${s.row}"></div>
       <details><summary>Prompt and note</summary>
         <label class="f" for="pxP${s.row}">Prompt (leave empty for the crew's)</label><textarea id="pxP${s.row}" rows="3" style="width:100%" data-f="prompt">${esc(s.own_prompt)}</textarea>
-        <small class="warn">${esc(s.prompt.slice(0, 300))}</small>
+        <small class="warn">${esc(s.prompt)}</small>
         <label class="f" for="pxN${s.row}">Note</label><input type="text" id="pxN${s.row}" value="${esc(s.note)}" data-f="note" style="width:100%"></details></div>`;
   }
   const s0 = row => P.shots.find(x => x.row === row);
