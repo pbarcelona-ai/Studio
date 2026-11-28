@@ -565,19 +565,30 @@ def sync_beats_from_screenplay(pdir: Path) -> dict:
     )
     save(pdir, new_plan)
 
+    act_meta = {str(a.get("name") or ""): a for a in (acts or []) if isinstance(a, dict)}
     act_groups: dict[str, list[dict]] = {}
     for s in updated_scenes:
         act_name = str(s.get("act") or "Act I")
-        act_groups.setdefault(act_name, []).append(
+        bucket = act_groups.setdefault(act_name, [])
+        bucket.append(
             {
+                "n": len(bucket) + 1,
                 "scene_id": s["id"],
-                "beat": f"{s['id']} — {s.get('title') or s['id']}",
-                "summary": s.get("summary") or "",
+                "name": f"{s['id']} — {s.get('title') or s['id']}",
+                "description": s.get("summary") or "",
             }
         )
     beats_doc = {
         "synced_from_screenplay": True,
-        "acts": [{"name": k, "beats": v} for k, v in act_groups.items()],
+        "acts": [
+            {
+                "name": k,
+                "purpose": str((act_meta.get(k) or {}).get("purpose") or ""),
+                "share": (act_meta.get(k) or {}).get("share"),
+                "beats": v,
+            }
+            for k, v in act_groups.items()
+        ],
     }
     rd_dir = pdir / "readin"
     rd_dir.mkdir(parents=True, exist_ok=True)

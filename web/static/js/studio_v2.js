@@ -2525,13 +2525,14 @@
 
         const ol = document.createElement("ol");
         ol.style.cssText = "margin:0;padding-left:18px;font-size:var(--text-xs);color:#cbd5e1;display:flex;flex-direction:column;gap:6px;";
-        (act.beats || []).forEach(b => {
+        (act.beats || []).forEach((b, bIdx) => {
           const li = document.createElement("li");
           const titleEl = document.createElement("strong");
           titleEl.style.color = "#f59e0b";
-          titleEl.textContent = b.name || `Beat ${b.n}`;
+          titleEl.textContent = b.name || b.beat || `Beat ${b.n ?? (bIdx + 1)}`;
           li.appendChild(titleEl);
-          li.appendChild(document.createTextNode(`: ${b.description || ""}`));
+          const descText = b.description || b.summary || "";
+          if (descText) li.appendChild(document.createTextNode(`: ${descText}`));
           if (b.viewer_expectation || b.open_loop) {
             const meta = document.createElement("div");
             meta.style.cssText = "margin-top:3px;padding-left:8px;border-left:2px solid #334155;color:#94a3b8;font-size:11px;display:flex;flex-direction:column;gap:2px";
@@ -6286,12 +6287,68 @@
       }
     } catch (e) {}
 
+    const _normSetName = (s) => String(s || "")
+      .toLowerCase()
+      .replace(/^(?:int\.?\/ext\.?|ext\.?\/int\.?|int\.?|ext\.?)\s+/i, "")
+      .replace(/\s*-\s*(?:day|night|morning|evening|afternoon|dusk|dawn|continuous|later)\s*$/i, "")
+      .replace(/[^a-z0-9]+/g, " ")
+      .replace(/^(?:the|a|an)\s+/i, "")
+      .trim();
+
+    const _setWordTokens = (s) => {
+      const stop = new Set(["the", "a", "an", "and", "or", "in", "on", "at", "with", "of", "to", "from", "by", "into", "is", "are"]);
+      return new Set(
+        String(s || "")
+          .toLowerCase()
+          .replace(/[^a-z0-9\s]+/g, " ")
+          .split(/\s+/)
+          .filter(w => w.length > 2 && !stop.has(w))
+      );
+    };
+
+    const _isSimilarSetDesc = (a, b) => {
+      const na = String(a || "").trim().toLowerCase().replace(/\s+/g, " ");
+      const nb = String(b || "").trim().toLowerCase().replace(/\s+/g, " ");
+      if (!na || !nb) return false;
+      if (na === nb) return true;
+      if (na.length >= 25 && nb.length >= 25 && (na.includes(nb) || nb.includes(na))) return true;
+      const ta = _setWordTokens(na);
+      const tb = _setWordTokens(nb);
+      if (ta.size < 4 || tb.size < 4) return false;
+      let inter = 0;
+      ta.forEach(w => { if (tb.has(w)) inter += 1; });
+      const jaccard = inter / (ta.size + tb.size - inter);
+      const overlap = inter / Math.min(ta.size, tb.size);
+      return jaccard >= 0.62 || (overlap >= 0.80 && Math.min(ta.size, tb.size) >= 6);
+    };
+
     const upsert = (name, info, sourceLabel) => {
       const clean = String(name || "").trim();
-      if (!clean) return;
+      if (!clean) return null;
       const key = clean.toLowerCase();
-      if (deletedSets.has(key)) return;
-      const existing = merged.get(key) || {
+      const normKey = _normSetName(clean);
+      if (deletedSets.has(key) || (normKey && deletedSets.has(normKey))) return null;
+
+      let matchKey = merged.has(key) ? key : "";
+      if (!matchKey && normKey) {
+        for (const [mk, mv] of merged.entries()) {
+          if (_normSetName(mv.name) === normKey) {
+            matchKey = mk;
+            break;
+          }
+        }
+      }
+      if (!matchKey && info && info.description) {
+        for (const [mk, mv] of merged.entries()) {
+          if (_isSimilarSetDesc(mv.description, info.description)) {
+            matchKey = mk;
+            break;
+          }
+        }
+      }
+
+      const targetKey = matchKey || key;
+      const existing = merged.get(targetKey) || {
         name: clean,
         description: "",
         lighting: "",
@@ -6302,10 +6359,13 @@
       if (info.inContinuity) {
         existing.inContinuity = true;
         existing.name = clean;
+      } else if (info.prefer && existing.name.toLowerCase().startsWith("the ") && !clean.toLowerCase().startsWith("the ")) {
+        existing.name = clean;
       }
       if (info.description && (!existing.description || info.inContinuity || info.prefer)) existing.description = info.description;
       if (info.lighting && (!existing.lighting || info.inContinuity || info.prefer)) existing.lighting = info.lighting;
-      merged.set(key, existing);
+      merged.set(targetKey, existing);
+      return existing;
     };
 
     // 1. Continuity book locations
@@ -6353,8 +6413,7 @@
       upsert(cs.name, { description: cs.description || "", lighting: cs.lighting || "" }, "Custom");
     });
     diskCustomSets.forEach(cs => {
-      upsert(cs.name, { description: cs.description || "", lighting: cs.lighting || "", prefer: true }, "Saved Set");
-      const entry = merged.get(String(cs.name || "").trim().toLowerCase());
+      const entry = upsert(cs.name, { description: cs.description || "", lighting: cs.lighting || "", prefer: true }, "Saved Set");
       if (entry) {
         entry.reserve_2d_gaps = Boolean(cs.reserve_2d_gaps);
         entry.gap_notes = String(cs.gap_notes || "");
@@ -10313,8 +10372,12 @@
 
     const sc = (v2KfState.scenes || []).find(s => s.id === v2KfState.activeSceneId) || (v2KfState.scenes || [])[0];
     if (summary) {
+      const totalTc = v2KfState.scenes && v2KfState.scenes.length
+        ? v2KfState.scenes[v2KfState.scenes.length - 1].timeline_end
+        : 0;
+      const scSpan = (sc && sc.timeline_range) ? ` (${sc.timeline_range})` : "";
       summary.textContent = v2KfState.total_shots
-        ? `${v2KfState.scenes.length} scenes · ${v2KfState.total_shots} total shots · ${v2KfState.rendered_shots} keyframes rendered` + (sc ? ` · Viewing ${sc.id}: ${sc.heading}` : "")
+        ? `${v2KfState.scenes.length} scenes · ${v2KfState.total_shots} shots · ${v2KfState.rendered_shots} rendered · Total ${totalTc || 0}s` + (sc ? ` · Viewing ${sc.id}: ${sc.heading}${scSpan}` : "")
         : "No shots found yet. Generate your Shot List in Step 12 first.";
     }
     if (badge) {
@@ -10399,11 +10462,47 @@
       }
       card.appendChild(preview);
 
-      // Title + Shot specs
+      // Title + Shot specs + Movie Timeline alignment row
       const title = document.createElement("strong");
       title.style.cssText = "color:#f59e0b;margin-top:6px;font-size:var(--text-sm)";
       title.textContent = `${shot.id} · ${shot.type} · ${shot.lens_mm}mm · ${shot.movement} (${shot.seconds}s)`;
       card.appendChild(title);
+
+      const tcRow = document.createElement("div");
+      tcRow.style.cssText = "display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;font-size:11px;color:#94a3b8;margin-top:2px";
+      const tcBadge = document.createElement("span");
+      tcBadge.style.cssText = "padding:2px 8px;border-radius:999px;background:rgba(56,189,248,0.12);border:1px solid rgba(56,189,248,0.35);color:#bae6fd;font-family:var(--font-mono)";
+      tcBadge.title = "Cumulative movie timeline position (synced with Step 12 Shot List & Step 20 Timeline)";
+      tcBadge.textContent = `⏱ ${shot.timeline_range || `${shot.seconds}s`}`;
+      const durWrap = document.createElement("label");
+      durWrap.style.cssText = "display:inline-flex;align-items:center;gap:4px;font-size:11px;color:#cbd5e1";
+      durWrap.textContent = "Duration:";
+      const durIn = document.createElement("input");
+      durIn.type = "number";
+      durIn.min = "1.5";
+      durIn.max = "12";
+      durIn.step = "0.5";
+      durIn.value = String(shot.seconds || 4);
+      durIn.ariaLabel = `Duration seconds for ${shot.id}`;
+      durIn.style.cssText = "width:58px;padding:2px 5px;background:#0a0d14;color:#f8fafc;border:1px solid #334155;border-radius:4px;font-size:11px";
+      durIn.addEventListener("change", async () => {
+        const slug = v2KfState.project || ($("proj")?.value || "").trim();
+        const nextSec = Math.max(1.5, Math.min(12, parseFloat(durIn.value) || 4));
+        durIn.value = String(nextSec);
+        if (!slug) return;
+        try {
+          await callApi("/api/shot_edit", { project: slug, scene: sc.id, shot: shot.n, seconds: nextSec });
+          setV2KfStatus(`✓ Aligned ${shot.id} to ${nextSec}s across Step 12, Step 17 & Step 20`);
+          await loadV2Keyframes();
+        } catch (err) {
+          setV2KfStatus("Could not update shot duration: " + (err.message || err), true);
+        }
+      });
+      durWrap.appendChild(durIn);
+      durWrap.appendChild(document.createTextNode("s"));
+      tcRow.appendChild(tcBadge);
+      tcRow.appendChild(durWrap);
+      card.appendChild(tcRow);
 
       // Attached Step 10 Turnaround & Step 11 Set Reference Strip
       const charRefs = Array.isArray(shot.char_refs) ? shot.char_refs : [];

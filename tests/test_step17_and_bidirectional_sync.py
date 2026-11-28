@@ -253,3 +253,75 @@ def test_succinct_image_prompt_deduplicates_and_strips_camera_motion() -> None:
     assert "camera movement" not in out.lower()
     assert out.count("Tommy holds a blue mug.") == 1
     assert len(out) <= 240
+
+
+def test_sync_beats_from_screenplay_populates_act_beat_names_and_descriptions(tmp_path: Path) -> None:
+    import adaptation
+
+    pd = tmp_path / "beats_demo"
+    (pd / "screenplay").mkdir(parents=True)
+    (pd / "screenplay" / "scene-S001.json").write_text(
+        json.dumps(
+            {
+                "id": "S001",
+                "heading": "INT. KITCHEN - MORNING",
+                "elements": [{"type": "action", "text": "Tommy pours cereal into a bowl."}],
+            }
+        ),
+        encoding="utf-8",
+    )
+    res = adaptation.sync_beats_from_screenplay(pd)
+    assert res["synced"] is True
+    beats_doc = json.loads((pd / "readin" / "beats.json").read_text(encoding="utf-8"))
+    act0 = beats_doc["acts"][0]
+    beat0 = act0["beats"][0]
+    assert beat0["n"] == 1
+    assert "S001" in beat0["name"]
+    assert "Tommy pours cereal" in beat0["description"]
+
+
+def test_v2_keyframes_computes_cumulative_movie_timeline_timecodes(tmp_path: Path) -> None:
+    from studio_app import routes_get
+    from studio_app.api import Request
+
+    pd = _seed_kf_project(tmp_path)
+    (pd / "shots" / "shotlist.json").write_text(
+        json.dumps(
+            {
+                "scenes": [
+                    {
+                        "id": "S001",
+                        "heading": "INT. KITCHEN - MORNING",
+                        "shots": [
+                            {"n": 1, "type": "WS", "seconds": 3.5},
+                            {"n": 2, "type": "MS", "seconds": 5.0},
+                        ],
+                    },
+                    {
+                        "id": "S002",
+                        "heading": "EXT. YARD - DAY",
+                        "shots": [
+                            {"n": 1, "type": "CU", "seconds": 4.0},
+                        ],
+                    },
+                ]
+            }
+        ),
+        encoding="utf-8",
+    )
+
+    with (
+        patch.object(routes_get, "pdir", return_value=pd),
+        patch("character_tokens.list_characters", return_value=[]),
+        patch("character_tokens.load_character", return_value=None),
+    ):
+        res = routes_get._v2_keyframes(Request(query={"project": "kf_demo"}))
+
+    s1, s2 = res["scenes"]
+    assert s1["timeline_start"] == 0.0
+    assert s1["timeline_end"] == 8.5
+    assert s1["shots"][0]["timeline_range"] == "00:00.0 – 00:03.5"
+    assert s1["shots"][1]["timeline_range"] == "00:03.5 – 00:08.5"
+    assert s2["timeline_start"] == 8.5
+    assert s2["timeline_end"] == 12.5
+    assert s2["shots"][0]["timeline_range"] == "00:08.5 – 00:12.5"

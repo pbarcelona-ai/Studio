@@ -919,9 +919,16 @@ def _v2_keyframes(r: Request):
         except Exception as e:
             log.debug("shotlist.json read failed: %s", e)
 
+    def _fmt_tc(sec: float) -> str:
+        s = max(0.0, float(sec))
+        mins = int(s // 60)
+        rem = s - mins * 60
+        return f"{mins:02d}:{rem:04.1f}"
+
     scenes = []
     total_shots = 0
     rendered_shots = 0
+    cursor_sec = 0.0
     missing_set_plates: list[str] = []
     seen_missing_locs: set[str] = set()
 
@@ -930,6 +937,7 @@ def _v2_keyframes(r: Request):
             continue
         sc_id = str(sc.get("id") or sc.get("scene") or "S001")
         heading = str(sc.get("heading") or "")
+        sc_tc_start = round(cursor_sec, 1)
         anchor_shot_id = anchors_map.get(sc_id, "")
         sc_seed = keyframe_context.compute_scene_seed(slug, sc_id)
         _sc_loc_tok, sc_set_img, sc_loc_names = keyframe_context.match_location_context(ctx, heading)
@@ -958,7 +966,10 @@ def _v2_keyframes(r: Request):
             sid = f"{sc_id}-{n:02d}"
             stype = str(sh.get("type") or "MS")
             lens = sh.get("lens_mm") or 35
-            secs = sh.get("seconds") or 4.0
+            secs = float(sh.get("seconds") or 4.0)
+            tc_start = round(cursor_sec, 1)
+            tc_end = round(cursor_sec + secs, 1)
+            cursor_sec += secs
             comp = str(sh.get("composition") or "").strip()
             act = str(sh.get("action") or "").strip()
 
@@ -1002,6 +1013,9 @@ def _v2_keyframes(r: Request):
                 "lens_mm": lens,
                 "movement": str(sh.get("movement") or "static"),
                 "seconds": secs,
+                "timeline_start": tc_start,
+                "timeline_end": tc_end,
+                "timeline_range": f"{_fmt_tc(tc_start)} – {_fmt_tc(tc_end)}",
                 "action": act or comp[:120],
                 "expression": str(sh.get("expression") or "").strip(),
                 "characters": chars,
@@ -1029,9 +1043,14 @@ def _v2_keyframes(r: Request):
             prev_prompt_eff = effective_prompt
             if has_img:
                 prev_rendered_id = sid
+        sc_tc_end = round(cursor_sec, 1)
         scenes.append({
             "id": sc_id,
             "heading": heading,
+            "timeline_start": sc_tc_start,
+            "timeline_end": sc_tc_end,
+            "timeline_range": f"{_fmt_tc(sc_tc_start)} – {_fmt_tc(sc_tc_end)}",
+            "timeline_seconds": round(sc_tc_end - sc_tc_start, 1),
             "scene_seed": sc_seed,
             "anchor_shot_id": anchor_shot_id,
             "has_set_plate": sc_has_set_plate,
