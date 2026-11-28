@@ -196,6 +196,8 @@ class Wan2GPRunner(LocalRunner):
             "prompt": str(spec.get("prompt") or ""),
             "resolution": str(spec.get("resolution") or entry.get("resolution", "832x480")),
         }
+        if spec.get("seed") is not None and int(spec["seed"]) >= 0:
+            payload["seed"] = int(spec["seed"])
         if img_start:
             payload["image_start"] = str(img_start)
         return payload

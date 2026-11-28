@@ -11739,6 +11739,7 @@
                 desc: c.desc,
                 wardrobe: of.wardrobe || "",
                 look: v2TurnState.look,
+                fresh_seed: Boolean(vinfo.has_image),
                 engine: _currentV2VisualEngine(),
               });
               of.views[vk] = { has_image: true, image_url: res.image_url + "?t=" + Date.now() };

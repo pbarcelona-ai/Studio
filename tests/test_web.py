@@ -85,3 +85,13 @@ def test_draggable_popups_script_and_css_wired():
     assert ".popup-drag-handle" in css and ".popup-is-moved" in css
     for token in ("modal-overlay", "v2-kf-modal-backdrop", "DIALOG", "cmd-palette", "chatPanel", "MutationObserver"):
         assert token in js
+
+
+def test_media_save_as_script_and_css_wired():
+    html = (WEB / "index.html").read_text(encoding="utf-8")
+    css = (WEB / "static" / "css" / "studio.css").read_text(encoding="utf-8")
+    js = (WEB / "static" / "js" / "media_save_as.js").read_text(encoding="utf-8")
+    assert '/static/js/media_save_as.js' in html
+    assert ".studio-save-as-btn" in css and ".studio-media-save-host" in css
+    for token in ("showSaveFilePicker", "MutationObserver", "VIDEO", "IMG", "studioSaveMediaAs"):
+        assert token in js

@@ -3304,6 +3304,7 @@ def _render_keyframe_local_or_gemini(
     prefer_edit: bool = False,
     require_ref: bool = False,
     bypass_cache: bool = False,
+    fresh_seed: bool = False,
     extra_negative: str = "",
 ) -> str:
     """Route Step 10/17 image generation through Local-GPU runners first (ComfyUI -> sd-cli), then Gemini API, never caching placeholders."""
@@ -3313,24 +3314,67 @@ def _render_keyframe_local_or_gemini(
 
     eng = str(engine or "auto").strip().lower()
     ref_fingerprints: list[str] = []
+    ref_digests: list[str] = []
     for rp in (ref_images or []):
         if rp and rp.is_file():
             try:
                 digest = hashlib.sha256(rp.read_bytes()).hexdigest()[:16]
                 ref_fingerprints.append(f"{rp}:{digest}")
+                ref_digests.append(digest)
             except OSError:
                 ref_fingerprints.append(str(rp))
+
+    init_digest = ""
+    if init_image and init_image.is_file():
+        try:
+            init_digest = hashlib.sha256(init_image.read_bytes()).hexdigest()[:16]
+        except OSError:
+            init_digest = str(init_image)
+    mask_digest = ""
+    if mask_image and mask_image.is_file():
+        try:
+            mask_digest = hashlib.sha256(mask_image.read_bytes()).hexdigest()[:16]
+        except OSError:
+            mask_digest = str(mask_image)
+
+    # Every image render is deterministic from its inputs (prompt, reference image bytes, mask/init bytes,
+    # aspect ratio, view, angle, negative prompt) unless fresh_seed=True (explicit Re-roll) is requested.
+    effective_seed = int(seed)
+    if fresh_seed:
+        effective_seed = -1
+    elif effective_seed < 0:
+        det_h = hashlib.sha256()
+        det_blob = json.dumps(
+            {
+                "prompt": prompt,
+                "aspect_ratio": aspect_ratio,
+                "view": view,
+                "angle_move": angle_move,
+                "init_strength": init_strength,
+                "prefer_edit": bool(prefer_edit),
+                "extra_negative": extra_negative,
+                "refs": ref_digests,
+                "init": init_digest,
+                "mask": mask_digest,
+            },
+            sort_keys=True,
+            ensure_ascii=False,
+        )
+        det_h.update(det_blob.encode("utf-8", errors="ignore"))
+        effective_seed = (int.from_bytes(det_h.digest()[:4], "little") % 2_000_000_000) + 1
+
     cache_inputs = {
         "prompt": prompt,
         "aspect_ratio": aspect_ratio,
         "engine": eng,
-        "seed": seed,
+        "seed": effective_seed,
         "init_strength": init_strength,
-        "init_image": str(init_image) if init_image else "",
-        "mask_image": str(mask_image) if mask_image else "",
+        "init_image": init_digest,
+        "mask_image": mask_digest,
         "angle_move": angle_move,
         "prefer_edit": prefer_edit,
-        "refs": ref_fingerprints,
+        "extra_negative": extra_negative,
+        "refs": ref_digests or ref_fingerprints,
     }
     if asset_cache_enabled() and not bypass_cache:
         cache = get_default_asset_cache()
@@ -3353,7 +3397,7 @@ def _render_keyframe_local_or_gemini(
                     ref_images=ref_images,
                     view=view,
                     angle_move=angle_move,
-                    seed=seed,
+                    seed=effective_seed,
                     init_strength=init_strength,
                     init_image=init_image,
                     require_ref=require_ref,
@@ -3376,7 +3420,7 @@ def _render_keyframe_local_or_gemini(
                 out_png,
                 aspect_ratio,
                 ref_images=ref_images,
-                seed=seed,
+                seed=effective_seed,
                 init_strength=init_strength,
                 init_image=init_image,
                 mask_image=mask_image,
@@ -5110,13 +5154,15 @@ def _v2_turnaround_render(r: Request):
     look = str(r.body.get("look") or "pixar_3d").strip()
     # Honor per-character visual style override (mixed-media films) if saved on Step 08 dossier
     char_style_override = str(r.body.get("style_override") or "").strip()
-    if not char_style_override:
-        try:
-            saved_ch = character_tokens.load_character(slug, char_name)
-            if isinstance(saved_ch, dict) and str(saved_ch.get("style_override") or "").strip():
-                char_style_override = str(saved_ch["style_override"]).strip()
-        except Exception as e:
-            log.debug("style_override lookup failed: %s", e)
+    saved_ch: dict[str, Any] | None = None
+    try:
+        loaded_ch = character_tokens.load_character(slug, char_name)
+        if isinstance(loaded_ch, dict):
+            saved_ch = loaded_ch
+            if not char_style_override and str(loaded_ch.get("style_override") or "").strip():
+                char_style_override = str(loaded_ch["style_override"]).strip()
+    except Exception as e:
+        log.debug("style_override lookup failed: %s", e)
     effective_look = char_style_override or look
     import character_types_registry as ctr
     style_obj = ctr.get_style(effective_look) or {}
@@ -5234,10 +5280,15 @@ def _v2_turnaround_render(r: Request):
                 ref_source = f"{twin_ref_name} (explicit twin)"
                 ref_reason = "explicit_twin"
 
-    wardrobe_clause = f" Wearing: {wardrobe}." if wardrobe else ""
+    from studio_app import turnaround_sheet
+
+    clean_desc = turnaround_sheet.sanitize_turnaround_subject(desc, wardrobe)
+    archetype_str = str((saved_ch or {}).get("archetype") or "") if isinstance(saved_ch, dict) else ""
+    _anat_front, _anat_back, anat_neg = turnaround_sheet.anatomy_clauses(char_name, clean_desc or desc, archetype_str)
+    wardrobe_clause = f" Wearing: {wardrobe}." if (wardrobe and wardrobe.lower() not in (clean_desc or "").lower()) else ""
     req_engine = str(r.body.get("engine") or "auto").strip().lower()
     distinct_cues, distinct_neg = (
-        character_identity.build_distinct_character_cues(char_name, desc, other_non_twin, attempt=0)
+        character_identity.build_distinct_character_cues(char_name, clean_desc or desc, other_non_twin, attempt=0)
         if (view == "front" and not ref_imgs)
         else ("", "")
     )
@@ -5245,6 +5296,7 @@ def _v2_turnaround_render(r: Request):
 
     def _build_turnaround_prompt(extra_distinct: str) -> str:
         distinct_clause = f" Distinctive individual features: {extra_distinct}." if extra_distinct else ""
+        subj_desc = clean_desc or desc
         if req_engine in ("gemini", "cloud"):
             if ref_imgs and view in ("three_quarter", "profile"):
                 ref_note = f" Using the attached Front View reference image of {char_name}, keep the EXACT SAME face, hair, body, and clothing, rendered as ONE single figure from a {view_desc}."
@@ -5275,52 +5327,60 @@ def _v2_turnaround_render(r: Request):
                 ref_note = distinct_clause
             return (
                 f"A single standalone full-body character portrait of {char_name} shown from a {view_desc}. "
-                f"{desc}.{ref_note}{wardrobe_clause} Style: {look_desc}. Clean solid neutral studio backdrop, clearly showing the exact outfit and face, consistent soft studio lighting."
+                f"{subj_desc}.{ref_note}{wardrobe_clause} {_anat_front}. Style: {look_desc}. Consistent soft even studio lighting."
             )
 
         # Keep local positive prompts free of "turnaround sheet / grid / duplicate" words (CFG=1 models ignore "NO"!)
         if ref_imgs and view in ("three_quarter", "profile"):
             return (
                 f"Keep the exact same character ({char_name}) from the reference image — identical face, hair, skin, body proportions, clothing, footwear, and {look_desc} style — "
-                f"rotated to show a solo full-body {view_desc}, standing alone centered on the same plain solid warm light-gray seamless studio backdrop, full body head to toe, soft even studio lighting. "
-                f"{desc}.{wardrobe_clause}"
+                f"rotated to show a solo full-body {view_desc}, {_anat_front}, soft even studio lighting. "
+                f"{subj_desc}.{wardrobe_clause}"
             )
         if ref_imgs and ref_reason == "uploaded_cast_photo_restyle":
             restyle_hint = str(style_obj.get("restyle_prompt") or f"Complete style transformation into {look_desc}")
             return (
                 f"{restyle_hint}. Transform the person/subject in Image 1 ({char_name}) completely into this stylized character look — "
                 f"preserving their recognizable likeness, hairstyle, expression, glasses/accessories, and outfit while converting every surface into {look_desc} "
-                f"(NOT a real-world photograph, NOT realistic human skin). {desc}.{wardrobe_clause} "
-                f"Solo full-body {view_desc} standing alone centered head to toe on a clean solid warm light-gray studio backdrop, soft even studio lighting."
+                f"(NOT a real-world photograph, NOT realistic human skin). {subj_desc}.{wardrobe_clause} "
+                f"Solo full-body {view_desc}, {_anat_front}, soft even studio lighting."
             )
         if ref_imgs and ref_reason == "same_character_costume_change":
             return (
-                f"Keep the exact same character ({canon_label}) from the reference image — identical face, head shape, eyes, nose, hair/fur, skin tone, age, body proportions, and {look_desc} style — "
+                f"Keep the exact same character ({canon_label}) from the reference image — identical face, head shape, eyes, nose, hair/fur, skin tone, age, and body proportions, and {look_desc} style — "
                 f"now shown as a solo full-body {view_desc} wearing ONLY this new costume and scene appearance, replacing the clothing and accessories from the reference image: "
-                f"{desc}.{wardrobe_clause} Standing alone centered on a plain solid warm light-gray seamless studio backdrop, full body head to toe, soft even studio lighting."
+                f"{subj_desc}.{wardrobe_clause} {_anat_front}, soft even studio lighting."
             )
         if ref_imgs and ref_reason == "explicit_twin":
             return (
                 f"Show the twin character ({char_name}) keeping the same twin facial likeness and {look_desc} style from the reference image, "
-                f"as a solo full-body {view_desc} with this exact outfit and details: {desc}.{wardrobe_clause} "
-                f"Standing alone centered on a plain solid warm light-gray seamless studio backdrop, full body head to toe, soft even studio lighting."
+                f"as a solo full-body {view_desc} with this exact outfit and details: {subj_desc}.{wardrobe_clause} "
+                f"{_anat_front}, soft even studio lighting."
             )
         return (
-            f"A solo full-body studio photograph of one single character ({char_name}) standing centered alone in frame, {view_desc}. "
-            f"{desc}.{distinct_clause}{wardrobe_clause} Style: {look_desc}. Plain solid warm light-gray seamless studio backdrop, full body head to toe, soft even studio lighting."
+            f"A solo full-body studio portrait of one single character ({char_name}), {view_desc}. "
+            f"{subj_desc}.{distinct_clause}{wardrobe_clause} {_anat_front}. Style: {look_desc}. Soft even studio lighting."
         )
 
     prompt = _build_turnaround_prompt(distinct_cues)
-    combined_neg = ", ".join(x for x in (distinct_neg, style_neg) if x)
-    is_reroll = out_png.is_file() and out_png.stat().st_size > 100
-    # Use canonical identity key in base seed so same-character variants share lighting/aesthetic while distinct characters stay uncorrelated
-    char_seed = -1 if is_reroll else (int.from_bytes(hashlib.sha256(f"{slug}:{canon_id}:{safe}:{outfit_id}".encode()).digest()[:4], "little") % 2_000_000_000)
+    combined_neg = ", ".join(x for x in (distinct_neg, style_neg, anat_neg) if x)
+    fresh_seed = bool(r.body.get("fresh_seed", False))
+    # Deterministic seed tied to character identity, outfit, style, view, description, and reference image bytes
+    # so the same input images always produce the same turnaround unless fresh_seed=True (explicit Re-roll).
+    ref_digests = "|".join(
+        hashlib.sha256(p.read_bytes()).hexdigest()[:12]
+        for p in ref_imgs
+        if p and p.is_file()
+    )
+    seed_blob = f"{slug}:{canon_id}:{safe}:{outfit_id}:{effective_look}:{view}:{clean_desc or desc}:{ref_digests}"
+    char_seed = -1 if fresh_seed else ((int.from_bytes(hashlib.sha256(seed_blob.encode("utf-8", errors="ignore")).digest()[:4], "little") % 2_000_000_000) + 1)
     must_use_ref = bool(ref_imgs) and (view in ("three_quarter", "profile") or ref_reason in ("same_character_costume_change", "explicit_twin"))
     model_used = _render_keyframe_local_or_gemini(
         prompt, out_png, aspect_ratio="1:1", ref_images=ref_imgs, engine=req_engine,
         view=view, seed=char_seed, init_strength=None,
         require_ref=must_use_ref,
-        bypass_cache=is_reroll,
+        bypass_cache=fresh_seed,
+        fresh_seed=fresh_seed,
         extra_negative=combined_neg,
     )
 
@@ -6772,9 +6832,41 @@ def _v2_export_make(r: Request):
     raise PlanError(f"Unknown export target: {target}")
 
 
+def _deterministic_video_seed(
+    prompt: str,
+    ref_images: list[Path] | None = None,
+    *,
+    duration: float = 4.0,
+    extra: str = "",
+) -> int:
+    """Compute a reproducible 31-bit seed for video synthesis from prompt, reference image bytes, and duration."""
+    import hashlib
+
+    ref_digests: list[str] = []
+    for rp in (ref_images or []):
+        if rp and rp.is_file():
+            try:
+                ref_digests.append(hashlib.sha256(rp.read_bytes()).hexdigest()[:16])
+            except OSError:
+                ref_digests.append(str(rp))
+    blob = json.dumps(
+        {
+            "prompt": str(prompt or "").strip(),
+            "duration": float(duration),
+            "refs": ref_digests,
+            "extra": extra,
+        },
+        sort_keys=True,
+        ensure_ascii=False,
+    )
+    h = hashlib.sha256(blob.encode("utf-8", errors="ignore")).digest()
+    return (int.from_bytes(h[:4], "little") % 2_000_000_000) + 1
+
+
 @route("POST", "/api/v2_video_render")
 def _v2_video_render(r: Request):
     """Synthesize a Step 18 shot video clip using WanDiffusersRunner, Wan2GPRunner, ComfyUIRunner, or local FFmpeg motion animatic."""
+    import random
     from local_runners.wan2gp_runner import Wan2GPRunner
     from local_runners.wan_diffusers_runner import WanDiffusersRunner
     import post_tools
@@ -6795,6 +6887,14 @@ def _v2_video_render(r: Request):
     prompt = str(r.body.get("prompt") or f"Cinematic shot {shot_id}").strip()
     duration = max(2, min(30, int(r.body.get("duration") or 4)))
     engine = str(r.body.get("engine") or "auto").strip().lower()
+    fresh_seed = bool(r.body.get("fresh_seed", False))
+    raw_seed = r.body.get("seed")
+    if fresh_seed:
+        vid_seed = random.randint(1, 2_000_000_000)
+    elif raw_seed is not None and int(raw_seed) >= 0:
+        vid_seed = int(raw_seed)
+    else:
+        vid_seed = _deterministic_video_seed(prompt, [kf_png] if kf_png.is_file() else None, duration=duration, extra=engine)
     prof = gpu_profile()
 
     if engine in ("wan_diffusers", "wan2gp") and prof.get("tier") == "mac_8g_lite":
@@ -6813,6 +6913,7 @@ def _v2_video_render(r: Request):
                 "prompt": prompt,
                 "reference_image_path": str(kf_png) if kf_png.is_file() else None,
                 "duration_seconds": float(duration),
+                "seed": vid_seed,
                 "output_path": str(out_mp4),
                 "profile": prof,
             })
@@ -6824,6 +6925,7 @@ def _v2_video_render(r: Request):
                 "model_id": "wan2gp:wan22-i2v" if kf_png.is_file() else "wan2gp:wan21-t2v-1.3b",
                 "prompt": prompt,
                 "image_start": str(kf_png) if kf_png.is_file() else None,
+                "seed": vid_seed,
                 "output_dir": str(vid_dir),
                 "profile": prof,
             })
@@ -6865,6 +6967,7 @@ def _v2_video_render(r: Request):
         "video_url": rel_url,
         "engine": runner_used,
         "duration": duration,
+        "seed_used": vid_seed,
     }
 
 
@@ -7274,6 +7377,7 @@ def _v2_single_prompt_render(r: Request):
     out_mp4 = vid_dir / f"single_{stamp}.mp4"
     vid_url = f"/file/{set_name}/videos/{out_mp4.name}"
     vid_prompt = f"{prompt_raw}. Motion cadence: {motion_cadence}" if motion_cadence else prompt_raw
+    vid_seed = _deterministic_video_seed(vid_prompt, [start_frame], duration=duration, extra=style_id)
     prof = gpu_profile()
     runner_used = ""
 
@@ -7287,6 +7391,7 @@ def _v2_single_prompt_render(r: Request):
                         "prompt": vid_prompt,
                         "reference_image_path": str(start_frame),
                         "duration_seconds": float(duration),
+                        "seed": vid_seed,
                         "output_path": str(out_mp4),
                         "profile": prof,
                     })
@@ -7302,6 +7407,7 @@ def _v2_single_prompt_render(r: Request):
                         "model_id": "wan2gp:wan22-i2v",
                         "prompt": vid_prompt,
                         "image_start": str(start_frame),
+                        "seed": vid_seed,
                         "output_dir": str(vid_dir),
                         "profile": prof,
                     })
@@ -7351,9 +7457,13 @@ def _v2_single_prompt_render(r: Request):
 @route("POST", "/api/v2_turnaround_sheet")
 def _v2_turnaround_sheet(r: Request):
     """Generate a 4:3 3-Panel Pro Character Sheet (Front Close-Up Portrait | Full Body Front | Full Body Back)
-    following the 2D-Meets-Realism workflow — works from an uploaded photo (Realistic Sheet) OR for 2D/stylized cast."""
+    by rendering each panel as a clean, anatomically constrained single-subject studio view (reusing existing Step 10 Front View
+    when available) and stitching them into a crisp 1600x1200 4:3 sheet with Pillow to prevent limb bleeding & stray props."""
+    import tempfile
+
     import character_identity
     import character_types_registry as ctr
+    from studio_app import turnaround_sheet
 
     slug = str(r.body.get("project") or "").strip()
     char_name = str(r.body.get("character") or "").strip()
@@ -7385,6 +7495,7 @@ def _v2_turnaround_sheet(r: Request):
     hm: dict[str, Any] = raw_hm_sh if isinstance(raw_hm_sh, dict) else {}
 
     full_ch = character_tokens.load_character(slug, char_name)
+    archetype_str = str(full_ch.get("archetype") or "") if isinstance(full_ch, dict) else ""
     if not look:
         if sheet_mode == "realistic":
             look = str(hm.get("live_style") or "live_action")
@@ -7402,50 +7513,166 @@ def _v2_turnaround_sheet(r: Request):
     style_neg = str((st or {}).get("negatives") or "")
 
     # Gather best available reference image (Step 08 uploaded photo -> Step 10 Front View)
-    ref_list: list[Path] = []
+    cast_ref_path: Path | None = None
     cast_ref_dir = pd / "assets" / "cast_refs"
     if cast_ref_dir.is_dir():
         for cand in sorted(cast_ref_dir.glob(f"{safe}_ref.*")):
             if cand.is_file() and cand.stat().st_size > 100:
-                ref_list.append(cand)
+                cast_ref_path = cand
                 break
-    if not ref_list:
-        for cand in (t_dir / f"{safe}_{outfit_id}_front.png", t_dir / f"{safe}_front.png"):
-            if cand.is_file() and cand.stat().st_size > 100:
-                ref_list.append(cand)
-                break
+    front_view_path: Path | None = None
+    for cand in (t_dir / f"{safe}_{outfit_id}_front.png", t_dir / f"{safe}_front.png"):
+        if cand.is_file() and cand.stat().st_size > 100:
+            front_view_path = cand
+            break
 
-    subject = f"{char_name}"
-    if desc:
-        subject += f" ({desc})"
-    if wardrobe and wardrobe.lower() not in desc.lower():
-        subject += f", wearing {wardrobe}"
+    base_ref = cast_ref_path or front_view_path
+    clean_subject = turnaround_sheet.sanitize_turnaround_subject(desc, wardrobe)
+    subject = f"{char_name} ({clean_subject})" if clean_subject else char_name
+    quad = turnaround_sheet.is_quadruped(char_name, clean_subject or desc, archetype_str)
+    pos_front_anat, pos_back_anat, anat_neg = turnaround_sheet.anatomy_clauses(char_name, clean_subject or desc, archetype_str)
+    panel_neg = ", ".join(x for x in (style_neg, anat_neg) if x)
 
-    ref_clause = (
-        "Character sheet of the exact person/character in the reference photo: "
-        if ref_list
-        else f"Character sheet of {subject}: "
-    )
-    prompt = (
-        f"{ref_clause}"
-        "3-panel side-by-side layout on a flat neutral grey studio background: "
-        "left panel front close-up portrait, center panel full body front view, right panel full body back view. "
-        f"Subject details: {subject}. "
-        f"Style: {style_pos}. "
-        "Soft even studio light, exact same outfit, face, hair, and proportions in every view, clean panel dividers, no text labels, 4:3."
-    )
-    model_used = _render_keyframe_local_or_gemini(
-        prompt,
-        out_png,
-        aspect_ratio="4:3",
-        ref_images=ref_list if ref_list else None,
-        engine=req_engine,
-        view="front",
-        seed=-1,
-        require_ref=bool(ref_list),
-        bypass_cache=True,
-        extra_negative=", ".join(x for x in (style_neg, "text, labels, watermark, cropped head, mismatched outfit") if x),
-    )
+    fresh_seed = bool(r.body.get("fresh_seed", False))
+    canon_key = character_identity.canonical_character_key(char_name, overrides=character_identity.load_identity_overrides(pd))
+
+    # Render each panel cleanly as a single isolated 1:1 subject (triggers single_subject=True across all runners,
+    # eliminating multi-panel negative-prompt conflicts, limb bleeding across panels, and stray screenplay props).
+    def _render_panel_with_qa(
+        panel_prompt: str,
+        panel_out: Path,
+        refs: list[Path] | None,
+        *,
+        panel_view: str,
+        panel_label: str,
+        panel_key: str,
+        check_qa: bool,
+    ) -> tuple[str, str]:
+        panel_seed = (
+            -1
+            if fresh_seed
+            else turnaround_sheet.deterministic_panel_seed(
+                slug, canon_key or safe, outfit_id, look, panel_key, refs, subject
+            )
+        )
+        used = _render_keyframe_local_or_gemini(
+            panel_prompt,
+            panel_out,
+            aspect_ratio="9:16",
+            ref_images=refs if refs else None,
+            engine=req_engine,
+            view=panel_view,
+            seed=panel_seed,
+            require_ref=bool(refs),
+            bypass_cache=fresh_seed,
+            fresh_seed=fresh_seed,
+            extra_negative=panel_neg,
+        )
+        qa_note = ""
+        if check_qa and panel_out.is_file():
+            ok, issue = turnaround_sheet.check_panel_anatomy_ollama(
+                panel_out, char_name, quadruped=quad, panel_label=panel_label
+            )
+            if not ok:
+                qa_note = f"{panel_label} re-rolled ({issue})"
+                retry_prompt = f"{panel_prompt} Strictly centered single isolated subject with exact natural limb count and bare studio floor."
+                retry_seed = ((panel_seed + 7919) % 2_000_000_000) + 1 if panel_seed > 0 else -1
+                used = _render_keyframe_local_or_gemini(
+                    retry_prompt,
+                    panel_out,
+                    aspect_ratio="9:16",
+                    ref_images=refs if refs else None,
+                    engine=req_engine,
+                    view=panel_view,
+                    seed=retry_seed,
+                    require_ref=bool(refs),
+                    bypass_cache=True,
+                    extra_negative=panel_neg,
+                )
+        return used, qa_note
+
+    qa_notes: list[str] = []
+    models_used: list[str] = []
+    with tempfile.TemporaryDirectory() as tmp_s:
+        tmp_dir = Path(tmp_s)
+        p_portrait = tmp_dir / "panel1_portrait.png"
+        p_front = tmp_dir / "panel2_front.png"
+        p_back = tmp_dir / "panel3_back.png"
+
+        # Panel 2 (Center): Full Body Front View — reuse approved Step 10 Front View directly when in auto mode!
+        if front_view_path is not None and sheet_mode == "auto" and not r.body.get("style_id"):
+            shutil.copy2(front_view_path, p_front)
+            models_used.append("reused_front_view")
+        else:
+            front_ref_clause = (
+                f"Keep the exact same character ({char_name}) from the reference image — identical face, hair, body proportions, and outfit — "
+                if base_ref
+                else f"Solo character portrait of {subject}: "
+            )
+            prompt_front = (
+                f"{front_ref_clause}{pos_front_anat}. "
+                f"Subject details: {subject}. Style: {style_pos}. Soft even studio lighting."
+            )
+            m_front, q_front = _render_panel_with_qa(
+                prompt_front,
+                p_front,
+                [base_ref] if base_ref else None,
+                panel_view="front",
+                panel_label="Full Body Front",
+                panel_key="front",
+                check_qa=True,
+            )
+            models_used.append(m_front)
+            if q_front:
+                qa_notes.append(q_front)
+
+        # Panel 1 (Left): Front Close-Up Portrait (conditioned on Panel 2 / base_ref so face & collar match 100%,
+        # stripping lower-body pants/shoes from the prompt so it actually frames a head-and-shoulders close-up!)
+        portrait_ref = [p_front] if p_front.is_file() else ([base_ref] if base_ref else None)
+        portrait_subj = turnaround_sheet.extract_portrait_subject(subject)
+        prompt_portrait = (
+            f"Keep the exact same character ({char_name}) from the reference image — identical face, eyes, hair, expression, collar, and {style_pos} style — "
+            "framed as a tight head-and-shoulders close-up portrait from mid-chest up facing straight forward at camera, "
+            f"empty plain solid neutral light-gray studio backdrop, soft even studio lighting. Subject details: {portrait_subj}."
+        )
+        m_port, q_port = _render_panel_with_qa(
+            prompt_portrait,
+            p_portrait,
+            portrait_ref,
+            panel_view="front",
+            panel_label="Close-Up Portrait",
+            panel_key="portrait",
+            check_qa=False,
+        )
+        models_used.append(m_port)
+        if q_port:
+            qa_notes.append(q_port)
+
+        # Panel 3 (Right): Full Body Back View (conditioned on Panel 2 so hair, silhouette, and outfit back match 100%,
+        # omitting front-chest logos/emblems so they aren't stamped onto the back of the shirt)
+        back_ref = [p_front] if p_front.is_file() else ([base_ref] if base_ref else None)
+        back_subj = turnaround_sheet.extract_back_subject(subject)
+        prompt_back = (
+            f"Keep the exact same character ({char_name}) from the reference image — identical hair, body proportions, clothing colors, footwear, and {style_pos} style — "
+            f"rotated 180 degrees to show {pos_back_anat}. "
+            f"Subject details: {back_subj}. Soft even studio lighting."
+        )
+        m_back, q_back = _render_panel_with_qa(
+            prompt_back,
+            p_back,
+            back_ref,
+            panel_view="front",
+            panel_label="Full Body Back",
+            panel_key="back",
+            check_qa=True,
+        )
+        models_used.append(m_back)
+        if q_back:
+            qa_notes.append(q_back)
+
+        turnaround_sheet.compose_3panel_sheet([p_portrait, p_front, p_back], out_png)
+
+    model_used = next((m for m in models_used if m and m != "reused_front_view"), models_used[0] if models_used else "local")
     return {
         "status": "ok",
         "character": char_name,
@@ -7453,7 +7680,9 @@ def _v2_turnaround_sheet(r: Request):
         "style_id": look,
         "sheet_url": f"/file/{slug}/assets/turnarounds/{fname}",
         "rel_path": f"projects/books/{slug}/assets/turnarounds/{fname}",
-        "used_reference": bool(ref_list),
+        "used_reference": bool(base_ref),
+        "reused_front_view": bool(front_view_path is not None and sheet_mode == "auto" and not r.body.get("style_id")),
+        "qa_notes": qa_notes,
         "model": model_used,
     }
 

@@ -1,0 +1,363 @@
+"""Clean single-subject 3-Panel Pro Character Sheet builder, subject sanitizer, anatomy constraints, and optional Vision QA.
+
+Eliminates extra/missing appendages and stray props on 3-Panel Pro Sheets by:
+1. Stripping screenplay stage directions, held props, furniture, and room background clauses from character descriptions.
+2. Enforcing species-aware affirmative anatomy prompts (no CFG=1-breaking "NO ..." words in positive prompts) paired with
+   strong anatomy & prop exclusions in the negative prompt.
+3. Rendering each of the 3 panels (Close-Up Portrait | Full Body Front | Full Body Back) as its own single-subject render
+   and stitching them cleanly into a crisp 1600x1200 (4:3) sheet with Pillow.
+4. Optionally running a fast local Ollama Vision (`qwen2.5vl:7b`) limb/prop sanity check with 1 automatic re-roll if enabled.
+"""
+from __future__ import annotations
+
+import base64
+import json
+import logging
+import re
+import urllib.request
+from pathlib import Path
+from typing import Any
+
+log = logging.getLogger("studio.turnaround_sheet")
+
+# Stage-direction / room / prop phrases that often appear in script-extracted descriptions and cause stray props or seated poses
+_STAGE_CLAUSE_PATTERNS: tuple[re.Pattern[str], ...] = (
+    # Leading action intro like "He pulls out KIBBLE, ..." -> keep from KIBBLE onward
+    re.compile(r"(?i)^(?:he|she|they|tommy|mom)\s+(?:pulls?\s+out|grabs?|holds?|picks?\s+up|carries?)\s+"),
+    # Trailing/embedded stage actions involving furniture, TVs, bowls, consoles, rooms, or other characters
+    re.compile(r"(?i),?\s*\b(?:sits?|sitting|sat|stands?|standing|walks?|walking|pads?|lunges?|follows?|turns?\s+around|looks?\s+at|stares?\s+at|faces?|facing|points?\s+at|reaches?\s+for|sniffs?|bounces?|spins?|straightens?|straightening|snaps?\s+to\s+attention|rolls?\s+(?:his|her|their)\s+shoulders|pats?\s+(?:his|her|their)\s+\w+|gasps?|giggles?|barks?|chases?|flops?\s+down|leans?\s+over|presses?\s+both\s+hands)\b[^.;]*"),
+    re.compile(r"(?i),?\s*\b(?:cross-?legged|chin\s+in\s+(?:his|her|their)\s+hands|on\s+the\s+rug|facing\s+the\s+(?:dark\s+)?tv|at\s+(?:his|her|their)\s+console|beside\s+(?:his|her|their)\s+paws|in\s+the\s+(?:captain'?s\s+)?chair|near\s+the\s+\w+|from\s+the\s+kitchen|into\s+the\s+kitchen|to\s+(?:his|her|their)\s+(?:freshly\s+placed\s+)?bowl|showing\s+the\s+front\s+of)\b[^.;]*"),
+    re.compile(r"(?i)\b(?:his|her|their)\s+cheese\s+toy[^.;]*"),
+    re.compile(r"(?i)\b(?:bowl\s+of\s+breakfast\s+scraps|gleaming\s+bowl|freshly\s+placed\s+bowl|cardboard\s+box|wooden\s+toybox|picture\s+book)\b[^.;]*"),
+)
+
+_QUADRUPED_RE = re.compile(
+    r"(?i)\b(dog|labrador|puppy|hound|retriever|terrier|beagle|poodle|cat|kitten|feline|"
+    r"horse|pony|wolf|fox|bear|cub|deer|lion|tiger|cow|calf|sheep|lamb|goat|pig|rabbit|bunny|squirrel|otter)\b"
+)
+_BIPED_OVERRIDE_RE = re.compile(r"(?i)\b(anthro|anthropomorphic|bipedal|humanoid|two\s+legs|standing\s+on\s+two)\b")
+
+
+def is_quadruped(char_name: str, desc: str = "", archetype: str = "") -> bool:
+    """Detect whether a character is a four-legged animal (e.g. dog/cat/horse) rather than a bipedal figure."""
+    blob = f"{char_name} {desc} {archetype}"
+    if _BIPED_OVERRIDE_RE.search(blob):
+        return False
+    return bool(_QUADRUPED_RE.search(blob))
+
+
+_LOWER_BODY_WORDS_RE = re.compile(
+    r"(?i)\b(?:blue\s+jeans|jeans|trousers|pants|shorts|skirt|boots?|shoes?|sneakers|slippers|socks?|footwear)\b[^,.;]*"
+)
+_FRONT_EMBLEM_RE = re.compile(
+    r"(?i)\s*(?:with|featuring)\s+(?:a|an)?\s*(?:(?:gold|silver|red|blue|white|black|yellow)\s+)?(?:emblem|logo|badge|letter|symbol)?\s*(?:\"[A-Z0-9]+\"|'[A-Z0-9]+'|\b(?:emblem|logo|badge|letter|symbol)\b)[^,.;]*"
+)
+_TRANSFORM_SPLIT_RE = re.compile(
+    r"(?i)\b(?:turns?\s+into\s+the\s+\w+,?\s*(?:as\s+(?:his|her|their)\s+)?|shimmers?\s+and\s+becomes?\s+|becomes?\s+)"
+)
+
+
+def sanitize_turnaround_subject(desc: str, wardrobe: str = "") -> str:
+    """Remove narrative stage directions, room furniture, held props, and superseded pre-transformation outfits."""
+    raw = str(desc or "").strip()
+    if wardrobe and wardrobe.lower() not in raw.lower():
+        raw = f"{raw}. {wardrobe}" if raw else wardrobe
+    if not raw:
+        return ""
+
+    # Process sentence by sentence so we drop pure stage-action sentences while preserving identity & clothing sentences
+    cleaned_sents: list[str] = []
+    for sent in re.split(r"(?<=[.!?])\s+", raw):
+        s = sent.strip()
+        if not s:
+            continue
+        for pat in _STAGE_CLAUSE_PATTERNS:
+            s = pat.sub("", s)
+        s = re.sub(r"\s{2,}", " ", s).strip(" ,;:-.")
+        # Skip tiny leftover fragments that carry no appearance information (e.g. "Then", "alive")
+        if len(s) < 6 or s.lower() in ("alive", "then", "and", "he", "she", "they"):
+            continue
+        cleaned_sents.append(s)
+
+    # If a description contains both a pre-transformation outfit sentence AND a "turns into / becomes" outfit sentence,
+    # keep the identity traits from sentence 1 (age, hair, species) while dropping the superseded home outfit so
+    # image models don't blend both outfits (e.g. blue jeans + black trousers) in the same character sheet!
+    if len(cleaned_sents) >= 2 and any(_TRANSFORM_SPLIT_RE.search(cs) for cs in cleaned_sents[1:]):
+        intro = _LOWER_BODY_WORDS_RE.sub("", cleaned_sents[0])
+        intro = re.sub(r"(?i),?\s*\bin\s+(?:a|an|his|her|their)\s+[^,.;]*\b(?:t-?shirt|shirt|apron|uniform|cardigan)\b[^,.;]*", "", intro)
+        intro = re.sub(r"\s{2,}", " ", intro).strip(" ,;:-.")
+        xf_sents = []
+        for cs in cleaned_sents[1:]:
+            # Strip "his solid brown t-shirt shimmers and becomes" -> keep "solid maroon shirt with a gold C, ..."
+            cs2 = re.sub(r"(?i)\b(?:his|her|their)\s+[^,.;]*?\bshimmers?\s+and\s+becomes?\s+", "", cs)
+            cs2 = re.sub(r"(?i)\b(?:his|her|their)\s+(?:blue\s+jeans|jeans|white\s+socks|socks)\s+becomes?\s+", "", cs2)
+            xf_sents.append(re.sub(r"\s{2,}", " ", cs2).strip(" ,;:-."))
+        cleaned_sents = ([intro] if intro else []) + [x for x in xf_sents if x]
+
+    out = ". ".join(cleaned_sents)
+    out = re.sub(r"\s{2,}", " ", out).strip(" ,;:-")
+    return out or raw
+
+
+def extract_portrait_subject(subject: str) -> str:
+    """Keep only head, hair, face, and upper-body collar/top details for close-up portrait framing."""
+    s = _LOWER_BODY_WORDS_RE.sub("", str(subject or ""))
+    s = re.sub(r"\s*,\s*,+", ", ", s)
+    s = re.sub(r"\s{2,}", " ", s).strip(" ,;:-.")
+    return s
+
+
+def extract_back_subject(subject: str) -> str:
+    """Remove front-chest emblem/badge details so the back view keeps a clean solid back."""
+    s = _FRONT_EMBLEM_RE.sub("", str(subject or ""))
+    s = re.sub(r"\s*,\s*,+", ", ", s)
+    s = re.sub(r"\s{2,}", " ", s).strip(" ,;:-.")
+    return f"{s}, plain solid back of shirt with no emblem or lettering" if s else "plain solid back of outfit"
+
+
+def anatomy_clauses(char_name: str, desc: str = "", archetype: str = "") -> tuple[str, str, str]:
+    """Return `(positive_front_pose, positive_back_pose, negative_anatomy_and_props)` tailored to species.
+
+    Positive clauses use ONLY affirmative phrasing (safe for CFG=1 models like FLUX.2 Klein).
+    Negative clauses carry strong limb-count and prop exclusions for CFG>1 models.
+    """
+    if is_quadruped(char_name, desc, archetype):
+        pos_front = (
+            "solo animal standing squarely upright on all four paws on a bare seamless neutral light-gray studio floor, "
+            "anatomically accurate with four legs, four paws, one head, two ears, one tail, relaxed closed mouth, "
+            "centered full body head to paws, empty solid neutral light-gray studio backdrop"
+        )
+        pos_back = (
+            "solo animal viewed strictly from directly behind facing away from the camera, "
+            "showing back of head, ears, back of coat, back of outfit, and one tail, "
+            "standing squarely upright on all four paws on a bare seamless neutral light-gray studio floor, "
+            "anatomically accurate with four legs and four paws, centered full body, empty solid neutral light-gray studio backdrop"
+        )
+        neg = (
+            "extra legs, five legs, three legs, missing leg, missing paw, extra tail, two tails, extra head, "
+            "fused limbs, deformed paws, mutated anatomy, dog bowl, food bowl, toy, cheese, ball, bone, "
+            "furniture, rug, chair, tv, console, room background, second person, human hands, held object, props, "
+            "text, labels, watermark, cropped head, cropped paws, mismatched outfit"
+        )
+        return pos_front, pos_back, neg
+
+    pos_front = (
+        "solo figure standing straight upright in a clean neutral A-pose facing directly forward, "
+        "anatomically accurate with two arms relaxed slightly away from sides, two empty open hands with five fingers each, "
+        "two straight legs and two feet planted cleanly on a bare seamless neutral light-gray studio floor, "
+        "centered full body head to toe, empty solid neutral light-gray studio backdrop"
+    )
+    pos_back = (
+        "solo figure viewed strictly from directly behind facing completely away from the camera, "
+        "showing the back of the head, back of hair, and back of clothing, "
+        "standing straight upright in a clean neutral A-pose with two arms relaxed slightly away from sides, "
+        "two empty open hands, two straight legs and two feet planted cleanly on a bare seamless neutral light-gray studio floor, "
+        "centered full body head to toe, empty solid neutral light-gray studio backdrop"
+    )
+    neg = (
+        "extra limbs, extra arms, extra legs, extra hands, extra fingers, six fingers, three arms, three legs, "
+        "missing arm, missing leg, missing hand, missing foot, amputated, fused limbs, deformed hands, mutated anatomy, "
+        "holding object, held prop, weapon, gun, rifle, sword, stick, tool, toy, bowl, cheese, book, "
+        "chair, sofa, rug, tv, console, table, furniture, room background, second person, giant hand holding figure, "
+        "duplicate character, text, labels, watermark, cropped head, cropped feet, mismatched outfit"
+    )
+    return pos_front, pos_back, neg
+
+
+def check_panel_anatomy_ollama(image_path: Path, char_name: str, *, quadruped: bool, panel_label: str) -> tuple[bool, str]:
+    """Optional fast local Ollama Vision QA check (qwen2.5vl:7b) for extra/missing limbs or stray props.
+
+    Gracefully returns `(True, "skipped")` if Ollama isn't running or has no vision model installed,
+    so generation is never blocked.
+    """
+    if not image_path.is_file() or image_path.stat().st_size < 100:
+        return True, "skipped"
+    try:
+        req_tags = urllib.request.Request("http://127.0.0.1:11434/api/tags", method="GET")
+        with urllib.request.urlopen(req_tags, timeout=1.5) as r:
+            tags = json.loads(r.read().decode("utf-8", errors="replace"))
+        models = [str(m.get("name") or "") for m in (tags.get("models") or []) if isinstance(m, dict)]
+        vmodel = next(
+            (m for m in models if any(k in m.lower() for k in ("qwen2.5vl", "qwen2-vl", "llava", "llama3.2-vision", "minicpm-v"))),
+            "",
+        )
+        if not vmodel:
+            return True, "no_vision_model"
+
+        b64 = base64.b64encode(image_path.read_bytes()).decode("ascii")
+        expected = (
+            "a single 4-legged animal with exactly 4 legs, 1 head, 1 tail, and NO bowls, toys, furniture, or human hands"
+            if quadruped
+            else "a single standing character with exactly 2 arms, 2 hands, 2 legs, 2 feet, 1 head, holding NOTHING, and NO stray props, weapons, toys, or furniture"
+        )
+        qa_prompt = (
+            f"Inspect this character turnaround image ({panel_label} of {char_name}). "
+            f"It should show {expected}. "
+            "Check strictly for: (1) extra or missing limbs/appendages/tails/heads, (2) unwanted held props/weapons/toys/bowls/furniture, "
+            "(3) duplicate figures or split panels. "
+            'Reply ONLY with JSON: {"ok": true, "issue": ""} or {"ok": false, "issue": "short description of defect"}.'
+        )
+        payload = json.dumps({
+            "model": vmodel,
+            "prompt": qa_prompt,
+            "images": [b64],
+            "stream": False,
+            "format": "json",
+            "options": {"temperature": 0.0, "num_predict": 120},
+        }).encode("utf-8")
+        req = urllib.request.Request(
+            "http://127.0.0.1:11434/api/generate",
+            data=payload,
+            method="POST",
+            headers={"Content-Type": "application/json"},
+        )
+        with urllib.request.urlopen(req, timeout=12) as resp:
+            outer = json.loads(resp.read().decode("utf-8", errors="replace"))
+        raw = str(outer.get("response") or "").strip()
+        m = re.search(r"\{.*\}", raw, re.S)
+        if not m:
+            return True, "unparseable"
+        parsed = json.loads(m.group(0))
+        ok = bool(parsed.get("ok", True))
+        issue = str(parsed.get("issue") or "").strip()
+        return ok, issue
+    except Exception as e:
+        log.debug("Ollama vision panel QA skipped: %s", e)
+        return True, "skipped"
+
+
+def deterministic_panel_seed(
+    slug: str,
+    char_key: str,
+    outfit_id: str,
+    style_id: str,
+    panel_name: str,
+    ref_paths: list[Path] | None = None,
+    subject: str = "",
+) -> int:
+    """Compute a reproducible 31-bit seed from character identity, style, subject, and reference image bytes."""
+    import hashlib
+
+    h = hashlib.sha256()
+    h.update(f"{slug}|{char_key}|{outfit_id}|{style_id}|{panel_name}|{subject}".encode("utf-8", errors="ignore"))
+    for rp in ref_paths or []:
+        if rp and rp.is_file():
+            try:
+                h.update(hashlib.sha256(rp.read_bytes()).digest())
+            except OSError:
+                h.update(str(rp).encode("utf-8", errors="ignore"))
+    return (int.from_bytes(h.digest()[:4], "little") % 2_000_000_000) + 1
+
+
+def _sample_corner_bg(im: Any) -> tuple[int, int, int]:
+    """Median RGB of the four image corners so panel padding blends seamlessly into each panel's studio backdrop."""
+    w, h = im.size
+    pts = [(2, 2), (max(0, w - 3), 2), (2, max(0, h - 3)), (max(0, w - 3), max(0, h - 3))]
+    cols = [im.getpixel(pt)[:3] for pt in pts]
+    r = sorted(c[0] for c in cols)[len(cols) // 2]
+    g = sorted(c[1] for c in cols)[len(cols) // 2]
+    b = sorted(c[2] for c in cols)[len(cols) // 2]
+    return (int(r), int(g), int(b))
+
+
+def _smart_trim_horizontal_studio_bg(im: Any, target_aspect: float) -> Any:
+    """If an image is wider than `target_aspect` (e.g. 1:1 studio render into a 530x1200 vertical slot),
+    trim uniform studio backdrop columns from the left/right edges without ever clipping the centered character."""
+    w, h = im.size
+    if w <= 0 or h <= 0:
+        return im
+    cur_ar = w / float(h)
+    if cur_ar <= target_aspect * 1.05:
+        return im
+
+    desired_w = max(1, int(round(h * target_aspect)))
+    if desired_w >= w:
+        return im
+
+    bg = _sample_corner_bg(im)
+    # Find horizontal bounding box of non-background pixels (with safety margin)
+    min_x, max_x = w, -1
+    step_y = max(1, h // 64)
+    step_x = max(1, w // 128)
+    for x in range(0, w, step_x):
+        col_has_fg = False
+        for y in range(0, h, step_y):
+            r, g, b = im.getpixel((x, y))[:3]
+            if abs(r - bg[0]) + abs(g - bg[1]) + abs(b - bg[2]) > 36:
+                col_has_fg = True
+                break
+        if col_has_fg:
+            if x < min_x:
+                min_x = x
+            if x > max_x:
+                max_x = x
+
+    if max_x <= min_x:
+        # Fallback: center crop
+        cx = w // 2
+        x0 = max(0, cx - desired_w // 2)
+        return im.crop((x0, 0, min(w, x0 + desired_w), h))
+
+    fg_w = max_x - min_x + 1
+    pad_fg = max(16, int(w * 0.04))
+    crop_w = max(desired_w, fg_w + pad_fg * 2)
+    crop_w = min(w, crop_w)
+    fg_cx = (min_x + max_x) // 2
+    x0 = max(0, min(w - crop_w, fg_cx - crop_w // 2))
+    return im.crop((x0, 0, x0 + crop_w, h))
+
+
+def compose_3panel_sheet(panel_paths: list[Path], out_png: Path, *, width: int = 1600, height: int = 1200) -> Path:
+    """Stitch 3 individual character panels `[Portrait, Full Body Front, Full Body Back]` into a crisp 4:3 PNG sheet.
+
+    Trims excess empty studio side-margins cleanly so vertical panels fill the 4:3 sheet without ugly letterbox bands,
+    while never cropping appendages, paws, heads, or tails.
+    """
+    from PIL import Image, ImageDraw
+
+    if len(panel_paths) != 3:
+        raise ValueError("compose_3panel_sheet requires exactly 3 panel images")
+
+    divider_w = 4
+    panel_w = (width - divider_w * 2) // 3
+    extra_w = width - (panel_w * 3 + divider_w * 2)
+
+    loaded = [Image.open(p).convert("RGB") for p in panel_paths]
+    try:
+        canvas_bg = _sample_corner_bg(loaded[1])
+        sheet = Image.new("RGB", (width, height), canvas_bg)
+        draw = ImageDraw.Draw(sheet)
+
+        x = 0
+        for idx, im in enumerate(loaded):
+            slot_w = panel_w + (extra_w if idx == 1 else 0)
+            slot_ar = slot_w / float(height)
+            trimmed = _smart_trim_horizontal_studio_bg(im, slot_ar)
+            slot_bg = _sample_corner_bg(trimmed)
+            slot = Image.new("RGB", (slot_w, height), slot_bg)
+
+            scale = min(slot_w / float(trimmed.width), height / float(trimmed.height))
+            new_w = max(1, int(round(trimmed.width * scale)))
+            new_h = max(1, int(round(trimmed.height * scale)))
+            resized = trimmed.resize((new_w, new_h), Image.Resampling.LANCZOS)
+
+            ox = (slot_w - new_w) // 2
+            oy = (height - new_h) // 2
+            slot.paste(resized, (ox, oy))
+            sheet.paste(slot, (x, 0))
+            x += slot_w
+            if idx < 2:
+                div_col = (
+                    max(0, canvas_bg[0] - 32),
+                    max(0, canvas_bg[1] - 32),
+                    max(0, canvas_bg[2] - 32),
+                )
+                draw.rectangle([x, 0, x + divider_w - 1, height - 1], fill=div_col)
+                x += divider_w
+
+        out_png.parent.mkdir(parents=True, exist_ok=True)
+        sheet.save(out_png, format="PNG")
+    finally:
+        for im in loaded:
+            im.close()
+    return out_png
