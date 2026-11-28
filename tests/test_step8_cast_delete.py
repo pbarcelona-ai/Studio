@@ -94,3 +94,96 @@ def test_v2_cast_delete_removes_character_everywhere_and_hides_from_cast_and_tur
     routes_post._ch_create({"series": slug, "name": "Ghost Extra", "description": "Back again"})
     listed2 = routes_get._ch_list(Request(query={"action": ["list"], "series": [slug]}))
     assert "ghost extra" not in listed2["removed"]
+
+
+def test_step10_turnarounds_sync_descriptions_clears_stale_dossier_text(tmp_path: Path, monkeypatch):
+    import os
+    import time
+
+    import character_tokens
+
+    slug = "demo_step10_sync"
+    pd = tmp_path / "books" / slug
+    pd.mkdir(parents=True)
+    char_root = tmp_path / "characters"
+    monkeypatch.setattr(character_tokens, "CHARACTERS_ROOT", char_root)
+    monkeypatch.setattr(routes_post, "pdir", lambda s, kind="book": pd)
+    monkeypatch.setattr(routes_get, "pdir", lambda s, kind="book": pd)
+
+    # Seed an older Step 08 dossier containing stale "gold shirt" in `description`
+    ch_path = character_tokens.save_character({
+        "name": "TOMMY",
+        "series": slug,
+        "visual_token": "old token",
+        "description": "Five-year-old boy in gold shirt, black pants, boots.",
+        "clothing": "gold shirt",
+    })
+    old_t = time.time() - 60
+    os.utime(ch_path, (old_t, old_t))
+
+    # Seed a newer Step 07 Continuity Book with the updated maroon Captain uniform
+    cb_path = pd / f"{slug}.json"
+    fresh_tok = 'Tommy, 5-year-old boy in solid brown t-shirt, jeans, white socks; as Captain wears solid maroon shirt with a gold "C", solid black trousers, solid black boots.'
+    cb_path.write_text(
+        json.dumps({"characters": [{"name": "Tommy", "token": fresh_tok, "voice": "child", "personality": {}}], "locations": [], "props": []}),
+        encoding="utf-8",
+    )
+
+    res = routes_post._v2_turnarounds_sync_descriptions(Request(body={"project": slug}))
+    assert res["status"] == "ok" and res["updated"] == 1
+
+    # Step 08 dossier now has clean synchronized visual_token & description and no stale clothing
+    updated_ch = character_tokens.load_character(slug, "Tommy")
+    assert updated_ch is not None
+    assert updated_ch["visual_token"] == fresh_tok
+    assert updated_ch["description"] == fresh_tok
+    assert updated_ch["clothing"] == ""
+
+    # Step 10 turnarounds endpoint now returns ONLY the fresh maroon-uniform description (no stale "gold shirt")
+    turns = routes_get._v2_turnarounds(Request(query={"project": [slug]}))
+    tommy_card = next(c for c in turns["characters"] if c["name"].lower() == "tommy")
+    assert "solid maroon shirt" in tommy_card["desc"]
+    assert "gold shirt" not in tommy_card["desc"]
+
+
+def test_step08_sync_from_book_overwrites_description_and_preserves_refs(tmp_path: Path, monkeypatch):
+    import character_tokens
+
+    slug = "demo_cast_sync"
+    proj_root = tmp_path / "projects"
+    book_dir = proj_root / "books" / slug
+    book_dir.mkdir(parents=True)
+    char_root = proj_root / "characters"
+    monkeypatch.setattr(character_tokens, "PROJECTS", proj_root)
+    monkeypatch.setattr(character_tokens, "CHARACTERS_ROOT", char_root)
+
+    # Seed existing Step 08 dossier with stale description + user-saved reference image & archetype
+    character_tokens.save_character({
+        "name": "Tommy",
+        "series": slug,
+        "visual_token": "old gold uniform",
+        "description": "old gold shirt, black pants",
+        "clothing": "old gold shirt",
+        "archetype": "child_explorer",
+        "reference_images": ["ref_tommy.png"],
+    })
+
+    # Seed updated Step 07 Continuity Book with new maroon Captain uniform
+    fresh_tok = 'Tommy, 5-year-old boy in solid brown t-shirt, blue jeans, white socks; as Captain wears solid maroon shirt with gold "C", solid black trousers, solid black boots.'
+    (book_dir / f"{slug}.json").write_text(
+        json.dumps({"characters": [{"name": "Tommy", "token": fresh_tok, "voice": "child", "personality": {}}]}),
+        encoding="utf-8",
+    )
+
+    rep = character_tokens.sync_from_book(slug, slug, overwrite=True)
+    assert rep["updated"] == 1 and rep["added"] == 0
+
+    ch = character_tokens.load_character(slug, "Tommy")
+    assert ch is not None
+    assert ch["visual_token"] == fresh_tok
+    assert ch["description"] == fresh_tok
+    assert ch["clothing"] == ""
+    assert ch["archetype"] == "child_explorer"
+    assert ch["reference_images"] == ["ref_tommy.png"]
+
+

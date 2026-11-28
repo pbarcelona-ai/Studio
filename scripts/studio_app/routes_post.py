@@ -6293,6 +6293,110 @@ def _v2_set_restore(r: Request):
     return {"status": "ok", "name": name, "deleted": deleted, "order": order}
 
 
+@route("POST", "/api/v2_turnarounds_sync_descriptions")
+def _v2_turnarounds_sync_descriptions(r: Request):
+    """Pull latest authoritative character descriptions from Steps 06–08 into Step 08 dossiers & Step 07 continuity book for Step 10."""
+    import continuity_book
+
+    slug = str(r.body.get("project") or "").strip()
+    if not slug or not SLUG_RE.match(slug):
+        raise PlanError("unknown project")
+    pd = pdir(slug, "book")
+    if not pd.is_dir():
+        raise PlanError(f"project '{slug}' not found")
+
+    removed_cast = continuity_book._load_cast_removed(pd)
+
+    # 1. Load Step 07 Continuity Book & mtime
+    cb_path = continuity_book.continuity_file(pd)
+    cb_mtime = cb_path.stat().st_mtime if cb_path.is_file() else 0.0
+    cb_doc = continuity_book.load(pd)
+    cb_by_key: dict[str, dict[str, Any]] = {}
+    for c in cb_doc.get("characters") or []:
+        if isinstance(c, dict) and str(c.get("name") or "").strip():
+            nm = str(c["name"]).strip()
+            if nm.lower() not in removed_cast:
+                cb_by_key[nm.lower()] = c
+
+    # 2. Load Step 06 Screenplay extracted descriptions as fallback / baseline
+    scenes, _from_step06 = continuity_book._load_authoritative_scenes(pd)
+    existing_dossiers: dict[str, tuple[dict[str, Any], float]] = {}
+    for entry in character_tokens.list_characters(slug) or []:
+        nm = str(entry.get("name") if isinstance(entry, dict) else entry or "").strip()
+        if not nm or nm.lower() in removed_cast:
+            continue
+        full_ch = character_tokens.load_character(slug, nm)
+        if not isinstance(full_ch, dict):
+            continue
+        d_path = character_tokens.get_character_path(slug, nm)
+        d_mtime = d_path.stat().st_mtime if d_path.is_file() else 0.0
+        existing_dossiers[nm.lower()] = (full_ch, d_mtime)
+
+    all_names: list[str] = []
+    seen: set[str] = set()
+    for src_name in [str(c["name"]).strip() for c in cb_by_key.values()] + [str(d["name"]).strip() for d, _ in existing_dossiers.values()]:
+        if src_name and src_name.lower() not in seen and src_name.lower() not in removed_cast:
+            seen.add(src_name.lower())
+            all_names.append(src_name)
+
+    script_descs = continuity_book._extract_script_descriptions(scenes, all_names)
+
+    updated_names: list[str] = []
+    cb_changed = False
+    for name in all_names:
+        key = name.lower()
+        cb_entry = cb_by_key.get(key)
+        cb_tok = str((cb_entry or {}).get("token") or "").strip()
+        dossier_pair = existing_dossiers.get(key)
+        dossier, d_mtime = dossier_pair if dossier_pair else (None, 0.0)
+        script_tok = str(script_descs.get(key) or "").strip()
+
+        # Pick the most authoritative, freshest description across Step 07 Continuity Book, Step 08 Cast Dossier, and Step 06 Screenplay.
+        dos_vt = str((dossier or {}).get("visual_token") or "").strip()
+        dos_desc = str((dossier or {}).get("description") or "").strip()
+        # A dossier's user-edited description counts as rich only when it differs from bare name/slug
+        dos_best = dos_desc if (dos_desc and len(dos_desc) > len(dos_vt) and dos_vt.lower() in (key, key.replace(" ", "_"))) else (dos_vt or dos_desc)
+
+        best_desc = ""
+        if cb_tok and (not dossier or cb_mtime >= d_mtime or not dos_best):
+            best_desc = cb_tok
+        elif dos_best and d_mtime > cb_mtime:
+            best_desc = dos_best
+        else:
+            best_desc = cb_tok or script_tok or dos_best
+
+        if not best_desc:
+            continue
+
+        # Sync Step 08 dossier (both visual_token & description, clearing stale clothing so Step 10 never concatenates old outfits)
+        if dossier is not None:
+            needs_save = (
+                str(dossier.get("visual_token") or "").strip() != best_desc
+                or str(dossier.get("description") or "").strip() != best_desc
+                or bool(str(dossier.get("clothing") or "").strip())
+            )
+            if needs_save:
+                dossier["visual_token"] = best_desc
+                dossier["description"] = best_desc
+                dossier["clothing"] = ""
+                character_tokens.save_character(dossier)
+                updated_names.append(name)
+        else:
+            new_ch = character_tokens.create_character_from_description(slug, name, best_desc, best_desc)
+            character_tokens.save_character(new_ch)
+            updated_names.append(name)
+
+        # Keep Step 07 Continuity Book aligned if Step 08 dossier was newer
+        if cb_entry is not None and cb_tok != best_desc:
+            cb_entry["token"] = best_desc[:1000]
+            cb_changed = True
+
+    if cb_changed and cb_doc:
+        cb_path.write_text(json.dumps(cb_doc, indent=1, ensure_ascii=False), encoding="utf-8")
+
+    return {"status": "ok", "updated": len(updated_names), "characters": updated_names}
+
+
 @route("POST", "/api/v2_turnaround_delete")
 def _v2_turnaround_delete(r: Request):
     """Delete one individual turnaround image so it is no longer used as a visual reference."""

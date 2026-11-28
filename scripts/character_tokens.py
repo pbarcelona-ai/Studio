@@ -630,10 +630,12 @@ def _character_from_book_entry(name: str, data: dict) -> dict:
        list form written by book_continuity.py : {"name", "token", "voice": "male"}
        older dict form                    : {"visual_token", "physical_traits", "clothing", "voice", "aliases", "notes"}"""
     voice = data.get("voice", "")
+    tok = data.get("visual_token") or data.get("token", "")
     return {
         "name": name,
         "series": "",  # set by the caller
-        "visual_token": data.get("visual_token") or data.get("token", ""),
+        "visual_token": tok,
+        "description": data.get("description") or tok,
         "trigger_words": [name.lower()] + list(data.get("aliases", [])),
         "physical_traits": data.get("physical_traits", {}),
         "clothing": data.get("clothing", ""),
@@ -651,7 +653,7 @@ def extract_characters_from_book(book_path: Path) -> list[dict]:
         return []
 
     try:
-        continuity = json.loads(book_path.read_text())
+        continuity = json.loads(book_path.read_text(encoding="utf-8"))
     except (OSError, ValueError) as e:
         log.warning("continuity book %s is unreadable: %s", book_path, e)
         return []
@@ -672,23 +674,35 @@ def extract_characters_from_book(book_path: Path) -> list[dict]:
 
 
 # The fields a continuity book can supply. On overwrite only these are replaced, and only when the book has a value for them.
-BOOK_FIELDS = ("visual_token", "physical_traits", "clothing", "voice", "consistency_notes", "stages")
+BOOK_FIELDS = ("visual_token", "description", "physical_traits", "clothing", "voice", "consistency_notes", "stages")
 
 
 def sync_from_book(project_slug: str, series: str | None = None, overwrite: bool = False, dry_run: bool = False) -> dict:
     """Copy a project's <book>.json characters into a series.
     overwrite=False : characters already in the series are left alone (they may have been edited by hand).
-    overwrite=True  : an existing character gets the continuity book's visual token, voice, clothing, traits and notes (each only if the continuity book
+    overwrite=True  : an existing character gets the continuity book's visual token, description, voice, clothing, traits and notes (each only if the continuity book
                       has a value), plus any new trigger words. Reference images, LoRA info, created date, other fields and trigger
                       words you added are kept.
     dry_run=True    : count what would happen, write nothing.
     Returns {"series", "continuity" (was there a <book>.json), "total", "added", "updated", "skipped", "dry_run"}."""
-    book_path = PROJECTS / "books" / project_slug / f"{project_slug}.json"
+    book_dir = PROJECTS / "books" / project_slug
+    book_path = book_dir / f"{project_slug}.json"
     series = series or project_slug
     report: dict[str, Any] = {"series": series, "continuity": book_path.exists(), "total": 0, "added": 0, "updated": 0, "skipped": 0, "dry_run": dry_run}
     if not report["continuity"]:
         return report
+    removed_cast: set[str] = set()
+    rf = book_dir / "cast_removed.json"
+    if rf.is_file():
+        try:
+            rdoc = json.loads(rf.read_text(encoding="utf-8")) or {}
+            if isinstance(rdoc, dict) and isinstance(rdoc.get("removed"), list):
+                removed_cast = {str(x).strip().lower() for x in rdoc["removed"] if str(x or "").strip()}
+        except (OSError, ValueError):
+            removed_cast = set()
     for char in extract_characters_from_book(book_path):
+        if str(char.get("name") or "").strip().lower() in removed_cast:
+            continue
         report["total"] += 1
         char["series"] = series
         current = load_character(series, char["name"]) if get_character_path(series, char["name"]).exists() else None
@@ -701,6 +715,9 @@ def sync_from_book(project_slug: str, series: str | None = None, overwrite: bool
             for key in BOOK_FIELDS:
                 if char.get(key):
                     merged[key] = char[key]
+            # Clear stale legacy clothing field when the continuity book supplies a full self-contained token without separate clothing
+            if char.get("visual_token") and not char.get("clothing"):
+                merged["clothing"] = ""
             words = list(current.get("trigger_words", []))
             words += [w for w in char.get("trigger_words", []) if w not in words]
             merged["trigger_words"] = words

@@ -5739,9 +5739,16 @@
         const summaryEl = $("v2CastSummary");
         if (summaryEl) summaryEl.textContent = `Syncing characters from "${slug}" continuity book…`;
         try {
-          const res = await callApi("/api/characters", { action: "sync", project: slug, series: slug });
+          const res = await callApi("/api/characters", { action: "sync", project: slug, series: slug, overwrite: true });
+          if (window.loadPCastRefs) window.loadPCastRefs();
           await loadV2Cast();
-          if (summaryEl) summaryEl.innerHTML += ` <span style="color:#34d399">(Synced ${res.count || 0} character(s))</span>`;
+          const added = Number(res?.added || 0);
+          const updated = Number(res?.updated || 0);
+          const parts = [];
+          if (updated) parts.push(`updated ${updated}`);
+          if (added) parts.push(`added ${added}`);
+          const detail = parts.length ? parts.join(", ") : `checked ${Number(res?.total || 0)}`;
+          if (summaryEl) summaryEl.innerHTML += ` <span style="color:#34d399">(Synced from Step 07: ${detail})</span>`;
         } catch (err) {
           alert(err.message);
           await loadV2Cast();
@@ -11958,6 +11965,32 @@
   }
 
   function initV2Turnarounds() {
+    const btnSync = $("bV2TurnSyncDescs");
+    if (btnSync) {
+      btnSync.addEventListener("click", async () => {
+        const slug = ($("proj")?.value || activeProject || "").trim();
+        if (!slug) {
+          setV2TurnStatus("Select a book in Step 01 first.", true);
+          return;
+        }
+        btnSync.disabled = true;
+        setV2TurnStatus("Syncing character descriptions from Steps 06–08…");
+        try {
+          const res = await callApi("/api/v2_turnarounds_sync_descriptions", { project: slug });
+          await loadV2Turnarounds();
+          const n = Number(res?.updated || 0);
+          setV2TurnStatus(
+            n > 0
+              ? `✓ Updated ${n} character description(s) from Steps 06–08 (${(res.characters || []).join(", ")}).`
+              : "✓ All Step 10 character descriptions are already up to date."
+          );
+        } catch (err) {
+          setV2TurnStatus("Could not sync descriptions: " + (err.message || err), true);
+        } finally {
+          btnSync.disabled = false;
+        }
+      });
+    }
     const btnRel = $("bV2TurnReload");
     if (btnRel) btnRel.addEventListener("click", () => loadV2Turnarounds());
     const selProj = $("proj");

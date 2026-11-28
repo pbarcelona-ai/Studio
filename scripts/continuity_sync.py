@@ -349,7 +349,7 @@ def sync_character_profile(
                 continue
             changed_this = False
             if tok_changed:
-                clean_tok = new_token.strip()[:198]
+                clean_tok = new_token.strip()[:1000]
                 if hit.get("token") != clean_tok:
                     hit["token"] = clean_tok
                     changed_this = True
@@ -368,9 +368,17 @@ def sync_character_profile(
         existing_ch = character_tokens.load_character(slug, cname)
         if isinstance(existing_ch, dict):
             ch_changed = False
-            if tok_changed and existing_ch.get("visual_token") != new_token.strip():
-                existing_ch["visual_token"] = new_token.strip()
-                ch_changed = True
+            if tok_changed:
+                clean_new = new_token.strip()
+                if existing_ch.get("visual_token") != clean_new:
+                    existing_ch["visual_token"] = clean_new
+                    ch_changed = True
+                if existing_ch.get("description") != clean_new:
+                    existing_ch["description"] = clean_new
+                    ch_changed = True
+                if existing_ch.get("clothing"):
+                    existing_ch["clothing"] = ""
+                    ch_changed = True
             if voice_changed and existing_ch.get("voice") != new_voice.strip():
                 existing_ch["voice"] = new_voice.strip()
                 ch_changed = True

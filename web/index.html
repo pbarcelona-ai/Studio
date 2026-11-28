@@ -1284,10 +1284,10 @@
         <div class="step-flow-guide" role="note" aria-label="Step 10 workflow order">
           <span class="step-flow-guide__label">Workflow Order</span>
           <ol class="step-flow-guide__list">
+            <li><span>Click <strong>Sync Descriptions</strong> if you updated character looks in Step 06, Step 07, or Step 08.</span></li>
             <li><span><em>(Optional)</em> Click <strong>3D Turnaround Guides (Blender)</strong> to render true-scale 4-angle guides first.</span></li>
             <li><span>For each character below, generate or upload a 3-view turnaround sheet (Front, 3/4, Profile) and re-roll until locked.</span></li>
-            <li><span>Verify every cast member's proportions, face, and outfit match Steps 08–09.</span></li>
-            <li><span>Click <strong>Approve &amp; Next: Static Sets</strong>.</span></li>
+            <li><span>Verify every cast member's proportions, face, and outfit match Steps 08–09, then click <strong>Approve &amp; Next: Static Sets</strong>.</span></li>
           </ol>
         </div>
         <div class="step-zone-autopilot autopilot-badge">
@@ -1298,6 +1298,7 @@
             <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px">
               <div id="v2TurnSummary" style="font-size:var(--text-sm);color:#cbd5e1">Loading characters for this book…</div>
               <div style="display:flex;gap:8px;flex-wrap:wrap">
+                <button type="button" class="btn btn--primary" id="bV2TurnSyncDescs" style="padding:5px 12px;font-size:var(--text-xs)" title="Pull the latest character descriptions from Step 06 Screenplay, Step 07 Continuity Book, and Step 08 Cast">🔄 Sync Descriptions</button>
                 <button type="button" class="btn btn--secondary" id="bV2TurnBlenderGuides" style="padding:5px 12px;font-size:var(--text-xs)" title="Render true-scale 4-angle (Front, 3/4, Profile, Back) 3D character turnaround guides &amp; cast lineup in standalone Blender 5.4">🧊 3D Turnaround Guides (Blender)</button>
                 <button type="button" class="btn btn--ghost v2-blender-live-btn" data-blender-context="cast" style="padding:5px 12px;font-size:var(--text-xs)" title="Launch standalone Blender 5.4 GUI with Live MCP Bridge for cast/turnaround sculpting">🖥️ Launch Blender Live</button>
                 <button type="button" class="btn btn--ghost" id="bV2TurnReload">↻ Reload</button>
