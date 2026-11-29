@@ -242,9 +242,6 @@ def load_keyframe_project_context(slug: str, pd: Path) -> dict[str, Any]:
             sx = str(x or "").strip().lower()
             if sx:
                 deleted_set_keys.add(sx)
-                nkx = _norm_key(sx)
-                if nkx:
-                    deleted_set_keys.add(nkx)
 
     locations: dict[str, dict[str, Any]] = {}
     for loc in cb.get("locations") or []:
@@ -252,7 +249,7 @@ def load_keyframe_project_context(slug: str, pd: Path) -> dict[str, Any]:
             lname = str(loc["name"]).strip()
             ltok = str(loc.get("token") or loc.get("description") or "").strip()
             nk = _norm_key(lname)
-            if lname.lower() in deleted_set_keys or nk in deleted_set_keys:
+            if lname.lower() in deleted_set_keys:
                 continue
             if nk and ltok:
                 locations[nk] = {"name": lname, "token": ltok, "lighting": ""}
@@ -265,7 +262,7 @@ def load_keyframe_project_context(slug: str, pd: Path) -> dict[str, Any]:
         desc = str(val.get("description") or val.get("token") or "").strip()
         light = str(val.get("lighting") or "").strip()
         nk = _norm_key(lname)
-        if lname.lower() in deleted_set_keys or nk in deleted_set_keys:
+        if str(k_cs).strip().lower() in deleted_set_keys or lname.lower() in deleted_set_keys:
             continue
         if nk and (desc or light):
             prev = locations.get(nk) or {}
@@ -906,33 +903,51 @@ def build_shot_keyframe_info(
     if angle and angle.lower() != "straight":
         cam_specs.append(angle)
 
-    bits: list[str] = [f"{ctx['style_prefix']}, {', '.join(cam_specs)}"]
-    loc_label = matched_loc_names[0] if matched_loc_names else heading
-    if set_img_path and set_img_path.is_file():
-        if loc_label:
-            bits.append(f"Set: {loc_label} (match attached reference)")
-    elif loc_tok:
-        bits.append(f"Set ({loc_label}): {loc_tok}" if loc_label else f"Set: {loc_tok}")
-    elif heading:
-        bits.append(f"Set: {heading}")
+    # Strip human-skin/hair/fabric shader boilerplate when no human characters are in the shot
+    # (prevents empty landscapes or animal stories from hallucinating human figures).
+    style_hdr = str(ctx.get("style_prefix") or "").strip()
+    has_human_tokens = any(
+        re.search(r"\b(boy|girl|man|woman|child|person|mom|dad|mother|father|shirt|jeans|dress|coat|hoodie|hair|eyes)\b", t, re.IGNORECASE)
+        for t in toks
+    )
+    if not has_human_tokens:
+        style_hdr = re.sub(
+            r",?\s*\b(?:subsurface-scattered skin|groomed hair strands|woven fabric shaders)\b",
+            "",
+            style_hdr,
+            flags=re.IGNORECASE,
+        ).strip(" ,")
 
+    bits: list[str] = [f"{style_hdr}, {', '.join(cam_specs)}" if style_hdr else ", ".join(cam_specs)]
+    if toks:
+        bits.append("Characters: " + "; ".join(toks[:5]))
     if clean_comp:
         bits.append(clean_comp)
-    if blocking and blocking.lower() not in clean_comp.lower():
-        # Convert camera-motion blocking notes ("Camera passes X") to static framing for still keyframes
-        blk_static = re.sub(r"(?i)^camera\s+(?:passes|tracks|pans|dollies|trucks|moves)\s+", "Framing includes ", blocking).strip()
-        if blk_static and (movement.lower() == "static" or not blk_static.lower().startswith("empty room")):
-            bits.append(blk_static)
     if act and act.lower() not in clean_comp.lower() and act.lower() not in blocking.lower():
         bits.append(act)
     if expr:
         bits.append(f"Expression: {expr}")
     if prop_toks:
         bits.append("Props in shot: " + "; ".join(prop_toks))
+    if blocking and blocking.lower() not in clean_comp.lower():
+        # Convert camera-motion blocking notes ("Camera passes X") to static framing for still keyframes
+        blk_static = re.sub(r"(?i)^camera\s+(?:passes|tracks|pans|dollies|trucks|moves)\s+", "Framing includes ", blocking).strip()
+        if blk_static and (movement.lower() == "static" or not blk_static.lower().startswith("empty room")):
+            bits.append(blk_static)
+
+    loc_label = matched_loc_names[0] if matched_loc_names else heading
+    if set_img_path and set_img_path.is_file():
+        if loc_label:
+            bits.append(f"Set: {loc_label} (match attached reference)")
+    elif loc_tok:
+        loc_sents = [s.strip() for s in re.split(r"(?<=[.!?])\s+", loc_tok) if s.strip()]
+        short_loc = " ".join(loc_sents[:2])[:220].strip()
+        bits.append(f"Set ({loc_label}): {short_loc}" if loc_label else f"Set: {short_loc}")
+    elif heading:
+        bits.append(f"Set: {heading}")
+
     if light:
         bits.append(f"Lighting: {light}")
-    if toks:
-        bits.append("Characters: " + "; ".join(toks[:5]))
     default_prompt = ". ".join(b.rstrip(". ") for b in bits if b)
 
     set_ref_url = ""
@@ -1343,11 +1358,20 @@ def collect_render_references(
             if re.search(rf"\b{re.escape(pk)}\b", shot_prop_blob):
                 seen_prop_paths.add(rp)
                 matched_props.append(pinfo)
-        # Prefer dynamic backdrops first (e.g. Saturn, Moon, Mars), then hero props
+        # Prefer dynamic backdrops first (e.g. Saturn, Moon, Mars), then hero props.
+        # Keep hero prop attachments to at most 1 on regular shots (and 0 on wide shots lacking a set plate)
+        # so standalone prop plates never hijack an entire room/set shot.
+        shot_type_up = str(tshot.get("type") or "").strip().upper()
+        max_hero_props = 2 if shot_type_up == "INSERT" else (0 if (shot_type_up in ("WS", "ELS", "LS") and set_img_path is None) else 1)
         matched_props.sort(key=lambda x: (0 if x.get("kind") == "backdrop" else 1, str(x.get("name") or "")))
+        hero_props_added = 0
         for pinfo in matched_props:
             if len(ref_imgs) >= max_refs:
                 break
+            if pinfo.get("kind") != "backdrop":
+                if hero_props_added >= max_hero_props:
+                    continue
+                hero_props_added += 1
             ppath = pinfo["path"]
             ref_imgs.append(ppath)
             seen_paths.add(ppath.resolve())

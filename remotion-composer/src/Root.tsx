@@ -16,6 +16,8 @@ import { ProductReveal, ProductRevealProps } from "./components/ProductReveal";
 import { CaptionOverlay, WordCaption } from "./components/CaptionOverlay";
 import { CollageBurst, CollageBurstProps } from "./CollageBurst";
 import { LyricOverlay, LyricOverlayProps, calculateLyricOverlayMetadata } from "./LyricOverlay";
+import { StudioFilmGuide, calculateStudioFilmGuideMetadata } from "./StudioFilmGuide";
+import type { StudioFilmGuideProps } from "./StudioFilmGuide";
 
 // ---------------------------------------------------------------------------
 // Theme System — prevents every video from looking like dark fintech
@@ -150,6 +152,16 @@ export const Root: React.FC = () => {
           audio: {},
         }}
         calculateMetadata={calculateMetadata}
+      />
+      <Composition
+        id="StudioFilmGuide"
+        component={StudioFilmGuide}
+        durationInFrames={30 * 60}
+        fps={30}
+        width={1920}
+        height={1080}
+        defaultProps={{ segments: [] } as StudioFilmGuideProps}
+        calculateMetadata={calculateStudioFilmGuideMetadata}
       />
       <Composition
         id="CinematicRenderer"

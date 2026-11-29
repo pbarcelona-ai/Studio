@@ -325,3 +325,72 @@ def test_v2_keyframes_computes_cumulative_movie_timeline_timecodes(tmp_path: Pat
     assert s2["timeline_start"] == 8.5
     assert s2["timeline_end"] == 12.5
     assert s2["shots"][0]["timeline_range"] == "00:08.5 – 00:12.5"
+
+
+def test_deleting_duplicate_the_living_room_does_not_hide_active_living_room_set(tmp_path: Path) -> None:
+    pd = _seed_kf_project(tmp_path)
+    (pd / "assets" / "sets").mkdir(parents=True)
+    lr_png = pd / "assets" / "sets" / "living_room.png"
+    lr_png.write_bytes(b"LIVINGROOM" * 50)
+    (pd / "sets_deleted.json").write_text(json.dumps({"deleted": ["the living room"]}), encoding="utf-8")
+    (pd / "sets_custom.json").write_text(
+        json.dumps({"living room": {"description": "warm living room with gray sofa", "lighting": "overcast"}}),
+        encoding="utf-8",
+    )
+
+    with (
+        patch("character_tokens.list_characters", return_value=[]),
+        patch("character_tokens.load_character", return_value=None),
+    ):
+        ctx = keyframe_context.load_keyframe_project_context("kf_demo", pd)
+        loc_tok, set_img, _names = keyframe_context.match_location_context(ctx, "INT. LIVING ROOM - DAY")
+
+    assert "gray sofa" in loc_tok
+    assert set_img == lr_png
+
+
+def test_animal_and_empty_shots_keep_subjects_first_and_strip_human_skin_boilerplate(tmp_path: Path) -> None:
+    pd = _seed_kf_project(tmp_path)
+    (pd / "global_params.json").write_text(
+        json.dumps(
+            {
+                "look": "pixar_3d",
+                "positives": "3D CGI film still, subsurface-scattered skin, groomed hair strands, woven fabric shaders, warm light",
+            }
+        ),
+        encoding="utf-8",
+    )
+    (pd / "kf_demo.json").write_text(
+        json.dumps(
+            {
+                "characters": [{"name": "The Fox", "token": "red fox with white-tipped brush tail"}],
+                "locations": [{"name": "Meadow", "token": "Sentence one tall golden grass. Sentence two trees. Sentence three extra far ridge."}],
+                "props": [],
+            }
+        ),
+        encoding="utf-8",
+    )
+
+    with (
+        patch("character_tokens.list_characters", return_value=[]),
+        patch("character_tokens.load_character", return_value=None),
+    ):
+        ctx = keyframe_context.load_keyframe_project_context("kf_demo", pd)
+        shot = {
+            "n": 2,
+            "type": "WS",
+            "lens_mm": 35,
+            "composition": "The Fox sprints across the field",
+            "action": "Panther chases behind",
+            "lighting": "Golden hour",
+            "characters": ["The Fox"],
+            "props": [],
+        }
+        info = keyframe_context.build_shot_keyframe_info(shot, "S001", "EXT. MEADOW - DAY", ctx)
+
+    p = info["default_prompt"]
+    assert "subsurface-scattered skin" not in p
+    assert "groomed hair strands" not in p
+    assert "woven fabric shaders" not in p
+    assert p.index("Characters: The Fox") < p.index("Set (Meadow):")
+    assert "Sentence three extra far ridge" not in p

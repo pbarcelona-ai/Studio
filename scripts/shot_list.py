@@ -279,9 +279,6 @@ def _load_deleted_set_keys(pdir: Path) -> set[str]:
                 s = str(x or "").strip().lower()
                 if s:
                     deleted.add(s)
-                    nk = _norm_key(s)
-                    if nk:
-                        deleted.add(nk)
     return deleted
 
 

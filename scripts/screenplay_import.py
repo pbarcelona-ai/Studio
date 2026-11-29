@@ -188,12 +188,10 @@ def import_fdx(pdir: Path, fdx_path: Path) -> dict:
     import adaptation as ad
 
     plan = ad.load(pdir)
-    if not plan:
-        raise ValueError("No adaptation plan found for this project. Run 'Adapt' first.")
+    if not plan or not ad.active_scenes(plan):
+        return ingest_script_with_backflow(pdir, fdx_path)
 
     plan_scenes = ad.active_scenes(plan)
-    if not plan_scenes:
-        raise ValueError("Adaptation plan has no scenes.")
 
     # Parse the .fdx file
     fdx_scenes = parse_fdx(fdx_path)
@@ -225,97 +223,323 @@ def import_fdx(pdir: Path, fdx_path: Path) -> dict:
     }
 
 
-def import_fountain(pdir: Path, fountain_path: Path) -> dict:
-    """Import a Fountain (.fountain) file into the Studio's screenplay folder.
-    Simpler parser for the plain-text format.
-    """
-    import adaptation as ad
+def parse_fountain(fountain_path: Path) -> list[dict]:
+    """Parse a Fountain (.fountain / .fntn) file into a list of scene dicts."""
+    text = fountain_path.read_text(encoding="utf-8", errors="replace")
+    lines = text.splitlines()
 
-    plan = ad.load(pdir)
-    if not plan:
-        raise ValueError("No adaptation plan found for this project. Run 'Adapt' first.")
-
-    plan_scenes = ad.active_scenes(plan)
-    if not plan_scenes:
-        raise ValueError("Adaptation plan has no scenes.")
-
-    text = fountain_path.read_text(encoding="utf-8")
-    lines = text.split("\n")
-
-    # Simple Fountain parser - handles Studio's export format
     scenes: list[dict] = []
     current_scene: dict | None = None
     current_character: str | None = None
-    expect_dialogue = False  # After character, next non-empty line is dialogue or parenthetical
+    expect_dialogue = False
 
     def is_character_name(line: str) -> bool:
-        """Check if a line is a Fountain character name (all caps, short, no sentence punctuation)."""
         s = line.strip()
-        return (s.isupper() and len(s) < 60 and not s.endswith(".") and not s.endswith("?")
-                and not s.endswith("!") and not s.startswith("("))
+        return (
+            s.isupper()
+            and len(s) < 60
+            and not s.endswith(".")
+            and not s.endswith("?")
+            and not s.endswith("!")
+            and not s.startswith("(")
+        )
 
-    i = 0
-    while i < len(lines):
-        line = lines[i].rstrip()
-
-        # Scene heading: starts with INT./EXT./INT. and may end with #N#
-        if re.match(r"^(INT\.|EXT\.|INT/EXT\.|I\.?E\.?)", line.upper()):
+    for raw in lines:
+        line = raw.rstrip()
+        if re.match(r"^(INT\.|EXT\.|INT/EXT\.|EXT/INT\.|I\.?E\.?)", line.strip().upper()):
             if current_scene:
                 scenes.append(current_scene)
-            # Remove trailing #N# scene number
-            heading = re.sub(r"\s*#\d+#\s*$", "", line).strip()
+            heading = re.sub(r"\s*#\d+#\s*$", "", line.strip()).strip()
             current_scene = {"heading": heading, "elements": []}
             current_character = None
             expect_dialogue = False
-
-        elif line.startswith(">"):
-            # Transition
+        elif line.strip().startswith(">"):
             if current_scene:
-                current_scene["elements"].append({"type": "transition", "text": line[1:].strip().upper()})
+                current_scene["elements"].append({"type": "transition", "text": line.strip()[1:].strip().upper()})
             current_character = None
             expect_dialogue = False
-
-        elif line and not line.startswith(" ") and not line.startswith("\t") and current_scene and is_character_name(line):
-            # Character name (all caps, no indent)
+        elif line.strip() and not raw.startswith(" ") and not raw.startswith("\t") and current_scene and is_character_name(line):
             current_character = line.strip().upper()
             current_scene["elements"].append({"type": "dialogue", "character": current_character, "text": ""})
             expect_dialogue = True
-
-        elif line.startswith("(") and line.endswith(")") and current_scene and current_character and expect_dialogue:
-            # Parenthetical right after character
-            if current_scene["elements"] and current_scene["elements"][-1]["type"] == "dialogue" and current_scene["elements"][-1]["character"] == current_character:
-                current_scene["elements"][-1]["note"] = line.strip("()")
-            expect_dialogue = True  # Still expect dialogue after parenthetical
-
-        elif current_scene and current_character and expect_dialogue and line:
-            # Dialogue text (after character or parenthetical)
-            if current_scene["elements"] and current_scene["elements"][-1]["type"] == "dialogue" and current_scene["elements"][-1]["character"] == current_character:
-                current_scene["elements"][-1]["text"] = line.strip()
-            expect_dialogue = False
-
-        elif current_scene and line:
-            # Action text (any non-empty line when not expecting dialogue)
+        elif line.strip().startswith("(") and line.strip().endswith(")") and current_scene and current_character and expect_dialogue:
+            if (
+                current_scene["elements"]
+                and current_scene["elements"][-1]["type"] == "dialogue"
+                and current_scene["elements"][-1]["character"] == current_character
+            ):
+                current_scene["elements"][-1]["note"] = line.strip().strip("()")
+            expect_dialogue = True
+        elif current_scene and current_character and expect_dialogue and line.strip():
+            if (
+                current_scene["elements"]
+                and current_scene["elements"][-1]["type"] == "dialogue"
+                and current_scene["elements"][-1]["character"] == current_character
+            ):
+                prev_txt = current_scene["elements"][-1].get("text") or ""
+                current_scene["elements"][-1]["text"] = f"{prev_txt} {line.strip()}".strip()
+        elif current_scene and line.strip():
             current_scene["elements"].append({"type": "action", "text": line.strip()})
             current_character = None
             expect_dialogue = False
-
-        # Empty lines just reset expect_dialogue
-        elif not line:
+        elif not line.strip():
             if current_scene and expect_dialogue and current_character:
-                # Character with no dialogue - treat as action
-                if current_scene["elements"] and current_scene["elements"][-1]["type"] == "dialogue" and current_scene["elements"][-1]["character"] == current_character:
-                    # Convert the empty dialogue to action
+                if (
+                    current_scene["elements"]
+                    and current_scene["elements"][-1]["type"] == "dialogue"
+                    and current_scene["elements"][-1]["character"] == current_character
+                    and not current_scene["elements"][-1].get("text")
+                ):
                     current_scene["elements"][-1]["type"] = "action"
                     current_scene["elements"][-1].pop("character", None)
             current_character = None
             expect_dialogue = False
 
-        i += 1
+    if current_scene:
+        scenes.append(current_scene)
+    return scenes
+
+
+def parse_trelby(trelby_path: Path) -> list[dict]:
+    """Parse a Trelby (.trelby) script file into a list of scene dicts (falling back to Fountain if plain text)."""
+    text = trelby_path.read_text(encoding="utf-8", errors="replace")
+    lines = text.splitlines()
+    has_trelby_markers = any(ln.startswith(("..\\", ".\\", "..", "._", ".:", ".(", ".>")) for ln in lines[:120])
+    if not has_trelby_markers:
+        return parse_fountain(trelby_path)
+
+    scenes: list[dict] = []
+    current_scene: dict | None = None
+    current_character: str | None = None
+    pending_note = ""
+
+    for raw in lines:
+        if not raw or raw.startswith("#"):
+            continue
+        if len(raw) < 2 or raw[0] != ".":
+            continue
+        tag, body = raw[:2], raw[2:].strip()
+        if not body:
+            continue
+        if tag == ".\\":
+            if current_scene:
+                scenes.append(current_scene)
+            current_scene = {"heading": body.upper(), "elements": []}
+            current_character = None
+            pending_note = ""
+        elif tag == "..":
+            if current_scene is None:
+                current_scene = {"heading": "INT. SCENE 1 - DAY", "elements": []}
+            current_scene["elements"].append({"type": "action", "text": body})
+            current_character = None
+            pending_note = ""
+        elif tag == "._":
+            if current_scene is None:
+                current_scene = {"heading": "INT. SCENE 1 - DAY", "elements": []}
+            current_character = body.upper()
+            pending_note = ""
+        elif tag == ".(":
+            pending_note = body.strip("()")
+        elif tag == ".:":
+            if current_scene is None:
+                current_scene = {"heading": "INT. SCENE 1 - DAY", "elements": []}
+            if current_character:
+                if (
+                    current_scene["elements"]
+                    and current_scene["elements"][-1]["type"] == "dialogue"
+                    and current_scene["elements"][-1]["character"] == current_character
+                ):
+                    current_scene["elements"][-1]["text"] = f"{current_scene['elements'][-1]['text']} {body}".strip()
+                else:
+                    el: dict[str, str] = {"type": "dialogue", "character": current_character, "text": body}
+                    if pending_note:
+                        el["note"] = pending_note
+                        pending_note = ""
+                    current_scene["elements"].append(el)
+            else:
+                current_scene["elements"].append({"type": "action", "text": body})
+        elif tag == ".>":
+            if current_scene:
+                current_scene["elements"].append({"type": "transition", "text": body.upper()})
+            current_character = None
+            pending_note = ""
 
     if current_scene:
         scenes.append(current_scene)
+    return scenes
 
-    # Match to plan scenes (sequential)
+
+def parse_script_file(script_path: Path) -> list[dict]:
+    """Parse `.fdx`, `.fountain`/`.fntn`, or `.trelby` into scene dicts."""
+    suf = script_path.suffix.lower()
+    if suf == ".fdx":
+        return parse_fdx(script_path)
+    if suf == ".trelby":
+        return parse_trelby(script_path)
+    return parse_fountain(script_path)
+
+
+def ingest_script_with_backflow(pdir: Path, script_path: Path) -> dict:
+    """Ingest an `.fdx`, `.fountain`, or `.trelby` script directly into Step 06 and backflow Steps 01–05."""
+    import adaptation as ad
+    import production
+
+    scenes = parse_script_file(script_path)
+    if not scenes:
+        raise ValueError(f"No screenplay scenes found in '{script_path.name}'.")
+
+    pdir.mkdir(parents=True, exist_ok=True)
+    src_dir = pdir / "source"
+    src_dir.mkdir(parents=True, exist_ok=True)
+    dest_src = src_dir / script_path.name
+    if script_path.resolve() != dest_src.resolve():
+        dest_src.write_bytes(script_path.read_bytes())
+
+    # Step 06: Save every scene into screenplay/scene-SNNN.json and readin/screenplay.json
+    sp_dir = pdir / "screenplay"
+    if sp_dir.is_dir():
+        for old_sf in sp_dir.glob("scene-*.json"):
+            old_sf.unlink(missing_ok=True)
+    saved_ids: list[str] = []
+    legacy_scenes: list[dict] = []
+    script_lines: list[str] = []
+    char_counts: dict[str, int] = {}
+    locations: list[str] = []
+    seen_locs: set[str] = set()
+
+    for idx, sc in enumerate(scenes, start=1):
+        sid = f"S{idx:03d}"
+        heading = str(sc.get("heading") or f"INT. SCENE {idx} - DAY").strip()
+        elems = list(sc.get("elements") or [])
+        screenplay.save_scene(pdir, sid, {"heading": heading, "elements": elems}, edited=True)
+        saved_ids.append(sid)
+
+        m = re.match(r"^(?:INT\.?/EXT\.?|EXT\.?/INT\.?|INT\.?|EXT\.?)\s*(.+?)(?:\s*-\s*(.+))?$", heading, re.IGNORECASE)
+        loc_name = (m.group(1).strip() if m else heading).strip()
+        tod = (m.group(2).strip() if (m and m.group(2)) else "day").strip()
+        if loc_name and loc_name.lower() not in seen_locs:
+            seen_locs.add(loc_name.lower())
+            locations.append(loc_name)
+
+        sc_chars: list[str] = []
+        script_lines.append(heading)
+        for el in elems:
+            et = el.get("type")
+            if et == "dialogue":
+                ch = str(el.get("character") or "").strip()
+                txt = str(el.get("text") or "").strip()
+                if ch:
+                    if ch not in sc_chars:
+                        sc_chars.append(ch)
+                    char_counts[ch] = char_counts.get(ch, 0) + 1
+                    script_lines.append(f"{ch}\n{txt}")
+            elif et == "transition":
+                script_lines.append(f"> {el.get('text', '')}")
+            else:
+                txt = str(el.get("text") or "").strip()
+                if txt:
+                    script_lines.append(txt)
+        script_lines.append("")
+
+        legacy_scenes.append(
+            {
+                "id": sid,
+                "heading": heading,
+                "elements": elems,
+                "block": {"characters": sc_chars, "location": loc_name, "time_of_day": tod},
+            }
+        )
+
+    rd_dir = pdir / "readin"
+    rd_dir.mkdir(parents=True, exist_ok=True)
+    (rd_dir / "screenplay.json").write_text(json.dumps({"scenes": legacy_scenes}, indent=2), encoding="utf-8")
+
+    # Step 05: Backflow scenes, acts, and beat sheet into adaptation.json + readin/beats.json
+    beat_sync = ad.sync_beats_from_screenplay(pdir)
+    plan = ad.load(pdir) or {}
+    runtime_min = float(plan.get("runtime_minutes") or max(0.5, len(saved_ids) * 0.5))
+
+    # Step 04: Backflow runtime scope into production.json
+    prod = production.load(pdir)
+    prod["target_minutes"] = round(max(0.5, runtime_min), 1)
+    production.save(pdir, prod)
+
+    # Step 03: Backflow coverage & logline into readin/coverage.json
+    title = script_path.stem.replace("_", " ").strip().title() or pdir.name
+    cov_doc = {
+        "title": title,
+        "logline": str(plan.get("logline") or f"Imported screenplay ({len(saved_ids)} scenes)."),
+        "premise": f"Imported directly from {script_path.name} with {len(saved_ids)} scene(s) and {len(char_counts)} speaking character(s).",
+        "characters": [
+            {"name": ch, "lines": cnt, "role": "Cast"}
+            for ch, cnt in sorted(char_counts.items(), key=lambda x: -x[1])
+        ],
+        "locations": locations,
+        "scene_count": len(saved_ids),
+        "synced_from_screenplay": True,
+    }
+    (rd_dir / "coverage.json").write_text(json.dumps(cov_doc, indent=2), encoding="utf-8")
+
+    # Step 02: Backflow readable script text into chapters/chapter-001.txt + chapters.json
+    full_script_text = "\n".join(script_lines).strip()
+    ch_dir = pdir / "chapters"
+    ch_dir.mkdir(parents=True, exist_ok=True)
+    ch_file = ch_dir / "chapter-001.txt"
+    ch_file.write_text(full_script_text, encoding="utf-8")
+    words = len(full_script_text.split())
+    chapters_doc = {
+        "title": title,
+        "source": script_path.name,
+        "chapters": [{"n": 1, "title": f"{title} (Imported Script)", "words": words, "file": "chapters/chapter-001.txt"}],
+    }
+    (pdir / "chapters.json").write_text(json.dumps(chapters_doc, indent=2), encoding="utf-8")
+    (pdir / "source_text.txt").write_text(full_script_text, encoding="utf-8")
+
+    # Step 01: Record project metadata
+    (pdir / "project.json").write_text(
+        json.dumps(
+            {
+                "title": title,
+                "source_kind": "script",
+                "script_format": script_path.suffix.lower().lstrip("."),
+                "source": f"source/{script_path.name}",
+            },
+            indent=2,
+        ),
+        encoding="utf-8",
+    )
+
+    import contextlib
+
+    with contextlib.suppress(Exception):
+        from studio_app import workflow_sync
+
+        workflow_sync.auto_cascade_sync(pdir, pdir.name, 6, force=True, include_bidirectional=True)
+
+    return {
+        "kind": "script",
+        "imported": len(saved_ids),
+        "scenes": len(saved_ids),
+        "chapters": 1,
+        "characters": list(char_counts.keys()),
+        "locations": locations,
+        "beat_sync": beat_sync,
+        "backflow_steps": [1, 2, 3, 4, 5, 6],
+        "errors": [],
+    }
+
+
+def import_fountain(pdir: Path, fountain_path: Path) -> dict:
+    """Import a Fountain (.fountain) file into the Studio's screenplay folder."""
+    import adaptation as ad
+
+    plan = ad.load(pdir)
+    if not plan or not ad.active_scenes(plan):
+        return ingest_script_with_backflow(pdir, fountain_path)
+
+    plan_scenes = ad.active_scenes(plan)
+    scenes = parse_fountain(fountain_path)
+
     imported = 0
     errors = []
     for i, plan_scene in enumerate(plan_scenes):
@@ -332,6 +556,35 @@ def import_fountain(pdir: Path, fountain_path: Path) -> dict:
         "imported": imported,
         "total_plan_scenes": len(plan_scenes),
         "total_fountain_scenes": len(scenes),
+        "errors": errors,
+    }
+
+
+def import_trelby(pdir: Path, trelby_path: Path) -> dict:
+    """Import a Trelby (.trelby) file into the Studio's screenplay folder (with backflow if no plan exists)."""
+    import adaptation as ad
+
+    plan = ad.load(pdir)
+    if not plan or not ad.active_scenes(plan):
+        return ingest_script_with_backflow(pdir, trelby_path)
+
+    plan_scenes = ad.active_scenes(plan)
+    scenes = parse_trelby(trelby_path)
+    imported = 0
+    errors = []
+    for i, plan_scene in enumerate(plan_scenes):
+        if i < len(scenes):
+            try:
+                screenplay.save_scene(pdir, plan_scene["id"], scenes[i], edited=True)
+                imported += 1
+            except Exception as e:
+                errors.append(f"{plan_scene['id']}: {e}")
+
+    screenplay.clear_approval(pdir)
+    return {
+        "imported": imported,
+        "total_plan_scenes": len(plan_scenes),
+        "total_trelby_scenes": len(scenes),
         "errors": errors,
     }
 

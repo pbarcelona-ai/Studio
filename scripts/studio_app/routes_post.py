@@ -846,7 +846,7 @@ def _v2_ingest_book(r: Request):
             src_file = cand
     if src_file is None and (pd / "source").is_dir():
         for p in sorted((pd / "source").iterdir()):
-            if p.is_file() and p.suffix.lower() in (".pdf", ".epub", ".docx", ".txt", ".md", ".html"):
+            if p.is_file() and p.suffix.lower() in (".pdf", ".epub", ".docx", ".txt", ".md", ".html", ".fdx", ".fountain", ".fntn", ".trelby"):
                 src_file = p
                 break
     if src_file is None and (ROOT / "books").is_dir():
@@ -856,6 +856,12 @@ def _v2_ingest_book(r: Request):
                 break
     if src_file is None:
         raise PlanError(f"Could not find source book file for '{slug}'. Save or upload the book in Step 01 first.")
+
+    if src_file.suffix.lower() in (".fdx", ".fountain", ".fntn", ".trelby"):
+        import screenplay_import
+
+        res = screenplay_import.ingest_script_with_backflow(pd, src_file)
+        return {"status": "ok", "slug": slug, **res, "source": src_file.name}
 
     info = _run_book_ingest_sync(slug, src_file)
     return {"status": "ok", **info, "source": src_file.name}
@@ -3316,7 +3322,7 @@ def _try_sd_cli_image(
     return ""
 
 
-def _succinct_image_prompt(prompt: str, max_chars: int = 520) -> str:
+def _succinct_image_prompt(prompt: str, max_chars: int = 950) -> str:
     """Keep all still-image generation prompts succinct, deduplicated, and free of video camera-motion phrases."""
     text = re.sub(r"\s+", " ", str(prompt or "")).strip()
     if not text:

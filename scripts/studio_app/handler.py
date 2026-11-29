@@ -500,9 +500,11 @@ class Handler(BaseHTTPRequestHandler):
         import tempfile
 
         q = parse_qs(url.query)
-        fname = re.sub(r"[^A-Za-z0-9._ -]", "_", Path(q.get("filename", ["book.pdf"])[0]).name).strip()
-        if not fname.lower().endswith(BOOK_EXTS) or len(fname) < 5:
-            return self._json(400, {"error": "only .pdf, .epub, .docx, .odt, .rtf, .html, .txt or .md files"})
+        raw_fname = (q.get("filename") or q.get("name") or ["book.pdf"])[0]
+        fname = re.sub(r"[^A-Za-z0-9._ -]", "_", Path(raw_fname).name).strip()
+        accepted_exts = (*BOOK_EXTS, ".fdx", ".fountain", ".fntn", ".trelby")
+        if not fname.lower().endswith(accepted_exts) or len(fname) < 5:
+            return self._json(400, {"error": "only .pdf, .epub, .docx, .odt, .rtf, .html, .txt, .md, .fdx, .fountain, or .trelby files"})
         if not SLUG_RE.match(slugify(Path(fname).stem)):
             return self._json(400, {"error": "that file name has no letters or digits to name the book from"})
         size = self._content_length() or 0

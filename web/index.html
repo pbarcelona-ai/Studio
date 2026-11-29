@@ -159,6 +159,7 @@
         <button type="button" class="mb-trigger" role="menuitem" aria-haspopup="true" aria-expanded="false">View</button>
         <div class="mb-dropdown" role="menu">
           <button type="button" class="mb-action" role="menuitem" data-mb-action="view:pipeline"><span>Pipeline (22-Step Flow)</span><kbd>Ctrl+1</kbd></button>
+          <button type="button" class="mb-action" role="menuitem" id="mbToggleBiDirHelper" data-mb-action="view:toggle-bidir-helper" aria-pressed="true"><span id="mbBiDirHelperLabel">✓ Enable BiDir Helper</span></button>
           <div class="mb-sep" role="separator"></div>
           <div class="mb-subwrap">
             <button type="button" class="mb-action mb-subtrigger" role="menuitem" aria-haspopup="true" aria-expanded="false">
@@ -341,7 +342,7 @@
         <div class="step-flow-guide" role="note" aria-label="Step 01 workflow order">
           <span class="step-flow-guide__label">Workflow Order</span>
           <ol class="step-flow-guide__list">
-            <li><span>Write or paste your story and click <strong>Save Story as Book</strong>, or pick an existing project / upload a <code>.pdf</code>, <code>.epub</code>, <code>.docx</code>, or <code>.txt</code> file below.</span></li>
+            <li><span>Write or paste your story and click <strong>Save Story as Book</strong>, or pick an existing project / upload a book or ready script (<code>.pdf</code>, <code>.epub</code>, <code>.docx</code>, <code>.txt</code>, <code>.fdx</code>, <code>.fountain</code>, <code>.trelby</code>) below.</span></li>
             <li><span><em>(Optional)</em> Run <strong>Web Research</strong> for film comparables or screenplay analysis.</span></li>
             <li><span>Click <strong>Approve &amp; Next: Check Chapters</strong> to continue step by step, or click <strong>Make Full Film</strong> for 1-Click Autopilot.</span></li>
           </ol>
@@ -397,8 +398,8 @@
                 <span class="warn" id="libcount"></span>
               </div>
               <div class="upload-block" style="margin-top:12px">
-                <label for="file" class="f">Or drag and drop a book file (.pdf, .epub, .docx, .txt):</label>
-                <input type="file" id="file" accept="application/pdf,.pdf,.epub,.docx,.txt">
+                <label for="file" class="f">Or drag and drop a book or ready script (.pdf, .epub, .docx, .txt, .fdx, .fountain, .trelby):</label>
+                <input type="file" id="file" accept="application/pdf,.pdf,.epub,.docx,.txt,.fdx,.fountain,.fntn,.trelby">
               </div>
             </div>
           </div>
@@ -744,8 +745,8 @@
           <div class="row" style="gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:8px">
               <button type="button" class="btn btn--secondary" id="spExport">Export downloads (.fdx, .fountain, .docx, .pdf)</button>
               <label class="btn btn--ghost" style="cursor:pointer;display:inline-flex;align-items:center;gap:6px;margin:0">
-                  <span>Import .fdx / .fountain</span>
-                  <input type="file" id="spImportFile" accept=".fdx,.fountain,.fntn" style="display:none" aria-label="Import screenplay file">
+                  <span>Import .fdx / .fountain / .trelby</span>
+                  <input type="file" id="spImportFile" accept=".fdx,.fountain,.fntn,.trelby" style="display:none" aria-label="Import screenplay file">
               </label>
               <button type="button" class="btn btn--ghost" id="bV2SpHumanize" title="Strip stiff AI prose clichés &amp; em-dash clutter so screenplay &amp; spoken lines sound natural">✍️ Humanize Script &amp; Dialogue</button>
               <button type="button" class="btn btn--secondary v2-early-audit-btn" data-audit-step="6" style="padding:5px 12px;font-size:var(--text-xs)" title="AI beat-by-beat screenplay check for prop contradictions, room leaks, surfaces, and scale">🔍 Audit Screenplay Continuity</button>

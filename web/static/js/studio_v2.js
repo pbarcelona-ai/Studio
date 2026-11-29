@@ -604,6 +604,25 @@
   let v2WorkflowState = { project: "", queue: { active: false, items: [] }, banner: { active: false } };
   let v2FurthestStep = 1;
   let v2BiDirCompleteTimer = null;
+  let v2BiDirDismissed = false;
+  let v2BiDirLastQueueSig = "";
+  const V2_BIDIR_HELPER_KEY = "studio_bidir_helper_enabled";
+
+  function isV2BiDirHelperEnabled() {
+    try {
+      return localStorage.getItem(V2_BIDIR_HELPER_KEY) !== "false";
+    } catch (_) {
+      return true;
+    }
+  }
+
+  window.setV2BiDirHelperEnabled = function (enabled) {
+    try {
+      localStorage.setItem(V2_BIDIR_HELPER_KEY, enabled ? "true" : "false");
+    } catch (_) {}
+    if (enabled) v2BiDirDismissed = false;
+    renderV2BiDirBanner();
+  };
 
   // Map every Studio tool/edit endpoint to its owning step so running tools or making edits
   // automatically updates the persistent bi-directional top banner.
@@ -653,11 +672,24 @@
       return;
     }
 
-    // Highlight every pending step pill in the top phase navigation bar
+    // Highlight every pending step pill in the top phase navigation bar (always stays active)
     pending.forEach(it => {
       const pill = document.querySelector(`.step-pill[data-step="${it.step}"]`);
       if (pill) pill.classList.add("v2-needs-attention");
     });
+
+    const queueSig = `${q.origin_step || ""}|${q.reason || ""}|${items.map(it => it.step).join(",")}`;
+    if (queueSig !== v2BiDirLastQueueSig) {
+      v2BiDirLastQueueSig = queueSig;
+      v2BiDirDismissed = false;
+    }
+
+    if (!isV2BiDirHelperEnabled() || (v2BiDirDismissed && !overrideBlockedMsg)) {
+      if (!el.classList.contains("phase-completed")) {
+        el.style.display = "none";
+      }
+      return;
+    }
 
     const target = pending[0];
     const tStep = Number(target.step);
@@ -755,6 +787,18 @@
       actions.appendChild(btnJumpApprove);
     }
 
+    const btnDismiss = document.createElement("button");
+    btnDismiss.type = "button";
+    btnDismiss.className = "btn btn--ghost";
+    btnDismiss.style.cssText = "padding:5px 10px;font-size:12px;color:#cbd5e1;";
+    btnDismiss.textContent = "✕ Dismiss";
+    btnDismiss.title = "Dismiss helper window (flashing steps remain; re-enable from View → Enable BiDir Helper)";
+    btnDismiss.addEventListener("click", () => {
+      v2BiDirDismissed = true;
+      el.style.display = "none";
+    });
+    actions.appendChild(btnDismiss);
+
     top.appendChild(copy);
     top.appendChild(actions);
     el.appendChild(top);
@@ -784,6 +828,7 @@
   }
 
   function showV2BiDirCompletedBanner(originStep) {
+    if (!isV2BiDirHelperEnabled()) return;
     const el = $("v2BiDirBanner");
     if (!el) return;
     if (v2BiDirCompleteTimer) clearTimeout(v2BiDirCompleteTimer);
@@ -1215,14 +1260,14 @@
           const token = (document.querySelector('meta[name="studio-token"]') || {}).content || "";
           const headers = {};
           if (token && token !== "__TOKEN__") headers["X-Studio-Token"] = token;
-          const upResp = await fetch(`/api/upload?name=${encodeURIComponent(f.name)}`, {
+          const upResp = await fetch(`/api/upload?filename=${encodeURIComponent(f.name)}`, {
             method: "POST",
             headers,
             body: f,
           });
           const upJson = await upResp.json().catch(() => ({}));
           if (!upResp.ok) throw new Error(upJson.error || upResp.statusText);
-          const uploadedName = upJson.saved || upJson.name || f.name;
+          const uploadedName = upJson.filename || upJson.saved || upJson.name || f.name;
           const ing = await callApi("/api/v2_ingest_book", { filename: uploadedName });
           const selProj = $("proj");
           if (selProj && ing.slug) {
@@ -1243,7 +1288,9 @@
             try { window.loadChapters(); } catch (e) {}
           }
           if (statusMsg) {
-            statusMsg.textContent = `✓ Ingested "${uploadedName}" (${ing.chapters || 1} chapter(s) ready)`;
+            statusMsg.textContent = ing.kind === "script"
+              ? `✓ Imported script "${uploadedName}" into Step 06 & backfilled Steps 01–05 (${ing.scenes || 0} scene(s))`
+              : `✓ Ingested "${uploadedName}" (${ing.chapters || 1} chapter(s) ready)`;
             statusMsg.className = "status-badge status-badge--synced";
           }
         } catch (err) {
@@ -1482,6 +1529,18 @@
       backdrop.appendChild(box);
       document.body.appendChild(backdrop);
 
+      const lookSel = box.querySelector("#v2AutoLook");
+      const defaultLook = (typeof v2SelectedLook === "string" && v2SelectedLook) ? v2SelectedLook : "pixar_3d";
+      if (v2CharTypesCache && Array.isArray(v2CharTypesCache.styles) && v2CharTypesCache.styles.length) {
+        populateStyleSelect(lookSel, defaultLook, null);
+      } else {
+        loadV2CharacterTypes().then((reg) => {
+          if (reg && Array.isArray(reg.styles) && reg.styles.length && lookSel && lookSel.isConnected) {
+            populateStyleSelect(lookSel, lookSel.value || defaultLook, null);
+          }
+        }).catch(() => {});
+      }
+
       const finish = (val) => { backdrop.remove(); resolve(val); };
       box.querySelector("#bV2AutoCancel").addEventListener("click", () => finish(null));
       backdrop.addEventListener("click", (e) => { if (e.target === backdrop) finish(null); });
@@ -1662,9 +1721,13 @@
       // 2. Save chosen film style & target runtime
       const lenLbl = cfg.lengthMin > 0 ? `${cfg.lengthMin} min` : "auto";
       setStage(16, `Step 09: Locking visual style (${cfg.look}) & target length (${lenLbl})…`);
+      const lookRecipe = V2_STYLE_RECIPES[cfg.look] || {};
       await autoApi("/api/global_params", {
         project: slug,
         look: cfg.look,
+        ...(lookRecipe.positives ? { positives: lookRecipe.positives } : {}),
+        ...(lookRecipe.negatives ? { negatives: lookRecipe.negatives } : {}),
+        ...(lookRecipe.motion_cadence ? { motion_cadence: lookRecipe.motion_cadence } : {}),
         ...(cfg.lengthMin > 0 ? { target_minutes: cfg.lengthMin } : {}),
       });
       checkCancelled();
@@ -1701,6 +1764,83 @@
         if (cancelled || e?.name === "AbortError" || e?.name === "AutopilotCancelled") throw makeCancelErr();
       }
       log("  ✓ Continuity book locked & approved.");
+      checkCancelled();
+
+      // 4b. Step 08 Cast, Step 10 Character Turnarounds & Step 11 Static Set Plates
+      setStage(42, "Step 08: Syncing cast dossiers…");
+      try {
+        await autoApi(`/api/characters?project=${encodeURIComponent(slug)}`);
+      } catch (e) {
+        if (cancelled || e?.name === "AbortError" || e?.name === "AutopilotCancelled") throw makeCancelErr();
+      }
+      checkCancelled();
+
+      setStage(44, "Step 10: Generating character front turnarounds…");
+      try {
+        const turnData = await autoApi(`/api/v2_turnarounds?project=${encodeURIComponent(slug)}`);
+        const tChars = (turnData && Array.isArray(turnData.characters)) ? turnData.characters : [];
+        for (const tc of tChars) {
+          checkCancelled();
+          const outfits = Array.isArray(tc.outfits) ? tc.outfits : [];
+          const defOf = outfits[0] || {};
+          const frontView = (defOf.views && defOf.views.front) || {};
+          if (!frontView.has_image && tc.name) {
+            log(`  Rendering Step 10 front turnaround for ${tc.name}…`);
+            await autoApi("/api/v2_turnaround_render", {
+              project: slug,
+              character: tc.name,
+              outfit_id: defOf.id || "default",
+              view: "front",
+              desc: tc.desc || tc.description || "",
+              wardrobe: defOf.wardrobe || "",
+              look: cfg.look,
+              engine: cfg.visualEngine || "local",
+            });
+          }
+        }
+      } catch (e) {
+        if (cancelled || e?.name === "AbortError" || e?.name === "AutopilotCancelled") throw makeCancelErr();
+        log(`  ⚠ Step 10 turnaround step note: ${e.message || e}`);
+      }
+      checkCancelled();
+
+      setStage(46, "Step 11: Generating static set plates…");
+      try {
+        const cbNow = await autoApi(`/api/continuity_book?project=${encodeURIComponent(slug)}`);
+        const hidNow = await autoApi(`/api/v2_sets_hidden?project=${encodeURIComponent(slug)}`).catch(() => ({}));
+        const existingSetImgs = (hidNow && hidNow.set_images) || {};
+        const deletedSetSet = new Set(((hidNow && hidNow.deleted) || []).map(x => String(x || "").toLowerCase()));
+        const locs = (cbNow && cbNow.book && Array.isArray(cbNow.book.locations)) ? cbNow.book.locations : [];
+        const seenLocNorm = new Set();
+        let setsRendered = 0;
+        for (const loc of locs) {
+          checkCancelled();
+          if (setsRendered >= 6) break;
+          const lname = typeof loc === "string" ? loc : String(loc.name || "");
+          const lclean = lname.trim();
+          const llow = lclean.toLowerCase();
+          if (!lclean || deletedSetSet.has(llow) || seenLocNorm.has(llow)) continue;
+          seenLocNorm.add(llow);
+          const safeStem = llow.replace(/[^a-z0-9]+/g, "_").replace(/^_+|_+$/g, "");
+          if (existingSetImgs[llow] || existingSetImgs[safeStem]) continue;
+          const ldesc = typeof loc === "object" ? String(loc.description || loc.token || "") : "";
+          const llight = typeof loc === "object" ? String(loc.lighting || "") : "";
+          log(`  Rendering Step 11 set plate for ${lclean}…`);
+          await autoApi("/api/v2_set_render", {
+            project: slug,
+            name: lclean,
+            view_id: "main",
+            view_label: "Establishing View",
+            description: ldesc,
+            lighting: llight,
+            engine: cfg.visualEngine || "local",
+          });
+          setsRendered++;
+        }
+      } catch (e) {
+        if (cancelled || e?.name === "AbortError" || e?.name === "AutopilotCancelled") throw makeCancelErr();
+        log(`  ⚠ Step 11 set plate step note: ${e.message || e}`);
+      }
       checkCancelled();
 
       // 5. Shot List + Approve
@@ -1752,7 +1892,7 @@
 
       // 7. Score & Foley
       setStage(70, `Step 16: Generating Foley & Cinematic Score (${cfg.scoreMood})…`);
-      await autoApi("/api/v2_sound_design_render", { project: slug, kind: "foley", preset: "space_adventure", duration: 12 });
+      await autoApi("/api/v2_sound_design_render", { project: slug, kind: "foley", preset: cfg.scoreMood || "ambient", duration: 12 });
       await autoApi("/api/v2_sound_design_render", { project: slug, kind: "score", mood: cfg.scoreMood, duration: 15 });
       log("  ✓ Foley & Score tracks rendered.");
       checkCancelled();

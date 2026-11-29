@@ -117,14 +117,12 @@ def _import(r: Request):
         raise PlanError(f"file too large (max {MAX_IMPORT_SIZE // (1024*1024)} MB)")
 
     suffix = Path(name).suffix.lower()
-    if suffix not in (".fdx", ".fountain", ".fntn"):
-        raise PlanError("supported formats: .fdx, .fountain")
+    if suffix not in (".fdx", ".fountain", ".fntn", ".trelby"):
+        raise PlanError("supported formats: .fdx, .fountain, .trelby")
 
     # Basic content validation
-    if suffix == ".fdx" and not content.lstrip().startswith(b"<?xml"):
-        raise PlanError("invalid .fdx file: missing XML declaration")
-    if suffix in (".fountain", ".fntn") and not content.lstrip().startswith(b"Title:"):
-        raise PlanError("invalid .fountain file: missing Title header")
+    if suffix == ".fdx" and not (content.lstrip().startswith(b"<?xml") or b"<FinalDraft" in content[:512]):
+        raise PlanError("invalid .fdx file: missing XML / FinalDraft header")
 
     with tempfile.NamedTemporaryFile(suffix=suffix, delete=False) as tmp:
         tmp.write(content)
@@ -133,6 +131,8 @@ def _import(r: Request):
     try:
         if suffix == ".fdx":
             result = screenplay_import.import_fdx(d, tmp_path)
+        elif suffix == ".trelby":
+            result = screenplay_import.import_trelby(d, tmp_path)
         else:
             result = screenplay_import.import_fountain(d, tmp_path)
     finally:
@@ -142,5 +142,5 @@ def _import(r: Request):
         raise PlanError("import completed with errors")
     import adaptation
 
-    beat_sync = adaptation.sync_beats_from_screenplay(d)
+    beat_sync = result.get("beat_sync") or adaptation.sync_beats_from_screenplay(d)
     return {**result, "beat_sync": beat_sync}

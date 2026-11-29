@@ -706,6 +706,35 @@
     }
   }
 
+  const BIDIR_HELPER_STORAGE_KEY = "studio_bidir_helper_enabled";
+
+  function isBiDirHelperEnabled() {
+    try {
+      return localStorage.getItem(BIDIR_HELPER_STORAGE_KEY) !== "false";
+    } catch (_) {
+      return true;
+    }
+  }
+
+  function syncBiDirHelperMenuUi() {
+    const enabled = isBiDirHelperEnabled();
+    const btn = $("mbToggleBiDirHelper");
+    const lbl = $("mbBiDirHelperLabel");
+    if (btn) btn.setAttribute("aria-pressed", enabled ? "true" : "false");
+    if (lbl) lbl.textContent = enabled ? "✓ Enable BiDir Helper" : "Enable BiDir Helper";
+  }
+
+  function toggleBiDirHelper() {
+    const next = !isBiDirHelperEnabled();
+    try {
+      localStorage.setItem(BIDIR_HELPER_STORAGE_KEY, next ? "true" : "false");
+    } catch (_) {}
+    syncBiDirHelperMenuUi();
+    if (typeof window.setV2BiDirHelperEnabled === "function") {
+      window.setV2BiDirHelperEnabled(next);
+    }
+  }
+
   function handleMenuAction(action) {
     closeAllMenus();
     if (action === "file:new") return openNewProjectDialog();
@@ -719,6 +748,7 @@
     if (action === "edit:paste") return doPaste();
     if (action === "edit:goto") return openGotoStepDialog();
     if (action === "view:pipeline") return switchToPipeline();
+    if (action === "view:toggle-bidir-helper") return toggleBiDirHelper();
     if (action.startsWith("view:wb:")) return switchToWorkbench(action.slice("view:wb:".length));
     if (action === "help:manual") return openManualDialog();
     if (action === "help:about") return openAboutDialog();
@@ -727,6 +757,7 @@
   function bindMenubar() {
     const bar = $("studioMenubar");
     if (!bar) return;
+    syncBiDirHelperMenuUi();
 
     // Top-level menu triggers (click to toggle, hover to switch while open)
     bar.querySelectorAll(".mb-item").forEach((item) => {
