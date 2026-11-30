@@ -197,3 +197,51 @@ class TestDispatch:
         finally:
             sys.modules.pop("opt_pkg.apps_routes", None)
             sys.modules.pop("opt_pkg", None)
+
+
+def test_v2_generate_asset_prompt_prefers_local_ollama_with_fallback(monkeypatch):
+    import bookkit
+    from studio_app import routes_post  # noqa: F401
+
+    calls = []
+
+    def fake_llm(prompt, sys_msg, *, engine="claude", **kw):
+        calls.append(engine)
+        if engine == "local":
+            return {"prompt": "Wide scenic vista of a golden sunlit meadow with a lone gray boulder, no people."}
+        raise RuntimeError("unexpected engine")
+
+    monkeypatch.setattr(bookkit, "llm_json", fake_llm)
+    req = api.Request(body={"project": "demo", "kind": "backdrop", "name": "Golden Field", "current_prompt": "open field"})
+    code, data = api.dispatch("POST", "/api/v2_generate_asset_prompt", req)
+    assert code == 200
+    assert calls == ["local"]
+    assert data["engine"] == "local" and "golden sunlit meadow" in data["prompt"]
+
+    def failing_llm(*a, **kw):
+        raise RuntimeError("ollama offline")
+
+    monkeypatch.setattr(bookkit, "llm_json", failing_llm)
+    code2, data2 = api.dispatch("POST", "/api/v2_generate_asset_prompt", req)
+    assert code2 == 200
+    assert data2["engine"] == "deterministic" and "Golden Field" in data2["prompt"]
+
+    # Clicking Generate Prompt again with the previous output as current_prompt must regenerate cleanly, not append
+    req_repeat = api.Request(body={"project": "demo", "kind": "backdrop", "name": "Golden Field", "current_prompt": data2["prompt"]})
+    code3, data3 = api.dispatch("POST", "/api/v2_generate_asset_prompt", req_repeat)
+    assert code3 == 200 and data3["prompt"] == data2["prompt"]
+
+    # Long backdrop names are capped to <=64 chars so Windows MAX_PATH is never exceeded
+    from studio_app import props_backdrops
+    long_slug = props_backdrops.safe_item_slug("Same open wiregrass prairie at the edge of the Florida pine flatwood " * 3)
+    assert len(long_slug) <= 64
+
+    # Shadow, white-tuft, and video prompts enforce zero-ambiguity descriptions & camera movement
+    _, d_sh = api.dispatch("POST", "/api/v2_generate_asset_prompt", api.Request(body={"kind": "prop", "name": "the panther's shadow"}))
+    assert "cast shadow only" in d_sh["prompt"] and "no animal or object body visible" in d_sh["prompt"]
+
+    _, d_tf = api.dispatch("POST", "/api/v2_generate_asset_prompt", api.Request(body={"kind": "prop", "name": "the white tail tufts"}))
+    assert "loose fur wisps only" in d_tf["prompt"] and "gray" in d_tf["prompt"]
+
+    _, d_vid = api.dispatch("POST", "/api/v2_generate_asset_prompt", api.Request(body={"kind": "video", "name": "Fox Chase"}))
+    assert "camera starts at" in d_vid["prompt"] and "tracks smoothly" in d_vid["prompt"]

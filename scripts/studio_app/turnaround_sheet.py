@@ -33,7 +33,9 @@ _STAGE_CLAUSE_PATTERNS: tuple[re.Pattern[str], ...] = (
 
 _QUADRUPED_RE = re.compile(
     r"(?i)\b(dog|labrador|puppy|hound|retriever|terrier|beagle|poodle|cat|kitten|feline|"
-    r"horse|pony|wolf|fox|bear|cub|deer|lion|tiger|cow|calf|sheep|lamb|goat|pig|rabbit|bunny|squirrel|otter)\b"
+    r"panther|cougar|puma|jaguar|leopard|cheetah|lynx|bobcat|coyote|jackal|hyena|"
+    r"horse|pony|wolf|fox|bear|cub|deer|elk|moose|lion|tiger|cow|calf|sheep|lamb|goat|pig|boar|"
+    r"rabbit|bunny|squirrel|otter|raccoon|badger|ferret|weasel|quadruped)\b"
 )
 _BIPED_OVERRIDE_RE = re.compile(r"(?i)\b(anthro|anthropomorphic|bipedal|humanoid|two\s+legs|standing\s+on\s+two)\b")
 
@@ -44,6 +46,28 @@ def is_quadruped(char_name: str, desc: str = "", archetype: str = "") -> bool:
     if _BIPED_OVERRIDE_RE.search(blob):
         return False
     return bool(_QUADRUPED_RE.search(blob))
+
+
+_INSECT_RE = re.compile(
+    r"(?i)\b(insect|insects|bug|bugs|grasshopper|grasshoppers|locust|locusts|cricket|crickets|"
+    r"katydid|mantis|ant|ants|termite|termites|bee|bees|honeybee|bumblebee|wasp|wasps|hornet|hornets|"
+    r"yellowjacket|fly|flies|housefly|horsefly|mosquito|mosquitoes|gnat|midge|beetle|beetles|"
+    r"ladybug|scarab|weevil|firefly|cockroach|roach|dragonfly|damselfly|butterfly|butterflies|"
+    r"moth|moths|caterpillar|cicada|aphid|flea|tick|spider|spiders|tarantula|scorpion)\b"
+)
+
+
+def is_insect(char_name: str, desc: str = "", archetype: str = "") -> bool:
+    """Detect whether a character is a natural insect/arthropod rather than a humanoid figure."""
+    blob = f"{char_name} {desc} {archetype}"
+    if _BIPED_OVERRIDE_RE.search(blob):
+        return False
+    return bool(_INSECT_RE.search(blob))
+
+
+def is_non_humanoid(char_name: str, desc: str = "", archetype: str = "") -> bool:
+    """Return True for quadruped animals and insects/arthropods that must not receive human anatomy/hair."""
+    return is_quadruped(char_name, desc, archetype) or is_insect(char_name, desc, archetype)
 
 
 _LOWER_BODY_WORDS_RE = re.compile(
@@ -121,22 +145,41 @@ def anatomy_clauses(char_name: str, desc: str = "", archetype: str = "") -> tupl
     Positive clauses use ONLY affirmative phrasing (safe for CFG=1 models like FLUX.2 Klein).
     Negative clauses carry strong limb-count and prop exclusions for CFG>1 models.
     """
+    if is_insect(char_name, desc, archetype):
+        pos_front = (
+            "solo natural insect resting low and horizontal with its body parallel to a bare seamless neutral light-gray studio floor, "
+            "all six jointed legs planted flat on the floor supporting the horizontal body (front legs on the floor, folded wings flat along the back, head, antennae, compound eyes, thorax, segmented abdomen), "
+            "centered full body head to tail, empty solid neutral light-gray studio backdrop"
+        )
+        pos_back = (
+            "solo natural insect viewed strictly from directly behind facing completely away from the camera on a bare seamless neutral light-gray studio floor, "
+            "facing away so the eyes and face are hidden, showing ONLY the rear of the head, dorsal thorax, folded wings, rear abdomen tip, and rear legs, "
+            "centered full body, empty solid neutral light-gray studio backdrop"
+        )
+        neg = (
+            "humanoid, bipedal, standing upright on two legs, sitting upright, human arms, human hands, five fingers, human face, "
+            "clothing, shirt, pants, shoes, furniture, room background, second creature, "
+            "text, labels, watermark, cropped body"
+        )
+        return pos_front, pos_back, neg
+
     if is_quadruped(char_name, desc, archetype):
         pos_front = (
-            "solo animal standing squarely upright on all four paws on a bare seamless neutral light-gray studio floor, "
-            "anatomically accurate with four legs, four paws, one head, two ears, one tail, relaxed closed mouth, "
-            "centered full body head to paws, empty solid neutral light-gray studio backdrop"
+            "solo animal standing horizontally on all four straight extended legs with level back and hindquarters raised off a bare seamless neutral light-gray studio floor, "
+            "all four paws planted cleanly on the floor, anatomically accurate with four legs, four paws, one head, two ears, one tail, relaxed closed mouth, "
+            "centered full body, empty solid neutral light-gray studio backdrop"
         )
         pos_back = (
             "solo animal viewed strictly from directly behind facing away from the camera, "
-            "showing back of head, ears, back of coat, back of outfit, and one tail, "
-            "standing squarely upright on all four paws on a bare seamless neutral light-gray studio floor, "
+            "standing horizontally on all four straight extended legs on a bare seamless neutral light-gray studio floor, "
+            "showing back of head, ears, back of fur coat, hindquarters, and one tail, "
             "anatomically accurate with four legs and four paws, centered full body, empty solid neutral light-gray studio backdrop"
         )
         neg = (
+            "sitting, seated on haunches, humanoid, bipedal, standing on two legs, human arms, human hands, "
             "extra legs, five legs, three legs, missing leg, missing paw, extra tail, two tails, extra head, "
             "fused limbs, deformed paws, mutated anatomy, dog bowl, food bowl, toy, cheese, ball, bone, "
-            "furniture, rug, chair, tv, console, room background, second person, human hands, held object, props, "
+            "furniture, rug, chair, tv, console, room background, second person, held object, props, "
             "text, labels, watermark, cropped head, cropped paws, mismatched outfit"
         )
         return pos_front, pos_back, neg

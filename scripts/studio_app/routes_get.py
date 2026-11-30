@@ -181,6 +181,13 @@ def _status(r: Request):
     return status()
 
 
+@route("GET", "/api/debug_media_payload")
+def _debug_media_payload(r: Request):
+    from . import routes_post
+
+    return {"status": "ok", "payload": routes_post.get_last_media_debug()}
+
+
 @route("GET", "/api/log")
 def _log(r: Request):
     from datetime import datetime

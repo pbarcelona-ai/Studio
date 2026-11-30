@@ -288,9 +288,9 @@
       <div class="phase-group" data-phase="2">
         <div class="phase-header"><span class="phase-num">PHASE 2</span><span class="phase-name">Cast & World</span></div>
         <div class="phase-steps">
-          <button type="button" class="step-pill" data-step="7" title="Step 07: Continuity & Rules">07 Continuity</button>
-          <button type="button" class="step-pill" data-step="8" title="Step 08: Cast & Characters">08 Cast</button>
-          <button type="button" class="step-pill" data-step="9" title="Step 09: Art Direction & Style">09 Style</button>
+          <button type="button" class="step-pill" data-step="7" title="Step 07: Art Direction & Style">07 Style</button>
+          <button type="button" class="step-pill" data-step="8" title="Step 08: Continuity & Rules">08 Continuity</button>
+          <button type="button" class="step-pill" data-step="9" title="Step 09: Cast & Characters">09 Cast</button>
           <button type="button" class="step-pill" data-step="10" title="Step 10: Look Development & Turnarounds">10 Turnaround</button>
           <button type="button" class="step-pill" data-step="11" title="Step 11: Static Sets">11 Static Sets</button>
         </div>
@@ -792,7 +792,7 @@
             <li><span>Select a scene pill (or click <strong>Open in Trelby</strong> / <strong>Import .fdx / .fountain</strong> for external screenplay editing).</span></li>
             <li><span>Edit the slugline, action (<code>A:</code>), and dialogue (<code>D:</code>), or use <strong>Update Scene (AI)</strong> and <strong>Humanize Script &amp; Dialogue</strong>.</span></li>
             <li><span>Click <strong>Save Scene Changes</strong> or <strong>Save All Scenes</strong> (changes automatically reverse-sync Step 05 beats).</span></li>
-            <li><span>Run <strong>Audit Screenplay Continuity</strong> &amp; <strong>Resolve Decisions</strong>, then click <strong>Approve &amp; Next: Continuity &amp; Rules</strong>.</span></li>
+            <li><span>Run <strong>Audit Screenplay Continuity</strong> &amp; <strong>Resolve Decisions</strong>, then click <strong>Approve &amp; Next: Art Direction &amp; Style</strong>.</span></li>
           </ol>
         </div>
         <div class="step-zone-autopilot autopilot-badge">
@@ -914,321 +914,26 @@
         </div>
         <div class="step-zone-dock">
           <button type="button" class="btn-dock-redo btn-step-prev">⬅ Back to Beats</button>
-          <button type="button" class="btn-dock-next btn-step-next">Approve & Next: Continuity & Rules ➔</button>
-        </div>
-      </section>
-
-      <!-- STEP 07: CONTINUITY & WORLD RULES -->
-      <section class="step-panel" id="panel-step-7" data-step="7" aria-labelledby="step7Title">
-        <div class="step-zone-header">
-          <div class="step-title-wrap">
-            <h2 id="step7Title">Step 07: Continuity &amp; World Rules</h2>
-            <p class="step-goal">Edit and lock wardrobe, prop, world-building, and lighting/palette rules that stay consistent across every scene of your book.</p>
-          </div>
-          <span class="status-badge status-badge--synced" id="v2ContBadge">✓ Continuity Ready</span>
-        </div>
-        <div class="step-flow-guide" role="note" aria-label="Step 07 workflow order">
-          <span class="step-flow-guide__label">Workflow Order</span>
-          <ol class="step-flow-guide__list">
-            <li><span>Click <strong>Quick-Build from Script</strong> or <strong>Write with AI</strong> to build the Continuity Book, then run <strong>Audit Tokens &amp; Scale</strong> and click <strong>Approve Continuity Book</strong>.</span></li>
-            <li><span>Click <strong>Pull from Script</strong> (or <strong>Add Prop / Backdrop</strong>) to review and lock dynamic props and backdrops.</span></li>
-            <li><span>Edit and click <strong>Save World Rules</strong> and <strong>Save Lighting &amp; Palette</strong>.</span></li>
-            <li><span>Assign any scene-specific costumes or references in <strong>Scene-by-Scene Continuity Locks</strong>, then click <strong>Approve &amp; Next: Cast &amp; Characters</strong>.</span></li>
-          </ol>
-        </div>
-        <div class="step-zone-autopilot autopilot-badge">
-          ✨ <strong>Autopilot Pick:</strong> Persistent Character Tokens &amp; Global Visual Continuity Engine
-        </div>
-        <div class="step-zone-workspace">
-          <!-- 0. Continuity Book Generator, Live Job Log & Approval Gate -->
-          <div class="direct-story-card" style="margin-bottom:var(--space-3);border-color:rgba(245,158,11,0.35)">
-            <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px">
-              <div>
-                <h3 style="margin:0;font-size:var(--text-base);color:#f59e0b">0. Continuity Book (Characters, Locations &amp; Props)</h3>
-                <div id="v2ContBookStatus" style="font-size:var(--text-xs);color:#94a3b8;margin-top:2px">Checking continuity book status…</div>
-              </div>
-              <div style="display:flex;gap:8px;flex-wrap:wrap">
-                <button type="button" class="btn btn--primary" id="bV2ContBootstrap" style="padding:6px 14px;font-size:var(--text-xs)">⚡ Quick-Build from Script (Instant)</button>
-                <button type="button" class="btn btn--secondary" id="bV2ContGenerate" style="padding:6px 14px;font-size:var(--text-xs)">✨ Write with AI</button>
-                <button type="button" class="btn btn--secondary v2-early-audit-btn" data-audit-step="7" style="padding:6px 14px;font-size:var(--text-xs)" title="AI check every character, location, and prop token for style neutrality, solid wardrobe, scale, and rooms">🔍 Audit Tokens &amp; Scale</button>
-                <button type="button" class="btn btn--secondary v2-resolve-decisions-btn" data-resolve-step="7" style="padding:6px 14px;font-size:var(--text-xs);border-color:#f59e0b;color:#fde68a" title="Open popup to inspect highlighted Step 07 token issues and resolve [Needs Decision] conflicts">⚖️ Resolve Decisions</button>
-                <button type="button" class="btn btn--secondary" id="bV2ContApprove" style="padding:6px 14px;font-size:var(--text-xs)" disabled>✓ Approve Continuity Book</button>
-                <button type="button" class="btn btn--ghost" id="v2ContReload" style="padding:6px 10px;font-size:var(--text-xs)">↻ Reload</button>
-              </div>
-            </div>
-            <div id="v2EarlyAuditOut7" class="hidden" style="margin-top:8px;padding:8px 10px;background:#0a0d14;border:1px solid #334155;border-radius:6px;font-size:var(--text-xs);color:#cbd5e1"></div>
-            <pre id="v2ContLog" class="hidden" style="margin:8px 0 0;padding:10px;background:#0a0d14;color:#94a3b8;border:1px solid #1e293b;border-radius:6px;font-family:var(--font-mono);font-size:var(--text-xs);max-height:180px;overflow:auto;white-space:pre-wrap"></pre>
-            <div id="v2ContBookView" style="margin-top:8px;display:flex;flex-direction:column;gap:8px;max-height:520px;overflow-y:auto"></div>
-          </div>
-
-          <!-- 1. Visual Props & Dynamic Backdrops (Pulled from Script) -->
-          <div class="direct-story-card" style="margin-bottom:var(--space-3);border-color:rgba(56,189,248,0.35)">
-            <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px">
-              <div>
-                <h3 style="margin:0;font-size:var(--text-base);color:#38bdf8">1. Visual Props &amp; Dynamic Backdrops (Pulled from Script)</h3>
-                <div id="v2PropsSummary" style="font-size:var(--text-xs);color:#94a3b8;margin-top:2px">Loading props &amp; backdrops from script…</div>
-              </div>
-              <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">
-                <div style="display:flex;gap:4px" role="group" aria-label="Filter props and backdrops">
-                  <button type="button" class="btn btn--secondary v2-pb-filter active" data-pb-filter="all" style="padding:4px 10px;font-size:var(--text-xs)">All</button>
-                  <button type="button" class="btn btn--ghost v2-pb-filter" data-pb-filter="prop" style="padding:4px 10px;font-size:var(--text-xs)">📦 Props</button>
-                  <button type="button" class="btn btn--ghost v2-pb-filter" data-pb-filter="backdrop" style="padding:4px 10px;font-size:var(--text-xs)">🌌 Backdrops</button>
-                </div>
-                <button type="button" class="btn btn--primary" id="bV2PropsExtract" style="padding:6px 12px;font-size:var(--text-xs)">⚡ Pull from Script</button>
-                <button type="button" class="btn btn--secondary" id="bV2PropsAddToggle" style="padding:6px 12px;font-size:var(--text-xs)">➕ Add Prop / Backdrop</button>
-              </div>
-            </div>
-            <p style="margin:6px 0 0;font-size:11px;color:#94a3b8">
-              Dynamic items that move in and out of your Step 11 Static Sets — hero/hand props (e.g. cardboard box, toybox, dog bowl) and changing viewscreen/sky backdrops (e.g. Moon, Mars, Saturn, Titan). Importing a photo converts it <strong>as-is</strong>, updates its prompt via image-to-text, and triggers a bi-directional update from its earliest script inception.
-            </p>
-            <div id="v2PropsAddForm" class="hidden" style="margin-top:10px;padding:10px;background:#0a0d14;border:1px solid #334155;border-radius:8px;display:none;flex-direction:column;gap:8px">
-              <div style="display:grid;grid-template-columns:repeat(auto-fit, minmax(180px, 1fr));gap:8px">
-                <div>
-                  <label class="f" for="v2PropsAddName">Prop or Backdrop Name</label>
-                  <input id="v2PropsAddName" type="text" placeholder="e.g. Wooden Toybox or Saturn &amp; Rings" style="width:100%;padding:6px 8px;background:#141b27;color:#f8fafc;border:1px solid #334155;border-radius:6px;font-size:var(--text-xs)">
-                </div>
-                <div>
-                  <label class="f" for="v2PropsAddKind">Classification</label>
-                  <select id="v2PropsAddKind" style="width:100%;padding:6px 8px;background:#141b27;color:#f8fafc;border:1px solid #334155;border-radius:6px;font-size:var(--text-xs)">
-                    <option value="prop">📦 Prop (object / furniture / hand prop)</option>
-                    <option value="backdrop">🌌 Backdrop (planet / fly-by / sky / viewscreen)</option>
-                  </select>
-                </div>
-                <div>
-                  <label class="f" for="v2PropsAddState">State / Home Room (optional)</label>
-                  <input id="v2PropsAddState" type="text" placeholder="e.g. Folded Flat, or Living Room" style="width:100%;padding:6px 8px;background:#141b27;color:#f8fafc;border:1px solid #334155;border-radius:6px;font-size:var(--text-xs)">
-                </div>
-              </div>
-              <div>
-                <label class="f" for="v2PropsAddPrompt">Visual Generation Prompt</label>
-                <textarea id="v2PropsAddPrompt" rows="2" placeholder="Leave blank to auto-generate a style-neutral visual prompt from the name…" style="width:100%;padding:6px 8px;background:#141b27;color:#f8fafc;border:1px solid #334155;border-radius:6px;font:inherit;font-size:var(--text-xs)"></textarea>
-              </div>
-              <div style="display:flex;gap:8px;align-items:center">
-                <button type="button" class="btn btn--primary" id="bV2PropsAddSave" style="padding:5px 12px;font-size:var(--text-xs)">💾 Save Item</button>
-                <button type="button" class="btn btn--ghost" id="bV2PropsAddCancel" style="padding:5px 10px;font-size:var(--text-xs)">Cancel</button>
-                <span id="v2PropsAddMsg" style="font-size:11px;color:#94a3b8" aria-live="polite"></span>
-              </div>
-            </div>
-            <div id="v2PropsGrid" style="margin-top:10px;display:grid;grid-template-columns:repeat(auto-fill, minmax(310px, 1fr));gap:10px;max-height:620px;overflow-y:auto"></div>
-          </div>
-
-          <div style="display:grid;grid-template-columns:repeat(auto-fit, minmax(300px, 1fr));gap:var(--space-3)">
-            <!-- 2. Editable World, Wardrobe & Prop Continuity Rules -->
-            <div class="direct-story-card">
-              <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap">
-                <h3 style="margin:0;font-size:var(--text-base);color:#f59e0b">2. Wardrobe, Props &amp; World Rules</h3>
-              </div>
-              <p style="margin:0;font-size:var(--text-xs);color:#94a3b8">Rules saved here are enforced by the crew across every scene (costumes, key props, historical era, physics, tone).</p>
-              <div style="display:flex;gap:6px;flex-wrap:wrap">
-                <button type="button" class="btn btn--ghost v2-cont-chip" data-snippet="- Wardrobe: Keep every character's primary outfit consistent unless a scene explicitly changes it." style="padding:3px 8px;font-size:var(--text-xs)">+ Wardrobe Rule</button>
-                <button type="button" class="btn btn--ghost v2-cont-chip" data-snippet="- Props: Track handheld items and vehicles across consecutive cuts." style="padding:3px 8px;font-size:var(--text-xs)">+ Prop Tracking</button>
-                <button type="button" class="btn btn--ghost v2-cont-chip" data-snippet="- Atmosphere: Preserve consistent weather, sky, and time-of-day within each sequence." style="padding:3px 8px;font-size:var(--text-xs)">+ Time &amp; Weather</button>
-              </div>
-              <textarea id="v2ContRules" aria-label="Wardrobe, props, and world continuity rules" rows="7" placeholder="Enter wardrobe, prop, and world continuity rules for this book…" style="width:100%;background:#0a0d14;color:#f8fafc;border:1px solid #334155;border-radius:6px;padding:10px;font:inherit;font-size:var(--text-sm)"></textarea>
-              <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap">
-                <button type="button" class="btn btn--primary" id="v2ContRulesSave" style="padding:6px 14px">💾 Save World Rules</button>
-                <span id="v2ContRulesMsg" style="font-size:var(--text-xs);color:#94a3b8" aria-live="polite"></span>
-              </div>
-            </div>
-
-            <!-- 3. Editable Global Lighting, Palette & Visual Continuity -->
-            <div class="direct-story-card">
-              <h3 style="margin:0;font-size:var(--text-base);color:#f59e0b">3. Lighting, Palette &amp; Visual Continuity</h3>
-              <p style="margin:0;font-size:var(--text-xs);color:#94a3b8">Global positive and negative visual directives applied automatically to every keyframe and video shot.</p>
-              <div style="display:flex;gap:6px;flex-wrap:wrap">
-                <button type="button" class="btn btn--ghost v2-light-preset" data-pos="warm golden hour practical lighting, cinematic anamorphic rim light, rich shadow depth" style="padding:3px 8px;font-size:var(--text-xs)">☀️ Golden Hour</button>
-                <button type="button" class="btn btn--ghost v2-light-preset" data-pos="moody chiaroscuro night lighting, cool moonlight rim light, atmospheric haze" style="padding:3px 8px;font-size:var(--text-xs)">🌙 Moody Night</button>
-                <button type="button" class="btn btn--ghost v2-light-preset" data-pos="soft diffused natural daylight, true-to-life film color palette, gentle film grain" style="padding:3px 8px;font-size:var(--text-xs)">☁️ Natural Daylight</button>
-                <button type="button" class="btn btn--ghost v2-light-preset" data-pos="high-contrast cosmic lighting, warm planetary bounce light, deep starfield shadows" style="padding:3px 8px;font-size:var(--text-xs)">🪐 Cosmic Sci-Fi</button>
-              </div>
-              <label class="f" for="v2ContPositives" style="margin-top:4px">Lighting &amp; Palette Directives (Positive)</label>
-              <textarea id="v2ContPositives" rows="3" placeholder="e.g. warm practical lighting, 35mm film grain, consistent color grading…" style="width:100%;background:#0a0d14;color:#f8fafc;border:1px solid #334155;border-radius:6px;padding:8px;font:inherit;font-size:var(--text-sm)"></textarea>
-              <label class="f" for="v2ContNegatives" style="margin-top:4px">Things to Avoid Across All Shots (Negative)</label>
-              <textarea id="v2ContNegatives" rows="2" placeholder="e.g. inconsistent outfits, modern anachronisms, blurry, watermark…" style="width:100%;background:#0a0d14;color:#f8fafc;border:1px solid #334155;border-radius:6px;padding:8px;font:inherit;font-size:var(--text-sm)"></textarea>
-              <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-top:4px">
-                <button type="button" class="btn btn--primary" id="v2ContParamsSave" style="padding:6px 14px">💾 Save Lighting &amp; Palette</button>
-                <span id="v2ContParamsMsg" style="font-size:var(--text-xs);color:#94a3b8" aria-live="polite"></span>
-              </div>
-            </div>
-          </div>
-
-          <!-- 4. Per-Scene Cast & Static Set Continuity Locks -->
-          <div class="direct-story-card" style="margin-top:var(--space-3)">
-            <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px">
-              <h3 style="margin:0;font-size:var(--text-base);color:#f59e0b">4. Scene-by-Scene Continuity Locks</h3>
-              <span id="v2ContLocksSummary" style="font-size:var(--text-xs);color:#94a3b8">Loading locks…</span>
-            </div>
-            <div style="font-size:11px;color:#94a3b8;margin:4px 0 8px">Click any scene below to lock a scene-specific costume/appearance description or pick a Step 10 character / Step 11 static set reference image.</div>
-            <div id="v2ContLocksList" style="display:flex;flex-direction:column;gap:8px;max-height:540px;overflow-y:auto;font-size:var(--text-xs);color:#cbd5e1"></div>
-          </div>
-        </div>
-        <div class="step-zone-dock">
-          <button type="button" class="btn-dock-redo btn-step-prev">⬅ Back to Screenplay</button>
-          <button type="button" class="btn-dock-next btn-step-next">Approve & Next: Cast & Characters ➔</button>
-        </div>
-      </section>
-
-      <!-- STEP 08: CAST & CHARACTERS -->
-      <section class="step-panel" id="panel-step-8" data-step="8" aria-labelledby="step8Title">
-        <div class="step-zone-header">
-          <div class="step-title-wrap">
-            <h2 id="step8Title">Step 08: Cast &amp; Characters</h2>
-            <p class="step-goal">Review, edit, add, or sync every character in your story. All characters extracted from your book, coverage, and scenes appear here.</p>
-          </div>
-          <span class="status-badge status-badge--synced" id="v2CastBadge">Loading Cast…</span>
-        </div>
-        <div class="step-flow-guide" role="note" aria-label="Step 08 workflow order">
-          <span class="step-flow-guide__label">Workflow Order</span>
-          <ol class="step-flow-guide__list">
-            <li><span>Click <strong>Sync from Book</strong> to load extracted characters, or use <strong>Add Character</strong> / <strong>+ Custom Type</strong>.</span></li>
-            <li><span>Review and refine each character's appearance, archetype, wardrobe, and visual consistency token.</span></li>
-            <li><span><em>(Optional)</em> Use <strong>Import Photo</strong> to convert a reference photo into your film style, or render a <strong>3D Cast Scale Lineup (Blender)</strong>.</span></li>
-            <li><span>Click <strong>Approve &amp; Next: Art Direction &amp; Style</strong>.</span></li>
-          </ol>
-        </div>
-        <div class="step-zone-autopilot autopilot-badge">
-          ✨ <strong>Autopilot Pick:</strong> Automatic Character Token Extraction &amp; Identity Dossiers
-        </div>
-        <div class="step-zone-workspace">
-          <!-- Cast Action Bar -->
-          <div class="direct-story-card" style="margin-bottom:var(--space-3)">
-            <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px">
-              <div id="v2CastSummary" style="font-size:var(--text-sm);color:#e2e8f0">Loading characters for this book…</div>
-              <div style="display:flex;gap:8px;flex-wrap:wrap">
-                <button type="button" class="btn btn--primary" id="bV2CastImportToggle" style="padding:5px 12px;font-size:var(--text-xs)">📷 Import Photo</button>
-                <button type="button" class="btn btn--secondary" id="bV2CastBlenderLineup" style="padding:5px 12px;font-size:var(--text-xs)" title="Render a true-to-scale 3D Cast Height Lineup (adult vs child vs dog vs toy) &amp; .blend/.glb in standalone Blender 5.4">📏 3D Cast Scale Lineup (Blender)</button>
-                <button type="button" class="btn btn--secondary" id="bV2CastAddToggle" style="padding:5px 12px;font-size:var(--text-xs)">➕ Add Character</button>
-                <button type="button" class="btn btn--secondary" id="bV2CastCustomTypeToggle" style="padding:5px 12px;font-size:var(--text-xs)">✨ + Custom Type</button>
-                <button type="button" class="btn btn--secondary" id="bV2CastSync" style="padding:5px 12px;font-size:var(--text-xs)">🔄 Sync from Book</button>
-                <button type="button" class="btn btn--ghost" id="bV2CastReload" style="padding:5px 12px;font-size:var(--text-xs)">↻ Reload</button>
-              </div>
-            </div>
-            <div id="v2CastBlenderOut" class="hidden" style="margin-top:8px;padding:8px 10px;background:#0a0d14;border:1px solid #334155;border-radius:6px;font-size:var(--text-xs);color:#cbd5e1"></div>
-
-            <!-- Inline Import Reference Photo & Convert to Film Style (mirrors Step 11 Sets Import) -->
-            <div id="v2CastImportForm" class="hidden" style="margin-top:10px;padding-top:10px;border-top:1px solid #232d3f;display:none;flex-direction:column;gap:8px">
-              <div style="font-size:var(--text-xs);font-weight:700;color:#fde68a">📷 Import a Character Photo &amp; Convert to Your Film's Visual Style</div>
-              <div style="display:grid;grid-template-columns:repeat(auto-fit, minmax(180px, 1fr));gap:8px">
-                <div>
-                  <label class="f" for="v2CastImportChar">Associate with Character</label>
-                  <select id="v2CastImportChar" style="width:100%;padding:7px 10px;background:#0a0d14;color:#f8fafc;border:1px solid #334155;border-radius:6px"></select>
-                </div>
-                <div>
-                  <label class="f" for="v2CastImportStyle">Target Visual Style</label>
-                  <select id="v2CastImportStyle" style="width:100%;padding:7px 10px;background:#0a0d14;color:#f8fafc;border:1px solid #334155;border-radius:6px">
-                    <option value="">Book Default (Step 09)</option>
-                  </select>
-                </div>
-                <div>
-                  <label class="f" for="v2CastImportNotes">Outfit / Style Notes (optional)</label>
-                  <input type="text" id="v2CastImportNotes" placeholder="e.g. olive tactical vest, sunglasses, combat boots" style="width:100%;padding:7px 10px;background:#0a0d14;color:#cbd5e1;border:1px solid #334155;border-radius:6px;font-size:var(--text-xs)">
-                </div>
-                <div>
-                  <label class="f" for="v2CastImportStrength">Style Conversion Strength (<span id="v2CastImportStrengthVal">0.75</span>)</label>
-                  <input type="range" id="v2CastImportStrength" min="0.45" max="0.90" step="0.02" value="0.75" style="width:100%;accent-color:#f59e0b" title="Higher converts more strongly into your film's visual style (0.75 recommended for real photo to 3D Pixar)">
-                </div>
-              </div>
-              <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap">
-                <input type="file" id="v2CastImportFile" aria-label="Choose cast reference photo" accept="image/*" style="font-size:var(--text-xs);color:#cbd5e1">
-                <img id="v2CastImportPreview" alt="Selected character photo preview" style="display:none;width:72px;height:72px;object-fit:cover;border-radius:6px;border:1px solid #f59e0b">
-                <button type="button" class="btn btn--primary" id="bV2CastImportConvert" style="padding:6px 14px;font-size:var(--text-xs)">✨ Import &amp; Convert to Film Style</button>
-                <button type="button" class="btn btn--secondary" id="bV2CastImportOnly" style="padding:6px 12px;font-size:var(--text-xs)">📥 Import Photo Only</button>
-                <button type="button" class="btn btn--ghost" id="bV2CastImportCancel" style="padding:6px 10px;font-size:var(--text-xs)">Cancel</button>
-                <span id="v2CastImportMsg" style="font-size:var(--text-xs);color:#94a3b8" aria-live="polite"></span>
-              </div>
-            </div>
-
-            <!-- Inline Add Custom Character Type Form -->
-            <div id="v2CastCustomTypeForm" class="hidden" style="margin-top:10px;padding-top:10px;border-top:1px solid #232d3f;display:none;flex-direction:column;gap:8px">
-              <div style="font-size:var(--text-xs);font-weight:700;color:#fde68a">✨ Create Reusable Character Type (available in Step 08 across all books)</div>
-              <div style="display:grid;grid-template-columns:repeat(auto-fit, minmax(180px, 1fr));gap:8px">
-                <div>
-                  <label class="f" for="v2CastCustomTypeName">Character Type Name</label>
-                  <input type="text" id="v2CastCustomTypeName" placeholder="e.g. Steampunk Automaton" style="width:100%;padding:7px 10px;background:#0a0d14;color:#f8fafc;border:1px solid #334155;border-radius:6px">
-                </div>
-                <div>
-                  <label class="f" for="v2CastCustomTypeCat">Category</label>
-                  <select id="v2CastCustomTypeCat" style="width:100%;padding:7px 10px;background:#0a0d14;color:#f8fafc;border:1px solid #334155;border-radius:6px">
-                    <option value="Custom">Custom</option>
-                    <option value="Humans">Humans</option>
-                    <option value="Animals &amp; Anthro">Animals &amp; Anthro</option>
-                    <option value="Toys &amp; Objects">Toys &amp; Objects</option>
-                    <option value="Sci-Fi &amp; Tech">Sci-Fi &amp; Tech</option>
-                    <option value="Fantasy &amp; Myth">Fantasy &amp; Myth</option>
-                    <option value="Biblical &amp; Epic">Biblical &amp; Epic</option>
-                  </select>
-                </div>
-                <div>
-                  <label class="f" for="v2CastCustomTypeHint">Default Visual Cue (optional)</label>
-                  <input type="text" id="v2CastCustomTypeHint" placeholder="e.g. riveted brass joints, glowing amber lenses" style="width:100%;padding:7px 10px;background:#0a0d14;color:#f8fafc;border:1px solid #334155;border-radius:6px">
-                </div>
-              </div>
-              <div style="display:flex;gap:8px;align-items:center">
-                <button type="button" class="btn btn--primary" id="bV2CastCustomTypeSave" style="padding:5px 14px;font-size:var(--text-xs)">💾 Save Character Type</button>
-                <button type="button" class="btn btn--ghost" id="bV2CastCustomTypeCancel" style="padding:5px 12px;font-size:var(--text-xs)">Cancel</button>
-                <span id="v2CastCustomTypeMsg" style="font-size:var(--text-xs);color:#94a3b8" aria-live="polite"></span>
-              </div>
-            </div>
-
-            <!-- Inline Add Character Form -->
-            <div id="v2CastAddForm" class="hidden" style="margin-top:10px;padding-top:10px;border-top:1px solid #232d3f;display:flex;flex-direction:column;gap:8px">
-              <div style="display:grid;grid-template-columns:repeat(auto-fit, minmax(190px, 1fr));gap:8px">
-                <div>
-                  <label class="f" for="v2CastNewName">Character Name</label>
-                  <input type="text" id="v2CastNewName" placeholder="e.g. Captain Vega" style="width:100%;padding:7px 10px;background:#0a0d14;color:#f8fafc;border:1px solid #334155;border-radius:6px">
-                </div>
-                <div>
-                  <label class="f" for="v2CastNewToken">Visual Consistency Token (optional)</label>
-                  <input type="text" id="v2CastNewToken" placeholder="e.g. captain_vega_explorer" style="width:100%;padding:7px 10px;background:#0a0d14;color:#f59e0b;border:1px solid #334155;border-radius:6px;font-family:var(--font-mono);font-size:var(--text-xs)">
-                </div>
-                <div>
-                  <label class="f" for="v2CastNewArchetype">Character Type / Archetype</label>
-                  <select id="v2CastNewArchetype" style="width:100%;padding:7px 10px;background:#0a0d14;color:#f8fafc;border:1px solid #334155;border-radius:6px;font-size:var(--text-xs)"></select>
-                </div>
-                <div>
-                  <label class="f" for="v2CastNewStyle">Visual Style Override (Mixed-Media)</label>
-                  <select id="v2CastNewStyle" style="width:100%;padding:7px 10px;background:#0a0d14;color:#f8fafc;border:1px solid #334155;border-radius:6px;font-size:var(--text-xs)">
-                    <option value="">Book Default (Step 09)</option>
-                  </select>
-                </div>
-              </div>
-              <div>
-                <label class="f" for="v2CastNewDesc">Appearance, Wardrobe &amp; Role Description</label>
-                <textarea id="v2CastNewDesc" rows="2" placeholder="Age, face, hair, outfit, and personality traits to keep consistent across every shot…" style="width:100%;padding:8px 10px;background:#0a0d14;color:#f8fafc;border:1px solid #334155;border-radius:6px;font:inherit;font-size:var(--text-sm)"></textarea>
-              </div>
-              <div style="display:flex;gap:8px;align-items:center">
-                <button type="button" class="btn btn--primary" id="bV2CastCreate" style="padding:6px 14px">💾 Create Character</button>
-                <button type="button" class="btn btn--ghost" id="bV2CastAddCancel" style="padding:6px 12px">Cancel</button>
-                <span id="v2CastAddMsg" style="font-size:var(--text-xs);color:#94a3b8" aria-live="polite"></span>
-              </div>
-            </div>
-          </div>
-
-          <!-- Dynamic Editable Character Cards Grid -->
-          <div id="v2CastGrid" style="display:grid;grid-template-columns:repeat(auto-fit, minmax(290px, 1fr));gap:var(--space-3)"></div>
-        </div>
-        <div class="step-zone-dock">
-          <button type="button" class="btn-dock-redo btn-step-prev">⬅ Back to Continuity</button>
           <button type="button" class="btn-dock-next btn-step-next">Approve & Next: Art Direction & Style ➔</button>
         </div>
       </section>
 
-      <!-- STEP 09: ART DIRECTION & STYLE RECIPE (CONFIGURATION STEP) -->
-      <section class="step-panel" id="panel-step-9" data-step="9" aria-labelledby="step9Title">
+      <!-- STEP 07: ART DIRECTION & STYLE RECIPE (CONFIGURATION STEP) -->
+      <section class="step-panel" id="panel-step-7" data-step="7" aria-labelledby="step7Title">
         <div class="step-zone-header">
           <div class="step-title-wrap">
-            <h2 id="step9Title">Step 09: Art Direction &amp; Style Recipe</h2>
+            <h2 id="step7Title">Step 07: Art Direction &amp; Style Recipe</h2>
             <p class="step-goal">Click any visual style below to select it for your film, customize its prompt keywords, and apply it to your project.</p>
           </div>
           <span class="status-badge status-badge--synced" id="v2StyleBadge">✓ Live Action</span>
         </div>
-        <div class="step-flow-guide" role="note" aria-label="Step 09 workflow order">
+        <div class="step-flow-guide" role="note" aria-label="Step 07 workflow order">
           <span class="step-flow-guide__label">Workflow Order</span>
           <ol class="step-flow-guide__list">
             <li><span>Filter by category and pick a visual style card (or click <strong>Add Custom Style</strong>).</span></li>
             <li><span>Fine-tune <strong>Active Style Keywords</strong>, <strong>Negative Keywords</strong>, and <strong>Motion Cadence</strong>.</span></li>
             <li><span><em>(Optional)</em> Toggle <strong>"2D Meets Realism" Hybrid Mode</strong> for mixed-media live-action sets with 2D animated cast.</span></li>
-            <li><span>Click <strong>Apply Style to Book</strong>, then click <strong>Approve &amp; Next: Look Development</strong>.</span></li>
+            <li><span>Click <strong>Apply Style to Book</strong>, then click <strong>Approve &amp; Next: Continuity &amp; Rules</strong>.</span></li>
           </ol>
         </div>
         <div class="step-zone-autopilot autopilot-badge">
@@ -1347,7 +1052,302 @@
           </div>
         </div>
         <div class="step-zone-dock">
-          <button type="button" class="btn-dock-redo btn-step-prev">⬅ Back to Cast</button>
+          <button type="button" class="btn-dock-redo btn-step-prev">⬅ Back to Screenplay</button>
+          <button type="button" class="btn-dock-next btn-step-next">Approve & Next: Continuity & Rules ➔</button>
+        </div>
+      </section>
+
+      <!-- STEP 08: CONTINUITY & WORLD RULES -->
+      <section class="step-panel" id="panel-step-8" data-step="8" aria-labelledby="step8Title">
+        <div class="step-zone-header">
+          <div class="step-title-wrap">
+            <h2 id="step8Title">Step 08: Continuity &amp; World Rules</h2>
+            <p class="step-goal">Edit and lock wardrobe, prop, world-building, and lighting/palette rules that stay consistent across every scene of your book.</p>
+          </div>
+          <span class="status-badge status-badge--synced" id="v2ContBadge">✓ Continuity Ready</span>
+        </div>
+        <div class="step-flow-guide" role="note" aria-label="Step 08 workflow order">
+          <span class="step-flow-guide__label">Workflow Order</span>
+          <ol class="step-flow-guide__list">
+            <li><span>Click <strong>Quick-Build from Script</strong> or <strong>Write with AI</strong> to build the Continuity Book, then run <strong>Audit Tokens &amp; Scale</strong> and click <strong>Approve Continuity Book</strong>.</span></li>
+            <li><span>Click <strong>Pull from Script</strong> (or <strong>Add Prop / Backdrop</strong>) to review and lock dynamic props and backdrops.</span></li>
+            <li><span>Edit and click <strong>Save World Rules</strong> and <strong>Save Lighting &amp; Palette</strong>.</span></li>
+            <li><span>Assign any scene-specific costumes or references in <strong>Scene-by-Scene Continuity Locks</strong>, then click <strong>Approve &amp; Next: Cast &amp; Characters</strong>.</span></li>
+          </ol>
+        </div>
+        <div class="step-zone-autopilot autopilot-badge">
+          ✨ <strong>Autopilot Pick:</strong> Persistent Character Tokens &amp; Global Visual Continuity Engine
+        </div>
+        <div class="step-zone-workspace">
+          <!-- 0. Continuity Book Generator, Live Job Log & Approval Gate -->
+          <div class="direct-story-card" style="margin-bottom:var(--space-3);border-color:rgba(245,158,11,0.35)">
+            <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px">
+              <div>
+                <h3 style="margin:0;font-size:var(--text-base);color:#f59e0b">0. Continuity Book (Characters, Locations &amp; Props)</h3>
+                <div id="v2ContBookStatus" style="font-size:var(--text-xs);color:#94a3b8;margin-top:2px">Checking continuity book status…</div>
+              </div>
+              <div style="display:flex;gap:8px;flex-wrap:wrap">
+                <button type="button" class="btn btn--primary" id="bV2ContBootstrap" style="padding:6px 14px;font-size:var(--text-xs)">⚡ Quick-Build from Script (Instant)</button>
+                <button type="button" class="btn btn--secondary" id="bV2ContGenerate" style="padding:6px 14px;font-size:var(--text-xs)">✨ Write with AI</button>
+                <button type="button" class="btn btn--secondary v2-early-audit-btn" data-audit-step="7" style="padding:6px 14px;font-size:var(--text-xs)" title="AI check every character, location, and prop token for style neutrality, solid wardrobe, scale, and rooms">🔍 Audit Tokens &amp; Scale</button>
+                <button type="button" class="btn btn--secondary v2-resolve-decisions-btn" data-resolve-step="8" style="padding:6px 14px;font-size:var(--text-xs);border-color:#f59e0b;color:#fde68a" title="Open popup to inspect highlighted Step 08 token issues and resolve [Needs Decision] conflicts">⚖️ Resolve Decisions</button>
+                <button type="button" class="btn btn--secondary" id="bV2ContApprove" style="padding:6px 14px;font-size:var(--text-xs)" disabled>✓ Approve Continuity Book</button>
+                <button type="button" class="btn btn--ghost" id="v2ContReload" style="padding:6px 10px;font-size:var(--text-xs)">↻ Reload</button>
+              </div>
+            </div>
+            <div id="v2EarlyAuditOut7" class="hidden" style="margin-top:8px;padding:8px 10px;background:#0a0d14;border:1px solid #334155;border-radius:6px;font-size:var(--text-xs);color:#cbd5e1"></div>
+            <pre id="v2ContLog" class="hidden" style="margin:8px 0 0;padding:10px;background:#0a0d14;color:#94a3b8;border:1px solid #1e293b;border-radius:6px;font-family:var(--font-mono);font-size:var(--text-xs);max-height:180px;overflow:auto;white-space:pre-wrap"></pre>
+            <div id="v2ContBookView" style="margin-top:8px;display:flex;flex-direction:column;gap:8px;max-height:520px;overflow-y:auto"></div>
+          </div>
+
+          <!-- 1. Visual Props & Dynamic Backdrops (Pulled from Script) -->
+          <div class="direct-story-card" style="margin-bottom:var(--space-3);border-color:rgba(56,189,248,0.35)">
+            <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px">
+              <div>
+                <h3 style="margin:0;font-size:var(--text-base);color:#38bdf8">1. Visual Props &amp; Dynamic Backdrops (Pulled from Script)</h3>
+                <div id="v2PropsSummary" style="font-size:var(--text-xs);color:#94a3b8;margin-top:2px">Loading props &amp; backdrops from script…</div>
+              </div>
+              <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">
+                <div style="display:flex;gap:4px" role="group" aria-label="Filter props and backdrops">
+                  <button type="button" class="btn btn--secondary v2-pb-filter active" data-pb-filter="all" style="padding:4px 10px;font-size:var(--text-xs)">All</button>
+                  <button type="button" class="btn btn--ghost v2-pb-filter" data-pb-filter="prop" style="padding:4px 10px;font-size:var(--text-xs)">📦 Props</button>
+                  <button type="button" class="btn btn--ghost v2-pb-filter" data-pb-filter="backdrop" style="padding:4px 10px;font-size:var(--text-xs)">🌌 Backdrops</button>
+                </div>
+                <button type="button" class="btn btn--primary" id="bV2PropsExtract" style="padding:6px 12px;font-size:var(--text-xs)">⚡ Pull from Script</button>
+                <button type="button" class="btn btn--secondary" id="bV2PropsAddToggle" style="padding:6px 12px;font-size:var(--text-xs)">➕ Add Prop / Backdrop</button>
+              </div>
+            </div>
+            <p style="margin:6px 0 0;font-size:11px;color:#94a3b8">
+              Dynamic items that move in and out of your Step 11 Static Sets — hero/hand props (e.g. cardboard box, toybox, dog bowl) and changing viewscreen/sky backdrops (e.g. Moon, Mars, Saturn, Titan). Importing a photo converts it <strong>as-is</strong>, updates its prompt via image-to-text, and triggers a bi-directional update from its earliest script inception.
+            </p>
+            <div id="v2PropsAddForm" class="hidden" style="margin-top:10px;padding:10px;background:#0a0d14;border:1px solid #334155;border-radius:8px;display:none;flex-direction:column;gap:8px">
+              <div style="display:grid;grid-template-columns:repeat(auto-fit, minmax(180px, 1fr));gap:8px">
+                <div>
+                  <label class="f" for="v2PropsAddName">Prop or Backdrop Name</label>
+                  <input id="v2PropsAddName" type="text" placeholder="e.g. Wooden Toybox or Saturn &amp; Rings" style="width:100%;padding:6px 8px;background:#141b27;color:#f8fafc;border:1px solid #334155;border-radius:6px;font-size:var(--text-xs)">
+                </div>
+                <div>
+                  <label class="f" for="v2PropsAddKind">Classification</label>
+                  <select id="v2PropsAddKind" style="width:100%;padding:6px 8px;background:#141b27;color:#f8fafc;border:1px solid #334155;border-radius:6px;font-size:var(--text-xs)">
+                    <option value="prop">📦 Prop (object / furniture / hand prop)</option>
+                    <option value="backdrop">🌌 Backdrop (planet / fly-by / sky / viewscreen)</option>
+                  </select>
+                </div>
+                <div>
+                  <label class="f" for="v2PropsAddState">State / Home Room (optional)</label>
+                  <input id="v2PropsAddState" type="text" placeholder="e.g. Folded Flat, or Living Room" style="width:100%;padding:6px 8px;background:#141b27;color:#f8fafc;border:1px solid #334155;border-radius:6px;font-size:var(--text-xs)">
+                </div>
+              </div>
+              <div>
+                <label class="f" for="v2PropsAddPrompt">Visual Generation Prompt</label>
+                <textarea id="v2PropsAddPrompt" rows="2" placeholder="Leave blank to auto-generate a style-neutral visual prompt from the name…" style="width:100%;padding:6px 8px;background:#141b27;color:#f8fafc;border:1px solid #334155;border-radius:6px;font:inherit;font-size:var(--text-xs)"></textarea>
+              </div>
+              <div style="display:flex;gap:8px;align-items:center">
+                <button type="button" class="btn btn--primary" id="bV2PropsAddSave" style="padding:5px 12px;font-size:var(--text-xs)">💾 Save Item</button>
+                <button type="button" class="btn btn--ghost" id="bV2PropsAddCancel" style="padding:5px 10px;font-size:var(--text-xs)">Cancel</button>
+                <span id="v2PropsAddMsg" style="font-size:11px;color:#94a3b8" aria-live="polite"></span>
+              </div>
+            </div>
+            <div id="v2PropsGrid" style="margin-top:10px;display:grid;grid-template-columns:repeat(auto-fill, minmax(310px, 1fr));gap:10px;max-height:620px;overflow-y:auto"></div>
+          </div>
+
+          <div style="display:grid;grid-template-columns:repeat(auto-fit, minmax(300px, 1fr));gap:var(--space-3)">
+            <!-- 2. Editable World, Wardrobe & Prop Continuity Rules -->
+            <div class="direct-story-card">
+              <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap">
+                <h3 style="margin:0;font-size:var(--text-base);color:#f59e0b">2. Wardrobe, Props &amp; World Rules</h3>
+              </div>
+              <p style="margin:0;font-size:var(--text-xs);color:#94a3b8">Rules saved here are enforced by the crew across every scene (costumes, key props, historical era, physics, tone).</p>
+              <div style="display:flex;gap:6px;flex-wrap:wrap">
+                <button type="button" class="btn btn--ghost v2-cont-chip" data-snippet="- Wardrobe: Keep every character's primary outfit consistent unless a scene explicitly changes it." style="padding:3px 8px;font-size:var(--text-xs)">+ Wardrobe Rule</button>
+                <button type="button" class="btn btn--ghost v2-cont-chip" data-snippet="- Props: Track handheld items and vehicles across consecutive cuts." style="padding:3px 8px;font-size:var(--text-xs)">+ Prop Tracking</button>
+                <button type="button" class="btn btn--ghost v2-cont-chip" data-snippet="- Atmosphere: Preserve consistent weather, sky, and time-of-day within each sequence." style="padding:3px 8px;font-size:var(--text-xs)">+ Time &amp; Weather</button>
+              </div>
+              <textarea id="v2ContRules" aria-label="Wardrobe, props, and world continuity rules" rows="7" placeholder="Enter wardrobe, prop, and world continuity rules for this book…" style="width:100%;background:#0a0d14;color:#f8fafc;border:1px solid #334155;border-radius:6px;padding:10px;font:inherit;font-size:var(--text-sm)"></textarea>
+              <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap">
+                <button type="button" class="btn btn--primary" id="v2ContRulesSave" style="padding:6px 14px">💾 Save World Rules</button>
+                <span id="v2ContRulesMsg" style="font-size:var(--text-xs);color:#94a3b8" aria-live="polite"></span>
+              </div>
+            </div>
+
+            <!-- 3. Editable Global Lighting, Palette & Visual Continuity -->
+            <div class="direct-story-card">
+              <h3 style="margin:0;font-size:var(--text-base);color:#f59e0b">3. Lighting, Palette &amp; Visual Continuity</h3>
+              <p style="margin:0;font-size:var(--text-xs);color:#94a3b8">Global positive and negative visual directives applied automatically to every keyframe and video shot.</p>
+              <div style="display:flex;gap:6px;flex-wrap:wrap">
+                <button type="button" class="btn btn--ghost v2-light-preset" data-pos="warm golden hour practical lighting, cinematic anamorphic rim light, rich shadow depth" style="padding:3px 8px;font-size:var(--text-xs)">☀️ Golden Hour</button>
+                <button type="button" class="btn btn--ghost v2-light-preset" data-pos="moody chiaroscuro night lighting, cool moonlight rim light, atmospheric haze" style="padding:3px 8px;font-size:var(--text-xs)">🌙 Moody Night</button>
+                <button type="button" class="btn btn--ghost v2-light-preset" data-pos="soft diffused natural daylight, true-to-life film color palette, gentle film grain" style="padding:3px 8px;font-size:var(--text-xs)">☁️ Natural Daylight</button>
+                <button type="button" class="btn btn--ghost v2-light-preset" data-pos="high-contrast cosmic lighting, warm planetary bounce light, deep starfield shadows" style="padding:3px 8px;font-size:var(--text-xs)">🪐 Cosmic Sci-Fi</button>
+              </div>
+              <label class="f" for="v2ContPositives" style="margin-top:4px">Lighting &amp; Palette Directives (Positive)</label>
+              <textarea id="v2ContPositives" rows="3" placeholder="e.g. warm practical lighting, 35mm film grain, consistent color grading…" style="width:100%;background:#0a0d14;color:#f8fafc;border:1px solid #334155;border-radius:6px;padding:8px;font:inherit;font-size:var(--text-sm)"></textarea>
+              <label class="f" for="v2ContNegatives" style="margin-top:4px">Things to Avoid Across All Shots (Negative)</label>
+              <textarea id="v2ContNegatives" rows="2" placeholder="e.g. inconsistent outfits, modern anachronisms, blurry, watermark…" style="width:100%;background:#0a0d14;color:#f8fafc;border:1px solid #334155;border-radius:6px;padding:8px;font:inherit;font-size:var(--text-sm)"></textarea>
+              <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-top:4px">
+                <button type="button" class="btn btn--primary" id="v2ContParamsSave" style="padding:6px 14px">💾 Save Lighting &amp; Palette</button>
+                <span id="v2ContParamsMsg" style="font-size:var(--text-xs);color:#94a3b8" aria-live="polite"></span>
+              </div>
+            </div>
+          </div>
+
+          <!-- 4. Per-Scene Cast & Static Set Continuity Locks -->
+          <div class="direct-story-card" style="margin-top:var(--space-3)">
+            <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px">
+              <h3 style="margin:0;font-size:var(--text-base);color:#f59e0b">4. Scene-by-Scene Continuity Locks</h3>
+              <span id="v2ContLocksSummary" style="font-size:var(--text-xs);color:#94a3b8">Loading locks…</span>
+            </div>
+            <div style="font-size:11px;color:#94a3b8;margin:4px 0 8px">Click any scene below to lock a scene-specific costume/appearance description or pick a Step 10 character / Step 11 static set reference image.</div>
+            <div id="v2ContLocksList" style="display:flex;flex-direction:column;gap:8px;max-height:540px;overflow-y:auto;font-size:var(--text-xs);color:#cbd5e1"></div>
+          </div>
+        </div>
+        <div class="step-zone-dock">
+          <button type="button" class="btn-dock-redo btn-step-prev">⬅ Back to Style</button>
+          <button type="button" class="btn-dock-next btn-step-next">Approve & Next: Cast & Characters ➔</button>
+        </div>
+      </section>
+
+      <!-- STEP 09: CAST & CHARACTERS -->
+      <section class="step-panel" id="panel-step-9" data-step="9" aria-labelledby="step9Title">
+        <div class="step-zone-header">
+          <div class="step-title-wrap">
+            <h2 id="step9Title">Step 09: Cast &amp; Characters</h2>
+            <p class="step-goal">Review, edit, add, or sync every character in your story. All characters extracted from your book, coverage, and scenes appear here.</p>
+          </div>
+          <span class="status-badge status-badge--synced" id="v2CastBadge">Loading Cast…</span>
+        </div>
+        <div class="step-flow-guide" role="note" aria-label="Step 09 workflow order">
+          <span class="step-flow-guide__label">Workflow Order</span>
+          <ol class="step-flow-guide__list">
+            <li><span>Click <strong>Sync from Book</strong> to load extracted characters, or use <strong>Add Character</strong> / <strong>+ Custom Type</strong>.</span></li>
+            <li><span>Review and refine each character's appearance, archetype, wardrobe, and visual consistency token.</span></li>
+            <li><span><em>(Optional)</em> Use <strong>Import Photo</strong> to convert a reference photo into your film style, or render a <strong>3D Cast Scale Lineup (Blender)</strong>.</span></li>
+            <li><span>Click <strong>Approve &amp; Next: Look Development</strong>.</span></li>
+          </ol>
+        </div>
+        <div class="step-zone-autopilot autopilot-badge">
+          ✨ <strong>Autopilot Pick:</strong> Automatic Character Token Extraction &amp; Identity Dossiers
+        </div>
+        <div class="step-zone-workspace">
+          <!-- Cast Action Bar -->
+          <div class="direct-story-card" style="margin-bottom:var(--space-3)">
+            <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px">
+              <div id="v2CastSummary" style="font-size:var(--text-sm);color:#e2e8f0">Loading characters for this book…</div>
+              <div style="display:flex;gap:8px;flex-wrap:wrap">
+                <button type="button" class="btn btn--primary" id="bV2CastImportToggle" style="padding:5px 12px;font-size:var(--text-xs)">📷 Import Photo</button>
+                <button type="button" class="btn btn--secondary" id="bV2CastBlenderLineup" style="padding:5px 12px;font-size:var(--text-xs)" title="Render a true-to-scale 3D Cast Height Lineup (adult vs child vs dog vs toy) &amp; .blend/.glb in standalone Blender 5.4">📏 3D Cast Scale Lineup (Blender)</button>
+                <button type="button" class="btn btn--secondary" id="bV2CastAddToggle" style="padding:5px 12px;font-size:var(--text-xs)">➕ Add Character</button>
+                <button type="button" class="btn btn--secondary" id="bV2CastCustomTypeToggle" style="padding:5px 12px;font-size:var(--text-xs)">✨ + Custom Type</button>
+                <button type="button" class="btn btn--secondary" id="bV2CastSync" style="padding:5px 12px;font-size:var(--text-xs)">🔄 Sync from Book</button>
+                <button type="button" class="btn btn--ghost" id="bV2CastReload" style="padding:5px 12px;font-size:var(--text-xs)">↻ Reload</button>
+              </div>
+            </div>
+            <div id="v2CastBlenderOut" class="hidden" style="margin-top:8px;padding:8px 10px;background:#0a0d14;border:1px solid #334155;border-radius:6px;font-size:var(--text-xs);color:#cbd5e1"></div>
+
+            <!-- Inline Import Reference Photo & Convert to Film Style (mirrors Step 11 Sets Import) -->
+            <div id="v2CastImportForm" class="hidden" style="margin-top:10px;padding-top:10px;border-top:1px solid #232d3f;display:none;flex-direction:column;gap:8px">
+              <div style="font-size:var(--text-xs);font-weight:700;color:#fde68a">📷 Import a Character Photo &amp; Convert to Your Film's Visual Style</div>
+              <div style="display:grid;grid-template-columns:repeat(auto-fit, minmax(180px, 1fr));gap:8px">
+                <div>
+                  <label class="f" for="v2CastImportChar">Associate with Character</label>
+                  <select id="v2CastImportChar" style="width:100%;padding:7px 10px;background:#0a0d14;color:#f8fafc;border:1px solid #334155;border-radius:6px"></select>
+                </div>
+                <div>
+                  <label class="f" for="v2CastImportStyle">Target Visual Style</label>
+                  <select id="v2CastImportStyle" style="width:100%;padding:7px 10px;background:#0a0d14;color:#f8fafc;border:1px solid #334155;border-radius:6px">
+                    <option value="">Book Default (Step 07)</option>
+                  </select>
+                </div>
+                <div>
+                  <label class="f" for="v2CastImportNotes">Outfit / Style Notes (optional)</label>
+                  <input type="text" id="v2CastImportNotes" placeholder="e.g. olive tactical vest, sunglasses, combat boots" style="width:100%;padding:7px 10px;background:#0a0d14;color:#cbd5e1;border:1px solid #334155;border-radius:6px;font-size:var(--text-xs)">
+                </div>
+                <div>
+                  <label class="f" for="v2CastImportStrength">Style Conversion Strength (<span id="v2CastImportStrengthVal">0.75</span>)</label>
+                  <input type="range" id="v2CastImportStrength" min="0.45" max="0.90" step="0.02" value="0.75" style="width:100%;accent-color:#f59e0b" title="Higher converts more strongly into your film's visual style (0.75 recommended for real photo to 3D Pixar)">
+                </div>
+              </div>
+              <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap">
+                <input type="file" id="v2CastImportFile" aria-label="Choose cast reference photo" accept="image/*" style="font-size:var(--text-xs);color:#cbd5e1">
+                <img id="v2CastImportPreview" alt="Selected character photo preview" style="display:none;width:72px;height:72px;object-fit:cover;border-radius:6px;border:1px solid #f59e0b">
+                <button type="button" class="btn btn--primary" id="bV2CastImportConvert" style="padding:6px 14px;font-size:var(--text-xs)">✨ Import &amp; Convert to Film Style</button>
+                <button type="button" class="btn btn--secondary" id="bV2CastImportOnly" style="padding:6px 12px;font-size:var(--text-xs)">📥 Import Photo Only</button>
+                <button type="button" class="btn btn--ghost" id="bV2CastImportCancel" style="padding:6px 10px;font-size:var(--text-xs)">Cancel</button>
+                <span id="v2CastImportMsg" style="font-size:var(--text-xs);color:#94a3b8" aria-live="polite"></span>
+              </div>
+            </div>
+
+            <!-- Inline Add Custom Character Type Form -->
+            <div id="v2CastCustomTypeForm" class="hidden" style="margin-top:10px;padding-top:10px;border-top:1px solid #232d3f;display:none;flex-direction:column;gap:8px">
+              <div style="font-size:var(--text-xs);font-weight:700;color:#fde68a">✨ Create Reusable Character Type (available in Step 09 across all books)</div>
+              <div style="display:grid;grid-template-columns:repeat(auto-fit, minmax(180px, 1fr));gap:8px">
+                <div>
+                  <label class="f" for="v2CastCustomTypeName">Character Type Name</label>
+                  <input type="text" id="v2CastCustomTypeName" placeholder="e.g. Steampunk Automaton" style="width:100%;padding:7px 10px;background:#0a0d14;color:#f8fafc;border:1px solid #334155;border-radius:6px">
+                </div>
+                <div>
+                  <label class="f" for="v2CastCustomTypeCat">Category</label>
+                  <select id="v2CastCustomTypeCat" style="width:100%;padding:7px 10px;background:#0a0d14;color:#f8fafc;border:1px solid #334155;border-radius:6px">
+                    <option value="Custom">Custom</option>
+                    <option value="Humans">Humans</option>
+                    <option value="Animals &amp; Anthro">Animals &amp; Anthro</option>
+                    <option value="Toys &amp; Objects">Toys &amp; Objects</option>
+                    <option value="Sci-Fi &amp; Tech">Sci-Fi &amp; Tech</option>
+                    <option value="Fantasy &amp; Myth">Fantasy &amp; Myth</option>
+                    <option value="Biblical &amp; Epic">Biblical &amp; Epic</option>
+                  </select>
+                </div>
+                <div>
+                  <label class="f" for="v2CastCustomTypeHint">Default Visual Cue (optional)</label>
+                  <input type="text" id="v2CastCustomTypeHint" placeholder="e.g. riveted brass joints, glowing amber lenses" style="width:100%;padding:7px 10px;background:#0a0d14;color:#f8fafc;border:1px solid #334155;border-radius:6px">
+                </div>
+              </div>
+              <div style="display:flex;gap:8px;align-items:center">
+                <button type="button" class="btn btn--primary" id="bV2CastCustomTypeSave" style="padding:5px 14px;font-size:var(--text-xs)">💾 Save Character Type</button>
+                <button type="button" class="btn btn--ghost" id="bV2CastCustomTypeCancel" style="padding:5px 12px;font-size:var(--text-xs)">Cancel</button>
+                <span id="v2CastCustomTypeMsg" style="font-size:var(--text-xs);color:#94a3b8" aria-live="polite"></span>
+              </div>
+            </div>
+
+            <!-- Inline Add Character Form -->
+            <div id="v2CastAddForm" class="hidden" style="margin-top:10px;padding-top:10px;border-top:1px solid #232d3f;display:flex;flex-direction:column;gap:8px">
+              <div style="display:grid;grid-template-columns:repeat(auto-fit, minmax(190px, 1fr));gap:8px">
+                <div>
+                  <label class="f" for="v2CastNewName">Character Name</label>
+                  <input type="text" id="v2CastNewName" placeholder="e.g. Captain Vega" style="width:100%;padding:7px 10px;background:#0a0d14;color:#f8fafc;border:1px solid #334155;border-radius:6px">
+                </div>
+                <div>
+                  <label class="f" for="v2CastNewToken">Visual Consistency Token (optional)</label>
+                  <input type="text" id="v2CastNewToken" placeholder="e.g. captain_vega_explorer" style="width:100%;padding:7px 10px;background:#0a0d14;color:#f59e0b;border:1px solid #334155;border-radius:6px;font-family:var(--font-mono);font-size:var(--text-xs)">
+                </div>
+                <div>
+                  <label class="f" for="v2CastNewArchetype">Character Type / Archetype</label>
+                  <select id="v2CastNewArchetype" style="width:100%;padding:7px 10px;background:#0a0d14;color:#f8fafc;border:1px solid #334155;border-radius:6px;font-size:var(--text-xs)"></select>
+                </div>
+                <div>
+                  <label class="f" for="v2CastNewStyle">Visual Style Override (Mixed-Media)</label>
+                  <select id="v2CastNewStyle" style="width:100%;padding:7px 10px;background:#0a0d14;color:#f8fafc;border:1px solid #334155;border-radius:6px;font-size:var(--text-xs)">
+                    <option value="">Book Default (Step 07)</option>
+                  </select>
+                </div>
+              </div>
+              <div>
+                <label class="f" for="v2CastNewDesc">Appearance, Wardrobe &amp; Role Description</label>
+                <textarea id="v2CastNewDesc" rows="2" placeholder="Age, face, hair, outfit, and personality traits to keep consistent across every shot…" style="width:100%;padding:8px 10px;background:#0a0d14;color:#f8fafc;border:1px solid #334155;border-radius:6px;font:inherit;font-size:var(--text-sm)"></textarea>
+              </div>
+              <div style="display:flex;gap:8px;align-items:center">
+                <button type="button" class="btn btn--primary" id="bV2CastCreate" style="padding:6px 14px">💾 Create Character</button>
+                <button type="button" class="btn btn--ghost" id="bV2CastAddCancel" style="padding:6px 12px">Cancel</button>
+                <span id="v2CastAddMsg" style="font-size:var(--text-xs);color:#94a3b8" aria-live="polite"></span>
+              </div>
+            </div>
+          </div>
+
+          <!-- Dynamic Editable Character Cards Grid -->
+          <div id="v2CastGrid" style="display:grid;grid-template-columns:repeat(auto-fit, minmax(290px, 1fr));gap:var(--space-3)"></div>
+        </div>
+        <div class="step-zone-dock">
+          <button type="button" class="btn-dock-redo btn-step-prev">⬅ Back to Continuity</button>
           <button type="button" class="btn-dock-next btn-step-next">Approve & Next: Look Development ➔</button>
         </div>
       </section>
@@ -1367,7 +1367,7 @@
             <li><span>Review any automatic <strong>Resolve Decisions</strong> appearance/clothing comparison popups (one character at a time) or click <strong>Audit Appearance</strong> / <strong>Sync Descriptions</strong> after edits in Steps 06–08.</span></li>
             <li><span><em>(Optional)</em> Click <strong>3D Turnaround Guides (Blender)</strong> to render true-scale 4-angle guides first.</span></li>
             <li><span>For each character below, generate, upload, or delete turnaround views and the <strong>3-Panel Pro Sheet</strong> until locked.</span></li>
-            <li><span>Verify every cast member's proportions, face, and outfit match Steps 08–09, then click <strong>Approve &amp; Next: Static Sets</strong>.</span></li>
+            <li><span>Verify every cast member's proportions, face, and outfit match Steps 07–09, then click <strong>Approve &amp; Next: Static Sets</strong>.</span></li>
           </ol>
         </div>
         <div class="step-zone-autopilot autopilot-badge">
@@ -1378,7 +1378,7 @@
             <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px">
               <div id="v2TurnSummary" style="font-size:var(--text-sm);color:#cbd5e1">Loading characters for this book…</div>
               <div style="display:flex;gap:8px;flex-wrap:wrap">
-                <button type="button" class="btn btn--primary" id="bV2TurnSyncDescs" style="padding:5px 12px;font-size:var(--text-xs)" title="Pull the latest character descriptions from Step 06 Screenplay, Step 07 Continuity Book, and Step 08 Cast">🔄 Sync Descriptions</button>
+                <button type="button" class="btn btn--primary" id="bV2TurnSyncDescs" style="padding:5px 12px;font-size:var(--text-xs)" title="Pull the latest character descriptions from Step 06 Screenplay, Step 08 Continuity Book, and Step 09 Cast">🔄 Sync Descriptions</button>
                 <button type="button" class="btn btn--secondary v2-early-audit-btn" data-audit-step="10" style="padding:5px 12px;font-size:var(--text-xs)" title="Compare every character's appearance &amp; clothing across Steps 06, 07, 08, and 09">🔍 Audit Appearance</button>
                 <button type="button" class="btn btn--secondary v2-resolve-decisions-btn" data-resolve-step="10" style="padding:5px 12px;font-size:var(--text-xs);border-color:#f59e0b;color:#fde68a" title="Open popup to resolve character appearance discrepancies with preceding steps one character at a time">⚖️ Resolve Decisions</button>
                 <button type="button" class="btn btn--secondary" id="bV2TurnBlenderGuides" style="padding:5px 12px;font-size:var(--text-xs)" title="Render true-scale 4-angle (Front, 3/4, Profile, Back) 3D character turnaround guides &amp; cast lineup in standalone Blender 5.4">🧊 3D Turnaround Guides (Blender)</button>
@@ -1403,7 +1403,7 @@
         <div class="step-zone-header">
           <div class="step-title-wrap">
             <h2 id="step11Title">Step 11: Static Sets</h2>
-            <p class="step-goal">Review, edit, or add every static set (fixed rooms &amp; permanent environments) in your story so backgrounds and lighting stay consistent across cuts. Dynamic props &amp; backdrops live in Step 07.</p>
+            <p class="step-goal">Review, edit, or add every static set (fixed rooms &amp; permanent environments) in your story so backgrounds and lighting stay consistent across cuts. Dynamic props &amp; backdrops live in Step 08.</p>
           </div>
           <span class="status-badge status-badge--synced" id="v2LocBadge">Loading Sets…</span>
         </div>
@@ -3328,7 +3328,7 @@
     <div id="pRefBox" style="margin-top:14px;padding:12px;border:1px solid #334155;border-radius:8px;background:rgba(15,23,42,0.55)">
       <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;margin-bottom:8px">
         <strong style="color:#fde68a;font-size:var(--text-sm)">📷 Reference Picture &amp; Style (Optional — Image or Video)</strong>
-        <span id="pRefLabel" class="warn" style="font-size:var(--text-xs)">Pick a cast member's reference from Step 08/10 or upload any photo.</span>
+        <span id="pRefLabel" class="warn" style="font-size:var(--text-xs)">Pick a cast member's reference from Step 09/10 or upload any photo.</span>
       </div>
       <div class="row" style="gap:10px;align-items:flex-end;flex-wrap:wrap">
         <div style="min-width:250px;flex:1">
@@ -3973,7 +3973,7 @@ projects/characters/main/references/adam/ref_02.png" autocomplete="off"></textar
         <div class="page-crossref-bar" aria-label="Related workspaces">
           <strong>Related:</strong>
           <button type="button" class="page-crossref-btn" data-jump-workspace="single-prompts">⚡ Single Prompts</button>
-          <button type="button" class="page-crossref-btn" data-jump-step="9">🎬 Step 09 Style</button>
+          <button type="button" class="page-crossref-btn" data-jump-step="7">🎬 Step 07 Style</button>
           <button type="button" class="page-crossref-btn" data-jump-workspace="apps">🧩 Apps</button>
         </div>
         <div class="card">
@@ -4330,7 +4330,7 @@ projects/characters/main/references/adam/ref_02.png" autocomplete="off"></textar
         </div>
         <div class="modal__body mb-scroll" style="display:flex;flex-direction:column;gap:12px;">
             <p id="mbBaseIntro" style="margin:0;font-size:13px;color:#cbd5e1;line-height:1.45;">
-                Set the starting baseline for this project's import. You can override these anytime later in the pipeline (Step 04 Scope &amp; Step 09 Style), and pipeline changes will take precedence.
+                Set the starting baseline for this project's import. You can override these anytime later in the pipeline (Step 04 Scope &amp; Step 07 Style), and pipeline changes will take precedence.
             </p>
             <div>
                 <label class="f" for="mbBaseLook">Film Visual Style / Type</label>

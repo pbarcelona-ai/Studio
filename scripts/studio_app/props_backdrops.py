@@ -147,8 +147,15 @@ _SCRIPT_BACKDROP_PATTERNS: list[tuple[str, str, str]] = [
 
 
 def safe_item_slug(name: str) -> str:
+    import hashlib
+
     s = _NON_ALNUM_RE.sub("_", str(name or "").strip().lower()).strip("_")
-    return s or "item"
+    if not s:
+        return "item"
+    if len(s) > 64:
+        h = hashlib.sha1(s.encode("utf-8")).hexdigest()[:8]
+        s = f"{s[:55].rstrip('_')}_{h}"
+    return s
 
 
 def norm_item_key(name: str) -> str:

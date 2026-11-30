@@ -52,19 +52,19 @@ STEP_CATALOG: dict[int, dict[str, str]] = {
         "action": "Update or regenerate the Screenplay in Step 06",
     },
     7: {
-        "short": "07 Continuity",
-        "title": "Continuity & World Rules",
-        "action": "Click '💾 Save Continuity' or 'Rebuild Continuity Book' in Step 07",
+        "short": "07 Style",
+        "title": "Art Direction & Style Recipe",
+        "action": "Click '💾 Apply Style to Book' in Step 07",
     },
     8: {
-        "short": "08 Cast",
-        "title": "Cast & Characters",
-        "action": "Click '🔄 Sync from Book', '📷 Import Photo', or '💾 Save' on a character in Step 08",
+        "short": "08 Continuity",
+        "title": "Continuity & World Rules",
+        "action": "Click '💾 Save Continuity' or 'Rebuild Continuity Book' in Step 08",
     },
     9: {
-        "short": "09 Style",
-        "title": "Art Direction & Style Recipe",
-        "action": "Click '💾 Apply Style to Book' in Step 09",
+        "short": "09 Cast",
+        "title": "Cast & Characters",
+        "action": "Click '🔄 Sync from Book', '📷 Import Photo', or '💾 Save' on a character in Step 09",
     },
     10: {
         "short": "10 Turnaround",
@@ -136,21 +136,21 @@ STEP_CATALOG: dict[int, dict[str, str]] = {
 # Dependency map: when `source_step` is modified, which earlier (`upstream`) and later (`downstream`)
 # steps must be re-run (downstream steps are automatically filtered to steps already built on disk).
 DEPENDENCY_MAP: dict[int, dict[str, tuple[int, ...]]] = {
-    1: {"upstream": (), "downstream": (2, 3, 5, 6, 7, 8, 10, 11, 12, 15, 16, 17, 18, 20, 21, 22)},
-    2: {"upstream": (), "downstream": (3, 5, 6, 7, 12, 15, 16, 17, 18, 20, 22)},
-    3: {"upstream": (), "downstream": (5, 6, 7, 12, 17)},
+    1: {"upstream": (), "downstream": (2, 3, 5, 6, 8, 9, 10, 11, 12, 15, 16, 17, 18, 20, 21, 22)},
+    2: {"upstream": (), "downstream": (3, 5, 6, 8, 12, 15, 16, 17, 18, 20, 22)},
+    3: {"upstream": (), "downstream": (5, 6, 8, 12, 17)},
     4: {"upstream": (), "downstream": (5, 6, 12, 17)},
-    5: {"upstream": (), "downstream": (6, 7, 11, 12, 15, 16, 17, 18, 20, 22)},
-    6: {"upstream": (5,), "downstream": (7, 8, 11, 12, 14, 15, 16, 17, 18, 20, 21, 22)},
-    7: {"upstream": (), "downstream": (8, 10, 11, 12, 17, 18, 20, 22)},
-    8: {"upstream": (7,), "downstream": (10, 12, 17, 18, 20, 22)},
-    9: {"upstream": (), "downstream": (10, 11, 17, 18, 20, 22)},
-    10: {"upstream": (8,), "downstream": (17, 18, 20, 22)},
-    11: {"upstream": (7,), "downstream": (12, 17, 18, 20, 22)},
-    12: {"upstream": (7,), "downstream": (17, 18, 20, 22)},
+    5: {"upstream": (), "downstream": (6, 8, 11, 12, 15, 16, 17, 18, 20, 22)},
+    6: {"upstream": (5,), "downstream": (8, 9, 11, 12, 14, 15, 16, 17, 18, 20, 21, 22)},
+    7: {"upstream": (), "downstream": (8, 9, 10, 11, 17, 18, 20, 22)},
+    8: {"upstream": (), "downstream": (9, 10, 11, 12, 17, 18, 20, 22)},
+    9: {"upstream": (8,), "downstream": (10, 12, 17, 18, 20, 22)},
+    10: {"upstream": (9,), "downstream": (17, 18, 20, 22)},
+    11: {"upstream": (8,), "downstream": (12, 17, 18, 20, 22)},
+    12: {"upstream": (8,), "downstream": (17, 18, 20, 22)},
     14: {"upstream": (), "downstream": (15, 21, 22)},
     15: {"upstream": (6,), "downstream": (20, 21, 22)},
-    16: {"upstream": (7,), "downstream": (21, 22)},
+    16: {"upstream": (8,), "downstream": (21, 22)},
     17: {"upstream": (12,), "downstream": (18, 20, 22)},
     18: {"upstream": (17,), "downstream": (19, 20, 22)},
     19: {"upstream": (), "downstream": (20, 22)},
@@ -231,15 +231,15 @@ def step_has_existing_artifacts(pd: Path, slug: str, step: int) -> bool:
     if step == 6:
         return _has_files(pd / "screenplay", "scene-*.json", min_bytes=2)
     if step == 7:
-        return (pd / f"{slug}.json").is_file() or (pd / "continuity.json").is_file()
+        return (pd / "global_params.json").is_file()
     if step == 8:
+        return (pd / f"{slug}.json").is_file() or (pd / "continuity.json").is_file()
+    if step == 9:
         import character_tokens
         try:
             return bool(character_tokens.list_characters(slug))
         except Exception:
             return (pd / "cast_lock.json").is_file()
-    if step == 9:
-        return (pd / "global_params.json").is_file()
     if step == 10:
         return _has_files(pd / "assets" / "turnarounds", "*.png")
     if step == 11:
@@ -615,7 +615,7 @@ def auto_cascade_sync(
         3: "Coverage & Logline (AI)",
         5: "Story Outline (AI)",
         6: "Screenplay (AI)",
-        7: "Continuity Book (AI)",
+        8: "Continuity Book (AI)",
         12: "Shot List (AI)",
     }
     ai_steps_needed = [

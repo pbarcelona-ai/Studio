@@ -323,8 +323,13 @@ def expand_idea(opt):
     if not re.fullmatch(r"[A-Za-z0-9_.-]{1,60}", target):
         target = ""
     _, words = prompt_guides.guide_for(kind, target)
-    what = (f"a text-to-video model. Each prompt is one 4-6 second clip, {words}.") if kind == "video" else (
-            f"a text-to-image model. Each prompt is one picture, {words}.")
+    what = (
+        f"a text-to-video model. Each prompt is one 4-6 second clip, {words}. "
+        "CRITICAL VIDEO CAMERA RULE: Specify the exact camera movement through the scene with zero ambiguity "
+        "(starting position/framing -> exact movement direction, height, and speed -> ending framing, plus subject motion)."
+    ) if kind == "video" else (
+        f"a text-to-image model. Each prompt is one picture, {words}. Specify exact subject form, material, scale, and framing with zero ambiguity."
+    )
 
     global_section = ""
     if global_positives or global_negatives:

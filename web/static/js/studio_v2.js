@@ -519,9 +519,9 @@
         onComplete: () => loadV2StoryBreakdown(),
       };
     }
-    if (stepNum === 7) {
+    if (stepNum === 8) {
       return {
-        key: "step7_continuity",
+        key: "step8_continuity",
         anchorEl: $("bV2ContGenerate") && $("bV2ContGenerate").closest(".direct-story-card"),
         buttonEl: $("bV2ContGenerate"),
         statusEl: $("v2ContBookStatus"),
@@ -633,9 +633,9 @@
     [/\/api\/v2_scope_save/, { step: 4, label: "Updated format & runtime scope", isEdit: true }],
     [/\/api\/v2_beats_save|\/api\/v2_story_breakdown|\/api\/adaptation/, { step: 5, label: "Updated story structure & beats", isEdit: true }],
     [/\/api\/v2_screenplay_save|\/api\/screenplay|\/api\/v2_humanize_script/, { step: 6, label: "Updated screenplay", isEdit: true }],
-    [/\/api\/v2_continuity_save|\/api\/continuity_book|\/api\/continuity_bootstrap|\/api\/continuity_edit|\/api\/continuity_approve|\/api\/project_rules/, { step: 7, label: "Updated continuity book", isEdit: true }],
-    [/\/api\/characters(?:\?|$)|\/api\/cast_lock|\/api\/v2_cast_save|\/api\/v2_cast_delete|\/api\/v2_character_ref_upload|\/api\/v2_character_identity_link|\/api\/v2_wardrobe_states_save|\/api\/v2_wardrobe_save|\/api\/character_token/, { step: 8, label: "Updated cast / wardrobe", isEdit: true, includeUpstream: true }],
-    [/\/api\/global_params|\/api\/v2_style_apply/, { step: 9, label: "Updated visual style recipe", isEdit: true }],
+    [/\/api\/v2_continuity_save|\/api\/continuity_book|\/api\/continuity_bootstrap|\/api\/continuity_edit|\/api\/continuity_approve|\/api\/project_rules/, { step: 8, label: "Updated continuity book", isEdit: true }],
+    [/\/api\/characters(?:\?|$)|\/api\/cast_lock|\/api\/v2_cast_save|\/api\/v2_cast_delete|\/api\/v2_character_ref_upload|\/api\/v2_character_identity_link|\/api\/v2_wardrobe_states_save|\/api\/v2_wardrobe_save|\/api\/character_token/, { step: 9, label: "Updated cast / wardrobe", isEdit: true, includeUpstream: true }],
+    [/\/api\/global_params|\/api\/v2_style_apply/, { step: 7, label: "Updated visual style recipe", isEdit: true }],
     [/\/api\/v2_turnaround_render|\/api\/v2_turnaround_sheet|\/api\/v2_turnaround_restyle/, { step: 10, label: "Updated character turnaround", isEdit: true }],
     [/\/api\/v2_set_render|\/api\/v2_set_ref_upload|\/api\/v2_set_baseline|\/api\/v2_set_analyze_sync|\/api\/v2_set_save|\/api\/v2_set_view_save|\/api\/v2_set_order/, { step: 11, label: "Updated location / set plate", isEdit: true }],
     [/\/api\/shot_list|\/api\/shot_list_approve|\/api\/shot_edit|\/api\/v2_shots_save|\/api\/v2_shot_continuity_audit/, { step: 12, label: "Updated shot list", isEdit: true }],
@@ -948,6 +948,29 @@
     const slug = _activeBookSlug();
     const q = (v2WorkflowState && v2WorkflowState.queue) || { active: false, items: [] };
     if (slug && q.active) {
+      if (!isV2BiDirHelperEnabled()) {
+        // When BiDir Helper is disabled, bypass any review requirement and directly approve + advance.
+        try {
+          await rawCallApi("/api/v2_workflow_sync_event", {
+            project: slug,
+            action: "tool_done",
+            step: currentStep,
+            note: `Approved Step ${String(currentStep).padStart(2, "0")}`,
+          });
+          const resDirect = await rawCallApi("/api/v2_workflow_sync_event", {
+            project: slug,
+            action: "approve",
+            step: currentStep,
+            current_step: currentStep,
+          });
+          if (resDirect && resDirect.queue) {
+            v2WorkflowState = { project: slug, queue: resDirect.queue, banner: resDirect.banner || { active: false } };
+          }
+          renderV2BiDirBanner();
+        } catch (e) {}
+        activateStep(currentStep + 1);
+        return;
+      }
       try {
         const res = await rawCallApi("/api/v2_workflow_sync_event", {
           project: slug,
@@ -1142,8 +1165,170 @@
     }, 5200);
   }
 
+  const _DEBUG_MEDIA_URL_RE = /\/api\/(?:v2_prop_backdrop_render|v2_keyframe_render|v2_turnaround_render|v2_set_render|v2_video_render|v2_clip_render|v2_cast_sheet_render|v2_shot_render|prompt_ref_generate|generate|run)(?:\?|$)/i;
+  const _inlineDebugRegistry = new Set();
+
+  function _isStudioDebugOn() {
+    try { return localStorage.getItem("studio_debug_mode") === "true"; } catch (_) { return false; }
+  }
+
+  function _syncV2DebugTileVisibility() {
+    const on = _isStudioDebugOn();
+    document.body.classList.toggle("studio-debug-on", on);
+    document.querySelectorAll(".v2-debug-card-wrap").forEach(el => {
+      el.classList.toggle("debug-active", on);
+    });
+  }
+
+  function attachInlineDebugPane({ card, mediaUrl, getBody, promptTextarea, onReload }) {
+    if (!card || typeof getBody !== "function") return;
+    card.classList.add("v2-debug-card-wrap");
+    if (_isStudioDebugOn()) card.classList.add("debug-active");
+
+    const pane = document.createElement("div");
+    pane.className = "v2-inline-debug-pane";
+    pane.innerHTML = `
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:6px">
+        <strong style="font-size:11px;color:#38bdf8">🐛 Debug Payload</strong>
+        <span class="v2-dbg-st status-badge" style="font-size:10px">Ready</span>
+      </div>
+      <div class="v2-dbg-ep" style="font-size:10px;color:#94a3b8;font-family:monospace;word-break:break-all"></div>
+      <textarea class="v2-dbg-ta" rows="8" spellcheck="false" aria-label="Exact generation payload JSON" style="width:100%;padding:6px;background:#0b0f19;color:#e2e8f0;border:1px solid #334155;border-radius:5px;font-family:monospace;font-size:10.5px;line-height:1.35"></textarea>
+      <div style="display:flex;gap:5px;flex-wrap:wrap">
+        <button type="button" class="btn btn--primary v2-dbg-run" style="padding:3px 8px;font-size:10.5px">▶ Re-Generate from Edit</button>
+        <button type="button" class="btn btn--secondary v2-dbg-srv" style="padding:3px 8px;font-size:10.5px" title="Show exact server-resolved prompt/negative/seed">🔄 Server Dispatch</button>
+        <button type="button" class="btn btn--ghost v2-dbg-copy" style="padding:3px 8px;font-size:10.5px">📋</button>
+      </div>
+      <pre class="v2-dbg-srvbox" style="display:none;margin:0;padding:6px;background:#0b0f19;border:1px solid #1e293b;border-radius:5px;font-size:10px;color:#94a3b8;max-height:140px;overflow:auto;white-space:pre-wrap"></pre>
+    `;
+
+    const epEl = pane.querySelector(".v2-dbg-ep");
+    const stEl = pane.querySelector(".v2-dbg-st");
+    const ta = pane.querySelector(".v2-dbg-ta");
+    const btnRun = pane.querySelector(".v2-dbg-run");
+    const btnSrv = pane.querySelector(".v2-dbg-srv");
+    const btnCopy = pane.querySelector(".v2-dbg-copy");
+    const srvBox = pane.querySelector(".v2-dbg-srvbox");
+
+    if (epEl) epEl.textContent = `POST ${mediaUrl}`;
+    let userEditedJson = false;
+    const syncFromCard = () => {
+      if (userEditedJson) return;
+      try { ta.value = JSON.stringify(getBody(), null, 2); } catch (_) {}
+    };
+    syncFromCard();
+    ta.addEventListener("input", () => { userEditedJson = true; });
+    if (promptTextarea) {
+      promptTextarea.addEventListener("input", () => {
+        userEditedJson = false;
+        syncFromCard();
+      });
+    }
+
+    const entry = {
+      url: String(mediaUrl),
+      getBody,
+      onUpdate: (phase, body, detail) => {
+        if (!document.body.contains(pane)) { _inlineDebugRegistry.delete(entry); return; }
+        if (phase === "start") {
+          ta.value = JSON.stringify(body || getBody(), null, 2);
+          stEl.textContent = "⏳ Sending…";
+          stEl.className = "v2-dbg-st status-badge status-badge--working";
+        } else if (phase === "done") {
+          stEl.textContent = `✓ ${(detail && detail.model) || "Done"}`;
+          stEl.className = "v2-dbg-st status-badge status-badge--synced";
+          if (_isStudioDebugOn()) {
+            rawCallApi("/api/debug_media_payload").then((srv) => {
+              if (srv && srv.payload && Object.keys(srv.payload).length) {
+                srvBox.style.display = "block";
+                srvBox.textContent = JSON.stringify(srv.payload, null, 2);
+              }
+            }).catch(() => {});
+          }
+        } else if (phase === "err") {
+          stEl.textContent = "✕ Error";
+          stEl.className = "v2-dbg-st status-badge status-badge--drift";
+        }
+      },
+    };
+    _inlineDebugRegistry.add(entry);
+
+    btnRun.addEventListener("click", async () => {
+      let nextBody = getBody();
+      const raw = ta.value.trim();
+      if (raw) {
+        try { nextBody = JSON.parse(raw); } catch (_) { nextBody = { ...nextBody, prompt: raw }; }
+      }
+      if (promptTextarea && typeof nextBody.prompt === "string") {
+        promptTextarea.value = nextBody.prompt;
+      }
+      btnRun.disabled = true;
+      try {
+        await callApi(mediaUrl, nextBody);
+        if (typeof onReload === "function") await onReload();
+      } catch (err) {
+        stEl.textContent = "✕ " + (err.message || err);
+        stEl.className = "v2-dbg-st status-badge status-badge--drift";
+      } finally {
+        btnRun.disabled = false;
+      }
+    });
+
+    btnSrv.addEventListener("click", async () => {
+      try {
+        const srv = await rawCallApi("/api/debug_media_payload");
+        srvBox.style.display = "block";
+        srvBox.textContent = JSON.stringify((srv && srv.payload) || {}, null, 2);
+      } catch (err) {
+        srvBox.style.display = "block";
+        srvBox.textContent = "Error: " + (err.message || err);
+      }
+    });
+
+    btnCopy.addEventListener("click", () => {
+      if (navigator.clipboard) navigator.clipboard.writeText(ta.value).catch(() => {});
+    });
+
+    if (promptTextarea && promptTextarea.parentNode) {
+      const rowWrap = document.createElement("div");
+      rowWrap.className = "v2-prompt-debug-row";
+      promptTextarea.parentNode.insertBefore(rowWrap, promptTextarea);
+      rowWrap.appendChild(promptTextarea);
+      rowWrap.appendChild(pane);
+    } else {
+      card.appendChild(pane);
+    }
+  }
+
+  function _captureDebugMediaCall(url, body, phase, detail) {
+    if (body === undefined || !_DEBUG_MEDIA_URL_RE.test(String(url || ""))) return;
+    _inlineDebugRegistry.forEach((entry) => {
+      if (entry.url !== String(url)) return;
+      const eb = entry.getBody ? entry.getBody() : {};
+      const matchId = eb.id && body.id && eb.id === body.id;
+      const matchShot = eb.shot_id && body.shot_id && eb.shot_id === body.shot_id;
+      const matchName = eb.name && body.name && eb.name === body.name;
+      const matchChar = eb.character && body.character && eb.character === body.character
+        && (!eb.view || !body.view || eb.view === body.view)
+        && (!eb.outfit_id || !body.outfit_id || eb.outfit_id === body.outfit_id);
+      if (matchId || matchShot || matchName || matchChar || (!eb.id && !eb.shot_id && !eb.name && !eb.character)) {
+        entry.onUpdate(phase, body, detail);
+      }
+    });
+  }
+
+  function initV2DebugMediaTile() {
+    _syncV2DebugTileVisibility();
+    const prevHook = window.setStudioDebugMode;
+    window.setStudioDebugMode = (enabled) => {
+      if (typeof prevHook === "function") prevHook(enabled);
+      _syncV2DebugTileVisibility();
+    };
+  }
+
   async function callApi(url, body) {
     let stopBusy = null;
+    _captureDebugMediaCall(url, body, "start");
     if (body !== undefined) {
       const hit = BUSY_API_LABELS.find(([re]) => re.test(url));
       if (hit) {
@@ -1152,6 +1337,7 @@
     }
     try {
       const res = await rawCallApi(url, body);
+      _captureDebugMediaCall(url, body, "done", res);
       if (body !== undefined && res && res.sync_report) {
         _showV2SyncToast(res.sync_report);
       }
@@ -1196,6 +1382,7 @@
       }
       return res;
     } catch (err) {
+      _captureDebugMediaCall(url, body, "err", err);
       const msg = String((err && err.message) || err || "");
       if (url !== "/api/v2_install_engine") {
         const hit = INSTALLABLE_ENGINES.find(e => e.match.test(msg));
@@ -2153,12 +2340,12 @@
     } else if (n === 6) {
       loadV2Screenplay();
     } else if (n === 7) {
-      loadV2Continuity();
-      resumeV2JobIfRunning(_v2JobConfigForStep(7));
-    } else if (n === 8) {
-      loadV2Cast();
-    } else if (n === 9) {
       loadV2Style();
+    } else if (n === 8) {
+      loadV2Continuity();
+      resumeV2JobIfRunning(_v2JobConfigForStep(8));
+    } else if (n === 9) {
+      loadV2Cast();
     } else if (n === 10) {
       loadV2Turnarounds();
     } else if (n === 11) {
@@ -4397,6 +4584,128 @@
     });
   }
 
+  function attachPromptGenAndImportTools({ container, textarea, getProject, kind, getName, getContext, setStatus, compact }) {
+    if (!container || !textarea) return;
+    const pad = compact ? "padding:4px 8px;font-size:11px;" : "padding:5px 10px;font-size:var(--text-xs);";
+
+    const btnGenPrompt = document.createElement("button");
+    btnGenPrompt.type = "button";
+    btnGenPrompt.className = "btn btn--secondary";
+    btnGenPrompt.style.cssText = pad;
+    btnGenPrompt.textContent = "✨ Generate Prompt";
+    btnGenPrompt.title = "Generate a detailed local-GPU prompt (uses Ollama/local LLM first) into the editable box";
+    btnGenPrompt.addEventListener("click", async () => {
+      const slug = typeof getProject === "function" ? getProject() : "";
+      const name = typeof getName === "function" ? getName() : "";
+      const ctx = typeof getContext === "function" ? getContext() : "";
+      btnGenPrompt.disabled = true;
+      if (setStatus) setStatus("Generating detailed prompt (Ollama/local)…", false);
+      try {
+        const res = await callApi("/api/v2_generate_asset_prompt", {
+          project: slug || "",
+          kind: kind || "prop",
+          name: name || "",
+          current_prompt: name ? "" : textarea.value.trim(),
+          context: ctx || "",
+          engine: "local",
+        });
+        if (res && res.prompt) {
+          textarea.value = res.prompt;
+          textarea.dispatchEvent(new Event("input", { bubbles: true }));
+          if (setStatus) setStatus(`✓ Detailed prompt loaded (${res.engine || "local"}) — edit or Save Prompt.`, false);
+        }
+      } catch (err) {
+        if (setStatus) setStatus("Generate prompt failed: " + (err.message || err), true);
+      } finally {
+        btnGenPrompt.disabled = false;
+      }
+    });
+
+    const impInp = document.createElement("input");
+    impInp.type = "file";
+    impInp.accept = ".txt,.md,.json,text/plain";
+    impInp.style.display = "none";
+
+    const btnImpPrompt = document.createElement("button");
+    btnImpPrompt.type = "button";
+    btnImpPrompt.className = "btn btn--ghost";
+    btnImpPrompt.style.cssText = pad;
+    btnImpPrompt.textContent = "📂 Import Prompt";
+    btnImpPrompt.title = "Import an externally edited .txt/.md/.json prompt into this box";
+    btnImpPrompt.addEventListener("click", () => {
+      impInp.value = "";
+      impInp.click();
+    });
+    impInp.addEventListener("change", () => {
+      const f = impInp.files && impInp.files[0];
+      if (!f) return;
+      const reader = new FileReader();
+      reader.onload = () => {
+        let txt = String(reader.result || "").trim();
+        if (f.name.toLowerCase().endsWith(".json")) {
+          try {
+            const parsed = JSON.parse(txt);
+            if (parsed && typeof parsed.prompt === "string") txt = parsed.prompt.trim();
+          } catch (_) {}
+        }
+        if (txt) {
+          textarea.value = txt;
+          textarea.dispatchEvent(new Event("input", { bubbles: true }));
+          if (setStatus) setStatus(`✓ Imported prompt from ${f.name} — click Save Prompt to persist.`, false);
+        }
+      };
+      reader.readAsText(f);
+    });
+
+    container.appendChild(btnGenPrompt);
+    container.appendChild(btnImpPrompt);
+    container.appendChild(impInp);
+  }
+
+  function openV2ImageViewer(items, startIndex = 0) {
+    const list = (Array.isArray(items) ? items : []).filter(x => x && x.url);
+    if (!list.length) return;
+    let idx = Math.max(0, Math.min(startIndex, list.length - 1));
+    let modal = $("v2ImageViewerModal");
+    if (!modal) {
+      modal = document.createElement("div");
+      modal.id = "v2ImageViewerModal";
+      modal.setAttribute("role", "dialog");
+      modal.setAttribute("aria-modal", "true");
+      modal.style.cssText = "position:fixed;inset:0;z-index:9999;background:rgba(2,6,23,0.9);display:flex;flex-direction:column;align-items:center;justify-content:center;padding:20px;gap:12px;";
+      modal.innerHTML = `
+        <div style="display:flex;align-items:center;justify-content:space-between;width:min(1100px,95vw);gap:10px;color:#f8fafc;font-size:13px;">
+          <strong id="v2ImgViewerCap"></strong>
+          <div style="display:flex;gap:8px;align-items:center;">
+            <span id="v2ImgViewerCount" style="color:#94a3b8;font-size:12px;"></span>
+            <button type="button" class="btn btn--ghost" id="v2ImgViewerPrev" style="padding:4px 10px">◀ Prev</button>
+            <button type="button" class="btn btn--ghost" id="v2ImgViewerNext" style="padding:4px 10px">Next ▶</button>
+            <a id="v2ImgViewerTab" href="#" target="_blank" rel="noopener" class="btn btn--secondary" style="padding:4px 10px;text-decoration:none">↗ Open Tab</a>
+            <button type="button" class="btn btn--ghost" id="v2ImgViewerClose" style="padding:4px 10px">✕ Close</button>
+          </div>
+        </div>
+        <img id="v2ImgViewerImg" alt="" style="max-width:95vw;max-height:82vh;object-fit:contain;border-radius:8px;border:1px solid #334155;background:#070b12;">
+      `;
+      document.body.appendChild(modal);
+      modal.addEventListener("click", (e) => { if (e.target === modal) modal.style.display = "none"; });
+      $("v2ImgViewerClose").addEventListener("click", () => { modal.style.display = "none"; });
+    }
+    const renderAt = () => {
+      const cur = list[idx];
+      $("v2ImgViewerImg").src = cur.url;
+      $("v2ImgViewerImg").alt = cur.caption || "Preview";
+      $("v2ImgViewerCap").textContent = cur.caption || "Image Preview";
+      $("v2ImgViewerCount").textContent = `${idx + 1} / ${list.length}`;
+      $("v2ImgViewerTab").href = cur.url;
+      $("v2ImgViewerPrev").disabled = list.length <= 1;
+      $("v2ImgViewerNext").disabled = list.length <= 1;
+    };
+    $("v2ImgViewerPrev").onclick = () => { idx = (idx - 1 + list.length) % list.length; renderAt(); };
+    $("v2ImgViewerNext").onclick = () => { idx = (idx + 1) % list.length; renderAt(); };
+    modal.style.display = "flex";
+    renderAt();
+  }
+
   function renderV2PropsBackdrops(slug) {
     const grid = $("v2PropsGrid");
     const sumEl = $("v2PropsSummary");
@@ -4422,6 +4731,14 @@
       grid.appendChild(empty);
       return;
     }
+
+    const bust = `?t=${Date.now()}`;
+    const step7Gallery = [];
+    visible.forEach((it) => {
+      const kindLbl = it.kind === "backdrop" ? "Backdrop Image" : "Prop Image";
+      if (it.ref_url) step7Gallery.push({ url: it.ref_url + bust, caption: `${it.name} — Imported Ref` });
+      if (it.image_url) step7Gallery.push({ url: it.image_url + bust, caption: `${it.name} — ${kindLbl}` });
+    });
 
     visible.forEach(it => {
       const isBackdrop = it.kind === "backdrop";
@@ -4470,7 +4787,6 @@
       // Visual thumbnail preview (imported photo and/or stylized film plate)
       const mediaRow = document.createElement("div");
       mediaRow.style.cssText = "display:flex;gap:8px;align-items:stretch;";
-      const bust = `?t=${Date.now()}`;
       if (it.ref_url || it.image_url) {
         if (it.ref_url) {
           const refWrap = document.createElement("div");
@@ -4479,9 +4795,15 @@
           refLbl.style.cssText = "font-size:10px;color:#94a3b8;";
           refLbl.textContent = "📷 Imported Ref";
           const refImg = document.createElement("img");
-          refImg.src = it.ref_url + bust;
+          const refFullUrl = it.ref_url + bust;
+          refImg.src = refFullUrl;
           refImg.alt = `${it.name} reference photo`;
-          refImg.style.cssText = "width:100%;height:110px;object-fit:cover;border-radius:6px;border:1px solid #334155;background:#070b12;";
+          refImg.title = "Click to view full-size image";
+          refImg.style.cssText = "width:100%;height:110px;object-fit:cover;border-radius:6px;border:1px solid #334155;background:#070b12;cursor:zoom-in;";
+          refImg.addEventListener("click", () => {
+            const i = Math.max(0, step7Gallery.findIndex(g => g.url === refFullUrl));
+            openV2ImageViewer(step7Gallery, i);
+          });
           refWrap.appendChild(refLbl);
           refWrap.appendChild(refImg);
           mediaRow.appendChild(refWrap);
@@ -4491,11 +4813,17 @@
           pltWrap.style.cssText = "flex:1;min-width:0;display:flex;flex-direction:column;gap:2px;";
           const pltLbl = document.createElement("div");
           pltLbl.style.cssText = "font-size:10px;color:#34d399;font-weight:600;";
-          pltLbl.textContent = "🎨 Film Style Plate";
+          pltLbl.textContent = isBackdrop ? "🎨 Backdrop Image" : "🎨 Prop Image";
           const pltImg = document.createElement("img");
-          pltImg.src = it.image_url + bust;
-          pltImg.alt = `${it.name} stylized visual plate`;
-          pltImg.style.cssText = "width:100%;height:110px;object-fit:cover;border-radius:6px;border:1px solid rgba(52,211,153,0.45);background:#070b12;";
+          const pltFullUrl = it.image_url + bust;
+          pltImg.src = pltFullUrl;
+          pltImg.alt = `${it.name} ${isBackdrop ? "backdrop" : "prop"} image`;
+          pltImg.title = "Click to view full-size image";
+          pltImg.style.cssText = "width:100%;height:110px;object-fit:cover;border-radius:6px;border:1px solid rgba(52,211,153,0.45);background:#070b12;cursor:zoom-in;";
+          pltImg.addEventListener("click", () => {
+            const i = Math.max(0, step7Gallery.findIndex(g => g.url === pltFullUrl));
+            openV2ImageViewer(step7Gallery, i);
+          });
           pltWrap.appendChild(pltLbl);
           pltWrap.appendChild(pltImg);
           mediaRow.appendChild(pltWrap);
@@ -4598,6 +4926,7 @@
             kind: it.kind,
             prompt: promptTa.value.trim(),
             use_ref: false,
+            engine: _currentV2VisualEngine(),
           });
           msg.style.color = "#34d399";
           msg.textContent = `✓ Generated via ${(r && r.model) || "local renderer"}.`;
@@ -4678,6 +5007,16 @@
       });
 
       actions.appendChild(btnSave);
+      attachPromptGenAndImportTools({
+        container: actions,
+        textarea: promptTa,
+        getProject: () => slug,
+        kind: it.kind || "prop",
+        getName: () => it.name,
+        getContext: () => [it.home_room ? `Home room: ${it.home_room}` : "", it.state ? `State: ${it.state}` : ""].filter(Boolean).join("; "),
+        setStatus: (t, isErr) => { msg.style.color = isErr ? "#f87171" : "#34d399"; msg.textContent = t; },
+        compact: true,
+      });
       actions.appendChild(btnGen);
       if (it.ref_url) {
         const btnReconv = document.createElement("button");
@@ -4711,6 +5050,21 @@
       actions.appendChild(fileInp);
       card.appendChild(actions);
       card.appendChild(msg);
+      attachInlineDebugPane({
+        card,
+        mediaUrl: "/api/v2_prop_backdrop_render",
+        promptTextarea: promptTa,
+        getBody: () => ({
+          project: slug,
+          id: it.id,
+          name: it.name,
+          kind: it.kind,
+          prompt: promptTa.value.trim(),
+          use_ref: false,
+          engine: _currentV2VisualEngine(),
+        }),
+        onReload: () => loadV2PropsBackdrops(slug),
+      });
       grid.appendChild(card);
     });
   }
@@ -5016,7 +5370,7 @@
     const selProj = $("proj");
     if (selProj) {
       selProj.addEventListener("change", () => {
-        if (currentStep === 7) loadV2Continuity();
+        if (currentStep === 8) loadV2Continuity();
       });
     }
   }
@@ -5215,6 +5569,21 @@
     const btnReloadVid = $("bV2ReloadVideos");
     if (btnReloadVid) btnReloadVid.addEventListener("click", () => loadV2VideoClips());
     if (btnLocalVid) {
+      const localVidCard = $("v2LocalVideoCard");
+      if (localVidCard && !localVidCard.dataset.debugAttached) {
+        localVidCard.dataset.debugAttached = "1";
+        attachInlineDebugPane({
+          card: localVidCard,
+          mediaUrl: "/api/v2_video_render",
+          getBody: () => ({
+            project: ($("proj")?.value || activeProject || "").trim(),
+            id: $("v2LocalVideoShotSelect")?.value || "S001-01",
+            engine: $("v2LocalVideoEngine")?.value || "auto",
+            duration: parseInt($("v2LocalVideoDuration")?.value || "4", 10) || 4,
+          }),
+          onReload: () => loadV2VideoClips(),
+        });
+      }
       btnLocalVid.addEventListener("click", async () => {
         const slug = ($("proj")?.value || activeProject || "").trim();
         if (!slug) return;
@@ -5719,6 +6088,35 @@
 
       const refBtns = document.createElement("div");
       refBtns.style.cssText = "display:flex;gap:6px;flex-wrap:wrap;align-items:center;";
+      const btnGenerateRef = document.createElement("button");
+      btnGenerateRef.type = "button";
+      btnGenerateRef.className = "btn btn--primary";
+      btnGenerateRef.style.cssText = "padding:3px 9px;font-size:11px;";
+      btnGenerateRef.textContent = refInfo.step10 ? "↻ Regenerate" : "✨ Generate";
+      btnGenerateRef.title = "Generate this cast character's Front View image from its Appearance & Wardrobe description";
+      btnGenerateRef.addEventListener("click", async () => {
+        const curDesc = (typeof descTa !== "undefined" && descTa ? descTa.value : (c.description || "")).trim();
+        const stopBusy = startBusyFeedback(btnGenerateRef, refBox, `Generating ${c.name}…`);
+        try {
+          await callApi("/api/v2_turnaround_render", {
+            project: slug,
+            character: c.name,
+            view: "front",
+            outfit_id: "default",
+            desc: curDesc,
+            style_override: c.style_override || "",
+            engine: _currentV2VisualEngine(),
+          });
+          if (window.loadPCastRefs) window.loadPCastRefs();
+          await loadV2Cast();
+        } catch (err) {
+          alert("Character generation failed: " + (err.message || err));
+        } finally {
+          stopBusy();
+        }
+      });
+      refBtns.appendChild(btnGenerateRef);
+
       const refFileIn = document.createElement("input");
       refFileIn.type = "file";
       refFileIn.accept = "image/*";
@@ -6015,6 +6413,15 @@
         }
       });
       leftBtns.appendChild(btnSave);
+      attachPromptGenAndImportTools({
+        container: leftBtns,
+        textarea: descTa,
+        getProject: () => slug,
+        kind: "cast",
+        getName: () => c.name,
+        getContext: () => tokInput ? tokInput.value.trim() : "",
+        setStatus: (t, isErr) => { msg.style.color = isErr ? "#f87171" : "#34d399"; msg.textContent = t; },
+      });
 
       const btnDel = document.createElement("button");
       btnDel.type = "button";
@@ -6040,6 +6447,21 @@
       actions.appendChild(leftBtns);
       actions.appendChild(msg);
       card.appendChild(actions);
+      attachInlineDebugPane({
+        card,
+        mediaUrl: "/api/v2_turnaround_render",
+        promptTextarea: descTa,
+        getBody: () => ({
+          project: slug,
+          character: c.name,
+          view: "front",
+          outfit_id: "default",
+          desc: descTa.value.trim(),
+          style_override: c.style_override || "",
+          engine: _currentV2VisualEngine(),
+        }),
+        onReload: () => loadV2Cast(),
+      });
       grid.appendChild(card);
     });
   }
@@ -6278,7 +6700,7 @@
     const selProj = $("proj");
     if (selProj) {
       selProj.addEventListener("change", () => {
-        if (currentStep === 8) loadV2Cast();
+        if (currentStep === 9) loadV2Cast();
       });
     }
   }
@@ -7488,6 +7910,26 @@
         }
 
         vItem.appendChild(vAct);
+        attachInlineDebugPane({
+          card: vItem,
+          mediaUrl: "/api/v2_set_render",
+          promptTextarea: descTa,
+          getBody: () => ({
+            project: slug,
+            name: loc.name,
+            view_id: vw.id,
+            view_label: vw.label,
+            view_notes: vw.notes || "",
+            description: descTa.value.trim(),
+            lighting: lightInput.value.trim(),
+            reserve_2d_gaps: gapChk.checked,
+            gap_notes: gapInput.value.trim(),
+            use_ref: vw.has_ref,
+            use_baseline: true,
+            engine: _currentV2VisualEngine(),
+          }),
+          onReload: () => loadV2Locations(),
+        });
         viewsContainer.appendChild(vItem);
       });
       setPlateWrap.appendChild(viewsContainer);
@@ -7567,6 +8009,15 @@
       });
 
       foot.appendChild(btnSave);
+      attachPromptGenAndImportTools({
+        container: foot,
+        textarea: descTa,
+        getProject: () => slug,
+        kind: "set",
+        getName: () => loc.name,
+        getContext: () => lightInput ? `Lighting: ${lightInput.value.trim()}` : "",
+        setStatus: (t, isErr) => { msg.style.color = isErr ? "#f87171" : "#34d399"; msg.textContent = t; },
+      });
       foot.appendChild(btnInsertAfter);
       foot.appendChild(msg);
       foot.appendChild(btnDelete);
@@ -8702,7 +9153,7 @@
       else if (reportStep === 4 && typeof loadV2Scope === "function") await loadV2Scope();
       else if (reportStep === 5 && typeof loadV2StoryBreakdown === "function") await loadV2StoryBreakdown();
       else if (reportStep === 6 && typeof loadV2Screenplay === "function") await loadV2Screenplay();
-      else if (reportStep === 7 && typeof loadV2Continuity === "function") await loadV2Continuity();
+      else if (reportStep === 8 && typeof loadV2Continuity === "function") await loadV2Continuity();
       else if (reportStep === 10) {
         if (typeof loadV2Turnarounds === "function") await loadV2Turnarounds({ skipAutoAudit: true });
       }
@@ -8979,7 +9430,7 @@
             if (typeof loadV2Turnarounds === "function") await loadV2Turnarounds({ skipAutoAudit: true });
             if (_v2GetPendingDecisions(res).length > 0) openV2AuditDecisionModal(10, res, 0);
           }
-          else if (stepNum === 7 && typeof loadV2Continuity === "function") await loadV2Continuity();
+          else if (stepNum === 8 && typeof loadV2Continuity === "function") await loadV2Continuity();
           else if (stepNum === 6 && typeof loadV2Screenplay === "function") await loadV2Screenplay();
           else if (stepNum === 5 && typeof loadV2StoryBreakdown === "function") await loadV2StoryBreakdown();
           else if (stepNum === 4 && typeof loadV2Scope === "function") await loadV2Scope();
@@ -11192,6 +11643,16 @@
 
       row.appendChild(btnGen);
       row.appendChild(btnSavePrompt);
+      attachPromptGenAndImportTools({
+        container: row,
+        textarea: ta,
+        getProject: () => v2KfState.project,
+        kind: "keyframe",
+        getName: () => `${shot.id} (${sc.heading || ""})`,
+        getContext: () => shot.action || "",
+        setStatus: (t, isErr) => setV2KfStatus(t, !!isErr),
+        compact: true,
+      });
       row.appendChild(btnUp);
 
       // #3 Clone Prev Frame & Edit button (shown when a prior rendered shot or Scene Anchor exists and shot is unlocked)
@@ -11719,6 +12180,18 @@
         card.appendChild(hybDet);
       }
 
+      attachInlineDebugPane({
+        card,
+        mediaUrl: "/api/v2_keyframe_render",
+        promptTextarea: ta,
+        getBody: () => ({
+          project: v2KfState.project,
+          shot_id: shot.id,
+          prompt: ta.value.trim(),
+          engine: _currentV2VisualEngine(),
+        }),
+        onReload: () => loadV2Keyframes(),
+      });
       grid.appendChild(card);
     });
 
@@ -12076,7 +12549,7 @@
   }
 
   function initAllFreeLocalEngineFrames() {
-    [7, 10, 11, 18].forEach(stepNum => {
+    [8, 9, 10, 11, 18].forEach(stepNum => {
       const panel = document.querySelector(`.step-panel[data-step="${stepNum}"]`);
       if (!panel) return;
       const hdr = panel.querySelector(".step-zone-header");
@@ -12730,6 +13203,22 @@
             box.appendChild(restyleRow);
           }
 
+          attachInlineDebugPane({
+            card: box,
+            mediaUrl: "/api/v2_turnaround_render",
+            getBody: () => ({
+              project: v2TurnState.project,
+              character: c.name,
+              outfit_id: of.id || "default",
+              view: vk,
+              desc: c.desc,
+              wardrobe: of.wardrobe || "",
+              look: v2TurnState.look,
+              fresh_seed: Boolean(vinfo.has_image),
+              engine: _currentV2VisualEngine(),
+            }),
+            onReload: () => loadV2Turnarounds(),
+          });
           grid.appendChild(box);
         });
 
@@ -13837,6 +14326,7 @@
     }
 
     initKaggleHardwareSync();
+    initV2DebugMediaTile();
     setTimeout(() => {
       checkStepStorylineDrift();
       loadV2WorkflowSync();
@@ -13845,8 +14335,8 @@
       loadV2GeminiStatus();
       if (currentStep === 5) loadV2StoryBreakdown();
       if (currentStep === 6) loadV2Screenplay();
-      if (currentStep === 7) loadV2Continuity();
-      if (currentStep === 8) loadV2Cast();
+      if (currentStep === 8) loadV2Continuity();
+      if (currentStep === 9) loadV2Cast();
       if (currentStep === 10) loadV2Turnarounds();
       if (currentStep === 11) loadV2Locations();
       if (currentStep === 12) loadV2ShotList();

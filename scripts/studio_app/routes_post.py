@@ -42,6 +42,17 @@ from .takes import critic_action, pick_take, reset_storyboard, retake, review_ac
 
 STARTED = {"started": 1}
 
+_LAST_MEDIA_DEBUG: dict[str, Any] = {}
+
+
+def _record_media_debug(info: dict[str, Any]) -> None:
+    _LAST_MEDIA_DEBUG.clear()
+    _LAST_MEDIA_DEBUG.update(info)
+
+
+def get_last_media_debug() -> dict[str, Any]:
+    return dict(_LAST_MEDIA_DEBUG)
+
 
 def _start(steps, body):
     """Start a job, or queue it behind the running one when the page asks (queue: true). Returns the answer for the page."""
@@ -3080,18 +3091,11 @@ def _try_comfyui_image(
     # 1. Identity-locked multi-angle rotation via Qwen-Image-Edit for Step 10 views, Step 17 camera-angle changes,
     # or when ComfyUI Qwen-Edit is explicitly chosen as the step's default model.
     valid_refs = [p for p in (ref_images or []) if p and p.is_file() and p.stat().st_size > 100]
-    if valid_refs and (angle_move or view in ("three_quarter", "profile") or prefer_angles):
+    if valid_refs and (angle_move or view == "three_quarter"):
         ready = _app_ready("angles")
         if ready is not None:
             ad, _ = ready
-            if angle_move:
-                move_val = angle_move
-            elif view == "three_quarter":
-                move_val = "\u5c06\u955c\u5934\u5411\u5de6\u65cb\u8f6c45\u5ea6 Rotate the camera 45 degrees to the left."
-            elif view == "profile":
-                move_val = "\u5c06\u955c\u5934\u5411\u5de6\u65cb\u8f6c45\u5ea6 Rotate the camera 90 degrees to a strict side profile."
-            else:
-                move_val = "Maintain the exact visual style and environment of the reference image while framing this shot as described."
+            move_val = angle_move or "\u5c06\u955c\u5934\u5411\u5de6\u65cb\u8f6c45\u5ea6 Rotate the camera 45 degrees to the left."
             with tempfile.TemporaryDirectory(prefix="studio-comfy-angle-") as tmp_:
                 res = runner.run({
                     "app_dir": str(ad),
@@ -3110,95 +3114,99 @@ def _try_comfyui_image(
     # 2. Local GGUF workflows (FLUX.2 Klein multi-ref OR Z-Image Turbo text-to-image) via ComfyUI-GGUF
     gguf_ready = ready_gguf_models(models_root=models_root, require_ref_support=bool(valid_refs))
     if gguf_ready and runner.has_node("UnetLoaderGGUF") and runner.has_node("CLIPLoaderGGUF"):
-        chosen = gguf_ready[0]
-        files = resolve_gguf_model_files(chosen, models_root=models_root)
-        spec = GGUF_MODEL_SPECS[chosen]
-        if files is not None:
-            w, h = compute_flux2_dimensions(aspect_ratio)
-            is_single = (aspect_ratio == "1:1") if single_subject is None else bool(single_subject)
-            neg_prompt = (
-                "multiple views, turnaround sheet, character sheet, grid, collage, split screen, multiple people, duplicate figure, text, watermark"
-                if is_single
-                else "multiple views, turnaround sheet, character sheet, grid, collage, split screen, text, watermark"
-            )
-            if extra_negative.strip():
-                neg_prompt = f"{neg_prompt}, {extra_negative.strip()}"
-
-            uploaded_refs: list[str] = []
-            if valid_refs and spec.get("supports_ref_images"):
-                for rp in valid_refs[:4]:
-                    uploaded_refs.append(runner.upload_image(rp))
-
-            effective_init = (
-                init_image
-                if (init_image and init_image.is_file() and init_image.stat().st_size > 100)
-                else (valid_refs[0] if (valid_refs and init_strength is not None) else None)
-            )
-            uploaded_init: str | None = None
-            eff_denoise = 1.0
-            # For 4-step FLUX.2 Klein with ReferenceMultiLatent, high-strength style conversion (>= 0.55)
-            # works far better starting from EmptyFlux2LatentImage (full 4 steps) instead of double-locking
-            # the raw photo latent with only 2 partial denoise steps. Tight edits (< 0.55) keep VAEEncode init.
-            same_as_ref = bool(
-                uploaded_refs
-                and effective_init is not None
-                and valid_refs
-                and effective_init.resolve() == valid_refs[0].resolve()
-            )
-            use_init_latent = (
-                init_strength is not None
-                and effective_init is not None
-                and not (spec["kind"] == "flux2" and same_as_ref and float(init_strength) >= 0.55)
-            )
-            if use_init_latent and effective_init is not None and init_strength is not None:
-                uploaded_init = runner.upload_image(effective_init)
-                eff_denoise = max(0.05, min(1.0, float(init_strength)))
-
-            if spec["kind"] == "flux2":
-                wf = build_flux2_klein_gguf_workflow(
-                    prompt=prompt,
-                    unet_name=files["unet"],
-                    clip_name=files["clip"],
-                    vae_name=files["vae"],
-                    width=w,
-                    height=h,
-                    steps=int(spec["steps"]),
-                    cfg=float(spec["cfg"]),
-                    seed=seed,
-                    ref_image_names=uploaded_refs,
-                    init_image_name=uploaded_init,
-                    denoise=eff_denoise,
-                    negative_prompt=neg_prompt,
+        for chosen in gguf_ready:
+            files = resolve_gguf_model_files(chosen, models_root=models_root)
+            spec = GGUF_MODEL_SPECS[chosen]
+            if files is None:
+                continue
+            try:
+                w, h = compute_flux2_dimensions(aspect_ratio)
+                is_single = (aspect_ratio == "1:1") if single_subject is None else bool(single_subject)
+                neg_prompt = (
+                    "multiple views, turnaround sheet, character sheet, grid, collage, split screen, multiple people, duplicate figure, text, watermark"
+                    if is_single
+                    else "multiple views, turnaround sheet, character sheet, grid, collage, split screen, text, watermark"
                 )
-            else:
-                wf = build_z_image_gguf_workflow(
-                    prompt=prompt,
-                    unet_name=files["unet"],
-                    clip_name=files["clip"],
-                    vae_name=files["vae"],
-                    width=w,
-                    height=h,
-                    steps=int(spec["steps"]),
-                    cfg=float(spec["cfg"]),
-                    seed=seed,
-                    init_image_name=uploaded_init,
-                    denoise=eff_denoise,
-                )
+                if extra_negative.strip():
+                    neg_prompt = f"{neg_prompt}, {extra_negative.strip()}"
 
-            with tempfile.TemporaryDirectory(prefix="studio-comfy-gguf-") as tmp_:
-                res = runner.run_workflow(
-                    wf,
-                    output_dir=Path(tmp_),
-                    app_id=f"gguf-{chosen}",
-                    model_cache_key=f"{chosen}:{files['unet']}:{files['clip']}:{files['vae']}",
-                    min_vram_gb=float(spec.get("vram_gb") or 6.0),
-                    declared_nodes=["9"],
+                uploaded_refs: list[str] = []
+                if valid_refs and spec.get("supports_ref_images"):
+                    for rp in valid_refs[:4]:
+                        uploaded_refs.append(runner.upload_image(rp))
+
+                effective_init = (
+                    init_image
+                    if (init_image and init_image.is_file() and init_image.stat().st_size > 100)
+                    else (valid_refs[0] if (valid_refs and init_strength is not None) else None)
                 )
-                produced = Path(str(res.get("output_path") or ""))
-                if produced.is_file() and produced.stat().st_size > 100:
-                    out_png.parent.mkdir(parents=True, exist_ok=True)
-                    shutil.copy2(produced, out_png)
-                    return f"comfyui:{chosen}"
+                uploaded_init: str | None = None
+                eff_denoise = 1.0
+                # For 4-step FLUX.2 Klein with ReferenceMultiLatent, high-strength style conversion (>= 0.55)
+                # works far better starting from EmptyFlux2LatentImage (full 4 steps) instead of double-locking
+                # the raw photo latent with only 2 partial denoise steps. Tight edits (< 0.55) keep VAEEncode init.
+                same_as_ref = bool(
+                    uploaded_refs
+                    and effective_init is not None
+                    and valid_refs
+                    and effective_init.resolve() == valid_refs[0].resolve()
+                )
+                use_init_latent = (
+                    init_strength is not None
+                    and effective_init is not None
+                    and not (spec["kind"] == "flux2" and same_as_ref and float(init_strength) >= 0.55)
+                )
+                if use_init_latent and effective_init is not None and init_strength is not None:
+                    uploaded_init = runner.upload_image(effective_init)
+                    eff_denoise = max(0.05, min(1.0, float(init_strength)))
+
+                if spec["kind"] == "flux2":
+                    wf = build_flux2_klein_gguf_workflow(
+                        prompt=prompt,
+                        unet_name=files["unet"],
+                        clip_name=files["clip"],
+                        vae_name=files["vae"],
+                        width=w,
+                        height=h,
+                        steps=int(spec["steps"]),
+                        cfg=float(spec["cfg"]),
+                        seed=seed,
+                        ref_image_names=uploaded_refs,
+                        init_image_name=uploaded_init,
+                        denoise=eff_denoise,
+                        negative_prompt=neg_prompt,
+                    )
+                else:
+                    wf = build_z_image_gguf_workflow(
+                        prompt=prompt,
+                        unet_name=files["unet"],
+                        clip_name=files["clip"],
+                        vae_name=files["vae"],
+                        width=w,
+                        height=h,
+                        steps=int(spec["steps"]),
+                        cfg=float(spec["cfg"]),
+                        seed=seed,
+                        init_image_name=uploaded_init,
+                        denoise=eff_denoise,
+                    )
+
+                with tempfile.TemporaryDirectory(prefix="studio-comfy-gguf-") as tmp_:
+                    res = runner.run_workflow(
+                        wf,
+                        output_dir=Path(tmp_),
+                        app_id=f"gguf-{chosen}",
+                        model_cache_key=f"{chosen}:{files['unet']}:{files['clip']}:{files['vae']}",
+                        min_vram_gb=float(spec.get("vram_gb") or 6.0),
+                        declared_nodes=["9"],
+                    )
+                    produced = Path(str(res.get("output_path") or ""))
+                    if produced.is_file() and produced.stat().st_size > 100:
+                        out_png.parent.mkdir(parents=True, exist_ok=True)
+                        shutil.copy2(produced, out_png)
+                        return f"comfyui:{chosen}"
+            except Exception as exc:
+                log.warning("ComfyUI GGUF model %s failed (%s); trying next GGUF model", chosen, exc)
 
     if require_ref and valid_refs:
         # Never fall through to text-only z-image when reference images are required
@@ -3453,6 +3461,23 @@ def _render_keyframe_local_or_gemini(
     api_key = run_gemini_omni.get_gemini_api_key()
     prefer_local = eng not in ("gemini", "cloud")
 
+    _record_media_debug(
+        {
+            "prompt": prompt,
+            "extra_negative": extra_negative,
+            "aspect_ratio": aspect_ratio,
+            "engine": eng,
+            "seed": effective_seed,
+            "prefer_local": prefer_local,
+            "prefer_edit": bool(prefer_edit),
+            "init_strength": init_strength,
+            "view": view,
+            "angle_move": angle_move,
+            "ref_images": [str(p.name) for p in (ref_images or []) if p],
+            "out_png": str(out_png.name),
+        }
+    )
+
     model_used = ""
     if prefer_local:
         step_pref = _infer_step_default_model(out_png)
@@ -3536,6 +3561,11 @@ def _render_keyframe_local_or_gemini(
                     "Local sd-cli was blocked by Windows Application Control and the local ComfyUI engine could not be reached "
                     "at http://127.0.0.1:8188 (check .local_ai/ComfyUI/comfyui_autostart.log or restart Studio)."
                 )
+            elif eng in ("local", "computer", "comfyui", "sd_cli"):
+                raise PlanError(
+                    "Local GPU image generation failed on ComfyUI (http://127.0.0.1:8188) and sd-cli. "
+                    "Verify ComfyUI is running and the model pack is installed, or switch backend in Step 13 if you want external AI."
+                )
             else:
                 model_used = _synthesize_local_preview_png(prompt, out_png, aspect_ratio=aspect_ratio, ref_images=ref_images)
     else:
@@ -3583,8 +3613,17 @@ def _render_keyframe_gemini(prompt: str, out_png: Path, aspect_ratio: str = "16:
         "- LOCATION LOCK: Keep the exact specified room/location, background props, and lighting consistent across every shot of this scene.\n\n"
         f"{prompt}"
     )
-    models = ("gemini-2.5-flash-image", "gemini-3.1-flash-image-preview", "gemini-3.1-flash-lite-image", "gemini-2.0-flash-exp-image-generation")
-    last_err = None
+    models = ("gemini-2.5-flash-image", "gemini-3.1-flash-image-preview", "gemini-3.1-flash-lite-image")
+    first_err: Exception | None = None
+    last_err: Exception | None = None
+
+    def _record_err(err: Exception) -> None:
+        nonlocal first_err, last_err
+        last_err = err
+        msg = str(err)
+        is_404 = "404" in msg or "NOT_FOUND" in msg
+        if first_err is None or (("404" in str(first_err) or "NOT_FOUND" in str(first_err)) and not is_404):
+            first_err = err
 
     if run_gemini_omni.sdk_available():
         from google import genai
@@ -3618,7 +3657,7 @@ def _render_keyframe_gemini(prompt: str, out_png: Path, aspect_ratio: str = "16:
                             out_png.write_bytes(raw)
                             return f"{m}+ref({nrefs})" if nrefs else m
                 except Exception as e:
-                    last_err = e
+                    _record_err(e)
                     continue
 
     rest_variants = []
@@ -3659,13 +3698,14 @@ def _render_keyframe_gemini(prompt: str, out_png: Path, aspect_ratio: str = "16:
                     body = e.read().decode("utf-8", errors="ignore")[:300]
                 except Exception:
                     body = str(e)
-                last_err = RuntimeError(f"HTTP {e.code}: {body}")
+                _record_err(RuntimeError(f"HTTP {e.code}: {body}"))
                 continue
             except Exception as e:
-                last_err = e
+                _record_err(e)
                 continue
 
-    raise PlanError(f"Keyframe image generation failed: {run_gemini_omni.sanitize_error(last_err) if last_err else 'no image returned'}")
+    err_to_show = first_err or last_err
+    raise PlanError(f"Keyframe image generation failed: {run_gemini_omni.sanitize_error(err_to_show) if err_to_show else 'no image returned'}")
 
 
 def _load_project_cast_profiles(slug: str, pd: Path) -> list[dict[str, str]]:
@@ -4522,7 +4562,9 @@ def _infer_step_default_model(out_path: Path) -> str:
     low = out_path.as_posix().lower()
     step_num = ""
     if "/assets/props/" in low:
-        step_num = "7"
+        step_num = "8"
+    elif "/assets/cast_refs/" in low:
+        step_num = "9"
     elif "/turnarounds/" in low or "/assets/turnarounds/" in low:
         step_num = "10"
     elif "/assets/sets/" in low:
@@ -4539,7 +4581,7 @@ def _infer_step_default_model(out_path: Path) -> str:
             try:
                 doc = json.loads(sm_path.read_text(encoding="utf-8")) or {}
                 if isinstance(doc, dict):
-                    val = str(doc.get(step_num) or "").strip()
+                    val = str(doc.get(step_num) or (doc.get("9") if step_num == "10" else "") or "").strip()
                     pack_aliases = {
                         "pack:image-z-image-turbo": "z-image-turbo",
                         "pack:image-flux2-klein": "flux2-klein-4b",
@@ -4554,7 +4596,7 @@ def _infer_step_default_model(out_path: Path) -> str:
 
 @route("POST", "/api/v2_step_models")
 def _v2_step_models_save(r: Request):
-    """Persist the default local model selection for a specific pipeline step (7, 10, 11, 17, 18)."""
+    """Persist the default local model selection for a specific pipeline step (7, 8, 10, 11, 17, 18)."""
     slug = str(r.body.get("project") or "").strip()
     step = str(r.body.get("step") or "").strip()
     model_id = str(r.body.get("model_id") or "").strip()
@@ -5287,7 +5329,14 @@ def _v2_turnaround_render(r: Request):
 
     desc = str(r.body.get("desc") or "").strip()
     wardrobe = str(r.body.get("wardrobe") or "").strip()
-    look = str(r.body.get("look") or "pixar_3d").strip()
+    look = str(r.body.get("look") or "").strip()
+    if not look:
+        try:
+            look = _resolve_set_film_style(pd)[0]
+        except Exception:
+            look = ""
+    if not look:
+        look = "pixar_3d"
     # Honor per-character visual style override (mixed-media films) if saved on Step 08 dossier
     char_style_override = str(r.body.get("style_override") or "").strip()
     saved_ch: dict[str, Any] | None = None
@@ -5420,12 +5469,13 @@ def _v2_turnaround_render(r: Request):
 
     clean_desc = turnaround_sheet.sanitize_turnaround_subject(desc, wardrobe)
     archetype_str = str((saved_ch or {}).get("archetype") or "") if isinstance(saved_ch, dict) else ""
+    is_non_human = turnaround_sheet.is_non_humanoid(char_name, clean_desc or desc, archetype_str)
     _anat_front, _anat_back, anat_neg = turnaround_sheet.anatomy_clauses(char_name, clean_desc or desc, archetype_str)
     wardrobe_clause = f" Wearing: {wardrobe}." if (wardrobe and wardrobe.lower() not in (clean_desc or "").lower()) else ""
     req_engine = str(r.body.get("engine") or "auto").strip().lower()
     distinct_cues, distinct_neg = (
         character_identity.build_distinct_character_cues(char_name, clean_desc or desc, other_non_twin, attempt=0)
-        if (view == "front" and not ref_imgs)
+        if (view == "front" and not ref_imgs and not is_non_human)
         else ("", "")
     )
     other_names_txt = ", ".join(o["name"] for o in other_non_twin[:6])
@@ -5486,6 +5536,20 @@ def _v2_turnaround_render(r: Request):
                 f"Show the twin character ({char_name}) keeping the same twin facial likeness and {look_desc} style from the reference image, "
                 f"as a solo full-body {view_desc} with this exact outfit and details: {subj_desc}.{wardrobe_clause} "
                 f"{_anat_front}, soft even studio lighting."
+            )
+        if turnaround_sheet.is_insect(char_name, subj_desc, archetype_str):
+            subj_kind = "natural insect"
+            eff_view = "full-body low horizontal resting pose parallel to the ground viewed from a slight front angle with all six legs touching the floor" if view == "front" else view_desc
+            return (
+                f"Full-body studio reference illustration of one single {subj_kind} ({char_name}), {eff_view}. "
+                f"{subj_desc}.{distinct_clause}{wardrobe_clause} {_anat_front}. Style: {look_desc}. Soft even studio lighting."
+            )
+        if turnaround_sheet.is_quadruped(char_name, subj_desc, archetype_str):
+            subj_kind = "wild quadruped animal"
+            eff_view = "full-body front-facing standing pose with all four legs and torso clearly visible" if view == "front" else view_desc
+            return (
+                f"Full-body studio reference illustration of one single {subj_kind} ({char_name}), {eff_view}. "
+                f"{subj_desc}.{distinct_clause}{wardrobe_clause} {_anat_front}. Style: {look_desc}. Soft even studio lighting."
             )
         return (
             f"A solo full-body studio portrait of one single character ({char_name}), {view_desc}. "
@@ -5943,8 +6007,20 @@ def _resolve_set_film_style(pd: Path) -> tuple[str, str, str, bool]:
             log.debug("global_params.json read failed in _resolve_set_film_style: %s", e)
     st = ctr.get_style(look)
     raw_pos = gp_pos or str((st or {}).get("positives") or "cinematic wide establishing shot, 35mm lens, warm practical lighting")
-    style_pos = _sanitize_style_for_environment(raw_pos)
-    style_neg = gp_neg or str((st or {}).get("negatives") or "")
+
+    def _dedupe_csv(s: str) -> str:
+        seen: set[str] = set()
+        out: list[str] = []
+        for part in str(s or "").split(","):
+            p = part.strip()
+            k = p.lower()
+            if p and k not in seen:
+                seen.add(k)
+                out.append(p)
+        return ", ".join(out)
+
+    style_pos = _dedupe_csv(_sanitize_style_for_environment(raw_pos))
+    style_neg = _dedupe_csv(gp_neg or str((st or {}).get("negatives") or ""))
     is_photo = look == "live_action" and "photorealistic" not in style_neg.lower()
     return look, style_pos, style_neg, is_photo
 
@@ -7786,11 +7862,18 @@ def _v2_turnaround_sheet(r: Request):
         # omitting front-chest logos/emblems so they aren't stamped onto the back of the shirt)
         back_ref = [p_front] if p_front.is_file() else ([base_ref] if base_ref else None)
         back_subj = turnaround_sheet.extract_back_subject(subject)
-        prompt_back = (
-            f"Keep the exact same character ({char_name}) from the reference image — identical hair, body proportions, clothing colors, footwear, and {style_pos} style — "
-            f"rotated 180 degrees to show {pos_back_anat}. "
-            f"Subject details: {back_subj}. Soft even studio lighting."
-        )
+        if turnaround_sheet.is_non_humanoid(char_name, subject, ""):
+            prompt_back = (
+                f"Keep the exact same animal/creature ({char_name}) from the reference image — identical coat/fur/body colors, markings, natural anatomy, and {style_pos} style — "
+                f"rotated 180 degrees to show {pos_back_anat}. "
+                f"Subject details: {back_subj}. Soft even studio lighting."
+            )
+        else:
+            prompt_back = (
+                f"Keep the exact same character ({char_name}) from the reference image — identical hair, body proportions, clothing colors, footwear, and {style_pos} style — "
+                f"rotated 180 degrees to show {pos_back_anat}. "
+                f"Subject details: {back_subj}. Soft even studio lighting."
+            )
         m_back, q_back = _render_panel_with_qa(
             prompt_back,
             p_back,
@@ -8465,6 +8548,32 @@ def _v2_blender_cast_guides(r: Request):
     return {"status": "ok", **res}
 
 
+_RAW_STYLE_TOKEN_RE = re.compile(r"\b(?:comic_ink|pixar_3d|pixar_disney|live_action|cyberpunk_3d|travel_poster|claymation)\b", re.IGNORECASE)
+
+
+def _clean_prompt_fragment(text: str) -> str:
+    """Clean raw style IDs, tilde measurements, and duplicate punctuation from visual prompt fragments."""
+    s = _RAW_STYLE_TOKEN_RE.sub("", str(text or ""))
+    s = re.sub(r"~(?=\d)", "", s)
+    s = re.sub(r"[.;,\s]+$", "", re.sub(r"\s{2,}", " ", s)).strip()
+    return s
+
+
+def _assemble_visual_prompt(
+    *,
+    subject: str,
+    setting: str,
+    style: str,
+    composition: str,
+    lighting: str,
+    mood: str,
+    constraints: str,
+) -> str:
+    """Assemble a visual prompt strictly as [Subject] + [setting] + [style] + [composition] + [lighting] + [mood] + [constraints]."""
+    slots = [_clean_prompt_fragment(x) for x in (subject, setting, style, composition, lighting, mood, constraints)]
+    return ", ".join(x for x in slots if x)
+
+
 def _render_prop_or_backdrop_plate(
     slug: str,
     pd: Path,
@@ -8476,13 +8585,15 @@ def _render_prop_or_backdrop_plate(
     use_ref: bool = True,
     req_engine: str = "auto",
     style_strength: float | None = None,
+    seed: int | None = None,
+    fresh_seed: bool = False,
 ) -> dict[str, Any]:
     """Generate or style-convert a Step 07 Prop or Dynamic Backdrop visual plate."""
     from studio_app import props_backdrops
 
-    safe = str(item_id or props_backdrops.safe_item_slug(name)).strip()
+    safe = props_backdrops.safe_item_slug(str(item_id or name).strip())
     resolved_kind = props_backdrops.classify_kind(name, kind)
-    style_pos, style_neg, _style_lbl, _hybrid = _resolve_set_film_style(pd)
+    _style_lbl, style_pos, style_neg, is_photo = _resolve_set_film_style(pd)
 
     # Check if an imported reference photo exists for this prop/backdrop
     cur_data = props_backdrops.load_props_backdrops(pd, slug, auto_extract=False)
@@ -8527,36 +8638,98 @@ def _render_prop_or_backdrop_plate(
             if x
         )
     else:
-        item_prompt = str(prompt_override or cur_item.get("prompt") or "").strip()
-        if not item_prompt:
-            item_prompt = f"{name}"
-        if resolved_kind == "backdrop":
-            prompt = (
-                f"Wide cinematic scenic backdrop plate of {name}: {item_prompt}. "
-                f"Art style: {style_pos}. Empty scenic vista plate only, no people, no foreground characters."
+        item_prompt = _clean_prompt_fragment(str(prompt_override or cur_item.get("prompt") or "").strip())
+        clean_name = _clean_prompt_fragment(name)
+        low_ip = item_prompt.lower()
+        is_already_full = bool(
+            item_prompt
+            and (
+                "no watermarks" in low_ip
+                or "illustration paper background" in low_ip
+                or "single isolated object only" in low_ip
+                or "expansive scenic environment" in low_ip
             )
+        )
+        if is_already_full:
+            prompt = item_prompt
         else:
-            prompt = (
-                f"Clean hero prop design plate of {name}: {item_prompt}. "
-                f"Art style: {style_pos}. Single isolated prop only, no people, no characters, clean neutral studio backdrop."
-            )
+            subj = f"{clean_name}: {item_prompt}" if (item_prompt and clean_name.lower() not in low_ip) else (item_prompt or clean_name)
+            eff_style = _clean_prompt_fragment(style_pos) or "cinematic illustration"
+            if resolved_kind == "backdrop":
+                prompt = _assemble_visual_prompt(
+                    subject=subj,
+                    setting="expansive outdoor/architectural environment",
+                    style=eff_style,
+                    composition="wide establishing frame, deep foreground-to-background perspective",
+                    lighting="natural atmospheric directional lighting",
+                    mood="grounded, immersive",
+                    constraints="empty scenic vista only, no people, no foreground characters, no text, no watermarks",
+                )
+            else:
+                is_2d_ink = (not is_photo) and any(
+                    k in f"{_style_lbl} {eff_style}".lower()
+                    for k in ("comic", "ink", "2d", "watercolor", "storybook", "anime", "ukiyo", "poster", "cel")
+                )
+                is_white_subj = "white" in subj.lower()
+                prop_setting = (
+                    ("clean flat light warm-gray illustration paper background" if is_white_subj else "clean flat white illustration paper background")
+                    if is_2d_ink
+                    else ("clean stylized neutral gray background" if not is_photo else "clean neutral studio background")
+                )
+                prop_lighting = (
+                    "bold black ink outlines, graphic-novel cel shading, crisp highlights"
+                    if is_2d_ink
+                    else ("clean stylized animated lighting" if not is_photo else "even soft studio key light with subtle contact shadow")
+                )
+                prop_constraints = (
+                    "2D hand-inked illustration of a single isolated object only, no photorealism, no 3D clay, no people, no hands, no text, no watermarks"
+                    if is_2d_ink
+                    else "single isolated object only, no people, no hands, no characters, no text, no watermarks"
+                )
+                prompt = _assemble_visual_prompt(
+                    subject=f"{subj}",
+                    setting=prop_setting,
+                    style=eff_style,
+                    composition="centered full-object view, crisp silhouette",
+                    lighting=prop_lighting,
+                    mood="clear, natural",
+                    constraints=prop_constraints,
+                )
+        low_nm = f"{clean_name} {item_prompt}".lower()
+        extra_neg_parts: list[str] = []
+        if resolved_kind == "prop":
+            if "shadow" in low_nm and "no shadow" not in low_nm and "no hard shadow" not in low_nm:
+                extra_neg_parts.append("panther, cat, feline, animal, creature, body, standing animal, whiskers")
+            if "tuft" in low_nm or "fur" in low_nm:
+                extra_neg_parts.append("starburst, explosion, comic burst, animal, fox, cat, tail, body, creature, flower, coral, feather, quill, bird, leaf, yarn, string")
+            if "stalk" in low_nm:
+                extra_neg_parts.append("broad green leaves, leafy branch, branched twig, oval leaves, multiple stems, tree, bush, flower")
         eff_neg = ", ".join(
             x
             for x in (
                 style_neg,
                 "people, characters, person, crowd, hands, eyes, googly eyes, faces, anthropomorphic, watermark, text",
+                *extra_neg_parts,
             )
             if x
         )
 
     aspect = "16:9" if resolved_kind == "backdrop" else "1:1"
+    if seed is not None and int(seed) > 0:
+        eff_seed = int(seed)
+    elif fresh_seed:
+        eff_seed = -1
+    else:
+        import hashlib
+        digest = hashlib.sha256(f"{slug}:{safe}:{prompt}".encode("utf-8", "replace")).hexdigest()
+        eff_seed = (int(digest[:8], 16) % 2_000_000_000) + 1
     model_used = _render_keyframe_local_or_gemini(
         prompt,
         out_png,
         aspect_ratio=aspect,
         ref_images=ref_imgs if ref_imgs else None,
         engine=req_engine,
-        seed=-1,
+        seed=eff_seed,
         init_strength=init_strength,
         init_image=init_img,
         prefer_edit=bool(ref_imgs),
@@ -8580,6 +8753,278 @@ def _render_prop_or_backdrop_plate(
         "used_ref_photo": bool(ref_img),
         "model": model_used,
     }
+
+
+@route("POST", "/api/v2_generate_asset_prompt")
+def _v2_generate_asset_prompt(r: Request):
+    """Generate a detailed, local-GPU-ready visual prompt for a background, prop, wardrobe/cast, set, or shot (Ollama/local LLM first)."""
+    import contextlib
+
+    import bookkit
+
+    slug = str(r.body.get("project") or "").strip()
+    kind = str(r.body.get("kind") or "prop").strip().lower()
+    name = str(r.body.get("name") or "").strip()
+    current_prompt = str(r.body.get("current_prompt") or "").strip()
+    context = str(r.body.get("context") or "").strip()
+    req_engine = str(r.body.get("engine") or "local").strip().lower()
+    if not name and not current_prompt:
+        raise PlanError("name or current_prompt is required")
+
+    style_lbl, style_pos, _style_neg, is_photo = ("", "", "", False)
+    continuity_desc = ""
+    if slug:
+        pd = pdir(slug, "book")
+        with contextlib.suppress(Exception):
+            style_lbl, style_pos, _style_neg, is_photo = _resolve_set_film_style(pd)
+        with contextlib.suppress(Exception):
+            import continuity_book
+            from studio_app import props_backdrops
+
+            def _is_generated_boilerplate(text: str) -> bool:
+                low = text.lower()
+                n_low = name.lower()
+                style_frag = _clean_prompt_fragment(style_pos).lower()[:35]
+                return bool(
+                    low.startswith(n_low + ", clean flat")
+                    or low.startswith(n_low + ":")
+                    or (style_frag and len(style_frag) > 12 and style_frag in low)
+                    or "illustration paper background" in low
+                    or "single isolated object only" in low
+                    or "single isolated element" in low
+                    or "flat dark cast shadow silhouette on the ground (" in low
+                    or "flat elongated dark gray-black cast shadow" in low
+                    or "flat translucent dark gray-black cast shadow" in low
+                    or "empty pale sandy dirt ground with a single flat" in low
+                    or "small loose detached clumps of soft animal fur only (" in low
+                    or "delicate loose wisps of soft" in low
+                    or "small pinched lock of soft" in low
+                    or "irregular fluffy clump of shed soft" in low
+                    or "single dried golden-tan leafless" in low
+                    or "single straight unbranched dry golden-tan" in low
+                    or "no watermarks" in low
+                    or "no photorealism" in low
+                )
+
+            cb = continuity_book.load(pd) or {}
+            nk = props_backdrops.norm_item_key(name)
+            for sec in ("props", "locations", "characters"):
+                for entry in cb.get(sec) or []:
+                    if isinstance(entry, dict) and props_backdrops.norm_item_key(str(entry.get("name") or "")) == nk:
+                        cand_cb = str(entry.get("token") or entry.get("description") or "").strip()
+                        if cand_cb and not _is_generated_boilerplate(cand_cb):
+                            continuity_desc = cand_cb
+                        break
+                if continuity_desc:
+                    break
+            if not continuity_desc and kind in ("prop", "backdrop"):
+                pb = props_backdrops.load_props_backdrops(pd, slug, auto_extract=False)
+                for entry in pb.get("items") or []:
+                    if isinstance(entry, dict) and props_backdrops.norm_item_key(str(entry.get("name") or "")) == nk:
+                        cand_p = str(entry.get("prompt") or "").strip()
+                        if cand_p and not _is_generated_boilerplate(cand_p):
+                            continuity_desc = cand_p
+                        break
+
+    story_ctx = ""
+    if slug and not continuity_desc:
+        with contextlib.suppress(Exception):
+            import continuity_book as _cb_mod
+            _cb = _cb_mod.load(pd) or {}
+            loc_names = [str(e.get("name") or "").strip() for e in (_cb.get("locations") or []) if isinstance(e, dict) and str(e.get("name") or "").strip()]
+            char_names = [str(e.get("name") or "").strip() for e in (_cb.get("characters") or []) if isinstance(e, dict) and str(e.get("name") or "").strip()]
+            parts_ctx = []
+            if loc_names:
+                parts_ctx.append(f"Locations: {', '.join(loc_names[:3])}")
+            if char_names:
+                parts_ctx.append(f"Characters: {', '.join(char_names[:4])}")
+            proj_json = pd / f"{slug}.json"
+            if proj_json.is_file():
+                pj = json.loads(proj_json.read_text(encoding="utf-8", errors="replace"))
+                if isinstance(pj, dict):
+                    logline = str(pj.get("logline") or pj.get("premise") or "").strip()
+                    if logline:
+                        parts_ctx.append(f"Story: {logline[:180]}")
+                    scene_snippets = []
+                    nk_words = [w for w in name.lower().split() if len(w) > 2 and w not in ("the", "and", "old")]
+                    for sc in (pj.get("scenes") or []):
+                        if not isinstance(sc, dict):
+                            continue
+                        sc_txt = " ".join(str(sc.get(k) or "") for k in ("location", "action", "visual", "description", "summary")).strip()
+                        if sc_txt and (any(w in sc_txt.lower() for w in nk_words) or not scene_snippets):
+                            scene_snippets.append(sc_txt[:220])
+                            if any(w in sc_txt.lower() for w in nk_words):
+                                break
+                    if scene_snippets:
+                        parts_ctx.append(f"Scene Context: {scene_snippets[0]}")
+            story_ctx = "; ".join(parts_ctx)
+
+    merged_ctx = "; ".join(x for x in (_clean_prompt_fragment(continuity_desc), _clean_prompt_fragment(context)) if x)
+
+    low_nm_req = name.lower()
+    if kind == "prop" and "shadow" in low_nm_req and "no shadow" not in low_nm_req and "no hard shadow" not in low_nm_req:
+        prop_guide = (
+            "Subject: top-down bird's-eye view looking straight down at flat pale sandy dirt ground with an elongated dark grey-black cast shadow silhouette "
+            "(curved back, pointed ears, long curved tail silhouette shape) projected flat across the sand from off-screen sunlight (NEVER draw a standing body); "
+            "Setting: clean pale sandy dirt ground only; Composition: overhead top-down view of empty ground with cast shadow; Lighting: soft diffused shadow boundary; "
+            "Mood: tense, natural; Constraints: cast shadow on empty dirt ground only, no text, no watermarks."
+        )
+    elif kind == "prop" and ("tuft" in low_nm_req or "fur" in low_nm_req):
+        bg_hint = "clean flat light warm-gray illustration paper background" if "white" in low_nm_req else "clean flat white illustration paper background"
+        color_req = "pure bright white " if "white" in low_nm_req else ""
+        prop_guide = (
+            f"Subject: ONE single small pinched clump of shed soft {color_req}animal fur fluff matching the story animal (irregular soft fur clump, NOT a radial starburst, NOT a ring, NOT a feather); "
+            f"Setting: {bg_hint}; Composition: centered single-clump view; Lighting: style-matched shading; "
+            "Mood: clear, natural; Constraints: single isolated fur clump only, no text, no watermarks."
+        )
+    else:
+        prop_guide = (
+            "Subject: unambiguous physical form, material, color, and scale matching the story setting (if grass/prairie stalk, keep it a slender wild grass stalk, not corn); "
+            "Setting: contrasting clean flat illustration paper background; Composition: centered full-object view; "
+            "Lighting: style-matched shading; Mood: clear, natural; Constraints: single isolated element only, no people, no hands, no text, no watermarks."
+        )
+
+    kind_guide = {
+        "backdrop": "Subject: empty scenic environment with exact terrain/foliage/landmarks (strip non-visual script notes like dissolve/sound/Sc numbers); Setting: outdoor/architectural vista; Composition: wide establishing shot with depth; Lighting: natural/practical atmospheric light; Mood: story-matched; Constraints: no people, no foreground characters, no text, no watermarks.",
+        "prop": prop_guide,
+        "cast": "Subject: character species/age/build/face/hair/eyes and exact solid-color worn wardrobe (top to footwear); Setting: clean neutral studio backdrop; Composition: centered character sheet view; Lighting: even soft key + rim light; Mood: authentic to character; Constraints: no held props, no background clutter, no text.",
+        "wardrobe": "Subject: worn costume breakdown with exact solid colors and fabric textures; Setting: clean neutral studio backdrop; Composition: full outfit view; Lighting: even studio light; Mood: character-matched; Constraints: no extra accessories or text.",
+        "set": "Subject: static architectural room/environment with fixed furniture and landmarks; Setting: interior/exterior film set; Composition: wide architectural layout; Lighting: practical + ambient light sources; Mood: atmospheric; Constraints: no people, no characters, no text.",
+        "keyframe": "Subject: character pose/expression, wardrobe, and action; Setting: scene location; Composition: 16:9 cinematic storyboard framing with foreground-to-background depth; Lighting: concrete scene lighting; Mood: emotional beat; Constraints: no text, no watermarks.",
+        "video": "Subject: clear motion action; Setting: consistent scene location; Composition & Camera Movement: MUST specify exact camera trajectory through the scene with zero ambiguity (start framing -> exact movement direction, height, and speed -> end framing); Lighting: consistent scene light; Mood: scene tone; Constraints: 4-6s single continuous shot, no text.",
+    }.get(kind, "Follow [Subject], [setting], [style], [composition], [lighting], [mood], [constraints] (no text).")
+
+    llm_prompt = (
+        "Write ONE fresh, detailed, standalone visual prompt strictly in this exact order:\n"
+        "[Subject], [setting], [style], [composition], [lighting], [mood], [constraints]\n"
+        "Every element must be specified with ZERO ambiguity (exact physical shape, material, color).\n"
+        "Preserve EVERY color, material, and object word from Asset Name (e.g. if Asset Name says 'white', you MUST include 'white').\n"
+        "Use commas ONLY between parts (never '+' or ';'). Describe ONLY what should appear in the image—do not name forbidden animals/objects inside the positive prompt.\n"
+        f"Asset Type: {kind}\n"
+        f"Asset Name: {_clean_prompt_fragment(name) or 'Untitled'}\n"
+        f"Visual Style: {_clean_prompt_fragment(style_pos) or style_lbl or 'cinematic realism'}\n"
+        f"Slot Requirements: {kind_guide}\n"
+        + (f"Story World Context: {story_ctx}\n" if story_ctx else "")
+        + (f"Source Continuity Details (MUST preserve): {merged_ctx}\n" if merged_ctx else "")
+        + (f"Reference Concept: {_clean_prompt_fragment(current_prompt)}\n" if (not name and current_prompt) else "")
+        + 'Reply with ONLY valid JSON: {"prompt": "one comma-separated prompt following [Subject], [setting], [style], [composition], [lighting], [mood], [constraints] (40-100 words), no raw style IDs, no text, no watermarks"}'
+    )
+    sys_msg = "You write crisp, concrete visual prompts for local Stable Diffusion / FLUX / Wan models strictly following [Subject] + [setting] + [style] + [composition] + [lighting] + [mood] + [constraints]. Output JSON only."
+
+    def _chk(d):
+        if not isinstance(d, dict) or not str(d.get("prompt") or "").strip():
+            raise ValueError("prompt is required")
+
+    engines = ["local"] if req_engine in ("local", "ollama", "computer", "auto") else [req_engine, "local"]
+    local_model_name = str(r.body.get("model") or "").strip()
+    if not local_model_name and "local" in engines:
+        with contextlib.suppress(Exception):
+            from local_runners.ollama_lifecycle import ensure_ollama_started
+            from .llm import local_llm_status
+
+            st_llm = local_llm_status()
+            avail_models = [str(m).strip() for m in (st_llm.get("models") or []) if str(m).strip()]
+            if not avail_models and not st_llm.get("ready"):
+                boot_ol = ensure_ollama_started(root=ROOT, wait_ready_s=8.0)
+                if boot_ol.get("status") in ("started", "already_running"):
+                    st_llm = local_llm_status(force=True)
+                    avail_models = [str(m).strip() for m in (st_llm.get("models") or []) if str(m).strip()]
+            if avail_models:
+                local_model_name = avail_models[0]
+    for eng in engines:
+        try:
+            call_model = local_model_name if eng == "local" else None
+            if eng == "local" and not call_model:
+                # Try Ollama vision/text JSON helper which probes /api/tags directly
+                from . import set_vision_sync
+                parsed, ollama_eng = set_vision_sync._call_ollama_vision_json(f"{sys_msg}\n\n{llm_prompt}", None, timeout=45.0)
+                if isinstance(parsed, dict) and str(parsed.get("prompt") or "").strip():
+                    return {"status": "ok", "prompt": str(parsed["prompt"]).strip(), "engine": ollama_eng or "ollama"}
+                continue
+            res = bookkit.llm_json(llm_prompt, sys_msg, model=call_model, engine=eng, validate=_chk, temperature=0.0)
+            out_p = str(res["prompt"]).strip()
+            if out_p:
+                return {"status": "ok", "prompt": out_p, "engine": eng}
+        except Exception as exc:
+            log.warning("_v2_generate_asset_prompt(%s) engine=%s failed: %s", name or kind, eng, exc)
+            continue
+
+    is_2d_ink = (not is_photo) and any(
+        k in f"{style_lbl} {style_pos}".lower()
+        for k in ("comic", "ink", "2d", "watercolor", "storybook", "anime", "ukiyo", "poster", "cel")
+    )
+    subj_fb = _clean_prompt_fragment(name or current_prompt)
+    if merged_ctx:
+        subj_fb = f"{subj_fb}: {merged_ctx}"
+    low_subj = subj_fb.lower()
+    is_shadow = (
+        kind == "prop"
+        and "shadow" in low_subj
+        and "no shadow" not in low_subj
+        and "no hard shadow" not in low_subj
+    )
+    is_tuft = kind == "prop" and ("tuft" in low_subj or "fur" in low_subj)
+    is_stalk = kind == "prop" and "stalk" in low_subj
+    is_white_subj = kind == "prop" and "white" in low_subj
+    extra_const = ""
+    if is_shadow:
+        # Omit animal nouns from positive prompt (cfg=1.0 ignores negative_prompt) and provide a dirt ground plane.
+        subj_fb = "empty pale sandy dirt ground with a single flat dark gray-black cast shadow silhouette stretched diagonally across the dirt, soft diffused shadow edges, overhead angled view"
+        extra_const = ", cast shadow on empty ground only"
+    elif is_tuft:
+        # Describe an irregular fluffy clump without 'base'/'fanned'/'tapered'/'feathery' (which draw stems/feathers).
+        if "white" in low_subj:
+            subj_fb = "irregular fluffy clump of shed soft white animal fur fluff, overlapping soft curled fur fibers with soft fuzzy edges"
+        elif "red-orange" in low_subj or "orange" in low_subj:
+            subj_fb = "irregular fluffy clump of shed soft red-orange animal fur fluff, overlapping soft curled fur fibers with soft fuzzy edges"
+        else:
+            subj_fb = f"irregular fluffy clump of shed soft animal fur fluff ({subj_fb}), overlapping soft curled fur fibers with soft fuzzy edges"
+        extra_const = ", loose fur fluff clump only"
+    elif is_stalk:
+        subj_fb = f"single straight unbranched dry golden-tan tallgrass stalk with thin brittle stem ({subj_fb})"
+        extra_const = ", single dry unbranched grass stem only"
+    elif kind == "backdrop":
+        # Strip non-visual script/audio/continuity clauses (stopping at comma/semicolon/period) and weather triggers like 'lightning-split'
+        subj_fb = re.sub(r"\blightning-split\b", "split", subj_fb, flags=re.IGNORECASE)
+        subj_fb = re.sub(r"\((?:dissolve|fade|cut)[^)]*\)", "", subj_fb, flags=re.IGNORECASE)
+        subj_fb = re.sub(r"\b(?:time has passed since|all sound and movement|matching)\b[^,.;]*[,.;]?", "", subj_fb, flags=re.IGNORECASE)
+        subj_fb = re.sub(r"\s{2,}", " ", subj_fb).strip(" ,.;:")
+
+    prop_setting_fb = (
+        (
+            "pale sandy dirt ground surface viewed from above"
+            if is_shadow
+            else ("clean flat light warm-gray illustration paper background" if is_white_subj else "clean flat white illustration paper background")
+        )
+        if is_2d_ink
+        else ("clean stylized neutral gray background" if not is_photo else "clean neutral studio background")
+    )
+    prop_light_fb = (
+        "bold black ink outlines, graphic-novel cel shading, crisp highlights"
+        if is_2d_ink
+        else ("clean stylized animated lighting" if not is_photo else "even soft studio key light with subtle contact shadow")
+    )
+    prop_const_fb = (
+        f"2D hand-inked illustration of a single isolated object only{extra_const}, no photorealism, no 3D clay, no people, no hands, no text, no watermarks"
+        if is_2d_ink
+        else f"single isolated object only{extra_const}, no people, no hands, no text, no watermarks"
+    )
+    comp_fb = (
+        "camera starts at wide eye-level framing, tracks smoothly forward at steady pace through the scene, and ends on a medium close-up of the subject"
+        if kind == "video"
+        else ("wide establishing frame with depth" if kind == "backdrop" else "centered full-object view, crisp silhouette")
+    )
+    # Deterministic fallback following [Subject] + [setting] + [style] + [composition] + [lighting] + [mood] + [constraints]
+    fallback_prompt = _assemble_visual_prompt(
+        subject=subj_fb,
+        setting="expansive scenic environment" if kind in ("backdrop", "video") else prop_setting_fb,
+        style=_clean_prompt_fragment(style_pos) or style_lbl or "cinematic illustration",
+        composition=comp_fb,
+        lighting="natural atmospheric directional light" if kind in ("backdrop", "video") else prop_light_fb,
+        mood="immersive, grounded" if kind in ("backdrop", "video") else "clear, natural",
+        constraints="no people, no foreground characters, no text, no watermarks" if kind == "backdrop" else prop_const_fb,
+    )
+    return {"status": "ok", "prompt": fallback_prompt, "engine": "deterministic"}
 
 
 @route("POST", "/api/v2_props_backdrops_extract")

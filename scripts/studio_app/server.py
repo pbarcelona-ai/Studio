@@ -108,6 +108,15 @@ def main(argv=None):
     elif comfy_state.get("status") == "already_running":
         log.info("local ComfyUI already running at %s", comfy_state.get("url"))
 
+    # Auto-start local Ollama server if installed and not already running (non-blocking)
+    from local_runners.ollama_lifecycle import ensure_ollama_started, stop_managed_ollama
+    ollama_state = ensure_ollama_started(wait_ready_s=0.0)
+    if ollama_state.get("status") == "started":
+        print(f"Local Ollama starting in background ({ollama_state.get('url')})...", flush=True)
+        log.info("autostarted Ollama pid=%s url=%s log=%s", ollama_state.get("pid"), ollama_state.get("url"), ollama_state.get("log_path"))
+    elif ollama_state.get("status") == "already_running":
+        log.info("local Ollama already running at %s", ollama_state.get("url"))
+
     import studio_index
 
     def after_jobs():                            # after the last job of a queue: Kaggle clean-up, and the search index sees the new pictures
@@ -132,6 +141,7 @@ def main(argv=None):
     finally:
         if not JOB.running:
             stop_managed_comfyui()
+            stop_managed_ollama()
 
 
 if __name__ == "__main__":

@@ -153,7 +153,10 @@ def _chat(url, headers, messages, model, max_tokens, temperature, timeout, who):
     """One OpenAI-style chat call. Returns the reply text with any <think>...</think> reasoning removed."""
     import urllib.error
     import urllib.request
-    body = json.dumps({"model": model, "messages": messages, "max_tokens": max_tokens, "temperature": temperature}).encode()
+    payload = {"model": model, "messages": messages, "max_tokens": max_tokens, "temperature": temperature}
+    if float(temperature) == 0.0:
+        payload["seed"] = 42
+    body = json.dumps(payload).encode()
     req = urllib.request.Request(url, data=body, method="POST", headers={"Content-Type": "application/json", **headers})
     try:
         with urllib.request.urlopen(req, timeout=timeout) as r:
@@ -193,7 +196,7 @@ def local_chat(messages, model=None, max_tokens=1500, temperature=0.8, timeout=6
     return _chat(LOCAL_LLM_URL, {}, messages, model.strip(), max_tokens, temperature, timeout, "the local model server")
 
 
-def llm_json(prompt, system, model=None, engine="claude", validate=None, retries=2, image=None):
+def llm_json(prompt, system, model=None, engine="claude", validate=None, retries=2, image=None, temperature=None):
     """One non-interactive call to a coding-agent CLI that must return a JSON object.
 
     claude / fcc-claude: `claude -p` with a tiny custom system prompt, no tools, no MCP servers and no settings files,
@@ -269,7 +272,8 @@ def llm_json(prompt, system, model=None, engine="claude", validate=None, retries
                                      {"type": "image_url", "image_url": {"url": image_data_uri}}]
                                     if image_data_uri else (prompt + feedback))
             try:
-                text = chat([{"role": "system", "content": system}, {"role": "user", "content": user_content}], model or (HF_DEFAULT_MODEL if family == "hf" else ""))
+                chat_kwargs = {"temperature": float(temperature)} if temperature is not None else {}
+                text = chat([{"role": "system", "content": system}, {"role": "user", "content": user_content}], model or (HF_DEFAULT_MODEL if family == "hf" else ""), **chat_kwargs)
             except RuntimeError as e:
                 if "HF_TOKEN is not set" in str(e) or "choose a local model" in str(e) or "could not reach" in str(e) or "refused" in str(e):
                     raise                                    # retrying cannot fix a missing token, a missing model name or a server that is not there

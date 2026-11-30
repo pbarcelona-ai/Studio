@@ -119,9 +119,9 @@ def ready_gguf_models(
 ) -> list[str]:
     """Return installed local GGUF model IDs ordered best-first."""
     order = (
-        ("flux2-klein-9b", "flux2-klein-4b")
+        ("flux2-klein-4b", "flux2-klein-9b")
         if require_ref_support
-        else ("z-image-turbo", "flux2-klein-9b", "flux2-klein-4b")
+        else ("flux2-klein-4b", "z-image-turbo", "flux2-klein-9b")
     )
     out: list[str] = []
     for mid in order:

@@ -3521,6 +3521,48 @@
     flex-direction: column;
     gap: 10px;
   }
+
+  /* Debug Mode Inline Per-Card Live-Edit Media Payload Pane (right next to the prompt window) */
+  .v2-debug-card-wrap.debug-active {
+    grid-column: span 2;
+  }
+  .v2-prompt-debug-row {
+    display: flex;
+    flex-direction: row;
+    gap: 8px;
+    align-items: stretch;
+    width: 100%;
+  }
+  .v2-prompt-debug-row > textarea {
+    flex: 1 1 0;
+    min-width: 0;
+  }
+  .v2-inline-debug-pane {
+    flex: 1 1 0;
+    min-width: 240px;
+    background: #070b12;
+    border: 1px solid rgba(56, 189, 248, 0.5);
+    border-radius: 6px;
+    padding: 8px;
+    display: none;
+    flex-direction: column;
+    gap: 6px;
+  }
+  body.studio-debug-on .v2-inline-debug-pane {
+    display: flex;
+  }
+  @media (max-width: 900px) {
+    .v2-debug-card-wrap.debug-active {
+      grid-column: span 1;
+    }
+    .v2-prompt-debug-row {
+      flex-direction: column;
+    }
+    .v2-inline-debug-pane {
+      min-width: 0;
+      width: 100%;
+    }
+  }
   .v2-bidir-banner.phase-needs_approve {
     background: #0c1a18;
     border-color: #10b981;
