@@ -122,20 +122,28 @@
   }
 
   function switchToPipeline(stepNum) {
-    document.body.classList.remove("mode-workbench");
-    const ret = $("workbenchReturnBanner");
-    if (ret) ret.classList.add("hidden");
-    const dd = $("workbenchDropdown");
-    if (dd) dd.classList.add("hidden");
+    if (typeof window.activateWorkspaceTab === "function") {
+      window.activateWorkspaceTab("film-studio", true);
+    } else {
+      document.body.classList.remove("mode-workbench");
+      document.body.classList.add("mode-pipeline");
+    }
     const targetStep = stepNum || currentStepNum();
     const pill = document.querySelector(`#pipelinePhasesBar .step-pill[data-step="${targetStep}"]`);
     if (pill) pill.click();
   }
 
   function switchToWorkbench(panelId) {
-    const wbBtn = document.querySelector(`#workbenchDropdown .wb-tab-btn[data-target="${panelId}"]`);
-    if (wbBtn) {
-      wbBtn.click();
+    const map = {
+      "panel-apps": "apps",
+      "panel-compare": "canvas-compare",
+      "panel-models": "models-hardware",
+      "panel-prompts": "single-prompts",
+      "panel-library": "prompt-library",
+    };
+    const ws = map[panelId];
+    if (ws && typeof window.activateWorkspaceTab === "function") {
+      window.activateWorkspaceTab(ws, true);
       return;
     }
     document.body.classList.add("mode-workbench");
@@ -163,10 +171,52 @@
     if (typeof storyPreview === "string" && storyPreview && $("storyInputText")) {
       $("storyInputText").value = storyPreview;
     }
+    if (projMeta.story_format && $("spbFormat")) $("spbFormat").value = projMeta.story_format;
+    if (projMeta.story_genre && $("spbGenre")) $("spbGenre").value = projMeta.story_genre;
+    if (projMeta.story_tone && $("spbTone")) $("spbTone").value = projMeta.story_tone;
     updateProjectBadge(projMeta);
+    if (typeof window.refreshProjects === "function") {
+      try { Promise.resolve(window.refreshProjects()).catch(() => {}); } catch (_) {}
+    }
     if (projMeta.last_step && projMeta.last_step >= 1 && projMeta.last_step <= 22) {
       switchToPipeline(projMeta.last_step);
     }
+  }
+
+  function closeActiveProject() {
+    activeProjectMeta = null;
+    pendingBaselineSlug = "";
+    const sel = $("proj");
+    if (sel) {
+      let blank = Array.from(sel.options).find((o) => o.value === "");
+      if (!blank) {
+        blank = document.createElement("option");
+        blank.value = "";
+        blank.textContent = "— Select or create a project —";
+        sel.insertBefore(blank, sel.firstChild);
+      }
+      sel.value = "";
+      sel.dispatchEvent(new Event("change", { bubbles: true }));
+    }
+    if ($("storyFilename")) $("storyFilename").value = "";
+    if ($("storyInputText")) $("storyInputText").value = "";
+    if ($("v2Logline")) $("v2Logline").value = "";
+    if ($("v2Synopsis")) $("v2Synopsis").value = "";
+    if ($("v2CovMeta")) $("v2CovMeta").textContent = "";
+    if ($("v2CovExtras")) {
+      $("v2CovExtras").innerHTML = "";
+      $("v2CovExtras").classList.add("hidden");
+    }
+    const bidir = $("v2BiDirBanner");
+    if (bidir) {
+      bidir.style.display = "none";
+      bidir.textContent = "";
+    }
+    document.querySelectorAll(".step-pill.v2-needs-attention").forEach((p) => p.classList.remove("v2-needs-attention"));
+    document.querySelectorAll(".btn-step-next.v2-approve-pulse").forEach((b) => b.classList.remove("v2-approve-pulse"));
+    updateProjectBadge();
+    switchToPipeline(1);
+    flashStatus("Closed project", false);
   }
 
   // ===== FILE ACTIONS =====
@@ -175,6 +225,9 @@
     if (msg) msg.textContent = "";
     if ($("mbNewName")) $("mbNewName").value = "";
     if ($("mbNewStoryText")) $("mbNewStoryText").value = "";
+    if ($("mbNewFormat")) $("mbNewFormat").value = "Short Film";
+    if ($("mbNewGenre")) $("mbNewGenre").value = "Drama";
+    if ($("mbNewTone")) $("mbNewTone").value = "Cinematic & Grounded";
     const sel = $("mbNewBook");
     if (sel) {
       sel.innerHTML = "";
@@ -202,6 +255,9 @@
     const name = ($("mbNewName")?.value || "").trim();
     const bookSource = ($("mbNewBook")?.value || "").trim();
     const storyText = ($("mbNewStoryText")?.value || "").trim();
+    const storyFormat = ($("mbNewFormat")?.value || "Short Film").trim();
+    const storyGenre = ($("mbNewGenre")?.value || "Drama").trim();
+    const storyTone = ($("mbNewTone")?.value || "Cinematic & Grounded").trim();
     const msg = $("mbNewMsg");
     const btn = $("bMbNewCreate");
     if (!name) {
@@ -215,11 +271,75 @@
         name,
         book_source: bookSource,
         story_text: storyText,
+        story_format: storyFormat,
+        story_genre: storyGenre,
+        story_tone: storyTone,
       });
       closeModal("mbNewProjectModal");
       const opened = await api("/api/studio/project/open", { slug: res.project.slug });
       selectProjectInStudio(opened.project, opened.story_preview || storyText);
       flashStatus(`✓ Created & opened project "${opened.project.name}"`, false);
+      openNewBaselineDialog(opened.project.slug, opened.project.name);
+    } catch (err) {
+      if (msg) msg.textContent = err.message || String(err);
+    } finally {
+      if (btn) btn.disabled = false;
+    }
+  }
+
+  let pendingBaselineSlug = "";
+
+  async function openNewBaselineDialog(slug, projName) {
+    pendingBaselineSlug = String(slug || "").trim();
+    const intro = $("mbBaseIntro");
+    if (intro) {
+      intro.textContent = `Set the starting visual type and length baseline for "${projName || pendingBaselineSlug}". Any later changes you make in the pipeline (Step 04 Scope & Step 09 Style) will take precedence.`;
+    }
+    const msg = $("mbBaseMsg");
+    if (msg) msg.textContent = "";
+    const lenSel = $("mbBaseLength");
+    if (lenSel) lenSel.value = "0";
+    const lookSel = $("mbBaseLook");
+    if (lookSel) {
+      if (typeof window.loadV2CharacterTypes === "function" && typeof window.populateV2StyleSelect === "function") {
+        try {
+          const reg = await window.loadV2CharacterTypes();
+          if (reg && Array.isArray(reg.styles) && reg.styles.length) {
+            window.populateV2StyleSelect(lookSel, "pixar_3d", null);
+          }
+        } catch (_) {}
+      }
+    }
+    openModal("mbNewBaselineModal");
+  }
+
+  async function submitNewBaseline() {
+    const slug = pendingBaselineSlug || ($("proj") && $("proj").value) || "";
+    const look = ($("mbBaseLook")?.value || "pixar_3d").trim();
+    const lengthMin = parseFloat($("mbBaseLength")?.value || "0") || 0;
+    const msg = $("mbBaseMsg");
+    const btn = $("bMbBaseApply");
+    if (!slug) {
+      closeModal("mbNewBaselineModal");
+      return;
+    }
+    if (btn) btn.disabled = true;
+    if (msg) msg.textContent = "";
+    try {
+      const recipe = (typeof window.getV2StyleRecipe === "function" && window.getV2StyleRecipe(look)) || {};
+      await api("/api/global_params", {
+        project: slug,
+        look,
+        positives: recipe.positives || "",
+        negatives: recipe.negatives || "",
+        motion_cadence: recipe.motion_cadence || "",
+        ...(lengthMin > 0 ? { target_minutes: lengthMin } : {}),
+      });
+      closeModal("mbNewBaselineModal");
+      if (typeof window.reloadV2ProjectBaseline === "function") {
+        window.reloadV2ProjectBaseline();
+      }
+      flashStatus(`✓ Baseline saved (${look}${lengthMin > 0 ? ` · ${lengthMin} min` : ""})`, false);
     } catch (err) {
       if (msg) msg.textContent = err.message || String(err);
     } finally {
@@ -289,6 +409,24 @@
   }
 
   async function openOpenProjectDialog() {
+    flashStatus("Opening project picker (projects/)…", false);
+    try {
+      const res = await api("/api/studio/project/browse_open", {});
+      if (res && res.cancelled) {
+        flashStatus("Open Project cancelled", false);
+        return;
+      }
+      if (res && res.project) {
+        selectProjectInStudio(res.project, res.story_preview);
+        flashStatus(`✓ Opened "${res.project.name}"${res.book_source ? ` (Book: ${res.book_source})` : ""}`, false);
+        return;
+      }
+    } catch (err) {
+      if (err && err.message && !/fallback/i.test(err.message)) {
+        flashStatus(`Open Project error: ${err.message}`, true);
+        return;
+      }
+    }
     const msg = $("mbOpenMsg");
     if (msg) {
       msg.style.color = "#94a3b8";
@@ -307,6 +445,63 @@
         msg.style.color = "#f87171";
         msg.textContent = "Could not list projects: " + err.message;
       }
+    }
+  }
+
+  function applyOpenedFileResponse(res, fileName) {
+    if (!res || !res.project) return;
+    selectProjectInStudio(res.project, res.story_preview);
+    if (res.created) {
+      flashStatus(`✓ Created & opened project "${res.project.name}" from ${fileName || res.project.book_source || "file"}`, false);
+      openNewBaselineDialog(res.project.slug, res.project.name);
+    } else {
+      flashStatus(`✓ Opened "${res.project.name}"`, false);
+    }
+  }
+
+  async function triggerOpenFile() {
+    flashStatus("Opening file picker (books/)…", false);
+    try {
+      const res = await api("/api/studio/file/browse", {});
+      if (res && res.cancelled) {
+        flashStatus("Open File cancelled", false);
+        return;
+      }
+      if (res && res.project) {
+        applyOpenedFileResponse(res);
+        return;
+      }
+    } catch (err) {
+      if (err && err.message && !/fallback/i.test(err.message)) {
+        flashStatus(`Open File error: ${err.message}`, true);
+        return;
+      }
+    }
+    const inp = $("mbOpenFileInput");
+    if (!inp) return;
+    inp.value = "";
+    inp.click();
+  }
+
+  async function handleOpenFilePicked(file) {
+    if (!file) return;
+    flashStatus(`Opening "${file.name}"…`, false);
+    try {
+      const buf = await file.arrayBuffer();
+      const bytes = new Uint8Array(buf);
+      let bin = "";
+      const chunk = 0x8000;
+      for (let i = 0; i < bytes.length; i += chunk) {
+        bin += String.fromCharCode.apply(null, bytes.subarray(i, i + chunk));
+      }
+      const content_b64 = btoa(bin);
+      const res = await api("/api/studio/file/open", {
+        filename: file.name,
+        content_b64,
+      });
+      applyOpenedFileResponse(res, file.name);
+    } catch (err) {
+      flashStatus(`Open File error: ${err.message || err}`, true);
     }
   }
 
@@ -336,11 +531,32 @@
     }
   }
 
-  function openSaveAsDialog() {
+  async function openSaveAsDialog() {
     const slug = currentSlug();
     if (!slug) {
       flashStatus("Open a project first before using Save As.", true);
       return;
+    }
+    flashStatus("Opening Save As dialog (projects/)…", false);
+    try {
+      const res = await api("/api/studio/project/browse_save_as", {
+        source_slug: slug,
+        last_step: currentStepNum(),
+      });
+      if (res && res.cancelled) {
+        flashStatus("Save As cancelled", false);
+        return;
+      }
+      if (res && res.project) {
+        selectProjectInStudio(res.project);
+        flashStatus(`✓ Saved project as "${res.project.name}"`, false);
+        return;
+      }
+    } catch (err) {
+      if (err && err.message && !/fallback/i.test(err.message)) {
+        flashStatus(`Save As error: ${err.message}`, true);
+        return;
+      }
     }
     if ($("mbSaveAsMsg")) $("mbSaveAsMsg").textContent = "";
     if ($("mbSaveAsHint")) $("mbSaveAsHint").textContent = `Clone "${(activeProjectMeta && activeProjectMeta.name) || slug}" into a new named project folder.`;
@@ -710,9 +926,9 @@
 
   function isBiDirHelperEnabled() {
     try {
-      return localStorage.getItem(BIDIR_HELPER_STORAGE_KEY) !== "false";
+      return localStorage.getItem(BIDIR_HELPER_STORAGE_KEY) === "true";
     } catch (_) {
-      return true;
+      return false;
     }
   }
 
@@ -735,10 +951,66 @@
     }
   }
 
+  function syncUpdateNotifMenuUi() {
+    const chk = $("chkGhUpdateNotif");
+    const enabled = typeof window.isV2UpdateNotificationsEnabled === "function"
+      ? window.isV2UpdateNotificationsEnabled()
+      : (chk ? chk.checked : true);
+    const btn = $("mbToggleUpdateNotif");
+    const lbl = $("mbUpdateNotifLabel");
+    if (btn) btn.setAttribute("aria-pressed", enabled ? "true" : "false");
+    if (lbl) lbl.textContent = enabled ? "✓ Update Notifications" : "Update Notifications";
+  }
+
+  function toggleUpdateNotifications() {
+    const chk = $("chkGhUpdateNotif");
+    const cur = typeof window.isV2UpdateNotificationsEnabled === "function"
+      ? window.isV2UpdateNotificationsEnabled()
+      : (chk ? chk.checked : true);
+    const next = !cur;
+    if (typeof window.setV2UpdateNotificationsEnabled === "function") {
+      window.setV2UpdateNotificationsEnabled(next);
+    } else if (chk) {
+      chk.checked = next;
+    }
+    syncUpdateNotifMenuUi();
+  }
+
+  const DEBUG_MODE_STORAGE_KEY = "studio_debug_mode";
+
+  function isDebugModeEnabled() {
+    try {
+      return localStorage.getItem(DEBUG_MODE_STORAGE_KEY) === "true";
+    } catch (_) {
+      return false;
+    }
+  }
+
+  function syncDebugMenuUi() {
+    const enabled = isDebugModeEnabled();
+    const btn = $("mbToggleDebug");
+    const lbl = $("mbDebugLabel");
+    if (btn) btn.setAttribute("aria-pressed", enabled ? "true" : "false");
+    if (lbl) lbl.textContent = enabled ? "✓ Debug" : "Debug";
+  }
+
+  function toggleDebugMode() {
+    const next = !isDebugModeEnabled();
+    try {
+      localStorage.setItem(DEBUG_MODE_STORAGE_KEY, next ? "true" : "false");
+    } catch (_) {}
+    syncDebugMenuUi();
+    if (typeof window.setStudioDebugMode === "function") {
+      window.setStudioDebugMode(next);
+    }
+  }
+
   function handleMenuAction(action) {
     closeAllMenus();
     if (action === "file:new") return openNewProjectDialog();
     if (action === "file:open") return openOpenProjectDialog();
+    if (action === "file:open-file") return triggerOpenFile();
+    if (action === "file:close") return closeActiveProject();
     if (action === "file:save") return saveActiveProject();
     if (action === "file:save-as") return openSaveAsDialog();
     if (action === "file:exit") return exitStudio();
@@ -749,6 +1021,16 @@
     if (action === "edit:goto") return openGotoStepDialog();
     if (action === "view:pipeline") return switchToPipeline();
     if (action === "view:toggle-bidir-helper") return toggleBiDirHelper();
+    if (action === "view:toggle-update-notif") return toggleUpdateNotifications();
+    if (action === "view:toggle-debug") return toggleDebugMode();
+    if (action === "view:check-updates") {
+      if (typeof window.checkV2AppUpdates === "function") {
+        return window.checkV2AppUpdates();
+      }
+      const btn = $("bV2CheckGhUpdates");
+      if (btn) btn.click();
+      return;
+    }
     if (action.startsWith("view:wb:")) return switchToWorkbench(action.slice("view:wb:".length));
     if (action === "help:manual") return openManualDialog();
     if (action === "help:about") return openAboutDialog();
@@ -758,6 +1040,23 @@
     const bar = $("studioMenubar");
     if (!bar) return;
     syncBiDirHelperMenuUi();
+    syncUpdateNotifMenuUi();
+    syncDebugMenuUi();
+
+    // Auto-open project if launched from a .pstudio file (?project=<slug>)
+    try {
+      const qProj = new URLSearchParams(window.location.search).get("project");
+      if (qProj) {
+        api("/api/studio/project/open", { slug: qProj })
+          .then((opened) => {
+            if (opened && opened.project) {
+              selectProjectInStudio(opened.project, opened.story_preview);
+              flashStatus(`✓ Opened "${opened.project.name}"`, false);
+            }
+          })
+          .catch(() => {});
+      }
+    } catch (_) {}
 
     // Top-level menu triggers (click to toggle, hover to switch while open)
     bar.querySelectorAll(".mb-item").forEach((item) => {
@@ -821,6 +1120,7 @@
       }
     };
     wireClose(["bMbNewClose", "bMbNewCancel"], "mbNewProjectModal");
+    wireClose(["bMbBaseClose", "bMbBaseSkip"], "mbNewBaselineModal");
     wireClose(["bMbOpenClose", "bMbOpenCancel"], "mbOpenProjectModal");
     wireClose(["bMbSaveAsClose", "bMbSaveAsCancel"], "mbSaveAsModal");
     wireClose(["bMbGotoClose", "bMbGotoCancel"], "mbGotoStepModal");
@@ -828,6 +1128,13 @@
     wireClose(["bMbAboutClose", "bMbAboutOk"], "mbAboutModal");
 
     if ($("bMbNewCreate")) $("bMbNewCreate").addEventListener("click", submitNewProject);
+    if ($("mbOpenFileInput")) {
+      $("mbOpenFileInput").addEventListener("change", (e) => {
+        const file = e.target && e.target.files && e.target.files[0];
+        if (file) handleOpenFilePicked(file);
+      });
+    }
+    if ($("bMbBaseApply")) $("bMbBaseApply").addEventListener("click", submitNewBaseline);
     if ($("mbNewName")) {
       $("mbNewName").addEventListener("keydown", (e) => {
         if (e.key === "Enter") submitNewProject();
@@ -876,7 +1183,7 @@
     document.addEventListener("keydown", (e) => {
       if (e.key === "Escape") {
         closeAllMenus();
-        ["mbNewProjectModal", "mbOpenProjectModal", "mbSaveAsModal", "mbGotoStepModal", "mbManualModal", "mbAboutModal"].forEach(closeModal);
+        ["mbNewProjectModal", "mbNewBaselineModal", "mbOpenProjectModal", "mbSaveAsModal", "mbGotoStepModal", "mbManualModal", "mbAboutModal"].forEach(closeModal);
         return;
       }
       if (e.key === "F1") {

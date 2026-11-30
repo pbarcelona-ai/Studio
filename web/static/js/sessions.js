@@ -8,6 +8,15 @@
   const btn = (text, fn, cls = "btn btn--secondary") => { const b = el("button", text, cls); b.type = "button"; b.addEventListener("click", fn); return b; };
   const what = k => k === "GPU" ? "making pictures, video or sound" : k === "AI" ? "writing with the AI" : "working";
   let kernels = [];
+  let lastData = null;
+
+  function isDebugEnabled() {
+    try {
+      return localStorage.getItem("studio_debug_mode") === "true";
+    } catch (_) {
+      return false;
+    }
+  }
 
   async function act(body, ask) {
     if (ask && !confirm(ask)) return;
@@ -17,7 +26,12 @@
   }
 
   function paint(d) {
+    lastData = d;
     box.textContent = "";
+    if (!isDebugEnabled() || !d) {
+      box.classList.add("hidden");
+      return;
+    }
     const rows = [];
     if (d.following) rows.push([el("p", `Still working from last time: ${d.following_label}. The Studio is following it again, and the rest of that job will run after it. Watch it in the log at the bottom.`)]);
     const j = d.job;
@@ -64,4 +78,8 @@
   setInterval(() => { if (!document.hidden) load(false); }, 20000);
   setInterval(() => { if (!document.hidden) load(true); }, 120000);
   window.sessionsReload = load;
+  window.setStudioDebugMode = () => {
+    if (lastData) paint(lastData);
+    else load(false);
+  };
 })();

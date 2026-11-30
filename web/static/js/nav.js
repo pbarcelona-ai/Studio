@@ -13,13 +13,21 @@
 })();
 
 // ---- adult-content models: hidden and refused until switched on (server: /api/adult_models)
-function syncAdultToggle() { const t = document.getElementById("adultToggle"); if (t && typeof ST !== "undefined" && ST && ST.adult_models) t.checked = ST.adult_models.enabled; }
+function syncAdultToggle() {
+  const t = document.getElementById("adultToggle");
+  const enabled = Boolean(typeof ST !== "undefined" && ST && ST.adult_models && ST.adult_models.enabled);
+  if (t) t.checked = enabled;
+  const grid = document.getElementById("modelGrid");
+  if (grid) grid.classList.toggle("show-adult", enabled);
+}
 document.getElementById("adultToggle").addEventListener("change", async e => {
   const t = e.target;
   if (t.checked && !confirm("Show the adult-content models? They are for clearly adult, fictional work only, and they can make explicit pictures and video.")) { t.checked = false; return; }
   try {
     await api("/api/adult_models", { enabled: t.checked });
     await loadStatus();
+    const grid = document.getElementById("modelGrid");
+    if (grid) grid.classList.toggle("show-adult", t.checked);
     $("vmodels").innerHTML = modelGroupsHtml("vmodel", ST.video_groups, ST.video_models);
     $("imodels").innerHTML = modelGroupsHtml("imodel", ST.image_groups, ST.image_models || []);
     if (typeof updatePromptModels === "function") updatePromptModels();

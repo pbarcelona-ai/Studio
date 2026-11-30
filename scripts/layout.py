@@ -27,6 +27,7 @@ BOOKS = PROJECTS / "books"
 CHARACTERS = PROJECTS / "characters"
 PROMPTS = PROJECTS / "prompts"
 REGRESSION = PROJECTS / "regression"
+RESERVED_PROJECT_SUBDIRS = frozenset({"books", "characters", "prompts", "regression"})
 REGRESSION_PREFIX = "regtest_"
 SLUG_RE = re.compile(r"^[a-z0-9_]{2,40}$")
 CHARACTER_SET_PREFIX = "char_"
@@ -39,8 +40,10 @@ def _check(slug: str) -> str:
 
 
 def find_dir(slug: str) -> Path | None:
-    """The existing folder for this name (book, character set or prompt set), or None."""
+    """The existing folder for this name (project under projects/, legacy books/, character set or prompt set), or None."""
     _check(slug)
+    if slug not in RESERVED_PROJECT_SUBDIRS and (PROJECTS / slug).is_dir():
+        return PROJECTS / slug
     for base in (BOOKS, CHARACTERS, PROMPTS, REGRESSION):
         if (base / slug).is_dir():
             return base / slug
@@ -51,7 +54,9 @@ def new_dir(slug: str, kind: str = "book") -> Path:
     """Where a folder that does not exist yet should be created."""
     _check(slug)
     if kind == "book":
-        return BOOKS / slug
+        if slug in RESERVED_PROJECT_SUBDIRS:
+            raise ValueError(f"bad project name {slug!r}: reserved folder name")
+        return PROJECTS / slug
     if kind == "prompts":
         if slug.startswith(REGRESSION_PREFIX):
             return REGRESSION / slug
@@ -67,7 +72,7 @@ def project_dir(slug: str, kind: str = "book") -> Path:
 def kind_of(slug: str) -> str | None:
     """'book', 'character' (a character image set), 'prompts', or None if there is no such folder."""
     _check(slug)
-    if (BOOKS / slug).is_dir():
+    if (slug not in RESERVED_PROJECT_SUBDIRS and (PROJECTS / slug).is_dir()) or (BOOKS / slug).is_dir():
         return "book"
     if (CHARACTERS / slug).is_dir():
         return "character"
@@ -82,7 +87,15 @@ def rel(slug: str, kind: str = "book") -> str:
 
 
 def book_slugs() -> list[str]:
-    return sorted(p.name for p in BOOKS.iterdir() if p.is_dir() and SLUG_RE.match(p.name)) if BOOKS.exists() else []
+    found: set[str] = set()
+    if PROJECTS.exists():
+        found.update(
+            p.name for p in PROJECTS.iterdir()
+            if p.is_dir() and p.name not in RESERVED_PROJECT_SUBDIRS and SLUG_RE.match(p.name)
+        )
+    if BOOKS.exists():
+        found.update(p.name for p in BOOKS.iterdir() if p.is_dir() and SLUG_RE.match(p.name))
+    return sorted(found)
 
 
 def promptset_slugs() -> list[str]:

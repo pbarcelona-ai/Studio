@@ -116,13 +116,14 @@ def load_global_params(project: str) -> dict[str, Any]:
 
 def save_global_params(
     project: str,
-    positives: str,
-    negatives: str,
+    positives: str | None = None,
+    negatives: str | None = None,
     look: str = "",
     motion_cadence: str = "",
     hybrid_mode: dict[str, Any] | None = None,
+    target_minutes: float | int | None = None,
 ) -> None:
-    """Save global parameters for a project (preserving optional look / motion_cadence / hybrid_mode)."""
+    """Save global parameters for a project (preserving optional fields when omitted)."""
     path = pdir(project) / GLOBAL_PARAMS_FILE
     pdir(project).mkdir(parents=True, exist_ok=True)
     existing: dict[str, Any] = {}
@@ -133,13 +134,24 @@ def save_global_params(
                 existing = raw
         except (OSError, ValueError):
             existing = {}
-    doc = clean_global_params({"positives": positives, "negatives": negatives})
+    eff_pos = existing.get("positives", "") if positives is None else positives
+    eff_neg = existing.get("negatives", "") if negatives is None else negatives
+    doc = clean_global_params({"positives": eff_pos, "negatives": eff_neg})
     eff_look = str(look or existing.get("look") or "").strip()
     eff_motion = str(motion_cadence or existing.get("motion_cadence") or "").strip()
     if eff_look:
         doc["look"] = eff_look
     if eff_motion:
         doc["motion_cadence"] = eff_motion
+    if target_minutes is not None:
+        try:
+            tm = float(target_minutes)
+            if tm > 0:
+                doc["target_minutes"] = round(tm, 1)
+        except (TypeError, ValueError):
+            pass
+    elif existing.get("target_minutes"):
+        doc["target_minutes"] = existing["target_minutes"]
     if isinstance(hybrid_mode, dict):
         doc["hybrid_mode"] = {
             "enabled": bool(hybrid_mode.get("enabled", False)),
@@ -151,3 +163,18 @@ def save_global_params(
     elif isinstance(existing.get("hybrid_mode"), dict):
         doc["hybrid_mode"] = existing["hybrid_mode"]
     path.write_text(json.dumps(doc, indent=1), encoding="utf-8")
+    if doc.get("target_minutes") or look:
+        try:
+            import production
+            pd = pdir(project)
+            prod = production.load(pd)
+            if doc.get("target_minutes"):
+                prod["target_minutes"] = max(0.5, min(600.0, round(float(doc["target_minutes"]), 1)))
+            if look:
+                mapped_id = "realistic" if eff_look == "live_action" else eff_look
+                if mapped_id in production.STYLES:
+                    prod["master"] = mapped_id
+                    prod["styles"] = [{"id": mapped_id}]
+            production.save(pd, prod)
+        except Exception:
+            pass

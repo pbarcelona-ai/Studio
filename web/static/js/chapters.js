@@ -14,22 +14,37 @@ function loadChapters(p) {
 
 async function chapFetch(p) {
   const note = $("chapNote");
-  if (!p || p.legacy || p.not_started || !p.chapters) {
+  const projObj = p || cur();
+  const slug = (projObj && projObj.slug) || ($("proj") && $("proj").value || "").trim();
+  if (!slug) {
     chapData = null; chapOpen = 0;
     $("chapBar").classList.add("hidden"); $("chapEditor").classList.add("hidden"); $("chapTable").textContent = "";
-    note.textContent = !p ? "Pick a book first." : p.legacy ? "Imported books keep their own chapters." : "This book has not been read yet: run Read book first.";
+    note.textContent = "Pick a book first.";
     return;
   }
-  if (p.slug !== chapSlug) { chapSlug = p.slug; chapOpen = 0; }
+  if (projObj && projObj.legacy) {
+    chapData = null; chapOpen = 0;
+    $("chapBar").classList.add("hidden"); $("chapEditor").classList.add("hidden"); $("chapTable").textContent = "";
+    note.textContent = "Imported books keep their own chapters.";
+    return;
+  }
+  if (slug !== chapSlug) { chapSlug = slug; chapOpen = 0; }
   try {
-    chapData = await api(`/api/chapters?project=${encodeURIComponent(p.slug)}`);
+    chapData = await api(`/api/chapters?project=${encodeURIComponent(slug)}`);
   } catch (e) { note.textContent = e.message; return; }
+  if (!chapData || !Array.isArray(chapData.chapters) || !chapData.chapters.length) {
+    chapData = null; chapOpen = 0;
+    $("chapBar").classList.add("hidden"); $("chapEditor").classList.add("hidden"); $("chapTable").textContent = "";
+    note.textContent = "This book has not been read yet: run Read book first.";
+    return;
+  }
   chapRender();
 }
 
 function chapRender() {
-  const d = chapData, p = cur();
-  if (!d || !p) return;
+  const d = chapData;
+  const slug = chapSlug || ($("proj") && $("proj").value || "").trim();
+  if (!d || !slug) return;
   const t = $("chapTable");
   t.textContent = "";
   const head = chapEl("tr");
@@ -75,8 +90,10 @@ function chapPicked() { $("chapDrop").disabled = !document.querySelector("#chapT
 
 async function chapShow(n) {
   const p = cur();
+  const slug = (p && p.slug) || chapSlug || ($("proj") && $("proj").value || "").trim();
+  if (!slug) return;
   try {
-    const r = await api(`/api/chapter_text?project=${encodeURIComponent(p.slug)}&n=${n}`);
+    const r = await api(`/api/chapter_text?project=${encodeURIComponent(slug)}&n=${n}`);
     chapOpen = n;
     $("chapText").value = r.text;
     $("chapTextLabel").textContent = `Chapter ${n}: ${r.title}`;
@@ -88,8 +105,9 @@ async function chapShow(n) {
 // Sends one edit. `renumbers` edits ask first when shots are already written.
 async function chapDo(body, renumbers) {
   const p = cur(), ds = (chapData && chapData.downstream) || {};
-  if (!p) return;
-  const b = { project: p.slug, ...body };
+  const slug = (p && p.slug) || chapSlug || ($("proj") && $("proj").value || "").trim();
+  if (!slug) return;
+  const b = { project: slug, ...body };
   if (renumbers && (ds.scripts || ds.built)) {
     if (!confirm("Shots are already written for this book. This changes the chapter numbers, so those shots will not match any more and the chapters need to be written again. Continue?")) return;
     b.force = true;

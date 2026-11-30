@@ -323,12 +323,24 @@ async function expandIdea() {
   status("Asking the AI..."); $("bExpand").disabled = true;
   try {
     const first = promptTargets()[0] || { kind: "video", model: "" };                      // the prompts are written in the style of the first ticked model
-    const j = await api("/api/expand", { kind: first.kind, target: first.model, idea, count: $("pcount").value, engine: $("engine").value, claude_model: $("cmodel").value });
+    const platform = ($("pSocialPlatform")?.value || "").trim();
+    const format = ($("pStoryFormat")?.value || "").trim();
+    const genre = ($("pStoryGenre")?.value || "").trim();
+    const tone = ($("pStoryTone")?.value || "").trim();
+    const j = await api("/api/expand", { kind: first.kind, target: first.model, idea, count: $("pcount").value, platform, format, genre, tone, engine: $("engine").value, claude_model: $("cmodel").value });
     const cur_ = $("ptext").value.trim();
     $("ptext").value = (cur_ ? cur_ + "\n" : "") + j.prompts.join("\n");
     status(`Added ${j.prompts.length} prompt(s) to the box above. Edit them if you like.`);
   } catch (e) { status(e.message, "err"); }
   $("bExpand").disabled = false;
+}
+
+if ($("pSocialPlatform")) {
+  const _aspectMap = { youtube_shorts: "9:16", instagram_post: "1:1", instagram_portrait: "4:5", youtube_widescreen: "16:9", x_post: "16:9" };
+  $("pSocialPlatform").addEventListener("change", () => {
+    const ar = _aspectMap[$("pSocialPlatform").value];
+    if (ar && $("pRefAspect")) $("pRefAspect").value = ar;
+  });
 }
 
 const galleryProject = () => radio("mode") === "prompts" ? $("pset").value.trim().toLowerCase() : ($("proj").value || "");

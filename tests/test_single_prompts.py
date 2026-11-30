@@ -159,6 +159,87 @@ class TestExpandIdea:
         out = sp.expand_idea({"kind": "image", "idea": "rain", "project": "demo", "count": 3})
         assert "35mm film" in llm["prompt"] and all("35mm film" in p for p in out)
 
+    def test_social_platform_rules_reach_expand_idea(self, fake_root, llm):
+        sp.expand_idea({"kind": "video", "idea": "fox running", "platform": "youtube_shorts", "count": 3})
+        assert "9:16 vertical" in llm["prompt"] and "safe zones" in llm["prompt"]
+
+    def test_story_craft_rules_reach_expand_idea(self, fake_root, llm):
+        sp.expand_idea({
+            "kind": "video",
+            "idea": "fox running",
+            "format": "Novel Chapter",
+            "genre": "Historical",
+            "tone": "Gritty & Realistic",
+            "count": 3,
+        })
+        assert "period-accurate setting" in llm["prompt"]
+        assert "no forced anthropomorphism" in llm["prompt"]
+        assert "chapter-ending hook" in llm["prompt"]
+
+
+class TestBuildStoryPrompt:
+    """build_story_prompt builds genre-aware story premises for Step 01."""
+
+    def test_fake_engine_returns_structured_story(self):
+        out = sp.build_story_prompt({
+            "format": "Short Film",
+            "genre": "Thriller",
+            "tone": "Gritty & Suspenseful",
+            "length": "Short (2-5 min)",
+            "topic": "a courier finds a locked briefcase",
+            "engine": "fake",
+        })
+        assert out["title"] == "Thriller Short Film"
+        assert "a courier finds a locked briefcase" in out["story_text"]
+        assert "ticking clock" in out["story_text"]
+        assert out["suggested_filename"].endswith(".txt")
+
+    def test_llm_path_includes_genre_conventions(self, fake_root, monkeypatch):
+        seen = {}
+
+        def fake_llm(prompt, system, **kw):
+            seen["prompt"] = prompt
+            return {
+                "title": "The Brass Signal",
+                "logline": "A lighthouse keeper intercepts a distress call from fifty years ago.",
+                "story_text": "Act 1: Elias tends the fogbound beacon alone until the antique radio crackles.",
+                "suggested_filename": "brass_signal.txt",
+            }
+
+        monkeypatch.setattr(sp, "llm_json", fake_llm)
+        out = sp.build_story_prompt({
+            "format": "Feature Film",
+            "genre": "Mystery",
+            "tone": "Dark & Psychological",
+            "length": "Feature (60-120 min)",
+            "topic": "ghost radio transmission",
+        })
+        assert "central enigma/crime" in seen["prompt"]
+        assert "ghost radio transmission" in seen["prompt"]
+        assert "CRITICAL: The story MUST center on this exact premise" in seen["prompt"]
+        assert "Opposing Character Contrast" in seen["prompt"]
+        assert "Near-Failure Beats" in seen["prompt"]
+        assert "Resonant Closing Image" in seen["prompt"]
+        assert out["suggested_filename"] == "brass_signal.txt"
+
+    @pytest.mark.parametrize("fmt", list(sp.STORY_FORMAT_CONVENTIONS.keys()))
+    @pytest.mark.parametrize("genre", list(sp.STORY_GENRE_CONVENTIONS.keys()))
+    @pytest.mark.parametrize("tone", list(sp.STORY_TONE_CONVENTIONS.keys()))
+    def test_regression_matrix_all_selections(self, fmt, genre, tone):
+        out = sp.build_story_prompt({
+            "format": fmt.title(),
+            "genre": genre.title(),
+            "tone": tone.title(),
+            "length": "Short (2-5 min)",
+            "topic": "a panther chases a fox across an open field toward a hidden burrow",
+            "engine": "fake",
+        })
+        assert out["title"] and out["logline"] and out["story_text"]
+        assert sp.STORY_FORMAT_CONVENTIONS[fmt] in out["story_text"]
+        assert sp.STORY_GENRE_CONVENTIONS[genre] in out["story_text"]
+        assert sp.STORY_TONE_CONVENTIONS[tone] in out["story_text"]
+        assert out["suggested_filename"].endswith(".txt")
+
 
 class TestSizeRules:
     """prompt_rows snaps width, height and length to what each model accepts."""

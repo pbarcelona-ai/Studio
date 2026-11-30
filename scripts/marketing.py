@@ -102,6 +102,9 @@ def write_plan(pdir: Path, ask: Ask) -> dict:
     d = ask("Cut the marketing kit: a trailer of 30-90 s (pick shots by row, with how long each plays), three vertical teasers of at most 30 s "
             "each with a burned-in caption, the poster's shot and its text, the thumbnail's shot and its text, the title, a logline, a tagline and "
             "three social-post captions. Make people want to see the film, without giving the ending away. "
+            "COPYWRITING BASELINE: Use tight attention-hook phrasing for the tagline, poster/thumbnail text, and teaser captions "
+            "(spark curiosity without spoiling the ending), and write humanized, conversational social-post captions free of "
+            "corporate hype or AI filler. "
             'Reply as JSON: {"title": "...", "logline": "...", "tagline": "...", "trailer": [{"row": 1, "seconds": 2.5}], '
             '"teasers": [{"shots": [{"row": 2, "seconds": 3}], "caption": "..."}], "poster": {"row": 3, "text": "..."}, "thumbnail": {"row": 4, "text": "..."}, '
             f'"posts": ["..."]}}\n\nCOVERAGE: {json.dumps(readin, ensure_ascii=False)[:3000]}\n\nTHE FILM\'S SHOTS:\n{listing}',

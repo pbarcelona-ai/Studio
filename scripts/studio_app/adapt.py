@@ -79,6 +79,11 @@ def adaptation_edit(b: dict) -> dict:
                 sc["title"] = str(row.get("title") or "").strip()[:100]
             if "summary" in row:
                 sc["summary"] = str(row.get("summary") or "").strip()[:1200]
+            for fld in ("scene_type", "purpose", "sequence", "goal", "conflict", "turning_point", "outcome"):
+                if fld in row:
+                    sc[fld] = str(row.get(fld) or "").strip()[:400]
+            if "story_beats" in row and isinstance(row.get("story_beats"), list):
+                sc["story_beats"] = [str(x or "").strip()[:200] for x in row["story_beats"] if str(x or "").strip()]
             if "location" in row:
                 sc["location"] = str(row.get("location") or "").strip()[:120]
             if "time_of_day" in row:

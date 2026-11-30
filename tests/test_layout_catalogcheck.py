@@ -25,7 +25,7 @@ class TestLayout:
         assert layout.find_dir("b1") == layout.BOOKS / "b1" and layout.find_dir("nothere") is None
 
     def test_new_folders_go_to_the_right_place(self, tree):
-        assert layout.new_dir("fresh") == layout.BOOKS / "fresh"
+        assert layout.new_dir("fresh") == layout.PROJECTS / "fresh"
         assert layout.new_dir("fresh", "prompts") == layout.PROMPTS / "fresh"
         assert layout.new_dir(layout.CHARACTER_SET_PREFIX + "adam", "prompts") == layout.CHARACTERS / (layout.CHARACTER_SET_PREFIX + "adam")
         assert layout.new_dir(layout.REGRESSION_PREFIX + "z", "prompts") == layout.REGRESSION / (layout.REGRESSION_PREFIX + "z")
@@ -34,12 +34,13 @@ class TestLayout:
 
     def test_project_dir_prefers_what_exists(self, tree):
         assert layout.project_dir("p1") == layout.PROMPTS / "p1"
-        assert layout.project_dir("fresh") == layout.BOOKS / "fresh"
+        assert layout.project_dir("fresh") == layout.PROJECTS / "fresh"
 
     def test_kind_of(self, tree):
         assert [layout.kind_of(s) for s in ("b1", "char_x", "p1", "regtest_a", "nothere")] == ["book", "character", "prompts", "prompts", None]
 
     def test_rel_is_relative_with_forward_slashes(self, tree):
+        assert layout.rel("fresh") == "projects/fresh"
         assert layout.rel("b1") == "projects/books/b1"
 
     def test_listings(self, tree):

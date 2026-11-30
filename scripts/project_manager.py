@@ -22,8 +22,9 @@ from bookkit import slugify
 ROOT = Path(__file__).resolve().parent.parent
 BOOKS_LIB = ROOT / "books"
 PROJECT_MANIFEST = "project.json"
+PSTUDIO_EXT = ".pstudio"
 UNDO_STATE_FILE = "undo_state.json"
-BOOK_EXTS = frozenset({".pdf", ".epub", ".docx", ".odt", ".rtf", ".txt", ".md", ".html", ".htm", ".fountain", ".fdx"})
+BOOK_EXTS = frozenset({".pdf", ".epub", ".docx", ".odt", ".rtf", ".txt", ".md", ".html", ".htm", ".fountain", ".fdx", ".trelby"})
 
 
 class ProjectError(ValueError):
@@ -107,12 +108,57 @@ def _read_manifest(pdir: Path, slug: str, books_lib: Path | None = None) -> dict
     }
 
 
+def pstudio_path(pdir: Path, slug: str) -> Path:
+    """Return the path to the `.pstudio` launcher file inside a project folder."""
+    return pdir / f"{slug}{PSTUDIO_EXT}"
+
+
+def write_pstudio_file(pdir: Path, manifest: dict[str, Any]) -> Path:
+    """Write a minimal `.pstudio` project file in `pdir` with just enough info to launch Studio and load the project."""
+    slug = str(manifest.get("slug") or pdir.name).strip()
+    name = str(manifest.get("name") or slug.replace("_", " ").title()).strip()
+    pf = pstudio_path(pdir, slug)
+    payload = {
+        "schema_version": 1,
+        "type": "pistachios_studio_project",
+        "slug": slug,
+        "name": name,
+        "project_dir": slug,
+    }
+    tmp = pf.with_suffix(f"{PSTUDIO_EXT}.tmp")
+    tmp.write_text(json.dumps(payload, indent=2, ensure_ascii=False), encoding="utf-8")
+    os.replace(tmp, pf)
+    return pf
+
+
+def read_pstudio_file(path: str | Path) -> dict[str, Any]:
+    """Read a `.pstudio` file and resolve its validated project slug."""
+    pf = Path(path)
+    if not pf.is_file():
+        raise ProjectError(f"Project file not found: {pf}")
+    data: dict[str, Any] = {}
+    try:
+        raw = json.loads(pf.read_text(encoding="utf-8"))
+        if isinstance(raw, dict):
+            data = raw
+    except (OSError, ValueError):
+        data = {}
+    slug = str(data.get("slug") or data.get("project_dir") or pf.stem or pf.parent.name).strip()
+    if not layout.SLUG_RE.match(slug):
+        slug = slugify(slug)[:40].strip("_")
+    if not layout.SLUG_RE.match(slug):
+        raise ProjectError(f"Invalid project reference in {pf.name}")
+    name = str(data.get("name") or slug.replace("_", " ").title()).strip()
+    return {"slug": slug, "name": name, "path": str(pf)}
+
+
 def _write_manifest(pdir: Path, data: dict[str, Any]) -> dict[str, Any]:
     pdir.mkdir(parents=True, exist_ok=True)
     mf = pdir / PROJECT_MANIFEST
     tmp = mf.with_suffix(".json.tmp")
     tmp.write_text(json.dumps(data, indent=2, ensure_ascii=False), encoding="utf-8")
     os.replace(tmp, mf)
+    write_pstudio_file(pdir, data)
     return data
 
 
@@ -163,42 +209,26 @@ def list_projects(
     books_root: Path | None = None,
     books_lib: Path | None = None,
 ) -> dict[str, Any]:
-    """List all Studio projects (with associated books) plus available library books."""
-    broot = books_root or layout.BOOKS
+    """List only existing Studio projects saved with a `.pstudio` file directly under `projects/` (plus `books` for New Project)."""
+    broot = books_root or layout.PROJECTS
     lib_books = _library_books(books_lib)
     projects: list[dict[str, Any]] = []
     seen_slugs: set[str] = set()
 
     if broot.is_dir():
         for d in sorted(broot.iterdir()):
-            if not d.is_dir() or not layout.SLUG_RE.match(d.name):
+            if not d.is_dir() or d.name in layout.RESERVED_PROJECT_SUBDIRS or not layout.SLUG_RE.match(d.name):
+                continue
+            pstudio_files = sorted(d.glob(f"*{PSTUDIO_EXT}"))
+            if not pstudio_files:
                 continue
             seen_slugs.add(d.name)
             rec = _read_manifest(d, d.name, books_lib)
             ms = history.moments(d)
             rec["history_count"] = len(ms)
             rec["has_folder"] = True
+            rec["pstudio_file"] = str(pstudio_files[0].name)
             projects.append(rec)
-
-    # Include unstarted books from books/ as openable projects (name == book name)
-    for b in lib_books:
-        slug = b["slug"]
-        if slug in seen_slugs or not layout.SLUG_RE.match(slug):
-            continue
-        seen_slugs.add(slug)
-        title = Path(b["filename"]).stem.replace("_", " ").title()
-        projects.append({
-            "schema_version": 1,
-            "name": title,
-            "slug": slug,
-            "book_source": b["value"],
-            "book_title": title,
-            "last_step": 1,
-            "created_at": "",
-            "updated_at": "",
-            "history_count": 0,
-            "has_folder": False,
-        })
 
     projects.sort(key=lambda x: (str(x.get("updated_at") or ""), str(x.get("name") or "")), reverse=True)
     return {"projects": projects, "books": lib_books}
@@ -209,13 +239,18 @@ def new_project(
     *,
     book_source: str = "",
     story_text: str = "",
+    story_format: str = "Short Film",
+    story_genre: str = "Drama",
+    story_tone: str = "Cinematic & Grounded",
     books_root: Path | None = None,
     books_lib: Path | None = None,
 ) -> dict[str, Any]:
     """Create a new named Project folder, link/copy its input book, and record its initial snapshot."""
-    broot = books_root or layout.BOOKS
+    broot = books_root or layout.PROJECTS
     lib = books_lib or BOOKS_LIB
     slug = _make_slug(name)
+    if slug in layout.RESERVED_PROJECT_SUBDIRS:
+        raise ProjectError(f"{name!r} is a reserved folder name. Choose another project name.")
     pdir = broot / slug
     if pdir.exists():
         raise ProjectError(f"A project named {name!r} ({slug}) already exists. Choose another name or use Open Project.")
@@ -247,6 +282,10 @@ def new_project(
         linked_source = f"books/{txt_name}"
         book_title = name.strip()
 
+    clean_fmt = str(story_format or "Short Film").strip() or "Short Film"
+    clean_genre = str(story_genre or "Drama").strip() or "Drama"
+    clean_tone = str(story_tone or "Cinematic & Grounded").strip() or "Cinematic & Grounded"
+
     now = _now_iso()
     manifest = _write_manifest(
         pdir,
@@ -256,11 +295,20 @@ def new_project(
             "slug": slug,
             "book_source": linked_source,
             "book_title": book_title,
+            "story_format": clean_fmt,
+            "story_genre": clean_genre,
+            "story_tone": clean_tone,
             "last_step": 1,
             "created_at": now,
             "updated_at": now,
         },
     )
+    import production
+    settings = production.load(pdir)
+    settings["story_format"] = clean_fmt
+    settings["story_genre"] = clean_genre
+    settings["story_tone"] = clean_tone
+    production.save(pdir, settings)
     history.create(pdir, f"Created project '{name.strip()}'", kind="manual")
     ms = history.moments(pdir)
     _write_undo_index(pdir, len(ms) - 1)
@@ -274,13 +322,13 @@ def open_project(
     books_lib: Path | None = None,
 ) -> dict[str, Any]:
     """Open an existing project (or initialize one from an existing book) and auto-associate its input book."""
-    broot = books_root or layout.BOOKS
+    broot = books_root or layout.PROJECTS
     lib = books_lib or BOOKS_LIB
     clean_slug = str(slug or "").strip()
     if not layout.SLUG_RE.match(clean_slug):
         raise ProjectError(f"Invalid project id: {slug!r}")
 
-    pdir = broot / clean_slug
+    pdir = (broot / clean_slug) if books_root is not None else (layout.find_dir(clean_slug) or (broot / clean_slug))
     manifest = _read_manifest(pdir, clean_slug, lib)
 
     # Ensure project folder & manifest exist and link matching book file if needed
@@ -319,6 +367,93 @@ def open_project(
     }
 
 
+def _open_file_bytes(
+    clean_name: str,
+    raw_bytes: bytes,
+    *,
+    books_root: Path | None = None,
+    books_lib: Path | None = None,
+    source_path: Path | None = None,
+) -> dict[str, Any]:
+    broot = books_root or layout.PROJECTS
+    lib = books_lib or BOOKS_LIB
+    ext = Path(clean_name).suffix.lower()
+    if ext != PSTUDIO_EXT and ext not in BOOK_EXTS:
+        supported = ", ".join(sorted([PSTUDIO_EXT, *BOOK_EXTS]))
+        raise ProjectError(f"Unsupported file type {ext!r}. Supported: {supported}")
+
+    if ext == PSTUDIO_EXT:
+        try:
+            doc = json.loads(raw_bytes.decode("utf-8", errors="replace"))
+        except ValueError:
+            doc = {}
+        slug = str((doc.get("slug") if isinstance(doc, dict) else "") or "").strip() or _make_slug(Path(clean_name).stem)
+        opened = open_project(slug, books_root=broot, books_lib=lib)
+        return {"created": False, "kind": "pstudio", **opened}
+
+    stem = Path(clean_name).stem
+    slug = _make_slug(stem)
+    pdir = broot / slug
+    has_existing = pdir.is_dir() and (any(pdir.glob(f"*{PSTUDIO_EXT}")) or (pdir / PROJECT_MANIFEST).is_file())
+    if has_existing:
+        opened = open_project(slug, books_root=broot, books_lib=lib)
+        return {"created": False, "kind": "existing_project", **opened}
+
+    # No existing project associated with this file -> automatically run New Project actions
+    lib.mkdir(parents=True, exist_ok=True)
+    lib_dst = lib / clean_name
+    if source_path is None or source_path.resolve() != lib_dst.resolve():
+        lib_dst.write_bytes(raw_bytes)
+    proj_name = stem.replace("_", " ").strip().title() or slug
+    new_project(
+        proj_name,
+        book_source=f"books/{clean_name}",
+        books_root=broot,
+        books_lib=lib,
+    )
+    opened = open_project(slug, books_root=broot, books_lib=lib)
+    return {"created": True, "kind": "new_project", **opened}
+
+
+def open_local_file(
+    file_path: str | Path,
+    *,
+    books_root: Path | None = None,
+    books_lib: Path | None = None,
+) -> dict[str, Any]:
+    """Open a local Studio-associated file directly from disk."""
+    p = Path(file_path)
+    if not p.is_file():
+        raise ProjectError(f"File not found: {p}")
+    return _open_file_bytes(
+        p.name,
+        p.read_bytes(),
+        books_root=books_root,
+        books_lib=books_lib,
+        source_path=p,
+    )
+
+
+def open_any_file(
+    filename: str,
+    content_b64: str,
+    *,
+    books_root: Path | None = None,
+    books_lib: Path | None = None,
+) -> dict[str, Any]:
+    """Open any Studio-associated file (.pstudio, .txt, .pdf, .fountain, .fdx, .trelby, etc.)."""
+    import base64
+
+    clean_name = Path(str(filename or "")).name
+    if not clean_name:
+        raise ProjectError("Choose a file to open.")
+    try:
+        raw_bytes = base64.b64decode(content_b64 or "", validate=False)
+    except Exception as e:
+        raise ProjectError(f"Could not decode uploaded file: {e}") from e
+    return _open_file_bytes(clean_name, raw_bytes, books_root=books_root, books_lib=books_lib)
+
+
 def save_project(
     slug: str,
     *,
@@ -329,12 +464,12 @@ def save_project(
     books_lib: Path | None = None,
 ) -> dict[str, Any]:
     """Save project metadata and create a history snapshot (for File → Save & Undo/Redo)."""
-    broot = books_root or layout.BOOKS
+    broot = books_root or layout.PROJECTS
     lib = books_lib or BOOKS_LIB
     clean_slug = str(slug or "").strip()
     if not layout.SLUG_RE.match(clean_slug):
         raise ProjectError("Pick or create a project first before saving.")
-    pdir = broot / clean_slug
+    pdir = (broot / clean_slug) if books_root is not None else (layout.find_dir(clean_slug) or (broot / clean_slug))
     manifest = _read_manifest(pdir, clean_slug, lib)
     if last_step is not None and 1 <= int(last_step) <= 22:
         manifest["last_step"] = int(last_step)
@@ -373,12 +508,12 @@ def save_project_as(
     books_lib: Path | None = None,
 ) -> dict[str, Any]:
     """Clone an existing project into a new named project folder (File → Save As)."""
-    broot = books_root or layout.BOOKS
+    broot = books_root or layout.PROJECTS
     lib = books_lib or BOOKS_LIB
     src_slug = str(source_slug or "").strip()
     if not layout.SLUG_RE.match(src_slug):
         raise ProjectError("Open a project first before using Save As.")
-    src_dir = broot / src_slug
+    src_dir = (broot / src_slug) if books_root is not None else (layout.find_dir(src_slug) or (broot / src_slug))
     if not src_dir.is_dir():
         raise ProjectError(f"Source project {src_slug!r} does not exist yet.")
 
@@ -390,7 +525,7 @@ def save_project_as(
         raise ProjectError(f"A project named {new_name!r} ({dst_slug}) already exists.")
 
     def _ignore_tmp(_d: str, names: list[str]) -> set[str]:
-        return {n for n in names if n.endswith((".tmp", ".bak", ".lock"))}
+        return {n for n in names if n.endswith((".tmp", ".bak", ".lock", PSTUDIO_EXT))}
 
     shutil.copytree(src_dir, dst_dir, ignore=_ignore_tmp)
     manifest = _read_manifest(src_dir, src_slug, lib)

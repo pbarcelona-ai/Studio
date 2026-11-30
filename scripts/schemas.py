@@ -43,10 +43,24 @@ def stamp(data: dict) -> dict:
 
 # ---- global_params.json
 def clean_global_params(raw: Any) -> dict[str, Any]:
-    """Whatever was in global_params.json -> {"schema_version", "positives": str, "negatives": str}; anything malformed becomes empty text."""
+    """Whatever was in global_params.json -> normalized dict preserving optional look/motion_cadence/hybrid_mode/target_minutes."""
     d = upgrade("global_params", raw) if isinstance(raw, dict) else {}
     text = lambda v: v if isinstance(v, str) else ""          # noqa: E731
-    return stamp({"positives": text(d.get("positives")), "negatives": text(d.get("negatives"))})
+    out: dict[str, Any] = {"positives": text(d.get("positives")), "negatives": text(d.get("negatives"))}
+    if isinstance(d.get("look"), str) and d["look"].strip():
+        out["look"] = d["look"].strip()
+    if isinstance(d.get("motion_cadence"), str) and d["motion_cadence"].strip():
+        out["motion_cadence"] = d["motion_cadence"].strip()
+    if isinstance(d.get("hybrid_mode"), dict):
+        out["hybrid_mode"] = d["hybrid_mode"]
+    if d.get("target_minutes") is not None:
+        try:
+            tm = float(d["target_minutes"])
+            if tm > 0:
+                out["target_minutes"] = round(tm, 1)
+        except (TypeError, ValueError):
+            pass
+    return stamp(out)
 
 
 # ---- continuity book

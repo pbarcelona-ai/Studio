@@ -173,12 +173,15 @@ def gpu_memory(service, gpu):
 
 def suggestions(look, service, gpu):
     """The models the Studio suggests for every step of this look, for this service and GPU (model_advisor.suggest)."""
-    if look not in model_advisor.LOOKS:
+    if not str(look or "").strip():
         raise PlanError("choose a look")
     if service not in GPUS or gpu not in [g for g, _ in GPUS[service]]:
         raise PlanError("choose where to run (Models tab)")
     gpu_why = gpu_blocker(service, gpu)
-    out = model_advisor.suggest(look, blocker=lambda m: gpu_why or model_blocker(m, service, gpu), gpu_gb=gpu_memory(service, gpu)[0])
+    blk_fn = lambda m: gpu_why or model_blocker(m, service, gpu)  # noqa: E731
+    gb = gpu_memory(service, gpu)[0]
+    out = model_advisor.suggest(look, blocker=blk_fn, gpu_gb=gb)
+    top_models = model_advisor.top_models_for_style(look, blocker=blk_fn, gpu_gb=gb, limit=5)
     if service not in ("kaggle", "computer", "cloud_api"):            # keyframes are made by these runners
         out["keyframe"]["alternatives"] = ([dict(out["keyframe"]["pick"], blocked="")] if out["keyframe"]["pick"] else []) + out["keyframe"]["alternatives"]
         out["keyframe"]["pick"] = None
@@ -186,7 +189,7 @@ def suggestions(look, service, gpu):
         for step, what in (("video_i2v", "animating keyframes"), ("upscale", "upscaling")):
             if not out[step]["pick"]:
                 out[step]["note"] = f"{what} runs on Kaggle, this computer, or Cloud API: choose one of them in the Models tab"
-    return {"look": look, "service": service, "gpu": gpu, "gpu_problem": gpu_why or "", "steps": out}
+    return {"look": look, "service": service, "gpu": gpu, "gpu_problem": gpu_why or "", "steps": out, "top_models": top_models}
 
 
 TPU_ONLY = {"tpu_wan", "tpu_mage_flow", "tpu_flux_jax"}      # JAX models that run only on Kaggle's TPU v5e-8

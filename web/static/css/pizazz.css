@@ -39,7 +39,17 @@
   #pzConfetti { position: fixed; inset: 0; width: 100%; height: 100%; pointer-events: none; z-index: 9998; }
   body.fx-off *, body.fx-off *::before, body.fx-off *::after { animation: none !important; transition: none !important; }
   body.fx-off .hero-video, body.fx-off #pzConfetti { display: none; }
-  @media (prefers-reduced-motion: reduce) { * , *::before, *::after { animation: none !important; transition: none !important; } .hero-video, #pzConfetti { display: none; } }
+  @media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after { animation: none !important; transition: none !important; }
+    .hero-video, #pzConfetti { display: none; }
+    .status-badge--working { animation: v2WorkingPulse 1.4s ease-in-out infinite !important; }
+    .status-badge--working::before { animation: v2Spin 0.8s linear infinite !important; }
+    #v2GlobalActivityPill .v2-pill-spinner { animation: v2Spin 0.75s linear infinite !important; }
+  }
+  body.fx-off .status-badge--working { animation: v2WorkingPulse 1.4s ease-in-out infinite !important; }
+  body.fx-off .status-badge--working::before { animation: v2Spin 0.8s linear infinite !important; }
+  body.fx-off #v2GlobalActivityPill .v2-pill-spinner { animation: v2Spin 0.75s linear infinite !important; }
+  body.fx-off .v2-needs-attention { animation: v2AttentionFlash 1.25s ease-in-out infinite !important; }
 
   .pz-chips { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; margin-top: 8px; }
   .pz-chips__title { font-size: .72rem; text-transform: uppercase; letter-spacing: .06em; color: var(--fg-muted); margin-right: 2px; }

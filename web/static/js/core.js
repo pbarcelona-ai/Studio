@@ -202,11 +202,21 @@ function blurb(note) {
   t = sent[0].length < 24 && sent[1] ? sent[0] + " " + sent[1] : sent[0];
   return (exp ? "experimental · " : "") + t;
 }
-const ADVANCED_NOTE = /experimental|not run on a gpu|adult|uncensored|nsfw/i;   // hidden from the model lists until asked for; a ticked one always shows
+const ADVANCED_NOTE = /experimental|not run on a gpu/i;   // hidden from the model lists until Show experimental is checked; a ticked one always shows
+const ADULT_NOTE = /\b(?:adult|uncensored|nsfw)\b/i;      // hidden until Show adult-content models is enabled & confirmed
 function modelGroupsHtml(name, groups, all) {
-  return groupModels(groups, all).map(([title, ms]) => `<div class="model-group"><h3 class="model-group__title">${title}</h3><div class="model-list">` +
-    ms.map(m => `<label class="opt"${ADVANCED_NOTE.test(MODEL_NOTES[m] || "") || /_lora$|_uc$|nsfw/.test(m) ? " data-advanced" : ""}><input type="checkbox" name="${name}" value="${m}" ${m === all[0] ? "checked" : ""}><span>${m}${MODEL_NOTES[m] ? `<small>${blurb(MODEL_NOTES[m])}</small>` : ""}</span></label>`).join("") +
-    `</div></div>`).join("");
+  return groupModels(groups, all).map(([title, ms]) => {
+    const grpAdult = ADULT_NOTE.test(title || "");
+    return `<div class="model-group"><h3 class="model-group__title">${title}</h3><div class="model-list">` +
+      ms.map(m => {
+        const note = MODEL_NOTES[m] || "";
+        const isAdult = grpAdult || ADULT_NOTE.test(note) || /_uc$|nsfw/i.test(m);
+        const isAdv = !isAdult && (ADVANCED_NOTE.test(note) || /_lora$/.test(m));
+        const attrs = (isAdult ? " data-adult" : "") + (isAdv ? " data-advanced" : "");
+        return `<label class="opt"${attrs}><input type="checkbox" name="${name}" value="${m}" ${m === all[0] ? "checked" : ""}><span>${m}${note ? `<small>${blurb(note)}</small>` : ""}</span></label>`;
+      }).join("") +
+      `</div></div>`;
+  }).join("");
 }
 
 // Keyframe image models: every image model, newest proven ones first (FLUX.2 klein passed the Kaggle T4 regression in 6 minutes).

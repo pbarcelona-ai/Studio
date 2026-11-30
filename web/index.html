@@ -134,6 +134,9 @@
         <div class="mb-dropdown" role="menu">
           <button type="button" class="mb-action" role="menuitem" data-mb-action="file:new"><span>New Project…</span><kbd>Ctrl+N</kbd></button>
           <button type="button" class="mb-action" role="menuitem" data-mb-action="file:open"><span>Open Project…</span><kbd>Ctrl+O</kbd></button>
+          <button type="button" class="mb-action" role="menuitem" data-mb-action="file:open-file"><span>Open File…</span></button>
+          <button type="button" class="mb-action" role="menuitem" data-mb-action="file:close"><span>Close Project</span></button>
+          <input type="file" id="mbOpenFileInput" accept=".pstudio,.pdf,.epub,.docx,.odt,.rtf,.txt,.md,.html,.htm,.fountain,.fdx,.trelby" style="display:none">
           <div class="mb-sep" role="separator"></div>
           <button type="button" class="mb-action" role="menuitem" data-mb-action="file:save"><span>Save</span><kbd>Ctrl+S</kbd></button>
           <button type="button" class="mb-action" role="menuitem" data-mb-action="file:save-as"><span>Save As…</span><kbd>Ctrl+Shift+S</kbd></button>
@@ -159,7 +162,10 @@
         <button type="button" class="mb-trigger" role="menuitem" aria-haspopup="true" aria-expanded="false">View</button>
         <div class="mb-dropdown" role="menu">
           <button type="button" class="mb-action" role="menuitem" data-mb-action="view:pipeline"><span>Pipeline (22-Step Flow)</span><kbd>Ctrl+1</kbd></button>
-          <button type="button" class="mb-action" role="menuitem" id="mbToggleBiDirHelper" data-mb-action="view:toggle-bidir-helper" aria-pressed="true"><span id="mbBiDirHelperLabel">✓ Enable BiDir Helper</span></button>
+          <button type="button" class="mb-action" role="menuitem" id="mbToggleBiDirHelper" data-mb-action="view:toggle-bidir-helper" aria-pressed="false"><span id="mbBiDirHelperLabel">Enable BiDir Helper</span></button>
+          <button type="button" class="mb-action" role="menuitem" id="mbToggleUpdateNotif" data-mb-action="view:toggle-update-notif" aria-pressed="true"><span id="mbUpdateNotifLabel">✓ Update Notifications</span></button>
+          <button type="button" class="mb-action" role="menuitem" id="mbCheckForUpdates" data-mb-action="view:check-updates"><span>🔄 Check for Updates</span></button>
+          <button type="button" class="mb-action" role="menuitem" id="mbToggleDebug" data-mb-action="view:toggle-debug" aria-pressed="false"><span id="mbDebugLabel">Debug</span></button>
           <div class="mb-sep" role="separator"></div>
           <div class="mb-subwrap">
             <button type="button" class="mb-action mb-subtrigger" role="menuitem" aria-haspopup="true" aria-expanded="false">
@@ -216,11 +222,11 @@
 
     <section class="session-banner hidden" id="sessionBanner" role="alert" aria-live="polite"></section>
 
-    <!-- Unified 4-Workspace Navigation -->
+    <!-- Unified Top-Level Workspace Tabs (Pipeline + Independent Tool Pages) -->
     <nav class="tab-nav" role="tablist" aria-label="Main navigation">
         <button class="tab-btn workspace-tab active" role="tab" aria-selected="true" aria-controls="panel-project" data-tab="project" data-workspace="film-studio">
             <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><polyline points="9 22 9 12 15 12 15 22"/></svg>
-            Film Studio
+            Film Pipeline
         </button>
         <button class="tab-btn workspace-tab" role="tab" aria-selected="false" aria-controls="panel-apps" data-tab="apps" data-workspace="apps">
             <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="14" y="14" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/></svg>
@@ -233,6 +239,14 @@
         <button class="tab-btn workspace-tab" role="tab" aria-selected="false" aria-controls="panel-models" data-tab="models" data-workspace="models-hardware">
             <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="3" width="20" height="14" rx="2"/><path d="M8 21h8"/><path d="M12 17v4"/></svg>
             Models &amp; Hardware
+        </button>
+        <button class="tab-btn workspace-tab" role="tab" aria-selected="false" aria-controls="panel-prompts" data-tab="prompts" data-workspace="single-prompts">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg>
+            Single Prompts
+        </button>
+        <button class="tab-btn workspace-tab" role="tab" aria-selected="false" aria-controls="panel-library" data-tab="library" data-workspace="prompt-library">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/></svg>
+            Prompt Library
         </button>
     </nav>
     <div class="sub-tabs hidden" id="legacySubTabs" aria-hidden="true">
@@ -249,6 +263,9 @@
     <section class="lookbar" id="lookbar" aria-labelledby="lookTitle">
       <h2 class="lookbar__title" id="lookTitle">What are you making?</h2>
       <div class="lookbar__opts" id="lookOpts" role="radiogroup" aria-labelledby="lookTitle"></div>
+      <select id="lookMoreSelect" class="lookbar__more" aria-label="More visual styles" title="Select any visual style to see the top recommended models">
+        <option value="">More styles…</option>
+      </select>
       <button type="button" id="bLookSuggest" title="Show the models suggested for every step (Models tab)">Suggested models</button>
       <p class="look-about" id="lookAbout" role="status"></p>
     </section>
@@ -311,24 +328,35 @@
       </div>
 
       <div class="workbench-toggle-group">
-        <button type="button" class="workbench-toggle-btn" id="workbenchToggle" title="Open Apps, Single Prompts, Models, Compare, and Library">
-          🔬 Creative Workbench ▾
+        <button type="button" class="workbench-toggle-btn" id="workbenchToggle" title="Switch to Creative Workbench (Apps, Canvas &amp; Compare, Models &amp; Hardware, Single Prompts, Prompt Library)">
+          🔬 Creative Workbench
         </button>
-        <div class="workbench-dropdown hidden" id="workbenchDropdown">
-          <button type="button" class="wb-tab-btn" data-target="panel-apps">🧩 ComfyUI Apps Gallery</button>
-          <button type="button" class="wb-tab-btn" data-target="panel-compare">⚖️ Canvas &amp; Compare View</button>
-          <button type="button" class="wb-tab-btn" data-target="panel-models">🧠 Models &amp; Hardware</button>
-          <button type="button" class="wb-tab-btn" data-target="panel-prompts">⚡ Single Prompts</button>
-          <button type="button" class="wb-tab-btn" data-target="panel-library">📚 Prompt Library</button>
-        </div>
       </div>
     </nav>
 
-    <!-- PERSISTENT BI-DIRECTIONAL WORKFLOW GUIDANCE BANNER (only clears once all required steps are run & approved) -->
-    <div id="v2BiDirBanner" class="v2-bidir-banner" style="display:none" role="status" aria-live="assertive"></div>
+    <!-- CREATIVE WORKBENCH PILL BAR (mirrors pipeline-phases-bar with Return to Pipeline pill) -->
+    <nav class="pipeline-phases-bar" id="workbenchPhasesBar" aria-label="Creative Workbench Navigation">
+      <div class="phase-group phase-active">
+        <div class="phase-header"><span class="phase-num">CREATIVE</span><span class="phase-name">Workbench</span></div>
+        <div class="phase-steps">
+          <button type="button" class="step-pill wb-pill active" data-workspace="apps" data-target="panel-apps">🧩 Apps</button>
+          <button type="button" class="step-pill wb-pill" data-workspace="canvas-compare" data-target="panel-compare">⚖️ Canvas &amp; Compare</button>
+          <button type="button" class="step-pill wb-pill" data-workspace="models-hardware" data-target="panel-models">🧠 Models &amp; Hardware</button>
+          <button type="button" class="step-pill wb-pill" data-workspace="single-prompts" data-target="panel-prompts">⚡ Single Prompts</button>
+          <button type="button" class="step-pill wb-pill" data-workspace="prompt-library" data-target="panel-library">📚 Prompt Library</button>
+        </div>
+      </div>
+      <div class="workbench-toggle-group">
+        <button type="button" class="step-pill workbench-toggle-btn" id="bReturnToPipeline" title="Return to Guided Film Pipeline">🎬 Return to Pipeline</button>
+      </div>
+    </nav>
 
-    <!-- 22 GUIDED TOP-TO-BOTTOM STEP WORKSPACES -->
-    <main class="studio-pipeline-viewport" id="pipelineViewport">
+    <div class="v2-pipeline-shell" id="v2PipelineShell">
+      <!-- PERSISTENT BI-DIRECTIONAL WORKFLOW GUIDANCE SIDE PANE (left vertical pane when enabled) -->
+      <aside id="v2BiDirBanner" class="v2-bidir-banner" style="display:none" role="status" aria-live="assertive" aria-label="Bi-Directional Sync Flow"></aside>
+
+      <!-- 22 GUIDED TOP-TO-BOTTOM STEP WORKSPACES -->
+      <main class="studio-pipeline-viewport" id="pipelineViewport">
 
       <!-- STEP 01: INGEST & SOURCE -->
       <section class="step-panel active" id="panel-step-1" data-step="1" aria-labelledby="step1Title">
@@ -360,6 +388,60 @@
                 <input type="text" id="storyFilename" placeholder="my_story.txt" value="my_story.txt" spellcheck="false">
                 <button type="button" class="btn btn--primary" id="bSaveStory" style="padding:6px 14px">💾 Save Story as Book</button>
               </div>
+            </div>
+            <div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:8px 0 10px;padding:8px 10px;background:#0f172a;border:1px solid #334155;border-radius:8px">
+              <span style="font-size:var(--text-xs);font-weight:700;color:#fbbf24">✨ Story Prompt Builder:</span>
+              <select id="spbFormat" aria-label="Story format" style="padding:4px 8px;background:#0a0d14;color:#f8fafc;border:1px solid #334155;border-radius:6px;font-size:var(--text-xs)">
+                <option value="Short Film" selected>Short Film</option>
+                <option value="Short Story">Short Story</option>
+                <option value="Feature Film">Feature Film</option>
+                <option value="Episodic Series">Episodic Series</option>
+                <option value="Trailer / Teaser">Trailer / Teaser</option>
+                <option value="Children's Story">Children's Story</option>
+                <option value="Film / TV Script">Film / TV Script</option>
+                <option value="Personal Narrative">Personal Narrative</option>
+                <option value="Brand Story">Brand Story</option>
+                <option value="Novel Chapter">Novel Chapter</option>
+              </select>
+              <select id="spbGenre" aria-label="Story genre" style="padding:4px 8px;background:#0a0d14;color:#f8fafc;border:1px solid #334155;border-radius:6px;font-size:var(--text-xs)">
+                <option value="Drama" selected>Drama</option>
+                <option value="Comedy">Comedy</option>
+                <option value="Thriller / Suspense">Thriller / Suspense</option>
+                <option value="Sci-Fi">Sci-Fi</option>
+                <option value="Fantasy">Fantasy</option>
+                <option value="Romance">Romance</option>
+                <option value="Mystery">Mystery</option>
+                <option value="Horror">Horror</option>
+                <option value="Adventure">Adventure</option>
+                <option value="Historical">Historical</option>
+                <option value="Action">Action</option>
+                <option value="Animation / Family">Animation / Family</option>
+              </select>
+              <select id="spbTone" aria-label="Story tone" style="padding:4px 8px;background:#0a0d14;color:#f8fafc;border:1px solid #334155;border-radius:6px;font-size:var(--text-xs)">
+                <option value="Cinematic & Grounded" selected>Cinematic &amp; Grounded</option>
+                <option value="Dark & Serious">Dark &amp; Serious</option>
+                <option value="Light & Humorous">Light &amp; Humorous</option>
+                <option value="Inspirational">Inspirational</option>
+                <option value="Mysterious">Mysterious</option>
+                <option value="Romantic">Romantic</option>
+                <option value="Gritty & Realistic">Gritty &amp; Realistic</option>
+                <option value="Whimsical">Whimsical</option>
+                <option value="Tense & Suspenseful">Tense &amp; Suspenseful</option>
+              </select>
+              <select id="spbLength" aria-label="Target runtime and adaptation depth" style="padding:4px 8px;background:#0a0d14;color:#f8fafc;border:1px solid #334155;border-radius:6px;font-size:var(--text-xs)">
+                <option value="std_trailer:1" data-minutes="1">Trailer / Teaser (1 min · ~12 clips)</option>
+                <option value="std_reel:1.5" data-minutes="1.5">Social Short / Reel (90 sec · ~18 clips)</option>
+                <option value="std_mini:3" data-minutes="3">Mini-Short (3 min · ~36 clips)</option>
+                <option value="std_short:5" data-minutes="5" selected>Short Film (5 min · ~60 clips)</option>
+                <option value="std_ext_short:10" data-minutes="10">Extended Short (10 min · ~120 clips)</option>
+                <option value="std_ep22:22" data-minutes="22">Half-Hour Episode (22 min · ~264 clips)</option>
+                <option value="std_ep45:45" data-minutes="45">Featurette / TV Hour (45 min · ~540 clips)</option>
+                <option value="std_feature90:90" data-minutes="90">Feature Film (90 min · ~1080 clips)</option>
+                <option value="std_epic120:120" data-minutes="120">Epic Feature (120 min · ~1440 clips)</option>
+              </select>
+              <input type="text" id="spbTopic" aria-label="Optional story topic or seed" placeholder="Optional topic/seed (e.g. lighthouse keeper finds a sunken radio)..." style="flex:1 1 200px;min-width:180px;padding:5px 8px;background:#0a0d14;color:#f8fafc;border:1px solid #334155;border-radius:6px;font-size:var(--text-xs)">
+              <button type="button" class="btn btn--secondary" id="bBuildStoryPrompt" style="padding:5px 12px;font-size:var(--text-xs)">✨ Build Story Prompt</button>
+              <span id="spbStatus" class="status-badge" style="display:none;font-size:var(--text-xs)"></span>
             </div>
             <textarea id="storyInputText" aria-label="Story text" rows="6" style="width:100%;background:#0a0d14;color:#f8fafc;border:1px solid #334155;border-radius:8px;padding:12px;font:inherit" placeholder="Type or paste your story text here... (e.g. Tommy and Judah boarded their vessel bound for the shimmering rings of Saturn...)"></textarea>
             <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px">
@@ -477,7 +559,7 @@
           <ol class="step-flow-guide__list">
             <li><span>Click <strong>Generate Coverage</strong> to extract the logline, synopsis, genre, and key story events from your chapters.</span></li>
             <li><span>Review and edit the <strong>Commercial Logline</strong> and <strong>Synopsis / Premise</strong> as needed.</span></li>
-            <li><span><em>(Optional)</em> Run <strong>Audit Continuity</strong> and use <strong>Resolve Decisions</strong> to fix any flagged issues.</span></li>
+            <li><span><em>(Optional)</em> Run <strong>Audit Coverage</strong> and use <strong>Resolve Decisions</strong> to fix any flagged issues.</span></li>
             <li><span>Click <strong>Approve &amp; Next: Format &amp; Scope</strong>.</span></li>
           </ol>
         </div>
@@ -490,7 +572,7 @@
               <div id="v2CovMeta" style="font-size:var(--text-xs);color:#94a3b8">Select a book in Step 01 to load its coverage.</div>
               <div style="display:flex;gap:8px;flex-wrap:wrap">
                 <button type="button" class="btn btn--secondary" id="v2CovBuild" style="padding:5px 12px;font-size:var(--text-xs)">✨ Generate Coverage</button>
-                <button type="button" class="btn btn--secondary v2-early-audit-btn" data-audit-step="3" style="padding:5px 12px;font-size:var(--text-xs)" title="AI check character species/scale and event continuity before beats and screenplay">🔍 Audit Continuity</button>
+                <button type="button" class="btn btn--secondary v2-early-audit-btn" data-audit-step="3" style="padding:5px 12px;font-size:var(--text-xs)" title="AI check logline, coverage, and character/event continuity before beats and screenplay">🔍 Audit Coverage</button>
                 <button type="button" class="btn btn--secondary v2-resolve-decisions-btn" data-resolve-step="3" style="padding:5px 12px;font-size:var(--text-xs);border-color:#f59e0b;color:#fde68a" title="Open popup to inspect highlighted Step 03 findings and resolve [Needs Decision] conflicts">⚖️ Resolve Decisions</button>
                 <button type="button" class="btn btn--ghost" id="v2CovReload" style="padding:5px 12px;font-size:var(--text-xs)">↻ Reload</button>
               </div>
@@ -633,9 +715,6 @@
             <li><span>Click <strong>Approve &amp; Next: Screenplay Editor</strong>.</span></li>
           </ol>
         </div>
-        <div class="step-zone-autopilot autopilot-badge">
-          ✨ <strong>Autopilot Pick:</strong> 3-Act Narrative Arc + Scene-by-Scene Beat Outline (25% Setup / 50% Confrontation / 25% Climax &amp; Resolution)
-        </div>
         <div class="step-zone-workspace">
           <!-- Summary & Actions Bar -->
           <div class="direct-story-card" style="margin-bottom:var(--space-3)">
@@ -677,7 +756,7 @@
                     <th style="padding:8px">Ch.</th>
                     <th style="padding:8px">Clips</th>
                     <th style="padding:8px">Sec</th>
-                    <th style="padding:8px">Story Beat / What Happens</th>
+                    <th style="padding:8px">Scene Breakdown &amp; Story Beats</th>
                     <th style="padding:8px">Actions</th>
                   </tr>
                 </thead>
@@ -1547,10 +1626,16 @@
               <p class="deliverable-desc">Fastest turnaround via Fal.ai or Replicate serverless endpoints for instant generation.</p>
               <button type="button" class="btn btn--secondary v2-hw-select" data-hw="cloud_api" style="margin-top:auto;width:100%">Use Cloud API</button>
             </div>
-            <div class="deliverable-card v2-hw-card" data-hw="kaggle" data-svc="kaggle" data-legacy-cloud="1" style="cursor:pointer">
+            <div class="deliverable-card v2-hw-card" data-hw="kaggle" data-svc="kaggle" style="cursor:pointer">
               <span class="deliverable-title">📓 Kaggle Dual T4 / Colab</span>
               <p class="deliverable-desc">Run batch generation through free remote Kaggle notebooks (15GB x2 VRAM).</p>
-              <button type="button" class="btn btn--secondary v2-hw-select" data-hw="kaggle" style="margin-top:auto;width:100%">Use Kaggle / Colab</button>
+              <div style="margin-top:auto">
+                <div style="display:flex;gap:6px;margin-bottom:8px;align-items:center">
+                  <input type="text" id="v2KaggleUserInput" aria-label="Kaggle username" placeholder="Kaggle username…" autocomplete="off" style="flex:1;min-width:100px;padding:6px 8px;background:#0a0d14;color:#f8fafc;border:1px solid #334155;border-radius:6px;font-size:var(--text-xs)">
+                  <button type="button" class="btn btn--ghost" id="bV2KaggleSetup" style="padding:6px 10px;font-size:var(--text-xs)" title="Open Setup to verify Kaggle credentials">⚙ Setup</button>
+                </div>
+                <button type="button" class="btn btn--secondary v2-hw-select" data-hw="kaggle" style="width:100%">Use Kaggle / Colab</button>
+              </div>
             </div>
           </div>
 
@@ -2444,6 +2529,7 @@
       </section>
 
     </main>
+    </div>
 
     <!-- CLASSIC TAB PANELS (Unified 4-Workspace Shell) -->
     <div id="classicPanels" class="classic-panels">
@@ -3044,6 +3130,13 @@
 
     <!-- WORKSPACE 2: APPS -->
     <div class="tab-panel workspace-panel hidden" id="panel-apps" data-workspace-panel="apps" role="tabpanel" aria-hidden="true" aria-labelledby="tab-apps">
+        <div class="page-crossref-bar" aria-label="Related workspaces">
+          <strong>Related:</strong>
+          <button type="button" class="page-crossref-btn" data-jump-step="17">🎬 Step 17 Keyframes</button>
+          <button type="button" class="page-crossref-btn" data-jump-workspace="canvas-compare">⚖️ Canvas &amp; Compare</button>
+          <button type="button" class="page-crossref-btn" data-jump-workspace="models-hardware">🧠 Models &amp; Hardware</button>
+          <button type="button" class="page-crossref-btn" data-jump-workspace="single-prompts">⚡ Single Prompts</button>
+        </div>
         <div class="card">
             <div class="card__header">
                 <h2 class="card__title">Apps Gallery (120 Local-GPU ComfyUI Workflows)</h2>
@@ -3057,6 +3150,13 @@
 
     <!-- WORKSPACE 4: MODELS & HARDWARE -->
     <div class="tab-panel workspace-panel hidden" id="panel-models" data-workspace-panel="models-hardware" role="tabpanel" aria-hidden="true" aria-labelledby="tab-models">
+        <div class="page-crossref-bar" aria-label="Related workspaces">
+          <strong>Related:</strong>
+          <button type="button" class="page-crossref-btn" data-jump-step="13">🎬 Step 13 Hardware</button>
+          <button type="button" class="page-crossref-btn" data-jump-workspace="single-prompts">⚡ Single Prompts</button>
+          <button type="button" class="page-crossref-btn" data-jump-workspace="apps">🧩 Apps</button>
+          <button type="button" class="page-crossref-btn" data-jump-workspace="canvas-compare">⚖️ Canvas &amp; Compare</button>
+        </div>
         <div class="card">
             <div class="card__header card__header--split">
                 <div>
@@ -3186,7 +3286,14 @@
 </div>
 
     <!-- SINGLE PROMPTS TAB -->
-    <div class="tab-panel" id="panel-prompts" role="tabpanel" aria-labelledby="tab-prompts">
+    <div class="tab-panel workspace-panel hidden" id="panel-prompts" data-workspace-panel="single-prompts" role="tabpanel" aria-hidden="true" aria-labelledby="tab-prompts">
+        <div class="page-crossref-bar" aria-label="Related workspaces">
+          <strong>Related:</strong>
+          <button type="button" class="page-crossref-btn" data-jump-step="1">🎬 Step 01 Story Ingest</button>
+          <button type="button" class="page-crossref-btn" data-jump-workspace="prompt-library">📚 Prompt Library</button>
+          <button type="button" class="page-crossref-btn" data-jump-workspace="models-hardware">🧠 Models &amp; Hardware</button>
+          <button type="button" class="page-crossref-btn" data-jump-workspace="canvas-compare">⚖️ Canvas &amp; Compare</button>
+        </div>
         <div class="card">
             <div class="card__header">
                 <h2 class="card__title">Single Prompts</h2>
@@ -3248,6 +3355,7 @@
           <select id="pRefAspect" style="width:100%">
             <option value="16:9" selected>16:9</option>
             <option value="1:1">1:1</option>
+            <option value="4:5">4:5</option>
             <option value="9:16">9:16</option>
             <option value="4:3">4:3</option>
           </select>
@@ -3296,9 +3404,58 @@
     </div>
     <div style="margin-top:10px"><label class="f" for="pidea">Or give a short idea and let the AI write detailed prompts</label>
       <textarea id="pidea" rows="2" style="width:100%;background:var(--bg);color:var(--fg);border:1px solid var(--border);border-radius:6px;padding:8px;font:inherit" placeholder="a lighthouse keeper sees something strange in the fog" autocomplete="off"></textarea>
-      <div class="row" style="margin-top:6px;align-items:center;gap:10px">
+      <div class="row" style="margin-top:6px;align-items:center;gap:10px;flex-wrap:wrap">
         <label class="f" for="pcount" style="margin:0">How many</label>
         <select id="pcount"><option selected>1</option><option>2</option><option>3</option><option>4</option></select>
+        <label class="f" for="pSocialPlatform" style="margin:0">Social Format</label>
+        <select id="pSocialPlatform" aria-label="Social media format">
+          <option value="" selected>General (No social preset)</option>
+          <option value="youtube_shorts">YouTube Shorts / TikTok / Reels (9:16)</option>
+          <option value="instagram_post">Instagram Post (1:1)</option>
+          <option value="instagram_portrait">Instagram Portrait (4:5)</option>
+          <option value="youtube_widescreen">YouTube / Landscape (16:9)</option>
+          <option value="x_post">X / Twitter (16:9)</option>
+        </select>
+        <select id="pStoryFormat" aria-label="Single prompt story format">
+          <option value="" selected>Format (Any)</option>
+          <option value="Short Film">Short Film</option>
+          <option value="Short Story">Short Story</option>
+          <option value="Feature Film">Feature Film</option>
+          <option value="Episodic Series">Episodic Series</option>
+          <option value="Trailer / Teaser">Trailer / Teaser</option>
+          <option value="Children's Story">Children's Story</option>
+          <option value="Film / TV Script">Film / TV Script</option>
+          <option value="Personal Narrative">Personal Narrative</option>
+          <option value="Brand Story">Brand Story</option>
+          <option value="Novel Chapter">Novel Chapter</option>
+        </select>
+        <select id="pStoryGenre" aria-label="Single prompt genre">
+          <option value="" selected>Genre (Any)</option>
+          <option value="Drama">Drama</option>
+          <option value="Comedy">Comedy</option>
+          <option value="Thriller / Suspense">Thriller / Suspense</option>
+          <option value="Sci-Fi">Sci-Fi</option>
+          <option value="Fantasy">Fantasy</option>
+          <option value="Romance">Romance</option>
+          <option value="Mystery">Mystery</option>
+          <option value="Horror">Horror</option>
+          <option value="Adventure">Adventure</option>
+          <option value="Historical">Historical</option>
+          <option value="Action">Action</option>
+          <option value="Animation / Family">Animation / Family</option>
+        </select>
+        <select id="pStoryTone" aria-label="Single prompt tone">
+          <option value="" selected>Tone (Any)</option>
+          <option value="Cinematic & Grounded">Cinematic &amp; Grounded</option>
+          <option value="Dark & Serious">Dark &amp; Serious</option>
+          <option value="Light & Humorous">Light &amp; Humorous</option>
+          <option value="Inspirational">Inspirational</option>
+          <option value="Mysterious">Mysterious</option>
+          <option value="Romantic">Romantic</option>
+          <option value="Gritty & Realistic">Gritty &amp; Realistic</option>
+          <option value="Whimsical">Whimsical</option>
+          <option value="Tense & Suspenseful">Tense &amp; Suspenseful</option>
+        </select>
         <button id="bExpand" type="button">Expand my idea with AI</button>
         <span id="pIdeaStatus" class="warn" role="status" aria-live="polite"></span>
       </div>
@@ -3812,7 +3969,13 @@ projects/characters/main/references/adam/ref_02.png" autocomplete="off"></textar
     </div>
 
     <!-- RESULTS TAB -->
-    <div class="tab-panel" id="panel-library" role="tabpanel" aria-labelledby="tab-library">
+    <div class="tab-panel workspace-panel hidden" id="panel-library" data-workspace-panel="prompt-library" role="tabpanel" aria-hidden="true" aria-labelledby="tab-library">
+        <div class="page-crossref-bar" aria-label="Related workspaces">
+          <strong>Related:</strong>
+          <button type="button" class="page-crossref-btn" data-jump-workspace="single-prompts">⚡ Single Prompts</button>
+          <button type="button" class="page-crossref-btn" data-jump-step="9">🎬 Step 09 Style</button>
+          <button type="button" class="page-crossref-btn" data-jump-workspace="apps">🧩 Apps</button>
+        </div>
         <div class="card">
             <div class="card__header"><h2 class="card__title">Prompt library</h2></div>
             <div class="card__body">
@@ -3831,6 +3994,13 @@ projects/characters/main/references/adam/ref_02.png" autocomplete="off"></textar
 
     <!-- WORKSPACE 3: CANVAS & COMPARE -->
     <div class="tab-panel workspace-panel hidden" id="panel-compare" data-workspace-panel="canvas-compare" role="tabpanel" aria-hidden="true" aria-labelledby="tab-compare">
+        <div class="page-crossref-bar" aria-label="Related workspaces">
+          <strong>Related:</strong>
+          <button type="button" class="page-crossref-btn" data-jump-step="17">🎬 Step 17 Keyframes</button>
+          <button type="button" class="page-crossref-btn" data-jump-workspace="apps">🧩 Apps</button>
+          <button type="button" class="page-crossref-btn" data-jump-workspace="single-prompts">⚡ Single Prompts</button>
+          <button type="button" class="page-crossref-btn" data-jump-workspace="models-hardware">🧠 Models &amp; Hardware</button>
+        </div>
         <div class="card">
             <div class="card__header">
                 <h2 class="card__title">Canvas Studio &amp; Inpaint Mask Painter</h2>
@@ -4091,6 +4261,54 @@ projects/characters/main/references/adam/ref_02.png" autocomplete="off"></textar
                 <label class="f" for="mbNewBook">Associate with Book (Input)</label>
                 <select id="mbNewBook" style="width:100%;padding:8px 10px;border-radius:6px;border:1px solid var(--border);background:var(--bg);color:var(--fg);"></select>
             </div>
+            <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(145px,1fr));gap:8px">
+                <div>
+                    <label class="f" for="mbNewFormat">Story Format</label>
+                    <select id="mbNewFormat" style="width:100%;padding:7px 8px;border-radius:6px;border:1px solid var(--border);background:var(--bg);color:var(--fg);">
+                        <option value="Short Film" selected>Short Film</option>
+                        <option value="Short Story">Short Story</option>
+                        <option value="Feature Film">Feature Film</option>
+                        <option value="Episodic Series">Episodic Series</option>
+                        <option value="Trailer / Teaser">Trailer / Teaser</option>
+                        <option value="Children's Story">Children's Story</option>
+                        <option value="Film / TV Script">Film / TV Script</option>
+                        <option value="Personal Narrative">Personal Narrative</option>
+                        <option value="Brand Story">Brand Story</option>
+                        <option value="Novel Chapter">Novel Chapter</option>
+                    </select>
+                </div>
+                <div>
+                    <label class="f" for="mbNewGenre">Genre</label>
+                    <select id="mbNewGenre" style="width:100%;padding:7px 8px;border-radius:6px;border:1px solid var(--border);background:var(--bg);color:var(--fg);">
+                        <option value="Drama" selected>Drama</option>
+                        <option value="Comedy">Comedy</option>
+                        <option value="Thriller / Suspense">Thriller / Suspense</option>
+                        <option value="Sci-Fi">Sci-Fi</option>
+                        <option value="Fantasy">Fantasy</option>
+                        <option value="Romance">Romance</option>
+                        <option value="Mystery">Mystery</option>
+                        <option value="Horror">Horror</option>
+                        <option value="Adventure">Adventure</option>
+                        <option value="Historical">Historical</option>
+                        <option value="Action">Action</option>
+                        <option value="Animation / Family">Animation / Family</option>
+                    </select>
+                </div>
+                <div>
+                    <label class="f" for="mbNewTone">Tone / Mood</label>
+                    <select id="mbNewTone" style="width:100%;padding:7px 8px;border-radius:6px;border:1px solid var(--border);background:var(--bg);color:var(--fg);">
+                        <option value="Cinematic & Grounded" selected>Cinematic &amp; Grounded</option>
+                        <option value="Dark & Serious">Dark &amp; Serious</option>
+                        <option value="Light & Humorous">Light &amp; Humorous</option>
+                        <option value="Inspirational">Inspirational</option>
+                        <option value="Mysterious">Mysterious</option>
+                        <option value="Romantic">Romantic</option>
+                        <option value="Gritty & Realistic">Gritty &amp; Realistic</option>
+                        <option value="Whimsical">Whimsical</option>
+                        <option value="Tense & Suspenseful">Tense &amp; Suspenseful</option>
+                    </select>
+                </div>
+            </div>
             <div>
                 <label class="f" for="mbNewStoryText">Or Paste New Story Text (optional when no book is selected)</label>
                 <textarea id="mbNewStoryText" rows="4" placeholder="Paste story text to create a new book for this project…" style="width:100%;padding:8px 10px;border-radius:6px;border:1px solid var(--border);background:var(--bg);color:var(--fg);font:inherit;"></textarea>
@@ -4100,6 +4318,53 @@ projects/characters/main/references/adam/ref_02.png" autocomplete="off"></textar
         <div class="modal__footer">
             <button type="button" class="btn btn--ghost" id="bMbNewCancel">Cancel</button>
             <button type="button" class="btn btn--primary" id="bMbNewCreate">Create &amp; Open Project</button>
+        </div>
+    </div>
+</div>
+
+<div class="modal-overlay" id="mbNewBaselineModal" role="dialog" aria-modal="true" aria-labelledby="mbNewBaselineTitle">
+    <div class="modal" style="max-width:520px;width:min(520px,calc(100vw - 32px));max-height:86vh;display:flex;flex-direction:column;">
+        <div class="modal__header">
+            <h2 class="modal__title" id="mbNewBaselineTitle">🎬 Baseline Visual Type &amp; Film Length</h2>
+            <button type="button" class="btn btn--ghost" id="bMbBaseClose" aria-label="Close Baseline dialog">✕</button>
+        </div>
+        <div class="modal__body mb-scroll" style="display:flex;flex-direction:column;gap:12px;">
+            <p id="mbBaseIntro" style="margin:0;font-size:13px;color:#cbd5e1;line-height:1.45;">
+                Set the starting baseline for this project's import. You can override these anytime later in the pipeline (Step 04 Scope &amp; Step 09 Style), and pipeline changes will take precedence.
+            </p>
+            <div>
+                <label class="f" for="mbBaseLook">Film Visual Style / Type</label>
+                <select id="mbBaseLook" style="width:100%;padding:8px 10px;border-radius:6px;border:1px solid var(--border);background:var(--bg);color:var(--fg);">
+                    <option value="pixar_3d" selected>Pixar 3D Animated Feature</option>
+                    <option value="pixar_disney">Classic 3D Storybook Feature</option>
+                    <option value="live_action">Cinematic Live Action (35mm)</option>
+                    <option value="claymation">Stop-Motion Claymation</option>
+                    <option value="travel_poster">Vintage Illustrated Travel Poster</option>
+                    <option value="cyberpunk_3d">Stylized 3D Sci-Fi / Cyberpunk</option>
+                </select>
+            </div>
+            <div>
+                <label class="f" for="mbBaseLength">Target Film Length</label>
+                <select id="mbBaseLength" style="width:100%;padding:8px 10px;border-radius:6px;border:1px solid var(--border);background:var(--bg);color:var(--fg);">
+                    <option value="0" selected>Auto (Match Book / Script Length)</option>
+                    <option value="1">1 min — Trailer / Teaser</option>
+                    <option value="1.5">90 sec — Social Short / Reel</option>
+                    <option value="3">3 min — Mini-Short</option>
+                    <option value="5">5 min — Short Film</option>
+                    <option value="10">10 min — Extended Short</option>
+                    <option value="15">15 min — Featurette</option>
+                    <option value="22">22 min — Half-Hour Episode</option>
+                    <option value="30">30 min — TV Episode</option>
+                    <option value="45">45 min — TV Hour</option>
+                    <option value="60">60 min — Feature Film</option>
+                    <option value="90">90 min — Full Cinema Feature</option>
+                </select>
+            </div>
+            <div id="mbBaseMsg" style="font-size:12px;color:#f87171;min-height:16px;" aria-live="polite"></div>
+        </div>
+        <div class="modal__footer">
+            <button type="button" class="btn btn--ghost" id="bMbBaseSkip">Skip (Use Defaults)</button>
+            <button type="button" class="btn btn--primary" id="bMbBaseApply">Apply Baseline</button>
         </div>
     </div>
 </div>

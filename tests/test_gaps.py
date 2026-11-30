@@ -143,7 +143,7 @@ class TestStudioCommand:
 class TestLayoutCommand:
     def test_prints_the_folder(self, run_script):
         assert run_script("layout.py", "--kind", "prompts", "zz_new_set")[1].strip() == "projects/prompts/zz_new_set"
-        assert run_script("layout.py", "zz_new_book")[1].strip() == "projects/books/zz_new_book"
+        assert run_script("layout.py", "zz_new_book")[1].strip() == "projects/zz_new_book"
 
     def test_usage_and_bad_names(self, run_script):
         assert "projects/" in str(run_script("layout.py")[0])

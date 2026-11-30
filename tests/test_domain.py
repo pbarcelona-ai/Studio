@@ -116,6 +116,7 @@ class TestDispatch:
         reg("/t/http", lambda r: (_ for _ in ()).throw(api.HttpError(418, "teapot")))
         reg("/t/key", lambda r: {}["x"])
         reg("/t/boom", lambda r: 1 / 0)
+        reg("/t/stale", lambda r: (_ for _ in ()).throw(AttributeError("missing")))
         reg("/t/ok", lambda r: {"a": 1})
         reg("/t/tuple", lambda r: (202, {"b": 2}))
         try:
@@ -124,11 +125,12 @@ class TestDispatch:
             assert api.dispatch("GET", "/t/http", req) == (418, {"error": "teapot"})
             assert api.dispatch("GET", "/t/key", req)[0] == 400
             assert api.dispatch("GET", "/t/boom", req) == (500, {"error": "internal error (see studio.log)"})
+            assert api.dispatch("GET", "/t/stale", req) == (500, {"error": "internal error (see studio.log) — Exit and Restart the Server"})
             assert api.dispatch("GET", "/t/ok", req) == (200, {"a": 1})
             assert api.dispatch("GET", "/t/tuple", req) == (202, {"b": 2})
             assert api.dispatch("GET", "/t/missing", req)[0] == 404
         finally:
-            for p in ("plan", "http", "key", "boom", "ok", "tuple"):
+            for p in ("plan", "http", "key", "boom", "stale", "ok", "tuple"):
                 api.ROUTES["GET"].pop(f"/t/{p}")
 
     def test_duplicate_route_is_a_bug(self):

@@ -466,10 +466,22 @@ def ingest_script_with_backflow(pdir: Path, script_path: Path) -> dict:
 
     # Step 03: Backflow coverage & logline into readin/coverage.json
     title = script_path.stem.replace("_", " ").strip().title() or pdir.name
+    synopsis_parts = [str(s.get("summary") or "").strip() for s in (plan.get("scenes") or []) if str(s.get("summary") or "").strip()]
+    synopsis_txt = " ".join(synopsis_parts[:6])[:900] or f"Imported screenplay ({len(saved_ids)} scenes) from {script_path.name}."
+    top_chars = ", ".join(ch for ch, _ in sorted(char_counts.items(), key=lambda x: -x[1])[:5]) or "Ensemble"
     cov_doc = {
         "title": title,
         "logline": str(plan.get("logline") or f"Imported screenplay ({len(saved_ids)} scenes)."),
+        "synopsis": synopsis_txt,
         "premise": f"Imported directly from {script_path.name} with {len(saved_ids)} scene(s) and {len(char_counts)} speaking character(s).",
+        "verdict": "Consider",
+        "verdict_reason": f"Ready script imported with {len(saved_ids)} scene(s) and {len(locations)} location(s); ready for continuity and breakdown review.",
+        "coverage_notes": {
+            "premise": f"Imported {script_path.suffix.lower()} script ({len(saved_ids)} scenes).",
+            "structure": f"{len(plan.get('acts') or []) or 3}-act structure across {len(saved_ids)} scene(s).",
+            "characters": f"Speaking cast ({len(char_counts)}): {top_chars}.",
+            "dialogue": "Direct dialogue imported verbatim from source script.",
+        },
         "characters": [
             {"name": ch, "lines": cnt, "role": "Cast"}
             for ch, cnt in sorted(char_counts.items(), key=lambda x: -x[1])

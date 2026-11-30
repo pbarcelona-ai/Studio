@@ -3,16 +3,117 @@
 // ---------- the film's look and the suggested models for every step ----------
 var SUGG = null, suggSeq = 0;              // var: loadStatus may call in before this line has run
 var LOOK_KEY = "studio_look";
-function lookOf(id) { return (ST.looks || []).find(l => l.id === id); }
+function lookOf(id) {
+  const base = (ST.looks || []).find(l => l.id === id);
+  if (base) return base;
+  if (typeof window.getV2StyleRecipe === "function") {
+    const r = window.getV2StyleRecipe(id);
+    if (r) return { id, label: r.label || id, about: r.summary || r.positives || "", positives: r.positives || "", negatives: r.negatives || "" };
+  }
+  return null;
+}
+function populateLookMoreSelect(selectedId = "") {
+  const sel = $("lookMoreSelect");
+  if (!sel) return;
+  if (typeof window.populateV2StyleSelect === "function") {
+    window.populateV2StyleSelect(sel, selectedId, "More styles…");
+  }
+}
+function showTopModelsForStylePopup(styleId, suggResp) {
+  const existing = $("lookTopModelsBackdrop");
+  if (existing) existing.remove();
+  const top = (suggResp && Array.isArray(suggResp.top_models)) ? suggResp.top_models.slice(0, 5) : [];
+  if (!top.length) return;
+  const meta = lookOf(styleId) || { label: styleId };
+  const backdrop = document.createElement("div");
+  backdrop.id = "lookTopModelsBackdrop";
+  backdrop.style.cssText = "position:fixed;inset:0;background:rgba(2,6,23,0.78);backdrop-filter:blur(4px);display:flex;align-items:center;justify-content:center;z-index:9999;padding:16px;";
+  const box = document.createElement("div");
+  box.style.cssText = "background:#0f172a;border:1px solid #f59e0b;border-radius:14px;max-width:540px;width:100%;padding:20px;box-shadow:0 24px 60px rgba(0,0,0,0.7);color:#f8fafc;";
+  const stepNames = { image: "Picture / Turnaround", keyframe: "Keyframe", video_i2v: "Video (I2V)", video_t2v: "Video (T2V)" };
+  const rowsHtml = top.map((it, i) => {
+    const label = escapeHtml(modelLabel(it.model));
+    const role = escapeHtml(stepNames[it.step] || it.step);
+    const why = escapeHtml(it.why || "");
+    const blk = it.blocked ? `<div style="color:#f87171;font-size:11px;margin-top:2px">Blocked: ${escapeHtml(it.blocked)}</div>` : "";
+    const badge = i === 0 ? `<span style="background:#f59e0b;color:#0b0e14;font-size:10px;font-weight:800;padding:1px 7px;border-radius:999px;margin-left:6px">#1 BEST</span>` : `<span style="color:#94a3b8;font-size:11px;margin-left:6px">#${i + 1}</span>`;
+    return `<label style="display:flex;align-items:flex-start;gap:10px;padding:10px 12px;border-radius:8px;border:1px solid ${i === 0 ? "#f59e0b" : "#1e293b"};background:${i === 0 ? "rgba(245,158,11,0.12)" : "#141b27"};cursor:pointer">` +
+      `<input type="radio" name="lookTopModelPick" value="${escapeHtml(it.model)}" data-step="${escapeHtml(it.step)}" ${i === 0 ? "checked" : ""} style="margin-top:3px">` +
+      `<span style="flex:1;min-width:0"><strong style="font-size:13px;color:#f8fafc">${label}</strong>${badge} <small style="color:#94a3b8;font-size:11px">(${role})</small>` +
+      `<div style="font-size:12px;color:#cbd5e1;margin-top:3px;line-height:1.4">${why}</div>${blk}</span></label>`;
+  }).join("");
+  box.innerHTML = `<h3 style="margin:0 0 4px;font-size:16px;color:#f59e0b">✨ Best Models for ${escapeHtml(meta.label || styleId)}</h3>` +
+    `<p style="margin:0 0 12px;font-size:12.5px;color:#94a3b8">Ranked from best to worst for your current hardware. The top match is pre-selected:</p>` +
+    `<div style="display:flex;flex-direction:column;gap:8px;max-height:55vh;overflow-y:auto;margin-bottom:14px">${rowsHtml}</div>` +
+    `<div style="display:flex;justify-content:flex-end;gap:8px">` +
+    `<button type="button" class="btn btn--ghost" id="bLookTopClose">Close</button>` +
+    `<button type="button" class="btn btn--primary" id="bLookTopApply">Apply Selected Model</button>` +
+    `</div>`;
+  backdrop.appendChild(box);
+  document.body.appendChild(backdrop);
+  const close = () => backdrop.remove();
+  box.querySelector("#bLookTopClose").addEventListener("click", close);
+  backdrop.addEventListener("click", (e) => { if (e.target === backdrop) close(); });
+  box.querySelector("#bLookTopApply").addEventListener("click", () => {
+    const picked = box.querySelector('input[name="lookTopModelPick"]:checked');
+    if (picked) {
+      const m = picked.value;
+      const step = picked.dataset.step;
+      if (step === "keyframe" && $("kfmodel")) {
+        $("kfmodel").value = m;
+        $("kfmodel").dispatchEvent(new Event("change"));
+      } else if (STEP_INPUT[step]) {
+        const inp = modelInput(STEP_INPUT[step], m);
+        if (inp && !inp.disabled) {
+          inp.checked = true;
+          inp.dispatchEvent(new Event("change", { bubbles: true }));
+        }
+      }
+      if (typeof applyConstraints === "function") applyConstraints();
+      if (typeof updatePromptModels === "function") updatePromptModels();
+      markSuggested();
+      syncSuggestChecks();
+      if ($("suggestStatus")) {
+        $("suggestStatus").textContent = `Selected ${modelLabel(m)} for ${meta.label || styleId}`;
+        $("suggestStatus").className = "warn";
+      }
+    }
+    close();
+  });
+}
 function initLooks() {
   if (!ST.looks || $("lookOpts").children.length) return;
   $("lookOpts").innerHTML = ST.looks.map(l => `<label class="look-opt" title="${escapeHtml(l.about)}"><input type="radio" name="look" value="${l.id}"><span>${escapeHtml(l.label)}</span></label>`).join("");
   let saved = "";
   try { saved = localStorage.getItem(LOOK_KEY) || ""; } catch (e) {}
   const start = lookOf(saved) ? saved : ST.looks[0].id;
-  document.querySelector(`input[name=look][value="${start}"]`).checked = true;
-  document.querySelectorAll("input[name=look]").forEach(r => r.addEventListener("change", () => lookChanged(true)));
-  lookChanged(false);
+  const startRadio = document.querySelector(`input[name=look][value="${start}"]`);
+  if (startRadio) startRadio.checked = true;
+  document.querySelectorAll("input[name=look]").forEach(r => r.addEventListener("change", async () => {
+    const more = $("lookMoreSelect");
+    if (more) more.value = "";
+    const id = r.value;
+    await lookChanged(true, id);
+    if (SUGG && SUGG.look === id) {
+      showTopModelsForStylePopup(id, SUGG);
+    }
+  }));
+  if (typeof window.loadV2CharacterTypes === "function") {
+    window.loadV2CharacterTypes().then(() => populateLookMoreSelect(startRadio ? "" : start)).catch(() => {});
+  }
+  const moreSel = $("lookMoreSelect");
+  if (moreSel) {
+    moreSel.addEventListener("change", async () => {
+      const id = moreSel.value;
+      if (!id) return;
+      document.querySelectorAll("input[name=look]").forEach(r => { r.checked = (r.value === id); });
+      await lookChanged(true, id);
+      if (SUGG && SUGG.look === id) {
+        showTopModelsForStylePopup(id, SUGG);
+      }
+    });
+  }
+  lookChanged(false, start);
 }
 // Style words of every look are kept apart from the person's own words in the Global Parameters: switching looks swaps only the look's words.
 function swapLookWords(text, field, look) {
@@ -20,11 +121,11 @@ function swapLookWords(text, field, look) {
   const kept = text.split(",").map(w => w.trim()).filter(w => w && !mine.has(w.toLowerCase()));
   return [...(look ? look[field].split(",").map(w => w.trim()) : []), ...kept].join(", ");
 }
-async function lookChanged(byPerson) {
-  const id = radio("look"), l = lookOf(id);
+async function lookChanged(byPerson, explicitId = "") {
+  const id = explicitId || radio("look") || ($("lookMoreSelect") && $("lookMoreSelect").value) || "", l = lookOf(id);
   if (!l) return;
   try { localStorage.setItem(LOOK_KEY, id); } catch (e) {}
-  $("lookAbout").textContent = l.about + " Suggested models and the style words in every prompt follow this choice.";
+  $("lookAbout").textContent = (l.about || l.label) + " Suggested models and the style words in every prompt follow this choice.";
   $("pLookText").textContent = `Add the ${l.label} style words to my prompts`;
   if (byPerson && $("globalPositives") && $("globalNegatives")) {      // the look's words go into the Global Parameters (book prompts, character pictures)
     $("globalPositives").value = swapLookWords($("globalPositives").value, "positives", l);
@@ -35,10 +136,10 @@ async function lookChanged(byPerson) {
     $("msg").textContent = `Look: ${l.label}. Its style words are now in the Global Parameters (Movies tab). Prompts already written for a book keep their words until the book's shots are written again; keyframes made from now on take the new look.`;
     $("msg").className = "warn";
   }
-  refreshSuggestions();
+  await refreshSuggestions(id);
 }
-async function refreshSuggestions() {
-  const look = radio("look"), svc = radio("svc"), gpu = $("gpu").value;
+async function refreshSuggestions(explicitLook = "") {
+  const look = explicitLook || radio("look") || ($("lookMoreSelect") && $("lookMoreSelect").value) || "", svc = radio("svc"), gpu = $("gpu").value;
   if (!look || !svc) return;
   const seq = ++suggSeq;
   try {

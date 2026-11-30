@@ -85,3 +85,72 @@ def review_system(book_dir=None):
     """The system prompt for checking a picture or a frame against its prompt: the Script Supervisor."""
     return crew.system("script_supervisor", book_dir, "review",
                        "Review AI-generated pictures and video frames. Compare a result with the prompt that made it and judge only what you can see.")
+
+
+STORY_GENRE_CONVENTIONS = {
+    "drama": "grounded emotional stakes, empathy for both opposing forces, interpersonal/survival conflict, character flaw tested under pressure, bittersweet or lingering-tension resolution",
+    "comedy": "clear comic premise, escalating misunderstandings or character flaws, comedic reversals, warm payoff",
+    "thriller / suspense": "ticking clock, escalating danger, reversal/betrayal, tight cause-and-effect suspense",
+    "thriller": "ticking clock, escalating danger, reversal/betrayal, tight cause-and-effect suspense",
+    "sci-fi": "clear speculative premise/rule, world-building grounded in everyday consequences, escalating technological or moral dilemma",
+    "fantasy": "distinct world rules and magic/mythic cost, quest or rising threat, wonder paired with personal stakes",
+    "romance": "compelling chemistry, internal/external obstacle keeping leads apart, emotional vulnerability, earned turning point",
+    "mystery": "central enigma/crime, planted clues and red herrings, investigative momentum, earned reveal",
+    "horror": "creeping dread, escalating isolation or threat, sensory atmosphere, survival/psychological stakes",
+    "adventure": "clear physical objective, escalating obstacles across distinct locales, teamwork/resourcefulness, triumphant climax",
+    "historical": "period-accurate setting and social constraints, lived-in sensory detail, personal stakes colliding with historical pressure",
+    "action": "high-stakes physical goal, escalating set-pieces with clear geography, formidable antagonist, decisive showdown",
+    "animation / family": "universal emotional heart, vivid visual imagination, clear protagonist want vs. need, uplifting resolution",
+}
+
+STORY_TONE_CONVENTIONS = {
+    "cinematic & grounded": "naturalistic sensory detail, visual storytelling, earned emotional restraint",
+    "dark & serious": "minimal impactful dialogue, heavy atmosphere, actions and instincts carrying desperation, reflective ending",
+    "light & humorous": "contrasting personalities, witty dialogue/banter, playful tension-relief beats, physical/situational obstacles",
+    "inspirational": "courage, resilience, hope under pressure, chase/conflict as transformative trial",
+    "mysterious": "atmospheric ambiguity, subtle hints about a larger world, intriguing open-ended resonance",
+    "romantic": "beauty and grace contrasted with tension, yearning/emotional connection, bittersweet poetic undertone",
+    "gritty & realistic": "raw unfiltered physical reality, straightforward evocative language, no forced anthropomorphism, short punchy action sentences",
+    "whimsical": "charm and playful interludes, overzealous antagonist vs. clever playful protagonist, delightful momentum",
+    "tense & suspenseful": "visceral physical sensations (fear, adrenaline, instinct), tight relentless pacing, stealth vs. cunning",
+}
+
+STORY_FORMAT_CONVENTIONS = {
+    "short film": "visual-first 3-act arc (setup, escalation, climax/resolution) paced for compact screen time",
+    "short story": "tight beginning-middle-end arc with vivid sensory prose and focused single-conflict momentum",
+    "feature film": "multi-act dramatic spine with major turning points, midpoint shift, low point, and full-scale climax",
+    "episodic series": "strong cold-open hook, A/B plot momentum, rising stakes, and act/episode cliffhanger",
+    "trailer / teaser": "high-impact visual hooks, escalating rhythm, and curiosity gap without spoiling the ending",
+    "children's story": "clear emotional heart, age-appropriate wonder, playful rhythm, and vivid visual clarity",
+    "film / tv script": "strictly show-don't-tell visual action, playable subtext dialogue, and crisp scene-by-scene momentum",
+    "personal narrative": "authentic first-person perspective, reflective honesty, and an earned emotional turning point",
+    "brand story": "human-centered problem, transformation journey, and authentic emotional resonance without corporate clichés",
+    "novel chapter": "immersive world/character texture, scene-sequel rhythm, and a compelling chapter-ending hook",
+}
+
+
+def _lookup_convention(table: dict[str, str], value: str) -> str:
+    v = (value or "").strip().lower()
+    if not v:
+        return ""
+    if v in table:
+        return table[v]
+    for k, rule in table.items():
+        if k in v or v in k:
+            return rule
+    return ""
+
+
+def match_story_conventions(fmt: str = "", genre: str = "", tone: str = "") -> tuple[str, str, str, str]:
+    """Return (format_guide, genre_guide, tone_guide, combined_line) for any format/genre/tone."""
+    f_rule = _lookup_convention(STORY_FORMAT_CONVENTIONS, fmt)
+    g_rule = _lookup_convention(STORY_GENRE_CONVENTIONS, genre)
+    t_rule = _lookup_convention(STORY_TONE_CONVENTIONS, tone)
+    parts: list[str] = []
+    if f_rule:
+        parts.append(f"Format ({fmt.strip() or 'story'}): {f_rule}")
+    if g_rule:
+        parts.append(f"Genre ({genre.strip() or 'general'}): {g_rule}")
+    if t_rule:
+        parts.append(f"Tone ({tone.strip() or 'grounded'}): {t_rule}")
+    return f_rule, g_rule, t_rule, (" ".join(parts) if parts else "")

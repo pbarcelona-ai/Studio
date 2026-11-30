@@ -134,6 +134,9 @@ def dispatch(method: str, path: str, req: Request) -> tuple[int, Any]:
         return 400, {"error": "Kaggle did not answer in time; try again"}
     except (ValueError, KeyError, TypeError) as e:
         return 400, {"error": f"bad request: {e}"}
+    except (AttributeError, ImportError):
+        log.exception("unhandled error in %s %s", method, path)
+        return 500, {"error": "internal error (see studio.log) — Exit and Restart the Server"}
     except Exception:                                           # a bug: log it with its traceback, tell the page nothing internal
         log.exception("unhandled error in %s %s", method, path)
         return 500, {"error": "internal error (see studio.log)"}

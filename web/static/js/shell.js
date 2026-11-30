@@ -9,6 +9,10 @@ const WORKSPACE_TO_TAB = {
     'compare': 'compare',
     'models-hardware': 'models',
     'models': 'models',
+    'single-prompts': 'prompts',
+    'prompts': 'prompts',
+    'prompt-library': 'library',
+    'library': 'library',
 };
 
 const TAB_TO_WORKSPACE = {
@@ -16,6 +20,8 @@ const TAB_TO_WORKSPACE = {
     'apps': 'apps',
     'compare': 'canvas-compare',
     'models': 'models-hardware',
+    'prompts': 'single-prompts',
+    'library': 'prompt-library',
 };
 
 let _appsMounted = false;
@@ -37,6 +43,11 @@ function activateWorkspaceTab(rawKey, updateHash = true) {
         b.setAttribute('aria-selected', isMatch ? 'true' : 'false');
     });
 
+    document.querySelectorAll('#workbenchPhasesBar .wb-pill').forEach(p => {
+        const isMatch = p.dataset.workspace === wsName || p.dataset.target === ('panel-' + tabName);
+        p.classList.toggle('active', isMatch);
+    });
+
     wsPanels.forEach(panel => {
         const isMatch = panel.id === ('panel-' + tabName) || panel.dataset.workspacePanel === wsName;
         panel.classList.toggle('active', isMatch);
@@ -45,6 +56,15 @@ function activateWorkspaceTab(rawKey, updateHash = true) {
     });
 
     document.body.classList.toggle('workspace-non-film', tabName !== 'project');
+    if (tabName === 'project') {
+        document.body.classList.remove('mode-workbench');
+        document.body.classList.add('mode-pipeline');
+    } else {
+        document.body.classList.remove('mode-pipeline');
+        document.body.classList.add('mode-workbench');
+    }
+    const retBanner = document.getElementById('workbenchReturnBanner');
+    if (retBanner) retBanner.classList.add('hidden');
 
     // Save to localStorage and URL hash
     try {
@@ -67,6 +87,8 @@ function activateWorkspaceTab(rawKey, updateHash = true) {
             _appsMounted = true;
             Promise.resolve(window.initAppsGallery(host)).catch(() => {});
         }
+    } else if (tabName === 'library' && typeof window.loadLibrary === 'function') {
+        try { Promise.resolve(window.loadLibrary()).catch(() => {}); } catch (e) {}
     } else if (tabName === 'compare' && !_canvasMounted && typeof window.mountCanvasStudio === 'function') {
         const host = document.getElementById('canvasStudioHost');
         if (host) {
@@ -97,6 +119,48 @@ function initTabs() {
             const tabName = btn.dataset.tab;
             if (WORKSPACE_TO_TAB[tabName]) {
                 activateWorkspaceTab(tabName, true);
+            }
+        });
+    });
+
+    document.querySelectorAll('#workbenchPhasesBar .wb-pill').forEach(btn => {
+        btn.addEventListener('click', () => {
+            const ws = btn.dataset.workspace || btn.dataset.target;
+            if (ws) {
+                try { localStorage.setItem('studio_last_workbench', ws); } catch (e) {}
+                activateWorkspaceTab(ws, true);
+            }
+        });
+    });
+
+    const retBtn = document.getElementById('bReturnToPipeline');
+    if (retBtn) {
+        retBtn.addEventListener('click', () => {
+            activateWorkspaceTab('film-studio', true);
+            let stepNum = 1;
+            try { stepNum = parseInt(localStorage.getItem('studio_v2_active_step') || '1', 10) || 1; } catch (e) {}
+            if (window.StudioV2 && typeof window.StudioV2.activateStep === 'function') {
+                window.StudioV2.activateStep(stepNum);
+            }
+        });
+    }
+
+    document.querySelectorAll('[data-jump-workspace]').forEach(btn => {
+        btn.addEventListener('click', () => {
+            const ws = btn.getAttribute('data-jump-workspace');
+            if (ws) activateWorkspaceTab(ws, true);
+        });
+    });
+
+    document.querySelectorAll('[data-jump-step]').forEach(btn => {
+        btn.addEventListener('click', () => {
+            const stepNum = parseInt(btn.getAttribute('data-jump-step') || '1', 10) || 1;
+            activateWorkspaceTab('film-studio', true);
+            if (window.StudioV2 && typeof window.StudioV2.activateStep === 'function') {
+                window.StudioV2.activateStep(stepNum);
+            } else {
+                const pill = document.querySelector(`#pipelinePhasesBar .step-pill[data-step="${stepNum}"]`);
+                if (pill) pill.click();
             }
         });
     });

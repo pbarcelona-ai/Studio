@@ -11,7 +11,7 @@
   const pane = {
     script: () => R.script || "No screenplay yet.",
     coverage: () => { const c = R.coverage; if (!c) return "No coverage yet."; return [`Logline: ${c.logline}`, `Genre: ${c.genre}   Tone: ${c.tone}`, `Themes: ${(c.themes || []).join(", ")}`, "",
-      "Characters:", ...(c.characters || []).map(x => `  ${x.name} (${x.role || ""}): ${x.description || ""}`), "", "Key events:", ...(c.key_events || []).map(e => `  - ${e}`), "",
+      "Characters:", ...(c.characters || []).map(x => `  ${x.name} (${x.role || ""}): ${x.description || ""}`), "", "Key events:", ...(c.key_events || []).filter(e => e && !/^\s*\(?not in source\)?\b/i.test(String(e))).map(e => `  - ${e}`), "",
       `Filmable: ${c.filmable || ""}`, `Length for the target: ${c.length}`].join("\n"); },
     beats: () => !R.beats ? "No beat sheet yet." : R.beats.acts.map(a => `${a.name} (${Math.round((a.share || 0) * 100)}%): ${a.purpose || ""}\n` + a.beats.map(b => `  ${b.n}. ${b.name}: ${b.description}`).join("\n")).join("\n\n"),
     treatment: () => R.treatment || "No treatment yet.",

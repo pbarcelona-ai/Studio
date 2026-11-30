@@ -35,7 +35,7 @@ from .overview import setup_status
 from .planner import build_plan, chapter_shots, estimate
 from .projects import save_global_params
 from .scenes import prompt_revert, prompt_save, prompt_suggest
-from .single_prompts import expand_idea, face_check_step, open_folder
+from .single_prompts import build_story_prompt, expand_idea, face_check_step, open_folder
 from .steps import shell_form
 from .path import feedback_keep, path_confirm, shot_move_action
 from .takes import critic_action, pick_take, reset_storyboard, retake, review_action
@@ -399,6 +399,11 @@ def _expand(r: Request):
     return {"prompts": expand_idea(r.body)}
 
 
+@route("POST", "/api/build_story_prompt")
+def _build_story_prompt(r: Request):
+    return build_story_prompt(r.body)
+
+
 @route("POST", "/api/enhance_prompt")
 def _enhance_prompt(r: Request):
     return enhance_prompt(r.body)
@@ -412,11 +417,12 @@ def _global_params(r: Request):
     hm = r.body.get("hybrid_mode")
     save_global_params(
         project,
-        r.body.get("positives", ""),
-        r.body.get("negatives", ""),
+        r.body.get("positives") if "positives" in r.body else None,
+        r.body.get("negatives") if "negatives" in r.body else None,
         look=str(r.body.get("look", "") or ""),
         motion_cadence=str(r.body.get("motion_cadence", "") or ""),
         hybrid_mode=hm if isinstance(hm, dict) else None,
+        target_minutes=r.body.get("target_minutes"),
     )
     return {"saved": True}
 

@@ -131,3 +131,29 @@ def test_menubar_html_css_and_js_structure():
     for n in range(1, 23):
         assert f"Step {n:02d}" in manual_text, f"Missing Step {n:02d} in STUDIO_MANUAL.md"
     assert json.loads(json.dumps({"ok": True}))["ok"] is True
+
+
+def test_new_project_saves_story_craft_defaults(tmp_path: Path):
+    import production
+
+    books_root = tmp_path / "projects" / "books"
+    books_lib = tmp_path / "books"
+    books_root.mkdir(parents=True)
+    books_lib.mkdir(parents=True)
+    res = project_manager.new_project(
+        "Fox Chase",
+        story_text="A panther chases a fox across an open field.",
+        story_format="Short Story",
+        story_genre="Adventure",
+        story_tone="Gritty & Realistic",
+        books_root=books_root,
+        books_lib=books_lib,
+    )
+    proj = res["project"]
+    assert proj["story_format"] == "Short Story"
+    assert proj["story_genre"] == "Adventure"
+    assert proj["story_tone"] == "Gritty & Realistic"
+    settings = production.load(books_root / "fox_chase")
+    assert settings["story_format"] == "Short Story"
+    assert settings["story_genre"] == "Adventure"
+    assert settings["story_tone"] == "Gritty & Realistic"

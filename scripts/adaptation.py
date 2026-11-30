@@ -13,6 +13,7 @@ import json
 import os
 import re
 from pathlib import Path
+from typing import Any
 
 from bookkit import read_json
 
@@ -406,9 +407,40 @@ def _parse_heading_meta(heading: str) -> tuple[str, str, str]:
     return title, location.lower(), tod
 
 
-def _scene_summary_from_elements(elements: list[dict]) -> tuple[str, list[str], int]:
-    """Derive a concise beat summary, speaking character list, and estimated seconds from screenplay elements."""
+def _complete_sentence_summary(text: str, target_max: int = 600) -> str:
+    """Return complete sentences without ever truncating mid-word or mid-sentence."""
+    clean = " ".join(str(text or "").split()).strip()
+    if len(clean) <= target_max:
+        return clean
+    sents = [s.strip() for s in re.split(r"(?<=[.!?])\s+", clean) if s.strip()]
+    if sents:
+        out = sents[0]
+        for s in sents[1:]:
+            if len(out) + 1 + len(s) <= target_max:
+                out = f"{out} {s}"
+            else:
+                break
+        return out
+    cut = clean.rfind(" ", 0, target_max)
+    return (clean[:cut] if cut > 0 else clean[:target_max]).rstrip(" ,;:-")
+
+
+_CAMERA_CUE_PREFIX_RE = re.compile(
+    r"^(?:CLOSE\s+ON|EXTREME\s+CLOSE\s+ON|WIDE\s+ON|ANGLE\s+ON|POV\s*[-:]|INSERT\s*[-:]|MATCH\s+CUT\s+TO\s*:|HARD\s+CUT\s*:|TIME\s+CUT\s+TO\s*:)\s*",
+    re.I,
+)
+
+
+def scene_breakdown_from_elements(
+    elements: list[dict],
+    block: dict | None = None,
+    *,
+    target_max: int = 600,
+) -> dict[str, Any]:
+    """Derive a complete, non-truncated scene breakdown (goal, conflict, turning point, outcome, story beats) from screenplay elements."""
+    b = block if isinstance(block, dict) else {}
     actions: list[str] = []
+    dialogue_lines: list[str] = []
     chars: list[str] = []
     seen_chars: set[str] = set()
     words = 0
@@ -423,22 +455,72 @@ def _scene_summary_from_elements(elements: list[dict]) -> tuple[str, list[str], 
             if ch and ch not in seen_chars:
                 seen_chars.add(ch)
                 chars.append(ch)
+            if txt:
+                dialogue_lines.append(f"{ch}: {txt}" if ch else txt)
         elif etype == "action" and txt:
-            actions.append(txt)
-    if actions:
-        summary = " ".join(actions)[:260].strip()
+            cleaned_act = _CAMERA_CUE_PREFIX_RE.sub("", txt).strip()
+            if cleaned_act:
+                actions.append(cleaned_act)
+
+    raw_block_sum = " ".join(str(b.get("summary") or "").split()).strip()
+    if raw_block_sum:
+        summary = _complete_sentence_summary(raw_block_sum, target_max=target_max)
+    elif actions:
+        summary = _complete_sentence_summary(" ".join(actions), target_max=target_max)
+    elif dialogue_lines:
+        summary = _complete_sentence_summary(" ".join(dialogue_lines), target_max=target_max)
     else:
-        first_dlg = next(
-            (
-                f"{str(e.get('character') or '').upper()}: {str(e.get('text') or '').strip()}"
-                for e in (elements or [])
-                if isinstance(e, dict) and e.get("type") == "dialogue" and e.get("text")
-            ),
-            "",
-        )
-        summary = first_dlg[:260].strip()
+        summary = ""
+
+    raw_type = str(b.get("scene_type") or "").strip()
+    type_map = {"action": "Action", "dialogue": "Dialogue", "transition": "Transition", "set-piece": "Set-Piece", "set piece": "Set-Piece"}
+    norm_type = type_map.get(raw_type.lower(), "")
+    if not norm_type:
+        if len(dialogue_lines) >= max(2, len(actions)):
+            norm_type = "Dialogue"
+        elif words <= 25:
+            norm_type = "Transition"
+        else:
+            norm_type = "Action"
+
+    raw_beats = b.get("story_beats")
+    story_beats: list[str] = []
+    if isinstance(raw_beats, list):
+        for x in raw_beats:
+            s_beat = " ".join(str(x or "").split()).strip()
+            # Filter out 1-word mood tags and dialogue "(beat)" pauses
+            if s_beat and len(s_beat.split()) >= 2 and s_beat.lower() not in ("(beat)", "beat"):
+                story_beats.append(s_beat)
+    turning = " ".join(str(b.get("turning_point") or "").split()).strip()
+    outcome = " ".join(str(b.get("outcome") or "").split()).strip()
+    if not story_beats:
+        if turning and len(turning.split()) >= 2:
+            story_beats.append(turning)
+        elif summary:
+            first_sent = re.split(r"(?<=[.!?])\s+", summary)[0].strip()
+            if len(first_sent.split()) >= 2:
+                story_beats.append(first_sent[:160])
+
     est_sec = max(4, min(180, int(round(max(words / 2.6, 4.0)))))
-    return summary, chars, est_sec
+    return {
+        "summary": summary,
+        "characters": chars,
+        "seconds": est_sec,
+        "scene_type": norm_type,
+        "purpose": " ".join(str(b.get("purpose") or "").split()).strip(),
+        "sequence": " ".join(str(b.get("sequence") or "").split()).strip(),
+        "goal": " ".join(str(b.get("goal") or "").split()).strip(),
+        "conflict": " ".join(str(b.get("conflict") or "").split()).strip(),
+        "turning_point": turning,
+        "outcome": outcome,
+        "story_beats": story_beats,
+    }
+
+
+def _scene_summary_from_elements(elements: list[dict]) -> tuple[str, list[str], int]:
+    """Derive a concise beat summary, speaking character list, and estimated seconds from screenplay elements."""
+    bd = scene_breakdown_from_elements(elements)
+    return bd["summary"], bd["characters"], bd["seconds"]
 
 
 def sync_beats_from_screenplay(pdir: Path) -> dict:
@@ -515,7 +597,8 @@ def sync_beats_from_screenplay(pdir: Path) -> dict:
             else []
         )
         h_title, h_loc, h_tod = _parse_heading_meta(heading)
-        summary, chars, est_sec = _scene_summary_from_elements(elements)
+        bd = scene_breakdown_from_elements(elements, block=sc.get("block") if isinstance(sc.get("block"), dict) else None)
+        summary, chars, est_sec = bd["summary"], bd["characters"], bd["seconds"]
 
         clips = int(prev.get("clips") or max(1, int(round(est_sec / clip_sec))))
         secs = round(clips * clip_sec, 1)
@@ -526,6 +609,14 @@ def sync_beats_from_screenplay(pdir: Path) -> dict:
                 "act": str(prev.get("act") or _act_for_idx(idx0)),
                 "title": str(prev.get("title") or h_title),
                 "summary": summary or str(prev.get("summary") or h_title),
+                "scene_type": bd["scene_type"] or str(prev.get("scene_type") or "Action"),
+                "purpose": bd["purpose"] or str(prev.get("purpose") or ""),
+                "sequence": bd["sequence"] or str(prev.get("sequence") or ""),
+                "goal": bd["goal"] or str(prev.get("goal") or ""),
+                "conflict": bd["conflict"] or str(prev.get("conflict") or ""),
+                "turning_point": bd["turning_point"] or str(prev.get("turning_point") or ""),
+                "outcome": bd["outcome"] or str(prev.get("outcome") or ""),
+                "story_beats": bd["story_beats"] or (prev.get("story_beats") if isinstance(prev.get("story_beats"), list) else []),
                 "chapters": prev.get("chapters") if isinstance(prev.get("chapters"), list) and prev.get("chapters") else [1],
                 "anchor": str(prev.get("anchor") or ""),
                 "importance": float(prev.get("importance") or 3.0),

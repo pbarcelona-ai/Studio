@@ -255,8 +255,10 @@ and only the key recurring or plot-critical hero props (at most 20 props — omi
 same in every picture of every style.
 CRITICAL: The APPROVED SCREENPLAY is the SINGLE SOURCE OF TRUTH. Follow its exact clothing colours, costume transformations, collars, hats,
 badges, boots, aprons, and props verbatim — never invent or fall back to outdated outfits not written in the screenplay.
-Tokens describe IDENTITY, never rendering: age, build, height relative to the others, face shape, hair shape and colour, eye colour, skin tone,
-and the exact wardrobe specified in the screenplay (including both home and transformed outfits if the script specifies a costume change).
+Character tokens MUST use ONLY text describing the character's own physical identity and worn wardrobe (species, age, build, height relative to the others,
+face shape, hair shape and colour, eye colour, skin/fur tone, and exact worn clothing/costume). NEVER include held props/objects (toys, bowls, books,
+tools, bags, weapons), NEVER include distances or camera framing (e.g. "10 feet away", "in the distance", "foreground", "close-up", "wide shot"),
+and NEVER include room furniture, backgrounds, or stage-direction actions (put props in "props" and sets in "locations").
 Location tokens must lock concrete spatial landmarks, wall/ground colours, and key furniture from the screenplay.
 Never use words such as photorealistic, clay, 3D, anime, cartoon, painted: the style is added later. Keep each token concise and self-contained
 (under 260 characters) and avoid double-quote marks inside string values.
@@ -272,9 +274,10 @@ Reply ONLY with one complete, valid JSON object (no markdown commentary):
 
 
 PROMPT_CHARS = """Write ONLY the film metadata and character continuity entries from this screenplay.
-Tokens describe IDENTITY, never rendering (no photorealistic, clay, 3D, anime, cartoon, painted). Include age, build, relative height, face,
-hair, eyes, skin tone, and one fully specified solid-colour outfit. Keep each token under 180 characters and each personality field to a short
-4-8 word phrase. Voice must be one of {voices}. Add "stages" only for a character who visibly ages.
+Character tokens MUST use ONLY text describing the character's own physical identity and worn wardrobe (species, age, build, relative height, face,
+hair, eyes, skin/fur tone, and solid-colour worn outfit) — NEVER include rendering words (no photorealistic, clay, 3D, anime, cartoon, painted),
+NEVER include held props/objects, NEVER include distances or camera framing, and NEVER include room furniture or stage actions.
+Keep each token under 180 characters and each personality field to a short 4-8 word phrase. Voice must be one of {voices}. Add "stages" only for a character who visibly ages.
 Reply ONLY with one valid JSON object:
 {{"title": "...", "setting": "era, region, world", "music_theme": "instruments, mood, tempo",
  "characters": [{{"name": "MARA", "token": "...", "voice": "female", "personality": {{"temperament": "...", "motivation": "...", "speech": "...",
@@ -368,7 +371,13 @@ def write(pdir: Path, ask: Ask, *, run_ai_audit: bool = False) -> dict:
             old = {}
     book = {**old, "title": d.get("title") or old.get("title", ""), "setting": d.get("setting", old.get("setting", "")),
             "music_theme": d.get("music_theme", old.get("music_theme", "")), "visual_style": old.get("visual_style", ""),
-            "characters": [{k: v for k, v in c.items() if k in ("name", "token", "voice", "personality", "stages")} for c in d["characters"]],
+            "characters": [
+                {
+                    **{k: v for k, v in c.items() if k in ("name", "voice", "personality", "stages")},
+                    "token": sanitize_character_token(str(c.get("token") or ""), fallback=f"{c.get('name', 'Character')}, recurring character"),
+                }
+                for c in d["characters"]
+            ],
             "locations": [{"name": c["name"], "token": c["token"]} for c in d.get("locations", [])],
             "props": [{"name": c["name"], "token": c["token"]} for c in d.get("props", [])], "style_neutral": True}
     f.write_text(json.dumps(book, indent=1, ensure_ascii=False), encoding="utf-8")
@@ -400,7 +409,10 @@ def edit(pdir: Path, kind: str, name: str, fields: dict) -> dict:
     if item is None:
         raise ValueError(f"no {kind[:-1]} called {name!r}")
     allowed = {"token", "voice", "personality"} if kind == "characters" else {"token"}
-    new = {**item, **{k: v for k, v in fields.items() if k in allowed}}
+    cleaned_fields = {k: v for k, v in fields.items() if k in allowed}
+    if kind == "characters" and "token" in cleaned_fields:
+        cleaned_fields["token"] = sanitize_character_token(str(cleaned_fields["token"] or ""), fallback=f"{name}, recurring character")
+    new = {**item, **cleaned_fields}
     check({"characters": [new]} if kind == "characters" else {"characters": [_dummy()], kind: [new]})
     items[items.index(item)] = new
     continuity_file(pdir).write_text(json.dumps(book, indent=1, ensure_ascii=False), encoding="utf-8")
@@ -483,6 +495,63 @@ def _clean_token(text: str, fallback: str, max_len: int = 1000) -> str:
     return clipped.rstrip(" ,;:-")
 
 
+# Patterns for stripping held props, distances/camera framing, and room/stage-action clutter from character tokens.
+_CHAR_PROP_CLAUSE_PATTERNS: tuple[re.Pattern[str], ...] = (
+    re.compile(r"(?i)^(?:he|she|they)\s+(?:pulls?\s+out|grabs?|holds?|picks?\s+up|carries?)\s+"),
+    re.compile(r"(?i),?\s*\b(?:holding|carrying|clutching|grasping|wielding|gripping|pulling\s+out|picking\s+up|toting|brandishing)\s+(?:a|an|the|his|her|their|both)?\s*[^,.;]*"),
+    re.compile(r"(?i),?\s*\bwith\s+(?:a|an|the|his|her|their)\s+[^,.;]*?\s+in\s+(?:his|her|their)\s+hands?\b[^,.;]*"),
+    re.compile(r"(?i)\b(?:his|her|their)\s+(?:cheese\s+toy|toy|bowl|mug|cup|book|phone|sword|wand|staff|gun|lantern|lamp|flashlight|backpack|bag|box)\b[^,.;]*"),
+    re.compile(r"(?i)\b(?:bowl\s+of\s+breakfast\s+scraps|gleaming\s+bowl|freshly\s+placed\s+bowl|cardboard\s+box|wooden\s+toybox|picture\s+book)\b[^,.;]*"),
+)
+
+_CHAR_DISTANCE_CLAUSE_PATTERNS: tuple[re.Pattern[str], ...] = (
+    re.compile(r"(?i),?\s*\b(?:\d+|one|two|three|four|five|six|seven|eight|nine|ten|several|a\s+few)\s+(?:feet|foot|ft|meters?|metres?|yards?|yds?|paces?|steps?|inches|lengths?)\s+(?:away|back|from|apart|behind|ahead|off)\b[^,.;]*"),
+    re.compile(r"(?i),?\s*\b(?:beyond\s+(?:it|them|him|her)|in\s+the\s+distance|far\s+away|in\s+the\s+foreground|in\s+the\s+background|in\s+the\s+midground|across\s+the\s+room|across\s+the\s+street|across\s+the\s+yard|at\s+the\s+far\s+end|in\s+the\s+corner|in\s+a\s+pocket\s+of\s+[^,.;]*|in\s+a\s+sea\s+of\s+[^,.;]*|on\s+the\s+left|on\s+the\s+right|near\s+the\s+\w+|next\s+to\s+(?:the|a|an|his|her|their)\s+[^,.;]*|beside\s+(?:the|a|an|his|her|their)\s+[^,.;]*|in\s+front\s+of\s+(?:the|a|an|his|her|their)\s+[^,.;]*|behind\s+(?:the|a|an|his|her|their)\s+[^,.;]*)\b"),
+    re.compile(r"(?i),?\s*\b(?:shrinks?\s+to\s+a\s+[^,.;]*?\bspeck\b[^,.;]*|extreme\s+close-?up|close-?up|wide\s+shot|medium\s+shot|full\s+shot|long\s+shot|establishing\s+shot|overhead\s+shot|two-?shot|over-the-shoulder|camera\s+(?:pans|tracks|pushes|pulls|angles|tilts|zooms)|off-?screen)\b[^,.;]*"),
+)
+
+_CHAR_STAGE_CLAUSE_PATTERNS: tuple[re.Pattern[str], ...] = (
+    re.compile(r"(?i),?\s*\b(?:sits?|sitting|sat|stands?|standing|walks?|walking|pads?|lunges?|follows?|turns?\s+around|looks?\s+at|stares?\s+at|faces?|facing|points?\s+at|reaches?\s+for|sniffs?|bounces?|spins?|straightens?|straightening|snaps?\s+to\s+attention|rolls?\s+(?:his|her|their)\s+shoulders|pats?\s+(?:his|her|their)\s+\w+|gasps?|giggles?|barks?|chases?|flops?\s+down|leans?\s+over|presses?\s+both\s+hands)\b[^.;]*"),
+    re.compile(r"(?i),?\s*\b(?:cross-?legged|chin\s+in\s+(?:his|her|their)\s+hands|on\s+the\s+rug|facing\s+the\s+(?:dark\s+)?tv|at\s+(?:his|her|their)\s+console|in\s+the\s+(?:captain'?s\s+)?chair|from\s+the\s+kitchen|into\s+the\s+kitchen|to\s+(?:his|her|their)\s+(?:freshly\s+placed\s+)?bowl|showing\s+the\s+front\s+of)\b[^.;]*"),
+)
+
+
+def detect_character_token_clutter(text: str) -> list[str]:
+    """Return categories of non-character clutter found in a character token ('props', 'distance', 'stage')."""
+    raw = str(text or "")
+    found: list[str] = []
+    if any(p.search(raw) for p in _CHAR_PROP_CLAUSE_PATTERNS):
+        found.append("props")
+    if any(p.search(raw) for p in _CHAR_DISTANCE_CLAUSE_PATTERNS):
+        found.append("distance")
+    if any(p.search(raw) for p in _CHAR_STAGE_CLAUSE_PATTERNS):
+        found.append("stage")
+    return found
+
+
+def sanitize_character_token(text: str, fallback: str = "", max_len: int = 1000) -> str:
+    """Keep ONLY pure text describing the character (identity, physical traits, worn wardrobe); strip props, distances, and stage/room clauses."""
+    raw = str(text or "").strip()
+    if not raw:
+        return _clean_token("", fallback, max_len=max_len)
+
+    cleaned_sents: list[str] = []
+    for sent in re.split(r"(?<=[.!?])\s+", raw):
+        s = sent.strip()
+        if not s:
+            continue
+        for pat in (*_CHAR_PROP_CLAUSE_PATTERNS, *_CHAR_DISTANCE_CLAUSE_PATTERNS, *_CHAR_STAGE_CLAUSE_PATTERNS):
+            s = pat.sub("", s)
+        s = re.sub(r"\s*,\s*,+", ", ", s)
+        s = re.sub(r"\s{2,}", " ", s).strip(" ,;:-.")
+        if len(s) < 6 or s.lower() in ("alive", "then", "and", "he", "she", "they"):
+            continue
+        cleaned_sents.append(s)
+
+    out = ". ".join(cleaned_sents)
+    return _clean_token(out, fallback or raw, max_len=max_len)
+
+
 def bootstrap_from_readin(pdir: Path) -> dict:
     """Instantly build a valid, style-neutral continuity book from the authoritative Step 06 screenplay (falling back to readin/)."""
     rd = pdir / "readin"
@@ -543,9 +612,13 @@ def bootstrap_from_readin(pdir: Path) -> dict:
             voice = "child" if "child" in VOICE_MAP else voice
         if voice not in VOICE_MAP:
             voice = "narrator"
+        bare_name = re.sub(r"^the\s+", "", name, flags=re.I).lower()
+        clean_tok = sanitize_character_token(desc, f"A normal {bare_name}")
+        if clean_tok.strip().lower() in (name.lower(), bare_name):
+            clean_tok = f"A normal {bare_name}"
         chars_by_key[k] = {
             "name": name,
-            "token": _clean_token(desc, f"{name}, distinctive character"),
+            "token": clean_tok,
             "voice": voice,
             "personality": {
                 "temperament": str(cov_entry.get("role") or "expressive, consistent"),

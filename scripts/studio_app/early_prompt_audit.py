@@ -349,22 +349,110 @@ def _audit_step3(pd: Path, slug: str, *, use_llm: bool, auto_apply: bool, record
             )
             blind_spots.append(f"Character '{name}' lacks explicit age/species/height in Step 03 coverage.")
 
+    # Deterministic checks against rules/logline_def.md & rules/coverage_def.md
+    logline_txt = str(cov.get("logline") or "").strip()
+    logline_sents = [s for s in re.split(r"(?<=[.!?])\s+", logline_txt) if s.strip()] if logline_txt else []
+    if len(logline_txt) < 20:
+        issues.append(
+            _make_issue(
+                "coverage:logline",
+                "logline",
+                "Shortcoming: Logline is missing or too brief. ADD a concise 1-2 sentence logline with Protagonist (role + trait), Inciting Incident, Goal, Conflict/Obstacle, and Stakes.",
+                severity="major",
+                risk="Coverage fails to communicate the core premise and diagnostic structure.",
+                fixed=False,
+            )
+        )
+    elif len(logline_txt) > 300 or len(logline_sents) > 2:
+        issues.append(
+            _make_issue(
+                "coverage:logline",
+                "logline",
+                f"Shortcoming: Logline is too long ({len(logline_txt)} chars, {len(logline_sents)} sentences). DELETE excess detail so it is a concise 1-2 sentence elevator pitch (<= 300 chars).",
+                severity="minor",
+                risk="Overlong loglines bury the protagonist, goal, conflict, and stakes.",
+                fixed=False,
+            )
+        )
+    synopsis_txt = str(cov.get("synopsis") or "").strip()
+    if len(synopsis_txt) < 30:
+        issues.append(
+            _make_issue(
+                "coverage:synopsis",
+                "synopsis",
+                "Shortcoming: Plot synopsis is missing or too brief. ADD a concise whole-plot synopsis from beginning to resolution.",
+                severity="major",
+                risk="Coverage lacks the full plot overview required before Story Scope and Breakdown.",
+                fixed=False,
+            )
+        )
+    verdict_val = str(cov.get("verdict") or "").strip()
+    if verdict_val not in ("Pass", "Consider", "Recommend"):
+        issues.append(
+            _make_issue(
+                "coverage:verdict",
+                "verdict",
+                "Shortcoming: Evaluative Coverage Verdict is missing or invalid. ADD a Verdict of 'Pass', 'Consider', or 'Recommend' with rationale.",
+                severity="major",
+                risk="Coverage lacks the executive recommendation/filter signal.",
+                fixed=False,
+            )
+        )
+    else:
+        if not str(cov.get("verdict_reason") or "").strip():
+            issues.append(
+                _make_issue(
+                    "coverage:verdict_reason",
+                    "verdict_reason",
+                    "Shortcoming: Coverage verdict_reason is missing. ADD a 1-sentence rationale explaining the verdict.",
+                    severity="minor",
+                    risk="Verdict lacks clear evaluative justification.",
+                    fixed=False,
+                )
+            )
+        if verdict_val == "Pass":
+            issues.append(
+                _make_issue(
+                    "coverage:verdict",
+                    "verdict",
+                    "Coverage Verdict is 'Pass' (not ready for the next stage). Review structural/logline shortcomings before advancing to Step 04.",
+                    severity="major",
+                    risk="Advancing a 'Pass' script without addressing structural notes propagates plot issues downstream.",
+                    fixed=False,
+                )
+            )
+    cn = cov.get("coverage_notes") if isinstance(cov.get("coverage_notes"), dict) else {}
+    missing_cn = [k for k in ("premise", "structure", "characters", "dialogue") if not str(cn.get(k) or "").strip()]
+    if missing_cn:
+        issues.append(
+            _make_issue(
+                "coverage:coverage_notes",
+                "coverage_notes",
+                f"Shortcoming: Coverage notes are missing {', '.join(missing_cn)}. ADD structured notes evaluating premise, structure, characters, and dialogue.",
+                severity="minor",
+                risk="Story evaluation is incomplete for development decisions.",
+                fixed=False,
+            )
+        )
+
     engine = "deterministic"
     prompt = (
-        "You are a Continuity Script Supervisor auditing Step 03 (Coverage) BEFORE beats, screenplay, or shots are written.\n"
-        "Inspect the logline, characters, and key_events for early prompt consistency issues:\n"
-        "1. Every recurring character description must unambiguously state species (human/dog/toy/etc.), approximate age, and relative height/size so downstream steps never confuse scale.\n"
-        "2. Flag any contradictory traits, duplicate character names, or chronological/location jumps in key_events.\n"
+        "You are a Story Analyst & Continuity Script Supervisor auditing Step 03 (Coverage) for Logline & Story Coverage conformance BEFORE beats, screenplay, or shots are written.\n"
+        "Audit strictly for:\n"
+        "1. LOGLINE CONFORMANCE: Must concisely capture ALL 5 elements — Protagonist (role + defining trait), Inciting Incident, Goal, Conflict/Obstacle, and Stakes (what happens if they fail). If the story resists a clean logline, flag the structural shortcoming.\n"
+        "2. COVERAGE CONFORMANCE: Must include a whole-plot Synopsis, Notes on Premise, Structure, Characters, and Dialogue, and an evaluative Verdict (Pass, Consider, or Recommend).\n"
+        "3. CHARACTER & EVENT CONTINUITY: Every recurring character description must unambiguously state species, approximate age, and relative height/size. Flag contradictory traits or chronological/location jumps in key_events.\n"
+        "For every shortcoming, state clearly what must be ADDED or DELETED to conform.\n"
         + _AUDITOR_RULES_BLOCK
         + "When '\"ambiguous\": true', ALSO include 'highlight' (verbatim offending substring from the current field) and "
         "'options' (2-3 concrete conflicting choices [{\"label\": \"Option A\", \"summary\": \"...\", \"replacement_text\": \"...\"}]).\n"
         + "Return ONLY valid JSON:\n"
-        '{"issues": [{"target": "character name or key_events", "field": "description|logline|key_events", '
-        '"severity": "critical|major|minor", "issue": "brief explanation", "risk": "downstream impact", "ambiguous": false, '
+        '{"issues": [{"target": "character name or logline/synopsis/verdict/notes/key_events", "field": "description|logline|synopsis|verdict|notes|key_events", '
+        '"severity": "critical|major|minor", "issue": "shortcoming and what to ADD/DELETE to conform", "risk": "downstream impact", "ambiguous": false, '
         '"highlight": "exact offending phrase if ambiguous", '
         '"options": [{"label": "Option A", "summary": "...", "replacement_text": "..."}], '
         '"value": "optional corrected text (empty if advisory or ambiguous)"}], "blind_spots": ["optional missing context"]}\n'
-        "If everything is already clear and consistent, return {\"issues\": [], \"blind_spots\": []}.\n\n"
+        "If everything already conforms, return {\"issues\": [], \"blind_spots\": []}.\n\n"
         f"COVERAGE:\n{json.dumps(cov, ensure_ascii=False)[:14000]}"
     )
     ai_data, eng = _call_ai_json(prompt, use_llm=use_llm)
@@ -393,6 +481,35 @@ def _audit_step3(pd: Path, slug: str, *, use_llm: bool, auto_apply: bool, record
             if auto_apply and val and not is_amb:
                 if field == "logline":
                     cov["logline"] = val[:500]
+                    fixed = True
+                    changed = True
+                    fixes_applied += 1
+                elif field == "synopsis":
+                    cov["synopsis"] = val[:1500]
+                    fixed = True
+                    changed = True
+                    fixes_applied += 1
+                elif field == "verdict" and val in ("Pass", "Consider", "Recommend"):
+                    cov["verdict"] = val
+                    fixed = True
+                    changed = True
+                    fixes_applied += 1
+                elif field == "verdict_reason":
+                    cov["verdict_reason"] = val[:400]
+                    fixed = True
+                    changed = True
+                    fixes_applied += 1
+                elif field.startswith("coverage_notes."):
+                    subk = field.split(".", 1)[1].strip()
+                    if subk in ("premise", "structure", "characters", "dialogue"):
+                        if not isinstance(cov.get("coverage_notes"), dict):
+                            cov["coverage_notes"] = {}
+                        cov["coverage_notes"][subk] = val[:600]
+                        fixed = True
+                        changed = True
+                        fixes_applied += 1
+                elif field == "notes":
+                    cov["notes"] = val[:1200]
                     fixed = True
                     changed = True
                     fixes_applied += 1
@@ -739,7 +856,7 @@ def _audit_step5(pd: Path, slug: str, *, use_llm: bool, auto_apply: bool, record
                 _make_issue(
                     sid,
                     "summary",
-                    f"Scene {sid} has an empty summary.",
+                    f"Scene {sid} has an empty summary. ADD a complete-sentence scene breakdown with Goal, Conflict, Turning Point, and Outcome.",
                     severity="critical",
                     risk="Screenwriter has no beat action to adapt.",
                     fixed=False,
@@ -756,35 +873,187 @@ def _audit_step5(pd: Path, slug: str, *, use_llm: bool, auto_apply: bool, record
                     ],
                 )
             )
+        else:
+            has_cam_cue = bool(ad._CAMERA_CUE_PREFIX_RE.match(summary))
+            ends_incomplete = len(summary) > 15 and summary[-1] not in ".!?\"'"
+            if has_cam_cue or ends_incomplete:
+                fixed_sum = False
+                if auto_apply:
+                    import screenplay as sp_mod
+                    sc_file = sp_mod.load_scene(pd, sid)
+                    if sc_file and isinstance(sc_file.get("elements"), list):
+                        bd_fix = ad.scene_breakdown_from_elements(
+                            sc_file["elements"],
+                            block=sc_file.get("block") if isinstance(sc_file.get("block"), dict) else None,
+                        )
+                        if bd_fix["summary"] and bd_fix["summary"] != summary:
+                            sc["summary"] = bd_fix["summary"]
+                            fixed_sum = True
+                            changed = True
+                            fixes_applied += 1
+                    elif has_cam_cue:
+                        cleaned_s = ad._CAMERA_CUE_PREFIX_RE.sub("", summary).strip()
+                        if cleaned_s:
+                            sc["summary"] = cleaned_s
+                            fixed_sum = True
+                            changed = True
+                            fixes_applied += 1
+                what_fix = []
+                if has_cam_cue:
+                    what_fix.append("DELETE raw camera directions (e.g. CLOSE ON / WIDE ON)")
+                if ends_incomplete:
+                    what_fix.append("DELETE mid-sentence truncation and ADD the complete ending showing what happens and changes")
+                issues.append(
+                    _make_issue(
+                        sid,
+                        "summary",
+                        f"Shortcoming in {sid}: {'; '.join(what_fix)}.",
+                        severity="major",
+                        risk="Incomplete or camera-only scene summaries break narrative continuity and downstream screenplay/shot generation.",
+                        fixed=fixed_sum,
+                        scene_id=sid,
+                        current_text=summary,
+                    )
+                )
 
-    # AI scene-by-scene / beat-by-beat continuity check
+        valid_scene_types = ("action", "dialogue", "transition", "set-piece")
+        stype = str(sc.get("scene_type") or "").strip()
+        if stype.lower() not in valid_scene_types:
+            issues.append(
+                _make_issue(
+                    sid,
+                    "scene_type",
+                    f"Shortcoming in {sid}: missing or non-standard scene_type ({stype or 'blank'}). ADD one of: Action, Dialogue, Transition, Set-Piece.",
+                    severity="minor",
+                    risk="Pacing and visual treatment rely on knowing whether a scene is Action, Dialogue, Transition, or Set-Piece.",
+                    fixed=False,
+                    scene_id=sid,
+                )
+            )
+
+        missing_bd = [k for k in ("purpose", "goal", "conflict", "turning_point", "outcome") if not str(sc.get(k) or "").strip()]
+        raw_sb = sc.get("story_beats")
+        valid_sb = [
+            str(x).strip()
+            for x in (raw_sb if isinstance(raw_sb, list) else [])
+            if len(str(x or "").split()) >= 2 and str(x).strip().lower() not in ("(beat)", "beat")
+        ]
+        bad_sb = [
+            str(x).strip()
+            for x in (raw_sb if isinstance(raw_sb, list) else [])
+            if str(x or "").strip() and (len(str(x).split()) < 2 or str(x).strip().lower() in ("(beat)", "beat"))
+        ]
+        if bad_sb:
+            issues.append(
+                _make_issue(
+                    sid,
+                    "story_beats",
+                    f"Shortcoming in {sid}: story_beats contains 1-word mood tag or dialogue beat ({', '.join(bad_sb)}). DELETE static mood/pause tags and ADD multi-word moments of change (decision, realization, confrontation, new information).",
+                    severity="minor",
+                    risk="Mood labels and '(beat)' pauses are not structural story beats.",
+                    fixed=False,
+                    scene_id=sid,
+                )
+            )
+        if missing_bd or not valid_sb:
+            need_add = missing_bd + ([] if valid_sb else ["story_beats"])
+            issues.append(
+                _make_issue(
+                    sid,
+                    "story_beats",
+                    f"Shortcoming in {sid}: missing {', '.join(need_add)}. ADD explicit Purpose, Goal, Conflict, Turning Point/Change, Outcome/Reaction, and multi-word Story Beats to conform to Scene Breakdown & Story Beat definitions.",
+                    severity="minor",
+                    risk="Without explicit beats of change and purpose/goal/conflict/outcome, scenes risk feeling static or lacking dramatic purpose.",
+                    fixed=False,
+                    scene_id=sid,
+                )
+            )
+        if len(scenes) >= 4 and not str(sc.get("sequence") or "").strip():
+            issues.append(
+                _make_issue(
+                    sid,
+                    "sequence",
+                    f"Shortcoming in {sid}: missing sequence grouping. ADD a sequence label grouping related scenes by theme, location, or plot thread.",
+                    severity="minor",
+                    risk="Multi-scene pacing and narrative cohesion are harder to track without sequence grouping.",
+                    fixed=False,
+                    scene_id=sid,
+                )
+            )
+
+    # Deterministic check on Act-by-Act Story Beat Sheet (readin/beats.json) per rules/story_beat_def.md
+    beats_doc = _read_json(pd / "readin" / "beats.json")
+    if isinstance(beats_doc, dict) and isinstance(beats_doc.get("acts"), list):
+        flat_beats = [
+            (str(a.get("name") or f"Act {ai + 1}"), b)
+            for ai, a in enumerate(beats_doc["acts"])
+            if isinstance(a, dict)
+            for b in (a.get("beats") or [])
+            if isinstance(b, dict)
+        ]
+        for bi, (aname, bobj) in enumerate(flat_beats):
+            bname = str(bobj.get("name") or f"Beat {bi + 1}").strip()
+            if not str(bobj.get("viewer_expectation") or "").strip():
+                issues.append(
+                    _make_issue(
+                        f"beat:{bname}",
+                        "beats",
+                        f"Shortcoming in {aname} / '{bname}': missing viewer_expectation. ADD the concrete payoff or information the viewer expects here.",
+                        severity="minor",
+                        risk="Weakens beat-to-beat audience momentum.",
+                        fixed=False,
+                    )
+                )
+            if bi < len(flat_beats) - 1 and not str(bobj.get("open_loop") or "").strip():
+                issues.append(
+                    _make_issue(
+                        f"beat:{bname}",
+                        "beats",
+                        f"Shortcoming in {aname} / '{bname}': non-final beat is missing open_loop. ADD the dramatic question or tension pulling into the next beat.",
+                        severity="minor",
+                        risk="Scene/beat transitions risk feeling static without an open loop.",
+                        fixed=False,
+                    )
+                )
+
+    # AI scene-by-scene / beat-by-beat conformance & continuity check
     compact_scenes = [
         {
             "id": str(s.get("id") or ""),
             "title": str(s.get("title") or ""),
+            "scene_type": str(s.get("scene_type") or ""),
+            "sequence": str(s.get("sequence") or ""),
+            "purpose": str(s.get("purpose") or ""),
             "location": str(s.get("location") or ""),
             "time_of_day": str(s.get("time_of_day") or ""),
             "characters": list(s.get("characters") or []),
-            "summary": str(s.get("summary") or "")[:360],
+            "goal": str(s.get("goal") or ""),
+            "conflict": str(s.get("conflict") or ""),
+            "turning_point": str(s.get("turning_point") or ""),
+            "outcome": str(s.get("outcome") or ""),
+            "story_beats": list(s.get("story_beats") or []),
+            "summary": str(s.get("summary") or "")[:600],
         }
         for s in scenes
     ]
     engine = "deterministic"
     prompt = (
-        "You are a Continuity Script Supervisor auditing Step 05 (Scene Breakdown / Beats) BEFORE the screenplay is written.\n"
-        "Inspect consecutive scenes beat-by-beat for:\n"
-        "1. Unexplained location teleports or inconsistent room names for the same place (normalize room names cleanly).\n"
-        "2. Abrupt time-of-day contradictions between immediately consecutive scenes.\n"
-        "3. Characters appearing/disappearing without entrance/exit, or major props appearing in one beat and vanishing in the next.\n"
+        "You are a Story Editor & Continuity Script Supervisor auditing Step 05 (Story Outline & Scene-by-Scene Breakdown) against official Story Beat and Scene Breakdown definitions BEFORE the screenplay is written.\n"
+        "Audit strictly for:\n"
+        "1. SCENE BREAKDOWN CONFORMANCE: Every scene must be a self-contained unit with a clear beginning and end, Scene Type (Action/Dialogue/Transition/Set-Piece), Purpose, Goal, Conflict/Obstacle, Turning Point, Outcome/Reaction, Sequence grouping, and Show-Don't-Tell summary (flag exposition-telling, incomplete/truncated summaries, or raw camera cues like CLOSE ON/WIDE ON to DELETE/rewrite).\n"
+        "2. STORY BEAT CONFORMANCE: Each scene's story_beats must be deliberate moments of change (decision, realization, confrontation, new information)—never static filler, 1-word mood tags, or dialogue '(beat)' pauses.\n"
+        "3. EVALUATE & REVISE: Flag any filler scenes to DELETE, weak scenes to combine, or overloaded scenes to split.\n"
+        "4. CONTINUITY: Unexplained location teleports, inconsistent room names, abrupt time-of-day contradictions, or characters/props appearing/disappearing.\n"
+        "For every shortcoming, state clearly what must be ADDED or DELETED to conform.\n"
         + _AUDITOR_RULES_BLOCK
         + "When '\"ambiguous\": true', include 'highlight' (verbatim offending substring) and 'options' (2-3 conflicting choices [{\"label\": \"Option A\", \"summary\": \"...\", \"replacement_text\": \"...\"}]).\n"
         + "Return ONLY valid JSON:\n"
-        '{"fixes": [{"scene": "S002", "field": "location|time_of_day|summary", "severity": "critical|major|minor", '
-        '"issue": "brief explanation", "risk": "downstream impact", "ambiguous": false, "highlight": "...", '
+        '{"fixes": [{"scene": "S002", "field": "location|time_of_day|summary|scene_type|purpose|sequence|goal|conflict|turning_point|outcome|story_beats", "severity": "critical|major|minor", '
+        '"issue": "shortcoming and what to ADD/DELETE to conform", "risk": "downstream impact", "ambiguous": false, "highlight": "...", '
         '"options": [{"label": "Option A", "summary": "...", "replacement_text": "..."}], '
-        '"value": "corrected text (empty if ambiguous)"}], '
+        '"value": "corrected text or list of story_beats (empty if ambiguous)"}], '
         '"blind_spots": ["optional missing context"]}\n'
-        "Only include real continuity issues. If consistent, return {\"fixes\": [], \"blind_spots\": []}.\n\n"
+        "Only include real shortcomings or continuity issues. If consistent and conforming, return {\"fixes\": [], \"blind_spots\": []}.\n\n"
         f"SCENES:\n{json.dumps(compact_scenes, ensure_ascii=False)[:16000]}"
     )
     ai_data, eng = _call_ai_json(prompt, use_llm=use_llm)
@@ -798,17 +1067,30 @@ def _audit_step5(pd: Path, slug: str, *, use_llm: bool, auto_apply: bool, record
                 continue
             sid = str(fx.get("scene") or "").strip().upper()
             field = str(fx.get("field") or "").strip().lower()
-            val = str(fx.get("value") or "").strip()
+            raw_val = fx.get("value")
+            val = str(raw_val or "").strip() if not isinstance(raw_val, list) else ""
             is_amb = bool(fx.get("ambiguous") or fx.get("needs_user_decision"))
             fixed = False
             sc_obj = by_id.get(sid)
             cur_val = str(sc_obj.get(field) or "") if (sc_obj is not None and field) else ""
-            if auto_apply and not is_amb and sc_obj is not None and field in ("location", "time_of_day", "summary") and val:
-                if cur_val.strip() != val:
-                    sc_obj[field] = val[:500]
-                    fixed = True
-                    changed = True
-                    fixes_applied += 1
+            if auto_apply and not is_amb and sc_obj is not None:
+                if field == "story_beats" and (isinstance(raw_val, list) or val):
+                    sb_list = (
+                        [str(x).strip() for x in raw_val if str(x or "").strip()]
+                        if isinstance(raw_val, list)
+                        else [x.strip() for x in val.split(";") if x.strip()]
+                    )
+                    if sb_list:
+                        sc_obj["story_beats"] = sb_list
+                        fixed = True
+                        changed = True
+                        fixes_applied += 1
+                elif field in ("location", "time_of_day", "summary", "scene_type", "purpose", "sequence", "goal", "conflict", "turning_point", "outcome") and val:
+                    if cur_val.strip() != val:
+                        sc_obj[field] = val[:1000]
+                        fixed = True
+                        changed = True
+                        fixes_applied += 1
             raw_opts = fx.get("options") if isinstance(fx.get("options"), list) else None
             issues.append(
                 _make_issue(
@@ -1053,8 +1335,8 @@ def _audit_step6(
 
     for sid, sc in scenes_loaded:
         heading = str(sc.get("heading") or "")
-        if not any(k and k in heading.lower() for k in sets_map):
-            blind_spots.append(f"{sid} ({heading}): No Step 11 baselined set description yet — furniture surfaces could not be visually verified.")
+        if sets_map and not any(k and k in heading.lower() for k in sets_map):
+            blind_spots.append(f"{sid} ({heading}): No Step 11 baselined set description yet — physical set layout could not be visually verified.")
         det_issues, det_changed = _deterministic_screenplay_scene_audit(sid, sc, auto_apply=auto_apply)
         all_issues.extend(det_issues)
         if det_changed:
@@ -1312,6 +1594,28 @@ def _audit_step7(pd: Path, slug: str, *, use_llm: bool, auto_apply: bool, record
                 )
 
             if kind == "characters":
+                clutter = continuity_book.detect_character_token_clutter(tok)
+                if clutter:
+                    fixed = False
+                    if auto_apply:
+                        cleaned_char = continuity_book.sanitize_character_token(tok, fallback=f"{name}, recurring character")
+                        if cleaned_char and cleaned_char != tok:
+                            item["token"] = cleaned_char[:250]
+                            tok = item["token"]
+                            fixed = True
+                            changed = True
+                            fixes_applied += 1
+                    issues.append(
+                        _make_issue(
+                            f"character:{name}",
+                            "token",
+                            f"Character '{name}' token contained non-appearance clutter ({', '.join(clutter)}); characters must be described using only character text (no props, no distance).",
+                            severity="major",
+                            risk="Props, distances, or stage actions inside character tokens bake stray objects or wrong framing into every turnaround and keyframe.",
+                            fixed=fixed,
+                        )
+                    )
+
                 low = tok.lower()
                 if any(w in low for w in _DOG_WORDS) and not any(h in low for h in ("knee-high", "2 ft", "shoulder", "medium-sized", "medium sized")):
                     fixed = False
@@ -1363,7 +1667,7 @@ def _audit_step7(pd: Path, slug: str, *, use_llm: bool, auto_apply: bool, record
     prompt = (
         "You are a Continuity Script Supervisor & Production Designer auditing Step 07 (Continuity Book) BEFORE cast portraits, sets, and Step 12 shots are built.\n"
         "Audit every character, location, and prop token:\n"
-        "1. CHARACTERS: must state species, age, relative size vs adults (~5'4\"-5'10\" adult, ~3'6\" waist-high child, ~2 ft knee-high dog, ~12-in toy), and a SINGULAR SOLID-COLOR wardrobe (no vague stripes/patterns, no rendering style words like 3D/Pixar/photorealistic).\n"
+        "1. CHARACTERS: must be described using ONLY text about the character (species, age, relative size vs adults [~5'4\"-5'10\" adult, ~3'6\" waist-high child, ~2 ft knee-high dog, ~12-in toy], face, hair, eyes, skin/fur, and SINGULAR SOLID-COLOR worn wardrobe) — NO held props, NO distances or camera framing, NO furniture/room backgrounds, NO vague stripes/patterns, NO rendering style words like 3D/Pixar/photorealistic.\n"
         "2. LOCATIONS: must state concrete architectural features & real furniture surfaces (aligned with any LOCKED SET DESCRIPTIONS below).\n"
         "3. PROPS: must state realistic physical size (e.g., ~4-inch mug, ~8-inch dog bowl) and home room so props never teleport rooms or change size.\n"
         "Every replacement token MUST be style-neutral and under 220 characters.\n"

@@ -190,8 +190,72 @@ SUGGEST["cyberpunk_3d"] = {
 GENERIC_NEGATIVE = "blurry, low quality, deformed, watermark, text"
 
 
+def resolve_style_profile(look):
+    """Map any style id (built-in look or character_types_registry style) to (base_look_id, style_meta)."""
+    sid = str(look or "").strip()
+    if sid in LOOKS:
+        return sid, {"id": sid, "name": LOOKS[sid][0], "summary": LOOKS[sid][1]}
+    meta = {}
+    try:
+        import character_types_registry as ctr
+        reg = ctr.load_registry()
+        meta = next((s for s in (reg.get("styles") or []) if isinstance(s, dict) and s.get("id") == sid), {}) or {}
+    except Exception:
+        meta = {}
+    blob = " ".join(
+        str(meta.get(k) or "") for k in ("id", "name", "category", "summary", "positives")
+    ).lower() + " " + sid.lower()
+    if any(w in blob for w in ("clay", "stop-motion", "stop motion", "felt", "ceramic", "tin_toy", "tin-toy", "puppet")):
+        return "claymation", meta
+    if any(w in blob for w in ("cyberpunk", "neon", "sci-fi", "scifi", "holograph")):
+        return "cyberpunk_3d", meta
+    if any(w in blob for w in ("poster", "ukiyo", "woodblock", "scratchboard", "sign", "watercolour", "watercolor", "comic", "print", "illustration")):
+        return "travel_poster", meta
+    if any(w in blob for w in ("pixar", "disney", "hybrid", "2d", "anime", "cartoon", "storybook")):
+        return "pixar_disney" if ("hybrid" in blob or "2d" in blob or "anime" in blob or "cartoon" in blob) else "pixar_3d", meta
+    if "3d" in blob:
+        return "pixar_3d", meta
+    return DEFAULT_LOOK, meta
+
+
 def look_or_default(look):
-    return look if look in LOOKS else DEFAULT_LOOK
+    return resolve_style_profile(look)[0]
+
+
+def top_models_for_style(look, blocker=None, gpu_gb=None, limit=5):
+    """Return up to `limit` top visual models for generating `look`, ordered best-to-worst (runnable first)."""
+    sugg = suggest(look, blocker=blocker, gpu_gb=gpu_gb)
+    candidates = []
+    seen = set()
+    for step_key in ("image", "keyframe", "video_i2v", "video_t2v"):
+        st = sugg.get(step_key) or {}
+        if st.get("pick"):
+            candidates.append((step_key, st["pick"], ""))
+        for alt in st.get("alternatives") or []:
+            candidates.append((step_key, alt, alt.get("blocked") or ""))
+
+    runnable = []
+    blocked_list = []
+    for step_key, item, blk in candidates:
+        m = str(item.get("model") or "").strip()
+        if not m or m in seen:
+            continue
+        seen.add(m)
+        rec = {
+            "model": m,
+            "step": step_key,
+            "why": str(item.get("why") or ""),
+            "blocked": str(blk or ""),
+        }
+        if blk:
+            blocked_list.append(rec)
+        else:
+            runnable.append(rec)
+
+    ordered = (runnable + blocked_list)[:max(1, int(limit))]
+    for idx, rec in enumerate(ordered, 1):
+        rec["rank"] = idx
+    return ordered
 
 
 def lead(look):

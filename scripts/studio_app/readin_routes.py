@@ -144,3 +144,74 @@ def _import(r: Request):
 
     beat_sync = result.get("beat_sync") or adaptation.sync_beats_from_screenplay(d)
     return {**result, "beat_sync": beat_sync}
+
+
+@route("POST", "/api/v2_scope_save")
+def _v2_scope_save(r: Request):
+    """Persist Step 04 Format & Runtime Scope settings across production.json, global_params.json, and adaptation.json."""
+    import json
+
+    import adaptation
+    import production
+
+    from .projects import save_global_params
+
+    slug = str(r.body.get("project") or "").strip()
+    d = _book(slug)
+
+    raw_min = r.body.get("target_minutes")
+    aspect = str(r.body.get("aspect") or "").strip()
+    clip_sec = r.body.get("clip_sec")
+    scope_mode = str(r.body.get("scope_mode") or "").strip()
+
+    prod = production.load(d)
+    saved_min: float | None = None
+    if raw_min is not None:
+        try:
+            tm = float(raw_min)
+            if tm > 0:
+                saved_min = max(0.5, min(600.0, round(tm, 1)))
+                prod["target_minutes"] = saved_min
+        except (TypeError, ValueError):
+            pass
+    if aspect and aspect in production.ASPECTS:
+        prod["aspect"] = aspect
+    for key in ("story_format", "story_genre", "story_tone"):
+        val = str(r.body.get(key) or "").strip()
+        if val:
+            prod[key] = val[:80]
+    production.save(d, prod)
+
+    if saved_min is not None:
+        save_global_params(slug, None, None, target_minutes=saved_min)
+
+    ap = adaptation.adapt_dir(d) / "adaptation.json"
+    if ap.is_file():
+        try:
+            plan = json.loads(ap.read_text(encoding="utf-8"))
+            if isinstance(plan, dict):
+                if saved_min is not None:
+                    plan["runtime_minutes"] = saved_min
+                if aspect:
+                    plan["aspect"] = aspect
+                if clip_sec is not None:
+                    try:
+                        cs = int(clip_sec)
+                        if cs > 0:
+                            plan["clip_seconds"] = cs
+                    except (TypeError, ValueError):
+                        pass
+                if scope_mode:
+                    plan["scope_mode"] = scope_mode
+                ap.write_text(json.dumps(plan, indent=1, ensure_ascii=False), encoding="utf-8")
+        except (OSError, ValueError):
+            pass
+
+    return {
+        "ok": True,
+        "target_minutes": prod.get("target_minutes"),
+        "aspect": prod.get("aspect"),
+        "story_format": prod.get("story_format"),
+        "story_genre": prod.get("story_genre"),
+        "story_tone": prod.get("story_tone"),
+    }

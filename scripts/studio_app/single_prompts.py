@@ -273,6 +273,31 @@ def prompt_plan(opt, commit):
     return steps
 
 
+SOCIAL_PLATFORM_RULES = {
+    "youtube_shorts": (
+        "Social platform rules (YouTube Shorts / TikTok / Reels 9:16 vertical): frame vertically with the primary "
+        "subject centered in the middle third, leave clean headroom/footroom safe zones for UI overlays/captions, "
+        "and start with an immediate eye-catching visual hook."
+    ),
+    "instagram_post": (
+        "Social platform rules (Instagram 1:1 square): compose cleanly for a 1:1 frame with a bold focal subject, "
+        "balanced margins, and strong color/lighting contrast."
+    ),
+    "instagram_portrait": (
+        "Social platform rules (Instagram 4:5 portrait): compose vertically in 4:5 with eye-level subject dominance, "
+        "shallow depth separation, and clean edges."
+    ),
+    "youtube_widescreen": (
+        "Social platform rules (YouTube 16:9 widescreen): compose in cinematic 16:9 rule-of-thirds with clear "
+        "foreground-to-background depth and a strong thumbnail-worthy focal point."
+    ),
+    "x_post": (
+        "Social platform rules (X / Twitter 16:9): compose in 16:9 with a crisp, high-contrast subject that reads "
+        "instantly in a fast-scrolling feed."
+    ),
+}
+
+
 def expand_idea(opt):
     kind = opt.get("kind")
     if kind not in ("video", "image"):
@@ -309,7 +334,17 @@ def expand_idea(opt):
         if global_negatives:
             global_section += f"  Always avoid: {global_negatives}\n"
 
-    prompt = (f'Idea: "{idea}"\n{global_section}\n\nWrite {count} different, vivid prompts for {what} No on-screen text, no logos, nothing '
+    platform = str(opt.get("platform") or "").strip().lower()
+    social_rule = SOCIAL_PLATFORM_RULES.get(platform, "")
+    social_section = f"\n{social_rule}\n" if social_rule else ""
+
+    fmt = str(opt.get("format") or "").strip()
+    genre = str(opt.get("genre") or "").strip()
+    tone = str(opt.get("tone") or "").strip()
+    _, _, _, story_craft = prompt_guides.match_story_conventions(fmt, genre, tone)
+    craft_section = f"\nStory craft rules: {story_craft}\n" if story_craft else ""
+
+    prompt = (f'Idea: "{idea}"\n{global_section}{social_section}{craft_section}\n\nWrite {count} different, vivid prompts for {what} No on-screen text, no logos, nothing '
               f'that depends on previous prompts. Reply with one JSON object: {{"prompts": ["...", ...]}} with exactly {count} strings.')
 
     def check(d):
@@ -331,3 +366,99 @@ def expand_idea(opt):
             final_prompts.append(", ".join(parts))
         return final_prompts
     return prompts
+
+
+STORY_GENRE_CONVENTIONS = prompt_guides.STORY_GENRE_CONVENTIONS
+STORY_TONE_CONVENTIONS = prompt_guides.STORY_TONE_CONVENTIONS
+STORY_FORMAT_CONVENTIONS = prompt_guides.STORY_FORMAT_CONVENTIONS
+
+
+def build_story_prompt(opt: dict) -> dict:
+    """Build a structured, genre-aware story premise/prompt ready for Step 01 ingestion."""
+    fmt = str(opt.get("format") or "Short Film").strip()[:60]
+    genre = str(opt.get("genre") or "Drama").strip()[:60]
+    tone = str(opt.get("tone") or "Cinematic & Grounded").strip()[:80]
+    length = str(opt.get("length") or "Short (2-5 min)").strip()[:60]
+    topic = str(opt.get("topic") or "").strip()[:500]
+    engine_raw = str(opt.get("engine") or "").strip().lower()
+
+    f_rule, g_rule, t_rule, _ = prompt_guides.match_story_conventions(fmt, genre, tone)
+    genre_guide = g_rule or "clear protagonist goal, escalating central conflict, vivid sensory setting, and earned emotional climax"
+    tone_guide = t_rule or "maintain consistent sensory atmosphere, clear stakes, and authentic character reactions throughout"
+    format_guide = f_rule or "clear beginning-middle-end structure with every beat propelling the story forward"
+
+    if engine_raw == "fake":
+        seed_note = f" centered on {topic}" if topic else ""
+        slug_base = re.sub(r"[^a-z0-9]+", "_", f"{genre}_{topic or fmt}".lower()).strip("_")[:36] or "story_prompt"
+        title = f"{genre} {fmt}".strip()
+        logline = (
+            f"When an unexpected upheaval threatens everything they value{seed_note}, a resourceful protagonist must "
+            f"confront escalating {genre.lower()} stakes before time runs out."
+        )
+        story_text = (
+            f"Title: {title}\n"
+            f"Format: {fmt} | Genre: {genre} | Tone: {tone} | Target Length: {length}\n\n"
+            f"Logline:\n{logline}\n\n"
+            f"Premise, Tone & Genre Focus ({genre_guide}; {tone_guide}; {format_guide}):\n"
+            f"A grounded protagonist faces an immediate inciting incident{seed_note} that forces them out of their "
+            f"comfort zone. Across three escalating acts, each attempt to solve the problem raises the personal and "
+            f"external stakes, culminating in a decisive climax where their core flaw is tested.\n\n"
+            f"Opening Scene Hook:\n"
+            f"Open in motion on a concrete visual image that establishes the world, the protagonist's everyday routine, "
+            f"and the first sign of disruption."
+        )
+        return {
+            "title": title,
+            "logline": logline,
+            "story_text": story_text,
+            "suggested_filename": f"{slug_base}.txt",
+        }
+
+    args = engine_args(opt)
+    engine = args[1]
+    model = args[3] if len(args) > 3 else None
+
+    seed_block = (
+        f"Core Topic / Seed Idea: {topic}\n"
+        f"CRITICAL: The story MUST center on this exact premise without drifting: {topic}\n"
+        if topic
+        else "Core Topic / Seed Idea: Invent an original, high-concept premise.\n"
+    )
+    prompt = (
+        f"You are an expert {fmt} writer and story architect specializing in {genre}.\n"
+        f"Format: {fmt} ({format_guide})\n"
+        f"Genre: {genre} (apply genre conventions: {genre_guide})\n"
+        f"Tone: {tone} ({tone_guide})\n"
+        f"Target Length: {length}\n"
+        f"{seed_block}\n"
+        "Create a vivid, original, non-cliché story concept with:\n"
+        "1. A concise commercial 'title' and 1-2 sentence 'logline' (protagonist, inciting incident, goal, central conflict, stakes).\n"
+        "2. A complete 'story_text' (250-450 words) written as a concrete narrative treatment/premise containing:\n"
+        "   - Vivid sensory setting emphasizing urgency and stakes.\n"
+        "   - Opposing Character Contrast: clearly contrast the protagonist's resourcefulness/flaw against the antagonist or threat's relentless pressure, evoking empathy for both sides.\n"
+        "   - Escalating Conflict & Near-Failure Beats: build tension using short, impactful sentences during high-stakes action contrasted with brief thematic beats, near-capture/near-failure moments, a decisive climax, and an earned resolution.\n"
+        "   - Filmable Action & Purposeful Dialogue: externalize character thoughts into visible behavior or concise spoken lines (no unnecessary detours; every beat propels the story forward).\n"
+        "   - Visual Opening Scene Hook & Resonant Closing Image: open in motion and conclude on a powerful final image encapsulating the ongoing theme or stakes.\n"
+        "3. A short lowercase snake_case 'suggested_filename' ending in .txt.\n"
+        'Reply with ONLY valid JSON: {"title": "...", "logline": "...", "story_text": "...", "suggested_filename": "my_story.txt"}'
+    )
+    sys_prompt = (
+        "You design original, visually filmable story premises tailored to the requested format, genre, tone, and runtime. "
+        "Avoid generic AI clichés and vague abstractions; use concrete characters, settings, conflicts, and stakes."
+    )
+
+    def check(d):
+        if not isinstance(d, dict):
+            raise ValueError("reply with one JSON object")
+        for k in ("title", "logline", "story_text"):
+            if not isinstance(d.get(k), str) or len(d[k].strip()) < 10:
+                raise ValueError(f"'{k}' must be a non-empty string")
+
+    data = llm_json(prompt, sys_prompt, model=model, engine=engine, validate=check)
+    fn = re.sub(r"[^a-z0-9_]+", "_", str(data.get("suggested_filename") or data["title"]).lower().replace(".txt", "")).strip("_")[:40] or "my_story"
+    return {
+        "title": data["title"].strip(),
+        "logline": data["logline"].strip(),
+        "story_text": data["story_text"].strip(),
+        "suggested_filename": f"{fn}.txt",
+    }

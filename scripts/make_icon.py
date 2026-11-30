@@ -16,7 +16,21 @@ from pathlib import Path
 
 from PIL import Image, ImageChops, ImageDraw, ImageFilter, ImageFont
 
-FONT = "/System/Library/Fonts/Supplemental/Arial Black.ttf"
+def _find_font() -> str | None:
+    candidates = [
+        "/System/Library/Fonts/Supplemental/Arial Black.ttf",
+        r"C:\Windows\Fonts\ariblk.ttf",
+        r"C:\Windows\Fonts\arialbd.ttf",
+        r"C:\Windows\Fonts\segoeuib.ttf",
+        "/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf",
+    ]
+    for c in candidates:
+        if Path(c).is_file():
+            return c
+    return None
+
+
+FONT = _find_font()
 SIZE = 1024
 BG_TOP, BG_BOTTOM = (22, 14, 64), (70, 24, 120)          # deep indigo to violet
 P_COLOUR = (185, 245, 60)                                # pistachio / lime
@@ -26,7 +40,7 @@ TOUCH = (8, 4)                                           # nudge: the S overlaps
 
 
 def glyph_mask(ch):
-    font = ImageFont.truetype(FONT, GLYPH_PX)
+    font = ImageFont.truetype(FONT, GLYPH_PX) if FONT else ImageFont.load_default(size=GLYPH_PX)
     m = Image.new("L", (GLYPH_PX * 2, GLYPH_PX * 2), 0)
     ImageDraw.Draw(m).text((GLYPH_PX // 2, GLYPH_PX // 4), ch, font=font, fill=255)
     return m.crop(m.getbbox())
@@ -101,14 +115,16 @@ def make(out_dir):
     png = out / "icon_1024.png"
     icon.save(png)
 
-    iconset = out / "icon.iconset"
-    iconset.mkdir(exist_ok=True)
-    for base in (16, 32, 128, 256, 512):
-        for factor in (1, 2):
-            px = base * factor
-            icon.resize((px, px), Image.Resampling.LANCZOS).save(iconset / f"icon_{base}x{base}{'@2x' if factor == 2 else ''}.png")
-    subprocess.run(["iconutil", "-c", "icns", str(iconset), "-o", str(out / "icon.icns")], check=True)
-    return png, out / "icon.icns"
+    icns_path = out / "icon.icns"
+    if sys.platform == "darwin":
+        iconset = out / "icon.iconset"
+        iconset.mkdir(exist_ok=True)
+        for base in (16, 32, 128, 256, 512):
+            for factor in (1, 2):
+                px = base * factor
+                icon.resize((px, px), Image.Resampling.LANCZOS).save(iconset / f"icon_{base}x{base}{'@2x' if factor == 2 else ''}.png")
+        subprocess.run(["iconutil", "-c", "icns", str(iconset), "-o", str(icns_path)], check=True)
+    return png, (icns_path if icns_path.is_file() else None)
 
 
 def data_uri(img, px):
@@ -149,10 +165,23 @@ def write_favicon(page, png):
 if __name__ == "__main__":
     args = sys.argv[1:]
     page = args[args.index("--favicon") + 1] if "--favicon" in args else None
-    rest = [a for i, a in enumerate(args) if a != "--favicon" and (i == 0 or args[i - 1] != "--favicon")]
+    ico_out = args[args.index("--ico") + 1] if "--ico" in args else None
+    skip_idx = set()
+    for flag in ("--favicon", "--ico"):
+        if flag in args:
+            i = args.index(flag)
+            skip_idx.update({i, i + 1})
+    rest = [a for i, a in enumerate(args) if i not in skip_idx]
     folder = rest[0] if rest else tempfile.mkdtemp(prefix="studio_icon_")
     png, icns = make(folder)
-    print(f"wrote {png}\nwrote {icns}")
+    print(f"wrote {png}")
+    if icns:
+        print(f"wrote {icns}")
+    if ico_out:
+        ico_path = Path(ico_out)
+        ico_path.parent.mkdir(parents=True, exist_ok=True)
+        Image.open(png).save(ico_path, sizes=[(16, 16), (32, 32), (48, 48), (64, 64), (128, 128), (256, 256)])
+        print(f"wrote {ico_path}")
     if page:
         write_favicon(page, png)
         print(f"wrote favicon tags into {page}")

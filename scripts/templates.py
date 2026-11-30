@@ -48,6 +48,22 @@ TEMPLATES = [
      "prompt": "close-up portrait of an old sailor with a white beard and deep wrinkles, stormy sea behind him, dramatic side lighting, photorealistic, highly detailed"},
     {"id": "child_laugh", "category": "Portraits", "kind": "video", "title": "Child laughing in a field",
      "prompt": "a small child laughs and spins in a field of tall grass at sunset, warm backlight, handheld camera, natural movement, cinematic"},
+    {"id": "cinematic_headshot", "category": "Portraits", "kind": "image", "title": "Cinematic actor headshot",
+     "prompt": "cinematic character headshot portrait, 85mm f/1.8 lens, soft directional key light with subtle cool rim light, natural skin pores and catchlights in eyes, muted dark studio backdrop, shallow depth of field, photorealistic"},
+    {"id": "avatar_grid", "category": "Portraits", "kind": "image", "title": "Character expression grid",
+     "prompt": "2x2 portrait grid of the same character showing four distinct expressions (calm, surprised, determined, wry smile), consistent face, hair, and wardrobe, clean neutral studio lighting, sharp focus, character reference sheet"},
+    # ---- Concept art
+    {"id": "concept_env", "category": "Concept art", "kind": "image", "title": "Environment concept matte",
+     "prompt": "wide establishing concept art of an ancient cliffside observatory overlooking a misty valley at twilight, dramatic architectural scale, atmospheric perspective, warm interior lantern glow against cool dusk sky, painterly realism, matte painting"},
+    {"id": "concept_char", "category": "Concept art", "kind": "image", "title": "Character concept turnaround",
+     "prompt": "full-body character concept art turnaround (front, side, back) on a clean neutral gray background, worn traveler coat, practical leather satchel and boots, clear silhouette and material callouts, even studio lighting, production design sheet"},
+    {"id": "concept_prop", "category": "Concept art", "kind": "image", "title": "Hero prop concept sheet",
+     "prompt": "production design prop concept sheet of an ornate brass astrolabe with engraved celestial rings and aged patina, three-quarter hero angle plus detail callout, clean neutral background, crisp rim light, photorealistic concept render"},
+    # ---- Posters and key art
+    {"id": "movie_poster", "category": "Posters and key art", "kind": "image", "title": "Theatrical movie poster",
+     "prompt": "cinematic theatrical movie poster key art (2:3 vertical), lone protagonist in silhouette standing before a towering storm-lit city skyline, bold high-contrast teal and amber color grading, atmospheric fog, space at top and bottom for title billing, dramatic composition"},
+    {"id": "teaser_poster", "category": "Posters and key art", "kind": "image", "title": "Character teaser poster",
+     "prompt": "minimalist film teaser poster key art (2:3 vertical), tight three-quarter profile of a determined heroine in dramatic chiaroscuro lighting, subtle sparks drifting across a dark background, clean negative space for title typography, high-end cinema key art"},
     # ---- Horror and mood
     {"id": "haunted_hall", "category": "Horror and mood", "kind": "video", "title": "Haunted hallway",
      "prompt": "a dim hallway in an abandoned house, a door slowly creaks open at the far end, a faint pale figure just visible in the dark, flickering light, slow push-in, cinematic horror"},
@@ -58,9 +74,15 @@ TEMPLATES = [
      "prompt": "an anime girl standing on a rooftop at dusk, city lights beginning to glow, wind in her hair, detailed background, soft cinematic lighting, high quality illustration"},
     {"id": "storybook", "category": "Anime and illustration", "kind": "image", "title": "Storybook scene",
      "prompt": "a children's storybook illustration of a little fox crossing a wooden bridge over a stream, warm watercolor style, soft colors, gentle light"},
+    {"id": "comic_panel", "category": "Anime and illustration", "kind": "image", "title": "Graphic novel ink panel",
+     "prompt": "graphic novel comic illustration, crisp black ink linework with subtle halftone shading and muted moody color wash, dynamic low-angle composition of a detective under a streetlamp, dramatic shadows"},
+    {"id": "vector_mascot", "category": "Anime and illustration", "kind": "image", "title": "Clean vector character art",
+     "prompt": "clean flat-vector character illustration on a solid white background, bold silhouettes, cohesive limited color palette, expressive pose, crisp edges, modern editorial illustration style"},
     # ---- Products and places
     {"id": "product_watch", "category": "Products and places", "kind": "image", "title": "Product shot",
      "prompt": "luxury wristwatch on dark stone, dramatic rim lighting, tiny water droplets, ultra sharp macro product photography, high-end advertising style"},
+    {"id": "product_hero", "category": "Products and places", "kind": "image", "title": "Clean studio product hero",
+     "prompt": "commercial studio product photography of a matte ceramic coffee brewer on a seamless warm cream pedestal, soft diffused key light, crisp edge highlight, gentle natural drop shadow, 50mm lens, clean e-commerce hero shot"},
     {"id": "mountain_cabin", "category": "Products and places", "kind": "video", "title": "Mountain cabin at dawn",
      "prompt": "a small wooden cabin by a lake in the mountains at dawn, smoke rising from the chimney, mist over the water, slow aerial drift, peaceful, ultra detailed"},
 ]

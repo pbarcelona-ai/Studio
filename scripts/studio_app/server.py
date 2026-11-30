@@ -2,8 +2,10 @@
 import argparse
 import threading
 import time
+import urllib.parse
 import webbrowser
 from http.server import ThreadingHTTPServer
+from pathlib import Path
 
 import setup_check
 
@@ -68,6 +70,7 @@ def main(argv=None):
     ap.add_argument("--port", type=int, default=8765)
     ap.add_argument("--no-open", action="store_true")
     ap.add_argument("--new-session", action="store_true", help="Force new session (don't reuse existing)")
+    ap.add_argument("--project", default="", help="Project slug or .pstudio file path to open on launch")
     a = ap.parse_args(argv)
     setup_check.load_saved_env()                 # keys saved from the Setup window (a variable already in the environment wins)
 
@@ -81,7 +84,18 @@ def main(argv=None):
     _ACTIVE_SERVER = srv
     SESSION.save(srv.server_port)
 
+    open_slug = ""
+    if str(a.project or "").strip():
+        raw_proj = str(a.project).strip()
+        if raw_proj.lower().endswith(".pstudio") or Path(raw_proj).is_file():
+            import project_manager
+            open_slug = project_manager.read_pstudio_file(raw_proj)["slug"]
+        else:
+            open_slug = raw_proj
+
     url = f"http://127.0.0.1:{srv.server_port}/?t={SESSION.token}"
+    if open_slug:
+        url += f"&project={urllib.parse.quote(open_slug)}"
     print(f"Pistachio's Studio running. Open: {url}\nCtrl-C to stop.", flush=True)
     log.info("listening on 127.0.0.1:%s", srv.server_port)
 

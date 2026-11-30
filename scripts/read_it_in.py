@@ -37,6 +37,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import adaptation  # noqa: E402
 import crew  # noqa: E402
 import production  # noqa: E402
+import prompt_guides  # noqa: E402
 import screenplay  # noqa: E402
 import sources  # noqa: E402
 
@@ -48,6 +49,46 @@ KEY_CHAPTER_WORDS = 4000
 BLOCK_KEYS = ("characters", "location", "time_of_day", "props", "wardrobe", "emotional_beat", "seconds")
 FILM_BEATS = ("opening image", "inciting incident", "midpoint", "low point", "climax", "final image")
 EPISODE_BEATS = ("hook", "rising stakes", "cliffhanger")
+PROMPT_BASELINES = {
+    "coverage": (
+        "CHARACTER & CONFLICT BASELINE: For each key character, capture core motivation, internal flaw/fear, "
+        "distinct speech pattern, and arc trajectory in 'description' (using only facts grounded in the source). "
+        "Frame the central conflict around clear opposing forces and tangible stakes."
+    ),
+    "development": (
+        "CONCEPT & OUTLINE BASELINE: Anchor the expansion on a clear central conflict with opposing protagonist/antagonist "
+        "motivations, escalating 3-act stakes (setup, confrontation, climax, resolution), purposeful twists/subplots, and "
+        "character transformation."
+    ),
+    "beats": (
+        "STORYTELLING & OUTLINE BASELINE: Balance 3-act proportions, pacing modulation (accelerate rising action, slow for "
+        "earned emotional turns), subplots/twists, character arc turning points, and thematic payoff across beats. For "
+        "episodic or short-form runs, open with a high-retention hook, keep pacing tight, and end acts/episodes on "
+        "compelling cliffhangers or open loops."
+    ),
+    "treatment": (
+        "STORYTELLING PROSE & SCENE EXPANSION BASELINE: Use vivid sensory details, present-tense momentum, clear "
+        "cause-and-effect between beats, visible emotional progression, and smooth narrative transitions."
+    ),
+    "scene": (
+        "FICTION SCENE & EXPANSION BASELINE: Ground every scene in setting atmosphere, concrete physical/sensory action, "
+        "smooth transitions, and character interiority externalized as visible or audible behavior (show, don't tell)."
+    ),
+    "dialogue": (
+        "SCRIPT DIALOGUE BASELINE: Establish each character's scene objective, give each speaker a distinct voice and "
+        "speech rhythm, pair spoken lines with non-verbal action beats, and reveal backstory/relational friction through "
+        "subtext and conflict rather than exposition dumps."
+    ),
+    "critique_structure": (
+        "SCENE STRUCTURE ANALYSIS BASELINE: Evaluate scenes chronologically for narrative purpose, pacing, emotional "
+        "resonance, and transition quality with concrete, actionable notes."
+    ),
+    "edit": (
+        "VOICE-PRESERVING EDIT BASELINE: Strip AI filler, wordiness, redundancy, stiff exposition, and clichés; vary "
+        "sentence length and cadence for natural rhythm; and keep tone, style, and each character's authentic voice "
+        "consistent across all acts and scenes."
+    ),
+}
 Ask = Callable[[str, str, str, Callable[[dict], None]], dict]          # (prompt, role, step, validate) -> reply
 
 
@@ -98,6 +139,22 @@ def check_summary(d) -> None:
 
 def check_coverage(d) -> None:
     _need(d, {"logline": str, "genre": str, "tone": str, "themes": list, "characters": list, "key_events": list})
+    cleaned_events = [e for e in d["key_events"] if str(e or "").strip() and not re.match(r"^\s*\(?not in source\)?\b", str(e), re.I)]
+    if cleaned_events:
+        d["key_events"] = cleaned_events
+    if len(d["logline"].strip()) > 350:
+        raise ValueError("'logline' must be concise (1-2 sentences, under 350 characters)")
+    if not str(d.get("synopsis") or "").strip():
+        raise ValueError("'synopsis' must be a concise whole-plot summary")
+    if str(d.get("verdict") or "").strip() not in ("Pass", "Consider", "Recommend"):
+        raise ValueError("'verdict' must be one of: Pass, Consider, Recommend")
+    if not str(d.get("verdict_reason") or "").strip():
+        raise ValueError("'verdict_reason' must briefly explain the verdict")
+    cn = d.get("coverage_notes")
+    if not isinstance(cn, dict) or any(not str(cn.get(k) or "").strip() for k in ("premise", "structure", "characters", "dialogue")):
+        raise ValueError("'coverage_notes' must include premise, structure, characters, and dialogue")
+    if not d.get("notes"):
+        d["notes"] = " | ".join(f"{k.title()}: {cn[k]}" for k in ("premise", "structure", "characters", "dialogue"))
     if d.get("length") not in ("too_short", "right", "too_long"):
         raise ValueError("'length' must be too_short, right or too_long (is the story enough for the target length?)")
     for c in d["characters"]:
@@ -180,6 +237,15 @@ class ReadItIn:
         self.use_llm_audit = bool(use_llm_audit)
         self.dir = folder(pdir)
         self.settings = production.load(pdir)
+        if not production.path(pdir).is_file():
+            try:
+                gp = json.loads((pdir / "global_params.json").read_text(encoding="utf-8"))
+                if isinstance(gp, dict) and gp.get("target_minutes"):
+                    tm = float(gp["target_minutes"])
+                    if 0.5 <= tm <= 600:
+                        self.settings["target_minutes"] = round(tm, 1)
+            except (OSError, ValueError, TypeError):
+                pass
         self.recipe = crew.recipe(self.settings["recipe"]) if self.settings["recipe"] else {}
         self.series = bool(self.recipe.get("series"))
         crit = self.recipe.get("critique", {})
@@ -201,9 +267,18 @@ class ReadItIn:
 
     def rules(self) -> str:
         s = self.settings
-        return (f"Target length: about {s['target_minutes']} minutes. Rating: {production.RATINGS[s['rating']]} (keep every scene within it). "
+        base = (f"Target length: about {s['target_minutes']} minutes. Rating: {production.RATINGS[s['rating']]} (keep every scene within it). "
                 f"Faithfulness to the source: {production.FAITHFULNESS[s['faithfulness']]}. Aspect ratio {s['aspect']}."
                 + (" The story is told in episodes." if self.series else ""))
+        craft = getattr(self, "_story_craft", "")
+        return f"{base} {craft}".strip() if craft else base
+
+    def _set_story_craft(self, cov: dict) -> None:
+        fmt = str(self.settings.get("story_format") or ("Episodic Series" if self.series else "Film / TV Script"))
+        genre = str(self.settings.get("story_genre") or cov.get("genre") or "")
+        tone = str(self.settings.get("story_tone") or cov.get("tone") or "")
+        _, _, _, craft = prompt_guides.match_story_conventions(fmt, genre, tone)
+        self._story_craft = craft
 
     # ---- 5.1 ingest
     def ingest(self) -> dict:
@@ -254,11 +329,23 @@ class ReadItIn:
             material += "\n\n" + "\n\n".join(f"=== {sums[i][0]} (full text: a key chapter) ===\n{' '.join(sums[i][1].split()[:KEY_CHAPTER_WORDS])}" for i in key_parts)
             write_json(self.dir / "summaries.json", [{"title": t, **d} for t, _, d in sums])
         self.say("coverage", "Your story analyst is writing the coverage")
-        return self.ask("Write professional script coverage of this source for a film. " + self.rules() +
-                        ' Reply as JSON: {"logline": "...", "genre": "...", "tone": "...", "themes": ["..."], "characters": [{"name": "...", '
-                        '"role": "protagonist|antagonist|supporting", "description": "..."}], "key_events": ["..."], "filmable": "what can be shown '
-                        'on screen, what needs inventing", "length": "too_short|right|too_long", "notes": "..."}\n\nSOURCE:\n' + material,
-                        "story_analyst", "read it in: coverage", check_coverage)
+        return self.ask(
+            "Write professional story coverage of this source for a film, abiding strictly by Logline and Story Coverage standards. "
+            "LOGLINE: 1-2 concise, high-impact sentences capturing ALL FIVE elements: (1) Protagonist (role + defining trait), "
+            "(2) Inciting incident, (3) Goal, (4) Central conflict/obstacle, and (5) Stakes (what happens if they fail). "
+            "If the story resists a clean logline, diagnose the structural issue in coverage_notes.structure. "
+            "COVERAGE: Include a concise whole-plot 'synopsis', structured 'coverage_notes' (premise, structure, characters, dialogue), "
+            "and an evaluative 'verdict' ('Pass' | 'Consider' | 'Recommend') with 'verdict_reason'. "
+            f"{PROMPT_BASELINES['coverage']} " + self.rules() +
+            ' Reply as JSON: {"logline": "...", "synopsis": "concise whole-plot summary from beginning to end", '
+            '"genre": "...", "tone": "...", "themes": ["..."], "characters": [{"name": "...", '
+            '"role": "protagonist|antagonist|supporting", "description": "..."}], '
+            '"key_events": ["3-6 concise whole-film plot milestones from setup through climax to resolution (no NOT IN SOURCE lines)"], '
+            '"verdict": "Pass|Consider|Recommend", "verdict_reason": "1-sentence evaluative rationale", '
+            '"coverage_notes": {"premise": "...", "structure": "...", "characters": "...", "dialogue": "..."}, '
+            '"filmable": "what can be shown on screen, what needs inventing", "length": "too_short|right|too_long", "notes": "..."}\n\nSOURCE:\n' + material,
+            "story_analyst", "read it in: coverage", check_coverage,
+        )
 
     # ---- 5.3 development
     def development(self, src: dict, cov: dict) -> dict | None:
@@ -268,7 +355,7 @@ class ReadItIn:
         eps = ' "episodes": [{"n": 1, "title": "...", "summary": "..."}],' if self.series else ""
         return self.ask("This source is thin for the target length" + (" or must be told in episodes" if self.series else "") + ". Expand it into a "
                         "full story with an inciting incident, rising stakes, a climax and a resolution, sized to the target length. Keep "
-                        "everything the source gives; note what you invented. " + self.rules() +
+                        f"everything the source gives; note what you invented. {PROMPT_BASELINES['development']} " + self.rules() +
                         f' Reply as JSON: {{"story": "the full story in prose",{eps} "inciting_incident": "...", "climax": "...", "resolution": "...", '
                         f'"invented": ["..."]}}\n\nCOVERAGE:\n{json.dumps(cov, ensure_ascii=False)}\n\nSOURCE:\n{src["text"][:60000]}',
                         "development_executive", "read it in: development", check_development)
@@ -295,7 +382,7 @@ class ReadItIn:
         return self.ask(f"Write the beat sheet: {shape}, with numbered beats. It must name these beats: {need}. Give each act a 'share' of the "
                         "runtime (the shares add up to 1). For EVERY beat, include 'viewer_expectation' (what concrete information or visual payoff "
                         "the viewer expects here) and 'open_loop' (the unanswered question, curiosity gap, or dramatic tension that pulls the viewer "
-                        "into the next beat; empty only on the final closing beat). " + self.rules() +
+                        f"into the next beat; empty only on the final closing beat). {PROMPT_BASELINES['beats']} " + self.rules() +
                         ' Reply as JSON: {"acts": [{"n": 1, "name": "Act One", "purpose": "...", "share": 0.25, "beats": [{"n": 1, "name": '
                         '"Opening image", "description": "...", "viewer_expectation": "...", "open_loop": "..."}]}]}\n\n'
                         f"ADAPTATION PLAN:\n{json.dumps(plan, ensure_ascii=False)}\n\n{story}",
@@ -303,15 +390,21 @@ class ReadItIn:
 
     def treatment(self, story: str, beats: dict) -> dict:
         self.say("treatment", "Your screenwriter is writing the treatment")
-        return self.ask("Write the treatment: 1-3 pages of present-tense prose telling the whole film, beat by beat. " + self.rules() +
+        return self.ask(f"Write the treatment: 1-3 pages of present-tense prose telling the whole film, beat by beat. {PROMPT_BASELINES['treatment']} " + self.rules() +
                         f' Reply as JSON: {{"treatment": "..."}}\n\nBEAT SHEET:\n{json.dumps(beats, ensure_ascii=False)}\n\n{story}',
                         "screenwriter", "read it in: treatment", check_treatment)
 
     # ---- 5.7 screenplay
     SCENE_SCHEMA = ('{"scenes": [{"heading": "INT. KITCHEN - NIGHT", "elements": [{"type": "action", "text": "..."}, {"type": "dialogue", '
                     '"character": "MARA", "note": "whispering", "text": "..."}, {"type": "transition", "text": "CUT TO:"}], "block": {"characters": '
-                    '["MARA"], "location": "kitchen", "time_of_day": "night", "props": ["lamp"], "wardrobe": ["Mara: wet raincoat"], "emotional_beat": '
-                    '"dread", "seconds": 45}}]}')
+                    '["MARA"], "location": "kitchen", "time_of_day": "night", "props": ["lamp"], "wardrobe": ["Mara: wet raincoat"], '
+                    '"scene_type": "Action|Dialogue|Transition|Set-Piece", "purpose": "what this scene achieves for the story", '
+                    '"sequence": "short sequence/thread label (e.g. Opening Pursuit)", '
+                    '"goal": "what the character wants in this scene", "conflict": "obstacle blocking the goal", '
+                    '"turning_point": "moment of change in the scene", "outcome": "how the character responds and what changes next", '
+                    '"story_beats": ["multi-word moment of change 1 (never a 1-word mood or dialogue pause)", "shift 2"], '
+                    '"summary": "Show-don\'t-tell complete-sentence narrative breakdown from beginning to end (no camera directions)", '
+                    '"emotional_beat": "dread", "seconds": 45}}]}')
     SCREEN_RULES = ("Standard screenplay format: scene headings INT./EXT. LOCATION - TIME; present-tense action lines that describe only what can be "
                     "SEEN or HEARD (turn thoughts into things the camera can see and hear); a character's name in CAPS on first appearance in "
                     "the action; dialogue with the speaker; a short parenthetical as 'note' only when needed; (V.O.) in the character name for the "
@@ -327,7 +420,8 @@ class ReadItIn:
                     "'delve', 'tapestry', 'testament', 'unleash', or excessive em-dashes). "
                     "SMOOTH SCENE-BY-SCENE & MULTI-STORYLINE FLOW: Every scene must flow seamlessly into the next with strong narrative momentum; "
                     "jumps between separate storylines or subplots within the overall story are allowed, but must use smooth, motivated transitions "
-                    "(visual match, sound bridge, thematic echo, or clean establishing handoff) so the story always reads and plays effortlessly.")
+                    "(visual match, sound bridge, thematic echo, or clean establishing handoff) so the story always reads and plays effortlessly. "
+                    + PROMPT_BASELINES["scene"] + " " + PROMPT_BASELINES["dialogue"])
 
     def act_scenes(self, act: dict, n: int, of: int, treatment: str, plan: dict, cov: dict, prev: dict | None, seconds: float) -> list[dict]:
         self.say("screenplay", f"Your screenwriter is writing act {n} of {of}" + (" (episode)" if self.series else ""))
@@ -348,7 +442,7 @@ class ReadItIn:
             doctor = self.ask("Audit this screenplay draft objectively (no vague praise or filler): structure, pacing, open-loop momentum, natural human dialogue "
                               "(flag robotic AI clichés), and visual clarity. Give an overall score 1-10, a per-criterion scorecard (Pass / Needs Work / Fail), "
                               "severity-ordered notes ('critical'|'major'|'minor' with scene number, risk, and whether intent is ambiguous — NEVER guess intent), "
-                              "and a list of blind_spots (unverified assumptions or missing context). " + self.rules() +
+                              f"and a list of blind_spots (unverified assumptions or missing context). {PROMPT_BASELINES['edit']} " + self.rules() +
                               ' Reply as JSON: {"score": 7, "scorecard": [{"criterion": "Structure & Pacing", "rating": "Pass|Needs Work|Fail", "reason": "..."}], '
                               '"notes": [{"scene": 3, "severity": "critical|major|minor", "note": "...", "risk": "...", "ambiguous": false}], '
                               '"blind_spots": ["..."]}\n\n' + script, "script_doctor",
@@ -356,7 +450,7 @@ class ReadItIn:
             self.say("critique", f"Your director is reading draft {r}")
             director = self.ask("As the director, audit this draft objectively: can every scene be filmed clearly, are visual/prop/location details grounded, "
                                 "is the emotional line playable? Give score 1-10, a per-criterion scorecard (Pass / Needs Work / Fail), severity-ordered notes "
-                                "(with scene number, risk, and ambiguous flag instead of guessing intent), and blind_spots. " + self.rules() +
+                                f"(with scene number, risk, and ambiguous flag instead of guessing intent), and blind_spots. {PROMPT_BASELINES['critique_structure']} " + self.rules() +
                                 ' Reply as JSON: {"score": 7, "scorecard": [{"criterion": "Filmability & Visual Clarity", "rating": "Pass|Needs Work|Fail", "reason": "..."}], '
                                 '"notes": [{"scene": 3, "severity": "critical|major|minor", "note": "...", "risk": "...", "ambiguous": false}], '
                                 '"blind_spots": ["..."]}\n\n' + script, "director",
@@ -383,7 +477,7 @@ class ReadItIn:
                 continue
             self.say("critique", f"Your screenwriter is revising act {a} of {len(acts_used)} (round {r})")
             d = self.ask(f"Revise these scenes of act {a} using the notes. Keep what works; keep the scene blocks accurate. {self.SCREEN_RULES} "
-                         + self.rules() + f" Reply with the whole revised act as JSON: {self.SCENE_SCHEMA}\n\nNOTES:\n{json.dumps(notes, ensure_ascii=False)}"
+                         f"{PROMPT_BASELINES['edit']} " + self.rules() + f" Reply with the whole revised act as JSON: {self.SCENE_SCHEMA}\n\nNOTES:\n{json.dumps(notes, ensure_ascii=False)}"
                          f"\n\nSCENES (numbered as in the whole script):\n" + json.dumps([{"number": i, **s} for i, s in mine], ensure_ascii=False),
                          "screenwriter", f"read it in: revision round {r}", check_scenes)
             out += [{**screenplay.clean_scene(s), "block": s["block"], "act": a} for s in d["scenes"]]
@@ -397,12 +491,31 @@ class ReadItIn:
         plan_scenes = []
         for i, s in enumerate(scenes, 1):
             b = s["block"]
-            action = " ".join(e["text"] for e in s["elements"] if e["type"] == "action")
+            bd = adaptation.scene_breakdown_from_elements(s["elements"], block=b)
             seconds = max(clip, float(b["seconds"]))
-            plan_scenes.append({"id": f"S{i:03d}", "act": next((a["name"] for a in acts if a.get("n") == s.get("act")), str(s.get("act", 1))),
-                                "title": s["heading"][:80], "summary": " ".join(action.split()[:60]) or s["heading"], "chapters": [min(n_ch, 1 + (i - 1) * n_ch // len(scenes))],
-                                "anchor": "", "importance": 3.0, "keep": "full", "location": str(b.get("location", "")), "characters": [str(c) for c in b["characters"]],
-                                "time_of_day": str(b.get("time_of_day", "")), "clips": max(1, round(seconds / clip)), "seconds": round(max(1, round(seconds / clip)) * clip)})
+            plan_scenes.append({
+                "id": f"S{i:03d}",
+                "act": next((a["name"] for a in acts if a.get("n") == s.get("act")), str(s.get("act", 1))),
+                "title": s["heading"][:80],
+                "summary": bd["summary"] or s["heading"],
+                "scene_type": bd["scene_type"],
+                "purpose": bd["purpose"],
+                "sequence": bd["sequence"],
+                "goal": bd["goal"],
+                "conflict": bd["conflict"],
+                "turning_point": bd["turning_point"],
+                "outcome": bd["outcome"],
+                "story_beats": bd["story_beats"],
+                "chapters": [min(n_ch, 1 + (i - 1) * n_ch // len(scenes))],
+                "anchor": "",
+                "importance": 3.0,
+                "keep": "full",
+                "location": str(b.get("location", "")),
+                "characters": [str(c) for c in b["characters"]],
+                "time_of_day": str(b.get("time_of_day", "")),
+                "clips": max(1, round(seconds / clip)),
+                "seconds": round(max(1, round(seconds / clip)) * clip),
+            })
         runtime = max(adaptation.MIN_MINUTES, min(adaptation.MAX_MINUTES, self.settings["target_minutes"]))
         total = sum(float(a.get("share", 1)) for a in acts) or 1.0
         plan_acts = [{"name": a["name"], "purpose": a.get("purpose", ""), "share": round(float(a.get("share", 1)) / total, 4),
@@ -428,6 +541,7 @@ class ReadItIn:
         if src["screenplay_only"]:
             return self.run_existing(src)
         cov = self.stage("coverage", lambda: self.coverage(src))
+        self._set_story_craft(cov)
         # Early prompt consistency audit right after Step 03 Coverage is generated
         import contextlib
         with contextlib.suppress(Exception):
@@ -507,6 +621,7 @@ class ReadItIn:
         if not scenes:
             raise ReadError("The screenplay has no scenes with INT. / EXT. headings.")
         cov = self.stage("coverage", lambda: self.coverage(src))
+        self._set_story_craft(cov)
         acts = [{"n": 1, "name": "The screenplay", "purpose": "as written", "share": 1, "beats": []}]
         (self.dir / "treatment.md").write_text("(An existing screenplay was read in; no treatment was written.)\n", encoding="utf-8")
         return self.finish_up(scenes, cov, acts, {"kept": [], "ending": "as written"}, "")
@@ -559,8 +674,11 @@ def fake_ask(pdir: Path) -> Ask:
         if "chapter summary" in step:
             d: dict = {"summary": " ".join(s[:3]), "key_dialogue": [], "importance": 3}
         elif "coverage" in step:
-            d = {"logline": s[0], "genre": "drama", "tone": "warm", "themes": ["hope"], "characters": [{"name": "MARA", "role": "protagonist", "description": "the hero"}],
-                 "key_events": s[:3], "filmable": "all of it", "length": "right", "notes": ""}
+            d = {"logline": s[0], "synopsis": " ".join(s[:3]), "genre": "drama", "tone": "warm", "themes": ["hope"],
+                 "characters": [{"name": "MARA", "role": "protagonist", "description": "adult woman (~5'6\" tall), resilient courier in navy coat"}],
+                 "key_events": s[:3], "verdict": "Consider", "verdict_reason": "Clear premise with strong forward momentum.",
+                 "coverage_notes": {"premise": s[0], "structure": "3-act progression", "characters": "Mara drives the arc", "dialogue": "Sparse and grounded"},
+                 "filmable": "all of it", "length": "right", "notes": ""}
         elif "development" in step:
             d = {"story": " ".join(s[:6]), "inciting_incident": s[1], "climax": s[2], "resolution": s[3], "invented": [],
                  "episodes": [{"n": 1, "title": "One", "summary": s[0]}]}
@@ -569,7 +687,9 @@ def fake_ask(pdir: Path) -> Ask:
         elif "beat sheet" in step:
             names = list(EPISODE_BEATS if "hook" in prompt.split("It must name these beats:")[-1][:80] else FILM_BEATS)
             d = {"acts": [{"n": i + 1, "name": f"Act {i + 1}", "purpose": "move the story", "share": 1 / 3,
-                           "beats": [{"n": j + 1, "name": names[(i * 2 + j) % len(names)].capitalize(), "description": s[j]} for j in range(2)]} for i in range(3)]}
+                           "beats": [{"n": j + 1, "name": names[(i * 2 + j) % len(names)].capitalize(), "description": s[j],
+                                      "viewer_expectation": "Visual escalation toward the next turn.",
+                                      "open_loop": "" if (i == 2 and j == 1) else "How will Mara overcome the next obstacle?"} for j in range(2)]} for i in range(3)]}
         elif "treatment" in step:
             d = {"treatment": ("\n\n".join(" ".join(s[i:i + 4]) for i in range(0, 12, 4)) + " ") * 4}
         elif "revision" in step:                                 # the fake screenwriter keeps the scenes as they are
@@ -580,7 +700,12 @@ def fake_ask(pdir: Path) -> Ask:
             k = int(n.group(1)) if n else 1
             d = {"scenes": [{"heading": f"{'INT' if k % 2 else 'EXT'}. PLACE {k} - DAY", "elements": [{"type": "action", "text": s[k % len(s)]},
                              {"type": "dialogue", "character": "MARA", "text": "We go now."}], "block": {"characters": ["MARA"], "location": f"place {k}",
-                             "time_of_day": "day", "props": [], "wardrobe": [], "emotional_beat": "resolve", "seconds": 30}}]}
+                             "time_of_day": "day", "props": [], "wardrobe": [], "scene_type": "Action",
+                             "purpose": f"Advance Act {k} toward the climax", "sequence": f"Act {k} Sequence",
+                             "goal": "Reach safety before time runs out", "conflict": "Path is blocked by danger",
+                             "turning_point": "Mara commits to the risky route", "outcome": "She moves forward with higher stakes",
+                             "story_beats": ["Mara discovers the obstacle and chooses to push ahead"],
+                             "emotional_beat": "resolve", "seconds": 30}}]}
         elif "critique" in step:
             d = {"score": 8 if "round 2" in step or role == "director" else 7, "notes": [{"scene": 1, "note": "Make the opening more visual."}]}
         else:

@@ -356,7 +356,7 @@
 
     if (cfg.buttonEl) cfg.buttonEl.disabled = true;
     if (cfg.badgeEl) {
-      cfg.badgeEl.textContent = "⏳ AI Working…";
+      cfg.badgeEl.textContent = "AI Working…";
       cfg.badgeEl.className = "status-badge status-badge--working";
     }
 
@@ -610,9 +610,9 @@
 
   function isV2BiDirHelperEnabled() {
     try {
-      return localStorage.getItem(V2_BIDIR_HELPER_KEY) !== "false";
+      return localStorage.getItem(V2_BIDIR_HELPER_KEY) === "true";
     } catch (_) {
-      return true;
+      return false;
     }
   }
 
@@ -803,7 +803,7 @@
     top.appendChild(actions);
     el.appendChild(top);
 
-    // Ordered step-by-step catch-up breadcrumb strip
+    // Ordered step-by-step vertical catch-up pipeline (mirrors horizontal pipeline vertically)
     const strip = document.createElement("div");
     strip.className = "v2-bidir-steps";
     items.forEach((it, idx) => {
@@ -812,15 +812,23 @@
       const isCurTarget = it.step === tStep && it.status !== "done";
       ch.className = "v2-bidir-chip" +
         (it.status === "done" ? " is-done" : (isCurTarget ? (it.status === "needs_approve" ? " is-approve" : " is-active") : ""));
-      const icon = it.status === "done" ? "✓" : (it.status === "needs_approve" ? "✔ Approve" : (isCurTarget ? "●" : "○"));
-      ch.textContent = `${icon} ${it.short || ("Step " + it.step)}`;
+      const stepNum = String(it.step).padStart(2, "0");
+      const lbl = document.createElement("span");
+      lbl.className = "v2-bidir-chip__label";
+      lbl.textContent = `${stepNum} ${it.short || it.title || ("Step " + stepNum)}`;
+      const badge = document.createElement("span");
+      badge.className = "v2-bidir-chip__badge";
+      badge.textContent = it.status === "done" ? "✓" : (it.status === "needs_approve" ? "✔" : (isCurTarget ? "●" : "○"));
+      ch.appendChild(lbl);
+      ch.appendChild(badge);
       ch.title = `${it.title}: ${it.status === "done" ? "Completed & Approved" : (it.status === "needs_approve" ? "Tool done — click Approve & Next" : it.action)}`;
       ch.addEventListener("click", () => activateStep(Number(it.step)));
       strip.appendChild(ch);
       if (idx < items.length - 1) {
         const arr = document.createElement("span");
-        arr.style.cssText = "color:#94a3b8;font-size:11px";
-        arr.textContent = "➔";
+        arr.className = "v2-bidir-arrow";
+        arr.setAttribute("aria-hidden", "true");
+        arr.textContent = "↓";
         strip.appendChild(arr);
       }
     });
@@ -901,7 +909,7 @@
         renderV2BiDirBanner();
         const newPending = (res.queue.items || []).filter(it => it && it.status !== "done");
         const newPendingSteps = newPending.map(it => Number(it.step)).join(",");
-        if (showPlanPopup && newPending.length > 0 && newPendingSteps !== prevPendingSteps && Array.isArray(res.plan_lines) && res.plan_lines.length) {
+        if (isV2BiDirHelperEnabled() && showPlanPopup && newPending.length > 0 && newPendingSteps !== prevPendingSteps && Array.isArray(res.plan_lines) && res.plan_lines.length) {
           const firstStep = Number(newPending[0].step);
           const roadmap = res.plan_lines.join("\n");
           const goNow = await showInstallApprovalModal(
@@ -951,15 +959,49 @@
           v2WorkflowState = { project: slug, queue: res.queue, banner: res.banner || { active: false } };
         }
         if (res && res.blocked_needs_run) {
+          if (!isV2BiDirHelperEnabled()) {
+            // When the BiDir Helper is disabled (default), Approve & Next acts as direct review + approval
+            await rawCallApi("/api/v2_workflow_sync_event", {
+              project: slug,
+              action: "tool_done",
+              step: currentStep,
+              note: `Reviewed Step ${String(currentStep).padStart(2, "0")}`,
+            });
+            const res2 = await rawCallApi("/api/v2_workflow_sync_event", {
+              project: slug,
+              action: "approve",
+              step: currentStep,
+              current_step: currentStep,
+            });
+            if (res2 && res2.queue) {
+              v2WorkflowState = { project: slug, queue: res2.queue, banner: res2.banner || { active: false } };
+            }
+            if (res2 && res2.completed) {
+              renderV2BiDirBanner();
+              activateStep(Number(res2.origin_step || (currentStep + 1)));
+              return;
+            }
+            if (res2 && res2.advanced && res2.next_step) {
+              renderV2BiDirBanner();
+              activateStep(Number(res2.next_step));
+              return;
+            }
+            renderV2BiDirBanner();
+            activateStep(currentStep + 1);
+            return;
+          }
           const reqItem = ((res.queue && res.queue.items) || []).find(it => Number(it.step) === Number(currentStep));
           const reqAction = (res.required_action || (reqItem && reqItem.action) || "").trim();
-          renderV2BiDirBanner(
-            reqAction
-              ? `⚠️ Action needed before approving Step ${String(currentStep).padStart(2, "0")}: ${reqAction} — or click "✓ Reviewed — No Changes Needed" if everything here already matches.`
-              : `⚠️ Complete the required update on Step ${String(currentStep).padStart(2, "0")} BEFORE clicking Approve & Next!`
-          );
+          const blockedMsg = reqAction
+            ? `Action needed before approving Step ${String(currentStep).padStart(2, "0")}: ${reqAction} — or click "✓ Reviewed — No Changes Needed" in the BiDir Helper.`
+            : `Complete the required update on Step ${String(currentStep).padStart(2, "0")} BEFORE clicking Approve & Next!`;
+          renderV2BiDirBanner("⚠️ " + blockedMsg);
           const banner = $("v2BiDirBanner");
-          if (banner) banner.scrollIntoView({ behavior: "smooth", block: "start" });
+          if (banner && banner.style.display !== "none") {
+            banner.scrollIntoView({ behavior: "smooth", block: "start" });
+          } else {
+            alert(blockedMsg);
+          }
           return;
         }
         if (res && res.completed) {
@@ -1011,6 +1053,14 @@
       ? `\n\nFull step-by-step action plan required:\n${previewLines.join("\n")}`
       : "";
     try {
+      if (!isV2BiDirHelperEnabled()) {
+        await v2WorkflowRecordModification(project, currentStep, title || "Upstream change requires step update", {
+          upstreamSteps: affectedStepNums || [],
+          originStep: currentStep,
+          showPlanPopup: false,
+        });
+        return false;
+      }
       const ok = await showInstallApprovalModal(
         title || "🔄 Bi-Directional Update Required",
         message +
@@ -1178,6 +1228,82 @@
     const btnApproveMaster = $("bApproveMaster");
     if (btnApproveMaster) btnApproveMaster.addEventListener("click", () => { alert("Film generation complete! All deliverables ready."); });
 
+    const btnBuildPrompt = $("bBuildStoryPrompt");
+    if (btnBuildPrompt && inputText) {
+      btnBuildPrompt.addEventListener("click", async () => {
+        const stEl = $("spbStatus");
+        btnBuildPrompt.disabled = true;
+        if (stEl) {
+          stEl.style.display = "inline-block";
+          stEl.className = "status-badge status-badge--working";
+          stEl.textContent = "Building genre-aware story prompt…";
+        }
+        try {
+          const o = typeof window.options === "function" ? window.options() : {};
+          const res = await callApi("/api/build_story_prompt", {
+            format: ($("spbFormat")?.value || "Short Film"),
+            genre: ($("spbGenre")?.value || "Drama"),
+            tone: ($("spbTone")?.value || "Cinematic & Grounded"),
+            length: ($("spbLength")?.selectedOptions?.[0]?.textContent || $("spbLength")?.value || "Short Film (5 min)"),
+            topic: ($("spbTopic")?.value || "").trim(),
+            engine: o.engine || "claude",
+            claude_model: o.claude_model,
+          });
+          if (res && res.story_text) {
+            inputText.value = res.story_text;
+            if (inputFn && (!inputFn.value.trim() || inputFn.value.trim() === "my_story.txt") && res.suggested_filename) {
+              inputFn.value = res.suggested_filename;
+            }
+          }
+          if (stEl) {
+            stEl.className = "status-badge status-badge--synced";
+            stEl.textContent = `✓ Built "${res?.title || "Story Prompt"}"`;
+          }
+        } catch (err) {
+          if (stEl) {
+            stEl.className = "status-badge status-badge--drift";
+            stEl.textContent = "Could not build prompt: " + (err.message || err);
+          }
+        } finally {
+          btnBuildPrompt.disabled = false;
+        }
+      });
+    }
+
+    ["spbFormat", "spbGenre", "spbTone"].forEach((id) => {
+      const el = $(id);
+      if (!el) return;
+      el.addEventListener("change", () => {
+        const slug = ($("proj")?.value || activeProject || "").trim();
+        if (!slug) return;
+        callApi("/api/v2_scope_save", {
+          project: slug,
+          story_format: ($("spbFormat")?.value || "").trim(),
+          story_genre: ($("spbGenre")?.value || "").trim(),
+          story_tone: ($("spbTone")?.value || "").trim(),
+        }).catch(() => {});
+      });
+    });
+
+    const spbLenEl = $("spbLength");
+    if (spbLenEl) {
+      spbLenEl.addEventListener("change", () => {
+        const opt = spbLenEl.selectedOptions && spbLenEl.selectedOptions[0];
+        const mins = opt && opt.dataset ? parseFloat(opt.dataset.minutes || "0") : 0;
+        if ($("v2Duration") && Array.from($("v2Duration").options).some((o) => o.value === spbLenEl.value)) {
+          $("v2Duration").value = spbLenEl.value;
+        }
+        if (mins > 0 && $("v2CustomMinutes")) {
+          $("v2CustomMinutes").value = String(mins);
+          if (typeof updateV2ScopeEstimate === "function") updateV2ScopeEstimate();
+        }
+        const slug = ($("proj")?.value || activeProject || "").trim();
+        if (slug && mins > 0) {
+          callApi("/api/v2_scope_save", { project: slug, target_minutes: mins }).catch(() => {});
+        }
+      });
+    }
+
     if (!btnSave || !inputFn || !inputText) return;
 
     btnSave.addEventListener("click", async () => {
@@ -1308,14 +1434,17 @@
     const btnIngest = $("bV2IngestBook");
     if (btnIngest) {
       btnIngest.addEventListener("click", async () => {
-        const slug = ($("proj")?.value || "").trim();
+        const slug = ($("proj")?.value || "").trim() || activeProject || "";
         if (!slug) { alert("Select or upload a book in Step 01 first."); return; }
         const note = $("chapNote");
         if (note) note.textContent = `Reading & splitting chapters for "${slug}"…`;
         try {
           const res = await callApi("/api/v2_ingest_book", { project: slug });
           if (note) note.textContent = `✓ Read "${res.source || slug}" (${res.chapters || 1} chapter(s)).`;
-          if (typeof window.loadChapters === "function") window.loadChapters();
+          if (typeof window.loadChapters === "function") window.loadChapters({ slug });
+          if (v2WorkflowState && v2WorkflowState.queue && v2WorkflowState.queue.active) {
+            await v2WorkflowMarkToolDone(slug, 2, "Read & split chapters");
+          }
         } catch (err) {
           if (note) note.textContent = "Could not read book: " + (err.message || err);
         }
@@ -2028,6 +2157,8 @@
       resumeV2JobIfRunning(_v2JobConfigForStep(7));
     } else if (n === 8) {
       loadV2Cast();
+    } else if (n === 9) {
+      loadV2Style();
     } else if (n === 10) {
       loadV2Turnarounds();
     } else if (n === 11) {
@@ -2232,19 +2363,30 @@
     const cov = readin && readin.coverage ? readin.coverage : null;
     const plan = adapt && adapt.exists ? adapt.plan : null;
 
-    if (cov && (cov.logline || cov.genre || (cov.key_events && cov.key_events.length))) {
+    if (cov && (cov.logline || cov.synopsis || cov.genre || cov.premise || (cov.key_events && cov.key_events.length))) {
       loglineEl.value = cov.logline || (plan && plan.logline) || "";
       const synParts = [];
-      if (readin && readin.treatment && readin.treatment.trim()) {
-        synParts.push(readin.treatment.trim().slice(0, 1200));
-      } else if (Array.isArray(cov.key_events) && cov.key_events.length) {
-        synParts.push("Key Events:\n" + cov.key_events.map(e => `• ${e}`).join("\n"));
-      } else if (plan && plan.ending) {
+      if (cov.synopsis && String(cov.synopsis).trim()) {
+        synParts.push(String(cov.synopsis).trim());
+      } else if (cov.premise && String(cov.premise).trim()) {
+        synParts.push(String(cov.premise).trim());
+      }
+      if (Array.isArray(cov.key_events) && cov.key_events.length) {
+        const cleanEvents = cov.key_events.filter(e => e && !/^\s*\(?not in source\)?\b/i.test(String(e)));
+        if (cleanEvents.length) {
+          synParts.push("Key Events:\n" + cleanEvents.map(e => `• ${e}`).join("\n"));
+        }
+      }
+      if (plan && plan.ending && !synParts.some(p => p.includes(plan.ending))) {
         synParts.push(`Ending: ${plan.ending}`);
+      }
+      if (!synParts.length && readin && readin.treatment && readin.treatment.trim()) {
+        synParts.push(readin.treatment.trim().slice(0, 600));
       }
       synopsisEl.value = synParts.join("\n\n");
 
       const metaBits = [`Book: ${slug}`];
+      if (cov.verdict) metaBits.push(`Verdict: ${cov.verdict}`);
       if (cov.genre) metaBits.push(`Genre: ${cov.genre}`);
       if (cov.tone) metaBits.push(`Tone: ${cov.tone}`);
       if (cov.length) metaBits.push(`Target: ${cov.length}`);
@@ -2252,6 +2394,18 @@
 
       if (extraEl) {
         const extras = [];
+        if (cov.verdict) {
+          const vColor = cov.verdict === "Recommend" ? "#34d399" : (cov.verdict === "Pass" ? "#f87171" : "#fbbf24");
+          extras.push(`<div><strong style="color:${vColor}">Coverage Verdict: ${cov.verdict}</strong>${cov.verdict_reason ? ` — ${cov.verdict_reason}` : ""}</div>`);
+        }
+        if (cov.coverage_notes && typeof cov.coverage_notes === "object") {
+          const cn = cov.coverage_notes;
+          ["premise", "structure", "characters", "dialogue"].forEach(k => {
+            if (cn[k]) extras.push(`<div><strong style="color:#f59e0b">${k.charAt(0).toUpperCase() + k.slice(1)} Notes:</strong> ${cn[k]}</div>`);
+          });
+        } else if (cov.notes) {
+          extras.push(`<div><strong style="color:#f59e0b">Coverage Notes:</strong> ${cov.notes}</div>`);
+        }
         if (Array.isArray(cov.themes) && cov.themes.length) {
           extras.push(`<div><strong style="color:#f59e0b">Themes:</strong> ${cov.themes.join(", ")}</div>`);
         }
@@ -2313,7 +2467,7 @@
         if (metaEl) metaEl.textContent = `Starting coverage analysis for "${slug}"…`;
         try {
           const o = typeof window.options === "function" ? window.options() : {};
-          await callApi("/api/read_it_in", { project: slug, engine: o.engine || "claude", claude_model: o.claude_model });
+          await callApi("/api/read_it_in", { project: slug, engine: o.engine || "claude", claude_model: o.claude_model, force: true });
           watchV2JobProgress({ ...cfg, fresh: true });
         } catch (err) {
           if (/already running/i.test(String(err.message || ""))) {
@@ -2469,6 +2623,28 @@
     });
     sel.appendChild(grpStd);
 
+    // Mirror Target Runtime & Adaptation Depth options into Step 01 Story Prompt Builder (#spbLength)
+    const spbLen = $("spbLength");
+    if (spbLen) {
+      const prevSpb = spbLen.value;
+      spbLen.textContent = "";
+      Array.from(sel.children).forEach((grp) => {
+        const cloned = grp.cloneNode(true);
+        Array.from(cloned.querySelectorAll('option[value^="custom:"]')).forEach((o) => o.remove());
+        if (cloned.children.length) spbLen.appendChild(cloned);
+      });
+      const targetMin = savedMinutes || (minEl ? parseFloat(minEl.value || "5") : 5);
+      const matchByMin = Array.from(spbLen.options).find((o) => Math.abs(parseFloat(o.dataset.minutes || "0") - targetMin) < 0.26);
+      const matchByPrev = Array.from(spbLen.options).find((o) => o.value === prevSpb);
+      if (savedMinutes && matchByMin) {
+        spbLen.value = matchByMin.value;
+      } else if (matchByPrev) {
+        spbLen.value = matchByPrev.value;
+      } else if (matchByMin) {
+        spbLen.value = matchByMin.value;
+      }
+    }
+
     // Select best default: saved plan minutes if present, otherwise Faithful Adaptation (or 5 min short)
     if (savedMinutes && savedMinutes > 0) {
       if (minEl) minEl.value = String(savedMinutes);
@@ -2528,6 +2704,14 @@
         savedMinutes = Number(ad.plan.runtime_minutes);
       }
     } catch (e) {}
+    if (!savedMinutes) {
+      try {
+        const gp = await callApi(`/api/global_params?project=${encodeURIComponent(slug)}`);
+        if (gp && gp.target_minutes) {
+          savedMinutes = Number(gp.target_minutes);
+        }
+      } catch (e) {}
+    }
 
     const totalWords = chaps.reduce((acc, c) => acc + (Number(c.words) || 0), 0);
     if (statsEl) {
@@ -2552,6 +2736,24 @@
     const toEl = $("v2ScopeToCh");
     const btnReload = $("v2ScopeReload");
 
+    const persistScopeMinutes = () => {
+      const selProj = $("proj");
+      const slug = (selProj && selProj.value) || activeProject || "";
+      const mins = parseFloat(minEl ? minEl.value : "0") || 0;
+      const aspect = aspectEl ? aspectEl.value : "";
+      const clipSec = clipEl ? (parseInt(clipEl.value, 10) || 5) : 5;
+      const scopeMode = modeEl ? modeEl.value : "";
+      if (slug && mins > 0) {
+        callApi("/api/v2_scope_save", {
+          project: slug,
+          target_minutes: mins,
+          aspect,
+          clip_sec: clipSec,
+          scope_mode: scopeMode,
+        }).catch(() => {});
+      }
+    };
+
     if (sel) {
       sel.addEventListener("change", () => {
         const opt = sel.options[sel.selectedIndex];
@@ -2565,11 +2767,13 @@
           modeEl.value = "trailer";
         }
         updateV2ScopeEstimate();
+        persistScopeMinutes();
       });
     }
 
     if (minEl) {
       minEl.addEventListener("input", updateV2ScopeEstimate);
+      minEl.addEventListener("change", persistScopeMinutes);
     }
     if (clipEl) {
       clipEl.addEventListener("change", () => {
@@ -2577,11 +2781,19 @@
         const slug = (selProj && selProj.value) || activeProject || "";
         const curMin = parseFloat(minEl ? minEl.value : "5") || 5;
         rebuildV2DurationOptions(slug, v2ScopeChapters, curMin);
+        persistScopeMinutes();
       });
     }
     [aspectEl, modeEl, fromEl, toEl].forEach(el => {
-      if (el) el.addEventListener("change", updateV2ScopeEstimate);
+      if (el) el.addEventListener("change", () => {
+        updateV2ScopeEstimate();
+        persistScopeMinutes();
+      });
     });
+    const step4NextBtn = document.querySelector("#panel-step-4 .btn-step-next");
+    if (step4NextBtn) {
+      step4NextBtn.addEventListener("click", persistScopeMinutes);
+    }
     if (btnReload) btnReload.addEventListener("click", () => loadV2Scope());
   }
 
@@ -2793,14 +3005,63 @@
         tdSec.textContent = `${s.seconds || 0}s`;
 
         const tdSum = document.createElement("td");
-        tdSum.style.cssText = "padding:8px;color:#e2e8f0;min-width:240px;";
+        tdSum.style.cssText = "padding:8px;color:#e2e8f0;min-width:280px;";
         const inpSum = document.createElement("textarea");
-        inpSum.rows = 2;
+        inpSum.rows = 3;
         inpSum.value = s.summary || "";
         inpSum.dataset.beatField = "summary";
-        inpSum.setAttribute("aria-label", `Scene ${s.id} story beat summary`);
-        inpSum.style.cssText = "width:100%;min-width:220px;box-sizing:border-box;padding:5px 7px;background:#0a0d14;color:#e2e8f0;border:1px solid #334155;border-radius:4px;font-family:inherit;font-size:var(--text-xs);line-height:1.4;resize:vertical;";
+        inpSum.setAttribute("aria-label", `Scene ${s.id} scene breakdown summary`);
+        inpSum.style.cssText = "width:100%;min-width:260px;box-sizing:border-box;padding:5px 7px;background:#0a0d14;color:#e2e8f0;border:1px solid #334155;border-radius:4px;font-family:inherit;font-size:var(--text-xs);line-height:1.45;resize:vertical;";
+        inpSum.addEventListener("change", () => v2AdaptEdit({ action: "save_rows", rows: [{ id: s.id, summary: inpSum.value }] }));
         tdSum.appendChild(inpSum);
+
+        const hasTags = Boolean(s.scene_type || s.sequence || (Array.isArray(s.story_beats) && s.story_beats.length));
+        const arcEntries = [
+          ["Purpose", s.purpose],
+          ["Goal", s.goal],
+          ["Conflict", s.conflict],
+          ["Change", s.turning_point],
+          ["Outcome", s.outcome],
+        ].filter(([, val]) => Boolean(val));
+        if (hasTags || arcEntries.length) {
+          const metaBox = document.createElement("div");
+          metaBox.style.cssText = "margin-top:5px;display:flex;flex-direction:column;gap:4px;font-size:11px;color:#94a3b8;line-height:1.35;";
+          if (hasTags) {
+            const tagsRow = document.createElement("div");
+            tagsRow.style.cssText = "display:flex;flex-wrap:wrap;gap:4px;";
+            if (s.scene_type) {
+              const st = document.createElement("span");
+              st.style.cssText = "background:rgba(59,130,246,0.16);color:#93c5fd;border:1px solid rgba(59,130,246,0.35);padding:1px 6px;border-radius:999px;font-size:10.5px;font-weight:700";
+              st.textContent = s.scene_type;
+              tagsRow.appendChild(st);
+            }
+            if (s.sequence) {
+              const sq = document.createElement("span");
+              sq.style.cssText = "background:rgba(16,185,129,0.14);color:#6ee7b7;border:1px solid rgba(16,185,129,0.35);padding:1px 6px;border-radius:999px;font-size:10.5px";
+              sq.textContent = `Seq: ${s.sequence}`;
+              tagsRow.appendChild(sq);
+            }
+            (Array.isArray(s.story_beats) ? s.story_beats : []).forEach(sb => {
+              const b = document.createElement("span");
+              b.style.cssText = "background:rgba(245,158,11,0.14);color:#fde68a;border:1px solid rgba(245,158,11,0.35);padding:1px 6px;border-radius:999px;font-size:10.5px";
+              b.textContent = `⚡ ${sb}`;
+              tagsRow.appendChild(b);
+            });
+            metaBox.appendChild(tagsRow);
+          }
+          if (arcEntries.length) {
+            const arcDiv = document.createElement("div");
+            arcEntries.forEach(([k, val], idx) => {
+              if (idx > 0) arcDiv.appendChild(document.createTextNode(" · "));
+              const strong = document.createElement("strong");
+              strong.textContent = `${k}: `;
+              arcDiv.appendChild(strong);
+              arcDiv.appendChild(document.createTextNode(val));
+            });
+            metaBox.appendChild(arcDiv);
+          }
+          tdSum.appendChild(metaBox);
+        }
 
         const tdActs = document.createElement("td");
         tdActs.style.cssText = "padding:8px;white-space:nowrap;display:flex;gap:4px;flex-wrap:wrap;";
@@ -2899,7 +3160,7 @@
         if (summaryEl) summaryEl.textContent = "Starting story breakdown & beat sheet generation…";
         try {
           const o = typeof window.options === "function" ? window.options() : {};
-          await callApi("/api/read_it_in", { project: slug, engine: o.engine || "claude", claude_model: o.claude_model });
+          await callApi("/api/read_it_in", { project: slug, engine: o.engine || "claude", claude_model: o.claude_model, force: true });
           watchV2JobProgress({ ...cfg, fresh: true });
         } catch (err) {
           if (/already running/i.test(String(err.message || ""))) {
@@ -3747,75 +4008,28 @@
     try {
       const rec = await callApi(`/api/autopilot_recommend?look=${encodeURIComponent(look)}&step=${encodeURIComponent(stepMeta.id)}&hardware=${encodeURIComponent(hw)}`);
       const recBadges = document.querySelectorAll(`.step-panel[data-step="${currentStep}"] .autopilot-badge`);
+      const isFluxFallback = rec && (rec.model === "flux1_dev" || /flux1?[\s._-]*dev/i.test(rec.label || "") || /FLUX\.1-dev: State-of-the-art cinematic lighting/i.test(rec.why || ""));
       recBadges.forEach(b => {
-        b.innerHTML = `✨ <strong>Autopilot Pick:</strong> ${rec.label} &mdash; <em>${rec.why}</em>`;
+        if (isFluxFallback) {
+          b.style.display = "none";
+        } else {
+          b.style.display = "";
+          b.innerHTML = `✨ <strong>Autopilot Pick:</strong> ${rec.label} &mdash; <em>${rec.why}</em>`;
+        }
       });
     } catch (e) {}
   }
 
-  // ===== CREATIVE WORKBENCH TOGGLE & RETURN BANNER =====
+  // ===== CREATIVE WORKBENCH TOGGLE =====
   function initWorkbenchToggle() {
     const btn = $("workbenchToggle");
-    const dropdown = $("workbenchDropdown");
-    if (!btn || !dropdown) return;
-
-    btn.addEventListener("click", (e) => {
-      e.stopPropagation();
-      dropdown.classList.toggle("hidden");
-    });
-
-    document.addEventListener("click", () => {
-      dropdown.classList.add("hidden");
-    });
-
-    // Create persistent Return to Pipeline banner if not present
-    let returnBanner = $("workbenchReturnBanner");
-    if (!returnBanner) {
-      returnBanner = document.createElement("div");
-      returnBanner.id = "workbenchReturnBanner";
-      returnBanner.className = "workbench-return-banner hidden";
-      returnBanner.innerHTML = `
-        <div><strong>🔬 Creative Workbench Mode Active</strong> &mdash; <span id="wbActiveName">Single Prompts</span></div>
-        <button type="button" class="btn btn--primary" id="bReturnToPipeline" style="background:#f59e0b;color:#0b0e14;font-weight:700">🎬 Return to Guided Film Pipeline (Step ${currentStep})</button>
-      `;
-      document.body.insertBefore(returnBanner, document.body.firstChild);
-
-      $("bReturnToPipeline").addEventListener("click", () => {
-        document.body.classList.remove("mode-workbench");
-        document.body.classList.add("mode-pipeline");
-        returnBanner.classList.add("hidden");
-        activateStep(currentStep);
-      });
-    }
-
-    dropdown.querySelectorAll(".wb-tab-btn").forEach(wbBtn => {
-      wbBtn.addEventListener("click", () => {
-        const targetId = wbBtn.dataset.target;
-        document.body.classList.remove("mode-pipeline");
-        document.body.classList.add("mode-workbench");
-
-        returnBanner.classList.remove("hidden");
-        const nameSpan = $("wbActiveName");
-        if (nameSpan) nameSpan.textContent = wbBtn.textContent;
-        const returnBtn = $("bReturnToPipeline");
-        if (returnBtn) returnBtn.textContent = `🎬 Return to Guided Film Pipeline (Step ${currentStep})`;
-
-        // Show the workbench tab panel (and mount lazy workspace widgets if needed)
-        const wsMap = { "panel-apps": "apps", "panel-compare": "canvas-compare", "panel-models": "models-hardware" };
-        if (wsMap[targetId] && typeof window.activateWorkspaceTab === "function") {
-          window.activateWorkspaceTab(wsMap[targetId], true);
-        }
-        document.querySelectorAll(".tab-panel").forEach(p => {
-          const isMatch = p.id === targetId;
-          p.classList.toggle("active", isMatch);
-          if (isMatch) p.classList.remove("hidden");
-        });
-        const targetPanel = $(targetId);
-        if (targetPanel) {
-          targetPanel.scrollIntoView({ behavior: "smooth", block: "start" });
-        }
-        dropdown.classList.add("hidden");
-      });
+    if (!btn) return;
+    btn.addEventListener("click", () => {
+      let targetWs = "apps";
+      try { targetWs = localStorage.getItem("studio_last_workbench") || "apps"; } catch (e) {}
+      if (typeof window.activateWorkspaceTab === "function") {
+        window.activateWorkspaceTab(targetWs, true);
+      }
     });
   }
 
@@ -4835,7 +5049,7 @@
       }
       if (active && card.dataset.svc) {
         const svcRadio = document.querySelector(`input[name="svc"][value="${card.dataset.svc}"]`);
-        if (svcRadio) {
+        if (svcRadio && !svcRadio.checked) {
           svcRadio.checked = true;
           svcRadio.dispatchEvent(new Event("change"));
         }
@@ -4850,6 +5064,47 @@
     }
     try { localStorage.setItem("studio_v2_hardware", key); } catch (e) {}
     loadStepAutopilot();
+  }
+
+  function initKaggleHardwareSync() {
+    const v2K = $("v2KaggleUserInput");
+    const mK = $("kuser");
+    try {
+      const savedK = localStorage.getItem("kaggle_user") || (mK ? mK.value : "") || "";
+      if (v2K && !v2K.value && savedK) v2K.value = savedK;
+    } catch (e) {}
+    if (v2K) {
+      v2K.addEventListener("click", (e) => e.stopPropagation());
+      v2K.addEventListener("input", () => {
+        if (mK && mK.value !== v2K.value) {
+          mK.value = v2K.value;
+          mK.dispatchEvent(new Event("change"));
+        }
+        try { localStorage.setItem("kaggle_user", v2K.value); } catch (e) {}
+      });
+    }
+    if (mK) {
+      mK.addEventListener("change", () => {
+        if (v2K && v2K.value !== mK.value) v2K.value = mK.value;
+      });
+    }
+    const setupBtn = $("bV2KaggleSetup");
+    if (setupBtn) {
+      setupBtn.addEventListener("click", (e) => {
+        e.stopPropagation();
+        if ($("setupBtn")) $("setupBtn").click();
+      });
+    }
+    document.querySelectorAll('input[name="svc"]').forEach((rad) => {
+      rad.addEventListener("change", () => {
+        if (!rad.checked) return;
+        const svcMap = { computer: "computer", kaggle: "kaggle", huggingface: "huggingface", cloud_api: "cloud_api" };
+        const mapped = svcMap[rad.value];
+        if (mapped && mapped !== v2SelectedHardware) {
+          selectV2Hardware(mapped);
+        }
+      });
+    });
   }
 
   async function loadV2GeminiStatus() {
@@ -5106,6 +5361,12 @@
     return v2CharTypesCache || { styles: [], archetypes: [], style_categories: [], archetype_categories: [] };
   }
   window.loadV2CharacterTypes = loadV2CharacterTypes;
+  window.populateV2StyleSelect = populateStyleSelect;
+  window.getV2StyleRecipe = (id) => V2_STYLE_RECIPES[id] || null;
+  window.reloadV2ProjectBaseline = () => {
+    try { loadV2Scope(); } catch (_) {}
+    try { loadV2Style(); } catch (_) {}
+  };
 
   function populateArchetypeSelect(selEl, selectedVal = "") {
     if (!selEl) return;
@@ -6184,44 +6445,88 @@
       legacyRadio.dispatchEvent(new Event("change"));
     }
     try { localStorage.setItem("studio_v2_look", key); } catch (e) {}
-    if (!silent) loadStepAutopilot();
+    if (!silent) {
+      loadStepAutopilot();
+      if (typeof window._persistV2StyleSettings === "function") {
+        window._persistV2StyleSettings(false);
+      }
+    }
+  }
+
+  async function loadV2Style() {
+    const selProj = $("proj");
+    const slug = (selProj && selProj.value) || activeProject || "";
+    if (!slug) return;
+    try {
+      await loadV2CharacterTypes();
+      const gp = await callApi(`/api/global_params?project=${encodeURIComponent(slug)}`);
+      if (gp && gp.look && V2_STYLE_RECIPES[gp.look]) {
+        selectV2Style(gp.look, true);
+      }
+      if (gp) {
+        if ($("v2StylePos") && typeof gp.positives === "string" && gp.positives) $("v2StylePos").value = gp.positives;
+        if ($("v2StyleNeg") && typeof gp.negatives === "string" && gp.negatives) $("v2StyleNeg").value = gp.negatives;
+        if ($("v2StyleMotion") && typeof gp.motion_cadence === "string" && gp.motion_cadence) $("v2StyleMotion").value = gp.motion_cadence;
+        if (gp.hybrid_mode && typeof gp.hybrid_mode === "object") {
+          if ($("v2HybridEnabled")) $("v2HybridEnabled").checked = Boolean(gp.hybrid_mode.enabled);
+          if ($("v2HybridLiveStyle") && gp.hybrid_mode.live_style) $("v2HybridLiveStyle").value = gp.hybrid_mode.live_style;
+          if ($("v2HybridCartoonStyle") && gp.hybrid_mode.cartoon_style) $("v2HybridCartoonStyle").value = gp.hybrid_mode.cartoon_style;
+          if ($("v2HybridTwos") && gp.hybrid_mode.animate_on_twos !== undefined) $("v2HybridTwos").checked = Boolean(gp.hybrid_mode.animate_on_twos);
+        }
+      }
+    } catch (_) {}
   }
 
   function initV2Styles() {
+    const persistStyleSettings = async (showFeedback = false) => {
+      const selProj = $("proj");
+      const slug = (selProj && selProj.value) || activeProject || "";
+      const msg = $("v2StyleMsg");
+      if (!slug) {
+        if (showFeedback) alert("Pick or save a book in Step 01 first.");
+        return;
+      }
+      const btnApply = $("bV2StyleApply");
+      if (showFeedback && btnApply) btnApply.disabled = true;
+      if (showFeedback && msg) msg.textContent = "Applying style to project…";
+      try {
+        const hybEnabled = Boolean($("v2HybridEnabled") && $("v2HybridEnabled").checked);
+        const hybrid_mode = {
+          enabled: hybEnabled,
+          world_style: ($("v2HybridLiveStyle") || {}).value || "live_action",
+          live_style: ($("v2HybridLiveStyle") || {}).value || "live_action",
+          cartoon_style: ($("v2HybridCartoonStyle") || {}).value || "vintage_1940s_2d",
+          animate_on_twos: Boolean(!$("v2HybridTwos") || $("v2HybridTwos").checked),
+        };
+        await callApi("/api/global_params", {
+          project: slug,
+          look: v2SelectedLook,
+          positives: ($("v2StylePos") || {}).value || "",
+          negatives: ($("v2StyleNeg") || {}).value || "",
+          motion_cadence: ($("v2StyleMotion") || {}).value || "",
+          hybrid_mode,
+        });
+        const lbl = (V2_STYLE_RECIPES[v2SelectedLook] || {}).label || v2SelectedLook;
+        if (msg) msg.textContent = `✓ Applied "${lbl}"${hybEnabled ? " + 🎭 Hybrid 2D-Meets-Realism Mode" : ""} to "${slug}".`;
+      } catch (err) {
+        if (showFeedback && msg) msg.textContent = "Error: " + err.message;
+      } finally {
+        if (showFeedback && btnApply) btnApply.disabled = false;
+      }
+    };
+    window._persistV2StyleSettings = persistStyleSettings;
+
     const btnApply = $("bV2StyleApply");
     if (btnApply) {
-      btnApply.addEventListener("click", async () => {
-        const selProj = $("proj");
-        const slug = (selProj && selProj.value) || activeProject || "";
-        const msg = $("v2StyleMsg");
-        if (!slug) { alert("Pick or save a book in Step 01 first."); return; }
-        btnApply.disabled = true;
-        if (msg) msg.textContent = "Applying style to project…";
-        try {
-          const hybEnabled = Boolean($("v2HybridEnabled") && $("v2HybridEnabled").checked);
-          const hybrid_mode = {
-            enabled: hybEnabled,
-            world_style: ($("v2HybridLiveStyle") || {}).value || "live_action",
-            live_style: ($("v2HybridLiveStyle") || {}).value || "live_action",
-            cartoon_style: ($("v2HybridCartoonStyle") || {}).value || "vintage_1940s_2d",
-            animate_on_twos: Boolean(!$("v2HybridTwos") || $("v2HybridTwos").checked),
-          };
-          await callApi("/api/global_params", {
-            project: slug,
-            look: v2SelectedLook,
-            positives: ($("v2StylePos") || {}).value || "",
-            negatives: ($("v2StyleNeg") || {}).value || "",
-            motion_cadence: ($("v2StyleMotion") || {}).value || "",
-            hybrid_mode,
-          });
-          const lbl = (V2_STYLE_RECIPES[v2SelectedLook] || {}).label || v2SelectedLook;
-          if (msg) msg.textContent = `✓ Applied "${lbl}"${hybEnabled ? " + 🎭 Hybrid 2D-Meets-Realism Mode" : ""} to "${slug}".`;
-        } catch (err) {
-          if (msg) msg.textContent = "Error: " + err.message;
-        } finally {
-          btnApply.disabled = false;
-        }
-      });
+      btnApply.addEventListener("click", () => persistStyleSettings(true));
+    }
+    ["v2StylePos", "v2StyleNeg", "v2StyleMotion", "v2HybridEnabled", "v2HybridLiveStyle", "v2HybridCartoonStyle", "v2HybridTwos"].forEach(id => {
+      const el = $(id);
+      if (el) el.addEventListener("change", () => persistStyleSettings(false));
+    });
+    const step9NextBtn = document.querySelector("#panel-step-9 .btn-step-next");
+    if (step9NextBtn) {
+      step9NextBtn.addEventListener("click", () => persistStyleSettings(false));
     }
 
     const btnCustomToggle = $("bV2StyleCustomToggle");
@@ -6292,6 +6597,7 @@
     v2SelectedLook = savedLook;
     loadV2CharacterTypes().then(() => {
       renderV2StyleCatalog();
+      loadV2Style();
     });
   }
 
@@ -13010,9 +13316,15 @@
     const chkModalNotif = $("chkGhUpdateModalNotif");
     let ghLastItems = [];
 
+    let ghNotifEnabled = chkInlineNotif ? chkInlineNotif.checked : (chkModalNotif ? chkModalNotif.checked : true);
     const syncNotifCheckboxes = (enabled) => {
-      if (chkInlineNotif) chkInlineNotif.checked = Boolean(enabled);
-      if (chkModalNotif) chkModalNotif.checked = Boolean(enabled);
+      ghNotifEnabled = Boolean(enabled);
+      if (chkInlineNotif) chkInlineNotif.checked = ghNotifEnabled;
+      if (chkModalNotif) chkModalNotif.checked = ghNotifEnabled;
+      const mbBtn = $("mbToggleUpdateNotif");
+      const mbLbl = $("mbUpdateNotifLabel");
+      if (mbBtn) mbBtn.setAttribute("aria-pressed", ghNotifEnabled ? "true" : "false");
+      if (mbLbl) mbLbl.textContent = ghNotifEnabled ? "✓ Update Notifications" : "Update Notifications";
     };
 
     const setGhNotifPref = async (enabled) => {
@@ -13029,6 +13341,8 @@
         if (ghInlineSt) { ghInlineSt.style.color = "#f87171"; ghInlineSt.textContent = "Failed to save notification setting: " + (err.message || err); }
       }
     };
+    window.isV2UpdateNotificationsEnabled = () => ghNotifEnabled;
+    window.setV2UpdateNotificationsEnabled = setGhNotifPref;
 
     const closeGhModal = () => {
       if (ghModal) ghModal.classList.remove("open");
@@ -13225,6 +13539,7 @@
     if ($("bV2CheckGhUpdates")) {
       $("bV2CheckGhUpdates").addEventListener("click", () => checkGhUpdates({ force: true, showEvenIfUpToDate: true }));
     }
+    window.checkV2AppUpdates = () => checkGhUpdates({ force: true, showEvenIfUpToDate: true });
     // Non-blocking startup update check (pops up only when notifications are ON and an update exists)
     setTimeout(() => checkGhUpdates({ force: false, showEvenIfUpToDate: false }), 1800);
 
@@ -13471,12 +13786,13 @@
 
     // Bind step pills in 6-phase bar & universal 🔄 Sync buttons on every step (01-22)
     enableHorizontalWheelScroll($("pipelinePhasesBar"));
+    enableHorizontalWheelScroll($("workbenchPhasesBar"));
     initUniversalStepSyncButtons();
     initAllFreeLocalEngineFrames();
-    document.querySelectorAll(".step-pill").forEach(pill => {
+    document.querySelectorAll("#pipelinePhasesBar .step-pill[data-step]").forEach(pill => {
       pill.addEventListener("click", () => {
         const stepNum = parseInt(pill.dataset.step, 10);
-        activateStep(stepNum);
+        if (Number.isFinite(stepNum)) activateStep(stepNum);
       });
     });
 
@@ -13520,6 +13836,7 @@
       selProjSync.addEventListener("change", () => loadV2WorkflowSync());
     }
 
+    initKaggleHardwareSync();
     setTimeout(() => {
       checkStepStorylineDrift();
       loadV2WorkflowSync();
