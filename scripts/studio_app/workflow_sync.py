@@ -362,6 +362,23 @@ def _compute_modification_queue(
             if step_has_existing_artifacts(pd, slug, ds):
                 req_downstream.append(ds)
 
+    existing_by_step: dict[int, dict[str, Any]] = {}
+    for it in doc.get("items") or []:
+        if isinstance(it, dict) and isinstance(it.get("step"), int):
+            existing_by_step[int(it["step"])] = dict(it)
+
+    # Prevent infinite ping-pong loops (e.g. Step 8 -> Step 9 -> Step 8):
+    # During an active sync pass, never re-open any upstream step (< source_step)
+    # that is already done OR when source_step itself is already in the active queue.
+    if doc.get("active"):
+        if source_step in existing_by_step:
+            req_upstream = []
+        else:
+            req_upstream = [
+                us for us in req_upstream
+                if (existing_by_step.get(us) or {}).get("status") != "done"
+            ]
+
     to_add: list[tuple[int, str, str]] = []
     for us in req_upstream:
         dep_child = child_by_parent.get(us)
@@ -374,11 +391,6 @@ def _compute_modification_queue(
 
     if not to_add:
         return doc
-
-    existing_by_step: dict[int, dict[str, Any]] = {}
-    for it in doc.get("items") or []:
-        if isinstance(it, dict) and isinstance(it.get("step"), int):
-            existing_by_step[int(it["step"])] = dict(it)
 
     clean_summary = str(summary or f"Modified Step {source_step:02d}").strip()
     for st_num, direction, dep_note in to_add:
@@ -472,42 +484,46 @@ def mark_tool_performed(pd: Path, slug: str, step_num: int, tool_label: str = ""
 
 
 def approve_step(pd: Path, slug: str, step_num: int) -> dict[str, Any]:
-    """Mark a `needs_approve` step as `done` when the user clicks Approve & Next.
+    """Mark a queued step as `done` when the user clicks Approve & Next.
 
-    Strictly refuses to clear a step that is still `needs_run` (user must perform the required tool first!).
+    Pressing Approve & Next is an explicit user approval: whether the step was
+    `needs_run` (user reviewed and no discrete edit was needed) or `needs_approve`,
+    mark it `done`, clear any AI-sync badge for it, and advance without triggering
+    any new bidirectional cascade.
     """
     doc = load_queue(pd)
     if not doc.get("active"):
         return {"queue": doc, "advanced": False, "blocked_needs_run": False, "completed": False, "next_step": 0}
 
-    blocked = False
     advanced = False
-    required_action = ""
     origin_step = int(doc.get("origin_step") or 0)
 
     for it in doc.get("items") or []:
         if isinstance(it, dict) and int(it.get("step") or 0) == int(step_num):
-            st = str(it.get("status") or "needs_run")
-            if st == "needs_run":
-                blocked = True
-                meta = STEP_CATALOG.get(int(step_num))
-                required_action = str((meta or {}).get("action") or it.get("action") or "")
-            elif st == "needs_approve":
+            if str(it.get("status") or "needs_run") != "done":
                 it["status"] = "done"
                 advanced = True
             break
 
-    if advanced:
-        doc = save_queue(pd, doc)
+    ai_req = doc.get("ai_sync_required")
+    if isinstance(ai_req, dict) and str(int(step_num)) in ai_req:
+        ai_req.pop(str(int(step_num)), None)
+        advanced = True
 
     pending = [it for it in (doc.get("items") or []) if isinstance(it, dict) and it.get("status") != "done"]
     completed = advanced and len(pending) == 0
+    if completed:
+        doc["active"] = False
+
+    if advanced:
+        doc = save_queue(pd, doc)
+
     next_step = int(pending[0]["step"]) if pending else (origin_step if completed else 0)
     return {
         "queue": doc,
         "advanced": advanced,
-        "blocked_needs_run": blocked,
-        "required_action": required_action,
+        "blocked_needs_run": False,
+        "required_action": "",
         "completed": completed,
         "next_step": next_step,
         "origin_step": origin_step,
@@ -625,7 +641,7 @@ def auto_cascade_sync(
             "reason": f"Step {step:02d} changed — click Sync & Rebuild in Step {st:02d} (uses AI)",
         }
         for st in affected
-        if st != step and st in ai_step_labels
+        if st > step and st in ai_step_labels
     ]
 
     doc = load_queue(pd)
@@ -639,8 +655,8 @@ def auto_cascade_sync(
     ai_req = doc.get("ai_sync_required")
     if not isinstance(ai_req, dict):
         ai_req = {}
-    if force and step in ai_step_labels:
-        ai_req.pop(str(step), None)
+    # Always clear the current step's own AI-sync banner once it is synced/approved
+    ai_req.pop(str(step), None)
     for item in ai_steps_needed:
         ai_req[str(item["step"])] = item["reason"]
     doc["ai_sync_required"] = ai_req

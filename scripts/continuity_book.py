@@ -260,6 +260,7 @@ face shape, hair shape and colour, eye colour, skin/fur tone, and exact worn clo
 tools, bags, weapons), NEVER include distances or camera framing (e.g. "10 feet away", "in the distance", "foreground", "close-up", "wide shot"),
 and NEVER include room furniture, backgrounds, or stage-direction actions (put props in "props" and sets in "locations").
 Location tokens must lock concrete spatial landmarks, wall/ground colours, and key furniture from the screenplay.
+CRITICAL for "locations": Include ONLY actual scenes / physical sets / environments where action takes place (rooms, buildings, streets, forests, clearings, courtyards, caves). NEVER list standalone objects or props (such as a stone, rock, stick, leaf, bowl, lamp, chair, or key) as a location — put those in "props". Deduplicate locations whose wording differs only slightly (e.g. "kitchen" vs "the kitchen", "clearing" vs "the clearing", "INT. KITCHEN - DAY" vs "Kitchen") into ONE single canonical entry per physical set.
 Never use words such as photorealistic, clay, 3D, anime, cartoon, painted: the style is added later. Keep each token concise and self-contained
 (under 260 characters) and avoid double-quote marks inside string values.
 Every character also gets a concise personality profile (short 4-8 word phrases for temperament, motivation, speech, mannerisms, movement) for
@@ -286,13 +287,113 @@ Reply ONLY with one valid JSON object:
 {material}"""
 
 
-PROMPT_LOCS_PROPS = """Write ONLY the distinct locations and key recurring/hero props (at most 20 props) from this screenplay.
+PROMPT_LOCS_PROPS = """Write ONLY the distinct locations (actual scenes / physical sets / environments) and key recurring/hero props (at most 20 props) from this screenplay.
 Tokens describe IDENTITY, never rendering (no photorealistic, clay, 3D, anime, cartoon, painted). Lock spatial landmarks, wall/ground colours,
-and key furniture for locations. Keep each token concise and under 180 characters.
+and key furniture for locations. NEVER list standalone objects or props (e.g. a stone, rock, stick, bowl, lamp, chair, key) as a location — put them in "props".
+Deduplicate locations with slightly different wording (e.g. "kitchen" vs "the kitchen") into ONE single canonical entry per physical set. Keep each token concise and under 180 characters.
 Reply ONLY with one valid JSON object:
 {{"locations": [{{"name": "the lighthouse", "token": "..."}}], "props": [{{"name": "the brass lamp", "token": "..."}}]}}
 
 {material}"""
+
+
+_NON_SET_OBJECT_WORDS = frozenset({
+    "stone", "stones", "rock", "rocks", "pebble", "pebbles", "boulder", "boulders",
+    "stick", "sticks", "twig", "twigs", "branch", "branches", "leaf", "leaves",
+    "flower", "flowers", "blade", "grass", "moss", "log", "stump",
+    "bowl", "cup", "mug", "plate", "dish", "spoon", "fork", "knife", "pot", "pan",
+    "bottle", "jar", "jug", "vase", "glass", "goblet", "bucket", "pail",
+    "book", "books", "letter", "note", "scroll", "map", "paper", "newspaper",
+    "key", "keys", "coin", "coins", "ring", "amulet", "locket", "necklace", "crown",
+    "lamp", "lantern", "candle", "torch", "flashlight", "clock", "watch", "bell",
+    "box", "crate", "chest", "bag", "sack", "basket", "backpack", "suitcase",
+    "hat", "coat", "cloak", "shoe", "shoes", "boot", "boots", "glove", "gloves",
+    "ball", "toy", "doll", "sword", "dagger", "spear", "bow", "arrow", "shield",
+    "rope", "chain", "wire", "sign", "poster", "mirror", "frame", "painting",
+    "chair", "stool", "bench", "table", "desk", "bed", "couch", "sofa", "rug",
+    "phone", "radio", "camera", "glasses", "drum", "flute", "violin", "guitar",
+})
+
+_SET_PLACE_WORDS = frozenset({
+    "room", "kitchen", "bedroom", "bathroom", "hall", "hallway", "corridor", "lobby",
+    "attic", "basement", "cellar", "garage", "porch", "patio", "balcony", "terrace",
+    "house", "home", "cottage", "cabin", "hut", "shack", "mansion", "castle", "palace",
+    "tower", "barn", "shed", "stable", "mill", "lighthouse", "church", "temple", "chapel",
+    "school", "library", "museum", "hospital", "clinic", "office", "studio", "workshop",
+    "shop", "store", "market", "bakery", "cafe", "diner", "restaurant", "tavern", "inn", "bar",
+    "station", "airport", "harbor", "harbour", "dock", "pier", "wharf", "bridge", "tunnel",
+    "street", "road", "lane", "alley", "avenue", "highway", "path", "trail", "sidewalk",
+    "plaza", "square", "courtyard", "garden", "yard", "lawn", "park", "meadow", "field",
+    "pasture", "farm", "orchard", "vineyard", "forest", "woods", "woodland", "jungle",
+    "clearing", "glade", "grove", "swamp", "marsh", "bog", "desert", "dune", "canyon",
+    "valley", "hill", "hillside", "mountain", "peak", "cliff", "ridge", "cave", "cavern",
+    "den", "burrow", "nest", "hollow", "beach", "shore", "coast", "island", "lake",
+    "pond", "river", "riverbank", "stream", "creek", "waterfall", "ocean", "sea",
+    "village", "town", "city", "camp", "campsite", "ruins", "graveyard", "cemetery",
+    "arena", "stage", "theater", "theatre", "deck", "ship", "boat", "train", "car", "bus",
+    "wall", "gate", "archway", "doorway", "entrance", "exit", "roof", "rooftop", "stairs",
+})
+
+_SLUG_PREFIX_RE = re.compile(r"^(?:INT\.?\s*/\s*EXT\.?|EXT\.?\s*/\s*INT\.?|I\s*/\s*E\.?|INT\.?|EXT\.?)\s+", re.I)
+_TRAILING_TOD_RE = re.compile(
+    r"(?:\s*[-–—]\s*(?:DAY|NIGHT|DAWN|DUSK|MORNING|AFTERNOON|EVENING|MIDNIGHT|NOON|SUNSET|SUNRISE|LATER|CONTINUOUS|MOMENTS?\s+LATER|SAME\s+TIME).*$|\s*\((?:DAY|NIGHT|CONTINUOUS|LATER)\)\s*$)",
+    re.I,
+)
+_LEADING_ARTICLE_RE = re.compile(r"^(?:the|a|an|this|that|our|his|her|their|its)\s+", re.I)
+
+
+def _normalize_location_key(name: str) -> str:
+    """Canonical deduplication key for a location name (e.g. 'The Kitchen - DAY' -> 'kitchen')."""
+    s = str(name or "").strip()
+    s = _SLUG_PREFIX_RE.sub("", s)
+    s = _TRAILING_TOD_RE.sub("", s)
+    s = _LEADING_ARTICLE_RE.sub("", s)
+    s = re.sub(r"[^a-z0-9\s]", " ", s.lower())
+    s = re.sub(r"\s+", " ", s).strip()
+    return s
+
+
+def _is_non_set_object(name: str, token: str = "") -> bool:
+    """Return True if `name` refers to a standalone prop/object (e.g. 'a stone') rather than a scene/set."""
+    key = _normalize_location_key(name)
+    if not key:
+        return True
+    words = key.split()
+    if any(w in _SET_PLACE_WORDS for w in words):
+        return False
+    # Single-word or adjective+noun standalone object (e.g. "stone", "flat stone", "wooden bowl", "old rock")
+    if words[-1] in _NON_SET_OBJECT_WORDS and len(words) <= 3:
+        return True
+    return False
+
+
+def sanitize_and_dedupe_locations(locations: list[dict]) -> list[dict]:
+    """Filter out non-set props/objects and merge phrasing duplicates (e.g. 'kitchen' vs 'the kitchen')."""
+    by_key: dict[str, dict] = {}
+    order: list[str] = []
+    for entry in locations or []:
+        if not isinstance(entry, dict):
+            continue
+        name = str(entry.get("name") or "").strip()
+        token = str(entry.get("token") or "").strip()
+        if not name or _is_non_set_object(name, token):
+            continue
+        key = _normalize_location_key(name)
+        if not key:
+            continue
+        clean_name = _TRAILING_TOD_RE.sub("", _SLUG_PREFIX_RE.sub("", name)).strip() or name
+        prev = by_key.get(key)
+        if prev is None:
+            by_key[key] = {"name": clean_name, "token": token or clean_name}
+            order.append(key)
+        else:
+            # Prefer the cleaner name (without leading article) and the richer/longer token
+            prev_has_art = bool(_LEADING_ARTICLE_RE.match(prev["name"]))
+            cur_has_art = bool(_LEADING_ARTICLE_RE.match(clean_name))
+            best_name = clean_name if (prev_has_art and not cur_has_art) else prev["name"]
+            best_token = token if len(token) > len(prev["token"]) else prev["token"]
+            by_key[key] = {"name": best_name, "token": best_token}
+    return [by_key[k] for k in order]
 
 
 def _check_locs_props(d: dict) -> None:
@@ -378,7 +479,7 @@ def write(pdir: Path, ask: Ask, *, run_ai_audit: bool = False) -> dict:
                 }
                 for c in d["characters"]
             ],
-            "locations": [{"name": c["name"], "token": c["token"]} for c in d.get("locations", [])],
+            "locations": sanitize_and_dedupe_locations([{"name": c["name"], "token": c["token"]} for c in d.get("locations", [])]),
             "props": [{"name": c["name"], "token": c["token"]} for c in d.get("props", [])], "style_neutral": True}
     f.write_text(json.dumps(book, indent=1, ensure_ascii=False), encoding="utf-8")
     import contextlib
@@ -659,7 +760,7 @@ def bootstrap_from_readin(pdir: Path) -> dict:
         "music_theme": _clean_token(str(cov.get("tone") or "cinematic score"), "cinematic score"),
         "visual_style": str(old.get("visual_style") or ""),
         "characters": list(chars_by_key.values()),
-        "locations": list(locs_by_key.values()),
+        "locations": sanitize_and_dedupe_locations(list(locs_by_key.values())),
         "props": list(props_by_key.values()) if props_by_key else (old.get("props") if isinstance(old.get("props"), list) else []),
         "style_neutral": True,
     }

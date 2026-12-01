@@ -73,6 +73,9 @@ def is_non_humanoid(char_name: str, desc: str = "", archetype: str = "") -> bool
 _LOWER_BODY_WORDS_RE = re.compile(
     r"(?i)\b(?:blue\s+jeans|jeans|trousers|pants|shorts|skirt|boots?|shoes?|sneakers|slippers|socks?|footwear)\b[^,.;]*"
 )
+_ANIMAL_LOWER_BODY_RE = re.compile(
+    r"(?i)\b(?:four\s+legs|all\s+four\s+legs|six\s+legs|jointed\s+legs|hind\s+legs|front\s+legs|paws?|hindquarters|tail|full[- ]body|head\s+to\s+toe|head\s+to\s+tail|standing\s+on\s+all\s+four)\b[^,.;]*"
+)
 _FRONT_EMBLEM_RE = re.compile(
     r"(?i)\s*(?:with|featuring)\s+(?:a|an)?\s*(?:(?:gold|silver|red|blue|white|black|yellow)\s+)?(?:emblem|logo|badge|letter|symbol)?\s*(?:\"[A-Z0-9]+\"|'[A-Z0-9]+'|\b(?:emblem|logo|badge|letter|symbol)\b)[^,.;]*"
 )
@@ -126,9 +129,55 @@ def sanitize_turnaround_subject(desc: str, wardrobe: str = "") -> str:
 def extract_portrait_subject(subject: str) -> str:
     """Keep only head, hair, face, and upper-body collar/top details for close-up portrait framing."""
     s = _LOWER_BODY_WORDS_RE.sub("", str(subject or ""))
+    s = _ANIMAL_LOWER_BODY_RE.sub("", s)
     s = re.sub(r"\s*,\s*,+", ", ", s)
     s = re.sub(r"\s{2,}", " ", s).strip(" ,;:-.")
     return s
+
+
+def make_portrait_reference_crop(src_png: Path, out_png: Path) -> Path:
+    """Create a tight head-and-shoulders crop from a full-body front view to guide Panel 1 portrait framing."""
+    from PIL import Image
+
+    with Image.open(src_png) as raw:
+        im = raw.convert("RGB")
+        w, h = im.size
+        bg = _sample_corner_bg(im)
+        min_x, max_x, min_y, max_y = w, -1, h, -1
+        step_x = max(1, w // 96)
+        step_y = max(1, h // 96)
+        for y in range(0, h, step_y):
+            for x in range(0, w, step_x):
+                r, g, b = im.getpixel((x, y))[:3]
+                if abs(r - bg[0]) + abs(g - bg[1]) + abs(b - bg[2]) > 54:
+                    if x < min_x:
+                        min_x = x
+                    if x > max_x:
+                        max_x = x
+                    if y < min_y:
+                        min_y = y
+                    if y > max_y:
+                        max_y = y
+        if max_x <= min_x or max_y <= min_y:
+            cx = w // 2
+            crop_h = max(64, int(round(h * 0.52)))
+            crop_w = max(64, int(round(crop_h * 0.65)))
+            x0 = max(0, cx - crop_w // 2)
+            y0 = 0
+            cropped = im.crop((x0, y0, min(w, x0 + crop_w), min(h, y0 + crop_h)))
+        else:
+            fg_h = max_y - min_y + 1
+            fg_cx = (min_x + max_x) // 2
+            # Take top ~48% of the character height (head, ears, face, neck, upper chest) with headroom
+            y0 = max(0, min_y - max(12, int(round(fg_h * 0.08))))
+            y1 = min(h, min_y + max(64, int(round(fg_h * 0.48))))
+            crop_h = max(64, y1 - y0)
+            crop_w = min(w, max(64, int(round(crop_h * 0.72))))
+            x0 = max(0, min(w - crop_w, fg_cx - crop_w // 2))
+            cropped = im.crop((x0, y0, x0 + crop_w, y1))
+        out_png.parent.mkdir(parents=True, exist_ok=True)
+        cropped.save(out_png, format="PNG")
+    return out_png
 
 
 def extract_back_subject(subject: str) -> str:
@@ -207,7 +256,14 @@ def anatomy_clauses(char_name: str, desc: str = "", archetype: str = "") -> tupl
     return pos_front, pos_back, neg
 
 
-def check_panel_anatomy_ollama(image_path: Path, char_name: str, *, quadruped: bool, panel_label: str) -> tuple[bool, str]:
+def check_panel_anatomy_ollama(
+    image_path: Path,
+    char_name: str,
+    *,
+    quadruped: bool,
+    panel_label: str,
+    insect: bool = False,
+) -> tuple[bool, str]:
     """Optional fast local Ollama Vision QA check (qwen2.5vl:7b) for extra/missing limbs or stray props.
 
     Gracefully returns `(True, "skipped")` if Ollama isn't running or has no vision model installed,
@@ -228,11 +284,18 @@ def check_panel_anatomy_ollama(image_path: Path, char_name: str, *, quadruped: b
             return True, "no_vision_model"
 
         b64 = base64.b64encode(image_path.read_bytes()).decode("ascii")
-        expected = (
-            "a single 4-legged animal with exactly 4 legs, 1 head, 1 tail, and NO bowls, toys, furniture, or human hands"
-            if quadruped
-            else "a single standing character with exactly 2 arms, 2 hands, 2 legs, 2 feet, 1 head, holding NOTHING, and NO stray props, weapons, toys, or furniture"
-        )
+        if insect:
+            expected = (
+                "a single natural insect with exactly 6 jointed legs, 2 antennae, 1 head, thorax, abdomen, and folded wings, "
+                "resting horizontally with NO extra legs, NO missing antennae, NO humanoid arms/hands, and NO stray debris or props"
+            )
+        elif quadruped:
+            expected = "a single 4-legged animal with exactly 4 legs, 1 head, 1 tail, and NO bowls, toys, furniture, or human hands"
+        else:
+            expected = (
+                "a single standing character with exactly 2 arms, 2 hands, 2 legs, 2 feet, 1 head, holding NOTHING, "
+                "and NO stray props, weapons, toys, or furniture"
+            )
         qa_prompt = (
             f"Inspect this character turnaround image ({panel_label} of {char_name}). "
             f"It should show {expected}. "
@@ -318,15 +381,17 @@ def _smart_trim_horizontal_studio_bg(im: Any, target_aspect: float) -> Any:
         return im
 
     bg = _sample_corner_bg(im)
-    # Find horizontal bounding box of non-background pixels (with safety margin)
+    # Find horizontal bounding box of non-background pixels (ignoring faint studio floor shadows)
     min_x, max_x = w, -1
     step_y = max(1, h // 64)
     step_x = max(1, w // 128)
+    y_start = int(h * 0.03)
+    y_end = int(h * 0.92)
     for x in range(0, w, step_x):
         col_has_fg = False
-        for y in range(0, h, step_y):
+        for y in range(y_start, y_end, step_y):
             r, g, b = im.getpixel((x, y))[:3]
-            if abs(r - bg[0]) + abs(g - bg[1]) + abs(b - bg[2]) > 36:
+            if abs(r - bg[0]) + abs(g - bg[1]) + abs(b - bg[2]) > 64:
                 col_has_fg = True
                 break
         if col_has_fg:
@@ -385,7 +450,25 @@ def compose_3panel_sheet(panel_paths: list[Path], out_png: Path, *, width: int =
             resized = trimmed.resize((new_w, new_h), Image.Resampling.LANCZOS)
 
             ox = (slot_w - new_w) // 2
-            oy = (height - new_h) // 2
+            # Anchor Panel 0 (close-up portrait) to the bottom edge so chest/shoulders sit flush
+            # with zero gap underneath (never smear portrait fur/clothing into vertical stripes).
+            oy = (height - new_h) if idx == 0 else (height - new_h) // 2
+
+            def _row_is_bg(ry: int) -> bool:
+                row_cols = [resized.getpixel((rx, ry))[:3] for rx in range(0, new_w, max(1, new_w // 32))]
+                return all(
+                    abs(c[0] - slot_bg[0]) + abs(c[1] - slot_bg[1]) + abs(c[2] - slot_bg[2]) <= 48
+                    for c in row_cols
+                )
+
+            if oy > 0 and _row_is_bg(0):
+                top_strip = resized.crop((0, 0, new_w, 1)).resize((slot_w, oy), Image.Resampling.BILINEAR)
+                slot.paste(top_strip, (0, 0))
+            bot_h = height - (oy + new_h)
+            if bot_h > 0 and _row_is_bg(new_h - 1):
+                # Only extend the bottom row if it is uniform studio backdrop (no foreground touching the edge)
+                bot_strip = resized.crop((0, new_h - 1, new_w, new_h)).resize((slot_w, bot_h), Image.Resampling.BILINEAR)
+                slot.paste(bot_strip, (0, oy + new_h))
             slot.paste(resized, (ox, oy))
             sheet.paste(slot, (x, 0))
             x += slot_w

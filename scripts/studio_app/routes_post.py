@@ -3091,11 +3091,12 @@ def _try_comfyui_image(
     # 1. Identity-locked multi-angle rotation via Qwen-Image-Edit for Step 10 views, Step 17 camera-angle changes,
     # or when ComfyUI Qwen-Edit is explicitly chosen as the step's default model.
     valid_refs = [p for p in (ref_images or []) if p and p.is_file() and p.stat().st_size > 100]
-    if valid_refs and (angle_move or view == "three_quarter"):
+    _profile_from_3q = view == "profile" and bool(valid_refs) and valid_refs[0].name.endswith("_three_quarter.png")
+    if valid_refs and (angle_move or view == "three_quarter" or _profile_from_3q):
         ready = _app_ready("angles")
         if ready is not None:
             ad, _ = ready
-            move_val = angle_move or "\u5c06\u955c\u5934\u5411\u5de6\u65cb\u8f6c45\u5ea6 Rotate the camera 45 degrees to the left."
+            move_val = angle_move or "\u5c06\u955c\u5934\u5411\u53f3\u65cb\u8f6c45\u5ea6 Rotate the camera 45 degrees to the right."
             with tempfile.TemporaryDirectory(prefix="studio-comfy-angle-") as tmp_:
                 res = runner.run({
                     "app_dir": str(ad),
@@ -5389,8 +5390,18 @@ def _v2_turnaround_render(r: Request):
     if view in ("three_quarter", "profile"):
         if front_ref is None:
             raise PlanError(f"Generate or upload the Front View of {char_name} first — 3/4 Angle and Side Profile require the Front View as a visual reference.")
-        ref_imgs = [front_ref]
-        ref_source = f"{char_name} (Front View)"
+        tq_candidates = (
+            [t_dir / f"{safe}_{outfit_id}_three_quarter.png", t_dir / f"{safe}_three_quarter.png"]
+            if outfit_id != "default"
+            else [t_dir / f"{safe}_three_quarter.png", t_dir / f"{safe}_outfit1_three_quarter.png"]
+        )
+        tq_ref = next((p for p in tq_candidates if p.is_file() and p.stat().st_size > 100), None) if view == "profile" else None
+        if tq_ref is not None:
+            ref_imgs = [tq_ref, front_ref]
+            ref_source = f"{char_name} (3/4 View -> Profile)"
+        else:
+            ref_imgs = [front_ref]
+            ref_source = f"{char_name} (Front View)"
         ref_reason = "front_view_angle_rotation"
     else:
         # 1a. Explicit Step 08 uploaded cast reference photo for THIS exact character slug takes top priority
@@ -5514,11 +5525,20 @@ def _v2_turnaround_render(r: Request):
 
         # Keep local positive prompts concise and free of "turnaround sheet / grid / duplicate" words (CFG=1 models ignore "NO"!)
         if ref_imgs and view in ("three_quarter", "profile"):
+            dir_cue = " facing left"
+            insect_cue = " Strictly 6 jointed legs planted on the floor, 2 antennae, horizontal insect body." if turnaround_sheet.is_insect(char_name, subj_desc, archetype_str) else ""
             return (
-                f"Same character ({char_name}) from reference, rotated to solo full-body {view_desc}: {subj_desc}.{wardrobe_clause} {_anat_front}. {look_desc}, soft even studio lighting."
+                f"Same character ({char_name}) from reference, rotated to solo full-body {view_desc}{dir_cue}: {subj_desc}.{wardrobe_clause}{insect_cue} {_anat_front}. {look_desc}, soft even studio lighting."
             )
         if ref_imgs and ref_reason == "uploaded_cast_photo_restyle":
             restyle_hint = str(style_obj.get("restyle_prompt") or f"Complete style transformation into {look_desc}")
+            if is_non_human:
+                return (
+                    f"{restyle_hint}. Transform the animal/creature in Image 1 ({char_name}) completely into this stylized look — "
+                    f"preserving its natural species anatomy, markings, and proportions while converting every surface into {look_desc} "
+                    f"(NOT a real-world photograph, NOT a humanoid or bipedal figure). {subj_desc}.{wardrobe_clause} "
+                    f"Solo full-body {view_desc}, {_anat_front}, soft even studio lighting."
+                )
             return (
                 f"{restyle_hint}. Transform the person/subject in Image 1 ({char_name}) completely into this stylized character look — "
                 f"preserving their recognizable likeness, hairstyle, expression, glasses/accessories, and outfit while converting every surface into {look_desc} "
@@ -5539,7 +5559,7 @@ def _v2_turnaround_render(r: Request):
             )
         if turnaround_sheet.is_insect(char_name, subj_desc, archetype_str):
             subj_kind = "natural insect"
-            eff_view = "full-body low horizontal resting pose parallel to the ground viewed from a slight front angle with all six legs touching the floor" if view == "front" else view_desc
+            eff_view = "entomological slight three-quarter front view, low horizontal insect body parallel to the ground with all six jointed legs planted flat on the floor (front legs reaching forward on the ground)" if view == "front" else view_desc
             return (
                 f"Full-body studio reference illustration of one single {subj_kind} ({char_name}), {eff_view}. "
                 f"{subj_desc}.{distinct_clause}{wardrobe_clause} {_anat_front}. Style: {look_desc}. Soft even studio lighting."
@@ -6129,24 +6149,31 @@ def _render_set_view_plate(
         # WITHOUT following the old pre-import text prompt or mentioning unrelated nouns.
         bits: list[str] = list(directives)
     else:
+        ref_facts = ""
+        try:
+            from .reference_lookup import lookup_visual_facts
+            if len(desc) < 180:
+                ref_facts = lookup_visual_facts(name, kind="habitat")
+        except Exception:
+            ref_facts = ""
         bits = list(directives) + [
-            f"Wide establishing set plate of {view_heading}",
+            view_heading,
             view_desc,
             desc,
+            f"Real-world reference: {ref_facts}" if ref_facts else "",
             f"Lighting: {lighting}" if lighting else "",
             style_pos,
-            "Empty environment set plate, no people, no characters in frame",
         ]
     if reserve_2d_gaps:
         gap_clause = (
-            f"IMPORTANT COMPOSITION: Keep clear empty spaces reserved for 2D cartoon characters to be added later ({gap_notes}). "
+            f"Keep clear open space for characters ({gap_notes})."
             if gap_notes
-            else "IMPORTANT COMPOSITION: Leave open empty chairs, open tabletop space, and clear foreground/sky gaps where 2D cartoon characters will live. "
+            else "Keep clear open foreground space for characters."
         )
-        bits.append(gap_clause + "No people, no characters, empty set plate only.")
-        style_neg = ", ".join(x for x in (style_neg, "people, characters, cartoons, crowded foreground, eyes, googly eyes, faces, anthropomorphic, stickers, decals, extra objects") if x)
+        bits.append(gap_clause)
+        style_neg = ", ".join(x for x in (style_neg, "people, characters, person, crowd") if x)
     else:
-        style_neg = ", ".join(x for x in (style_neg, "people, characters, person, crowd, eyes, googly eyes, faces, anthropomorphic, stickers, decals, extra objects") if x)
+        style_neg = ", ".join(x for x in (style_neg, "people, characters, person, crowd") if x)
 
     prompt = ". ".join(b.rstrip(". ") for b in bits if b)
     model_used = _render_keyframe_local_or_gemini(
@@ -7400,14 +7427,28 @@ def _v2_turnaround_restyle(r: Request):
 
     # Copy original front view to temp ref so we can overwrite target_png cleanly
     import tempfile
+    from studio_app import turnaround_sheet
+
     req_engine = str(r.body.get("engine") or "auto").strip().lower()
     restyle_base = str(st.get("restyle_prompt") or f"Complete style transformation into {st['name']} style: {st['positives']}")
-    prompt = (
-        f"{restyle_base}. Transform the person/character in Image 1 ({char_name}) completely into {st['name']} style — "
-        "translate their recognizable likeness, hairstyle, expression, glasses/accessories, and exact outfit into stylized animated character design "
-        "(NOT a real-world photograph, NOT realistic human skin or camera photography). "
-        "Centered full-body straight-on front-facing view standing alone head to toe on a clean solid light-gray studio backdrop, no text or numbers."
-    )
+    saved_ch = character_tokens.load_character(slug, char_name)
+    ch_desc = str((saved_ch or {}).get("description") or (saved_ch or {}).get("token") or "") if isinstance(saved_ch, dict) else ""
+    ch_arch = str((saved_ch or {}).get("archetype") or "") if isinstance(saved_ch, dict) else ""
+    pos_front_anat, _pos_back_anat, _anat_neg = turnaround_sheet.anatomy_clauses(char_name, ch_desc, ch_arch)
+    if turnaround_sheet.is_non_humanoid(char_name, ch_desc, ch_arch):
+        prompt = (
+            f"{restyle_base}. Transform the animal/creature in Image 1 ({char_name}) completely into {st['name']} style — "
+            "preserve its natural species anatomy, body posture, markings, and proportions into stylized animated illustration "
+            "(NOT a real-world photograph, NOT a humanoid or bipedal figure). "
+            f"{pos_front_anat}, no text or numbers."
+        )
+    else:
+        prompt = (
+            f"{restyle_base}. Transform the person/character in Image 1 ({char_name}) completely into {st['name']} style — "
+            "translate their recognizable likeness, hairstyle, expression, glasses/accessories, and exact outfit into stylized animated character design "
+            "(NOT a real-world photograph, NOT realistic human skin or camera photography). "
+            "Centered full-body straight-on front-facing view standing alone head to toe on a clean solid light-gray studio backdrop, no text or numbers."
+        )
     # Prefer the character's uploaded Step 08 reference photo when explicitly requested or when target front view is missing
     cast_ref_dir = pd / "assets" / "cast_refs"
     uploaded_cast_ref = next(
@@ -7740,8 +7781,10 @@ def _v2_turnaround_sheet(r: Request):
     clean_subject = turnaround_sheet.sanitize_turnaround_subject(desc, wardrobe)
     subject = f"{char_name} ({clean_subject})" if clean_subject else char_name
     quad = turnaround_sheet.is_quadruped(char_name, clean_subject or desc, archetype_str)
+    insect = turnaround_sheet.is_insect(char_name, clean_subject or desc, archetype_str)
     pos_front_anat, pos_back_anat, anat_neg = turnaround_sheet.anatomy_clauses(char_name, clean_subject or desc, archetype_str)
-    panel_neg = ", ".join(x for x in (style_neg, anat_neg) if x)
+    insect_extra_neg = "8 legs, 4 pairs of legs, spider legs, extra legs, 4 antennae, extra antennae" if insect else ""
+    panel_neg = ", ".join(x for x in (style_neg, anat_neg, insect_extra_neg) if x)
 
     fresh_seed = bool(r.body.get("fresh_seed", False))
     canon_key = character_identity.canonical_character_key(char_name, overrides=character_identity.load_identity_overrides(pd))
@@ -7757,6 +7800,7 @@ def _v2_turnaround_sheet(r: Request):
         panel_label: str,
         panel_key: str,
         check_qa: bool,
+        panel_aspect: str = "9:16",
     ) -> tuple[str, str]:
         panel_seed = (
             -1
@@ -7768,7 +7812,7 @@ def _v2_turnaround_sheet(r: Request):
         used = _render_keyframe_local_or_gemini(
             panel_prompt,
             panel_out,
-            aspect_ratio="9:16",
+            aspect_ratio=panel_aspect,
             ref_images=refs if refs else None,
             engine=req_engine,
             view=panel_view,
@@ -7781,7 +7825,7 @@ def _v2_turnaround_sheet(r: Request):
         qa_note = ""
         if check_qa and panel_out.is_file():
             ok, issue = turnaround_sheet.check_panel_anatomy_ollama(
-                panel_out, char_name, quadruped=quad, panel_label=panel_label
+                panel_out, char_name, quadruped=quad, insect=insect, panel_label=panel_label
             )
             if not ok:
                 qa_note = f"{panel_label} re-rolled ({issue})"
@@ -7790,7 +7834,7 @@ def _v2_turnaround_sheet(r: Request):
                 used = _render_keyframe_local_or_gemini(
                     retry_prompt,
                     panel_out,
-                    aspect_ratio="9:16",
+                    aspect_ratio=panel_aspect,
                     ref_images=refs if refs else None,
                     engine=req_engine,
                     view=panel_view,
@@ -7836,15 +7880,33 @@ def _v2_turnaround_sheet(r: Request):
             if q_front:
                 qa_notes.append(q_front)
 
-        # Panel 1 (Left): Front Close-Up Portrait (conditioned on Panel 2 / base_ref so face & collar match 100%,
-        # stripping lower-body pants/shoes from the prompt so it actually frames a head-and-shoulders close-up!)
-        portrait_ref = [p_front] if p_front.is_file() else ([base_ref] if base_ref else None)
+        # Panel 1 (Left): Front Close-Up Portrait (conditioned on a tight head-and-shoulders crop of Panel 2 / base_ref
+        # so the edit model actually frames a close-up portrait instead of repeating the full-body standing view!)
+        src_for_portrait = p_front if p_front.is_file() else base_ref
+        if src_for_portrait is not None and src_for_portrait.is_file():
+            p_portrait_ref = turnaround_sheet.make_portrait_reference_crop(src_for_portrait, tmp_dir / "panel1_portrait_ref.png")
+            portrait_ref = [p_portrait_ref]
+        else:
+            portrait_ref = None
         portrait_subj = turnaround_sheet.extract_portrait_subject(subject)
-        prompt_portrait = (
-            f"Keep the exact same character ({char_name}) from the reference image — identical face, eyes, hair, expression, collar, and {style_pos} style — "
-            "framed as a tight head-and-shoulders close-up portrait from mid-chest up facing straight forward at camera, "
-            f"empty plain solid neutral light-gray studio backdrop, soft even studio lighting. Subject details: {portrait_subj}."
-        )
+        if insect:
+            prompt_portrait = (
+                f"Keep the exact same insect ({char_name}) from the reference image — preserve the exact same shell colors, halftone shading, black ink linework, head shape, compound eyes, and {style_pos} style — "
+                "tight zoomed-in head-only close-up portrait showing only the head, large black compound eyes, mouthparts, and two slender antennae with generous studio margin above the antennae tips, cropped cleanly below the chin/mouthparts, facing straight forward at camera, "
+                f"exact same neutral light-gray studio backdrop as the reference image, soft even studio lighting. Subject details: {portrait_subj}."
+            )
+        elif turnaround_sheet.is_non_humanoid(char_name, subject, archetype_str):
+            prompt_portrait = (
+                f"Keep the exact same animal/creature ({char_name}) from the reference image — identical head, eyes, ears/antennae, fur/coat markings, and {style_pos} style — "
+                "framed as a tight head-and-shoulders close-up portrait showing head, face, neck, and upper chest ONLY (cropped at upper chest, no legs or tail), facing straight forward at camera, "
+                f"empty plain solid neutral light-gray studio backdrop, soft even studio lighting. Subject details: {portrait_subj}."
+            )
+        else:
+            prompt_portrait = (
+                f"Keep the exact same character ({char_name}) from the reference image — identical face, eyes, hair, expression, collar, and {style_pos} style — "
+                "framed as a tight head-and-shoulders close-up portrait from mid-chest up facing straight forward at camera, "
+                f"empty plain solid neutral light-gray studio backdrop, soft even studio lighting. Subject details: {portrait_subj}."
+            )
         m_port, q_port = _render_panel_with_qa(
             prompt_portrait,
             p_portrait,
@@ -7852,17 +7914,32 @@ def _v2_turnaround_sheet(r: Request):
             panel_view="front",
             panel_label="Close-Up Portrait",
             panel_key="portrait",
-            check_qa=False,
+            check_qa=insect,
         )
         models_used.append(m_port)
         if q_port:
             qa_notes.append(q_port)
 
         # Panel 3 (Right): Full Body Back View (conditioned on Panel 2 so hair, silhouette, and outfit back match 100%,
-        # omitting front-chest logos/emblems so they aren't stamped onto the back of the shirt)
+        # omitting front-chest logos/emblems so they aren't stamped onto the back of the shirt).
+        # For insects, prefer the existing profile/3-quarter view as reference so the edit model does not
+        # lock onto the front-facing eyes and head from Panel 2.
         back_ref = [p_front] if p_front.is_file() else ([base_ref] if base_ref else None)
+        if insect and front_view_path is not None and "_front.png" in front_view_path.name:
+            for _alt_suffix in ("_profile.png", "_three_quarter.png"):
+                _alt_p = front_view_path.with_name(front_view_path.name.replace("_front.png", _alt_suffix))
+                if _alt_p.is_file():
+                    back_ref = [_alt_p]
+                    break
         back_subj = turnaround_sheet.extract_back_subject(subject)
-        if turnaround_sheet.is_non_humanoid(char_name, subject, ""):
+        if insect:
+            prompt_back = (
+                f"Keep the exact same insect ({char_name}) from the reference image — preserve the exact same shell colors, markings, halftone shading, black ink linework, and {style_pos} style — "
+                "eye-level studio camera directly behind the insect standing on a flat neutral light-gray studio floor, facing away from the camera, "
+                "looking from behind its tapered tail and folded wings toward the back of its head, flanked by its two huge bent hind jumping legs folded up in an inverted V on either side while its four smaller front walking legs rest forward under the body, "
+                f"soft ground shadow on the studio floor, empty plain neutral light-gray backdrop, soft even studio lighting. Subject details: {back_subj}."
+            )
+        elif turnaround_sheet.is_non_humanoid(char_name, subject, ""):
             prompt_back = (
                 f"Keep the exact same animal/creature ({char_name}) from the reference image — identical coat/fur/body colors, markings, natural anatomy, and {style_pos} style — "
                 f"rotated 180 degrees to show {pos_back_anat}. "
@@ -7882,6 +7959,7 @@ def _v2_turnaround_sheet(r: Request):
             panel_label="Full Body Back",
             panel_key="back",
             check_qa=True,
+            panel_aspect="1:1" if insect else "9:16",
         )
         models_used.append(m_back)
         if q_back:
@@ -8889,21 +8967,30 @@ def _v2_generate_asset_prompt(r: Request):
         "prop": prop_guide,
         "cast": "Subject: character species/age/build/face/hair/eyes and exact solid-color worn wardrobe (top to footwear); Setting: clean neutral studio backdrop; Composition: centered character sheet view; Lighting: even soft key + rim light; Mood: authentic to character; Constraints: no held props, no background clutter, no text.",
         "wardrobe": "Subject: worn costume breakdown with exact solid colors and fabric textures; Setting: clean neutral studio backdrop; Composition: full outfit view; Lighting: even studio light; Mood: character-matched; Constraints: no extra accessories or text.",
-        "set": "Subject: static architectural room/environment with fixed furniture and landmarks; Setting: interior/exterior film set; Composition: wide architectural layout; Lighting: practical + ambient light sources; Mood: atmospheric; Constraints: no people, no characters, no text.",
+        "set": "Subject: ONLY the exact environment, terrain, natural features, or interior described in Asset Name and Source Continuity Details (NEVER invent buildings, houses, rooms, furniture, or artificial lights that are not requested); Setting: natural or built environment matching the scene itself (NEVER a film set, diorama, or studio backdrop); Composition: wide establishing view of the actual scene; Lighting: natural or scene-appropriate lighting only; Mood: story-matched; Constraints: no people, no characters, no text.",
         "keyframe": "Subject: character pose/expression, wardrobe, and action; Setting: scene location; Composition: 16:9 cinematic storyboard framing with foreground-to-background depth; Lighting: concrete scene lighting; Mood: emotional beat; Constraints: no text, no watermarks.",
         "video": "Subject: clear motion action; Setting: consistent scene location; Composition & Camera Movement: MUST specify exact camera trajectory through the scene with zero ambiguity (start framing -> exact movement direction, height, and speed -> end framing); Lighting: consistent scene light; Mood: scene tone; Constraints: 4-6s single continuous shot, no text.",
     }.get(kind, "Follow [Subject], [setting], [style], [composition], [lighting], [mood], [constraints] (no text).")
+
+    ref_facts = ""
+    if name and kind in ("set", "backdrop", "cast", "prop"):
+        with contextlib.suppress(Exception):
+            from .reference_lookup import lookup_visual_facts
+            lookup_kind = "creature" if kind == "cast" else ("habitat" if kind in ("set", "backdrop") else "general")
+            ref_facts = lookup_visual_facts(name, kind=lookup_kind)
 
     llm_prompt = (
         "Write ONE fresh, detailed, standalone visual prompt strictly in this exact order:\n"
         "[Subject], [setting], [style], [composition], [lighting], [mood], [constraints]\n"
         "Every element must be specified with ZERO ambiguity (exact physical shape, material, color).\n"
         "Preserve EVERY color, material, and object word from Asset Name (e.g. if Asset Name says 'white', you MUST include 'white').\n"
+        "STRICT FAITHFULNESS: Describe ONLY what is actually part of Asset Name, Source Continuity Details, and Real-World Reference Facts. NEVER invent unrequested buildings, houses, rooms, furniture, film-set/diorama framing, or artificial lights.\n"
         "Use commas ONLY between parts (never '+' or ';'). Describe ONLY what should appear in the image—do not name forbidden animals/objects inside the positive prompt.\n"
         f"Asset Type: {kind}\n"
         f"Asset Name: {_clean_prompt_fragment(name) or 'Untitled'}\n"
         f"Visual Style: {_clean_prompt_fragment(style_pos) or style_lbl or 'cinematic realism'}\n"
         f"Slot Requirements: {kind_guide}\n"
+        + (f"Real-World Reference Facts (use for accurate anatomy/habitat): {ref_facts}\n" if ref_facts else "")
         + (f"Story World Context: {story_ctx}\n" if story_ctx else "")
         + (f"Source Continuity Details (MUST preserve): {merged_ctx}\n" if merged_ctx else "")
         + (f"Reference Concept: {_clean_prompt_fragment(current_prompt)}\n" if (not name and current_prompt) else "")

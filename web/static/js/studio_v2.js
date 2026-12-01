@@ -1368,7 +1368,7 @@
           }).catch(() => {});
           const q = (v2WorkflowState && v2WorkflowState.queue) || { active: false, items: [] };
           const isPendingThisStep = Boolean(
-            q.active && (q.items || []).some(it => it && Number(it.step) === meta.step && it.status === "needs_run")
+            q.active && (q.items || []).some(it => it && Number(it.step) === meta.step && it.status !== "done")
           );
           if (isPendingThisStep) {
             v2WorkflowMarkToolDone(slugForWf, meta.step, meta.label);
@@ -5803,6 +5803,44 @@
   }
 
   // ===== STEP 08: CAST & CHARACTERS =====
+  // Force-refresh a cast character's Step 10 turnaround images after its dossier/wardrobe changed.
+  // Re-renders Front first (fresh seed), then any existing 3/4 and Profile views (they are conditioned on Front).
+  async function refreshCastTurnarounds(slug, charName, { desc = "", onStatus = null } = {}) {
+    const say = (t) => { if (typeof onStatus === "function") onStatus(t); };
+    let data = null;
+    try {
+      data = await rawCallApi(`/api/v2_turnarounds?project=${encodeURIComponent(slug)}`);
+    } catch (_) { data = null; }
+    const chars = (data && Array.isArray(data.characters)) ? data.characters : [];
+    const key = String(charName || "").trim().toLowerCase();
+    const tc = chars.find(x => String(x.name || "").trim().toLowerCase() === key) || null;
+    const outfits = tc && Array.isArray(tc.outfits) && tc.outfits.length ? tc.outfits : [{ id: "default", views: {} }];
+    let rendered = 0;
+    for (const of of outfits) {
+      const views = of.views || {};
+      const plan = ["front"];
+      if ((views.three_quarter || {}).has_image) plan.push("three_quarter");
+      if ((views.profile || {}).has_image) plan.push("profile");
+      for (const vk of plan) {
+        say(`Updating ${charName} turnaround (${vk.replace("_", " ")})…`);
+        await rawCallApi("/api/v2_turnaround_render", {
+          project: slug,
+          character: charName,
+          outfit_id: of.id || "default",
+          view: vk,
+          desc: desc || (tc && (tc.desc || tc.description)) || "",
+          wardrobe: of.wardrobe || "",
+          fresh_seed: true,
+          engine: _currentV2VisualEngine(),
+        });
+        rendered += 1;
+      }
+    }
+    if (window.loadPCastRefs) window.loadPCastRefs();
+    if (typeof loadV2Turnarounds === "function") { try { await loadV2Turnarounds(); } catch (_) {} }
+    return rendered;
+  }
+
   async function loadV2Cast() {
     const selProj = $("proj");
     const slug = (selProj && selProj.value) || activeProject || "";
@@ -6348,6 +6386,17 @@
           await callApi("/api/v2_wardrobe_states_save", { project: slug, character: c.name, states });
           if (states.some(s => s.wardrobe.length >= 12)) clearNeedsAttention(card);
           msg.textContent = `✓ Saved ${states.length} wardrobe state(s)`;
+          try {
+            const n = await refreshCastTurnarounds(slug, c.name, {
+              desc: (descTa.value || "").trim(),
+              onStatus: (t) => { msg.style.color = "#34d399"; msg.textContent = t; },
+            });
+            msg.style.color = "#34d399";
+            msg.textContent = `✓ Saved ${states.length} wardrobe state(s) & updated ${n} turnaround image${n === 1 ? "" : "s"}`;
+          } catch (terr) {
+            msg.style.color = "#f87171";
+            msg.textContent = `✓ Saved wardrobe, but turnaround update failed: ${terr.message || terr}`;
+          }
           if (states.length && states[0].wardrobe) {
             proposeUpstreamSync({
               project: slug,
@@ -6382,15 +6431,25 @@
         btnSave.disabled = true;
         msg.textContent = "Saving…";
         try {
+          const newDesc = descTa.value.trim();
+          const newTok = tokInput.value.trim();
+          const newStyle = styleSel.value || "";
+          const newArch = archSel.value || (c.rawChar && c.rawChar.archetype) || "";
+          const prev = c.rawChar || {};
+          const changed = !c.saved
+            || newDesc !== String(prev.description || "").trim()
+            || newTok !== String(prev.visual_token || "").trim()
+            || newStyle !== String(prev.style_override || "")
+            || newArch !== String(prev.archetype || "");
           if (c.saved && c.rawChar) {
             const updated = {
               ...c.rawChar,
               series: c.rawChar.series || slug,
               name: c.name,
-              description: descTa.value.trim(),
-              visual_token: tokInput.value.trim(),
-              archetype: archSel.value || c.rawChar.archetype || "",
-              style_override: styleSel.value || "",
+              description: newDesc,
+              visual_token: newTok,
+              archetype: newArch,
+              style_override: newStyle,
             };
             await callApi("/api/characters", { action: "save", character: updated });
           } else {
@@ -6398,13 +6457,26 @@
               action: "create",
               series: slug,
               name: c.name,
-              description: descTa.value.trim(),
-              visual_token: tokInput.value.trim(),
+              description: newDesc,
+              visual_token: newTok,
               archetype: archSel.value || "",
-              style_override: styleSel.value || "",
+              style_override: newStyle,
             });
           }
           msg.textContent = "✓ Saved";
+          if (changed) {
+            try {
+              const n = await refreshCastTurnarounds(slug, c.name, {
+                desc: newDesc,
+                onStatus: (t) => { msg.style.color = "#34d399"; msg.textContent = t; },
+              });
+              msg.style.color = "#34d399";
+              msg.textContent = `✓ Saved & updated ${n} turnaround image${n === 1 ? "" : "s"}`;
+            } catch (terr) {
+              msg.style.color = "#f87171";
+              msg.textContent = "✓ Saved, but turnaround update failed: " + (terr.message || terr);
+            }
+          }
           await loadV2Cast();
         } catch (err) {
           msg.textContent = "Error: " + err.message;
@@ -6946,10 +7018,6 @@
       const el = $(id);
       if (el) el.addEventListener("change", () => persistStyleSettings(false));
     });
-    const step9NextBtn = document.querySelector("#panel-step-9 .btn-step-next");
-    if (step9NextBtn) {
-      step9NextBtn.addEventListener("click", () => persistStyleSettings(false));
-    }
 
     const btnCustomToggle = $("bV2StyleCustomToggle");
     const customForm = $("v2StyleCustomForm");
@@ -7250,31 +7318,34 @@
       });
     } catch (e) {}
 
-    // 2. Scene cast_lock places
-    try {
-      const lk = await callApi(`/api/cast_lock?project=${encodeURIComponent(slug)}`);
-      const scenes = (lk && Array.isArray(lk.scenes)) ? lk.scenes : [];
-      scenes.forEach(s => {
-        const pname = s.location || (s.place && s.place.name) || "";
-        if (pname) {
-          upsert(pname, { description: s.summary || "" }, "Scenes");
-        }
-      });
-    } catch (e) {}
+    // 2 & 3. Fallback to cast_lock places & screenplay sluglines ONLY when the Continuity Book
+    // has not yet extracted canonical locations (avoids re-introducing raw slugline duplicates
+    // or standalone props like "stone" on top of the deduplicated Continuity Book).
+    if (!hasContinuityBook || merged.size === 0) {
+      try {
+        const lk = await callApi(`/api/cast_lock?project=${encodeURIComponent(slug)}`);
+        const scenes = (lk && Array.isArray(lk.scenes)) ? lk.scenes : [];
+        scenes.forEach(s => {
+          const pname = s.location || (s.place && s.place.name) || "";
+          if (pname) {
+            upsert(pname, { description: s.summary || "" }, "Scenes");
+          }
+        });
+      } catch (e) {}
 
-    // 3. Screenplay sluglines (INT. / EXT. LOCATION - TIME)
-    try {
-      const sp = await callApi(`/api/screenplay?project=${encodeURIComponent(slug)}`);
-      const scenes = (sp && Array.isArray(sp.scenes)) ? sp.scenes : [];
-      scenes.forEach(s => {
-        const heading = (s.screenplay && s.screenplay.heading) || "";
-        if (!heading) return;
-        const m = heading.match(/^(?:INT\.\/EXT\.|EXT\.\/INT\.|INT\.|EXT\.)\s*(.+?)(?:\s*-\s*(.+))?$/i);
-        const locName = m ? m[1].trim() : heading.trim();
-        const tod = m && m[2] ? m[2].trim() : "";
-        upsert(locName, { lighting: tod, description: s.summary || "" }, "Screenplay");
-      });
-    } catch (e) {}
+      try {
+        const sp = await callApi(`/api/screenplay?project=${encodeURIComponent(slug)}`);
+        const scenes = (sp && Array.isArray(sp.scenes)) ? sp.scenes : [];
+        scenes.forEach(s => {
+          const heading = (s.screenplay && s.screenplay.heading) || "";
+          if (!heading) return;
+          const m = heading.match(/^(?:INT\.\/EXT\.|EXT\.\/INT\.|INT\.|EXT\.)\s*(.+?)(?:\s*-\s*(.+))?$/i);
+          const locName = m ? m[1].trim() : heading.trim();
+          const tod = m && m[2] ? m[2].trim() : "";
+          upsert(locName, { lighting: tod, description: s.summary || "" }, "Screenplay");
+        });
+      } catch (e) {}
+    }
 
     // 4. Persisted custom sets (disk + localStorage)
     getCustomSets(slug).forEach(cs => {

@@ -754,13 +754,62 @@ def resolve_shot_characters(
     return resolved
 
 
+# Step 10 character-sheet framing that the Step 08 token carries but a scene keyframe must not inherit
+# (a studio backdrop, a centered sheet view and a fixed lens all contradict the shot's own set and camera).
+_SHEET_ONLY_PHRASES = re.compile(
+    r"\b(?:clean neutral studio backdrop|centered character sheet view|even soft key(?: light)? \+ rim light|"
+    r"authentic to character|no held props|no background clutter|no text|"
+    r"cinematic live-action film still|\d+mm anamorphic lens|natural film grain|practical lighting|shallow depth of field)\b",
+    re.IGNORECASE,
+)
+
+# Words that mark a character as a person (anything else is drawn as the creature or object it is).
+_HUMAN_WORDS = re.compile(
+    r"\b(?:boy|girl|man|woman|men|women|child|kid|toddler|teen|person|mom|dad|mother|father|"
+    r"grandma|grandpa|shirt|jeans|dress|coat|hoodie|skirt|trousers|human)\b",
+    re.IGNORECASE,
+)
+
+
+def clean_character_token(token: str, ctx: dict[str, Any], char_name: str = "") -> str:
+    """Remove the film's style prefix and Step 10 sheet-only boilerplate from a character token.
+
+    With ``char_name``, also drop clauses that compare this character with another cast member
+    ("slightly smaller than the black panther"): in a shot without that cast member the name alone
+    makes the image model draw them.
+    """
+    txt = str(token or "")
+    style = str(ctx.get("style_prefix") or "").strip()
+    if style:
+        txt = txt.replace(style, " ")
+    txt = _SHEET_ONLY_PHRASES.sub(" ", txt)
+    if char_name:
+        for other in ctx.get("known_names") or []:
+            o = str(other).strip()
+            if len(o) >= 3 and o.lower() != char_name.strip().lower():
+                txt = re.sub(rf"[^,.;]*\b{re.escape(o)}\b[^,.;]*[,;]?", " ", txt, flags=re.IGNORECASE)
+    txt = re.sub(r"\s*,(?:\s*,)+", ",", txt)
+    txt = re.sub(r"\s{2,}", " ", txt)
+    return txt.strip(" ,.;")
+
+
+def is_human_character(ctx: dict[str, Any], char_name: str) -> bool:
+    """True when the character's name or Step 08 token describes a person rather than an animal or object."""
+    rec = ctx["cast_profiles"].get(str(char_name).lower()) or {}
+    return bool(_HUMAN_WORDS.search(f"{char_name} {rec.get('token', '')} {rec.get('archetype', '')}"))
+
+
 def find_character_visual_ref(
     ctx: dict[str, Any],
     char_name: str,
     *,
     prefer_outfit: str = "",
+    prefer_single_view: bool = False,
 ) -> tuple[Path | None, str, str]:
     """Find the best visual reference image for `char_name`: Step 10 turnaround first, then Step 08 cast photo.
+
+    ``prefer_single_view`` picks the single three-quarter / front turnaround over the 3-panel sheet: image
+    models copy a sheet's panel layout into the keyframe, so scene renders that are not close-ups use one view.
 
     Returns ``(path_or_none, url_or_empty, source_label)``.
     """
@@ -772,8 +821,15 @@ def find_character_visual_ref(
 
     # 1. Check Step 10 turnarounds via canonical identity lookup
     if t_dir.is_dir():
-        # Prefer 3-panel sheet if present for exact slug, else front/3-4/profile via canonical lookup
         safe = character_identity.safe_char_slug(char_name)
+        if prefer_single_view:
+            outfit_tag = f"_{prefer_outfit}" if prefer_outfit and prefer_outfit != "default" else ""
+            single_cands = [t_dir / f"{safe}{tag}_{view}.png" for tag in dict.fromkeys((outfit_tag, "")) for view in ("three_quarter", "front")]
+            for sp in single_cands:
+                if sp.is_file() and sp.stat().st_size > 100:
+                    rel = sp.relative_to(pd).as_posix()
+                    return sp, f"/file/{slug}/{rel}", "turnaround"
+        # Prefer 3-panel sheet if present for exact slug, else front/3-4/profile via canonical lookup
         sheet_cands = []
         if prefer_outfit and prefer_outfit != "default":
             sheet_cands.append(t_dir / f"{safe}_{prefer_outfit}_sheet.png")
@@ -846,6 +902,7 @@ def build_shot_keyframe_info(
         # Fallback to scene cast_lock.json if Step 08 profile is missing or bare name
         if not base_tok or base_tok.lower() == c.lower():
             base_tok = sc_locks.get(c.lower(), base_tok)
+        base_tok = clean_character_token(base_tok, ctx, c)
 
         # Include per-character visual style override for mixed-media films
         style_ov_id = str(rec.get("style_override") or "").strip()
@@ -1034,6 +1091,14 @@ def collect_render_references(
     if target_shot is not None:
         resolved_chars = resolve_shot_characters(target_shot, sc_id, heading, ctx)
     action_prompt = re.split(r"LOCKED CHARACTERS\b", prompt, maxsplit=1, flags=re.IGNORECASE)[0]
+    # The succinct builder emits `Characters: NAME: <Step 08 token>` instead of the LOCKED block, so also
+    # remove every cast token verbatim: a relative-size note ("smaller than the black panther") inside one
+    # character's own description must never add that other character to the shot.
+    for rec_name, rec_tok in ctx["cast_profiles"].items():
+        raw_tok = str(rec_tok.get("token") or "")
+        for tok_txt in {raw_tok.strip(), clean_character_token(raw_tok, ctx), clean_character_token(raw_tok, ctx, rec_name)}:
+            if len(tok_txt) >= 12:
+                action_prompt = action_prompt.replace(tok_txt, " ")
     low_prompt = action_prompt.lower()
     seen_low = {c.lower() for c in resolved_chars}
     for cn in sorted(ctx["known_names"], key=len, reverse=True):
@@ -1207,7 +1272,7 @@ def collect_render_references(
         if len(char_ref_items) >= char_budget:
             break
         _, prefer_outfit = match_wardrobe_state(ctx, c, sc_id, heading)
-        rp, rurl, rsrc = find_character_visual_ref(ctx, c, prefer_outfit=prefer_outfit)
+        rp, rurl, rsrc = find_character_visual_ref(ctx, c, prefer_outfit=prefer_outfit, prefer_single_view=not is_cu)
         if rp and rp.resolve() not in seen_paths:
             use_crop = False
             if is_cu:
@@ -1304,15 +1369,31 @@ def collect_render_references(
         if (not is_cu and (set_img_path is not None or primary_ref_png is not None))
         else ""
     )
+    animal_scale_suffix = (
+        " — scale to its true real-world size against Image 1 (do NOT copy turnaround portrait size)"
+        if (not is_cu and (set_img_path is not None or primary_ref_png is not None))
+        else ""
+    )
     for rp, cname, rurl, rsrc, is_crop in remaining_chars:
         if len(ref_imgs) >= max_refs:
             break
         ref_imgs.append(rp)
-        role_desc = (
-            "FACE CLOSE-UP CROP (match EXACT face, eyes & hair)"
-            if is_crop
-            else f"character turnaround (match EXACT face, hair, eyes, proportions, and outfit{scale_suffix})"
-        )
+        if is_human_character(ctx, cname):
+            role_desc = (
+                "FACE CLOSE-UP CROP (match EXACT face, eyes & hair)"
+                if is_crop
+                else f"character turnaround (match EXACT face, hair, eyes, proportions, and outfit{scale_suffix})"
+            )
+        else:
+            # Animals / creatures: "outfit", "hair" and "human proportions" turn them into costumed people.
+            role_desc = (
+                "FACE CLOSE-UP CROP (match EXACT species, muzzle, eyes & markings)"
+                if is_crop
+                else (
+                    "character turnaround (match EXACT species, coat colour, markings, eyes and body shape; a real animal "
+                    f"in its natural posture, no clothing, not standing like a person{animal_scale_suffix})"
+                )
+            )
         legend_parts.append(f"Image {len(ref_imgs)} = {cname} {role_desc}")
         char_refs_used.append({"name": cname, "url": rurl, "source": rsrc})
 
@@ -1393,7 +1474,10 @@ def collect_render_references(
 
     ref_legend = ""
     if legend_parts:
-        ref_legend = "ATTACHED VISUAL REFERENCES (STRICT IDENTITY & CONTINUITY LOCK): " + "; ".join(legend_parts) + ".\n"
+        ref_legend = (
+            "ATTACHED VISUAL REFERENCES (STRICT IDENTITY & CONTINUITY LOCK): " + "; ".join(legend_parts) + ". "
+            "Render ONE single full-frame shot; never copy the references' layout into panels, borders or a multi-image page.\n"
+        )
 
     suggested_angle_move = ""
     if continuity_mode == "scene_cut" and primary_ref_png is not None:
