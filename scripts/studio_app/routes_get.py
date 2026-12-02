@@ -120,9 +120,22 @@ def _suggest(r: Request):
     return suggestions(r.q("look"), r.q("service"), r.q("gpu"))
 
 
+@route("GET", "/api/media_changes")
+def _media_changes(r: Request):
+    """Pictures and clips that changed in a project since `since` (media_watch.py; polled by web/static/js/media_live.js)."""
+    from .media_watch import media_changes
+    return media_changes(r.q("project"), r.q("since"), r.q("epoch"))
+
+
 @route("GET", "/api/gpu_profile")
 def _gpu_profile(_r: Request):
-    return gpu_profile()
+    prof = gpu_profile()
+    try:
+        import npu
+        prof = {**prof, "npu": npu.status()}
+    except Exception as e:     # NPU detection must never break the hardware card
+        prof = {**prof, "npu": {"present": False, "speech_ready": False, "missing": [f"NPU check failed: {e}"]}}
+    return prof
 
 
 @route("GET", "/api/media")

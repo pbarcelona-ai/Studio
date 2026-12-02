@@ -2399,6 +2399,38 @@
     }
   }
 
+  // ===== LIVE MEDIA (media_live.js): new pictures / clips made locally appear in the open step =====
+  // Steps that show generated pictures or clips. Other steps are left alone (their panels hold forms).
+  const V2_MEDIA_STEPS = new Set([9, 10, 11, 17, 18, 19, 20, 21, 22]);
+  let v2MediaReloadAt = 0, v2MediaReloadTimer = null;
+
+  function v2UserIsEditing() {
+    const el = document.activeElement;
+    if (!el || el === document.body) return false;
+    const panel = document.querySelector(".step-panel.active");
+    if (!panel || !panel.contains(el)) return false;
+    return el.isContentEditable || ["INPUT", "TEXTAREA", "SELECT"].includes(el.tagName);
+  }
+
+  function v2ReloadForNewMedia() {
+    v2MediaReloadTimer = null;
+    if (!V2_MEDIA_STEPS.has(currentStep)) return;
+    if (v2UserIsEditing() || document.querySelector("dialog[open]")) {
+      v2MediaReloadTimer = setTimeout(v2ReloadForNewMedia, 3000);       // try again once the user leaves the box
+      return;
+    }
+    v2MediaReloadAt = Date.now();
+    reloadV2Step(currentStep);
+  }
+
+  window.studioActiveProject = () => _activeBookSlug();
+  document.addEventListener("studio:media-changed", ev => {
+    const d = ev.detail || {};
+    if (!d.unseen || !d.unseen.length || d.project !== _activeBookSlug() || v2MediaReloadTimer) return;
+    // a batch render adds files every few seconds: reload the step at most every 4 s
+    v2MediaReloadTimer = setTimeout(v2ReloadForNewMedia, Math.max(0, 4000 - (Date.now() - v2MediaReloadAt)));
+  });
+
   function applyAiSyncStatusBadges(aiReqMap) {
     const reqMap = aiReqMap || {};
     document.querySelectorAll(".step-panel[data-step]").forEach(panel => {
@@ -5507,7 +5539,10 @@
           card.style.display = legacyOn ? "" : "none";
         });
         if (localGpuBadge) {
-          localGpuBadge.textContent = `✓ ${prof.name || "Local GPU"} (${prof.vram_gb || 0} GB · ${prof.tier || "local"})`;
+          const npu = prof.npu || {};
+          const npuText = !npu.present ? "" : npu.speech_ready ? ` · NPU: speech recognition` : ` · NPU idle`;
+          localGpuBadge.textContent = `✓ ${prof.name || "Local GPU"} (${prof.vram_gb || 0} GB · ${prof.tier || "local"})${npuText}`;
+          localGpuBadge.title = npu.present ? `${npu.name}: ${npu.speech_ready ? "used for Whisper speech recognition" : "not used - " + (npu.missing || []).join("; ")}` : "";
           localGpuBadge.className = "status-badge status-badge--synced";
         }
         if (localVideoBadge) {

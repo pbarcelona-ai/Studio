@@ -278,6 +278,13 @@ def transcribe_words_local(
     """
     if not audio_path.is_file():
         return [], "audio file not found"
+    # 0. The NPU, when it can (OpenVINO GenAI + an OpenVINO Whisper model): keeps the CPU and GPU free
+    try:
+        import npu
+        if npu.status(model_size)["speech_ready"]:
+            return npu.transcribe(audio_path, model_size, words=True, initial_prompt=initial_prompt), "openvino-whisper (NPU)"
+    except Exception as e:
+        log.info("NPU Whisper not used (%s); falling back to CPU/GPU Whisper", e)
     # 1. Try faster-whisper (if installed and its PyAV DLL is permitted by OS policy)
     try:
         from faster_whisper import WhisperModel  # type: ignore[import-not-found,unused-ignore]

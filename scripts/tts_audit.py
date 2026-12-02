@@ -113,9 +113,23 @@ def whisper_word_transcriber(model_size: str = "small", device: str = "cpu", com
         from faster_whisper import WhisperModel  # type: ignore[import-not-found,unused-ignore]
     except ImportError:
         return None
-    model = WhisperModel(model_size, device=device, compute_type=compute_type)
+    try:
+        import npu
+        npu_ready = bool(npu.status(model_size)["speech_ready"])
+    except Exception:
+        npu_ready = False
+    model: Any = None
 
     def run(wav_path: Path) -> dict[str, Any]:
+        nonlocal model
+        if npu_ready:          # the NPU when it can; the CPU model loads only if the NPU fails
+            try:
+                ws = npu.transcribe(wav_path, model_size, words=True)
+                return {"text": " ".join(w["word"] for w in ws).strip(), "words": [{**w, "prob": 1.0} for w in ws]}
+            except RuntimeError:
+                pass
+        if model is None:
+            model = WhisperModel(model_size, device=device, compute_type=compute_type)
         segs, _ = model.transcribe(str(wav_path), word_timestamps=True)
         texts: list[str] = []
         words: list[dict[str, Any]] = []

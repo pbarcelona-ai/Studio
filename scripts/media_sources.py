@@ -30,6 +30,7 @@ import tempfile
 import wave
 from collections.abc import Callable
 from pathlib import Path
+from typing import Any
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import crew  # noqa: E402
@@ -107,14 +108,31 @@ def contact_sheet(frames: list[Path], dest: Path, cols: int = 4) -> Path:
 
 
 def whisper_transcriber() -> Transcriber | None:
-    """Whisper on this computer (faster-whisper, small model), or None when it is not installed."""
+    """Whisper on this computer (small model): on the NPU when it can, else faster-whisper on the CPU; None when neither."""
+    try:
+        import npu
+        npu_ready = bool(npu.status("small")["speech_ready"])
+    except Exception:
+        npu_ready = False
     try:
         from faster_whisper import WhisperModel  # type: ignore[import-not-found,unused-ignore]
     except ImportError:
+        WhisperModel = None
+    if WhisperModel is None and not npu_ready:
         return None
-    model = WhisperModel("small", device="cpu", compute_type="int8")
+    model: Any = None
 
     def run(path: Path) -> list[dict]:
+        nonlocal model
+        if npu_ready:
+            try:
+                return npu.transcribe(path, "small", words=False)
+            except RuntimeError as e:
+                if WhisperModel is None:
+                    raise
+                print(f"NPU Whisper not used ({e}); using the CPU", flush=True)
+        if model is None:
+            model = WhisperModel("small", device="cpu", compute_type="int8")
         segs, _ = model.transcribe(str(path))
         return [{"start": round(s.start, 2), "end": round(s.end, 2), "text": s.text.strip()} for s in segs]
     return run

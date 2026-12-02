@@ -304,12 +304,17 @@ class Handler(BaseHTTPRequestHandler):
             dest = dest / (hashlib.sha1(f"{target.relative_to(base).as_posix()}:{st.st_size}:{st.st_mtime_ns}".encode()).hexdigest()[:24] + ext)
             if not dest.exists():
                 make(target, dest)
+            etag = f'"{dest.stem}"'
+            # the URL stays the same when a picture is regenerated: revalidate every time (a 304 is cheap) instead of
+            # letting the browser show the old thumbnail for an hour
+            if etag in (self.headers.get("If-None-Match") or ""):
+                return self._headers(304, ctype, 0, cache="private, no-cache", extra={"ETag": etag})
             data = dest.read_bytes()
         except Exception as e:                       # no PIL/torch, no internet for the first model download, or an unreadable picture
             log.info("no %s for %s: %s", kind, target.name, e)
             code = 404 if kind == "thumb" else 500
             return self._json(code, {"error": f"no thumbnail: {e}" if kind == "thumb" else f"could not make a depth map: {e}"})
-        self._send(200, data, ctype, cache="private, max-age=3600")
+        self._send(200, data, ctype, cache="private, no-cache", extra={"ETag": etag})
 
     def _file(self, url):
         """Stream a result file with Range support: /file/<project>/<path under it>. Only media inside projects/<project>/."""
