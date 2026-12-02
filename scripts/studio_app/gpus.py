@@ -173,8 +173,8 @@ def gpu_memory(service, gpu):
 
 def suggestions(look, service, gpu):
     """The models the Studio suggests for every step of this look, for this service and GPU (model_advisor.suggest)."""
-    if not str(look or "").strip():
-        raise PlanError("choose a look")
+    if not model_advisor.is_known_style(look):
+        raise PlanError("choose a look (a style from the list)")
     if service not in GPUS or gpu not in [g for g, _ in GPUS[service]]:
         raise PlanError("choose where to run (Models tab)")
     gpu_why = gpu_blocker(service, gpu)

@@ -219,7 +219,20 @@ def test_qa_and_composer_unit_helpers(tmp_path: Path) -> None:
     assert "ink-theater.js" in idx_html.read_text(encoding="utf-8")
 
 
-def test_studio_v2_local_gpu_routes(server) -> None:
+def test_studio_v2_local_gpu_routes(server, book, monkeypatch) -> None:
+    """The Step 10/17/18 routes end to end on the throw-away "demo" book. The model calls are stubbed: a real local model
+    on the test machine would take minutes per picture, and the vision check would ask a running Ollama."""
+    from PIL import Image
+    from studio_app import routes_post as rp
+
+    def fake_render(prompt, out_png, *a, **kw):
+        Path(out_png).parent.mkdir(parents=True, exist_ok=True)
+        Image.new("RGB", (64, 36), (40, 60, 120)).save(out_png)
+        return "local:test"
+
+    monkeypatch.setattr(rp, "_render_keyframe_local_or_gemini", fake_render)
+    monkeypatch.setattr(rp, "_inspect_keyframe_free_first", lambda *a, **kw: {"passed": True, "engine": "test"})
+    monkeypatch.setattr(rp, "_merge_edits_into_prompt", lambda base, edits: f"{base}. Refinements: {'; '.join(edits)}.")
     # 1. Step 10 Turnaround local render
     code_t, res_t = server.api(
         "POST",

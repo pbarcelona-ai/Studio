@@ -6,6 +6,7 @@ from __future__ import annotations
 
 import json
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -118,7 +119,7 @@ def find_indextts2(local_ai: Path | None = None) -> tuple[Path, Path] | None:
     cands += [base / "index-tts", base / "tools" / "index-tts"]
     for d in cands:
         try:
-            if not (d / "checkpoints" / "config.yaml").is_file():
+            if not any((d / sub / "config.yaml").is_file() for sub in ("checkpoints", "checkpoints_2")):
                 continue
         except OSError:
             continue
@@ -126,6 +127,20 @@ def find_indextts2(local_ai: Path | None = None) -> tuple[Path, Path] | None:
         if py is not None:
             return d, py
     return None
+
+
+def indextts_model_dir(repo: Path) -> tuple[Path, str]:
+    """(model folder, "2.5" or "2") of an IndexTTS checkout. The upstream layout: IndexTTS-2.5 in checkpoints/ (its
+    config.yaml says `version: 2.5`), IndexTTS-2 in checkpoints_2/ (older checkouts kept 2 in checkpoints/)."""
+    for sub in ("checkpoints", "checkpoints_2"):
+        cfg = repo / sub / "config.yaml"
+        try:
+            text = cfg.read_text(encoding="utf-8")
+        except OSError:
+            continue
+        m = re.search(r"^version:\s*['\"]?([0-9.]+)", text, re.MULTILINE)
+        return repo / sub, ("2.5" if m and m.group(1).startswith("2.5") else "2")
+    raise FileNotFoundError(f"no IndexTTS checkpoints in {repo}")
 
 
 def find_trelby_executable() -> Path | None:
@@ -298,6 +313,11 @@ def detect_all_tools(repo_root: Path | None = None) -> dict[str, Any]:
         _tool_entry("ace_step", "ACE-Step 1.5", "ai_audio", acestep_ok, acestep_dir if acestep_ok else None, "Local 48 kHz stereo music generation"),
         _tool_entry("latentsync", "LatentSync", "ai_video", latentsync_ok, latentsync_dir if latentsync_ok else None, "Step 19 local diffusion lip-sync"),
     ]
+    for it in items:
+        # "gui": a window the user can open from Studio (a CLI-only HandBrake / darktable install has none)
+        it["gui"] = bool(it["launchable"] and (it["id"] == "trelby" or gui_executable(it["id"], it["path"]) is not None))
+    comfy = next(it for it in items if it["id"] == "comfyui")
+    comfy["web"] = bool(comfy["installed"])        # ComfyUI's own page in the browser (POST /api/external_tools/launch)
     by_id = {it["id"]: it for it in items}
     installed_count = sum(1 for it in items if it["installed"])
     return {
@@ -348,6 +368,57 @@ def launch_trelby(screenplay_path: Path | None = None) -> dict[str, Any]:
 
 _LAUNCHABLE_GUI_IDS = frozenset({"trelby", "kdenlive", "krita", "audacity", "darktable", "handbrake", "subtitle_edit", "blender"})
 
+# Project files an app opens when started from a step: the newest match inside the project folder.
+PROJECT_FILE_PATTERNS: dict[str, tuple[str, ...]] = {
+    "blender": ("*.blend",),
+    "trelby": ("*.trelby",),
+    "kdenlive": ("*.kdenlive",),
+    "subtitle_edit": ("*.srt",),
+}
+
+
+def gui_executable(tool_id: str, exe: Path | str | None) -> Path | None:
+    """The windowed program for a detected tool, or None when only a command-line build is installed
+    (HandBrakeCLI without HandBrake, darktable-cli without darktable)."""
+    if not exe:
+        return None
+    p = Path(str(exe))
+    name = p.name.lower()
+    if tool_id == "darktable" and name.startswith("darktable-cli"):
+        cand = p.with_name("darktable.exe" if sys.platform == "win32" else "darktable")
+        return cand if cand.is_file() else None
+    if tool_id == "handbrake" and name.startswith("handbrakecli"):
+        cands = [p.with_name("HandBrake.exe" if sys.platform == "win32" else "ghb")]
+        if sys.platform == "win32":
+            cands += [root / "HandBrake" / "HandBrake.exe" for root in _win_program_roots()]
+        return next((c for c in cands if c.is_file()), None)
+    return p if p.is_file() else None
+
+
+def project_file_for(tool_id: str, project_dir: Path | None) -> Path | None:
+    """The newest file of the project this app can open (see PROJECT_FILE_PATTERNS), or None.
+
+    Only files inside `project_dir` are considered (symlinks that leave it are ignored); hidden folders are skipped.
+    """
+    pats = PROJECT_FILE_PATTERNS.get(tool_id)
+    if not pats or project_dir is None or not project_dir.is_dir():
+        return None
+    base = project_dir.resolve()
+    found: list[tuple[float, Path]] = []
+    for pat in pats:
+        for f in base.rglob(pat):
+            try:
+                rel = f.relative_to(base)
+                if any(part.startswith(".") for part in rel.parts) or not f.is_file():
+                    continue
+                real = f.resolve()
+                if base not in real.parents:
+                    continue
+                found.append((f.stat().st_mtime, real))
+            except (OSError, ValueError):
+                continue
+    return max(found)[1] if found else None
+
 
 def launch_external_tool(tool_id: str, target_path: Path | None = None) -> dict[str, Any]:
     """Launch an allow-listed local GUI application with an optional file path (no shell)."""
@@ -361,16 +432,10 @@ def launch_external_tool(tool_id: str, target_path: Path | None = None) -> dict[
     if not info or not info.get("installed") or not info.get("path"):
         return {"launched": False, "installed": False, "tool": tid, "error": f"{tid} is not installed."}
 
-    exe = Path(str(info["path"]))
-    # Prefer GUI binary for tools that also have CLI binaries
-    if tid == "darktable" and exe.name.lower().startswith("darktable-cli"):
-        gui_cand = exe.with_name("darktable.exe" if sys.platform == "win32" else "darktable")
-        if gui_cand.is_file():
-            exe = gui_cand
-    elif tid == "handbrake" and exe.name.lower().startswith("handbrakecli"):
-        gui_cand = exe.with_name("HandBrake.exe" if sys.platform == "win32" else "ghb")
-        if gui_cand.is_file():
-            exe = gui_cand
+    exe = gui_executable(tid, info["path"])
+    if exe is None:
+        return {"launched": False, "installed": True, "tool": tid,
+                "error": f"Only the command-line {info.get('name') or tid} is installed; install its desktop app to open it."}
 
     argv = [str(exe)]
     if target_path is not None and target_path.exists():

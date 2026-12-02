@@ -198,9 +198,8 @@ def resolve_style_profile(look):
     meta = {}
     try:
         import character_types_registry as ctr
-        reg = ctr.load_registry()
-        meta = next((s for s in (reg.get("styles") or []) if isinstance(s, dict) and s.get("id") == sid), {}) or {}
-    except Exception:
+        meta = dict(ctr.get_style(sid) or {})            # built-in and custom styles, legacy aliases resolved
+    except Exception:                                    # a broken custom registry file: fall back to guessing from the id  # noqa: BLE001
         meta = {}
     blob = " ".join(
         str(meta.get(k) or "") for k in ("id", "name", "category", "summary", "positives")
@@ -220,6 +219,12 @@ def resolve_style_profile(look):
 
 def look_or_default(look):
     return resolve_style_profile(look)[0]
+
+
+def is_known_style(look) -> bool:
+    """A built-in look or a style in the styles registry (a made-up name would silently fall back to the default look)."""
+    sid = str(look or "").strip()
+    return bool(sid) and (sid in LOOKS or bool(resolve_style_profile(sid)[1]))
 
 
 def top_models_for_style(look, blocker=None, gpu_gb=None, limit=5):

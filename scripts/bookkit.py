@@ -143,7 +143,7 @@ def extract_json(text):
 ENGINES = {"claude": ("claude", "claude"), "fcc-claude": ("fcc-claude", "claude"),
            "codex": ("codex", "codex"), "fcc-codex": ("fcc-codex", "codex"),
            "hf": ("", "hf"),                     # hf = open models through Hugging Face Inference Providers (HF_TOKEN in the environment)
-           "local": ("", "local")}               # local = a model server on this computer (Ollama, LM Studio, llama.cpp: any OpenAI-style endpoint)
+           "local": ("", "local")}               # local = Ollama on this computer (its OpenAI-style endpoint)
 
 HF_ROUTER_URL = os.environ.get("HF_ROUTER_URL", "https://router.huggingface.co/v1/chat/completions")
 HF_DEFAULT_MODEL = "Qwen/Qwen3.8-27B"
@@ -186,7 +186,7 @@ def hf_chat(messages, model=None, max_tokens=1500, temperature=0.8, timeout=180)
     return _chat(HF_ROUTER_URL, {"Authorization": "Bearer " + token}, messages, model or HF_DEFAULT_MODEL, max_tokens, temperature, timeout, "Hugging Face")
 
 
-LOCAL_LLM_URL = os.environ.get("LOCAL_LLM_URL", "http://127.0.0.1:11434/v1/chat/completions")     # Ollama's default; LM Studio is :1234, llama-server :8080
+LOCAL_LLM_URL = os.environ.get("LOCAL_LLM_URL", "http://127.0.0.1:11434/v1/chat/completions")     # Ollama's OpenAI-style endpoint
 
 
 def local_chat(messages, model=None, max_tokens=1500, temperature=0.8, timeout=600):

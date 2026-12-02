@@ -9,17 +9,19 @@ class Loader extends ResourceLoader { fetch(u, o) { return u.includes("fonts.g")
 const wait = ms => new Promise(r => setTimeout(r, ms));
 JSDOM.fromURL(url, { beforeParse(w) { const N = class { observe() {} unobserve() {} disconnect() {} }; w.ResizeObserver = N; w.IntersectionObserver = N; w.scrollTo = () => {};
   w.Element.prototype.scrollIntoView = () => {}; w.confirm = () => true;
+  w.localStorage.setItem("studio_debug_mode", "true");     // the banner about last time's job is shown in debug mode only
   w.matchMedia = w.matchMedia || (() => ({ matches: false, addEventListener() {}, removeEventListener() {}, addListener() {}, removeListener() {} }));
   w.fetch = (u, o) => fetch(new URL(u, url).href, o).then(r => { if (!r.ok) errors.push("HTTP " + r.status + " " + u); return r; }); },
   runScripts: "dangerously", resources: new Loader(), pretendToBeVisual: true, virtualConsole: vc, cookieJar: new CookieJar() }).then(async dom => {
   const w = dom.window, d = w.document;
   w.HTMLMediaElement.prototype.play = () => Promise.resolve(); w.HTMLMediaElement.prototype.load = () => {};
-  await wait(3500);
   const b = d.getElementById("sessionBanner");
+  for (let t = 0; t < 100 && !(b && b.querySelector("button")); t++) await wait(200);     // the first load of the page can be slow
   const out = { errors, hidden0: b.classList.contains("hidden"), text: b.textContent, buttons: [...b.querySelectorAll("button")].map(x => x.textContent) };
   [...b.querySelectorAll("button")].find(x => x.textContent === "Forget it").click();
-  await wait(1500);
+  for (let t = 0; t < 50 && !b.classList.contains("hidden"); t++) await wait(200);
   out.hidden1 = b.classList.contains("hidden");
+  if (!out.hidden1) out.text1 = b.textContent;
   console.log(JSON.stringify(out));
   process.exit(0);
 }).catch(e => { console.log(JSON.stringify({ errors: ["load failed " + e.message] })); process.exit(1); });

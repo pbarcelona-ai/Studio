@@ -1,5 +1,6 @@
 """POST routes of the JSON API (uploads are streamed by handler.py instead)."""
 import json
+import os
 import re
 import shutil
 import subprocess
@@ -1845,37 +1846,104 @@ def _indextts2_paths() -> tuple[Path, Path] | None:
     return external_tools.find_indextts2()
 
 
+# One process renders every line of a request: the model (about 4 GB, plus a 0.6B emotion model) loads once.
+# argv: job file (JSON {version, model_dir, lines: [{ref, text, out, emo, lang}]}), result file (JSON list, rewritten
+# after every line so a crash still reports the lines that were made).
 _INDEXTTS2_SCRIPT = (
-    "import sys\n"
-    "from indextts.infer_v2 import IndexTTS2\n"
-    "ref, text, out, emo = sys.argv[1], sys.argv[2], sys.argv[3], sys.argv[4]\n"
-    "tts = IndexTTS2(cfg_path='checkpoints/config.yaml', model_dir='checkpoints', use_fp16=False, use_cuda_kernel=False, use_deepspeed=False)\n"
-    "kw = dict(spk_audio_prompt=ref, text=text, output_path=out, verbose=False)\n"
-    "if emo:\n"
-    "    kw.update(use_emo_text=True, emo_text=emo, emo_alpha=0.6, use_random=False)\n"
-    "tts.infer(**kw)\n"
+    "import json, sys\n"
+    "spec = json.load(open(sys.argv[1], encoding='utf-8'))\n"
+    "md = spec['model_dir']\n"
+    "v25 = spec['version'] == '2.5'\n"
+    "if v25:\n"
+    "    from indextts.infer_v2_5 import IndexTTS2\n"
+    "    tts = IndexTTS2(cfg_path=md + '/config.yaml', model_dir=md, use_bf16=True, use_qwen_emo=True)\n"
+    "else:\n"
+    "    from indextts.infer_v2 import IndexTTS2\n"
+    "    tts = IndexTTS2(cfg_path=md + '/config.yaml', model_dir=md, use_fp16=True, use_cuda_kernel=False, use_deepspeed=False)\n"
+    "done = []\n"
+    "for j in spec['lines']:\n"
+    "    kw = dict(spk_audio_prompt=j['ref'], text=j['text'], output_path=j['out'], verbose=False)\n"
+    "    if v25:\n"
+    "        kw['lang'] = j.get('lang') or 'EN'\n"
+    "    if j.get('emo'):\n"
+    "        kw.update(use_emo_text=True, emo_text=j['emo'], emo_alpha=0.6, use_random=False)\n"
+    "    try:\n"
+    "        tts.infer(**kw)\n"
+    "        done.append({'out': j['out'], 'ok': True})\n"
+    "    except Exception as e:\n"
+    "        done.append({'out': j['out'], 'ok': False, 'error': type(e).__name__ + ': ' + str(e)})\n"
+    "    json.dump(done, open(sys.argv[2], 'w', encoding='utf-8'))\n"
 )
+_INDEXTTS2_VRAM_GB = 10.0      # 2.5 in bf16 with its emotion model; the lease frees Ollama / ComfyUI memory if needed
 
 
-def _render_line_indextts2(text: str, ref_wav: Path | None, emotion: str, note: str, wav_path: Path, character: str = "") -> str:
-    """Render one line locally with IndexTTS 2: zero-shot clone of the character's baseline WAV, with the line's
-    emotion and delivery note steering the performance (emotion-from-text)."""
+def _indextts2_emo(emotion: str, note: str) -> str:
+    """The line's emotion and delivery note as the emotion text IndexTTS reads ("" for a neutral line)."""
+    return ", ".join(x for x in ((emotion if emotion and emotion != "natural" else ""), note) if x).strip()
+
+
+def _render_lines_indextts2(jobs: list[dict[str, Any]], *, timeout: float | None = None) -> list[dict[str, Any]]:
+    """Render several lines with IndexTTS in one process. jobs: [{text, ref_wav (Path), emotion, note, wav_path (Path),
+    character, lang}]. Returns [{ok, voice_used | error}] in the same order. Raises PlanError if nothing could run."""
     found = _indextts2_paths()
     if not found:
         raise PlanError("IndexTTS 2 is not set up on this computer: set INDEXTTS_DIR, or put an index-tts checkout with its checkpoints/ in .local_ai/index-tts.")
-    if ref_wav is None or not ref_wav.is_file():
-        raise PlanError(f"IndexTTS 2 clones a voice: lock a baseline voice WAV for {character or 'this character'} in Step 14 first.")
+    for j in jobs:
+        ref = j.get("ref_wav")
+        if ref is None or not Path(ref).is_file():
+            raise PlanError(f"IndexTTS 2 clones a voice: lock a baseline voice WAV for {j.get('character') or 'this character'} in Step 14 first.")
     repo, py = found
-    emo = ", ".join(x for x in ((emotion if emotion and emotion != "natural" else ""), note) if x).strip()
-    wav_path.parent.mkdir(parents=True, exist_ok=True)
-    proc = subprocess.run(
-        [str(py), "-c", _INDEXTTS2_SCRIPT, str(ref_wav.resolve()), text, str(wav_path.resolve()), emo],
-        cwd=str(repo), stdin=subprocess.DEVNULL, capture_output=True, text=True, timeout=600,
-    )
-    if proc.returncode != 0 or not wav_path.is_file() or wav_path.stat().st_size <= 100:
-        err = (proc.stderr or proc.stdout or "IndexTTS 2 synthesis failed").strip()[-300:]
-        raise PlanError(f"IndexTTS 2 render failed: {err}")
-    return f"indextts2 clone of {ref_wav.name}" + (f" ({emo})" if emo else "")
+    import external_tools
+    model_dir, version = external_tools.indextts_model_dir(repo)
+    if timeout is None:                 # measured on an RTX 5090 Laptop GPU: about 20 s to load, 5-10 s a line
+        timeout = 300.0 + 120.0 * len(jobs)
+    lines = []
+    for j in jobs:
+        Path(j["wav_path"]).parent.mkdir(parents=True, exist_ok=True)
+        lines.append({"ref": str(Path(j["ref_wav"]).resolve()), "text": j["text"], "out": str(Path(j["wav_path"]).resolve()),
+                      "emo": _indextts2_emo(j.get("emotion", ""), j.get("note", "")), "lang": j.get("lang") or "EN"})
+    try:                                            # free VRAM (Ollama / ComfyUI) the same way the other local engines do
+        from local_runners.gpu_lease import acquire_media_lease
+        acquire_media_lease(media_vram_gb=_INDEXTTS2_VRAM_GB, model_key=f"indextts{version}")
+    except Exception as e:                          # best effort: IndexTTS still runs (more slowly if memory is short)  # noqa: BLE001
+        log.debug("IndexTTS GPU lease skipped: %s", e)
+    import tempfile
+    with tempfile.TemporaryDirectory() as td:
+        job_file, res_file = Path(td) / "jobs.json", Path(td) / "done.json"
+        job_file.write_text(json.dumps({"version": version, "model_dir": str(model_dir), "lines": lines}), encoding="utf-8")
+        env = {**os.environ, "PYTHONPATH": str(repo), "PYTHONIOENCODING": "utf-8"}
+        try:
+            proc = subprocess.run([str(py), "-c", _INDEXTTS2_SCRIPT, str(job_file), str(res_file)], cwd=str(repo), env=env,
+                                  stdin=subprocess.DEVNULL, capture_output=True, text=True, encoding="utf-8", errors="replace",
+                                  timeout=timeout)
+            tail = (proc.stderr or proc.stdout or "").strip()[-300:]
+        except subprocess.TimeoutExpired:
+            tail = f"IndexTTS took longer than {int(timeout)} s"
+        try:
+            done = {d["out"]: d for d in json.loads(res_file.read_text(encoding="utf-8"))}
+        except (OSError, ValueError):
+            done = {}
+    if not done:
+        raise PlanError(f"IndexTTS 2 render failed: {tail or 'no output'}")
+    out = []
+    for j, ln in zip(jobs, lines):
+        d = done.get(ln["out"])
+        wav = Path(j["wav_path"])
+        if d and d.get("ok") and wav.is_file() and wav.stat().st_size > 100:
+            out.append({"ok": True, "voice_used": f"indextts{version} clone of {Path(j['ref_wav']).name}" + (f" ({ln['emo']})" if ln["emo"] else "")})
+        else:
+            out.append({"ok": False, "error": (d or {}).get("error") or tail or "not rendered"})
+    return out
+
+
+def _render_line_indextts2(text: str, ref_wav: Path | None, emotion: str, note: str, wav_path: Path, character: str = "", lang: str = "EN") -> str:
+    """Render one line locally with IndexTTS: zero-shot clone of the character's baseline WAV, with the line's emotion
+    and delivery note steering the performance (emotion-from-text). Several lines: _render_lines_indextts2."""
+    res = _render_lines_indextts2([{"text": text, "ref_wav": ref_wav, "emotion": emotion, "note": note, "wav_path": wav_path,
+                                    "character": character, "lang": lang}])[0]
+    if not res["ok"]:
+        raise PlanError(f"IndexTTS 2 render failed: {res['error']}")
+    return res["voice_used"]
 
 
 @route("POST", "/api/v2_dialogue_render")
@@ -1920,6 +1988,7 @@ def _v2_dialogue_render(r: Request):
             log.debug("say -v probe failed: %s", e)
 
     rendered = []
+    indextts_jobs: list[dict[str, Any]] = []
     for item in items:
         lid = str(item.get("id") or "").strip()
         text = str(item.get("text") or "").strip()
@@ -1946,7 +2015,11 @@ def _v2_dialogue_render(r: Request):
         elif engine == "kokoro":
             voice_used = _render_line_kokoro(text, voice_id, dialect, speed, wav_path, blend_voice=kokoro_blend)
         elif engine == "indextts2":
-            voice_used = _render_line_indextts2(text, ref_wav, emotion, note, wav_path, character=character)
+            if ref_wav is None or not ref_wav.is_file():
+                raise PlanError(f"IndexTTS 2 clones a voice: lock a baseline voice WAV for {character or 'this character'} in Step 14 first.")
+            indextts_jobs.append({"id": safe_id, "text": text, "ref_wav": ref_wav, "emotion": emotion, "note": note,
+                                  "wav_path": wav_path, "character": character, "lang": str(item.get("lang") or "EN")})
+            continue                       # rendered together below: the model loads once for all the lines
         else:
             assert say_bin is not None
             rate = int(round(185 * speed))
@@ -1980,7 +2053,20 @@ def _v2_dialogue_render(r: Request):
             "voice_used": voice_used,
         })
 
-    return {"status": "ok", "engine": engine, "rendered": rendered}
+    failed: list[dict[str, str]] = []
+    if indextts_jobs:
+        for job, res in zip(indextts_jobs, _render_lines_indextts2(indextts_jobs)):
+            if res["ok"]:
+                rendered.append({"id": job["id"], "audio_url": f"/file/{slug}/audio/dialogue/{job['id']}.wav", "voice_used": res["voice_used"]})
+            else:
+                failed.append({"id": job["id"], "error": res["error"]})
+        if not rendered:
+            raise PlanError(f"IndexTTS 2 render failed: {failed[0]['error']}")
+
+    out: dict[str, Any] = {"status": "ok", "engine": engine, "rendered": rendered}
+    if failed:
+        out["failed"] = failed
+    return out
 
 
 _STOCK_FOLEY_PROMPTS = {

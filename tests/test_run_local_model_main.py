@@ -137,6 +137,11 @@ class TestRun:
         assert (book / "videos" / "ltx_video_lipsync" / "shot-0001.mp4").is_file()
 
 
+# where uv puts the environment's python (run_local_model.make_env looks in the same place)
+_VENV_BIN = "Scripts" if sys.platform == "win32" else "bin"
+_VENV_PY = "python.exe" if sys.platform == "win32" else "python"
+
+
 class TestEnvironment:
     @pytest.fixture()
     def uv(self, monkeypatch, tmp_path):
@@ -146,8 +151,8 @@ class TestEnvironment:
             ran.append(argv)
             if argv[1:3] == ["venv", "-q"]:
                 env = Path(argv[-1])
-                (env / "bin").mkdir(parents=True)
-                (env / "bin" / "python").write_text("")
+                (env / _VENV_BIN).mkdir(parents=True)
+                (env / _VENV_BIN / _VENV_PY).write_text("")
             return 1 if any("failing" in a for a in argv) else 0
         monkeypatch.setattr(rl, "run_logged", run_logged)
         monkeypatch.setattr(rl.shutil, "which", lambda name, path=None: "/usr/bin/uv" if name == "uv" else None)
@@ -161,7 +166,7 @@ class TestEnvironment:
         log = io.StringIO()
         py = rl.make_env(["pip install foo torch", "pip3 install -q bar"], log)
         steps = [a[:3] for a in uv]
-        assert py.name == "python" and (py.parent.parent / ".studio_ready").is_file() and (py.parent.parent / "recipe.json").is_file()
+        assert py.name == _VENV_PY and (py.parent.parent / ".studio_ready").is_file() and (py.parent.parent / "recipe.json").is_file()
         assert ["/usr/bin/uv", "venv", "-q"] in steps and any(a[-2:] == [str(py), "-m"] or "foo" in a for a in uv) and not any("torch" in a and "foo" in a for a in uv)
         count = len(uv)
         assert rl.make_env(["pip install foo torch", "pip3 install -q bar"], log) == py and len(uv) == count          # reused

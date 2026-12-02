@@ -114,12 +114,12 @@ def test_step11_import_real_photo_convert_to_3d_pixar_multiview_and_baseline_rer
     assert up_res["converted_url"].endswith("/assets/sets/the_living_room.png")
     assert len(calls) == 1
     c0 = calls[0]
-    assert "STYLE CONVERSION FROM IMPORTED REFERENCE PHOTO" in c0["prompt"]
+    assert "keep the exact background, framing, and empty areas of image 1 completely unchanged" in c0["prompt"].lower()   # a style conversion of the photo, layout kept
     assert "3d animated feature film style" in c0["prompt"]
     assert "raw photograph" in c0["extra_negative"]
     assert c0["ref_images"] == ["the_living_room_main_ref.png"]
     assert c0["init_image"] == "the_living_room_main_ref.png"
-    assert c0["init_strength"] == 0.68
+    assert c0["init_strength"] == 0.72                                # real photo -> stylized film conversion strength
 
     # 2. Add a second view ("Kitchen Doorway") to the SAME location WITHOUT importing a reference photo
     routes_post._v2_set_view_save(
@@ -274,8 +274,8 @@ def test_step11_set_conversion_strips_character_and_eye_terms_from_style(
     assert "large expressive eyes" not in prompt_low
     assert "stylised characters" not in prompt_low
     assert "window/door" not in prompt_low
-    assert "strict fidelity" in prompt_low
-    assert "googly eyes" in captured["extra_negative"].lower()
+    assert "keep the exact background, framing, and empty areas of image 1 completely unchanged" in prompt_low   # (was "strict fidelity" before 18775e8)
+    assert "people" in captured["extra_negative"].lower() and "characters" in captured["extra_negative"].lower()   # an empty set: no one drawn in
 
     # Also verify built-in minifigure / puppet / plush styles strip anatomy terms
     clean_lego = routes_post._sanitize_style_for_environment(

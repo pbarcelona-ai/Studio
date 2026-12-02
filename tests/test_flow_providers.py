@@ -1,4 +1,5 @@
-"""The guided flow (seven screens) and the provider groups, driven in jsdom; plus the /api/providers data."""
+"""The provider groups and the /api/providers data. (The old guided "film path" screen was removed from the page in
+a6b1a3c, so its jsdom walk-through is gone too.)"""
 import json
 import shutil
 import subprocess
@@ -65,36 +66,6 @@ def test_status_legacy_cloud_gating(server, monkeypatch):
     assert st2["legacy_cloud"] is True
     assert {"computer", "kaggle", "colab", "huggingface", "cloud_api"} <= set(st2["gpus"])
     assert {"kaggle", "colab", "hf", "huggingface"} <= set(st2["tools"])
-
-
-@pytest.mark.skipif(not shutil.which("node") or not (JS / "node_modules" / "jsdom").is_dir(), reason="node or jsdom is not installed (cd tests/js && npm install)")
-def test_film_path_in_the_page(server, film, monkeypatch):
-    monkeypatch.setenv("STUDIO_LEGACY_CLOUD", "1")
-    (film / "chapters").mkdir(exist_ok=True)
-    for n in range(1, 7):
-        (film / "chapters" / f"chapter-{n:03d}.txt").write_text("It was a long day and the story goes on.")
-    r = subprocess.run(["node", "flow.js", f"http://127.0.0.1:{server.port}/?t={TOKEN}"], cwd=JS, capture_output=True, text=True, timeout=120)
-    assert r.stdout.strip(), r.stderr[-600:]
-    out = json.loads(r.stdout.strip().splitlines()[-1])
-    assert out["errors"] == [], out
-    assert out["steps"] == 16 and out["names"][0] == "Read the book" and out["names"][-1] == "Share your film" and out["flowOn"]
-    assert out["orphans"] == [], "every card of the four main tabs must be in some step"
-    assert out["locked"] == ["storyboard", "video", "audio", "cut", "premiere"], out["locked"]
-    assert out["step1"]["title"] == "Read the book" and out["step1"]["shown"] == ["Read book", "Add your sources", "Your footage and music"] and "Tools Status" in out["step1"]["more"]
-    assert out["firstBook"] == ["", "Pick one…"], "the book list starts with a Pick one line"
-    assert out["startOver"] == {"open": True, "underPath": True}, "Start over on the first step opens its keep-choices there"
-    assert out["step1"]["buttons"] == ["Read the book", "Start over…"] and out["afterNext"] == "Check the chapters" and out["planStep"] == "plan"
-    assert out["screenplayButtons"] == ["Write the screenplay", "Approve the screenplay"]
-    assert out["kfTitle"] == "Make the pictures" and out["kfNextDisabled"] and "0 of 4" in out["kfTodo"] and out["kfPicker"]
-    assert [[k for k, v in s.items() if v] for s in out["stillsRun"]] == [["keyframes"]]
-    assert out["stillAt"] == "Make the pictures"                       # the next step's button is locked, so a click does nothing
-    # the walk back after a storyboard change
-    assert out["again"] == ["screenplay", "continuity", "cast", "look", "write", "build", "where", "keyframes", "storyboard"]
-    assert out["lockedAfter"][0] == "continuity" and "storyboard" in out["alert"].lower()
-    assert out["flagged"] == 1 and "red outline" in out["flagNote"] and out["approveDisabled"] and out["nextWhileFlagged"]
-    assert out["flaggedAfterKeep"] == 0 and out["afterConfirm"] == "Make the story notes" and out["againAfter"][0] == "continuity"
-    assert out["restored"] and out["backInFlow"]
-    assert out["groups"][0].startswith("On this computer") and out["paid"] >= 10
 
 
 @pytest.mark.skipif(not shutil.which("node") or not (JS / "node_modules" / "jsdom").is_dir(), reason="node or jsdom is not installed (cd tests/js && npm install)")

@@ -151,9 +151,9 @@ class TestOcr:
     def test_ocr_packages(self, tmp_path, monkeypatch):
         f = tmp_path / "scan.pdf"
         scanned_pdf(f, 2)
-        monkeypatch.setattr(bf.shutil, "which", lambda n: None)
+        monkeypatch.setattr(bf, "find_tesseract", lambda: None)
         assert bf.ocr_packages(f) == ["pillow", "rapidocr", "onnxruntime"]
-        monkeypatch.setattr(bf.shutil, "which", lambda n: "/usr/bin/tesseract")
+        monkeypatch.setattr(bf, "find_tesseract", lambda: "/usr/bin/tesseract")
         assert bf.ocr_packages(f) == ["pillow"]
         assert bf.ocr_packages(tmp_path / "x.epub") == []
         junk = tmp_path / "junk.pdf"
@@ -176,7 +176,7 @@ class TestIngestFormats:
         f = tmp_path / "novel.epub"
         make_epub(f, ["The Storm", "The Calm", "The Return"])
         code, out = run_script("book_ingest.py", "novel", str(f))
-        d = fake_root / "projects" / "books" / "novel"
+        d = fake_root / "projects" / "novel"
         idx = json.loads((d / "chapters.json").read_text())
         assert code is None and idx["method"] == "structure" and idx["format"] == "epub"
         assert [c["title"] for c in idx["chapters"]] == ["The Storm", "The Calm", "The Return"]
@@ -189,14 +189,14 @@ class TestIngestFormats:
         h = tmp_path / "h.html"
         h.write_text("".join(f"<h2>Part {i}</h2><p>{PARA * 3}</p>" for i in range(1, 4)))
         run_script("book_ingest.py", "hbook", str(h))
-        assert json.loads((fake_root / "projects" / "books" / "hbook" / "chapters.json").read_text())["method"] == "structure"
+        assert json.loads((fake_root / "projects" / "hbook" / "chapters.json").read_text())["method"] == "structure"
 
     def test_scanned_pdf_ingest_with_a_fake_engine(self, fake_root, monkeypatch, run_script, tmp_path):
         f = tmp_path / "scan.pdf"
         scanned_pdf(f, 4)
         monkeypatch.setattr(bf, "find_ocr_engine", lambda: (lambda im: "CHAPTER 1\n" + " ".join(["lorem"] * 500) + "\nCHAPTER 2\n" + " ".join(["ipsum"] * 500) + "\nCHAPTER 3\n" + " ".join(["dolor"] * 500)))
         code, out = run_script("book_ingest.py", "scanbook", str(f))
-        idx = json.loads((fake_root / "projects" / "books" / "scanbook" / "chapters.json").read_text())
+        idx = json.loads((fake_root / "projects" / "scanbook" / "chapters.json").read_text())
         assert code is None and idx["ocr_pages"] == 4 and "read with OCR" in out
 
     def test_unreadable_book_exits_with_the_reason(self, fake_root, run_script, tmp_path):
@@ -212,7 +212,7 @@ class TestOcrStep:
         book = fake_root / "projects" / "books" / "demo"
         (book / "source").mkdir(parents=True)
         scanned_pdf(book / "source" / "scan.pdf", 2)
-        monkeypatch.setattr(bf.shutil, "which", lambda n: None)
+        monkeypatch.setattr(bf, "find_tesseract", lambda: None)
         argv = steps.book_steps({"steps": {"ingest": True}, "pdf": "scan.pdf"}, "demo")[0]["argv"]
         assert argv[:4] == ["uv", "run", "--python", ">=3.11,<3.14"] and argv.count("--with") == 4 and "rapidocr" in argv
 
@@ -270,3 +270,24 @@ class TestEdgeCases:
     def test_read_book_rejects_unknown_types(self, tmp_path):
         with pytest.raises(bf.BookReadError, match="Cannot read"):
             bf.read_book(tmp_path / "x.xyz")
+
+
+def test_find_tesseract_checks_env_path_and_install_folder(tmp_path, monkeypatch):
+    """The Windows installer does not put tesseract on the PATH: the Program Files folder is checked too."""
+    monkeypatch.setattr(bf.shutil, "which", lambda n: None)
+    for k in ("TESSERACT_CMD", "ProgramFiles", "ProgramFiles(x86)", "LOCALAPPDATA"):
+        monkeypatch.delenv(k, raising=False)
+    assert bf.find_tesseract() is None
+    exe = tmp_path / "Tesseract-OCR" / "tesseract.exe"
+    exe.parent.mkdir()
+    exe.write_bytes(b"")
+    monkeypatch.setenv("ProgramFiles", str(tmp_path))
+    assert bf.find_tesseract() == str(exe)
+    monkeypatch.setattr(bf.shutil, "which", lambda n: "/usr/bin/tesseract")
+    assert bf.find_tesseract() == "/usr/bin/tesseract"                  # the PATH wins over the folder
+    other = tmp_path / "custom.exe"
+    other.write_bytes(b"")
+    monkeypatch.setenv("TESSERACT_CMD", str(other))
+    assert bf.find_tesseract() == str(other)                            # an explicit setting wins over both
+    monkeypatch.setenv("TESSERACT_CMD", str(tmp_path / "missing.exe"))
+    assert bf.find_tesseract() == "/usr/bin/tesseract"                  # a wrong setting is ignored

@@ -16,7 +16,7 @@ class TestIngest:
         src = tmp_path / "b.txt"
         src.write_text("Front matter here.\n\n" + chapters_text())
         code, out = run_script("book_ingest.py", "newbook", str(src))
-        d = fake_root / "projects" / "books" / "newbook"
+        d = fake_root / "projects" / "newbook"
         idx = json.loads((d / "chapters.json").read_text())
         assert code is None and idx["method"] == "chapter" and [c["n"] for c in idx["chapters"]] == [1, 2, 3, 4] and "split by: chapter" in out
         assert (d / "front_matter.txt").read_text() == "Front matter here." and (d / "chapters" / "chapter-004.txt").read_text().startswith("word")
@@ -26,16 +26,16 @@ class TestIngest:
         src = tmp_path / "r.txt"
         src.write_text("\n\n".join(f"{r}\n\n" + " ".join(["w"] * 500) for r in ("I", "II", "III", "IV")))
         run_script("book_ingest.py", "romans", str(src))
-        assert json.loads((fake_root / "projects" / "books" / "romans" / "chapters.json").read_text())["method"] == "roman"
+        assert json.loads((fake_root / "projects" / "romans" / "chapters.json").read_text())["method"] == "roman"
         src.write_text("\n\n".join(f"PSALM {i}\n\n" + " ".join(["w"] * 300) for i in range(1, 5)))
         run_script("book_ingest.py", "psalms", str(src))
-        assert json.loads((fake_root / "projects" / "books" / "psalms" / "chapters.json").read_text())["method"] == "psalm"
+        assert json.loads((fake_root / "projects" / "psalms" / "chapters.json").read_text())["method"] == "psalm"
 
     def test_no_headings_cuts_sections(self, fake_root, run_script, tmp_path):
         src = tmp_path / "p.txt"
         src.write_text("\n\n".join(" ".join(["para"] * 100) for _ in range(12)))
         code, out = run_script("book_ingest.py", "plain", str(src), "--section-words", "400")
-        idx = json.loads((fake_root / "projects" / "books" / "plain" / "chapters.json").read_text())
+        idx = json.loads((fake_root / "projects" / "plain" / "chapters.json").read_text())
         assert idx["method"] == "sections" and len(idx["chapters"]) == 3 and idx["chapters"][0]["title"] == "Section 1" and "no chapter headings" in out
 
     def test_short_chapters_are_reported(self, fake_root, run_script, tmp_path):

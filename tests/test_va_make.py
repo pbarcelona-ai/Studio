@@ -1,48 +1,7 @@
-"""The Video and Audio card has its own "Make the keyframes" button, with the same checks as the film path (jsdom)."""
-import json
-import shutil
-import subprocess
-from pathlib import Path
+"""The server check behind "Make the keyframes" (check_pictures_reviewed). The page buttons lived in the old film-path
+screen (flow.js), removed from the page in a6b1a3c, so only the server side is tested."""
 
 import pytest
-
-from conftest import TOKEN
-
-JS = Path(__file__).resolve().parent / "js"
-pytestmark = pytest.mark.skipif(not shutil.which("node") or not (JS / "node_modules" / "jsdom").is_dir(), reason="node or jsdom is not installed")
-
-
-def _run(server, book):
-    (book / "chapters").mkdir(exist_ok=True)
-    (book / "chapters" / "chapter-001.txt").write_text("It was a long day and the story goes on.")
-    r = subprocess.run(["node", "vamake.js", f"http://127.0.0.1:{server.port}/?t={TOKEN}"], cwd=JS, capture_output=True, text=True, timeout=90)
-    assert r.stdout.strip(), r.stderr[-600:]
-    out = json.loads(r.stdout.strip().splitlines()[-1])
-    assert out["errors"] == [], out
-    return out
-
-
-def test_the_card_makes_the_missing_keyframes(server, book):
-    out = _run(server, book)
-    assert out["inCard"] and out["others"] == [True, True] and out["stillClassic"]
-    assert out["runs"] == [["keyframes"]] and "4 shot(s) that need one" in out["status"]
-
-
-def test_missing_pictures_are_made_even_while_others_wait_for_a_verdict(server, book):
-    kf = book / "images" / "sdxl_turbo_keyframes"
-    kf.mkdir(parents=True)
-    (kf / "image-0001.png").write_bytes(b"p")
-    out = _run(server, book)
-    assert out["runs"] == [["keyframes"]] and "3 shot(s) that need one" in out["status"] and "1 picture(s) already made still wait" in out["status"]
-
-
-def test_nothing_is_made_when_every_shot_has_a_picture(server, book):
-    kf = book / "images" / "sdxl_turbo_keyframes"
-    kf.mkdir(parents=True)
-    for n in range(1, 5):
-        (kf / f"image-{n:04d}.png").write_bytes(f"p{n}".encode())
-    out = _run(server, book)
-    assert out["runs"] == [] and "Every shot has a picture" in out["status"]
 
 
 def test_the_server_check(book):

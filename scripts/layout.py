@@ -2,20 +2,22 @@
 """Where things live under projects/. Every script asks this module instead of building projects/<name> itself.
 
   projects/
-    books/<book>/              a book (adam_eve, enoch, ...): chapters, <book>.json, prompt CSVs, clips, audio, films.
-                               A movie belongs to a book.
+    <book>/                    a book or film project (new ones go here): chapters, <book>.json, prompt CSVs, clips, audio,
+                               films. A movie belongs to a book.
+    books/<book>/              older books (adam_eve, enoch, ...), still found and used where they are.
     characters/<series>/       character token files (one .json per character) and references/<character>/ images.
                                Shared between books: the series "main" is used by Adam and Eve, Enoch, ...
     characters/char_<name>/    image sets generated for one character on the Characters tab (same layout as a prompt set).
     prompts/<set>/             Single Prompts sets (stand-alone text-to-image / text-to-video).
     regression/regtest_*/      the regression test's results (lanes a and b) and the results collected by hand (lane i), plus regtest_ratings.json.
 
-A slug (project name) is looked up in that order, so callers keep using plain names such as "adam_eve" or "char_adam".
-A name that does not exist yet goes where its kind says:  kind="book" -> books/,  kind="prompts" -> characters/ for names that start
-with "char_", regression/ for names that start with "regtest_", prompts/ for everything else.
+A slug (project name) is looked up in that order (projects/<name> first, then books/), so callers keep using plain names
+such as "adam_eve" or "char_adam". A name that does not exist yet goes where its kind says:  kind="book" -> projects/<name>/,
+kind="prompts" -> characters/ for names that start with "char_", regression/ for names that start with "regtest_",
+prompts/ for everything else.
 
 Command line (used by the shell scripts):   python3 scripts/layout.py [--kind book|prompts] <slug>
-prints the folder relative to the repository root, e.g.  projects/books/adam_eve
+prints the folder relative to the repository root, e.g.  projects/adam_eve (or projects/books/adam_eve for an older book)
 """
 import re
 import sys

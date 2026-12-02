@@ -1,0 +1,79 @@
+# External apps that are part of Studio
+
+"Installed" is checked on this PC (Dec 2, 2026).
+
+## 1. Apps and tools Studio finds and uses
+
+This is Studio's External Tools list (`scripts/external_tools.py`, shown in Step 22). Each one is a separate
+open-source program that Studio finds on the computer or in `.local_ai/`.
+
+| App | Function in Studio | Website / source | Installed |
+|---|---|---|---|
+| Trelby | Screenwriting app. Step 06 round-trips the screenplay as `.fdx`, `.fountain` and `.trelby`. | https://www.trelby.org | Installed |
+| Blender | 3D app. Makes previs `.blend` scenes, camera blocking and depth guides, and runs 3D renders in the background. | https://www.blender.org | Installed |
+| Kdenlive | Video editor. Step 20/22 export the film as a `.kdenlive` timeline (and an EDL) for finishing by hand. | https://kdenlive.org | Installed |
+| OpenTimelineIO | Timeline exchange library. Exports the edit as `.otio` for other editing apps. | https://github.com/AcademySoftwareFoundation/OpenTimelineIO | Installed |
+| Krita | Painting app. Paints and fixes pictures and storyboards; also has an AI painting plugin that uses ComfyUI. | https://krita.org | Installed |
+| Darktable | Photo editor. Color-grades reference photos and applies a look in batches. | https://www.darktable.org | Installed |
+| Audacity | Audio editor. Cleans up dialogue and edits WAV stems. | https://www.audacityteam.org | Installed |
+| HandBrake | Video converter. Converts the finished film for delivery to other devices and sizes. | https://handbrake.fr | Installed (desktop app and command line) |
+| Subtitle Edit | Caption editor. Checks and fixes caption (`.srt`) timing. | https://www.nikse.dk/subtitleedit | Installed |
+| Pandoc | Document converter. Converts books and scripts between formats. | https://pandoc.org | Installed |
+| Calibre | E-book manager. Reads e-books in and exports illustrated EPUBs. | https://calibre-ebook.com | Installed |
+| FFmpeg | Video and audio engine. Assembles the timeline, mixes audio, measures loudness, cuts silence, reframes, burns captions and encodes exports. | https://ffmpeg.org | Installed |
+| Ollama | Runs AI language models on this PC. Used for free local writing help and picture checks. | https://ollama.com | Installed |
+| ComfyUI | Node-based image and video AI engine. Runs local workflows such as keyframes and camera-angle edits. | https://github.com/comfyanonymous/ComfyUI | Installed |
+| stable-diffusion.cpp | Image generator. Makes FLUX images locally on the GPU from GGUF model files. | https://github.com/leejet/stable-diffusion.cpp | Installed |
+| Wan2GP | Video generator. Makes text-to-video and image-to-video clips on the GPU (Wan 2.1/2.2, Hunyuan, LTX). | https://github.com/deepbeepmeep/Wan2GP | Installed |
+| Demucs | Audio separator. Splits imported audio into voice, music and effects. | https://github.com/facebookresearch/demucs | Installed |
+| WhisperX | Speech aligner. Lines words up with the audio exactly and tells speakers apart. | https://github.com/m-bain/whisperX | Installed |
+| F5-TTS | Voice cloning. Copies a character's voice from a short sample. | https://github.com/SWivid/F5-TTS | Installed |
+| IndexTTS 2 | Voice cloning with emotion. Step 15 uses each line's emotion and delivery note. Studio runs version 2.5 (version 2 also works). | https://github.com/index-tts/index-tts (model: https://huggingface.co/IndexTeam/IndexTTS-2.5) | Installed (`.local_ai/index-tts`) |
+| ACE-Step 1.5 | Music generator. Makes 48 kHz stereo score cues locally. | https://github.com/ace-step/ACE-Step-1.5 | Installed |
+| LatentSync | Lip-sync. Step 19 re-times mouths to the dialogue. | https://github.com/bytedance/LatentSync | Installed |
+
+## 2. Engines installed inside Studio
+
+These run inside Studio's own Python environment, in ComfyUI, or (Tesseract) as a program Studio calls. They have no window of their own.
+
+| App | Function in Studio | Website / source | Installed |
+|---|---|---|---|
+| Kokoro | Text-to-speech. Gives characters their voices in Step 15 and voices dubbed lines. | https://github.com/hexgrad/kokoro | Installed |
+| faster-whisper | Speech recognition on the CPU. Times caption words, finds filler words and transcribes imported media. | https://github.com/SYSTRAN/faster-whisper | Installed |
+| OpenAI Whisper | Speech recognition. Fallback for word timings when faster-whisper cannot run. | https://github.com/openai/whisper | Installed |
+| OpenVINO GenAI | Runs Whisper on the Intel NPU so the CPU stays free. Uses the OpenVINO Whisper model. | https://github.com/openvinotoolkit/openvino.genai (model: https://huggingface.co/OpenVINO/whisper-small-int8-ov) | Installed |
+| Depth Anything V2 | Depth maps for Studio's 3D view of a picture. Its model downloads on first use. | https://github.com/DepthAnything/Depth-Anything-V2 | Installed |
+| yt-dlp | Downloads a reference video from a link you are allowed to use, so the editing-style analyzer can study it. | https://github.com/yt-dlp/yt-dlp | Installed |
+| Tesseract OCR | Reads the text of scanned books and image-only PDFs at Step 01. Studio uses it first, before RapidOCR. | https://github.com/tesseract-ocr/tesseract (Windows build: https://github.com/UB-Mannheim/tesseract) | Installed (`C:\Program Files\Tesseract-OCR`, English) |
+| ComfyUI-GGUF | ComfyUI plugin. Loads GGUF model files so large models fit in GPU memory. | https://github.com/city96/ComfyUI-GGUF | Installed |
+
+## 3. Engines Studio can run on this PC but are not installed
+
+Studio's code supports these. Each feature works without them, using the alternative given.
+
+| App | Function in Studio | Website / source | Installed |
+|---|---|---|---|
+| RapidOCR | Reads scanned books when Tesseract is not installed (Tesseract is now installed, so it is not needed here). | https://github.com/RapidAI/RapidOCR | Not installed in Studio's environment (Step 01 adds it, with onnxruntime, for the run that reads a scanned book) |
+| Hugging Face Diffusers | Python engine for Studio's local "Wan Diffusers" video runner, and for the cloud notebooks below. | https://github.com/huggingface/diffusers | Not installed on this PC (Wan2GP and ComfyUI are used) |
+
+## 4. Engines Studio runs on a Kaggle or Colab GPU
+
+Studio writes a notebook for these, and the notebook installs the engine on the cloud GPU each time it runs. None of
+them need to be on this PC, and none are installed here.
+
+| App | Function in Studio | Website / source | Installed |
+|---|---|---|---|
+| MusicGen (Meta AudioCraft) | Music cues for chapters and scenes. Can also run on this PC's CPU: `local_audio.py` sets up a temporary environment with `uv` (about 7 minutes per cue). | https://github.com/facebookresearch/audiocraft (model: https://huggingface.co/facebook/musicgen-small) | Not installed here (cloud GPU, or a temporary CPU environment) |
+| MMAudio | Sound effects that match what is seen in the video. | https://github.com/hkchengrex/MMAudio | Not installed here (cloud GPU) |
+| AudioLDM 2 | Sound effects and ambience from text (non-commercial license). | https://huggingface.co/cvssp/audioldm2 | Not installed here (cloud GPU) |
+| Qwen3-TTS | Narration and character voices, more natural than Kokoro. | https://huggingface.co/Qwen/Qwen3-TTS-12Hz-1.7B-CustomVoice | Not installed here (cloud GPU) |
+| Chatterbox-Turbo (Resemble AI) | Fast narration that understands tags such as [chuckle]. | https://github.com/resemble-ai/chatterbox | Not installed here (cloud GPU) |
+| MuseTalk 1.5 | Lip-syncs clips to the dialogue. | https://github.com/TMElyralab/MuseTalk | Not installed here (cloud GPU) |
+| Real-ESRGAN | Upscales clips 2x, frame by frame. | https://github.com/xinntao/Real-ESRGAN | Not installed here (cloud GPU) |
+| FlashVSR (FlashVSR-Pro) | Fast video upscaler (2x). | https://github.com/LujiaJin/FlashVSR-Pro | Not installed here (cloud GPU) |
+| SeedVR2 | Diffusion video upscaler: sharper detail than Real-ESRGAN, but slower. | https://github.com/numz/ComfyUI-SeedVR2_VideoUpscaler | Not installed here (cloud GPU) |
+| InstantID (with InsightFace) | Keeps a character's face the same across generated pictures. | https://huggingface.co/InstantX/InstantID, https://github.com/deepinsight/insightface | Not installed here (cloud GPU) |
+
+AI models are not listed as separate apps. These include Wan, LTX-Video, HunyuanVideo, CogVideoX, SkyReels, Stable
+Video Diffusion, FLUX, SDXL, Qwen-Image and similar. The engines above load them: ComfyUI, Wan2GP and
+stable-diffusion.cpp on this PC, and Diffusers in the cloud notebooks.

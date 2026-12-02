@@ -8,6 +8,14 @@ from studio_app import cleanup, media
 from studio_app.common import PlanError
 
 
+@pytest.fixture(autouse=True)
+def _fresh_scan():
+    """cleanup_scan keeps its result for 15 s; each test starts (and ends) with no cached scan from another test."""
+    cleanup.invalidate_cleanup_cache()
+    yield
+    cleanup.invalidate_cleanup_cache()
+
+
 @pytest.fixture()
 def downloaded(book):
     for n in (1, 2, 3):

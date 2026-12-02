@@ -279,11 +279,14 @@ def test_env_drops_python_variables_and_oss_cad(monkeypatch):
     assert "PYTHONHOME" not in env and "oss-cad-suite" not in env["PATH"] and env["PATH"].endswith("/a:/b")
 
 
-def test_timeout_propagates(monkeypatch):
+def test_timeout_is_retried_then_reported(monkeypatch):
+    """A timeout (laptop sleep, a stalled network) is tried again; when every try times out the error says so."""
     monkeypatch.setattr(bk.shutil, "which", lambda name, path=None: "/bin/claude")
-    monkeypatch.setattr(bk.subprocess, "run", FakeRun([subprocess.TimeoutExpired("claude", 1)]))
-    with pytest.raises(subprocess.TimeoutExpired):
+    run = FakeRun([subprocess.TimeoutExpired("claude", 1)] * 3)
+    monkeypatch.setattr(bk.subprocess, "run", run)
+    with pytest.raises(RuntimeError, match="timed out"):
         bk.llm_json("p", "s")
+    assert len(run.calls) == 3                                          # retries=2: three tries in all
 
 
 def test_continuity_book_splits_on_cutoff(tmp_path):

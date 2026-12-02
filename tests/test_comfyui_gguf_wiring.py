@@ -31,7 +31,7 @@ def test_ready_gguf_models_detects_flux2_and_z_image(tmp_path: Path) -> None:
     (sd_dir / "flux-2-klein-4b-Q8_0.gguf").write_bytes(b"flux2")
     (sd_dir / "flux2_ae.safetensors").write_bytes(b"flux2vae")
     assert ready_gguf_models(models_root=tmp_path, require_ref_support=True) == ["flux2-klein-4b"]
-    assert ready_gguf_models(models_root=tmp_path) == ["z-image-turbo", "flux2-klein-4b"]
+    assert ready_gguf_models(models_root=tmp_path) == ["flux2-klein-4b", "z-image-turbo"]      # best first: FLUX.2 Klein 4B leads since 111dad0
 
 
 def test_build_flux2_klein_gguf_workflow_supports_multi_refs_and_init_image() -> None:
@@ -367,4 +367,4 @@ def test_step08_cast_photo_import_and_convert_to_film_style(
     assert seen["refs"] == ["security_officer_kibble_ref.png"]
     assert seen["init_strength"] == pytest.approx(0.75)
     assert "3D Pixar" in seen["prompt"]
-    assert "olive tactical vest" in seen["prompt"]
+    assert "olive tactical vest" not in seen["prompt"]          # the photo is converted as-is (9464622): nothing not in Image 1 is added

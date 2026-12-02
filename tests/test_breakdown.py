@@ -34,7 +34,7 @@ class TestContinuity:
             return fake(prompt, roles, step, validate)
         (scripted / f"{scripted.name}.json").write_text(json.dumps({"visual_style": "kept", "title": "Old"}))
         book = cb.write(scripted, ask)
-        assert seen[0][0] == ["script_supervisor", "casting_director", "production_designer"] and "SCREENPLAY (with each scene's block)" in seen[0][1]
+        assert seen[0][0] == ["script_supervisor", "casting_director", "production_designer"] and "APPROVED STEP 06 SCREENPLAY" in seen[0][1]
         assert book["characters"][0]["name"] == "MARA" and set(book["characters"][0]["personality"]) == set(cb.PERSONALITY)
         assert book["style_neutral"] and book["visual_style"] == "kept" and book["props"][0]["name"] == "the lamp"
         assert (scripted / f"{scripted.name}.json.bak").is_file() and cb.load(scripted)["characters"]
@@ -48,7 +48,7 @@ class TestContinuity:
         cb.check({"characters": [good_char()], "props": [{"name": "pot", "token": "a clay pot with a felt lid and ink stains"}]})
 
     @pytest.mark.parametrize("bad", [{"characters": []}, {"characters": [good_char(voice="robot")]}, {"characters": [good_char(personality={"temperament": "x"})]},
-                                     {"characters": [good_char(token="x" * 300)]}])
+                                     {"characters": [good_char(token="x" * (cb.TOKEN_MAX + 1))]}])
     def test_bad_books(self, bad):
         with pytest.raises(ValueError):
             cb.check(bad)
@@ -57,8 +57,9 @@ class TestContinuity:
         cb.write(scripted, cb.fake_ask(scripted))
         new = cb.edit(scripted, "characters", "MARA", {"token": "a woman of forty, grey streak in her black hair, red scarf", "name": "ignored"})
         assert new["name"] == "MARA" and "red scarf" in cb.load(scripted)["characters"][0]["token"]
-        with pytest.raises(ValueError, match="rendering"):
-            cb.edit(scripted, "characters", "MARA", {"token": "photorealistic woman"})
+        # a rendering word typed by hand is taken out (the style is added later), not refused
+        cleaned = cb.edit(scripted, "characters", "MARA", {"token": "photorealistic woman with a red scarf"})
+        assert "photorealistic" not in cleaned["token"].lower() and "red scarf" in cleaned["token"]
         with pytest.raises(ValueError, match="no location"):
             cb.edit(scripted, "locations", "nowhere", {"token": "x"})
         cb.edit(scripted, "props", "the lamp", {"token": "a brass lamp, dented"})
@@ -182,7 +183,7 @@ class TestRoutes:
         st, j = server.api("POST", "/api/continuity_edit", {"project": "demo", "kind": "characters", "name": "MARA", "fields": {"token": "a tall woman, red coat"}})
         assert st == 200 and j["gate"]["changed_since"]                                     # an edit takes the approval away
         st, j = server.api("POST", "/api/continuity_edit", {"project": "demo", "kind": "characters", "name": "MARA", "fields": {"token": "an anime woman"}})
-        assert st == 400
+        assert st == 200 and "anime" not in json.dumps(j["book"]["characters"][0]["token"]).lower()     # rendering words are taken out
         server.api("POST", "/api/continuity_approve", {"project": "demo"})
         sl.write(book, sl.fake_ask(book), lambda t: None)
         st, j = server.api("GET", "/api/shot_list?project=demo")

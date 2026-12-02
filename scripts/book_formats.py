@@ -402,6 +402,25 @@ def read_epub(path: Path) -> BookText:
 OcrFn = Callable[[object], str]            # PIL image -> text
 
 
+def find_tesseract() -> str | None:
+    """The tesseract program: $TESSERACT_CMD, the PATH, or (Windows) the folder its installer uses, which it does not
+    add to the PATH ("Program Files/Tesseract-OCR", or the per-user Programs folder)."""
+    import os
+    env = os.environ.get("TESSERACT_CMD", "").strip()
+    if env and Path(env).is_file():
+        return env
+    found = shutil.which("tesseract")
+    if found:
+        return found
+    roots = [os.environ.get(k, "") for k in ("ProgramFiles", "ProgramFiles(x86)", "LOCALAPPDATA")]
+    for root in filter(None, roots):
+        for sub in ("Tesseract-OCR", "Programs/Tesseract-OCR"):
+            exe = Path(root) / sub / "tesseract.exe"
+            if exe.is_file():
+                return str(exe)
+    return None
+
+
 def _tesseract_engine(exe: str) -> OcrFn:
     import os
     lang = os.environ.get("STUDIO_OCR_LANG", "eng")
@@ -458,7 +477,7 @@ def _rapidocr_engine() -> OcrFn | None:
 
 def ocr_engine_name() -> str | None:
     """"tesseract", "rapidocr" or None: the engine read_pdf would use right now."""
-    if shutil.which("tesseract"):
+    if find_tesseract():
         return "tesseract"
     try:
         import importlib.util
@@ -470,7 +489,7 @@ def ocr_engine_name() -> str | None:
 
 
 def find_ocr_engine() -> OcrFn | None:
-    exe = shutil.which("tesseract")
+    exe = find_tesseract()
     if exe:
         return _tesseract_engine(exe)
     return _rapidocr_engine()
@@ -521,7 +540,7 @@ def ocr_packages(path: Path) -> list[str]:
         sample = [(p.extract_text() or "") for p in reader.pages[:8]]
     except Exception:                                       # unreadable here: let the ingest script report it  # noqa: BLE001
         return pkgs
-    if sample and sum(len(s.strip()) for s in sample) < MIN_PAGE_CHARS * len(sample) and not shutil.which("tesseract"):
+    if sample and sum(len(s.strip()) for s in sample) < MIN_PAGE_CHARS * len(sample) and not find_tesseract():
         pkgs += ["rapidocr", "onnxruntime"]
     return pkgs
 

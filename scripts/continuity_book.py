@@ -650,6 +650,8 @@ def sanitize_character_token(text: str, fallback: str = "", max_len: int = 1000)
         cleaned_sents.append(s)
 
     out = ". ".join(cleaned_sents)
+    if out and raw.endswith((".", "!", "?")) and not out.endswith((".", "!", "?")):
+        out += "."                       # each sentence lost its own stop above; keep the description's last one
     return _clean_token(out, fallback or raw, max_len=max_len)
 
 

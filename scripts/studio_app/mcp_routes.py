@@ -628,13 +628,41 @@ def api_external_tools_launch(r: Request):
     tool_id = str(r.body.get("tool") or "").strip().lower()
     if not tool_id:
         raise HttpError(400, "tool is required")
+    if tool_id == "comfyui":
+        return _open_comfyui_web()
+    # with a project, the app opens that project's newest file it understands (e.g. Blender: exports/previs_*.blend);
+    # the file is found on the server inside the project folder - the client never sends a path
+    target = None
+    slug = str(r.body.get("project") or "").strip()
+    if slug:
+        from bookkit import SLUG_RE
+        from layout import find_dir
+        if not SLUG_RE.match(slug):
+            raise HttpError(400, "bad project name")
+        target = external_tools.project_file_for(tool_id, find_dir(slug))
     try:
-        res = external_tools.launch_external_tool(tool_id)
+        res = external_tools.launch_external_tool(tool_id, target)
     except ValueError as e:
         raise HttpError(400, str(e)) from e
+    if res.get("launched"):
+        res["file"] = target.name if target is not None and (tool_id != "trelby" or target.suffix == ".trelby") else ""
     if not res.get("launched"):
         raise HttpError(400, str(res.get("error") or f"Could not launch {tool_id}"))
     return {"status": "ok", **res}
+
+
+def _open_comfyui_web() -> dict:
+    """Start the local ComfyUI server if it is installed and not running (waits up to 90 s), then return its address
+    for the page to open: the configured ComfyUI address (COMFYUI_URL / COMFY_BASE_URL, else http://127.0.0.1:8188).
+    A remote address is never started, only opened if it answers."""
+    from local_runners.comfyui_lifecycle import ensure_comfyui_started
+    st = ensure_comfyui_started(wait_ready_s=90.0)
+    if st.get("status") == "not_installed":
+        raise HttpError(400, "ComfyUI is not installed (.local_ai/ComfyUI).")
+    if not st.get("ready"):
+        why = st.get("error") or st.get("status") or "not ready"
+        raise HttpError(503, f"ComfyUI did not start ({why}); see .local_ai/ComfyUI/comfyui_autostart.log")
+    return {"status": "ok", "launched": True, "tool": "comfyui", "url": str(st.get("url") or ""), "web": True}
 
 
 @route("GET", "/api/github_updates")

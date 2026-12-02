@@ -51,7 +51,7 @@ class TestClips:
         setdir = layout.find_dir(out["set"])
         rows = list(csv.DictReader(open(setdir / "all_shots.csv", encoding="utf-8")))
         shots = px.status(pictured)["shots"]
-        assert len(rows) == 9 and rows[0]["seed"] == str(shots[0]["seed"]) and rows[0]["prompt"].endswith("slow push in, her hair moves in the wind")
+        assert len(rows) == 9 and rows[0]["seed"] == str(shots[0]["seed"]) and "slow push in, her hair moves in the wind. Motion cadence:" in rows[0]["prompt"]
         assert float(rows[0]["seconds"]) == edl.cut(edl.load(pictured))["tracks"]["video"][0]["seconds"]
         assert (setdir / "images" / "pictures_keyframes" / "image-0001.png").read_bytes() == (setdir / shots[0]["image"]).read_bytes()
         with pytest.raises(clips.ClipError, match="render it first"):

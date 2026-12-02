@@ -777,7 +777,7 @@ def test_step6_save_all_scenes_and_all_resolve_buttons_present_in_html(tmp_path:
     html = (Path(__file__).resolve().parents[1] / "web" / "index.html").read_text(encoding="utf-8")
     assert 'id="v2SpSaveAll"' in html
     assert 'id="v2BeatsSaveAll"' not in html
-    for step_id in ("3", "4", "5", "6", "7", "12", "17"):
+    for step_id in ("3", "4", "5", "6", "8", "12", "17"):                 # Continuity is Step 08 since the Style/Continuity/Cast reorder
         assert f'data-resolve-step="{step_id}"' in html
 
 

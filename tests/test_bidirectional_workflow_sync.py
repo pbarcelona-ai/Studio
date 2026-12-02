@@ -50,7 +50,8 @@ def test_bidirectional_sync_requires_tool_run_and_approval_all_the_way_back_to_o
         def q(self, key: str) -> str:
             return slug if key == "project" else (str(self._cur) if key == "current_step" else "")
 
-    # 1. User modifies Step 09 (Visual Style) after already reaching Step 17 -> queues Steps [10, 11, 17] (NOT 18!)
+    # 1. User modifies Step 09 (Cast) after already reaching Step 17 -> queues Steps [10, 12, 17] (NOT 18!)
+    #    (since the Style/Continuity/Cast reorder Step 09 is Cast: it feeds Turnarounds and the Shot List, not Static Sets)
     m_res = routes_post._v2_workflow_sync_event(
         _Post(
             {
@@ -59,12 +60,12 @@ def test_bidirectional_sync_requires_tool_run_and_approval_all_the_way_back_to_o
                 "step": 9,
                 "current_step": 9,
                 "origin_step": 17,
-                "summary": "Changed film style to 3D Pixar",
+                "summary": "Changed Tommy's cast look",
             }
         )
     )  # type: ignore[arg-type]
     queued_steps = [it["step"] for it in m_res["queue"]["items"]]
-    assert queued_steps == [10, 11, 17]
+    assert queued_steps == [10, 12, 17]
     assert m_res["queue"]["origin_step"] == 17
     assert m_res["banner"]["active"] is True
     assert m_res["banner"]["phase"] == "go_to_step"
@@ -75,29 +76,22 @@ def test_bidirectional_sync_requires_tool_run_and_approval_all_the_way_back_to_o
     assert g10["banner"]["phase"] == "needs_run"
     assert "Turnarounds" in g10["banner"]["instruction"]
 
-    # 3. Trying to click Approve BEFORE running Step 10's tool MUST BE BLOCKED and state the specific Step 10 action!
-    blk = routes_post._v2_workflow_sync_event(
-        _Post({"project": slug, "action": "approve", "step": 10, "current_step": 10})
-    )  # type: ignore[arg-type]
-    assert blk["blocked_needs_run"] is True
-    assert blk["advanced"] is False
-    assert blk["queue"]["active"] is True
-    assert "Generate" in blk["required_action"] and "Restyle" in blk["required_action"]
-
-    # 4. User runs Step 10 tool -> transitions to `needs_approve` and tells user to hit the Approval button!
-    td10 = routes_post._v2_workflow_sync_event(
-        _Post({"project": slug, "action": "tool_done", "step": 10, "current_step": 10, "tool_label": "Re-rendered Turnaround"})
-    )  # type: ignore[arg-type]
-    assert td10["banner"]["phase"] == "needs_approve"
-    assert "Approve" in td10["banner"]["instruction"]
-
-    # 5. User clicks Approve on Step 10 -> marks Step 10 done and advances to Step 11!
+    # 3. Approve & Next is the user's explicit decision (since 18775e8): approving Step 10 without re-running its tool
+    #    marks it done and moves on to Step 12 - the user looked and nothing needed changing.
     ap10 = routes_post._v2_workflow_sync_event(
         _Post({"project": slug, "action": "approve", "step": 10, "current_step": 10})
     )  # type: ignore[arg-type]
+    assert ap10["blocked_needs_run"] is False
     assert ap10["advanced"] is True
     assert ap10["completed"] is False
-    assert ap10["next_step"] == 11
+    assert ap10["next_step"] == 12
+
+    # 4. User runs Step 12's tool -> transitions to `needs_approve` and tells the user to hit the Approval button!
+    td12 = routes_post._v2_workflow_sync_event(
+        _Post({"project": slug, "action": "tool_done", "step": 12, "current_step": 12, "tool_label": "Rebuilt Shot List"})
+    )  # type: ignore[arg-type]
+    assert td12["banner"]["phase"] == "needs_approve"
+    assert "Approve" in td12["banner"]["instruction"]
 
     # 6. Mid-catchup nested modification: user edits Step 15 dialogue requiring upstream Step 06 -> merges cleanly!
     (pd / "screenplay").mkdir(parents=True, exist_ok=True)
@@ -115,12 +109,12 @@ def test_bidirectional_sync_requires_tool_run_and_approval_all_the_way_back_to_o
             }
         )
     )  # type: ignore[arg-type]
-    # Must preserve original origin_step=17 AND prepend upstream Step 06 + Step 15 before remaining [11, 17]!
+    # Must preserve original origin_step=17 AND prepend upstream Step 06 + Step 15 before remaining [12, 17]!
     assert nested["queue"]["origin_step"] == 17
     pending_steps = [it["step"] for it in nested["queue"]["items"] if it["status"] != "done"]
-    assert pending_steps == [6, 11, 15, 17]
+    assert pending_steps == [6, 12, 15, 17]
 
-    # 7. Run & approve every remaining step in order (6 -> 11 -> 15 -> 17); queue ONLY clears on the final approval!
+    # 7. Run & approve every remaining step in order (6 -> 12 -> 15 -> 17); queue ONLY clears on the final approval!
     for idx, st_num in enumerate(pending_steps):
         routes_post._v2_workflow_sync_event(
             _Post({"project": slug, "action": "tool_done", "step": st_num, "current_step": st_num})
@@ -139,7 +133,7 @@ def test_bidirectional_sync_requires_tool_run_and_approval_all_the_way_back_to_o
             assert ap["origin_step"] == 17
 
 
-def test_transitive_upstream_chain_and_roadmap_popup_for_step17_to_12_to_7(
+def test_transitive_upstream_chain_and_roadmap_popup_for_step17_to_12_to_8(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     from studio_app import routes_post
@@ -149,7 +143,7 @@ def test_transitive_upstream_chain_and_roadmap_popup_for_step17_to_12_to_7(
     pd.mkdir(parents=True, exist_ok=True)
     monkeypatch.setattr(routes_post, "pdir", lambda s, kind="book": tmp_path / "projects" / "books" / s)
 
-    # Project has Step 07 Continuity, Step 12 Shot List, and Step 17 Keyframes
+    # Project has Step 08 Continuity, Step 12 Shot List, and Step 17 Keyframes
     (pd / f"{slug}.json").write_text(json.dumps({"title": "Demo"}), encoding="utf-8")
     (pd / "shots").mkdir(parents=True, exist_ok=True)
     (pd / "shots" / "shotlist.json").write_text(json.dumps({"scenes": []}), encoding="utf-8")
@@ -159,8 +153,8 @@ def test_transitive_upstream_chain_and_roadmap_popup_for_step17_to_12_to_7(
         def __init__(self, body: dict[str, Any]) -> None:
             self.body = body
 
-    # Previewing a Step 17 change referencing Step 12 MUST transitively discover Step 07 (12 depends on 7)
-    # and produce the exact ordered roadmap: 1. Step 07 -> 2. Step 12 -> 3. Return to Step 17!
+    # Previewing a Step 17 change referencing Step 12 MUST transitively discover Step 08 (12 depends on 8, Continuity)
+    # and produce the exact ordered roadmap: 1. Step 08 -> 2. Step 12 -> 3. Return to Step 17!
     prev = routes_post._v2_workflow_sync_event(
         _Post(
             {
@@ -176,12 +170,12 @@ def test_transitive_upstream_chain_and_roadmap_popup_for_step17_to_12_to_7(
     )  # type: ignore[arg-type]
 
     steps = [it["step"] for it in prev["queue"]["items"]]
-    assert steps == [7, 12, 17]
-    assert "Step 07" in prev["plan_chain"]
+    assert steps == [8, 12, 17]
+    assert "Step 08" in prev["plan_chain"]
     assert "Step 12" in prev["plan_chain"]
     assert "Step 17" in prev["plan_chain"]
     assert len(prev["plan_lines"]) == 3
-    assert "Step 07" in prev["plan_lines"][0] and "Step 12 depends on Step 07" in prev["plan_lines"][0]
+    assert "Step 08" in prev["plan_lines"][0] and "Step 12 depends on Step 08" in prev["plan_lines"][0]
     assert "Step 12" in prev["plan_lines"][1]
     assert "Return to Step 17" in prev["plan_lines"][2]
     # Preview must be read-only (does NOT persist workflow_sync_queue.json yet!)

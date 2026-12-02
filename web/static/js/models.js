@@ -517,13 +517,7 @@ function showLocalDialog() {
     <ul>
       <li><b>A capable computer:</b> a Mac with Apple Silicon (M1 or newer), or a PC with an NVIDIA GPU.</li>
       <li><b>Enough memory:</b> 16 GB or more. 16 GB runs models of about 8 to 14 billion parameters; 32 GB or more is needed for 27B-class models such as Qwen3.8-27B. This computer has ${L.memory_gb || "?"} GB.</li>
-      <li><b>A local model server running</b>, any one of:
-        <ul>
-          <li><b>Ollama</b> (ollama.com): install it, then run <code>ollama pull &lt;model&gt;</code>. It answers on port 11434, which the Studio checks by default.</li>
-          <li><b>LM Studio</b> (lmstudio.ai): download a model and turn on the Local Server (port 1234).</li>
-          <li><b>llama.cpp</b>: start <code>llama-server -m &lt;model.gguf&gt;</code> (port 8080).</li>
-        </ul></li>
-      <li><b>The right address:</b> the Studio looks at <code>${escapeHtml(L.url)}</code>. For LM Studio or llama.cpp add, for example, <code>export LOCAL_LLM_URL=http://127.0.0.1:1234/v1/chat/completions</code> to ~/.zshrc and restart the Studio.</li>
+      <li><b>Ollama running</b> (ollama.com): install it, then run <code>ollama pull &lt;model&gt;</code>. The Studio starts it when needed and checks <code>${escapeHtml(L.url)}</code>.</li>
     </ul>
     <p>Nothing leaves your computer when a local model writes the prompts. The Studio re-checks when you open the Models tab, return to this window, or press Check again.</p>
     <div class="row"><button type="button" id="localLlmCheck">Check again</button><button type="button" id="localLlmClose">Close</button></div>

@@ -49,7 +49,7 @@ class TestPipeline:
         sc = screenplay.load_scene(idea_book, "S001")
         assert sc["heading"].startswith("INT.") and sc["elements"][1] == {"type": "dialogue", "text": "We go now.", "character": "MARA"}
         blocks = json.loads((rd / "screenplay.json").read_text())["scenes"]
-        assert set(blocks[0]["block"]) == set(ri.BLOCK_KEYS)
+        assert set(blocks[0]["block"]) >= set(ri.BLOCK_KEYS)                    # the required keys; d967973 added story-structure fields (scene_type, purpose, story_beats...)
 
     def test_a_second_run_carries_on_and_a_change_starts_again(self, idea_book):
         ri.ReadItIn(idea_book, scripted(idea_book, [])).run()

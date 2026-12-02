@@ -12,10 +12,13 @@ JSDOM.fromURL(url, { beforeParse(w) { const N = class { observe() {} unobserve()
   w.fetch = (u, o) => fetch(new URL(u, url).href, o).then(r => { if (!r.ok) errors.push("HTTP " + r.status + " " + u); return r; }); },
   runScripts: "dangerously", resources: new Loader(), pretendToBeVisual: true, virtualConsole: vc, cookieJar: new CookieJar() }).then(async dom => {
   const w = dom.window, d = w.document;
-  await wait(2500);
   const proj = d.getElementById("proj");
-  proj.value = "demo"; proj.dispatchEvent(new w.Event("change"));
-  await wait(2000);
+  // the first load of the page can be slow and reset the project list: pick "demo" again until its scenes are shown
+  for (let t = 0; t < 40 && !d.querySelector("#adaptScenes tbody tr input[type=number]"); t++) {
+    if (proj.value !== "demo") { proj.value = "demo"; proj.dispatchEvent(new w.Event("change")); }
+    await wait(500);
+  }
+  await wait(500);
   const out = { rows: d.querySelectorAll("#adaptScenes tbody tr").length, plan_hidden: d.getElementById("adaptPlan").classList.contains("hidden"),
                 state0: d.getElementById("spState").textContent, budget: d.getElementById("adaptBudget").textContent.slice(0, 40) };
   const clips = d.querySelector("#adaptScenes tbody tr input[type=number]");

@@ -45,7 +45,7 @@ def _windows_memory_gb() -> float:
 def local_llm_status(force=False):
     """Can this computer run the prompt writer on a local language model? {"ready", "reason", "url", "models"}. The checkbox in the Studio is greyed out
     (with this reason) until the computer qualifies: Apple Silicon or an NVIDIA GPU, 16 GB of memory or more, and a model server answering on
-    LOCAL_LLM_URL (Ollama, LM Studio or llama.cpp). STUDIO_LOCAL_LLM=1 in the environment skips the hardware checks. Cached for 30 seconds."""
+    LOCAL_LLM_URL (Ollama). STUDIO_LOCAL_LLM=1 in the environment skips the hardware checks. Cached for 30 seconds."""
     if not force and _LOCAL_CACHE["value"] is not None and time.time() - _LOCAL_CACHE["at"] < 30:
         return _LOCAL_CACHE["value"]
     import platform
@@ -76,7 +76,7 @@ def local_llm_status(force=False):
             if not models:
                 reasons.append("the local model server has no models yet (for Ollama: ollama pull <model>)")
         except (OSError, ValueError, AttributeError):
-            reasons.append(f"no local model server answered at {LOCAL_LLM_URL.rsplit('/chat/completions', 1)[0]} (install Ollama or LM Studio and start it)")
+            reasons.append(f"no local model server answered at {LOCAL_LLM_URL.rsplit('/chat/completions', 1)[0]} (install Ollama and start it)")
     tier = "lite" if (gb and gb < 16) else "full"
     recommended = ["qwen2.5:3b", "gemma3:4b", "llama3.2:3b"] if tier == "lite" else ["qwen2.5:32b", "qwen2.5-vl:7b", "llama3.1:8b"]
     value = {"ready": not reasons, "reason": "; ".join(reasons), "url": LOCAL_LLM_URL, "models": models,

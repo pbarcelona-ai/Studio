@@ -136,7 +136,7 @@
           <button type="button" class="mb-action" role="menuitem" data-mb-action="file:open"><span>Open Project…</span><kbd>Ctrl+O</kbd></button>
           <button type="button" class="mb-action" role="menuitem" data-mb-action="file:open-file"><span>Open File…</span></button>
           <button type="button" class="mb-action" role="menuitem" data-mb-action="file:close"><span>Close Project</span></button>
-          <input type="file" id="mbOpenFileInput" accept=".pstudio,.pdf,.epub,.docx,.odt,.rtf,.txt,.md,.html,.htm,.fountain,.fdx,.trelby" style="display:none">
+          <input type="file" id="mbOpenFileInput" aria-label="Open a project or book file" accept=".pstudio,.pdf,.epub,.docx,.odt,.rtf,.txt,.md,.html,.htm,.fountain,.fdx,.trelby" style="display:none">
           <div class="mb-sep" role="separator"></div>
           <button type="button" class="mb-action" role="menuitem" data-mb-action="file:save"><span>Save</span><kbd>Ctrl+S</kbd></button>
           <button type="button" class="mb-action" role="menuitem" data-mb-action="file:save-as"><span>Save As…</span><kbd>Ctrl+Shift+S</kbd></button>
@@ -786,6 +786,7 @@
           </div>
           <span class="status-badge status-badge--synced storyline-drift-badge" id="screenplayDriftBadge">✓ Storyline in sync</span>
         </div>
+        <div class="v2-app-bar" role="toolbar" aria-label="Open an app for step 6" data-apps="trelby" hidden></div>
         <div class="step-flow-guide" role="note" aria-label="Step 06 workflow order">
           <span class="step-flow-guide__label">Workflow Order</span>
           <ol class="step-flow-guide__list">
@@ -927,6 +928,7 @@
           </div>
           <span class="status-badge status-badge--synced" id="v2StyleBadge">✓ Live Action</span>
         </div>
+        <div class="v2-app-bar" role="toolbar" aria-label="Open an app for step 7" data-apps="krita,darktable" hidden></div>
         <div class="step-flow-guide" role="note" aria-label="Step 07 workflow order">
           <span class="step-flow-guide__label">Workflow Order</span>
           <ol class="step-flow-guide__list">
@@ -1216,6 +1218,7 @@
           </div>
           <span class="status-badge status-badge--synced" id="v2CastBadge">Loading Cast…</span>
         </div>
+        <div class="v2-app-bar" role="toolbar" aria-label="Open an app for step 9" data-apps="krita" hidden></div>
         <div class="step-flow-guide" role="note" aria-label="Step 09 workflow order">
           <span class="step-flow-guide__label">Workflow Order</span>
           <ol class="step-flow-guide__list">
@@ -1361,6 +1364,7 @@
           </div>
           <span class="status-badge status-badge--synced" id="v2TurnBadge">Loading Cast…</span>
         </div>
+        <div class="v2-app-bar" role="toolbar" aria-label="Open an app for step 10" data-apps="blender,krita" hidden></div>
         <div class="step-flow-guide" role="note" aria-label="Step 10 workflow order">
           <span class="step-flow-guide__label">Workflow Order</span>
           <ol class="step-flow-guide__list">
@@ -1407,6 +1411,7 @@
           </div>
           <span class="status-badge status-badge--synced" id="v2LocBadge">Loading Sets…</span>
         </div>
+        <div class="v2-app-bar" role="toolbar" aria-label="Open an app for step 11" data-apps="blender,krita" hidden></div>
         <div class="step-flow-guide" role="note" aria-label="Step 11 workflow order">
           <span class="step-flow-guide__label">Workflow Order</span>
           <ol class="step-flow-guide__list">
@@ -1513,6 +1518,7 @@
           </div>
           <span class="status-badge status-badge--synced" id="v2ShotsBadge">Loading Shots…</span>
         </div>
+        <div class="v2-app-bar" role="toolbar" aria-label="Open an app for step 12" data-apps="blender,krita" hidden></div>
         <div class="step-flow-guide" role="note" aria-label="Step 12 workflow order">
           <span class="step-flow-guide__label">Workflow Order</span>
           <ol class="step-flow-guide__list">
@@ -1706,6 +1712,7 @@
           </div>
           <span class="status-badge status-badge--synced" id="v2DialogueBadge">✓ Dialogue Ready</span>
         </div>
+        <div class="v2-app-bar" role="toolbar" aria-label="Open an app for step 15" data-apps="audacity" hidden></div>
         <div class="step-flow-guide" role="note" aria-label="Step 15 workflow order">
           <span class="step-flow-guide__label">Workflow Order</span>
           <ol class="step-flow-guide__list">
@@ -1786,6 +1793,7 @@
           </div>
           <span class="status-badge status-badge--synced" id="v2SoundBadge">✓ Sound Plan Ready</span>
         </div>
+        <div class="v2-app-bar" role="toolbar" aria-label="Open an app for step 16" data-apps="audacity" hidden></div>
         <div class="step-flow-guide" role="note" aria-label="Step 16 workflow order">
           <span class="step-flow-guide__label">Workflow Order</span>
           <ol class="step-flow-guide__list">
@@ -1926,6 +1934,7 @@
           </div>
           <span class="status-badge status-badge--synced" id="v2KfBadge">Loading Shots…</span>
         </div>
+        <div class="v2-app-bar" role="toolbar" aria-label="Open an app for step 17" data-apps="krita,blender,comfyui" hidden></div>
         <div class="step-flow-guide" role="note" aria-label="Step 17 workflow order">
           <span class="step-flow-guide__label">Workflow Order</span>
           <ol class="step-flow-guide__list">
@@ -2007,6 +2016,7 @@
           </div>
           <span class="status-badge status-badge--synced">✓ Video Synthesized</span>
         </div>
+        <div class="v2-app-bar" role="toolbar" aria-label="Open an app for step 18" data-apps="comfyui" hidden></div>
         <div class="step-flow-guide" role="note" aria-label="Step 18 workflow order">
           <span class="step-flow-guide__label">Workflow Order</span>
           <ol class="step-flow-guide__list">
@@ -2160,6 +2170,7 @@
           </div>
           <span class="status-badge status-badge--synced" id="v2PolishBadge">Loading…</span>
         </div>
+        <div class="v2-app-bar" role="toolbar" aria-label="Open an app for step 19" data-apps="kdenlive" hidden></div>
         <div class="step-flow-guide" role="note" aria-label="Step 19 workflow order">
           <span class="step-flow-guide__label">Workflow Order</span>
           <ol class="step-flow-guide__list">
@@ -2216,6 +2227,7 @@
           </div>
           <span class="status-badge status-badge--synced" id="v2TlBadge">Loading…</span>
         </div>
+        <div class="v2-app-bar" role="toolbar" aria-label="Open an app for step 20" data-apps="kdenlive,subtitle_edit" hidden></div>
         <div class="step-flow-guide" role="note" aria-label="Step 20 workflow order">
           <span class="step-flow-guide__label">Workflow Order</span>
           <ol class="step-flow-guide__list">
@@ -2334,6 +2346,7 @@
           </div>
           <span class="status-badge status-badge--synced" id="v2MixBadge">Loading Stems…</span>
         </div>
+        <div class="v2-app-bar" role="toolbar" aria-label="Open an app for step 21" data-apps="audacity" hidden></div>
         <div class="step-flow-guide" role="note" aria-label="Step 21 workflow order">
           <span class="step-flow-guide__label">Workflow Order</span>
           <ol class="step-flow-guide__list">
@@ -2403,6 +2416,7 @@
           </div>
           <span class="status-badge status-badge--synced" id="v2ExpBadge">Loading…</span>
         </div>
+        <div class="v2-app-bar" role="toolbar" aria-label="Open an app for step 22" data-apps="kdenlive,subtitle_edit,handbrake" hidden></div>
         <div class="step-flow-guide" role="note" aria-label="Step 22 workflow order">
           <span class="step-flow-guide__label">Workflow Order</span>
           <ol class="step-flow-guide__list">
@@ -4558,5 +4572,6 @@ projects/characters/main/references/adam/ref_02.png" autocomplete="off"></textar
 <script src="/static/js/menubar.js" defer></script>
 <script src="/static/js/media_save_as.js" defer></script>
 <script src="/static/js/media_live.js" defer></script>
+<script src="/static/js/step_apps.js" defer></script>
 </body>
 </html>

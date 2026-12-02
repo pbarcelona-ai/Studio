@@ -165,10 +165,10 @@ def resolve_transitive_upstream(
     seed_steps: list[int],
     source_step: int,
 ) -> tuple[list[int], dict[int, int]]:
-    """Expand upstream dependencies transitively (e.g. 17 -> 12 -> 7).
+    """Expand upstream dependencies transitively (e.g. 17 -> 12 -> 8).
 
-    Returns ``(sorted_upstream_steps, child_by_parent_step)`` where ``child_by_parent_step[7] = 12``
-    explains *why* Step 7 was pulled in (Step 12 depends on Step 7).
+    Returns ``(sorted_upstream_steps, child_by_parent_step)`` where ``child_by_parent_step[8] = 12``
+    explains *why* Step 8 was pulled in (Step 12 depends on Step 8).
     """
     visited: set[int] = set()
     child_by_parent: dict[int, int] = {}

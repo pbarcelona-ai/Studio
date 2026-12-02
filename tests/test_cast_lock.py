@@ -145,7 +145,9 @@ class TestApi:
     def test_read_lock_and_unlock(self, server, planned, fake_root):
         out = server.api("GET", "/api/cast_lock?project=demo")[1]
         s1 = out["scenes"][0]
-        assert [c["name"] for c in s1["characters"]] == ["Eve"] and s1["characters"][0]["current"] == "Eve: a woman in a red dress" and out["summary"]["characters"] == 0
+        # a name the scene lists but the continuity book does not know is still shown (so it can be locked), with no token yet
+        assert [c["name"] for c in s1["characters"]] == ["Eve", "Nobody"] and s1["characters"][0]["current"] == "Eve: a woman in a red dress"
+        assert s1["characters"][1]["current"] == "" and out["summary"]["characters"] == 0
         pic = fake_root / "projects" / "books" / "demo" / "location_refs" / "cave.png"
         png(pic)
         rel = pic.relative_to(fake_root).as_posix()

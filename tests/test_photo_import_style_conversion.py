@@ -187,9 +187,11 @@ def test_set_import_converts_as_is_without_old_prompt_and_updates_prompt_via_vis
     assert q["active"] is True
     q_steps = [it["step"] for it in q["items"]]
     assert 5 in q_steps and 7 in q_steps and 11 in q_steps
-    # Step 17 unlocked keyframe prompt automatically updated with the new Sage green kitchen prompt!
+    # Step 17 unlocked keyframe prompt is rebuilt; with a set picture on disk it points at that picture (the new converted
+    # kitchen) instead of repeating the set's description (succinct image prompts, f4af292)
     kf_set = json.loads((pd / "keyframes_v2.json").read_text(encoding="utf-8"))
-    assert "Sage green kitchen" in kf_set["prompts"]["S001-01"]
+    assert "Set: Kitchen (match attached reference)" in kf_set["prompts"]["S001-01"]
+    assert "OLD_YELLOW_WALLS_NEVER_USE" not in kf_set["prompts"]["S001-01"]
 
 
 def test_character_import_converts_as_is_and_updates_prompt_via_vision(tmp_path: Path):

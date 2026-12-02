@@ -6,6 +6,10 @@ const vc = new VirtualConsole();
 vc.on("jsdomError", e => errors.push("jsdomError: " + (e.detail && e.detail.stack || e.message).split("\n").slice(0, 3).join(" | ")));
 class Loader extends ResourceLoader { fetch(u, o) { return u.includes("fonts.g") ? Promise.resolve(Buffer.from("")) : super.fetch(u, o); } }
 const wait = ms => new Promise(r => setTimeout(r, ms));
+// the "Use this" button of the first old picture (each picture also gets a "Save As..." button from studio_save_as)
+const useBtn = d => [...d.querySelectorAll("#oldPicGrid button")].find(b => b.textContent === "Use this");
+// wait until test() is true (polls every 100 ms); a slow first load on a busy machine is not a failure
+async function until(test, what, ms = 20000) { for (let t = 0; t < ms; t += 100) { if (test()) return; await wait(100); } throw new Error("timed out waiting for " + what); }
 JSDOM.fromURL(url, { beforeParse(w) { const N = class { observe() {} unobserve() {} disconnect() {} }; w.ResizeObserver = N; w.IntersectionObserver = N; w.scrollTo = () => {};
   w.Element.prototype.scrollIntoView = () => {}; w.confirm = () => true;
   w.matchMedia = w.matchMedia || (() => ({ matches: false, addEventListener() {}, removeEventListener() {}, addListener() {}, removeListener() {} }));
@@ -15,14 +19,22 @@ JSDOM.fromURL(url, { beforeParse(w) { const N = class { observe() {} unobserve()
   w.HTMLMediaElement.prototype.play = () => Promise.resolve(); w.HTMLMediaElement.prototype.load = () => {};
   await wait(2500);
   if (d.body.classList.contains("flow")) d.getElementById("flowToggle").click();       // the classic tabs: no steps to finish first
-  const proj = d.getElementById("proj"); proj.value = "demo"; proj.dispatchEvent(new w.Event("change"));
-  await wait(1500);
-  d.getElementById("sbLoad").click(); await wait(1500);
-  d.querySelector('[data-oldpics="2"]').click(); await wait(1500);
+  // the page's first status load can still be running and put the old (empty) choice back: pick "demo" until it sticks
+  const proj = d.getElementById("proj");
+  await until(() => {
+    if (proj.value !== "demo" && [...proj.options].some(o => o.value === "demo")) { proj.value = "demo"; proj.dispatchEvent(new w.Event("change")); }
+    return proj.value === "demo" && d.getElementById("sbMovie").value;
+  }, "the movie list");
+  d.getElementById("sbLoad").click();
+  await until(() => d.querySelector('[data-oldpics="2"]'), "the storyboard cards");
+  d.querySelector('[data-oldpics="2"]').click();
+  await until(() => useBtn(d), "the old pictures");
   const dlg = d.getElementById("oldPicDialog");
   const out = { errors, open: dlg.open || dlg.hasAttribute("open"), title: d.getElementById("oldPicTitle").textContent,
                 first: d.querySelector("#oldPicGrid figcaption") ? d.querySelector("#oldPicGrid figcaption").textContent : "", count: d.getElementById("oldPicCount").textContent };
-  d.querySelector("#oldPicGrid button").click(); await wait(1500);
+  useBtn(d).click();
+  await until(() => d.getElementById("sbStatus").textContent.startsWith("Shot "), "the status message").catch(() => {});
+  await wait(500);                                                     // nothing may overwrite it afterwards
   out.status = d.getElementById("sbStatus").textContent; out.after = d.getElementById("oldPicCount").textContent;
   console.log(JSON.stringify(out));
   process.exit(0);

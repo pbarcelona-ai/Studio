@@ -320,6 +320,96 @@ def test_indextts2_engine_needs_a_baseline_voice(tmp_path, monkeypatch):
         routes_post._render_line_indextts2("Hello", None, "", "", tmp_path / "o.wav")
 
 
+
+_FAKE_INDEXTTS = '''import json, wave
+class IndexTTS2:
+    def __init__(self, **kw):
+        self.kw = kw
+    def infer(self, spk_audio_prompt, text, output_path, lang=None, **kw):
+        if 'FAIL' in text:
+            raise ValueError('bad line')
+        with wave.open(output_path, 'wb') as w:
+            w.setnchannels(1); w.setsampwidth(2); w.setframerate(22050); w.writeframes(bytes(4410))
+        with open(output_path + '.json', 'w') as f:
+            json.dump({'init': self.kw, 'lang': lang, 'kw': kw}, f)
+'''
+
+
+def _fake_indextts_repo(tmp_path: Path, version: str = "2.5") -> tuple[Path, Path]:
+    """An index-tts checkout whose model writes a small WAV per line ("FAIL" in the text raises), for the batch worker."""
+    import sys as _sys
+    repo = tmp_path / "index-tts"
+    (repo / "checkpoints").mkdir(parents=True)
+    (repo / "checkpoints" / "config.yaml").write_text(f"gpt_checkpoint: gpt.pth\nversion: {version}\n", encoding="utf-8")
+    pkg = repo / "indextts"
+    pkg.mkdir()
+    (pkg / "__init__.py").write_text("", encoding="utf-8")
+    body = _FAKE_INDEXTTS
+    (pkg / "infer_v2_5.py").write_text(body, encoding="utf-8")
+    (pkg / "infer_v2.py").write_text(body, encoding="utf-8")
+    return repo, Path(_sys.executable)
+
+
+def test_indextts_model_dir_reads_the_version(tmp_path):
+    repo, _ = _fake_indextts_repo(tmp_path, "2.5")
+    assert external_tools.indextts_model_dir(repo) == (repo / "checkpoints", "2.5")
+    (repo / "checkpoints" / "config.yaml").unlink()
+    (repo / "checkpoints_2").mkdir()
+    (repo / "checkpoints_2" / "config.yaml").write_text("version: 2.0\n", encoding="utf-8")
+    assert external_tools.indextts_model_dir(repo) == (repo / "checkpoints_2", "2")
+    (repo / "checkpoints_2" / "config.yaml").unlink()
+    with pytest.raises(FileNotFoundError):
+        external_tools.indextts_model_dir(repo)
+
+
+def test_indextts_batch_renders_every_line_in_one_process(tmp_path, monkeypatch):
+    repo, py = _fake_indextts_repo(tmp_path)
+    monkeypatch.setattr(routes_post, "_indextts2_paths", lambda: (repo, py))
+    ref = _sine_wav(tmp_path / "ref.wav", 1.0)
+    jobs = [
+        {"text": "Look at the rings!", "ref_wav": ref, "emotion": "excited", "note": "whispering", "wav_path": tmp_path / "out" / "a.wav", "character": "TOM"},
+        {"text": "FAIL here", "ref_wav": ref, "emotion": "natural", "note": "", "wav_path": tmp_path / "out" / "b.wav", "character": "TOM"},
+        {"text": "Hola.", "ref_wav": ref, "emotion": "natural", "note": "", "wav_path": tmp_path / "out" / "c.wav", "character": "TOM", "lang": "ES"},
+    ]
+    res = routes_post._render_lines_indextts2(jobs)
+    assert [r["ok"] for r in res] == [True, False, True]
+    assert res[0]["voice_used"] == "indextts2.5 clone of ref.wav (excited, whispering)"
+    assert "bad line" in res[1]["error"]
+    first = json.loads((tmp_path / "out" / "a.wav.json").read_text(encoding="utf-8"))
+    assert first["init"]["use_qwen_emo"] is True and first["lang"] == "EN"
+    assert first["kw"]["use_emo_text"] is True and first["kw"]["emo_text"] == "excited, whispering"
+    third = json.loads((tmp_path / "out" / "c.wav.json").read_text(encoding="utf-8"))
+    assert third["lang"] == "ES" and "use_emo_text" not in third["kw"]          # a neutral line has no emotion text
+
+
+def test_dialogue_route_batches_indextts_lines(tmp_path, monkeypatch):
+    calls = []
+
+    def fake_batch(jobs):
+        calls.append([j["id"] for j in jobs])
+        out = []
+        for j in jobs:
+            if j["id"] == "L2":
+                out.append({"ok": False, "error": "boom"})
+            else:
+                j["wav_path"].write_bytes(b"x" * 200)
+                out.append({"ok": True, "voice_used": "indextts2.5 clone"})
+        return out
+
+    pd = tmp_path / "book"
+    monkeypatch.setattr(routes_post, "pdir", lambda slug, kind: pd)
+    monkeypatch.setattr(routes_post, "_indextts2_paths", lambda: (tmp_path, tmp_path / "python"))
+    monkeypatch.setattr(routes_post, "_character_ref_wav", lambda p, c: _sine_wav(tmp_path / "ref.wav", 0.5))
+    monkeypatch.setattr(routes_post, "_render_lines_indextts2", fake_batch)
+    body = {"project": "demo", "engine": "indextts2", "lines": [
+        {"id": "L1", "text": "One.", "character": "A"}, {"id": "L2", "text": "Two.", "character": "A"}, {"id": "L3", "text": "Three.", "character": "A"}]}
+    out = routes_post._v2_dialogue_render(_req(body))
+    assert calls == [["L1", "L2", "L3"]]                                     # one model load for the whole request
+    assert [r["id"] for r in out["rendered"]] == ["L1", "L3"] and out["failed"] == [{"id": "L2", "error": "boom"}]
+    monkeypatch.setattr(routes_post, "_render_lines_indextts2", lambda jobs: [{"ok": False, "error": "no GPU"} for _ in jobs])
+    with pytest.raises(PlanError, match="no GPU"):
+        routes_post._v2_dialogue_render(_req(body))
+
 def test_kokoro_language_comes_from_the_voice_id(tmp_path, monkeypatch):
     calls = []
 

@@ -107,9 +107,12 @@ class TestHybrid2DRealismPipeline:
         assert res_real["status"] == "ok"
         assert res_real["used_reference"] is True
         assert res_real["style_id"] == "live_action"
-        assert calls[-1]["kwargs"]["aspect_ratio"] == "4:3"
+        # each panel is rendered on its own (9:16) and the three are composed into the sheet (ae31ccd: no limbs
+        # bleeding across panels), every panel tied to the reference
+        sheet_calls = calls[:]
+        assert len(sheet_calls) >= 2
+        assert all(c["kwargs"]["aspect_ratio"] in ("9:16", "1:1") for c in sheet_calls)
         assert calls[-1]["kwargs"]["require_ref"] is True
-        assert "3-panel side-by-side" in calls[-1]["prompt"]
 
         # 2. 2D Cartoon 3-panel sheet using locked shared 1940s style line
         res_2d = routes_post._v2_turnaround_sheet(
@@ -167,7 +170,7 @@ class TestHybrid2DRealismPipeline:
         )
         assert set_res["status"] == "ok"
         assert "empty chair on right" in calls[-1]["prompt"]
-        assert "No people" in calls[-1]["prompt"]
+        assert "people" in calls[-1]["kwargs"]["extra_negative"] and "characters" in calls[-1]["kwargs"]["extra_negative"]   # kept out via the negative prompt
 
         # Step 17 Pass 1 (Live Plate with Gaps)
         p1 = routes_post._v2_keyframe_hybrid_pass(

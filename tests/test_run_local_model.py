@@ -1,4 +1,5 @@
 """run_local_model: GPU detection and explanations, turning a notebook into a script, and the pip-line safety rules (no real GPU or network)."""
+import sys
 import json
 from pathlib import Path
 from types import SimpleNamespace
@@ -196,10 +197,11 @@ class TestMakeEnv:
         import hashlib
         recipe = json.dumps({"py": rl.PY_VERSION, "base": rl.BASE_PACKAGES, "torch_index": "", "pip": []})
         key = hashlib.sha1(recipe.encode()).hexdigest()[:12]
-        (tmp_path / "envs" / key / "bin").mkdir(parents=True)
-        (tmp_path / "envs" / key / "bin" / "python").write_text("")
+        venv_py = tmp_path / "envs" / key / ("Scripts" if sys.platform == "win32" else "bin") / ("python.exe" if sys.platform == "win32" else "python")
+        venv_py.parent.mkdir(parents=True)
+        venv_py.write_text("")
         (tmp_path / "envs" / key / ".studio_ready").write_text("x")
-        assert rl.make_env([], None) == tmp_path / "envs" / key / "bin" / "python"
+        assert rl.make_env([], None) == venv_py
 
 
 def test_generated_studio_sh_uses_a_shell_only_when_the_line_needs_one(tmp_path):

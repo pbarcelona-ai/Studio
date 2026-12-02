@@ -2204,16 +2204,19 @@
       const dlg = await autoApi(`/api/v2_dialogue?project=${encodeURIComponent(slug)}`);
       const unrenderedDlg = (dlg.lines || []).filter(l => !l.has_audio);
       if (unrenderedDlg.length) {
-        for (let i = 0; i < unrenderedDlg.length; i += 4) {
+        // IndexTTS loads a large model once per request, so it gets bigger batches than the other engines.
+        const per = cfg.voiceEngine === "indextts2" ? 20 : 4;
+        for (let i = 0; i < unrenderedDlg.length; i += per) {
           checkCancelled();
-          const batch = unrenderedDlg.slice(i, i + 4);
-          log(`  Rendering dialogue lines ${i + 1}–${Math.min(i + 4, unrenderedDlg.length)} of ${unrenderedDlg.length}…`);
-          await autoApi("/api/v2_dialogue_render", {
+          const batch = unrenderedDlg.slice(i, i + per);
+          log(`  Rendering dialogue lines ${i + 1}–${Math.min(i + per, unrenderedDlg.length)} of ${unrenderedDlg.length}…`);
+          const dres = await autoApi("/api/v2_dialogue_render", {
             project: slug,
             dialect: cfg.dialect,
             engine: cfg.voiceEngine,
             lines: batch,
           });
+          (dres && dres.failed || []).forEach(f => log(`  ⚠ ${f.id} was not rendered: ${f.error}`));
         }
       }
       log(`  ✓ Spoken dialogue ready (${(dlg.lines || []).length} lines).`);
@@ -10089,7 +10092,12 @@
         }
       });
       renderV2DialogueList();
-      setV2DialogueStatus(`✓ Rendered ${rendered.length} line${rendered.length === 1 ? "" : "s"} (${res.engine || engine})`);
+      const failed = res.failed || [];
+      if (failed.length) {
+        setV2DialogueStatus(`Rendered ${rendered.length} line${rendered.length === 1 ? "" : "s"}; ${failed.length} failed (${failed.map(f => f.id).join(", ")}): ${failed[0].error}`, true);
+      } else {
+        setV2DialogueStatus(`✓ Rendered ${rendered.length} line${rendered.length === 1 ? "" : "s"} (${res.engine || engine})`);
+      }
       if (autoPlayId) {
         const audioEl = document.querySelector(`#v2DialogueList .v2-dlg-card[data-line-id="${autoPlayId}"] audio`);
         if (audioEl) {
@@ -13927,14 +13935,14 @@
             : "display:inline-flex;align-items:center;gap:6px;padding:3px 8px;border-radius:999px;background:#1e293b;color:#94a3b8;border:1px solid #334155";
           chip.title = `${t.integration}${t.path ? " · " + t.path : ""}`;
           chip.textContent = `${t.installed ? "✓" : "○"} ${t.name}`;
-          if (t.launchable) {
+          if (t.gui) {          // a window to open (not a command-line-only install such as HandBrakeCLI)
             const btn = document.createElement("button");
             btn.type = "button";
             btn.textContent = "Open";
             btn.style.cssText = "margin-left:2px;padding:1px 6px;font-size:10px;border-radius:4px;border:1px solid #10b981;background:#022c22;color:#6ee7b7;cursor:pointer";
             btn.addEventListener("click", async () => {
               try {
-                await callApi("/api/external_tools/launch", { tool: t.id });
+                await callApi("/api/external_tools/launch", { tool: t.id, project: _activeBookSlug() });
               } catch (err) {
                 const st = $("v2ExpStatus");
                 if (st) { st.style.color = "#f87171"; st.textContent = `Could not launch ${t.name}: ${err.message || err}`; }

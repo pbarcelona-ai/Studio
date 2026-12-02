@@ -88,7 +88,7 @@ class TestIcon:
         uri = mi.data_uri(Image.new("RGB", (40, 40), "red"), 16)
         assert Image.open(io.BytesIO(base64.b64decode(uri.split(",", 1)[1]))).size == (16, 16)
 
-    @pytest.mark.skipif(not Path(mi.FONT).is_file(), reason="needs the macOS Arial Black font")
+    @pytest.mark.skipif(sys.platform != "darwin" or not Path(mi.FONT).is_file(), reason="iconutil and the Arial Black font are macOS only")
     def test_make_draws_the_icon_and_calls_iconutil(self, tmp_path, monkeypatch):
         calls = []
         monkeypatch.setattr(mi.subprocess, "run", lambda argv, check=False, **k: calls.append(argv))

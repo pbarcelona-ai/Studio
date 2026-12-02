@@ -238,10 +238,11 @@ def test_v2_generate_asset_prompt_prefers_local_ollama_with_fallback(monkeypatch
 
     # Shadow, white-tuft, and video prompts enforce zero-ambiguity descriptions & camera movement
     _, d_sh = api.dispatch("POST", "/api/v2_generate_asset_prompt", api.Request(body={"kind": "prop", "name": "the panther's shadow"}))
-    assert "cast shadow only" in d_sh["prompt"] and "no animal or object body visible" in d_sh["prompt"]
+    # no animal noun in the positive prompt (cfg=1.0 ignores the negative prompt, so a named animal would be drawn)
+    assert "cast shadow on empty ground only" in d_sh["prompt"] and "panther" not in d_sh["prompt"].lower()
 
     _, d_tf = api.dispatch("POST", "/api/v2_generate_asset_prompt", api.Request(body={"kind": "prop", "name": "the white tail tufts"}))
-    assert "loose fur wisps only" in d_tf["prompt"] and "gray" in d_tf["prompt"]
+    assert "loose fur fluff clump only" in d_tf["prompt"] and "white" in d_tf["prompt"]
 
     _, d_vid = api.dispatch("POST", "/api/v2_generate_asset_prompt", api.Request(body={"kind": "video", "name": "Fox Chase"}))
     assert "camera starts at" in d_vid["prompt"] and "tracks smoothly" in d_vid["prompt"]

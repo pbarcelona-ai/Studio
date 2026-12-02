@@ -321,7 +321,7 @@ class TestRoutes:
         st, j = server.api("POST", "/api/source_remove", {"project": "demo", "id": "s001"})
         assert st == 200 and len(j["sources"]) == 1
         st, j = server.api("POST", "/api/source_add", {"project": "brand_new", "kind": "idea", "text": "Start from one line.", "rights": True})
-        assert st == 200 and (book.parent / "brand_new" / "sources" / "index.json").is_file()
+        assert st == 200 and (book.parent.parent / "brand_new" / "sources" / "index.json").is_file()       # a new book goes in projects/<name>/
         st, j = server.api("GET", "/api/production?project=demo")
         assert st == 200 and j["settings"]["products"][0] == "screenplay" and j["catalog"]["styles"][1]["id"] == "claymation"
         st, j = server.api("POST", "/api/production", {"project": "demo", "products": ["animatic"], "styles": [{"id": "noir"}], "target_minutes": 5})

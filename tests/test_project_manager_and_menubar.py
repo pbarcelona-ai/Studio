@@ -72,10 +72,11 @@ def test_project_lifecycle_new_open_save_save_as_and_undo_redo(tmp_path: Path):
     assert cloned["project"]["book_source"] == "books/saturn_trip.txt"
     assert (books_root / "saturn_director_cut" / "notes.txt").read_text(encoding="utf-8") == "draft v2"
 
-    # 5. List projects includes both named projects and library books
+    # 5. List projects: the named projects, and (separately, for New Project) the books in the library
     listed = project_manager.list_projects(books_root=books_root, books_lib=books_lib)
     slugs = {p["slug"] for p in listed["projects"]}
-    assert {"my_saturn_cut", "saturn_director_cut", "saturn_trip"}.issubset(slugs)
+    assert {"my_saturn_cut", "saturn_director_cut"}.issubset(slugs) and "saturn_trip" not in slugs
+    assert any("saturn_trip" in str(b) for b in listed["books"])
 
 
 def test_menu_routes_manual_about_and_shutdown(monkeypatch):

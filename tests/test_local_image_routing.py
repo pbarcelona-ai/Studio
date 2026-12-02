@@ -168,11 +168,13 @@ def test_turnaround_three_quarter_and_profile_require_front_reference(tmp_path, 
         req = SimpleNamespace(body={"project": "demo_book", "character": "BITS", "view": view, "desc": "rag doll"})
         res = rp._v2_turnaround_render(req)  # type: ignore[arg-type]
         assert res["status"] == "ok"
-        assert res["refs_used"] == 1
         assert res["model"] == "sd_cli:flux2-klein-4b"
 
+    # the 3/4 view turns from the front; the profile then turns from the 3/4 view it just got, with the front as well
+    tq = proj_dir / "assets" / "turnarounds" / "bits_three_quarter.png"
     assert len(seen) == 2
-    assert all(call["ref_images"] == [front] and call["require_ref"] is True for call in seen)
+    assert seen[0]["ref_images"] == [front] and seen[1]["ref_images"] == [tq, front]
+    assert all(call["require_ref"] is True for call in seen)
 
 
 def test_cache_invalidates_when_front_reference_image_changes(tmp_path, monkeypatch):

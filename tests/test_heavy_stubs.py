@@ -59,6 +59,8 @@ class TestDepth:
         mod.pipeline = pipeline
         monkeypatch.setitem(sys.modules, "transformers", mod)
         monkeypatch.setattr(gallery, "_DEPTH", {})
+        monkeypatch.setattr(gallery, "get_depth_device", lambda: "cpu")      # a machine with a GPU would pick "cuda"
+        monkeypatch.setattr(gallery, "_hf_is_online", lambda: True)          # no network check in a test
         dest = tmp_path / "depth" / "d.png"
         gallery.make_depth(picture, dest)
         gallery.make_depth(picture, tmp_path / "depth" / "d2.png")
