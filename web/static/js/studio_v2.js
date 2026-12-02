@@ -11333,8 +11333,9 @@
         if (shots.some(s => s.id === prev)) selShot.value = prev;
       }
       grid.innerHTML = "";
-      const displayShots = shots.filter(s => s.has_image).slice(0, 12);
-      if (!displayShots.length) {
+      // Every shot of the film, in order: the film is cut from all of them, so none may be left out of view.
+      const withKf = shots.filter(s => s.has_image);
+      if (!withKf.length) {
         const empty = document.createElement("div");
         empty.className = "direct-story-card";
         empty.style.cssText = "grid-column:1/-1;color:#94a3b8;font-size:var(--text-sm)";
@@ -11342,7 +11343,27 @@
         grid.appendChild(empty);
         return;
       }
-      displayShots.forEach(s => {
+      const missing = shots.filter(s => !s.has_image).map(s => s.id);
+      const summary = document.createElement("div");
+      summary.style.cssText = "grid-column:1/-1;font-size:var(--text-sm);color:" + (missing.length ? "#fbbf24" : "#94a3b8");
+      summary.setAttribute("role", "status");
+      summary.textContent = `${withKf.length} of ${shots.length} shots have a keyframe.` +
+        (missing.length ? ` Still to make in Step 17: ${missing.join(", ")}.` : " Every shot can be animated.");
+      grid.appendChild(summary);
+      shots.forEach(s => {
+        if (!s.has_image) {
+          const card = document.createElement("div");
+          card.className = "deliverable-card";
+          const box = document.createElement("div");
+          box.style.cssText = "background:#0a0d14;aspect-ratio:16/9;border-radius:6px;border:1px dashed #475569;display:flex;align-items:center;justify-content:center;color:#94a3b8;font-size:var(--text-xs);text-align:center;padding:8px";
+          box.textContent = "No keyframe yet: make it in Step 17";
+          const title = document.createElement("strong");
+          title.style.cssText = "color:#f59e0b;margin-top:6px";
+          title.textContent = `${s.id} · ${s.type || "Shot"} (${s.seconds || 4}s)`;
+          card.append(box, title);
+          grid.appendChild(card);
+          return;
+        }
         const card = document.createElement("div");
         card.className = "deliverable-card";
         const vidUrl = `/file/${slug}/videos/${s.id}.mp4`;

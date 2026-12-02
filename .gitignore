@@ -104,3 +104,5 @@ node_modules/
 /dist/
 /.local_ai/
 /models/
+/StudioReview.md
+/vidiq_alternatives.md
