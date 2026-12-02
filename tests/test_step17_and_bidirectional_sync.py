@@ -156,10 +156,12 @@ def test_auto_cascade_sync_flows_bidirectionally_and_refreshes_keyframes(tmp_pat
         patch("character_tokens.list_characters", return_value=[]),
         patch("character_tokens.load_character", return_value=None),
     ):
-        res = workflow_sync.auto_cascade_sync(pd, "kf_demo", 8, force=False, include_bidirectional=True)
+        # Steps were reordered in 111dad0 (07 Style, 08 Continuity, 09 Cast): editing the Cast (09) pulls in
+        # Continuity (08) upstream, as editing the Cast (then 08) used to pull in Continuity (then 07).
+        res = workflow_sync.auto_cascade_sync(pd, "kf_demo", 9, force=False, include_bidirectional=True)
 
     assert res["status"] == "ok"
-    assert 7 in res["upstream_steps"]
+    assert 8 in res["upstream_steps"]
     assert 12 in res["downstream_steps"]
     assert 17 in res["downstream_steps"]
     assert res["keyframes_updated"] == 3
@@ -394,3 +396,54 @@ def test_animal_and_empty_shots_keep_subjects_first_and_strip_human_skin_boilerp
     assert "woven fabric shaders" not in p
     assert p.index("Characters: The Fox") < p.index("Set (Meadow):")
     assert "Sentence three extra far ridge" not in p
+
+
+def test_empty_pov_shot_says_nobody_is_in_frame(tmp_path: Path) -> None:
+    """A POV shot with no characters named the fox ("Fox's POV") and the model drew the fox staring at camera."""
+    pd = _seed_kf_project(tmp_path)
+    (pd / "kf_demo.json").write_text(
+        json.dumps({"characters": [{"name": "The Fox", "token": "red fox"}],
+                    "locations": [{"name": "Meadow", "token": "tall golden grass"}], "props": []}),
+        encoding="utf-8",
+    )
+    with (
+        patch("character_tokens.list_characters", return_value=[]),
+        patch("character_tokens.load_character", return_value=None),
+    ):
+        ctx = keyframe_context.load_keyframe_project_context("kf_demo", pd)
+        pov = {"n": 2, "type": "POV", "lens_mm": 50, "composition": "Fox's POV across the open field to the stone.",
+               "characters": [], "props": []}
+        info = keyframe_context.build_shot_keyframe_info(pov, "S001", "EXT. MEADOW - DAY", ctx)
+        with_fox = dict(pov, characters=["The Fox"])
+        info_fox = keyframe_context.build_shot_keyframe_info(with_fox, "S001", "EXT. MEADOW - DAY", ctx)
+
+    assert info["default_prompt"].startswith("EMPTY FRAME:")
+    assert not info_fox["default_prompt"].startswith("EMPTY FRAME:")
+
+
+def test_shadow_only_cast_is_not_drawn_in_full(tmp_path: Path) -> None:
+    """'BLACK PANTHER (shadow only)' got the panther's description + turnaround and the model drew the panther."""
+    pd = _seed_kf_project(tmp_path)
+    (pd / "kf_demo.json").write_text(
+        json.dumps({"characters": [{"name": "The Fox", "token": "red fox"}, {"name": "Panther", "token": "black panther"}],
+                    "locations": [{"name": "Meadow", "token": "tall golden grass"}], "props": []}),
+        encoding="utf-8",
+    )
+    with (
+        patch("character_tokens.list_characters", return_value=[]),
+        patch("character_tokens.load_character", return_value=None),
+    ):
+        ctx = keyframe_context.load_keyframe_project_context("kf_demo", pd)
+        shot = {"n": 1, "type": "MS", "lens_mm": 50, "composition": "The fox runs; the panther's shadow closes in.",
+                "characters": ["The Fox", "Panther (shadow only)"], "props": []}
+        info = keyframe_context.build_shot_keyframe_info(shot, "S001", "EXT. MEADOW - DAY", ctx)
+        refs = keyframe_context.collect_render_references(
+            ctx, "S001-01", info["default_prompt"], {"scenes": [{"id": "S001", "heading": "EXT. MEADOW - DAY", "shots": [shot]}]},
+            pd / "keyframes", {},
+        )
+
+    assert info["characters"] == ["The Fox"]
+    assert "Panther is NOT in frame: only its shadow" in info["default_prompt"]
+    assert "black panther" not in info["default_prompt"]  # no full description of the unseen panther
+    assert refs["resolved_characters"] == ["The Fox"]
+    assert keyframe_context.offscreen_shot_characters({"characters": ["MOM (O.S.)", "DAD"]}) == [("MOM", "o.s.")]

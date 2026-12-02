@@ -241,6 +241,19 @@ def api_post_silence_cut(r: Request) -> dict[str, Any]:
     return res
 
 
+@route("POST", "/api/post/filler-cut")
+def api_post_filler_cut(r: Request) -> dict[str, Any]:
+    body = r.body
+    _guard_traversal(body.get("input_path"), body.get("output_path"))
+    try:
+        res = post_tools.filler_cutter(body)
+    except (ValueError, RuntimeError) as exc:
+        raise PlanError(str(exc)) from exc
+    if not res.get("success", True):
+        raise PlanError(str(res.get("error") or "filler_cutter failed"))
+    return res
+
+
 @route("POST", "/api/post/auto-reframe")
 def api_post_auto_reframe(r: Request) -> dict[str, Any]:
     body = r.body

@@ -20,9 +20,30 @@ async function exFetch(p) {
     r.presets.forEach(x => { const o = new Option(x.label, x.id); o.title = x.note; $("exPreset").appendChild(o); });
     if (keepPreset) $("exPreset").value = keepPreset;
     note.textContent = r.presets.find(x => x.id === $("exPreset").value).note;
+    exFillDubs(r.dubs || []);
     exFillCredits(c);
     shLoad();
   } catch (e) { note.textContent = e.message; }
+}
+
+// dubbed audio tracks (audio/mix/dub_<lang>.wav from POST /api/v2_dub_render): ticked ones go into the export
+function exFillDubs(dubs) {
+  const box = $("exDubs");
+  const kept = new Set([...box.querySelectorAll("input:checked")].map(i => i.value));
+  box.querySelectorAll("label").forEach(l => l.remove());
+  $("exDubsNone").hidden = dubs.length > 0;
+  dubs.forEach(d => {
+    const lab = document.createElement("label");
+    lab.className = "opt";
+    const cb = document.createElement("input");
+    cb.type = "checkbox"; cb.value = d.file; cb.dataset.lang = d.lang; cb.checked = kept.has(d.file);
+    lab.append(cb, ` ${d.lang}`);
+    box.appendChild(lab);
+  });
+}
+
+function exChosenDubs() {
+  return [...$("exDubs").querySelectorAll("input:checked")].map(i => ({ lang: i.dataset.lang, file: i.value }));
 }
 
 function exFillCredits(c) {
@@ -40,9 +61,25 @@ $("exGo").addEventListener("click", async () => {
   const p = cur(); if (!p) return;
   if (!$("exFilm").value) { $("exNote").textContent = "Make a film first (Make film), then export it here."; return; }
   try {
-    await api("/api/export", { project: p.slug, film: $("exFilm").value, preset: $("exPreset").value, languages: $("exLangs").value, engine: $("engine").value, claude_model: $("cmodel").value, queue: true });
+    await api("/api/export", { project: p.slug, film: $("exFilm").value, preset: $("exPreset").value, languages: $("exLangs").value, audio_tracks: exChosenDubs(), engine: $("engine").value, claude_model: $("cmodel").value, queue: true });
     $("exNote").textContent = "Exporting... the log shows progress and the file lands in the films folder.";
   } catch (e) { $("exNote").textContent = e.message; }
+});
+$("exDubGo").addEventListener("click", async () => {
+  const p = cur(); if (!p) return;
+  const lang = $("exDubLang").value.trim();
+  const out = $("exDubNote");
+  if (!/^[a-z]{2,3}(-[A-Za-z]{2,4})?$/.test(lang)) { out.textContent = "Type a language code, for example es, fr or pt-BR."; return; }
+  const btn = $("exDubGo");
+  btn.disabled = true;
+  out.textContent = `Dubbing into ${lang}: translating, voicing and fitting every line (this can take a few minutes)...`;
+  try {
+    const r = await api("/api/v2_dub_render", { project: p.slug, language: lang, engine: $("exDubEngine").value, llm_engine: $("engine").value, model: $("cmodel").value });
+    const long = r.overflow && r.overflow.length ? ` ${r.overflow.length} line(s) were still too long and end early: ${r.overflow.join(", ")}. Shorten those lines in Step 15 and dub again.` : "";
+    out.textContent = `Done: ${r.lines_dubbed} line(s) in ${r.language_name}, ${r.duration_sec} s track (${r.audio_track.file}).${long} Tick it above to add it to the export.`;
+    await exFetch(cur());
+  } catch (e) { out.textContent = "Dub failed: " + e.message; }
+  finally { btn.disabled = false; }
 });
 $("crSave").addEventListener("click", async () => {
   const p = cur(); if (!p) return;

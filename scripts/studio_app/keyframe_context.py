@@ -649,10 +649,75 @@ def match_props_tokens(ctx: dict[str, Any], shot_props: list[str]) -> list[str]:
                     break
         if best_k and best_k not in seen_keys:
             seen_keys.add(best_k)
-            matched.append(props_map[best_k]["token"])
+            cleaned = clean_prop_token(props_map[best_k]["token"], ctx)
+            if cleaned:
+                matched.append(cleaned)
         if len(matched) >= 3:
             break
     return matched
+
+
+# Step 07 prop-sheet framing: the prop's own reference image is drawn isolated on white paper. In a scene keyframe
+# "against a stark, flat, pure-white ... background" turned the whole shot white (S003-03).
+_PROP_BACKGROUND_RE = re.compile(r"\b(?:set\s+)?(?:against|on)\s+an?\s+[^.;]*?\bbackground\b", re.IGNORECASE)
+# Comma clauses that describe the isolated asset sheet, not the object.
+_PROP_SHEET_CLAUSE_RE = re.compile(
+    r"\bbackground\b|\bisolated\b|style-matched|watermark|illustration paper|\bno (?:people|hands|text)\b|"
+    r"\bproduct shot\b|\bcentered composition\b|^clear$|^natural$|^tense$|\bground only\b",
+    re.IGNORECASE,
+)
+
+
+def clean_prop_token(token: str, ctx: dict[str, Any]) -> str:
+    """A Step 07 prop token minus the style prefix and the isolated-on-white asset-sheet framing."""
+    txt = _PROP_BACKGROUND_RE.sub(" ", clean_character_token(token, ctx))
+    clauses = [c.strip() for c in re.split(r",", txt)]
+    kept = [c for c in clauses if c and not _PROP_SHEET_CLAUSE_RE.search(c)]
+    return re.sub(r"\s{2,}", " ", ", ".join(kept)).strip(" ,.;")
+
+
+# Sentences that narrate change across the shot rather than describe one instant.
+_OVER_TIME_SENTENCE_RE = re.compile(
+    r"^(?:over the (?:shot|course|next)|over time|gradually|eventually|finally|as the shot|by the end|then)\b",
+    re.IGNORECASE,
+)
+# A later stage joined onto the first one: ", then ...", "and then ...", "before ...", "until ...".
+_LATER_STAGE_RE = re.compile(r"(?:,\s*|\s+)(?:and\s+)?(?:then|before|until|which then)\b[^.;]*", re.IGNORECASE)
+# Comic action effects a shot may ask for on purpose.
+_EFFECTS_RE = re.compile(r"\b(?:speed lines?|motion lines?|action lines?|impact (?:star|burst|lines?)|burst lines?)\b", re.IGNORECASE)
+
+
+def still_moment(text: str) -> str:
+    """The first instant of a Step 12 description: drop later stages and over-time sentences."""
+    out: list[str] = []
+    for sent in re.split(r"(?<=[.!?])\s+", str(text or "").strip()):
+        s = sent.strip()
+        if not s or _OVER_TIME_SENTENCE_RE.match(s):
+            continue
+        s = _LATER_STAGE_RE.sub("", s).strip()
+        if s and s[-1] not in ".!?":
+            s += "."
+        if s and len(s) > 2:
+            out.append(s)
+    return " ".join(out)
+
+
+# Step 12 cast entries annotated as not physically on screen ("BLACK PANTHER (shadow only)", "MOM (O.S.)").
+_NOT_ON_SCREEN_RE = re.compile(
+    r"^(?P<name>.+?)\s*\(\s*(?P<how>shadow(?: only)?|silhouette only|off[- ]?screen|offstage|o\.?s\.?|v\.?o\.?|"
+    r"voice(?: only)?|unseen|heard only)\s*\)\s*$",
+    re.IGNORECASE,
+)
+
+
+def offscreen_shot_characters(sh: dict[str, Any] | None) -> list[tuple[str, str]]:
+    """`(base name, how)` for each Step 12 cast entry that is present only as a shadow, voice or off screen."""
+    out: list[tuple[str, str]] = []
+    for c in (sh or {}).get("characters") or []:
+        m = _NOT_ON_SCREEN_RE.match(str(c).strip())
+        if m:
+            out.append((m.group("name").strip(), m.group("how").strip().lower()))
+    return out
 
 
 def resolve_shot_characters(
@@ -671,7 +736,12 @@ def resolve_shot_characters(
     """
     import character_identity
 
-    raw_chars = [str(c).strip() for c in (sh.get("characters") or []) if str(c).strip()]
+    # Only characters seen on screen: a "(shadow only)" / "(O.S.)" entry got its full turnaround and description, and
+    # the model drew it in full (S007-01 fused the panther onto the fox).
+    raw_chars = [
+        str(c).strip() for c in (sh.get("characters") or [])
+        if str(c).strip() and not _NOT_ON_SCREEN_RE.match(str(c).strip())
+    ]
     if not raw_chars:
         return []
 
@@ -766,7 +836,7 @@ _SHEET_ONLY_PHRASES = re.compile(
 # Words that mark a character as a person (anything else is drawn as the creature or object it is).
 _HUMAN_WORDS = re.compile(
     r"\b(?:boy|girl|man|woman|men|women|child|kid|toddler|teen|person|mom|dad|mother|father|"
-    r"grandma|grandpa|shirt|jeans|dress|coat|hoodie|skirt|trousers|human)\b",
+    r"grandma|grandpa|shirt|jeans|dress|hoodie|skirt|trousers|human)\b",  # not "coat": animals have coats
     re.IGNORECASE,
 )
 
@@ -784,12 +854,28 @@ def clean_character_token(token: str, ctx: dict[str, Any], char_name: str = "") 
         txt = txt.replace(style, " ")
     txt = _SHEET_ONLY_PHRASES.sub(" ", txt)
     if char_name:
+        own = char_name.strip().lower()
         for other in ctx.get("known_names") or []:
             o = str(other).strip()
-            if len(o) >= 3 and o.lower() != char_name.strip().lower():
+            # Skip names that overlap this character's own ("FOX" vs "RED FOX"): they describe the character itself.
+            if len(o) >= 3 and o.lower() not in own and own not in o.lower():
                 txt = re.sub(rf"[^,.;]*\b{re.escape(o)}\b[^,.;]*[,;]?", " ", txt, flags=re.IGNORECASE)
     txt = re.sub(r"\s*,(?:\s*,)+", ",", txt)
     txt = re.sub(r"\s{2,}", " ", txt)
+    # Step 08 tokens often hold a short summary plus a fuller restatement ("small adult red fox, slender build. Small
+    # adult red fox, 16 inches tall, slender build, ..."). Keep the fuller sentence only: the repeat costs prompt budget
+    # that the shot's own composition and blocking need.
+    sents = [s.strip(" ,.;") for s in re.split(r"(?<=\.)\s+", txt) if s.strip(" ,.;")]
+    if len(sents) > 1:
+        words = [set(re.findall(r"[a-z0-9']+", s.lower())) for s in sents]
+        keep = [
+            s for i, s in enumerate(sents)
+            if not any(
+                j != i and len(sents[j]) > len(s) and words[i] and len(words[i] & words[j]) >= 0.6 * len(words[i])
+                for j in range(len(sents))
+            )
+        ]
+        txt = ". ".join(keep)
     return txt.strip(" ,.;")
 
 
@@ -822,22 +908,18 @@ def find_character_visual_ref(
     # 1. Check Step 10 turnarounds via canonical identity lookup
     if t_dir.is_dir():
         safe = character_identity.safe_char_slug(char_name)
-        if prefer_single_view:
-            outfit_tag = f"_{prefer_outfit}" if prefer_outfit and prefer_outfit != "default" else ""
-            single_cands = [t_dir / f"{safe}{tag}_{view}.png" for tag in dict.fromkeys((outfit_tag, "")) for view in ("three_quarter", "front")]
-            for sp in single_cands:
-                if sp.is_file() and sp.stat().st_size > 100:
-                    rel = sp.relative_to(pd).as_posix()
-                    return sp, f"/file/{slug}/{rel}", "turnaround"
-        # Prefer 3-panel sheet if present for exact slug, else front/3-4/profile via canonical lookup
-        sheet_cands = []
-        if prefer_outfit and prefer_outfit != "default":
-            sheet_cands.append(t_dir / f"{safe}_{prefer_outfit}_sheet.png")
-        sheet_cands.append(t_dir / f"{safe}_sheet.png")
-        for sp in sheet_cands:
+        # Scene wardrobe first, then the default outfit; within each, the single views (when preferred) before the
+        # 3-panel sheet. Nothing found -> front/3-4/profile via canonical lookup below.
+        outfit_tag = f"_{prefer_outfit}" if prefer_outfit and prefer_outfit != "default" else ""
+        cands: list[tuple[Path, str]] = []
+        for tag in dict.fromkeys((outfit_tag, "")):
+            if prefer_single_view:
+                cands += [(t_dir / f"{safe}{tag}_{view}.png", "turnaround") for view in ("three_quarter", "front")]
+            cands.append((t_dir / f"{safe}{tag}_sheet.png", "turnaround_sheet"))
+        for sp, src_lbl in cands:
             if sp.is_file() and sp.stat().st_size > 100:
                 rel = sp.relative_to(pd).as_posix()
-                return sp, f"/file/{slug}/{rel}", "turnaround_sheet"
+                return sp, f"/file/{slug}/{rel}", src_lbl
 
         refs = character_identity.find_canonical_character_refs(
             t_dir,
@@ -881,11 +963,14 @@ def build_shot_keyframe_info(
     height = str(sh.get("height") or "").strip()
     angle = str(sh.get("angle") or "").strip()
     movement = str(sh.get("movement") or "").strip()
-    comp = str(sh.get("composition") or "").strip()
-    blocking = str(sh.get("blocking") or "").strip()
-    act = str(sh.get("action") or "").strip()
-    expr = str(sh.get("expression") or "").strip()
+    # A keyframe is one instant; Step 12 text narrates the whole shot over time. Keep the first moment only (Step 18
+    # video prompts still use the full action) or the model draws every stage at once.
+    comp = still_moment(str(sh.get("composition") or "").strip())
+    blocking = still_moment(str(sh.get("blocking") or "").strip())
+    act = still_moment(str(sh.get("action") or "").strip())
+    expr = still_moment(str(sh.get("expression") or "").strip())
     light = str(sh.get("lighting") or "").strip()
+    wants_effects = bool(_EFFECTS_RE.search(" ".join(str(sh.get(k) or "") for k in ("composition", "action", "lighting"))))
     shot_props = [str(p) for p in (sh.get("props") or []) if p]
 
     resolved_chars = resolve_shot_characters(sh, sc_id, heading, ctx)
@@ -976,8 +1061,25 @@ def build_shot_keyframe_info(
         ).strip(" ,")
 
     bits: list[str] = [f"{style_hdr}, {', '.join(cam_specs)}" if style_hdr else ", ".join(cam_specs)]
+    offscreen = offscreen_shot_characters(sh)
     if toks:
         bits.append("Characters: " + "; ".join(toks[:5]))
+        # Shot actions often run over time ("thrashes on its side, then heaves upright"); a still shows one moment.
+        # Without this the model drew both states as two animals (S005-04). The guidance count rule is often cut.
+        bits.append("A single frozen moment: each character appears exactly once")
+    if not wants_effects:
+        # The comic style ("dynamic graphic-novel framing") and the set plate added speed lines and bursts to calm
+        # shots. Only shots that ask for them (an attack, an impact) get them.
+        bits.append("No comic speed lines, motion lines or impact bursts")
+    for off_name, how in offscreen:
+        if how.startswith(("shadow", "silhouette")):
+            bits.append(f"{off_name} is NOT in frame: only its shadow falls across the shot, its body is never visible")
+        else:
+            bits.append(f"{off_name} is off screen and not visible in the frame")
+    if not toks and not resolved_chars:
+        # Empty / POV shots name a character ("Fox's POV across the field") and the model then draws it. Say first
+        # that nobody is in frame (it also leads the 320-char detail text the ComfyUI `angles` app receives).
+        bits.insert(0, "EMPTY FRAME: no animals, people or characters visible anywhere in the shot")
     if clean_comp:
         bits.append(clean_comp)
     if act and act.lower() not in clean_comp.lower() and act.lower() not in blocking.lower():
@@ -1101,9 +1203,11 @@ def collect_render_references(
                 action_prompt = action_prompt.replace(tok_txt, " ")
     low_prompt = action_prompt.lower()
     seen_low = {c.lower() for c in resolved_chars}
+    # Shadow-only / off-screen cast is named in the prompt on purpose ("only its shadow ...") but is not on screen.
+    offscreen_low = {n.lower() for n, _how in offscreen_shot_characters(target_shot)}
     for cn in sorted(ctx["known_names"], key=len, reverse=True):
         cnl = cn.lower()
-        if cnl in seen_low or len(cnl) < 3 or "offstage" in cnl:
+        if cnl in seen_low or cnl in offscreen_low or len(cnl) < 3 or "offstage" in cnl:
             continue
         if re.search(rf"\b{re.escape(cnl)}\b(?!['’]s\b)", low_prompt):
             import character_identity
@@ -1344,7 +1448,22 @@ def collect_render_references(
         # place the Step 11 Set Plate FIRST (`Image 1`) so room clarity stays razor-sharp!
         if continuity_mode == "scene_cut" and set_img_path is not None:
             _attach_set_plate()
-            if len(ref_imgs) < max_refs and primary_ref_png.resolve() not in seen_paths:
+            # A close-up anchor (ECU of eyes, an INSERT) tells a wider shot nothing about space and bleeds into it:
+            # S002-02 (WS) drew the S002-01 ECU's eyes floating in the sky. The set plate already carries the location.
+            anchor_is_tighter = (
+                not is_cu
+                and plate_audit.is_closeup_shot(shots_by_id.get(primary_ref_id), _shot_text_for(primary_ref_id))
+            )
+            # Nor an anchor showing a character who is not in this shot: the image model draws whoever it sees
+            # (S004-02, a fox-only close-up anchored on the fox + panther wide, fused the two animals).
+            anchor_cast = {str(c).upper() for c in ((shots_by_id.get(primary_ref_id) or {}).get("characters") or [])}
+            anchor_has_extra_cast = bool(anchor_cast - {c.upper() for c in resolved_chars})
+            if (
+                not anchor_is_tighter
+                and not anchor_has_extra_cast
+                and len(ref_imgs) < max_refs
+                and primary_ref_png.resolve() not in seen_paths
+            ):
                 ref_imgs.append(primary_ref_png)
                 seen_paths.add(primary_ref_png.resolve())
                 role_lbl = "pinned Scene Anchor" if primary_ref_id == anchor_ref else "scene anchor"
@@ -1370,7 +1489,7 @@ def collect_render_references(
         else ""
     )
     animal_scale_suffix = (
-        " — scale to its true real-world size against Image 1 (do NOT copy turnaround portrait size)"
+        ", true size, not portrait size"
         if (not is_cu and (set_img_path is not None or primary_ref_png is not None))
         else ""
     )
@@ -1386,13 +1505,11 @@ def collect_render_references(
             )
         else:
             # Animals / creatures: "outfit", "hair" and "human proportions" turn them into costumed people.
+            # Kept short: the legend shares the prompt budget with the shot description.
             role_desc = (
-                "FACE CLOSE-UP CROP (match EXACT species, muzzle, eyes & markings)"
+                "FACE CLOSE-UP CROP (same species, muzzle, eyes, markings)"
                 if is_crop
-                else (
-                    "character turnaround (match EXACT species, coat colour, markings, eyes and body shape; a real animal "
-                    f"in its natural posture, no clothing, not standing like a person{animal_scale_suffix})"
-                )
+                else f"character turnaround (same species, coat, markings, eyes; real animal, natural posture{animal_scale_suffix})"
             )
         legend_parts.append(f"Image {len(ref_imgs)} = {cname} {role_desc}")
         char_refs_used.append({"name": cname, "url": rurl, "source": rsrc})
@@ -1468,7 +1585,8 @@ def collect_render_references(
                 )
             else:
                 legend_parts.append(
-                    f"Image {len(ref_imgs)} = LOCKED STEP 07 PROP ({pname}) — match EXACT prop shape, materials, colors & details from Image {len(ref_imgs)}"
+                    f"Image {len(ref_imgs)} = LOCKED STEP 07 PROP ({pname}) — match its shape, materials & colors, NOT its "
+                    "size: keep the real size and place the shot describes"
                 )
             prop_refs_used.append({"name": pname, "kind": pkind, "url": purl, "file": ppath.name})
 
@@ -1480,7 +1598,23 @@ def collect_render_references(
         )
 
     suggested_angle_move = ""
-    if continuity_mode == "scene_cut" and primary_ref_png is not None:
+    # The ComfyUI `angles` app only re-angles Image 1 and ignores every other reference. Use it only when Image 1
+    # already holds the shot's content: an earlier keyframe of this scene, or the empty set for a shot with nobody
+    # in it. Re-angling the set plate dropped the cast (S003-05 rendered an empty field) and re-angling a close-up's
+    # face crop produced a portrait turnaround card instead of the shot.
+    image1 = ref_imgs[0].resolve() if ref_imgs else None
+    src_shot = shots_by_id.get(primary_ref_id) or {}
+    same_cast = {str(c).upper() for c in (src_shot.get("characters") or [])} == {c.upper() for c in resolved_chars}
+    image1_is_shot = primary_ref_png is not None and image1 == primary_ref_png.resolve() and same_cast
+    # The empty set is only the whole shot when the shot adds no props either: S006-02 (the fox's POV of the stone)
+    # re-angled the plain field plate and lost the stone it is about.
+    image1_is_empty_set = (
+        set_img_path is not None
+        and image1 == set_img_path.resolve()
+        and not resolved_chars
+        and not [p for p in ((target_shot or {}).get("props") or []) if str(p).strip()]
+    )
+    if continuity_mode == "scene_cut" and primary_ref_png is not None and (image1_is_shot or image1_is_empty_set):
         suggested_angle_move = map_shot_to_angles_move(target_shot, shots_by_id.get(primary_ref_id), prompt)
 
     effective_negatives = str(ctx.get("style_negatives") or "")
@@ -1513,10 +1647,25 @@ def collect_render_references(
             count_rule = f"EXACTLY {len(char_names_list)} CHARACTERS IN FRAME ({', '.join(char_names_list)} ONLY — depict ONE single moment in time with ZERO duplicate clones)."
             scale_neg = "duplicate character, clone figure, giant character, oversized person, head touching doorway top, towering figure, disproportionate scale, miniature furniture, horse-sized dog, giant dog"
 
-        scale_rules: list[str] = [
-            count_rule,
-            "REAL-WORLD ARCHITECTURAL SCALE (CRITICAL): Scale character height realistically DOWN to true real-world proportions relative to the doors, kitchen counters, dining table, and sofa in Image 1 — NEVER draw characters giant or towering near doorways/ceilings.",
-        ]
+        if not any(is_human_character(ctx, n) for n in char_names_list):
+            # Animals / creatures only: the room-and-doorway rules below describe people indoors ("an adult stands
+            # 5'4\"", "kitchen counters") and only use up the prompt budget. Use a real-world animal scale rule instead.
+            count_rule = count_rule.replace("CHARACTER IN FRAME", "ANIMAL IN FRAME").replace("CHARACTERS IN FRAME", "ANIMALS IN FRAME")
+            scale_rules_animal = [
+                count_rule,
+                "TRUE ANIMAL SCALE: draw each animal at its real-world size against the ground, grass and objects in Image 1 "
+                "and against the other animals as the shot describes; never enlarge an animal to fill the frame unless the shot is a close-up.",
+            ]
+            continuity_prefix = continuity_prefix + " ".join(scale_rules_animal) + "\n"
+            animal_neg = "duplicate animal, cloned animal, extra animals, giant animal, animal standing upright like a person, clothing on animals"
+            effective_negatives = ", ".join(x for x in (effective_negatives, animal_neg) if x)
+            has_adult = has_child = has_dog = has_toy = False
+            scale_rules: list[str] = []
+        else:
+            scale_rules = [
+                count_rule,
+                "REAL-WORLD ARCHITECTURAL SCALE (CRITICAL): Scale character height realistically DOWN to true real-world proportions relative to the doors, kitchen counters, dining table, and sofa in Image 1 — NEVER draw characters giant or towering near doorways/ceilings.",
+            ]
         if has_adult:
             scale_rules.append(
                 "An adult stands ~5'4\" tall: leave 1.5–2 feet of clear opening space ABOVE the adult's head below the top of interior doorways/archways, with hips aligned to dining-table/kitchen-counter height and knees aligned to sofa-seat height."
@@ -1533,8 +1682,9 @@ def collect_render_references(
             scale_rules.append(
                 "A toy or rag doll is small (~10–14 inches tall, hand-sized relative to dining chairs and sofa cushions)."
             )
-        continuity_prefix = continuity_prefix + " ".join(scale_rules) + "\n"
-        effective_negatives = ", ".join(x for x in (effective_negatives, scale_neg) if x)
+        if scale_rules:
+            continuity_prefix = continuity_prefix + " ".join(scale_rules) + "\n"
+            effective_negatives = ", ".join(x for x in (effective_negatives, scale_neg) if x)
 
     # Small Prop Scale & Surface Contact Lock (prevents giant mugs on the floor rug or bathtub-sized dog bowls)
     low_p_props = (prompt or "").lower()

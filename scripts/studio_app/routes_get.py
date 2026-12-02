@@ -641,8 +641,20 @@ def _v2_dialogue(r: Request):
             "gemini_tts": gemini_ready,
             "kokoro": kokoro_ready,
             "macos_say": macos_ready,
+            "indextts2": _indextts2_ready(),
         },
     }
+
+
+def _indextts2_ready() -> bool:
+    """True when a local IndexTTS 2 checkout with checkpoints is found (nothing is installed here)."""
+    try:
+        import external_tools
+
+        return external_tools.find_indextts2() is not None
+    except Exception as e:
+        log.debug("IndexTTS 2 probe failed: %s", e)
+        return False
 
 
 @route("GET", "/api/v2_sound_design")

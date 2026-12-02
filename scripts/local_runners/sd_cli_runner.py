@@ -49,7 +49,10 @@ MODEL_CATALOG: dict[str, dict[str, Any]] = {
         "cfg_scale": 1.0,
         "guidance": 2.5,
         "sampling_method": "euler",
-        "vram_gb": 11.5,
+        # sd-cli reports ~9.4 GB of tracked weights plus a 4.7-5.5 GB graph workspace at 1024 px. Declaring the real
+        # ~15.5 GB lets the GPU lease evict a resident Ollama vision model (7 GB) first; at 11.5 GB it stayed loaded on
+        # 24 GB cards and Kontext failed with "cannot make enough memory available on CUDA0".
+        "vram_gb": 15.5,
         "supports_ref_images": True,
         "supports_mask": True,
         "best_for_edit": True,
@@ -303,9 +306,12 @@ class SdCliRunner(LocalRunner):
     ) -> list[str]:
         """Return catalog model IDs whose required weight files exist in `self.models_dir`, ordered best-first."""
         if require_ref_support and prefer_edit:
+            # Same camera / incremental change: Kontext edits Image 1 and keeps its composition.
             order: tuple[str, ...] = ("flux1-kontext-dev", "flux2-klein-4b", "flux2-klein-9b")
         elif require_ref_support:
-            order = ("flux1-kontext-dev", "flux2-klein-4b", "flux2-klein-9b")
+            # New composition (scene cut, new lens or angle): FLUX.2 Klein generates from several references.
+            # Kontext here reproduced the previous shot's framing (a 100 mm insert came out as the 24 mm wide).
+            order = ("flux2-klein-4b", "flux2-klein-9b", "flux1-kontext-dev")
         else:
             order = (
                 "z-image-turbo",

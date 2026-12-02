@@ -1,4 +1,5 @@
-"""Local FFmpeg post-processing tools: silence_cutter (mark/remove/speed_up) and auto_reframe (aspect ratio + face tracking)."""
+"""Local FFmpeg post-processing tools: silence_cutter (mark/remove/speed_up), filler_cutter (filler words and retakes,
+from a Whisper word transcript) and auto_reframe (aspect ratio + face tracking)."""
 from __future__ import annotations
 
 import contextlib
@@ -807,11 +808,242 @@ def _render_dynamic_reframe(
         shutil.rmtree(temp_dir, ignore_errors=True)
 
 
+# Hesitation sounds that are never words, per language. "like", "so", "well" stay: they are often real words.
+FILLER_WORDS: dict[str, set[str]] = {
+    "en": {"um", "umm", "uh", "uhh", "uhm", "erm", "er", "ah", "ahh", "hmm", "hm", "mm", "mmm", "eh"},
+    "es": {"eh", "ehh", "em", "emm", "este", "mmm", "hmm"},
+    "fr": {"euh", "heu", "bah", "ben", "hmm", "mmm"},
+    "de": {"äh", "ähm", "öh", "hm", "hmm", "mmm"},
+    "it": {"ehm", "uhm", "mmm", "hmm", "eh"},
+    "pt": {"é", "ãh", "hum", "hmm", "mmm"},
+}
+# Spoken fillers that are real words in other contexts: only cut when the caller opts in.
+FILLER_PHRASES: dict[str, list[tuple[str, ...]]] = {
+    "en": [("you", "know"), ("i", "mean"), ("sort", "of"), ("kind", "of")],
+}
+# Doubled words that are usually deliberate ("had had", "no no"), never treated as a retake.
+_DELIBERATE_DOUBLES = {"had", "that", "very", "really", "no", "bye", "so", "is", "yeah", "yes", "go", "come", "ha"}
+FILLER_PROMPT = "Umm, so, uh, I was, I was thinking, hmm, you know, erm, like, ah, okay."
+FILLER_MODES = {"remove", "mark"}
+_NORM_RE = re.compile(r"[^\w']+", re.UNICODE)
+
+
+def _norm_word(word: str) -> str:
+    return _NORM_RE.sub("", str(word or "").lower()).strip("'")
+
+
+def find_filler_cuts(
+    words: list[dict[str, Any]],
+    *,
+    language: str = "en",
+    remove_fillers: bool = True,
+    remove_repeats: bool = True,
+    include_phrases: bool = False,
+    max_ngram: int = 4,
+) -> list[dict[str, Any]]:
+    """Time ranges to cut from word-timed speech: hesitation fillers and the first take of an immediately repeated phrase.
+
+    `words` is [{word, start, end}] in seconds. Returns merged [{start, end, text, reason}] sorted by start.
+    """
+    items: list[dict[str, Any]] = [
+        {"word": str(w.get("word") or ""), "norm": _norm_word(str(w.get("word") or "")),
+         "start": float(w.get("start", 0.0)), "end": float(w.get("end", 0.0))}
+        for w in words if isinstance(w, dict)
+    ]
+    items = [w for w in items if w["norm"] and w["end"] >= w["start"]]
+    base = str(language or "en").split("-")[0].lower()
+    fillers = FILLER_WORDS.get(base, FILLER_WORDS["en"])
+    phrases = FILLER_PHRASES.get(base, []) if include_phrases else []
+    marked = [False] * len(items)
+    reasons: dict[int, str] = {}
+
+    def _next_start(idx: int, fallback: float) -> float:
+        return items[idx + 1]["start"] if idx + 1 < len(items) else fallback
+
+    cuts: list[dict[str, Any]] = []
+    if remove_fillers:
+        for i, w in enumerate(items):
+            if w["norm"] in fillers:
+                marked[i] = True
+                reasons[i] = "filler"
+        for ph in phrases:
+            n = len(ph)
+            for i in range(len(items) - n + 1):
+                if tuple(items[i + k]["norm"] for k in range(n)) == ph:
+                    for k in range(n):
+                        marked[i + k] = True
+                        reasons[i + k] = "filler phrase"
+
+    if remove_repeats:
+        i = 0
+        while i < len(items):
+            hit = 0
+            for n in range(max(1, int(max_ngram)), 0, -1):
+                if i + 2 * n > len(items):
+                    continue
+                first = [items[i + k]["norm"] for k in range(n)]
+                if first == [items[i + n + k]["norm"] for k in range(n)]:
+                    if n == 1 and first[0] in _DELIBERATE_DOUBLES:
+                        continue
+                    hit = n
+                    break
+            if hit:
+                for k in range(hit):
+                    marked[i + k] = True
+                    reasons[i + k] = "retake"
+                i += hit
+            else:
+                i += 1
+
+    run_start: int | None = None
+    for i in range(len(items) + 1):
+        if i < len(items) and marked[i]:
+            if run_start is None:
+                run_start = i
+            continue
+        if run_start is not None:
+            last = i - 1
+            # Cut through to the next kept word (up to 0.4 s of the gap) so the take joins cleanly.
+            end = min(_next_start(last, items[last]["end"]), items[last]["end"] + 0.4)
+            cuts.append({
+                "start": round(items[run_start]["start"], 3),
+                "end": round(max(end, items[last]["end"]), 3),
+                "text": " ".join(items[k]["word"].strip() for k in range(run_start, last + 1)),
+                "reason": reasons.get(run_start, "filler"),
+            })
+            run_start = None
+    return cuts
+
+
+def _kept_segments(cuts: list[dict[str, Any]], total: float, padding: float) -> list[dict[str, float]]:
+    """The ranges of [0, total] left after removing `cuts`, each cut shrunk by `padding` on both sides to keep some air."""
+    kept: list[dict[str, float]] = []
+    cursor = 0.0
+    for c in sorted(cuts, key=lambda x: x["start"]):
+        c_st = float(c["start"]) + padding
+        c_en = float(c["end"]) - padding
+        if c_en - c_st < 0.04:
+            continue
+        if c_st > cursor + 0.01:
+            kept.append({"start": round(cursor, 4), "end": round(min(c_st, total), 4)})
+        cursor = max(cursor, c_en)
+    if cursor < total - 0.01:
+        kept.append({"start": round(cursor, 4), "end": round(total, 4)})
+    return [k for k in kept if k["end"] - k["start"] >= 0.01]
+
+
+def filler_cutter(inputs: dict[str, Any]) -> dict[str, Any]:
+    """Remove (or mark) filler words and retakes from recorded speech in a video, from a word-timed transcript.
+
+    inputs: input_path, output_path, mode (remove|mark), words ([{word, start, end}]; transcribed locally with
+    Whisper when absent), language, remove_fillers, remove_repeats, include_phrases, padding_seconds, model_size.
+    """
+    spec = dict(inputs or {})
+    input_str = str(spec.get("input_path") or "").strip()
+    if not input_str:
+        raise ValueError("input_path is required")
+    input_path = Path(input_str)
+    if not input_path.is_file():
+        return {"success": False, "error": f"Input not found: {input_path}"}
+    mode = str(spec.get("mode", "remove")).strip()
+    if mode not in FILLER_MODES:
+        raise ValueError(f"Invalid filler_cutter mode {mode!r}; expected one of {sorted(FILLER_MODES)}")
+    padding = max(0.0, min(0.2, float(spec.get("padding_seconds", 0.03))))
+    language = str(spec.get("language") or "en")
+    codec = str(spec.get("codec", "libx264"))
+    crf = int(spec.get("crf", 18))
+
+    start_t = time.time()
+    width, height, _fps, _sar, total_duration, has_audio = _probe_video_info(input_path)
+    if width == 0 or height == 0 or total_duration <= 0:
+        return {"success": False, "error": f"Invalid or corrupt media file: {input_path}"}
+    if not has_audio:
+        return {"success": False, "error": "The video has no audio track to find filler words in"}
+
+    words = spec.get("words")
+    engine = "supplied"
+    if not isinstance(words, list) or not words:
+        import audio_first_clock
+
+        prompt = FILLER_PROMPT if language.split("-")[0].lower() == "en" else None
+        words, engine = audio_first_clock.transcribe_words_local(
+            input_path, model_size=str(spec.get("model_size") or "small"), initial_prompt=prompt,
+        )
+        if not words:
+            return {"success": False, "error": f"No word-timed transcript: {engine}. Install faster-whisper or openai-whisper."}
+
+    cuts = find_filler_cuts(
+        words,
+        language=language,
+        remove_fillers=bool(spec.get("remove_fillers", True)),
+        remove_repeats=bool(spec.get("remove_repeats", True)),
+        include_phrases=bool(spec.get("include_phrases", False)),
+    )
+    kept = _kept_segments(cuts, total_duration, padding)
+    removed = round(total_duration - sum(k["end"] - k["start"] for k in kept), 2)
+    summary = {
+        "cuts": cuts,
+        "cut_count": len(cuts),
+        "fillers": sum(1 for c in cuts if c["reason"].startswith("filler")),
+        "retakes": sum(1 for c in cuts if c["reason"] == "retake"),
+        "speech_segments": kept,
+        "removed_seconds": removed,
+        "transcript_engine": engine,
+    }
+
+    if mode == "remove" and not cuts:
+        return {
+            "success": True,
+            "mode": "remove",
+            "message": "No filler words or retakes found — video unchanged",
+            **summary,
+            "input": str(input_path),
+            "output": str(input_path),
+            "artifacts": [str(input_path)],
+            "duration_seconds": round(time.time() - start_t, 2),
+        }
+    if mode == "mark":
+        out_json = Path(str(spec.get("output_path") or input_path.with_suffix(".fillers.json")))
+        if out_json.suffix.lower() != ".json":
+            out_json = out_json.with_suffix(".fillers.json")
+        out_json.parent.mkdir(parents=True, exist_ok=True)
+        out_json.write_text(json.dumps({**summary, "total_duration": total_duration}, indent=2), encoding="utf-8")
+        return {
+            "success": True,
+            "mode": "mark",
+            **summary,
+            "output": str(out_json),
+            "artifacts": [str(out_json)],
+            "duration_seconds": round(time.time() - start_t, 2),
+        }
+
+    if not kept:
+        return {"success": False, "error": "Nothing would be left after removing fillers"}
+    output_path = Path(str(spec.get("output_path") or input_path.with_stem(f"{input_path.stem}_clean")))
+    output_path.parent.mkdir(parents=True, exist_ok=True)
+    err = _render_jump_cut(_ffmpeg_bin(), input_path, output_path, kept, codec, crf)
+    if err:
+        output_path.unlink(missing_ok=True)
+        return {"success": False, "error": err}
+    return {
+        "success": True,
+        "mode": "remove",
+        "input": str(input_path),
+        "output": str(output_path),
+        **summary,
+        "input_duration": round(total_duration, 2),
+        "output_duration": round(total_duration - removed, 2),
+        "artifacts": [str(output_path)],
+        "duration_seconds": round(time.time() - start_t, 2),
+    }
+
+
 silence_cut = silence_cutter
 cut_silence = silence_cutter
 run_silence_cutter = silence_cutter
 reframe = auto_reframe
 run_auto_reframe = auto_reframe
+cut_fillers = filler_cutter
 
 
 class SilenceCutter:

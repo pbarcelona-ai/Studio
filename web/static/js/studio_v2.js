@@ -1953,6 +1953,19 @@
       checkCancelled();
       return res;
     };
+    // Long renders (local video models take minutes per clip) run as server jobs and are polled here,
+    // so no single request stays open long enough for the browser to time it out.
+    const autoJob = async (url, body) => {
+      const job = await autoApi(url, { ...body, async: true });
+      if (!job || !job.poll_url) return job;
+      for (;;) {
+        await new Promise(r => setTimeout(r, 3000));
+        const st = await autoApi(job.poll_url);
+        const rec = (st && st.job) || {};
+        if (rec.status === "done") return rec.result;
+        if (rec.status === "error") throw new Error(rec.error || "render job failed");
+      }
+    };
 
     const overlay = document.createElement("div");
     overlay.id = "v2AutopilotProgressOverlay";
@@ -2208,8 +2221,9 @@
 
       // 7. Score & Foley
       setStage(70, `Step 16: Generating Foley & Cinematic Score (${cfg.scoreMood})…`);
-      await autoApi("/api/v2_sound_design_render", { project: slug, kind: "foley", preset: cfg.scoreMood || "ambient", duration: 12 });
-      await autoApi("/api/v2_sound_design_render", { project: slug, kind: "score", mood: cfg.scoreMood, duration: 15 });
+      // No duration: the server renders whole-film stems at the planned Step 12 runtime (no audible loop seams).
+      await autoApi("/api/v2_sound_design_render", { project: slug, kind: "foley", preset: cfg.scoreMood || "ambient" });
+      await autoApi("/api/v2_sound_design_render", { project: slug, kind: "score", mood: cfg.scoreMood });
       log("  ✓ Foley & Score tracks rendered.");
       checkCancelled();
 
@@ -2231,6 +2245,21 @@
         });
       }
       log(`  ✓ Keyframes ready.`);
+      checkCancelled();
+
+      // 8b. Step 18 motion clips for every keyframed shot. engine "auto" uses an installed local video model
+      // (Wan) and falls back to a push-in animatic per shot; no duration = each shot's planned Step 12 length.
+      setStage(85, "Step 18: Animating keyframes into video clips…");
+      const kfVid = await autoApi(`/api/v2_keyframes?project=${encodeURIComponent(slug)}`);
+      const vidShots = (kfVid.scenes || []).flatMap(sc => sc.shots || []).filter(s => s.has_image);
+      for (let i = 0; i < vidShots.length; i++) {
+        checkCancelled();
+        const sh = vidShots[i];
+        log(`  Animating ${sh.id} (${i + 1}/${vidShots.length})…`);
+        const vr = await autoJob("/api/v2_video_render", { project: slug, id: sh.id, prompt: sh.prompt, engine: "auto" });
+        if (vr && vr.fallback_reason) log(`    ↳ ${sh.id}: used animatic (${vr.fallback_reason})`);
+      }
+      log(`  ✓ Video clips ready.`);
       checkCancelled();
 
       // 9. Mix Master Audio
@@ -9902,8 +9931,14 @@
       bMac.textContent = eng.macos_say ? "✓ Ready (Scratch)" : "Unavailable";
       bMac.className = "status-badge " + (eng.macos_say ? "status-badge--synced" : "");
     }
+    const bIdx = $("v2DlgEngBadgeIndexTts");
+    if (bIdx) {
+      bIdx.textContent = eng.indextts2 ? "✓ Found (Local Clone)" : "Not Found";
+      bIdx.className = "status-badge " + (eng.indextts2 ? "status-badge--synced" : "");
+    }
     document.querySelectorAll("#v2DialogueEngineBar .v2-dlg-engine-card").forEach(card => {
       const isSel = card.dataset.engine === active;
+      card.setAttribute("aria-pressed", isSel ? "true" : "false");
       card.style.borderColor = isSel ? "#f59e0b" : "";
       card.style.boxShadow = isSel ? "0 0 0 1px rgba(245,158,11,0.5)" : "";
       card.style.background = isSel ? "rgba(245,158,11,0.08)" : "";
@@ -9918,6 +9953,7 @@
       "gemini-tts": "✨ Gemini Neural TTS (30 Studio Voices + Persona)",
       "kokoro": "🎙️ Kokoro-82M Local Neural (28 Voices + Blending)",
       "macos-say": "⚡ Fast Scratch Preview (All Installed macOS Voices)",
+      "indextts2": "🎭 IndexTTS 2 Local Clone (each character's baseline WAV + line emotion)",
     };
     setV2DialogueStatus(`Selected engine: ${labels[engine] || engine}. Voice menus updated below.`);
     if (persist && v2DialogueState.project) {
@@ -10164,7 +10200,8 @@
         const existingAudio = card.querySelector("audio");
         const p = extractCardPayload(card, line);
         const curVoiceForEng = eng === "gemini-tts" ? (line.gemini_voice || defaultGeminiForKokoro(line.voice))
-          : eng === "kokoro" ? (line.kokoro_voice || line.voice) : (line.macos_voice || "");
+          : eng === "kokoro" ? (line.kokoro_voice || line.voice)
+          : eng === "indextts2" ? "baseline" : (line.macos_voice || "");
         const picked = card.querySelector(".v2-dlg-voice")?.value || "";
         const changed = p.text !== line.text || picked !== curVoiceForEng || p.persona !== (line.persona || "") || p.kokoro_blend !== (line.kokoro_blend || "") || Math.abs(p.speed - (line.speed || 1.0)) > 0.01;
         if (existingAudio && line.has_audio && !changed) {
@@ -10320,6 +10357,9 @@
       } else if (eng === "macos-say") {
         voiceOpts = macVoices;
         activeVal = line.macos_voice || (macVoices[0] && macVoices[0][0]) || "Samantha";
+      } else if (eng === "indextts2") {
+        voiceOpts = [["baseline", `🎭 ${line.character || "Character"}'s Step 14 baseline voice (cloned)`]];
+        activeVal = "baseline";
       }
       voiceOpts.forEach(([vid, vlabel]) => {
         const opt = document.createElement("option");
@@ -10464,6 +10504,12 @@
     document.querySelectorAll("#v2DialogueEngineBar .v2-dlg-engine-card").forEach(card => {
       card.addEventListener("click", (e) => {
         if (e.target && e.target.id === "bV2InstallKokoro") return;
+        const eng = card.dataset.engine;
+        if (eng) selectV2DialogueEngine(eng, true);
+      });
+      card.addEventListener("keydown", (e) => {
+        if (e.target !== card || (e.key !== "Enter" && e.key !== " ")) return;
+        e.preventDefault();
         const eng = card.dataset.engine;
         if (eng) selectV2DialogueEngine(eng, true);
       });
@@ -13759,6 +13805,8 @@
       const silenceCut = Boolean($("v2ExpSilenceCut")?.checked);
       const autoReframe = Boolean($("v2ExpAutoReframe")?.checked);
       const burnCaptions = Boolean($("v2ExpBurnCaptions")?.checked);
+      const fillerCut = Boolean($("v2ExpFillerCut")?.checked);
+      const captionStyle = $("v2ExpCaptionStyle")?.value || "safe";
       const stopBusy = startBusyFeedback(btn, null, `Building ${target} (${runtime})…`);
       if (st) { st.style.color = "#34d399"; st.textContent = `Building ${target} for "${slug}" (runtime: ${runtime})…`; }
       try {
@@ -13769,9 +13817,12 @@
           silence_cut: silenceCut,
           auto_reframe: autoReframe,
           burn_captions: burnCaptions,
+          filler_cut: fillerCut,
+          caption_style: captionStyle,
         });
-        const capTag = res.captions_burned ? ` · 💬 ${res.captions_burned} safe-zone caption cue(s) burned in` : "";
-        if (st) st.textContent = `✓ Ready: ${target}${capTag}`;
+        const capTag = res.captions_burned ? ` · 💬 ${res.captions_burned} caption cue(s) burned in (${res.caption_style || "safe"})` : "";
+        const fillTag = res.fillers_removed ? ` · 🧹 ${res.fillers_removed} filler/retake cut(s)` : "";
+        if (st) st.textContent = `✓ Ready: ${target}${capTag}${fillTag}`;
         if (res.video_url) await loadV2PostProd();
         if (res.download_url) window.open(res.download_url, "_blank");
       } catch (err) {

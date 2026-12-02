@@ -43,13 +43,13 @@ def test_sd_cli_kontext_and_klein_9b_ranking_and_mask_argv(tmp_path: Path, monke
     ):
         (mdir / fn).write_bytes(b"stub")
 
-    # General multi-ref prefers fast 4-step Klein 9B, then Kontext Dev, then Klein 4B
-    assert runner.ready_models(require_ref_support=True) == ["flux2-klein-9b", "flux1-kontext-dev", "flux2-klein-4b"]
-    # Edit / locked-camera mode prefers FLUX.1 Kontext Dev FIRST!
+    # New compositions (scene cuts) generate with FLUX.2 Klein first; Kontext reproduces Image 1's framing.
+    assert runner.ready_models(require_ref_support=True) == ["flux2-klein-4b", "flux2-klein-9b", "flux1-kontext-dev"]
+    # Edit / locked-camera mode prefers FLUX.1 Kontext Dev first.
     assert runner.ready_models(require_ref_support=True, prefer_edit=True) == [
         "flux1-kontext-dev",
-        "flux2-klein-9b",
         "flux2-klein-4b",
+        "flux2-klein-9b",
     ]
     desc = {m["id"]: m for m in runner.describe_consistency_models()}
     assert desc["flux1-kontext-dev"]["ready"] is True

@@ -255,11 +255,14 @@ def test_step17_prompt_uses_full_cast_dossiers_sets_props_style_and_turnarounds(
     assert "warm storybook 3d animated film still" in p1
     assert "MOM: mom" not in p1
     assert "black apron with Chef on the front" in p1
-    assert "LOCKED LOCATION (INT. LIVING ROOM - DAY): Living room, beige walls" in p1
+    # Succinct prompts (f4af292) name the set and lock it to the attached Step 11 plate instead of
+    # pasting the full LOCKED LOCATION inventory.
+    assert "Set: the living room (match attached reference)" in p1
     assert "Round shiny steel dog bowl" in p1
-    assert "Blocking:" in p1
+    # Blocking is now an unlabelled sentence and camera height reads "<height> angle" in the succinct prompt.
+    assert "Judah bounds in from left" in p1
     assert "Expression: Mom fondly amused" in p1
-    assert "low camera height" in p1
+    assert "low angle" in p1
     assert "three-quarter from frame left" in p1
 
     ref_map = {cr["name"]: cr for cr in s1_shot["char_refs"]}
@@ -335,6 +338,9 @@ def test_step17_render_attaches_turnarounds_prefers_ref_runner_and_allows_multip
     monkeypatch.setattr(routes_post, "_try_sd_cli_image", _fake_sd_cli)
     monkeypatch.setattr(routes_post, "_try_comfyui_image", _fake_comfy)
     monkeypatch.setattr(routes_post, "_inspect_keyframe_local_qa", lambda _p: {"passed": True, "issues": []})
+    # Never reach a live Ollama vision model: on a machine running one it judged the fake PNG, sometimes reported a
+    # "physics" issue and triggered a repair pass that overwrote `captured` (intermittent failure).
+    monkeypatch.setattr("studio_app.local_vision_qa.inspect_keyframe_with_ollama", lambda *_a, **_k: None)
 
     class _FakeReq:
         def __init__(self, body: dict[str, Any]) -> None:
@@ -362,6 +368,11 @@ def test_step17_render_attaches_turnarounds_prefers_ref_runner_and_allows_multip
     # Must include Reference Image Legend and Step 09 negatives, and NOT single_subject=True!
     assert "ATTACHED VISUAL REFERENCES" in captured["prompt"]
     assert "MOM character turnaround" in captured["prompt"]
+    # The shot description leads the text sent to the model; the reference / continuity guidance follows it.
+    # (It used to be prefixed and then cut to 950 chars, so the model never saw the shot itself.)
+    assert captured["prompt"].startswith("MS shot of Mom and Judah in the living room.")
+    assert captured["prompt"].index("ATTACHED VISUAL REFERENCES") > 0
+    assert len(captured["prompt"]) <= routes_post.KEYFRAME_PROMPT_CHARS
     assert "JUDAH character turnaround" in captured["prompt"]
     assert "photorealistic" in captured["extra_negative"]
     assert captured["single_subject"] is False
@@ -514,6 +525,9 @@ def test_step17_missing_set_plates_detection_scene_seed_same_angle_anchor_clone_
 
     monkeypatch.setattr(routes_post, "_try_sd_cli_image", _fake_sd_cli)
     monkeypatch.setattr(routes_post, "_inspect_keyframe_local_qa", lambda _p: {"passed": True, "issues": []})
+    # Never reach a live Ollama vision model: on a machine running one it judged the fake PNG, sometimes reported a
+    # "physics" issue and triggered a repair pass that overwrote `captured` (intermittent failure).
+    monkeypatch.setattr("studio_app.local_vision_qa.inspect_keyframe_with_ollama", lambda *_a, **_k: None)
 
     ren2 = routes_post._v2_keyframe_render(
         _FakePost({"project": slug, "id": "S001-02", "prompt": "Judah licks the bowl.", "engine": "auto"})
@@ -616,7 +630,7 @@ def test_step17_set_plate_never_evicted_is_image_1_and_ignores_locked_dossier_me
     assert rp1["resolved_characters"] == ["TOMMY"]
     assert [p.name for p in rp1["ref_imgs"]] == ["living_room_baseline.png", "tommy_front.png"]
     assert rp1["set_ref_used"] is not None and rp1["set_ref_used"]["file"] == "living_room_baseline.png"
-    assert "Image 1 = LOCKED STEP 11 SET PLATE" in rp1["ref_legend"]
+    assert "Image 1 = Set plate (" in rp1["ref_legend"]
 
     # 2. Crowd shot with 5 characters MUST STILL include living_room_baseline.png as Image 1 (never evicted!)
     rp2 = keyframe_context.collect_render_references(ctx, "S002-02", "Everyone gathers in the living room", sl, pd / "keyframes", {})
@@ -742,3 +756,149 @@ def test_step17_breaks_insert_chaining_and_enforces_architectural_character_scal
     assert "giant character" in p6["style_negatives"]
 
 
+
+
+def test_angles_move_only_when_image_1_already_holds_the_shot(tmp_path: Path):
+    """The ComfyUI `angles` app re-angles Image 1 only. A scene-cut camera move must not be suggested when Image 1 is
+    the set plate of a shot with characters (they vanished: empty field) or an earlier shot with a different cast."""
+    from studio_app import keyframe_context
+
+    def _project(slug: str, with_set: bool) -> tuple[dict, Path]:
+        pd = tmp_path / slug
+        for sub in ("assets/turnarounds", "keyframes", "shots"):
+            (pd / sub).mkdir(parents=True)
+        if with_set:
+            _make_png(pd / "assets" / "sets" / "meadow_baseline.png")
+            (pd / "sets_views.json").write_text(json.dumps({"sets": {"meadow": {
+                "name": "MEADOW", "baseline_view_id": "main", "baseline_snapshot": "assets/sets/meadow_baseline.png",
+                "views": [{"id": "main", "label": "Establishing", "converted_image": "assets/sets/meadow_baseline.png"}],
+            }}}), encoding="utf-8")
+        for ch in ("fox", "hawk"):
+            _make_png(pd / "assets" / "turnarounds" / f"{ch}_front.png")
+        (pd / f"{slug}.json").write_text(json.dumps({
+            "characters": [{"name": "FOX", "token": "small red fox"}, {"name": "HAWK", "token": "red-tailed hawk"}],
+            "locations": [{"name": "MEADOW", "token": "open meadow"}],
+        }), encoding="utf-8")
+        _make_png(pd / "keyframes" / "S001-01.png")
+        return keyframe_context.load_keyframe_project_context(slug, pd), pd
+
+    def _sl(cast2: list[str]) -> dict:
+        return {"scenes": [{"id": "S001", "heading": "EXT. MEADOW - DAY", "shots": [
+            {"n": 1, "type": "WS", "lens_mm": 24, "height": "eye", "angle": "straight", "characters": ["FOX"], "action": "The fox trots"},
+            {"n": 2, "type": "MS", "lens_mm": 50, "height": "low", "angle": "profile", "characters": cast2, "action": "The fox looks up"},
+        ]}]}
+
+    def _refs(ctx: dict, pd: Path, sl: dict) -> dict:
+        return keyframe_context.collect_render_references(ctx, "S001-02", "MS shot, low angle. The fox looks up", sl, pd / "keyframes", {})
+
+    # Set plate is Image 1 and the fox is in the shot: re-angling the empty set would drop the fox.
+    ctx, pd = _project("with_set", True)
+    r = _refs(ctx, pd, _sl(["FOX"]))
+    assert r["continuity_mode"] == "scene_cut"
+    assert r["ref_imgs"][0].name == "meadow_baseline.png"
+    assert r["suggested_angle_move"] == ""
+
+    # No set plate: Image 1 is the earlier fox shot with the same cast, so re-angling it is safe.
+    ctx, pd = _project("no_set", False)
+    r = _refs(ctx, pd, _sl(["FOX"]))
+    assert r["ref_imgs"][0].name == "S001-01.png"
+    assert r["suggested_angle_move"] != ""
+
+    # A new character joins: re-angling the earlier shot would leave the hawk out.
+    r = _refs(ctx, pd, _sl(["FOX", "HAWK"]))
+    assert r["suggested_angle_move"] == ""
+
+
+def test_close_up_anchor_is_not_attached_to_a_wider_scene_cut(tmp_path: Path):
+    """An ECU anchor (eyes) bled into the next wide shot as eyes floating in the sky; the set plate carries the place."""
+    from studio_app import keyframe_context
+
+    slug = "cu_anchor"
+    pd = tmp_path / slug
+    for sub in ("assets/turnarounds", "keyframes", "shots"):
+        (pd / sub).mkdir(parents=True)
+    _make_png(pd / "assets" / "sets" / "meadow_baseline.png")
+    (pd / "sets_views.json").write_text(json.dumps({"sets": {"meadow": {
+        "name": "MEADOW", "baseline_view_id": "main", "baseline_snapshot": "assets/sets/meadow_baseline.png",
+        "views": [{"id": "main", "label": "Establishing", "converted_image": "assets/sets/meadow_baseline.png"}],
+    }}}), encoding="utf-8")
+    _make_png(pd / "assets" / "turnarounds" / "cat_front.png")
+    (pd / f"{slug}.json").write_text(json.dumps({"characters": [{"name": "CAT", "token": "black panther"}],
+                                                 "locations": [{"name": "MEADOW", "token": "open meadow"}]}), encoding="utf-8")
+    _make_png(pd / "keyframes" / "S001-01.png")
+    sl = {"scenes": [{"id": "S001", "heading": "EXT. MEADOW - DAY", "shots": [
+        {"n": 1, "type": "ECU", "lens_mm": 100, "characters": ["CAT"], "composition": "Extreme close-up of amber eyes."},
+        {"n": 2, "type": "WS", "lens_mm": 24, "height": "low", "characters": ["CAT"], "composition": "The cat lies in the grass."},
+    ]}]}
+    ctx = keyframe_context.load_keyframe_project_context(slug, pd)
+    r = keyframe_context.collect_render_references(ctx, "S001-02", "WS shot. The cat lies in the grass.", sl, pd / "keyframes", {})
+    assert r["continuity_mode"] == "scene_cut"
+    names = [p.name for p in r["ref_imgs"]]
+    assert names[0] == "meadow_baseline.png"
+    assert "S001-01.png" not in names
+
+
+def test_anchor_showing_an_absent_character_is_not_attached(tmp_path: Path):
+    """A fox-only close-up anchored on the fox + panther wide fused the two animals."""
+    from studio_app import keyframe_context
+
+    slug = "absent_cast"
+    pd = tmp_path / slug
+    for sub in ("assets/turnarounds", "keyframes", "shots"):
+        (pd / sub).mkdir(parents=True)
+    _make_png(pd / "assets" / "sets" / "meadow_baseline.png")
+    (pd / "sets_views.json").write_text(json.dumps({"sets": {"meadow": {
+        "name": "MEADOW", "baseline_view_id": "main", "baseline_snapshot": "assets/sets/meadow_baseline.png",
+        "views": [{"id": "main", "label": "Establishing", "converted_image": "assets/sets/meadow_baseline.png"}],
+    }}}), encoding="utf-8")
+    for ch in ("fox", "panther"):
+        _make_png(pd / "assets" / "turnarounds" / f"{ch}_front.png")
+    (pd / f"{slug}.json").write_text(json.dumps({
+        "characters": [{"name": "FOX", "token": "small red fox"}, {"name": "PANTHER", "token": "black panther"}],
+        "locations": [{"name": "MEADOW", "token": "open meadow"}],
+    }), encoding="utf-8")
+    _make_png(pd / "keyframes" / "S001-01.png")
+    sl = {"scenes": [{"id": "S001", "heading": "EXT. MEADOW - DAY", "shots": [
+        {"n": 1, "type": "WS", "lens_mm": 24, "characters": ["FOX", "PANTHER"], "composition": "Fox ahead, panther behind."},
+        {"n": 2, "type": "MS", "lens_mm": 50, "height": "low", "characters": ["FOX"], "composition": "The fox runs."},
+        {"n": 3, "type": "MS", "lens_mm": 50, "height": "low", "characters": ["FOX", "PANTHER"], "composition": "Both run."},
+    ]}]}
+    ctx = keyframe_context.load_keyframe_project_context(slug, pd)
+    fox_only = keyframe_context.collect_render_references(ctx, "S001-02", "MS shot. The fox runs.", sl, pd / "keyframes", {})
+    assert fox_only["continuity_mode"] == "scene_cut"
+    assert "S001-01.png" not in [p.name for p in fox_only["ref_imgs"]]
+    both = keyframe_context.collect_render_references(ctx, "S001-03", "MS shot. Both run.", sl, pd / "keyframes", {})
+    assert "S001-01.png" in [p.name for p in both["ref_imgs"]]
+
+
+def test_empty_shot_with_props_is_rendered_not_re_angled(tmp_path: Path):
+    """Re-angling the plain set plate cannot add the shot's props (S006-02 lost the stone it is about)."""
+    from studio_app import keyframe_context
+
+    slug = "empty_props"
+    pd = tmp_path / slug
+    for sub in ("assets/turnarounds", "keyframes", "shots"):
+        (pd / sub).mkdir(parents=True)
+    _make_png(pd / "assets" / "sets" / "meadow_baseline.png")
+    (pd / "sets_views.json").write_text(json.dumps({"sets": {"meadow": {
+        "name": "MEADOW", "baseline_view_id": "main", "baseline_snapshot": "assets/sets/meadow_baseline.png",
+        "views": [{"id": "main", "label": "Establishing", "converted_image": "assets/sets/meadow_baseline.png"}],
+    }}}), encoding="utf-8")
+    (pd / f"{slug}.json").write_text(json.dumps({"characters": [], "locations": [{"name": "MEADOW", "token": "open meadow"}]}),
+                                     encoding="utf-8")
+    _make_png(pd / "keyframes" / "S001-01.png")
+
+    def _sl(props: list[str]) -> dict:
+        return {"scenes": [{"id": "S001", "heading": "EXT. MEADOW - DAY", "shots": [
+            {"n": 1, "type": "WS", "lens_mm": 24, "height": "eye", "characters": [], "composition": "The meadow."},
+            {"n": 2, "type": "POV", "lens_mm": 85, "height": "low", "angle": "profile", "characters": [], "props": props,
+             "composition": "Looking across the meadow."},
+        ]}]}
+
+    ctx = keyframe_context.load_keyframe_project_context(slug, pd)
+    bare = keyframe_context.collect_render_references(ctx, "S001-02", "POV shot, low angle.", _sl([]), pd / "keyframes", {})
+    with_prop = keyframe_context.collect_render_references(ctx, "S001-02", "POV shot, low angle.", _sl(["flat gray stone"]),
+                                                           pd / "keyframes", {})
+    assert bare["continuity_mode"] == "scene_cut" and bare["ref_imgs"][0].name == "meadow_baseline.png"
+    assert bare["suggested_angle_move"] != ""
+    assert with_prop["suggested_angle_move"] == ""

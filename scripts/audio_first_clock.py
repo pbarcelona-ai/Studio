@@ -8,6 +8,8 @@ Sama's AI Video Editing Playbook:
   orphan small-word prevention, decimal & URL dot preservation like `2.5` and `site.com`)
 - Interactive Caption Proofread find-and-replace (fixing misheard proper names before burn-in)
 - Two-pass measured `-14 LUFS` loudness normalization + true-peak limiter via FFmpeg
+- Animated word-by-word caption styles (`CAPTION_STYLES`: Pop, Karaoke, Bold Impact, Minimal, Neon, Box Highlight)
+  burned through libass, and cue remapping after jump cuts (`remap_cues_to_kept`) so captions stay in sync
 """
 from __future__ import annotations
 
@@ -134,10 +136,85 @@ def segment_safe_captions(
             "start": st,
             "end": en,
             "text": " ".join(x["word"] for x in g),
+            "words": [
+                {"word": x["word"], "start": round(min(max(x["start"], st), en), 3), "end": round(min(max(x["end"], st), en), 3)}
+                for x in g
+            ],
             "font_px": est_px,
             "safe_band": {"y_top": safe_band[0], "y_bottom": safe_band[1], "x_left": safe_band[2], "x_right": safe_band[3]},
         })
     return cues
+
+
+def retime_words(text: str, start: float, end: float, old_words: list[dict[str, Any]] | None = None) -> list[dict[str, Any]]:
+    """Word timings for `text` inside [start, end]: reuse `old_words` times when the word count is unchanged, else spread evenly."""
+    tokens = [t for t in str(text or "").split() if t]
+    if not tokens:
+        return []
+    st, en = float(start), max(float(start) + 0.01, float(end))
+    olds = [w for w in (old_words or []) if isinstance(w, dict)]
+    if len(olds) == len(tokens):
+        return [
+            {"word": tok, "start": float(w.get("start", st)), "end": float(w.get("end", en))}
+            for tok, w in zip(tokens, olds, strict=True)
+        ]
+    step = (en - st) / len(tokens)
+    return [{"word": tok, "start": round(st + i * step, 3), "end": round(st + (i + 1) * step, 3)} for i, tok in enumerate(tokens)]
+
+
+def cue_words(cue: dict[str, Any]) -> list[dict[str, Any]]:
+    """The cue's word timings; rebuilt from its text when missing or out of step with the text (e.g. after a proofread)."""
+    text = str(cue.get("text") or "")
+    words = cue.get("words")
+    if isinstance(words, list) and words and " ".join(str(w.get("word") or "") for w in words if isinstance(w, dict)) == " ".join(text.split()):
+        return [dict(w) for w in words if isinstance(w, dict)]
+    return retime_words(text, float(cue.get("start", 0.0)), float(cue.get("end", 0.5)), words if isinstance(words, list) else None)
+
+
+def remap_cues_to_kept(cues: list[dict[str, Any]], kept: list[dict[str, float]]) -> list[dict[str, Any]]:
+    """Move caption cues onto the timeline left after a jump cut that kept only the `kept` [{start, end}] ranges.
+
+    A word survives when its midpoint lies in a kept range; cues whose words were all cut are dropped.
+    """
+    ranges = sorted((float(k["start"]), float(k["end"])) for k in kept if float(k["end"]) > float(k["start"]))
+    if not ranges:
+        return []
+    offsets: list[float] = []
+    acc = 0.0
+    for s, e in ranges:
+        offsets.append(acc)
+        acc += e - s
+
+    def _map(t: float) -> float | None:
+        for (s, e), off in zip(ranges, offsets, strict=True):
+            if s <= t <= e:
+                return off + (t - s)
+        return None
+
+    out: list[dict[str, Any]] = []
+    for cue in cues:
+        moved: list[dict[str, Any]] = []
+        for w in cue_words(cue):
+            ws, we = float(w["start"]), float(w["end"])
+            mid = _map((ws + we) / 2.0)
+            if mid is None:
+                continue
+            ns = _map(ws)
+            ne = _map(we)
+            ns = mid - min(0.5, (we - ws) / 2.0) if ns is None else ns
+            ne = mid + min(0.5, (we - ws) / 2.0) if ne is None else ne
+            moved.append({"word": w["word"], "start": round(max(0.0, ns), 3), "end": round(max(ns, ne), 3)})
+        if not moved:
+            continue
+        item = dict(cue)
+        item["words"] = moved
+        item["text"] = " ".join(w["word"] for w in moved)
+        item["start"] = moved[0]["start"]
+        item["end"] = max(moved[-1]["end"], moved[0]["start"] + 0.04)
+        out.append(item)
+    for i, c in enumerate(out, start=1):
+        c["index"] = i
+    return out
 
 
 def apply_caption_proofread(
@@ -165,6 +242,11 @@ def apply_caption_proofread(
         if new_txt != txt:
             changed += 1
             item["text"] = new_txt
+            old_words = item.get("words")
+            item["words"] = retime_words(
+                new_txt, float(item.get("start", 0.0)), float(item.get("end", 0.5)),
+                old_words if isinstance(old_words, list) else None,
+            )
         out.append(item)
     return out, changed
 
@@ -184,15 +266,23 @@ def cues_to_srt(cues: list[dict[str, Any]]) -> str:
     return "\n".join(blocks).strip() + ("\n" if blocks else "")
 
 
-def transcribe_words_local(audio_path: Path, model_size: str = "small") -> tuple[list[dict[str, Any]], str]:
-    """Extract word-level timestamps locally via `faster-whisper` or `openai-whisper` (PyTorch/CUDA + ffmpeg)."""
+def transcribe_words_local(
+    audio_path: Path,
+    model_size: str = "small",
+    initial_prompt: str | None = None,
+) -> tuple[list[dict[str, Any]], str]:
+    """Extract word-level timestamps locally via `faster-whisper` or `openai-whisper` (PyTorch/CUDA + ffmpeg).
+
+    `initial_prompt` primes the decoder; a prompt full of "um"/"uh" makes Whisper keep filler words it would
+    otherwise drop from the transcript (needed by the filler cutter).
+    """
     if not audio_path.is_file():
         return [], "audio file not found"
     # 1. Try faster-whisper (if installed and its PyAV DLL is permitted by OS policy)
     try:
         from faster_whisper import WhisperModel  # type: ignore[import-not-found,unused-ignore]
         model = WhisperModel(model_size, device="cpu", compute_type="int8")
-        segments, _info = model.transcribe(str(audio_path), word_timestamps=True)
+        segments, _info = model.transcribe(str(audio_path), word_timestamps=True, initial_prompt=initial_prompt)
         words: list[dict[str, Any]] = []
         for seg in segments:
             for w in getattr(seg, "words", None) or []:
@@ -214,7 +304,7 @@ def transcribe_words_local(audio_path: Path, model_size: str = "small") -> tuple
         import whisper  # type: ignore[import-not-found,unused-ignore]
         device = "cuda" if torch.cuda.is_available() else "cpu"
         wmodel = whisper.load_model(model_size, device=device)
-        res = wmodel.transcribe(str(audio_path), word_timestamps=True)
+        res = wmodel.transcribe(str(audio_path), word_timestamps=True, initial_prompt=initial_prompt)
         words = []
         for seg in res.get("segments") or []:
             for w in seg.get("words") or []:
@@ -412,21 +502,109 @@ def normalize_to_lufs(
     }
 
 
-def cues_to_ass(cues: list[dict[str, Any]], *, is_vertical: bool = True) -> str:
-    """Build an ASS subtitle script locked inside the Reels/Shorts safe zone (9:16) or cinema lower-third (16:9)."""
+# Caption looks burned through libass. Colours are ASS &HAABBGGRR. `mode`: "cue" shows the whole cue at once,
+# "karaoke" sweeps a fill colour across each word (\kf), "word" re-draws the cue per word with the spoken word
+# styled by `active` (an ASS override block). `scale` multiplies the safe-zone font size.
+CAPTION_STYLES: dict[str, dict[str, Any]] = {
+    "safe": {"label": "Safe-Zone (plain)", "font": "Arial", "scale": 1.0, "primary": "&H00FFFFFF", "secondary": "&H0000FFFF",
+             "outline_c": "&H00000000", "back": "&H80000000", "bold": -1, "outline": 4, "shadow": 2, "upper": False,
+             "mode": "cue", "active": "", "line_tags": ""},
+    "minimal": {"label": "Minimal", "font": "Arial", "scale": 0.85, "primary": "&H00FFFFFF", "secondary": "&H00FFFFFF",
+                "outline_c": "&H00000000", "back": "&H00000000", "bold": 0, "outline": 2, "shadow": 0, "upper": False,
+                "mode": "cue", "active": "", "line_tags": ""},
+    "bold_impact": {"label": "Bold Impact", "font": "Arial Black", "scale": 1.1, "primary": "&H00FFFFFF", "secondary": "&H00FFFFFF",
+                    "outline_c": "&H00000000", "back": "&H00000000", "bold": -1, "outline": 7, "shadow": 3, "upper": True,
+                    "mode": "cue", "active": "", "line_tags": ""},
+    "karaoke": {"label": "Karaoke", "font": "Arial", "scale": 1.0, "primary": "&H0000FFFF", "secondary": "&H00FFFFFF",
+                "outline_c": "&H00000000", "back": "&H80000000", "bold": -1, "outline": 4, "shadow": 2, "upper": False,
+                "mode": "karaoke", "active": "", "line_tags": ""},
+    "pop": {"label": "Pop", "font": "Arial", "scale": 1.0, "primary": "&H00FFFFFF", "secondary": "&H00FFFFFF",
+            "outline_c": "&H00000000", "back": "&H80000000", "bold": -1, "outline": 5, "shadow": 2, "upper": True,
+            "mode": "word", "active": r"{\c&H0000FFFF&\fscx85\fscy85\t(0,90,\fscx120\fscy120)\t(90,170,\fscx110\fscy110)}",
+            "line_tags": ""},
+    "box_highlight": {"label": "Box Highlight", "font": "Arial", "scale": 1.0, "primary": "&H00FFFFFF", "secondary": "&H00FFFFFF",
+                      "outline_c": "&H00000000", "back": "&H00000000", "bold": -1, "outline": 4, "shadow": 0, "upper": False,
+                      "mode": "word", "active": r"{\c&H00000000&\3c&H0000D7FF&\bord12}", "line_tags": ""},
+    "neon": {"label": "Neon", "font": "Arial", "scale": 1.0, "primary": "&H00F0D8FF", "secondary": "&H00F0D8FF",
+             "outline_c": "&H00C82EFF", "back": "&H00000000", "bold": -1, "outline": 3, "shadow": 0, "upper": False,
+             "mode": "word", "active": r"{\c&H00FFFFFF&\3c&H00FFFF00&}", "line_tags": r"{\blur4}"},
+}
+
+
+def caption_style_names() -> list[dict[str, str]]:
+    """[{id, label}] of the caption looks, for UI menus."""
+    return [{"id": k, "label": str(v["label"])} for k, v in CAPTION_STYLES.items()]
+
+
+def _ass_text(s: str) -> str:
+    """Text safe inside an ASS Dialogue line: no override braces, no stray backslash escapes."""
+    return str(s or "").replace("\\", "/").replace("{", "(").replace("}", ")").replace("\r", "").replace("\n", "\\N").strip()
+
+
+def _ass_ts(sec: float) -> str:
+    cs_total = max(0, int(round(float(sec) * 100)))
+    h, rem = divmod(cs_total, 360_000)
+    m, rem = divmod(rem, 6_000)
+    s, cs = divmod(rem, 100)
+    return f"{h}:{m:02d}:{s:02d}.{cs:02d}"
+
+
+def _style_events(cue: dict[str, Any], style: dict[str, Any]) -> list[tuple[float, float, str]]:
+    """(start, end, ASS text) events for one cue in the given caption style."""
+    c_st, c_en = float(cue.get("start", 0.0)), float(cue.get("end", 0.5))
+    upper = bool(style.get("upper"))
+    tags = str(style.get("line_tags") or "")
+
+    def _w(x: str) -> str:
+        t = _ass_text(x)
+        return t.upper() if upper else t
+
+    if style["mode"] == "cue":
+        txt = _w(str(cue.get("text") or ""))
+        return [(c_st, c_en, tags + txt)] if txt else []
+
+    words = [w for w in cue_words(cue) if _ass_text(str(w.get("word") or ""))]
+    if not words:
+        return []
+    if style["mode"] == "karaoke":
+        parts: list[str] = []
+        lead = int(round((float(words[0]["start"]) - c_st) * 100))
+        if lead > 0:
+            parts.append(f"{{\\k{lead}}}")
+        for i, w in enumerate(words):
+            nxt = float(words[i + 1]["start"]) if i + 1 < len(words) else c_en
+            dur_cs = max(1, int(round((max(nxt, float(w["end"])) - float(w["start"])) * 100)))
+            parts.append(f"{{\\kf{dur_cs}}}{_w(str(w['word']))}" + (" " if i + 1 < len(words) else ""))
+        return [(c_st, c_en, tags + "".join(parts))]
+
+    events: list[tuple[float, float, str]] = []
+    active = str(style.get("active") or "")
+    for i in range(len(words)):
+        ev_st = c_st if i == 0 else float(words[i]["start"])
+        ev_en = float(words[i + 1]["start"]) if i + 1 < len(words) else c_en
+        if ev_en - ev_st < 0.01:
+            continue
+        shown = [
+            (f"{active}{_w(str(w['word']))}{{\\r}}{tags}" if j == i else _w(str(w["word"])))
+            for j, w in enumerate(words)
+        ]
+        events.append((ev_st, ev_en, tags + " ".join(shown)))
+    return events
+
+
+def cues_to_ass(cues: list[dict[str, Any]], *, is_vertical: bool = True, style: str = "safe") -> str:
+    """Build an ASS subtitle script locked inside the Reels/Shorts safe zone (9:16) or cinema lower-third (16:9).
+
+    `style` picks a look from CAPTION_STYLES; unknown names fall back to the plain safe-zone style.
+    """
+    sty = CAPTION_STYLES.get(str(style or "safe"), CAPTION_STYLES["safe"])
     play_x, play_y = (1080, 1920) if is_vertical else (1920, 1080)
     # Enforce >= 56 px readable bold phone font on 1080x1920 and lock above bottom UI + clear of right action column
-    font_px = max(MIN_CAPTION_PX, int((cues[0].get("font_px") if cues else 62) or 62)) if is_vertical else 58
+    base_px = max(MIN_CAPTION_PX, int((cues[0].get("font_px") if cues else 62) or 62)) if is_vertical else 58
+    font_px = max(MIN_CAPTION_PX if is_vertical else 40, int(round(base_px * float(sty["scale"]))))
     margin_l = 76 if is_vertical else 120
     margin_r = 200 if is_vertical else 120
     margin_v = 520 if is_vertical else 95
-
-    def _ass_ts(sec: float) -> str:
-        cs_total = max(0, int(round(float(sec) * 100)))
-        h, rem = divmod(cs_total, 360_000)
-        m, rem = divmod(rem, 6_000)
-        s, cs = divmod(rem, 100)
-        return f"{h}:{m:02d}:{s:02d}.{cs:02d}"
 
     header = (
         "[Script Info]\n"
@@ -439,19 +617,15 @@ def cues_to_ass(cues: list[dict[str, Any]], *, is_vertical: bool = True) -> str:
         "Format: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, "
         "Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, "
         "Alignment, MarginL, MarginR, MarginV, Encoding\n"
-        f"Style: SafeCap,Arial,{font_px},&H00FFFFFF,&H0000FFFF,&H00000000,&H80000000,"
-        f"-1,0,0,0,100,100,0,0,1,4,2,2,{margin_l},{margin_r},{margin_v},1\n\n"
+        f"Style: SafeCap,{sty['font']},{font_px},{sty['primary']},{sty['secondary']},{sty['outline_c']},{sty['back']},"
+        f"{sty['bold']},0,0,0,100,100,0,0,1,{sty['outline']},{sty['shadow']},2,{margin_l},{margin_r},{margin_v},1\n\n"
         "[Events]\n"
         "Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text\n"
     )
     lines: list[str] = [header]
     for c in cues:
-        txt = str(c.get("text") or "").replace("\n", "\\N").replace("{", "(").replace("}", ")").strip()
-        if not txt:
-            continue
-        st = _ass_ts(float(c.get("start", 0.0)))
-        en = _ass_ts(float(c.get("end", 0.5)))
-        lines.append(f"Dialogue: 0,{st},{en},SafeCap,,0,0,0,,{txt}\n")
+        for ev_st, ev_en, txt in _style_events(c, sty):
+            lines.append(f"Dialogue: 0,{_ass_ts(ev_st)},{_ass_ts(ev_en)},SafeCap,,0,0,0,,{txt}\n")
     return "".join(lines)
 
 
@@ -462,8 +636,9 @@ def burn_safe_captions_mp4(
     *,
     is_vertical: bool = True,
     ffmpeg_bin: str | None = None,
+    style: str = "safe",
 ) -> dict[str, Any]:
-    """Burn safe-zone ASS captions directly into an MP4 video via FFmpeg (Windows-safe relative ASS path)."""
+    """Burn safe-zone ASS captions (in the chosen CAPTION_STYLES look) into an MP4 via FFmpeg (Windows-safe relative ASS path)."""
     ff = ffmpeg_bin or shutil.which("ffmpeg")
     if not ff or not src_mp4.is_file():
         return {"ok": False, "error": "ffmpeg or source MP4 unavailable"}
@@ -473,7 +648,7 @@ def burn_safe_captions_mp4(
     dst_mp4.parent.mkdir(parents=True, exist_ok=True)
     ass_name = "_safe_captions_burn.ass"
     ass_path = dst_mp4.parent / ass_name
-    ass_path.write_text(cues_to_ass(cues, is_vertical=is_vertical), encoding="utf-8")
+    ass_path.write_text(cues_to_ass(cues, is_vertical=is_vertical, style=style), encoding="utf-8")
 
     # Run ffmpeg with cwd=dst_mp4.parent so `ass=_safe_captions_burn.ass` has zero Windows drive-colon escaping issues
     cmd = [
@@ -489,4 +664,5 @@ def burn_safe_captions_mp4(
     ass_path.unlink(missing_ok=True)
     if proc.returncode != 0 or not dst_mp4.is_file() or dst_mp4.stat().st_size == 0:
         return {"ok": False, "error": (proc.stderr or "ffmpeg caption burn-in failed")[-250:]}
-    return {"ok": True, "output_path": str(dst_mp4), "cues_burned": len(cues), "is_vertical": is_vertical}
+    return {"ok": True, "output_path": str(dst_mp4), "cues_burned": len(cues), "is_vertical": is_vertical,
+            "style": style if style in CAPTION_STYLES else "safe"}

@@ -19,11 +19,23 @@ def _book(slug):
     return pdir(slug)
 
 
+def dub_tracks(d) -> list[dict]:
+    """[{lang, file}] of the dubbed audio tracks made by POST /api/v2_dub_render (audio/mix/dub_<lang>.wav)."""
+    mix = d / "audio" / "mix"
+    out = []
+    for p in sorted(mix.glob("dub_*.wav")) if mix.is_dir() else []:
+        lang = p.stem[4:]
+        if export_film.LANG_RE.match(lang):
+            out.append({"lang": lang, "file": f"audio/mix/{p.name}"})
+    return out
+
+
 def exports_data(slug) -> dict:
     d = _book(slug)
     films = sorted((p for p in (d / "films").glob("*.mp4") if not p.name.startswith("_")), key=lambda p: p.stat().st_mtime, reverse=True) if (d / "films").is_dir() else []
     return {"films": [{"name": p.name, "seconds": media_seconds(p), "captions": p.with_suffix(".srt").is_file()} for p in films],
-            "presets": [{"id": k, "label": v[0], "note": v[8]} for k, v in export_film.PRESETS.items()]}
+            "presets": [{"id": k, "label": v[0], "note": v[8]} for k, v in export_film.PRESETS.items()],
+            "dubs": dub_tracks(d)}
 
 
 def export_step(body: dict) -> dict:

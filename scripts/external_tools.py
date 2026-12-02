@@ -106,6 +106,28 @@ def _tool_entry(
     }
 
 
+def find_indextts2(local_ai: Path | None = None) -> tuple[Path, Path] | None:
+    """(repo dir, venv python) of a local IndexTTS 2 checkout that has its checkpoints, or None.
+
+    Looked for in $INDEXTTS_DIR, then <.local_ai>/index-tts and <.local_ai>/tools/index-tts. Nothing is installed here.
+    """
+    base = local_ai or LOCAL_AI_DIR
+    cands: list[Path] = []
+    if os.environ.get("INDEXTTS_DIR", "").strip():
+        cands.append(Path(os.environ["INDEXTTS_DIR"].strip()))
+    cands += [base / "index-tts", base / "tools" / "index-tts"]
+    for d in cands:
+        try:
+            if not (d / "checkpoints" / "config.yaml").is_file():
+                continue
+        except OSError:
+            continue
+        py = _find_venv_entry(d, ("python.exe", "python"))
+        if py is not None:
+            return d, py
+    return None
+
+
 def find_trelby_executable() -> Path | None:
     """Locate Trelby screenplay editor executable (substituting for Final Draft)."""
     env_bin = os.environ.get("TRELBY_BIN", "").strip()
@@ -240,6 +262,8 @@ def detect_all_tools(repo_root: Path | None = None) -> dict[str, Any]:
         ("f5-tts_infer-cli.exe", "f5-tts_infer-cli", "f5-tts_infer-gradio.exe"),
     ) or _which_any(("f5-tts_infer-cli", "f5-tts_infer-cli.exe"))
 
+    indextts2 = find_indextts2(local_ai)
+
     acestep_dir = local_ai / "ACE-Step-1.5"
     acestep_exe = _find_venv_entry(acestep_dir, ("acestep.exe", "acestep", "python.exe", "python"))
     acestep_ok = acestep_dir.is_dir() and acestep_exe is not None
@@ -268,6 +292,9 @@ def detect_all_tools(repo_root: Path | None = None) -> dict[str, Any]:
         _tool_entry("demucs", "Demucs", "ai_audio", demucs_exe is not None, demucs_exe, "Stem separation for imported media"),
         _tool_entry("whisperx", "WhisperX", "ai_audio", whisperx_exe is not None, whisperx_exe, "Word-level forced alignment & diarization"),
         _tool_entry("f5_tts", "F5-TTS", "ai_audio", f5_tts_exe is not None, f5_tts_exe, "Zero-shot local character voice cloning"),
+        _tool_entry("indextts2", "IndexTTS 2", "ai_audio", indextts2 is not None, indextts2[0] if indextts2 else None,
+                    "Step 15 local voice cloning with emotion control (from each line's emotion & note)",
+                    detail="" if indextts2 else "Set INDEXTTS_DIR or put a checkout with checkpoints/ in .local_ai/index-tts"),
         _tool_entry("ace_step", "ACE-Step 1.5", "ai_audio", acestep_ok, acestep_dir if acestep_ok else None, "Local 48 kHz stereo music generation"),
         _tool_entry("latentsync", "LatentSync", "ai_video", latentsync_ok, latentsync_dir if latentsync_ok else None, "Step 19 local diffusion lip-sync"),
     ]

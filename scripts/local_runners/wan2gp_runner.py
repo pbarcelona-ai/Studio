@@ -198,6 +198,10 @@ class Wan2GPRunner(LocalRunner):
         }
         if spec.get("seed") is not None and int(spec["seed"]) >= 0:
             payload["seed"] = int(spec["seed"])
+        if model_id.startswith("wan2gp:wan") and spec.get("duration_seconds"):
+            # Wan 2.x renders at 16 fps and needs 4n+1 frames (Hunyuan / LTX use other rates: keep their defaults).
+            frames = max(5, int(round(float(spec["duration_seconds"]) * 16)))
+            payload["video_length"] = 4 * ((frames - 1 + 3) // 4) + 1
         if img_start:
             payload["image_start"] = str(img_start)
         return payload

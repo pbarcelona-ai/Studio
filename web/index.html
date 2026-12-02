@@ -1721,14 +1721,14 @@
         <div class="step-zone-workspace">
           <!-- Voice Synthesis Engine Selector (3 Selectable Options) -->
           <div id="v2DialogueEngineBar" style="display:grid;grid-template-columns:repeat(auto-fit, minmax(220px, 1fr));gap:10px;margin-bottom:var(--space-3)">
-            <div class="deliverable-card v2-dlg-engine-card" data-engine="gemini-tts" style="cursor:pointer;padding:12px">
+            <div class="deliverable-card v2-dlg-engine-card" data-engine="gemini-tts" role="button" tabindex="0" style="cursor:pointer;padding:12px">
               <div style="display:flex;justify-content:space-between;align-items:center;gap:6px">
                 <span class="deliverable-title" style="font-size:var(--text-sm)">✨ Gemini Neural TTS</span>
                 <span class="status-badge" id="v2DlgEngBadgeGemini" style="font-size:10px">Studio Final</span>
               </div>
               <p class="deliverable-desc" style="margin:4px 0 0;font-size:var(--text-xs)">Expressive studio-quality voices via your Google API key with tone, accent &amp; acting direction.</p>
             </div>
-            <div class="deliverable-card v2-dlg-engine-card" data-engine="kokoro" style="cursor:pointer;padding:12px">
+            <div class="deliverable-card v2-dlg-engine-card" data-engine="kokoro" role="button" tabindex="0" style="cursor:pointer;padding:12px">
               <div style="display:flex;justify-content:space-between;align-items:center;gap:6px">
                 <span class="deliverable-title" style="font-size:var(--text-sm)">🎙️ Kokoro-82M Local</span>
                 <span class="status-badge" id="v2DlgEngBadgeKokoro" style="font-size:10px">Local Neural</span>
@@ -1736,12 +1736,19 @@
               <p class="deliverable-desc" style="margin:4px 0 0;font-size:var(--text-xs)">Open-weights neural voices (am_puck, af_bella, bm_fable) rendered offline on your machine.</p>
               <button type="button" class="btn btn--secondary" id="bV2InstallKokoro" style="display:none;margin-top:8px;padding:4px 8px;font-size:var(--text-xs);width:100%">⬇ Install Kokoro-82M (Approved)</button>
             </div>
-            <div class="deliverable-card v2-dlg-engine-card" data-engine="macos-say" style="cursor:pointer;padding:12px">
+            <div class="deliverable-card v2-dlg-engine-card" data-engine="macos-say" role="button" tabindex="0" style="cursor:pointer;padding:12px">
               <div style="display:flex;justify-content:space-between;align-items:center;gap:6px">
                 <span class="deliverable-title" style="font-size:var(--text-sm)">⚡ Fast Scratch Preview</span>
                 <span class="status-badge" id="v2DlgEngBadgeMacos" style="font-size:10px">Instant Offline</span>
               </div>
               <p class="deliverable-desc" style="margin:4px 0 0;font-size:var(--text-xs)">Instant macOS scratch track for checking pacing &amp; line edits before final neural rendering.</p>
+            </div>
+            <div class="deliverable-card v2-dlg-engine-card" data-engine="indextts2" role="button" tabindex="0" style="cursor:pointer;padding:12px">
+              <div style="display:flex;justify-content:space-between;align-items:center;gap:6px">
+                <span class="deliverable-title" style="font-size:var(--text-sm)">🎭 IndexTTS 2 Local Clone</span>
+                <span class="status-badge" id="v2DlgEngBadgeIndexTts" style="font-size:10px">Local Clone</span>
+              </div>
+              <p class="deliverable-desc" style="margin:4px 0 0;font-size:var(--text-xs)">Clones each character's Step 14 baseline WAV offline and acts the line's emotion &amp; delivery note (English / Chinese).</p>
             </div>
           </div>
 
@@ -2429,7 +2436,22 @@
               <input type="checkbox" id="v2ExpAutoReframe" checked> 🎯 Face-Tracked Auto-Reframe on 9:16 Shorts
             </label>
             <label style="display:inline-flex;align-items:center;gap:6px;font-size:var(--text-xs);color:#cbd5e1;cursor:pointer">
+              <input type="checkbox" id="v2ExpFillerCut"> 🧹 Remove filler words &amp; retakes (recorded speech; needs local Whisper)
+            </label>
+            <label style="display:inline-flex;align-items:center;gap:6px;font-size:var(--text-xs);color:#cbd5e1;cursor:pointer">
               <input type="checkbox" id="v2ExpBurnCaptions"> 💬 Burn Safe-Zone Captions into MP4 (&ge; 56 px)
+            </label>
+            <label for="v2ExpCaptionStyle" style="display:inline-flex;align-items:center;gap:6px;font-size:var(--text-xs);color:#cbd5e1">
+              Caption look
+              <select id="v2ExpCaptionStyle" style="padding:4px 6px;background:#0a0d14;color:#f8fafc;border:1px solid #334155;border-radius:4px;font-size:var(--text-xs)">
+                <option value="safe" selected>Safe-Zone (plain)</option>
+                <option value="pop">Pop (word by word)</option>
+                <option value="karaoke">Karaoke (colour sweep)</option>
+                <option value="bold_impact">Bold Impact</option>
+                <option value="box_highlight">Box Highlight (word by word)</option>
+                <option value="neon">Neon (word by word)</option>
+                <option value="minimal">Minimal</option>
+              </select>
             </label>
           </div>
           <div class="export-deliverables-grid">
@@ -3828,7 +3850,19 @@ projects/characters/main/references/adam/ref_02.png" autocomplete="off"></textar
                     <button type="button" class="btn btn--primary" id="exGo">Export</button>
                     <button type="button" class="btn btn--ghost" id="exRefresh">Refresh films</button>
                 </div>
+                <fieldset id="exDubs" style="border:0;padding:0;margin:8px 0 0;display:flex;gap:12px;flex-wrap:wrap;align-items:center">
+                    <legend class="f" style="padding:0">Dubbed audio tracks to add</legend>
+                    <span id="exDubsNone" class="warn">none yet: make one below</span>
+                </fieldset>
                 <p class="warn" id="exNote" aria-live="polite"></p>
+                <h3 style="font-size:var(--text-sm);margin:14px 0 4px">Dub the dialogue into another language</h3>
+                <p class="warn">Translates every Step 15 line with the writer engine above, voices it again and fits each line to the length of the original, then mixes it with your Step 21 levels as a separate audio track. Mouths are not re-synced; run Step 19 lip-sync on the dubbed lines if they must match.</p>
+                <div class="row" style="gap:8px;align-items:flex-end;flex-wrap:wrap">
+                    <div><label class="f" for="exDubLang">Language (es, fr, pt-BR ...)</label><input type="text" id="exDubLang" size="8" autocomplete="off" spellcheck="false" pattern="[a-z]{2,3}(-[A-Za-z]{2,4})?" placeholder="es"></div>
+                    <div><label class="f" for="exDubEngine">Voices</label><select id="exDubEngine"><option value="kokoro">Kokoro-82M (local: es, fr, hi, it, ja, pt-BR, zh)</option><option value="gemini-tts">Gemini Neural TTS (cloud: most languages, keeps the character's baseline voice)</option></select></div>
+                    <button type="button" class="btn btn--secondary" id="exDubGo">Make dub</button>
+                </div>
+                <p class="warn" id="exDubNote" aria-live="polite"></p>
                 <h3 style="font-size:var(--text-sm);margin:14px 0 4px">Private preview link</h3>
                 <p class="warn">A web address that plays the chosen film for anyone who has it, until it runs out or you revoke it. Nothing else in the Studio is reachable through it. It works from this computer's address; to let other people open it, run a tunnel to this port and start the Studio with <code>STUDIO_WATCH_HOSTS=your-tunnel-name</code>.</p>
                 <div class="row" style="gap:8px;align-items:flex-end;flex-wrap:wrap">

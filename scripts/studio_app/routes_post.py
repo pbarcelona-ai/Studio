@@ -1500,8 +1500,11 @@ def _write_wav_bytes(wav_path: Path, raw: bytes, sample_rate: int = 24000):
         wf.writeframes(raw)
 
 
-def _render_line_gemini_tts(text: str, voice_id: str, dialect: str, emotion: str, note: str, wav_path: Path, persona: str = "", gemini_voice: str = "", character: str = "", ref_wav_path: Path | None = None) -> str:
-    """Render one spoken line with Gemini Neural TTS using a locked voice baseline WAV (if set), deterministic per-character seed & low temperature."""
+def _render_line_gemini_tts(text: str, voice_id: str, dialect: str, emotion: str, note: str, wav_path: Path, persona: str = "", gemini_voice: str = "", character: str = "", ref_wav_path: Path | None = None, accent_override: str = "") -> str:
+    """Render one spoken line with Gemini Neural TTS using a locked voice baseline WAV (if set), deterministic per-character seed & low temperature.
+
+    `accent_override` (e.g. "native Spanish") replaces the English accent, for dubbing into another language.
+    """
     import base64
     import hashlib
     import urllib.error
@@ -1513,7 +1516,7 @@ def _render_line_gemini_tts(text: str, voice_id: str, dialect: str, emotion: str
         raise PlanError("Gemini API key is not configured. Save your key in Step 13 (or ~/.zshrc) first.")
 
     g_voice = (gemini_voice or "").strip() or _gemini_voice_for_kokoro(voice_id)
-    accent = "British English (RP)" if (voice_id.lower().startswith("b") or dialect == "british") else "American English"
+    accent = accent_override.strip() or ("British English (RP)" if (voice_id.lower().startswith("b") or dialect == "british") else "American English")
 
     # Deterministic per-character seed so the same character keeps a consistent vocal timbre across every line & scene
     seed_key = f"{(character or 'speaker').strip().lower()}:{g_voice}:{persona.strip().lower()}:{accent}"
@@ -1727,7 +1730,9 @@ def _render_line_kokoro(text: str, voice_id: str, dialect: str, speed: float, wa
     base_vid = (voice_id or "").strip() or ("bm_fable" if dialect == "british" else "am_puck")
     blend = (blend_voice or "").strip()
     vid = f"{base_vid},{blend}" if (blend and blend != base_vid) else base_vid
-    lang = "b" if base_vid.lower().startswith("b") else "a"
+    # Kokoro voice ids start with their language: a/b English, e es, f fr, h hi, i it, j ja, p pt-BR, z zh.
+    first = base_vid[:1].lower()
+    lang = first if (re.match(r"^[abefhijpz][fm]_", base_vid.lower()) or first == "b") else "a"
 
     if py == sys.executable:
         import numpy as np
@@ -1803,9 +1808,79 @@ def _v2_install_engine(r: Request):
     return {"status": "ok", "engine": engine, "packages": pkgs, "installed": True}
 
 
+def _character_ref_wav(pd: Path, character: str) -> Path | None:
+    """The character's locked voice baseline WAV: this film's voice_cast.json first, else the cross-film voice
+    library (unless the baseline was cleared for this film). None when there is none."""
+    if not character:
+        return None
+    cleared_set: set[str] = set()
+    vc_file = pd / "voice_cast.json"
+    if vc_file.is_file():
+        try:
+            vdoc = json.loads(vc_file.read_text(encoding="utf-8")) or {}
+            bmap = vdoc.get("baselines") or {}
+            cleared_set = {str(c).lower() for c in (vdoc.get("cleared_baselines") or [])}
+            bkey = next((k for k in bmap if k.lower() == character.lower()), "")
+            if bkey and isinstance(bmap[bkey], dict) and bmap[bkey].get("file"):
+                cand_ref = pd / str(bmap[bkey]["file"])
+                if cand_ref.is_file() and cand_ref.stat().st_size > 100:
+                    return cand_ref
+        except Exception as e:
+            log.debug("voice_cast baselines read failed: %s", e)
+    if character.lower() in cleared_set:
+        return None
+    glib = _voice_library_load()
+    gkey = next((k for k in glib if k.lower() == character.lower()), "")
+    if gkey and isinstance(glib[gkey], dict) and glib[gkey].get("wav_file"):
+        cand_lib = VOICE_LIBRARY_DIR / str(glib[gkey]["wav_file"])
+        if cand_lib.is_file() and cand_lib.stat().st_size > 100:
+            return cand_lib
+    return None
+
+
+def _indextts2_paths() -> tuple[Path, Path] | None:
+    """(repo dir, venv python) of the local IndexTTS 2 checkout, or None (see external_tools.find_indextts2)."""
+    import external_tools
+
+    return external_tools.find_indextts2()
+
+
+_INDEXTTS2_SCRIPT = (
+    "import sys\n"
+    "from indextts.infer_v2 import IndexTTS2\n"
+    "ref, text, out, emo = sys.argv[1], sys.argv[2], sys.argv[3], sys.argv[4]\n"
+    "tts = IndexTTS2(cfg_path='checkpoints/config.yaml', model_dir='checkpoints', use_fp16=False, use_cuda_kernel=False, use_deepspeed=False)\n"
+    "kw = dict(spk_audio_prompt=ref, text=text, output_path=out, verbose=False)\n"
+    "if emo:\n"
+    "    kw.update(use_emo_text=True, emo_text=emo, emo_alpha=0.6, use_random=False)\n"
+    "tts.infer(**kw)\n"
+)
+
+
+def _render_line_indextts2(text: str, ref_wav: Path | None, emotion: str, note: str, wav_path: Path, character: str = "") -> str:
+    """Render one line locally with IndexTTS 2: zero-shot clone of the character's baseline WAV, with the line's
+    emotion and delivery note steering the performance (emotion-from-text)."""
+    found = _indextts2_paths()
+    if not found:
+        raise PlanError("IndexTTS 2 is not set up on this computer: set INDEXTTS_DIR, or put an index-tts checkout with its checkpoints/ in .local_ai/index-tts.")
+    if ref_wav is None or not ref_wav.is_file():
+        raise PlanError(f"IndexTTS 2 clones a voice: lock a baseline voice WAV for {character or 'this character'} in Step 14 first.")
+    repo, py = found
+    emo = ", ".join(x for x in ((emotion if emotion and emotion != "natural" else ""), note) if x).strip()
+    wav_path.parent.mkdir(parents=True, exist_ok=True)
+    proc = subprocess.run(
+        [str(py), "-c", _INDEXTTS2_SCRIPT, str(ref_wav.resolve()), text, str(wav_path.resolve()), emo],
+        cwd=str(repo), stdin=subprocess.DEVNULL, capture_output=True, text=True, timeout=600,
+    )
+    if proc.returncode != 0 or not wav_path.is_file() or wav_path.stat().st_size <= 100:
+        err = (proc.stderr or proc.stdout or "IndexTTS 2 synthesis failed").strip()[-300:]
+        raise PlanError(f"IndexTTS 2 render failed: {err}")
+    return f"indextts2 clone of {ref_wav.name}" + (f" ({emo})" if emo else "")
+
+
 @route("POST", "/api/v2_dialogue_render")
 def _v2_dialogue_render(r: Request):
-    """Render one or more dialogue lines to WAV files using the selected engine: gemini-tts, kokoro, or macos-say."""
+    """Render one or more dialogue lines to WAV files using the selected engine: gemini-tts, kokoro, indextts2 or macos-say."""
     import tempfile
 
     slug = str(r.body.get("project") or "").strip()
@@ -1824,8 +1899,10 @@ def _v2_dialogue_render(r: Request):
 
     dialect = str(r.body.get("dialect") or "american").strip().lower()
     engine = str(r.body.get("engine") or "macos-say").strip().lower()
-    if engine not in ("gemini-tts", "kokoro", "macos-say"):
+    if engine not in ("gemini-tts", "kokoro", "macos-say", "indextts2"):
         engine = "macos-say"
+    if engine == "indextts2" and not _indextts2_paths():
+        raise PlanError("IndexTTS 2 is not set up on this computer: set INDEXTTS_DIR, or put an index-tts checkout with its checkpoints/ in .local_ai/index-tts.")
 
     say_bin = shutil.which("say") if engine == "macos-say" else None
     afconvert_bin = shutil.which("afconvert") if engine == "macos-say" else None
@@ -1863,33 +1940,13 @@ def _v2_dialogue_render(r: Request):
 
         character = str(item.get("character") or "").strip()
         # Check if this character has a locked voice baseline WAV in voice_cast.json or the global cross-film library
-        ref_wav = None
-        if character:
-            cleared_set = set()
-            vc_file = pd / "voice_cast.json"
-            if vc_file.is_file():
-                try:
-                    vdoc = json.loads(vc_file.read_text(encoding="utf-8")) or {}
-                    bmap = vdoc.get("baselines") or {}
-                    cleared_set = {str(c).lower() for c in (vdoc.get("cleared_baselines") or [])}
-                    bkey = next((k for k in bmap if k.lower() == character.lower()), "")
-                    if bkey and isinstance(bmap[bkey], dict) and bmap[bkey].get("file"):
-                        cand_ref = pd / str(bmap[bkey]["file"])
-                        if cand_ref.is_file() and cand_ref.stat().st_size > 100:
-                            ref_wav = cand_ref
-                except Exception as e:
-                    log.debug("voice_cast baselines read failed: %s", e)
-            if ref_wav is None and character.lower() not in cleared_set:
-                glib = _voice_library_load()
-                gkey = next((k for k in glib if k.lower() == character.lower()), "")
-                if gkey and isinstance(glib[gkey], dict) and glib[gkey].get("wav_file"):
-                    cand_lib = VOICE_LIBRARY_DIR / str(glib[gkey]["wav_file"])
-                    if cand_lib.is_file() and cand_lib.stat().st_size > 100:
-                        ref_wav = cand_lib
+        ref_wav = _character_ref_wav(pd, character)
         if engine == "gemini-tts":
             voice_used = _render_line_gemini_tts(text, voice_id, dialect, emotion, note, wav_path, persona=persona, gemini_voice=gemini_voice, character=character, ref_wav_path=ref_wav)
         elif engine == "kokoro":
             voice_used = _render_line_kokoro(text, voice_id, dialect, speed, wav_path, blend_voice=kokoro_blend)
+        elif engine == "indextts2":
+            voice_used = _render_line_indextts2(text, ref_wav, emotion, note, wav_path, character=character)
         else:
             assert say_bin is not None
             rate = int(round(185 * speed))
@@ -2025,6 +2082,11 @@ def _parse_custom_foley_layers(prompt: str) -> tuple[list[str], float]:
     return layers, gain
 
 
+# Longest Step 16 score / foley stem the local synthesisers write (they stream to disk, so length costs only time).
+# It was 30 s, so a 90 s film got a 30 s stem that the Step 21 mix looped three times.
+_SYNTH_MAX_SECONDS = 600
+
+
 def _synth_custom_text_foley_wav(wav_path: Path, prompt: str, duration: int = 10) -> list[str]:
     """Synthesize a custom multi-layer stereo foley soundscape directly from the user's text description."""
     import math
@@ -2033,7 +2095,7 @@ def _synth_custom_text_foley_wav(wav_path: Path, prompt: str, duration: int = 10
     import wave
 
     sr = 22050
-    dur = max(4, min(30, int(duration or 10)))
+    dur = max(4, min(_SYNTH_MAX_SECONDS, int(duration or 10)))
     n = sr * dur
     layers, gain = _parse_custom_foley_layers(prompt)
     if layers == ["silent"] or gain <= 0.0:
@@ -2257,7 +2319,7 @@ def _synth_foley_wav(wav_path: Path, prompt: str, preset: str, duration: int = 1
     import wave
 
     sr = 22050
-    dur = max(4, min(30, int(duration or 10)))
+    dur = max(4, min(_SYNTH_MAX_SECONDS, int(duration or 10)))
     n = sr * dur
     mode = (preset or "space_adventure").strip().lower()
     clean_prompt = " ".join(str(prompt or "").strip().lower().split())
@@ -2412,7 +2474,7 @@ def _synth_score_wav(wav_path: Path, mood: str, duration: int = 12):
     import wave
 
     sr = 22050
-    dur = max(6, min(30, int(duration or 12)))
+    dur = max(6, min(_SYNTH_MAX_SECONDS, int(duration or 12)))
     n = sr * dur
     m = (mood or "wonder").strip().lower()
     if m in ("none", "silent", "mute"):
@@ -2569,7 +2631,9 @@ def _v2_sound_design_save(r: Request):
 @route("POST", "/api/v2_sound_design_render")
 def _v2_sound_design_render(r: Request):
     """Render or upload Step 16 master Foley/Score OR a specific scene's Foley WAV."""
+    import math
     import tempfile
+    import wave
 
     slug = str(r.body.get("project") or "").strip()
     kind = str(r.body.get("kind") or "foley").strip().lower()
@@ -2614,7 +2678,9 @@ def _v2_sound_design_render(r: Request):
         return {"status": "ok", "kind": kind, "audio_url": rel_url, "source": filename}
 
     prompt = str(r.body.get("prompt") or "").strip()
-    duration = int(r.body.get("duration") or (10 if kind == "foley" else 12))
+    # Whole-film stems default to the planned Step 12 runtime so they play through once instead of looping.
+    planned = int(math.ceil(sum(_shotlist_seconds(pd).values()))) if not scene_id else 0
+    duration = int(r.body.get("duration") or planned or (10 if kind == "foley" else 12))
     synth_layers: list[str] = []
     if kind == "foley":
         preset = str(r.body.get("preset") or "space_adventure").strip()
@@ -2647,6 +2713,12 @@ def _v2_sound_design_render(r: Request):
             ("preset" if kind == "foley" else "mood"): str(r.body.get("preset") or r.body.get("mood") or ""),
         }
     sd_path.write_text(json.dumps(cur, indent=2), encoding="utf-8")
+    # Report the length actually written, not the length requested (the synthesisers clamp it).
+    try:
+        with wave.open(str(wav_path), "rb") as wf_out:
+            duration = round(wf_out.getnframes() / float(wf_out.getframerate() or 1), 2)
+    except (OSError, wave.Error, EOFError) as e:
+        log.debug("could not read back %s: %s", wav_path.name, e)
     return {"status": "ok", "kind": kind, "scene": scene_id, "audio_url": rel_url, "duration": duration, "layers": synth_layers}
 
 
@@ -3337,6 +3409,12 @@ def _try_sd_cli_image(
     return ""
 
 
+# Step 17 prompt budget: the whole text sent to the image model, and the share reserved for the shot description.
+# ~2000 chars of English is ~450 tokens, inside the 512-token T5 (FLUX.1 Kontext) / Qwen (FLUX.2 Klein) windows.
+KEYFRAME_PROMPT_CHARS = 2000
+KEYFRAME_SHOT_CHARS = 1500
+
+
 def _succinct_image_prompt(prompt: str, max_chars: int = 950) -> str:
     """Keep all still-image generation prompts succinct, deduplicated, and free of video camera-motion phrases."""
     text = re.sub(r"\s+", " ", str(prompt or "")).strip()
@@ -3381,13 +3459,14 @@ def _render_keyframe_local_or_gemini(
     bypass_cache: bool = False,
     fresh_seed: bool = False,
     extra_negative: str = "",
+    max_prompt_chars: int = 950,
 ) -> str:
     """Route Step 10/17 image generation through Local-GPU runners first (ComfyUI -> sd-cli), then Gemini API, never caching placeholders."""
     import hashlib
     from local_runners.asset_cache import asset_cache_enabled, compute_cache_key, get_default_asset_cache
     import run_gemini_omni
 
-    prompt = _succinct_image_prompt(prompt)
+    prompt = _succinct_image_prompt(prompt, max_chars=max_prompt_chars)
     eng = str(engine or "auto").strip().lower()
     ref_fingerprints: list[str] = []
     ref_digests: list[str] = []
@@ -3918,7 +3997,15 @@ def _v2_keyframe_render(r: Request):
                 "Strictly preserve the relative heights, positions, camera perspective, and furniture placement shown in that 3D guide.] "
             )
 
-    final_prompt = f"{ref_legend}{blender_guide_note}{continuity_prefix}{prompt}"
+    # The shot description goes FIRST with its own budget, the reference / continuity guidance after it. The old
+    # order (guidance + shot, then cut to 950 chars) meant the model received only the reference legend and never the
+    # shot's style, composition, action or blocking. KEYFRAME_PROMPT_CHARS stays inside a 512-token T5 / Qwen window.
+    shot_txt = _succinct_image_prompt(prompt, max_chars=KEYFRAME_SHOT_CHARS)
+    guide_txt = _succinct_image_prompt(
+        f"{ref_legend}{blender_guide_note}{continuity_prefix}",
+        max_chars=max(0, KEYFRAME_PROMPT_CHARS - len(shot_txt) - 1),
+    )
+    final_prompt = f"{shot_txt}\n{guide_txt}" if guide_txt else shot_txt
     # On interior shots mentioning rain/streaks/rivulets, collapse repeated rain-streak tokens
     # so CFG=1 models (FLUX.2 Klein) do NOT bleed droplets onto the camera lens, TV, or floor
     # and do NOT invent extra windows where hallways belong.
@@ -3956,7 +4043,11 @@ def _v2_keyframe_render(r: Request):
         init_image=init_image,
         prefer_edit=use_edit_model,
         bypass_cache=fresh_seed,
+        # Without fresh_seed the renderer turns seed=-1 into a seed hashed from the prompt, so every "re-roll"
+        # repeated the same image.
+        fresh_seed=fresh_seed,
         extra_negative=style_negatives,
+        max_prompt_chars=KEYFRAME_PROMPT_CHARS,
     )
 
     # Free-First Visual QA (local sanity -> free local Ollama Vision QA -> Gemini ONLY if engine=="gemini")
@@ -3987,6 +4078,7 @@ def _v2_keyframe_render(r: Request):
                 init_image=out_png,
                 prefer_edit=True,
                 extra_negative=style_negatives,
+                max_prompt_chars=KEYFRAME_PROMPT_CHARS,
             )
             physics_repaired = True
             qa = _inspect_keyframe_free_first(out_png, prompt, req_engine, api_key, ref_image=qa_ref_img)
@@ -6765,12 +6857,99 @@ def _v2_postprod_save(r: Request):
     return {"status": "ok", "saved": cur}
 
 
-@route("POST", "/api/v2_audio_mix_render")
-def _v2_audio_mix_render(r: Request):
-    """Mix Dialogue + Foley + Score WAV stems into audio/mix/master_mix.wav using saved dB levels."""
+_MIX_RATE = 22050
+_MIX_MAX_DIALOGUE_FILES = 20
+_MIX_DIALOGUE_GAP_S = 0.35
+
+
+def _mix_dialogue_files(pd: Path) -> list[Path]:
+    """The Step 15 dialogue WAVs the Step 21 mix lays end to end, in mix order (a dub must use the same list)."""
+    dlg_dir = pd / "audio" / "dialogue"
+    return (sorted(dlg_dir.glob("*.wav")) if dlg_dir.is_dir() else [])[:_MIX_MAX_DIALOGUE_FILES]
+
+
+def _read_mono_22k(path: Path) -> list[float]:
+    """A 16-bit PCM WAV as mono floats at 22.05 kHz (nearest-sample resampling); [] for other sample widths."""
     import struct
     import wave
 
+    with wave.open(str(path), "rb") as wf:
+        ch = wf.getnchannels()
+        sw = wf.getsampwidth()
+        sr = wf.getframerate()
+        raw = wf.readframes(wf.getnframes())
+    if sw != 2:
+        return []
+    vals = struct.unpack(f"<{len(raw)//2}h", raw)
+    mono = [(vals[i] / 32768.0) for i in range(0, len(vals), ch)] if ch > 1 else [v / 32768.0 for v in vals]
+    if sr != _MIX_RATE and mono:
+        ratio = sr / float(_MIX_RATE)
+        out_n = max(1, int(len(mono) / ratio))
+        mono = [mono[min(len(mono) - 1, int(i * ratio))] for i in range(out_n)]
+    return mono
+
+
+def _mix_stems_to_wav(
+    pd: Path,
+    dlg_files: list[Path],
+    out_wav: Path,
+    *,
+    dlg_db: float = 0.0,
+    foley_db: float = -3.0,
+    score_db: float = -6.0,
+    ducking: bool = True,
+) -> int:
+    """Mix the dialogue WAVs (end to end, 0.35 s apart) over the looped Foley and Score masters into a mono
+    22.05 kHz WAV for the whole planned film. Returns the length in samples."""
+    import struct
+    import wave
+
+    dlg_track: list[float] = []
+    gap = [0.0] * int(_MIX_RATE * _MIX_DIALOGUE_GAP_S)
+    for dlg_file in dlg_files:
+        try:
+            dlg_track.extend(_read_mono_22k(dlg_file))
+            dlg_track.extend(gap)
+        except Exception as e:
+            log.debug("skipping dialogue file %s: %s", dlg_file.name, e)
+            continue
+
+    foley_file = pd / "audio" / "foley" / "foley_master.wav"
+    score_file = pd / "audio" / "score" / "score_master.wav"
+    foley_track = _read_mono_22k(foley_file) if foley_file.is_file() else []
+    score_track = _read_mono_22k(score_file) if score_file.is_file() else []
+
+    # Run the mix for the whole film (the planned Step 12 runtime): score and foley loop below, so short stems
+    # (the One-Click pass renders 12-15 s) no longer cut the exported film down to the stem length.
+    film_len = int(round(sum(_shotlist_seconds(pd).values()) * _MIX_RATE))
+    total_len = max(len(dlg_track), len(foley_track), len(score_track), film_len, _MIX_RATE * 4)
+    total_len = min(total_len, _MIX_RATE * max(120, int(film_len / _MIX_RATE) + 2))  # 2 min cap for previews, else the film
+
+    g_dlg = 10.0 ** (dlg_db / 20.0)
+    g_fol = 10.0 ** (foley_db / 20.0)
+    g_sco = 10.0 ** (score_db / 20.0)
+
+    out_wav.parent.mkdir(parents=True, exist_ok=True)
+    frames = bytearray()
+    for i in range(total_len):
+        d = dlg_track[i] * g_dlg if i < len(dlg_track) else 0.0
+        duck = 0.45 if (ducking and abs(d) > 0.02) else 1.0
+        f = (foley_track[i % len(foley_track)] * g_fol * (0.75 if duck < 1.0 else 1.0)) if foley_track else 0.0
+        s = (score_track[i % len(score_track)] * g_sco * duck) if score_track else 0.0
+        v = max(-0.96, min(0.96, d + f + s))
+        frames.extend(struct.pack("<h", int(v * 32767)))
+
+    with wave.open(str(out_wav), "wb") as wf:
+        wf.setnchannels(1)
+        wf.setsampwidth(2)
+        wf.setframerate(_MIX_RATE)
+        wf.writeframes(bytes(frames))
+    return total_len
+
+
+@route("POST", "/api/v2_audio_mix_render")
+def _v2_audio_mix_render(r: Request):
+    """Mix Dialogue + Foley + Score WAV stems into audio/mix/master_mix.wav using saved dB levels."""
     slug = str(r.body.get("project") or "").strip()
     if not slug:
         raise PlanError("project is required")
@@ -6791,66 +6970,15 @@ def _v2_audio_mix_render(r: Request):
     cur["mix"] = {"dialogue_db": dlg_db, "foley_db": foley_db, "score_db": score_db, "ducking": ducking, "lufs": int(r.body.get("lufs", -16))}
     pp_path.write_text(json.dumps(cur, indent=2), encoding="utf-8")
 
-    dlg_dir = pd / "audio" / "dialogue"
-    dlg_files = sorted(dlg_dir.glob("*.wav")) if dlg_dir.is_dir() else []
+    dlg_files = _mix_dialogue_files(pd)
     foley_file = pd / "audio" / "foley" / "foley_master.wav"
     score_file = pd / "audio" / "score" / "score_master.wav"
     if not dlg_files and not foley_file.is_file() and not score_file.is_file():
         raise PlanError("No audio tracks found yet. Render at least one Dialogue line (Step 15) or Score/Foley track (Step 16) first.")
 
-    def _read_mono_22k(path: Path) -> list[float]:
-        with wave.open(str(path), "rb") as wf:
-            ch = wf.getnchannels()
-            sw = wf.getsampwidth()
-            sr = wf.getframerate()
-            raw = wf.readframes(wf.getnframes())
-        if sw != 2:
-            return []
-        vals = struct.unpack(f"<{len(raw)//2}h", raw)
-        mono = [(vals[i] / 32768.0) for i in range(0, len(vals), ch)] if ch > 1 else [v / 32768.0 for v in vals]
-        if sr != 22050 and mono:
-            ratio = sr / 22050.0
-            out_n = max(1, int(len(mono) / ratio))
-            mono = [mono[min(len(mono) - 1, int(i * ratio))] for i in range(out_n)]
-        return mono
-
-    dlg_track: list[float] = []
-    gap = [0.0] * int(22050 * 0.35)
-    for dlg_file in dlg_files[:20]:
-        try:
-            dlg_track.extend(_read_mono_22k(dlg_file))
-            dlg_track.extend(gap)
-        except Exception as e:
-            log.debug("skipping dialogue file %s: %s", dlg_file.name, e)
-            continue
-
-    foley_track = _read_mono_22k(foley_file) if foley_file.is_file() else []
-    score_track = _read_mono_22k(score_file) if score_file.is_file() else []
-
-    total_len = max(len(dlg_track), len(foley_track), len(score_track), 22050 * 4)
-    total_len = min(total_len, 22050 * 120)  # cap preview mix at 2 min for instant response
-
-    g_dlg = 10.0 ** (dlg_db / 20.0)
-    g_fol = 10.0 ** (foley_db / 20.0)
-    g_sco = 10.0 ** (score_db / 20.0)
-
     out_dir = pd / "audio" / "mix"
-    out_dir.mkdir(parents=True, exist_ok=True)
     out_wav = out_dir / "master_mix.wav"
-    frames = bytearray()
-    for i in range(total_len):
-        d = dlg_track[i] * g_dlg if i < len(dlg_track) else 0.0
-        duck = 0.45 if (ducking and abs(d) > 0.02) else 1.0
-        f = (foley_track[i % len(foley_track)] * g_fol * (0.75 if duck < 1.0 else 1.0)) if foley_track else 0.0
-        s = (score_track[i % len(score_track)] * g_sco * duck) if score_track else 0.0
-        v = max(-0.96, min(0.96, d + f + s))
-        frames.extend(struct.pack("<h", int(v * 32767)))
-
-    with wave.open(str(out_wav), "wb") as wf:
-        wf.setnchannels(1)
-        wf.setsampwidth(2)
-        wf.setframerate(22050)
-        wf.writeframes(bytes(frames))
+    total_len = _mix_stems_to_wav(pd, dlg_files, out_wav, dlg_db=dlg_db, foley_db=foley_db, score_db=score_db, ducking=ducking)
 
     lufs_info: dict[str, Any] = {}
     if bool(r.body.get("normalize_lufs", False)):
@@ -6974,39 +7102,42 @@ def _v2_export_make(r: Request):
         films_dir.mkdir(parents=True, exist_ok=True)
         out_mp4 = films_dir / ("shorts_9x16.mp4" if target == "shorts_9x16" else "master_cut.mp4")
 
-        vid_files = []
-        for vdir in (pd / "videos" / "gemini_omni_12_flash", pd / "videos"):
-            if vdir.is_dir():
-                vid_files.extend(sorted(vdir.glob("*.mp4")))
-        kf_files = sorted((pd / "keyframes").glob("*.png")) if (pd / "keyframes").is_dir() else []
         mix_wav = pd / "audio" / "mix" / "master_mix.wav"
-
-        if vid_files:
-            concat_txt = films_dir / "_concat.txt"
-            concat_txt.write_text("\n".join(f"file '{v.resolve()}'" for v in vid_files), encoding="utf-8")
-            vf = "scale=1080:1920:force_original_aspect_ratio=increase,crop=1080:1920" if target == "shorts_9x16" else "scale=1920:1080:force_original_aspect_ratio=decrease,pad=1920:1080:(ow-iw)/2:(oh-ih)/2"
-            cmd = [ffmpeg, "-y", "-f", "concat", "-safe", "0", "-i", str(concat_txt)]
-            if mix_wav.is_file():
-                cmd.extend(["-i", str(mix_wav), "-map", "0:v:0", "-map", "1:a:0", "-shortest"])
-            cmd.extend(["-vf", vf, "-c:v", "libx264", "-pix_fmt", "yuv420p", "-c:a", "aac", str(out_mp4)])
-            subprocess.run(cmd, stdin=subprocess.DEVNULL, check=True, timeout=180)
-        elif kf_files:
-            # Assemble a real animatic MP4 from rendered Step 17 keyframes + Step 21 audio mix
-            concat_txt = films_dir / "_kf_concat.txt"
-            entries = []
-            for kf in kf_files:
-                entries.append(f"file '{kf.resolve()}'")
-                entries.append("duration 3")
-            entries.append(f"file '{kf_files[-1].resolve()}'")
-            concat_txt.write_text("\n".join(entries), encoding="utf-8")
-            vf = "scale=1080:1920:force_original_aspect_ratio=increase,crop=1080:1920" if target == "shorts_9x16" else "scale=1920:1080:force_original_aspect_ratio=decrease,pad=1920:1080:(ow-iw)/2:(oh-ih)/2"
-            cmd = [ffmpeg, "-y", "-f", "concat", "-safe", "0", "-i", str(concat_txt)]
-            if mix_wav.is_file():
-                cmd.extend(["-i", str(mix_wav), "-shortest"])
-            cmd.extend(["-vf", vf, "-c:v", "libx264", "-pix_fmt", "yuv420p", "-r", "24", "-c:a", "aac", str(out_mp4)])
-            subprocess.run(cmd, stdin=subprocess.DEVNULL, check=True, timeout=180)
-        else:
+        timeline = _film_timeline(pd)
+        if not timeline:
             raise PlanError("No video clips (Step 18) or storyboard keyframes (Step 17) rendered yet to assemble.")
+
+        # Every input is normalised to one size, frame rate and pixel format before the concat filter: the concat
+        # demuxer used before broke on mixed Wan (832x480 @ 16 fps) and animatic (1280x720 @ 24 fps) clips.
+        if target == "shorts_9x16":
+            norm = "scale=1080:1920:force_original_aspect_ratio=increase,crop=1080:1920"
+        else:
+            norm = "scale=1920:1080:force_original_aspect_ratio=decrease,pad=1920:1080:(ow-iw)/2:(oh-ih)/2"
+        cmd = [ffmpeg, "-y", "-v", "error"]
+        chains: list[str] = []
+        for idx, (path, secs) in enumerate(timeline):
+            if path.suffix.lower() == ".png":
+                cmd.extend(["-loop", "1", "-t", f"{secs:.3f}", "-i", str(path)])
+                trim = ""
+            else:
+                cmd.extend(["-i", str(path)])
+                # Hold each clip to its planned length (Wan rounds up to 4n+1 frames; older takes ran 4 s) so the
+                # cut keeps the Step 12 / Step 20 timecodes and stays in step with the score.
+                trim = f"trim=duration={secs:.3f},setpts=PTS-STARTPTS,"
+            chains.append(f"[{idx}:v]{trim}{norm},fps=24,setsar=1,format=yuv420p[v{idx}]")
+        n = len(timeline)
+        has_mix = mix_wav.is_file()
+        if has_mix:
+            cmd.extend(["-i", str(mix_wav)])  # every input must precede the filter graph and output options
+        graph = ";".join(chains) + ";" + "".join(f"[v{i}]" for i in range(n)) + f"concat=n={n}:v=1:a=0[vout]"
+        cmd.extend(["-filter_complex", graph, "-map", "[vout]"])
+        if has_mix:
+            # Pad the mix with silence so the picture, not the audio, decides where the film ends.
+            cmd.extend(["-map", f"{n}:a:0", "-af", "apad", "-shortest", "-c:a", "aac"])
+        cmd.extend(["-c:v", "libx264", "-pix_fmt", "yuv420p", "-r", "24", str(out_mp4)])
+        proc = subprocess.run(cmd, stdin=subprocess.DEVNULL, capture_output=True, text=True, timeout=1800)
+        if proc.returncode != 0:
+            raise PlanError(f"Assembling the film failed: {proc.stderr[-300:]}")
 
         import post_tools
         if target == "shorts_9x16" and bool(r.body.get("auto_reframe")):
@@ -7016,15 +7147,35 @@ def _v2_export_make(r: Request):
                 if not rf_res.get("success", False):
                     log.debug("auto_reframe fallback: %s", rf_res.get("error"))
 
+        # Each jump cut keeps only some ranges of the film; captions timed on the uncut mix are moved onto them.
+        kept_passes: list[list[dict[str, float]]] = []
         if bool(r.body.get("silence_cut")) and out_mp4.is_file():
             sc_tmp = films_dir / f".tmp_sc_{out_mp4.name}"
             sc_res = post_tools.silence_cutter({"input_path": str(out_mp4), "output_path": str(sc_tmp), "mode": "remove"})
             if sc_res.get("success") and sc_tmp.is_file() and sc_tmp.stat().st_size > 0:
                 sc_tmp.replace(out_mp4)
+                kept_passes.append(sc_res.get("speech_segments") or [])
             else:
                 sc_tmp.unlink(missing_ok=True)
 
+        fillers_removed = 0
+        if bool(r.body.get("filler_cut")) and out_mp4.is_file():
+            fc_tmp = films_dir / f".tmp_fc_{out_mp4.name}"
+            fc_res = post_tools.filler_cutter({
+                "input_path": str(out_mp4), "output_path": str(fc_tmp), "mode": "remove",
+                "language": str(r.body.get("filler_language") or "en"),
+            })
+            if fc_res.get("success") and fc_tmp.is_file() and fc_tmp.stat().st_size > 0:
+                fc_tmp.replace(out_mp4)
+                kept_passes.append(fc_res.get("speech_segments") or [])
+                fillers_removed = int(fc_res.get("cut_count") or 0)
+            else:
+                fc_tmp.unlink(missing_ok=True)
+                if not fc_res.get("success"):
+                    log.warning("filler cut skipped for %s: %s", slug, fc_res.get("error"))
+
         captions_burned = 0
+        caption_style = str(r.body.get("caption_style") or "safe")
         if bool(r.body.get("burn_captions")) and out_mp4.is_file():
             import audio_first_clock
             clock_json = pd / "exports" / "captions" / "audio_first_clock.json"
@@ -7035,10 +7186,13 @@ def _v2_export_make(r: Request):
                     cues = []
             else:
                 cues = audio_first_clock.build_audio_first_clock(slug, pd, use_whisper=False).get("cues") or []
+            for kept in kept_passes:
+                if kept:
+                    cues = audio_first_clock.remap_cues_to_kept(cues, kept)
             if cues:
                 cap_tmp = films_dir / f".tmp_cap_{out_mp4.name}"
                 burn_res = audio_first_clock.burn_safe_captions_mp4(
-                    out_mp4, cap_tmp, cues, is_vertical=(target == "shorts_9x16")
+                    out_mp4, cap_tmp, cues, is_vertical=(target == "shorts_9x16"), style=caption_style,
                 )
                 if burn_res.get("ok") and cap_tmp.is_file() and cap_tmp.stat().st_size > 0:
                     cap_tmp.replace(out_mp4)
@@ -7050,6 +7204,8 @@ def _v2_export_make(r: Request):
             "status": "ok",
             "target": target,
             "captions_burned": captions_burned,
+            "caption_style": caption_style if captions_burned else "",
+            "fillers_removed": fillers_removed,
             "video_url": f"/file/{slug}/films/{out_mp4.name}",
             "download_url": f"/download/{slug}/films/{out_mp4.name}",
         }
@@ -7096,6 +7252,71 @@ def _deterministic_video_seed(
     return (int.from_bytes(h[:4], "little") % 2_000_000_000) + 1
 
 
+def _move_runner_clip(res: Any, out_mp4: Path) -> bool:
+    """Move a runner's self-named output clip to `out_mp4`. True when `out_mp4` now holds that clip."""
+    src = Path(str((res or {}).get("output_path") or "")) if isinstance(res, dict) else Path("")
+    if src.suffix.lower() != ".mp4" or not src.is_file():
+        return False
+    if src.resolve() != out_mp4.resolve():
+        src.replace(out_mp4)
+    return out_mp4.is_file()
+
+
+def _shotlist_seconds(pd: Path) -> dict[str, float]:
+    """Planned on-screen seconds per shot id (`S001-01`) from Step 12 `shots/shotlist.json`."""
+    out: dict[str, float] = {}
+    sl_path = pd / "shots" / "shotlist.json"
+    try:
+        sl = json.loads(sl_path.read_text(encoding="utf-8")) if sl_path.is_file() else {}
+    except (OSError, ValueError):
+        return out
+    for sc in (sl.get("scenes") or []) if isinstance(sl, dict) else []:
+        if not isinstance(sc, dict):
+            continue
+        sc_id = str(sc.get("id") or "")
+        for idx, sh in enumerate(sc.get("shots") or [], start=1):
+            if not isinstance(sh, dict):
+                continue
+            try:
+                secs = float(sh.get("seconds") or 0)
+                n = int(sh.get("n") or idx)
+            except (TypeError, ValueError):
+                continue
+            if secs > 0 and sc_id:
+                out[f"{sc_id}-{n:02d}"] = secs
+    return out
+
+
+_SHOT_ID_RE = re.compile(r"^S\d+-\d+$", re.IGNORECASE)
+
+
+def _film_timeline(pd: Path) -> list[tuple[Path, float]]:
+    """The film's shots in Step 12 order: `(media, seconds)` per shot, using its Step 18 clip when rendered,
+    else its Step 17 keyframe held for the planned seconds. Files that are not `<shot id>.mp4/.png` are ignored."""
+    clips: dict[str, Path] = {}
+    for vdir in (pd / "videos" / "gemini_omni_12_flash", pd / "videos"):  # cloud takes win over local ones
+        if vdir.is_dir():
+            for v in sorted(vdir.glob("*.mp4")):
+                if _SHOT_ID_RE.match(v.stem) and v.stat().st_size > 100:
+                    clips.setdefault(v.stem.upper(), v)
+    stills: dict[str, Path] = {}
+    kf_dir = pd / "keyframes"
+    if kf_dir.is_dir():
+        for k in sorted(kf_dir.glob("*.png")):
+            if _SHOT_ID_RE.match(k.stem) and k.stat().st_size > 100:
+                stills[k.stem.upper()] = k
+    planned = _shotlist_seconds(pd)
+    order = list(planned) or sorted(set(clips) | set(stills))
+    timeline: list[tuple[Path, float]] = []
+    for sid in order:
+        secs = planned.get(sid, 3.0)
+        if sid in clips:
+            timeline.append((clips[sid], secs))
+        elif sid in stills:
+            timeline.append((stills[sid], secs))
+    return timeline
+
+
 @route("POST", "/api/v2_video_render")
 def _v2_video_render(r: Request):
     """Synthesize a Step 18 shot video clip using WanDiffusersRunner, Wan2GPRunner, ComfyUIRunner, or local FFmpeg motion animatic."""
@@ -7110,6 +7331,17 @@ def _v2_video_render(r: Request):
     if not slug or not shot_id:
         raise PlanError("project and shot id are required")
 
+    if bool(r.body.get("async", False)):
+        # Local video models take minutes per clip: run as a background job the page polls via poll_url
+        # (/api/v2_render_job), so a long render never hits a browser request timeout.
+        from studio_app import render_jobs
+
+        sync_body = {k: v for k, v in r.body.items() if k != "async"}
+        return render_jobs.submit_render_job(
+            f"video:{slug}:{shot_id}",
+            lambda: _v2_video_render(Request(query=r.query, body=sync_body)),
+        )
+
     pd = pdir(slug, "book")
     vid_dir = pd / "videos"
     vid_dir.mkdir(parents=True, exist_ok=True)
@@ -7118,12 +7350,23 @@ def _v2_video_render(r: Request):
 
     kf_png = pd / "keyframes" / f"{shot_id}.png"
     prompt = str(r.body.get("prompt") or f"Cinematic shot {shot_id}").strip()
-    duration = max(2, min(30, int(r.body.get("duration") or 4)))
+    # The shot's planned length from Step 12 unless the caller gives one, so the cut runs to the planned runtime.
+    try:
+        req_dur = float(r.body.get("duration") or 0)
+    except (TypeError, ValueError):
+        req_dur = 0.0
+    duration = round(max(1.0, min(30.0, req_dur or _shotlist_seconds(pd).get(shot_id, 4.0))), 2)
     engine = str(r.body.get("engine") or "auto").strip().lower()
-    if engine in ("", "auto"):
+    auto_engine = engine in ("", "auto")
+    if auto_engine:
         step_vid_pref = _infer_step_default_model(out_mp4)
         if step_vid_pref:
             engine = step_vid_pref.lower()
+        elif WanDiffusersRunner().is_installed():
+            engine = "wan_diffusers"
+        elif Wan2GPRunner().is_installed():
+            engine = "wan2gp"
+        # else stays "auto" -> local FFmpeg animatic below
     fresh_seed = bool(r.body.get("fresh_seed", False))
     raw_seed = r.body.get("seed")
     if fresh_seed:
@@ -7141,37 +7384,54 @@ def _v2_video_render(r: Request):
         )
 
     runner_used = ""
-    if engine == "wan_diffusers":
-        w_runner = WanDiffusersRunner()
-        if w_runner.is_installed():
-            op = "image_to_video" if kf_png.is_file() else "text_to_video"
-            w_runner.run({
-                "operation": op,
-                "prompt": prompt,
-                "reference_image_path": str(kf_png) if kf_png.is_file() else None,
-                "duration_seconds": float(duration),
-                "seed": vid_seed,
-                "output_path": str(out_mp4),
-                "profile": prof,
-            })
-            runner_used = "wan_diffusers"
-    elif engine == "wan2gp":
-        wgp = Wan2GPRunner()
-        if wgp.is_installed():
-            wgp.run({
-                "model_id": "wan2gp:wan22-i2v" if kf_png.is_file() else "wan2gp:wan21-t2v-1.3b",
-                "prompt": prompt,
-                "image_start": str(kf_png) if kf_png.is_file() else None,
-                "seed": vid_seed,
-                "output_dir": str(vid_dir),
-                "profile": prof,
-            })
-            runner_used = "wan2gp"
+    fallback_reason = ""
+    try:
+        if engine == "wan_diffusers":
+            w_runner = WanDiffusersRunner()
+            if w_runner.is_installed():
+                op = "image_to_video" if kf_png.is_file() else "text_to_video"
+                mtime_before = out_mp4.stat().st_mtime if out_mp4.is_file() else -1.0
+                w_runner.run({
+                    "operation": op,
+                    "prompt": prompt,
+                    "reference_image_path": str(kf_png) if kf_png.is_file() else None,
+                    "duration_seconds": float(duration),
+                    "seed": vid_seed,
+                    "output_path": str(out_mp4),
+                    "profile": prof,
+                })
+                # Only count it when the runner actually (re)wrote the clip, never a stale one from an earlier take.
+                if out_mp4.is_file() and out_mp4.stat().st_mtime != mtime_before:
+                    runner_used = "wan_diffusers"
+        elif engine == "wan2gp":
+            wgp = Wan2GPRunner()
+            if wgp.is_installed():
+                # Wan2GP saves under its own file name: move its clip to `<shot>.mp4`. Without that the check below
+                # finds no `<shot>.mp4` (or a stale one) and replaces the motion clip with a still animatic.
+                wgp_res = wgp.run({
+                    "model_id": "wan2gp:wan22-i2v" if kf_png.is_file() else "wan2gp:wan21-t2v-1.3b",
+                    "prompt": prompt,
+                    "image_start": str(kf_png) if kf_png.is_file() else None,
+                    "seed": vid_seed,
+                    "duration_seconds": float(duration),
+                    "output_dir": str(vid_dir),
+                    "profile": prof,
+                })
+                if _move_runner_clip(wgp_res, out_mp4):
+                    runner_used = "wan2gp"
+    except Exception as e:
+        if not auto_engine:
+            raise
+        # "auto" promised a playable clip: fall back to the animatic and say why.
+        fallback_reason = f"{engine} failed: {str(e)[-200:]}"
+        log.warning("Step 18 %s: %s; using the local animatic", shot_id, fallback_reason)
+        runner_used = ""
 
-    if not runner_used or not out_mp4.is_file():
+    if not runner_used:
         if not kf_png.is_file():
             _synthesize_local_preview_png(prompt, kf_png, aspect_ratio="16:9")
         ffmpeg = post_tools._ffmpeg_bin()
+        frames = max(24, int(round(duration * 24)))
         cmd = [
             ffmpeg,
             "-v",
@@ -7184,7 +7444,9 @@ def _v2_video_render(r: Request):
             "-t",
             str(duration),
             "-vf",
-            "scale=1280:720:force_original_aspect_ratio=decrease,pad=1280:720:(ow-iw)/2:(oh-ih)/2",
+            # Gentle push-in so a still keyframe still reads as a shot rather than a frozen frame.
+            "scale=1280:720:force_original_aspect_ratio=decrease,pad=1280:720:(ow-iw)/2:(oh-ih)/2,"
+            f"zoompan=z='min(zoom+0.0010,1.10)':d={frames}:x='iw/2-(iw/zoom/2)':y='ih/2-(ih/zoom/2)':s=1280x720:fps=24",
             "-c:v",
             "libx264",
             "-pix_fmt",
@@ -7205,6 +7467,7 @@ def _v2_video_render(r: Request):
         "engine": runner_used,
         "duration": duration,
         "seed_used": vid_seed,
+        "fallback_reason": fallback_reason,
     }
 
 
@@ -7654,14 +7917,17 @@ def _v2_single_prompt_render(r: Request):
             try:
                 wgp = Wan2GPRunner()
                 if wgp.is_installed():
-                    wgp.run({
+                    wgp_res = wgp.run({
                         "model_id": "wan2gp:wan22-i2v",
                         "prompt": vid_prompt,
                         "image_start": str(start_frame),
                         "seed": vid_seed,
+                        "duration_seconds": float(duration),
                         "output_dir": str(vid_dir),
                         "profile": prof,
                     })
+                    # Wan2GP names its own file: move it to the expected clip path before checking.
+                    _move_runner_clip(wgp_res, out_mp4)
                     if out_mp4.is_file() and out_mp4.stat().st_size > 100:
                         runner_used = "wan2gp"
             except Exception as e:
@@ -8401,6 +8667,152 @@ def _v2_lufs_normalize(r: Request):
         "after_lufs": res.get("after_lufs"),
         "after_true_peak_db": res.get("after_true_peak_db"),
         "sample_rate": res.get("sample_rate", 48000),
+    }
+
+
+@route("POST", "/api/v2_dub_render")
+def _v2_dub_render(r: Request):
+    """Dub the Step 15 dialogue into another language and mix it like Step 21 into audio/mix/dub_<lang>.wav.
+
+    body: project, language (es, fr, pt-BR ...), engine (kokoro | gemini-tts), llm_engine + model (the translator,
+    as for subtitle translation), max_speed (how much a long take may be sped up, 1.0-1.6).
+    Each dubbed line is fitted to the length of the original line, so the track lines up with the picture and the
+    Export card can add it as an extra audio track.
+    """
+    import bookkit
+    import dub_film
+    import export_film
+
+    from .routes_get import _v2_dialogue
+
+    slug = str(r.body.get("project") or "").strip()
+    if not slug:
+        raise PlanError("project is required")
+    language = str(r.body.get("language") or "").strip()
+    if not export_film.LANG_RE.match(language):
+        raise PlanError(f"{language!r} is not a language code (for example es or pt-BR)")
+    engine = str(r.body.get("engine") or "kokoro").strip().lower()
+    if engine not in dub_film.DUB_ENGINES:
+        raise PlanError(f"engine must be one of {', '.join(dub_film.DUB_ENGINES)}")
+    llm_engine = str(r.body.get("llm_engine") or "claude").strip()
+    if llm_engine not in bookkit.ENGINES:
+        raise PlanError("llm_engine must be one of " + ", ".join(bookkit.ENGINES))
+    llm_model = str(r.body.get("model") or "").strip() or None
+    try:
+        max_speed = max(1.0, min(1.6, float(r.body.get("max_speed") or 1.4)))
+    except (TypeError, ValueError) as e:
+        raise PlanError("max_speed must be a number between 1.0 and 1.6") from e
+    ffmpeg = shutil.which("ffmpeg")
+    if not ffmpeg:
+        raise PlanError("ffmpeg is required to fit the dubbed lines to the picture.")
+    if engine == "kokoro":
+        try:
+            dub_film.kokoro_voice_for(language)
+        except dub_film.DubError as e:
+            raise PlanError(str(e)) from e
+
+    pd = pdir(slug, "book")
+    dlg_files = _mix_dialogue_files(pd)
+    if not dlg_files:
+        raise PlanError("No dialogue rendered yet. Render the Step 15 dialogue lines first.")
+    view = _v2_dialogue(Request(query={"project": [slug]}))
+    by_id = {str(ln.get("id")): ln for ln in (view.get("lines") or []) if isinstance(ln, dict)}
+    dialect = str(view.get("dialect") or "american")
+
+    plan: list[dict[str, Any]] = []
+    for f in dlg_files:
+        line = by_id.get(f.stem) or {}
+        plan.append({
+            "file": f,
+            "line": line,
+            "text": str(line.get("text") or "").strip(),
+            "seconds": dub_film.wav_seconds(f),
+            "character": str(line.get("character") or ""),
+        })
+    to_translate = [p for p in plan if p["text"] and p["seconds"] > 0]
+    if not to_translate:
+        raise PlanError("None of the rendered dialogue files match a Step 15 line with text to translate.")
+
+    sys_msg = "You translate film dialogue for dubbing. Output JSON only."
+
+    def _llm(prompt: str, check):
+        return bookkit.llm_json(prompt, sys_msg, model=llm_model, engine=llm_engine, validate=check, temperature=0.2)
+
+    try:
+        translations = dub_film.translate_lines(to_translate, language, _llm)
+    except (dub_film.DubError, RuntimeError, ValueError) as e:
+        raise PlanError(f"Translating the dialogue failed: {e}") from e
+    for p, tr in zip(to_translate, translations, strict=True):
+        p["translation"] = tr
+
+    out_dir = pd / "audio" / "dub" / language
+    out_dir.mkdir(parents=True, exist_ok=True)
+    accent = f"native {dub_film.language_name(language)}"
+    dub_files: list[Path] = []
+    report: list[dict[str, Any]] = []
+    for p in plan:
+        src: Path = p["file"]
+        fitted = out_dir / src.name
+        if not p.get("translation"):
+            # No text to translate (an uploaded take without a Step 15 line): keep the original take in place.
+            shutil.copyfile(src, fitted)
+            dub_files.append(fitted)
+            report.append({"id": src.stem, "kept_original": True})
+            continue
+        line = p["line"]
+        raw = out_dir / f"_{src.stem}.take.wav"
+        try:
+            if engine == "kokoro":
+                voice = dub_film.kokoro_voice_for(language, str(line.get("kokoro_voice") or line.get("voice") or ""))
+                voice_used = _render_line_kokoro(p["translation"], voice, dialect, float(line.get("speed") or 1.0), raw)
+            else:
+                voice_used = _render_line_gemini_tts(
+                    p["translation"], str(line.get("voice") or ""), dialect, str(line.get("emotion") or "natural"),
+                    str(line.get("note") or ""), raw, persona=str(line.get("persona") or ""),
+                    gemini_voice=str(line.get("gemini_voice") or ""), character=p["character"],
+                    ref_wav_path=_character_ref_wav(pd, p["character"]), accent_override=accent,
+                )
+            fit = dub_film.fit_to_length(ffmpeg, raw, fitted, p["seconds"], max_speed=max_speed)
+        except dub_film.DubError as e:
+            raise PlanError(f"Dubbing line {src.stem} failed: {e}") from e
+        finally:
+            raw.unlink(missing_ok=True)
+        dub_files.append(fitted)
+        report.append({"id": src.stem, "character": p["character"], "text": p["text"], "translation": p["translation"],
+                       "voice": voice_used, **fit})
+
+    mix: dict[str, Any] = {}
+    pp_path = pd / "postprod_v2.json"
+    if pp_path.is_file():
+        try:
+            raw_mix = (json.loads(pp_path.read_text(encoding="utf-8")) or {}).get("mix")
+            mix = raw_mix if isinstance(raw_mix, dict) else {}
+        except (OSError, ValueError) as e:
+            log.debug("postprod_v2.json unreadable, dub uses default mix levels: %s", e)
+    out_wav = pd / "audio" / "mix" / f"dub_{language}.wav"
+    total = _mix_stems_to_wav(
+        pd, dub_files, out_wav,
+        dlg_db=float(mix.get("dialogue_db", 0.0)), foley_db=float(mix.get("foley_db", -3.0)),
+        score_db=float(mix.get("score_db", -6.0)), ducking=bool(mix.get("ducking", True)),
+    )
+    overflow = [x["id"] for x in report if x.get("overflow")]
+    rel = f"audio/mix/dub_{language}.wav"
+    (out_dir / "dub.json").write_text(json.dumps({
+        "language": language, "engine": engine, "llm_engine": llm_engine, "max_speed": max_speed,
+        "lines": report, "overflow": overflow, "mix": rel,
+    }, indent=2, ensure_ascii=False), encoding="utf-8")
+    return {
+        "status": "ok",
+        "project": slug,
+        "language": language,
+        "language_name": dub_film.language_name(language),
+        "engine": engine,
+        "lines_dubbed": sum(1 for x in report if not x.get("kept_original")),
+        "lines_kept": sum(1 for x in report if x.get("kept_original")),
+        "overflow": overflow,
+        "duration_sec": round(total / float(_MIX_RATE), 1),
+        "audio_url": f"/file/{slug}/{rel}",
+        "audio_track": {"lang": language, "file": rel},
     }
 
 
