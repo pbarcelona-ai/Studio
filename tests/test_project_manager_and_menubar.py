@@ -127,8 +127,9 @@ def test_menubar_html_css_and_js_structure():
 
     assert ".studio-menubar" in css and ".mb-submenu" in css and "*::-webkit-scrollbar" in css
     assert "/api/studio/project/new" in js and "/api/studio/shutdown" in js
-    # Ensure STUDIO_MANUAL.md exists in repo root and covers every step 01..22
-    manual_text = (ROOT / "STUDIO_MANUAL.md").read_text(encoding="utf-8")
+    # Ensure Manual/STUDIO_MANUAL.md exists, is the one Help -> Manual shows, and covers every step 01..22
+    manual_text = (ROOT / "Manual" / "STUDIO_MANUAL.md").read_text(encoding="utf-8")
+    assert project_manager.load_manual_markdown(ROOT) == manual_text
     for n in range(1, 23):
         assert f"Step {n:02d}" in manual_text, f"Missing Step {n:02d} in STUDIO_MANUAL.md"
     assert json.loads(json.dumps({"ok": True}))["ok"] is True

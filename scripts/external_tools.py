@@ -5,17 +5,21 @@ Supports Windows, macOS, and Linux without shell invocation (argv-only subproces
 from __future__ import annotations
 
 import json
+import logging
 import os
 import re
 import shutil
 import subprocess
 import sys
+from collections.abc import Callable
 from pathlib import Path
 from typing import Any
 from xml.sax.saxutils import escape
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
 LOCAL_AI_DIR = REPO_ROOT / ".local_ai"
+
+log = logging.getLogger(__name__)
 
 
 def _win_program_roots() -> list[Path]:
@@ -259,6 +263,9 @@ def detect_all_tools(repo_root: Path | None = None) -> dict[str, Any]:
         ("ollama", "ollama.exe"),
         win_rel_paths=("Ollama/ollama.exe",),
     )
+    from local_runners import koboldcpp
+    kobold_exe = koboldcpp.find_executable()
+    kobold_models = koboldcpp.model_names()
     comfy_main = local_ai / "ComfyUI" / "main.py"
     sd_cli = _find_first_file([
         local_ai / "bin" / ("sd-cli.exe" if sys.platform == "win32" else "sd-cli"),
@@ -301,6 +308,9 @@ def detect_all_tools(repo_root: Path | None = None) -> dict[str, Any]:
         _tool_entry("calibre", "Calibre", "docs", calibre is not None, calibre, "E-book ingest & Illustrated Book EPUB export"),
         _tool_entry("ffmpeg", "FFmpeg", "video", ffmpeg is not None, ffmpeg, "Core timeline mix, LUFS, silence cut & reframe"),
         _tool_entry("ollama", "Ollama", "ai_llm", ollama is not None, ollama, "Local LLM writing & free Vision QA"),
+        _tool_entry("koboldcpp", "KoboldCpp", "ai_llm", kobold_exe is not None and bool(kobold_models), kobold_exe,
+                    "Step 06 screenplay & prompt writing (local writer, koboldcpp/<model>); closed before local renders",
+                    detail="" if kobold_exe and kobold_models else "Put koboldcpp.exe in .local_ai/koboldcpp and a .gguf model in .local_ai/models/llm"),
         _tool_entry("comfyui", "ComfyUI", "ai_media", comfy_main.is_file(), comfy_main if comfy_main.is_file() else None, "120 local workflows & Qwen-Image-Edit angles"),
         _tool_entry("sd_cli", "stable-diffusion.cpp", "ai_media", sd_cli is not None, sd_cli, "Local CUDA GGUF FLUX image generation"),
         _tool_entry("wan2gp", "Wan2GP", "ai_video", wgp_ok, wgp_dir if wgp_ok else None, "Local GPU T2V/I2V (Wan 2.1/2.2, Hunyuan, LTX)"),
@@ -318,6 +328,11 @@ def detect_all_tools(repo_root: Path | None = None) -> dict[str, Any]:
         it["gui"] = bool(it["launchable"] and (it["id"] == "trelby" or gui_executable(it["id"], it["path"]) is not None))
     comfy = next(it for it in items if it["id"] == "comfyui")
     comfy["web"] = bool(comfy["installed"])        # ComfyUI's own page in the browser (POST /api/external_tools/launch)
+    kobold = next(it for it in items if it["id"] == "koboldcpp")
+    kobold["web"] = bool(kobold["installed"])      # KoboldCpp's own writing page, started with its model when needed
+    kobold["running"] = bool(kobold["installed"]) and koboldcpp.is_running(timeout=1.0)   # shows the Close KoboldCpp buttons
+    kobold["image_ready"] = koboldcpp.mode_ready("image")      # its Stable UI button (Steps 07, 09, 11, 17)
+    kobold["music_ready"] = koboldcpp.mode_ready("music")      # its Music UI button (Step 16)
     by_id = {it["id"]: it for it in items}
     installed_count = sum(1 for it in items if it["installed"])
     return {
@@ -367,6 +382,7 @@ def launch_trelby(screenplay_path: Path | None = None) -> dict[str, Any]:
 
 
 _LAUNCHABLE_GUI_IDS = frozenset({"trelby", "kdenlive", "krita", "audacity", "darktable", "handbrake", "subtitle_edit", "blender"})
+LAUNCHABLE_GUI_IDS = _LAUNCHABLE_GUI_IDS          # the desktop apps launch_external_tool may start
 
 # Project files an app opens when started from a step: the newest match inside the project folder.
 PROJECT_FILE_PATTERNS: dict[str, tuple[str, ...]] = {
@@ -395,18 +411,149 @@ def gui_executable(tool_id: str, exe: Path | str | None) -> Path | None:
     return p if p.is_file() else None
 
 
-def project_file_for(tool_id: str, project_dir: Path | None) -> Path | None:
-    """The newest file of the project this app can open (see PROJECT_FILE_PATTERNS), or None.
+_IMAGES = ("*.png", "*.jpg", "*.jpeg", "*.webp")
 
-    Only files inside `project_dir` are considered (symlinks that leave it are ignored); hidden folders are skipped.
+
+def _in(folder: str, pats: tuple[str, ...]) -> tuple[str, ...]:
+    return tuple(f"{folder}/{p}" for p in pats)
+
+
+_PREVIS_BLEND: tuple[tuple[str, ...], ...] = (("exports/previs_*.blend",), ("*.blend",))
+_ANY_PICTURE = _in("keyframes", ("S???-??.png",)) + _in("assets/sets", _IMAGES) + _in("assets/turnarounds", _IMAGES) + _in("assets/cast_refs", _IMAGES)
+_SUBTITLES: tuple[tuple[str, ...], ...] = (("exports/captions/*.srt", "films/*.srt"), ("*.srt",))
+
+# The file each app opens from each step's "Open in" button: groups of patterns inside the project folder, tried in order;
+# the newest file of the first group that has one is opened. (Trelby and Kdenlive get a file made for them first: see
+# step_file_for.) Steps follow index.html: 06 Screenplay, 07 Style, 09 Cast, 10 Turnarounds, 11 Static Sets, 12 Shots,
+# 15 Dialogue, 16 Score & Foley, 17 Keyframes, 19 Polish, 20 Timeline, 21 Audio Mix, 22 Premiere.
+STEP_FILE_PATTERNS: dict[tuple[str, int], tuple[tuple[str, ...], ...]] = {
+    ("krita", 7): (_ANY_PICTURE,),                 # the look is a setting, not a file: the newest picture, to judge it
+    ("darktable", 7): (_ANY_PICTURE,),
+    ("krita", 9): (_in("assets/turnarounds", ("*_front.png",)), _in("assets/cast_refs", _IMAGES)),
+    ("krita", 10): (_in("assets/turnarounds", ("*_sheet.png",)), _in("assets/turnarounds", _IMAGES)),
+    ("blender", 10): _PREVIS_BLEND,
+    ("krita", 11): (_in("assets/sets", _IMAGES),),
+    ("blender", 11): _PREVIS_BLEND,
+    ("krita", 12): (_in("assets/previs", _IMAGES), _in("keyframes", ("S???-??.png",))),
+    ("blender", 12): _PREVIS_BLEND,
+    ("audacity", 15): (("audio/dialogue/*.wav",),),
+    ("audacity", 16): (("audio/score/*.wav", "audio/foley/*.wav"),),
+    ("krita", 17): (_in("keyframes", ("S???-??.png",)),),
+    ("blender", 17): _PREVIS_BLEND,
+    ("subtitle_edit", 20): _SUBTITLES,
+    ("subtitle_edit", 22): _SUBTITLES,
+    ("audacity", 21): (("audio/mix/master_mix.wav",), ("audio/mix/*.wav",)),
+    ("handbrake", 22): (("films/*.mp4",), ("videos/*.mp4",)),
+}
+_STUDIO_MADE = ".studio_made.json"      # exports/: when Studio last wrote each file it makes for an app (see _fresh_export)
+
+
+def _newest_mtime(project_dir: Path, pats: tuple[str, ...]) -> float:
+    best = 0.0
+    for pat in pats:
+        for f in project_dir.glob(pat):
+            try:
+                best = max(best, f.stat().st_mtime)
+            except OSError:
+                continue
+    return best
+
+
+def _studio_stamps(folder: Path) -> dict[str, Any]:
+    """{file name: st_mtime_ns when Studio last wrote it} from folder/.studio_made.json ({} when missing or unreadable)."""
+    try:
+        stamps = json.loads((folder / _STUDIO_MADE).read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return {}
+    return stamps if isinstance(stamps, dict) else {}
+
+
+def _fresh_export(target: Path, inputs_mtime: float, make: Callable[[], Any]) -> Path | None:
+    """`target` rewritten by `make()` when Studio's own data (`inputs_mtime`) is newer than it, or when it is missing.
+
+    A file the person has saved in the app since Studio last wrote it is never overwritten: Studio remembers the time it
+    wrote each file in exports/.studio_made.json, and a different time on disk means the app saved its own changes.
+    Returns the file to open, or None when there is none and it could not be made.
     """
+    if target.is_file():
+        if _studio_stamps(target.parent).get(target.name) != target.stat().st_mtime_ns:
+            return target                       # saved in the app (or made before Studio kept stamps): open it as it is
+        if target.stat().st_mtime >= inputs_mtime:
+            return target                       # nothing changed in Studio since it was written
+    try:
+        make()
+    except Exception as e:
+        log.debug("could not make %s for the app: %s", target.name, e)
+        return target if target.is_file() else None
+    if not target.is_file():
+        return None
+    mark_studio_made(target)
+    return target
+
+
+def mark_studio_made(path: Path) -> None:
+    """Remember that Studio wrote `path` just now (exports/.studio_made.json), so a later button press knows the file was
+    not changed in the app since and may write it again. Every writer of a file an app opens calls this."""
+    stamps_path = path.parent / _STUDIO_MADE
+    stamps = _studio_stamps(path.parent)
+    try:
+        stamps[path.name] = path.stat().st_mtime_ns
+        stamps_path.write_text(json.dumps(stamps, indent=1), encoding="utf-8")
+    except OSError as e:
+        log.debug("could not record %s: %s", stamps_path, e)
+
+
+def _trelby_file(project_dir: Path) -> Path | None:
+    """exports/screenplay.trelby made from the Studio screenplay (Trelby opens only its own format)."""
+    import screenplay_export
+    return _fresh_export(project_dir / "exports" / "screenplay.trelby",
+                         _newest_mtime(project_dir, ("screenplay/*.json", "adaptation/*.json", "*.json")),
+                         lambda: screenplay_export.export(project_dir, ("trelby",)))
+
+
+def _kdenlive_file(project_dir: Path, slug: str) -> Path | None:
+    """exports/<slug>.kdenlive with the current clips and mix (see export_otio_and_kdenlive)."""
+    return _fresh_export(project_dir / "exports" / f"{slug}.kdenlive",
+                         _newest_mtime(project_dir, ("videos/*.mp4", "edit/*.json", "audio/mix/*.wav", "shots/*.json")),
+                         lambda: export_otio_and_kdenlive(project_dir, slug))
+
+
+def step_file_for(tool_id: str, step: int | None, project_dir: Path | None, slug: str = "") -> Path | None:
+    """The file `tool_id` should open from step `step`'s button, made first when Studio makes it for that app
+    (Trelby: the screenplay as .trelby; Kdenlive: the timeline as .kdenlive). Falls back to project_file_for."""
+    if project_dir is None or not project_dir.is_dir():
+        return None
+    if tool_id == "trelby":
+        return _trelby_file(project_dir)
+    if tool_id == "kdenlive" and slug:
+        made = _kdenlive_file(project_dir, slug)
+        if made is not None:
+            return made
+    groups = STEP_FILE_PATTERNS.get((tool_id, int(step))) if step is not None else None
+    for pats in groups or ():
+        found = _newest_inside(project_dir, pats)
+        if found is not None:
+            return found
+    return project_file_for(tool_id, project_dir)
+
+
+def project_file_for(tool_id: str, project_dir: Path | None) -> Path | None:
+    """The newest file of the project this app can open (see PROJECT_FILE_PATTERNS), or None."""
     pats = PROJECT_FILE_PATTERNS.get(tool_id)
     if not pats or project_dir is None or not project_dir.is_dir():
         return None
+    return _newest_inside(project_dir, tuple(f"**/{p}" for p in pats))
+
+
+def _newest_inside(project_dir: Path, pats: tuple[str, ...]) -> Path | None:
+    """The newest file matching any of `pats` (globs relative to `project_dir`), or None.
+
+    Only files inside `project_dir` are considered (symlinks that leave it are ignored); hidden folders are skipped.
+    """
     base = project_dir.resolve()
     found: list[tuple[float, Path]] = []
     for pat in pats:
-        for f in base.rglob(pat):
+        for f in base.glob(pat):
             try:
                 rel = f.relative_to(base)
                 if any(part.startswith(".") for part in rel.parts) or not f.is_file():
@@ -649,6 +796,7 @@ def export_otio_and_kdenlive(book_dir: Path, slug: str, *, fps: int = 24) -> dic
         + "</mlt>\n"
     )
     kdenlive_path.write_text(mlt_xml, encoding="utf-8")
+    mark_studio_made(kdenlive_path)
 
     return {
         "otio_path": otio_path,

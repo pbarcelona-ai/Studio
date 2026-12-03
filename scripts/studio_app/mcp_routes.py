@@ -581,14 +581,19 @@ def mcp_trelby_open(r: Request):
     should_launch = bool(r.body.get("launch", True))
     trelby_exe = external_tools.find_trelby_executable()
     launch_res: dict[str, object] = {"launched": False, "installed": trelby_exe is not None, "executable": str(trelby_exe or "")}
+    # Trelby opens only its own .trelby files from the command line: the screenplay is written as one (kept as it is
+    # when it was saved in Trelby since), so Trelby opens with the script loaded instead of an empty page
+    trelby_path = external_tools.step_file_for("trelby", 6, book_dir, project) if trelby_exe is not None else None
     if should_launch and trelby_exe is not None:
         try:
-            launch_res = external_tools.launch_trelby(fountain_path or fdx_path)
+            launch_res = external_tools.launch_trelby(trelby_path)
         except OSError as e:
             launch_res = {"launched": False, "installed": True, "executable": str(trelby_exe), "error": str(e)}
 
     if launch_res.get("launched"):
-        msg = f"Exported {fdx_path.name}" + (f" & {fountain_path.name}" if fountain_path else "") + " and opened Trelby — use File → Import in Trelby to edit, then re-import .fdx/.fountain into Studio."
+        msg = (f"Opened {trelby_path.name} in Trelby (also exported {fdx_path.name}" + (f" & {fountain_path.name}" if fountain_path else "")
+               + "). After editing, export .fdx or .fountain from Trelby and re-import it into Studio.") if trelby_path else (
+               f"Exported {fdx_path.name}" + (f" & {fountain_path.name}" if fountain_path else "") + " and opened Trelby — use File → Import in Trelby to edit, then re-import .fdx/.fountain into Studio.")
         mode = "trelby_local"
     elif trelby_exe is not None:
         msg = f"Exported {fdx_path.name}" + (f" & {fountain_path.name}" if fountain_path else "") + " ready for Trelby."
@@ -608,6 +613,7 @@ def mcp_trelby_open(r: Request):
         "fdx_url": fdx_url,
         "fountain_path": str(fountain_path) if fountain_path else "",
         "fountain_url": fountain_url,
+        "trelby_file": trelby_path.name if trelby_path else "",
         "message": msg,
     }
 
@@ -630,25 +636,155 @@ def api_external_tools_launch(r: Request):
         raise HttpError(400, "tool is required")
     if tool_id == "comfyui":
         return _open_comfyui_web()
-    # with a project, the app opens that project's newest file it understands (e.g. Blender: exports/previs_*.blend);
-    # the file is found on the server inside the project folder - the client never sends a path
+    if tool_id in ("koboldcpp", "koboldcpp_chat"):              # KoboldAI Lite, or the llama.cpp chat page KoboldCpp also serves
+        step_raw = r.body.get("step") if tool_id == "koboldcpp_chat" else None
+        brief_step = step_raw if step_raw in (12, 17, "12", "17") else None   # Steps 12 / 17: prompt writing, not the screenplay
+        return _open_koboldcpp_web(str(r.body.get("project") or "").strip(), chat=tool_id == "koboldcpp_chat",
+                                   step=int(brief_step) if brief_step is not None else None)
+    if tool_id in ("koboldcpp_image", "koboldcpp_music"):       # KoboldCpp's Stable UI / Music UI pages (restarts it in that mode)
+        return _open_koboldcpp_mode(tool_id.split("_", 1)[1])
+    # with a project, the app opens the file of the step its button is under (external_tools.STEP_FILE_PATTERNS): e.g.
+    # Trelby the screenplay (written as .trelby), Kdenlive the timeline (written as .kdenlive), Krita the cast picture.
+    # The file is found (or made) on the server inside the project folder - the client never sends a path.
     target = None
     slug = str(r.body.get("project") or "").strip()
+    raw_step = r.body.get("step")
+    step: int | None = None
+    if raw_step not in (None, ""):
+        try:
+            step = int(raw_step)
+        except (TypeError, ValueError):
+            raise HttpError(400, "step must be a step number") from None
+        if not 1 <= step <= 30:
+            raise HttpError(400, "step must be a step number")
     if slug:
         from bookkit import SLUG_RE
         from layout import find_dir
         if not SLUG_RE.match(slug):
             raise HttpError(400, "bad project name")
-        target = external_tools.project_file_for(tool_id, find_dir(slug))
+        if tool_id in external_tools.LAUNCHABLE_GUI_IDS:          # nothing is made for an app that cannot be opened
+            target = external_tools.step_file_for(tool_id, step, find_dir(slug), slug)
     try:
         res = external_tools.launch_external_tool(tool_id, target)
     except ValueError as e:
         raise HttpError(400, str(e)) from e
     if res.get("launched"):
-        res["file"] = target.name if target is not None and (tool_id != "trelby" or target.suffix == ".trelby") else ""
+        res["file"] = target.name if target is not None else ""
     if not res.get("launched"):
         raise HttpError(400, str(res.get("error") or f"Could not launch {tool_id}"))
     return {"status": "ok", **res}
+
+
+@route("POST", "/api/external_tools/koboldcpp/close")
+def api_koboldcpp_close(r: Request):
+    """Close KoboldCpp (Step 06's Close KoboldCpp button) so its GPU memory is free; its page has no exit of its own.
+    {"closed": true} when it was running and is now gone, false when it was not running."""
+    from local_runners import koboldcpp
+
+    was = koboldcpp.is_running()
+    closed = koboldcpp.stop() if was else False
+    if was and not closed:
+        raise HttpError(500, "KoboldCpp is still running: end koboldcpp.exe in Task Manager")
+    return {"status": "ok", "closed": closed, "running": False}
+
+
+def _open_koboldcpp_web(slug: str = "", chat: bool = False, step: int | None = None) -> dict:
+    """Start KoboldCpp with its largest model if it is not running (waits until the model is loaded), then return the
+    address of its own writing page for the page to open. Loaded Ollama models are unloaded first (koboldcpp.start).
+    With a project that has a screenplay, the page opens with that screenplay as its story (koboldcpp.open_story), or
+    with chat=True the llama.cpp chat page (/lcpp/) opens with it as the first message (koboldcpp.open_chat); without one
+    the page opens empty. With chat=True and step 12 or 17, the chat's first message is the prompt-writing brief instead
+    (prompt_chat.brief: style, rules, characters, sets, props and every shot, with the answer format the step's paste box
+    reads back); it is also written as exports/prompt_brief_step<n>.md for a brief too long for the address."""
+    from local_runners import koboldcpp
+
+    if koboldcpp.find_executable() is None:
+        raise HttpError(400, "KoboldCpp is not installed: put koboldcpp.exe in .local_ai/koboldcpp")
+    story: dict = {}
+    try:
+        if slug:
+            from bookkit import SLUG_RE
+            from layout import find_dir
+            if not SLUG_RE.match(slug):
+                raise HttpError(400, "bad project name")
+            try:
+                if chat and step in (12, 17):
+                    story = _open_prompt_brief(slug, find_dir(slug), step)
+                else:
+                    story = (koboldcpp.open_chat if chat else koboldcpp.open_story)(find_dir(slug))
+            except ValueError as e:                                 # no screenplay yet: open the page empty
+                if chat and step in (12, 17):
+                    raise HttpError(400, str(e)) from e             # no shot list: say so rather than an empty chat
+                story = {}
+        if not story:
+            koboldcpp.ensure_running(koboldcpp.PREFIX)
+    except koboldcpp.KoboldStartError as e:
+        raise HttpError(400, str(e)) from e
+    page = koboldcpp.base_url() + ("/lcpp/" if chat else "")
+    return {"status": "ok", "launched": True, "tool": "koboldcpp_chat" if chat else "koboldcpp", "url": story.get("url") or page,
+            "model": koboldcpp.loaded_model(), "file": story.get("file", ""), "title": story.get("title", ""),
+            "how": story.get("how", ""), "brief": story.get("brief", 0)}
+
+
+def _open_prompt_brief(slug: str, pd, step: int) -> dict:
+    """Write the Step 12 / 17 prompt-writing brief to exports/ and open the llama.cpp chat with it as the first message."""
+    from local_runners import koboldcpp
+    from studio_app import prompt_chat
+
+    import screenplay_export
+    try:
+        title = str(screenplay_export.load(pd)[0] or "")            # the screenplay's title, as the other chat button uses
+    except (OSError, ValueError, KeyError, TypeError):
+        title = ""
+    text = prompt_chat.brief(slug, pd, step, title)
+    name = f"prompt_brief_step{step}.md"
+    (pd / "exports").mkdir(parents=True, exist_ok=True)
+    (pd / "exports" / name).write_text(text, encoding="utf-8")
+    return {**koboldcpp.open_chat_text(text, name), "title": title or slug, "brief": step}
+
+
+@route("POST", "/api/prompt_chat/apply")
+def api_prompt_chat_apply(r: Request):
+    """Put a reply pasted from the llama.cpp chat into the shots of Step 12 or the keyframe prompts of Step 17
+    (prompt_chat.apply). {"dry_run": true} only reports what would change (the page's Check button)."""
+    from bookkit import SLUG_RE
+    from layout import find_dir
+    from studio_app import prompt_chat
+
+    slug = str(r.body.get("project") or "").strip()
+    if not SLUG_RE.match(slug):
+        raise HttpError(400, "bad project name")
+    try:
+        step = int(r.body.get("step"))
+    except (TypeError, ValueError):
+        raise HttpError(400, "step must be 12 or 17") from None
+    text = r.body.get("text")
+    if not isinstance(text, str) or not text.strip():
+        raise HttpError(400, "paste the chat's reply first")
+    if len(text) > prompt_chat.REPLY_MAX:
+        raise HttpError(400, "the pasted reply is too long")
+    try:
+        res = prompt_chat.apply(slug, find_dir(slug), step, text, dry_run=bool(r.body.get("dry_run")))
+    except ValueError as e:
+        raise HttpError(400, str(e)) from e
+    return {"status": "ok", **res}
+
+
+def _open_koboldcpp_mode(mode: str) -> dict:
+    """Restart KoboldCpp in its "image" mode (Stable UI, /sdui, Z-Image-Turbo) or "music" mode (Music UI, /musicui, ACE-Step 1.5)
+    unless it already runs in it, and return that page's address. The writer is closed to make room (both do not fit in the
+    GPU); the next writing request restarts it as the writer. The pages take no project data: pictures and songs are saved
+    from the page by hand."""
+    from local_runners import koboldcpp
+
+    if koboldcpp.find_executable() is None:
+        raise HttpError(400, "KoboldCpp is not installed: put koboldcpp.exe in .local_ai/koboldcpp")
+    try:
+        url = koboldcpp.ensure_mode(mode)
+    except koboldcpp.KoboldStartError as e:
+        raise HttpError(400, str(e)) from e
+    return {"status": "ok", "launched": True, "tool": f"koboldcpp_{mode}", "url": url, "model": "", "file": "", "title": "",
+            "how": mode}
 
 
 def _open_comfyui_web() -> dict:

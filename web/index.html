@@ -786,7 +786,7 @@
           </div>
           <span class="status-badge status-badge--synced storyline-drift-badge" id="screenplayDriftBadge">✓ Storyline in sync</span>
         </div>
-        <div class="v2-app-bar" role="toolbar" aria-label="Open an app for step 6" data-apps="trelby" hidden></div>
+        <div class="v2-app-bar" role="toolbar" aria-label="Open an app for step 6" data-step="6" data-apps="trelby,koboldcpp,koboldcpp_chat" hidden></div>
         <div class="step-flow-guide" role="note" aria-label="Step 06 workflow order">
           <span class="step-flow-guide__label">Workflow Order</span>
           <ol class="step-flow-guide__list">
@@ -928,7 +928,7 @@
           </div>
           <span class="status-badge status-badge--synced" id="v2StyleBadge">✓ Live Action</span>
         </div>
-        <div class="v2-app-bar" role="toolbar" aria-label="Open an app for step 7" data-apps="krita,darktable" hidden></div>
+        <div class="v2-app-bar" role="toolbar" aria-label="Open an app for step 7" data-step="7" data-apps="krita,darktable,koboldcpp_image" hidden></div>
         <div class="step-flow-guide" role="note" aria-label="Step 07 workflow order">
           <span class="step-flow-guide__label">Workflow Order</span>
           <ol class="step-flow-guide__list">
@@ -1218,7 +1218,7 @@
           </div>
           <span class="status-badge status-badge--synced" id="v2CastBadge">Loading Cast…</span>
         </div>
-        <div class="v2-app-bar" role="toolbar" aria-label="Open an app for step 9" data-apps="krita" hidden></div>
+        <div class="v2-app-bar" role="toolbar" aria-label="Open an app for step 9" data-step="9" data-apps="krita,koboldcpp_image" hidden></div>
         <div class="step-flow-guide" role="note" aria-label="Step 09 workflow order">
           <span class="step-flow-guide__label">Workflow Order</span>
           <ol class="step-flow-guide__list">
@@ -1364,7 +1364,7 @@
           </div>
           <span class="status-badge status-badge--synced" id="v2TurnBadge">Loading Cast…</span>
         </div>
-        <div class="v2-app-bar" role="toolbar" aria-label="Open an app for step 10" data-apps="blender,krita" hidden></div>
+        <div class="v2-app-bar" role="toolbar" aria-label="Open an app for step 10" data-step="10" data-apps="blender,krita" hidden></div>
         <div class="step-flow-guide" role="note" aria-label="Step 10 workflow order">
           <span class="step-flow-guide__label">Workflow Order</span>
           <ol class="step-flow-guide__list">
@@ -1411,7 +1411,7 @@
           </div>
           <span class="status-badge status-badge--synced" id="v2LocBadge">Loading Sets…</span>
         </div>
-        <div class="v2-app-bar" role="toolbar" aria-label="Open an app for step 11" data-apps="blender,krita" hidden></div>
+        <div class="v2-app-bar" role="toolbar" aria-label="Open an app for step 11" data-step="11" data-apps="blender,krita,koboldcpp_image" hidden></div>
         <div class="step-flow-guide" role="note" aria-label="Step 11 workflow order">
           <span class="step-flow-guide__label">Workflow Order</span>
           <ol class="step-flow-guide__list">
@@ -1518,7 +1518,19 @@
           </div>
           <span class="status-badge status-badge--synced" id="v2ShotsBadge">Loading Shots…</span>
         </div>
-        <div class="v2-app-bar" role="toolbar" aria-label="Open an app for step 12" data-apps="blender,krita" hidden></div>
+        <div class="v2-app-bar" role="toolbar" aria-label="Open an app for step 12" data-step="12" data-apps="blender,krita,koboldcpp_chat" hidden></div>
+        <details class="v2-chat-paste" data-step="12">
+          <summary>Paste the chat's reply (shot descriptions)</summary>
+          <p class="v2-chat-paste__hint">Open <strong>llama.cpp chat</strong> above: the model gets the style, rules, characters, sets and every shot. Ask it for shot descriptions, copy its reply here, then <strong>Check</strong> and <strong>Apply</strong>. Only lines that start with a shot id are read, e.g. <code>[S001-01] Composition: ... | Lighting: ... | Action: ...</code>.</p>
+          <label class="f" for="chatPaste12">The chat's reply</label>
+          <textarea id="chatPaste12" class="v2-chat-paste__text" rows="6" spellcheck="false" autocomplete="off"></textarea>
+          <div class="v2-chat-paste__row">
+            <button type="button" class="btn btn--secondary" data-act="check">Check reply</button>
+            <button type="button" class="btn btn--primary" data-act="apply" disabled>Apply</button>
+          </div>
+          <p class="v2-chat-paste__status" role="status" aria-live="polite"></p>
+          <ul class="v2-chat-paste__list"></ul>
+        </details>
         <div class="step-flow-guide" role="note" aria-label="Step 12 workflow order">
           <span class="step-flow-guide__label">Workflow Order</span>
           <ol class="step-flow-guide__list">
@@ -1712,7 +1724,7 @@
           </div>
           <span class="status-badge status-badge--synced" id="v2DialogueBadge">✓ Dialogue Ready</span>
         </div>
-        <div class="v2-app-bar" role="toolbar" aria-label="Open an app for step 15" data-apps="audacity" hidden></div>
+        <div class="v2-app-bar" role="toolbar" aria-label="Open an app for step 15" data-step="15" data-apps="audacity" hidden></div>
         <div class="step-flow-guide" role="note" aria-label="Step 15 workflow order">
           <span class="step-flow-guide__label">Workflow Order</span>
           <ol class="step-flow-guide__list">
@@ -1793,7 +1805,7 @@
           </div>
           <span class="status-badge status-badge--synced" id="v2SoundBadge">✓ Sound Plan Ready</span>
         </div>
-        <div class="v2-app-bar" role="toolbar" aria-label="Open an app for step 16" data-apps="audacity" hidden></div>
+        <div class="v2-app-bar" role="toolbar" aria-label="Open an app for step 16" data-step="16" data-apps="audacity,koboldcpp_music" hidden></div>
         <div class="step-flow-guide" role="note" aria-label="Step 16 workflow order">
           <span class="step-flow-guide__label">Workflow Order</span>
           <ol class="step-flow-guide__list">
@@ -1934,7 +1946,19 @@
           </div>
           <span class="status-badge status-badge--synced" id="v2KfBadge">Loading Shots…</span>
         </div>
-        <div class="v2-app-bar" role="toolbar" aria-label="Open an app for step 17" data-apps="krita,blender,comfyui" hidden></div>
+        <div class="v2-app-bar" role="toolbar" aria-label="Open an app for step 17" data-step="17" data-apps="krita,blender,comfyui,koboldcpp_image,koboldcpp_chat" hidden></div>
+        <details class="v2-chat-paste" data-step="17">
+          <summary>Paste the chat's reply (keyframe prompts)</summary>
+          <p class="v2-chat-paste__hint">Open <strong>llama.cpp chat</strong> above: the model gets the style, rules, characters, sets and every shot. Ask it for keyframe prompts, copy its reply here, then <strong>Check</strong> and <strong>Apply</strong>. Only lines that start with a shot id are read, e.g. <code>[S001-01] the prompt</code>.</p>
+          <label class="f" for="chatPaste17">The chat's reply</label>
+          <textarea id="chatPaste17" class="v2-chat-paste__text" rows="6" spellcheck="false" autocomplete="off"></textarea>
+          <div class="v2-chat-paste__row">
+            <button type="button" class="btn btn--secondary" data-act="check">Check reply</button>
+            <button type="button" class="btn btn--primary" data-act="apply" disabled>Apply</button>
+          </div>
+          <p class="v2-chat-paste__status" role="status" aria-live="polite"></p>
+          <ul class="v2-chat-paste__list"></ul>
+        </details>
         <div class="step-flow-guide" role="note" aria-label="Step 17 workflow order">
           <span class="step-flow-guide__label">Workflow Order</span>
           <ol class="step-flow-guide__list">
@@ -2016,7 +2040,7 @@
           </div>
           <span class="status-badge status-badge--synced">✓ Video Synthesized</span>
         </div>
-        <div class="v2-app-bar" role="toolbar" aria-label="Open an app for step 18" data-apps="comfyui" hidden></div>
+        <div class="v2-app-bar" role="toolbar" aria-label="Open an app for step 18" data-step="18" data-apps="comfyui" hidden></div>
         <div class="step-flow-guide" role="note" aria-label="Step 18 workflow order">
           <span class="step-flow-guide__label">Workflow Order</span>
           <ol class="step-flow-guide__list">
@@ -2170,7 +2194,7 @@
           </div>
           <span class="status-badge status-badge--synced" id="v2PolishBadge">Loading…</span>
         </div>
-        <div class="v2-app-bar" role="toolbar" aria-label="Open an app for step 19" data-apps="kdenlive" hidden></div>
+        <div class="v2-app-bar" role="toolbar" aria-label="Open an app for step 19" data-step="19" data-apps="kdenlive" hidden></div>
         <div class="step-flow-guide" role="note" aria-label="Step 19 workflow order">
           <span class="step-flow-guide__label">Workflow Order</span>
           <ol class="step-flow-guide__list">
@@ -2227,7 +2251,7 @@
           </div>
           <span class="status-badge status-badge--synced" id="v2TlBadge">Loading…</span>
         </div>
-        <div class="v2-app-bar" role="toolbar" aria-label="Open an app for step 20" data-apps="kdenlive,subtitle_edit" hidden></div>
+        <div class="v2-app-bar" role="toolbar" aria-label="Open an app for step 20" data-step="20" data-apps="kdenlive,subtitle_edit" hidden></div>
         <div class="step-flow-guide" role="note" aria-label="Step 20 workflow order">
           <span class="step-flow-guide__label">Workflow Order</span>
           <ol class="step-flow-guide__list">
@@ -2346,7 +2370,7 @@
           </div>
           <span class="status-badge status-badge--synced" id="v2MixBadge">Loading Stems…</span>
         </div>
-        <div class="v2-app-bar" role="toolbar" aria-label="Open an app for step 21" data-apps="audacity" hidden></div>
+        <div class="v2-app-bar" role="toolbar" aria-label="Open an app for step 21" data-step="21" data-apps="audacity" hidden></div>
         <div class="step-flow-guide" role="note" aria-label="Step 21 workflow order">
           <span class="step-flow-guide__label">Workflow Order</span>
           <ol class="step-flow-guide__list">
@@ -2416,7 +2440,7 @@
           </div>
           <span class="status-badge status-badge--synced" id="v2ExpBadge">Loading…</span>
         </div>
-        <div class="v2-app-bar" role="toolbar" aria-label="Open an app for step 22" data-apps="kdenlive,subtitle_edit,handbrake" hidden></div>
+        <div class="v2-app-bar" role="toolbar" aria-label="Open an app for step 22" data-step="22" data-apps="kdenlive,subtitle_edit,handbrake" hidden></div>
         <div class="step-flow-guide" role="note" aria-label="Step 22 workflow order">
           <span class="step-flow-guide__label">Workflow Order</span>
           <ol class="step-flow-guide__list">
@@ -2633,7 +2657,7 @@
     <h2>Choose the AI to Write Prompts</h2>
     <div class="stack">
       <div><label class="f" for="engine">Who writes the prompts</label>
-        <select id="engine"><option value="claude">claude (Claude Code)</option><option value="fcc-claude">fcc-claude (Claude Code via Free Claude Code proxy)</option><option value="codex">codex (Codex CLI, your ChatGPT login)</option><option value="fcc-codex">fcc-codex (Codex via Free Claude Code proxy)</option><option value="hf">hf (open models on Hugging Face: Qwen3.8, GLM, DeepSeek...; needs HF_TOKEN)</option><option value="local">local (a language model on this computer)</option></select></div>
+        <select id="engine"><option value="claude">claude (Claude Code)</option><option value="fcc-claude">fcc-claude (Claude Code via Free Claude Code proxy)</option><option value="codex">codex (Codex CLI, your ChatGPT login)</option><option value="fcc-codex">fcc-codex (Codex via Free Claude Code proxy)</option><option value="hf">hf (open models on Hugging Face: Qwen3.8, GLM, DeepSeek...; needs HF_TOKEN)</option><option value="local">local (a language model on this computer: Ollama, or KoboldCpp with a koboldcpp/ model)</option></select></div>
       <div><label class="f" for="cmodel">Writer model (pick from the list or type one that tool accepts; blank = its default)</label>
         <input type="text" id="cmodel" name="ai_writer_model" list="models" value="sonnet" spellcheck="false" autocapitalize="off" autocomplete="off" data-lpignore="true" data-1p-ignore="true" data-bwignore="true" data-form-type="other"><datalist id="models"></datalist></div>
       <label class="opt"><input type="checkbox" id="localLlm" aria-disabled="true" aria-describedby="localLlmNote"><span>Run the writer on this computer<small id="localLlmNote" class="warn"></small></span></label>
@@ -4573,5 +4597,6 @@ projects/characters/main/references/adam/ref_02.png" autocomplete="off"></textar
 <script src="/static/js/media_save_as.js" defer></script>
 <script src="/static/js/media_live.js" defer></script>
 <script src="/static/js/step_apps.js" defer></script>
+<script src="/static/js/prompt_chat.js" defer></script>
 </body>
 </html>

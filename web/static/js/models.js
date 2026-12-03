@@ -494,7 +494,14 @@ function engineNote() {
   const e = $("engine").value;
   $("engineNote").textContent = e === "hf" ? (ST.hf_token_set ? "Hugging Face: HF_TOKEN found. The first model is the default; vision features (describe a picture, review a result) use " + ST.hf_vision_models[0] + "."
       : "Hugging Face: HF_TOKEN is not set. Create a token at huggingface.co/settings/tokens with the permission \"Make calls to Inference Providers\", add  export HF_TOKEN=...  to ~/.zshrc and restart the Studio.")
-    : e === "local" ? "Local model: " + (ST.local_llm.ready ? "answering at " + ST.local_llm.url + ". Nothing leaves this computer." : ST.local_llm.reason) : "";
+    : e === "local" ? (!ST.local_llm.ready ? "Local model: " + ST.local_llm.reason
+      : /^koboldcpp\//i.test($("cmodel").value) ? "KoboldCpp: the Studio starts it with this model when it writes (loading takes up to a minute the first time) and closes it before a local render, so the GPU is free. Pictures are checked by the other local server, or Claude. Nothing leaves this computer."
+      : "Local model: answering at " + ST.local_llm.url + ". Nothing leaves this computer.") : "";
+}
+// The model a local writer starts with: a KoboldCpp model when one is installed (it writes the screenplay and prompts), otherwise the first one.
+function localWriterModel() {
+  const ms = ST.local_llm.models || [];
+  return ms.find(m => /^koboldcpp\//i.test(m)) || ms[0] || "";
 }
 function initLocalLlm() {                                     // the box looks greyed out until the computer qualifies (see local_llm_status in studio.py)
   if (!ST || typeof document === "undefined" || !document) return;
@@ -518,6 +525,7 @@ function showLocalDialog() {
       <li><b>A capable computer:</b> a Mac with Apple Silicon (M1 or newer), or a PC with an NVIDIA GPU.</li>
       <li><b>Enough memory:</b> 16 GB or more. 16 GB runs models of about 8 to 14 billion parameters; 32 GB or more is needed for 27B-class models such as Qwen3.8-27B. This computer has ${L.memory_gb || "?"} GB.</li>
       <li><b>Ollama running</b> (ollama.com): install it, then run <code>ollama pull &lt;model&gt;</code>. The Studio starts it when needed and checks <code>${escapeHtml(L.url)}</code>.</li>
+      <li><b>Or KoboldCpp:</b> <code>koboldcpp.exe</code> in <code>.local_ai/koboldcpp</code> and a <code>.gguf</code> model in <code>.local_ai/models/llm</code>. Its models are listed as <code>koboldcpp/&lt;name&gt;</code>; the Studio starts it when it writes and closes it before a local render.</li>
     </ul>
     <p>Nothing leaves your computer when a local model writes the prompts. The Studio re-checks when you open the Models tab, return to this window, or press Check again.</p>
     <div class="row"><button type="button" id="localLlmCheck">Check again</button><button type="button" id="localLlmClose">Close</button></div>
@@ -543,7 +551,7 @@ window.addEventListener("focus", () => refreshLocalLlm(false));
 setInterval(() => { if (!document.hidden && ST && !ST.local_llm.ready) refreshLocalLlm(false); }, 60000);
 function engineChanged() {
   fillModels();
-  $("cmodel").value = $("engine").value === "claude" ? "sonnet" : $("engine").value === "hf" ? ST.hf_models[0] : $("engine").value === "local" ? ((ST.local_llm.models || [])[0] || "") : "";
+  $("cmodel").value = $("engine").value === "claude" ? "sonnet" : $("engine").value === "hf" ? ST.hf_models[0] : $("engine").value === "local" ? localWriterModel() : "";
   $("cmodel").placeholder = $("engine").value === "claude" ? "" : "blank = the tool's default";
   $("localLlm").checked = ST.local_llm.ready && $("engine").value === "local";
   engineNote();
@@ -555,6 +563,7 @@ $("localLlm").addEventListener("change", () => {
   engineChanged();
 });
 $("engine").onchange = engineChanged;
+$("cmodel").addEventListener("change", engineNote);
 $("proj").onchange = () => { renderProject(true); loadGallery(); resetFilm(); populateNewSceneChapters(); loadGlobalParams($("proj").value); };
 $("newSceneSeries").onchange = () => populateNewSceneChapters();     // called later: the function is defined in characters.js
 document.querySelectorAll("input[name=mode]").forEach(e => e.addEventListener("change", setMode));

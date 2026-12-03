@@ -4,6 +4,8 @@
   before running media runners, and frees ComfyUI when switching back to LLM if active.
 - On ``full_48g`` (48 GB RTX 5090): keeps Ollama resident alongside media runners while
   ``active_llm_gb + media_vram_gb <= 42.0``, evicting Ollama only when the sum exceeds 42.0 GB.
+- Closes KoboldCpp (local_runners/koboldcpp.py) under the same rule: it cannot unload its model, so the program is ended
+  when its model and the media run would not fit together; the next writing request starts it again.
 - Calls ComfyUI ``POST /free`` (``{"unload_models": True, "free_memory": True}``) when explicitly
   requested or when ``model_key`` changes between media runs.
 """
@@ -92,6 +94,7 @@ class LeaseResult:
     evicted_ollama: bool = False
     evicted_models: list[str] = field(default_factory=list)
     comfyui_freed: bool = False
+    closed_koboldcpp: bool = False
     active_llm_gb: float = 0.0
     media_vram_gb: float = 0.0
     threshold_gb: float | None = None
@@ -131,6 +134,7 @@ class LeaseResult:
             "evicted_ollama": self.evicted_ollama,
             "evicted_models": list(self.evicted_models),
             "comfyui_freed": self.comfyui_freed,
+            "closed_koboldcpp": self.closed_koboldcpp,
             "active_llm_gb": self.active_llm_gb,
             "media_vram_gb": self.media_vram_gb,
             "threshold_gb": self.threshold_gb,
@@ -159,6 +163,26 @@ class LeaseManager:
         self._comfyui_dirty: bool = False
         self._cm_depth: int = 0
         self._cm_thread: int | None = None
+        self.koboldcpp: Any = None          # the koboldcpp module (model_gb, stop); None = import it on first use
+
+    def _koboldcpp(self) -> Any:
+        if self.koboldcpp is None:
+            from local_runners import koboldcpp
+            self.koboldcpp = koboldcpp
+        return self.koboldcpp
+
+    def close_koboldcpp_if_needed(self, media_gb: float, threshold_gb: float | None) -> tuple[bool, str | None]:
+        """Close KoboldCpp when its model and the media run need more than threshold_gb. (closed?, warning or None)."""
+        try:
+            kb = self._koboldcpp()
+            kobold_gb = float(kb.model_gb())
+            if kobold_gb <= 0.0 or threshold_gb is None or kobold_gb + media_gb <= threshold_gb:
+                return False, None
+            if kb.stop():
+                return True, None
+            return False, "KoboldCpp is still running after Studio tried to close it; the render may run out of GPU memory"
+        except Exception as exc:  # noqa: BLE001 - a render should still try to run
+            return False, f"KoboldCpp close failed: {exc}"
 
     def _wait_for_cm_slot(self) -> None:
         ident = threading.get_ident()
@@ -351,6 +375,10 @@ class LeaseManager:
                 evicted_models, evict_warns = self.evict_ollama(models_to_evict, ollama_url=ollama_url)
                 warnings.extend(evict_warns)
 
+            closed_kobold, kobold_warn = self.close_koboldcpp_if_needed(media_gb, threshold_gb)
+            if kobold_warn:
+                warnings.append(kobold_warn)
+
             key_changed = (
                 model_key is not None
                 and self._active_model_key is not None
@@ -374,6 +402,7 @@ class LeaseManager:
                 evicted_ollama=bool(evicted_models),
                 evicted_models=evicted_models,
                 comfyui_freed=comfy_freed,
+                closed_koboldcpp=closed_kobold,
                 active_llm_gb=effective_llm_gb,
                 media_vram_gb=media_gb,
                 threshold_gb=threshold_gb,

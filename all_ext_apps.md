@@ -5,11 +5,12 @@
 ## 1. Apps and tools Studio finds and uses
 
 This is Studio's External Tools list (`scripts/external_tools.py`, shown in Step 22). Each one is a separate
-open-source program that Studio finds on the computer or in `.local_ai/`.
+open-source program that Studio finds on the computer or in `.local_ai/`. The "Open in" buttons under a step open that
+step's newest file in the app (for example Krita the cast picture at Step 09, Audacity the master mix at Step 21).
 
 | App | Function in Studio | Website / source | Installed |
 |---|---|---|---|
-| Trelby | Screenwriting app. Step 06 round-trips the screenplay as `.fdx`, `.fountain` and `.trelby`. | https://www.trelby.org | Installed |
+| Trelby | Screenwriting app. Step 06 round-trips the screenplay as `.fdx`, `.fountain` and `.trelby`; its "Open in Trelby" button opens the screenplay as `.trelby`. | https://www.trelby.org | Installed |
 | Blender | 3D app. Makes previs `.blend` scenes, camera blocking and depth guides, and runs 3D renders in the background. | https://www.blender.org | Installed |
 | Kdenlive | Video editor. Step 20/22 export the film as a `.kdenlive` timeline (and an EDL) for finishing by hand. | https://kdenlive.org | Installed |
 | OpenTimelineIO | Timeline exchange library. Exports the edit as `.otio` for other editing apps. | https://github.com/AcademySoftwareFoundation/OpenTimelineIO | Installed |
@@ -21,7 +22,8 @@ open-source program that Studio finds on the computer or in `.local_ai/`.
 | Pandoc | Document converter. Converts books and scripts between formats. | https://pandoc.org | Installed |
 | Calibre | E-book manager. Reads e-books in and exports illustrated EPUBs. | https://calibre-ebook.com | Installed |
 | FFmpeg | Video and audio engine. Assembles the timeline, mixes audio, measures loudness, cuts silence, reframes, burns captions and encodes exports. | https://ffmpeg.org | Installed |
-| Ollama | Runs AI language models on this PC. Used for free local writing help and picture checks. | https://ollama.com | Installed |
+| Ollama | Runs AI language models on this PC. Used for free local writing help and picture checks (a KoboldCpp writer still sends pictures here). | https://ollama.com | Installed |
+| KoboldCpp | One-file language-model server. The "local" writer with a `koboldcpp/<model>` model writes the Step 06 screenplay, the scene rewrites and the shot and keyframe prompts. Studio starts it with the model when it writes, and closes it before a local render (Wan2GP, ComfyUI, sd-cli, IndexTTS) so the GPU is free. Step 06 has an "Open in KoboldCpp" button that opens its own writing page with the project's screenplay loaded as the story. A "llama.cpp chat" button opens llama.cpp's chat page (served by KoboldCpp) with the screenplay sent as the first message; on Steps 12 and 17 the same button sends a prompt-writing brief (style, rules, characters, sets, every shot), and the step's "Paste the chat's reply" box puts the model's answer back into the shots or keyframe prompts. A "Close KoboldCpp" button next to it ends KoboldCpp and frees the GPU. Its "Stable UI" page (Steps 07, 09, 11, 17) makes pictures by hand with Z-Image-Turbo, and its "Music UI" page (Step 16) makes music by hand with ACE-Step 1.5; opening either restarts KoboldCpp in that mode, and the writer comes back the next time Studio writes. Writer model: Qwen3.8-27B, Q4_K_M, 16.5 GB. | https://github.com/LostRuins/koboldcpp (models: https://huggingface.co/unsloth/Qwen3.8-27B-GGUF, https://huggingface.co/koboldcpp/music) | Installed (`.local_ai/koboldcpp`, v1.125.1; writer model in `.local_ai/models/llm`, ACE-Step GGUF files in `.local_ai/models/music` (14.5 GB); image models from the Hugging Face cache) |
 | ComfyUI | Node-based image and video AI engine. Runs local workflows such as keyframes and camera-angle edits. | https://github.com/comfyanonymous/ComfyUI | Installed |
 | stable-diffusion.cpp | Image generator. Makes FLUX images locally on the GPU from GGUF model files. | https://github.com/leejet/stable-diffusion.cpp | Installed |
 | Wan2GP | Video generator. Makes text-to-video and image-to-video clips on the GPU (Wan 2.1/2.2, Hunyuan, LTX). | https://github.com/deepbeepmeep/Wan2GP | Installed |

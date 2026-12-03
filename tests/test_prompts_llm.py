@@ -81,9 +81,11 @@ def test_append_rows_keeps_old_rows_and_extra_columns(tmp_path):
 
 class TestLocalLlmStatus:
     @pytest.fixture(autouse=True)
-    def fresh(self, monkeypatch):
+    def fresh(self, monkeypatch, tmp_path):
         monkeypatch.setitem(llm._LOCAL_CACHE, "value", None)
         monkeypatch.setenv("STUDIO_LOCAL_LLM", "1")           # skip the hardware checks; the server answer is faked below
+        monkeypatch.setenv("KOBOLDCPP_BIN", str(tmp_path / "none.exe"))      # a KoboldCpp installed on this computer is not counted
+        monkeypatch.setenv("KOBOLDCPP_MODELS", str(tmp_path))
 
     def serve(self, monkeypatch, body=None, exc=None):
         import urllib.request

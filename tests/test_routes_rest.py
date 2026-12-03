@@ -153,9 +153,11 @@ class TestGalleryPages:
         assert get(server, "/api/clip_prompt?project=ghost&row=1")[0] == 400
         assert get(server, "/api/clip_prompt?project=Bad%20Name&row=1")[0] == 400
 
-    def test_local_llm_check_explains_itself(self, server, monkeypatch):
+    def test_local_llm_check_explains_itself(self, server, monkeypatch, tmp_path):
         monkeypatch.setattr(llm, "_LOCAL_CACHE", {"value": None, "at": 0})
         monkeypatch.setenv("STUDIO_LOCAL_LLM", "1")
+        monkeypatch.setenv("KOBOLDCPP_BIN", str(tmp_path / "none.exe"))      # a KoboldCpp installed on this computer is not counted
+        monkeypatch.setenv("KOBOLDCPP_MODELS", str(tmp_path))
         import urllib.request
         monkeypatch.setattr(urllib.request, "urlopen", lambda *a, **k: (_ for _ in ()).throw(OSError("refused")))
         status, out = get(server, "/api/local_llm?fresh=1")

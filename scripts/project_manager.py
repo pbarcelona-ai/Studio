@@ -624,9 +624,10 @@ def redo_project(slug: str, *, books_root: Path | None = None) -> dict[str, Any]
 
 
 def load_manual_markdown(repo_root: Path | None = None) -> str:
-    """Read the Studio step-by-step manual Markdown."""
+    """Read the Studio step-by-step manual Markdown (Manual/STUDIO_MANUAL.md; older layouts kept it in the root or docs/)."""
     root = repo_root or ROOT
-    for cand in (root / "STUDIO_MANUAL.md", root / "docs" / "STUDIO_MANUAL.md", root / "README.md"):
+    for cand in (root / "Manual" / "STUDIO_MANUAL.md", root / "STUDIO_MANUAL.md", root / "docs" / "STUDIO_MANUAL.md",
+                 root / "README.md"):
         if cand.is_file():
             return cand.read_text(encoding="utf-8")
     return "# Pistachio's Studio Manual\n\nManual file not found."

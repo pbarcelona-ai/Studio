@@ -133,6 +133,10 @@ def test_trelby_route_exports_fdx_and_fountain_and_launches(tmp_path: Path, monk
     assert res["fdx_url"].endswith(".fdx")
     assert res["fountain_url"].endswith(".fountain")
     assert launched_args and launched_args[0][0] == str(fake_exe)
+    # Trelby opens only .trelby files from the command line: it is given the screenplay written in its own format
+    trelby_file = pd / "exports" / "screenplay.trelby"
+    assert launched_args[0][1:] == [str(trelby_file)] and res["trelby_file"] == "screenplay.trelby"
+    assert trelby_file.read_bytes().startswith(b"\xef\xbb\xbf#Version 3\n") and "screenplay.trelby" in res["message"]
 
 
 def test_otio_and_kdenlive_export_and_route(tmp_path: Path, monkeypatch):

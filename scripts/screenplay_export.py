@@ -1,12 +1,13 @@
 """Screenplay exports (BOOK_TO_SCREEN_BUILD.md Section 13, Product A; milestone M3). Standard library only, works on Windows and macOS.
 
-  python3 screenplay_export.py <project> [pdf fountain docx fdx notes]     -> projects/books/<book>/exports/
+  python3 screenplay_export.py <project> [pdf fountain docx fdx trelby notes]     -> projects/books/<book>/exports/
 
   screenplay.pdf      industry format: Courier 12 pt, 1.5" left / 1" right / 1" top and bottom margins, scene numbers in both margins,
                       a title page, page numbers top right from page 2, character cues at 3.7", dialogue 2.5"-6", parentheticals 3.1"
   screenplay.fountain plain-text Fountain
   screenplay.docx     Word, with the same layout (Courier New 12, the same indents)
   screenplay.fdx      Final Draft XML
+  screenplay.trelby   Trelby's own file (Trelby opens it directly)
   readin_notes.pdf    coverage, beat sheet and treatment
 
 The scenes come from the Studio's screenplay (screenplay/scene-*.json, so hand edits are exported), in the order of the plan.
@@ -25,7 +26,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import adaptation  # noqa: E402
 import screenplay  # noqa: E402
 
-FORMATS = ("pdf", "fountain", "docx", "fdx", "notes")
+FORMATS = ("pdf", "fountain", "docx", "fdx", "trelby", "notes")
 # layout in inches from the left edge of an 8.5 x 11 page, and the line width in Courier characters (10 per inch at 12 pt)
 ACTION = (1.5, 60)
 CUE = (3.7, 38)
@@ -91,6 +92,50 @@ def to_fdx(title: str, scenes: list[dict]) -> str:
                 p("Transition" if e["type"] == "transition" else "Action", e["text"])
     return ('<?xml version="1.0" encoding="UTF-8" standalone="no" ?>\n<FinalDraft DocumentType="Script" Template="No" Version="5">\n  <Content>\n'
             + "\n".join(paras) + f'\n  </Content>\n  <TitlePage><Content><Paragraph Type="Title"><Text>{escape(title)}</Text></Paragraph></Content></TitlePage>\n</FinalDraft>\n')
+
+
+# ---------------------------------------------------------------------------------------------- Trelby
+# Trelby's own file (the format is described in Trelby's fileformat.txt): UTF-8 with a BOM, "#Version 3", the title page,
+# "#Start-Script ", then one line per screen line: a linebreak byte ('>' the element goes on after a space, '.' its last
+# line) and an element byte, then the text. Trelby opens only this format from the command line (.fdx / .fountain have
+# to be imported by hand), so a step button can open the screenplay directly. Trelby reflows the lines when it loads.
+TRELBY_TYPES = {"heading": "\\", "action": ".", "cue": "_", "dialogue": ":", "paren": "(", "transition": "/"}
+TRELBY_WIDTH = {"heading": ACTION[1], "action": ACTION[1], "cue": CUE[1], "dialogue": DIALOGUE[1], "paren": PAREN[1], "transition": 20}
+
+
+def _trelby_element(kind: str, text: str) -> list[str]:
+    words = " ".join(str(text or "").split())          # one element is one paragraph: newlines and tabs become spaces
+    if not words:
+        return []
+    rows = textwrap.wrap(words, TRELBY_WIDTH[kind], break_long_words=True, break_on_hyphens=False) or [words]
+    t = TRELBY_TYPES[kind]
+    return [(">" if i < len(rows) - 1 else ".") + t + row for i, row in enumerate(rows)]
+
+
+def _trelby_header_text(s: str) -> str:
+    return " ".join(str(s or "").split()).replace("\\", "\\\\")
+
+
+def to_trelby(title: str, scenes: list[dict], credit: str = "Adapted with Pistachio's Studio") -> str:
+    out = ["#Version 3",
+           f"#Title-String 0.000000,70.000000,24,cb,Courier,,{_trelby_header_text(title)}",
+           f"#Title-String 0.000000,90.000000,12,c,Courier,,{_trelby_header_text(credit)}",
+           "#Header-String 1,0,r,,${PAGE}.",
+           "#Header-Empty-Lines 1",
+           "#Start-Script "]
+    for s in scenes:
+        out += _trelby_element("heading", s["heading"])
+        for e in s["elements"]:
+            if e["type"] == "dialogue":
+                out += _trelby_element("cue", e["character"].upper())
+                if e.get("note"):
+                    out += _trelby_element("paren", f"({e['note'].strip('()')})")
+                out += _trelby_element("dialogue", e["text"])
+            elif e["type"] == "transition":
+                out += _trelby_element("transition", e["text"].upper())
+            else:
+                out += _trelby_element("action", e["text"])
+    return "﻿" + "\n".join(out) + "\n"
 
 
 # ---------------------------------------------------------------------------------------------- the page lines (shared by PDF and checks)
@@ -275,9 +320,13 @@ def export(pdir: Path, formats: tuple[str, ...] = FORMATS) -> list[Path]:
             raise ValueError(f"unknown format {f!r}: use {', '.join(FORMATS)}")
         target = out / ("readin_notes.pdf" if f == "notes" else f"screenplay.{f}")
         makers: dict[str, Callable[[], bytes | str]] = {"pdf": lambda: to_pdf(title, scenes), "fountain": lambda: to_fountain(title, scenes),
-                                                        "docx": lambda: to_docx(title, scenes), "fdx": lambda: to_fdx(title, scenes), "notes": lambda: notes_pdf(pdir)}
+                                                        "docx": lambda: to_docx(title, scenes), "fdx": lambda: to_fdx(title, scenes),
+                                                        "trelby": lambda: to_trelby(title, scenes).encode("utf-8"), "notes": lambda: notes_pdf(pdir)}
         data = makers[f]()
         (target.write_bytes(data) if isinstance(data, bytes) else target.write_text(data, encoding="utf-8"))
+        if f == "trelby":                       # the Trelby button may rewrite it later, unless it is saved in Trelby since
+            from external_tools import mark_studio_made
+            mark_studio_made(target)
         made.append(target)
     return made
 

@@ -161,7 +161,7 @@ class TestExports:
 
     def test_every_format(self, written):
         made = sx.export(written)
-        assert sorted(p.name for p in made) == ["readin_notes.pdf", "screenplay.docx", "screenplay.fdx", "screenplay.fountain", "screenplay.pdf"]
+        assert sorted(p.name for p in made) == ["readin_notes.pdf", "screenplay.docx", "screenplay.fdx", "screenplay.fountain", "screenplay.pdf", "screenplay.trelby"]
         ex = written / "exports"
         fountain = (ex / "screenplay.fountain").read_text()
         assert fountain.startswith("Title: ") and "#1#" in fountain and "\nMARA\nWe go now.\n" in fountain
@@ -173,6 +173,18 @@ class TestExports:
             doc, styles = z.read("word/document.xml").decode(), z.read("word/styles.xml").decode()
         assert "Courier New" in styles and 'w:left="2160"' in doc and "We go now." in doc
         assert (ex / "screenplay.pdf").read_bytes().startswith(b"%PDF-1.4") and (ex / "readin_notes.pdf").read_bytes().rstrip().endswith(b"%%EOF")
+        # Trelby's own format: BOM, bare LF line ends, "#Start-Script", then <linebreak><type>text lines that wrap to the
+        # element width; the last line of each element ends with '.'
+        tb = (ex / "screenplay.trelby").read_bytes()
+        assert tb.startswith(b"\xef\xbb\xbf#Version 3\n") and b"\r" not in tb
+        body = tb.decode("utf-8-sig").split("#Start-Script \n", 1)[1].splitlines()
+        assert all(len(ln) >= 3 and ln[0] in ">." and ln[1] in "\\._:(/" for ln in body)
+        headings = [ln[2:] for ln in body if ln[1] == "\\"]
+        assert headings == [s["heading"] for s in sx.load(written)[1]]
+        assert "._MARA" in body and ".:We go now." in body
+        assert all(len(ln) - 2 <= sx.TRELBY_WIDTH["action"] for ln in body if ln[1] == ".")
+        stamps = json.loads((ex / ".studio_made.json").read_text())
+        assert stamps["screenplay.trelby"] == (ex / "screenplay.trelby").stat().st_mtime_ns   # Studio's own copy: may be rewritten
 
     def test_the_pdf_reads_back(self, written):
         pypdf = pytest.importorskip("pypdf")

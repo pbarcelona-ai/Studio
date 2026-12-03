@@ -2427,6 +2427,7 @@
   }
 
   window.studioActiveProject = () => _activeBookSlug();
+  window.studioReloadStep = n => reloadV2Step(Number(n));        // prompt_chat.js after a pasted reply is applied
   document.addEventListener("studio:media-changed", ev => {
     const d = ev.detail || {};
     if (!d.unseen || !d.unseen.length || d.project !== _activeBookSlug() || v2MediaReloadTimer) return;
@@ -3831,11 +3832,14 @@
         if (saveMsg) saveMsg.textContent = "AI rewriting scene…";
 
         try {
+          const o = typeof window.options === "function" ? window.options() : {};   // the writer chosen in "Choose the AI to Write Prompts"
           await callApi("/api/screenplay_edit", {
             project: slug,
             action: "rewrite_scene",
             scene: s.id,
-            instructions: instructions
+            instructions: instructions,
+            engine: o.engine || "claude",
+            claude_model: o.claude_model || ""
           });
           if (saveMsg) saveMsg.textContent = `✓ Scene ${s.id} rewritten. Refreshing…`;
           instructionsArea.value = ""; // Clear instructions after successful rewrite

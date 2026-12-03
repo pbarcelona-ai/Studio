@@ -87,7 +87,9 @@
   // Claude by default. When this computer qualifies for a local model (the local engine is ready) that is used automatically; if the local model cannot do it, Claude steps in.
   function visionEngine() {
     const e = $("engine").value, L = ST.local_llm || {};
-    if (L.ready) return { engine: "local", claude_model: e === "local" ? $("cmodel").value : (L.models || [])[0] || "" };
+    const sees = m => m && !/^koboldcpp\//i.test(m);          // Studio starts KoboldCpp with a text-only model: pictures go to the other local server
+    const localPick = e === "local" && sees($("cmodel").value) ? $("cmodel").value : (L.models || []).find(sees) || "";
+    if (L.ready && localPick) return { engine: "local", claude_model: localPick };
     if (e === "hf") return { engine: "hf", claude_model: ST.hf_vision_models.includes($("cmodel").value) ? $("cmodel").value : "" };
     if (e === "local") return { engine: "claude", claude_model: "sonnet" };         // chosen, but this computer does not qualify yet
     return { engine: e, claude_model: $("cmodel").value };

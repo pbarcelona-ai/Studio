@@ -173,7 +173,10 @@ def _chat(url, headers, messages, model, max_tokens, temperature, timeout, who):
         text = data["choices"][0]["message"]["content"] or ""
     except (KeyError, IndexError, TypeError):
         raise RuntimeError(f"unexpected answer from {who}: {str(data)[:200]}") from None
-    return re.sub(r"<think>.*?</think>", "", text, flags=re.S).strip()
+    text = re.sub(r"<think>.*?</think>", "", text, flags=re.S)
+    if "</think>" in text:                     # the chat template opened <think> itself, so only the closing tag is in the reply
+        text = text.rsplit("</think>", 1)[1]
+    return text.strip()
 
 
 def hf_chat(messages, model=None, max_tokens=1500, temperature=0.8, timeout=180):
@@ -189,10 +192,17 @@ def hf_chat(messages, model=None, max_tokens=1500, temperature=0.8, timeout=180)
 LOCAL_LLM_URL = os.environ.get("LOCAL_LLM_URL", "http://127.0.0.1:11434/v1/chat/completions")     # Ollama's OpenAI-style endpoint
 
 
-def local_chat(messages, model=None, max_tokens=1500, temperature=0.8, timeout=600):
-    """One chat call to a model server running on THIS computer (any OpenAI-style endpoint, set with LOCAL_LLM_URL). No token, nothing leaves the machine."""
+def local_chat(messages, model=None, max_tokens=4096, temperature=0.8, timeout=900):
+    """One chat call to a model server running on THIS computer (any OpenAI-style endpoint, set with LOCAL_LLM_URL). No token, nothing leaves the machine.
+    A model named koboldcpp/<name> goes to KoboldCpp instead, which is started with that model when it is not running
+    (local_runners/koboldcpp.py); it gets room for a thinking model's reasoning plus a whole scene or shot list."""
     if not (model or "").strip():
         raise RuntimeError("choose a local model name (the model box lists the ones your local server has)")
+    from local_runners import koboldcpp
+    if koboldcpp.is_kobold_model(model):
+        url = koboldcpp.ensure_running(model.strip())
+        return _chat(url, {}, messages, koboldcpp.loaded_model() or model.strip(), max(max_tokens, koboldcpp.MIN_REPLY_TOKENS),
+                     temperature, timeout, "KoboldCpp")
     return _chat(LOCAL_LLM_URL, {}, messages, model.strip(), max_tokens, temperature, timeout, "the local model server")
 
 
@@ -275,7 +285,8 @@ def llm_json(prompt, system, model=None, engine="claude", validate=None, retries
                 chat_kwargs = {"temperature": float(temperature)} if temperature is not None else {}
                 text = chat([{"role": "system", "content": system}, {"role": "user", "content": user_content}], model or (HF_DEFAULT_MODEL if family == "hf" else ""), **chat_kwargs)
             except RuntimeError as e:
-                if "HF_TOKEN is not set" in str(e) or "choose a local model" in str(e) or "could not reach" in str(e) or "refused" in str(e):
+                if ("HF_TOKEN is not set" in str(e) or "choose a local model" in str(e) or "could not reach" in str(e) or "refused" in str(e)
+                        or type(e).__name__ == "KoboldStartError"):
                     raise                                    # retrying cannot fix a missing token, a missing model name or a server that is not there
                 last = e
                 feedback = ""

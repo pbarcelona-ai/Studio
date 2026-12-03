@@ -107,6 +107,45 @@ MAC_8G_PROFILE = {"tier": "mac_8g_lite", "vram_gb": 8.0, "ram_gb": 8.0}
 FULL_48G_PROFILE = {"tier": "full_48g", "vram_gb": 48.0, "ram_gb": 64.0}
 
 
+class _FakeKobold:
+    """Stands in for local_runners.koboldcpp, so no test reaches (or closes) a real KoboldCpp."""
+
+    def __init__(self, gb: float = 0.0, stops: bool = True) -> None:
+        self.gb, self.stops, self.stop_calls = gb, stops, 0
+
+    def model_gb(self) -> float:
+        return self.gb
+
+    def stop(self) -> bool:
+        self.stop_calls += 1
+        if self.stops:
+            self.gb = 0.0
+        return self.stops
+
+
+@pytest.fixture(autouse=True)
+def _no_real_koboldcpp(monkeypatch):
+    monkeypatch.setattr(LeaseManager, "_koboldcpp", lambda self: self.koboldcpp or _FakeKobold())
+
+
+def test_koboldcpp_is_closed_when_it_and_the_render_do_not_fit():
+    std = {"tier": "standard_gpu", "vram_gb": 24.0, "ram_gb": 64.0}      # threshold 24 - 4 = 20 GB
+    mgr = LeaseManager(comfyui_url="http://127.0.0.1:9", ollama_url="http://127.0.0.1:9", timeout=0.3)
+    kb = mgr.koboldcpp = _FakeKobold(gb=18.4)
+    r1 = mgr.acquire_media_lease(media_vram_gb=1.5, profile=std)          # 19.9 <= 20: it stays
+    assert r1.closed_koboldcpp is False and kb.stop_calls == 0
+    r2 = mgr.acquire_media_lease(media_vram_gb=12.0, profile=std)         # 30.4 > 20: closed
+    assert r2.closed_koboldcpp is True and kb.stop_calls == 1 and r2.to_dict()["closed_koboldcpp"] is True
+    r3 = mgr.acquire_media_lease(media_vram_gb=12.0, profile=std)         # not running any more: nothing to do
+    assert r3.closed_koboldcpp is False and kb.stop_calls == 1
+    mac = mgr.koboldcpp = _FakeKobold(gb=6.0)
+    assert mgr.acquire_media_lease(media_vram_gb=1.0, profile=MAC_8G_PROFILE).closed_koboldcpp is True and mac.stop_calls == 1
+    stuck = mgr.koboldcpp = _FakeKobold(gb=18.4, stops=False)
+    r4 = mgr.acquire_media_lease(media_vram_gb=12.0, profile=std)
+    assert r4.closed_koboldcpp is False and any("KoboldCpp is still running" in w for w in r4.warnings)
+    assert stuck.stop_calls == 1
+
+
 def test_mac_8g_lite_strict_eviction():
     srv, url, state = _start_mock_server(
         ps_models=[

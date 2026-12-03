@@ -45,7 +45,7 @@ def _windows_memory_gb() -> float:
 def local_llm_status(force=False):
     """Can this computer run the prompt writer on a local language model? {"ready", "reason", "url", "models"}. The checkbox in the Studio is greyed out
     (with this reason) until the computer qualifies: Apple Silicon or an NVIDIA GPU, 16 GB of memory or more, and a model server answering on
-    LOCAL_LLM_URL (Ollama). STUDIO_LOCAL_LLM=1 in the environment skips the hardware checks. Cached for 30 seconds."""
+    LOCAL_LLM_URL (Ollama), or KoboldCpp with a model in .local_ai (its models are listed as koboldcpp/<name>). STUDIO_LOCAL_LLM=1 in the environment skips the hardware checks. Cached for 30 seconds."""
     if not force and _LOCAL_CACHE["value"] is not None and time.time() - _LOCAL_CACHE["at"] < 30:
         return _LOCAL_CACHE["value"]
     import platform
@@ -68,19 +68,26 @@ def local_llm_status(force=False):
             reasons.append("this is an Intel Mac; local models need Apple Silicon (M-series)")
         elif platform.system() != "Darwin" and not shutil.which("nvidia-smi"):
             reasons.append("no NVIDIA GPU was found")
+    kobold: dict[str, Any] = {}
     if not reasons:                                           # only look for a model server on a computer that could use one
+        from local_runners import koboldcpp
+        kobold = koboldcpp.status()                           # KoboldCpp is started on demand, so its models count even when it is not running
+        kobold_models = kobold["models"] if kobold["installed"] else []
         try:
             import urllib.request
             with urllib.request.urlopen(LOCAL_LLM_URL.rsplit("/chat/completions", 1)[0] + "/models", timeout=1.5) as r:
                 models = [m.get("id") for m in json.loads(r.read()).get("data", []) if m.get("id")]
-            if not models:
+            if not models and not kobold_models:
                 reasons.append("the local model server has no models yet (for Ollama: ollama pull <model>)")
         except (OSError, ValueError, AttributeError):
-            reasons.append(f"no local model server answered at {LOCAL_LLM_URL.rsplit('/chat/completions', 1)[0]} (install Ollama and start it)")
+            if not kobold_models:
+                reasons.append(f"no local model server answered at {LOCAL_LLM_URL.rsplit('/chat/completions', 1)[0]} (install Ollama and start it, "
+                               "or put KoboldCpp and a .gguf model in .local_ai)")
+        models = [m for m in models if not koboldcpp.is_kobold_model(m)] + kobold_models
     tier = "lite" if (gb and gb < 16) else "full"
     recommended = ["qwen2.5:3b", "gemma3:4b", "llama3.2:3b"] if tier == "lite" else ["qwen2.5:32b", "qwen2.5-vl:7b", "llama3.1:8b"]
     value = {"ready": not reasons, "reason": "; ".join(reasons), "url": LOCAL_LLM_URL, "models": models,
-             "memory_gb": round(gb), "tier": tier, "recommended_models": recommended}
+             "memory_gb": round(gb), "tier": tier, "recommended_models": recommended, "koboldcpp": kobold}
     _LOCAL_CACHE.update(at=time.time(), value=value)
     return value
 

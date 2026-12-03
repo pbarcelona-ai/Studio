@@ -12,7 +12,8 @@ from bookkit import SLUG_RE, read_json
 from layout import project_dir as pdir     # a name -> its folder (books/, characters/ or prompts/); see layout.py
 
 from .common import PlanError
-from .config import LEGACY
+from .config import LEGACY, MODEL_RE
+from .steps import ENGINES
 
 
 def _book(slug) -> Path:
@@ -249,8 +250,14 @@ def screenplay_edit(b: dict) -> dict:
                 raise PlanError("that scene is not in the plan")
             if not instructions:
                 raise PlanError("instructions required for rewrite")
-            # Rewrite the scene using AI with additional instructions
-            _rewrite_scene_with_ai(d, plan, sid, instructions)
+            # Rewrite the scene with the writer chosen in "Choose the AI to Write Prompts" (Claude when none is sent)
+            engine = str(b.get("engine") or "claude")
+            if engine not in ENGINES:
+                raise PlanError("engine must be one of " + ", ".join(ENGINES))
+            model = str(b.get("claude_model") or "").strip()
+            if model and not MODEL_RE.match(model):
+                raise PlanError("model name may only use letters, digits and . _ : / [ ] -")
+            _rewrite_scene_with_ai(d, plan, sid, instructions, engine=engine, model=model or None)
             feedback.resolve(d, sid)                         # the scene was updated: its red outline goes
             saved_sc = sp.load_scene(d, sid) or {}
             import continuity_sync
@@ -271,8 +278,8 @@ def screenplay_edit(b: dict) -> dict:
     return res
 
 
-def _rewrite_scene_with_ai(pdir, plan, sid, instructions):
-    """Rewrite a single scene using AI with additional instructions."""
+def _rewrite_scene_with_ai(pdir, plan, sid, instructions, engine="claude", model=None):
+    """Rewrite a single scene using AI with additional instructions (engine and model as llm_json takes them)."""
     import crew
     from bookkit import continuity_file, llm_json, read_json
     import screenplay as sp
@@ -316,7 +323,7 @@ Rewrite the scene as a screenplay incorporating the additional instructions. Ret
  {{"type": "transition", "text": "CUT TO:"}} ]}}
 Rules: show, do not tell (thoughts become behaviour); keep to the book's events and, where you can, its own words for dialogue; all dialogue together at most about {max(10, round(s['seconds'] * 2.5 * 0.8))} words so the scene fits {s['seconds']:g} seconds; 2 to 12 elements; nothing out of place for the book's era and world; no camera angles."""
 
-    d = llm_json(prompt, SYSTEM, validate=sp.check_scene)
+    d = llm_json(prompt, SYSTEM, model=model, engine=engine, validate=sp.check_scene)
     sp.save_scene(pdir, sid, d, edited=True)
 
 
