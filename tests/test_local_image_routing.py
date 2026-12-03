@@ -1,4 +1,4 @@
-"""Tests for Step 10/17 local-first image routing (ComfyUI -> sd-cli -> Gemini) and placeholder cache protection."""
+"""Tests for Step 11/18 local-first image routing (ComfyUI -> sd-cli -> Gemini) and placeholder cache protection."""
 from __future__ import annotations
 
 from pathlib import Path

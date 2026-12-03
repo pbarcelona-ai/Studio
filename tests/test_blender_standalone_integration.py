@@ -105,7 +105,7 @@ def test_standalone_blender_discovery_and_mcp_ping():
 def test_live_blender_all_four_pipelines(tmp_path: Path):
     pd = _seed_blender_project(tmp_path)
 
-    # 1. Step 06/12 Headless 3D Previs PNG + .blend + .glb
+    # 1. Step 06/13 Headless 3D Previs PNG + .blend + .glb
     previs = blender_runner.render_scene_previs(pd, "blender_demo", "S001", render_animatic=False, width=480, height=270)
     assert previs["ok"] is True
     assert previs["shots_rendered"] == 1
@@ -113,7 +113,7 @@ def test_live_blender_all_four_pipelines(tmp_path: Path):
     assert (pd / "exports" / "previs_s001.blend").is_file()
     assert (pd / "exports" / "previs_s001.glb").is_file()
 
-    # 2. Step 17 True-Scale 3D Blocking & Normalized Depth Guide
+    # 2. Step 18 True-Scale 3D Blocking & Normalized Depth Guide
     guide = blender_runner.render_shot_depth_guide(pd, "blender_demo", "S001-01", width=480, height=270)
     assert guide["ok"] is True
     assert Path(guide["blocking_path"]).stat().st_size > 2000
@@ -121,7 +121,7 @@ def test_live_blender_all_four_pipelines(tmp_path: Path):
     blk, dep = blender_runner.find_existing_shot_guide(pd, "S001-01")
     assert blk is not None and dep is not None
 
-    # 3. Step 11 Multi-Angle Consistent 3D Set Plates
+    # 3. Step 12 Multi-Angle Consistent 3D Set Plates
     set_res = blender_runner.render_set_multi_angle(
         pd,
         "blender_demo",
@@ -137,7 +137,7 @@ def test_live_blender_all_four_pipelines(tmp_path: Path):
         assert Path(v["path"]).stat().st_size > 2000
     assert (pd / "sets_views.json").is_file()
 
-    # 4. Step 18/20 3D Extruded Title Card (still + optional MP4)
+    # 4. Step 19/21 3D Extruded Title Card (still + optional MP4)
     title_res = blender_runner.render_3d_title_card(
         pd,
         "blender_demo",
@@ -152,7 +152,7 @@ def test_live_blender_all_four_pipelines(tmp_path: Path):
     assert title_res["ok"] is True
     assert Path(title_res["still_path"]).stat().st_size > 2000
 
-    # 5. Steps 08 & 10 True-Scale Cast Height Lineup + 4-Angle 3D Turnaround Guides
+    # 5. Steps 10 & 11 True-Scale Cast Height Lineup + 4-Angle 3D Turnaround Guides
     cast_res = blender_runner.render_cast_scale_turnaround_guides(
         pd,
         "blender_demo",
@@ -169,14 +169,14 @@ def test_live_blender_all_four_pipelines(tmp_path: Path):
     assert Path(cast_res["turnarounds"][0]["path"]).stat().st_size > 2000
 
 
-def test_blender_buttons_live_in_visual_steps_not_step6_text():
+def test_blender_buttons_live_in_visual_steps_not_screenplay_text():
     html = (ROOT / "web" / "index.html").read_text(encoding="utf-8")
     # Step 06 Screenplay keeps Final Draft only — no Blender or Premiere clutter
     assert 'id="spMcpFinalDraft"' in html
     assert 'id="spMcpBlender"' not in html
     assert 'id="spMcpBlenderLive"' not in html
     assert 'id="spMcpPremiere"' not in html
-    # Blender belongs in Cast (Step 08), Turnarounds (Step 10), Sets (Step 11), Shots (Step 12), Keyframes (Step 17), Timeline (Step 20)
+    # Blender belongs in Cast (Step 10), Turnarounds (Step 11), Sets (Step 12), Shots (Step 13), Keyframes (Step 18), Timeline (Step 21)
     assert 'id="bV2CastBlenderLineup"' in html
     assert 'id="bV2TurnBlenderGuides"' in html
     assert 'id="bV2LocBlenderAngles"' in html
@@ -185,3 +185,24 @@ def test_blender_buttons_live_in_visual_steps_not_step6_text():
     assert 'data-blender-context="cast"' in html
     assert 'data-blender-context="set"' in html
     assert 'data-blender-context="keyframe"' in html
+
+
+def test_previs_shows_only_each_shots_characters_and_none_in_an_empty_shot(tmp_path: Path, monkeypatch):
+    """An empty-room shot (no characters, like S001-04) showed every character of the scene, so a human stood in it."""
+    pd = tmp_path / "p"
+    ctx = {"heading": "INT. LIVING ROOM - DAY", "set_description": "living room with sofa", "char_tokens":
+           {"mom": "adult human female", "judah": "young black dog"},
+           "shots": [{"n": 1, "type": "MS", "characters": []}, {"n": 2, "type": "INSERT", "characters": ["JUDAH"]},
+                     {"n": 3, "type": "TWO SHOT", "characters": ["MOM", "JUDAH"]}]}
+    monkeypatch.setattr(blender_runner, "_load_project_scene_context", lambda pd_, sid: ctx)
+    sent = []
+    monkeypatch.setattr(blender_runner, "_run_blender_python", lambda src, **kw: sent.append(src))
+    blender_runner.render_scene_previs(pd, "p", "S001")
+    src = sent[0]
+    shots = eval(src.split("SHOT_SPECS = ", 1)[1].split("\n", 1)[0])          # the data the Blender script gets
+    rule = src.split("        hide = ", 1)[1].split("\n", 1)[0]                  # its show/hide rule, run on each shot
+    visible = []
+    for sh in shots:
+        active_set = {c.lower() for c in sh["characters"]}
+        visible.append(sorted(c for c in ("mom", "judah") if not eval(rule, {}, {"cname": c, "active_set": active_set})))
+    assert visible == [[], ["judah"], ["judah", "mom"]]

@@ -7,7 +7,7 @@ Pieces used by POST /api/v2_dub_render (studio_app/routes_post.py):
 - fit_to_length: speeds a dubbed take up (at most `max_speed`) and pads or trims it to the original line's length,
   so the dubbed dialogue track keeps the original timing and the picture stays in sync
 The dub is a separate audio track (audio/mix/dub_<lang>.wav) that the Export card muxes in with its language tag.
-Lip movement is not changed: re-run Step 19 lip-sync on the dubbed lines if the mouths must match.
+Lip movement is not changed: re-run Step 20 lip-sync on the dubbed lines if the mouths must match.
 """
 from __future__ import annotations
 

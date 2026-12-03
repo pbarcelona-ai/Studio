@@ -1,5 +1,5 @@
-"""Step 18 (video clips) shows every shot of the film, not only the first twelve, and says which shots still need a keyframe
-from Step 17 (jsdom, tests/js/videoclips.js)."""
+"""Step 19 (video clips) shows every shot of the film, not only the first twelve, and says which shots still need a keyframe
+from Step 18 (jsdom, tests/js/videoclips.js)."""
 import json
 import shutil
 import subprocess
@@ -13,7 +13,7 @@ JS = Path(__file__).resolve().parent / "js"
 
 
 @pytest.mark.skipif(not shutil.which("node") or not (JS / "node_modules" / "jsdom").is_dir(), reason="node or jsdom is not installed")
-def test_every_shot_is_in_the_step18_grid(server, book):
+def test_every_shot_is_in_the_video_grid(server, book):
     from PIL import Image
 
     bd = {"intent": "wonder", "emotional_beat": "awe", "blocking": "at the window", "performance": "quiet"}

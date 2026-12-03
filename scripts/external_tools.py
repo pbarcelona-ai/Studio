@@ -297,7 +297,7 @@ def detect_all_tools(repo_root: Path | None = None) -> dict[str, Any]:
     items = [
         _tool_entry("trelby", "Trelby", "screenplay", trelby is not None, trelby, "Step 06 .fdx/.fountain round-trip", launchable=True),
         _tool_entry("blender", "Blender", "3d", blender is not None, blender, "Headless 3D previs, depth guides & Live MCP", launchable=True),
-        _tool_entry("kdenlive", "Kdenlive", "nle", kdenlive is not None, kdenlive, "Step 22 .kdenlive MLT XML & EDL timeline", launchable=True),
+        _tool_entry("kdenlive", "Kdenlive", "nle", kdenlive is not None, kdenlive, "Step 23 .kdenlive MLT XML & EDL timeline", launchable=True),
         _tool_entry("opentimelineio", "OpenTimelineIO", "nle", otio_ok, "python:opentimelineio" if otio_ok else "", "Universal .otio & NLE timeline interchange"),
         _tool_entry("krita", "Krita", "art", krita is not None, krita, "Painting, storyboards & ComfyUI AI Diffusion", launchable=True),
         _tool_entry("darktable", "Darktable", "color", darktable is not None, darktable, "Batch look/color grading CLI & XMP", launchable=True),
@@ -318,10 +318,10 @@ def detect_all_tools(repo_root: Path | None = None) -> dict[str, Any]:
         _tool_entry("whisperx", "WhisperX", "ai_audio", whisperx_exe is not None, whisperx_exe, "Word-level forced alignment & diarization"),
         _tool_entry("f5_tts", "F5-TTS", "ai_audio", f5_tts_exe is not None, f5_tts_exe, "Zero-shot local character voice cloning"),
         _tool_entry("indextts2", "IndexTTS 2", "ai_audio", indextts2 is not None, indextts2[0] if indextts2 else None,
-                    "Step 15 local voice cloning with emotion control (from each line's emotion & note)",
+                    "Step 16 local voice cloning with emotion control (from each line's emotion & note)",
                     detail="" if indextts2 else "Set INDEXTTS_DIR or put a checkout with checkpoints/ in .local_ai/index-tts"),
         _tool_entry("ace_step", "ACE-Step 1.5", "ai_audio", acestep_ok, acestep_dir if acestep_ok else None, "Local 48 kHz stereo music generation"),
-        _tool_entry("latentsync", "LatentSync", "ai_video", latentsync_ok, latentsync_dir if latentsync_ok else None, "Step 19 local diffusion lip-sync"),
+        _tool_entry("latentsync", "LatentSync", "ai_video", latentsync_ok, latentsync_dir if latentsync_ok else None, "Step 20 local diffusion lip-sync"),
     ]
     for it in items:
         # "gui": a window the user can open from Studio (a CLI-only HandBrake / darktable install has none)
@@ -331,8 +331,8 @@ def detect_all_tools(repo_root: Path | None = None) -> dict[str, Any]:
     kobold = next(it for it in items if it["id"] == "koboldcpp")
     kobold["web"] = bool(kobold["installed"])      # KoboldCpp's own writing page, started with its model when needed
     kobold["running"] = bool(kobold["installed"]) and koboldcpp.is_running(timeout=1.0)   # shows the Close KoboldCpp buttons
-    kobold["image_ready"] = koboldcpp.mode_ready("image")      # its Stable UI button (Steps 07, 09, 11, 17)
-    kobold["music_ready"] = koboldcpp.mode_ready("music")      # its Music UI button (Step 16)
+    kobold["image_ready"] = koboldcpp.mode_ready("image")      # its Stable UI button (Steps 07, 10, 12, 18)
+    kobold["music_ready"] = koboldcpp.mode_ready("music")      # its Music UI button (Step 17)
     by_id = {it["id"]: it for it in items}
     installed_count = sum(1 for it in items if it["installed"])
     return {
@@ -424,26 +424,28 @@ _SUBTITLES: tuple[tuple[str, ...], ...] = (("exports/captions/*.srt", "films/*.s
 
 # The file each app opens from each step's "Open in" button: groups of patterns inside the project folder, tried in order;
 # the newest file of the first group that has one is opened. (Trelby and Kdenlive get a file made for them first: see
-# step_file_for.) Steps follow index.html: 06 Screenplay, 07 Style, 09 Cast, 10 Turnarounds, 11 Static Sets, 12 Shots,
-# 15 Dialogue, 16 Score & Foley, 17 Keyframes, 19 Polish, 20 Timeline, 21 Audio Mix, 22 Premiere.
+# step_file_for.) Steps follow index.html (studio_app/step_numbers.py): 06 Screenplay, 07 Style, 09 Props & Backdrops,
+# 10 Cast, 11 Turnarounds, 12 Static Sets, 13 Shots, 16 Dialogue, 17 Score & Foley, 18 Keyframes, 20 Polish, 21 Timeline,
+# 22 Audio Mix, 23 Premiere.
 STEP_FILE_PATTERNS: dict[tuple[str, int], tuple[tuple[str, ...], ...]] = {
     ("krita", 7): (_ANY_PICTURE,),                 # the look is a setting, not a file: the newest picture, to judge it
     ("darktable", 7): (_ANY_PICTURE,),
-    ("krita", 9): (_in("assets/turnarounds", ("*_front.png",)), _in("assets/cast_refs", _IMAGES)),
-    ("krita", 10): (_in("assets/turnarounds", ("*_sheet.png",)), _in("assets/turnarounds", _IMAGES)),
-    ("blender", 10): _PREVIS_BLEND,
-    ("krita", 11): (_in("assets/sets", _IMAGES),),
+    ("krita", 9): (_in("assets/props", _IMAGES), _in("assets/props/refs", _IMAGES)),   # prop and backdrop plates
+    ("krita", 10): (_in("assets/turnarounds", ("*_front.png",)), _in("assets/cast_refs", _IMAGES)),
+    ("krita", 11): (_in("assets/turnarounds", ("*_sheet.png",)), _in("assets/turnarounds", _IMAGES)),
     ("blender", 11): _PREVIS_BLEND,
-    ("krita", 12): (_in("assets/previs", _IMAGES), _in("keyframes", ("S???-??.png",))),
+    ("krita", 12): (_in("assets/sets", _IMAGES),),
     ("blender", 12): _PREVIS_BLEND,
-    ("audacity", 15): (("audio/dialogue/*.wav",),),
-    ("audacity", 16): (("audio/score/*.wav", "audio/foley/*.wav"),),
-    ("krita", 17): (_in("keyframes", ("S???-??.png",)),),
-    ("blender", 17): _PREVIS_BLEND,
-    ("subtitle_edit", 20): _SUBTITLES,
-    ("subtitle_edit", 22): _SUBTITLES,
-    ("audacity", 21): (("audio/mix/master_mix.wav",), ("audio/mix/*.wav",)),
-    ("handbrake", 22): (("films/*.mp4",), ("videos/*.mp4",)),
+    ("krita", 13): (_in("assets/previs", _IMAGES), _in("keyframes", ("S???-??.png",))),
+    ("blender", 13): _PREVIS_BLEND,
+    ("audacity", 16): (("audio/dialogue/*.wav",),),
+    ("audacity", 17): (("audio/score/*.wav", "audio/foley/*.wav"),),
+    ("krita", 18): (_in("keyframes", ("S???-??.png",)),),
+    ("blender", 18): _PREVIS_BLEND,
+    ("subtitle_edit", 21): _SUBTITLES,
+    ("subtitle_edit", 23): _SUBTITLES,
+    ("audacity", 22): (("audio/mix/master_mix.wav",), ("audio/mix/*.wav",)),
+    ("handbrake", 23): (("films/*.mp4",), ("videos/*.mp4",)),
 }
 _STUDIO_MADE = ".studio_made.json"      # exports/: when Studio last wrote each file it makes for an app (see _fresh_export)
 

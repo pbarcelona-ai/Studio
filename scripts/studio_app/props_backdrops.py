@@ -1,6 +1,6 @@
-"""Step 07 Visual Props & Dynamic Backdrops extraction, persistence, and Continuity Book synchronization.
+"""Step 09 Visual Props & Dynamic Backdrops extraction, persistence, and Continuity Book synchronization.
 
-Static Sets (fixed rooms & permanent environments) live in Step 11.
+Static Sets (fixed rooms & permanent environments) live in Step 12.
 Dynamic Props (hand props, hero objects, furniture props that move or change state like a cardboard box
 or wooden toybox) and Dynamic Backdrops (planets, fly-bys, viewscreen vistas, skies like Moon, Mars,
 Saturn, Titan, Enceladus, Mimas, Asteroid Field, Earth Orbit, Re-Entry Sky) live in Step 07.
@@ -403,7 +403,7 @@ def extract_props_and_backdrops_from_script(
             clean_loc = re.sub(r"^(?:SPACE|SKY)\s*[:\-]\s*", "", loc_txt, flags=re.IGNORECASE).strip() or loc_txt
             _upsert(clean_loc, "backdrop", scene_id=sc_id, source="script")
 
-    # 4. Step 12 Shot List (`shots/shotlist.json`): explicit `props[]` arrays & scene headings
+    # 4. Step 13 Shot List (`shots/shotlist.json`): explicit `props[]` arrays & scene headings
     sl = _read_json_dict(pd / "shots" / "shotlist.json")
     for idx, sc in enumerate(sl.get("scenes") or [], start=1):
         if not isinstance(sc, dict):
@@ -493,7 +493,7 @@ def _build_response(slug: str, items: list[dict[str, Any]]) -> dict[str, Any]:
 
 
 def load_props_backdrops(pd: Path, slug: str, *, auto_extract: bool = True) -> dict[str, Any]:
-    """Load Step 07 Props & Backdrops (auto-extracting from script on first open if not yet initialized)."""
+    """Load Step 09 Props & Backdrops (auto-extracting from script on first open if not yet initialized)."""
     p = props_backdrops_path(pd)
     doc = _read_json_dict(p)
     if auto_extract and (not p.is_file() or (not doc.get("extracted") and not doc.get("items"))):
@@ -515,7 +515,7 @@ def sync_item_prompt_to_continuity_and_keyframes(
     home_room: str = "",
     visual_source: str = "step07_props_backdrops",
 ) -> dict[str, Any]:
-    """Propagate a prop or backdrop's prompt into Continuity Book and unlocked Step 17 keyframe prompts."""
+    """Propagate a prop or backdrop's prompt into Continuity Book and unlocked Step 18 keyframe prompts."""
     import continuity_book
     from studio_app import keyframe_context
 
@@ -582,7 +582,7 @@ def sync_item_prompt_to_continuity_and_keyframes(
         cb_p.write_text(json.dumps(cb, indent=1, ensure_ascii=False), encoding="utf-8")
         cb_updated = True
 
-    # 2. Rebuild unlocked Step 17 `keyframes_v2.json` prompts for any shot referencing this prop/backdrop
+    # 2. Rebuild unlocked Step 18 `keyframes_v2.json` prompts for any shot referencing this prop/backdrop
     keyframes_updated = 0
     keyframes_skipped_locked = 0
     sl_data = _read_json_dict(pd / "shots" / "shotlist.json")
@@ -642,7 +642,7 @@ def save_prop_backdrop_item(
     item_id: str = "",
     delete: bool = False,
 ) -> dict[str, Any]:
-    """Create, update, or delete one Step 07 Prop or Backdrop item."""
+    """Create, update, or delete one Step 09 Prop or Backdrop item."""
     p = props_backdrops_path(pd)
     doc = _read_json_dict(p)
     items: list[dict[str, Any]] = [dict(x) for x in (doc.get("items") or []) if isinstance(x, dict)]
@@ -742,7 +742,7 @@ def update_item_assets(
     vision_engine: str | None = None,
     vision_synced_from: str | None = None,
 ) -> dict[str, Any]:
-    """Persist updated image/ref/prompt metadata for a Step 07 Prop or Backdrop item."""
+    """Persist updated image/ref/prompt metadata for a Step 09 Prop or Backdrop item."""
     p = props_backdrops_path(pd)
     doc = _read_json_dict(p)
     items: list[dict[str, Any]] = [dict(x) for x in (doc.get("items") or []) if isinstance(x, dict)]

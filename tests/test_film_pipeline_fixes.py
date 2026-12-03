@@ -1,4 +1,4 @@
-"""Regression tests for the Step 17 cast / reference fixes and the Step 18 -> 21 -> 22 film assembly fixes."""
+"""Regression tests for the Step 18 cast / reference fixes and the Step 19 -> 22 -> 23 film assembly fixes."""
 
 from __future__ import annotations
 
@@ -44,7 +44,7 @@ def _png(path: Path) -> Path:
     return path
 
 
-# ---- Step 17: character tokens, animal detection, reference choice ------------------------------------------
+# ---- Step 18: character tokens, animal detection, reference choice ------------------------------------------
 
 def test_clean_token_drops_other_cast_names_and_sheet_boilerplate(tmp_path):
     ctx = _ctx(tmp_path)
@@ -81,7 +81,7 @@ def test_scene_renders_prefer_single_view_and_keep_wardrobe(tmp_path):
     assert got.name == "red_fox_winter_sheet.png"
 
 
-# ---- Step 18: Wan2GP clip hand-off and shot lengths ------------------------------------------------------------
+# ---- Step 19: Wan2GP clip hand-off and shot lengths ------------------------------------------------------------
 
 def test_wan2gp_frames_follow_duration():
     settings = wan2gp_runner.Wan2GPRunner()._build_settings(
@@ -128,7 +128,7 @@ def test_shotlist_seconds_and_timeline_order(tmp_path):
     assert timeline == [("S001-01.png", 2.5), ("S001-02.mp4", 1.5), ("S002-01.png", 3.0)]
 
 
-# ---- Step 16: stems as long as asked, and the reported length is the real one ------------------------------------
+# ---- Step 17: stems as long as asked, and the reported length is the real one ------------------------------------
 
 @pytest.mark.parametrize("kind,extra", [("score", {"mood": "mysterious"}), ("foley", {"preset": "custom", "prompt": "breeze in tall grass"})])
 def test_sound_design_stem_is_full_length(tmp_path, monkeypatch, kind, extra):
@@ -175,7 +175,7 @@ def test_video_render_auto_uses_planned_length_and_runs_as_job(tmp_path, monkeyp
     assert _duration(pd / "videos" / "S001-01.mp4", "v:0") == pytest.approx(2.5, abs=0.1)
 
 
-# ---- Step 21 + 22 end to end with real media ----------------------------------------------------------------------
+# ---- Step 22 + 23 end to end with real media ----------------------------------------------------------------------
 
 def _make_clip(path: Path, size: str, fps: int, secs: float) -> None:
     subprocess.run(
@@ -258,7 +258,7 @@ def test_prop_token_drops_isolated_asset_sheet_framing(tmp_path):
 
 
 def test_keyframe_fresh_seed_reaches_the_renderer(tmp_path, monkeypatch):
-    """Step 17 re-roll passed seed=-1 without fresh_seed, so the renderer hashed the prompt into the same seed."""
+    """Step 18 re-roll passed seed=-1 without fresh_seed, so the renderer hashed the prompt into the same seed."""
     seen = {}
 
     def _fake_render(prompt, out_png, **kw):

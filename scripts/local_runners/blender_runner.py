@@ -1,10 +1,10 @@
 """Standalone headless Blender 5.4 runner for Pistachio's Studio (100% contained inside Neon/.local_ai/blender).
 
 Provides 4 GPU/headless production pipelines:
-  1. Step 06 & Step 12 3D Previs PNGs, camera-move MP4 animatics, .blend, and .glb exports
-  2. Step 17 true-scale 3D Blocking & Normalized Depth Guides (locking real-world adult/child/dog/prop scale)
-  3. Step 11 multi-angle consistent 3D Set Plates (Wide, Reverse, Corner, OTS, Top-Down from one 3D room)
-  4. Step 18/20 3D animated extruded Title Cards & Credits (PNG + MP4)
+  1. Step 06 & Step 13 3D Previs PNGs, camera-move MP4 animatics, .blend, and .glb exports
+  2. Step 18 true-scale 3D Blocking & Normalized Depth Guides (locking real-world adult/child/dog/prop scale)
+  3. Step 12 multi-angle consistent 3D Set Plates (Wide, Reverse, Corner, OTS, Top-Down from one 3D room)
+  4. Step 19/21 3D animated extruded Title Cards & Credits (PNG + MP4)
 """
 from __future__ import annotations
 
@@ -192,7 +192,7 @@ def _infer_room_features(heading: str, set_description: str, props: list[str]) -
 
 
 def _load_project_scene_context(pd: Path, scene_id: str) -> dict[str, Any]:
-    """Load screenplay scene, Step 12 shots, Step 07 characters, and Step 11 locked set description."""
+    """Load screenplay scene, Step 13 shots, Step 08 characters, and Step 12 locked set description."""
     import continuity_book
     import screenplay
     import shot_list
@@ -231,7 +231,7 @@ def _load_project_scene_context(pd: Path, scene_id: str) -> dict[str, Any]:
             "seconds": 4.0,
         }]
 
-    # Match Step 11 sets_custom.json or Step 07 location description
+    # Match Step 12 sets_custom.json or Step 08 location description
     set_desc = str((sc_sl or {}).get("set_visual_description") or "")
     set_light = str((sc_sl or {}).get("set_lighting") or "")
     if not set_desc and (pd / "sets_custom.json").is_file():
@@ -671,7 +671,8 @@ for idx, sh in enumerate(SHOT_SPECS):
     names = [c.lower() for c in sh["characters"] if c.lower() in char_targets]
     active_set = set(names)
     for cname, objs in char_objects.items():
-        hide = bool(active_set) and (cname not in active_set)
+        # only this shot's characters: a shot that lists none (an empty room, an insert) shows no one at all
+        hide = cname not in active_set
         for obj in objs:
             obj.hide_render = hide
             obj.hide_viewport = hide
@@ -786,7 +787,7 @@ for idx, sh in enumerate(SHOT_SPECS):
 
 
 # ==============================================================================
-# 2. TRUE-SCALE DEPTH & SPATIAL BLOCKING GUIDES (STEP 17 KEYFRAMES)
+# 2. TRUE-SCALE DEPTH & SPATIAL BLOCKING GUIDES (STEP 18 KEYFRAMES)
 # ==============================================================================
 def render_shot_depth_guide(
     pd: Path,
@@ -796,7 +797,7 @@ def render_shot_depth_guide(
     width: int = 1024,
     height: int = 576,
 ) -> dict[str, Any]:
-    """Render true-scale 3D Blocking PNG + Normalized Linear Depth Map PNG for a Step 17 keyframe."""
+    """Render true-scale 3D Blocking PNG + Normalized Linear Depth Map PNG for a Step 18 keyframe."""
     parts = shot_id.split("-")
     scene_id = parts[0] if parts else "S001"
     shot_n = int(parts[1]) if len(parts) > 1 and parts[1].isdigit() else 1
@@ -842,7 +843,7 @@ targets = []
 n_chars = len(CHAR_SPECS)
 for idx, spec in enumerate(CHAR_SPECS):
     x_pos = (idx - (n_chars - 1) / 2.0) * 1.15
-    y_pos = 0.55 if spec["kind"] != "dog" else 0.05
+    y_pos = 0.05 if spec["kind"] in ("dog", "quadruped", "bird") else 0.55   # as in the scene previs
     targets.append(_build_character(spec, (x_pos, y_pos)))
 
 tgt = sum(targets, Vector((0.0, 0.0, 0.0))) / float(len(targets)) if targets else Vector((0.0, 0.5, 1.05))
@@ -897,7 +898,7 @@ def find_existing_shot_guide(pd: Path, shot_id: str) -> tuple[Path | None, Path 
 
 
 # ==============================================================================
-# 3. MULTI-ANGLE CONSISTENT 3D SET PLATES (STEP 11 SETS)
+# 3. MULTI-ANGLE CONSISTENT 3D SET PLATES (STEP 12 SETS)
 # ==============================================================================
 SET_ANGLES: dict[str, tuple[tuple[float, float, float], tuple[float, float, float], float, str]] = {
     "wide": ((0.0, -3.05, 1.45), (0.0, 1.2, 1.15), 24.0, "Wide Establishing"),
@@ -994,7 +995,7 @@ for job in ANGLE_JOBS:
                 "image_url": f"/file/{slug}/assets/sets/blender_3d/{p.name}",
             })
 
-    # Register rendered views into sets_views.json cleanly so Step 11 shows them immediately
+    # Register rendered views into sets_views.json cleanly so Step 12 shows them immediately
     sv_path = pd / "sets_views.json"
     sv_doc: dict[str, Any] = {}
     if sv_path.is_file():
@@ -1037,7 +1038,7 @@ for job in ANGLE_JOBS:
 
 
 # ==============================================================================
-# 4. 3D ANIMATED TITLE CARDS & CREDITS (STEP 18 / 20)
+# 4. 3D ANIMATED TITLE CARDS & CREDITS (STEP 19 / 21)
 # ==============================================================================
 def render_3d_title_card(
     pd: Path,
@@ -1209,7 +1210,7 @@ if TOTAL_FRAMES > 1:
 
 
 # ==============================================================================
-# 5. STEP 08 & 10: TRUE-SCALE CAST LINEUP & 4-ANGLE 3D TURNAROUND GUIDES
+# 5. STEP 10 & 11: TRUE-SCALE CAST LINEUP & 4-ANGLE 3D TURNAROUND GUIDES
 # ==============================================================================
 def render_cast_scale_turnaround_guides(
     pd: Path,

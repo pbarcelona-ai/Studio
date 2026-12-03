@@ -69,7 +69,7 @@ def test_bootstrap_from_readin_strips_props_and_distance(tmp_path):
     assert "sofa" not in tok
 
 
-def test_continuity_edit_and_step7_audit_clean_character_clutter(tmp_path):
+def test_continuity_edit_and_book_audit_clean_character_clutter(tmp_path):
     pdir = tmp_path / "edit_proj"
     pdir.mkdir(parents=True)
     cf = bookkit.continuity_file(pdir)
@@ -100,7 +100,7 @@ def test_continuity_edit_and_step7_audit_clean_character_clutter(tmp_path):
         encoding="utf-8",
     )
 
-    report = early_prompt_audit.audit_step(pdir, pdir.name, 7, use_llm=False, auto_apply=True, record_bidirectional=False)
+    report = early_prompt_audit.audit_step(pdir, pdir.name, 8, use_llm=False, auto_apply=True, record_bidirectional=False)
     assert report["ok"] is True
     assert report["fixes_applied"] >= 1
     reloaded = continuity_book.load(pdir)

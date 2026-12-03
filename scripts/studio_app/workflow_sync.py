@@ -18,144 +18,65 @@ import time
 from pathlib import Path
 from typing import Any
 
+from studio_app import step_numbers
+
 log = logging.getLogger("studio.workflow_sync")
 
+_ACTIONS: dict[int, str] = {   # what the sync banner asks the user to do in each step
+    1: "Save or re-ingest your updated story source in Step 01",
+    2: "Review and save chapter splits in Step 02",
+    3: "Regenerate Coverage & Logline in Step 03",
+    4: "Confirm and save Format & Runtime Scope in Step 04",
+    5: "Regenerate, sync from screenplay, or save Story Outline & Beat Sheet in Step 05",
+    6: "Update or regenerate the Screenplay in Step 06",
+    7: "Click '💾 Apply Style to Book' in Step 07",
+    8: "Click '💾 Save Continuity' or 'Rebuild Continuity Book' in Step 08",
+    9: "Click 'Pull from Script' or '💾 Save' on an edited prop or backdrop in Step 09",
+    10: "Click '🔄 Sync from Book', '📷 Import Photo', or '💾 Save' on a character in Step 10",
+    11: "Update affected Character Turnarounds in Step 11 by clicking '✨ Generate' / '↺ Re-roll', '🎨 Restyle', or '📷' upload on any character view",
+    12: "Update affected Static Set Plates in Step 12 by clicking '🎨 Generate / Re-convert', '📷 Import Photo', or '📌 Set Baseline' on any set card",
+    13: "Click 'Regenerate Shot List' or '💾 Save' on an edited shot in Step 13",
+    14: "Confirm your compute settings in Step 14",
+    15: "Review and save Voice Casting in Step 15",
+    16: "Re-render affected Spoken Dialogue lines in Step 16",
+    17: "Re-render affected Score or Foley SFX cues in Step 17",
+    18: "Click 'Sync Scene/All Prompts' and re-render affected Keyframes in Step 18",
+    19: "Re-synthesize affected Video Clips in Step 19",
+    20: "Re-run Polish / Lip-Sync on updated clips in Step 20",
+    21: "Rebuild the Sequence Timeline in Step 21",
+    22: "Re-render the Master Audio Stem Mix in Step 22",
+    23: "Re-export your final Premiere video in Step 23",
+}
+
 STEP_CATALOG: dict[int, dict[str, str]] = {
-    1: {
-        "short": "01 Ingest",
-        "title": "Story Ingest & Source",
-        "action": "Save or re-ingest your updated story source in Step 01",
-    },
-    2: {
-        "short": "02 Chapters",
-        "title": "Check & Split Chapters",
-        "action": "Review and save chapter splits in Step 02",
-    },
-    3: {
-        "short": "03 Coverage",
-        "title": "Coverage & Logline",
-        "action": "Regenerate Coverage & Logline in Step 03",
-    },
-    4: {
-        "short": "04 Scope",
-        "title": "Format & Runtime Scope",
-        "action": "Confirm and save Format & Runtime Scope in Step 04",
-    },
-    5: {
-        "short": "05 Outline",
-        "title": "Story Outline & Beat Sheet",
-        "action": "Regenerate, sync from screenplay, or save Story Outline & Beat Sheet in Step 05",
-    },
-    6: {
-        "short": "06 Script",
-        "title": "Screenplay Editor",
-        "action": "Update or regenerate the Screenplay in Step 06",
-    },
-    7: {
-        "short": "07 Style",
-        "title": "Art Direction & Style Recipe",
-        "action": "Click '💾 Apply Style to Book' in Step 07",
-    },
-    8: {
-        "short": "08 Continuity",
-        "title": "Continuity & World Rules",
-        "action": "Click '💾 Save Continuity' or 'Rebuild Continuity Book' in Step 08",
-    },
-    9: {
-        "short": "09 Cast",
-        "title": "Cast & Characters",
-        "action": "Click '🔄 Sync from Book', '📷 Import Photo', or '💾 Save' on a character in Step 09",
-    },
-    10: {
-        "short": "10 Turnaround",
-        "title": "Look Development & Turnarounds",
-        "action": "Update affected Character Turnarounds in Step 10 by clicking '✨ Generate' / '↺ Re-roll', '🎨 Restyle', or '📷' upload on any character view",
-    },
-    11: {
-        "short": "11 Static Sets",
-        "title": "Static Sets",
-        "action": "Update affected Static Set Plates in Step 11 by clicking '🎨 Generate / Re-convert', '📷 Import Photo', or '📌 Set Baseline' on any set card",
-    },
-    12: {
-        "short": "12 Shots",
-        "title": "Shot List & Cinematography",
-        "action": "Click 'Regenerate Shot List' or '💾 Save' on an edited shot in Step 12",
-    },
-    13: {
-        "short": "13 Hardware",
-        "title": "Hardware & Where to Run",
-        "action": "Confirm your compute settings in Step 13",
-    },
-    14: {
-        "short": "14 Voices",
-        "title": "Voice Casting & Dialects",
-        "action": "Review and save Voice Casting in Step 14",
-    },
-    15: {
-        "short": "15 Dialogue",
-        "title": "Spoken Dialogue Delivery",
-        "action": "Re-render affected Spoken Dialogue lines in Step 15",
-    },
-    16: {
-        "short": "16 Score & Foley",
-        "title": "Score & Foley Sound Design",
-        "action": "Re-render affected Score or Foley SFX cues in Step 16",
-    },
-    17: {
-        "short": "17 Keyframes",
-        "title": "Storyboard Keyframes",
-        "action": "Click 'Sync Scene/All Prompts' and re-render affected Keyframes in Step 17",
-    },
-    18: {
-        "short": "18 Video",
-        "title": "Motion & Video Synthesis",
-        "action": "Re-synthesize affected Video Clips in Step 18",
-    },
-    19: {
-        "short": "19 Polish",
-        "title": "Lip-Sync & Polish",
-        "action": "Re-run Polish / Lip-Sync on updated clips in Step 19",
-    },
-    20: {
-        "short": "20 Timeline",
-        "title": "Sequence Timeline Assembly",
-        "action": "Rebuild the Sequence Timeline in Step 20",
-    },
-    21: {
-        "short": "21 Audio Mix",
-        "title": "Stem Audio Mix",
-        "action": "Re-render the Master Audio Stem Mix in Step 21",
-    },
-    22: {
-        "short": "22 Premiere",
-        "title": "Premiere & Export",
-        "action": "Re-export your final Premiere video in Step 22",
-    },
+    num: {"short": short, "title": ttl, "action": _ACTIONS[num]} for num, _id, short, ttl, _ph in step_numbers.STEPS
 }
 
 # Dependency map: when `source_step` is modified, which earlier (`upstream`) and later (`downstream`)
 # steps must be re-run (downstream steps are automatically filtered to steps already built on disk).
+_S = step_numbers
 DEPENDENCY_MAP: dict[int, dict[str, tuple[int, ...]]] = {
-    1: {"upstream": (), "downstream": (2, 3, 5, 6, 8, 9, 10, 11, 12, 15, 16, 17, 18, 20, 21, 22)},
-    2: {"upstream": (), "downstream": (3, 5, 6, 8, 12, 15, 16, 17, 18, 20, 22)},
-    3: {"upstream": (), "downstream": (5, 6, 8, 12, 17)},
-    4: {"upstream": (), "downstream": (5, 6, 12, 17)},
-    5: {"upstream": (), "downstream": (6, 8, 11, 12, 15, 16, 17, 18, 20, 22)},
-    6: {"upstream": (5,), "downstream": (8, 9, 11, 12, 14, 15, 16, 17, 18, 20, 21, 22)},
-    7: {"upstream": (), "downstream": (8, 9, 10, 11, 17, 18, 20, 22)},
-    8: {"upstream": (), "downstream": (9, 10, 11, 12, 17, 18, 20, 22)},
-    9: {"upstream": (8,), "downstream": (10, 12, 17, 18, 20, 22)},
-    10: {"upstream": (9,), "downstream": (17, 18, 20, 22)},
-    11: {"upstream": (8,), "downstream": (12, 17, 18, 20, 22)},
-    12: {"upstream": (8,), "downstream": (17, 18, 20, 22)},
-    14: {"upstream": (), "downstream": (15, 21, 22)},
-    15: {"upstream": (6,), "downstream": (20, 21, 22)},
-    16: {"upstream": (8,), "downstream": (21, 22)},
-    17: {"upstream": (12,), "downstream": (18, 20, 22)},
-    18: {"upstream": (17,), "downstream": (19, 20, 22)},
-    19: {"upstream": (), "downstream": (20, 22)},
-    20: {"upstream": (), "downstream": (21, 22)},
-    21: {"upstream": (), "downstream": (22,)},
+    _S.INGEST: {"upstream": (), "downstream": (_S.CHAPTERS, _S.COVERAGE, _S.OUTLINE, _S.SCREENPLAY, _S.CONTINUITY, _S.PROPS, _S.CAST, _S.TURNAROUNDS, _S.SETS, _S.SHOTS, _S.DIALOGUE, _S.SCORE, _S.KEYFRAMES, _S.VIDEO, _S.TIMELINE, _S.MIX, _S.PREMIERE)},
+    _S.CHAPTERS: {"upstream": (), "downstream": (_S.COVERAGE, _S.OUTLINE, _S.SCREENPLAY, _S.CONTINUITY, _S.SHOTS, _S.DIALOGUE, _S.SCORE, _S.KEYFRAMES, _S.VIDEO, _S.TIMELINE, _S.PREMIERE)},
+    _S.COVERAGE: {"upstream": (), "downstream": (_S.OUTLINE, _S.SCREENPLAY, _S.CONTINUITY, _S.SHOTS, _S.KEYFRAMES)},
+    _S.SCOPE: {"upstream": (), "downstream": (_S.OUTLINE, _S.SCREENPLAY, _S.SHOTS, _S.KEYFRAMES)},
+    _S.OUTLINE: {"upstream": (), "downstream": (_S.SCREENPLAY, _S.CONTINUITY, _S.SETS, _S.SHOTS, _S.DIALOGUE, _S.SCORE, _S.KEYFRAMES, _S.VIDEO, _S.TIMELINE, _S.PREMIERE)},
+    _S.SCREENPLAY: {"upstream": (_S.OUTLINE,), "downstream": (_S.CONTINUITY, _S.PROPS, _S.CAST, _S.SETS, _S.SHOTS, _S.VOICES, _S.DIALOGUE, _S.SCORE, _S.KEYFRAMES, _S.VIDEO, _S.TIMELINE, _S.MIX, _S.PREMIERE)},
+    _S.STYLE: {"upstream": (), "downstream": (_S.CONTINUITY, _S.PROPS, _S.CAST, _S.TURNAROUNDS, _S.SETS, _S.KEYFRAMES, _S.VIDEO, _S.TIMELINE, _S.PREMIERE)},
+    _S.CONTINUITY: {"upstream": (), "downstream": (_S.PROPS, _S.CAST, _S.TURNAROUNDS, _S.SETS, _S.SHOTS, _S.KEYFRAMES, _S.VIDEO, _S.TIMELINE, _S.PREMIERE)},
+    _S.PROPS: {"upstream": (_S.CONTINUITY,), "downstream": (_S.SHOTS, _S.KEYFRAMES, _S.VIDEO, _S.TIMELINE, _S.PREMIERE)},
+    _S.CAST: {"upstream": (_S.CONTINUITY,), "downstream": (_S.TURNAROUNDS, _S.SHOTS, _S.KEYFRAMES, _S.VIDEO, _S.TIMELINE, _S.PREMIERE)},
+    _S.TURNAROUNDS: {"upstream": (_S.CAST,), "downstream": (_S.KEYFRAMES, _S.VIDEO, _S.TIMELINE, _S.PREMIERE)},
+    _S.SETS: {"upstream": (_S.CONTINUITY,), "downstream": (_S.SHOTS, _S.KEYFRAMES, _S.VIDEO, _S.TIMELINE, _S.PREMIERE)},
+    _S.SHOTS: {"upstream": (_S.CONTINUITY,), "downstream": (_S.KEYFRAMES, _S.VIDEO, _S.TIMELINE, _S.PREMIERE)},
+    _S.VOICES: {"upstream": (), "downstream": (_S.DIALOGUE, _S.MIX, _S.PREMIERE)},
+    _S.DIALOGUE: {"upstream": (_S.SCREENPLAY,), "downstream": (_S.TIMELINE, _S.MIX, _S.PREMIERE)},
+    _S.SCORE: {"upstream": (_S.CONTINUITY,), "downstream": (_S.MIX, _S.PREMIERE)},
+    _S.KEYFRAMES: {"upstream": (_S.SHOTS,), "downstream": (_S.VIDEO, _S.TIMELINE, _S.PREMIERE)},
+    _S.VIDEO: {"upstream": (_S.KEYFRAMES,), "downstream": (_S.POLISH, _S.TIMELINE, _S.PREMIERE)},
+    _S.POLISH: {"upstream": (), "downstream": (_S.TIMELINE, _S.PREMIERE)},
+    _S.TIMELINE: {"upstream": (), "downstream": (_S.MIX, _S.PREMIERE)},
+    _S.MIX: {"upstream": (), "downstream": (_S.PREMIERE,)},
 }
 
 
@@ -165,10 +86,10 @@ def resolve_transitive_upstream(
     seed_steps: list[int],
     source_step: int,
 ) -> tuple[list[int], dict[int, int]]:
-    """Expand upstream dependencies transitively (e.g. 17 -> 12 -> 8).
+    """Expand upstream dependencies transitively (e.g. 18 -> 13 -> 8).
 
-    Returns ``(sorted_upstream_steps, child_by_parent_step)`` where ``child_by_parent_step[8] = 12``
-    explains *why* Step 8 was pulled in (Step 12 depends on Step 8).
+    Returns ``(sorted_upstream_steps, child_by_parent_step)`` where ``child_by_parent_step[8] = 13``
+    explains *why* Step 8 was pulled in (Step 13 depends on Step 8).
     """
     visited: set[int] = set()
     child_by_parent: dict[int, int] = {}
@@ -235,34 +156,36 @@ def step_has_existing_artifacts(pd: Path, slug: str, step: int) -> bool:
     if step == 8:
         return (pd / f"{slug}.json").is_file() or (pd / "continuity.json").is_file()
     if step == 9:
+        return (pd / "props_backdrops.json").is_file() or _has_files(pd / "assets" / "props", "*.png")
+    if step == 10:
         import character_tokens
         try:
             return bool(character_tokens.list_characters(slug))
         except Exception:
             return (pd / "cast_lock.json").is_file()
-    if step == 10:
-        return _has_files(pd / "assets" / "turnarounds", "*.png")
     if step == 11:
-        return _has_files(pd / "assets" / "sets", "*.png") or (pd / "sets_views.json").is_file()
+        return _has_files(pd / "assets" / "turnarounds", "*.png")
     if step == 12:
+        return _has_files(pd / "assets" / "sets", "*.png") or (pd / "sets_views.json").is_file()
+    if step == 13:
         return (pd / "shots" / "shotlist.json").is_file()
-    if step == 14:
-        return (pd / "voice_cast.json").is_file()
     if step == 15:
-        return _has_files(pd / "audio" / "dialogue", "*.wav")
+        return (pd / "voice_cast.json").is_file()
     if step == 16:
-        return _has_files(pd / "audio" / "foley", "*.wav") or _has_files(pd / "audio" / "score", "*.wav")
+        return _has_files(pd / "audio" / "dialogue", "*.wav")
     if step == 17:
-        return _has_files(pd / "keyframes", "*.png")
+        return _has_files(pd / "audio" / "foley", "*.wav") or _has_files(pd / "audio" / "score", "*.wav")
     if step == 18:
-        return _has_files(pd / "videos", "*.mp4") or _has_files(pd / "clips", "*.mp4")
+        return _has_files(pd / "keyframes", "*.png")
     if step == 19:
-        return _has_files(pd / "polish", "*.mp4")
+        return _has_files(pd / "videos", "*.mp4") or _has_files(pd / "clips", "*.mp4")
     if step == 20:
-        return (pd / "edit" / "timeline.json").is_file() or _has_files(pd / "edit", "*.mp4")
+        return _has_files(pd / "polish", "*.mp4")
     if step == 21:
-        return _has_files(pd / "audio" / "mix", "*.wav") or (pd / "audio" / "master_mix.wav").is_file()
+        return (pd / "edit" / "timeline.json").is_file() or _has_files(pd / "edit", "*.mp4")
     if step == 22:
+        return _has_files(pd / "audio" / "mix", "*.wav") or (pd / "audio" / "master_mix.wav").is_file()
+    if step == 23:
         return _has_files(pd / "exports", "*.mp4")
     return False
 
@@ -351,12 +274,12 @@ def _compute_modification_queue(
             if step_has_existing_artifacts(pd, slug, us):
                 seed_upstream.append(us)
 
-    # Always expand upstream transitively (e.g. 17 -> 12 -> 7!)
+    # Always expand upstream transitively (e.g. 18 -> 13 -> 8)
     req_upstream, child_by_parent = resolve_transitive_upstream(pd, slug, seed_upstream, source_step)
 
     req_downstream: list[int] = []
     if explicit_downstream is not None:
-        req_downstream = [int(s) for s in explicit_downstream if source_step < int(s) <= 22]
+        req_downstream = [int(s) for s in explicit_downstream if source_step < int(s) <= step_numbers.LAST]
     else:
         for ds in rules["downstream"]:
             if step_has_existing_artifacts(pd, slug, ds):
@@ -367,7 +290,7 @@ def _compute_modification_queue(
         if isinstance(it, dict) and isinstance(it.get("step"), int):
             existing_by_step[int(it["step"])] = dict(it)
 
-    # Prevent infinite ping-pong loops (e.g. Step 8 -> Step 9 -> Step 8):
+    # Prevent infinite ping-pong loops (e.g. Step 8 -> Step 10 -> Step 8):
     # During an active sync pass, never re-open any upstream step (< source_step)
     # that is already done OR when source_step itself is already in the active queue.
     if doc.get("active"):
@@ -601,7 +524,7 @@ def auto_cascade_sync(
     """Deterministically propagate updates from `origin_step` to all dependent upstream and downstream steps."""
     import contextlib
 
-    step = max(1, min(22, int(origin_step or 1)))
+    step = max(1, min(step_numbers.LAST, int(origin_step or 1)))
     dep = DEPENDENCY_MAP.get(step, {"upstream": (), "downstream": ()})
     if include_bidirectional:
         upstream_steps, _ = resolve_transitive_upstream(pd, slug, list(dep.get("upstream", ())), step)
@@ -615,14 +538,14 @@ def auto_cascade_sync(
     affected = sorted({step, *upstream_steps, *downstream_steps})
 
     keyframes_updated = 0
-    if step in (7, 8, 9, 10, 11, 12, 17) or 17 in affected:
+    if step in (_S.STYLE, _S.CONTINUITY, _S.PROPS, _S.CAST, _S.TURNAROUNDS, _S.SETS, _S.SHOTS, _S.KEYFRAMES) or _S.KEYFRAMES in affected:
         with contextlib.suppress(Exception):
             from studio_app import keyframe_context
 
             kf_res = keyframe_context.sync_unlocked_prompts(
                 slug,
                 pd,
-                overwrite_user_edited=bool(force and step == 17),
+                overwrite_user_edited=bool(force and step == _S.KEYFRAMES),
             )
             keyframes_updated = int(kf_res.get("updated") or 0)
 
@@ -631,8 +554,8 @@ def auto_cascade_sync(
         3: "Coverage & Logline (AI)",
         5: "Story Outline (AI)",
         6: "Screenplay (AI)",
-        8: "Continuity Book (AI)",
-        12: "Shot List (AI)",
+        _S.CONTINUITY: "Continuity Book (AI)",
+        _S.SHOTS: "Shot List (AI)",
     }
     ai_steps_needed = [
         {

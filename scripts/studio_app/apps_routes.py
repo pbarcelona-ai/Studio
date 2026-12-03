@@ -193,7 +193,7 @@ def _run_app(r: Request) -> dict[str, Any]:
     out_dir = config.ROOT / "my_downloads" / app_id
     out_dir.mkdir(parents=True, exist_ok=True)
 
-    # Support browser data-URI uploads & relative workspace paths (e.g. Step 08/10 cast refs) for media inputs
+    # Support browser data-URI uploads & relative workspace paths (e.g. Step 10/11 cast refs) for media inputs
     for inp in manifest.get("inputs") or []:
         iid = str(inp.get("id") or "")
         itype = str(inp.get("type") or "").lower()

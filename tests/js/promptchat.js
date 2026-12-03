@@ -1,4 +1,4 @@
-// Runs web/static/js/prompt_chat.js alone in jsdom with a fake api(): the Step 17 "Paste the chat's reply" box checks a
+// Runs web/static/js/prompt_chat.js alone in jsdom with a fake api(): the Step 18 "Paste the chat's reply" box checks a
 // reply (dry run), applies it, reloads the step, and wants a new check after the text changes. Prints one JSON line for
 // tests/test_step_apps.py.
 const fs = require("fs");
@@ -8,10 +8,10 @@ const { JSDOM } = require("jsdom");
 const src = fs.readFileSync(path.join(__dirname, "..", "..", "web", "static", "js", "prompt_chat.js"), "utf8");
 const dom = new JSDOM(`<!doctype html><body>
   <select id="proj"><option value="demo" selected>demo</option></select>
-  <details class="v2-chat-paste" data-step="17" open>
+  <details class="v2-chat-paste" data-step="18" open>
     <summary>Paste the chat's reply</summary>
-    <label class="f" for="chatPaste17">The chat's reply</label>
-    <textarea id="chatPaste17"></textarea>
+    <label class="f" for="chatPaste18">The chat's reply</label>
+    <textarea id="chatPaste18"></textarea>
     <button type="button" data-act="check">Check reply</button>
     <button type="button" data-act="apply" disabled>Apply</button>
     <p class="v2-chat-paste__status" role="status"></p>
@@ -35,7 +35,7 @@ const status = () => $(".v2-chat-paste__status").textContent;
 (async () => {
   try {
     w.eval(src);
-    const text = $("#chatPaste17"), check = $('[data-act="check"]'), apply = $('[data-act="apply"]');
+    const text = $("#chatPaste18"), check = $('[data-act="check"]'), apply = $('[data-act="apply"]');
     out.applyDisabledAtStart = apply.disabled;
     check.click(); await tick();
     out.emptyStatus = status();

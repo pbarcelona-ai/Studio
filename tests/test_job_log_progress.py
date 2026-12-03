@@ -42,7 +42,7 @@ def test_api_log_exposes_progress_metadata(tmp_path, monkeypatch):
     assert res["exit_code"] == 0
 
 
-def test_cast_lock_data_includes_step10_turnarounds_and_roundtrips_lock(tmp_path, monkeypatch):
+def test_cast_lock_data_includes_turnarounds_and_roundtrips_lock(tmp_path, monkeypatch):
     import json
     import bookkit
     from studio_app import adapt
@@ -53,7 +53,7 @@ def test_cast_lock_data_includes_step10_turnarounds_and_roundtrips_lock(tmp_path
     (proj_dir / "assets" / "turnarounds").mkdir(parents=True)
     (proj_dir / "assets" / "sets").mkdir(parents=True)
 
-    # Seed adaptation plan, continuity book, Step 10 turnaround, and Step 11 set picture
+    # Seed adaptation plan, continuity book, Step 11 turnaround, and Step 12 set picture
     (proj_dir / "adaptation" / "adaptation.json").write_text(
         json.dumps({
             "scenes": [
@@ -91,7 +91,7 @@ def test_cast_lock_data_includes_step10_turnarounds_and_roundtrips_lock(tmp_path
     assert "projects/books/demo_book/assets/sets/kitchen_wide.png" in sc["place"]["references"]
     assert len(data["all_characters"]) == 2
 
-    # Lock Tommy's costume + Step 10 turnaround reference in S001
+    # Lock Tommy's costume + Step 11 turnaround reference in S001
     updated = adapt.cast_lock_edit({
         "project": "demo_book",
         "scene": "S001",

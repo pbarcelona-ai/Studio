@@ -4,8 +4,8 @@ Adapted from Trendjack Animator's plate-first QA workflow (`plate_check.py` + cl
 1. `ensure_face_closeup_crop(src_img, out_path)`: extracts and caches a clean portrait head/face
    crop from a 3-panel character sheet or full-body turnaround so close-up shots (CU / MCU / ECU)
    never lose facial identity because the face was too small on a wide sheet.
-2. `audit_project_plates(slug, pd)`: inspects all Step 10 character plates, Step 11 set plates,
-   and Step 17 rendered keyframes, builds one side-by-side contact sheet JPEG per plate
+2. `audit_project_plates(slug, pd)`: inspects all Step 11 character plates, Step 12 set plates,
+   and Step 18 rendered keyframes, builds one side-by-side contact sheet JPEG per plate
    (`qa/plate_sheets/plate_<kind>_<id>.jpg` with the approved plate as Tile 1 followed by every
    keyframe that used it), and reports any unreferenced/unplated keyframes or missing plates.
 """
@@ -153,7 +153,7 @@ def _build_plate_contact_sheet(
 
 
 def audit_project_plates(slug: str, pd: Path) -> dict[str, Any]:
-    """Audit Step 10 character plates + Step 11 set plates against rendered Step 17 keyframes.
+    """Audit Step 11 character plates + Step 12 set plates against rendered Step 18 keyframes.
 
     Generates `qa/plate_sheets/plate_<kind>_<safe>.jpg` for each plate and persists a summary report
     to `qa/plate_audit.json`.
@@ -217,7 +217,7 @@ def audit_project_plates(slug: str, pd: Path) -> dict[str, Any]:
                         rec["stills"].append((shot_id, kf_png))
                 else:
                     if not any(m["kind"] == "character" and m["name"] == cname for m in missing_plates):
-                        missing_plates.append({"kind": "character", "name": cname, "step": "Step 10"})
+                        missing_plates.append({"kind": "character", "name": cname, "step": "Step 11"})
 
             # Location / Set plate for this shot
             if heading:
@@ -231,7 +231,7 @@ def audit_project_plates(slug: str, pd: Path) -> dict[str, Any]:
                         rec["stills"].append((shot_id, kf_png))
                 else:
                     if not any(m["kind"] == "location" and m["name"] == loc_label for m in missing_plates):
-                        missing_plates.append({"kind": "location", "name": loc_label, "step": "Step 11"})
+                        missing_plates.append({"kind": "location", "name": loc_label, "step": "Step 12"})
 
             if shot_plates_found == 0:
                 unplated_stills.append({"shot_id": shot_id, "scene": sc_id, "heading": heading})
@@ -264,7 +264,7 @@ def audit_project_plates(slug: str, pd: Path) -> dict[str, Any]:
         )
     if unplated_stills:
         warnings.append(
-            f"{len(unplated_stills)} rendered keyframe(s) had no matching Step 10 character or Step 11 set plate."
+            f"{len(unplated_stills)} rendered keyframe(s) had no matching Step 11 character or Step 12 set plate."
         )
 
     passed = (total_rendered_stills > 0) and (len(missing_plates) == 0) and (len(unplated_stills) == 0)

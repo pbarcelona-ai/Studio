@@ -1,4 +1,4 @@
-"""Tests for Step 12 editable Camera & Motion / Subject & Action fields and Steps 03-07 & 12 early AI prompt continuity audits."""
+"""Tests for Step 13 editable Camera & Motion / Subject & Action fields and Steps 03-07 & 13 early AI prompt continuity audits."""
 from __future__ import annotations
 
 import json
@@ -110,7 +110,7 @@ def _seed_project(tmp_path: Path) -> Path:
         },
         edited=False,
     )
-    # Step 07 Continuity Book with style buzzword + missing relative heights
+    # Step 08 Continuity Book with style buzzword + missing relative heights
     (pd / "test_book.json").write_text(
         json.dumps({
             "title": "Test Book",
@@ -137,7 +137,7 @@ def _seed_project(tmp_path: Path) -> Path:
         }),
         encoding="utf-8",
     )
-    # Step 11 sets_custom.json
+    # Step 12 sets_custom.json
     (pd / "sets_custom.json").write_text(
         json.dumps({
             "living room": {
@@ -147,7 +147,7 @@ def _seed_project(tmp_path: Path) -> Path:
         }),
         encoding="utf-8",
     )
-    # Step 12 shots/shotlist.json
+    # Step 13 shots/shotlist.json
     shot_list.save(
         pd,
         {
@@ -207,7 +207,7 @@ def _seed_project(tmp_path: Path) -> Path:
             "checks": {},
         },
     )
-    # Step 17 keyframes_v2.json (S001-01 unlocked, S001-02 locked)
+    # Step 18 keyframes_v2.json (S001-01 unlocked, S001-02 locked)
     (pd / "keyframes_v2.json").write_text(
         json.dumps({
             "prompts": {"S001-01": "Old prompt 1", "S001-02": "Locked prompt 2"},
@@ -218,7 +218,7 @@ def _seed_project(tmp_path: Path) -> Path:
     return pd
 
 
-def test_step12_edit_camera_motion_and_subject_action_syncs_step17(tmp_path: Path):
+def test_shots_edit_camera_motion_and_subject_action_syncs_keyframes(tmp_path: Path):
     pd = _seed_project(tmp_path)
 
     # 1. Edit Camera & Motion with natural descriptive wording — must NOT fail clean_shot validation
@@ -243,7 +243,7 @@ def test_step12_edit_camera_motion_and_subject_action_syncs_step17(tmp_path: Pat
     assert updated2["composition"] == "Low-angle living room view with Tommy on the rug."
     assert updated2["action"] == "Tommy opens his space sketchbook."
 
-    # 3. Sync unlocked shot edit to Step 17 keyframes_v2.json; locked shot stays untouched
+    # 3. Sync unlocked shot edit to Step 18 keyframes_v2.json; locked shot stays untouched
     rep1 = continuity_sync.sync_shot_edit(
         pd,
         "test_book",
@@ -251,7 +251,7 @@ def test_step12_edit_camera_motion_and_subject_action_syncs_step17(tmp_path: Pat
         shot_n=1,
         fields={"camera_motion": updated["camera_notes"], "subject_action": "updated"},
     )
-    assert any("Step 17" in s for s in rep1["updated_steps"])
+    assert any("Step 18" in s for s in rep1["updated_steps"])
     kf = json.loads((pd / "keyframes_v2.json").read_text(encoding="utf-8"))
     assert "Tommy opens his space sketchbook" in kf["prompts"]["S001-01"]
 
@@ -267,7 +267,7 @@ def test_step12_edit_camera_motion_and_subject_action_syncs_step17(tmp_path: Pat
     assert kf2["prompts"]["S001-02"] == "Locked prompt 2"
 
 
-def test_step12_scene_set_and_props_context_injects_baselined_set(tmp_path: Path):
+def test_shots_scene_set_and_props_context_injects_baselined_set(tmp_path: Path):
     pd = _seed_project(tmp_path)
     book = continuity_book.load(pd)
     ctx_txt = shot_list.scene_set_and_props_context(
@@ -308,23 +308,23 @@ def test_early_prompt_audit_deterministic_all_steps(tmp_path: Path):
     assert s1 is not None
     assert "coat hanging on it" not in s1["elements"][0]["text"].lower()
     assert "fills the frame" not in s1["elements"][1]["text"].lower()
-    # Step 07 strips "3D Pixar" and appends dog/child relative height cues + flags "striped"
-    assert steps["7"]["fixes_applied"] >= 3
+    # Step 08 strips "3D Pixar" and appends dog/child relative height cues + flags "striped"
+    assert steps["8"]["fixes_applied"] >= 3
     book = continuity_book.load(pd)
     tommy_tok = next(c["token"] for c in book["characters"] if c["name"] == "TOMMY")
     judah_tok = next(c["token"] for c in book["characters"] if c["name"] == "JUDAH")
     assert "pixar" not in tommy_tok.lower()
     assert "waist-high" in tommy_tok.lower()
     assert "knee-high" in judah_tok.lower()
-    # Step 12 fixes bare hook & nonexistent coffee table via shot_continuity_audit
-    assert steps["12"]["fixes_applied"] >= 2
+    # Step 13 fixes bare hook & nonexistent coffee table via shot_continuity_audit
+    assert steps["13"]["fixes_applied"] >= 2
     sl = shot_list.load(pd)
     assert "coat hanging on it" not in sl["scenes"][0]["shots"][0]["composition"].lower()
     assert "dining table" in sl["scenes"][0]["shots"][1]["composition"].lower()
 
     # Persisted report exists with all audited steps
     saved = early_prompt_audit.load_reports(pd)
-    for k in ("3", "4", "5", "6", "7", "12"):
+    for k in ("3", "4", "5", "6", "8", "13"):
         assert k in saved["steps"]
 
 
@@ -346,7 +346,7 @@ def test_early_prompt_audit_ai_fixes_applied_and_persisted(tmp_path: Path):
                 },
                 "gemini:gemini-3.8-flash",
             )
-        if "Step 07 (Continuity Book)" in prompt:
+        if "Step 08 (Continuity Book)" in prompt:
             return (
                 {
                     "fixes": [
@@ -364,14 +364,14 @@ def test_early_prompt_audit_ai_fixes_applied_and_persisted(tmp_path: Path):
 
     with mock.patch.object(early_prompt_audit, "_call_ai_json", side_effect=_fake_ai):
         r3 = early_prompt_audit.audit_step(pd, "test_book", 3, use_llm=True, auto_apply=True, record_bidirectional=False)
-        r7 = early_prompt_audit.audit_step(pd, "test_book", 7, use_llm=True, auto_apply=True, record_bidirectional=False)
+        r8 = early_prompt_audit.audit_step(pd, "test_book", 8, use_llm=True, auto_apply=True, record_bidirectional=False)
 
     assert r3["engine"] == "gemini:gemini-3.8-flash"
     assert r3["fixes_applied"] == 1
     cov = json.loads((pd / "readin" / "coverage.json").read_text(encoding="utf-8"))
     assert "5-year-old human boy" in cov["characters"][0]["description"]
 
-    assert r7["engine"] == "gemini:gemini-3.8-flash"
+    assert r8["engine"] == "gemini:gemini-3.8-flash"
     book = continuity_book.load(pd)
     tommy_tok = next(c["token"] for c in book["characters"] if c["name"] == "TOMMY")
     assert "solid red t-shirt" in tommy_tok
@@ -443,7 +443,7 @@ def test_youtube_explainer_recipe_and_screenwriter_drafting_rules():
     assert "embarking" in read_it_in.ReadItIn.SCREEN_RULES
 
 
-def test_step6_needs_decision_includes_line_highlight_options_and_resolves(tmp_path: Path):
+def test_screenplay_needs_decision_includes_line_highlight_options_and_resolves(tmp_path: Path):
     pd = _seed_project(tmp_path)
     # Seed readin/screenplay.json to verify mirroring as well
     (pd / "readin" / "screenplay.json").write_text(
@@ -514,7 +514,7 @@ def test_step6_needs_decision_includes_line_highlight_options_and_resolves(tmp_p
     assert resolved_bowl["resolved_by"] == "user"
 
 
-def test_step6_resolve_keep_original_dismisses_without_modifying_line(tmp_path: Path):
+def test_screenplay_resolve_keep_original_dismisses_without_modifying_line(tmp_path: Path):
     pd = _seed_project(tmp_path)
 
     def _fake_ai_conflict(prompt: str, *, use_llm: bool = True, timeout: float = 40.0):
@@ -650,27 +650,27 @@ def test_all_audit_steps_have_conflict_options_and_resolve_across_steps(tmp_path
     assert plan2 is not None
     assert plan2["scenes"][1]["location"] == "living room"
 
-    # Step 07 Continuity Book: striped shirt triggers [Needs Decision] and updates continuity book token
-    r7 = early_prompt_audit.audit_step(pd, "test_book", 7, use_llm=False, auto_apply=True, record_bidirectional=False)
-    it7 = next(it for it in r7["issues"] if it.get("ambiguous"))
-    assert it7["highlight"].lower() == "striped"
-    res7 = early_prompt_audit.resolve_audit_decision(
+    # Step 08 Continuity Book: striped shirt triggers [Needs Decision] and updates continuity book token
+    r8 = early_prompt_audit.audit_step(pd, "test_book", 8, use_llm=False, auto_apply=True, record_bidirectional=False)
+    it8 = next(it for it in r8["issues"] if it.get("ambiguous"))
+    assert it8["highlight"].lower() == "striped"
+    res8 = early_prompt_audit.resolve_audit_decision(
         pd,
         "test_book",
-        step_num=7,
-        target=it7["target"],
+        step_num=8,
+        target=it8["target"],
         field="token",
-        issue_text=it7["issue"],
-        replacement_text=it7["options"][0]["replacement_text"],
-        option_label=it7["options"][0]["label"],
+        issue_text=it8["issue"],
+        replacement_text=it8["options"][0]["replacement_text"],
+        option_label=it8["options"][0]["label"],
         record_bidirectional=False,
     )
-    assert res7["ok"] is True
+    assert res8["ok"] is True
     book = continuity_book.load(pd)
     tommy_tok = next(c["token"] for c in book["characters"] if c["name"] == "TOMMY")
     assert "solid" in tommy_tok.lower()
 
-    # Step 12 / Step 17 Shot List: mocked ambiguous shot finding resolves shotlist.json & syncs unlocked keyframes_v2.json
+    # Step 13 / Step 18 Shot List: mocked ambiguous shot finding resolves shotlist.json & syncs unlocked keyframes_v2.json
     from studio_app import shot_continuity_audit
 
     def _fake_shot_llm(prompt: str, img: object = None, timeout: float = 45.0):
@@ -705,26 +705,26 @@ def test_all_audit_steps_have_conflict_options_and_resolve_across_steps(tmp_path
         )
 
     with mock.patch("studio_app.set_vision_sync._call_ollama_vision_json", side_effect=_fake_shot_llm):
-        r12 = early_prompt_audit.audit_step(pd, "test_book", 12, use_llm=True, auto_apply=True, record_bidirectional=False)
-    it12 = next(it for it in r12["issues"] if it.get("ambiguous"))
-    assert it12["target"] == "S001-01"
-    assert it12["highlight"] == "empty coat hook"
-    assert len(it12["options"]) == 2
-    res17 = early_prompt_audit.resolve_audit_decision(
+        r13 = early_prompt_audit.audit_step(pd, "test_book", 13, use_llm=True, auto_apply=True, record_bidirectional=False)
+    it13 = next(it for it in r13["issues"] if it.get("ambiguous"))
+    assert it13["target"] == "S001-01"
+    assert it13["highlight"] == "empty coat hook"
+    assert len(it13["options"]) == 2
+    res18 = early_prompt_audit.resolve_audit_decision(
         pd,
         "test_book",
-        step_num=17,  # Step 17 maps cleanly onto Step 12 shot list + Step 17 unlocked keyframes
-        target=it12["target"],
-        scene_id=it12["scene_id"],
-        line_index=it12["line_index"],
-        field=it12["field"],
-        issue_text=it12["issue"],
-        replacement_text=it12["options"][0]["replacement_text"],
-        option_label=it12["options"][0]["label"],
+        step_num=18,  # Step 18 maps cleanly onto Step 13 shot list + Step 18 unlocked keyframes
+        target=it13["target"],
+        scene_id=it13["scene_id"],
+        line_index=it13["line_index"],
+        field=it13["field"],
+        issue_text=it13["issue"],
+        replacement_text=it13["options"][0]["replacement_text"],
+        option_label=it13["options"][0]["label"],
         record_bidirectional=False,
     )
-    assert res17["ok"] is True
-    assert res17["applied_file"] == "shots/shotlist.json"
+    assert res18["ok"] is True
+    assert res18["applied_file"] == "shots/shotlist.json"
     sl = shot_list.load(pd)
     assert "left of the front door" in sl["scenes"][0]["shots"][0]["composition"]
     kf = json.loads((pd / "keyframes_v2.json").read_text(encoding="utf-8"))
@@ -732,7 +732,7 @@ def test_all_audit_steps_have_conflict_options_and_resolve_across_steps(tmp_path
     _ = shot_continuity_audit
 
 
-def test_step6_save_all_scenes_and_all_resolve_buttons_present_in_html(tmp_path: Path):
+def test_screenplay_save_all_scenes_and_all_resolve_buttons_present_in_html(tmp_path: Path):
     from studio_app import adapt
 
     pd = _seed_project(tmp_path)
@@ -777,7 +777,7 @@ def test_step6_save_all_scenes_and_all_resolve_buttons_present_in_html(tmp_path:
     html = (Path(__file__).resolve().parents[1] / "web" / "index.html").read_text(encoding="utf-8")
     assert 'id="v2SpSaveAll"' in html
     assert 'id="v2BeatsSaveAll"' not in html
-    for step_id in ("3", "4", "5", "6", "8", "12", "17"):                 # Continuity is Step 08 since the Style/Continuity/Cast reorder
+    for step_id in ("3", "4", "5", "6", "8", "13", "18"):                 # the audit ids are the pipeline step numbers
         assert f'data-resolve-step="{step_id}"' in html
 
 

@@ -118,7 +118,7 @@ def adaptation_edit(b: dict) -> dict:
         sid = str(sc.get("id") or "")
         old_sc = before_map.get(sid)
         if old_sc and old_sc != sc:
-            r = continuity_sync.sync_scene_edit(d, slug, scene_id=sid, old_scene=old_sc, new_scene=sc, source_step="step05")
+            r = continuity_sync.sync_scene_edit(d, slug, scene_id=sid, old_scene=old_sc, new_scene=sc, source_step="structure")
             for k in ("updated_steps", "changes", "preserved"):
                 for item in r.get(k) or []:
                     if item not in sync_report[k]:
@@ -196,7 +196,7 @@ def screenplay_edit(b: dict) -> dict:
                 d, slug, scene_id=sid,
                 heading=heading,
                 elements=elements,
-                source_step="step06",
+                source_step="screenplay",
             )
             _mirror_readin_screenplay(d, plan, {sid: (heading, elements)})
             ad.sync_beats_from_screenplay(d)
@@ -226,7 +226,7 @@ def screenplay_edit(b: dict) -> dict:
                     d, slug, scene_id=sid,
                     heading=heading,
                     elements=elements_row,
-                    source_step="step06",
+                    source_step="screenplay",
                 )
                 for k in ("updated_steps", "changes", "preserved"):
                     for item in r.get(k) or []:
@@ -265,7 +265,7 @@ def screenplay_edit(b: dict) -> dict:
                 d, slug, scene_id=sid,
                 heading=str(saved_sc.get("heading") or ""),
                 elements=saved_sc.get("elements") if isinstance(saved_sc.get("elements"), list) else [],
-                source_step="step06",
+                source_step="screenplay",
             )
         else:
             raise PlanError("unknown screenplay action")
@@ -478,7 +478,7 @@ def cast_lock_edit(b: dict) -> dict:
             wardrobe_text=new_tok,
             old_wardrobe=old_tok,
             reference=new_ref,
-            source_step="step07",
+            source_step="continuity",
         )
     res = cast_lock_data(b.get("project"))
     res["sync_report"] = sync_report

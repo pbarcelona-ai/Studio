@@ -75,7 +75,7 @@ $("exDubGo").addEventListener("click", async () => {
   out.textContent = `Dubbing into ${lang}: translating, voicing and fitting every line (this can take a few minutes)...`;
   try {
     const r = await api("/api/v2_dub_render", { project: p.slug, language: lang, engine: $("exDubEngine").value, llm_engine: $("engine").value, model: $("cmodel").value });
-    const long = r.overflow && r.overflow.length ? ` ${r.overflow.length} line(s) were still too long and end early: ${r.overflow.join(", ")}. Shorten those lines in Step 15 and dub again.` : "";
+    const long = r.overflow && r.overflow.length ? ` ${r.overflow.length} line(s) were still too long and end early: ${r.overflow.join(", ")}. Shorten those lines in Step 16 and dub again.` : "";
     out.textContent = `Done: ${r.lines_dubbed} line(s) in ${r.language_name}, ${r.duration_sec} s track (${r.audio_track.file}).${long} Tick it above to add it to the export.`;
     await exFetch(cur());
   } catch (e) { out.textContent = "Dub failed: " + e.message; }

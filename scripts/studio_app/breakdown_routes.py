@@ -110,7 +110,7 @@ def _cb_edit(r: Request):
             new_token=str(updated_item.get("token") or ""),
             old_voice=str(prev_item.get("voice") or ""),
             new_voice=str(updated_item.get("voice") or ""),
-            source_step="step07",
+            source_step="continuity",
         )
     elif kind == "locations":
         sync_report = continuity_sync.sync_location_change(
@@ -119,7 +119,7 @@ def _cb_edit(r: Request):
             name=name,
             old_desc=str(prev_item.get("token") or prev_item.get("description") or ""),
             new_desc=str(updated_item.get("token") or ""),
-            source_step="step07",
+            source_step="continuity",
         )
     res = _cb_view(d)
     res["sync_report"] = sync_report

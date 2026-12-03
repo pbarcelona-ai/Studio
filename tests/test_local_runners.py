@@ -220,7 +220,7 @@ def test_qa_and_composer_unit_helpers(tmp_path: Path) -> None:
 
 
 def test_studio_v2_local_gpu_routes(server, book, monkeypatch) -> None:
-    """The Step 10/17/18 routes end to end on the throw-away "demo" book. The model calls are stubbed: a real local model
+    """The Step 11/18/19 routes end to end on the throw-away "demo" book. The model calls are stubbed: a real local model
     on the test machine would take minutes per picture, and the vision check would ask a running Ollama."""
     from PIL import Image
     from studio_app import routes_post as rp
@@ -233,7 +233,7 @@ def test_studio_v2_local_gpu_routes(server, book, monkeypatch) -> None:
     monkeypatch.setattr(rp, "_render_keyframe_local_or_gemini", fake_render)
     monkeypatch.setattr(rp, "_inspect_keyframe_free_first", lambda *a, **kw: {"passed": True, "engine": "test"})
     monkeypatch.setattr(rp, "_merge_edits_into_prompt", lambda base, edits: f"{base}. Refinements: {'; '.join(edits)}.")
-    # 1. Step 10 Turnaround local render
+    # 1. Step 11 Turnaround local render
     code_t, res_t = server.api(
         "POST",
         "/api/v2_turnaround_render",
@@ -249,7 +249,7 @@ def test_studio_v2_local_gpu_routes(server, book, monkeypatch) -> None:
     assert code_t == 200, res_t
     assert res_t["status"] == "ok" and res_t["image_url"].endswith("tommy_front.png")
 
-    # 2. Step 17 Keyframe local render + edit cascade
+    # 2. Step 18 Keyframe local render + edit cascade
     code_k, res_k = server.api(
         "POST",
         "/api/v2_keyframe_render",
@@ -278,7 +278,7 @@ def test_studio_v2_local_gpu_routes(server, book, monkeypatch) -> None:
     assert code_e == 200, res_e
     assert res_e["status"] == "ok" and res_e["pending_edits"] == ["Add warm golden sunlight on the window frame"]
 
-    # 3. Step 18 Video clip synthesis via local motion animatic
+    # 3. Step 19 Video clip synthesis via local motion animatic
     code_v, res_v = server.api(
         "POST",
         "/api/v2_video_render",

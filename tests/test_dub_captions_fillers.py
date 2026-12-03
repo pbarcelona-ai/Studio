@@ -233,7 +233,7 @@ def test_dub_route_makes_a_timed_track_the_export_card_lists(tmp_path, monkeypat
     pd = tmp_path / "film"
     _sine_wav(pd / "audio" / "dialogue" / "L001.wav", 1.5)
     _sine_wav(pd / "audio" / "dialogue" / "L002.wav", 1.0)
-    _sine_wav(pd / "audio" / "dialogue" / "zz_upload.wav", 0.5)       # a take with no Step 15 line: kept as is
+    _sine_wav(pd / "audio" / "dialogue" / "zz_upload.wav", 0.5)       # a take with no Step 16 line: kept as is
     lines = [
         {"id": "L001", "character": "ANA", "text": "Where is the map?", "voice": "af_bella", "kokoro_voice": "af_bella", "speed": 1.0},
         {"id": "L002", "character": "BO", "text": "Here.", "voice": "am_puck", "kokoro_voice": "am_puck", "speed": 1.0},
@@ -286,7 +286,7 @@ def test_dub_route_rejects_bad_input(tmp_path, monkeypatch):
         routes_post._v2_dub_render(_req({"project": "film", "language": "es", "max_speed": "fast"}))
 
 
-def test_mix_helpers_keep_the_step_21_order_and_limit(tmp_path):
+def test_mix_helpers_keep_the_timeline_order_and_limit(tmp_path):
     for i in range(25):
         _sine_wav(tmp_path / "audio" / "dialogue" / f"L{i:03d}.wav", 0.05)
     files = routes_post._mix_dialogue_files(tmp_path)

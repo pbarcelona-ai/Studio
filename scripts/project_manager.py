@@ -74,6 +74,11 @@ def _detect_book_source(pdir: Path, slug: str, books_lib: Path | None = None) ->
     return ""
 
 
+def _last_step() -> int:
+    from studio_app import step_numbers
+    return step_numbers.LAST
+
+
 def _read_manifest(pdir: Path, slug: str, books_lib: Path | None = None) -> dict[str, Any]:
     mf = pdir / PROJECT_MANIFEST
     data: dict[str, Any] = {}
@@ -88,7 +93,7 @@ def _read_manifest(pdir: Path, slug: str, books_lib: Path | None = None) -> dict
     book_source = str(data.get("book_source") or "").strip() or _detect_book_source(pdir, slug, books_lib)
     book_title = str(data.get("book_title") or (Path(book_source).stem.replace("_", " ").title() if book_source else name))
     last_step = int(data.get("last_step") or 1)
-    if last_step < 1 or last_step > 22:
+    if last_step < 1 or last_step > _last_step():
         last_step = 1
     mtime_iso = _now_iso()
     if pdir.is_dir():
@@ -471,7 +476,7 @@ def save_project(
         raise ProjectError("Pick or create a project first before saving.")
     pdir = (broot / clean_slug) if books_root is not None else (layout.find_dir(clean_slug) or (broot / clean_slug))
     manifest = _read_manifest(pdir, clean_slug, lib)
-    if last_step is not None and 1 <= int(last_step) <= 22:
+    if last_step is not None and 1 <= int(last_step) <= _last_step():
         manifest["last_step"] = int(last_step)
     if book_source:
         manifest["book_source"] = str(book_source).strip()
@@ -536,7 +541,7 @@ def save_project_as(
         "created_at": now,
         "updated_at": now,
     })
-    if last_step is not None and 1 <= int(last_step) <= 22:
+    if last_step is not None and 1 <= int(last_step) <= _last_step():
         manifest["last_step"] = int(last_step)
     _write_manifest(dst_dir, manifest)
 

@@ -1,4 +1,4 @@
-"""Tests for Step 17 (Storyboard Keyframes) upstream cast, turnaround, style, set, and shotlist sync."""
+"""Tests for Step 18 (Storyboard Keyframes) upstream cast, turnaround, style, set, and shotlist sync."""
 from __future__ import annotations
 
 import json
@@ -37,7 +37,7 @@ def _setup_mock_project(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> tupl
     monkeypatch.setattr(routes_get, "pdir", lambda s, kind="book": tmp_path / "projects" / "books" / s)
     monkeypatch.setattr(routes_post, "pdir", lambda s, kind="book": tmp_path / "projects" / "books" / s)
 
-    # Step 09 global_params.json with custom positives & negatives (no explicit "look" key)
+    # Step 07 global_params.json with custom positives & negatives (no explicit "look" key)
     (pd / "global_params.json").write_text(
         json.dumps(
             {
@@ -91,7 +91,7 @@ def _setup_mock_project(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> tupl
         encoding="utf-8",
     )
 
-    # Step 08 character dossiers saved via character_tokens.save_character:
+    # Step 10 character dossiers saved via character_tokens.save_character:
     # - Mom has bare visual_token="mom" + rich description (reproduces real-world bug!)
     # - TOMMY vs CAPTAIN TOMMY, JUDAH vs FIRST OFFICER JUDAH
     dossiers = [
@@ -131,7 +131,7 @@ def _setup_mock_project(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> tupl
     for d in dossiers:
         character_tokens.save_character(d)
 
-    # Step 10 Turnaround PNGs
+    # Step 11 Turnaround PNGs
     t_dir = pd / "assets" / "turnarounds"
     for fn in (
         "mom_front.png",
@@ -142,10 +142,10 @@ def _setup_mock_project(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> tupl
     ):
         _make_png(t_dir / fn)
 
-    # Step 11 rendered set image for living room
+    # Step 12 rendered set image for living room
     _make_png(pd / "assets" / "sets" / "living_room.png")
 
-    # Step 12 shotlist.json
+    # Step 13 shotlist.json
     shots_dir = pd / "shots"
     shots_dir.mkdir(parents=True, exist_ok=True)
     (shots_dir / "shotlist.json").write_text(
@@ -233,7 +233,7 @@ def _setup_mock_project(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> tupl
     return slug, pd
 
 
-def test_step17_prompt_uses_full_cast_dossiers_sets_props_style_and_turnarounds(
+def test_keyframe_prompt_uses_full_cast_dossiers_sets_props_style_and_turnarounds(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     slug, _pd = _setup_mock_project(tmp_path, monkeypatch)
@@ -247,15 +247,15 @@ def test_step17_prompt_uses_full_cast_dossiers_sets_props_style_and_turnarounds(
     scenes_by_id = {sc["id"]: sc for sc in res["scenes"]}
 
     # 1. S001-01: auto-heals broken "MOM: mom", uses full Step 08 Mom description,
-    # matches "the living room" to "INT. LIVING ROOM - DAY", includes Step 09 positives,
-    # includes Step 12 height/angle/blocking/expression + matched prop, and attaches turnarounds & set ref!
+    # matches "the living room" to "INT. LIVING ROOM - DAY", includes Step 10 positives,
+    # includes Step 13 height/angle/blocking/expression + matched prop, and attaches turnarounds & set ref!
     s1_shot = scenes_by_id["S001"]["shots"][0]
     p1 = s1_shot["prompt"]
     assert s1_shot["auto_upgraded"] is True
     assert "warm storybook 3d animated film still" in p1
     assert "MOM: mom" not in p1
     assert "black apron with Chef on the front" in p1
-    # Succinct prompts (f4af292) name the set and lock it to the attached Step 11 plate instead of
+    # Succinct prompts (f4af292) name the set and lock it to the attached Step 12 plate instead of
     # pasting the full LOCKED LOCATION inventory.
     assert "Set: the living room (match attached reference)" in p1
     assert "Round shiny steel dog bowl" in p1
@@ -293,7 +293,7 @@ def test_step17_prompt_uses_full_cast_dossiers_sets_props_style_and_turnarounds(
     assert ref_map10["FIRST OFFICER JUDAH"]["ref_url"].endswith("/assets/turnarounds/first_officer_judah_front.png")
 
 
-def test_step17_render_attaches_turnarounds_prefers_ref_runner_and_allows_multiple_people(
+def test_keyframe_render_attaches_turnarounds_prefers_ref_runner_and_allows_multiple_people(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     slug, pd = _setup_mock_project(tmp_path, monkeypatch)
@@ -361,11 +361,11 @@ def test_step17_render_attaches_turnarounds_prefers_ref_runner_and_allows_multip
     # Must have used sd_cli (FLUX.2-klein-4B) FIRST instead of text-only ComfyUI z-image!
     assert res["model"] == "sd_cli:flux2-klein-4b"
     assert comfy_called["count"] == 0
-    # Must attach BOTH character turnarounds + Step 11 set ref!
+    # Must attach BOTH character turnarounds + Step 12 set ref!
     assert "mom_front.png" in captured["ref_images"]
     assert "judah_front.png" in captured["ref_images"]
     assert "living_room.png" in captured["ref_images"]
-    # Must include Reference Image Legend and Step 09 negatives, and NOT single_subject=True!
+    # Must include Reference Image Legend and Step 07 negatives, and NOT single_subject=True!
     assert "ATTACHED VISUAL REFERENCES" in captured["prompt"]
     assert "MOM character turnaround" in captured["prompt"]
     # The shot description leads the text sent to the model; the reference / continuity guidance follows it.
@@ -380,7 +380,7 @@ def test_step17_render_attaches_turnarounds_prefers_ref_runner_and_allows_multip
     assert (pd / "keyframes" / "S001-01.png").is_file()
 
 
-def test_step17_sync_prompts_updates_unlocked_and_preserves_locked(
+def test_keyframe_sync_prompts_updates_unlocked_and_preserves_locked(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     slug, pd = _setup_mock_project(tmp_path, monkeypatch)
@@ -406,7 +406,7 @@ def test_step17_sync_prompts_updates_unlocked_and_preserves_locked(
     assert "Wide starship bridge" in saved["prompts"]["S010-01"]
 
 
-def test_step17_missing_set_plates_detection_scene_seed_same_angle_anchor_clone_and_mask_inpaint(
+def test_keyframe_missing_set_plates_detection_scene_seed_same_angle_anchor_clone_and_mask_inpaint(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     from PIL import Image
@@ -414,7 +414,7 @@ def test_step17_missing_set_plates_detection_scene_seed_same_angle_anchor_clone_
 
     slug, pd = _setup_mock_project(tmp_path, monkeypatch)
 
-    # Remove Step 11 set plate to verify Step 17 flags missing set plates
+    # Remove Step 12 set plate to verify Step 18 flags missing set plates
     (pd / "assets" / "sets" / "living_room.png").unlink()
 
     # Add a second same-angle shot S001-02 and a third cut S001-03 to S001
@@ -571,8 +571,8 @@ def test_step17_missing_set_plates_detection_scene_seed_same_angle_anchor_clone_
     assert out_im.getpixel((100, 100)) == (220, 30, 30)
 
 
-def test_step17_set_plate_never_evicted_is_image_1_and_ignores_locked_dossier_mentions(tmp_path: Path):
-    """Step 11 set plate must ALWAYS be reserved a slot (even with 4+ cast), lead as Image 1 on non-CU first shots,
+def test_keyframe_set_plate_never_evicted_is_image_1_and_ignores_locked_dossier_mentions(tmp_path: Path):
+    """Step 12 set plate must ALWAYS be reserved a slot (even with 4+ cast), lead as Image 1 on non-CU first shots,
     and never be crowded out by relative mentions like 'waist-high to Mom' inside another character's dossier."""
     from studio_app import keyframe_context
 
@@ -681,7 +681,7 @@ def test_interior_weather_guard_keeps_rain_outside_window_not_on_camera(
     assert "extra windows" in pack["style_negatives"]
 
 
-def test_step17_breaks_insert_chaining_and_enforces_architectural_character_scale(
+def test_keyframe_breaks_insert_chaining_and_enforces_architectural_character_scale(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     import character_tokens

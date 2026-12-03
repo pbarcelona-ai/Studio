@@ -1,4 +1,4 @@
-"""Regression tests for photo import style conversion (Step 08 Cast & Step 11 Sets)."""
+"""Regression tests for photo import style conversion (Step 10 Cast & Step 12 Sets)."""
 from __future__ import annotations
 
 import json
@@ -186,8 +186,8 @@ def test_set_import_converts_as_is_without_old_prompt_and_updates_prompt_via_vis
     q = workflow_sync.load_queue(pd)
     assert q["active"] is True
     q_steps = [it["step"] for it in q["items"]]
-    assert 5 in q_steps and 7 in q_steps and 11 in q_steps
-    # Step 17 unlocked keyframe prompt is rebuilt; with a set picture on disk it points at that picture (the new converted
+    assert 5 in q_steps and 8 in q_steps and 12 in q_steps
+    # Step 18 unlocked keyframe prompt is rebuilt; with a set picture on disk it points at that picture (the new converted
     # kitchen) instead of repeating the set's description (succinct image prompts, f4af292)
     kf_set = json.loads((pd / "keyframes_v2.json").read_text(encoding="utf-8"))
     assert "Set: Kitchen (match attached reference)" in kf_set["prompts"]["S001-01"]
@@ -286,7 +286,7 @@ def test_character_import_converts_as_is_and_updates_prompt_via_vision(tmp_path:
     # Conversion prompt converts AS-IS without following old prompt or forcing full-body studio backdrop
     assert "OLD_RED_HAIR_GREEN_SHIRT_PROMPT" not in captured_prompts[0]
     assert "AS-IS" in captured_prompts[0]
-    # Image-to-text updated Step 08 dossier & Step 07 Continuity Book (and stripped 'Photorealistic')
+    # Image-to-text updated Step 10 dossier & Step 08 Continuity Book (and stripped 'Photorealistic')
     assert res["vision_sync"]["ok"] is True
     assert "photorealistic" not in res["description"].lower()
     assert "navy hoodie" in res["token"].lower()
@@ -298,8 +298,8 @@ def test_character_import_converts_as_is_and_updates_prompt_via_vision(tmp_path:
     q = workflow_sync.load_queue(pd)
     assert q["active"] is True
     q_steps = [it["step"] for it in q["items"]]
-    assert 3 in q_steps and 7 in q_steps and 8 in q_steps
-    # Prompts automatically propagated to Step 03 Coverage AND Step 17 Keyframes!
+    assert 3 in q_steps and 8 in q_steps and 10 in q_steps
+    # Prompts automatically propagated to Step 03 Coverage AND Step 18 Keyframes!
     cov_after = json.loads((pd / "readin" / "coverage.json").read_text(encoding="utf-8"))
     assert "navy hoodie" in cov_after["characters"][0]["description"].lower()
     kf_char = json.loads((pd / "keyframes_v2.json").read_text(encoding="utf-8"))

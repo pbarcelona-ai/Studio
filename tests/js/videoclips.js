@@ -1,4 +1,4 @@
-// Loads the Studio page in jsdom (url = argv[2]), picks the "demo" book and reloads the Step 18 clip grid: every shot of the
+// Loads the Studio page in jsdom (url = argv[2]), picks the "demo" book and reloads the Step 19 clip grid: every shot of the
 // film must be in it (not only the first few), with a line that says how many have a keyframe and which are missing. Prints JSON.
 const { JSDOM, ResourceLoader, VirtualConsole, CookieJar } = require("jsdom");
 const url = process.argv[2];

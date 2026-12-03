@@ -54,16 +54,16 @@ STYLE = {
 }
 
 STEPS = {   # id -> (title, where it is chosen on the page)
-    "screenplay": ("Screenplay & Story Beats", "Step 05: Screenplay Editor"),
-    "image": ("Pictures & Turnarounds", "Step 11: Look Development"),
-    "keyframe": ("Keyframe stills", "Step 15: Storyboard Keyframes"),
-    "video_i2v": ("Video clips from keyframes", "Step 16: Motion & Video Synthesis"),
+    "screenplay": ("Screenplay & Story Beats", "Step 06: Screenplay Editor"),
+    "image": ("Pictures & Turnarounds", "Step 11: Look Development & Turnarounds"),
+    "keyframe": ("Keyframe stills", "Step 18: Storyboard Keyframes"),
+    "video_i2v": ("Video clips from keyframes", "Step 19: Motion & Video Synthesis"),
     "video_t2v": ("Video clips from text", "Models tab: Video Models"),
-    "dialogue": ("Spoken Dialogue", "Step 12: Voice Casting & Step 13: Dialogue Delivery"),
-    "narration": ("Narration", "Step 12: Voice Casting"),
-    "foley": ("Sound FX & Foley", "Step 14: Score & Foley"),
-    "music": ("Music Score", "Step 14: Score & Foley"),
-    "upscale": ("Upscaling & Polish", "Step 17: Visual Polish & Step 20: Premiere"),
+    "dialogue": ("Spoken Dialogue", "Step 15: Voice Casting & Step 16: Dialogue Delivery"),
+    "narration": ("Narration", "Step 15: Voice Casting"),
+    "foley": ("Sound FX & Foley", "Step 17: Score & Foley"),
+    "music": ("Music Score", "Step 17: Score & Foley"),
+    "upscale": ("Upscaling & Polish", "Step 20: Lip-Sync & Polish & Step 23: Premiere"),
 }
 
 # Per step, in order of preference: (model, why, least GPU GB for this to be the pick or None). An entry with a GB figure is skipped
@@ -315,7 +315,7 @@ def autopilot_recommend(look, step, shot_type=None, hardware=None):
     hardware = (hardware or "auto").lower()
 
     # Step-specific autopilot rules
-    if step in ("dialogue", "voice", "step_12", "step_13"):
+    if step in ("dialogue", "voice", "voices", "step_15", "step_16"):
         return {
             "model": "kokoro",
             "label": "Kokoro-82M (Dialogue-First)",
@@ -324,7 +324,7 @@ def autopilot_recommend(look, step, shot_type=None, hardware=None):
             "dialect": "american",
             "voice_mode": "dialogue",
         }
-    elif step in ("keyframe", "step_15"):
+    elif step in ("keyframe", "keyframes", "step_18"):
         if "close" in shot_type or "face" in shot_type:
             return {
                 "model": "flux1_dev",
@@ -342,7 +342,7 @@ def autopilot_recommend(look, step, shot_type=None, hardware=None):
             "dialect": "american",
             "voice_mode": "dialogue",
         }
-    elif step in ("video", "video_i2v", "step_16", "step_18"):
+    elif step in ("video", "video_i2v", "step_19"):
         has_gemini = False
         try:
             import run_gemini_omni
@@ -393,7 +393,7 @@ def autopilot_recommend(look, step, shot_type=None, hardware=None):
             "dialect": "american",
             "voice_mode": "dialogue",
         }
-    elif step in ("screenplay", "step_05"):
+    elif step in ("screenplay", "step_06"):
         return {
             "model": "qwen25_72b",
             "label": "Qwen 2.5 72B Instruct (Screenplay Specialist)",
@@ -402,7 +402,7 @@ def autopilot_recommend(look, step, shot_type=None, hardware=None):
             "dialect": "american",
             "voice_mode": "dialogue",
         }
-    elif step in ("upscale", "step_17", "step_20"):
+    elif step in ("upscale", "polish", "step_20", "step_23"):
         return {
             "model": "upscale_x2",
             "label": "Real-ESRGAN x2 (Clean Super-Resolution)",

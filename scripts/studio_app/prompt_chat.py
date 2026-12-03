@@ -1,15 +1,15 @@
-"""Prompt writing in the llama.cpp chat (KoboldCpp's /lcpp/ page), Steps 12 and 17.
+"""Prompt writing in the llama.cpp chat (KoboldCpp's /lcpp/ page), Steps 13 and 18.
 
 brief() writes the chat's first message: what Studio's own writer knows about the film (style recipe, world rules, locked
 character looks, sets, props) and every shot with its id, plus the exact answer format. The user asks the model for prompts
 in the chat, then pastes its reply into the step's "Paste the chat's reply" box; apply() puts each line into its shot:
 
-- Step 17 (keyframes): "[S001-01] prompt" lines become that shot's keyframe prompt in keyframes_v2.json, with the film's
+- Step 18 (keyframes): "[S001-01] prompt" lines become that shot's keyframe prompt in keyframes_v2.json, with the film's
   style words in front (the chat is told to leave style out), marked as edited by the user so automatic syncs keep them.
   Locked keyframes are left alone.
-- Step 12 (shots): "[S001-01] Composition: ... | Lighting: ... | Action: ..." lines change those fields of the shot through
-  shot_list.edit_shot (which checks them) and continuity_sync.sync_shot_edit (which updates that shot's unlocked Step 17
-  prompt), as the Step 12 editor does; fields not given stay as they are.
+- Step 13 (shots): "[S001-01] Composition: ... | Lighting: ... | Action: ..." lines change those fields of the shot through
+  shot_list.edit_shot (which checks them) and continuity_sync.sync_shot_edit (which updates that shot's unlocked Step 18
+  prompt), as the Step 13 editor does; fields not given stay as they are.
 
 apply(..., dry_run=True) reports what would change without writing anything, for the page's Check button.
 """
@@ -20,16 +20,18 @@ import re
 from pathlib import Path
 from typing import Any
 
-STEPS = (12, 17)
+from studio_app import step_numbers
+
+STEPS = (step_numbers.SHOTS, step_numbers.KEYFRAMES)
 SHOT_ID_RE = re.compile(r"^\s*(?:[-*>•]\s*)?\**\[?\s*(S\d{3,}-\d{2,})\s*\]?\**\s*[:.\-–—]?\s*(.*)$", re.I)
-SHOT_FIELDS = ("composition", "lighting", "action", "blocking", "expression", "angle")   # what Step 12 lines may change
+SHOT_FIELDS = ("composition", "lighting", "action", "blocking", "expression", "angle")   # what Step 13 lines may change
 PROMPT_MAX = 2000                                           # one keyframe prompt (Studio's own are about 1-1.5 k)
 REPLY_MAX = 200_000                                         # a pasted reply
 _TRIM = {"action": 220, "composition": 220, "lighting": 140}
 
 
 def shot_id(scene_id: str, n: int) -> str:
-    """The id Step 17 uses for a shot: scene id and two-digit shot number, e.g. S001-01."""
+    """The id Step 18 uses for a shot: scene id and two-digit shot number, e.g. S001-01."""
     return f"{scene_id}-{int(n):02d}"
 
 
@@ -62,18 +64,18 @@ def _kf_meta(pd: Path) -> dict[str, Any]:
 
 
 def brief(slug: str, pd: Path, step: int, title: str = "") -> str:
-    """The chat's first message for Step 12 (shot descriptions) or Step 17 (keyframe prompts)."""
+    """The chat's first message for Step 13 (shot descriptions) or Step 18 (keyframe prompts)."""
     if step not in STEPS:
-        raise ValueError("prompt writing in the chat is for Step 12 or Step 17")
+        raise ValueError("prompt writing in the chat is for Step 13 or Step 18")
     shots = _shots(pd)
     if not shots:
-        raise ValueError("this project has no shot list yet: make it in Step 12 first")
+        raise ValueError("this project has no shot list yet: make it in Step 13 first")
     import crew
     ctx = _context(slug, pd)
     rules = crew.read_rules(pd).get("body", "").strip()
     lines = [f'I am making the film "{title or slug}" in Pistachio\'s Studio. Help me write '
-             + ("the keyframe image prompts (Step 17): each prompt becomes one still picture that is later animated."
-                if step == 17 else "the shot descriptions of the shot list (Step 12): composition, lighting and action of each shot."),
+             + ("the keyframe image prompts (Step 18): each prompt becomes one still picture that is later animated."
+                if step == step_numbers.KEYFRAMES else "the shot descriptions of the shot list (Step 13): composition, lighting and action of each shot."),
              "", "STYLE (Studio adds these words to every picture itself, so do not repeat them):",
              _cut(ctx.get("style_prefix"), 400)]
     if ctx.get("style_negatives"):
@@ -99,9 +101,9 @@ def brief(slug: str, pd: Path, step: int, title: str = "") -> str:
         cam = f"{sh.get('type', '')} {sh.get('lens_mm', '')}mm {sh.get('height', '')} {sh.get('movement', '')}, {sh.get('seconds', '')}s"
         lines.append(f"[{sid}] {cam} | {', '.join(sh.get('characters') or []) or 'nobody'} | {', '.join(sh.get('props') or []) or '-'}"
                      f" | {_cut(sh.get('action'), _TRIM['action'])} | {_cut(sh.get('composition'), _TRIM['composition'])}")
-    lines += ["", "HOW TO ANSWER: whenever I ask for " + ("prompts" if step == 17 else "shot descriptions")
+    lines += ["", "HOW TO ANSWER: whenever I ask for " + ("prompts" if step == step_numbers.KEYFRAMES else "shot descriptions")
               + ", write one line per shot in exactly this form, with nothing else on the line, so Studio can read it back:"]
-    if step == 17:
+    if step == step_numbers.KEYFRAMES:
         lines += ["[S001-01] the prompt",
                   "A keyframe prompt describes one frozen moment: who is in frame and their pose and expression, the setting, "
                   "the framing and lens, and the light. 40 to 90 words. No camera movement, sound, dialogue or style words."]
@@ -132,7 +134,7 @@ def parse_reply(text: str, step: int) -> list[tuple[str, Any]]:
         sid, body = m.group(1).upper(), m.group(2).strip().strip("*").strip()
         if not body:
             continue
-        if step == 17:
+        if step == step_numbers.KEYFRAMES:
             found[sid] = " ".join(body.split())[:PROMPT_MAX]
         else:
             fields = _parse_fields(body)
@@ -145,14 +147,14 @@ def apply(slug: str, pd: Path, step: int, text: str, dry_run: bool = False) -> d
     """Put a pasted chat reply into the shots. Returns {"applied": [{"id", "before", "after"}], "skipped": [{"id", "why"}],
     "dry_run"}. Nothing is written when dry_run is true."""
     if step not in STEPS:
-        raise ValueError("prompt writing in the chat is for Step 12 or Step 17")
+        raise ValueError("prompt writing in the chat is for Step 13 or Step 18")
     items = parse_reply(text, step)
     if not items:
         raise ValueError("no shot lines found: each line must start with a shot id such as [S001-01]")
     known = {sid: (sc, sh) for sid, sc, sh in _shots(pd)}
     applied: list[dict[str, Any]] = []
     skipped: list[dict[str, str]] = []
-    if step == 17:
+    if step == step_numbers.KEYFRAMES:
         meta = _kf_meta(pd)
         prompts = dict(meta.get("prompts") or {})
         locked = {str(x) for x in (meta.get("locked") or [])}
@@ -194,9 +196,9 @@ def apply(slug: str, pd: Path, step: int, text: str, dry_run: bool = False) -> d
                 skipped.append({"id": sid, "why": str(e)})
                 continue
             applied.append({"id": sid, "before": before, "after": fields})
-            # as the Step 12 editor does (/api/shot_edit): pass the edit on to that shot's unlocked Step 17 keyframe prompt
+            # as the Step 13 editor does (/api/shot_edit): pass the edit on to that shot's unlocked Step 18 keyframe prompt
             try:
                 continuity_sync.sync_shot_edit(pd, slug, scene_id=str(sc["id"]), shot_n=int(sh["n"]), fields=fields)
             except Exception as e:      # noqa: BLE001 - the shot is saved; say its keyframe prompt did not follow
-                applied[-1]["note"] = f"saved, but its Step 17 prompt was not updated ({e})"
+                applied[-1]["note"] = f"saved, but its Step 18 prompt was not updated ({e})"
     return {"applied": applied, "skipped": skipped, "dry_run": bool(dry_run), "step": step}

@@ -1,8 +1,8 @@
-"""Dialogue & Narration Humanizer for Pistachio's Studio (Steps 06 & 15).
+"""Dialogue & Narration Humanizer for Pistachio's Studio (Steps 06 & 16).
 
 Inspired by `blader/humanizer` (Wikipedia's guide to spotting AI prose):
 strips stiff, inflated LLM clichés, unnecessary em-dash clutter, and robotic transitions
-from screenplay action/dialogue lines so spoken TTS delivery (Step 15) sounds natural
+from screenplay action/dialogue lines so spoken TTS delivery (Step 16) sounds natural
 while keeping plot, character names, and continuity tokens 100% intact.
 """
 from __future__ import annotations

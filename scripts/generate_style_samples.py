@@ -1,4 +1,4 @@
-"""Generate unique, canned animated GIF style previews for every built-in visual style in Step 09.
+"""Generate unique, canned animated GIF style previews for every built-in visual style in Step 07.
 
 Each of the 46 built-in styles gets its own distinct character/scene subject (no repeated scenes),
 rendered locally via `sd-cli` (`z-image-turbo`) and encoded into a lightweight looping animated GIF
@@ -146,7 +146,7 @@ def encode_style_gif(src_png: Path, out_gif: Path, style_id: str, width: int = 3
 
 
 def main() -> int:
-    ap = argparse.ArgumentParser(description="Generate canned animated GIF style samples for Step 09.")
+    ap = argparse.ArgumentParser(description="Generate canned animated GIF style samples for Step 07.")
     ap.add_argument("--only", nargs="*", help="Only generate specific style IDs")
     ap.add_argument("--force", action="store_true", help="Regenerate even if GIF already exists")
     ap.add_argument("--steps", type=int, default=6, help="Diffusion steps for z-image-turbo (default: 6)")

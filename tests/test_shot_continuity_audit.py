@@ -126,7 +126,7 @@ def test_deterministic_shot_continuity_fixes_contradictions_surfaces_and_scale(t
     assert "knee-high" in shots_by_n[7]["composition"].lower()
     assert "8-inch" in shots_by_n[7]["composition"].lower()
 
-    # Step 17 prompts rebuilt AND bidirectional sync queue updated!
+    # Step 18 prompts rebuilt AND bidirectional sync queue updated!
     kf_after = json.loads((pd / "keyframes_v2.json").read_text(encoding="utf-8"))
     assert "dining table" in kf_after["prompts"]["S001-05"].lower()
     assert (pd / "workflow_sync_queue.json").is_file()

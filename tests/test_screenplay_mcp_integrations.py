@@ -103,7 +103,7 @@ def test_mcp_client_real_stdio_jsonrpc_handshake(tmp_path: Path, monkeypatch):
     assert res["echo_args"]["prompt"] == "Spaceship launch"
 
 
-def test_step6_mcp_routes_auto_export_and_generate_local_packages(tmp_path: Path, monkeypatch):
+def test_screenplay_mcp_routes_auto_export_and_generate_local_packages(tmp_path: Path, monkeypatch):
     pd = _seed_book_with_screenplay(tmp_path, "mcp_demo")
     empty_cfg = tmp_path / "empty_mcp.json"
     empty_cfg.write_text("{}", encoding="utf-8")

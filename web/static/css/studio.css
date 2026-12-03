@@ -2203,6 +2203,36 @@
     padding-bottom: var(--space-3);
     border-bottom: 1px solid #1e293b;
   }
+  /* The title takes the free space, so the badge and buttons beside it stay on the right whatever its text does */
+  .step-title-wrap {
+    flex: 1 1 320px;
+    min-width: 0;
+  }
+  /* A card's header row: title (and its status line) on the left, its buttons locked to the right. A longer status
+     line wraps inside the title instead of pushing the buttons to a new line on the left; when the row is too narrow
+     for both, the buttons wrap but stay right-aligned. */
+  .card-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+  }
+  .card-head__title {
+    flex: 1 1 260px;
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
+  .card-head__actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 8px;
+    margin-left: auto;
+  }
+  .card-head__end {
+    margin-left: auto;               /* one button or badge at the end of a card-head row */
+  }
   .step-title-wrap h2 {
     margin: 0;
     font-size: 1.35rem;
@@ -2455,6 +2485,9 @@
     padding: var(--space-4) 0;
     margin-top: var(--space-4);
     border-top: 1px solid #1e293b;
+  }
+  .step-zone-dock .btn-step-next {
+    margin-left: auto;              /* stays right, also on a step without a Back button */
   }
   .btn-dock-next {
     padding: 10px 22px;

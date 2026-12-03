@@ -411,7 +411,7 @@ def _check_locs_props(d: dict) -> None:
 
 
 def _sync_book_characters_downstream(pdir: Path, old_book: dict, new_book: dict) -> None:
-    """Propagate updated Step 07 character tokens forward into Step 08 dossiers, Step 12 shots, and unlocked Step 17 keyframes."""
+    """Propagate updated Step 08 character tokens forward into Step 10 dossiers, Step 13 shots, and unlocked Step 18 keyframes."""
     import contextlib
 
     with contextlib.suppress(Exception):
@@ -440,7 +440,7 @@ def _sync_book_characters_downstream(pdir: Path, old_book: dict, new_book: dict)
                     new_token=new_tok,
                     old_voice=old_v,
                     new_voice=new_v,
-                    source_step="step07",
+                    source_step="continuity",
                 )
 
 
@@ -485,7 +485,7 @@ def write(pdir: Path, ask: Ask, *, run_ai_audit: bool = False) -> dict:
     import contextlib
     with contextlib.suppress(Exception):
         from studio_app import early_prompt_audit
-        early_prompt_audit.audit_step(pdir, pdir.name, 7, use_llm=run_ai_audit, auto_apply=True, record_bidirectional=False)
+        early_prompt_audit.audit_step(pdir, pdir.name, 8, use_llm=run_ai_audit, auto_apply=True, record_bidirectional=False)
         reloaded = load(pdir)
         if reloaded:
             book = reloaded
@@ -774,7 +774,7 @@ def bootstrap_from_readin(pdir: Path) -> dict:
     import contextlib
     with contextlib.suppress(Exception):
         from studio_app import early_prompt_audit
-        early_prompt_audit.audit_step(pdir, pdir.name, 7, use_llm=False, auto_apply=True, record_bidirectional=False)
+        early_prompt_audit.audit_step(pdir, pdir.name, 8, use_llm=False, auto_apply=True, record_bidirectional=False)
         reloaded = load(pdir)
         if reloaded:
             book = reloaded

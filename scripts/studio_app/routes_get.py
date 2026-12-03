@@ -672,7 +672,7 @@ def _indextts2_ready() -> bool:
 
 @route("GET", "/api/v2_sound_design")
 def _v2_sound_design(r: Request):
-    """Return Step 16 Foley & Score design state, scene cues from screenplay, and rendered track URLs."""
+    """Return Step 17 Foley & Score design state, scene cues from screenplay, and rendered track URLs."""
     import json
 
     slug = r.q("project")
@@ -911,7 +911,7 @@ def _v2_local_consistency_status(r: Request):
 
 @route("GET", "/api/v2_keyframes")
 def _v2_keyframes(r: Request):
-    """Return all scenes & shots from shots/shotlist.json with keyframe PNG status, turnaround refs, and accurate Steps 08-12 prompts."""
+    """Return all scenes & shots from shots/shotlist.json with keyframe PNG status, turnaround refs, and accurate Steps 07-13 prompts."""
     import json
     from studio_app import keyframe_context
 
@@ -1014,7 +1014,7 @@ def _v2_keyframes(r: Request):
             is_locked = sid in locked_ids
             is_user_edited = sid in user_edited_ids
             broken_saved = bool(raw_saved) and not is_locked and keyframe_context.is_saved_prompt_broken_or_stale(raw_saved, info)
-            # Auto-refresh unlocked auto-generated prompts from live Steps 07-12 context;
+            # Auto-refresh unlocked auto-generated prompts from live Steps 07-13 context;
             # preserve manual user_edited or locked prompts unless explicitly synced.
             auto_refresh = not is_locked and not is_user_edited
             effective_prompt = default_prompt if (not raw_saved or broken_saved or auto_refresh) else raw_saved
@@ -1097,7 +1097,7 @@ def _v2_keyframes(r: Request):
     except Exception as e:
         log.debug("gemini_omni probe failed: %s", e)
 
-    # Collect Step 10 character sheets/front views for Step 17 Two-Pass Hybrid picker
+    # Collect Step 11 character sheets/front views for Step 18 Two-Pass Hybrid picker
     cast_sheets: list[dict[str, Any]] = []
     t_dir = pd / "assets" / "turnarounds"
     if t_dir.is_dir():
@@ -1131,9 +1131,39 @@ def _v2_keyframes(r: Request):
     }
 
 
+def _merge_cast_spellings(pd: Path, chars: dict[str, dict[str, Any]], removed: set[str]) -> dict[str, dict[str, Any]]:
+    """Merge the entries of `chars` ({lower name: {"name", "desc", "saved", ...}}) that are one character, with
+    character_identity.group_cast_names (as POST /api/v2_cast_groups does for Step 10). The merged entry keeps the
+    group's name (a saved dossier's first) and the first description found in its own entry, then a dossier's, then
+    any; "aliases" lists the other spellings. A group whose character was removed under any spelling is dropped."""
+    import character_identity
+
+    if len(chars) < 2 and not removed:
+        return chars
+    overrides = character_identity.load_identity_overrides(pd)
+    names = [c["name"] for c in chars.values()]
+    known = names + sorted(removed)
+    removed_keys = {character_identity.canonical_character_key(n, known_names=known, overrides=overrides) for n in removed}
+    saved = {k for k, c in chars.items() if c.get("saved")}
+    out: dict[str, dict[str, Any]] = {}
+    for g in character_identity.group_cast_names(names, overrides=overrides, saved=saved, known_names=sorted(removed)):
+        if g["key"] in removed_keys:
+            continue
+        members = [chars[n.lower()] for n in [g["name"], *g["aliases"]] if n.lower() in chars]
+        dossier = next((m for m in members if m.get("saved")), None)
+        name = dossier["name"] if dossier else g["name"]
+        own = chars.get(name.lower()) or members[0]
+        merged = {**{k: v for m in reversed(members) for k, v in m.items() if v}, **{k: v for k, v in own.items() if v}}
+        merged["name"] = name
+        merged["desc"] = next((m["desc"] for m in (own, dossier or own, *members) if m.get("desc")), "")
+        merged["aliases"] = [n for n in [g["name"], *g["aliases"]] if n.lower() != name.lower()]
+        out[name.lower()] = merged
+    return out
+
+
 @route("GET", "/api/v2_turnarounds")
 def _v2_turnarounds(r: Request):
-    """Return all characters for the active book dynamically synced with Step 08 dossiers & wardrobe_states.json."""
+    """Return all characters for the active book dynamically synced with Step 10 dossiers & wardrobe_states.json."""
     import json
 
     slug = r.q("project")
@@ -1230,8 +1260,12 @@ def _v2_turnarounds(r: Request):
                 if ck in chars:
                     chars[ck]["archetype"] = str(full_ch.get("archetype") or "")
                     chars[ck]["style_override"] = str(full_ch.get("style_override") or "")
+                    chars[ck]["saved"] = True
     except Exception as e:
         log.debug("character_tokens read failed: %s", e)
+
+    # One card per character, as on Step 10: "Panther", "The Panther" and "PANTHER (ANTAGONIST)" are one character
+    chars = _merge_cast_spellings(pd, chars, removed_cast)
 
     # Load Step 08 per-scene/location wardrobe states
     ws_map = {}
@@ -1246,7 +1280,8 @@ def _v2_turnarounds(r: Request):
     out: list[dict[str, Any]] = []
     for item in chars.values():
         safe = "".join(c if c.isalnum() else "_" for c in item["name"].lower()).strip("_") or "char"
-        states = [st for st in (ws_map.get(item["name"].lower()) or []) if isinstance(st, dict) and str(st.get("wardrobe") or "").strip()]
+        ws_list = next((ws_map[n.lower()] for n in (item["name"], *item.get("aliases", ())) if ws_map.get(n.lower())), [])
+        states = [st for st in ws_list if isinstance(st, dict) and str(st.get("wardrobe") or "").strip()]
 
         outfits = []
         if states:
@@ -1302,6 +1337,7 @@ def _v2_turnarounds(r: Request):
 
         out.append({
             "name": item["name"],
+            "aliases": list(item.get("aliases") or []),
             "slug": safe,
             "desc": item["desc"],
             "archetype": item.get("archetype", ""),
@@ -1324,7 +1360,7 @@ def _v2_turnarounds(r: Request):
 
 @route("GET", "/api/v2_postprod")
 def _v2_postprod(r: Request):
-    """Unified dynamic state for Steps 19 (Polish), 20 (Timeline), 21 (Audio Mix), and 22 (Premiere & Export)."""
+    """Unified dynamic state for Steps 20 (Polish), 20 (Timeline), 21 (Audio Mix), and 22 (Premiere & Export)."""
     import json
 
     slug = r.q("project")
@@ -1459,7 +1495,7 @@ def _v2_wardrobe_states(r: Request):
 
 @route("GET", "/api/v2_sets_hidden")
 def _v2_sets_hidden(r: Request):
-    """Return Step 11 deleted/hidden location set names and custom set ordering."""
+    """Return Step 12 deleted/hidden location set names and custom set ordering."""
     import json
 
     slug = r.q("project")
@@ -1566,7 +1602,7 @@ def _v2_sets_hidden(r: Request):
         except Exception as e:
             log.debug("sets_views.json read failed: %s", e)
 
-    # Also return active Step 09 film style summary so Step 11 shows what imported photos convert into
+    # Also return active Step 07 film style summary so Step 12 shows what imported photos convert into
     import character_types_registry as ctr
 
     film_style_label = "Film Visual Style"
@@ -1605,7 +1641,7 @@ def _character_types(r: Request):
 
 @route("GET", "/api/v2_cast_references")
 def _v2_cast_references(r: Request):
-    """Return all uploaded Step 08 cast reference images and Step 10 Front View turnarounds for a book."""
+    """Return all uploaded Step 10 cast reference images and Step 11 Front View turnarounds for a book."""
     import character_identity
 
     slug = r.q("project")
@@ -1642,25 +1678,25 @@ def _v2_cast_references(r: Request):
         for p in sorted(cast_ref_dir.glob("*_ref.*")):
             if p.suffix.lower() in (".png", ".jpg", ".jpeg", ".webp"):
                 cname = p.stem[: -len("_ref")].replace("_", " ").strip().upper()
-                _add(cname, p, "Step 08 Reference")
+                _add(cname, p, "Step 10 Reference")
 
-    # 2. Step 10 3-Panel Pro Character Sheets & Front View turnarounds
+    # 2. Step 11 3-Panel Pro Character Sheets & Front View turnarounds
     t_dir = pd / "assets" / "turnarounds"
     if t_dir.is_dir():
         for p in sorted(t_dir.glob("*_sheet.png")):
             cname = p.stem[: -len("_sheet")].replace("__", " ").replace("_", " ").strip().upper()
-            _add(cname, p, "Step 10 3-Panel Sheet")
+            _add(cname, p, "Step 11 3-Panel Sheet")
         for p in sorted(t_dir.glob("*_front.png")):
             cname = p.stem[: -len("_front")].replace("__", " ").replace("_", " ").strip().upper()
-            _add(cname, p, "Step 10 Front View")
+            _add(cname, p, "Step 11 Front View")
 
-    # 3. Step 11 Location / Set Environments (for Multi-Ref Hybrid Single Prompts)
+    # 3. Step 12 Location / Set Environments (for Multi-Ref Hybrid Single Prompts)
     sets_dir = pd / "assets" / "sets"
     if sets_dir.is_dir():
         for p in sorted(sets_dir.glob("*")):
             if p.suffix.lower() in (".png", ".jpg", ".jpeg", ".webp"):
                 sname = p.stem.replace("_", " ").strip().upper()
-                _add(sname, p, "Step 11 Set")
+                _add(sname, p, "Step 12 Set")
 
     return {"project": slug, "references": refs}
 
@@ -1714,7 +1750,7 @@ def _v2_code_drawn_templates_get(r: Request):
 
 @route("GET", "/api/v2_early_prompt_audit")
 def _v2_early_prompt_audit_get(r: Request):
-    """Return persisted early-stage prompt continuity audit reports for Steps 03, 04, 05, 06, 07, and 12."""
+    """Return persisted early-stage prompt continuity audit reports for Steps 03, 04, 05, 06, 08, 11 and 13."""
     from studio_app import early_prompt_audit
 
     slug = str(r.q("project") or "").strip()

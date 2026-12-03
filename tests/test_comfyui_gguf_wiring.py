@@ -279,7 +279,7 @@ def test_flux2_comfyui_skips_init_latent_for_high_strength_photo_restyle(
     assert captured[1]["7"]["inputs"]["denoise"] == pytest.approx(0.45)
 
 
-def test_turnaround_render_prefers_exact_step08_uploaded_ref_over_other_variant(
+def test_turnaround_render_prefers_exact_cast_uploaded_ref_over_other_variant(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     from types import SimpleNamespace
@@ -319,7 +319,7 @@ def test_turnaround_render_prefers_exact_step08_uploaded_ref_over_other_variant(
     assert res["character_control"]["reference_reason"] == "uploaded_cast_photo_restyle"
 
 
-def test_step08_cast_photo_import_and_convert_to_film_style(
+def test_cast_photo_import_and_convert_to_film_style(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     import base64

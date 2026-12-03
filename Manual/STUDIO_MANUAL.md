@@ -14,7 +14,7 @@ Welcome to **Pistachio's Studio**, a local-first AI Book-to-Film Production Stud
 - Studio starts a local server on `127.0.0.1` (default port `8765`), automatically starts local **ComfyUI** if installed in `.local_ai/ComfyUI`, and opens your browser with a one-time session token.
 
 ### Setup Window (`⚙` in the top-right header)
-1. **Local GPU (Recommended if you have an NVIDIA GPU):** Select **Local GPU** in Step 13 or the Models tab to run `sd-cli`, ComfyUI, Wan 2.2 / Wan2GP, Kokoro-82M TTS, and Ollama Vision QA at \$0 cost.
+1. **Local GPU (Recommended if you have an NVIDIA GPU):** Select **Local GPU** in Step 14 or the Models tab to run `sd-cli`, ComfyUI, Wan 2.2 / Wan2GP, Kokoro-82M TTS, and Ollama Vision QA at \$0 cost.
 2. **Free Local Vision QA & Prompt Writing (Ollama):** With Ollama installed and `qwen2.5vl:7b` / `gemma3:12b` pulled, Studio checks keyframe physics and room continuity locally with no paid Vision API needed. Studio starts Ollama in the background when it needs it and stops it again afterwards.
 3. **Free Local Writer (KoboldCpp):** Under **Choose the AI to Write Prompts**, pick the **local** writer and a `koboldcpp/...` model (installed: Qwen3.8-27B). It writes the Step 06 screenplay, scene rewrites, and the shot and keyframe prompts on your own GPU. See section 5.
 4. **Optional Cloud Providers:** Paste keys in **Setup (`⚙`)** for Kaggle (free weekly GPUs), Hugging Face, Gemini API, or Fal.ai. Keys stay strictly on your own computer in `~/.pistachios_studio/settings.json`.
@@ -68,8 +68,8 @@ The desktop-style **Menu Bar** sits at the very top of Studio and gives you sing
 | `Ctrl+Z` | Edit → Undo (text or project snapshot) |
 | `Ctrl+Y` / `Ctrl+Shift+Z` | Edit → Redo (text or project snapshot) |
 | `Ctrl+C` / `Ctrl+V` | Edit → Copy / Paste |
-| `Ctrl+G` | Edit → Goto Step (1–22) |
-| `Ctrl+1` | View → 22-Step Pipeline |
+| `Ctrl+G` | Edit → Goto Step (1–23) |
+| `Ctrl+1` | View → 23-Step Pipeline |
 | `F1` | Help → Studio Manual |
 | `Ctrl+K` | Command Palette |
 | `Esc` | Close active menu or popup |
@@ -80,9 +80,9 @@ The desktop-style **Menu Bar** sits at the very top of Studio and gives you sing
 
 ---
 
-## 3. The 22-Step Guided Production Pipeline
+## 3. The 23-Step Guided Production Pipeline
 
-Studio is organized into **6 Production Phases** containing **22 sequential steps**. Each step has an approval/next dock at the bottom and keeps downstream steps synchronized whenever you revise earlier work. Every step also has a **Sync** button that pulls in the latest changes from the steps before it. A status badge, or a toast message, tells you when a rebuild needs the AI.
+Studio is organized into **6 Production Phases** containing **23 sequential steps**. Each step has an approval/next dock at the bottom and keeps downstream steps synchronized whenever you revise earlier work. Every step also has a **Sync** button that pulls in the latest changes from the steps before it. A status badge, or a toast message, tells you when a rebuild needs the AI.
 
 Many steps have an **Open in** row of app buttons under the title (see section 5).
 
@@ -105,7 +105,7 @@ Many steps have an **Open in** row of app buttons under the title (see section 5
 6. **Step 06 — Screenplay Editor:**
    - Edit individual scenes or view all scenes together. Use **Humanize Script & Dialogue** to polish natural speech and **Audit Screenplay Continuity** to catch prop/location contradictions early.
    - **Rewrite a scene with AI** using the writer chosen under **Choose the AI to Write Prompts** (Claude, Gemini, or the free local writer).
-   - The screenplay is the single source of truth: Step 08's continuity book, Step 09's cast and Step 12's shots read from it.
+   - The screenplay is the single source of truth: Step 08's continuity book, Step 10's cast and Step 13's shots read from it.
    - **Open in** buttons:
      - **Trelby** opens the screenplay as `screenplay.trelby` in a dedicated screenwriting app. Bring revisions back with **Import .fdx / .fountain**.
      - **KoboldCpp ↗** opens the local writing model's own page in a new tab, with this screenplay already loaded as the story (the logline and characters are in its Memory). Use it to draft or polish scenes by hand.
@@ -113,72 +113,77 @@ Many steps have an **Open in** row of app buttons under the title (see section 5
      - **Close KoboldCpp** (red, shown only while KoboldCpp runs) ends KoboldCpp and frees its GPU memory. Closing its browser tab does not.
    - What you write on the KoboldCpp or chat pages does not flow back into Studio by itself. Copy a scene back into Step 06, or save it as text and import it.
 
-### Phase 2: Look, World & Cast (Steps 07–11)
+### Phase 2: Look, World & Cast (Steps 07–12)
 7. **Step 07 — Art Direction & Style Recipe:**
    - Select or customize your film's visual style (e.g., *Pixar 3D*, *Live Action 35mm*, *Claymation*, *Anime*, *Oil Painting*) with positive and negative style keywords applied consistently across every render. The style is chosen first, so the cast, sets and turnarounds all use it.
-   - **🆓 Free Local Engines:** a panel listing the top 5 local image models (plus **More Models**). The model you pick becomes this step's default and is remembered. Steps 10, 11, 17 and 18 have the same panel.
+   - **🆓 Free Local Engines:** a panel listing the top 5 local image models (plus **More Models**). The model you pick becomes this step's default and is remembered. Steps 11, 12, 18 and 19 have the same panel.
    - Open in: **Krita**, **Darktable**, **Stable UI ↗** (see section 5).
 8. **Step 08 — Continuity & World Rules:**
    - Define immutable **Project Rules** (e.g., *"Eve never wears red"*, *"No modern cars"*) that every AI crew member obeys.
-   - Build the Continuity Book from the Step 06 screenplay (**Write with AI** or **Quick-Build**). Character descriptions are kept in full and flow on to Steps 09, 12 and 17.
-   - Extract, edit, or upload visual references for dynamic **Props & Backdrops** (hand props, vehicles, sky/viewscreen backdrops). Imported photos trigger bi-directional visual prompt sync.
-9. **Step 09 — Cast & Characters:**
+   - Build the Continuity Book from the Step 06 screenplay (**Write with AI** or **Quick-Build**). Character descriptions are kept in full and flow on to Steps 10, 13 and 18.
+   - The headings in this step carry no numbers, and the buttons of each header row stay on the right when you press them.
+9. **Step 09 — Visual Props & Dynamic Backdrops:**
+   - **Pull from Script** lists the hand props, vehicles and changing sky/viewscreen backdrops the screenplay mentions, each with a ready prompt. **Add Prop / Backdrop** adds one it misses; the **Props** and **Backdrops** buttons filter the list.
+   - Make or import a reference picture for the items that come back in several shots. An imported photo is converted as it is, its prompt is updated from the picture, and the change syncs both ways from the scene where the item first appears.
+   - Open in: **Krita**, **Stable UI ↗**.
+10. **Step 10 — Cast & Characters:**
    - Lock visual character tokens (age, build, hair, wardrobe, distinguishing features) and optional life stages.
+   - **One tile per character:** spellings of the same character from the book, coverage, scenes and screenplay (*Panther*, *The Panther*, *PANTHER (ANTAGONIST)*) share one tile, named after its saved dossier or the plain name, with the other spellings under **Also called**. **Delete** removes every spelling. Step 11 lists the character once too. If a merged name is really a different character (for example *Black Panther* and *Panther*), press **✂ Black Panther** next to it: it gets its own tile (the same as **Keep Independent** in Step 11's Identity menu).
    - **Generate / Regenerate** a character picture, with the step's Free Local Engines and a **Debug Payload** viewer showing exactly what was sent.
    - **Sync from Book** refreshes descriptions from the continuity book. **Delete** on a character card removes that character everywhere (dossiers, continuity book, coverage, locks), and later syncs don't bring it back.
    - Click **3D Cast Scale Lineup (Blender)** to render a true-to-scale height reference of adults, children, pets, and props.
    - Open in: **Krita**, **Stable UI ↗**.
-10. **Step 10 — Look Development & Turnarounds:**
+11. **Step 11 — Look Development & Turnarounds:**
     - Generate 4-angle character turnaround sheets (Front, 3/4, Profile, Back) and seamless **3-Panel Pro Sheets**, and lock each character's canonical face/identity. Animals and insects get correct non-human anatomy.
-    - **Sync Descriptions** pulls the latest descriptions from Steps 06–09. **Audit Appearance** checks each character's look and clothing across those steps, and **Resolve Decisions** walks you through any conflicts one at a time. **Delete Sheet** removes a 3-panel sheet.
+    - **Sync Descriptions** pulls the latest descriptions from Steps 06–10. **Audit Appearance** checks each character's look and clothing across those steps, and **Resolve Decisions** walks you through any conflicts one at a time. **Delete Sheet** removes a 3-panel sheet.
     - Use **3D Turnaround Guides (Blender)** or **Launch Blender Live** for true-scale 3D sculpting/blocking.
-11. **Step 11 — Static Sets:**
+12. **Step 12 — Static Sets:**
     - Lock every permanent room and environment (duplicate sets are merged). Render consistent **5-angle 3D Set Plates** (Wide, Reverse, Corner, Over-the-Shoulder, Top-Down) from one Blender 3D room so backgrounds stay coherent across cuts. Empty-room establishing shots are locked to these plates.
     - Open in: **Blender**, **Krita**, **Stable UI ↗**.
 
-### Phase 3: Camera & Compute (Steps 12–13)
-12. **Step 12 — Shot List & Cinematography:**
+### Phase 3: Camera & Compute (Steps 13–14)
+13. **Step 13 — Shot List & Cinematography:**
     - Review and refine every scene's shot-by-shot camera plan (framing, lens, movement, duration, transitions). The list follows live edits to cast, wardrobe, props and sets. **Sync & Rebuild Shot List** forces a full rebuild.
     - **llama.cpp chat ↗** (Open in) opens a chat with the local writing model that already knows the film (see *Writing prompts in the llama.cpp chat* below). Ask it to rework shot descriptions, then paste its reply into **Paste the chat's reply (shot descriptions)**.
     - Render **3D Previs (Blender)** stills or a **3D Animatic MP4** to verify camera blocking before generating AI visuals.
-13. **Step 13 — Hardware & Where to Run:**
+14. **Step 14 — Hardware & Where to Run:**
     - Choose between **This Computer (Local GPU)** (`ComfyUI`, `sd-cli`, `Wan 2.2`, `Wan2GP`, `Kokoro-82M`, `FFmpeg`) or cloud compute (Kaggle, Colab, Hugging Face Spaces, Gemini API, Fal.ai). Kaggle's GPU choice stays in sync with this step.
 
-### Phase 4: Audio & Voices (Steps 14–16)
-14. **Step 14 — Voice Casting & Dialects:**
+### Phase 4: Audio & Voices (Steps 15–17)
+15. **Step 15 — Voice Casting & Dialects:**
     - Assign distinct voices, accents, and delivery notes to every speaking character and narrator (local **Kokoro-82M**, optional **F5-TTS** or **IndexTTS 2** voice cloning, or Gemini TTS with an accent override).
-15. **Step 15 — Spoken Dialogue Delivery:**
+16. **Step 16 — Spoken Dialogue Delivery:**
     - Render individual dialogue WAV tracks, audition each line, adjust pacing or pronunciation, and re-render single lines cleanly.
     - **IndexTTS 2.5** (local) clones the character's voice and acts each line's emotion and delivery note. All lines render in one batch, and any line that fails is reported on its own.
     - Open in: **Audacity**.
-16. **Step 16 — Score & Foley Sound Design:**
+17. **Step 17 — Score & Foley Sound Design:**
     - Generate per-scene or per-chapter musical score cues and foley/ambient sound effects (local **MusicGen**, **ACE-Step 1.5**, or cloud audio). Cues run for the full planned length.
     - Open in: **Audacity**, **Music UI ↗** (audition music ideas by hand, see section 5).
 
-### Phase 5: Visuals & Motion (Steps 17–19)
-17. **Step 17 — Storyboard Keyframes:**
-    - Generate locked keyframes per shot using character turnarounds, set plates, and optional **Blender 3D Scale & Depth Guides**. Each shot shows its place in the film (cumulative timecodes), and its duration can be edited in place, which updates Steps 12, 18 and 20.
+### Phase 5: Visuals & Motion (Steps 18–20)
+18. **Step 18 — Storyboard Keyframes:**
+    - Generate locked keyframes per shot using character turnarounds, set plates, and optional **Blender 3D Scale & Depth Guides**. Each shot shows its place in the film (cumulative timecodes), and its duration can be edited in place, which updates Steps 13, 19 and 21.
     - Use **Free Local Engines** (`FLUX.2 Klein`, `FLUX.1 Kontext Dev`, **Ollama Vision QA**, **ComfyUI Angles**) and **Mask Inpaint** (in Canvas Studio) for pixel-identical background edits.
     - **llama.cpp chat ↗** opens a chat that knows the film, for writing keyframe prompts with the local model. Paste its reply into **Paste the chat's reply (keyframe prompts)** (see below).
     - Open in: **Krita**, **Blender**, **ComfyUI ↗**, **Stable UI ↗**, **llama.cpp chat ↗**.
-18. **Step 18 — Motion & Video Synthesis:**
+19. **Step 19 — Motion & Video Synthesis:**
     - Animate keyframes into video clips using **Wan 2.2 Diffusers**, **Wan2GP**, **ComfyUI**, **Gemini API**, or motion animatics. Long renders run as background jobs.
-    - The clip grid lists every shot of the film in order. A shot without a keyframe says so ("No keyframe yet: make it in Step 17"), and a summary line names the missing ones.
+    - The clip grid lists every shot of the film in order. A shot without a keyframe says so ("No keyframe yet: make it in Step 18"), and a summary line names the missing ones.
     - Render optional 3D extruded title cards via Blender or programmatic graphics via **Remotion** / **HyperFrames**.
-19. **Step 19 — Lip-Sync & Visual Polish:**
+20. **Step 20 — Lip-Sync & Visual Polish:**
     - Configure lip-sync synchronization (cloud or local **LatentSync**), AI upscaling (**Real-ESRGAN**, **FlashVSR**, **SeedVR2**), and temporal deflickering.
 
-### Phase 6: Post & Premiere (Steps 20–22)
-20. **Step 20 — Timeline Sequence Assembly:**
+### Phase 6: Post & Premiere (Steps 21–23)
+21. **Step 21 — Timeline Sequence Assembly:**
     - Review video, dialogue, and score/foley tracks, set crossfade durations, run **Pre-Render QA Check**, and assemble cuts using **FFmpeg**, **Remotion**, **HyperFrames + Ink Theater**, or **Blender 3D World**. Each clip is held to its planned length.
-21. **Step 21 — Audio Stem Mix & Mastering (`-16 LUFS`):**
+22. **Step 22 — Audio Stem Mix & Mastering (`-16 LUFS`):**
     - Balance Dialogue, Foley, and Score levels with sliders, toggle automatic music ducking under speech, and normalize to broadcast loudness (`-14` / `-16` LUFS). The mix runs for the whole planned film length.
-22. **Step 22 — Cinema Premiere & Multi-Format Export:**
+23. **Step 23 — Cinema Premiere & Multi-Format Export:**
     - Watch your assembled film in the Cinema Theater player.
     - Export **16:9 Master MP4**, **9:16 Vertical Shorts** (with Face-Tracked Auto-Reframe, Silence Cutter, and Frame-Snapped Safe-Zone Captions), **Master Audio WAV**, **Fountain Screenplay**, **Pitch Deck (`.pptx`)**, and **Production Breakdown (`.xlsx`)**.
     - **Caption look:** seven burned-in caption styles: Safe-Zone (plain), Pop (word by word), Karaoke (colour sweep), Bold Impact, Box Highlight, Neon, and Minimal. Captions stay in sync after silence and filler cuts.
     - **🧹 Remove filler words & retakes:** cuts hesitation sounds and the first take of a phrase that is repeated straight away (recorded speech; uses local Whisper).
-    - **Dub the dialogue into another language:** translates every Step 15 line with the writer, voices it again (Kokoro locally, or Gemini TTS), fits each line to the original's length, and mixes it with your Step 21 levels as an extra language-tagged audio track. Mouths are not re-synced; run Step 19 lip-sync on the dubbed lines if they must match.
+    - **Dub the dialogue into another language:** translates every Step 16 line with the writer, voices it again (Kokoro locally, or Gemini TTS), fits each line to the original's length, and mixes it with your Step 22 levels as an extra language-tagged audio track. Mouths are not re-synced; run Step 20 lip-sync on the dubbed lines if they must match.
     - Open the **Pro Studio NLE, Open-Source Tools & Stems Console** to export **Kdenlive (`.kdenlive`)**, **OpenTimelineIO (`.otio`)**, **CMX 3600 EDL**, and uncompressed **WAV Stems ZIP**, or launch installed open-source tools directly.
 
 ---
@@ -200,7 +205,7 @@ Across Studio:
 
 ## 5. Open-Source External Tools, App Buttons & GitHub Auto-Updates
 
-Studio automatically detects and integrates your installed open-source suite (visible in Step 22's **Installed Open-Source Studio Tools** panel):
+Studio automatically detects and integrates your installed open-source suite (visible in Step 23's **Installed Open-Source Studio Tools** panel):
 - **Screenplay & Docs:** Trelby (`.fdx`/`.fountain`/`.trelby`), Pandoc, Calibre, Tesseract OCR
 - **3D & Art:** Blender 5.4 (headless & Live MCP), Krita (works with local ComfyUI), Darktable
 - **Video & Subtitles:** Kdenlive (`.kdenlive`), OpenTimelineIO (`.otio`), FFmpeg, HandBrake, Subtitle Edit, WhisperX
@@ -216,21 +221,21 @@ KoboldCpp (`.local_ai/koboldcpp`) is one program that runs in one of three modes
 | Mode | Used by | Models |
 |---|---|---|
 | **Writer** | The local writer (Step 06 screenplay, scene rewrites, shot and keyframe prompts), the **KoboldCpp ↗** and **llama.cpp chat ↗** buttons | Qwen3.8-27B (`.local_ai/models/llm`) |
-| **Image** | **Stable UI ↗** (Steps 07, 09, 11, 17): try picture ideas by hand from a prompt | Z-Image-Turbo with its Qwen3-4B text encoder and VAE (from Studio's Hugging Face downloads, or `.local_ai/models/image`) |
-| **Music** | **Music UI ↗** (Step 16): plan lyrics and make songs or score ideas by hand | ACE-Step 1.5 XL turbo, 4B planner (`.local_ai/models/music`, about 14.5 GB) |
+| **Image** | **Stable UI ↗** (Steps 07, 10, 12, 18): try picture ideas by hand from a prompt | Z-Image-Turbo with its Qwen3-4B text encoder and VAE (from Studio's Hugging Face downloads, or `.local_ai/models/image`) |
+| **Music** | **Music UI ↗** (Step 17): plan lyrics and make songs or score ideas by hand | ACE-Step 1.5 XL turbo, 4B planner (`.local_ai/models/music`, about 14.5 GB) |
 
 - Opening a page in another mode restarts KoboldCpp in that mode (about 15–20 seconds; the first writer load can take a minute or two). Studio's next writing request switches it back to the writer by itself.
 - Stable UI and Music UI are for trying ideas by hand. Save a picture or download a song from the page, then bring it into the step (for example with Import, or by putting it in the project folder). Studio's own renders keep using sd-cli / ComfyUI and ACE-Step.
 - Measured on this PC: a 768×512 picture in about 28 s, and a 15-second stereo music cue in about 19 s.
 - **Close KoboldCpp** (shown after the KoboldCpp buttons while it runs) ends it in any mode and frees the GPU. Studio also closes it before a local render when the two would not fit together.
 
-### Writing prompts in the llama.cpp chat (Steps 12 and 17)
-1. Press **llama.cpp chat ↗** on Step 12 or Step 17. The chat opens with a first message that holds everything Studio's own writer knows: the style recipe, world rules, each character's locked look, the sets and props, and every shot with its id (`[S001-01]`), camera and action. The model answers with the number of shots and scenes, then waits.
+### Writing prompts in the llama.cpp chat (Steps 13 and 18)
+1. Press **llama.cpp chat ↗** on Step 13 or Step 18. The chat opens with a first message that holds everything Studio's own writer knows: the style recipe, world rules, each character's locked look, the sets and props, and every shot with its id (`[S001-01]`), camera and action. The model answers with the number of shots and scenes, then waits.
 2. Ask for what you want, for example *"Write the keyframe prompts for every shot of scene S003"* or *"Make the lighting of scene S002 colder and more threatening."* The model answers one line per shot:
-   - Step 17: `[S003-01] the prompt` (without style words; Studio adds the film's style in front when it saves).
-   - Step 12: `[S002-01] Composition: ... | Lighting: ... | Action: ...` (fields left out stay as they are; `Blocking:`, `Expression:` and `Angle:` also work).
+   - Step 18: `[S003-01] the prompt` (without style words; Studio adds the film's style in front when it saves).
+   - Step 13: `[S002-01] Composition: ... | Lighting: ... | Action: ...` (fields left out stay as they are; `Blocking:`, `Expression:` and `Angle:` also work).
 3. Copy the reply into the step's **Paste the chat's reply** box and press **Check reply**. It lists each shot that would change and any it skips (a shot id that doesn't exist, or a locked keyframe). Lines without a shot id, such as the model's own remarks, are ignored.
-4. Press **Apply**. Step 17 saves the prompts as your own edits, so automatic syncs keep them; generate those keyframes again to use them. Step 12 changes the shots and passes the change on to their unlocked Step 17 prompts, just as editing a shot by hand does.
+4. Press **Apply**. Step 18 saves the prompts as your own edits, so automatic syncs keep them; generate those keyframes again to use them. Step 13 changes the shots and passes the change on to their unlocked Step 18 prompts, just as editing a shot by hand does.
 
 - The brief is also saved as `exports/prompt_brief_step12.md` / `prompt_brief_step17.md`. If a film is too long to send in the address, the chat opens empty: attach that file with **Add files**.
 - The brief takes about 6,000 of the model's 16,000-token memory for a 42-shot film, so ask for a scene or two at a time on long films.
@@ -240,7 +245,7 @@ KoboldCpp (`.local_ai/koboldcpp`) is one program that runs in one of three modes
 ### GitHub Update Notifications
 - Studio tracks all installed GitHub repositories (`.local_ai/ComfyUI`, `Wan2GP`, `ACE-Step-1.5`, `LatentSync`, and any future clones) plus GitHub-released tools (`Pandoc`, `HandBrake CLI`, `Audacity`, `Darktable`, `Subtitle Edit`, `Calibre`, `Ollama`, `Trelby`, `sd-cli`).
 - When an update is available, a moveable popup notifies you (**"There is an update for `<Name>`"**) with **Update**, **Don't Update**, and **Update All** actions.
-- Toggle **🔔 GitHub Update Notifications** ON or OFF anytime inside the popup or in the Step 22 tools bar; click **🔄 Check GitHub Updates** to force a fresh check at any time.
+- Toggle **🔔 GitHub Update Notifications** ON or OFF anytime inside the popup or in the Step 23 tools bar; click **🔄 Check GitHub Updates** to force a fresh check at any time.
 
 ---
 

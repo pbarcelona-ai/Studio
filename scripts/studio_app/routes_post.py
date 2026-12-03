@@ -16,6 +16,7 @@ from layout import project_dir as pdir     # a name -> its folder (books/, chara
 
 from .api import HttpError, Request, route
 from .log import get_logger
+from . import step_numbers
 
 log = get_logger("routes_post")
 from .adapt import adaptation_edit, budget_data, cast_lock_edit, grading_edit, screenplay_edit
@@ -534,7 +535,7 @@ def _ch_save(b):
     cur_vt = str(char.get("visual_token") or "").strip()
     cur_desc = str(char.get("description") or "").strip()
 
-    # Keep visual_token & description aligned when the user edits/simplifies one of them in Step 08 Cast
+    # Keep visual_token & description aligned when the user edits/simplifies one of them in Step 10 Cast
     vt_changed = cur_vt != prev_vt
     desc_changed = cur_desc != prev_desc
     if desc_changed and not vt_changed and cur_desc:
@@ -564,7 +565,7 @@ def _ch_save(b):
             new_token=new_tok,
             old_voice=old_v,
             new_voice=new_v,
-            source_step="step08",
+            source_step="cast",
         )
     return {"saved": True, "path": saved_path, "sync_report": sync_report}
 
@@ -602,7 +603,14 @@ def _cast_removed_update(slug: str, name: str, *, add: bool) -> None:
     if add:
         existing.add(key)
     else:
-        existing.discard(key)
+        # bringing a character back clears every spelling it was removed under ("The Panther" when "Panther" is added),
+        # since the cast hides a whole character when any of its spellings is on this list
+        import character_identity
+        ov = character_identity.load_identity_overrides(pd)
+        known = sorted(existing | {key})
+        ck = character_identity.canonical_character_key(key, known_names=known, overrides=ov)
+        existing = {x for x in existing
+                    if x != key and character_identity.canonical_character_key(x, known_names=known, overrides=ov) != ck}
     tmp = rf.with_suffix(".json.tmp")
     tmp.write_text(json.dumps({"removed": sorted(existing)}, indent=1, ensure_ascii=False), encoding="utf-8")
     tmp.replace(rf)
@@ -624,9 +632,37 @@ def _ch_delete(b):
     return {"deleted": character_tokens.delete_character(b.get("series", ""), b.get("name", ""))}
 
 
+@route("POST", "/api/v2_cast_groups")
+def _v2_cast_groups(r: Request):
+    """One Step 10 tile per character: group the names the page gathered ("Panther", "The Panther", "Panther (Antagonist)")
+    with character_identity.group_cast_names, which the project's manual identity links also steer. Reads only.
+
+    Body: project, names (every spelling found), saved (the names that have a dossier). Returns groups
+    [{key, name, aliases}] without the characters removed from the cast, whatever spelling they were removed under."""
+    import character_identity
+    import continuity_book
+
+    slug = str(r.body.get("project") or "").strip()
+    if not slug or not SLUG_RE.match(slug):
+        raise PlanError("unknown project")
+    names = r.body.get("names")
+    saved = r.body.get("saved") or []
+    if not isinstance(names, list) or not isinstance(saved, list) or len(names) > 2000:
+        raise PlanError("names must be a list of at most 2000 names")
+    names = [str(n).strip()[:200] for n in names if isinstance(n, str) and n.strip()]
+    pd = pdir(slug, "book")
+    overrides = character_identity.load_identity_overrides(pd) if pd.is_dir() else {}
+    removed = sorted(continuity_book._load_cast_removed(pd)) if pd.is_dir() else []
+    known = names + removed
+    removed_keys = {character_identity.canonical_character_key(n, known_names=known, overrides=overrides) for n in removed}
+    groups = character_identity.group_cast_names(names, overrides=overrides, known_names=removed,
+                                                 saved={str(s).strip().lower() for s in saved if isinstance(s, str)})
+    return {"groups": [g for g in groups if g["key"] not in removed_keys]}
+
+
 @route("POST", "/api/v2_cast_delete")
 def _v2_cast_delete(r: Request):
-    """Remove a character from Step 08 Cast across dossiers, continuity book, coverage, cast locks, wardrobe states, and cast exclusion list."""
+    """Remove a character from Step 10 Cast across dossiers, continuity book, coverage, cast locks, wardrobe states, and cast exclusion list."""
     import continuity_book
 
     slug = str(r.body.get("project") or r.body.get("series") or "").strip()
@@ -645,7 +681,7 @@ def _v2_cast_delete(r: Request):
 
     pd = pdir(slug, "book")
     if pd.is_dir():
-        # 2. Remove from Step 07 Continuity Book (<book>.json)
+        # 2. Remove from Step 08 Continuity Book (<book>.json)
         try:
             if continuity_book.remove(pd, "characters", name):
                 removed_from.append("continuity_book")
@@ -1514,7 +1550,7 @@ def _render_line_gemini_tts(text: str, voice_id: str, dialect: str, emotion: str
 
     api_key = run_gemini_omni.get_gemini_api_key()
     if not api_key:
-        raise PlanError("Gemini API key is not configured. Save your key in Step 13 (or ~/.zshrc) first.")
+        raise PlanError("Gemini API key is not configured. Save your key in Step 14 (or ~/.zshrc) first.")
 
     g_voice = (gemini_voice or "").strip() or _gemini_voice_for_kokoro(voice_id)
     accent = accent_override.strip() or ("British English (RP)" if (voice_id.lower().startswith("b") or dialect == "british") else "American English")
@@ -1891,7 +1927,7 @@ def _render_lines_indextts2(jobs: list[dict[str, Any]], *, timeout: float | None
     for j in jobs:
         ref = j.get("ref_wav")
         if ref is None or not Path(ref).is_file():
-            raise PlanError(f"IndexTTS 2 clones a voice: lock a baseline voice WAV for {j.get('character') or 'this character'} in Step 14 first.")
+            raise PlanError(f"IndexTTS 2 clones a voice: lock a baseline voice WAV for {j.get('character') or 'this character'} in Step 15 first.")
     repo, py = found
     import external_tools
     model_dir, version = external_tools.indextts_model_dir(repo)
@@ -2016,7 +2052,7 @@ def _v2_dialogue_render(r: Request):
             voice_used = _render_line_kokoro(text, voice_id, dialect, speed, wav_path, blend_voice=kokoro_blend)
         elif engine == "indextts2":
             if ref_wav is None or not ref_wav.is_file():
-                raise PlanError(f"IndexTTS 2 clones a voice: lock a baseline voice WAV for {character or 'this character'} in Step 14 first.")
+                raise PlanError(f"IndexTTS 2 clones a voice: lock a baseline voice WAV for {character or 'this character'} in Step 15 first.")
             indextts_jobs.append({"id": safe_id, "text": text, "ref_wav": ref_wav, "emotion": emotion, "note": note,
                                   "wav_path": wav_path, "character": character, "lang": str(item.get("lang") or "EN")})
             continue                       # rendered together below: the model loads once for all the lines
@@ -2168,8 +2204,8 @@ def _parse_custom_foley_layers(prompt: str) -> tuple[list[str], float]:
     return layers, gain
 
 
-# Longest Step 16 score / foley stem the local synthesisers write (they stream to disk, so length costs only time).
-# It was 30 s, so a 90 s film got a 30 s stem that the Step 21 mix looped three times.
+# Longest Step 17 score / foley stem the local synthesisers write (they stream to disk, so length costs only time).
+# It was 30 s, so a 90 s film got a 30 s stem that the Step 22 mix looped three times.
 _SYNTH_MAX_SECONDS = 600
 
 
@@ -2681,7 +2717,7 @@ def _synth_score_wav(wav_path: Path, mood: str, duration: int = 12):
 
 @route("POST", "/api/v2_sound_design_save")
 def _v2_sound_design_save(r: Request):
-    """Save Step 16 SFX mode, master Foley/Score settings, and per-scene SFX/Score cues to sound_design_v2.json."""
+    """Save Step 17 SFX mode, master Foley/Score settings, and per-scene SFX/Score cues to sound_design_v2.json."""
     slug = str(r.body.get("project") or "").strip()
     if not slug:
         raise PlanError("project is required")
@@ -2716,7 +2752,7 @@ def _v2_sound_design_save(r: Request):
 
 @route("POST", "/api/v2_sound_design_render")
 def _v2_sound_design_render(r: Request):
-    """Render or upload Step 16 master Foley/Score OR a specific scene's Foley WAV."""
+    """Render or upload Step 17 master Foley/Score OR a specific scene's Foley WAV."""
     import math
     import tempfile
     import wave
@@ -2764,7 +2800,7 @@ def _v2_sound_design_render(r: Request):
         return {"status": "ok", "kind": kind, "audio_url": rel_url, "source": filename}
 
     prompt = str(r.body.get("prompt") or "").strip()
-    # Whole-film stems default to the planned Step 12 runtime so they play through once instead of looping.
+    # Whole-film stems default to the planned Step 13 runtime so they play through once instead of looping.
     planned = int(math.ceil(sum(_shotlist_seconds(pd).values()))) if not scene_id else 0
     duration = int(r.body.get("duration") or planned or (10 if kind == "foley" else 12))
     synth_layers: list[str] = []
@@ -2874,12 +2910,12 @@ def _auto_scene_sfx_profile(heading: str, hint: str) -> tuple[str, str, str]:
 
 
 def _auto_scene_sfx_cue(heading: str, hint: str) -> str:
-    """Derive the default Step 16 scene SFX cue description from the scene's actual setting."""
+    """Derive the default Step 17 scene SFX cue description from the scene's actual setting."""
     return _auto_scene_sfx_profile(heading, hint)[1]
 
 
 def build_story_sfx_presets(pd: Path, slug: str) -> list[dict[str, str]]:
-    """Build dynamic Step 16 SFX presets determined from the current story + reusable cross-story library."""
+    """Build dynamic Step 17 SFX presets determined from the current story + reusable cross-story library."""
     presets: list[dict[str, str]] = [
         {"id": "custom", "label": "✏️ Custom (Override with Text)", "prompt": "", "group": "Core"},
         {"id": "silent", "label": "🔇 Silent (No SFX)", "prompt": "Silent (no ambient SFX or foley).", "group": "Core"},
@@ -3246,7 +3282,7 @@ def _try_comfyui_image(
                 return None
         return ad, mf
 
-    # 1. Identity-locked multi-angle rotation via Qwen-Image-Edit for Step 10 views, Step 17 camera-angle changes,
+    # 1. Identity-locked multi-angle rotation via Qwen-Image-Edit for Step 11 views, Step 18 camera-angle changes,
     # or when ComfyUI Qwen-Edit is explicitly chosen as the step's default model.
     valid_refs = [p for p in (ref_images or []) if p and p.is_file() and p.stat().st_size > 100]
     _profile_from_3q = view == "profile" and bool(valid_refs) and valid_refs[0].name.endswith("_three_quarter.png")
@@ -3495,7 +3531,7 @@ def _try_sd_cli_image(
     return ""
 
 
-# Step 17 prompt budget: the whole text sent to the image model, and the share reserved for the shot description.
+# Step 18 prompt budget: the whole text sent to the image model, and the share reserved for the shot description.
 # ~2000 chars of English is ~450 tokens, inside the 512-token T5 (FLUX.1 Kontext) / Qwen (FLUX.2 Klein) windows.
 KEYFRAME_PROMPT_CHARS = 2000
 KEYFRAME_SHOT_CHARS = 1500
@@ -3506,7 +3542,7 @@ def _succinct_image_prompt(prompt: str, max_chars: int = 950) -> str:
     text = re.sub(r"\s+", " ", str(prompt or "")).strip()
     if not text:
         return ""
-    # Strip camera-motion phrases (camera movement belongs in Step 18 video prompts, not still images)
+    # Strip camera-motion phrases (camera movement belongs in Step 19 video prompts, not still images)
     text = re.sub(r",?\s*\b(?:pan|tilt|truck|dolly|push in|pull out|crane|tracking|handheld)\s+camera\s+movement\b", "", text, flags=re.IGNORECASE)
     # Deduplicate repeated sentences/clauses while preserving order
     seen: set[str] = set()
@@ -3547,7 +3583,7 @@ def _render_keyframe_local_or_gemini(
     extra_negative: str = "",
     max_prompt_chars: int = 950,
 ) -> str:
-    """Route Step 10/17 image generation through Local-GPU runners first (ComfyUI -> sd-cli), then Gemini API, never caching placeholders."""
+    """Route Step 11/18 image generation through Local-GPU runners first (ComfyUI -> sd-cli), then Gemini API, never caching placeholders."""
     import hashlib
     from local_runners.asset_cache import asset_cache_enabled, compute_cache_key, get_default_asset_cache
     import run_gemini_omni
@@ -3730,7 +3766,7 @@ def _render_keyframe_local_or_gemini(
             elif eng in ("local", "computer", "comfyui", "sd_cli"):
                 raise PlanError(
                     "Local GPU image generation failed on ComfyUI (http://127.0.0.1:8188) and sd-cli. "
-                    "Verify ComfyUI is running and the model pack is installed, or switch backend in Step 13 if you want external AI."
+                    "Verify ComfyUI is running and the model pack is installed, or switch backend in Step 14 if you want external AI."
                 )
             else:
                 model_used = _synthesize_local_preview_png(prompt, out_png, aspect_ratio=aspect_ratio, ref_images=ref_images)
@@ -3753,7 +3789,7 @@ def _render_keyframe_gemini(prompt: str, out_png: Path, aspect_ratio: str = "16:
 
     api_key = run_gemini_omni.get_gemini_api_key()
     if not api_key:
-        raise PlanError("Gemini API key is not configured. Save your GEMINI_API_KEY in Step 13 first.")
+        raise PlanError("Gemini API key is not configured. Save your GEMINI_API_KEY in Step 14 first.")
 
     valid_refs: list[bytes] = []
     for rp in (ref_images or [])[:4]:
@@ -4014,8 +4050,8 @@ def _v2_keyframe_render(r: Request):
             lambda: _v2_keyframe_render(Request(query=r.query, body=sync_body)),
         )
 
-    # Collect Step 10 character turnarounds, Step 08 cast photos, Step 11 set plate,
-    # pinned Scene Anchor, and same-scene previous keyframe continuity using the shared Step 17 context builder.
+    # Collect Step 11 character turnarounds, Step 10 cast photos, Step 12 set plate,
+    # pinned Scene Anchor, and same-scene previous keyframe continuity using the shared Step 18 context builder.
     from studio_app import keyframe_context
 
     saved_prompts_map: dict[str, Any] = dict(meta.get("prompts") or {})
@@ -4070,7 +4106,7 @@ def _v2_keyframe_render(r: Request):
     char_refs_used: list[dict[str, str]] = ref_pack["char_refs_used"]
     style_negatives: str = ref_pack["style_negatives"]
 
-    # Optional Blender 3D true-scale blocking/depth guide lock (Step 17 spatial proportion lock)
+    # Optional Blender 3D true-scale blocking/depth guide lock (Step 18 spatial proportion lock)
     blender_guide_note = ""
     if bool(r.body.get("use_blender_guide", True)):
         from local_runners import blender_runner
@@ -4326,7 +4362,7 @@ def _v2_keyframe_clone_edit(r: Request):
     char_turnarounds = [p for p in ref_pack["ref_imgs"] if p != src_png and p != out_png][:3]
     clone_refs = [out_png] + char_turnarounds
     turn_note = (
-        " Additional attached images are the locked Step 10 character turnarounds — match their exact faces and outfits."
+        " Additional attached images are the locked Step 11 character turnarounds — match their exact faces and outfits."
         if char_turnarounds
         else ""
     )
@@ -4363,9 +4399,9 @@ def _v2_keyframe_clone_edit(r: Request):
 
 @route("POST", "/api/v2_keyframe_mask_inpaint")
 def _v2_keyframe_mask_inpaint(r: Request):
-    """Pixel-locked masked inpainting for a Step 17 keyframe using Canvas Studio box/lasso regions.
+    """Pixel-locked masked inpainting for a Step 18 keyframe using Canvas Studio box/lasso regions.
 
-    Generates the requested edit with the keyframe + Step 10 turnarounds, then alpha-composites
+    Generates the requested edit with the keyframe + Step 11 turnarounds, then alpha-composites
     ONLY inside the feathered mask onto the original PNG so outside background pixels stay 100% identical.
     """
     import tempfile
@@ -4508,7 +4544,7 @@ def _v2_keyframe_mask_inpaint(r: Request):
 
 @route("POST", "/api/v2_keyframe_angle_shift")
 def _v2_keyframe_angle_shift(r: Request):
-    """Generate a new camera angle of the Scene Anchor / previous shot / Step 11 Set Plate via ComfyUI `apps/angles` (Qwen-Image-Edit) with free local Kontext/FLUX.2 fallback."""
+    """Generate a new camera angle of the Scene Anchor / previous shot / Step 12 Set Plate via ComfyUI `apps/angles` (Qwen-Image-Edit) with free local Kontext/FLUX.2 fallback."""
     from studio_app import keyframe_context
 
     slug = str(r.body.get("project") or "").strip()
@@ -4558,7 +4594,7 @@ def _v2_keyframe_angle_shift(r: Request):
             heading = str(sc.get("heading") or "")
             break
 
-    # Pick source room/frame: explicit source_id -> pinned Scene Anchor -> previous rendered shot -> Step 11 Set Plate
+    # Pick source room/frame: explicit source_id -> pinned Scene Anchor -> previous rendered shot -> Step 12 Set Plate
     src_png: Path | None = None
     src_label = ""
     if source_id:
@@ -4585,7 +4621,7 @@ def _v2_keyframe_angle_shift(r: Request):
         if set_p and set_p.is_file():
             src_png, src_label = set_p, f"Set Plate ({set_p.stem})"
     if src_png is None:
-        raise PlanError("Render a Step 11 Set Plate or an earlier keyframe in this scene first before shifting camera angle.")
+        raise PlanError("Render a Step 12 Set Plate or an earlier keyframe in this scene first before shifting camera angle.")
 
     ref_pack = keyframe_context.collect_render_references(
         kf_ctx, shot_id, details, sl_data, kf_dir, dict(meta.get("prompts") or {})
@@ -4740,18 +4776,12 @@ def _infer_step_default_model(out_path: Path) -> str:
     """Resolve the user's selected default local model for the pipeline step owning `out_path`."""
     low = out_path.as_posix().lower()
     step_num = ""
-    if "/assets/props/" in low:
-        step_num = "8"
-    elif "/assets/cast_refs/" in low:
-        step_num = "9"
-    elif "/turnarounds/" in low or "/assets/turnarounds/" in low:
-        step_num = "10"
-    elif "/assets/sets/" in low:
-        step_num = "11"
-    elif "/keyframes/" in low:
-        step_num = "17"
-    elif "/videos/" in low:
-        step_num = "18"
+    for part, step in (("/assets/props/", step_numbers.PROPS), ("/assets/cast_refs/", step_numbers.CAST),
+                       ("/turnarounds/", step_numbers.TURNAROUNDS), ("/assets/sets/", step_numbers.SETS),
+                       ("/keyframes/", step_numbers.KEYFRAMES), ("/videos/", step_numbers.VIDEO)):
+        if part in low:
+            step_num = str(step)
+            break
     if not step_num:
         return ""
     for parent in list(out_path.parents)[:4]:
@@ -4760,7 +4790,8 @@ def _infer_step_default_model(out_path: Path) -> str:
             try:
                 doc = json.loads(sm_path.read_text(encoding="utf-8")) or {}
                 if isinstance(doc, dict):
-                    val = str(doc.get(step_num) or (doc.get("9") if step_num == "10" else "") or "").strip()
+                    val = str(doc.get(step_num) or (doc.get(str(step_numbers.CAST)) if step_num == str(step_numbers.TURNAROUNDS) else "")
+                              or "").strip()                       # turnarounds fall back to the cast's model
                     pack_aliases = {
                         "pack:image-z-image-turbo": "z-image-turbo",
                         "pack:image-flux2-klein": "flux2-klein-4b",
@@ -4775,7 +4806,7 @@ def _infer_step_default_model(out_path: Path) -> str:
 
 @route("POST", "/api/v2_step_models")
 def _v2_step_models_save(r: Request):
-    """Persist the default local model selection for a specific pipeline step (7, 8, 10, 11, 17, 18)."""
+    """Persist the default local model selection for a specific pipeline step (7, 9, 10, 11, 12, 18, 19)."""
     slug = str(r.body.get("project") or "").strip()
     step = str(r.body.get("step") or "").strip()
     model_id = str(r.body.get("model_id") or "").strip()
@@ -4878,7 +4909,7 @@ def _v2_local_consistency_download(r: Request):
 
 @route("POST", "/api/v2_keyframe_sync_prompts")
 def _v2_keyframe_sync_prompts(r: Request):
-    """Rebuild & persist Step 17 prompts from latest Steps 08-12 for one scene or all unlocked scenes."""
+    """Rebuild & persist Step 18 prompts from latest Steps 07-13 for one scene or all unlocked scenes."""
     from studio_app import keyframe_context
 
     slug = str(r.body.get("project") or "").strip()
@@ -4889,7 +4920,7 @@ def _v2_keyframe_sync_prompts(r: Request):
     pd = pdir(slug, "book")
     sl_path = pd / "shots" / "shotlist.json"
     if not sl_path.is_file():
-        raise PlanError("No shotlist.json found — generate Step 12 Shot List first.")
+        raise PlanError("No shotlist.json found — generate Step 13 Shot List first.")
 
     res = keyframe_context.sync_unlocked_prompts(
         slug,
@@ -4907,7 +4938,7 @@ def _v2_keyframe_sync_prompts(r: Request):
 
 @route("POST", "/api/v2_shot_continuity_audit")
 def _v2_shot_continuity_audit(r: Request):
-    """Audit shot-to-shot continuity, prop persistence, grounded surfaces, and character/prop scale; feed fixes back to Steps 12, 17 & Bi-Directional Sync."""
+    """Audit shot-to-shot continuity, prop persistence, grounded surfaces, and character/prop scale; feed fixes back to Steps 13, 18 & Bi-Directional Sync."""
     from studio_app import early_prompt_audit, shot_continuity_audit
 
     slug = str(r.body.get("project") or "").strip()
@@ -4924,13 +4955,13 @@ def _v2_shot_continuity_audit(r: Request):
     if not res.get("ok"):
         raise PlanError(str(res.get("error") or "Shot continuity audit failed."))
     step12_rep = early_prompt_audit.format_shot_audit_report(res)
-    early_prompt_audit.save_step_report(pd, 12, step12_rep)
+    early_prompt_audit.save_step_report(pd, 13, step12_rep)
     return {"status": "ok", **res, "issues": step12_rep.get("issues", []), "report": step12_rep}
 
 
 @route("POST", "/api/v2_early_prompt_audit")
 def _v2_early_prompt_audit(r: Request):
-    """Run early-stage AI/deterministic prompt continuity audit for Steps 3, 4, 5, 6, 7, 12, or 'all'."""
+    """Run early-stage AI/deterministic prompt continuity audit for Steps 3, 4, 5, 6, 8, 11, 13, or 'all'."""
     from studio_app import early_prompt_audit
 
     slug = str(r.body.get("project") or "").strip()
@@ -5005,7 +5036,7 @@ def _v2_early_audit_resolve(r: Request):
 
 @route("POST", "/api/v2_keyframe_prompts_save")
 def _v2_keyframe_prompts_save(r: Request):
-    """Save edited Step 17 keyframe prompts to keyframes_v2.json without regenerating images."""
+    """Save edited Step 18 keyframe prompts to keyframes_v2.json without regenerating images."""
     slug = str(r.body.get("project") or "").strip()
     incoming = r.body.get("prompts")
     if not slug or not isinstance(incoming, dict):
@@ -5036,7 +5067,7 @@ def _v2_keyframe_prompts_save(r: Request):
 
 @route("POST", "/api/v2_keyframe_edit")
 def _v2_keyframe_edit(r: Request):
-    """Apply an ordered cascade of modification boxes to an existing unlocked Step 17 keyframe image."""
+    """Apply an ordered cascade of modification boxes to an existing unlocked Step 18 keyframe image."""
     slug = str(r.body.get("project") or "").strip()
     shot_id = "".join(c for c in str(r.body.get("id") or "").strip() if c.isalnum() or c in "-_")
     raw_edits = r.body.get("edits")
@@ -5080,7 +5111,7 @@ def _v2_keyframe_edit(r: Request):
     extra_turnaround_refs = [p for p in ref_pack["ref_imgs"] if p != out_png][:3]
     edit_refs = [out_png] + extra_turnaround_refs
     extra_ref_note = (
-        " Additional attached images are the locked Step 10 character turnaround references — preserve those exact faces and outfits."
+        " Additional attached images are the locked Step 11 character turnaround references — preserve those exact faces and outfits."
         if extra_turnaround_refs else ""
     )
 
@@ -5174,7 +5205,7 @@ def _merge_edits_into_prompt(base_prompt: str, edits: list[str]) -> str:
 
 @route("POST", "/api/v2_keyframe_lock")
 def _v2_keyframe_lock(r: Request):
-    """Lock or unlock an individual Step 17 keyframe in keyframes_v2.json; when locking, merges any pending visual edits into the shot prompt."""
+    """Lock or unlock an individual Step 18 keyframe in keyframes_v2.json; when locking, merges any pending visual edits into the shot prompt."""
     slug = str(r.body.get("project") or "").strip()
     shot_id = "".join(c for c in str(r.body.get("id") or "").strip() if c.isalnum() or c in "-_")
     locked = bool(r.body.get("locked", True))
@@ -5212,7 +5243,7 @@ def _v2_keyframe_lock(r: Request):
 
 @route("POST", "/api/v2_keyframe_delete")
 def _v2_keyframe_delete(r: Request):
-    """Delete an individual unlocked Step 17 keyframe PNG so it is not used as a reference."""
+    """Delete an individual unlocked Step 18 keyframe PNG so it is not used as a reference."""
     slug = str(r.body.get("project") or "").strip()
     shot_id = "".join(c for c in str(r.body.get("id") or "").strip() if c.isalnum() or c in "-_")
     if not slug or not shot_id:
@@ -5238,7 +5269,7 @@ def _v2_keyframe_delete(r: Request):
 
 @route("POST", "/api/v2_wardrobe_states_save")
 def _v2_wardrobe_states_save(r: Request):
-    """Save scene/location-specific wardrobe states for a character and sync real-time across Steps 07, 10, 12, and 17."""
+    """Save scene/location-specific wardrobe states for a character and sync real-time across Steps 08, 11, 13, and 18."""
     import continuity_sync
 
     slug = str(r.body.get("project") or "").strip()
@@ -5288,7 +5319,7 @@ def _v2_wardrobe_states_save(r: Request):
                 location=st["location"],
                 wardrobe_text=new_w,
                 old_wardrobe=old_w,
-                source_step="step08",
+                source_step="cast",
             )
             for fld in ("updated_steps", "changes", "preserved"):
                 for item in r_sync.get(fld) or []:
@@ -5299,7 +5330,7 @@ def _v2_wardrobe_states_save(r: Request):
 
 @route("POST", "/api/v2_wardrobe_state_delete")
 def _v2_wardrobe_state_delete(r: Request):
-    """Delete a wardrobe change state for a character (syncs back to Step 08 wardrobe_states.json & removes its Step 10 turnaround PNGs)."""
+    """Delete a wardrobe change state for a character (syncs back to Step 10 wardrobe_states.json & removes its Step 11 turnaround PNGs)."""
     slug = str(r.body.get("project") or "").strip()
     character = str(r.body.get("character") or "").strip()
     idx = int(r.body.get("outfit_index", -1))
@@ -5351,7 +5382,7 @@ def _v2_wardrobe_state_delete(r: Request):
             location=str(removed.get("location") or ""),
             wardrobe_text="",
             old_wardrobe=str(removed.get("wardrobe") or ""),
-            source_step="step08",
+            source_step="cast",
         )
     return {"status": "ok", "character": character, "removed": removed, "remaining": len(states), "sync_report": sync_report}
 
@@ -5371,7 +5402,7 @@ def _v2_sync_upstream(r: Request):
     updated = 0
 
     if kind == "dialogue_to_screenplay":
-        # Propagate Step 15 dialogue text/note edits back into screenplay/scene-*.json (Step 06)
+        # Propagate Step 16 dialogue text/note edits back into screenplay/scene-*.json (Step 06)
         lines = payload.get("lines") if isinstance(payload, dict) else []
         by_scene: dict[str, dict[int, dict]] = {}
         for ln in lines or []:
@@ -5411,7 +5442,7 @@ def _v2_sync_upstream(r: Request):
         return {"status": "ok", "kind": kind, "updated": updated, "steps_updated": ["Step 06 (Screenplay)"]}
 
     if kind == "keyframe_to_shotlist":
-        # Propagate Step 17 edited shot prompts back into shots/shotlist.json (Step 12)
+        # Propagate Step 18 edited shot prompts back into shots/shotlist.json (Step 13)
         prompts = payload.get("prompts") if isinstance(payload, dict) else {}
         sl_path = pd / "shots" / "shotlist.json"
         if sl_path.is_file() and isinstance(prompts, dict):
@@ -5425,7 +5456,7 @@ def _v2_sync_upstream(r: Request):
                         updated += 1
             if updated:
                 sl_path.write_text(json.dumps(sl, indent=1, ensure_ascii=False), encoding="utf-8")
-        return {"status": "ok", "kind": kind, "updated": updated, "steps_updated": ["Step 12 (Shot List)"]}
+        return {"status": "ok", "kind": kind, "updated": updated, "steps_updated": ["Step 13 (Shot List)"]}
 
     if kind in ("character_to_continuity", "location_to_continuity", "score_to_continuity"):
         cb_file = pd / f"{slug}.json"
@@ -5465,7 +5496,7 @@ def _v2_sync_upstream(r: Request):
                 updated = 1
         if updated:
             cb_file.write_text(json.dumps(cb, indent=1, ensure_ascii=False), encoding="utf-8")
-        return {"status": "ok", "kind": kind, "updated": updated, "steps_updated": ["Step 07 (Continuity Book)"]}
+        return {"status": "ok", "kind": kind, "updated": updated, "steps_updated": ["Step 08 (Continuity Book)"]}
 
     raise PlanError(f"Unknown upstream sync kind: {kind}")
 
@@ -5516,7 +5547,7 @@ def _v2_turnaround_render(r: Request):
             look = ""
     if not look:
         look = "pixar_3d"
-    # Honor per-character visual style override (mixed-media films) if saved on Step 08 dossier
+    # Honor per-character visual style override (mixed-media films) if saved on Step 10 dossier
     char_style_override = str(r.body.get("style_override") or "").strip()
     saved_ch: dict[str, Any] | None = None
     try:
@@ -5590,7 +5621,7 @@ def _v2_turnaround_render(r: Request):
             for ext in (".png", ".jpg", ".jpeg", ".webp"):
                 exact_ref = cast_ref_dir / f"{safe}_ref{ext}"
                 if exact_ref.is_file() and exact_ref.stat().st_size > 100:
-                    canon_refs = [(exact_ref, f"{char_name} (Step 08 Reference)")]
+                    canon_refs = [(exact_ref, f"{char_name} (Step 10 Reference)")]
                     ref_reason = "uploaded_cast_photo_restyle"
                     break
 
@@ -5612,7 +5643,7 @@ def _v2_turnaround_render(r: Request):
             for ext in (".png", ".jpg", ".jpeg", ".webp"):
                 cand_p = cast_ref_dir / f"{canon_id}_ref{ext}"
                 if cand_p.is_file() and cand_p.stat().st_size > 100:
-                    canon_refs = [(cand_p, f"{char_name} (Step 08 Reference)")]
+                    canon_refs = [(cand_p, f"{char_name} (Step 10 Reference)")]
                     ref_reason = "uploaded_cast_photo_restyle"
                     break
         if canon_refs:
@@ -5830,7 +5861,7 @@ def _v2_turnaround_render(r: Request):
 
 @route("POST", "/api/v2_character_identity_link")
 def _v2_character_identity_link(r: Request):
-    """Save or clear a manual same-character identity link for Step 10/17 character control."""
+    """Save or clear a manual same-character identity link for Step 11/18 character control."""
     import character_identity
 
     slug = str(r.body.get("project") or "").strip()
@@ -5844,7 +5875,7 @@ def _v2_character_identity_link(r: Request):
 
 
 def _load_sets_state(pd: Path) -> tuple[list[str], list[str]]:
-    """Load Step 11 (order, deleted) lists from sets_state.json / sets_deleted.json."""
+    """Load Step 12 (order, deleted) lists from sets_state.json / sets_deleted.json."""
     deleted: list[str] = []
     order: list[str] = []
     for fname in ("sets_deleted.json", "sets_state.json"):
@@ -5872,7 +5903,7 @@ def _load_sets_state(pd: Path) -> tuple[list[str], list[str]]:
 
 
 def _save_sets_state(pd: Path, order: list[str], deleted: list[str]) -> tuple[list[str], list[str]]:
-    """Persist Step 11 set order & deleted list cleanly (deduped, contiguous)."""
+    """Persist Step 12 set order & deleted list cleanly (deduped, contiguous)."""
     pd.mkdir(parents=True, exist_ok=True)
     clean_del: list[str] = []
     for x in deleted:
@@ -5897,7 +5928,7 @@ def _save_sets_state(pd: Path, order: list[str], deleted: list[str]) -> tuple[li
 
 
 def _sync_continuity_location_order(pd: Path, slug: str, order: list[str]) -> None:
-    """Keep Continuity Book location order aligned with Step 11's set numbering."""
+    """Keep Continuity Book location order aligned with Step 12's set numbering."""
     import continuity_book
 
     continuity_book.reorder(pd, "locations", order)
@@ -5930,7 +5961,7 @@ def _sync_continuity_location_order(pd: Path, slug: str, order: list[str]) -> No
 
 @route("POST", "/api/v2_set_delete")
 def _v2_set_delete(r: Request):
-    """Delete a location/set from Step 11, persist hidden status, remove set images, and renumber remaining sets."""
+    """Delete a location/set from Step 12, persist hidden status, remove set images, and renumber remaining sets."""
     import continuity_book
 
     slug = str(r.body.get("project") or "").strip()
@@ -5993,7 +6024,7 @@ def _v2_set_delete(r: Request):
 
 @route("POST", "/api/v2_set_order")
 def _v2_set_order(r: Request):
-    """Save Step 11 set order (supports inserting a set at a 1-based set number or reordering) and auto-renumber."""
+    """Save Step 12 set order (supports inserting a set at a 1-based set number or reordering) and auto-renumber."""
     slug = str(r.body.get("project") or "").strip()
     if not slug:
         raise PlanError("project is required")
@@ -6023,7 +6054,7 @@ def _v2_set_order(r: Request):
 
 @route("POST", "/api/v2_set_save")
 def _v2_set_save(r: Request):
-    """Save Step 11 location/set details to disk and sync real-time to Step 07 Continuity Book, Step 12, and Step 17."""
+    """Save Step 12 location/set details to disk and sync real-time to Step 08 Continuity Book, Step 13, and Step 18."""
     import continuity_sync
 
     slug = str(r.body.get("project") or "").strip()
@@ -6065,7 +6096,7 @@ def _v2_set_save(r: Request):
         old_desc=old_desc,
         new_desc=description,
         lighting=lighting,
-        source_step="step11",
+        source_step="locations",
     )
     return {
         "status": "ok",
@@ -6158,7 +6189,7 @@ def _sanitize_style_for_environment(style_pos: str) -> str:
 
 
 def _resolve_set_film_style(pd: Path) -> tuple[str, str, str, bool]:
-    """Return `(look_id, style_pos, style_neg, is_photorealistic)` honoring Step 09 global_params.json positives/negatives."""
+    """Return `(look_id, style_pos, style_neg, is_photorealistic)` honoring Step 07 global_params.json positives/negatives."""
     import character_types_registry as ctr
 
     look = "pixar_3d"
@@ -6240,7 +6271,7 @@ def _render_set_view_plate(
     use_baseline: bool = True,
     style_strength: float | None = None,
 ) -> dict[str, Any]:
-    """Core Step 11 set/view renderer supporting imported photo style-conversion AND baselined view anchoring."""
+    """Core Step 12 set/view renderer supporting imported photo style-conversion AND baselined view anchoring."""
     safe = _safe_set_slug(name)
     vid = _safe_view_id(view_id)
     doc = _load_sets_views_doc(pd)
@@ -6390,7 +6421,7 @@ def _render_set_view_plate(
 
 @route("POST", "/api/v2_set_render")
 def _v2_set_render(r: Request):
-    """Generate or style-convert a Step 11 establishing set plate / view (honoring imported ref photos & pinned baselines)."""
+    """Generate or style-convert a Step 12 establishing set plate / view (honoring imported ref photos & pinned baselines)."""
     slug = str(r.body.get("project") or "").strip()
     name = str(r.body.get("name") or "").strip()
     if not slug or not name:
@@ -6424,7 +6455,7 @@ def _v2_set_render(r: Request):
 
 @route("POST", "/api/v2_set_view_save")
 def _v2_set_view_save(r: Request):
-    """Add, update, or delete a named view on a Step 11 location (for multi-view sets like living room / kitchen)."""
+    """Add, update, or delete a named view on a Step 12 location (for multi-view sets like living room / kitchen)."""
     slug = str(r.body.get("project") or "").strip()
     name = str(r.body.get("name") or "").strip()
     if not slug or not name:
@@ -6463,7 +6494,7 @@ def _v2_set_view_save(r: Request):
 
 @route("POST", "/api/v2_set_ref_upload")
 def _v2_set_ref_upload(r: Request):
-    """Import a reference photo and associate it with a Step 11 location + view; optionally convert it into the film's style right away."""
+    """Import a reference photo and associate it with a Step 12 location + view; optionally convert it into the film's style right away."""
 
     slug = str(r.body.get("project") or "").strip()
     name = str(r.body.get("name") or "").strip()
@@ -6562,7 +6593,7 @@ def _v2_set_ref_upload(r: Request):
             slug,
             kind="set",
             name=name,
-            source_step=11,
+            source_step=step_numbers.SETS,
         )
         out["earliest_inception_step"] = bidir["earliest_inception_step"]
         out["bidirectional_sync"] = bidir
@@ -6573,7 +6604,7 @@ def _v2_set_ref_upload(r: Request):
 
 @route("POST", "/api/v2_set_ref_delete")
 def _v2_set_ref_delete(r: Request):
-    """Remove the imported reference photo from a Step 11 location view without deleting the view."""
+    """Remove the imported reference photo from a Step 12 location view without deleting the view."""
     slug = str(r.body.get("project") or "").strip()
     name = str(r.body.get("name") or "").strip()
     vid = _safe_view_id(str(r.body.get("view_id") or "main"))
@@ -6592,7 +6623,7 @@ def _v2_set_ref_delete(r: Request):
 
 @route("POST", "/api/v2_set_image_delete")
 def _v2_set_image_delete(r: Request):
-    """Delete ONLY the generated/converted set plate image for one Step 11 view without deleting the set, view, or imported reference photo."""
+    """Delete ONLY the generated/converted set plate image for one Step 12 view without deleting the set, view, or imported reference photo."""
     slug = str(r.body.get("project") or "").strip()
     name = str(r.body.get("name") or "").strip()
     vid = _safe_view_id(str(r.body.get("view_id") or "main"))
@@ -6649,7 +6680,7 @@ def _v2_set_image_delete(r: Request):
 
 @route("POST", "/api/v2_set_baseline")
 def _v2_set_baseline(r: Request):
-    """Pin any Step 11 view as the location's Baseline image (snapshotted so future re-runs & other views lock to it), or clear baseline."""
+    """Pin any Step 12 view as the location's Baseline image (snapshotted so future re-runs & other views lock to it), or clear baseline."""
     import shutil
 
     slug = str(r.body.get("project") or "").strip()
@@ -6727,7 +6758,7 @@ def _v2_set_baseline(r: Request):
 
 @route("POST", "/api/v2_set_analyze_sync")
 def _v2_set_analyze_sync(r: Request):
-    """Run image-to-text analysis on a Step 11 baselined (or active) set image and feed it back to Steps 07, 11, 12, and 17."""
+    """Run image-to-text analysis on a Step 12 baselined (or active) set image and feed it back to Steps 08, 12, 13, and 18."""
     from studio_app import set_vision_sync
 
     slug = str(r.body.get("project") or "").strip()
@@ -6771,7 +6802,7 @@ def _v2_set_analyze_sync(r: Request):
 
 @route("POST", "/api/v2_set_restore")
 def _v2_set_restore(r: Request):
-    """Unhide a previously deleted Step 11 set name when the user explicitly re-adds it."""
+    """Unhide a previously deleted Step 12 set name when the user explicitly re-adds it."""
     slug = str(r.body.get("project") or "").strip()
     name = str(r.body.get("name") or "").strip()
     if not slug or not name:
@@ -6786,7 +6817,7 @@ def _v2_set_restore(r: Request):
 
 @route("POST", "/api/v2_turnarounds_sync_descriptions")
 def _v2_turnarounds_sync_descriptions(r: Request):
-    """Pull latest authoritative character descriptions from Steps 06–08 into Step 08 dossiers & Step 07 continuity book for Step 10."""
+    """Pull latest authoritative character descriptions from Steps 06–10 into Step 10 dossiers & Step 08 continuity book for Step 11."""
     import continuity_book
 
     slug = str(r.body.get("project") or "").strip()
@@ -6798,7 +6829,7 @@ def _v2_turnarounds_sync_descriptions(r: Request):
 
     removed_cast = continuity_book._load_cast_removed(pd)
 
-    # 1. Load Step 07 Continuity Book & mtime
+    # 1. Load Step 08 Continuity Book & mtime
     import character_identity
 
     id_overrides = character_identity.load_identity_overrides(pd)
@@ -6851,7 +6882,7 @@ def _v2_turnarounds_sync_descriptions(r: Request):
         dossier, d_mtime = dossier_pair if dossier_pair else (None, 0.0)
         script_tok = str(script_descs.get(key) or script_descs.get(ckey) or "").strip()
 
-        # Pick the most authoritative, freshest description across Step 07 Continuity Book, Step 08 Cast Dossier, and Step 06 Screenplay.
+        # Pick the most authoritative, freshest description across Step 08 Continuity Book, Step 10 Cast Dossier, and Step 06 Screenplay.
         dos_vt = str((dossier or {}).get("visual_token") or "").strip()
         dos_desc = str((dossier or {}).get("description") or "").strip()
         # A dossier's user-edited description counts as rich only when it differs from bare name/slug
@@ -6868,7 +6899,7 @@ def _v2_turnarounds_sync_descriptions(r: Request):
         if not best_desc:
             continue
 
-        # Sync Step 08 dossier (both visual_token & description, clearing stale clothing so Step 10 never concatenates old outfits)
+        # Sync Step 10 dossier (both visual_token & description, clearing stale clothing so Step 11 never concatenates old outfits)
         if dossier is not None:
             needs_save = (
                 str(dossier.get("visual_token") or "").strip() != best_desc
@@ -6886,7 +6917,7 @@ def _v2_turnarounds_sync_descriptions(r: Request):
             character_tokens.save_character(new_ch)
             updated_names.append(name)
 
-        # Keep Step 07 Continuity Book aligned if Step 08 exact dossier was newer
+        # Keep Step 08 Continuity Book aligned if Step 10 exact dossier was newer
         if is_exact_cb and cb_entry is not None and cb_tok != best_desc:
             cb_entry["token"] = best_desc[:1000]
             cb_changed = True
@@ -6923,7 +6954,7 @@ def _v2_turnaround_delete(r: Request):
 
 @route("POST", "/api/v2_postprod_save")
 def _v2_postprod_save(r: Request):
-    """Save Steps 19-21 polish, timeline, and audio mix settings to postprod_v2.json."""
+    """Save Steps 20-22 polish, timeline, and audio mix settings to postprod_v2.json."""
     slug = str(r.body.get("project") or "").strip()
     if not slug:
         raise PlanError("project is required")
@@ -6949,7 +6980,7 @@ _MIX_DIALOGUE_GAP_S = 0.35
 
 
 def _mix_dialogue_files(pd: Path) -> list[Path]:
-    """The Step 15 dialogue WAVs the Step 21 mix lays end to end, in mix order (a dub must use the same list)."""
+    """The Step 16 dialogue WAVs the Step 22 mix lays end to end, in mix order (a dub must use the same list)."""
     dlg_dir = pd / "audio" / "dialogue"
     return (sorted(dlg_dir.glob("*.wav")) if dlg_dir.is_dir() else [])[:_MIX_MAX_DIALOGUE_FILES]
 
@@ -7005,7 +7036,7 @@ def _mix_stems_to_wav(
     foley_track = _read_mono_22k(foley_file) if foley_file.is_file() else []
     score_track = _read_mono_22k(score_file) if score_file.is_file() else []
 
-    # Run the mix for the whole film (the planned Step 12 runtime): score and foley loop below, so short stems
+    # Run the mix for the whole film (the planned Step 13 runtime): score and foley loop below, so short stems
     # (the One-Click pass renders 12-15 s) no longer cut the exported film down to the stem length.
     film_len = int(round(sum(_shotlist_seconds(pd).values()) * _MIX_RATE))
     total_len = max(len(dlg_track), len(foley_track), len(score_track), film_len, _MIX_RATE * 4)
@@ -7060,7 +7091,7 @@ def _v2_audio_mix_render(r: Request):
     foley_file = pd / "audio" / "foley" / "foley_master.wav"
     score_file = pd / "audio" / "score" / "score_master.wav"
     if not dlg_files and not foley_file.is_file() and not score_file.is_file():
-        raise PlanError("No audio tracks found yet. Render at least one Dialogue line (Step 15) or Score/Foley track (Step 16) first.")
+        raise PlanError("No audio tracks found yet. Render at least one Dialogue line (Step 16) or Score/Foley track (Step 17) first.")
 
     out_dir = pd / "audio" / "mix"
     out_wav = out_dir / "master_mix.wav"
@@ -7174,7 +7205,7 @@ def _v2_export_make(r: Request):
         out = exp_dir / "audio_stems.zip"
         wavs = list((pd / "audio").rglob("*.wav")) if (pd / "audio").is_dir() else []
         if not wavs:
-            raise PlanError("No rendered WAV stems found yet. Render dialogue (Step 15) or Score/Foley (Step 16) first.")
+            raise PlanError("No rendered WAV stems found yet. Render dialogue (Step 16) or Score/Foley (Step 17) first.")
         with zipfile.ZipFile(out, "w", compression=zipfile.ZIP_DEFLATED) as zf:
             for w in wavs:
                 zf.write(w, arcname=w.relative_to(pd / "audio").as_posix())
@@ -7191,7 +7222,7 @@ def _v2_export_make(r: Request):
         mix_wav = pd / "audio" / "mix" / "master_mix.wav"
         timeline = _film_timeline(pd)
         if not timeline:
-            raise PlanError("No video clips (Step 18) or storyboard keyframes (Step 17) rendered yet to assemble.")
+            raise PlanError("No video clips (Step 19) or storyboard keyframes (Step 18) rendered yet to assemble.")
 
         # Every input is normalised to one size, frame rate and pixel format before the concat filter: the concat
         # demuxer used before broke on mixed Wan (832x480 @ 16 fps) and animatic (1280x720 @ 24 fps) clips.
@@ -7208,7 +7239,7 @@ def _v2_export_make(r: Request):
             else:
                 cmd.extend(["-i", str(path)])
                 # Hold each clip to its planned length (Wan rounds up to 4n+1 frames; older takes ran 4 s) so the
-                # cut keeps the Step 12 / Step 20 timecodes and stays in step with the score.
+                # cut keeps the Step 13 / Step 21 timecodes and stays in step with the score.
                 trim = f"trim=duration={secs:.3f},setpts=PTS-STARTPTS,"
             chains.append(f"[{idx}:v]{trim}{norm},fps=24,setsar=1,format=yuv420p[v{idx}]")
         n = len(timeline)
@@ -7349,7 +7380,7 @@ def _move_runner_clip(res: Any, out_mp4: Path) -> bool:
 
 
 def _shotlist_seconds(pd: Path) -> dict[str, float]:
-    """Planned on-screen seconds per shot id (`S001-01`) from Step 12 `shots/shotlist.json`."""
+    """Planned on-screen seconds per shot id (`S001-01`) from Step 13 `shots/shotlist.json`."""
     out: dict[str, float] = {}
     sl_path = pd / "shots" / "shotlist.json"
     try:
@@ -7377,8 +7408,8 @@ _SHOT_ID_RE = re.compile(r"^S\d+-\d+$", re.IGNORECASE)
 
 
 def _film_timeline(pd: Path) -> list[tuple[Path, float]]:
-    """The film's shots in Step 12 order: `(media, seconds)` per shot, using its Step 18 clip when rendered,
-    else its Step 17 keyframe held for the planned seconds. Files that are not `<shot id>.mp4/.png` are ignored."""
+    """The film's shots in Step 13 order: `(media, seconds)` per shot, using its Step 19 clip when rendered,
+    else its Step 18 keyframe held for the planned seconds. Files that are not `<shot id>.mp4/.png` are ignored."""
     clips: dict[str, Path] = {}
     for vdir in (pd / "videos" / "gemini_omni_12_flash", pd / "videos"):  # cloud takes win over local ones
         if vdir.is_dir():
@@ -7405,7 +7436,7 @@ def _film_timeline(pd: Path) -> list[tuple[Path, float]]:
 
 @route("POST", "/api/v2_video_render")
 def _v2_video_render(r: Request):
-    """Synthesize a Step 18 shot video clip using WanDiffusersRunner, Wan2GPRunner, ComfyUIRunner, or local FFmpeg motion animatic."""
+    """Synthesize a Step 19 shot video clip using WanDiffusersRunner, Wan2GPRunner, ComfyUIRunner, or local FFmpeg motion animatic."""
     import random
     from local_runners.wan2gp_runner import Wan2GPRunner
     from local_runners.wan_diffusers_runner import WanDiffusersRunner
@@ -7436,7 +7467,7 @@ def _v2_video_render(r: Request):
 
     kf_png = pd / "keyframes" / f"{shot_id}.png"
     prompt = str(r.body.get("prompt") or f"Cinematic shot {shot_id}").strip()
-    # The shot's planned length from Step 12 unless the caller gives one, so the cut runs to the planned runtime.
+    # The shot's planned length from Step 13 unless the caller gives one, so the cut runs to the planned runtime.
     try:
         req_dur = float(r.body.get("duration") or 0)
     except (TypeError, ValueError):
@@ -7577,7 +7608,7 @@ def _character_types_custom(r: Request):
 
 @route("POST", "/api/v2_character_ref_upload")
 def _v2_character_ref_upload(r: Request):
-    """Upload a Step 08 reference picture for a cast member and make it available to Step 10, Step 17, and Single Prompts."""
+    """Upload a Step 10 reference picture for a cast member and make it available to Step 11, Step 18, and Single Prompts."""
     import character_identity
 
     slug = str(r.body.get("project") or "").strip()
@@ -7596,7 +7627,7 @@ def _v2_character_ref_upload(r: Request):
     ref_png = ref_dir / f"{safe}_ref.png"
     ref_png.write_bytes(raw)
 
-    # Also copy into Step 10 Front View if none exists yet (or explicitly requested), unless convert_now will generate the stylized Front View
+    # Also copy into Step 11 Front View if none exists yet (or explicitly requested), unless convert_now will generate the stylized Front View
     t_dir = pd / "assets" / "turnarounds"
     t_dir.mkdir(parents=True, exist_ok=True)
     front_png = t_dir / f"{safe}_front.png"
@@ -7702,7 +7733,7 @@ def _v2_character_ref_upload(r: Request):
             slug,
             kind="character",
             name=char_name,
-            source_step=8,
+            source_step=step_numbers.CAST,
         )
         out["earliest_inception_step"] = bidir["earliest_inception_step"]
         out["bidirectional_sync"] = bidir
@@ -7714,7 +7745,7 @@ def _v2_character_ref_upload(r: Request):
 
 @route("POST", "/api/v2_character_ref_delete")
 def _v2_character_ref_delete(r: Request):
-    """Remove an uploaded Step 08 cast reference picture."""
+    """Remove an uploaded Step 10 cast reference picture."""
     import character_identity
 
     slug = str(r.body.get("project") or "").strip()
@@ -7742,7 +7773,7 @@ def _v2_character_ref_delete(r: Request):
 
 @route("POST", "/api/v2_turnaround_restyle")
 def _v2_turnaround_restyle(r: Request):
-    """One-click restyle of an existing Step 10 Front View into any visual style using FLUX.2-klein-4B reference conditioning."""
+    """One-click restyle of an existing Step 11 Front View into any visual style using FLUX.2-klein-4B reference conditioning."""
     import character_identity
     import character_types_registry as ctr
 
@@ -8060,7 +8091,7 @@ def _v2_single_prompt_render(r: Request):
 @route("POST", "/api/v2_turnaround_sheet")
 def _v2_turnaround_sheet(r: Request):
     """Generate a 4:3 3-Panel Pro Character Sheet (Front Close-Up Portrait | Full Body Front | Full Body Back)
-    by rendering each panel as a clean, anatomically constrained single-subject studio view (reusing existing Step 10 Front View
+    by rendering each panel as a clean, anatomically constrained single-subject studio view (reusing existing Step 11 Front View
     when available) and stitching them into a crisp 1600x1200 4:3 sheet with Pillow to prevent limb bleeding & stray props."""
     import tempfile
 
@@ -8115,7 +8146,7 @@ def _v2_turnaround_sheet(r: Request):
     style_pos = str((st or {}).get("positives") or "photorealistic studio portrait")
     style_neg = str((st or {}).get("negatives") or "")
 
-    # Gather best available reference image (Step 08 uploaded photo -> Step 10 Front View)
+    # Gather best available reference image (Step 10 uploaded photo -> Step 11 Front View)
     cast_ref_path: Path | None = None
     cast_ref_dir = pd / "assets" / "cast_refs"
     if cast_ref_dir.is_dir():
@@ -8205,7 +8236,7 @@ def _v2_turnaround_sheet(r: Request):
         p_front = tmp_dir / "panel2_front.png"
         p_back = tmp_dir / "panel3_back.png"
 
-        # Panel 2 (Center): Full Body Front View — reuse approved Step 10 Front View directly when in auto mode!
+        # Panel 2 (Center): Full Body Front View — reuse approved Step 11 Front View directly when in auto mode!
         if front_view_path is not None and sheet_mode == "auto" and not r.body.get("style_id"):
             shutil.copy2(front_view_path, p_front)
             models_used.append("reused_front_view")
@@ -8493,7 +8524,7 @@ def _v2_hybrid_video_prompts(r: Request):
     shots = list((target_scene or {}).get("shots") or [])[:6]
     total_sec = int(round(sum(float(s.get("seconds") or 3.0) for s in shots if isinstance(s, dict)) or 12))
 
-    # Classify cast into Live-Action vs 2D Cartoon based on Step 08 style_override
+    # Classify cast into Live-Action vs 2D Cartoon based on Step 10 style_override
     live_cast: list[str] = []
     cartoon_cast: list[str] = []
     seen_names: set[str] = set()
@@ -8567,7 +8598,7 @@ def _v2_hybrid_video_prompts(r: Request):
 
 @route("POST", "/api/v2_plate_audit")
 def _v2_plate_audit_post(r: Request):
-    """Build per-plate consistency contact sheets (`qa/plate_sheets/plate_*.jpg`) comparing every approved Step 10/11 plate against all Step 17 keyframes that used it."""
+    """Build per-plate consistency contact sheets (`qa/plate_sheets/plate_*.jpg`) comparing every approved Step 11/12 plate against all Step 18 keyframes that used it."""
     import plate_audit
 
     slug = str(r.body.get("project") or "").strip()
@@ -8579,7 +8610,7 @@ def _v2_plate_audit_post(r: Request):
 
 @route("POST", "/api/v2_beat_motion_prompt")
 def _v2_beat_motion_prompt(r: Request):
-    """Build a structured beat-by-beat timed Step 18 animation prompt (0.0-Xs beats + ESSENTIAL SEQUENCE + STYLE LOCK + AUDIO Foley cues)."""
+    """Build a structured beat-by-beat timed Step 19 animation prompt (0.0-Xs beats + ESSENTIAL SEQUENCE + STYLE LOCK + AUDIO Foley cues)."""
     import character_types_registry as ctr
 
     slug = str(r.body.get("project") or "").strip()
@@ -8728,7 +8759,7 @@ def _v2_caption_proofread(r: Request):
 
 @route("POST", "/api/v2_lufs_normalize")
 def _v2_lufs_normalize(r: Request):
-    """Measure and normalize Step 21's master audio mix to broadcast/social loudness (default -14 LUFS, 48 kHz)."""
+    """Measure and normalize Step 22's master audio mix to broadcast/social loudness (default -14 LUFS, 48 kHz)."""
     import audio_first_clock
 
     slug = str(r.body.get("project") or "").strip()
@@ -8737,7 +8768,7 @@ def _v2_lufs_normalize(r: Request):
     pd = pdir(slug, "book")
     mix_wav = pd / "audio" / "mix" / "master_mix.wav"
     if not mix_wav.is_file():
-        raise PlanError("No Step 21 master_mix.wav found yet. Mix your audio stems first.")
+        raise PlanError("No Step 22 master_mix.wav found yet. Mix your audio stems first.")
     target_lufs = float(r.body.get("target_lufs", -14.0))
     tmp_out = pd / "audio" / "mix" / "master_mix_lufs.wav"
     res = audio_first_clock.normalize_to_lufs(mix_wav, tmp_out, target_lufs=target_lufs)
@@ -8758,7 +8789,7 @@ def _v2_lufs_normalize(r: Request):
 
 @route("POST", "/api/v2_dub_render")
 def _v2_dub_render(r: Request):
-    """Dub the Step 15 dialogue into another language and mix it like Step 21 into audio/mix/dub_<lang>.wav.
+    """Dub the Step 16 dialogue into another language and mix it like Step 22 into audio/mix/dub_<lang>.wav.
 
     body: project, language (es, fr, pt-BR ...), engine (kokoro | gemini-tts), llm_engine + model (the translator,
     as for subtitle translation), max_speed (how much a long take may be sped up, 1.0-1.6).
@@ -8800,7 +8831,7 @@ def _v2_dub_render(r: Request):
     pd = pdir(slug, "book")
     dlg_files = _mix_dialogue_files(pd)
     if not dlg_files:
-        raise PlanError("No dialogue rendered yet. Render the Step 15 dialogue lines first.")
+        raise PlanError("No dialogue rendered yet. Render the Step 16 dialogue lines first.")
     view = _v2_dialogue(Request(query={"project": [slug]}))
     by_id = {str(ln.get("id")): ln for ln in (view.get("lines") or []) if isinstance(ln, dict)}
     dialect = str(view.get("dialect") or "american")
@@ -8817,7 +8848,7 @@ def _v2_dub_render(r: Request):
         })
     to_translate = [p for p in plan if p["text"] and p["seconds"] > 0]
     if not to_translate:
-        raise PlanError("None of the rendered dialogue files match a Step 15 line with text to translate.")
+        raise PlanError("None of the rendered dialogue files match a Step 16 line with text to translate.")
 
     sys_msg = "You translate film dialogue for dubbing. Output JSON only."
 
@@ -8840,7 +8871,7 @@ def _v2_dub_render(r: Request):
         src: Path = p["file"]
         fitted = out_dir / src.name
         if not p.get("translation"):
-            # No text to translate (an uploaded take without a Step 15 line): keep the original take in place.
+            # No text to translate (an uploaded take without a Step 16 line): keep the original take in place.
             shutil.copyfile(src, fitted)
             dub_files.append(fitted)
             report.append({"id": src.stem, "kept_original": True})
@@ -8956,7 +8987,7 @@ def _v2_editing_style_analyze(r: Request):
 
 @route("POST", "/api/v2_humanize_script")
 def _v2_humanize_script(r: Request):
-    """Run the Dialogue & Narration Humanizer pass across Step 06 screenplay / Step 15 spoken dialogue."""
+    """Run the Dialogue & Narration Humanizer pass across Step 06 screenplay / Step 16 spoken dialogue."""
     import script_humanizer
 
     slug = str(r.body.get("project") or "").strip()
@@ -8972,7 +9003,7 @@ def _v2_humanize_script(r: Request):
 
 @route("POST", "/api/v2_code_drawn_render")
 def _v2_code_drawn_render(r: Request):
-    """Render a deterministic code-drawn title card / explainer clip (MP4 + HTML twin) for Step 20/22."""
+    """Render a deterministic code-drawn title card / explainer clip (MP4 + HTML twin) for Step 21/23."""
     import code_drawn_templates
 
     slug = str(r.body.get("project") or "").strip()
@@ -9004,7 +9035,7 @@ def _v2_code_drawn_render(r: Request):
 
 @route("POST", "/api/v2_blender_previs")
 def _v2_blender_previs(r: Request):
-    """Step 12: Render headless Blender 5.4 3D previs stills, .blend/.glb, and optional camera-move MP4 animatic."""
+    """Step 13: Render headless Blender 5.4 3D previs stills, .blend/.glb, and optional camera-move MP4 animatic."""
     from local_runners import blender_runner
 
     slug = str(r.body.get("project") or "").strip()
@@ -9026,7 +9057,7 @@ def _v2_blender_previs(r: Request):
 
 @route("POST", "/api/v2_blender_depth_guide")
 def _v2_blender_depth_guide(r: Request):
-    """Step 17: Render true-scale 3D Blocking PNG + Normalized Depth Map PNG for a shot (or all shots in a scene)."""
+    """Step 18: Render true-scale 3D Blocking PNG + Normalized Depth Map PNG for a shot (or all shots in a scene)."""
     from local_runners import blender_runner
 
     slug = str(r.body.get("project") or "").strip()
@@ -9052,7 +9083,7 @@ def _v2_blender_depth_guide(r: Request):
 
 @route("POST", "/api/v2_blender_set_angles")
 def _v2_blender_set_angles(r: Request):
-    """Step 11: Render multi-angle consistent 3D set plates (Wide, Reverse, Corner, OTS, Top-Down) from one 3D room."""
+    """Step 12: Render multi-angle consistent 3D set plates (Wide, Reverse, Corner, OTS, Top-Down) from one 3D room."""
     from local_runners import blender_runner
 
     slug = str(r.body.get("project") or "").strip()
@@ -9080,7 +9111,7 @@ def _v2_blender_set_angles(r: Request):
 
 @route("POST", "/api/v2_blender_title_card")
 def _v2_blender_title_card(r: Request):
-    """Step 18/20: Render a 3D animated extruded bevelled title card (PNG + MP4) via standalone Blender."""
+    """Step 19/21: Render a 3D animated extruded bevelled title card (PNG + MP4) via standalone Blender."""
     from local_runners import blender_runner
 
     slug = str(r.body.get("project") or "").strip()
@@ -9105,7 +9136,7 @@ def _v2_blender_title_card(r: Request):
 
 @route("POST", "/api/v2_blender_cast_guides")
 def _v2_blender_cast_guides(r: Request):
-    """Steps 08 & 10: Render true-scale 3D Cast Height Lineup and 4-angle Character Turnaround Guides via standalone Blender."""
+    """Steps 10 & 11: Render true-scale 3D Cast Height Lineup and 4-angle Character Turnaround Guides via standalone Blender."""
     from local_runners import blender_runner
 
     slug = str(r.body.get("project") or "").strip()
@@ -9164,7 +9195,7 @@ def _render_prop_or_backdrop_plate(
     seed: int | None = None,
     fresh_seed: bool = False,
 ) -> dict[str, Any]:
-    """Generate or style-convert a Step 07 Prop or Dynamic Backdrop visual plate."""
+    """Generate or style-convert a Step 09 Prop or Dynamic Backdrop visual plate."""
     from studio_app import props_backdrops
 
     safe = props_backdrops.safe_item_slug(str(item_id or name).strip())
@@ -9194,7 +9225,7 @@ def _render_prop_or_backdrop_plate(
     init_strength = 0.0
 
     if ref_img is not None:
-        # Convert the imported photo AS-IS into the Step 09 film art style with a strictly
+        # Convert the imported photo AS-IS into the Step 07 film art style with a strictly
         # subject-agnostic prompt — NEVER inject old text prompts or unrelated room/object nouns!
         ref_imgs.append(ref_img)
         init_img = ref_img
@@ -9755,7 +9786,7 @@ def _v2_prop_backdrop_upload(r: Request):
         out["model"] = conv["model"]
         out["item"] = conv["item"]
 
-    # Automatically run image-to-text on the imported photo to update the prop/backdrop prompt across Steps 07 & 17
+    # Automatically run image-to-text on the imported photo to update the prop/backdrop prompt across Steps 09 & 18
     if bool(r.body.get("auto_describe", True)):
         try:
             vision_sync = set_vision_sync.sync_prop_or_backdrop_from_imported_image(
@@ -9779,7 +9810,7 @@ def _v2_prop_backdrop_upload(r: Request):
             slug,
             kind=kind,
             name=name,
-            source_step=7,
+            source_step=step_numbers.PROPS,
         )
         out["earliest_inception_step"] = bidir["earliest_inception_step"]
         out["bidirectional_sync"] = bidir

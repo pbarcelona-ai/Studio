@@ -7,7 +7,7 @@ to measure:
 - Dominant color palette (hex swatches), average luma brightness, and contrast (via Pillow)
 
 Outputs reusable `references/Editing Style Guide.md` and `references/editing_style.json` inside
-the active book project so Step 12 (Shot List), Step 20 (Timeline), and Step 22 (Exports/Captions)
+the active book project so Step 13 (Shot List), Step 21 (Timeline), and Step 23 (Exports/Captions)
 can adopt the reference's real pacing and look.
 """
 from __future__ import annotations
@@ -245,18 +245,18 @@ def analyze_reference_videos(
         "",
         "## Pacing & Cut Rhythm",
         f"- **Style Profile:** {pacing_label}",
-        f"- **Average Shot Length:** {overall_avg_shot:.2f}s (target Step 12 shot durations around {max(1.5, overall_avg_shot - 0.6):.1f}–{overall_avg_shot + 0.8:.1f}s)",
-        f"- **Recommended Step 20 Transition:** {'Hard cuts (0.0s)' if rec_crossfade == 0 else f'Short crossfade ({rec_crossfade:.1f}s)'}",
+        f"- **Average Shot Length:** {overall_avg_shot:.2f}s (target Step 13 shot durations around {max(1.5, overall_avg_shot - 0.6):.1f}–{overall_avg_shot + 0.8:.1f}s)",
+        f"- **Recommended Step 21 Transition:** {'Hard cuts (0.0s)' if rec_crossfade == 0 else f'Short crossfade ({rec_crossfade:.1f}s)'}",
         f"- **Primary Aspect Ratio:** {dominant_aspect}",
         "",
         "## Audio & Speech Delivery",
         f"- **Measured Speech Rate:** {f'{avg_wps:.2f} words/sec' if avg_wps else 'Not measured (enable Whisper audio scan or inspect spoken takes)'}",
-        f"- **Typical Pause Gap:** {f'{avg_pause_all:.2f}s (trim dead air above {max(0.45, avg_pause_all):.2f}s)' if avg_pause_all else 'Trim silent pauses > 0.55s via Step 22 Silence Cutter'}",
+        f"- **Typical Pause Gap:** {f'{avg_pause_all:.2f}s (trim dead air above {max(0.45, avg_pause_all):.2f}s)' if avg_pause_all else 'Trim silent pauses > 0.55s via Step 23 Silence Cutter'}",
         "- **Master Loudness Target:** -14 LUFS (48 kHz, true peak <= -1.5 dBTP)",
         "",
         "## Visual Mood & Color Palette",
         f"- **Lighting Mood:** {dominant_mood}",
-        f"- **Dominant Hex Swatches:** {', '.join(merged_palette) if merged_palette else 'Auto from Step 09 style'}",
+        f"- **Dominant Hex Swatches:** {', '.join(merged_palette) if merged_palette else 'Auto from Step 07 style'}",
         "",
         "## Per-Reference Breakdown",
     ]

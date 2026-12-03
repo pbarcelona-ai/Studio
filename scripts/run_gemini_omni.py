@@ -190,7 +190,7 @@ def generate_omni_video(
     """Run Gemini Omni 1.2 Flash via the google-genai Interactions API and download the MP4."""
     api_key = get_gemini_api_key()
     if not api_key:
-        raise RuntimeError("GEMINI_API_KEY is not set. Add it in Step 13 (Hardware) or export GEMINI_API_KEY.")
+        raise RuntimeError("GEMINI_API_KEY is not set. Add it in Step 14 (Hardware) or export GEMINI_API_KEY.")
 
     try:
         from google import genai

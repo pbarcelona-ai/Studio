@@ -125,6 +125,11 @@ def main(argv=None):
     JOB.on_finish = after_jobs
     start_auto_cleanup()
     studio_index.rebuild_in_background()         # derived from the folders; a missing or old index is simply rebuilt
+    from . import step_numbers
+    try:
+        step_numbers.migrate_all()                # once: saved step numbers from before Step 09 (Props) was added
+    except Exception as e:                       # noqa: BLE001 - never stop Studio from starting
+        log.warning("step numbers: migration skipped: %s", e)
     from .resume import on_startup
     on_startup()                                 # a job from the last session that is still running: follow it
     if not a.no_open:

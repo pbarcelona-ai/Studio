@@ -2,7 +2,7 @@
 - Fabric-Collage Appliqué visual style + animated sample GIF
 - Close-Up Face Crop Auto-Reference Lock (Image 1 on CU/MCU/ECU shots)
 - Per-Plate Contact Sheet QA Audit (POST/GET /api/v2_plate_audit)
-- Beat-by-Beat Timed Step 18 Animation Prompts (POST /api/v2_beat_motion_prompt)
+- Beat-by-Beat Timed Step 19 Animation Prompts (POST /api/v2_beat_motion_prompt)
 - Audio-First Clock, Safe-Zone Captions, Proofread Find/Replace, -14 LUFS normalization, & strict 40 ms sync QA
 """
 from __future__ import annotations
@@ -72,7 +72,7 @@ def test_closeup_face_crop_lock_becomes_image_1_and_plate_audit_builds_sheets(
     (pd / "shots").mkdir(parents=True)
     (pd / "keyframes").mkdir(parents=True)
 
-    # Create Step 10 3-panel sheet + Step 11 set plate + Step 17 keyframes
+    # Create Step 11 3-panel sheet + Step 12 set plate + Step 18 keyframes
     sheet_png = _make_png(pd / "assets" / "turnarounds" / "tommy_sheet.png", size=(768, 512), color=(180, 120, 90))
     _make_png(pd / "assets" / "sets" / "garden.png", size=(640, 360), color=(70, 150, 80))
     _make_png(pd / "keyframes" / "S001-01.png", size=(640, 360), color=(110, 130, 180))

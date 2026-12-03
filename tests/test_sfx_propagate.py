@@ -1,4 +1,4 @@
-"""Tests for Step 16 Save & Propagate SFX to all scenes sharing the same SFX description."""
+"""Tests for Step 17 Save & Propagate SFX to all scenes sharing the same SFX description."""
 from __future__ import annotations
 
 import json
@@ -57,7 +57,7 @@ def test_sfx_propagate_updates_only_matching_description_and_copies_wav(tmp_path
     assert not (book_dir / "audio" / "foley" / "scene_S002.wav").exists()
     assert (book_dir / "audio" / "foley" / "scene_S001.wav").read_bytes() == (book_dir / "audio" / "foley" / "scene_S003.wav").read_bytes()
 
-    # Verify Step 16 GET reflects propagated preset & cue on S001 + S003 while leaving S002 untouched
+    # Verify Step 17 GET reflects propagated preset & cue on S001 + S003 while leaving S002 untouched
     loaded = routes_get._v2_sound_design(_req(query={"project": "rainy_book"}))
     by_sc = {s["scene"]: s for s in loaded["scenes"]}
     assert by_sc["S001"]["sfx_preset"] == "soft_rain_room"

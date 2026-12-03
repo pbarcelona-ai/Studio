@@ -13,7 +13,7 @@ import screenplay  # noqa: E402
 import screenplay_import  # noqa: E402
 
 
-def test_ingest_fountain_populates_step06_and_backflows_steps_01_to_05(tmp_path: Path) -> None:
+def test_ingest_fountain_populates_screenplay_and_backflows_earlier_steps(tmp_path: Path) -> None:
     pdir = tmp_path / "fountain_film"
     script = tmp_path / "chase_script.fountain"
     script.write_text(

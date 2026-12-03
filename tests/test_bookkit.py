@@ -365,7 +365,7 @@ def test_continuity_book_does_not_chop_full_character_descriptions(tmp_path):
     assert clipped == "alpha beta"
 
 
-def test_continuity_book_follows_edited_step06_script_over_stale_readin(tmp_path):
+def test_continuity_book_follows_edited_screenplay_over_stale_readin(tmp_path):
     import continuity_book as cb
 
     pd = tmp_path / "script_truth"

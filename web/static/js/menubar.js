@@ -4,29 +4,31 @@
 (function () {
   "use strict";
 
+  // The guided pipeline's steps (same list as scripts/studio_app/step_numbers.py; tests/test_step_numbers.py checks it)
   const STEPS = [
-    { num: 1, phase: "Phase 1 · Story & Script", name: "01 Ingest & Source" },
+    { num: 1, phase: "Phase 1 · Story & Script", name: "01 Story Ingest & Source" },
     { num: 2, phase: "Phase 1 · Story & Script", name: "02 Check & Split Chapters" },
     { num: 3, phase: "Phase 1 · Story & Script", name: "03 Coverage & Logline" },
     { num: 4, phase: "Phase 1 · Story & Script", name: "04 Format & Runtime Scope" },
     { num: 5, phase: "Phase 1 · Story & Script", name: "05 Story Outline & Beat Sheet" },
-    { num: 6, phase: "Phase 1 · Story & Script", name: "06 Screenplay Editor (Trelby)" },
-    { num: 7, phase: "Phase 2 · Cast & World", name: "07 Continuity, Rules & Props/Backdrops" },
-    { num: 8, phase: "Phase 2 · Cast & World", name: "08 Cast & Characters" },
-    { num: 9, phase: "Phase 2 · Cast & World", name: "09 Art Direction & Style" },
-    { num: 10, phase: "Phase 2 · Cast & World", name: "10 Look Development & Turnarounds" },
-    { num: 11, phase: "Phase 2 · Cast & World", name: "11 Static Sets" },
-    { num: 12, phase: "Phase 3 · Camera & Compute", name: "12 Shot List & Cinematography" },
-    { num: 13, phase: "Phase 3 · Camera & Compute", name: "13 Hardware & Where to Run" },
-    { num: 14, phase: "Phase 4 · Audio & Voices", name: "14 Voice Casting & Dialects" },
-    { num: 15, phase: "Phase 4 · Audio & Voices", name: "15 Spoken Dialogue Delivery" },
-    { num: 16, phase: "Phase 4 · Audio & Voices", name: "16 Score & Foley Sound Design" },
-    { num: 17, phase: "Phase 5 · Visuals & Motion", name: "17 Storyboard Keyframes" },
-    { num: 18, phase: "Phase 5 · Visuals & Motion", name: "18 Motion & Video Synthesis" },
-    { num: 19, phase: "Phase 5 · Visuals & Motion", name: "19 Lip-Sync & Polish" },
-    { num: 20, phase: "Phase 6 · Post & Premiere", name: "20 Timeline Sequence Assembly" },
-    { num: 21, phase: "Phase 6 · Post & Premiere", name: "21 Audio Stem Mix (-16 LUFS)" },
-    { num: 22, phase: "Phase 6 · Post & Premiere", name: "22 Cinema Premiere & Export" },
+    { num: 6, phase: "Phase 1 · Story & Script", name: "06 Screenplay Editor" },
+    { num: 7, phase: "Phase 2 · Cast & World", name: "07 Art Direction & Style Recipe" },
+    { num: 8, phase: "Phase 2 · Cast & World", name: "08 Continuity & World Rules" },
+    { num: 9, phase: "Phase 2 · Cast & World", name: "09 Visual Props & Dynamic Backdrops" },
+    { num: 10, phase: "Phase 2 · Cast & World", name: "10 Cast & Characters" },
+    { num: 11, phase: "Phase 2 · Cast & World", name: "11 Look Development & Turnarounds" },
+    { num: 12, phase: "Phase 2 · Cast & World", name: "12 Static Sets" },
+    { num: 13, phase: "Phase 3 · Camera & Compute", name: "13 Shot List & Cinematography" },
+    { num: 14, phase: "Phase 3 · Camera & Compute", name: "14 Hardware & Where to Run" },
+    { num: 15, phase: "Phase 4 · Audio & Voices", name: "15 Voice Casting & Dialects" },
+    { num: 16, phase: "Phase 4 · Audio & Voices", name: "16 Spoken Dialogue Delivery" },
+    { num: 17, phase: "Phase 4 · Audio & Voices", name: "17 Score & Foley Sound Design" },
+    { num: 18, phase: "Phase 5 · Visuals & Motion", name: "18 Storyboard Keyframes" },
+    { num: 19, phase: "Phase 5 · Visuals & Motion", name: "19 Motion & Video Synthesis" },
+    { num: 20, phase: "Phase 5 · Visuals & Motion", name: "20 Lip-Sync & Polish" },
+    { num: 21, phase: "Phase 6 · Post & Premiere", name: "21 Sequence Timeline Assembly" },
+    { num: 22, phase: "Phase 6 · Post & Premiere", name: "22 Stem Audio Mix" },
+    { num: 23, phase: "Phase 6 · Post & Premiere", name: "23 Premiere & Export" },
   ];
 
   let activeProjectMeta = null;
@@ -178,7 +180,7 @@
     if (typeof window.refreshProjects === "function") {
       try { Promise.resolve(window.refreshProjects()).catch(() => {}); } catch (_) {}
     }
-    if (projMeta.last_step && projMeta.last_step >= 1 && projMeta.last_step <= 22) {
+    if (projMeta.last_step && projMeta.last_step >= 1 && projMeta.last_step <= STEPS.length) {
       switchToPipeline(projMeta.last_step);
     }
   }
@@ -293,7 +295,7 @@
     pendingBaselineSlug = String(slug || "").trim();
     const intro = $("mbBaseIntro");
     if (intro) {
-      intro.textContent = `Set the starting visual type and length baseline for "${projName || pendingBaselineSlug}". Any later changes you make in the pipeline (Step 04 Scope & Step 09 Style) will take precedence.`;
+      intro.textContent = `Set the starting visual type and length baseline for "${projName || pendingBaselineSlug}". Any later changes you make in the pipeline (Step 04 Scope & Step 07 Style) will take precedence.`;
     }
     const msg = $("mbBaseMsg");
     if (msg) msg.textContent = "";

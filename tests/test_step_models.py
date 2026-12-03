@@ -23,26 +23,26 @@ def test_step_models_save_read_and_infer_for_image_and_video_steps(tmp_path: Pat
         patch.object(routes_get, "pdir", return_value=pd),
     ):
         r1 = routes_post._v2_step_models_save(Request(body={"project": "demo_book", "step": "10", "model_id": "flux1-kontext-dev"}))
-        r2 = routes_post._v2_step_models_save(Request(body={"project": "demo_book", "step": "17", "model_id": "flux2-klein-9b"}))
-        r3 = routes_post._v2_step_models_save(Request(body={"project": "demo_book", "step": "18", "model_id": "wan2gp"}))
+        r2 = routes_post._v2_step_models_save(Request(body={"project": "demo_book", "step": "18", "model_id": "flux2-klein-9b"}))
+        r3 = routes_post._v2_step_models_save(Request(body={"project": "demo_book", "step": "19", "model_id": "wan2gp"}))
         assert r1["status"] == "ok"
         assert r2["step_models"]["10"] == "flux1-kontext-dev"
-        assert r3["step_models"]["18"] == "wan2gp"
+        assert r3["step_models"]["19"] == "wan2gp"
 
         got = routes_get._v2_step_models(Request(query={"project": "demo_book"}))
         assert got["step_models"] == {
             "10": "flux1-kontext-dev",
-            "17": "flux2-klein-9b",
-            "18": "wan2gp",
+            "18": "flux2-klein-9b",
+            "19": "wan2gp",
         }
 
         # Clearing back to "auto" removes the step override
         routes_post._v2_step_models_save(Request(body={"project": "demo_book", "step": "10", "model_id": "auto"}))
         doc = json.loads((pd / "step_models.json").read_text(encoding="utf-8"))
         assert "10" not in doc
-        assert doc["17"] == "flux2-klein-9b"
+        assert doc["18"] == "flux2-klein-9b"
 
-    # _infer_step_default_model resolves step from output path across Steps 7, 10, 11, 17, 18
+    # _infer_step_default_model resolves step from output path across Steps 7, 11, 12, 18, 19
     assert routes_post._infer_step_default_model(pd / "keyframes" / "S001-01.png") == "flux2-klein-9b"
     assert routes_post._infer_step_default_model(pd / "videos" / "S001-01.mp4") == "wan2gp"
     assert routes_post._infer_step_default_model(pd / "assets" / "sets" / "kitchen.png") == ""
@@ -77,7 +77,7 @@ def test_try_sd_cli_image_falls_back_when_first_model_crashes(tmp_path: Path) ->
 def test_render_keyframe_respects_comfyui_step_default_with_prefer_angles(tmp_path: Path) -> None:
     pd = tmp_path / "demo_book"
     (pd / "keyframes").mkdir(parents=True)
-    (pd / "step_models.json").write_text(json.dumps({"17": "comfyui"}), encoding="utf-8")
+    (pd / "step_models.json").write_text(json.dumps({"18": "comfyui"}), encoding="utf-8")
     ref_png = pd / "set.png"
     ref_png.write_bytes(b"REF" * 100)
     out_png = pd / "keyframes" / "S001-01.png"

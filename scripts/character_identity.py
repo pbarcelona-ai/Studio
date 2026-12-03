@@ -1,6 +1,6 @@
 """Character identity control for turnarounds, costume changes, and cast distinctness.
 
-Enforces three core rules across Step 10 (Turnarounds) and Step 17 (Keyframes):
+Enforces three core rules across Step 11 (Turnarounds) and Step 18 (Keyframes):
 1. Same canonical character = same face/body regardless of outfit, title, or scene state
    (e.g. ``TOMMY``, ``CAPTAIN TOMMY``, ``TOMMY (CRAYON-MARKED)`` all share identity ``tommy``;
    ``JUDAH`` and ``FIRST OFFICER JUDAH`` share identity ``judah``).
@@ -192,6 +192,55 @@ def same_character(
     ka = canonical_character_key(name_a, known_names=known_names, overrides=overrides)
     kb = canonical_character_key(name_b, known_names=known_names, overrides=overrides)
     return bool(ka and kb and ka == kb)
+
+
+def group_cast_names(
+    names: list[str] | tuple[str, ...],
+    *,
+    overrides: dict[str, str] | None = None,
+    saved: set[str] | frozenset[str] = frozenset(),
+    known_names: list[str] | tuple[str, ...] = (),
+) -> list[dict[str, Any]]:
+    """One entry per character: "Panther", "The Panther" and "PANTHER (ANTAGONIST)" are one character.
+
+    Names are grouped by canonical_character_key (the manual links in character_identity.json included, so "__self__"
+    keeps a name apart). Each group is {"key", "name", "aliases"}: `name` is the one the character is shown and saved
+    under (a saved dossier's name first (`saved`, lower case), then the plain base name, then one not in capitals, then
+    the shortest), `aliases` the group's other spellings in first-seen order. Groups keep the order their first name was
+    seen. Blank names and repeats that differ only in case are dropped. `known_names` are more names that help match
+    (for example the removed ones), without becoming groups.
+    """
+    def _caps(nm: str) -> bool:
+        return nm.isupper() and any(c.isalpha() for c in nm)
+
+    seen: dict[str, str] = {}                                  # lower -> spelling (a normal one over the capitals)
+    for n in names:
+        clean = str(n or "").strip()
+        if clean and (clean.lower() not in seen or (_caps(seen[clean.lower()]) and not _caps(clean))):
+            seen[clean.lower()] = clean
+    spellings = list(seen.values())
+    known = spellings + [str(k) for k in known_names if str(k or "").strip()]
+    groups: dict[str, list[str]] = {}
+    for nm in spellings:
+        groups.setdefault(canonical_character_key(nm, known_names=known, overrides=overrides), []).append(nm)
+
+    def _rank(nm: str, key: str) -> tuple:
+        plain = " ".join(_clean_tokens(nm))
+        return (
+            nm.lower() not in saved,                            # a saved dossier keeps its name
+            plain != key.replace("_", " "),                     # then the plain base name ("Panther")
+            _caps(nm),                                          # then one written normally, not the screenplay's capitals
+            len(plain), spellings.index(nm),                    # then the shortest, then the first seen
+        )
+
+    out = []
+    for key, members in groups.items():
+        primary = min(members, key=lambda nm: _rank(nm, key))
+        shown = primary
+        if _caps(primary) and primary.lower() not in saved:    # only known in capitals: "PANTHER" is shown as "Panther"
+            shown = " ".join(w[:1].upper() + w[1:].lower() for w in primary.split(" "))
+        out.append({"key": key, "name": shown, "aliases": [m for m in members if m != primary]})
+    return out
 
 
 def explicit_twin_relationship(

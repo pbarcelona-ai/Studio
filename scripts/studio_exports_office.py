@@ -1,10 +1,10 @@
-"""One-click Pitch Deck (.pptx) & Production Breakdown (.xlsx) exporters for Pistachio's Studio (Step 22).
+"""One-click Pitch Deck (.pptx) & Production Breakdown (.xlsx) exporters for Pistachio's Studio (Step 23).
 
 100% free & local using `python-pptx` and `openpyxl`. Automatically gathers:
-- Book title, logline/overview, Step 09 visual style recipe
-- Step 08/10 character dossiers & rendered turnarounds / 3-panel sheets
-- Step 11 baselined set plates & location specs
-- Step 12 shot list & Step 17 rendered storyboard keyframes
+- Book title, logline/overview, Step 07 visual style recipe
+- Step 08/11 character dossiers & rendered turnarounds / 3-panel sheets
+- Step 12 baselined set plates & location specs
+- Step 13 shot list & Step 18 rendered storyboard keyframes
 """
 from __future__ import annotations
 
@@ -135,12 +135,12 @@ def export_pitch_deck_pptx(slug: str, pd: Path) -> dict[str, Any]:
             _add_text(sc_slide, x + 0.15, 4.65, 3.5, 0.45, rec["name"], size=16, bold=True, color=text_light)
             _add_text(sc_slide, x + 0.15, 5.1, 3.5, 1.7, str(rec.get("token") or "")[:190], size=11, color=text_muted)
 
-    # --- World & Step 11 Set Plates (2 per slide, max 6 sets) ---
+    # --- World & Step 12 Set Plates (2 per slide, max 6 sets) ---
     set_entries = list(ctx["set_images"].items())[:6]
     for i in range(0, len(set_entries), 2):
         chunk = set_entries[i : i + 2]
         st_slide = _new_dark_slide()
-        _add_text(st_slide, 0.8, 0.5, 11.7, 0.6, "WORLD & LOCKED SET PLATES (STEP 11)", size=24, bold=True, color=gold)
+        _add_text(st_slide, 0.8, 0.5, 11.7, 0.6, "WORLD & LOCKED SET PLATES (STEP 12)", size=24, bold=True, color=gold)
         for col_idx, (nk, spath) in enumerate(chunk):
             x = 0.8 + col_idx * 6.0
             loc_meta = ctx["locations"].get(nk) or {}
@@ -153,7 +153,7 @@ def export_pitch_deck_pptx(slug: str, pd: Path) -> dict[str, Any]:
     for i in range(0, min(8, len(kf_files)), 4):
         chunk = kf_files[i : i + 4]
         kf_slide = _new_dark_slide()
-        _add_text(kf_slide, 0.8, 0.45, 11.7, 0.55, "STORYBOARD KEYFRAMES (STEP 17)", size=22, bold=True, color=gold)
+        _add_text(kf_slide, 0.8, 0.45, 11.7, 0.55, "STORYBOARD KEYFRAMES (STEP 18)", size=22, bold=True, color=gold)
         for idx, kfp in enumerate(chunk):
             r, c = divmod(idx, 2)
             x = 0.8 + c * 6.0
@@ -259,7 +259,7 @@ def export_production_sheet_xlsx(slug: str, pd: Path) -> dict[str, Any]:
 
     # --- Tab 3: Locations & Sets ---
     ws_sets = wb.create_sheet("Locations & Sets")
-    _style_header(ws_sets, ["Location", "Description", "Lighting", "Step 11 Set Plate"])
+    _style_header(ws_sets, ["Location", "Description", "Lighting", "Step 12 Set Plate"])
     seen_locs: set[str] = set()
     for nk, loc in ctx["locations"].items():
         seen_locs.add(nk)

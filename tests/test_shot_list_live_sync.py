@@ -1,4 +1,4 @@
-"""Tests for Step 12 (shot_list.py) live upstream sync and cache invalidation."""
+"""Tests for Step 13 (shot_list.py) live upstream sync and cache invalidation."""
 from __future__ import annotations
 
 import json
@@ -105,7 +105,7 @@ def test_scenes_of_strips_stale_wardrobe_even_when_unedited(tmp_path: Path) -> N
     assert blk["time_of_day"] == "MORNING"
 
 
-def test_live_continuity_book_syncs_step08_cast_step07_props_and_step11_deletions(tmp_path: Path) -> None:
+def test_live_continuity_book_syncs_cast_props_and_set_deletions(tmp_path: Path) -> None:
     pdir = _seed_project(tmp_path)
     (pdir / "cast_removed.json").write_text(json.dumps({"removed": ["ghost extra"]}), encoding="utf-8")
     (pdir / "sets_deleted.json").write_text(json.dumps({"deleted": ["old porch"]}), encoding="utf-8")

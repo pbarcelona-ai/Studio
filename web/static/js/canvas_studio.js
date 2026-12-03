@@ -106,7 +106,7 @@
 
     root.appendChild(toolbar);
 
-    // Step 17 Pixel-Locked Masked Inpaint bar (shown when a keyframe is loaded from Step 17)
+    // Step 18 Pixel-Locked Masked Inpaint bar (shown when a keyframe is loaded from Step 18)
     let activeKfMeta = null;
     const inpaintBar = d.createElement("div");
     inpaintBar.className = "cs-inpaint-bar";
@@ -146,11 +146,11 @@
     btnRunInpaint.textContent = "✨ Inpaint Masked Region & Save";
     btnRunInpaint.style.cssText = "padding:5px 11px;font-size:11.5px";
 
-    const btnBackStep17 = d.createElement("button");
-    btnBackStep17.type = "button";
-    btnBackStep17.className = "btn btn--secondary";
-    btnBackStep17.textContent = "⬅ Back to Step 17";
-    btnBackStep17.style.cssText = "padding:5px 9px;font-size:11.5px";
+    const btnBackStep18 = d.createElement("button");
+    btnBackStep18.type = "button";
+    btnBackStep18.className = "btn btn--secondary";
+    btnBackStep18.textContent = "⬅ Back to Step 18";
+    btnBackStep18.style.cssText = "padding:5px 9px;font-size:11.5px";
 
     const inpaintMsg = d.createElement("span");
     inpaintMsg.style.cssText = "font-size:11.5px;color:#34d399;width:100%";
@@ -160,7 +160,7 @@
     inpaintBar.appendChild(inpaintStrength);
     inpaintBar.appendChild(btnClearMask);
     inpaintBar.appendChild(btnRunInpaint);
-    inpaintBar.appendChild(btnBackStep17);
+    inpaintBar.appendChild(btnBackStep18);
     inpaintBar.appendChild(inpaintMsg);
     root.appendChild(inpaintBar);
 
@@ -753,9 +753,9 @@
       inpaintMsg.textContent = "Mask cleared — draw a new Box or Lasso region.";
     });
 
-    btnBackStep17.addEventListener("click", () => {
+    btnBackStep18.addEventListener("click", () => {
       if (typeof w.__v2ActivateStep === "function") {
-        w.__v2ActivateStep(17);
+        w.__v2ActivateStep(18);
       }
     });
 
@@ -819,7 +819,7 @@
         baseImg.src = data.image_url + "?t=" + Date.now();
         clearRegions();
         inpaintMsg.style.color = "#34d399";
-        inpaintMsg.textContent = `✓ Saved pixel-locked masked inpaint for ${activeKfMeta.shotId} (${data.model})! Click ⬅ Back to Step 17 to inspect.`;
+        inpaintMsg.textContent = `✓ Saved pixel-locked masked inpaint for ${activeKfMeta.shotId} (${data.model})! Click ⬅ Back to Step 18 to inspect.`;
       } catch (err) {
         inpaintMsg.style.color = "#f87171";
         inpaintMsg.textContent = "✗ Masked inpaint failed: " + (err.message || err);

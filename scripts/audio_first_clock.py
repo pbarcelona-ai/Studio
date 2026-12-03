@@ -373,7 +373,7 @@ def build_audio_first_clock(
         if words:
             source_engine = engine_msg
 
-    # Fallback: build paced word timings from rendered Step 15 dialogue / screenplay + shotlist
+    # Fallback: build paced word timings from rendered Step 16 dialogue / screenplay + shotlist
     if not words:
         sl_path = pd / "shots" / "shotlist.json"
         dlg_lines: list[tuple[str, float]] = []

@@ -1,4 +1,4 @@
-"""Tests for Step 11 Reference Photo Import, Film-Style Conversion, Multi-View Sets, and Baseline Locking."""
+"""Tests for Step 12 Reference Photo Import, Film-Style Conversion, Multi-View Sets, and Baseline Locking."""
 from __future__ import annotations
 
 import base64
@@ -27,7 +27,7 @@ def _make_png_bytes(color: tuple[int, int, int]) -> bytes:
     return buf.getvalue()
 
 
-def test_step11_import_real_photo_convert_to_3d_pixar_multiview_and_baseline_rerun(
+def test_sets_import_real_photo_convert_to_3d_pixar_multiview_and_baseline_rerun(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     import character_tokens
@@ -44,7 +44,7 @@ def test_step11_import_real_photo_convert_to_3d_pixar_multiview_and_baseline_rer
     monkeypatch.setattr(routes_get, "pdir", lambda s, kind="book": tmp_path / "projects" / "books" / s)
     monkeypatch.setattr(routes_post, "pdir", lambda s, kind="book": tmp_path / "projects" / "books" / s)
 
-    # Step 09 global_params.json: 3D Pixar animated film style (NOT live action!)
+    # Step 07 global_params.json: 3D Pixar animated film style (NOT live action!)
     (pd / "global_params.json").write_text(
         json.dumps(
             {
@@ -189,7 +189,7 @@ def test_step11_import_real_photo_convert_to_3d_pixar_multiview_and_baseline_rer
     assert by_vid["kitchen_doorway"]["has_converted"] is True
     assert by_vid["kitchen_doorway"]["is_baseline"] is False
 
-    # 7. Verify Step 17 context resolver automatically picks up the baselined Step 11 set plate!
+    # 7. Verify Step 18 context resolver automatically picks up the baselined Step 12 set plate!
     kf_ctx = keyframe_context.load_keyframe_project_context(slug, pd)
     assert kf_ctx["set_plates_count"] >= 1
     assert kf_ctx["set_images"]["living room"].name == "the_living_room_baseline.png"
@@ -215,7 +215,7 @@ def test_step11_import_real_photo_convert_to_3d_pixar_multiview_and_baseline_rer
     assert (pd / "assets" / "sets" / "refs" / "the_living_room_main_ref.png").is_file()
 
 
-def test_step11_set_conversion_strips_character_and_eye_terms_from_style(
+def test_sets_conversion_strips_character_and_eye_terms_from_style(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     import run_gemini_omni
@@ -287,7 +287,7 @@ def test_step11_set_conversion_strips_character_and_eye_terms_from_style(
     assert "hands" not in clean_lego.lower()
 
 
-def test_step11_baseline_image_to_text_syncs_steps_07_11_12_and_17(
+def test_sets_baseline_image_to_text_syncs_downstream_steps(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     import character_tokens
@@ -302,7 +302,7 @@ def test_step11_baseline_image_to_text_syncs_steps_07_11_12_and_17(
     monkeypatch.setattr(character_tokens, "CHARACTERS_ROOT", tmp_path / "projects" / "characters")
     monkeypatch.setattr(routes_post, "pdir", lambda s, kind="book": tmp_path / "projects" / "books" / s)
 
-    # Seed Step 07 Continuity Book, Step 11 baselined image, Step 12 Shot List, and Step 17 Keyframes (with 1 locked!)
+    # Seed Step 08 Continuity Book, Step 12 baselined image, Step 13 Shot List, and Step 18 Keyframes (with 1 locked!)
     (pd / f"{slug}.json").write_text(
         json.dumps(
             {
@@ -411,19 +411,19 @@ def test_step11_baseline_image_to_text_syncs_steps_07_11_12_and_17(
     assert vs["keyframes_updated"] == 1
     assert vs["keyframes_skipped_locked"] == 1
 
-    # Verify Step 07 Continuity Book updated
+    # Verify Step 08 Continuity Book updated
     cb_after = json.loads((pd / f"{slug}.json").read_text(encoding="utf-8"))
     assert "blue-gray sofa" in cb_after["locations"][0]["token"]
 
-    # Verify Step 11 sets_custom.json updated
+    # Verify Step 12 sets_custom.json updated
     sc_after = json.loads((pd / "sets_custom.json").read_text(encoding="utf-8"))
     assert "maroon floral rug" in sc_after["living room"]["description"]
 
-    # Verify Step 12 Shot List reconciled
+    # Verify Step 13 Shot List reconciled
     sl_after = json.loads((pd / "shots" / "shotlist.json").read_text(encoding="utf-8"))
     assert "right-wall window" in sl_after["scenes"][0]["shots"][0]["composition"]
 
-    # Verify Step 17 Keyframe S001-01 rebuilt with new set text AND locked S001-02 preserved untouched!
+    # Verify Step 18 Keyframe S001-01 rebuilt with new set text AND locked S001-02 preserved untouched!
     kf_after = json.loads((pd / "keyframes_v2.json").read_text(encoding="utf-8"))
     assert "blue-gray sofa" in kf_after["prompts"]["S001-01"]
     assert "right-wall window" in kf_after["prompts"]["S001-01"]

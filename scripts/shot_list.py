@@ -303,11 +303,11 @@ def _load_live_props_backdrops(pdir: Path) -> tuple[list[dict], list[dict]]:
 
 
 def live_continuity_book(pdir: Path, book: dict) -> dict:
-    """Overlay live Step 08 Cast, Step 07 Props/Backdrops, and Step 11 Deleted Sets onto `book`."""
+    """Overlay live Step 10 Cast, Step 09 Props/Backdrops, and Step 12 Deleted Sets onto `book`."""
     removed = continuity_book._load_cast_removed(pdir)
     deleted_sets = _load_deleted_set_keys(pdir)
 
-    # 1. Live Step 08 Cast dossiers + cast_removed.json
+    # 1. Live Step 10 Cast dossiers + cast_removed.json
     chars_by_key: dict[str, dict] = {}
     ordered_keys: list[str] = []
     for c in book.get("characters") or []:
@@ -341,7 +341,7 @@ def live_continuity_book(pdir: Path, book: dict) -> dict:
                 chars_by_key[ck] = {"name": cname, "token": tok, "personality": {}}
                 ordered_keys.append(ck)
 
-    # 2. Live Step 07 Props & Backdrops + Step 11 Deleted Sets
+    # 2. Live Step 09 Props & Backdrops + Step 12 Deleted Sets
     live_props, live_backdrops = _load_live_props_backdrops(pdir)
     props_by_key: dict[str, dict] = {}
     prop_keys: list[str] = []
@@ -463,7 +463,7 @@ def people(book: dict, wardrobe_context: str = "") -> str:
 
 
 def scene_set_and_props_context(pdir: Path, sc: dict, book: dict) -> str:
-    """Resolve locked Step 11 baselined set descriptions + Step 07 location/prop tokens for a scene."""
+    """Resolve locked Step 12 baselined set descriptions + Step 08 location/prop tokens for a scene."""
     heading_low = str(sc.get("heading") or "").lower()
     blk_loc = str((sc.get("block") or {}).get("location") or "").lower()
     match_blob = f"{heading_low} {blk_loc}".strip()
@@ -609,7 +609,7 @@ def write(pdir: Path, ask: Ask, say: Callable[[str], None] = print, force: bool 
     # Run frame-by-frame AI shot continuity audit automatically on real book imports
     with contextlib.suppress(Exception):
         from studio_app import early_prompt_audit
-        early_prompt_audit.audit_step(pdir, pdir.name, 12, use_llm=run_ai_audit, auto_apply=True, record_bidirectional=False)
+        early_prompt_audit.audit_step(pdir, pdir.name, 13, use_llm=run_ai_audit, auto_apply=True, record_bidirectional=False)
     say(f"Done: {sum(len(s['shots']) for s in out_scenes)} shots in {len(out_scenes)} scenes, {round(load(pdir)['runtime_seconds'] / 60, 1)} minutes.")
     return load(pdir)
 
@@ -681,7 +681,7 @@ def _renumber(sc: dict) -> None:
 
 
 def parse_camera_motion_fields(raw_text: str, existing: dict) -> dict:
-    """Parse a free-text Step 12 'Camera & Motion' edit into valid (height, movement, lighting, camera_notes)."""
+    """Parse a free-text Step 13 'Camera & Motion' edit into valid (height, movement, lighting, camera_notes)."""
     txt = " ".join(str(raw_text or "").replace("\r", "\n").split())
     if not txt:
         return {"height": existing.get("height", "eye"), "movement": existing.get("movement", "static"), "lighting": "", "camera_notes": ""}
@@ -711,7 +711,7 @@ def parse_camera_motion_fields(raw_text: str, existing: dict) -> dict:
 
 
 def parse_subject_action_fields(raw_text: str, existing: dict) -> dict:
-    """Parse Step 12 'Subject & Action' textarea into (composition, action) without losing either field."""
+    """Parse Step 13 'Subject & Action' textarea into (composition, action) without losing either field."""
     raw = str(raw_text or "").strip()
     if not raw:
         return {"action": str(existing.get("action") or "").strip()}

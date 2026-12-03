@@ -1,6 +1,7 @@
 """MCP Integration API Routes for Pistachio's Studio."""
 from pathlib import Path
 
+from . import prompt_chat, step_numbers
 from .api import HttpError, Request, route
 from .log import get_logger
 
@@ -638,7 +639,7 @@ def api_external_tools_launch(r: Request):
         return _open_comfyui_web()
     if tool_id in ("koboldcpp", "koboldcpp_chat"):              # KoboldAI Lite, or the llama.cpp chat page KoboldCpp also serves
         step_raw = r.body.get("step") if tool_id == "koboldcpp_chat" else None
-        brief_step = step_raw if step_raw in (12, 17, "12", "17") else None   # Steps 12 / 17: prompt writing, not the screenplay
+        brief_step = step_raw if str(step_raw) in {str(n) for n in prompt_chat.STEPS} else None   # Steps 13 / 18: prompt writing
         return _open_koboldcpp_web(str(r.body.get("project") or "").strip(), chat=tool_id == "koboldcpp_chat",
                                    step=int(brief_step) if brief_step is not None else None)
     if tool_id in ("koboldcpp_image", "koboldcpp_music"):       # KoboldCpp's Stable UI / Music UI pages (restarts it in that mode)
@@ -655,7 +656,7 @@ def api_external_tools_launch(r: Request):
             step = int(raw_step)
         except (TypeError, ValueError):
             raise HttpError(400, "step must be a step number") from None
-        if not 1 <= step <= 30:
+        if not 1 <= step <= step_numbers.LAST:
             raise HttpError(400, "step must be a step number")
     if slug:
         from bookkit import SLUG_RE
@@ -693,7 +694,7 @@ def _open_koboldcpp_web(slug: str = "", chat: bool = False, step: int | None = N
     address of its own writing page for the page to open. Loaded Ollama models are unloaded first (koboldcpp.start).
     With a project that has a screenplay, the page opens with that screenplay as its story (koboldcpp.open_story), or
     with chat=True the llama.cpp chat page (/lcpp/) opens with it as the first message (koboldcpp.open_chat); without one
-    the page opens empty. With chat=True and step 12 or 17, the chat's first message is the prompt-writing brief instead
+    the page opens empty. With chat=True and step 13 or 18, the chat's first message is the prompt-writing brief instead
     (prompt_chat.brief: style, rules, characters, sets, props and every shot, with the answer format the step's paste box
     reads back); it is also written as exports/prompt_brief_step<n>.md for a brief too long for the address."""
     from local_runners import koboldcpp
@@ -708,12 +709,12 @@ def _open_koboldcpp_web(slug: str = "", chat: bool = False, step: int | None = N
             if not SLUG_RE.match(slug):
                 raise HttpError(400, "bad project name")
             try:
-                if chat and step in (12, 17):
+                if chat and step in prompt_chat.STEPS:
                     story = _open_prompt_brief(slug, find_dir(slug), step)
                 else:
                     story = (koboldcpp.open_chat if chat else koboldcpp.open_story)(find_dir(slug))
             except ValueError as e:                                 # no screenplay yet: open the page empty
-                if chat and step in (12, 17):
+                if chat and step in prompt_chat.STEPS:
                     raise HttpError(400, str(e)) from e             # no shot list: say so rather than an empty chat
                 story = {}
         if not story:
@@ -727,9 +728,8 @@ def _open_koboldcpp_web(slug: str = "", chat: bool = False, step: int | None = N
 
 
 def _open_prompt_brief(slug: str, pd, step: int) -> dict:
-    """Write the Step 12 / 17 prompt-writing brief to exports/ and open the llama.cpp chat with it as the first message."""
+    """Write the Step 13 / 18 prompt-writing brief to exports/ and open the llama.cpp chat with it as the first message."""
     from local_runners import koboldcpp
-    from studio_app import prompt_chat
 
     import screenplay_export
     try:
@@ -745,11 +745,10 @@ def _open_prompt_brief(slug: str, pd, step: int) -> dict:
 
 @route("POST", "/api/prompt_chat/apply")
 def api_prompt_chat_apply(r: Request):
-    """Put a reply pasted from the llama.cpp chat into the shots of Step 12 or the keyframe prompts of Step 17
+    """Put a reply pasted from the llama.cpp chat into the shots of Step 13 or the keyframe prompts of Step 18
     (prompt_chat.apply). {"dry_run": true} only reports what would change (the page's Check button)."""
     from bookkit import SLUG_RE
     from layout import find_dir
-    from studio_app import prompt_chat
 
     slug = str(r.body.get("project") or "").strip()
     if not SLUG_RE.match(slug):
@@ -757,7 +756,7 @@ def api_prompt_chat_apply(r: Request):
     try:
         step = int(r.body.get("step"))
     except (TypeError, ValueError):
-        raise HttpError(400, "step must be 12 or 17") from None
+        raise HttpError(400, "step must be 13 or 18") from None
     text = r.body.get("text")
     if not isinstance(text, str) or not text.strip():
         raise HttpError(400, "paste the chat's reply first")

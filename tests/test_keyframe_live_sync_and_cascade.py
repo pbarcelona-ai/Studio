@@ -1,4 +1,4 @@
-"""Tests for Step 17 keyframe live sync (cast_removed/sets_deleted) and bidirectional auto-cascade."""
+"""Tests for Step 18 keyframe live sync (cast_removed/sets_deleted) and bidirectional auto-cascade."""
 from __future__ import annotations
 
 import json
@@ -10,7 +10,7 @@ ROOT = Path(__file__).resolve().parents[1]
 if str(ROOT / "scripts") not in sys.path:
     sys.path.insert(0, str(ROOT / "scripts"))
 
-from studio_app import keyframe_context, workflow_sync  # noqa: E402
+from studio_app import keyframe_context, step_numbers, workflow_sync  # noqa: E402
 
 
 def _seed_kf_project(tmp_path: Path) -> Path:
@@ -156,22 +156,22 @@ def test_auto_cascade_sync_flows_bidirectionally_and_refreshes_keyframes(tmp_pat
         patch("character_tokens.list_characters", return_value=[]),
         patch("character_tokens.load_character", return_value=None),
     ):
-        # Steps were reordered in 111dad0 (07 Style, 08 Continuity, 09 Cast): editing the Cast (09) pulls in
-        # Continuity (08) upstream, as editing the Cast (then 08) used to pull in Continuity (then 07).
-        res = workflow_sync.auto_cascade_sync(pd, "kf_demo", 9, force=False, include_bidirectional=True)
+        # Editing the Cast (Step 10) pulls in the Continuity Book (Step 08) upstream and the Shot List (13) and
+        # Keyframes (18) downstream.
+        res = workflow_sync.auto_cascade_sync(pd, "kf_demo", step_numbers.CAST, force=False, include_bidirectional=True)
 
     assert res["status"] == "ok"
-    assert 8 in res["upstream_steps"]
-    assert 12 in res["downstream_steps"]
-    assert 17 in res["downstream_steps"]
+    assert step_numbers.CONTINUITY in res["upstream_steps"]
+    assert step_numbers.SHOTS in res["downstream_steps"]
+    assert step_numbers.KEYFRAMES in res["downstream_steps"]
     assert res["keyframes_updated"] == 3
     doc = json.loads((pd / "keyframes_v2.json").read_text(encoding="utf-8"))
     assert "bright farmhouse kitchen with oak island" in doc["prompts"]["S001-01"]
     queue = workflow_sync.load_queue(pd)
-    assert "17" in (queue.get("step_versions") or {})
+    assert str(step_numbers.KEYFRAMES) in (queue.get("step_versions") or {})
 
 
-def test_empty_room_first_shot_locks_init_image_to_step11_set_plate(tmp_path: Path) -> None:
+def test_empty_room_first_shot_locks_init_image_to_static_set_plate(tmp_path: Path) -> None:
     pd = _seed_kf_project(tmp_path)
     (pd / "assets" / "sets").mkdir(parents=True)
     set_plate = pd / "assets" / "sets" / "kitchen.png"

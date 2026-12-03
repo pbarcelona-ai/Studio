@@ -8,12 +8,12 @@ const src = fs.readFileSync(path.join(__dirname, "..", "..", "web", "static", "j
 const dom = new JSDOM(`<!doctype html><body>
   <select id="proj"><option value="demo" selected>demo</option></select>
   <div id="b06" class="v2-app-bar" data-step="6" data-apps="trelby,koboldcpp,koboldcpp_chat" hidden></div>
-  <div id="b09" class="v2-app-bar" data-step="9" data-apps="krita,koboldcpp_image" hidden></div>
-  <div id="b17k" class="v2-app-bar" data-step="17" data-apps="koboldcpp_chat" hidden></div>
-  <div id="b16" class="v2-app-bar" data-step="16" data-apps="audacity,koboldcpp_music" hidden></div>
-  <div id="b12" class="v2-app-bar" data-step="12" data-apps="blender,krita" hidden></div>
-  <div id="b17" class="v2-app-bar" data-step="17" data-apps="krita,blender,comfyui" hidden></div>
-  <div id="b22" class="v2-app-bar" data-step="22" data-apps="kdenlive,subtitle_edit,handbrake" hidden></div>
+  <div id="b10" class="v2-app-bar" data-step="10" data-apps="krita,koboldcpp_image" hidden></div>
+  <div id="b18k" class="v2-app-bar" data-step="18" data-apps="koboldcpp_chat" hidden></div>
+  <div id="b17m" class="v2-app-bar" data-step="17" data-apps="audacity,koboldcpp_music" hidden></div>
+  <div id="b13" class="v2-app-bar" data-step="13" data-apps="blender,krita" hidden></div>
+  <div id="b18" class="v2-app-bar" data-step="18" data-apps="krita,blender,comfyui" hidden></div>
+  <div id="b23" class="v2-app-bar" data-step="23" data-apps="kdenlive,subtitle_edit,handbrake" hidden></div>
 </body>`, { url: "http://127.0.0.1:8000/", runScripts: "outside-only", pretendToBeVisual: true });
 const w = dom.window;
 const out = { errors: [], comfyCalls: 0 };
@@ -32,7 +32,7 @@ w.api = async (url, body) => {
   if (body && body.tool === "comfyui") { out.comfyCalls += 1; out.comfyBody = body; return { url: "http://127.0.0.1:8188" }; }
   if (url === "/api/external_tools/koboldcpp/close") { out.closeCalls = (out.closeCalls || 0) + 1; return { closed: true }; }
   if (body && body.tool === "koboldcpp_image") { out.imageBody = body; return { url: "http://127.0.0.1:5001/sdui", how: "image" }; }
-  if (body && body.tool === "koboldcpp_chat" && body.step) { out.briefBody = body; return { url: "http://127.0.0.1:5001/lcpp/?q=Brief#/", title: "Demo Film", file: "prompt_brief_step17.md", how: "message", brief: 17 }; }
+  if (body && body.tool === "koboldcpp_chat" && body.step) { out.briefBody = body; return { url: "http://127.0.0.1:5001/lcpp/?q=Brief#/", title: "Demo Film", file: "prompt_brief_step18.md", how: "message", brief: 18 }; }
   if (body && body.tool === "koboldcpp_chat") { out.chatBody = body; return { url: "http://127.0.0.1:5001/lcpp/?q=Hi#/", title: "Demo Film", file: "screenplay.fountain", how: "message" }; }
   if (body && body.tool === "koboldcpp") { out.koboldBody = body; return { url: "http://127.0.0.1:5001/?s=XQAAAA", title: "Demo Film", file: "screenplay_kobold.json", how: "link" }; }
   if (fail) throw new Error("boom");
@@ -50,16 +50,16 @@ const status = id => w.document.querySelector(`#${id} .v2-app-bar__status`).text
   try {
     w.eval(src);
     await tick();
-    out.bar12 = names("b12"); out.bar12Hidden = w.document.getElementById("b12").hidden;
-    out.bar17 = names("b17");
-    out.bar22 = names("b22"); out.bar22Hidden = w.document.getElementById("b22").hidden;
-    w.document.querySelector("#b12 button").click();
+    out.bar13 = names("b13"); out.bar13Hidden = w.document.getElementById("b13").hidden;
+    out.bar18 = names("b18");
+    out.bar23 = names("b23"); out.bar23Hidden = w.document.getElementById("b23").hidden;
+    w.document.querySelector("#b13 button").click();
     await tick();
-    out.status12 = status("b12");
-    [...w.document.querySelectorAll("#b17 button")].find(b => b.dataset.app === "comfyui").click();
+    out.status13 = status("b13");
+    [...w.document.querySelectorAll("#b18 button")].find(b => b.dataset.app === "comfyui").click();
     await tick();
     out.winUrl = fakeWin.location.href;
-    out.status17 = status("b17");
+    out.status18 = status("b18");
     out.bar06 = names("b06");
     const closeBtn = () => w.document.querySelector("#b06 .v2-app-btn--close");
     out.closeHiddenAtStart = closeBtn().hidden;
@@ -78,20 +78,20 @@ const status = id => w.document.querySelector(`#${id} .v2-app-bar__status`).text
     out.statusChat = status("b06");
     out.closeShownAfterChat = !closeBtn().hidden;
     out.closeButtons = w.document.querySelectorAll("#b06 .v2-app-btn--close").length;
-    out.bar16 = names("b16"); out.bar16Hidden = w.document.getElementById("b16").hidden;
-    out.bar09 = names("b09");
-    [...w.document.querySelectorAll("#b09 button")].find(b => b.dataset.app === "koboldcpp_image").click();
+    out.bar17 = names("b17m"); out.bar17Hidden = w.document.getElementById("b17m").hidden;
+    out.bar10 = names("b10");
+    [...w.document.querySelectorAll("#b10 button")].find(b => b.dataset.app === "koboldcpp_image").click();
     await tick();
     out.imageUrl = fakeWin.location.href;
-    out.statusImage = status("b09");
-    out.closeShownAfterImage = !w.document.querySelector("#b09 .v2-app-btn--close").hidden;
-    w.document.querySelector('#b17k button[data-app="koboldcpp_chat"]').click();
+    out.statusImage = status("b10");
+    out.closeShownAfterImage = !w.document.querySelector("#b10 .v2-app-btn--close").hidden;
+    w.document.querySelector('#b18k button[data-app="koboldcpp_chat"]').click();
     await tick();
-    out.statusBrief = status("b17k");
+    out.statusBrief = status("b18k");
     fail = true;
-    w.document.querySelector("#b12 button").click();
+    w.document.querySelector("#b13 button").click();
     await tick();
-    out.errStatus = status("b12");
+    out.errStatus = status("b13");
     w.close();
   } catch (e) { out.errors.push(String(e && e.stack || e)); }
   console.log(JSON.stringify(out));

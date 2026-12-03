@@ -1,4 +1,4 @@
-"""Free local Ollama Vision QA (Qwen2.5-VL / Gemma 3 / Llama 3.2 Vision / LLaVA) for Step 17 keyframes.
+"""Free local Ollama Vision QA (Qwen2.5-VL / Gemma 3 / Llama 3.2 Vision / LLaVA) for Step 18 keyframes.
 
 Replaces paid Gemini Vision QA with zero-cost local visual inspection for:
 1. Solid-object physics & anatomical clipping errors.

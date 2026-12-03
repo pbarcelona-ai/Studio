@@ -1,4 +1,4 @@
-"""Tests for Step 11 Static Sets rename, Step 07 Props & Backdrops extraction/prompts/bi-directional import sync, and Step 17 multi-ref attachment."""
+"""Tests for Step 12 Static Sets rename, Step 09 Props & Backdrops extraction/prompts/bi-directional import sync, and Step 18 multi-ref attachment."""
 from __future__ import annotations
 
 import base64
@@ -83,7 +83,7 @@ def _seed_sample_project(tmp_path: Path, slug: str = "space_box_test") -> Path:
         encoding="utf-8",
     )
 
-    # Step 07 Continuity Book
+    # Step 08 Continuity Book
     (pd / f"{slug}.json").write_text(
         json.dumps(
             {
@@ -101,7 +101,7 @@ def _seed_sample_project(tmp_path: Path, slug: str = "space_box_test") -> Path:
         encoding="utf-8",
     )
 
-    # Step 12 Shot List
+    # Step 13 Shot List
     (pd / "shots" / "shotlist.json").write_text(
         json.dumps(
             {
@@ -143,19 +143,19 @@ def _seed_sample_project(tmp_path: Path, slug: str = "space_box_test") -> Path:
     return pd
 
 
-def test_step11_labeled_static_sets_across_ui_and_workflow() -> None:
+def test_static_sets_labeled_across_ui_and_workflow() -> None:
     html = (ROOT / "web" / "index.html").read_text(encoding="utf-8")
     js = (ROOT / "web" / "static" / "js" / "studio_v2.js").read_text(encoding="utf-8")
 
-    assert 'data-step="11" title="Step 11: Static Sets">11 Static Sets</button>' in html
-    assert '<h2 id="step11Title">Step 11: Static Sets</h2>' in html
+    assert 'data-step="12" title="Step 12: Static Sets">12 Static Sets</button>' in html
+    assert '<h2 id="step12Title">Step 12: Static Sets</h2>' in html
     assert "Approve & Next: Static Sets" in html
     assert 'id="v2PropsGrid"' in html
     assert 'id="bV2PropsExtract"' in html
 
-    assert 'name: "11 Static Sets", title: "Static Sets"' in js
-    assert workflow_sync.STEP_CATALOG[11]["short"] == "11 Static Sets"
-    assert workflow_sync.STEP_CATALOG[11]["title"] == "Static Sets"
+    assert 'name: "12 Static Sets", title: "Static Sets"' in js
+    assert workflow_sync.STEP_CATALOG[12]["short"] == "12 Static Sets"
+    assert workflow_sync.STEP_CATALOG[12]["title"] == "Static Sets"
 
 
 def test_extract_props_and_backdrops_from_script_prepopulates_prompts(tmp_path: Path) -> None:
@@ -251,7 +251,7 @@ def test_prop_and_backdrop_import_converts_as_is_updates_prompts_and_triggers_bi
     assert captured_render["kwargs"]["prefer_edit"] is True
     assert captured_render["kwargs"]["ref_images"]
 
-    # Image-to-text updated Step 07 props_backdrops.json, Continuity Book, AND Step 17 keyframes_v2.json!
+    # Image-to-text updated Step 09 props_backdrops.json, Continuity Book, AND Step 18 keyframes_v2.json!
     assert out["vision_sync"]["ok"] is True
     assert "red fragile arrows" in out["prompt"]
     cb_after = json.loads((pd / f"{slug}.json").read_text(encoding="utf-8"))
@@ -265,15 +265,15 @@ def test_prop_and_backdrop_import_converts_as_is_updates_prompts_and_triggers_bi
     q = workflow_sync.load_queue(pd)
     assert q["active"] is True
     step_nums = [int(s["step"]) for s in q["items"]]
-    assert 3 in step_nums and 7 in step_nums
-    assert q["origin_step"] == 7
+    assert 3 in step_nums and 9 in step_nums
+    assert q["origin_step"] == 9
 
 
-def test_step17_attaches_both_static_set_and_step07_backdrop_or_prop(tmp_path: Path) -> None:
+def test_keyframe_attaches_both_static_set_and_backdrop_or_prop(tmp_path: Path) -> None:
     slug = "space_box_test"
     pd = _seed_sample_project(tmp_path, slug)
 
-    # Create a Step 11 Static Set Plate for Starship Bridge AND a Step 07 Backdrop plate for Saturn & Rings
+    # Create a Step 12 Static Set Plate for Starship Bridge AND a Step 09 Backdrop plate for Saturn & Rings
     bridge_png = pd / "assets" / "sets" / "starship_bridge.png"
     bridge_png.write_bytes(_make_png_bytes((40, 50, 70)))
 
@@ -314,4 +314,4 @@ def test_step17_attaches_both_static_set_and_step07_backdrop_or_prop(tmp_path: P
     assert "starship_bridge.png" in ref_names
     assert "saturn_rings.png" in ref_names
     assert any(pr["name"] == "Saturn & Rings" and pr["kind"] == "backdrop" for pr in refs["prop_refs_used"])
-    assert "LOCKED STEP 07 BACKDROP (Saturn & Rings)" in refs["ref_legend"]
+    assert "LOCKED STEP 09 BACKDROP (Saturn & Rings)" in refs["ref_legend"]

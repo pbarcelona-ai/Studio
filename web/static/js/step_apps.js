@@ -4,7 +4,7 @@
 // open the project's newest file the app understands (Blender: the previs .blend, Trelby: the .trelby screenplay,
 // Kdenlive: the .kdenlive timeline, Subtitle Edit: the captions .srt). ComfyUI is started if needed and opened in a
 // new tab; KoboldCpp the same way (started with its model, then its writing page with the project's screenplay). Its
-// Stable UI (pictures, Steps 07/09/11/17) and Music UI (Step 16) pages restart it in that mode first. While it runs, a
+// Stable UI (pictures, Steps 07/09/10/12/18) and Music UI (Step 17) pages restart it in that mode first. While it runs, a
 // "Close KoboldCpp" button ends it (its pages have no exit, and it holds GPU memory). The bars stay hidden when none of their apps is installed. Uses api from core.js at run time only.
 (function () {
   const APPS = {
@@ -18,7 +18,7 @@
     handbrake: { label: "HandBrake", what: "Convert the finished film for other devices and sizes" },
     comfyui: { label: "ComfyUI", what: "Build and run your own image and video workflows (starts ComfyUI if needed)", web: true },
     koboldcpp: { label: "KoboldCpp", what: "Draft or polish scenes with the local writing model, with this screenplay as the story (starts KoboldCpp if needed)", web: true },
-    koboldcpp_chat: { label: "llama.cpp chat", what: "Chat with the local writing model: on Step 06 about this screenplay, on Steps 12 and 17 to write shot descriptions or keyframe prompts (it gets the style, characters, sets and every shot; paste its reply in the box below)", web: true, via: "koboldcpp" },
+    koboldcpp_chat: { label: "llama.cpp chat", what: "Chat with the local writing model: on Step 06 about this screenplay, on Steps 13 and 18 to write shot descriptions or keyframe prompts (it gets the style, characters, sets and every shot; paste its reply in the box below)", web: true, via: "koboldcpp" },
     koboldcpp_image: { label: "Stable UI", what: "Try picture ideas by hand with Z-Image-Turbo (KoboldCpp's image page; restarts KoboldCpp in image mode, about 20 s; save pictures from the page)", web: true, via: "koboldcpp", needs: "image_ready" },
     koboldcpp_music: { label: "Music UI", what: "Audition music ideas by hand with ACE-Step 1.5 (KoboldCpp's music page; restarts KoboldCpp in music mode, about 20 s; download songs from the page)", web: true, via: "koboldcpp", needs: "music_ready" },
   };
@@ -78,7 +78,7 @@
       const story = id === "koboldcpp" || id === "koboldcpp_chat";   // the image and music pages take no project
       const step = Number(bar.dataset.step) || 0;
       const body = story ? { tool: id, project: project() } : { tool: id };
-      if (id === "koboldcpp_chat" && (step === 12 || step === 17)) body.step = step;   // the prompt-writing brief, not the screenplay
+      if (id === "koboldcpp_chat" && (step === 13 || step === 18)) body.step = step;   // Steps 13 and 18 get the prompt-writing brief, not the screenplay
       const r = await api("/api/external_tools/launch", body);
       if (!/^https?:\/\//.test(r.url || "")) throw new Error(`${name} gave no address`);
       if (win) win.location.href = r.url; else window.open(r.url, "_blank", "noopener");

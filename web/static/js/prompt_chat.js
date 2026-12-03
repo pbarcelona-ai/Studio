@@ -1,7 +1,7 @@
-// studio/prompt_chat.js - the "Paste the chat's reply" boxes of Steps 12 and 17 (index.html: <details class="v2-chat-paste">).
+// studio/prompt_chat.js - the "Paste the chat's reply" boxes of Steps 13 and 18 (index.html: <details class="v2-chat-paste">).
 // The llama.cpp chat button (step_apps.js) opens a chat that knows the film; the user pastes the model's reply here.
-// Check sends it to POST /api/prompt_chat/apply with dry_run and lists what would change; Apply writes it (Step 12: the
-// shots' composition / lighting / action; Step 17: the keyframe prompts) and reloads the step. Uses api from core.js.
+// Check sends it to POST /api/prompt_chat/apply with dry_run and lists what would change; Apply writes it (Step 13: the
+// shots' composition / lighting / action; Step 18: the keyframe prompts) and reloads the step. Uses api from core.js.
 (function () {
   function project() {
     if (typeof window.studioActiveProject === "function") {
@@ -79,7 +79,7 @@
         if (!res) return;
         show(res);
         const n = (res.applied || []).length, k = (res.skipped || []).length;
-        say(`Saved ${n} shot${n === 1 ? "" : "s"}${k ? `, ${k} skipped` : ""}.` + (step === 17 ? " Generate those keyframes again to use the new prompts." : ""), false);
+        say(`Saved ${n} shot${n === 1 ? "" : "s"}${k ? `, ${k} skipped` : ""}.` + (step === 18 ? " Generate those keyframes again to use the new prompts." : ""), false);
         checked = "";
         if (typeof window.studioReloadStep === "function") window.studioReloadStep(step);
       } catch (e) {

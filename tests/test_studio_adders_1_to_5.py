@@ -3,7 +3,7 @@
 2. Dialogue & Narration Humanizer Pass (POST /api/v2_humanize_script)
 3. One-Click Pitch Deck (.pptx) & Production Breakdown (.xlsx) Exports (POST /api/v2_export_make)
 4. Deterministic 60fps Code-Drawn Animation & Title-Card Pack (GET/POST /api/v2_code_drawn_*)
-5. Burn-In Safe-Zone Captions Directly Into Step 22 MP4 / 9:16 Shorts Exports
+5. Burn-In Safe-Zone Captions Directly Into Step 23 MP4 / 9:16 Shorts Exports
 """
 from __future__ import annotations
 

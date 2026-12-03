@@ -1,4 +1,4 @@
-"""Tests for Step 10 3-Panel Pro Sheet sanitizer, species-aware anatomy constraints, and 3-panel Pillow compositing."""
+"""Tests for Step 11 3-Panel Pro Sheet sanitizer, species-aware anatomy constraints, and 3-panel Pillow compositing."""
 from __future__ import annotations
 
 import sys

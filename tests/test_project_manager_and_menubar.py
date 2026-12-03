@@ -82,7 +82,7 @@ def test_project_lifecycle_new_open_save_save_as_and_undo_redo(tmp_path: Path):
 def test_menu_routes_manual_about_and_shutdown(monkeypatch):
     man = menu_routes._manual(Request())
     assert man["status"] == "ok"
-    assert "Step 01" in man["markdown"] and "Step 22" in man["markdown"]
+    assert "Step 01" in man["markdown"] and "Step 23" in man["markdown"]
     assert "Ctrl+N" in man["markdown"] and "Trelby" in man["markdown"]
 
     abt = menu_routes._about(Request())

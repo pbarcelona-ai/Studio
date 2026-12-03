@@ -163,7 +163,7 @@ def test_app_list_and_open_button(kobold_home, monkeypatch, tmp_path):
     assert e.value.code == 400 and "stopped while loading" in str(e.value)
 
 
-def test_step6_rewrite_uses_the_chosen_writer(tmp_path, monkeypatch):
+def test_screenplay_rewrite_uses_the_chosen_writer(tmp_path, monkeypatch):
     import adaptation as ad
     import screenplay as sp
     pd = tmp_path / "kb_demo"

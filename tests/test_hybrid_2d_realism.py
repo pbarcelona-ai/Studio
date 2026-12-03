@@ -1,5 +1,5 @@
 """Tests for expanded 45+ visual styles, 65+ character archetypes, 3-Panel Pro Character Sheets,
-Step 11 Set Gap Planning, Step 17 Two-Pass 2D-Meets-Realism Keyframes, Step 18 Two-Pass Video Prompts,
+Step 12 Set Gap Planning, Step 18 Two-Pass 2D-Meets-Realism Keyframes, Step 19 Two-Pass Video Prompts,
 and Multi-Reference Single Prompts."""
 from __future__ import annotations
 
@@ -74,7 +74,7 @@ class TestHybrid2DRealismPipeline:
         monkeypatch.setattr(studio_projects, "pdir", lambda slug, kind="book": fake_root / "projects" / "books" / slug)
         monkeypatch.setattr(character_tokens, "CHARACTERS_ROOT", fake_root / "projects" / "characters")
 
-        # Enable Hybrid Mode via Step 09 global_params
+        # Enable Hybrid Mode via Step 07 global_params
         routes_post._global_params(
             _req({
                 "project": "tavern_film",
@@ -124,9 +124,9 @@ class TestHybrid2DRealismPipeline:
 
         # Verify GET /api/v2_cast_references exposes both 3-Panel Sheets
         refs = routes_get._v2_cast_references(_req(query={"project": "tavern_film"}))["references"]
-        assert any(r["source"] == "Step 10 3-Panel Sheet" and r["character"] == "BEAR" for r in refs)
+        assert any(r["source"] == "Step 11 3-Panel Sheet" and r["character"] == "BEAR" for r in refs)
 
-    def test_step11_set_gap_planning_and_step17_two_pass_hybrid(self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
+    def test_sets_gap_planning_and_keyframes_two_pass_hybrid(self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
         fake_root = tmp_path / "repo"
         book_dir = fake_root / "projects" / "books" / "tavern_film"
         (book_dir / "assets" / "turnarounds").mkdir(parents=True)
@@ -146,7 +146,7 @@ class TestHybrid2DRealismPipeline:
 
         monkeypatch.setattr(routes_post, "_render_keyframe_local_or_gemini", _fake_render)
 
-        # Step 11 Set with Reserve 2D Gaps
+        # Step 12 Set with Reserve 2D Gaps
         save_res = routes_post._v2_set_save(
             _req({
                 "project": "tavern_film",
@@ -172,7 +172,7 @@ class TestHybrid2DRealismPipeline:
         assert "empty chair on right" in calls[-1]["prompt"]
         assert "people" in calls[-1]["kwargs"]["extra_negative"] and "characters" in calls[-1]["kwargs"]["extra_negative"]   # kept out via the negative prompt
 
-        # Step 17 Pass 1 (Live Plate with Gaps)
+        # Step 18 Pass 1 (Live Plate with Gaps)
         p1 = routes_post._v2_keyframe_hybrid_pass(
             _req({
                 "project": "tavern_film",
@@ -186,7 +186,7 @@ class TestHybrid2DRealismPipeline:
         assert (book_dir / "keyframes" / "S001-01_pass1.png").is_file()
         assert "NO CARTOONS YET" in calls[-1]["prompt"]
 
-        # Step 17 Pass 2 (Bring 2D Cast In using Pass 1 + Bear & Otter sheets)
+        # Step 18 Pass 2 (Bring 2D Cast In using Pass 1 + Bear & Otter sheets)
         p2 = routes_post._v2_keyframe_hybrid_pass(
             _req({
                 "project": "tavern_film",
@@ -203,7 +203,7 @@ class TestHybrid2DRealismPipeline:
         # Pass 1 plate + 2 cartoon sheets = 3 multi-ref inputs!
         assert len(calls[-1]["kwargs"]["ref_images"]) == 3
 
-    def test_step18_hybrid_video_prompts_and_single_prompts_multiref(self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
+    def test_video_hybrid_prompts_and_single_prompts_multiref(self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
         fake_root = tmp_path / "repo"
         book_dir = fake_root / "projects" / "books" / "tavern_film"
         (book_dir / "shots").mkdir(parents=True)
@@ -234,7 +234,7 @@ class TestHybrid2DRealismPipeline:
         c_2d["style_override"] = "vintage_1940s_2d"
         character_tokens.save_character(c_2d)
 
-        # Step 18 Two-Pass Video Prompts
+        # Step 19 Two-Pass Video Prompts
         vp = routes_post._v2_hybrid_video_prompts(
             _req({"project": "tavern_film", "scene_id": "S001", "gap_notes": "empty chair on right for @bear"})
         )
