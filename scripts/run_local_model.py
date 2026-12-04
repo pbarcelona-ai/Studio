@@ -133,6 +133,14 @@ def gpu_optimizations(gpu_name: str, compute_cap: str, vram_gb: float | None) ->
         opts["attn_implementation"] = "auto"
         opts["memory_fraction"] = 0.85
 
+    if sys.platform == "win32":
+        # Windows: flash-attn has no prebuilt wheel (pip compiles it, which needs the CUDA toolkit and a C++ compiler, and
+        # failed every run with "CUDA_HOME environment variable is not set"), and torch.compile needs Triton, which does
+        # not exist for Windows. PyTorch's own attention (SDPA) is already fast on these GPUs; BF16 stays on.
+        opts["use_flash_attn"] = False
+        opts["use_torch_compile"] = False
+        opts["attn_implementation"] = "auto"
+
     # Adjust for VRAM
     if vram_gb and vram_gb < 16:
         opts["memory_fraction"] = min(float(opts["memory_fraction"]), 0.80)
@@ -362,7 +370,7 @@ def _maybe_compile(model, mode="{compile_mode}"):
     if use_bf16:
         autocast_ctx = '''
 from contextlib import nullcontext
-_autocast = torch.autocast(device_type="cuda", dtype=torch.bfloat16) if _device == "cuda" else nullcontext()
+_autocast = _torch.autocast(device_type="cuda", dtype=_torch.bfloat16) if _device == "cuda" else nullcontext()   # the prelude imports torch as _torch
 '''
     else:
         autocast_ctx = '''
@@ -379,7 +387,7 @@ try:
     import torch.nn.functional as F
     _orig_sdpa = F.scaled_dot_product_attention
     def _flash_sdpa(query, key, value, attn_mask=None, dropout_p=0.0, is_causal=False, scale=None, enable_gqa=False):
-        if _HAS_FLASH_ATTN and query.is_cuda and query.dtype in (torch.float16, torch.bfloat16):
+        if _HAS_FLASH_ATTN and query.is_cuda and query.dtype in (_torch.float16, _torch.bfloat16):
             # Flash Attention expects (batch, seqlen, nheads, headdim)
             if query.ndim == 4:
                 batch, nheads, seqlen, headdim = query.shape
@@ -526,6 +534,10 @@ def make_env(pip_lines, log, gpu_opts=None):
     for cmd in pip_lines:                      # the notebook's own installs, as Kaggle would run them
         print("== " + cmd, flush=True)
         if run_logged([str(py), "-m", *pip_argv(cmd)], log) != 0:
+            if "flash-attn" in cmd:            # optional speed-up: the run falls back to PyTorch's attention without it
+                print("!! flash-attn could not be built here (it needs the CUDA toolkit and a compiler); "
+                      "using PyTorch's own attention", flush=True)
+                continue
             die(f"failed: {cmd}")
     (env / "recipe.json").write_text(recipe)
     (env / ".studio_ready").write_text(time.strftime("%Y-%m-%d %H:%M"))
@@ -587,10 +599,11 @@ def main(argv=None):
     gpu_opts = {}
     if gpus[0].get("nvidia_ready"):
         gpu_opts = gpu_optimizations(gpus[0]["name"], gpus[0].get("cap", ""), gpus[0].get("gb"))
+        extras = ", ".join(x for x, on in (("Flash Attention", gpu_opts.get("use_flash_attn")),
+                                            ("torch.compile", gpu_opts.get("use_torch_compile"))) if on)
         if gpu_opts.get("use_bf16"):
-            print("== RTX 5090 / Blackwell optimizations: BF16, Flash Attention, torch.compile", flush=True)
-        elif gpu_opts.get("use_flash_attn"):
-            print("== Ampere/Ada optimizations: BF16, Flash Attention, torch.compile", flush=True)
+            who = "RTX 5090 / Blackwell" if is_blackwell else "Ampere/Ada"
+            print(f"== {who} optimizations: BF16" + (f", {extras}" if extras else " (PyTorch's own attention)"), flush=True)
 
     base = {"audio": pd / "audio" / model.removeprefix("audio_"), "image": pd / "images" / model.removeprefix("image_")}.get(kind, pd / "videos" / model)
     outdir, mode = base, ""

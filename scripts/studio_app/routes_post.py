@@ -75,7 +75,9 @@ def _need_idle():
 
 @route("POST", "/api/plan")
 def _plan(r: Request):
-    return {"steps": [{"label": s["label"], "cmd": shell_form(s)} for s in build_plan(r.body)]}
+    steps = build_plan(r.body)
+    return {"steps": [{"label": s["label"], "cmd": shell_form(s)} for s in steps],
+            "warnings": [w for s in steps for w in (s.get("warnings") or [])]}     # e.g. a prompt longer than the model reads
 
 
 @route("POST", "/api/run")
@@ -3616,7 +3618,10 @@ def _render_keyframe_local_or_gemini(
     from local_runners.asset_cache import asset_cache_enabled, compute_cache_key, get_default_asset_cache
     import run_gemini_omni
 
-    prompt = _succinct_image_prompt(prompt, max_chars=max_prompt_chars)
+    # max_prompt_chars <= 0 (Single Prompts): the prompt goes to the model as typed, only its spacing tidied: no cut,
+    # no sentences dropped as repeats, no camera words removed
+    prompt = (_succinct_image_prompt(prompt, max_chars=max_prompt_chars) if max_prompt_chars > 0
+              else re.sub(r"\s+", " ", str(prompt or "")).strip())
     eng = str(engine or "auto").strip().lower()
     ref_fingerprints: list[str] = []
     ref_digests: list[str] = []
@@ -8048,7 +8053,16 @@ def _v2_single_prompt_render(r: Request):
 
     set_dir = ROOT / "projects" / "prompts" / set_name
     set_dir.mkdir(parents=True, exist_ok=True)
-    stamp = _time.strftime("%Y%m%d_%H%M%S")
+    # plus a short random tag: two renders in one second (one per prompt line) wrote the same file name
+    import uuid as _uuid
+    stamp = _time.strftime("%Y%m%d_%H%M%S") + "_" + _uuid.uuid4().hex[:6]
+    # The Seed box when it is filled in; otherwise a new seed each click. seed=-1 alone made the seed from the prompt
+    # text, so Generate again gave the same picture (ComfyUI even returned it from its cache in 0 s).
+    try:
+        seed_req = int(str(r.body.get("seed") if r.body.get("seed") is not None else "").strip() or -1)
+    except ValueError:
+        seed_req = -1
+    fresh = seed_req < 0
 
     # Resolve one or more reference images from uploaded base64(s) AND/OR cast/set reference path(s)
     ref_pngs: list[Path] = []
@@ -8125,10 +8139,12 @@ def _v2_single_prompt_render(r: Request):
             aspect_ratio=aspect_ratio,
             ref_images=ref_pngs if ref_pngs else None,
             engine=req_engine,
-            seed=-1,
+            seed=seed_req,
+            fresh_seed=fresh,
             require_ref=bool(ref_pngs),
             bypass_cache=True,
             extra_negative=full_neg,
+            max_prompt_chars=0,                 # Single Prompts: never cut or shorten what was typed
         )
         return {
             "status": "ok",
@@ -8156,10 +8172,12 @@ def _v2_single_prompt_render(r: Request):
             aspect_ratio=aspect_ratio,
             ref_images=ref_pngs if ref_pngs else None,
             engine=req_engine,
-            seed=-1,
+            seed=seed_req,
+            fresh_seed=fresh,
             require_ref=bool(ref_pngs),
             bypass_cache=True,
             extra_negative=full_neg,
+            max_prompt_chars=0,                 # Single Prompts: never cut or shorten what was typed
         )
         start_frame = out_img
         start_frame_url = img_url
@@ -8169,6 +8187,11 @@ def _v2_single_prompt_render(r: Request):
     out_mp4 = vid_dir / f"single_{stamp}.mp4"
     vid_url = f"/file/{set_name}/videos/{out_mp4.name}"
     vid_prompt = f"{prompt_raw}. Motion cadence: {motion_cadence}" if motion_cadence else prompt_raw
+    # Wan's umT5 text encoder reads 512 tokens: a longer prompt is not cut here, but the model ignores its end, so say so
+    from .single_prompts import approx_tokens
+    vid_tokens = approx_tokens(vid_prompt)
+    vid_warnings = ([f"⚠ This prompt is about {vid_tokens} tokens; the video model (Wan) reads only 512, "
+                     "so it ignores the end of the prompt. Shorten it to be sure every word shapes the motion."] if vid_tokens > 512 else [])
     vid_seed = _deterministic_video_seed(vid_prompt, [start_frame], duration=duration, extra=style_id)
     prof = gpu_profile()
     runner_used = ""
@@ -8244,6 +8267,7 @@ def _v2_single_prompt_render(r: Request):
         "model": runner_used,
         "style_id": style_id,
         "duration": duration,
+        "warnings": vid_warnings if runner_used in ("wan_diffusers", "wan2gp") else [],
         "used_reference": bool(ref_pngs),
         "reference_count": len(ref_pngs),
     }

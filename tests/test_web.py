@@ -2,6 +2,8 @@
 import re
 from pathlib import Path
 
+import pytest
+
 from conftest import TOKEN
 
 WEB = Path(__file__).resolve().parent.parent / "web"
@@ -95,3 +97,24 @@ def test_media_save_as_script_and_css_wired():
     assert ".studio-save-as-btn" in css and ".studio-media-save-host" in css
     for token in ("showSaveFilePicker", "MutationObserver", "VIDEO", "IMG", "studioSaveMediaAs"):
         assert token in js
+
+
+JS = Path(__file__).resolve().parent / "js"
+
+
+@pytest.mark.skipif(not __import__("shutil").which("node") or not (JS / "node_modules" / "jsdom").is_dir(), reason="node or jsdom is not installed")
+def test_the_upscaler_can_be_unselected(server):
+    """Unticking Real-ESRGAN x2 in the Suggested Models card did nothing: the upscaler list had no "None"."""
+    import json
+    import subprocess
+
+    from conftest import TOKEN
+    r = subprocess.run(["node", "upscalenone.js", f"http://127.0.0.1:{server.port}/?t={TOKEN}"], cwd=JS, capture_output=True,
+                       text=True, encoding="utf-8", timeout=90)
+    assert r.stdout.strip(), r.stderr[-600:]
+    out = json.loads(r.stdout.strip().splitlines()[-1])
+    assert out["errors"] == [], out
+    assert out["firstOption"] == "None (no upscaling)"
+    assert out["afterTick"] == {"value": "upscale_x2", "checked": True}
+    assert out["afterUntick"] == {"value": "", "checked": False}, out
+    assert out["afterRefill"] == ""

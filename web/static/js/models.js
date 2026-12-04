@@ -196,8 +196,11 @@ $("suggestBody").addEventListener("change", ev => {
   } else if (step === "keyframe") {               // one keyframe model: ticking one picks it and turns keyframes on; unticking turns them off
     if (on) { $("kfmodel").value = m; $("kfmodel").dispatchEvent(new Event("change")); }
     $("s_keyframes").checked = on; $("s_keyframes").dispatchEvent(new Event("change"));
-  } else if (step === "upscale" && on) {          // one upscaler at a time
-    $("fupmodel").value = m; showUpscaleNote();
+  } else if (step === "upscale") {                // one upscaler at a time; unticking it means no upscaler
+    // (unticking used to do nothing: the select had no "None", so the tick came straight back)
+    if (on) { $("fupmodel").value = m; $("fupmodel").dataset.none = ""; }
+    else if ($("fupmodel").value === m) { $("fupmodel").value = ""; $("fupmodel").dataset.none = "1"; }
+    showUpscaleNote();
   }
   if (typeof applyConstraints === "function") applyConstraints();
   if (typeof updatePromptModels === "function") updatePromptModels();
@@ -218,7 +221,7 @@ function markSuggested() {                            // the "suggested" tag bes
     if (span) span.insertAdjacentHTML("beforeend", '<span class="sugg-tag" data-auto>suggested</span>');
   });
   for (const [sel, step] of [["kfmodel", "keyframe"], ["fupmodel", "upscale"]]) {
-    for (const o of $(sel).options) { o.textContent = o.textContent.replace(/^★ /, ""); if (o.value === pickOf(step)) o.textContent = "★ " + o.textContent; }
+    for (const o of $(sel).options) { o.textContent = o.textContent.replace(/^★ /, ""); if (o.value && o.value === pickOf(step)) o.textContent = "★ " + o.textContent; }   // never "None": no pick is "" too
   }
   const hint = (el, step, current, apply) => {
     const st = SUGG && SUGG.steps[step], p = st && st.pick;
@@ -228,7 +231,7 @@ function markSuggested() {                            // the "suggested" tag bes
     el.querySelector("button").onclick = apply;
   };
   hint($("kfSuggest"), "keyframe", $("kfmodel").value, () => { $("kfmodel").value = pickOf("keyframe"); $("kfmodel").dispatchEvent(new Event("change")); markSuggested(); });
-  hint($("upSuggest"), "upscale", $("fupmodel").value, () => { $("fupmodel").value = pickOf("upscale"); showUpscaleNote(); markSuggested(); });
+  hint($("upSuggest"), "upscale", $("fupmodel").value, () => { $("fupmodel").value = pickOf("upscale"); $("fupmodel").dataset.none = ""; showUpscaleNote(); markSuggested(); });
 }
 function tickOnly(name, models) {                     // tick exactly these (when they can run); returns the ones ticked
   const done = [];
@@ -250,7 +253,7 @@ function useSuggestions() {
   }
   const keepSfx = [...document.querySelectorAll("input[name=audio]:checked")].map(i => i.value).filter(k => ST.audio_models[k] && ST.audio_models[k].role === "sfx");
   done.push(...tickOnly("audio", [pickOf("narration"), pickOf("music"), ...keepSfx].filter(Boolean)));
-  const up = pickOf("upscale"); if (up && [...$("fupmodel").options].some(o => o.value === up && !o.disabled)) { $("fupmodel").value = up; showUpscaleNote(); done.push(`upscaler ${modelLabel(up)}`); }
+  const up = pickOf("upscale"); if (up && [...$("fupmodel").options].some(o => o.value === up && !o.disabled)) { $("fupmodel").value = up; $("fupmodel").dataset.none = ""; showUpscaleNote(); done.push(`upscaler ${modelLabel(up)}`); }
   document.querySelectorAll("input[name=vmodel], input[name=imodel], input[name=audio]").forEach(i => i.dispatchEvent(new Event("change", { bubbles: true })));
   if (typeof applyConstraints === "function") applyConstraints();
   if (typeof updatePromptModels === "function") updatePromptModels();
@@ -431,9 +434,11 @@ function upscaleWhy(k) { const svc = radio("svc"), gpu = $("gpu").value; if (svc
 function fillUpscalers() {
   if (!ST || !ST.upscale_models) return;
   const prev = $("fupmodel").value;
-  $("fupmodel").innerHTML = Object.entries(ST.upscale_models).map(([k, u]) => `<option value="${k}" ${upscaleWhy(k) ? "disabled" : ""}>${u.label} (${u.short})${upscaleWhy(k) ? " - unavailable here" : ""}</option>`).join("");
-  const ok = [...$("fupmodel").options].filter(o => !o.disabled);
-  $("fupmodel").value = ok.some(o => o.value === prev) ? prev : (ok[0] || $("fupmodel").options[0] || {}).value || "";
+  $("fupmodel").innerHTML = '<option value="">None (no upscaling)</option>' +
+    Object.entries(ST.upscale_models).map(([k, u]) => `<option value="${k}" ${upscaleWhy(k) ? "disabled" : ""}>${u.label} (${u.short})${upscaleWhy(k) ? " - unavailable here" : ""}</option>`).join("");
+  const ok = [...$("fupmodel").options].filter(o => o.value && !o.disabled);
+  // "None" once chosen stays chosen; otherwise the previous upscaler, or the first one that can run here
+  $("fupmodel").value = $("fupmodel").dataset.none === "1" ? "" : ok.some(o => o.value === prev) ? prev : (ok[0] || {}).value || "";
   showUpscaleNote();
   if (typeof markSuggested === "function") markSuggested();
 }
@@ -443,7 +448,7 @@ function showUpscaleNote() {
   $("fupnote").textContent = u ? `${u.label}: ${u.memory}.` + (why ? ` Not with the Models tab's choice: ${why}.` : "") : "";
   $("fupnote").className = why ? "err" : "warn";
 }
-$("fupmodel").addEventListener("change", showUpscaleNote);
+$("fupmodel").addEventListener("change", () => { $("fupmodel").dataset.none = $("fupmodel").value ? "" : "1"; showUpscaleNote(); });
 $("gpu").addEventListener("change", fillUpscalers);
 
 async function tickCloseUps() {          // only close-ups where a character speaks are worth lip-syncing

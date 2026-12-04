@@ -301,6 +301,18 @@ Access via **View → Creative Workbench** (or the workbench pill bar):
 - **Canvas & Compare View:** Paint precise inpainting masks over keyframes to change only one region while keeping the rest pixel-identical, or rate model outputs side by side.
 - **Models & Hardware:** Monitor GPU VRAM, verify installed local models, and manage cloud API tokens. **Downloaded & Unused Models on Disk** lists models no step uses; **🗑️ Delete All Unused** frees that space.
 - **Single Prompts & Prompt Library:** Run quick one-off experiments and save reusable prompts.
+  - **The prompt set is your project:** name it (or pick a saved one from the list, which opens it) at the top. **💾 Save Prompt Set** keeps the prompts, negative prompt, idea, reference pictures (uploaded ones become files of the set), visual style, aspect ratio, video length and seed in `projects/prompts/<set>/single_prompt_set.json`, and the prompts also in `prompts.txt`. **📂 Import Prompts** adds the lines of a `.txt` file to the Prompts box, or opens a saved prompt set (`.json`).
+  - **The page, top to bottom:** prompts → **📷 Reference Picture(s)** → **🎨 Visual Style** (its own frame) → Results → **Generate**.
+  - **Just two buttons:** at the bottom, **🖼️ Generate Image** and **🎬 Generate Video**, side by side. Each renders every prompt line in turn on this computer, with the reference picture(s) and visual style (none = from the prompt alone), the aspect ratio and, for video, the length set beside them. Results stay listed newest first, each with its prompt, and are saved in `projects/prompts/<set>/`.
+  - **A new picture each click:** leave **Seed** blank for a new seed every time; type a seed to repeat a picture exactly.
+  - **Advanced (folded):** the batch run with the models ticked on the Models tab (Kaggle or this computer), with its size, steps and variations options, is under **Advanced** below the two buttons.
+  - **Your prompt is never cut:** every word goes to the model.
+    - **Generate buttons:** the prompt goes through without the shortening Step 18 keyframes get.
+    - **Run batch:** a line is refused with a message when it is too long (over 2000 characters), never cut; the look and same-person words are added without pushing your text out.
+    - **SDXL-family models:** they read only 77 tokens at a time, so they read a long prompt in pieces.
+    - **FLUX.1, SD 3.5 and LTX:** they read up to 512 tokens.
+    - **Fixed limits:** CogVideoX (226), HunyuanVideo (256) and Wan (512) cannot read further; when a line is longer, the log says which row and by how much.
+  - **Cast references from any project:** the reference list works for projects kept in `projects/<name>` (such as test_project1) as well as `projects/books/<name>`.
 
 Across Studio:
 - **Save As… on every picture and video:** hover over any image or clip to save a copy. In a pipeline step it goes into that step's own folder (see section 3); elsewhere, or with Shift+click, you choose where.

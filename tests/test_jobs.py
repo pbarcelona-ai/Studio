@@ -196,3 +196,12 @@ def test_steps_start_with_the_studios_own_python(monkeypatch, tmp_path):
     py.write_text("")
     assert jobmod.step_python() == str(py)
     assert jobmod.step_command(["x"])[0] == str(py)
+
+
+def test_steps_write_utf8_to_their_log():
+    """On Windows a step's output went through cp1252 into the log file, and run_local_model.py failed on its final
+    "✅ 1 file(s) now in ..." line after making the picture."""
+    j = Job()
+    j.start([step("import sys; print('\u2705 done', sys.flags.utf8_mode)", "u")], {})
+    assert j.wait(20)
+    assert "✅ done 1" in "\n".join(j.lines)

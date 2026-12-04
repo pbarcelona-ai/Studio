@@ -34,4 +34,6 @@ document.getElementById("adultToggle").addEventListener("change", async e => {
     if (typeof applyConstraints === "function") applyConstraints();
   } catch (err) { t.checked = !t.checked; alert(err.message); }
 });
-window.addEventListener("load", () => setTimeout(syncAdultToggle, 800));
+// loadStatus() calls syncAdultToggle() each time the status arrives (a fixed timer ran before it on a slow start and hid
+// the adult models while the switch was on); this covers a status that was already loaded before this file ran.
+if (typeof ST !== "undefined" && ST) syncAdultToggle();

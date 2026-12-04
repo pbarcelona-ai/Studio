@@ -1,4 +1,5 @@
 """GET routes of the JSON API."""
+import os
 import re
 from pathlib import Path
 from typing import Any
@@ -1653,16 +1654,21 @@ def _v2_cast_references(r: Request):
     if not slug:
         return {"references": []}
     pd = pdir(slug, "book")
-    repo_root = pd.parent.parent.parent
+    # The Studio's folder is the one holding projects/, not pd.parent.parent.parent: that only holds for
+    # projects/books/<book>, and a project kept in projects/<name> (test_project1) got paths starting
+    # "Neon/projects/...", which the renders then could not find.
+    pd_real = Path(os.path.realpath(str(pd)))
+    repo_root = next((p.parent for p in pd_real.parents if p.name == "projects"), ROOT.resolve())
     refs: list[dict[str, str]] = []
     seen_rel: set[str] = set()
 
     def _add(char_label: str, path: Path, source: str) -> None:
         if not path.is_file() or path.stat().st_size <= 100:
             return
+        real = Path(os.path.realpath(str(path)))
         try:
-            rel_repo = path.relative_to(repo_root).as_posix()
-            rel_book = path.relative_to(pd).as_posix()
+            rel_repo = real.relative_to(repo_root).as_posix()
+            rel_book = real.relative_to(pd_real).as_posix()
         except ValueError:
             return
         if rel_repo in seen_rel:

@@ -3323,7 +3323,7 @@
             <div class="card__body">
                 <section class="bookonly" id="videomodelssection">
     <p class="warn" style="margin-bottom:12px">Select the AI models for video and audio generation. Video models are used for text-to-video and image-to-video. Image models are used for reference images and thumbnails.</p>
-    <label class="opt" style="margin-bottom:10px"><input type="checkbox" id="showAdvanced"><span>Show experimental and adult models<small>Hidden by default: models not yet proven on a GPU and adult-content variants. A ticked model always stays visible.</small></span></label>
+    <label class="opt" style="margin-bottom:10px"><input type="checkbox" id="showAdvanced"><span>Show experimental models<small>Hidden by default: models not yet proven on a GPU. A ticked model always stays visible. The "Uncensored (adult content)" groups have their own switch: Models &amp; Hardware tab, Where to Run, "Show adult-content models".</small></span></label>
     <div class="model-grid" id="modelGrid">
       <fieldset class="model-frame">
         <legend>Video Models</legend>
@@ -3387,23 +3387,28 @@
         <div class="card">
             <div class="card__header">
                 <h2 class="card__title">Single Prompts</h2>
-                <p class="card__subtitle">Stand-alone text-to-image or text-to-video. No book needed.</p>
+                <p class="card__subtitle">Stand-alone pictures and clips from your own prompts. No book needed.</p>
             </div>
             <div class="card__body">
                 <div class="step-flow-guide step-flow-guide--card" role="note" aria-label="Single Prompts workflow order">
-                  <span class="step-flow-guide__label">Workflow Order</span>
+                  <span class="step-flow-guide__label">How it works</span>
                   <ol class="step-flow-guide__list">
-                    <li><span>Name your <strong>Prompt set</strong> folder and verify the active image/video model target.</span></li>
-                    <li><span>Type one prompt per line (optionally click <strong>Camera</strong> / <strong>Look</strong> chips, add a <strong>Negative prompt</strong>, or use <strong>Expand my idea with AI</strong>).</span></li>
-                    <li><span><em>(Optional)</em> Attach <strong>Reference Picture(s)</strong> (from cast/sets or upload) and choose a <strong>Visual Style</strong>, <strong>Aspect Ratio</strong>, and <strong>Video (sec)</strong>.</span></li>
-                    <li><span>Click <strong>Generate Image / Video with Reference(s)</strong> for instant reference renders, or set <strong>Options</strong> and press <strong>Generate</strong> below — review outputs in <strong>Results</strong>.</span></li>
+                    <li><span>Name a <strong>Prompt set</strong> (or pick a saved one): it is your project, kept in projects/prompts/&lt;set&gt;/.</span></li>
+                    <li><span>Type one prompt per line, or <strong>📂 Import Prompts</strong> from a file.</span></li>
+                    <li><span><em>(Optional)</em> add <strong>Reference Picture(s)</strong> and a <strong>Visual Style</strong>.</span></li>
+                    <li><span>Press <strong>Generate Image</strong> or <strong>Generate Video</strong> at the bottom. <strong>💾 Save Prompt Set</strong> keeps everything for next time.</span></li>
                   </ol>
                 </div>
                 <section id="promptpanel">
-    <div class="row">
-      <div><label class="f" for="pset">Prompt set (a folder: results are saved in projects/prompts/&lt;folder&gt;/)</label><input type="text" id="pset" name="prompt_set_folder" placeholder="my_prompts" spellcheck="false" autocapitalize="off" autocomplete="nope" data-lpignore="true" data-1p-ignore="true" data-bwignore="true" data-form-type="other"></div>
-      <div style="flex:1 1 320px"><label class="f">What will be made (set on the Models tab)</label><div id="ptargets" class="warn" aria-live="polite"></div></div>
+    <div class="row" style="align-items:flex-end;gap:10px;flex-wrap:wrap">
+      <div style="flex:1 1 260px"><label class="f" for="pset">Prompt set (your project: projects/prompts/&lt;set&gt;/)</label><input type="text" id="pset" name="prompt_set_folder" list="psetList" placeholder="my_prompts" spellcheck="false" autocapitalize="off" autocomplete="nope" data-lpignore="true" data-1p-ignore="true" data-bwignore="true" data-form-type="other"><datalist id="psetList"></datalist></div>
+      <div class="p-set-actions">
+        <button type="button" id="bPSetSave" title="Keep the prompts, negative prompt, idea, reference pictures, visual style, aspect ratio, video length and seed in this prompt set">💾 Save Prompt Set</button>
+        <input type="file" id="pImportFile" aria-label="Import prompts from a file" accept=".txt,.json,text/plain,application/json" style="display:none">
+        <button type="button" id="bPImport" title="Add prompts from a .txt file (one per line), or open a saved prompt set (.json)">📂 Import Prompts</button>
+      </div>
     </div>
+    <div id="pSetStatus" class="warn" role="status" aria-live="polite" style="margin-top:6px"></div>
     <label class="f" for="ptext" style="margin-top:10px">Prompts, one per line (blank lines are ignored)</label>
     <textarea id="ptext" rows="6" style="width:100%;background:var(--bg);color:var(--fg);border:1px solid var(--border);border-radius:6px;padding:8px;font:inherit" placeholder="A fox runs through fresh snow at dawn, low tracking shot, soft golden light" autocomplete="off"></textarea>
     <div id="pzChips" class="pz-chips" role="group" aria-label="Quick additions to every prompt line">
@@ -3413,85 +3418,6 @@
     </div>
     <div style="margin-top:10px"><label class="f" for="pneg">Negative prompt (things to avoid; blank = the model's default)</label>
       <textarea id="pneg" rows="2" style="width:100%;background:var(--bg);color:var(--fg);border:1px solid var(--border);border-radius:6px;padding:8px;font:inherit" placeholder="blurry, low quality, distorted, text, watermark" autocomplete="off"></textarea></div>
-
-    <!-- Reference Picture + Instant Local Image / Video Generation -->
-    <div id="pRefBox" style="margin-top:14px;padding:12px;border:1px solid #334155;border-radius:8px;background:rgba(15,23,42,0.55)">
-      <div class="card-head" style="gap:8px;margin-bottom:8px">
-        <strong class="card-head__title" style="color:#fde68a;font-size:var(--text-sm)">📷 Reference Picture &amp; Style (Optional — Image or Video)</strong>
-        <span id="pRefLabel" class="card-head__end warn" style="font-size:var(--text-xs)">Pick a cast member's reference from Step 10/11 or upload any photo.</span>
-      </div>
-      <div class="row" style="gap:10px;align-items:flex-end;flex-wrap:wrap">
-        <div style="min-width:250px;flex:1">
-          <label class="f" for="pCastRef">Cast / 3-Panel Sheet / Set Reference (add 1 or multiple for Hybrid scenes)</label>
-          <div style="display:flex;gap:6px">
-            <select id="pCastRef" style="flex:1">
-              <option value="">None (text prompt only)</option>
-            </select>
-            <button type="button" id="bPRefAdd" title="Add selected cast sheet or set to the multi-reference stack">➕ Add Ref</button>
-            <button type="button" id="bPCastRefReload" title="Reload cast sheets &amp; sets from the active book">↻</button>
-          </div>
-        </div>
-        <div style="min-width:240px;flex:1">
-          <label class="f" for="pStyleSel">Visual Style (47+ styles + custom)</label>
-          <div style="display:flex;gap:6px">
-            <select id="pStyleSel" style="flex:1;min-width:0">
-              <option value="">None (use prompt as written)</option>
-            </select>
-            <button type="button" id="bPStyleGalleryToggle" title="Browse all visual styles with animated previews">🎨 Style Gallery</button>
-          </div>
-        </div>
-        <div style="min-width:110px">
-          <label class="f" for="pRefAspect">Aspect Ratio</label>
-          <select id="pRefAspect" style="width:100%">
-            <option value="16:9" selected>16:9</option>
-            <option value="1:1">1:1</option>
-            <option value="4:5">4:5</option>
-            <option value="9:16">9:16</option>
-            <option value="4:3">4:3</option>
-          </select>
-        </div>
-        <div style="min-width:95px">
-          <label class="f" for="pRefDur">Video (sec)</label>
-          <input type="number" id="pRefDur" min="2" max="12" value="4" style="width:100%">
-        </div>
-      </div>
-
-      <!-- Active Style Preview Banner (shown when a style is picked) -->
-      <div id="pStylePreviewBox" class="p-style-preview" style="display:none">
-        <img id="pStylePreviewImg" alt="Selected visual style preview">
-        <div class="p-style-preview__body">
-          <div class="p-style-preview__hdr">
-            <strong id="pStylePreviewTitle"></strong>
-            <span id="pStylePreviewCat" class="status-badge status-badge--synced" style="font-size:10px"></span>
-            <button type="button" id="bPStyleAppend" title="Append this style's keywords directly into the Prompts textarea">➕ Insert Keywords</button>
-            <button type="button" id="bPStyleClear" title="Clear selected visual style">✕ Clear Style</button>
-          </div>
-          <p id="pStylePreviewDesc"></p>
-        </div>
-      </div>
-
-      <!-- Visual Style Gallery Drawer (all 47+ built-in & custom styles with animated previews) -->
-      <div id="pStyleGalleryPanel" class="p-style-gallery" style="display:none">
-        <div class="p-style-gallery__bar">
-          <div id="pStyleCats" class="p-style-gallery__cats"></div>
-          <input type="search" id="pStyleSearch" aria-label="Search visual styles" placeholder="Search styles (e.g. claymation, anime, noir, pixel)…" autocomplete="off">
-        </div>
-        <div id="pStyleGrid" class="p-style-grid" role="radiogroup" aria-label="Single prompt visual style gallery"></div>
-      </div>
-      <div style="display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin-top:10px">
-        <input type="file" id="pRefFile" aria-label="Upload prompt reference images" accept="image/*" multiple style="display:none">
-        <button type="button" id="bPRefUpload">📷 Upload Reference Picture(s)</button>
-        <button type="button" id="bPRefClear" disabled>✕ Clear All Refs</button>
-        <img id="pRefPreview" alt="Selected reference preview" style="display:none;width:72px;height:72px;object-fit:cover;border-radius:6px;border:1px solid #f59e0b;cursor:zoom-in">
-        <div id="pRefStack" style="display:flex;gap:8px;flex-wrap:wrap;align-items:center"></div>
-        <div style="display:flex;gap:8px;flex-wrap:wrap;margin-left:auto">
-          <button type="button" id="bPRefGenImg" class="primary">✨ Generate Image with Reference(s)</button>
-          <button type="button" id="bPRefGenVid" class="primary">🎬 Generate Video with Reference(s)</button>
-        </div>
-      </div>
-      <div id="pRefStatus" class="warn" role="status" aria-live="polite" style="margin-top:8px"></div>
-      <div id="pRefResult" style="margin-top:10px"></div>
-    </div>
     <div style="margin-top:10px"><label class="f" for="pidea">Or give a short idea and let the AI write detailed prompts</label>
       <textarea id="pidea" rows="2" style="width:100%;background:var(--bg);color:var(--fg);border:1px solid var(--border);border-radius:6px;padding:8px;font:inherit" placeholder="a lighthouse keeper sees something strange in the fog" autocomplete="off"></textarea>
       <div class="row" style="margin-top:6px;align-items:center;gap:10px;flex-wrap:wrap">
@@ -3549,36 +3475,77 @@
         <button id="bExpand" type="button">Expand my idea with AI</button>
         <span id="pIdeaStatus" class="warn" role="status" aria-live="polite"></span>
       </div>
-      <small class="warn">What this does: the AI you chose in the Import tab (AI Prompt Writer) turns your short idea into detailed, ready-to-use prompts. It writes as many as you pick and adds them to the Prompts box above, where you can edit them. It does not make any image or video yet. Press Generate for that.</small>
+      <small class="warn">What this does: the AI you chose in the Import tab (AI Prompt Writer) turns your short idea into detailed, ready-to-use prompts. It writes as many as you pick and adds them to the Prompts box above, where you can edit them. It does not make any image or video yet. Press Generate Image or Generate Video for that.</small>
     </div>
-    <h2 style="margin-top:12px">Options (blank = the model's default)</h2>
-    <div class="row" style="gap:8px 14px">
-      <div style="min-width:90px"><label for="pw" class="f">Width</label><input type="number" id="pw" min="0" autocomplete="off"></div>
-      <div style="min-width:90px"><label for="ph" class="f">Height</label><input type="number" id="ph" min="0" autocomplete="off"></div>
-      <div style="min-width:90px" id="pframesbox"><label for="pframes" class="f">Frames</label><input type="number" id="pframes" min="0" autocomplete="off"></div>
-      <div style="min-width:90px"><label for="psteps" class="f">Steps</label><input type="number" id="psteps" min="0" autocomplete="off"></div>
-      <div style="min-width:90px"><label for="pguid" class="f">Guidance</label><input type="number" id="pguid" step="0.1" min="0" autocomplete="off"></div>
-      <div style="min-width:90px"><label for="pseed" class="f">Seed</label><input type="number" id="pseed" min="0" autocomplete="off"></div>
-      <div style="min-width:110px"><label for="pvar" class="f">Variations of each</label><input type="number" id="pvar" min="1" max="8" value="1" autocomplete="off"></div>
-    </div>
-    <p class="warn">Sizes are rounded to what the model accepts. Each variation is its own clip or picture with a different seed. Video models: LTX frames are 8k+1 (97 = 4 s), Wan 4k+1 (81 = 5 s); CogVideoX ignores size and frames. Gated models (Stable Diffusion 3.5) need a Hugging Face token (add HF_TOKEN in Setup).</p>
   </section>
             </div>
         </div>
 
-        <div class="card">
+        <div class="card" id="pRefBox">
             <div class="card__header">
-                <h2 class="card__title">Generate</h2>
-                <p class="card__subtitle" id="pRunsOn"></p>
+                <h2 class="card__title">📷 Reference Picture(s) <span class="warn" style="font-weight:400">(optional)</span></h2>
+                <p class="card__subtitle" id="pRefLabel">Pick a cast member's reference from Step 10/11, or upload any photo. Generate keeps their look.</p>
             </div>
             <div class="card__body">
-                <div class="row" style="align-items:center;gap:12px">
-                    <label class="opt" style="margin:0"><input type="checkbox" id="pLook" checked><span id="pLookText">Add the look's style words to my prompts</span></label>
-                    <button id="pGenerate" class="primary" type="button">Generate</button>
-                    <button id="pStop" type="button" disabled>Stop</button>
-                    <span id="pStatus" class="warn" role="status" aria-live="polite"></span>
-                </div>
-                <pre id="pLog" data-empty="1" aria-live="polite" style="margin-top:10px;max-height:340px;overflow:auto">nothing running</pre>
+      <div class="row" style="gap:10px;align-items:flex-end;flex-wrap:wrap">
+        <div style="min-width:250px;flex:1">
+          <label class="f" for="pCastRef">Cast / 3-Panel Sheet / Set Reference (add 1 or more)</label>
+          <div style="display:flex;gap:6px">
+            <select id="pCastRef" style="flex:1">
+              <option value="">None (text prompt only)</option>
+            </select>
+            <button type="button" id="bPRefAdd" title="Add the selected cast sheet or set to the references">➕ Add Ref</button>
+            <button type="button" id="bPCastRefReload" title="Reload cast sheets &amp; sets from the active book" aria-label="Reload cast sheets and sets">↻</button>
+          </div>
+        </div>
+      </div>
+      <div style="display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin-top:10px">
+        <input type="file" id="pRefFile" aria-label="Upload prompt reference images" accept="image/*" multiple style="display:none">
+        <button type="button" id="bPRefUpload">📷 Upload Reference Picture(s)</button>
+        <button type="button" id="bPRefClear" disabled>✕ Clear All Refs</button>
+        <img id="pRefPreview" alt="Selected reference preview" style="display:none;width:72px;height:72px;object-fit:cover;border-radius:6px;border:1px solid #f59e0b;cursor:zoom-in">
+        <div id="pRefStack" style="display:flex;gap:8px;flex-wrap:wrap;align-items:center"></div>
+      </div>
+            </div>
+        </div>
+
+        <div class="card" id="pStyleBox">
+            <div class="card__header">
+                <h2 class="card__title">🎨 Visual Style <span class="warn" style="font-weight:400">(optional)</span></h2>
+                <p class="card__subtitle">The look of every picture and clip. None = the prompt as written.</p>
+            </div>
+            <div class="card__body">
+      <div style="min-width:240px;max-width:640px">
+        <label class="f" for="pStyleSel">Visual Style (47+ styles + custom)</label>
+        <div style="display:flex;gap:6px">
+          <select id="pStyleSel" style="flex:1;min-width:0">
+            <option value="">None (use prompt as written)</option>
+          </select>
+          <button type="button" id="bPStyleGalleryToggle" title="Browse all visual styles with animated previews">🎨 Style Gallery</button>
+        </div>
+      </div>
+      <!-- Active Style Preview Banner (shown when a style is picked) -->
+      <div id="pStylePreviewBox" class="p-style-preview" style="display:none">
+        <img id="pStylePreviewImg" alt="Selected visual style preview">
+        <div class="p-style-preview__body">
+          <div class="p-style-preview__hdr">
+            <strong id="pStylePreviewTitle"></strong>
+            <span id="pStylePreviewCat" class="status-badge status-badge--synced" style="font-size:10px"></span>
+            <button type="button" id="bPStyleAppend" title="Append this style's keywords directly into the Prompts textarea">➕ Insert Keywords</button>
+            <button type="button" id="bPStyleClear" title="Clear selected visual style">✕ Clear Style</button>
+          </div>
+          <p id="pStylePreviewDesc"></p>
+        </div>
+      </div>
+
+      <!-- Visual Style Gallery Drawer (all 47+ built-in & custom styles with animated previews) -->
+      <div id="pStyleGalleryPanel" class="p-style-gallery" style="display:none">
+        <div class="p-style-gallery__bar">
+          <div id="pStyleCats" class="p-style-gallery__cats"></div>
+          <input type="search" id="pStyleSearch" aria-label="Search visual styles" placeholder="Search styles (e.g. claymation, anime, noir, pixel)…" autocomplete="off">
+        </div>
+        <div id="pStyleGrid" class="p-style-grid" role="radiogroup" aria-label="Single prompt visual style gallery"></div>
+      </div>
             </div>
         </div>
 
@@ -3591,6 +3558,61 @@
                 <div id="pGallery" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:10px"></div>
             </div>
         </div>
+        <div class="card" id="pGenerateCard">
+            <div class="card__header">
+                <h2 class="card__title">Generate</h2>
+                <p class="card__subtitle">Every prompt line in turn, with the reference picture(s) and visual style above. Made on this computer.</p>
+            </div>
+            <div class="card__body">
+      <div class="row" style="gap:10px 14px;align-items:flex-end;flex-wrap:wrap">
+        <div style="min-width:110px">
+          <label class="f" for="pRefAspect">Aspect Ratio</label>
+          <select id="pRefAspect" style="width:100%">
+            <option value="16:9" selected>16:9</option>
+            <option value="1:1">1:1</option>
+            <option value="4:5">4:5</option>
+            <option value="9:16">9:16</option>
+            <option value="4:3">4:3</option>
+          </select>
+        </div>
+        <div style="min-width:95px">
+          <label class="f" for="pRefDur">Video length (sec)</label>
+          <input type="number" id="pRefDur" min="2" max="12" value="4" style="width:100%">
+        </div>
+        <div style="min-width:110px"><label for="pseed" class="f">Seed (blank = new each time)</label><input type="number" id="pseed" min="0" autocomplete="off"></div>
+      </div>
+      <div class="p-generate-bar">
+        <button type="button" id="bPRefGenImg" class="primary">🖼️ Generate Image</button>
+        <button type="button" id="bPRefGenVid" class="primary">🎬 Generate Video</button>
+      </div>
+      <div id="pRefStatus" class="warn" role="status" aria-live="polite" style="margin-top:8px"></div>
+      <div id="pRefResult" style="margin-top:10px"></div>
+
+      <details id="pAdvanced" class="p-advanced">
+        <summary>Advanced: batch run with the models ticked on the Models tab (Kaggle or this computer)</summary>
+        <div style="margin-top:8px"><label class="f">What will be made (set on the Models tab)</label><div id="ptargets" class="warn" aria-live="polite"></div></div>
+        <h3 style="margin-top:10px">Options (blank = the model's default)</h3>
+    <div class="row" style="gap:8px 14px">
+      <div style="min-width:90px"><label for="pw" class="f">Width</label><input type="number" id="pw" min="0" autocomplete="off"></div>
+      <div style="min-width:90px"><label for="ph" class="f">Height</label><input type="number" id="ph" min="0" autocomplete="off"></div>
+      <div style="min-width:90px" id="pframesbox"><label for="pframes" class="f">Frames</label><input type="number" id="pframes" min="0" autocomplete="off"></div>
+      <div style="min-width:90px"><label for="psteps" class="f">Steps</label><input type="number" id="psteps" min="0" autocomplete="off"></div>
+      <div style="min-width:90px"><label for="pguid" class="f">Guidance</label><input type="number" id="pguid" step="0.1" min="0" autocomplete="off"></div>
+      <div style="min-width:110px"><label for="pvar" class="f">Variations of each</label><input type="number" id="pvar" min="1" max="8" value="1" autocomplete="off"></div>
+    </div>
+    <p class="warn">Sizes are rounded to what the model accepts. Each variation is its own clip or picture with a different seed. Video models: LTX frames are 8k+1 (97 = 4 s), Wan 4k+1 (81 = 5 s); CogVideoX ignores size and frames. Gated models (Stable Diffusion 3.5) need a Hugging Face token (add HF_TOKEN in Setup).</p>
+        <p class="warn" id="pRunsOn"></p>
+        <div class="row" style="align-items:center;gap:12px">
+          <label class="opt" style="margin:0"><input type="checkbox" id="pLook" checked><span id="pLookText">Add the look's style words to my prompts</span></label>
+          <button id="pGenerate" type="button">Run batch</button>
+          <button id="pStop" type="button" disabled>Stop</button>
+          <span id="pStatus" class="warn" role="status" aria-live="polite"></span>
+        </div>
+        <pre id="pLog" data-empty="1" aria-live="polite" style="margin-top:10px;max-height:340px;overflow:auto">nothing running</pre>
+      </details>
+            </div>
+        </div>
+
     </div>
 
     <!-- CHARACTERS TAB -->

@@ -18,6 +18,35 @@ from .gpus import check_models, gpu_blocker, local_gpu_label
 from .projects import is_promptset, load_global_params, read_csv_rows
 from .steps import chunks, engine_args, make_runner
 
+# Text windows the Studio cannot widen: the model itself reads only this many tokens and ignores the rest of a longer
+# prompt. (SDXL models read long prompts in pieces and FLUX.1, SD 3.5 and LTX read 512 tokens: see make_image.py and
+# make_video.py; Qwen, Z-Image, FLUX.2 and Chroma read long text.) The plan names every line that is longer.
+TEXT_WINDOWS = {
+    "cogvideox": 226, "cogvideox_5b": 226,                       # T5, fixed by the model
+    "hunyuan_video": 256, "hunyuan_video_15": 256, "hunyuan_video_lora": 256,   # its LLaMA text encoder, as the pipeline reads it
+    "wan": 512, "wan22_t2v_a14b": 512, "wan22_t2v_a14b_lightning": 512, "wan22_t2v_a14b_lora": 512,
+    "wan22_ti2v_5b": 512, "tpu_wan": 512,                        # umT5
+}
+
+
+def approx_tokens(text):
+    """About how many T5-style tokens a prompt is (English: ~1.3 per word, never fewer than ~1 per 4.2 characters)."""
+    return round(max(len(text.split()) * 1.35, len(text) / 4.2))
+
+
+def window_warnings(model, rows, first_row):
+    """One line per prompt the model will not read to the end, or [] when every prompt fits."""
+    limit = TEXT_WINDOWS.get(model)
+    if not limit:
+        return []
+    out = []
+    for i, r in enumerate(rows):
+        n = approx_tokens(r.get("prompt") or "")
+        if n > limit:
+            out.append(f"⚠ row {first_row + i}: about {n} tokens, but {model} reads only {limit}: the end of this prompt "
+                       "will be ignored by the model. Shorten it" + (", or use a Wan model (it reads 512)." if limit < 512 else "."))
+    return out
+
 
 # ---------------------------------------------------------------- single prompts (text to video / text to image)
 
@@ -54,7 +83,9 @@ def prompt_rows(opt, slug, kind, model, first_row):
     guidance = None if guidance in (None, "") else num(o, "guidance", 0, float, 0, 30)
     seed = o.get("seed")
     seed = None if seed in (None, "") else num(o, "seed", 0, int, 0, 2**31 - 1)
-    negative = str(o.get("negative") or "").strip()[:500]
+    negative = str(o.get("negative") or "").strip()
+    if len(negative) > 2000:                     # refused, never cut: a cut prompt makes a different picture without saying so
+        raise PlanError(f"the negative prompt is {len(negative)} characters; at most 2000")
     if kind == "video":
         if model == "ltx_video":
             w = snap(w, 32, 256, 1280) if w else None; h = snap(h, 32, 256, 1280) if h else None
@@ -209,7 +240,11 @@ def prompt_plan(opt, commit):
     if model not in (VIDEO_MODELS if kind == "video" else IMAGE_MODELS):
         raise PlanError("unknown model for that kind")
     if model in I2V_MODELS:
-        raise PlanError(f"{model} animates a book's keyframes; for single prompts use {model.removesuffix('_i2v')}")
+        # (wan21_i2v_14b has no "_i2v" ending: the old hint told you to use the same model)
+        base = model.removesuffix("_i2v")
+        hint = (f"use {base}" if base != model and base in VIDEO_MODELS
+                else "tick a text-to-video model, or use 🎬 Generate Video with Reference(s) to animate a picture")
+        raise PlanError(f"{model} animates a book's keyframes; for single prompts {hint}")
     service = opt.get("service")
     if service not in GPUS:
         raise PlanError("choose where the models run: Kaggle, Colab, Hugging Face or this computer")
@@ -240,7 +275,6 @@ def prompt_plan(opt, commit):
         takes_neg = "negative" not in (MODEL_DEFAULTS.get(model, {}).get("locked") or []) and model not in ("hunyuan_video", "hunyuan_video_lora", "tpu_mage_flow", "tpu_flux_jax")
         for r in rows:
             r["prompt"], r["negative"] = model_advisor.apply_look(r["prompt"], r["negative"], look, takes_neg)
-            r["prompt"] = r["prompt"][:2000]; r["negative"] = r["negative"][:700]
     gname = local_gpu_label() if service == "computer" else gpu      # the T4 limits below also apply to a T4 in this computer
     if model in WAN_HEADS:
         for r in rows:
@@ -254,7 +288,7 @@ def prompt_plan(opt, commit):
         cols = cols + ["refs"]
         for r in rows:
             r["refs"] = CHARACTER_REF_NAME
-            r["prompt"] = f"{SAME_PERSON}{r['prompt']}"[:2000]
+            r["prompt"] = f"{SAME_PERSON}{r['prompt']}"       # added words never push the typed prompt out
     if commit:
         d.mkdir(parents=True, exist_ok=True)
         (d / "promptset.json").write_text(json.dumps({"type": "prompts"}))
@@ -267,9 +301,12 @@ def prompt_plan(opt, commit):
     runner = make_runner(service, gpu, user, slug)
     runner_model = model if kind == "video" else f"image_{model}"
     steps = []
+    warn = window_warnings(model, rows, first)
     for s_, e_ in chunks(first, last, batch):
         argv, env = runner(runner_model, s_, e_, csv_name)
         steps.append({"label": f"{kind} {model}: rows {s_}-{e_}", "argv": argv, "env": env})
+    if steps and warn:
+        steps[0]["warnings"] = warn                # shown by the page with the plan (/api/plan)
     return steps
 
 
@@ -384,7 +421,9 @@ def build_story_prompt(opt: dict) -> dict:
     genre = str(opt.get("genre") or "Drama").strip()[:60]
     tone = str(opt.get("tone") or "Cinematic & Grounded").strip()[:80]
     length = str(opt.get("length") or "Short (2-5 min)").strip()[:60]
-    topic = str(opt.get("topic") or "").strip()[:500]
+    topic = str(opt.get("topic") or "").strip()
+    if len(topic) > 4000:                        # refused, never cut
+        raise PlanError(f"the idea is {len(topic)} characters; at most 4000")
     engine_raw = str(opt.get("engine") or "").strip().lower()
 
     f_rule, g_rule, t_rule, _ = prompt_guides.match_story_conventions(fmt, genre, tone)

@@ -347,6 +347,7 @@ async function loadStatus(applyDef) {
     fillGpus();
     initLooks();
   }
+  if (typeof syncAdultToggle === "function") syncAdultToggle();   // the adult switch as the server has it, once ST is here
   renderProject(applyDef || !loaded);
   loaded = true;
   setMode();

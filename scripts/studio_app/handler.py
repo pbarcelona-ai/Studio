@@ -18,7 +18,7 @@ import shares
 from bookkit import SLUG_RE, slugify
 from layout import project_dir as pdir     # a name -> its folder (books/, characters/ or prompts/); see layout.py
 
-from . import audit_log, breakdown_routes, clips_routes, collab_routes, crew_routes, edit_routes, library_routes, media_routes, mcp_routes, menu_routes, pictures_routes, readin_routes, reference_prompts_routes, routes_get, routes_post, series_routes, setup_install, sound_routes, sources_routes, step_files_routes, styles_routes, upstream_policy_routes, v1_routes  # noqa: F401  (importing them registers the routes)
+from . import audit_log, breakdown_routes, clips_routes, collab_routes, crew_routes, edit_routes, library_routes, media_routes, mcp_routes, menu_routes, pictures_routes, prompt_set_routes, readin_routes, reference_prompts_routes, routes_get, routes_post, series_routes, setup_install, sound_routes, sources_routes, step_files_routes, styles_routes, upstream_policy_routes, v1_routes  # noqa: F401  (importing them registers the routes)
 import step_layout
 from .api import ROUTES, Request, dispatch, has_route  # noqa: F401  (ROUTES kept for legacy callers/tests)
 

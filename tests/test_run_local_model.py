@@ -218,3 +218,32 @@ def test_generated_studio_sh_uses_a_shell_only_when_the_line_needs_one(tmp_path)
     ns["_studio_sh"]("echo a && echo b")
     ns["_studio_sh"]("echo a\necho b")
     assert calls == [["ls", "-la"], ["bash", "-c", "echo a && echo b"], ["bash", "-c", "echo a\necho b"]]
+
+
+def test_generated_prelude_names_torch_only_as_imported(tmp_path):
+    """Regression: the BF16 autocast line used `torch` while the prelude imports it as `_torch`, so every run on an
+    RTX 30/40/50 stopped at once with NameError: name 'torch' is not defined."""
+    import ast
+    nb = tmp_path / "n.ipynb"
+    nb.write_text(json.dumps({"cells": []}))
+    opts = {"use_bf16": True, "use_flash_attn": True, "use_torch_compile": True, "attn_implementation": "flash_attention_2",
+            "memory_fraction": 0.9, "allow_cpu_offload": True}
+    text, _ = rl.to_script(nb, 1, 1, "x.csv", tmp_path, tmp_path, opts)
+    tree = ast.parse(text)
+    imported = {a.asname or a.name for n in ast.walk(tree) if isinstance(n, (ast.Import, ast.ImportFrom)) for a in n.names}
+    assert "torch" not in imported and "_torch" in imported
+    # a function that does its own `import torch...` (_maybe_compile) binds the name locally: that use is fine
+    own = {id(x) for f in ast.walk(tree) if isinstance(f, ast.FunctionDef)
+           and any(isinstance(i, ast.Import) and any(a.name.split(".")[0] == "torch" for a in i.names) for i in ast.walk(f))
+           for x in ast.walk(f)}
+    assert not [n.lineno for n in ast.walk(tree) if isinstance(n, ast.Name) and n.id == "torch" and id(n) not in own]
+
+
+def test_windows_gets_no_flash_attn_install_and_a_failed_build_is_not_fatal(monkeypatch):
+    """flash-attn has no Windows wheel: pip compiling it ("CUDA_HOME environment variable is not set") stopped every run."""
+    monkeypatch.setattr(rl.sys, "platform", "win32")
+    opts = rl.gpu_optimizations("NVIDIA GeForce RTX 5090 Laptop GPU", "12.0", 23.9)
+    assert opts["use_bf16"] and not opts["use_flash_attn"] and not opts["use_torch_compile"]
+    src = Path(rl.__file__).read_text(encoding="utf-8")
+    body = src[src.index("for cmd in pip_lines:                      # the notebook's own installs"):][:800]
+    assert '"flash-attn" in cmd' in body and "continue" in body

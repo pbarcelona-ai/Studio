@@ -44,3 +44,18 @@ def test_running_one_is_refused_when_off(server, book):
     st, out = server.api("POST", "/api/plan", {"project": "demo", "granularity": "shots", "service": "kaggle", "gpu": "NvidiaTeslaT4", "kaggle_user": "tester",
                                                 "video_models": [ADULT_VIDEO], "movies": {"mode": "all"}, "steps": {"video": True}})
     assert st == 400 and "switched off" in out["error"]
+
+
+def test_the_page_applies_the_switch_each_time_the_status_arrives():
+    """The adult groups were hidden while the switch was on: a timer 800 ms after load read the status before it
+    had arrived. loadStatus() now applies the switch once the status is here, and the frame's checkbox says what it does."""
+    from pathlib import Path
+    web = Path(__file__).resolve().parents[1] / "web"
+    core = (web / "static" / "js" / "core.js").read_text(encoding="utf-8")
+    nav = (web / "static" / "js" / "nav.js").read_text(encoding="utf-8")
+    body = core[core.index("async function loadStatus"):]
+    body = body[:body.index("\n}\n")]
+    assert "syncAdultToggle()" in body
+    assert "setTimeout(syncAdultToggle" not in nav
+    html = (web / "index.html").read_text(encoding="utf-8")
+    assert "Show experimental and adult models" not in html and "Show adult-content models" in html

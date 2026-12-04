@@ -5,6 +5,8 @@ For each model below this writes   colab_generate_image_<key>.py      (runs on t
 Rows come from a CSV with columns  chapter,shot,prompt  plus optional  negative,width,height,steps,guidance,seed.
 Output: image-NNNN.png (NNNN = CSV row number).
 """
+import re
+
 from nbkit import code, md, output_root, write_notebook
 root = output_root()
 
@@ -326,7 +328,7 @@ pipe.enable_model_cpu_offload()"""
 _FLUX1_GEN = '''def generate(row, seed):
     return pipe(prompt=row["prompt"], width=opt(row, "width", WIDTH), height=opt(row, "height", HEIGHT),
                 num_inference_steps=opt(row, "steps", STEPS), guidance_scale=opt(row, "guidance", GUIDANCE, float),
-                max_sequence_length=256, generator=torch.Generator("cpu").manual_seed(seed)).images[0]'''
+                max_sequence_length=512, generator=torch.Generator("cpu").manual_seed(seed)).images[0]'''
 
 # Enhanced FLUX generate function with IP-Adapter and multi-view reference support
 _FLUX1_IP_ADAPTER_GEN = '''from PIL import Image
@@ -499,7 +501,7 @@ _SD35_GEN = '''def generate(row, seed):
     return pipe(prompt=row["prompt"], negative_prompt=row.get("negative") or None,
                 width=opt(row, "width", WIDTH), height=opt(row, "height", HEIGHT),
                 num_inference_steps=opt(row, "steps", STEPS), guidance_scale=opt(row, "guidance", GUIDANCE, float),
-                generator=torch.Generator("cpu").manual_seed(seed)).images[0]'''
+                max_sequence_length=512, generator=torch.Generator("cpu").manual_seed(seed)).images[0]'''
 
 MODELS["sd35_large"] = dict(title="Stable Diffusion 3.5 Large (GGUF)", repo="adamo1139/stable-diffusion-3.5-large-ungated",
   note="Stability AI's 8B model (Stability Community Licence: free below 1 million dollars of yearly revenue). The original repository asks for a Hugging Face login; this reads the public copy adamo1139/stable-diffusion-3.5-large-ungated plus a 4-bit GGUF file (city96/stable-diffusion-3.5-large-gguf, 4.8 GB). 28 steps, 1024x1024, supports a negative prompt. EXPERIMENTAL: not run on a GPU yet.",
@@ -744,7 +746,7 @@ def load_control_image(row, control_type, width, height):
 def generate(row, seed):
     kw = dict(prompt=row["prompt"], width=opt(row, "width", WIDTH), height=opt(row, "height", HEIGHT),
               num_inference_steps=opt(row, "steps", STEPS), guidance_scale=opt(row, "guidance", GUIDANCE, float),
-              max_sequence_length=256, generator=torch.Generator("cpu").manual_seed(seed))
+              max_sequence_length=512, generator=torch.Generator("cpu").manual_seed(seed))
 
     # Load control image if ControlNet is configured
     if CONTROLNET_TYPE and hasattr(pipe, "controlnet"):
@@ -872,6 +874,58 @@ MODELS["qwen_image_21_turbo"] = dict(title="Qwen-Image-2.1-Turbo", repo="Qwen/Qw
   gen='''def generate(row, seed):
     return pipe(prompt=row["prompt"], width=opt(row, "width", WIDTH), height=opt(row, "height", HEIGHT),
                 generator=torch.Generator("cuda").manual_seed(seed)).images[0]''')
+
+
+# Every SDXL model (CLIP text encoders) reads 77 tokens, about 50-60 words, and silently drops the rest of a longer
+# prompt. long_prompt() reads such a prompt in 75-token pieces and joins their encodings (the usual long-prompt
+# method), so every word counts. A prompt that fits is passed to the pipeline as before.
+_SDXL_LONG_PROMPT = """def long_prompt(pipe, prompt, negative):
+    toks = [getattr(pipe, "tokenizer", None), getattr(pipe, "tokenizer_2", None)]
+    encs = [getattr(pipe, "text_encoder", None), getattr(pipe, "text_encoder_2", None)]
+    if None in toks or None in encs:
+        return dict(prompt=prompt, negative_prompt=negative)
+    body = toks[0].model_max_length - 2
+
+    def ids(tok, text):
+        return tok(text or "", add_special_tokens=False, truncation=False).input_ids
+
+    n = max(-(-len(ids(t, x)) // body) for t in toks for x in (prompt, negative))
+    if n <= 1:
+        return dict(prompt=prompt, negative_prompt=negative)
+    print(f"   long prompt: read in {n} pieces of {body} tokens (SDXL reads 77 at a time)", flush=True)
+    dev = pipe._execution_device
+
+    def encode(text):
+        hidden, pooled = [], None
+        for tok, enc in zip(toks, encs):
+            raw = ids(tok, text)
+            pad = tok.pad_token_id if tok.pad_token_id is not None else tok.eos_token_id
+            outs = []
+            for k in range(n):
+                piece = [tok.bos_token_id] + raw[k * body:(k + 1) * body] + [tok.eos_token_id]
+                o = enc(torch.tensor([piece + [pad] * (body + 2 - len(piece))], device=dev), output_hidden_states=True)
+                if enc is encs[1] and k == 0:
+                    pooled = o[0]                                # the projected EOS embedding, as the pipeline uses it
+                outs.append(o.hidden_states[-2])
+            hidden.append(torch.cat(outs, dim=1))
+        return torch.cat(hidden, dim=-1), pooled
+
+    with torch.no_grad():
+        pe, pp = encode(prompt)
+        if negative or not getattr(pipe.config, "force_zeros_for_empty_prompt", False):
+            ne, npl = encode(negative)
+        else:
+            ne, npl = torch.zeros_like(pe), torch.zeros_like(pp)
+    dt = pipe.unet.dtype
+    return dict(prompt_embeds=pe.to(dt), negative_prompt_embeds=ne.to(dt),
+                pooled_prompt_embeds=pp.to(dt), negative_pooled_prompt_embeds=npl.to(dt))
+
+"""
+_SDXL_PROMPT_ARGS = re.compile(r'prompt=row\["prompt"\], negative_prompt=(.+?),\n')
+for _k in [k for k in MODELS if k.startswith(("sdxl", "noobai_xl", "realvisxl", "illustrious_xl"))]:
+    _g, _n = _SDXL_PROMPT_ARGS.subn(lambda m: f'**long_prompt(pipe, row["prompt"], {m.group(1)}),\n', MODELS[_k]["gen"])
+    assert _n == 1, f"{_k}: the SDXL prompt arguments were not found"
+    MODELS[_k] = {**MODELS[_k], "gen": _SDXL_LONG_PROMPT + _g}
 
 
 def script(key, m):

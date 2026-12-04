@@ -74,11 +74,19 @@ def test_win32_rtx_5090_blackwell_full_48g(monkeypatch, tmp_path, book, fake_roo
         "legacy_cloud": False,
     }
 
+    monkeypatch.setattr(rl.sys, "platform", "win32")          # gpus.sys is a proxy: run_local_model reads the real sys
     opts = rl.gpu_optimizations("NVIDIA GeForce RTX 5090", "12.0", 48.0)
     assert opts["use_bf16"] is True
-    assert opts["use_flash_attn"] is True
-    assert opts["use_torch_compile"] is True
+    # Windows: no flash-attn wheel (pip compiling it stopped every run: "CUDA_HOME environment variable is not set")
+    # and no Triton for torch.compile, so both stay off and PyTorch's own attention is used
+    assert opts["use_flash_attn"] is False
+    assert opts["use_torch_compile"] is False
+    assert opts["attn_implementation"] == "auto"
     assert opts["allow_cpu_offload"] is False
+    monkeypatch.setattr(rl.sys, "platform", "linux")
+    opts_linux = rl.gpu_optimizations("NVIDIA GeForce RTX 5090", "12.0", 48.0)
+    assert opts_linux["use_flash_attn"] is True and opts_linux["use_torch_compile"] is True
+    monkeypatch.setattr(rl.sys, "platform", "win32")
 
     opts_small = rl.gpu_optimizations("NVIDIA GeForce RTX 5070", "12.0", 12.0)
     assert opts_small["allow_cpu_offload"] is True

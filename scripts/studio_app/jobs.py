@@ -270,7 +270,10 @@ class Job:
         k = int(self.state.get("index", 0)) + 1
         logf, exitf = d / f"step-{k}.log", d / f"step-{k}.exit"
         exitf.unlink(missing_ok=True)
-        env = {**env_base, **step["env"], "STUDIO_EXIT_FILE": str(exitf), "PYTHONUNBUFFERED": "1"}
+        # UTF-8 output: the step writes to a log file, and on Windows Python then uses cp1252, which cannot write the ✅ and
+        # other marks the scripts print (run_local_model.py made its picture, then failed on "✅ 1 file(s) now in ...").
+        env = {**env_base, **step["env"], "STUDIO_EXIT_FILE": str(exitf), "PYTHONUNBUFFERED": "1",
+               "PYTHONUTF8": "1", "PYTHONIOENCODING": "utf-8"}
         try:
             with open(logf, "ab") as out:
                 proc = subprocess.Popen(step_command(argv), cwd=ROOT, env=env, stdin=subprocess.DEVNULL,

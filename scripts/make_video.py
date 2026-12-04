@@ -44,14 +44,14 @@ def opt(row, key, default, cast=int):
 MODELS = {
 "ltx_video": dict(
   title="LTX-Video", repo="Lightricks/LTX-Video", fps=24,
-  note="Fast; fits a free T4. ~4 s clips, 2.4:1 widescreen. Prompt window is set to 256 tokens so the ~800-char prompts are not cut.",
+  note="Fast; fits a free T4. ~4 s clips, 2.4:1 widescreen. Prompt window is set to 512 tokens (its T5 maximum) so long prompts are not cut.",
   config='MODEL_ID = "Lightricks/LTX-Video"\nWIDTH, HEIGHT = 768, 320   # divisible by 32, ~2.4:1\nNUM_FRAMES = 97            # 8*k+1, about 4 s at 24 fps\nFPS = 24\nSTEPS = 40\nGUIDANCE = 3.0',
   load='from diffusers import LTXPipeline\n\n# T4 has no native bf16 and fp16 can give black frames with LTX, so bf16 (slower on T4, fast on L4/A100).\npipe = LTXPipeline.from_pretrained(MODEL_ID, torch_dtype=torch.bfloat16)\npipe.enable_model_cpu_offload()\npipe.vae.enable_tiling()',
   gen=OPT_BASE + '''def generate(row, seed):
     return pipe(prompt=row["prompt"], negative_prompt=row.get("negative") or NEGATIVE,
                 width=opt(row, "width", WIDTH), height=opt(row, "height", HEIGHT), num_frames=opt(row, "frames", NUM_FRAMES),
                 num_inference_steps=opt(row, "steps", STEPS), guidance_scale=opt(row, "guidance", GUIDANCE, float),
-                max_sequence_length=256, generator=torch.Generator("cuda").manual_seed(seed)).frames[0]'''),
+                max_sequence_length=512, generator=torch.Generator("cuda").manual_seed(seed)).frames[0]'''),
 "wan": dict(
   title="Wan 2.1 (1.3B)", repo="Wan-AI/Wan2.1-T2V-1.3B-Diffusers", fps=16,
   note="Better motion and prompt-following than LTX but slower. The 1.3B model fits a T4 with CPU offload, but attention memory grows with the square of the video size, so on a T4 the default is small (512x288, 33 frames, about 2 s); the VAE runs in fp32 as the model card advises.",
@@ -301,7 +301,7 @@ MODELS["ltx_video_i2v"] = dict(
     return remember(row, pipe(image=keyframe(row, w, h), prompt=row["prompt"], negative_prompt=row.get("negative") or NEGATIVE,
                 width=w, height=h, num_frames=opt(row, "frames", NUM_FRAMES),
                 num_inference_steps=opt(row, "steps", STEPS), guidance_scale=opt(row, "guidance", GUIDANCE, float),
-                max_sequence_length=256, generator=torch.Generator("cuda").manual_seed(seed)).frames[0])''')
+                max_sequence_length=512, generator=torch.Generator("cuda").manual_seed(seed)).frames[0])''')
 
 MODELS["ltx_video_fast_i2v"] = dict(
   title="LTX-Video 0.9.8 distilled, from keyframes", repo="Lightricks/LTX-Video", fps=24,
@@ -313,7 +313,7 @@ MODELS["ltx_video_fast_i2v"] = dict(
     return remember(row, pipe(conditions=[LTXVideoCondition(image=keyframe(row, w, h), frame_index=0)], prompt=row["prompt"],
                 negative_prompt=row.get("negative") or NEGATIVE, width=w, height=h, num_frames=opt(row, "frames", NUM_FRAMES),
                 timesteps=TIMESTEPS, guidance_scale=opt(row, "guidance", GUIDANCE, float), decode_timestep=0.05, decode_noise_scale=0.025,
-                image_cond_noise_scale=0.0, max_sequence_length=256, generator=torch.Generator("cuda").manual_seed(seed)).frames[0])''')
+                image_cond_noise_scale=0.0, max_sequence_length=512, generator=torch.Generator("cuda").manual_seed(seed)).frames[0])''')
 
 MODELS["wan22_ti2v_5b_i2v"] = dict(
   title="Wan 2.2 (TI2V 5B), from keyframes", repo="Wan-AI/Wan2.2-TI2V-5B-Diffusers", fps=24,

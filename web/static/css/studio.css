@@ -3156,6 +3156,19 @@
     color: #fef08a;
   }
 
+  /* Single Prompts: the prompt set's buttons, the two Generate buttons side by side, the folded batch run */
+  .p-set-actions { display: flex; gap: 8px; flex-wrap: wrap; }
+  .p-generate-bar {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 12px;
+    margin-top: 14px;
+  }
+  .p-generate-bar button { min-height: 48px; font-size: var(--text-md, 1rem); font-weight: 700; }
+  @media (max-width: 520px) { .p-generate-bar { grid-template-columns: 1fr; } }
+  .p-advanced { margin-top: 18px; border-top: 1px solid #334155; padding-top: 10px; }
+  .p-advanced > summary { cursor: pointer; color: #94a3b8; font-size: var(--text-sm); }
+
   /* Single Prompts: Visual Style Gallery & Active Preview */
   .p-style-preview {
     display: flex;

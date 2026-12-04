@@ -49,7 +49,8 @@ const num = id => $(id).value.trim();
 // What a Single Prompts run makes comes from the Models tab: every ticked video model makes videos, every ticked image model makes images.
 function promptTargets() {
   const on = n => [...document.querySelectorAll(`input[name=${n}]:checked`)].filter(e => !e.disabled).map(e => e.value);
-  return [...on("vmodel").filter(m => !/_i2v$/.test(m)).map(model => ({ kind: "video", model })), ...on("imodel").map(model => ({ kind: "image", model }))];
+  // image-to-video models (…_i2v, wan21_i2v_14b) animate a picture: they are not text-to-video targets
+  return [...on("vmodel").filter(m => !/(^|_)i2v(_|$)/.test(m)).map(model => ({ kind: "video", model })), ...on("imodel").map(model => ({ kind: "image", model }))];
 }
 function promptOptions(t = promptTargets()[0] || { kind: "video", model: "" }) {
   const pickedStyle = ($("pStyleSel") && $("pStyleSel").value) ? $("pStyleSel").value.trim() : "";
@@ -218,6 +219,7 @@ async function pGenerate() {
       const plan = await api("/api/plan", o);        // the server answers 400 with the reason (unknown model, GPU not allowed, no Kaggle user...)
       pLog(`✓ Plan: ${plan.steps.length} step(s)`);
       plan.steps.forEach(s => pLog(`  ${s.label}`));
+      (plan.warnings || []).forEach(w => pLog(w, true));      // a prompt longer than this model reads: said, never cut quietly
     } catch (e) {
       pLog(`✗ ${t.model}: ${e.message}`, true); pStatus(e.message, "err"); $("pGenerate").disabled = false; return;
     }
@@ -553,19 +555,37 @@ async function loadPStyles() {
 }
 window.loadPStyles = loadPStyles;
 
-async function runPRefGenerate(mode) {
+// The prompt lines of the Prompts box (blank lines ignored), as the run uses them.
+function pPromptLines() {
+  return ($("ptext")?.value || "").split(/\r?\n/).map(l => l.trim()).filter(Boolean);
+}
+let pRefBusy = false;
+function setPRefBusy(on) {
+  pRefBusy = on;
+  ["bPRefGenImg", "bPRefGenVid"].forEach(id => { if ($(id)) $(id).disabled = on; });
+}
+
+// The big buttons: every prompt line in turn, each with the reference(s) attached.
+async function runPRefGenerateAll(mode) {
+  const lines = pPromptLines();
+  if (!lines.length) return runPRefGenerate(mode, "");
+  for (const [i, line] of lines.entries()) {
+    const ok = await runPRefGenerate(mode, line, lines.length > 1 ? `${i + 1}/${lines.length}` : "");
+    if (!ok) break;
+  }
+}
+
+// One picture or clip of one prompt line with the reference(s). Returns true when it was made.
+async function runPRefGenerate(mode, promptLine, countTag = "") {
   const statusEl = $("pRefStatus");
   const resultEl = $("pRefResult");
-  const btnImg = $("bPRefGenImg");
-  const btnVid = $("bPRefGenVid");
-  const rawPrompts = ($("ptext")?.value || "").trim();
-  const promptLines = rawPrompts.split(/\r?\n/).map(l => l.trim()).filter(Boolean);
-  const prompt = promptLines[0] || "";
+  const prompt = String(promptLine || pPromptLines()[0] || "").trim();
   if (!prompt) {
     if (statusEl) { statusEl.textContent = "Type a prompt in the Prompts box above first."; statusEl.className = "err"; }
     if ($("ptext")) $("ptext").focus();
-    return;
+    return false;
   }
+  if (pRefBusy) return false;          // one render at a time (the runs follow each other)
   const setFolder = ($("pset")?.value || "").trim().toLowerCase().replace(/[^a-z0-9_]+/g, "_") || "single_refs";
   if ($("pset") && !$("pset").value.trim()) $("pset").value = setFolder;
   const castRefPath = ($("pCastRef")?.value || "").trim();
@@ -574,8 +594,7 @@ async function runPRefGenerate(mode) {
   const durationSec = Math.max(2, Math.min(12, parseInt($("pRefDur")?.value || "4", 10) || 4));
   const negative = ($("pneg")?.value || "").trim();
 
-  if (btnImg) btnImg.disabled = true;
-  if (btnVid) btnVid.disabled = true;
+  setPRefBusy(true);
   const refPaths = pRefStackItems.filter(x => x.kind === "rel" && x.rel_path).map(x => x.rel_path);
   const b64List = pRefStackItems.filter(x => x.kind === "b64" && x.dataUrl).map(x => x.dataUrl);
   if (castRefPath && !refPaths.includes(castRefPath)) refPaths.push(castRefPath);
@@ -591,7 +610,7 @@ async function runPRefGenerate(mode) {
     const sec = Math.floor((Date.now() - startedAt) / 1000);
     if (statusEl) {
       statusEl.className = "warn";
-      statusEl.textContent = `⏳ Generating ${modeLbl} ${refTag}… (${sec}s elapsed)`;
+      statusEl.textContent = `⏳ Generating ${modeLbl}${countTag ? ` ${countTag}` : ""} ${refTag}… (${sec}s elapsed): ${prompt.slice(0, 60)}`;
     }
   };
   tick();
@@ -608,6 +627,8 @@ async function runPRefGenerate(mode) {
       aspect_ratio: aspect,
       duration: durationSec,
     };
+    const seedBox = ($("pseed")?.value || "").trim();          // blank: a new seed each click
+    if (/^\d+$/.test(seedBox)) payload.seed = parseInt(seedBox, 10);
     if (b64List.length) {
       payload.image_base64 = b64List[0];
       if (b64List.length > 1) payload.extra_images_base64 = b64List.slice(1);
@@ -626,9 +647,10 @@ async function runPRefGenerate(mode) {
       statusEl.textContent = `✓ Generated ${modeLbl} in ${elapsed}s (${engineInfo}${res.used_reference ? ", reference locked" : ""}) — saved to projects/prompts/${setFolder}/`;
     }
     pLog(`✅ Saved ${mediaUrl} (${engineInfo}, ${elapsed}s)`);
+    (res.warnings || []).forEach(w => pLog(w, true));        // e.g. the prompt is longer than the video model reads
 
     if (resultEl) {
-      resultEl.textContent = "";
+      // newest first; earlier results of this session stay below (up to 12)
       const card = document.createElement("div");
       card.style.cssText = "display:flex;flex-wrap:wrap;gap:12px;align-items:flex-start;padding:10px;background:#0a0d14;border:1px solid #334155;border-radius:8px;";
       if (mode === "video" && mediaUrl) {
@@ -668,19 +690,155 @@ async function runPRefGenerate(mode) {
       const info = document.createElement("div");
       info.textContent = `Engine: ${engineInfo}` + (res.style_id ? ` · Style: ${res.style_id}` : "") + (res.used_reference ? " · Reference: Active" : "");
       meta.appendChild(info);
+      const said = document.createElement("div");
+      said.textContent = `Prompt: ${prompt}`;
+      said.style.color = "#94a3b8";
+      meta.appendChild(said);
       card.appendChild(meta);
-      resultEl.appendChild(card);
+      card.style.marginBottom = "8px";
+      resultEl.prepend(card);
+      while (resultEl.children.length > 12) resultEl.lastElementChild.remove();
     }
     if (typeof loadPGallery === "function") loadPGallery();
+    return true;
   } catch (err) {
     clearInterval(timer);
     if (statusEl) { statusEl.className = "err"; statusEl.textContent = "✗ " + (err.message || err); }
     pLog(`✗ Single Prompt ${modeLbl} render failed: ${err.message || err}`, true);
+    return false;
   } finally {
-    if (btnImg) btnImg.disabled = false;
-    if (btnVid) btnVid.disabled = false;
+    setPRefBusy(false);
   }
 }
+
+// ---------- the prompt set is the project of this tab: Save Prompt Set, Import Prompts, open a saved set ----------
+let pSetSaved = [];        // [{set, saved, prompts}] from the server
+function pSetMsg(text, cls = "warn") { const el = $("pSetStatus"); if (el) { el.textContent = text; el.className = cls; } }
+function pSetName() { return ($("pset")?.value || "").trim().toLowerCase(); }
+
+async function loadPSetList() {
+  try {
+    pSetSaved = (await api("/api/prompt_sets")).sets || [];
+  } catch (e) { pSetSaved = []; }
+  const dl = $("psetList");
+  if (!dl) return;
+  dl.replaceChildren(...pSetSaved.map(s => {
+    const o = document.createElement("option");
+    o.value = s.set;
+    o.label = s.saved ? `${s.set} · ${s.prompts} prompt(s) · saved ${s.saved}` : s.set;
+    return o;
+  }));
+}
+
+// What Save keeps: the boxes of this tab and the references (uploaded pictures are sent once and become files of the set).
+function collectPSet() {
+  const refs = pRefStackItems.filter(x => x.kind === "rel" && x.rel_path).map(x => ({ rel_path: x.rel_path, label: x.label || "" }));
+  const castSel = ($("pCastRef")?.value || "").trim();
+  if (castSel && !refs.some(r => r.rel_path === castSel)) {
+    const found = pCastRefsList.find(r => r.rel_path === castSel);
+    refs.push({ rel_path: castSel, label: found ? found.label : castSel.split("/").pop() });
+  }
+  const uploads = pRefStackItems.filter(x => x.kind === "b64" && x.dataUrl).map(x => ({ data: x.dataUrl, label: x.label || "" }));
+  if (pUploadedRefDataUrl) uploads.push({ data: pUploadedRefDataUrl, label: "upload" });
+  return {
+    data: {
+      prompts: $("ptext")?.value || "", negative: $("pneg")?.value || "", idea: $("pidea")?.value || "",
+      style_id: $("pStyleSel")?.value || "", aspect_ratio: $("pRefAspect")?.value || "16:9",
+      duration: $("pRefDur")?.value || "4", seed: ($("pseed")?.value || "").trim(), refs,
+    },
+    uploads,
+  };
+}
+
+async function applyPSet(data) {
+  data = data || {};
+  if ($("ptext")) $("ptext").value = data.prompts || "";
+  if ($("pneg")) $("pneg").value = data.negative || "";
+  if ($("pidea")) $("pidea").value = data.idea || "";
+  if ($("pRefAspect") && data.aspect_ratio) $("pRefAspect").value = data.aspect_ratio;
+  if ($("pRefDur") && data.duration) $("pRefDur").value = data.duration;
+  if ($("pseed")) $("pseed").value = data.seed || "";
+  pUploadedRefDataUrl = "";
+  pRefStackItems = (data.refs || []).filter(r => r && r.rel_path).map(r => ({
+    kind: "rel", rel_path: r.rel_path, label: r.label || r.rel_path.split("/").pop(), url: r.url ? r.url + "?t=" + Date.now() : "",
+  }));
+  if ($("pCastRef")) $("pCastRef").value = "";
+  renderPRefStack();
+  const sid = data.style_id || "";
+  const sel = $("pStyleSel");
+  if (sel && sid && ![...sel.options].some(o => o.value === sid) && typeof loadPStyles === "function") await loadPStyles();
+  if (typeof selectPStyle === "function") selectPStyle(sid); else if (sel) sel.value = sid;
+  ["ptext", "pneg"].forEach(id => { if ($(id)) $(id).dispatchEvent(new Event("input", { bubbles: true })); });
+}
+
+async function savePSet() {
+  const name = pSetName();
+  if (!/^[a-z0-9_]{2,40}$/.test(name)) { pSetMsg("Name the prompt set first: 2-40 lowercase letters, digits or underscores.", "err"); $("pset")?.focus(); return; }
+  const { data, uploads } = collectPSet();
+  pSetMsg("Saving…");
+  try {
+    const res = await api("/api/prompt_set_save", { set: name, data, uploads });
+    // the uploaded pictures are files of the set now: keep them as such, so they are not sent again
+    pRefStackItems = (res.data.refs || []).map(r => ({ kind: "rel", rel_path: r.rel_path, label: r.label, url: r.url ? r.url + "?t=" + Date.now() : "" }));
+    pUploadedRefDataUrl = "";
+    renderPRefStack();
+    pSetMsg(`✓ Saved ${res.set} (${res.saved}) in ${res.folder}`, "chip done");
+    loadPSetList();
+  } catch (e) { pSetMsg("✗ " + e.message, "err"); }
+}
+
+async function openPSet(name, ask = true) {
+  if (!/^[a-z0-9_]{2,40}$/.test(name)) return;
+  let res;
+  try { res = await api("/api/prompt_set?set=" + encodeURIComponent(name)); } catch (e) { pSetMsg("✗ " + e.message, "err"); return; }
+  if (!res.saved) { pSetMsg(res.exists ? `${name}: no saved prompts yet. Save Prompt Set keeps your work here.` : `${name} is a new prompt set. Save Prompt Set creates it.`); return; }
+  const hasWork = ($("ptext")?.value || "").trim();
+  if (ask && hasWork && !window.confirm(`Open the saved prompt set "${name}"? It replaces the prompts, references and style in the boxes.`)) return;
+  await applyPSet(res.data);
+  pSetMsg(`Opened ${name} (saved ${res.saved}).`, "chip done");
+}
+
+// Import: a .txt adds its lines to the prompts; a saved prompt set (.json) opens with everything in it.
+function importPFile(file) {
+  const reader = new FileReader();
+  reader.onload = async () => {
+    const text = String(reader.result || "");
+    const box = $("ptext");
+    if (/\.json$/i.test(file.name)) {
+      let j;
+      try { j = JSON.parse(text); } catch (e) { pSetMsg(`✗ ${file.name} is not valid JSON.`, "err"); return; }
+      if (j && j.data && typeof j.data === "object") {
+        await applyPSet(j.data);
+        if ($("pset") && !pSetName() && /^[a-z0-9_]{2,40}$/.test(String(j.set || ""))) $("pset").value = j.set;
+        pSetMsg(`Imported the prompt set in ${file.name}. Save Prompt Set keeps it here.`, "chip done");
+        return;
+      }
+      const list = Array.isArray(j) ? j : (j && Array.isArray(j.prompts) ? j.prompts : null);
+      if (!list) { pSetMsg(`✗ ${file.name}: expected a saved prompt set, a list of prompts or {"prompts": [...]}.`, "err"); return; }
+      const lines = list.map(x => String(typeof x === "string" ? x : (x && x.prompt) || "").trim()).filter(Boolean);
+      if (box) box.value = (box.value.trim() ? box.value.trim() + "\n" : "") + lines.join("\n");
+      pSetMsg(`Added ${lines.length} prompt(s) from ${file.name}.`, "chip done");
+    } else {
+      const lines = text.split(/\r?\n/).map(l => l.trim()).filter(Boolean);
+      if (box) box.value = (box.value.trim() ? box.value.trim() + "\n" : "") + lines.join("\n");
+      pSetMsg(`Added ${lines.length} prompt(s) from ${file.name}.`, "chip done");
+    }
+    if (box) box.dispatchEvent(new Event("input", { bubbles: true }));
+  };
+  reader.readAsText(file);
+}
+
+(function initPSets() {
+  const save = $("bPSetSave"), imp = $("bPImport"), file = $("pImportFile"), name = $("pset");
+  if (save) save.addEventListener("click", savePSet);
+  if (imp && file) {
+    imp.addEventListener("click", () => file.click());
+    file.addEventListener("change", () => { const f = (file.files || [])[0]; if (f) importPFile(f); file.value = ""; });
+  }
+  // picking a saved set from the list (or typing its name) opens it
+  if (name) name.addEventListener("change", () => { const n = pSetName(); if (pSetSaved.some(s => s.set === n && s.saved)) openPSet(n); });
+  loadPSetList();
+})();
 
 (function initPRefTools() {
   const selCast = $("pCastRef");
@@ -757,8 +915,8 @@ async function runPRefGenerate(mode) {
       updatePRefPreview("", "");
     });
   }
-  if (btnGenImg) btnGenImg.addEventListener("click", () => runPRefGenerate("image"));
-  if (btnGenVid) btnGenVid.addEventListener("click", () => runPRefGenerate("video"));
+  if (btnGenImg) btnGenImg.addEventListener("click", () => runPRefGenerateAll("image"));
+  if (btnGenVid) btnGenVid.addEventListener("click", () => runPRefGenerateAll("video"));
 
   // Style Gallery controls inside Single Prompts
   const selStyle = $("pStyleSel");
