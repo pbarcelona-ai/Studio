@@ -571,11 +571,9 @@ def auto_cascade_sync(
         with contextlib.suppress(Exception):
             from studio_app import keyframe_context
 
-            kf_res = keyframe_context.sync_unlocked_prompts(
-                slug,
-                pd,
-                overwrite_user_edited=bool(force and step == _S.KEYFRAMES),
-            )
+            # Never your edited prompts: a step sync rebuilds only the prompts the builder made (Step 18's own
+            # "Sync prompts" buttons ask before they replace yours).
+            kf_res = keyframe_context.sync_unlocked_prompts(slug, pd, overwrite_user_edited=False)
             keyframes_updated = int(kf_res.get("updated") or 0)
 
     # Bump per-step sync versions in workflow_sync_queue.json so UI auto-reloads stale steps on entry

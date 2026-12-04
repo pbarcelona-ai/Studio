@@ -4,6 +4,7 @@ import os
 import re
 import shutil
 import subprocess
+import time
 from pathlib import Path
 from typing import Any
 
@@ -4049,15 +4050,26 @@ def _v2_keyframe_render(r: Request):
     if shot_id in (meta.get("locked") or []):
         raise PlanError(f"Keyframe {shot_id} is locked. Unlock it first before re-rolling or replacing it.")
 
-    # Persist edited prompt if provided
+    # Persist the prompt sent (and its text file). It is marked as yours only when it differs from what the builder
+    # makes for the shot: a Render of the built prompt must not shield it from later rebuilds.
+    from studio_app import keyframe_context, keyframe_store, prompt_review
+
     prompt = str(r.body.get("prompt") or "").strip()
+    is_render = bool(prompt) and not str(r.body.get("image_base64") or "").strip()
+    names = prompt_review.character_names(pd, slug) if is_render else []
+    found = prompt_review.problems(prompt, names) if is_render else []
+    if found and bool(r.body.get("fix_findings", False)):
+        prompt = prompt_review.fix_prompt(prompt, names) or prompt
+        found = prompt_review.problems(prompt, names)
     if prompt:
-        prompts = dict(meta.get("prompts") or {})
-        prompts[shot_id] = prompt
-        meta["prompts"] = prompts
-        meta_path.write_text(json.dumps(meta, indent=2), encoding="utf-8")
-        step_files.save_titled_prompt(pd, step_numbers.KEYFRAMES, shot_id,
-                                      step_files.keyframe_prompt_title(pd, shot_id), prompt)
+        keyframe_store.set_prompt(pd, meta, shot_id, prompt,
+                                  default=keyframe_context.default_prompt_for(slug, pd, shot_id))
+        keyframe_store.save(pd, meta, [shot_id])
+    # A prompt the picture checks find wrong (a character twice, movement) is not rendered unless you say so: those
+    # are the prompts that drew two foxes. allow_findings renders it anyway; fix_findings fixes it first.
+    if found and not bool(r.body.get("allow_findings", False)):
+        raise PlanError(f"{shot_id}'s prompt needs fixing first: " + "; ".join(p for p, _ in found)
+                        + ". Click 🩹 Fix prompt, or render it as it is.")
 
     b64 = str(r.body.get("image_base64") or "").strip()
     if b64:
@@ -4238,11 +4250,27 @@ def _v2_keyframe_render(r: Request):
         except Exception as e:
             log.debug("physics repair pass failed: %s", e)
 
+    keyframe_store.record_render(pd, shot_id, {     # keyframes/<shot>.render.json: what made this picture
+        "at": time.strftime("%Y-%m-%d %H:%M:%S"),
+        "prompt": prompt,
+        "sent_prompt": final_prompt,
+        "physics_repaired": physics_repaired,
+        "model": model_used,
+        "engine": req_engine,
+        "seed": seed_to_use,
+        "init_image": str(init_image) if init_image else "",
+        "init_strength": init_strength,
+        "continuity_mode": continuity_mode,
+        "references": [str(p) for p in ref_imgs],
+        "characters": ref_pack["resolved_characters"],
+        "rendered_with_findings": [p for p, _ in found],
+    })
     return {
         "status": "ok",
         "id": shot_id,
         "image_url": rel_url,
         "model": model_used,
+        "prompt": prompt,                   # the prompt saved and used (fixed first when fix_findings was asked)
         "refs_used": len(ref_imgs),
         "char_refs_used": char_refs_used,
         "set_ref_used": ref_pack.get("set_ref_used"),
@@ -4957,14 +4985,60 @@ def _v2_keyframe_sync_prompts(r: Request):
         slug,
         pd,
         target_scene=target_scene,
-        overwrite_user_edited=True,
+        # The page asks first: your edited prompts are replaced only when you say so (replace_edited).
+        overwrite_user_edited=bool(r.body.get("replace_edited", False)),
     )
     return {
         "status": "ok",
         "updated": res["updated"],
         "skipped_locked": res["skipped_locked"],
+        "skipped_user_edited": res["skipped_user_edited"],
         "scene": target_scene or "ALL",
     }
+
+
+@route("POST", "/api/v2_prompt_fix")
+def _v2_prompt_fix(r: Request):
+    """Fix picture prompts the prompt review finds wrong (a character twice, movement, something that is not there):
+    one Step 18 shot (`shot`, optionally its unsaved `prompt` text), one scene (`scene`), or every prompt of `step`.
+    A fixed keyframe prompt is saved as yours (no rebuild replaces it); locked keyframes are left alone."""
+    from studio_app import keyframe_store, prompt_review
+
+    slug = str(r.body.get("project") or "").strip()
+    if not slug:
+        raise PlanError("project is required")
+    try:
+        step = step_files.check_step(int(r.body.get("step") or step_numbers.KEYFRAMES))
+    except (TypeError, ValueError) as e:
+        raise PlanError(f"Invalid step: {r.body.get('step')!r}") from e
+    if step not in prompt_review.IMAGE_STEPS:
+        raise PlanError(f"Step {step:02d} has no picture prompts to fix.")
+    pd = pdir(slug, "book")
+    shot = "".join(c for c in str(r.body.get("shot") or "").strip() if c.isalnum() or c in "-_")
+    scene = "".join(c for c in str(r.body.get("scene") or "").strip() if c.isalnum() or c in "-_")
+    if shot:
+        if step != step_numbers.KEYFRAMES:
+            raise PlanError("shot is only for Step 18 keyframes")
+        meta = keyframe_store.load(pd)
+        text = str(r.body.get("prompt") or (meta.get("prompts") or {}).get(shot) or "").strip()
+        if not text:
+            raise PlanError(f"{shot} has no prompt to fix.")
+        names = prompt_review.character_names(pd, slug)
+        found = prompt_review.problems(text, names, step)
+        if not found:
+            return {"status": "ok", "shot": shot, "prompt": text, "changed": False, "problems": []}
+        fixed = prompt_review.fix_prompt(text, names, step)
+        try:
+            prompt_review.apply_fix(pd, step, f"{shot}.txt", fixed)
+        except ValueError as e:
+            raise PlanError(str(e)) from e
+        return {"status": "ok", "shot": shot, "prompt": fixed, "changed": fixed != text,
+                "problems": [p for p, _ in found], "left": [p for p, _ in prompt_review.problems(fixed, names, step)]}
+    with audit_log.running(r.body.get("audit_run"), f"Fixing the Step {step:02d} prompts" + (f" of {scene}" if scene else "")):
+        res = prompt_review.fix_all(pd, slug, step, scene=scene)
+        audit_log.say(f"Fixed {len(res['fixed'])} prompt(s); {len(res['left'])} finding(s) left.")
+    return {"status": "ok", "step": step, "scene": scene or "ALL", "fixed": res["fixed"], "skipped": res["skipped"],
+            "left": res["left"]}
 
 
 @route("POST", "/api/v2_shot_continuity_audit")
@@ -5089,33 +5163,27 @@ def _v2_keyframe_prompts_save(r: Request):
     incoming = r.body.get("prompts")
     if not slug or not isinstance(incoming, dict):
         raise PlanError("project and prompts dict are required")
+    from studio_app import keyframe_context, keyframe_store
+
     pd = pdir(slug, "book")
     pd.mkdir(parents=True, exist_ok=True)
-    meta_path = pd / "keyframes_v2.json"
-    meta: dict[str, Any] = {}
-    if meta_path.is_file():
-        try:
-            meta = json.loads(meta_path.read_text(encoding="utf-8")) or {}
-        except Exception:
-            meta = {}
-    prompts = dict(meta.get("prompts") or {})
-    user_edited = {str(x) for x in (meta.get("user_edited") or [])}
-    count = 0
+    meta = keyframe_store.load(pd)
+    ctx = None
+    saved, mine = [], []
     for sid, txt in incoming.items():
         clean_id = "".join(c for c in str(sid).strip() if c.isalnum() or c in "-_")
-        if clean_id:
-            prompts[clean_id] = str(txt or "").strip()
-            user_edited.add(clean_id)
-            count += 1
-    meta["prompts"] = prompts
-    meta["user_edited"] = sorted(user_edited)
-    meta_path.write_text(json.dumps(meta, indent=2), encoding="utf-8")
-    for sid in incoming:              # and each as steps/18_keyframes/prompts/<shot> - keyframe, <what happens>.txt
-        clean_id = "".join(c for c in str(sid).strip() if c.isalnum() or c in "-_")
-        if clean_id:
-            step_files.save_titled_prompt(pd, step_numbers.KEYFRAMES, clean_id,
-                                          step_files.keyframe_prompt_title(pd, clean_id), prompts[clean_id])
-    return {"status": "ok", "saved": count}
+        if not clean_id:
+            continue
+        # The page sends every box of the scene: only one that differs from the built prompt is marked as yours, so
+        # "Save Prompts Only" no longer shields every untouched prompt of the scene from later rebuilds.
+        ctx = ctx or keyframe_context.load_keyframe_project_context(slug, pd)
+        keyframe_store.set_prompt(pd, meta, clean_id, str(txt or ""),
+                                  default=keyframe_context.default_prompt_for(slug, pd, clean_id, ctx))
+        saved.append(clean_id)
+        if clean_id in {str(x) for x in (meta.get("user_edited") or [])}:
+            mine.append(clean_id)
+    keyframe_store.save(pd, meta, saved)    # and each as steps/18_keyframes/prompts/<shot> - keyframe, <…>.txt
+    return {"status": "ok", "saved": len(saved), "yours": mine}
 
 
 @route("POST", "/api/v2_keyframe_edit")

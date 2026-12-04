@@ -521,7 +521,7 @@ def sync_item_prompt_to_continuity_and_keyframes(
     """Propagate a prop or backdrop's prompt into Continuity Book and unlocked Step 18 keyframe prompts.
     The Continuity Book (Step 08, before this step) is only changed while the BiDir Helper is on."""
     import continuity_book
-    from studio_app import keyframe_context, step_numbers
+    from studio_app import keyframe_context, keyframe_store, step_numbers
     from studio_app.upstream_policy import may_write
 
     clean_name = str(name or "").strip()
@@ -597,7 +597,8 @@ def sync_item_prompt_to_continuity_and_keyframes(
     if sl_data and isinstance(sl_data.get("scenes"), list)             and may_write(step_numbers.PROPS, step_numbers.KEYFRAMES, held, f"{clean_name} in the keyframe prompts"):
         meta_path = pd / "keyframes_v2.json"
         meta = _read_json_dict(meta_path)
-        locked_ids = {str(x) for x in (meta.get("locked") or [])}
+        locked_ids = keyframe_store.kept(meta)  # locked, and the prompts you edited
+        kf_changed: list[str] = []
         prompts: dict[str, Any] = dict(meta.get("prompts") or {})
 
         match_terms = [t for t in {clean_name.lower(), short_nm.lower()} if len(t) >= 3]
@@ -624,11 +625,12 @@ def sync_item_prompt_to_continuity_and_keyframes(
                     continue
                 info = keyframe_context.build_shot_keyframe_info(sh, sc_id, heading, ctx)
                 prompts[sid] = info["default_prompt"]
+                kf_changed.append(sid)
                 keyframes_updated += 1
 
         if keyframes_updated:
             meta["prompts"] = prompts
-            meta_path.write_text(json.dumps(meta, indent=2, ensure_ascii=False), encoding="utf-8")
+            keyframe_store.save(pd, meta, kf_changed)  # and each shot's prompt file
 
     return {
         "continuity_updated": cb_updated,

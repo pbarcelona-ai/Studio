@@ -11,6 +11,8 @@ from typing import Any
 
 from PIL import Image
 
+import step_layout
+
 from studio_app import keyframe_context, props_backdrops, routes_get, routes_post, set_vision_sync, workflow_sync
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -23,7 +25,8 @@ def _make_png_bytes(color: tuple[int, int, int] = (180, 120, 60)) -> bytes:
 
 
 def _seed_sample_project(tmp_path: Path, slug: str = "space_box_test") -> Path:
-    pd = tmp_path / slug
+    (tmp_path / slug).mkdir(parents=True, exist_ok=True)
+    pd = step_layout.project_path(tmp_path / slug)          # as the Studio opens it: each step's files in its folder
     (pd / "readin").mkdir(parents=True, exist_ok=True)
     (pd / "adaptation").mkdir(parents=True, exist_ok=True)
     (pd / "screenplay").mkdir(parents=True, exist_ok=True)

@@ -635,7 +635,7 @@ def sync_baselined_set_from_image(
     timeout: float = 40.0,
 ) -> dict[str, Any]:
     """Analyze a baselined Step 12 set image and propagate its exact visual text to Steps 08, 12, 13, and 18."""
-    from studio_app import keyframe_context
+    from studio_app import keyframe_context, keyframe_store
 
     norm_target = _norm_loc(name)
     sets_custom_path = pd / "sets_custom.json"
@@ -808,7 +808,8 @@ def sync_baselined_set_from_image(
                     meta = raw_m
             except (OSError, ValueError):
                 meta = {}
-        locked_ids = {str(x) for x in (meta.get("locked") or [])}
+        locked_ids = keyframe_store.kept(meta)  # locked, and the prompts you edited
+        kf_changed: list[str] = []
         prompts: dict[str, Any] = dict(meta.get("prompts") or {})
 
         ctx = keyframe_context.load_keyframe_project_context(slug, pd)
@@ -829,11 +830,12 @@ def sync_baselined_set_from_image(
                     continue
                 info = keyframe_context.build_shot_keyframe_info(sh, sc_id, heading, ctx)
                 prompts[sid] = info["default_prompt"]
+                kf_changed.append(sid)
                 keyframes_updated += 1
 
         if keyframes_updated:
             meta["prompts"] = prompts
-            meta_path.write_text(json.dumps(meta, indent=2, ensure_ascii=False), encoding="utf-8")
+            keyframe_store.save(pd, meta, kf_changed)  # and each shot's prompt file
             updated_steps.append(f"Step 18 (Storyboard Keyframes: {keyframes_updated} prompt(s) synced)")
 
     return {
@@ -917,7 +919,7 @@ def sync_character_from_imported_image(
     """Run image-to-text on an imported character photo and propagate its prompt across Steps 03, 08, 10, 11, and 18."""
     import character_tokens
     import continuity_book
-    from studio_app import keyframe_context
+    from studio_app import keyframe_context, keyframe_store
 
     existing = character_tokens.load_character(slug, char_name)
     old_desc = str((existing or {}).get("description") or (existing or {}).get("visual_token") or "").strip() if isinstance(existing, dict) else ""
@@ -1028,7 +1030,8 @@ def sync_character_from_imported_image(
                         meta = raw_m
                 except (OSError, ValueError):
                     meta = {}
-            locked_ids = {str(x) for x in (meta.get("locked") or [])}
+            locked_ids = keyframe_store.kept(meta)  # locked, and the prompts you edited
+            kf_changed: list[str] = []
             prompts: dict[str, Any] = dict(meta.get("prompts") or {})
             name_re = re.compile(rf"\b{re.escape(target_low)}\b", re.IGNORECASE)
             ctx = keyframe_context.load_keyframe_project_context(slug, pd)
@@ -1051,10 +1054,11 @@ def sync_character_from_imported_image(
                         continue
                     info = keyframe_context.build_shot_keyframe_info(sh, sc_id, heading, ctx)
                     prompts[sid] = info["default_prompt"]
+                    kf_changed.append(sid)
                     keyframes_updated += 1
             if keyframes_updated:
                 meta["prompts"] = prompts
-                meta_path.write_text(json.dumps(meta, indent=2, ensure_ascii=False), encoding="utf-8")
+                keyframe_store.save(pd, meta, kf_changed)  # and each shot's prompt file
                 updated_steps.append(f"Step 18 (Storyboard Keyframes: {keyframes_updated} prompt(s) synced)")
 
     return {

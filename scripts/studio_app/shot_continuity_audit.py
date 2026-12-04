@@ -556,8 +556,10 @@ def run_project_shot_continuity_audit(
                     meta = raw_m
             except (OSError, ValueError):
                 meta = {}
-        locked_ids = {str(x) for x in (meta.get("locked") or [])}
+        from studio_app import keyframe_store
+        locked_ids = keyframe_store.kept(meta)          # locked, and the prompts you edited: never rebuilt here
         prompts: dict[str, Any] = dict(meta.get("prompts") or {})
+        kf_changed: list[str] = []
 
         for sc in (target_scenes if kf_allowed else []):
             sc_id = str(sc.get("id") or sc.get("scene") or "")
@@ -574,11 +576,12 @@ def run_project_shot_continuity_audit(
                     continue
                 info = keyframe_context.build_shot_keyframe_info(sh, sc_id, heading, ctx)
                 prompts[sid] = info["default_prompt"]
+                kf_changed.append(sid)
                 keyframes_updated += 1
 
         if keyframes_updated:
             meta["prompts"] = prompts
-            meta_path.write_text(json.dumps(meta, indent=2, ensure_ascii=False), encoding="utf-8")
+            keyframe_store.save(pd, meta, kf_changed)
             updated_steps.append(f"Step 18 (Storyboard Keyframes: {keyframes_updated} prompt(s) synced)")
 
         # Feed back into Bi-Directional Workflow Sync Queue when fixes were applied

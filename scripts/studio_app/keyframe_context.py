@@ -688,6 +688,26 @@ _LATER_STAGE_RE = re.compile(r"(?:,\s*|\s+)(?:and\s+)?(?:then|before|until|which
 _EFFECTS_RE = re.compile(r"\b(?:speed lines?|motion lines?|action lines?|impact (?:star|burst|lines?)|burst lines?)\b", re.IGNORECASE)
 
 
+# Shot types that show a part of a character, not all of it.
+_PART_SHOTS = {"INSERT", "ECU", "XCU", "ECS", "EXTREME CLOSE-UP", "DETAIL"}
+
+
+def absent_characters(ctx: dict[str, Any], present: list[str]) -> list[str]:
+    """The story's characters that are not in this shot (`present`: in it, on screen or as a shadow / voice). "FOX"
+    is present when "RED FOX" is (one is part of the other's name)."""
+    here = [p.lower().strip() for p in present if str(p).strip()]
+    out = []
+    for n in ctx.get("known_names") or []:
+        low = str(n or "").lower().strip()
+        if len(low) < 3 or "offstage" in low:
+            continue
+        if any(low == h or low in h.split() or h in low.split() or h.endswith(" " + low) or low.endswith(" " + h)
+               for h in here):
+            continue
+        out.append(str(n))
+    return out
+
+
 def still_moment(text: str) -> str:
     """The first instant of a Step 13 description: drop later stages and over-time sentences."""
     out: list[str] = []
@@ -964,17 +984,31 @@ def build_shot_keyframe_info(
     height = str(sh.get("height") or "").strip()
     angle = str(sh.get("angle") or "").strip()
     movement = str(sh.get("movement") or "").strip()
-    # A keyframe is one instant; Step 13 text narrates the whole shot over time. Keep the first moment only (Step 19
-    # video prompts still use the full action) or the model draws every stage at once.
-    comp = still_moment(str(sh.get("composition") or "").strip())
-    blocking = still_moment(str(sh.get("blocking") or "").strip())
-    act = still_moment(str(sh.get("action") or "").strip())
-    expr = still_moment(str(sh.get("expression") or "").strip())
-    light = str(sh.get("lighting") or "").strip()
     wants_effects = bool(_EFFECTS_RE.search(" ".join(str(sh.get(k) or "") for k in ("composition", "action", "lighting"))))
     shot_props = [str(p) for p in (sh.get("props") or []) if p]
 
     resolved_chars = resolve_shot_characters(sh, sc_id, heading, ctx)
+
+    # A keyframe is one instant; Step 13 text narrates the whole shot over time (Step 19's video prompts still use the
+    # full action). Each part becomes one still moment: a moving clause is one held pose per character ("The fox,
+    # caught trotting in from screen right"), later stages and second poses go (they drew the fox twice, S001), and so
+    # do sentences about characters who are not in this shot or about something that is gone (the model draws what
+    # it is told about).
+    from studio_app import prompt_review
+    # Only a shot that lists its cast says who is not in it; without a list, a name in its text is its character.
+    absent = (absent_characters(ctx, resolved_chars + [n for n, _how in offscreen_shot_characters(sh)])
+              if (sh.get("characters") or sh.get("cast")) else [])
+    posed: set[str] = set()
+
+    def _still(field: str) -> str:
+        return prompt_review.still_text(still_moment(str(sh.get(field) or "").strip()), resolved_chars,
+                                        posed=posed, absent=absent)
+
+    comp = _still("composition")
+    act = _still("action")
+    expr = _still("expression")
+    blocking = _still("blocking")
+    light = _still("lighting")              # "rim-lit at first, then drops to silhouette": the first light only
     cast_profiles: dict[str, dict[str, Any]] = ctx["cast_profiles"]
     sc_locks = ctx["cast_lock_scenes"].get(sc_id.upper()) or {}
 
@@ -1064,7 +1098,13 @@ def build_shot_keyframe_info(
     bits: list[str] = [f"{style_hdr}, {', '.join(cam_specs)}" if style_hdr else ", ".join(cam_specs)]
     offscreen = offscreen_shot_characters(sh)
     if toks:
-        bits.append("Characters: " + "; ".join(toks[:5]))
+        if stype.upper() in _PART_SHOTS:
+            # An insert / extreme close-up shows a part (a muzzle at a burrow): with the whole character described the
+            # model drew the whole animal beside the close-up (S001-02).
+            bits.append("Characters (only the part named below is in frame, the rest of the body is outside the "
+                        "picture): " + "; ".join(toks[:5]))
+        else:
+            bits.append("Characters: " + "; ".join(toks[:5]))
         # Shot actions often run over time ("thrashes on its side, then heaves upright"); a still shows one moment.
         # Without this the model drew both states as two animals (S005-04). The guidance count rule is often cut.
         bits.append("A single frozen moment: each character appears exactly once")
@@ -1127,6 +1167,25 @@ def build_shot_keyframe_info(
         "default_prompt": default_prompt,
         "attention_notes": attention_notes,
     }
+
+
+def default_prompt_for(slug: str, pd: Path, shot_id: str, ctx: dict[str, Any] | None = None) -> str | None:
+    """What the builder makes for one shot from the live Steps 07-13 (None when the shot is not in the shot list).
+    A saved prompt that differs from it is one you edited."""
+    sl_path = pd / "shots" / "shotlist.json"
+    try:
+        sl = json.loads(sl_path.read_text(encoding="utf-8")) if sl_path.is_file() else {}
+    except (OSError, ValueError):
+        return None
+    sc_id, _, num = str(shot_id).rpartition("-")
+    for sc in (sl.get("scenes") or []) if isinstance(sl, dict) else []:
+        if not isinstance(sc, dict) or str(sc.get("id") or sc.get("scene") or "") != sc_id:
+            continue
+        for idx, sh in enumerate(sc.get("shots") or [], start=1):
+            if isinstance(sh, dict) and f"{int(sh.get('n') or idx):02d}" == num:
+                ctx = ctx or load_keyframe_project_context(slug, pd)
+                return build_shot_keyframe_info(sh, sc_id, str(sc.get("heading") or ""), ctx)["default_prompt"]
+    return None
 
 
 def is_saved_prompt_broken_or_stale(saved_prompt: str, info: dict[str, Any]) -> bool:
@@ -1755,14 +1814,16 @@ def sync_unlocked_prompts(
     except (OSError, ValueError):
         return {"updated": 0, "skipped_locked": 0, "skipped_user_edited": 0}
 
-    meta_path = pd / "keyframes_v2.json"
-    meta = _read_json_dict(meta_path)
+    from studio_app import keyframe_store
+
+    meta = keyframe_store.load(pd)
     locked_ids = {str(x) for x in (meta.get("locked") or [])}
     user_edited_ids = {str(x) for x in (meta.get("user_edited") or [])}
     prompts: dict[str, Any] = dict(meta.get("prompts") or {})
 
     ctx = load_keyframe_project_context(slug, pd)
     updated_count = 0
+    changed: list[str] = []
     skipped_locked = 0
     skipped_user_edited = 0
     for sc in sl_data.get("scenes") or []:
@@ -1785,6 +1846,7 @@ def sync_unlocked_prompts(
                 continue
             info = build_shot_keyframe_info(sh, sc_id, heading, ctx)
             prompts[sid] = info["default_prompt"]
+            changed.append(sid)
             if overwrite_user_edited:
                 user_edited_ids.discard(sid)
             updated_count += 1
@@ -1792,7 +1854,7 @@ def sync_unlocked_prompts(
     meta["prompts"] = prompts
     if overwrite_user_edited:
         meta["user_edited"] = sorted(user_edited_ids)
-    meta_path.write_text(json.dumps(meta, indent=2), encoding="utf-8")
+    keyframe_store.save(pd, meta, changed)          # keyframes_v2.json and each shot's prompt file
     return {
         "updated": updated_count,
         "skipped_locked": skipped_locked,

@@ -9,7 +9,7 @@ HANDLER = re.compile(r"""\son(click|change|input|submit|load|error|focus|blur|ke
 
 
 def test_index_has_no_inline_script_or_handlers():
-    html = (WEB / "index.html").read_text()
+    html = (WEB / "index.html").read_text(encoding="utf-8")
     for m in re.finditer(r"<script\b([^>]*)>", html):
         assert "src=" in m.group(1), "inline <script> would be blocked by the CSP"
     assert not HANDLER.search(html)
@@ -19,11 +19,11 @@ def test_index_has_no_inline_script_or_handlers():
 
 def test_static_js_has_no_inline_handlers():
     for f in (WEB / "static" / "js").glob("*.js"):
-        assert not HANDLER.search(f.read_text()), f"{f.name} builds markup with an inline event handler"
+        assert not HANDLER.search(f.read_text(encoding="utf-8")), f"{f.name} builds markup with an inline event handler"
 
 
 def all_js():
-    return "\n".join(f.read_text() for f in sorted((WEB / "static" / "js").glob("*.js")))
+    return "\n".join(f.read_text(encoding="utf-8") for f in sorted((WEB / "static" / "js").glob("*.js")))
 
 
 def test_escape_html_escapes_quotes():
@@ -33,20 +33,20 @@ def test_escape_html_escapes_quotes():
 
 
 def script_order():
-    return re.findall(r'<script src="/static/js/(\w+)\.js" defer>', (WEB / "index.html").read_text())
+    return re.findall(r'<script src="/static/js/(\w+)\.js" defer>', (WEB / "index.html").read_text(encoding="utf-8"))
 
 
 def test_every_js_file_is_loaded_exactly_once():
     on_disk = {f.stem for f in (WEB / "static" / "js").glob("*.js")} - {"installer"}      # installer.js belongs to setup_progress.html
     order = script_order()
-    assert re.findall(r'/static/js/(\w+)\.js', (WEB / "setup_progress.html").read_text()) == ["progress", "installer"]
+    assert re.findall(r'/static/js/(\w+)\.js', (WEB / "setup_progress.html").read_text(encoding="utf-8")) == ["progress", "installer"]
     assert sorted(order) == sorted(on_disk) and len(order) == len(set(order))
 
 
 def test_no_load_time_use_of_functions_defined_in_later_files():
     """Classic scripts hoist functions only within their own file: a top-level statement that uses a function from a LATER file would fail on load."""
     order = script_order()
-    src = {n: (WEB / "static" / "js" / f"{n}.js").read_text().split("\n") for n in order}
+    src = {n: (WEB / "static" / "js" / f"{n}.js").read_text(encoding="utf-8").split("\n") for n in order}
     defined = {}
     for i, n in enumerate(order):
         for line in src[n]:

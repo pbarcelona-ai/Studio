@@ -2357,8 +2357,21 @@ def resolve_audit_decision(
         step = 13
     new_txt = str(replacement_text or "").strip()
     applied_file = ""
+    # A prompt review finding names a prompt file ("S001-04 - keyframe, ….txt") and its target the picture step
+    # ("Step 18 Storyboard Keyframes"): its fix is that prompt, written where the step keeps it. It never goes into
+    # the Step 13 shot list (it used to: as a shot's composition, then rebuilt into the same broken prompt).
+    m_pic = re.match(r"^\s*Step\s+(\d+)\b", str(target or ""))
+    prompt_fix_step = int(m_pic.group(1)) if (m_pic and str(field or "").lower().endswith(".txt")) else 0
 
-    if not keep_original:
+    if not keep_original and prompt_fix_step:
+        from . import prompt_review
+        if not new_txt:
+            return {"ok": False, "error": "replacement_text cannot be empty unless keep_original=True."}
+        try:
+            applied_file = prompt_review.apply_fix(pd, prompt_fix_step, field, new_txt)
+        except (OSError, ValueError) as e:
+            return {"ok": False, "error": f"Could not fix {field}: {e}"}
+    elif not keep_original:
         if step == 3:
             cov_path = pd / "readin" / "coverage.json"
             cov = _read_json(cov_path)
@@ -2571,25 +2584,32 @@ def resolve_audit_decision(
 
             # Sync unlocked Step 18 keyframe prompt for this shot. Decided in Step 13 with the BiDir Helper off, it
             # waits for Step 13's approval, which rebuilds unlocked keyframe prompts from the shot list.
+            from . import keyframe_store
             meta_path = pd / "keyframes_v2.json"
             meta = _read_json(meta_path) if upstream_policy.may_write(asked_from, 18) else None
             if isinstance(meta, dict):
-                locked_ids = {str(x) for x in (meta.get("locked") or [])}
                 shot_key = f"{sid}-{shot_n:02d}"
-                if shot_key not in locked_ids:
+                if shot_key not in keyframe_store.kept(meta):      # not locked, not edited by you
                     with contextlib.suppress(Exception):
                         ctx = keyframe_context.load_keyframe_project_context(slug, pd)
                         info = keyframe_context.build_shot_keyframe_info(target_sh, sid, str(target_sc.get("heading") or ""), ctx)
                         prompts = dict(meta.get("prompts") or {})
                         prompts[shot_key] = info["default_prompt"]
                         meta["prompts"] = prompts
-                        _write_json(meta_path, meta, indent=2)
+                        keyframe_store.save(pd, meta, [shot_key])
             if record_bidirectional:
                 _record_sync_if_needed(pd, slug, 13, f"User resolved Step 13/18 shot continuity decision in {sid}-{shot_n:02d}.{fld}")
 
     # Update persisted report so this finding is marked resolved
     reports = load_reports(pd)
-    step_rep = reports.get("steps", {}).get(str(step))
+    rep_step = step
+    if prompt_fix_step and prompt_fix_step != step:     # a Step 18 prompt finding: in the shot audit's report (13), or
+        cand = reports.get("steps", {}).get(str(step))  # in Step 18's own audit report
+        wanted = str(issue_text or "").strip().lower()
+        if not (isinstance(cand, dict) and any(isinstance(it, dict) and str(it.get("issue") or "").strip().lower() == wanted
+                                               for it in cand.get("issues") or [])):
+            rep_step = prompt_fix_step
+    step_rep = reports.get("steps", {}).get(str(rep_step))
     if isinstance(step_rep, dict) and isinstance(step_rep.get("issues"), list):
         issue_norm = str(issue_text or "").strip().lower()
         def _matches_issue(it: dict[str, Any], *, require_ambiguous: bool) -> bool:
@@ -2625,11 +2645,11 @@ def resolve_audit_decision(
         remaining_amb = sum(1 for it in step_rep["issues"] if isinstance(it, dict) and it.get("ambiguous"))
         step_rep["ambiguous_count"] = remaining_amb
         step_rep["fixes_applied"] = sum(1 for it in step_rep["issues"] if isinstance(it, dict) and it.get("fixed"))
-        save_step_report(pd, step, step_rep)
+        save_step_report(pd, rep_step, step_rep)
 
     # For Step 11, persist a resolution lock fingerprint for this character so the automatic audit
     # doesn't re-pop until one of Steps 06–10 changes again for this character.
-    if step == 11:
+    if step == 11 and not prompt_fix_step:              # an appearance decision, not a prompt file's fix
         item_name = target.split(":", 1)[1].strip() if ":" in target else target.strip()
         if item_name:
             import character_identity

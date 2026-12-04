@@ -2257,6 +2257,7 @@
           prompt: sh.prompt,
           aspect_ratio: "16:9",
           engine: cfg.visualEngine || "local",
+          fix_findings: true,             // a character twice or movement: fixed before it is drawn
         });
       }
       log(`  ✓ Keyframes ready.`);
@@ -11527,8 +11528,26 @@
       if (opts.freshSeed) {
         payload.fresh_seed = true;
       }
-      const res = await callApi("/api/v2_keyframe_render", payload);
-      shot.prompt = promptText;
+      let res;
+      try {
+        res = await callApi("/api/v2_keyframe_render", payload);
+      } catch (err) {
+        // The server holds a prompt the picture checks find wrong (a character twice, movement): fix it or go on.
+        if (!/needs fixing first/i.test(String(err.message || ""))) throw err;
+        const msg = String(err.message || "").replace(/^.*?needs fixing first:\s*/i, "");
+        if (window.confirm(`${shot.id}'s prompt needs fixing first:\n${msg}\n\nOK: fix the prompt (one still moment, each character once) and render.\nCancel: more choices.`)) {
+          payload.fix_findings = true;
+        } else if (window.confirm(`Render ${shot.id} with its prompt as it is?`)) {
+          payload.allow_findings = true;
+        } else {
+          setV2KfStatus(`${shot.id} not rendered: its prompt needs fixing (🩹 Fix prompt).`, true);
+          return;
+        }
+        res = await callApi("/api/v2_keyframe_render", payload);
+      }
+      shot.prompt = res.prompt || promptText;
+      const cardTa = cardEl && cardEl.querySelector ? cardEl.querySelector(".v2-kf-prompt") : null;
+      if (cardTa && res.prompt) cardTa.value = res.prompt;
       if (!shot.has_image) v2KfState.rendered_shots++;
       shot.has_image = true;
       shot.image_url = res.image_url + "?t=" + Date.now();
@@ -11947,8 +11966,40 @@
       btnUp.disabled = Boolean(shot.locked);
       btnUp.addEventListener("click", () => upIn.click());
 
+      // 🩹 Fix prompt: the prompt review's fix (one still moment, each character once), saved as this shot's prompt.
+      const btnFix = document.createElement("button");
+      btnFix.type = "button";
+      btnFix.className = "btn btn--ghost v2-kf-fix-prompt-btn";
+      btnFix.style.cssText = "padding:4px 8px;font-size:var(--text-xs)";
+      btnFix.textContent = "🩹 Fix prompt";
+      btnFix.title = `Rewrite ${shot.id}'s prompt as one still moment with each character once (movement becomes one held pose)`;
+      btnFix.disabled = Boolean(shot.locked);
+      btnFix.addEventListener("click", async () => {
+        if (!v2KfState.project) return;
+        btnFix.disabled = true;
+        try {
+          const res = await callApi("/api/v2_prompt_fix", {
+            project: v2KfState.project, step: 18, shot: shot.id, prompt: ta.value.trim(),
+          });
+          if (!res.changed) {
+            setV2KfStatus(`✓ ${shot.id}'s prompt is already one still moment with each character once.`);
+          } else {
+            ta.value = res.prompt;
+            shot.prompt = res.prompt;
+            shot.prompt_outdated = false;
+            markPromptDirty();
+            setV2KfStatus(`✓ Fixed ${shot.id}'s prompt (${(res.problems || []).length} problem(s)) and saved it as yours.`);
+          }
+        } catch (err) {
+          setV2KfStatus(`Could not fix ${shot.id}'s prompt: ` + (err.message || err), true);
+        } finally {
+          btnFix.disabled = Boolean(shot.locked);
+        }
+      });
+
       row.appendChild(btnGen);
       row.appendChild(btnSavePrompt);
+      row.appendChild(btnFix);
       attachPromptGenAndImportTools({
         container: row,
         textarea: ta,
@@ -13018,9 +13069,10 @@
           const res = await callApi("/api/v2_keyframe_sync_prompts", {
             project: v2KfState.project,
             scene: sc.id,
+            replace_edited: window.confirm(`Sync ${sc.id}'s prompts from Steps 07–13.\n\nOK: also replace the prompts you edited.\nCancel: keep your edited prompts.`),
           });
           await loadV2Keyframes();
-          const skipNote = res.skipped_locked ? ` (${res.skipped_locked} locked kept)` : "";
+          const skipNote = (res.skipped_locked || res.skipped_user_edited) ? ` (${res.skipped_locked || 0} locked, ${res.skipped_user_edited || 0} edited by you kept)` : "";
           setV2KfStatus(`✓ Synced ${res.updated || 0} prompt(s) in ${sc.id} with latest Steps 07–13 cast, turnarounds & sets${skipNote}.`);
         } catch (err) {
           setV2KfStatus("Sync failed: " + (err.message || err), true);
@@ -13034,12 +13086,35 @@
         try {
           const res = await callApi("/api/v2_keyframe_sync_prompts", {
             project: v2KfState.project,
+            replace_edited: window.confirm("Sync every scene's prompts from Steps 07–13.\n\nOK: also replace the prompts you edited.\nCancel: keep your edited prompts."),
           });
           await loadV2Keyframes();
-          const skipNote = res.skipped_locked ? ` (${res.skipped_locked} locked kept)` : "";
+          const skipNote = (res.skipped_locked || res.skipped_user_edited) ? ` (${res.skipped_locked || 0} locked, ${res.skipped_user_edited || 0} edited by you kept)` : "";
           setV2KfStatus(`✓ Synced ${res.updated || 0} prompt(s) across all scenes with latest Steps 07–13 cast, turnarounds & sets${skipNote}.`);
         } catch (err) {
           setV2KfStatus("Sync all failed: " + (err.message || err), true);
+        }
+      });
+    }
+    const btnFixPrompts = $("bV2KfFixPrompts");
+    if (btnFixPrompts) {
+      btnFixPrompts.addEventListener("click", async () => {
+        const sc = (v2KfState.scenes || []).find(s => s.id === v2KfState.activeSceneId);
+        if (!sc || !v2KfState.project) return;
+        btnFixPrompts.disabled = true;
+        setV2KfStatus(`Fixing the prompts of ${sc.id}…`);
+        try {
+          const res = await _v2AuditWithLog($("v2EarlyAuditOut18") || $("v2KfGrid"), `Fixing the prompts of ${sc.id}`,
+            (runId) => callApi("/api/v2_prompt_fix", { project: v2KfState.project, step: 18, scene: sc.id, audit_run: runId }));
+          await loadV2Keyframes();
+          const left = (res.left || []).length;
+          const skipped = (res.skipped || []).length;
+          setV2KfStatus(`✓ Fixed ${(res.fixed || []).length} prompt(s) of ${sc.id}` + (skipped ? `, ${skipped} locked or not fixable` : "")
+            + (left ? `; ${left} finding(s) left for you (🔍 Audit, ⚖️ Resolve Decisions).` : "; the review finds nothing left."), left > 0);
+        } catch (err) {
+          setV2KfStatus(`Could not fix the prompts of ${sc.id}: ` + (err.message || err), true);
+        } finally {
+          btnFixPrompts.disabled = false;
         }
       });
     }
@@ -13090,20 +13165,38 @@
           .filter(Boolean);
         const stopBusy = startBusyFeedback(btnRenderScene, cards, `Generating ${targets.length} keyframe(s) for ${sc.id}…`);
         let okCount = 0;
+        let fixChoice = "";               // asked once per scene: "fix" | "as_is" when a prompt needs fixing
         try {
           for (const shot of targets) {
             const cardEl = document.querySelector(`#v2KfGrid .v2-kf-card[data-shot-id="${shot.id}"]`);
             const promptText = (cardEl?.querySelector(".v2-kf-prompt")?.value || shot.prompt || "").trim();
             setV2KfStatus(`Generating ${shot.id} (${okCount + 1}/${targets.length})…`);
             try {
-              const res = await callApi("/api/v2_keyframe_render", {
+              const body = {
                 project: v2KfState.project,
                 id: shot.id,
                 prompt: promptText,
                 aspect_ratio: "16:9",
                 engine: _currentV2VisualEngine(),
-              });
-              shot.prompt = promptText;
+              };
+              if (fixChoice === "fix") body.fix_findings = true;
+              if (fixChoice === "as_is") body.allow_findings = true;
+              let res;
+              try {
+                res = await callApi("/api/v2_keyframe_render", body);
+              } catch (err) {
+                if (fixChoice || !/needs fixing first/i.test(String(err.message || ""))) throw err;
+                if (window.confirm(`${String(err.message || "")}\n\nOK: fix every prompt of ${sc.id} that needs it, then render.\nCancel: more choices.`)) {
+                  fixChoice = "fix";
+                } else if (window.confirm(`Render the prompts of ${sc.id} as they are?`)) {
+                  fixChoice = "as_is";
+                } else {
+                  throw err;
+                }
+                body[fixChoice === "fix" ? "fix_findings" : "allow_findings"] = true;
+                res = await callApi("/api/v2_keyframe_render", body);
+              }
+              shot.prompt = res.prompt || promptText;
               if (!shot.has_image) v2KfState.rendered_shots++;
               shot.has_image = true;
               shot.image_url = res.image_url + "?t=" + Date.now();

@@ -1015,11 +1015,13 @@ def _v2_keyframes(r: Request):
             is_locked = sid in locked_ids
             is_user_edited = sid in user_edited_ids
             broken_saved = bool(raw_saved) and not is_locked and keyframe_context.is_saved_prompt_broken_or_stale(raw_saved, info)
-            # Auto-refresh unlocked auto-generated prompts from live Steps 07-13 context;
-            # preserve manual user_edited or locked prompts unless explicitly synced.
-            auto_refresh = not is_locked and not is_user_edited
-            effective_prompt = default_prompt if (not raw_saved or broken_saved or auto_refresh) else raw_saved
-            prompt_outdated = bool(raw_saved and not broken_saved and not is_locked and not auto_refresh and raw_saved != default_prompt)
+            # Opening Step 18 never replaces a saved prompt: it used to swap every prompt that was not locked or marked
+            # as yours for a fresh build, and the next Save or Render then wrote that over what was there. A saved
+            # prompt that differs from what Steps 07-13 make now is only flagged (🔄 Sync Prompt takes the new one).
+            # Only a broken old prompt the builder made ("MOM: mom") is shown healed; never one you edited.
+            healed = broken_saved and not is_user_edited
+            effective_prompt = default_prompt if (not raw_saved or healed) else raw_saved
+            prompt_outdated = bool(raw_saved and not healed and not is_locked and raw_saved != default_prompt)
 
             cam_mode = "none"
             rec_strength: float | None = None
@@ -1058,7 +1060,9 @@ def _v2_keyframes(r: Request):
                 "default_prompt": default_prompt,
                 "prompt": effective_prompt,
                 "prompt_outdated": prompt_outdated,
-                "auto_upgraded": broken_saved,
+                "auto_upgraded": healed,
+                "prompt_broken": broken_saved,
+                "user_edited": is_user_edited,
                 "camera_match_mode": cam_mode,
                 "recommended_strength": rec_strength,
                 "prev_rendered_id": prev_rendered_id,

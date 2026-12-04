@@ -34,6 +34,133 @@ def test_no_movement_in_a_picture():
     assert mv("the camera pans left, then tilts up; he leaves the room") == ["camera pans", "then", "tilts up", "leaves the"]
 
 
+def test_the_words_of_a_shot_list_that_move_and_those_that_do_not():
+    mv = prompt_review.movement_words
+    # S001 (the fox): what a shot list says over time
+    assert mv("The red fox trots in from screen right and veers to rub its flank; the tuft quivers") == \
+        ["trots", "veers", "quivers"]
+    assert mv("The grasshopper springs with a dry click. The fox's head snaps toward it and it pounces") == \
+        ["springs with", "snaps toward", "pounces"]
+    # ... and what only looks like it: the builder's own line, a body part, a lip, a tone, a noun
+    assert mv("No comic speed lines, motion lines or impact bursts. Long folded hind jumping legs. The overhanging "
+              "lip runs across the upper third. The stone falls into Ben-Day mid-tone. A shallow dip of grass. "
+              "Profile, perpendicular to the chase line. Natural fill bounces off the grass.") == []
+
+
+def test_fox_and_red_fox_are_one_character(tmp_path):
+    pd = step_layout.project_path(tmp_path / "p")
+    (tmp_path / "p").mkdir()
+    (pd / "p.json").write_text(json.dumps({"characters": [{"name": "RED FOX"}, {"name": "FOX"}, {"name": "GRASSHOPPER"}]}),
+                               encoding="utf-8")
+    names = prompt_review.character_names(pd, "p")
+    assert names == ["GRASSHOPPER", "RED FOX"]
+    assert prompt_review.duplicate_characters("two foxes by the stone", names) == ["two foxes"]
+    assert prompt_review.duplicate_characters("the stone is several fox-lengths away", names) == []
+    assert prompt_review.duplicate_characters("the old tuft and the white tuft side by side", names) == []
+
+
+def test_still_text_keeps_one_pose_per_character():
+    st = prompt_review.still_text
+    names = ["RED FOX", "GRASSHOPPER"]
+    assert st("The red fox trots in from screen right and veers to rub its flank along the stone.", names) == \
+        "The red fox, caught trotting in from screen right."
+    # a second pose of the fox would draw it twice
+    out = st("The fox's head snaps toward it, then it pounces high. The fox launches upward after it.", names)
+    assert out == "The fox's head, caught snapping toward it."
+    # "It shakes ..." after the fox's pose is the same fox again; something that is gone is not drawn at all
+    out = st("The fox lands center-frame. The grasshopper is visibly gone from the frame. It shakes out its coat.",
+             names)
+    assert out == "The fox, caught landing center-frame."
+    # later things in a subordinate clause go; still sentences stay word for word
+    assert st("The stone sits at the right edge, receding as the fox moves away. Golden grass all around.", names) \
+        == "The stone sits at the right edge, receding. Golden grass all around."
+    assert st("a ripple of moving grass", names) == "A ripple of grass."
+    # a character of the story who is not in the shot is not named
+    assert st("The fox sniffs the stone. The black panther watches from the trees.", names, absent=["BLACK PANTHER"]) \
+        == "The fox, caught sniffing the stone."
+
+
+def test_a_finding_carries_its_fix_and_fix_all_applies_it(tmp_path):
+    pd = _project(tmp_path)
+    rep = prompt_review.review(pd, "demo", S.KEYFRAMES)
+    moving = next(i for i in rep["issues"] if i["field"].startswith("S001-02"))
+    assert moving["needs_user_decision"] and moving["options"][0]["label"] == "Fix this prompt"
+    fixed = moving["options"][0]["replacement_text"]
+    assert "runs" not in fixed and prompt_review.problems(fixed, NAMES) == []
+    res = prompt_review.fix_all(pd, "demo", S.KEYFRAMES, scene="S001")
+    assert res["fixed"] == [moving["field"]]
+    meta = json.loads((pd / "keyframes_v2.json").read_text(encoding="utf-8"))
+    assert meta["prompts"]["S001-02"] == fixed and "S001-02" in meta["user_edited"]   # yours now: no rebuild
+    txt = next(step_files.folder(pd, S.KEYFRAMES, "prompts").glob("S001-02*.txt"))
+    assert txt.read_text(encoding="utf-8").strip() == fixed                            # file and data agree
+    assert not any(i["field"].startswith("S001-02") and i.get("options") for i in res["left"])
+
+
+def test_choosing_the_fix_in_the_audit_writes_the_prompt_not_the_shot_list(tmp_path):
+    pd = _project(tmp_path)
+    rep = prompt_review.review(pd, "demo", S.KEYFRAMES)
+    it = next(i for i in rep["issues"] if i["field"].startswith("S002-01"))
+    early_prompt_audit.save_step_report(pd, 13, {"issues": rep["issues"]})
+    shotlist_before = (pd / "shots" / "shotlist.json").read_text(encoding="utf-8")
+    res = early_prompt_audit.resolve_audit_decision(
+        pd, "demo", step_num=18, target=it["target"], field=it["field"], issue_text=it["issue"],
+        replacement_text=it["options"][0]["replacement_text"], option_label="Fix this prompt")
+    assert res["ok"] and res["applied_file"] == "Step 18 prompt of S002-01"
+    assert (pd / "shots" / "shotlist.json").read_text(encoding="utf-8") == shotlist_before
+    meta = json.loads((pd / "keyframes_v2.json").read_text(encoding="utf-8"))
+    assert meta["prompts"]["S002-01"] == it["options"][0]["replacement_text"]
+    assert next(i for i in res["report"]["issues"] if i["issue"] == it["issue"])["fixed"]
+
+
+def test_rebuilds_keep_your_prompts_and_saving_the_built_prompt_is_not_an_edit(tmp_path):
+    from studio_app import keyframe_context, keyframe_store
+    pd = _project(tmp_path)
+    keyframe_context.sync_unlocked_prompts("demo", pd)                  # every prompt built from the shot list
+    meta = keyframe_store.load(pd)
+    keyframe_store.set_prompt(pd, meta, "S001-01", "Tommy at the table, my own words")
+    keyframe_store.save(pd, meta, ["S001-01"])
+    res = keyframe_context.sync_unlocked_prompts("demo", pd)
+    after = keyframe_store.load(pd)
+    assert res["skipped_user_edited"] == 1 and after["prompts"]["S001-01"] == "Tommy at the table, my own words"
+    txt = next(step_files.folder(pd, S.KEYFRAMES, "prompts").glob("S001-01*.txt"))
+    assert txt.read_text(encoding="utf-8").strip() == "Tommy at the table, my own words"
+    built = after["prompts"]["S001-02"]
+    assert prompt_review.problems(built, NAMES) == []                  # the builder makes a still prompt
+    keyframe_store.set_prompt(pd, after, "S001-02", built, default=built)
+    assert "S001-02" not in after["user_edited"]
+    keyframe_store.set_prompt(pd, after, "S001-02", built + " Rain.", default=built)
+    assert "S001-02" in after["user_edited"]
+
+
+def test_render_holds_a_prompt_with_findings_until_you_choose(tmp_path, monkeypatch):
+    import pytest
+
+    from studio_app import keyframe_store, routes_post
+    from studio_app.api import Request
+    from studio_app.common import PlanError
+    pd = _project(tmp_path)
+    monkeypatch.setattr(routes_post, "pdir", lambda s, kind="book": pd)
+    body = {"project": "demo", "id": "S001-02", "prompt": "Tommy at the kitchen table, then he runs to the door"}
+    with pytest.raises(PlanError, match="needs fixing first"):
+        routes_post._v2_keyframe_render(Request(query={}, body=dict(body)))
+    # the prompt you sent is still saved (as yours), not lost
+    assert keyframe_store.load(pd)["prompts"]["S001-02"] == body["prompt"]
+    # fix_findings fixes it before the picture is made (the render itself is stubbed here)
+    rendered = {}
+
+    def _fake_render(prompt, out_png, **kw):
+        rendered["prompt"] = prompt
+        out_png.write_bytes(b"\x89PNG" + b"0" * 300)
+        return "fake"
+    monkeypatch.setattr(routes_post, "_render_keyframe_local_or_gemini", _fake_render)
+    monkeypatch.setattr(routes_post, "_inspect_keyframe_free_first", lambda *a, **k: {"passed": True, "issues": []})
+    res = routes_post._v2_keyframe_render(Request(query={}, body={**body, "fix_findings": True}))
+    assert "runs" not in res["prompt"] and prompt_review.problems(res["prompt"], NAMES) == []
+    assert keyframe_store.load(pd)["prompts"]["S001-02"] == res["prompt"]
+    record = json.loads((pd / "keyframes" / "S001-02.render.json").read_text(encoding="utf-8"))
+    assert record["prompt"] == res["prompt"] and record["rendered_with_findings"] == []
+
+
 def test_names_with_a_note_are_matched_by_the_name(tmp_path):
     pd = step_layout.project_path(tmp_path / "p")
     (tmp_path / "p").mkdir()

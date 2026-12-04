@@ -25,7 +25,7 @@ import character_tokens
 import continuity_book
 from studio_app import step_numbers as _S
 from studio_app.upstream_policy import forward_on_approve, may_write
-from studio_app import step_home
+from studio_app import keyframe_store, step_home
 
 log = logging.getLogger("studio.sync")
 
@@ -296,7 +296,8 @@ def sync_scene_wardrobe(
     kf_path = pd / "keyframes_v2.json"
     kf_meta = _read_json(kf_path)
     if isinstance(kf_meta, dict) and target_sids and may_write(source_step, _S.KEYFRAMES, report, f"{char}'s wardrobe in the keyframe prompts"):
-        locked_set = {str(x) for x in (kf_meta.get("locked") or [])}
+        locked_set = keyframe_store.kept(kf_meta)  # locked, and the prompts you edited
+        kf_ids: list[str] = []
         prompts = dict(kf_meta.get("prompts") or {})
         target_prefixes = tuple(f"{s}-".lower() for s in target_sids)
         kf_changed = 0
@@ -310,15 +311,16 @@ def sync_scene_wardrobe(
                 if not (base_word and re.search(rf"\b{re.escape(base_word)}\b", str(p_txt or "").lower())):
                     continue
             if shot_id in locked_set:
-                _preserve(report, f"Locked keyframe {shot_id} preserved untouched")
+                _preserve(report, f"Locked or edited keyframe {shot_id} preserved untouched")
                 continue
             updated_p = _apply_character_wardrobe_to_text(str(p_txt or ""), char, new_w, old_w)
             if updated_p != str(p_txt or ""):
                 prompts[shot_id] = updated_p
+                kf_ids.append(shot_id)
                 kf_changed += 1
         if kf_changed:
             kf_meta["prompts"] = prompts
-            _write_json(kf_path, kf_meta)
+            keyframe_store.save(pd, kf_meta, kf_ids)
             _record(report, "Step 18 (Storyboard Keyframes)", f"Updated {kf_changed} unlocked keyframe prompt(s)")
 
     return report
@@ -434,7 +436,8 @@ def sync_character_profile(
         kf_path = pd / "keyframes_v2.json"
         kf_meta = _read_json(kf_path)
         if isinstance(kf_meta, dict) and isinstance(kf_meta.get("prompts"), dict) and may_write(source_step, _S.KEYFRAMES, report, f"{cname} in the keyframe prompts"):
-            locked_set = {str(x) for x in (kf_meta.get("locked") or [])}
+            locked_set = keyframe_store.kept(kf_meta)  # locked, and the prompts you edited
+            kf_ids: list[str] = []
             prompts = dict(kf_meta["prompts"])
             kf_hits = 0
             for shot_id, p_txt in list(prompts.items()):
@@ -442,13 +445,14 @@ def sync_character_profile(
                 if not chg:
                     continue
                 if shot_id in locked_set:
-                    _preserve(report, f"Locked keyframe {shot_id} preserved untouched")
+                    _preserve(report, f"Locked or edited keyframe {shot_id} preserved untouched")
                     continue
                 prompts[shot_id] = nxt
+                kf_ids.append(shot_id)
                 kf_hits += 1
             if kf_hits:
                 kf_meta["prompts"] = prompts
-                _write_json(kf_path, kf_meta)
+                keyframe_store.save(pd, kf_meta, kf_ids)
                 _record(report, "Step 18 (Storyboard Keyframes)", f"Updated {cname} in {kf_hits} unlocked keyframe prompt(s)")
 
     if voice_changed:
@@ -561,7 +565,8 @@ def sync_location_change(
         kf_path = pd / "keyframes_v2.json"
         kf_meta = _read_json(kf_path)
         if isinstance(kf_meta, dict) and isinstance(kf_meta.get("prompts"), dict) and may_write(source_step, _S.KEYFRAMES, report, f"{lname} in the keyframe prompts"):
-            locked_set = {str(x) for x in (kf_meta.get("locked") or [])}
+            locked_set = keyframe_store.kept(kf_meta)  # locked, and the prompts you edited
+            kf_ids: list[str] = []
             prompts = dict(kf_meta["prompts"])
             kf_hits = 0
             for shot_id, p_txt in list(prompts.items()):
@@ -571,13 +576,14 @@ def sync_location_change(
                 if not chg:
                     continue
                 if shot_id in locked_set:
-                    _preserve(report, f"Locked keyframe {shot_id} preserved untouched")
+                    _preserve(report, f"Locked or edited keyframe {shot_id} preserved untouched")
                     continue
                 prompts[shot_id] = nxt
+                kf_ids.append(shot_id)
                 kf_hits += 1
             if kf_hits:
                 kf_meta["prompts"] = prompts
-                _write_json(kf_path, kf_meta)
+                keyframe_store.save(pd, kf_meta, kf_ids)
                 _record(report, "Step 18 (Storyboard Keyframes)", f"Updated {lname} in {kf_hits} unlocked keyframe prompt(s)")
 
     return report
@@ -760,9 +766,10 @@ def sync_shot_edit(
     if not isinstance(kf_meta, dict):
         return report
 
-    locked_set = {str(x) for x in (kf_meta.get("locked") or [])}
+    locked_set = keyframe_store.kept(kf_meta)  # locked, and the prompts you edited
+    kf_ids: list[str] = []
     if shot_id in locked_set:
-        _preserve(report, f"Locked keyframe {shot_id} preserved untouched")
+        _preserve(report, f"Locked or edited keyframe {shot_id} preserved untouched")
         return report
 
     sl_path = pd / "shots" / "shotlist.json"
@@ -823,8 +830,9 @@ def sync_shot_edit(
         prompts = dict(kf_meta.get("prompts") or {})
         if new_prompt and prompts.get(shot_id) != new_prompt:
             prompts[shot_id] = new_prompt
+            kf_ids.append(shot_id)
             kf_meta["prompts"] = prompts
-            _write_json(kf_path, kf_meta)
+            keyframe_store.save(pd, kf_meta, kf_ids)
             _record(report, "Step 18 (Storyboard Keyframes)", f"Updated unlocked prompt for shot {shot_id}")
 
     return report
