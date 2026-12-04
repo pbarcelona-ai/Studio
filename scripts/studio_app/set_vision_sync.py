@@ -24,6 +24,7 @@ from pathlib import Path
 from typing import Any
 
 from studio_app import step_numbers
+from studio_app.upstream_policy import may_write
 
 log = logging.getLogger("studio.set_vision_sync")
 
@@ -709,7 +710,9 @@ def sync_baselined_set_from_image(
     updated_steps.append("Step 12 (Static Sets)")
 
     # 2. Step 07 (`Continuity Book`)
-    if _update_continuity_locations_normalized(pd, slug, name, new_desc, new_light):
+    held: dict[str, Any] = {}
+    if may_write(step_numbers.SETS, step_numbers.CONTINUITY, held, f"set {name} in the continuity book") and \
+            _update_continuity_locations_normalized(pd, slug, name, new_desc, new_light):
         updated_steps.append("Step 08 (Continuity Book)")
 
     # 3. Step 13 (`shots/shotlist.json`) — attach visual set description & reconcile contradictory room clauses
@@ -840,6 +843,7 @@ def sync_baselined_set_from_image(
         "lighting": new_light,
         "layout_anchors": anchors,
         "updated_steps": updated_steps,
+        "held_back": held.get("held_back", []),
         "shots_reconciled": shots_reconciled,
         "keyframes_updated": keyframes_updated,
         "keyframes_skipped_locked": keyframes_skipped_locked,
@@ -938,8 +942,10 @@ def sync_character_from_imported_image(
     target_low = char_name.strip().lower()
 
     # 1. Step 03 Coverage (`readin/coverage.json`) — update character description at earliest coverage inception
+    #    (Steps 03 and 08 come before Step 10: only while the BiDir Helper is on)
+    held: dict[str, Any] = {}
     cov_path = pd / "readin" / "coverage.json"
-    if cov_path.is_file():
+    if cov_path.is_file() and may_write(step_numbers.CAST, step_numbers.COVERAGE, held, f"{char_name}'s description in the coverage"):
         try:
             cov = json.loads(cov_path.read_text(encoding="utf-8"))
             if isinstance(cov, dict) and isinstance(cov.get("characters"), list):
@@ -976,6 +982,8 @@ def sync_character_from_imported_image(
     for p in (continuity_book.continuity_file(pd), pd / f"{slug}.json", pd / "continuity.json"):
         if p.is_file() and p.resolve() not in {x.resolve() for x in paths}:
             paths.append(p)
+    if not may_write(step_numbers.CAST, step_numbers.CONTINUITY, held, f"{char_name} in the continuity book"):
+        paths = []
     cb_updated = False
     for cb_path in paths:
         try:
@@ -1055,6 +1063,7 @@ def sync_character_from_imported_image(
         "description": new_desc,
         "token": new_tok,
         "updated_steps": updated_steps,
+        "held_back": held.get("held_back", []),
         "keyframes_updated": keyframes_updated,
         "keyframes_skipped_locked": keyframes_skipped_locked,
     }
@@ -1207,6 +1216,7 @@ def sync_prop_or_backdrop_from_imported_image(
         "description": new_prompt,
         "token": str(vision.get("token") or new_prompt[:240]),
         "updated_steps": updated_steps,
+        "held_back": list(sync_res.get("held_back") or []),
         "keyframes_updated": int(sync_res.get("keyframes_updated") or 0),
         "keyframes_skipped_locked": int(sync_res.get("keyframes_skipped_locked") or 0),
     }

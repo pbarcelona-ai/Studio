@@ -2,12 +2,16 @@
 // Classic script: shares globals with the other studio/*.js files; load order is set in index.html.
 // ---- Global Parameters ----
 async function loadGlobalParams(project) {
-  // If no project specified, load from localStorage (fallback for initial load)
+  // Each project's words are its own: with no project (or when they cannot be read) the boxes are empty, never the
+  // words another project left in the browser.
+  const clearWords = () => {
+    if ($("globalPositives")) $("globalPositives").value = "";
+    if ($("globalNegatives")) $("globalNegatives").value = "";
+    localStorage.setItem("globalPositives", "");
+    localStorage.setItem("globalNegatives", "");
+  };
   if (!project) {
-    const pos = localStorage.getItem("globalPositives") || "";
-    const neg = localStorage.getItem("globalNegatives") || "";
-    if ($("globalPositives")) $("globalPositives").value = pos;
-    if ($("globalNegatives")) $("globalNegatives").value = neg;
+    clearWords();
     return;
   }
 
@@ -16,15 +20,11 @@ async function loadGlobalParams(project) {
     const result = await api(`/api/global_params?project=${encodeURIComponent(project)}`);
     if ($("globalPositives")) $("globalPositives").value = result.positives || "";
     if ($("globalNegatives")) $("globalNegatives").value = result.negatives || "";
-    // Also cache in localStorage for offline/fallback use
+    // The character pictures (characters.js) read the open project's words from here
     localStorage.setItem("globalPositives", result.positives || "");
     localStorage.setItem("globalNegatives", result.negatives || "");
   } catch (e) {
-    // Fallback to localStorage if server fails
-    const pos = localStorage.getItem("globalPositives") || "";
-    const neg = localStorage.getItem("globalNegatives") || "";
-    if ($("globalPositives")) $("globalPositives").value = pos;
-    if ($("globalNegatives")) $("globalNegatives").value = neg;
+    clearWords();
   }
 }
 

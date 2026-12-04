@@ -33,6 +33,7 @@ from .providers import providers_data
 from .path import path_data
 from .scenes import scene_data
 from .takes import lipsync_candidates, storyboard
+from studio_app import step_home
 
 
 @route("GET", "/api/scenes")
@@ -325,7 +326,7 @@ def _load_cast_removed(slug: str) -> set[str]:
     slug = str(slug or "").strip()
     if not slug or not SLUG_RE.match(slug):
         return set()
-    rf = pdir(slug, "book") / "cast_removed.json"
+    rf = step_home.data_file(pdir(slug, "book"), "cast_removed.json")
     if not rf.is_file():
         return set()
     try:
@@ -1269,7 +1270,7 @@ def _v2_turnarounds(r: Request):
 
     # Load Step 08 per-scene/location wardrobe states
     ws_map = {}
-    ws_path = pd / "wardrobe_states.json"
+    ws_path = step_home.data_file(pd, "wardrobe_states.json")
     if ws_path.is_file():
         try:
             raw_ws = json.loads(ws_path.read_text(encoding="utf-8")) or {}
@@ -1482,7 +1483,7 @@ def _v2_wardrobe_states(r: Request):
     if not slug:
         return {"states": {}}
     pd = pdir(slug, "book")
-    ws_path = pd / "wardrobe_states.json"
+    ws_path = step_home.data_file(pd, "wardrobe_states.json")
     if ws_path.is_file():
         try:
             data = json.loads(ws_path.read_text(encoding="utf-8")) or {}
@@ -1673,7 +1674,7 @@ def _v2_cast_references(r: Request):
         })
 
     # 1. Step 08 uploaded cast reference images
-    cast_ref_dir = pd / "assets" / "cast_refs"
+    cast_ref_dir = step_home.cast_pictures(pd)
     if cast_ref_dir.is_dir():
         for p in sorted(cast_ref_dir.glob("*_ref.*")):
             if p.suffix.lower() in (".png", ".jpg", ".jpeg", ".webp"):

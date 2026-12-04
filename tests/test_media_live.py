@@ -88,7 +88,7 @@ def test_a_growing_file_waits(book):
         f.write_bytes(b"\0" * n)
         assert mw.media_changes("demo", cur, ep, now=tick())["changed"] == []
     r = mw.media_changes("demo", cur, ep, now=tick())
-    assert [c["path"] for c in r["changed"]] == ["videos/S1.mp4"] and r["changed"][0]["kind"] == "video"
+    assert [c["path"] for c in r["changed"]] == ["steps/19_video/videos/S1.mp4"] and r["changed"][0]["kind"] == "video"
 
 
 def test_throttle_epoch_and_bad_input(book, monkeypatch):

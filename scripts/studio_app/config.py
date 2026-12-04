@@ -127,17 +127,10 @@ LEGACY = {"adam_eve", "enoch"}        # imported production notes; rebuilt with 
 
 # Character series mapping: project slug -> character series name
 # This determines which character token set to use for a project
-CHARACTER_SERIES = {
-    "adam_eve": "main",
-    "enoch": "main",
-    # Add more mappings as new series are added
-    # "mcnally_1": "mcnally",
-    # "mcnally_2": "mcnally",
-}
-
 def get_character_series(slug):
-    """Get the character series for a project slug."""
-    return CHARACTER_SERIES.get(slug, slug)  # default to project slug if not mapped
+    """A project's own character set: projects/characters/<slug>/. Projects never share a cast on their own (two books
+    that used one set would change each other's characters); to reuse characters, copy them into the other project."""
+    return slug
 MODEL_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._:/\[\]-]{1,79}$")
 MAX_UPLOAD = 300 * 1024 * 1024
 MAX_JSON_BODY = 8 * 1024 * 1024                        # the largest JSON request the page may send

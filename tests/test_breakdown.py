@@ -1,5 +1,6 @@
 """M4: the style-neutral continuity book with personalities, the director's breakdown + shot list with the continuity and pacing checks,
 hand edits, and the review gates."""
+import step_layout
 import json
 
 import pytest
@@ -14,9 +15,10 @@ from test_read_it_in import STORY
 
 @pytest.fixture
 def scripted(tmp_path):
-    src.store(tmp_path, src.from_idea(STORY, "Door"), True)
-    ri.ReadItIn(tmp_path, ri.fake_ask(tmp_path)).run()
-    return tmp_path
+    pd = step_layout.project_path(tmp_path)                     # as layout.project_dir gives it
+    src.store(pd, src.from_idea(STORY, "Door"), True)
+    ri.ReadItIn(pd, ri.fake_ask(pd)).run()
+    return pd
 
 
 def good_char(**kw):

@@ -13,6 +13,7 @@ import os
 import re
 import time
 from pathlib import Path
+import step_layout  # noqa: E402  (a project folder keeps its step folders)
 
 FILE = "made_from.json"
 PIC = re.compile(r"^image-(\d{4})\.png$")
@@ -20,14 +21,14 @@ PIC = re.compile(r"^image-(\d{4})\.png$")
 
 def load(pdir: Path) -> dict:
     try:
-        d = json.loads((Path(pdir) / FILE).read_text())
+        d = json.loads((step_layout.project_path(pdir) / FILE).read_text())
     except (OSError, ValueError):
         d = {}
     return {"made": d.get("made", {}) if isinstance(d.get("made"), dict) else {}, "files": d.get("files", {}) if isinstance(d.get("files"), dict) else {}}
 
 
 def _save(pdir: Path, d: dict) -> None:
-    f = Path(pdir) / FILE
+    f = step_layout.project_path(pdir) / FILE
     tmp = f.with_suffix(".json.tmp")
     tmp.write_text(json.dumps(d, indent=0, ensure_ascii=False))
     os.replace(tmp, f)
@@ -63,7 +64,7 @@ def file_sha(pdir: Path, path: Path, rec: dict) -> str:
 
 def record_new(pdir: Path) -> int:
     """Record every picture in the picture makers' folders that is not known yet. Returns how many were recorded."""
-    pdir = Path(pdir)
+    pdir = step_layout.project_path(pdir)
     base = pdir / "images"
     if not base.is_dir():
         return 0
@@ -100,7 +101,7 @@ def record_new(pdir: Path) -> int:
 
 def remember(pdir: Path, path: Path, prompt: str, model: str = "", how: str = "") -> None:
     """Say what a picture shows (a picture copied onto a shot from an old one keeps what the old one showed)."""
-    pdir = Path(pdir)
+    pdir = step_layout.project_path(pdir)
     rec = load(pdir)
     s = file_sha(pdir, Path(path), rec)
     if s not in rec["made"]:
@@ -112,7 +113,7 @@ def prompt_of(pdir: Path, path: Path, rec: dict | None = None) -> str | None:
     """The prompt a picture was made from, or None when it was never recorded."""
     rec = rec if rec is not None else load(pdir)
     try:
-        s = file_sha(Path(pdir), Path(path), rec)
+        s = file_sha(step_layout.project_path(pdir), Path(path), rec)
     except OSError:
         return None
     hit = rec["made"].get(s)

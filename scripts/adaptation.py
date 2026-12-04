@@ -16,6 +16,7 @@ from pathlib import Path
 from typing import Any
 
 from bookkit import read_json
+import step_layout  # noqa: E402  (a project folder keeps its step folders)
 
 KEEP = ("full", "condensed", "montage")
 MAX_MINUTES = 180
@@ -27,7 +28,7 @@ class AdaptationError(ValueError):
 
 
 def adapt_dir(pdir: Path) -> Path:
-    return Path(pdir) / "adaptation"
+    return step_layout.project_path(pdir) / "adaptation"
 
 
 def adapt_file(pdir: Path) -> Path:

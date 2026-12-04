@@ -1,4 +1,5 @@
 """book_formats.py: EPUB, DOCX, HTML and scanned-PDF input, and book_ingest.py on top of them."""
+import step_layout
 import json
 import zipfile
 
@@ -176,7 +177,7 @@ class TestIngestFormats:
         f = tmp_path / "novel.epub"
         make_epub(f, ["The Storm", "The Calm", "The Return"])
         code, out = run_script("book_ingest.py", "novel", str(f))
-        d = fake_root / "projects" / "novel"
+        d = step_layout.project_path(fake_root / "projects" / "novel")
         idx = json.loads((d / "chapters.json").read_text())
         assert code is None and idx["method"] == "structure" and idx["format"] == "epub"
         assert [c["title"] for c in idx["chapters"]] == ["The Storm", "The Calm", "The Return"]
@@ -189,14 +190,14 @@ class TestIngestFormats:
         h = tmp_path / "h.html"
         h.write_text("".join(f"<h2>Part {i}</h2><p>{PARA * 3}</p>" for i in range(1, 4)))
         run_script("book_ingest.py", "hbook", str(h))
-        assert json.loads((fake_root / "projects" / "hbook" / "chapters.json").read_text())["method"] == "structure"
+        assert json.loads((step_layout.project_path(fake_root / "projects" / "hbook") / "chapters.json").read_text())["method"] == "structure"
 
     def test_scanned_pdf_ingest_with_a_fake_engine(self, fake_root, monkeypatch, run_script, tmp_path):
         f = tmp_path / "scan.pdf"
         scanned_pdf(f, 4)
         monkeypatch.setattr(bf, "find_ocr_engine", lambda: (lambda im: "CHAPTER 1\n" + " ".join(["lorem"] * 500) + "\nCHAPTER 2\n" + " ".join(["ipsum"] * 500) + "\nCHAPTER 3\n" + " ".join(["dolor"] * 500)))
         code, out = run_script("book_ingest.py", "scanbook", str(f))
-        idx = json.loads((fake_root / "projects" / "scanbook" / "chapters.json").read_text())
+        idx = json.loads((step_layout.project_path(fake_root / "projects" / "scanbook") / "chapters.json").read_text())
         assert code is None and idx["ocr_pages"] == 4 and "read with OCR" in out
 
     def test_unreadable_book_exits_with_the_reason(self, fake_root, run_script, tmp_path):
@@ -209,7 +210,7 @@ class TestIngestFormats:
 class TestOcrStep:
     def test_scanned_pdf_step_pins_python_and_adds_ocr_packages(self, fake_root, monkeypatch):
         from studio_app import steps
-        book = fake_root / "projects" / "books" / "demo"
+        book = step_layout.project_path(fake_root / "projects" / "books" / "demo")
         (book / "source").mkdir(parents=True)
         scanned_pdf(book / "source" / "scan.pdf", 2)
         monkeypatch.setattr(bf, "find_tesseract", lambda: None)
@@ -218,7 +219,7 @@ class TestOcrStep:
 
     def test_other_formats_need_no_extra_packages(self, fake_root):
         from studio_app import steps
-        book = fake_root / "projects" / "books" / "demo"
+        book = step_layout.project_path(fake_root / "projects" / "books" / "demo")
         (book / "source").mkdir(parents=True)
         make_epub(book / "source" / "b.epub", ["A", "B", "C"])
         s = steps.book_steps({"steps": {"ingest": True}, "pdf": "b.epub"}, "demo")[0]

@@ -3793,3 +3793,178 @@
 
 
 
+
+/* Each step's own folder of saved prompts, pictures and videos (step_files.js) */
+.step-folder-btn {
+  padding: 4px 10px;
+  font-size: var(--text-xs);
+  white-space: nowrap;
+}
+.step-files-toast {
+  position: fixed;
+  right: 16px;
+  bottom: 16px;
+  z-index: 10000;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  max-width: min(560px, 92vw);
+  padding: 10px 12px;
+  background: #0f172a;
+  color: #e2e8f0;
+  border: 1px solid #22c55e;
+  border-radius: 8px;
+  font-size: 13px;
+  box-shadow: 0 6px 24px rgba(0, 0, 0, 0.45);
+}
+.step-files-toast[hidden] { display: none; }
+.step-files-toast--error { border-color: #f87171; }
+.step-files-toast span { overflow-wrap: anywhere; }
+.step-files-dialog {
+  width: min(720px, 94vw);
+  max-height: 82vh;
+  overflow: auto;
+  padding: 16px;
+  background: #0b1220;
+  color: #e2e8f0;
+  border: 1px solid #334155;
+  border-radius: 10px;
+}
+.step-files-dialog::backdrop { background: rgba(2, 6, 23, 0.7); }
+.step-files-dialog h2 { margin: 0 0 10px; font-size: 16px; }
+.step-files-dialog h3 { margin: 12px 0 6px; font-size: 12px; color: #94a3b8; font-weight: 600; }
+.step-files-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+  gap: 8px;
+}
+.step-files-item {
+  width: 100%;
+  min-height: 48px;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 4px;
+  padding: 6px 8px;
+  text-align: left;
+  font-size: 12px;
+}
+.step-files-item img {
+  width: 100%;
+  height: 84px;
+  object-fit: cover;
+  border-radius: 6px;
+  background: #070b12;
+}
+.step-files-item span { overflow-wrap: anywhere; }
+.step-files-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 14px; }
+
+/* The reference image / video prompt window (reference_prompts.js) */
+.ref-prompt-window {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin-top: 8px;
+  padding: 8px 10px;
+  background: #0a0f1a;
+  border: 1px solid rgba(125, 211, 252, 0.45);
+  border-radius: 8px;
+}
+.ref-prompt-window[hidden] { display: none; }
+.ref-prompt-window--writing { border-style: dashed; }
+.ref-prompt-window--failed { border-color: rgba(248, 113, 113, 0.6); }
+.ref-prompt-window__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 6px;
+}
+.ref-prompt-window__title { color: #7dd3fc; font-size: 12px; }
+.ref-prompt-window__meta { color: #94a3b8; font-size: 10px; margin-left: auto; }
+.ref-prompt-window textarea {
+  width: 100%;
+  min-height: 70px;
+  padding: 6px 8px;
+  background: #141b27;
+  color: #f8fafc;
+  border: 1px solid #334155;
+  border-radius: 6px;
+  font: inherit;
+  font-size: 11px;
+  resize: vertical;
+}
+.ref-prompt-window__actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 6px;
+}
+.ref-prompt-window__actions .btn { padding: 3px 9px; font-size: 11px; }
+.ref-prompt-window__msg { min-height: 14px; color: #fbbf24; font-size: 11px; }
+.ref-prompt-list { display: flex; flex-direction: column; gap: 4px; }
+
+/* What the user typed into a step's boxes, to put back (field_memory.js) */
+.field-memory-chip {
+  position: fixed;
+  z-index: 60;
+  padding: 2px 8px;
+  background: #0f172a;
+  color: #7dd3fc;
+  border: 1px solid rgba(125, 211, 252, 0.55);
+  border-radius: 999px;
+  font-size: 11px;
+  cursor: pointer;
+}
+.field-memory-chip[hidden] { display: none; }
+/* "📥 Import prompt" on a prompt box (prompt_import.js): lower right, the typed-text chip is upper right */
+.prompt-import-chip {
+  position: fixed;
+  z-index: 60;
+  min-height: 24px;
+  padding: 2px 8px;
+  background: #0f172a;
+  color: #a7f3d0;
+  border: 1px solid rgba(167, 243, 208, 0.55);
+  border-radius: 999px;
+  font-size: 11px;
+  cursor: pointer;
+}
+.prompt-import-chip[hidden] { display: none; }
+.prompt-import-chip:focus-visible { outline: 2px solid #a7f3d0; outline-offset: 2px; }
+.prompt-import-dialog { max-width: min(640px, 92vw); background: #0f172a; color: #e2e8f0; border: 1px solid #334155; border-radius: 10px; }
+.prompt-import-dialog input[type="search"] { width: 100%; margin: 6px 0 10px; }
+.prompt-import-list { list-style: none; margin: 0 0 10px; padding: 0; display: flex; flex-direction: column; gap: 6px; max-height: 60vh; overflow: auto; }
+.prompt-import-entry { width: 100%; text-align: left; white-space: normal; }
+.field-memory-chip:focus-visible { outline: 2px solid #7dd3fc; outline-offset: 2px; }
+.field-memory-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; max-height: 60vh; overflow: auto; }
+.field-memory-entry { padding: 8px; background: #0a0f1a; border: 1px solid #334155; border-radius: 6px; }
+.field-memory-entry__head { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.field-memory-entry__head .btn { margin-left: auto; padding: 3px 10px; font-size: 11px; }
+.field-memory-entry__when { color: #94a3b8; font-size: 11px; }
+.field-memory-entry__text {
+  margin: 6px 0 0;
+  max-height: 9em;
+  overflow: auto;
+  white-space: pre-wrap;
+  word-break: break-word;
+  color: #e2e8f0;
+  font: inherit;
+  font-size: 12px;
+}
+.field-memory-file { color: #94a3b8; font-size: 11px; word-break: break-all; }
+
+/* Audit progress log frame (web/static/js/audit_log.js) */
+.audit-log-frame { margin: 8px 0; padding: 8px 10px; background: #070b12; border: 1px solid #f59e0b; border-radius: 8px; }
+.audit-log-frame--done { border-color: #34d399; }
+.audit-log-frame--failed { border-color: #ef4444; }
+.audit-log-frame.hidden { display: none; }
+.audit-log-head { display: flex; align-items: center; gap: 10px; font-size: 12px; color: #cbd5e1; font-weight: 600; margin-bottom: 6px; }
+.audit-log-status { color: #94a3b8; font-weight: 400; margin-left: auto; }
+.audit-log-hide { padding: 2px 8px; font-size: 11px; min-height: 0; }
+.audit-log-lines { margin: 0; padding: 8px 10px; background: #020617; color: #e2e8f0; border: 1px solid #1e293b; border-radius: 6px;
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 11px; line-height: 1.45; max-height: 220px;
+  overflow-y: auto; white-space: pre-wrap; word-break: break-word; }
+.audit-log-lines:focus-visible { outline: 2px solid #60a5fa; outline-offset: 2px; }

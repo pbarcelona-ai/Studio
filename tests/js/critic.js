@@ -17,6 +17,7 @@ JSDOM.fromURL(url, { beforeParse(w) { const N = class { observe() {} unobserve()
   w.HTMLMediaElement.prototype.play = () => Promise.resolve(); w.HTMLMediaElement.prototype.load = () => {};
   await wait(2500);
   const proj = d.getElementById("proj");
+  for (let i = 0; i < 100 && ![...proj.options].some(o => o.value === "demo"); i++) await wait(100);   // the page fills its list first
   proj.value = "demo"; proj.dispatchEvent(new w.Event("change"));
   await wait(1500);
   d.getElementById("sbCritic").click();                                  // the critic first: its buttons must load the storyboard themselves

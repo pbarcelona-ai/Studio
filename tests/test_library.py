@@ -1,5 +1,6 @@
 """M8: immutable assets and path aliases, start over / attempts / restore, the picture library (groups, liked first, verdicts, purposes,
 moving versions, search) and reuse (matches, picture / prompt / layout, auto-fill, the "may not match" flag)."""
+import step_layout
 import csv
 import json
 import sys
@@ -39,7 +40,7 @@ class TestAssets:
 
 @pytest.fixture
 def made(fake_root):
-    d = fake_root / "projects" / "books" / "door"
+    d = step_layout.project_path(fake_root / "projects" / "books" / "door")
     approve_everything_before_pictures(d)
     px.write_prompts(d, "claymation")
     render_all(d, "claymation")

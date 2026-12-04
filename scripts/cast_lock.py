@@ -15,6 +15,7 @@ from pathlib import Path
 import adaptation as ad
 import bookkit
 from bookkit import read_json
+import step_layout  # noqa: E402  (a project folder keeps its step folders)
 
 PICTURE = (".png", ".jpg", ".jpeg", ".webp")
 TOKEN_MAX = 400
@@ -25,7 +26,7 @@ class LockError(ValueError):
 
 
 def lock_file(pdir: Path) -> Path:
-    return Path(pdir) / "cast_lock.json"
+    return step_layout.project_path(pdir) / "cast_lock.json"
 
 
 def load(pdir: Path) -> dict:

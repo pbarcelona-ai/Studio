@@ -16,7 +16,7 @@ from layout import project_dir as pdir     # a name -> its folder (books/, chara
 
 from .api import HttpError, Request, route
 from .log import get_logger
-from . import step_numbers
+from . import audit_log, reference_prompts, step_files, step_numbers, upstream_policy
 
 log = get_logger("routes_post")
 from .adapt import adaptation_edit, budget_data, cast_lock_edit, grading_edit, screenplay_edit
@@ -41,6 +41,7 @@ from .single_prompts import build_story_prompt, expand_idea, face_check_step, op
 from .steps import shell_form
 from .path import feedback_keep, path_confirm, shot_move_action
 from .takes import critic_action, pick_take, reset_storyboard, retake, review_action
+from studio_app import step_home
 
 STARTED = {"started": 1}
 
@@ -437,6 +438,10 @@ def _global_params(r: Request):
         hybrid_mode=hm if isinstance(hm, dict) else None,
         target_minutes=r.body.get("target_minutes"),
     )
+    try:                                                   # steps/07_style/prompts/Look - <look> style prompt.txt
+        step_files.save_style_prompt(pdir(project, "book"))
+    except (OSError, ValueError) as e:
+        log.warning("could not save the Step 07 style prompt file: %s", e)
     return {"saved": True}
 
 
@@ -567,7 +572,20 @@ def _ch_save(b):
             new_voice=new_v,
             source_step="cast",
         )
+        _cast_prompt_file(series, cname, cur_desc, cur_vt)
     return {"saved": True, "path": saved_path, "sync_report": sync_report}
+
+
+def _cast_prompt_file(series: str, name: str, desc: str, token: str) -> None:
+    """The character's prompts in steps/10_cast/prompts/: '<character> - character prompt.txt' (its description, look,
+    clothing and consistency notes), '<character> - appearance lock.txt' and one '<character> - wardrobe, scenes ...txt'
+    per wardrobe state (step_home.write_character_prompts). desc/token are already saved in the dossier."""
+    if not (series and name and SLUG_RE.match(series)) or not pdir(series, "book").is_dir():
+        return
+    try:
+        step_home.write_character_prompts(pdir(series, "book"), series, name)
+    except (OSError, ValueError) as e:
+        log.warning("could not write the Step 10 prompt files of %s: %s", name, e)
 
 
 def _ch_use_reference(b):
@@ -591,7 +609,7 @@ def _cast_removed_update(slug: str, name: str, *, add: bool) -> None:
     pd = pdir(slug, "book")
     if not pd.is_dir():
         return
-    rf = pd / "cast_removed.json"
+    rf = step_home.data_file(pd, "cast_removed.json")
     existing: set[str] = set()
     if rf.is_file():
         try:
@@ -625,7 +643,9 @@ def _ch_create(b):
     if b.get("style_override") is not None:
         char["style_override"] = str(b.get("style_override") or "").strip()
     _cast_removed_update(series, name, add=False)
-    return {"created": True, "character": char, "path": str(character_tokens.save_character(char))}
+    path = str(character_tokens.save_character(char))
+    _cast_prompt_file(series, name, char.get("description", ""), char.get("visual_token", ""))
+    return {"created": True, "character": char, "path": path}
 
 
 def _ch_delete(b):
@@ -681,6 +701,7 @@ def _v2_cast_delete(r: Request):
 
     pd = pdir(slug, "book")
     if pd.is_dir():
+        step_home.remove_character_prompts(pd, name)            # steps/10_cast/prompts/<character> - ....txt
         # 2. Remove from Step 08 Continuity Book (<book>.json)
         try:
             if continuity_book.remove(pd, "characters", name):
@@ -734,7 +755,7 @@ def _v2_cast_delete(r: Request):
                 log.debug("cast_lock.json character removal failed: %s", e)
 
         # 5. Remove from wardrobe_states.json
-        ws_path = pd / "wardrobe_states.json"
+        ws_path = step_home.data_file(pd, "wardrobe_states.json")
         if ws_path.is_file():
             try:
                 ws = json.loads(ws_path.read_text(encoding="utf-8")) or {}
@@ -2747,6 +2768,10 @@ def _v2_sound_design_save(r: Request):
                 sc_map[str(sid)] = {**(raw_s if isinstance(raw_s, dict) else {}), **sinfo}
         cur["scenes"] = sc_map
     sd_path.write_text(json.dumps(cur, indent=2), encoding="utf-8")
+    try:                                                   # steps/17_score/prompts/<what> - <title>.txt
+        step_files.save_sound_prompts(pd, cur)
+    except OSError as e:
+        log.warning("could not save the Step 17 prompt files: %s", e)
     return {"status": "ok", "saved": cur}
 
 
@@ -3002,6 +3027,8 @@ def _v2_sound_preset_save(r: Request):
     label = str(r.body.get("label") or "").strip()
     prompt = str(r.body.get("prompt") or "").strip()
     saved = _sfx_library_save(label, prompt, source_project=slug)
+    if slug and SLUG_RE.match(slug) and label:             # steps/17_score/prompts/<preset>.txt
+        step_files.save_prompt(pdir(slug, "book"), step_numbers.SCORE, label, prompt)
     presets = build_story_sfx_presets(pdir(slug, "book"), slug) if slug else []
     return {"status": "ok", "saved": saved, "presets": presets}
 
@@ -4029,6 +4056,8 @@ def _v2_keyframe_render(r: Request):
         prompts[shot_id] = prompt
         meta["prompts"] = prompts
         meta_path.write_text(json.dumps(meta, indent=2), encoding="utf-8")
+        step_files.save_titled_prompt(pd, step_numbers.KEYFRAMES, shot_id,
+                                      step_files.keyframe_prompt_title(pd, shot_id), prompt)
 
     b64 = str(r.body.get("image_base64") or "").strip()
     if b64:
@@ -4036,7 +4065,9 @@ def _v2_keyframe_render(r: Request):
 
         raw, _img_ext = upload_validation.decode_verified_base64(b64, kind="image", min_bytes=64)
         out_png.write_bytes(raw)
-        return {"status": "ok", "id": shot_id, "image_url": rel_url, "model": "uploaded"}
+        ref = reference_prompts.generate_in_background(pd, step_numbers.KEYFRAMES, shot_id, out_png,
+                                                       subject=f"shot {shot_id}", purpose="a storyboard keyframe")
+        return {"status": "ok", "id": shot_id, "image_url": rel_url, "model": "uploaded", "reference_prompt": ref}
 
     if not prompt:
         raise PlanError("prompt is required to generate a keyframe")
@@ -4776,7 +4807,7 @@ def _infer_step_default_model(out_path: Path) -> str:
     """Resolve the user's selected default local model for the pipeline step owning `out_path`."""
     low = out_path.as_posix().lower()
     step_num = ""
-    for part, step in (("/assets/props/", step_numbers.PROPS), ("/assets/cast_refs/", step_numbers.CAST),
+    for part, step in (("/assets/props/", step_numbers.PROPS), ("/assets/cast_refs/", step_numbers.CAST), (f"/{step_home.CAST_PICTURES}/", step_numbers.CAST),
                        ("/turnarounds/", step_numbers.TURNAROUNDS), ("/assets/sets/", step_numbers.SETS),
                        ("/keyframes/", step_numbers.KEYFRAMES), ("/videos/", step_numbers.VIDEO)):
         if part in low:
@@ -4945,17 +4976,22 @@ def _v2_shot_continuity_audit(r: Request):
     if not slug:
         raise PlanError("project is required")
     pd = pdir(slug, "book")
-    res = shot_continuity_audit.run_project_shot_continuity_audit(
-        pd,
-        slug,
-        target_scene=str(r.body.get("scene") or "").strip(),
-        use_llm=bool(r.body.get("use_llm", True)),
-        record_bidirectional=bool(r.body.get("record_bidirectional", True)),
-    )
-    if not res.get("ok"):
-        raise PlanError(str(res.get("error") or "Shot continuity audit failed."))
-    step12_rep = early_prompt_audit.format_shot_audit_report(res)
-    early_prompt_audit.save_step_report(pd, 13, step12_rep)
+    with audit_log.running(r.body.get("audit_run"), "Shot continuity audit"):
+        res = shot_continuity_audit.run_project_shot_continuity_audit(
+            pd,
+            slug,
+            target_scene=str(r.body.get("scene") or "").strip(),
+            use_llm=bool(r.body.get("use_llm", True)),
+            record_bidirectional=bool(r.body.get("record_bidirectional", True)),
+            source_step=upstream_policy.step_number(r.body.get("source_step")),
+        )
+        if not res.get("ok"):
+            audit_log.say(str(res.get("error") or "Shot continuity audit failed."))
+            raise PlanError(str(res.get("error") or "Shot continuity audit failed."))
+        step12_rep = early_prompt_audit.format_shot_audit_report(res)
+        early_prompt_audit.add_prompt_review(pd, slug, step_numbers.KEYFRAMES, step12_rep,   # each keyframe prompt
+                                             use_llm=bool(r.body.get("use_llm", True)))
+        early_prompt_audit.save_step_report(pd, 13, step12_rep)
     return {"status": "ok", **res, "issues": step12_rep.get("issues", []), "report": step12_rep}
 
 
@@ -4973,6 +5009,18 @@ def _v2_early_prompt_audit(r: Request):
     auto_apply = bool(r.body.get("auto_apply", True))
     record_bi = bool(r.body.get("record_bidirectional", True))
     target_scene = str(r.body.get("scene") or "").strip()
+
+    title = ("Audit of every early step" if str(raw_step).strip().lower() == "all"
+             else f"Step {str(raw_step).strip().zfill(2)} audit")
+    with audit_log.running(r.body.get("audit_run"), title):
+        res = _early_audit(pd, slug, raw_step, use_llm, auto_apply, record_bi, target_scene)
+    if not res.get("ok"):
+        raise PlanError(str(res.get("error") or "Early prompt audit failed."))
+    return {"status": "ok", **res}
+
+
+def _early_audit(pd, slug, raw_step, use_llm, auto_apply, record_bi, target_scene) -> dict:
+    from studio_app import early_prompt_audit
 
     if str(raw_step).strip().lower() == "all":
         res = early_prompt_audit.audit_all_early_steps(
@@ -4998,8 +5046,8 @@ def _v2_early_prompt_audit(r: Request):
             record_bidirectional=record_bi,
         )
     if not res.get("ok"):
-        raise PlanError(str(res.get("error") or "Early prompt audit failed."))
-    return {"status": "ok", **res}
+        audit_log.say(str(res.get("error") or "Early prompt audit failed."))
+    return res
 
 
 @route("POST", "/api/v2_early_audit_resolve")
@@ -5062,6 +5110,11 @@ def _v2_keyframe_prompts_save(r: Request):
     meta["prompts"] = prompts
     meta["user_edited"] = sorted(user_edited)
     meta_path.write_text(json.dumps(meta, indent=2), encoding="utf-8")
+    for sid in incoming:              # and each as steps/18_keyframes/prompts/<shot> - keyframe, <what happens>.txt
+        clean_id = "".join(c for c in str(sid).strip() if c.isalnum() or c in "-_")
+        if clean_id:
+            step_files.save_titled_prompt(pd, step_numbers.KEYFRAMES, clean_id,
+                                          step_files.keyframe_prompt_title(pd, clean_id), prompts[clean_id])
     return {"status": "ok", "saved": count}
 
 
@@ -5279,7 +5332,7 @@ def _v2_wardrobe_states_save(r: Request):
         raise PlanError("project, character, and states list are required")
     pd = pdir(slug, "book")
     pd.mkdir(parents=True, exist_ok=True)
-    ws_path = pd / "wardrobe_states.json"
+    ws_path = step_home.data_file(pd, "wardrobe_states.json")
     cur: dict[str, Any] = {}
     if ws_path.is_file():
         try:
@@ -5325,6 +5378,10 @@ def _v2_wardrobe_states_save(r: Request):
                 for item in r_sync.get(fld) or []:
                     if item not in sync_report[fld]:
                         sync_report[fld].append(item)
+    try:                                                   # steps/10_cast/prompts/<character> - wardrobe, scenes ....txt
+        step_home.write_character_prompts(pd, slug, key)
+    except (OSError, ValueError) as e:
+        log.warning("could not write the Step 10 prompt files of %s: %s", key, e)
     return {"status": "ok", "character": key, "states": clean_states, "sync_report": sync_report}
 
 
@@ -5338,7 +5395,7 @@ def _v2_wardrobe_state_delete(r: Request):
         raise PlanError("project, character, and outfit_index (>= 0) are required")
 
     pd = pdir(slug, "book")
-    ws_path = pd / "wardrobe_states.json"
+    ws_path = step_home.data_file(pd, "wardrobe_states.json")
     cur: dict[str, Any] = {}
     if ws_path.is_file():
         try:
@@ -5384,6 +5441,10 @@ def _v2_wardrobe_state_delete(r: Request):
             old_wardrobe=str(removed.get("wardrobe") or ""),
             source_step="cast",
         )
+    try:                                                   # steps/10_cast/prompts/<character> - wardrobe, scenes ....txt
+        step_home.write_character_prompts(pd, slug, character)
+    except (OSError, ValueError) as e:
+        log.warning("could not write the Step 10 prompt files of %s: %s", character, e)
     return {"status": "ok", "character": character, "removed": removed, "remaining": len(states), "sync_report": sync_report}
 
 
@@ -5526,7 +5587,11 @@ def _v2_turnaround_render(r: Request):
 
         raw, _img_ext = upload_validation.decode_verified_base64(b64, kind="image", min_bytes=64)
         out_png.write_bytes(raw)
-        return {"status": "ok", "character": char_name, "outfit_id": outfit_id, "view": view, "image_url": rel_url, "model": "uploaded"}
+        ref_name = f"{char_name} ({view.replace('_', ' ')}{'' if outfit_id == 'default' else ', ' + outfit_id})"
+        ref = reference_prompts.generate_in_background(pd, step_numbers.TURNAROUNDS, ref_name, out_png,
+                                                       subject=char_name, purpose=f"the {view.replace('_', ' ')} view of a character turnaround")
+        return {"status": "ok", "character": char_name, "outfit_id": outfit_id, "view": view, "image_url": rel_url, "model": "uploaded",
+                "reference_prompt": ref}
 
     if bool(r.body.get("async", False)):
         from studio_app import render_jobs
@@ -5616,7 +5681,7 @@ def _v2_turnaround_render(r: Request):
         # 1a. Explicit Step 08 uploaded cast reference photo for THIS exact character slug takes top priority
         #     so uploading a real photo for e.g. "Security Officer Kibble" is never overridden by another variant ("kibble_front.png").
         canon_refs: list[tuple[Path, str]] = []
-        cast_ref_dir = pd / "assets" / "cast_refs"
+        cast_ref_dir = step_home.cast_pictures(pd)
         if cast_ref_dir.is_dir():
             for ext in (".png", ".jpg", ".jpeg", ".webp"):
                 exact_ref = cast_ref_dir / f"{safe}_ref{ext}"
@@ -5787,6 +5852,12 @@ def _v2_turnaround_render(r: Request):
 
     prompt = _build_turnaround_prompt(distinct_cues)
     combined_neg = ", ".join(x for x in (distinct_neg, style_neg, anat_neg) if x)
+    try:          # steps/11_lookdev/prompts/<character> <view> - turnaround render prompt.txt (the prompt actually drawn)
+        view_words = view.replace("_", " ") + ("" if outfit_id == "default" else f" {outfit_id}")
+        step_files.save_titled_prompt(pd, step_numbers.TURNAROUNDS, f"{char_name} {view_words}", "turnaround render prompt",
+                                      prompt + (f"\n\nNegative: {combined_neg}" if combined_neg else ""))
+    except (OSError, ValueError) as e:
+        log.warning("could not save the Step 11 prompt file of %s: %s", char_name, e)
     fresh_seed = bool(r.body.get("fresh_seed", False))
     # Deterministic seed tied to character identity, outfit, style, view, description, and reference image bytes
     # so the same input images always produce the same turnaround unless fresh_seed=True (explicit Re-roll).
@@ -5971,6 +6042,7 @@ def _v2_set_delete(r: Request):
     pd = pdir(slug, "book")
     pd.mkdir(parents=True, exist_ok=True)
     key = name.lower()
+    step_files.remove_prompt(pd, step_numbers.SETS, name)
 
     # 1. Remove from continuity book (continuity.json / <slug>.json) if present
     removed_from_cb = continuity_book.remove(pd, "locations", name)
@@ -6088,6 +6160,7 @@ def _v2_set_save(r: Request):
         "gap_notes": gap_notes,
     }
     custom_path.write_text(json.dumps(cur, indent=2, ensure_ascii=False), encoding="utf-8")
+    step_files.save_prompt(pd, step_numbers.SETS, name, step_files.set_prompt_text(description, lighting))   # steps/12_locations/prompts/<set>.txt
 
     sync_report = continuity_sync.sync_location_change(
         pd,
@@ -6585,6 +6658,10 @@ def _v2_set_ref_upload(r: Request):
                 out["lighting"] = vision_sync.get("lighting", "")
         except Exception as e:
             log.debug("Auto image-to-text on set import skipped for %s: %s", name, e)
+    vs = out.get("vision_sync")
+    out["reference_prompt"] = reference_prompts.from_vision(           # the Step 12 reference prompt window
+        pd, step_numbers.SETS, set_reference_name(name, vid, str(vrec.get("label") or view_label)), pd / ref_rel, vs,
+        step_files.set_prompt_text(vs.get("description"), vs.get("lighting")) if isinstance(vs, dict) else "")
 
     # Create a bi-directional update queue starting at the earliest inception of this set in the pipeline
     try:
@@ -6603,6 +6680,13 @@ def _v2_set_ref_upload(r: Request):
 
 
 @route("POST", "/api/v2_set_ref_delete")
+def set_reference_name(name: str, view_id: str, view_label: str = "") -> str:
+    """The reference prompt name of a set view: the set's name for its main view, else 'Kitchen (window side)'."""
+    if view_id in ("", "main"):
+        return name
+    return f"{name} ({view_label or view_id.replace('_', ' ')})"
+
+
 def _v2_set_ref_delete(r: Request):
     """Remove the imported reference photo from a Step 12 location view without deleting the view."""
     slug = str(r.body.get("project") or "").strip()
@@ -6618,6 +6702,7 @@ def _v2_set_ref_delete(r: Request):
         (pd / rel).unlink(missing_ok=True)
     vrec["ref_image"] = ""
     _save_sets_views_doc(pd, doc)
+    reference_prompts.remove(pd, step_numbers.SETS, set_reference_name(name, vid, str(vrec.get("label") or "")))
     return {"status": "ok", "name": name, "view_id": vid}
 
 
@@ -6922,10 +7007,11 @@ def _v2_turnarounds_sync_descriptions(r: Request):
             cb_entry["token"] = best_desc[:1000]
             cb_changed = True
 
-    if cb_changed and cb_doc:
+    held: dict[str, Any] = {}
+    if cb_changed and cb_doc and upstream_policy.may_write(step_numbers.TURNAROUNDS, step_numbers.CONTINUITY, held, "character tokens in the continuity book"):
         cb_path.write_text(json.dumps(cb_doc, indent=1, ensure_ascii=False), encoding="utf-8")
 
-    return {"status": "ok", "updated": len(updated_names), "characters": updated_names}
+    return {"status": "ok", "updated": len(updated_names), "characters": updated_names, "held_back": held.get("held_back", [])}
 
 
 @route("POST", "/api/v2_turnaround_delete")
@@ -7467,6 +7553,8 @@ def _v2_video_render(r: Request):
 
     kf_png = pd / "keyframes" / f"{shot_id}.png"
     prompt = str(r.body.get("prompt") or f"Cinematic shot {shot_id}").strip()
+    if str(r.body.get("prompt") or "").strip():            # steps/19_video/prompts/<shot> - video motion, <what happens>.txt
+        step_files.save_titled_prompt(pd, step_numbers.VIDEO, shot_id, step_files.video_prompt_title(pd, shot_id), prompt)
     # The shot's planned length from Step 13 unless the caller gives one, so the cut runs to the planned runtime.
     try:
         req_dur = float(r.body.get("duration") or 0)
@@ -7622,7 +7710,7 @@ def _v2_character_ref_upload(r: Request):
 
     pd = pdir(slug, "book")
     safe = character_identity.safe_char_slug(char_name)
-    ref_dir = pd / "assets" / "cast_refs"
+    ref_dir = step_home.cast_pictures(pd)
     ref_dir.mkdir(parents=True, exist_ok=True)
     ref_png = ref_dir / f"{safe}_ref.png"
     ref_png.write_bytes(raw)
@@ -7725,6 +7813,10 @@ def _v2_character_ref_upload(r: Request):
                 out["token"] = vision_sync.get("token", "")
         except Exception as e:
             log.debug("Auto image-to-text on character import skipped for %s: %s", char_name, e)
+    vs = out.get("vision_sync")
+    out["reference_prompt"] = reference_prompts.from_vision(           # the Step 10 reference prompt window
+        pd, step_numbers.CAST, char_name, ref_png, vs,
+        step_files.cast_prompt_text(vs.get("description"), vs.get("token")) if isinstance(vs, dict) else "")
 
     # Create a bi-directional update queue starting at the earliest inception of this character in the pipeline
     try:
@@ -7754,7 +7846,7 @@ def _v2_character_ref_delete(r: Request):
         raise PlanError("project and character are required")
     pd = pdir(slug, "book")
     safe = character_identity.safe_char_slug(char_name)
-    ref_dir = pd / "assets" / "cast_refs"
+    ref_dir = step_home.cast_pictures(pd)
     removed = 0
     if ref_dir.is_dir():
         for p in ref_dir.glob(f"{safe}_ref.*"):
@@ -7768,6 +7860,7 @@ def _v2_character_ref_delete(r: Request):
             if f"{safe}_ref." not in str(x)
         ]
         character_tokens.save_character(existing)
+    reference_prompts.remove(pd, step_numbers.CAST, char_name)
     return {"status": "ok", "character": char_name, "removed": removed}
 
 
@@ -7830,7 +7923,7 @@ def _v2_turnaround_restyle(r: Request):
             "Centered full-body straight-on front-facing view standing alone head to toe on a clean solid light-gray studio backdrop, no text or numbers."
         )
     # Prefer the character's uploaded Step 08 reference photo when explicitly requested or when target front view is missing
-    cast_ref_dir = pd / "assets" / "cast_refs"
+    cast_ref_dir = step_home.cast_pictures(pd)
     uploaded_cast_ref = next(
         (cast_ref_dir / f"{safe}_ref{ext}" for ext in (".png", ".jpg", ".jpeg", ".webp") if (cast_ref_dir / f"{safe}_ref{ext}").is_file()),
         None,
@@ -8148,7 +8241,7 @@ def _v2_turnaround_sheet(r: Request):
 
     # Gather best available reference image (Step 10 uploaded photo -> Step 11 Front View)
     cast_ref_path: Path | None = None
-    cast_ref_dir = pd / "assets" / "cast_refs"
+    cast_ref_dir = step_home.cast_pictures(pd)
     if cast_ref_dir.is_dir():
         for cand in sorted(cast_ref_dir.glob(f"{safe}_ref.*")):
             if cand.is_file() and cand.stat().st_size > 100:
@@ -8605,7 +8698,10 @@ def _v2_plate_audit_post(r: Request):
     if not slug:
         raise PlanError("project is required")
     pd = pdir(slug, "book")
-    return plate_audit.audit_project_plates(slug, pd)
+    with audit_log.running(r.body.get("audit_run"), "Plate consistency audit"):
+        res = plate_audit.audit_project_plates(slug, pd)
+        audit_log.say(f"{len(res.get('sheets') or [])} plate sheet(s) built, {len(res.get('warnings') or [])} warning(s).")
+    return res
 
 
 @route("POST", "/api/v2_beat_motion_prompt")
@@ -8959,6 +9055,8 @@ def _v2_editing_style_analyze(r: Request):
         up_path = ref_dir / raw_name
         up_path.write_bytes(raw)
         video_paths.append(up_path)
+        reference_prompts.generate_in_background(pd, step_numbers.TIMELINE, up_path.name, up_path,
+                                                 purpose="the film's editing style (cuts, pacing, camera, colour)")
 
     # 2. Permitted URL via yt-dlp
     ref_url = str(r.body.get("url") or "").strip()
@@ -8966,6 +9064,8 @@ def _v2_editing_style_analyze(r: Request):
         try:
             dl_path = esa.download_reference_url(ref_url, ref_dir)
             video_paths.append(dl_path)
+            reference_prompts.generate_in_background(pd, step_numbers.TIMELINE, Path(dl_path).name, Path(dl_path),
+                                                     purpose="the film's editing style (cuts, pacing, camera, colour)")
         except Exception as e:
             raise PlanError(f"Reference download failed: {e}") from e
 
@@ -9677,18 +9777,25 @@ def _v2_prop_backdrop_save(r: Request):
         scenes = [str(x).strip() for x in raw_scenes if str(x).strip()]
     elif isinstance(raw_scenes, str):
         scenes = [x.strip() for x in re.split(r"[,;\s]+", raw_scenes) if x.strip()]
-    return props_backdrops.save_prop_backdrop_item(
+    prompt = str(r.body.get("prompt") or "").strip()
+    out = props_backdrops.save_prop_backdrop_item(
         pd,
         slug,
         name=name,
         kind=str(r.body.get("kind") or "prop").strip().lower(),
-        prompt=str(r.body.get("prompt") or "").strip(),
+        prompt=prompt,
         home_room=str(r.body.get("home_room") or "").strip(),
         state=str(r.body.get("state") or "").strip(),
         scenes=scenes,
         item_id=item_id,
         delete=delete,
     )
+    if name:                                               # steps/09_props/prompts/<prop>.txt
+        if delete:
+            step_files.remove_prompt(pd, step_numbers.PROPS, name)
+        else:
+            step_files.save_prompt(pd, step_numbers.PROPS, name, prompt)
+    return out
 
 
 @route("POST", "/api/v2_prop_backdrop_render")
@@ -9802,6 +9909,9 @@ def _v2_prop_backdrop_upload(r: Request):
                 out["prompt"] = vision_sync.get("prompt", "")
         except Exception as e:
             log.debug("Auto image-to-text on prop/backdrop import skipped for %s: %s", name, e)
+    vs = out.get("vision_sync")
+    out["reference_prompt"] = reference_prompts.from_vision(           # the Step 09 reference prompt window
+        pd, step_numbers.PROPS, name, pd / ref_rel, vs, (vs or {}).get("prompt", "") if isinstance(vs, dict) else "")
 
     # Queue bi-directional workflow sync starting at the earliest inception of this prop/backdrop in the pipeline
     try:

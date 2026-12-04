@@ -188,9 +188,12 @@ def branch(pdir: Path, mid: str, name: str) -> Path:
     dest = layout.new_dir(name, "book")
     dest.mkdir(parents=True)
     _write_records(pdir, dest, m)
-    old_cb, new_cb = dest / f"{pdir.name}.json", dest / f"{name}.json"      # the continuity book is named after its book
-    if old_cb.is_file():
-        old_cb.rename(new_cb)
+    new_cb = dest / f"{name}.json"                          # the continuity book is named after its book
+    for old_cb in (Path(dest) / new_cb.parent.relative_to(dest) / f"{pdir.name}.json", Path(dest) / f"{pdir.name}.json"):
+        if old_cb.is_file():                                # in the Step 08 folder, or at the top of a project not moved yet
+            new_cb.parent.mkdir(parents=True, exist_ok=True)
+            old_cb.rename(new_cb)
+            break
     _rename_sets(dest, pdir.name, name)                     # copies the prompt sets (their pictures included) under the branch's names
     for rel, sha in m["media"].items():
         if ".." not in Path(rel).parts and not rel.startswith("sets/"):

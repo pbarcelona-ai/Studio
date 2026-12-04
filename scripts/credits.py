@@ -13,6 +13,7 @@ import re
 from pathlib import Path
 
 from bookkit import continuity_file, read_json
+import step_layout  # noqa: E402  (a project folder keeps its step folders)
 
 RATINGS = ("", "G", "PG", "PG-13", "R", "NC-17", "TV-Y", "TV-G", "TV-PG", "TV-14", "TV-MA", "NR")
 TEXT_FIELDS = {"title": 120, "based_on": 160, "author": 160, "written_by": 160, "directed_by": 160, "content_notes": 300, "rights": 300}
@@ -31,7 +32,7 @@ class CreditsError(ValueError):
 
 
 def credits_file(pdir: Path) -> Path:
-    return Path(pdir) / "credits.json"
+    return step_layout.project_path(pdir) / "credits.json"
 
 
 def load(pdir: Path) -> dict:
@@ -69,7 +70,7 @@ def save(pdir: Path, spec: dict) -> dict:
 
 def made_with(pdir: Path) -> list[tuple[str, str]]:
     """[(what, model name)] for the models that have output in this book's folder, in a steady order, each once."""
-    pdir = Path(pdir)
+    pdir = step_layout.project_path(pdir)
     seen, out = set(), []
     for rel, pair in MADE_WITH.items():
         folder = pdir / rel
@@ -81,7 +82,7 @@ def made_with(pdir: Path) -> list[tuple[str, str]]:
 
 def lines(pdir: Path) -> list[str]:
     """The text of the credits roll, one string per line ("" for a gap)."""
-    pdir = Path(pdir)
+    pdir = step_layout.project_path(pdir)
     c = load(pdir)
     cont = read_json(continuity_file(pdir), {}) or {}
     out: list[str] = []

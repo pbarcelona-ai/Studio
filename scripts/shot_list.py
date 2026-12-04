@@ -28,6 +28,7 @@ import continuity_book  # noqa: E402
 import crew  # noqa: E402
 import production  # noqa: E402
 import screenplay  # noqa: E402
+from studio_app import step_home
 
 SHOT_TYPES = ("ECU", "CU", "MCU", "MS", "MLS", "LS", "ELS", "WS", "OTS", "POV", "INSERT", "TWO SHOT", "GROUP")
 HEIGHTS = ("ground", "low", "eye", "shoulder", "high", "overhead")
@@ -400,7 +401,7 @@ def _scene_wardrobe_context(pdir: Path, sc: dict) -> str:
     blk_loc = _norm_key(str((sc.get("block") or {}).get("location") or ""))
     lines: list[str] = []
 
-    raw_ws = _read_json_dict(pdir / "wardrobe_states.json")
+    raw_ws = _read_json_dict(step_home.data_file(pdir, "wardrobe_states.json"))
     for cname, states in raw_ws.items():
         if not isinstance(states, list):
             continue

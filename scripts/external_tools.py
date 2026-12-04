@@ -15,6 +15,7 @@ from collections.abc import Callable
 from pathlib import Path
 from typing import Any
 from xml.sax.saxutils import escape
+import step_layout
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
 LOCAL_AI_DIR = REPO_ROOT / ".local_ai"
@@ -453,7 +454,7 @@ _STUDIO_MADE = ".studio_made.json"      # exports/: when Studio last wrote each 
 def _newest_mtime(project_dir: Path, pats: tuple[str, ...]) -> float:
     best = 0.0
     for pat in pats:
-        for f in project_dir.glob(pat):
+        for f in step_layout.glob(project_dir, pat):
             try:
                 best = max(best, f.stat().st_mtime)
             except OSError:
@@ -555,7 +556,7 @@ def _newest_inside(project_dir: Path, pats: tuple[str, ...]) -> Path | None:
     base = project_dir.resolve()
     found: list[tuple[float, Path]] = []
     for pat in pats:
-        for f in base.glob(pat):
+        for f in step_layout.glob(base, pat):
             try:
                 rel = f.relative_to(base)
                 if any(part.startswith(".") for part in rel.parts) or not f.is_file():

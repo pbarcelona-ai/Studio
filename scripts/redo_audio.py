@@ -36,6 +36,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import bookkit
 import layout
 from local_audio import narration
+import step_layout  # noqa: E402  (a project folder keeps its step folders)
 
 DIALECT_MAP = {
     "american": {
@@ -109,7 +110,7 @@ def apply_audio_reconfiguration(
 
     Non-destructive: Uses audio_shots.master.csv as source of truth.
     """
-    pdir = Path(pdir)
+    pdir = step_layout.project_path(pdir)
     shots_csv = pdir / "audio_shots.csv"
     shots_master = pdir / "audio_shots.master.csv"
     chapters_csv = pdir / "audio_chapters.csv"

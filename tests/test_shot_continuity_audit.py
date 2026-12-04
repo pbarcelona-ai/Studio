@@ -8,6 +8,7 @@ from typing import Any
 import pytest
 
 
+@pytest.mark.bidir_on
 def test_deterministic_shot_continuity_fixes_contradictions_surfaces_and_scale(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     import character_tokens
     from studio_app import routes_post, shot_continuity_audit

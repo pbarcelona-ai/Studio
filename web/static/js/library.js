@@ -33,12 +33,15 @@
     const sel = $("libStyle"), keep = sel.value;
     sel.innerHTML = '<option value="">any</option>' + j.styles.map(s => `<option${s === keep ? " selected" : ""}>${esc(s)}</option>`).join("");
     note(`${j.groups.length} asset(s), ${j.groups.reduce((n, g) => n + g.versions.length, 0)} version(s).`);
+    // A picture from another project (Show all my projects) is only shown: its verdict, purpose and "Own asset" belong
+    // to that project and are changed there, never from this one.
+    const mine = g => !g.project || g.project === slug;
     body.innerHTML = j.groups.map(g => `<details><summary>${esc(g.name)} · ${g.versions.length} version(s)${g.project && g.project !== slug ? ` · ${esc(g.project)}` : ""}</summary>
       <div class="row" style="gap:8px;flex-wrap:wrap">${g.versions.map(v => `<div style="width:170px"><img src="${esc(v.thumb)}" alt="${esc(g.name)}, ${esc(v.attempt)}" width="160" height="90" loading="lazy" style="object-fit:cover;border-radius:6px">
         <small>${v.key === g.liked ? "★ liked · " : ""}${esc(v.attempt)}${v.score != null ? ` · match ${v.score}` : ""}</small>
-        <div class="row" style="gap:3px;flex-wrap:wrap"><select data-verdict="${esc(v.key)}" aria-label="Verdict">${["", "liked", "approved", "rejected"].map(x => `<option value="${x}"${x === v.verdict ? " selected" : ""}>${x || "no verdict"}</option>`).join("")}</select>
+        ${!mine(g) ? `<small>In project ${esc(g.project)}: open that project to change it</small>` : `<div class="row" style="gap:3px;flex-wrap:wrap"><select data-verdict="${esc(v.key)}" aria-label="Verdict">${["", "liked", "approved", "rejected"].map(x => `<option value="${x}"${x === v.verdict ? " selected" : ""}>${x || "no verdict"}</option>`).join("")}</select>
         <select data-purpose="${esc(v.key)}" aria-label="Purpose">${j.purposes.map(x => `<option${x === v.purpose ? " selected" : ""}>${x}</option>`).join("")}</select>
-        <button type="button" class="btn btn--ghost" data-own="${esc(v.key)}">Own asset</button></div></div>`).join("")}</div></details>`).join("");
+        <button type="button" class="btn btn--ghost" data-own="${esc(v.key)}">Own asset</button></div>`}</div>`).join("")}</div></details>`).join("");
     const post = async b => { try { await api("/api/library_item", { project: slug, ...b }); search(); } catch (e) { note(e.message, true); } };
     body.querySelectorAll("[data-verdict]").forEach(el => el.addEventListener("change", () => post({ key: el.dataset.verdict, verdict: el.value })));
     body.querySelectorAll("[data-purpose]").forEach(el => el.addEventListener("change", () => post({ key: el.dataset.purpose, purpose: el.value })));

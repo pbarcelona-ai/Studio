@@ -2,8 +2,10 @@
  * (props, characters, turnarounds, 3-panel sheets, static sets, keyframes, video clips,
  * Single Prompts outputs, Blender guides, and Premiere/Gallery media).
  *
- * Uses the native OS Save As dialog (File System Access API: showSaveFilePicker)
- * when available in Chrome/Edge, with a clean filename-prompt + Blob download fallback.
+ * Inside a pipeline step it saves into that step's own folder, <project>/steps/<NN>_<id>/pictures or videos
+ * (step_files.js); Shift+click, or media outside the steps, uses the native OS Save As dialog
+ * (File System Access API: showSaveFilePicker) when available in Chrome/Edge, with a filename-prompt +
+ * Blob download fallback.
  */
 (function () {
   "use strict";
@@ -139,12 +141,35 @@
     }, 1500);
   }
 
-  async function saveMediaAs(el, btn) {
+  // The suggested name in a step folder: what the picture shows ("Panther front view"), else the file's own name
+  function stepFolderName(el, url) {
+    const described = (el.getAttribute("alt") || el.getAttribute("title") || "").trim();
+    return described || suggestFilename(el, url, "").replace(/\.[^.]+$/, "");
+  }
+
+  async function saveMediaAs(el, btn, ev) {
     const url = getMediaUrl(el).trim();
     if (!url) return;
     const origText = btn.textContent;
     btn.disabled = true;
     btn.textContent = btn.classList.contains("studio-save-as-btn--compact") ? "⏳" : "⏳ Saving…";
+    const sf = window.studioStepFiles;
+    if (!(ev && ev.shiftKey) && sf && sf.stepOf(el)) {
+      // in a step: into that step's pictures/ or videos/ folder
+      try {
+        const saved = await sf.saveMedia(el, url, stepFolderName(el, url));
+        if (saved !== null) {
+          btn.textContent = saved ? (btn.classList.contains("studio-save-as-btn--compact") ? "✓" : "✓ Saved") : origText;
+          setTimeout(() => { btn.textContent = origText; btn.disabled = false; }, saved ? 1600 : 0);
+          return;
+        }
+      } catch (err) {
+        btn.textContent = btn.classList.contains("studio-save-as-btn--compact") ? "!" : "Save failed";
+        setTimeout(() => { btn.textContent = origText; btn.disabled = false; }, 2000);
+        if (window.console && window.console.warn) window.console.warn("[media_save_as] Could not save into the step folder:", err);
+        return;
+      }
+    }
     try {
       const blob = await fetchMediaBlob(url);
       const suggested = suggestFilename(el, url, blob.type);
@@ -310,13 +335,14 @@
       btn = document.createElement("button");
       btn.type = "button";
       btn.className = "studio-save-as-btn";
-      btn.title = el.tagName === "VIDEO" ? "Save video as…" : "Save image as…";
+      btn.title = (el.tagName === "VIDEO" ? "Save video" : "Save image")
+        + (el.closest && el.closest("section.step-panel[data-step]") ? " into this step's folder (Shift+click: save anywhere)" : " as…");
       btn.setAttribute("aria-label", btn.title);
       btn.textContent = "💾 Save As…";
       btn.addEventListener("click", (e) => {
         e.preventDefault();
         e.stopPropagation();
-        saveMediaAs(el, btn);
+        saveMediaAs(el, btn, e);
       });
       host.appendChild(btn);
     }

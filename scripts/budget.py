@@ -14,6 +14,7 @@ from pathlib import Path
 
 import adaptation as ad
 from bookkit import CLIP_SECONDS, project_dir, read_json
+import step_layout  # noqa: E402  (a project folder keeps its step folders)
 
 RATES = json.loads((Path(__file__).resolve().parent / "budget_rates.json").read_text())
 
@@ -45,7 +46,7 @@ def estimate(pdir: Path | None, model: str, service: str, gpu: str, minutes: flo
              llm_calls: int | None = None) -> dict:
     """{"basis", "full": price, "pilot": price|None, "llm_calls", "llm_usd", "scenes", "minutes"} for a book (its plan if it has one) or a runtime."""
     plan = ad.load(pdir) if pdir else None
-    chapters = (read_json(Path(pdir) / "chapters.json", {}) or {}).get("chapters", []) if pdir else []
+    chapters = (read_json(step_layout.project_path(pdir) / "chapters.json", {}) or {}).get("chapters", []) if pdir else []
     if plan:
         cs = float(plan["clip_seconds"])
         full_clips = ad.total_clips(plan, active_only=False)

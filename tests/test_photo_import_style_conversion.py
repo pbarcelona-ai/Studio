@@ -1,6 +1,8 @@
 """Regression tests for photo import style conversion (Step 10 Cast & Step 12 Sets)."""
 from __future__ import annotations
 
+import pytest
+
 import json
 import sys
 from pathlib import Path
@@ -77,6 +79,7 @@ def test_resolve_set_film_style_infers_look_from_global_params_positives(tmp_pat
         assert is_photo is False
 
 
+@pytest.mark.bidir_on
 def test_set_import_converts_as_is_without_old_prompt_and_updates_prompt_via_vision(tmp_path: Path):
     import base64
     from studio_app import set_vision_sync, workflow_sync
@@ -194,6 +197,7 @@ def test_set_import_converts_as_is_without_old_prompt_and_updates_prompt_via_vis
     assert "OLD_YELLOW_WALLS_NEVER_USE" not in kf_set["prompts"]["S001-01"]
 
 
+@pytest.mark.bidir_on
 def test_character_import_converts_as_is_and_updates_prompt_via_vision(tmp_path: Path):
     import base64
     import character_tokens

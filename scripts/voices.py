@@ -13,6 +13,7 @@ import re
 from pathlib import Path
 
 from bookkit import KOKORO_VOICES, VOICE_MAP, _write_csv, read_csv, read_json, write_json
+import step_layout  # noqa: E402  (a project folder keeps its step folders)
 
 NARRATOR_VOICE = VOICE_MAP["narrator"]
 
@@ -78,7 +79,7 @@ def check_spec(spec) -> dict:
 
 
 def read_direction(pdir: Path) -> dict:
-    d = read_json(Path(pdir) / DIRECTION_FILE, {})
+    d = read_json(step_layout.project_path(pdir) / DIRECTION_FILE, {})
     d = d if isinstance(d, dict) else {}
     return {"speakers": d.get("speakers") if isinstance(d.get("speakers"), dict) else {}, "lines": d.get("lines") if isinstance(d.get("lines"), dict) else {}}
 
@@ -89,14 +90,14 @@ def save_direction(pdir: Path, speakers: dict | None = None, lines: dict | None 
         cur["speakers"] = {str(k).strip()[:60]: check_spec(v) for k, v in speakers.items() if str(k).strip() and check_spec(v)}
     if lines is not None:
         cur["lines"] = {str(k): check_spec(v) for k, v in lines.items() if check_spec(v)}
-    write_json(Path(pdir) / DIRECTION_FILE, cur)
+    write_json(step_layout.project_path(pdir) / DIRECTION_FILE, cur)
     return cur
 
 
 def apply_direction(pdir: Path) -> list[int]:
     """Write the saved direction into every line of audio_shots.csv and audio_chapters.csv. A line's own direction beats its speaker's. Lines without any keep
     their old shape. Returns the audio_shots.csv row numbers (the narration file numbers) whose lines changed."""
-    pdir = Path(pdir)
+    pdir = step_layout.project_path(pdir)
     d = read_direction(pdir)
     by_speaker = {k.lower(): v for k, v in d["speakers"].items()}
     changed_rows: list[int] = []

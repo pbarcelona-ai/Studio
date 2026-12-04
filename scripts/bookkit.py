@@ -23,6 +23,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 PROJECTS = ROOT / "projects"
 import layout        # where books, characters and prompt sets live (projects/books, projects/characters, projects/prompts)
+import step_layout  # noqa: E402  (a project folder keeps its step folders)
 SLUG_RE = re.compile(r"^[a-z0-9_]{2,40}$")
 
 # Kokoro voices by role, used when a character needs a voice of its own.
@@ -49,7 +50,8 @@ def project_dir(slug):
 
 def continuity_file(pdir):
     """The continuity-book file of a book: <book name>.json inside the book's folder."""
-    pdir = Path(pdir)
+    import step_layout
+    pdir = step_layout.project_path(step_layout.project_path(pdir))        # Step 08's folder: steps/08_continuity/<book>.json
     return pdir / f"{pdir.name}.json"
 
 
@@ -489,7 +491,7 @@ def compose_prompt(visual, characters, continuity, limit=1000, global_positives=
 
 def global_texts(pdir, look=""):
     """(positives, negatives) for a book: its saved Global Parameters, or the style words of the film's look when none were saved."""
-    path = Path(pdir) / "global_params.json"
+    path = step_layout.project_path(pdir) / "global_params.json"
     pos = neg = ""
     if path.exists():
         try:
@@ -508,7 +510,7 @@ def recompose_scripts(pdir, look="", max_tokens=PROMPT_TOKENS, scene_of=None, lo
     """Rewrite the `prompt` of every shot in scripts/chapter-NNN.json from its saved visual/characters/location, with the current continuity book and
     global parameters and the current prompt rules. No AI call. scene_of(chapter, shot, n_shots) -> scene id and lock (cast_lock.load) apply the costume
     locked for each shot's scene. Returns (shots changed, shots that were over the token budget before)."""
-    pdir = Path(pdir)
+    pdir = step_layout.project_path(pdir)
     cont = read_json(continuity_file(pdir), {})
     pos, neg = global_texts(pdir, look)
     changed = over = 0
@@ -570,7 +572,7 @@ def group_chapters(chapters, target_seconds):
 
 def build_movies(pdir, minutes=10.0):
     """Write movies.json for a project: one plan for 'shots' mode and one for 'chapters' mode."""
-    pdir = Path(pdir)
+    pdir = step_layout.project_path(pdir)
     plan = {"minutes": minutes}
     for mode, shots_csv, audio_csv in (("shots", "all_shots.csv", "audio_shots.csv"),
                                        ("chapters", "all_chapters.csv", "audio_chapters.csv")):
@@ -625,7 +627,7 @@ def _narration_lines(row, text):
 
 def set_scene_field(pdir, chapter, shot, field, value):
     """Write one field of one scene into every CSV that carries it. Returns how many rows were changed."""
-    pdir, changed = Path(pdir), 0
+    pdir, changed = step_layout.project_path(pdir), 0
     for name in EDIT_FIELDS[field]:
         rows = read_csv(pdir / name)
         hit = False
@@ -642,7 +644,7 @@ def set_scene_field(pdir, chapter, shot, field, value):
 
 def apply_prompt_edits(pdir):
     """Re-apply every saved edit (after the CSVs were rebuilt). Returns the number of rows changed."""
-    pdir = Path(pdir)
+    pdir = step_layout.project_path(pdir)
     edits = read_json(pdir / "prompt_edits.json", {})
     n = 0
     for e in edits.values():
@@ -665,7 +667,7 @@ VOICE_CAST_FILE = "voice_cast.json"
 
 def read_film_format(pdir):
     """{"aspect": "16:9" or "", "chain": bool}: the shape of the book's clips and whether shots that continue the action start from the shot before."""
-    d = read_json(Path(pdir) / FILM_FORMAT_FILE, {}) or {}
+    d = read_json(step_layout.project_path(pdir) / FILM_FORMAT_FILE, {}) or {}
     aspect = d.get("aspect") if d.get("aspect") in ASPECTS else ""
     return {"aspect": aspect, "chain": bool(d.get("chain"))}
 
@@ -673,7 +675,7 @@ def read_film_format(pdir):
 def apply_film_format(pdir, aspect=None, chain=None):
     """Save the film format if given, then write it into all_shots.csv and all_chapters.csv as the aspect and chain columns (the video notebooks read
     them row by row). Kept in its own file and re-applied after each rebuild (book_build.py). Returns the format now in force."""
-    pdir = Path(pdir)
+    pdir = step_layout.project_path(pdir)
     fmt = read_film_format(pdir)
     if aspect is not None:
         if aspect and aspect not in ASPECTS:
@@ -700,14 +702,14 @@ def voice_id(word):
 
 
 def read_voice_cast(pdir):
-    cast = read_json(Path(pdir) / VOICE_CAST_FILE, {}).get("cast")
+    cast = read_json(step_layout.project_path(pdir) / VOICE_CAST_FILE, {}).get("cast")
     return {str(k): str(v) for k, v in cast.items() if KOKORO_VOICE_RE.match(str(v))} if isinstance(cast, dict) else {}
 
 
 def apply_voice_cast(pdir, cast=None):
     """Re-voice every line of audio_shots.csv and audio_chapters.csv from the cast (default: the saved voice_cast.json).
     Returns the audio_shots.csv row numbers (1-based, the narration file numbers) whose voices changed."""
-    pdir = Path(pdir)
+    pdir = step_layout.project_path(pdir)
     cast = read_voice_cast(pdir) if cast is None else cast
     by_speaker = {k.strip().lower(): v for k, v in cast.items() if v}
     changed_rows: list = []

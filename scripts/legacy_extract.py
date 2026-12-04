@@ -13,6 +13,7 @@ import argparse
 import csv
 import json
 import re
+import step_layout
 from bookkit import apply_prompt_edits
 from prompts import BOOKS, ENOCH, adam_eve_chapters, adam_shots, chapter_files, enoch_prompt
 
@@ -203,7 +204,7 @@ if __name__ == "__main__":
                     help="max characters of verse text narrated per Enoch clip, cut at a verse/sentence end (0 = whole chapter)")
     ap.add_argument("--shot", type=int, default=1, help="which shot stands in for a chapter in all_chapters.csv (default 1)")
     args = ap.parse_args()
-    proj = BOOKS / args.project
+    proj = step_layout.project_path(BOOKS / args.project)
     if args.project == "adam_eve":
         prompts, audio, first_narrated = adam_rows()
     else:

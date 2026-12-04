@@ -2,6 +2,7 @@
 Step 11 One-Click Restyle, and Single Prompts Reference-Conditioned Image & Video Generation."""
 from __future__ import annotations
 
+import step_layout
 import base64
 from pathlib import Path
 from unittest.mock import patch
@@ -115,10 +116,10 @@ class TestCastRefUploadAndTurnaroundRestyle:
     def test_upload_list_and_delete_cast_ref(self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
         # Redirect project root & character storage into tmp_path
         fake_root = tmp_path / "repo"
-        book_dir = fake_root / "projects" / "books" / "demo_book"
+        book_dir = step_layout.project_path(fake_root / "projects" / "books" / "demo_book")
         book_dir.mkdir(parents=True)
-        monkeypatch.setattr(routes_post, "pdir", lambda slug, kind="book": fake_root / "projects" / "books" / slug)
-        monkeypatch.setattr(routes_get, "pdir", lambda slug, kind="book": fake_root / "projects" / "books" / slug)
+        monkeypatch.setattr(routes_post, "pdir", lambda slug, kind="book": step_layout.project_path(fake_root / "projects" / "books" / slug))
+        monkeypatch.setattr(routes_get, "pdir", lambda slug, kind="book": step_layout.project_path(fake_root / "projects" / "books" / slug))
         monkeypatch.setattr(character_tokens, "CHARACTERS_ROOT", fake_root / "projects" / "characters")
 
         # Create character dossier first
@@ -154,13 +155,13 @@ class TestCastRefUploadAndTurnaroundRestyle:
 
     def test_turnaround_restyle_requires_front_and_uses_ref(self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
         fake_root = tmp_path / "repo"
-        book_dir = fake_root / "projects" / "books" / "demo_book"
+        book_dir = step_layout.project_path(fake_root / "projects" / "books" / "demo_book")
         t_dir = book_dir / "assets" / "turnarounds"
         t_dir.mkdir(parents=True)
         front_png = t_dir / "judah_front.png"
         front_png.write_bytes(_make_png_bytes(64, 64, (90, 180, 110)))
 
-        monkeypatch.setattr(routes_post, "pdir", lambda slug, kind="book": fake_root / "projects" / "books" / slug)
+        monkeypatch.setattr(routes_post, "pdir", lambda slug, kind="book": step_layout.project_path(fake_root / "projects" / "books" / slug))
 
         captured: dict = {}
 

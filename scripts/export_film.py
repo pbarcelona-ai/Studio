@@ -18,6 +18,7 @@ import shutil
 import subprocess
 import sys
 from pathlib import Path
+import step_layout  # noqa: E402  (a project folder keeps its step folders)
 
 # name -> (label, width, height, fps or None, video args, audio args, loudness LUFS or None, container, note)
 PRESETS = {
@@ -203,7 +204,7 @@ def export(project_dir: Path, film: str, preset: str, languages: list[str], llm=
     if preset not in PRESETS:
         raise ExportError(f"preset must be one of {', '.join(PRESETS)}")
     ffmpeg = find_ffmpeg()
-    films = Path(project_dir) / "films"
+    films = step_layout.project_path(project_dir) / "films"
     src = (films / film).resolve()
     if films.resolve() not in src.parents or src.suffix.lower() != ".mp4" or not src.is_file():
         raise ExportError(f"{film} is not a film in this book's films folder")
@@ -237,8 +238,8 @@ def export(project_dir: Path, film: str, preset: str, languages: list[str], llm=
         raise ExportError(f"{src.name} has no captions ({srt.name}) to translate: make the film with captions first")
     tracks: list[tuple[Path, str]] = []
     for lang, rel in audio_tracks or []:
-        p = (Path(project_dir) / rel).resolve()
-        if Path(project_dir).resolve() not in p.parents or not p.is_file() or not LANG_RE.match(lang):
+        p = (step_layout.project_path(project_dir) / rel).resolve()
+        if step_layout.project_path(project_dir).resolve() not in p.parents or not p.is_file() or not LANG_RE.match(lang):
             raise ExportError(f"audio track {lang}={rel}: choose a language code and a file inside the book's folder")
         tracks.append((p, lang))
     lufs = PRESETS[preset][6]

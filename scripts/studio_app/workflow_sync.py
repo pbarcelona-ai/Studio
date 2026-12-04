@@ -18,7 +18,7 @@ import time
 from pathlib import Path
 from typing import Any
 
-from studio_app import step_numbers
+from studio_app import step_numbers, upstream_policy
 
 log = logging.getLogger("studio.workflow_sync")
 
@@ -274,6 +274,9 @@ def _compute_modification_queue(
             if step_has_existing_artifacts(pd, slug, us):
                 seed_upstream.append(us)
 
+    if not upstream_policy.enabled():
+        seed_upstream = []            # BiDir Helper off: a later step never puts an earlier step in the queue
+
     # Always expand upstream transitively (e.g. 18 -> 13 -> 8)
     req_upstream, child_by_parent = resolve_transitive_upstream(pd, slug, seed_upstream, source_step)
 
@@ -284,6 +287,8 @@ def _compute_modification_queue(
         for ds in rules["downstream"]:
             if step_has_existing_artifacts(pd, slug, ds):
                 req_downstream.append(ds)
+    if upstream_policy.forward_waits():
+        req_downstream = []           # BiDir Helper off: later steps are only marked once this step is approved
 
     existing_by_step: dict[int, dict[str, Any]] = {}
     for it in doc.get("items") or []:
@@ -453,6 +458,23 @@ def approve_step(pd: Path, slug: str, step_num: int) -> dict[str, Any]:
     }
 
 
+def approve_through(pd: Path, slug: str, step_num: int) -> dict[str, Any]:
+    """Approve & Next on `step_num` while the BiDir Helper is off: the pipeline moves forward in order, so this step
+    and every earlier step still in the queue are done (an earlier step never stays flagged behind a later approval)."""
+    doc = load_queue(pd)
+    changed = False
+    for it in doc.get("items") or []:
+        if isinstance(it, dict) and 0 < int(it.get("step") or 0) <= int(step_num) and it.get("status") != "done":
+            it["status"] = "done"
+            changed = True
+    ai_req = doc.get("ai_sync_required")
+    if isinstance(ai_req, dict):
+        for k in [k for k in ai_req if str(k).isdigit() and int(k) <= int(step_num)]:
+            ai_req.pop(k, None)
+            changed = True
+    return save_queue(pd, doc) if changed else doc
+
+
 def summarize_banner_state(doc: dict[str, Any], current_step: int) -> dict[str, Any]:
     """Compute exact user-facing top-banner instructions for the current step."""
     items = [it for it in (doc.get("items") or []) if isinstance(it, dict)]
@@ -526,6 +548,8 @@ def auto_cascade_sync(
 
     step = max(1, min(step_numbers.LAST, int(origin_step or 1)))
     dep = DEPENDENCY_MAP.get(step, {"upstream": (), "downstream": ()})
+    if not upstream_policy.enabled():
+        include_bidirectional = False  # BiDir Helper off: never cascade back into earlier steps
     if include_bidirectional:
         upstream_steps, _ = resolve_transitive_upstream(pd, slug, list(dep.get("upstream", ())), step)
     else:
@@ -535,10 +559,15 @@ def auto_cascade_sync(
         for st in dep.get("downstream", ())
         if force or step_has_existing_artifacts(pd, slug, int(st))
     ]
+    waiting: list[int] = []
+    if upstream_policy.forward_waits():  # BiDir Helper off: later steps follow when this step is approved
+        waiting, downstream_steps = downstream_steps, []
     affected = sorted({step, *upstream_steps, *downstream_steps})
 
     keyframes_updated = 0
-    if step in (_S.STYLE, _S.CONTINUITY, _S.PROPS, _S.CAST, _S.TURNAROUNDS, _S.SETS, _S.SHOTS, _S.KEYFRAMES) or _S.KEYFRAMES in affected:
+    held: dict[str, Any] = {}
+    if (step in (_S.STYLE, _S.CONTINUITY, _S.PROPS, _S.CAST, _S.TURNAROUNDS, _S.SETS, _S.SHOTS, _S.KEYFRAMES) or _S.KEYFRAMES in affected) \
+            and upstream_policy.may_write(step, _S.KEYFRAMES, held, "its unlocked keyframe prompts were not rebuilt"):
         with contextlib.suppress(Exception):
             from studio_app import keyframe_context
 
@@ -603,4 +632,6 @@ def auto_cascade_sync(
         "ai_steps_needed": ai_steps_needed,
         "ai_sync_required": ai_req,
         "step_versions": versions,
+        "held_back": held.get("held_back", []),
+        "waiting_for_approval": waiting,
     }

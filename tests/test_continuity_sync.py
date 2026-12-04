@@ -1,6 +1,9 @@
 """Tests for surgical, bidirectional real-time continuity sync across Studio V2 steps."""
 from __future__ import annotations
 
+import step_layout
+import pytest
+
 import json
 from pathlib import Path
 
@@ -12,7 +15,7 @@ import continuity_sync as cs
 
 
 def _seed_full_book(tmp_path: Path, slug: str = "saturn_book") -> Path:
-    pd = tmp_path / "projects" / "books" / slug
+    pd = step_layout.project_path(tmp_path / "projects" / "books" / slug)
     (pd / "adaptation").mkdir(parents=True)
     (pd / "screenplay").mkdir(parents=True)
     (pd / "shots").mkdir(parents=True)
@@ -137,6 +140,7 @@ def _seed_full_book(tmp_path: Path, slug: str = "saturn_book") -> Path:
     return pd
 
 
+@pytest.mark.bidir_on
 def test_scene_wardrobe_sync_is_surgical_and_preserves_untouched_and_locked(tmp_path):
     pd = _seed_full_book(tmp_path)
 
@@ -197,6 +201,7 @@ def test_scene_wardrobe_sync_is_surgical_and_preserves_untouched_and_locked(tmp_
     assert "gold captain tunic" not in kf2["prompts"]["S005-01"]
 
 
+@pytest.mark.bidir_on
 def test_character_profile_sync_preserves_unmodified_fields(tmp_path, monkeypatch):
     pd = _seed_full_book(tmp_path)
     monkeypatch.setattr(character_tokens, "CHARACTERS_ROOT", tmp_path / "projects" / "characters")
@@ -244,6 +249,7 @@ def test_character_profile_sync_preserves_unmodified_fields(tmp_path, monkeypatc
     assert kf["prompts"]["S005-02"] == "Locked close-up of Tommy grinning"
 
 
+@pytest.mark.bidir_on
 def test_screenplay_and_location_and_shot_edits_propagate_surgically(tmp_path):
     pd = _seed_full_book(tmp_path)
 

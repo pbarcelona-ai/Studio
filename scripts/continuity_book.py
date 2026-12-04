@@ -26,6 +26,7 @@ from typing import Any
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import crew  # noqa: E402
 from bookkit import VOICE_MAP, continuity_file  # noqa: E402
+from studio_app import step_home
 
 TOKEN_MAX = 1200
 PERSONALITY = ("temperament", "motivation", "speech", "mannerisms", "movement")
@@ -79,7 +80,7 @@ _OFFSCREEN_NAME_RE = re.compile(r"(?i)\((?:referenced|heard|offstage|voice)\s*(?
 
 
 def _load_cast_removed(pdir: Path) -> set[str]:
-    rf = pdir / "cast_removed.json"
+    rf = step_home.data_file(pdir, "cast_removed.json")
     if not rf.is_file():
         return set()
     try:

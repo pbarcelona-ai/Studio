@@ -640,7 +640,7 @@
     const c = sbData[n], box = document.getElementById("sbEdit-" + n);
     if (!c || !box) return;
     if (box.firstChild) { box.textContent = ""; return; }                         // a second click closes it
-    const field = (id, label, value, rows) => `<label class="f" for="${id}">${label}</label><textarea id="${id}" rows="${rows}" style="width:100%" maxlength="2000">${esc(value)}</textarea>`;
+    const field = (id, label, value, rows) => `<label class="f" for="${id}">${label}</label><textarea id="${id}" rows="${rows}" style="width:100%" maxlength="2000" data-field-name="Shot ${n} ${label.replace(/ \(.*/, "").toLowerCase()}">${esc(value)}</textarea>`;
     box.innerHTML = field(`sbEp-${n}`, "Prompt (what the picture and video show)", c.prompt, 4) + (c.narration ? field(`sbEn-${n}`, "Narration (what is said)", c.narration, 2) : "") +
       `<label class="opt"><input type="checkbox" id="sbEr-${n}" checked><span>Reject this shot so it is re-made with the new prompt</span></label>` +
       `<div class="pz-row" style="gap:6px"><button type="button" class="pz-chip" data-edit-save="${n}">Save</button><button type="button" class="pz-chip" data-edit-cancel="${n}">Cancel</button></div>`;

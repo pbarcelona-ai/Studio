@@ -30,7 +30,7 @@ def pdf_choices(slug):
     out = [{"value": f"books/{f}", "label": f"books/{f}"} for f in library_files() if slugify(Path(f).stem) == slug]
     out += [{"value": f"books/{f}", "label": f"books/{f} (other)"} for f in library_files() if slugify(Path(f).stem) != slug]
     src = pdir(slug) / "source"
-    out += [{"value": p.name, "label": f"{layout.rel(slug)}/source/{p.name}"} for p in sorted(src.iterdir()) if p.suffix.lower() in BOOK_EXTS] if src.exists() else []
+    out += [{"value": p.name, "label": p.relative_to(layout.ROOT).as_posix()} for p in sorted(src.iterdir()) if p.suffix.lower() in BOOK_EXTS] if src.exists() else []
     return out
 
 

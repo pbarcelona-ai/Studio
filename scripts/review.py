@@ -11,6 +11,7 @@ import time
 from pathlib import Path
 
 from bookkit import read_json
+import step_layout  # noqa: E402  (a project folder keeps its step folders)
 
 STATUSES = ("approved", "rejected", "pending")
 
@@ -20,7 +21,7 @@ class ReviewError(ValueError):
 
 
 def review_file(pdir: Path) -> Path:
-    return Path(pdir) / "review.json"
+    return step_layout.project_path(pdir) / "review.json"
 
 
 def shot_key(row: dict) -> str:

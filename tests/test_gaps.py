@@ -52,7 +52,7 @@ class TestBookSteps:
         (book / "source").mkdir()
         (book / "source" / "b.pdf").write_bytes(b"%PDF")
         s = steps.book_steps({"steps": {"ingest": True}, "pdf": "b.pdf"}, "demo")
-        assert s[0]["label"].startswith("Read PDF") and s[0]["argv"][-1].endswith("demo/source/b.pdf")
+        assert s[0]["label"].startswith("Read PDF") and s[0]["argv"][-1].endswith("demo/steps/01_ingest/source/b.pdf")
 
     def test_project_slug_rules(self, book, fake_root):
         assert steps.project_slug({"project": "demo"}) == "demo"

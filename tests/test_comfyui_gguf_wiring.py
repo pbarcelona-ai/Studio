@@ -1,6 +1,7 @@
 """Tests for ComfyUI GGUF workflow builders and multi-reference routing fallback."""
 from __future__ import annotations
 
+import step_layout
 from pathlib import Path
 from typing import Any
 
@@ -284,7 +285,7 @@ def test_turnaround_render_prefers_exact_cast_uploaded_ref_over_other_variant(
 ) -> None:
     from types import SimpleNamespace
 
-    proj_dir = tmp_path / "demo_book"
+    proj_dir = step_layout.project_path(tmp_path / "demo_book")
     (proj_dir / "assets" / "turnarounds").mkdir(parents=True)
     (proj_dir / "assets" / "cast_refs").mkdir(parents=True)
     monkeypatch.setattr(rp, "pdir", lambda slug, kind="book": proj_dir)
@@ -325,7 +326,7 @@ def test_cast_photo_import_and_convert_to_film_style(
     import base64
     from types import SimpleNamespace
 
-    proj_dir = tmp_path / "projects" / "books" / "demo_book"
+    proj_dir = step_layout.project_path(tmp_path / "projects" / "books" / "demo_book")
     proj_dir.mkdir(parents=True)
     monkeypatch.setattr(rp, "pdir", lambda slug, kind="book": proj_dir)
     monkeypatch.setattr("character_tokens.load_character", lambda slug, name: None)

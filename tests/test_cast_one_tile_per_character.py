@@ -3,6 +3,7 @@ character (character_identity.group_cast_names, POST /api/v2_cast_groups, GET /a
 characters, possessives and manual "keep apart" links stay separate."""
 from __future__ import annotations
 
+import step_layout
 import json
 import sys
 from pathlib import Path
@@ -38,7 +39,7 @@ def test_saved_dossier_keeps_its_name_and_manual_link_keeps_apart():
 
 
 def _book(tmp_path: Path, monkeypatch) -> Path:
-    pd = tmp_path / "books" / "jungle"
+    pd = step_layout.project_path(tmp_path / "books" / "jungle")
     (pd / "readin").mkdir(parents=True)
     (pd / "screenplay").mkdir()
     (pd / "jungle.json").write_text(json.dumps({"characters": [{"name": "The Panther", "token": "sleek black panther"},

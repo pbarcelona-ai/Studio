@@ -12,6 +12,7 @@ import time
 from pathlib import Path
 
 import adaptation as ad
+import step_layout  # noqa: E402  (a project folder keeps its step folders)
 
 NUMBERED = re.compile(r"^(shot|image|narration|sfx|music)-(\d{4})(.*)$")
 
@@ -76,7 +77,7 @@ def _key(r: dict) -> str:
 def follow(pdir: Path, old_rows: list[dict], new_rows: list[dict]) -> dict:
     """After the shot list was rewritten: renumber each shot's files (pictures, clips, sounds and their takes) from its old row to its new one.
     A shot that was rewritten (see same_shot), or that is gone, has its files set aside in replaced/<time>/. Returns {"moved", "set_aside"}."""
-    pdir = Path(pdir)
+    pdir = step_layout.project_path(pdir)
     old_at = {_key(r): (i + 1, r.get("prompt", "")) for i, r in enumerate(old_rows)}
     new_at = {_key(r): (i + 1, r.get("prompt", "")) for i, r in enumerate(new_rows)}
     where: dict[int, int | None] = {}                   # old row -> new row (None: set aside)

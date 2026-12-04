@@ -78,6 +78,14 @@ def main(argv=None):
         SESSION.remove()
         SESSION.reset()
 
+    try:                                          # each step's files into its own folder, <project>/steps/<NN>_<step>/
+        import layout
+        import step_layout
+        for rep in step_layout.migrate_all(layout.PROJECTS, layout.CHARACTERS):
+            print(f"{rep['project']}: moved {rep['files']} file(s) into its step folders", flush=True)
+    except Exception as e:                        # never keep the Studio from starting
+        log.warning("moving files into the step folders failed: %s", e)
+
     global _ACTIVE_SERVER
     ports = ([SESSION.port] if SESSION.port else []) + list(range(a.port, a.port + 20))
     srv = make_server(ports)

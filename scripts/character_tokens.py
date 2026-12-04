@@ -46,6 +46,7 @@ import logging
 from typing import Any
 from pathlib import Path
 
+import step_layout
 from schemas import validate_continuity
 from datetime import datetime
 from enum import Enum
@@ -506,9 +507,25 @@ def ensure_characters_dir():
     CHARACTERS_ROOT.mkdir(parents=True, exist_ok=True)
 
 
-def get_series_dir(series: str) -> Path:
-    """Get the directory for a book series."""
+def project_of(series: str) -> Path | None:
+    """The project folder of this name (projects/<name>/ or projects/books/<name>/), or None."""
     safe_series = slugify(series)
+    root = CHARACTERS_ROOT.parent
+    for d in (root / safe_series, root / "books" / safe_series):
+        if safe_series and safe_series not in ("books", "characters", "prompts", "regression") and d.is_dir():
+            return step_layout.project_path(d)
+    return None
+
+
+def get_series_dir(series: str) -> Path:
+    """The folder of a project's character dossiers: <project>/steps/10_cast/characters/ (Step 10 keeps everything it
+    saves in its own folder; an older projects/characters/<project>/ is moved there on first use, studio_app/step_home.py).
+    A name that is not a project (a shared character series) keeps projects/characters/<name>/."""
+    safe_series = slugify(series)
+    pd = project_of(safe_series)
+    if pd is not None:
+        from studio_app import step_home
+        return step_home.cast_characters(pd, CHARACTERS_ROOT / safe_series)
     return CHARACTERS_ROOT / safe_series
 
 
@@ -594,10 +611,16 @@ def list_characters(series: str) -> list[dict]:
 
 def list_series() -> list[str]:
     """List all book series with character tokens."""
-    if not CHARACTERS_ROOT.exists():
-        return []
-    # a folder with promptset.json is a generated character IMAGE set (char_adam, ...), not a series of character tokens
-    return sorted(d.name for d in CHARACTERS_ROOT.iterdir() if d.is_dir() and d.name != "_schema" and not (d / "promptset.json").exists())
+    names: set[str] = set()
+    if CHARACTERS_ROOT.exists():
+        # a folder with promptset.json is a generated character IMAGE set (char_adam, ...), not a series of character tokens
+        names |= {d.name for d in CHARACTERS_ROOT.iterdir()
+                  if d.is_dir() and d.name != "_schema" and not (d / "promptset.json").exists()}
+    root = CHARACTERS_ROOT.parent                     # projects whose dossiers are in their own Step 10 folder
+    for base in (root, root / "books"):
+        if base.is_dir():
+            names |= {d.name for d in base.iterdir() if (d / "steps" / "10_cast" / "characters").is_dir()}
+    return sorted(names)
 
 
 def get_character_tokens_for_prompt(series: str, characters: list[str]) -> str:
@@ -685,14 +708,15 @@ def sync_from_book(project_slug: str, series: str | None = None, overwrite: bool
                       words you added are kept.
     dry_run=True    : count what would happen, write nothing.
     Returns {"series", "continuity" (was there a <book>.json), "total", "added", "updated", "skipped", "dry_run"}."""
-    book_dir = PROJECTS / "books" / project_slug
+    book_dir = step_layout.project_path(PROJECTS / "books" / project_slug)
     book_path = book_dir / f"{project_slug}.json"
     series = series or project_slug
     report: dict[str, Any] = {"series": series, "continuity": book_path.exists(), "total": 0, "added": 0, "updated": 0, "skipped": 0, "dry_run": dry_run}
     if not report["continuity"]:
         return report
     removed_cast: set[str] = set()
-    rf = book_dir / "cast_removed.json"
+    from studio_app import step_home
+    rf = step_home.data_file(book_dir, "cast_removed.json")
     if rf.is_file():
         try:
             rdoc = json.loads(rf.read_text(encoding="utf-8")) or {}
@@ -786,7 +810,7 @@ def send_to_book(project_slug: str, series: str, names: list[str], dry_run: bool
     words); a character the book does not have is added. Other fields in the book's file are kept. Chapters that are already written
     keep the old wording; only chapters written (or rebuilt) afterwards use the new tokens.
     Returns {"book", "found" (is there a <book>.json), "updated", "added", "unchanged", "missing" (names not in the series), "dry_run"}."""
-    path = PROJECTS / "books" / project_slug / f"{project_slug}.json"
+    path = step_layout.project_path(PROJECTS / "books" / project_slug) / f"{project_slug}.json"
     report: dict[str, Any] = {"book": project_slug, "found": path.exists(), "updated": 0, "added": 0, "unchanged": 0, "missing": [], "dry_run": dry_run}
     if not report["found"]:
         return report

@@ -1,4 +1,5 @@
 """adaptation.py (fitting, checking, editing), screenplay.py (storage, approval, gate), budget.py, and the book_adapt / book_screenplay scripts with a stand-in AI."""
+import step_layout
 import json
 import re
 
@@ -165,9 +166,9 @@ class TestPlan:
     def test_treatment_and_storage(self, tmp_path):
         p = make_plan()
         ad.save(tmp_path, p)
-        assert ad.load(tmp_path)["logline"] == "A tale." and "## Act I" in (tmp_path / "adaptation" / "treatment.md").read_text()
+        assert ad.load(tmp_path)["logline"] == "A tale." and "## Act I" in (step_layout.project_path(tmp_path) / "adaptation" / "treatment.md").read_text()
         assert "S001 one" in ad.treatment_md(p)
-        (tmp_path / "adaptation" / "adaptation.json").write_text("[]")
+        (step_layout.project_path(tmp_path) / "adaptation" / "adaptation.json").write_text("[]")
         assert ad.load(tmp_path) is None
 
 
@@ -279,7 +280,7 @@ WORDS = "the river runs past the old mill and the people watch it go by in the e
 
 @pytest.fixture()
 def novel(fake_root):
-    d = fake_root / "projects" / "books" / "novel"
+    d = step_layout.project_path(fake_root / "projects" / "books" / "novel")
     (d / "chapters").mkdir(parents=True)
     chs = []
     for n in range(1, 7):

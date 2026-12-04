@@ -1,4 +1,5 @@
 """bookkit: text helpers, JSON extraction, shot allocation, character stages, prompt composition and the language-model wrappers (subprocess faked)."""
+import step_layout
 import json
 import subprocess
 from types import SimpleNamespace
@@ -27,7 +28,10 @@ class TestText:
         assert bk.strip_verse_numbers("1 And it was good. 2 And God saw it.") == "And it was good. And God saw it."
 
     def test_continuity_file_is_named_after_the_folder(self, tmp_path):
-        assert bk.continuity_file(tmp_path / "demo") == tmp_path / "demo" / "demo.json"
+        assert bk.continuity_file(tmp_path / "demo") == tmp_path / "demo" / "steps" / "08_continuity" / "demo.json"
+        (tmp_path / "old").mkdir()
+        (tmp_path / "old" / "old.json").write_text("{}")                 # a project not moved yet: its file where it is
+        assert bk.continuity_file(tmp_path / "old") == tmp_path / "old" / "old.json"
 
     def test_json_helpers(self, tmp_path):
         p = tmp_path / "a.json"

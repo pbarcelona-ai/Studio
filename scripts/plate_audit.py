@@ -237,7 +237,10 @@ def audit_project_plates(slug: str, pd: Path) -> dict[str, Any]:
                 unplated_stills.append({"shot_id": shot_id, "scene": sc_id, "heading": heading})
 
     sheets_out: list[dict[str, Any]] = []
-    for pkey, rec in sorted(plates_map.items(), key=lambda kv: (kv[1]["kind"], kv[1]["label"].lower())):
+    from studio_app.audit_log import say
+    say(f"Plates: {len(plates_map)} character and set plate(s) to compare with their keyframes.")
+    for k, (pkey, rec) in enumerate(sorted(plates_map.items(), key=lambda kv: (kv[1]["kind"], kv[1]["label"].lower())), 1):
+        say(f"Plate {k}/{len(plates_map)}: {rec['label']} ({len(rec['stills'])} keyframe(s))")
         jpg_path = out_dir / f"plate_{pkey}.jpg"
         built = _build_plate_contact_sheet(rec["path"], rec["label"], rec["stills"], jpg_path)
         if built:

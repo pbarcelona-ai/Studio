@@ -3,7 +3,10 @@
 POST /api/series_split {project, episodes?, engine, claude_model}   the Development Executive splits the book into episodes (a job)
 GET  /api/series?project=                       {episodes: [{n, slug, title, ..., state}], series: the series book (for an episode), next}
 POST /api/series_sync {project}                 an episode takes the series' continuity book, styles, voices and settings again
-POST /api/series_next {project, engine, claude_model}   "Make next episode": Read it in on the next episode (Autopilot carries on in M15)
+POST /api/series_next {project, engine, claude_model}   "Make next episode": Read it in on the next episode (Autopilot carries on in M15).
+                                                It copies nothing from the series: the episode is its own project, and its
+                                                user copies the series' continuity book, styles and voices with
+                                                POST /api/series_sync ("Take the series' cast and looks again") when they want them.
 GET  /api/queue                                 the production queue: the running job, the jobs waiting, their cost and finish estimate
 POST /api/queue_add {projects: [...], what: read_it_in, engine}     several books or episodes, one after another
 POST /api/marketing_plan {project, engine, claude_model}   the Trailer Editor's plan (a job)
@@ -92,9 +95,6 @@ def _next(r: Request):
     e = series.next_episode(home)
     if e is None:
         raise PlanError("every episode has its screenplay: nothing to make next")
-    ep = layout.find_dir(e["slug"])
-    if ep is not None:
-        series.sync(ep)
     ahead = JOB.start([{"label": f"Episode {e['n']}: Read it in", "argv": ["python3", "read_it_in.py", e["slug"]] + _engine(r.body), "env": {}}],
                       {**r.body, "project": e["slug"]}, queue=True)
     return {"episode": e["slug"], "ahead": ahead}

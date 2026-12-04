@@ -12,6 +12,8 @@ import re
 from pathlib import Path
 from typing import Any
 
+from studio_app.upstream_policy import forward_on_approve
+
 _NON_ALNUM_RE = re.compile(r"[^a-z0-9]+")
 _LEADING_ARTICLES_RE = re.compile(r"^(?:the|a|an)\s+", re.IGNORECASE)
 _STYLE_WORDS_RE = re.compile(
@@ -505,6 +507,7 @@ def load_props_backdrops(pd: Path, slug: str, *, auto_extract: bool = True) -> d
     return _build_response(slug, items)
 
 
+@forward_on_approve(9)
 def sync_item_prompt_to_continuity_and_keyframes(
     pd: Path,
     slug: str,
@@ -515,9 +518,11 @@ def sync_item_prompt_to_continuity_and_keyframes(
     home_room: str = "",
     visual_source: str = "step07_props_backdrops",
 ) -> dict[str, Any]:
-    """Propagate a prop or backdrop's prompt into Continuity Book and unlocked Step 18 keyframe prompts."""
+    """Propagate a prop or backdrop's prompt into Continuity Book and unlocked Step 18 keyframe prompts.
+    The Continuity Book (Step 08, before this step) is only changed while the BiDir Helper is on."""
     import continuity_book
-    from studio_app import keyframe_context
+    from studio_app import keyframe_context, step_numbers
+    from studio_app.upstream_policy import may_write
 
     clean_name = str(name or "").strip()
     clean_prompt = str(prompt or "").strip()
@@ -533,6 +538,9 @@ def sync_item_prompt_to_continuity_and_keyframes(
     for cand in (continuity_book.continuity_file(pd), pd / f"{slug}.json", pd / "continuity.json"):
         if cand.is_file() and cand.resolve() not in {x.resolve() for x in cb_paths}:
             cb_paths.append(cand)
+    held: dict[str, Any] = {}
+    if not may_write(step_numbers.PROPS, step_numbers.CONTINUITY, held, f"{clean_name} in the continuity book"):
+        cb_paths = []
 
     cb_updated = False
     for cb_p in cb_paths:
@@ -586,7 +594,7 @@ def sync_item_prompt_to_continuity_and_keyframes(
     keyframes_updated = 0
     keyframes_skipped_locked = 0
     sl_data = _read_json_dict(pd / "shots" / "shotlist.json")
-    if sl_data and isinstance(sl_data.get("scenes"), list):
+    if sl_data and isinstance(sl_data.get("scenes"), list)             and may_write(step_numbers.PROPS, step_numbers.KEYFRAMES, held, f"{clean_name} in the keyframe prompts"):
         meta_path = pd / "keyframes_v2.json"
         meta = _read_json_dict(meta_path)
         locked_ids = {str(x) for x in (meta.get("locked") or [])}
@@ -626,6 +634,8 @@ def sync_item_prompt_to_continuity_and_keyframes(
         "continuity_updated": cb_updated,
         "keyframes_updated": keyframes_updated,
         "keyframes_skipped_locked": keyframes_skipped_locked,
+        "held_back": held.get("held_back", []),
+        "deferred": held.get("deferred", []),
     }
 
 

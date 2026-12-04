@@ -80,9 +80,9 @@ class TestCleanupScan:
         (downloaded / "logs" / "run.log").write_text("x")
         found = self.categories()
         assert found["pycache"] == ["scripts/__pycache__"]
-        assert "books/half.pdf.part" in found["temp"] and "projects/books/demo/films/_selection.json" in found["temp"]
-        assert found["empty"] == ["projects/books/demo/videos/empty_model"]
-        assert found["stale"] == ["projects/books/demo/videos/ltx_video/shot-0099.mp4"]
+        assert "books/half.pdf.part" in found["temp"] and "projects/books/demo/steps/23_premiere/films/_selection.json" in found["temp"]
+        assert found["empty"] == ["projects/books/demo/steps/19_video/videos/empty_model"]
+        assert found["stale"] == ["projects/books/demo/steps/19_video/videos/ltx_video/shot-0099.mp4"]
         assert found["logs"] == ["projects/books/demo/logs/run.log"]
 
     def test_keeps_the_three_newest_notebooks_and_always_lists_tpu(self, fake_root):

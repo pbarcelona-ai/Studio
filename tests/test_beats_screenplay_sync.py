@@ -1,6 +1,7 @@
 """Tests for bi-directional Step 05 (Story Outline & Beat Sheet) <-> Step 06 (Screenplay) synchronization."""
 from __future__ import annotations
 
+import step_layout
 import json
 import sys
 from pathlib import Path
@@ -17,7 +18,7 @@ from studio_app.api import Request  # noqa: E402
 
 
 def test_sync_beats_from_screenplay_builds_outline_and_beats_script_first(tmp_path: Path):
-    pd = tmp_path / "script_first"
+    pd = step_layout.project_path(tmp_path / "script_first")
     pd.mkdir(parents=True)
     screenplay.save_scene(
         pd,
@@ -63,7 +64,7 @@ def test_sync_beats_from_screenplay_builds_outline_and_beats_script_first(tmp_pa
 
 
 def test_route_and_workflow_sync_bidirectional_outline_screenplay(tmp_path: Path, monkeypatch):
-    pd = tmp_path / "bidir_demo"
+    pd = step_layout.project_path(tmp_path / "bidir_demo")
     pd.mkdir(parents=True)
     screenplay.save_scene(
         pd,
@@ -83,7 +84,7 @@ def test_route_and_workflow_sync_bidirectional_outline_screenplay(tmp_path: Path
 
 
 def test_sync_beats_preserves_unwritten_planned_scenes(tmp_path: Path):
-    pd = tmp_path / "partial_sync"
+    pd = step_layout.project_path(tmp_path / "partial_sync")
     pd.mkdir(parents=True)
     adaptation.save(
         pd,

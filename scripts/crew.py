@@ -21,6 +21,7 @@ import tempfile
 import threading
 import time
 from pathlib import Path
+import step_layout  # noqa: E402  (a project folder keeps its step folders)
 
 ROOT = Path(__file__).resolve().parent.parent
 CREW_DIR = ROOT / "prompts" / "crew"
@@ -92,7 +93,7 @@ def _write(path: Path, data: dict) -> None:
 
 # ---------------------------------------------------------------- project rules
 def read_rules(book_dir: Path) -> dict:
-    d = _read(Path(book_dir) / "project_rules.json", {"body": "", "rev": 0})
+    d = _read(step_layout.project_path(book_dir) / "project_rules.json", {"body": "", "rev": 0})
     try:
         rev = max(0, int(d.get("rev", 0) or 0))
     except (TypeError, ValueError):
@@ -111,7 +112,7 @@ def write_rules(book_dir: Path, body: str, rev: int) -> dict:
         if int(rev) != cur["rev"]:
             raise RevConflict(cur["rev"])
         new = {"body": body.strip(), "rev": cur["rev"] + 1, "updated": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())}
-        _write(Path(book_dir) / "project_rules.json", new)
+        _write(step_layout.project_path(book_dir) / "project_rules.json", new)
     return new
 
 
@@ -172,14 +173,14 @@ def recipe(name: str) -> dict:
 
 def project_recipe(book_dir: Path) -> str:
     """The recipe name chosen for this book, or '' (none chosen: the Studio's normal film path)."""
-    name = str(_read(Path(book_dir) / "recipe.json", {}).get("name", ""))
+    name = str(_read(step_layout.project_path(book_dir) / "recipe.json", {}).get("name", ""))
     return name if name in {d["name"] for d in recipes()} else ""
 
 
 def set_recipe(book_dir: Path, name: str) -> dict:
     if name:
         recipe(name)                                      # refuses an unknown name
-    _write(Path(book_dir) / "recipe.json", {"name": name})
+    _write(step_layout.project_path(book_dir) / "recipe.json", {"name": name})
     return {"name": name}
 
 
@@ -218,25 +219,25 @@ def system(roles_: str | list[str], book_dir: Path | None = None, step: str = ""
     if instructions.strip():
         parts.append("## This task\n" + instructions.strip())
     if book_dir:
-        name = project_recipe(Path(book_dir))
+        name = project_recipe(step_layout.project_path(book_dir))
         if name:
             rec = recipe(name)
             rules = [f"- {rec['prompt_rules'][r]}" for r in names if rec.get("prompt_rules", {}).get(r)]
             parts.append(f"## Format: {rec['title']}\n{rec['about']} Aspect ratio {rec['aspect']}." + ("\n" + "\n".join(rules) if rules else ""))
         try:                                                # the rating is applied to every crew prompt (Section 14)
-            rating = json.loads((Path(book_dir) / "production.json").read_text(encoding="utf-8")).get("rating", "")
+            rating = json.loads((step_layout.project_path(book_dir) / "production.json").read_text(encoding="utf-8")).get("rating", "")
         except (OSError, ValueError, AttributeError):
             rating = ""
         if rating:
             word = {"all": "All ages", "8": "8+", "13": "13+", "adult": "Adult"}.get(str(rating), "")
             if word:
                 parts.append(f"## Rating\nThe film is rated {word}. Keep everything you write within that rating.")
-        body = read_rules(Path(book_dir))["body"]
+        body = read_rules(step_layout.project_path(book_dir))["body"]
         if body:
             parts.append("## Project rules (the owner's; always follow them, and they win over anything above)\n" + body)
         try:
             import notes                                    # the owner's open notes for these roles (Section 3.4)
-            text = notes.prompt_text(Path(book_dir), names)
+            text = notes.prompt_text(step_layout.project_path(book_dir), names)
         except (OSError, ValueError):
             text = ""
         if text:
@@ -246,7 +247,7 @@ def system(roles_: str | list[str], book_dir: Path | None = None, step: str = ""
     out = CrewPrompt("\n\n".join(parts))
     out.roles = tuple(names)
     out.step = step
-    out.book_dir = Path(book_dir) if book_dir else None
+    out.book_dir = step_layout.project_path(book_dir) if book_dir else None
     out.digest = hashlib.sha256("\n".join(texts).encode()).hexdigest()[:12]
     return out
 
@@ -254,7 +255,7 @@ def system(roles_: str | list[str], book_dir: Path | None = None, step: str = ""
 def log_tail(book_dir: Path, n: int = 50) -> list[dict]:
     """The last n crew-log lines (newest last)."""
     try:
-        lines = (Path(book_dir) / "crew_log.jsonl").read_text(encoding="utf-8").splitlines()[-n:]
+        lines = (step_layout.project_path(book_dir) / "crew_log.jsonl").read_text(encoding="utf-8").splitlines()[-n:]
     except OSError:
         return []
     out = []

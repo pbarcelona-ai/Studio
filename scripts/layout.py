@@ -45,11 +45,20 @@ def find_dir(slug: str) -> Path | None:
     """The existing folder for this name (project under projects/, legacy books/, character set or prompt set), or None."""
     _check(slug)
     if slug not in RESERVED_PROJECT_SUBDIRS and (PROJECTS / slug).is_dir():
-        return PROJECTS / slug
+        return _steps(PROJECTS / slug)
     for base in (BOOKS, CHARACTERS, PROMPTS, REGRESSION):
         if (base / slug).is_dir():
-            return base / slug
+            return _steps(base / slug)
     return None
+
+
+def _steps(d: Path) -> Path:
+    """A book or film project's folder as a step_layout.ProjectDir: what a step makes goes into that step's folder,
+    <project>/steps/<NN>_<step>/. Character sets, prompt sets and regression sets stay plain folders."""
+    if d.parent in (PROJECTS, BOOKS) and not d.name.startswith((REGRESSION_PREFIX, CHARACTER_SET_PREFIX)):
+        import step_layout
+        return step_layout.project_path(d)
+    return d
 
 
 def new_dir(slug: str, kind: str = "book") -> Path:
@@ -58,7 +67,7 @@ def new_dir(slug: str, kind: str = "book") -> Path:
     if kind == "book":
         if slug in RESERVED_PROJECT_SUBDIRS:
             raise ValueError(f"bad project name {slug!r}: reserved folder name")
-        return PROJECTS / slug
+        return _steps(PROJECTS / slug)
     if kind == "prompts":
         if slug.startswith(REGRESSION_PREFIX):
             return REGRESSION / slug
@@ -67,7 +76,8 @@ def new_dir(slug: str, kind: str = "book") -> Path:
 
 
 def project_dir(slug: str, kind: str = "book") -> Path:
-    """The folder for this name: where it already is, else where it would be created."""
+    """The folder for this name: where it already is, else where it would be created. A book or film project's folder
+    is a step_layout.ProjectDir: what a step makes goes into that step's folder, <project>/steps/<NN>_<step>/."""
     return find_dir(slug) or new_dir(slug, kind)
 
 
@@ -117,7 +127,7 @@ def regression_slugs() -> list[str]:
 
 def all_dirs() -> list[Path]:
     """Every book, character set, prompt set and regression lane folder (not the character token series)."""
-    return [BOOKS / s for s in book_slugs()] + [project_dir(s, "prompts") for s in promptset_slugs()] + [REGRESSION / s for s in regression_slugs()]
+    return [_steps(BOOKS / s) for s in book_slugs()] + [project_dir(s, "prompts") for s in promptset_slugs()] + [REGRESSION / s for s in regression_slugs()]
 
 
 if __name__ == "__main__":

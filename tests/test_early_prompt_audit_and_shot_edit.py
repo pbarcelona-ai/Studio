@@ -1,6 +1,8 @@
 """Tests for Step 13 editable Camera & Motion / Subject & Action fields and Steps 03-07 & 13 early AI prompt continuity audits."""
 from __future__ import annotations
 
+import pytest
+
 import json
 import sys
 from pathlib import Path
@@ -15,12 +17,13 @@ import continuity_book  # noqa: E402
 import continuity_sync  # noqa: E402
 import screenplay  # noqa: E402
 import shot_list  # noqa: E402
+import step_layout  # noqa: E402
 from studio_app import early_prompt_audit  # noqa: E402
 
 
 def _seed_project(tmp_path: Path) -> Path:
-    pd = tmp_path / "test_book"
-    pd.mkdir(parents=True, exist_ok=True)
+    (tmp_path / "test_book").mkdir(parents=True, exist_ok=True)
+    pd = step_layout.project_path(tmp_path / "test_book")          # as layout.project_dir gives it: the step folders
     # Step 02 chapters.json (30 chapters so 6 min target triggers Step 04 tight-runtime advisory)
     (pd / "chapters.json").write_text(
         json.dumps({"chapters": [{"n": i, "title": f"Ch {i}", "words": 1200} for i in range(1, 31)]}),
@@ -218,6 +221,7 @@ def _seed_project(tmp_path: Path) -> Path:
     return pd
 
 
+@pytest.mark.bidir_on
 def test_shots_edit_camera_motion_and_subject_action_syncs_keyframes(tmp_path: Path):
     pd = _seed_project(tmp_path)
 

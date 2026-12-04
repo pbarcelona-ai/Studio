@@ -18,6 +18,7 @@ def _make_stub_png(path: Path) -> None:
     path.write_bytes(b"\x89PNG\r\n\x1a\n" + b"\x00" * 256)
 
 
+@pytest.mark.bidir_on
 def test_bidirectional_sync_requires_tool_run_and_approval_all_the_way_back_to_origin(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -133,6 +134,7 @@ def test_bidirectional_sync_requires_tool_run_and_approval_all_the_way_back_to_o
             assert ap["origin_step"] == 18
 
 
+@pytest.mark.bidir_on
 def test_transitive_upstream_chain_and_roadmap_popup_from_keyframes_to_shots_to_continuity(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:

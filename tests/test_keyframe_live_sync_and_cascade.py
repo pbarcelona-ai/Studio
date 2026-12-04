@@ -1,6 +1,8 @@
 """Tests for Step 18 keyframe live sync (cast_removed/sets_deleted) and bidirectional auto-cascade."""
 from __future__ import annotations
 
+import pytest
+
 import json
 import sys
 from pathlib import Path
@@ -148,6 +150,7 @@ def test_sync_unlocked_prompts_respects_locked_and_user_edited(tmp_path: Path) -
         assert doc2["prompts"]["S001-03"] == "locked prompt"
 
 
+@pytest.mark.bidir_on
 def test_auto_cascade_sync_flows_bidirectionally_and_refreshes_keyframes(tmp_path: Path) -> None:
     pd = _seed_kf_project(tmp_path)
     (pd / "keyframes_v2.json").write_text(json.dumps({"prompts": {"S001-01": "old prompt"}}), encoding="utf-8")

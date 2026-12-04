@@ -23,6 +23,7 @@ from pathlib import Path
 import adaptation as ad
 import review
 from bookkit import CLIP_SECONDS, WORDS_PER_SECOND, continuity_file, project_dir, read_json, words
+import step_layout  # noqa: E402  (a project folder keeps its step folders)
 
 SIZES = (("close", r"\b(close[- ]?up|extreme close|macro|tight (shot|on)|insert)\b"), ("medium", r"\b(medium|mid[- ]shot|waist|over[- ]the[- ]shoulder)\b"),
          ("wide", r"\b(wide|establishing|long shot|aerial|landscape|panorama|full[- ]body|full shot|distant)\b"))
@@ -54,7 +55,7 @@ def _read_rows(path: Path) -> list[dict]:
 
 def run(pdir: Path, clip_seconds: float = CLIP_SECONDS, durations: Callable[[Path], float | None] | None = None) -> dict:
     """{"findings": [...], "shots": n, "counts": {high, warn, info}, "flagged": [shot numbers with a high finding], "at": time}"""
-    pdir = Path(pdir)
+    pdir = step_layout.project_path(pdir)
     shots = _read_rows(pdir / "all_shots.csv")
     if not shots:
         raise ValueError("no shots yet: build the CSVs first")
@@ -166,7 +167,7 @@ def lipsync_rows(pdir: Path, include_medium: bool = False) -> dict:
     """The shots worth lip-syncing: a character (not the narrator) speaks in the shot and the shot is a close-up (with include_medium also a medium shot),
     so the mouth is big enough to see. {"rows": [{n, chapter, shot, speaker, size, text}], "runs": [[first, last], ...] of neighbouring rows}.
     Lip-syncing a wide shot, or a voice-over over a face that is not speaking, only spoils the picture."""
-    pdir = Path(pdir)
+    pdir = step_layout.project_path(pdir)
     shots, audio = _read_rows(pdir / "all_shots.csv"), _read_rows(pdir / "audio_shots.csv")
     if not shots:
         raise ValueError("no shots yet: build the CSVs first")
@@ -198,7 +199,7 @@ def lipsync_rows(pdir: Path, include_medium: bool = False) -> dict:
 
 def flag_in_review(pdir: Path, result: dict | None = None) -> int:
     """Reject, in the storyboard review, every shot that has a high finding and no verdict yet. Returns how many were flagged."""
-    pdir = Path(pdir)
+    pdir = step_layout.project_path(pdir)
     result = result or read_json(pdir / "critic.json", {}) or {}
     shots = _read_rows(pdir / "all_shots.csv")
     have = review.load(pdir)

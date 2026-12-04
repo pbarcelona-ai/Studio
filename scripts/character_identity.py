@@ -16,6 +16,7 @@ import json
 import re
 from pathlib import Path
 from typing import Any
+from studio_app import step_home
 
 # Parenthetical / bracketed scene or state modifiers: "TOMMY (CRAYON-MARKED)", "DAD [OFFSTAGE]"
 _PAREN_MOD_RE = re.compile(r"\s*[\(\[][^\)\]]*[\)\]]\s*")
@@ -74,7 +75,7 @@ def _clean_tokens(text: str) -> list[str]:
 
 def load_identity_overrides(project_dir: Path) -> dict[str, str]:
     """Load optional manual character identity links from `<project>/character_identity.json`."""
-    p = project_dir / "character_identity.json"
+    p = step_home.data_file(project_dir, "character_identity.json")
     if not p.is_file():
         return {}
     try:
@@ -89,7 +90,7 @@ def load_identity_overrides(project_dir: Path) -> dict[str, str]:
 
 def save_identity_override(project_dir: Path, char_name: str, target_base: str) -> dict[str, str]:
     """Persist a manual identity link (`""` resets to Auto, `"__self__"` forces independent)."""
-    p = project_dir / "character_identity.json"
+    p = step_home.data_file(project_dir, "character_identity.json")
     links = load_identity_overrides(project_dir)
     key = str(char_name or "").strip().lower()
     val = str(target_base or "").strip()

@@ -27,6 +27,17 @@ Welcome to **Pistachio's Studio**, a local-first AI Book-to-Film Production Stud
 
 ## 2. Projects & the Menu Bar
 
+### Every project is its own
+
+A project never reads or changes another project's work on its own: its story, cast, continuity book, shots, pictures,
+sounds and settings stay inside it. To reuse something from another project, copy it in yourself. For an episode of a
+series, use **Take the series' cast and looks again** on the Series card. **Make next episode** copies nothing.
+
+- **Shared tools:** the voice and sound-effect libraries, looks and style recipes, models, crew and recipe templates,
+  and the web lookups are tools, and every project can use them.
+- **Picture search:** with **Show all my projects** ticked, the search shows pictures from other projects, but you can
+  only look at them. Change them in their own project.
+
 The desktop-style **Menu Bar** sits at the very top of Studio and gives you single-click and keyboard-shortcut control over projects, editing, views, and help.
 
 ### File Menu
@@ -44,7 +55,20 @@ The desktop-style **Menu Bar** sits at the very top of Studio and gives you sing
 
 ### View Menu
 - **Pipeline (`Ctrl+1`):** Returns to the 22-step guided Book-to-Film pipeline view.
-- **Enable BiDir Helper:** Turns the bidirectional-sync helper on or off. When it is on, an edit in one step is offered to the steps before and after it for review. When it is off, edits pass on without the review gate, and you can dismiss its notes.
+- **Audits look back, never forward:** every audit checks its own step against itself and the steps before it (for example, the Step 06 screenplay audit does not use the Step 12 sets, and the Step 13 shot audit does not change Step 18 keyframes). This holds whether the BiDir Helper is on or off.
+- **Every audit reviews the step's prompts:** each prompt saved in the step's `prompts/` folder is checked, and the findings appear with the audit's other findings, naming the prompt file. A prompt for a picture (Steps 09, 10, 11, 12 and 18) must:
+  - show **each character only once**: several characters may be in one picture, but never two of the same one (no "two foxes" when the fox is one character, no "another Tommy", no reflection of a character, no character sheet, split screen or several views in one picture);
+  - describe **one still moment, no movement**: no walking, running or turning, no "then" or "begins to", no camera move (light coming in through a window, a sliding door or a pose frozen mid-leap are fine);
+  - for **Step 18 keyframes, show the scene transition**: a scene's first keyframe is the exact moment the scene begins, in its place and with the characters who are there, carrying on from where the scene before ended; its last keyframe is the moment it ends, with the characters who are there at the end. With AI on, the AI also judges each scene-to-scene pair and suggests a rewrite.
+  The review reports; it does not change a prompt. Steps without their own audit checks (for example Step 22) are still audited for their prompts.
+- **Every audit shows its progress in a log frame:** while an audit runs (a step's **Audit** button, the Step 10 appearance check, and in Step 18 the shot continuity audit and the plate consistency audit), a 📋 log frame above the audit's results shows what it is doing, line by line, with the time: the scene it is checking, each prompt it reviews (`Prompt 12/201: S003-02 - keyframe`), each AI call and how long the AI took, and how many findings it made. It is marked ✓ when the audit is done and ✗ if it fails. It stays open afterwards so you can read it; **Hide** closes it.
+- **Enable BiDir Helper:** Turns the bidirectional-sync helper on or off (it is off until you turn it on).
+  - **On:** an edit in one step is passed to the steps before and after it, and the helper walks you through reviewing them.
+  - **Off:** the pipeline moves forward one step at a time.
+    - An edit, import, audit or sync changes only its own step. What it would change in later steps waits until you click that step's **Approve & Next**. Then the later steps that use it are updated and flagged for a look. The corner message lists what is waiting ("⏳ Later steps update when you click Approve & Next").
+    - A later step never rewrites an earlier one. Saving a character in Step 10 no longer changes the Step 08 Continuity Book or Step 03 Coverage, a Step 06 screenplay edit no longer changes the Step 05 outline, and the Step 18 shot audit no longer changes the Step 13 shot list. The corner message lists what was left as it was ("⏸ Earlier steps left as they were").
+    - Approving a step clears every earlier step's red flag: approving Step 13 never leaves Step 09 red. Earlier pills never flash red because of a later step.
+    - Buttons you press on purpose in an earlier step still work as before.
 - **Creative Workbench ▸:** Opens any of the 5 Creative Workbench panels directly (also reachable from the workbench pill bar):
   - **ComfyUI Apps Gallery** — 120 local GPU workflows (`apps/`)
   - **Canvas & Compare View** — Mask inpainting painter and side-by-side model comparison
@@ -85,6 +109,81 @@ The desktop-style **Menu Bar** sits at the very top of Studio and gives you sing
 Studio is organized into **6 Production Phases** containing **23 sequential steps**. Each step has an approval/next dock at the bottom and keeps downstream steps synchronized whenever you revise earlier work. Every step also has a **Sync** button that pulls in the latest changes from the steps before it. A status badge, or a toast message, tells you when a rebuild needs the AI.
 
 Many steps have an **Open in** row of app buttons under the title (see section 5).
+
+**Each step's own folder.** Everything a step makes or saves is kept in that step's folder inside the project, `steps/<NN>_<step>/`: its data files, pictures, sound, video and prompts. Only what belongs to the whole project stays at the top (`project.json`, the history, the picture store `assets/objects`, the crew log, the read-in's progress):
+
+| Step | Its folder holds |
+|---|---|
+| 01 Ingest | `source/`, `source_text.txt` |
+| 02 Chapters | `chapters/`, `chapters.json` |
+| 03 Coverage | `coverage.json`, `critique.json` |
+| 04 Scope | `development.json`, `production.json` |
+| 05 Outline | `beats.json`, `adaptation/` (the plan and the treatment) |
+| 06 Script | `screenplay/` (one file per scene), `screenplay_draft.json` |
+| 07 Style | `global_params.json` |
+| 08 Continuity | the continuity book `<project>.json`, `cast_lock.json`, `project_rules.json` |
+| 09 Props | `props_backdrops.json`, `props/` |
+| 10 Cast | `characters/` (the dossiers), `pictures/` (reference pictures), `cast_removed.json`, `character_identity.json`, `step10_appearance_locks.json`, `wardrobe_states.json` |
+| 11 Turnaround | `turnarounds/` |
+| 12 Static Sets | `sets/`, `sets_custom.json`, `sets_state.json`, `sets_views.json`, `sets_deleted.json` |
+| 13 Shots | `shots/` (the shot list), `previs/` |
+| 14 Hardware | `step_models.json` |
+| 15 Voices | `voice_cast.json`, `voice_refs/` |
+| 16 Dialogue | `dialogue_lines.json`, `dialogue/` |
+| 17 Score & Foley | `sound_design_v2.json`, `score/`, `foley/`, `sfx/` |
+| 18 Keyframes | `keyframes/`, `keyframes_v2.json`, `qa/` |
+| 19 Video | `videos/` |
+| 20 Polish | `postprod_v2.json` |
+| 21 Timeline | `edit/` |
+| 22 Audio Mix | `mix/` |
+| 23 Premiere | `films/`, `exports/` |
+
+A project made before this is moved into its step folders when the Studio starts; `steps/_moved.json` lists every move. To put a project back the old way, run `python scripts/step_layout.py <project> --undo`. Links to the old places keep working.
+
+Inside each step's folder:
+
+| What | Where | Example |
+|---|---|---|
+| Prompts, as plain text files named after what they describe | `steps/<NN>_<step>/prompts/` | `steps/10_cast/prompts/GRASSHOPPER - character prompt.txt` |
+| Pictures you save with **💾** | `steps/<NN>_<step>/pictures/` | `steps/12_locations/pictures/Kitchen.png` |
+| Videos you save with **💾** | `steps/<NN>_<step>/videos/` | `steps/19_video/videos/S001-04.mp4` |
+| What you type into the step's text boxes (kept automatically) | `steps/<NN>_<step>/fields/` | `steps/08_continuity/fields/Wardrobe, props, and world continuity rules.txt` |
+
+- A prompt file is written whenever the step saves or uses a prompt, with a title that says what it is:
+
+  | Step | When | File |
+  |---|---|---|
+  | 07 Look & Style | saving the look | `Look - comic pop style prompt.txt` (positives, negatives, motion) |
+  | 09 Props & Backdrops | **Save Prompt** | `<prop>.txt` |
+  | 10 Cast | **Save Dossier**, **Create Character**, **Save Wardrobe States**, an appearance decision in the audit | `GRASSHOPPER - character prompt.txt`, `GRASSHOPPER - appearance lock.txt`, `GRASSHOPPER - wardrobe, scenes S003-S005 at Kitchen.txt` (one per wardrobe state), next to the cast's pictures in `pictures/` |
+  | 11 Lookdev | drawing a turnaround | `GRASSHOPPER front - turnaround render prompt.txt` |
+  | 12 Locations & Sets | **Save Set** | `<set>.txt` |
+  | 17 Score & SFX | saving the sound design, a sound preset | `Master score - music prompt.txt`, `S001 - sound effect cue.txt` |
+  | 18 Keyframes | **Save Prompt**, **Save Prompts Only**, drawing a keyframe | `S001-04 - keyframe, MCU Tommy waves at the kitchen window.txt` |
+  | 19 Video | rendering a shot with its prompt | `S001-04 - video motion, MCU Tommy waves at the kitchen window.txt` |
+
+  Saving again replaces the file (a shot whose title changed keeps one file, under the new title); deleting the item deletes it. Open it in any text editor.
+- **📥 Import prompt** appears at the lower-right corner of a step's prompt box while you are in it (Tab reaches it too). It lists the prompts saved in that step's folder by title, with a filter box; pick one and it goes into the box, and the step treats it as typed text. A `.txt` file you copy into the folder yourself is listed too.
+- **📁 Step folder** in every step's header opens that step's folder in Explorer.
+- **Open / Import** buttons in a step (Import Prompt, Import Only, Import & Convert, …) first list the files saved in that step's folder; pick one, or click **Browse computer…** for anything else. When the folder has nothing of that kind, the computer's picker opens straight away.
+- **💾** on a picture or video in a step asks for a name (it suggests what the picture shows, e.g. "Panther front view") and saves it into the step's folder; an existing file is never replaced (`Kitchen (2).png`). **Shift+click 💾** to save somewhere else instead.
+
+**Your typed text is kept.** Everything you type into a step's text boxes — the continuity rules of Step 08, a character's description, a shot's camera notes, a keyframe prompt — is saved as a text file a moment after you stop typing (and when you leave the box), without pressing Save. So when AI rewrites a box, your own words are still there:
+
+- Only what you type or paste is kept. Text that AI or the page puts into a box is not, so the file always holds your words.
+- When you come back to a box and type again, the text saved before is kept as an earlier version (the newest 10 of each box).
+- A box with saved text shows **⟲ Saved text** at its top-right corner while you are in it (Tab reaches it too). It lists **Last typed** and the earlier versions; **⟲ Put back** puts one into the box, and the step saves it as if you had typed it.
+- **📝 Typed text** in every step header lists every box of that step with saved text, to put back or to find with **📁 Show folder**.
+- The file is named after the box: `steps/08_continuity/fields/Wardrobe, props, and world continuity rules.txt`, `steps/10_cast/fields/Description of The Panther.txt`. Earlier versions are in `fields/earlier/<box>/`.
+- An empty box saves nothing, so clearing a box never loses what you had.
+
+**Reference image / video prompt window.** Whenever you import a reference — a prop or backdrop photo (Step 09), a cast photo (Step 10), a turnaround view (Step 11), a set photo (Step 12), an uploaded keyframe (Step 18) or a reference video (Step 21) — a vision model looks at it and writes the prompt that would recreate it. The prompt appears in a **🖼 Reference image prompt** (or **🎬 Reference video prompt**) window next to that reference:
+
+- It shows "writing…" for a few seconds, then the prompt and which model wrote it. A video is described from three of its frames (start, middle, end).
+- **↺ Regenerate** writes it again; **💾 Save** keeps your edit; **⇩ Use as prompt** copies it into the item's own prompt box (save it there to keep it).
+- It is also saved as a text file next to the item's own prompt: `steps/<NN>_<step>/prompts/<name> (reference).txt`.
+- It uses a local Ollama vision model first (e.g. qwen2.5vl), then Gemini. With neither, the window says so; set one up and press Regenerate.
+- Props, cast and sets already updated their own description from the imported photo; the window shows that same result, so importing is no slower.
 
 ### Phase 1: Story & Script (Steps 01–06)
 1. **Step 01 — Ingest & Source:**
@@ -197,7 +296,7 @@ Access via **View → Creative Workbench** (or the workbench pill bar):
 - **Single Prompts & Prompt Library:** Run quick one-off experiments and save reusable prompts.
 
 Across Studio:
-- **Save As… on every picture and video:** hover over any image or clip to save a copy wherever you like.
+- **Save As… on every picture and video:** hover over any image or clip to save a copy. In a pipeline step it goes into that step's own folder (see section 3); elsewhere, or with Shift+click, you choose where.
 - **Live media:** pictures and clips made by local renders appear in the open step as soon as they finish. A video that is playing waits until you pause it. Thumbnails of regenerated pictures update straight away.
 - **Repeatable results:** image and video seeds are worked out from the inputs, so the same prompt and settings give the same picture.
 

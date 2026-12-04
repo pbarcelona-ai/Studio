@@ -11,6 +11,7 @@ import re
 from pathlib import Path
 
 from bookkit import read_json
+import step_layout  # noqa: E402  (a project folder keeps its step folders)
 
 NUMBERED = re.compile(r"^(shot|image|narration|sfx|music)-(\d{4})(.*)$")
 PLACE = ("chapter", "shot")                   # these stay with the row's place; every other column moves with the shot
@@ -123,7 +124,7 @@ def _swap_in_scripts(pdir: Path, ra: dict, rb: dict) -> None:
 
 def move(pdir: Path, n: int, direction: int) -> int:
     """Swap shot row n with the one before (direction -1) or after (+1) it. Returns the row the shot is now on."""
-    pdir = Path(pdir)
+    pdir = step_layout.project_path(pdir)
     if direction not in (-1, 1):
         raise MoveError("direction must be -1 or 1")
     fields, rows = _rows(pdir / "all_shots.csv")

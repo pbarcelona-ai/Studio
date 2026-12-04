@@ -10,6 +10,7 @@ import re
 from pathlib import Path
 
 from bookkit import WORDS_PER_SECOND, read_json, words
+import step_layout  # noqa: E402  (a project folder keeps its step folders)
 
 FILE = "clip_lengths.json"
 LEAST, STEP = 1.0, 0.5                          # no longest clip: as long as you like
@@ -21,12 +22,12 @@ class ClipLengthError(ValueError):
 
 
 def load(pdir: Path) -> dict[str, float]:
-    d = read_json(Path(pdir) / FILE, {}) or {}
+    d = read_json(step_layout.project_path(pdir) / FILE, {}) or {}
     return {k: float(v) for k, v in d.items() if isinstance(v, (int, float))}
 
 
 def _save(pdir: Path, d: dict) -> None:
-    f = Path(pdir) / FILE
+    f = step_layout.project_path(pdir) / FILE
     if not d:
         f.unlink(missing_ok=True)
         return
@@ -69,7 +70,7 @@ def _rows(path: Path) -> tuple[list[str], list[dict]]:
 
 def apply(pdir: Path) -> int:
     """Write the saved lengths into all_shots.csv (a "seconds" column; blank for the model's own length). Returns how many rows have one."""
-    pdir = Path(pdir)
+    pdir = step_layout.project_path(pdir)
     f = pdir / "all_shots.csv"
     if not f.is_file():
         return 0

@@ -15,6 +15,7 @@ import re
 from pathlib import Path
 
 from bookkit import read_json
+import step_layout  # noqa: E402  (a project folder keeps its step folders)
 
 PRESETS = {
     "none": {},
@@ -81,7 +82,7 @@ def filter_for(spec: dict | None) -> str:
 
 
 def grading_file(pdir: Path) -> Path:
-    return Path(pdir) / "grading.json"
+    return step_layout.project_path(pdir) / "grading.json"
 
 
 def load(pdir: Path) -> dict:
@@ -111,7 +112,7 @@ def set_grade(pdir: Path, scene: str, spec) -> dict:
 
 def row_filters(pdir: Path) -> dict[int, str]:
     """{row of audio_shots.csv: filter} for every shot whose scene (else the default) has a grade."""
-    pdir = Path(pdir)
+    pdir = step_layout.project_path(pdir)
     g = load(pdir)
     default = filter_for(g["default"])
     by_scene = {sid: filter_for(spec) for sid, spec in g["scenes"].items()}

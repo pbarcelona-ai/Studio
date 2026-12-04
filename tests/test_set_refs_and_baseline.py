@@ -287,6 +287,7 @@ def test_sets_conversion_strips_character_and_eye_terms_from_style(
     assert "hands" not in clean_lego.lower()
 
 
+@pytest.mark.bidir_on
 def test_sets_baseline_image_to_text_syncs_downstream_steps(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:

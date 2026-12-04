@@ -26,6 +26,7 @@ from pathlib import Path
 from typing import Any
 
 from studio_app import step_numbers
+from studio_app.audit_log import map_in_run, say
 
 log = logging.getLogger("studio.shot_continuity_audit")
 
@@ -412,9 +413,16 @@ def run_project_shot_continuity_audit(
     use_llm: bool = True,
     record_bidirectional: bool = True,
     timeout: float = 45.0,
+    source_step: int = 0,
 ) -> dict[str, Any]:
-    """Audit shot-to-shot continuity, prop persistence, and proportions, feeding fixes back to Steps 13, 18, and Workflow Sync."""
-    from studio_app import keyframe_context, workflow_sync
+    """Audit shot-to-shot continuity, prop persistence, and proportions, feeding fixes back to Steps 13, 18, and Workflow Sync.
+    source_step: the step the audit was run from (Step 13 when 0). Run from Step 18, the fixes reach the Step 13 shot
+    list only while the BiDir Helper is on (upstream_policy); Step 18's own keyframe prompts get them either way.
+    Run from Step 13 with the helper off, Step 18's prompts are not touched: they are rebuilt from the shot list when
+    Step 13 is approved (the audit checks its own step against earlier ones, never a later step)."""
+    from studio_app import keyframe_context, upstream_policy, workflow_sync
+
+    held: dict[str, Any] = {}
 
     sl_path = pd / "shots" / "shotlist.json"
     if not sl_path.is_file():
@@ -458,9 +466,11 @@ def run_project_shot_continuity_audit(
     touched_scene_ids: set[str] = set()
     engine_used = "deterministic"
 
+    say(f"Shot continuity: {len(target_scenes)} scene(s) to check (props, surfaces, scale).")
     # 1. Deterministic pass first across all target scenes + collect set/cast blind spots
     for sc in target_scenes:
         sc_id = str(sc.get("id") or sc.get("scene") or "")
+        say(f"Scene {sc_id}: built-in checks")
         s_desc, _s_light = _resolve_scene_set(sc)
         if not s_desc:
             unverified_sets += 1
@@ -475,6 +485,7 @@ def run_project_shot_continuity_audit(
     if use_llm and target_scenes:
         def _audit_one(sc_obj: dict[str, Any]) -> tuple[str, list[dict[str, Any]], str]:
             sc_id = str(sc_obj.get("id") or sc_obj.get("scene") or "")
+            say(f"Scene {sc_id}: AI check of the shots…")
             s_desc, s_light = _resolve_scene_set(sc_obj)
             fx, eng = audit_scene_shots_llm(
                 sc_obj,
@@ -489,7 +500,7 @@ def run_project_shot_continuity_audit(
             llm_results = [_audit_one(target_scenes[0])]
         else:
             with ThreadPoolExecutor(max_workers=min(4, len(target_scenes))) as pool:
-                llm_results = list(pool.map(_audit_one, target_scenes))
+                llm_results = map_in_run(pool, _audit_one, target_scenes)
 
         for sc_id, fx_list, eng in llm_results:
             if eng:
@@ -529,13 +540,16 @@ def run_project_shot_continuity_audit(
             "scenes": sorted(touched_scene_ids),
         }
         sl_data["checks"] = checks
-        sl_path.write_text(json.dumps(sl_data, indent=1, ensure_ascii=False), encoding="utf-8")
-        updated_steps.append(f"Step 13 (Shot List: {len(all_fixes)} fix(es))")
+        if upstream_policy.may_write(source_step or step_numbers.SHOTS, step_numbers.SHOTS, held, f"{len(all_fixes)} shot fix(es)"):
+            sl_path.write_text(json.dumps(sl_data, indent=1, ensure_ascii=False), encoding="utf-8")
+            updated_steps.append(f"Step 13 (Shot List: {len(all_fixes)} fix(es))")
 
-        # Rebuild unlocked Step 18 keyframe prompts for all modified scenes
+        # Rebuild unlocked Step 18 keyframe prompts for all modified scenes (run from Step 13: once Step 13 is approved)
         meta_path = pd / "keyframes_v2.json"
         meta: dict[str, Any] = {}
-        if meta_path.is_file():
+        kf_allowed = upstream_policy.may_write(source_step or step_numbers.SHOTS, step_numbers.KEYFRAMES, held,
+                                               "the keyframe prompts of the fixed shots")
+        if kf_allowed and meta_path.is_file():
             try:
                 raw_m = json.loads(meta_path.read_text(encoding="utf-8"))
                 if isinstance(raw_m, dict):
@@ -545,7 +559,7 @@ def run_project_shot_continuity_audit(
         locked_ids = {str(x) for x in (meta.get("locked") or [])}
         prompts: dict[str, Any] = dict(meta.get("prompts") or {})
 
-        for sc in target_scenes:
+        for sc in (target_scenes if kf_allowed else []):
             sc_id = str(sc.get("id") or sc.get("scene") or "")
             if sc_id not in touched_scene_ids:
                 continue
@@ -592,4 +606,6 @@ def run_project_shot_continuity_audit(
         "keyframes_updated": keyframes_updated,
         "keyframes_skipped_locked": keyframes_skipped_locked,
         "updated_steps": updated_steps,
+        "held_back": held.get("held_back", []),
+        "deferred": held.get("deferred", []),
     }

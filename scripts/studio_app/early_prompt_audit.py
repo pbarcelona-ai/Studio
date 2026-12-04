@@ -32,6 +32,11 @@ import time
 from pathlib import Path
 from typing import Any
 
+from studio_app import upstream_policy
+from studio_app import step_home
+from studio_app import step_numbers
+from studio_app.audit_log import map_in_run, say
+
 log = logging.getLogger("studio.early_prompt_audit")
 
 EARLY_AUDIT_STEPS = (3, 4, 5, 6, 8, 13)   # audit ids are the pipeline step numbers
@@ -246,12 +251,18 @@ def _call_ai_json(prompt: str, *, use_llm: bool = True, timeout: float = 40.0) -
         return {}, "deterministic"
     from studio_app import set_vision_sync
 
+    t0 = time.time()
+    say("Asking the local AI (Ollama)…")
     parsed, eng = set_vision_sync._call_ollama_vision_json(prompt, None, timeout=timeout)
     if parsed:
+        say(f"The AI answered in {time.time() - t0:.0f}s ({eng}).")
         return parsed, eng
+    say("No answer from the local AI; asking Gemini…")
     parsed, eng = set_vision_sync._call_gemini_vision_json(prompt, None, timeout=timeout)
     if parsed:
+        say(f"Gemini answered in {time.time() - t0:.0f}s.")
         return parsed, eng
+    say("No AI answered; using the built-in checks only.")
     return {}, "deterministic"
 
 
@@ -878,26 +889,15 @@ def _audit_step5(pd: Path, slug: str, *, use_llm: bool, auto_apply: bool, record
             ends_incomplete = len(summary) > 15 and summary[-1] not in ".!?\"'"
             if has_cam_cue or ends_incomplete:
                 fixed_sum = False
-                if auto_apply:
-                    import screenplay as sp_mod
-                    sc_file = sp_mod.load_scene(pd, sid)
-                    if sc_file and isinstance(sc_file.get("elements"), list):
-                        bd_fix = ad.scene_breakdown_from_elements(
-                            sc_file["elements"],
-                            block=sc_file.get("block") if isinstance(sc_file.get("block"), dict) else None,
-                        )
-                        if bd_fix["summary"] and bd_fix["summary"] != summary:
-                            sc["summary"] = bd_fix["summary"]
-                            fixed_sum = True
-                            changed = True
-                            fixes_applied += 1
-                    elif has_cam_cue:
-                        cleaned_s = ad._CAMERA_CUE_PREFIX_RE.sub("", summary).strip()
-                        if cleaned_s:
-                            sc["summary"] = cleaned_s
-                            fixed_sum = True
-                            changed = True
-                            fixes_applied += 1
+                # Step 05 is checked against itself and earlier steps only: the Step 06 screenplay (a later step)
+                # is never read to rewrite the summary; a truncated summary is reported for the user to finish.
+                if auto_apply and has_cam_cue:
+                    cleaned_s = ad._CAMERA_CUE_PREFIX_RE.sub("", summary).strip()
+                    if cleaned_s:
+                        sc["summary"] = cleaned_s
+                        fixed_sum = True
+                        changed = True
+                        fixes_applied += 1
                 what_fix = []
                 if has_cam_cue:
                     what_fix.append("DELETE raw camera directions (e.g. CLOSE ON / WIDE ON)")
@@ -1321,12 +1321,8 @@ def _audit_step6(
         if isinstance(sc, dict):
             scenes_loaded.append((sid, sc))
 
-    sets_custom = _read_json(pd / "sets_custom.json")
-    sets_map: dict[str, str] = {}
-    if isinstance(sets_custom, dict):
-        for sk, sv in sets_custom.items():
-            if isinstance(sv, dict) and str(sv.get("description") or "").strip():
-                sets_map[sk.lower()] = str(sv["description"]).strip()
+    # Step 06 is checked against itself and earlier steps only. Step 12 set descriptions come later in the pipeline,
+    # so they are not used here (the Step 13 shot audit checks shots against them).
 
     all_issues: list[dict[str, Any]] = []
     blind_spots: list[str] = []
@@ -1334,9 +1330,6 @@ def _audit_step6(
     fixes_applied = 0
 
     for sid, sc in scenes_loaded:
-        heading = str(sc.get("heading") or "")
-        if sets_map and not any(k and k in heading.lower() for k in sets_map):
-            blind_spots.append(f"{sid} ({heading}): No Step 12 baselined set description yet — physical set layout could not be visually verified.")
         det_issues, det_changed = _deterministic_screenplay_scene_audit(sid, sc, auto_apply=auto_apply)
         all_issues.extend(det_issues)
         if det_changed:
@@ -1347,8 +1340,8 @@ def _audit_step6(
     if use_llm and scenes_loaded:
         def _audit_one_scene(item: tuple[str, dict[str, Any]]) -> tuple[str, list[dict[str, Any]], list[str], bool, str]:
             sid, sc = item
+            say(f"Scene {sid}: checking {sc.get('heading') or ''}")
             heading = str(sc.get("heading") or "")
-            set_hint = next((v for k, v in sets_map.items() if k and k in heading.lower()), "")
             raw_els = sc.get("elements")
             els: list[Any] = raw_els if isinstance(raw_els, list) else []
             numbered = [
@@ -1359,7 +1352,6 @@ def _audit_step6(
             prompt = (
                 f"You are a Continuity Script Supervisor auditing Step 06 Screenplay Scene {sid} beat-by-beat BEFORE Continuity Book or Step 13 Shot List are written.\n"
                 f"HEADING: {heading}\n"
-                + (f"LOCKED SET ARCHITECTURE: {set_hint}\n" if set_hint else "")
                 + "Check consecutive action/dialogue elements for:\n"
                 "1. Self-contradictions within the scene (e.g., an 'empty/bare hook' later having a coat on it).\n"
                 "2. Disappearing/random props (e.g., a box or prop mentioned in one beat and vanishing without explanation) or room-boundary leaks (kitchen dog bowl appearing on living room rug).\n"
@@ -1429,7 +1421,7 @@ def _audit_step6(
             results = [_audit_one_scene(scenes_loaded[0])]
         else:
             with ThreadPoolExecutor(max_workers=min(4, len(scenes_loaded))) as pool:
-                results = list(pool.map(_audit_one_scene, scenes_loaded))
+                results = map_in_run(pool, _audit_one_scene, scenes_loaded)
 
         for sid, sc_issues, sc_bs, sc_changed, eng in results:
             if eng and eng != "deterministic":
@@ -1654,21 +1646,14 @@ def _audit_step8(pd: Path, slug: str, *, use_llm: bool, auto_apply: bool, record
                         )
                     )
 
-    sets_custom = _read_json(pd / "sets_custom.json") or {}
-    set_notes = {
-        k: str(v.get("description") or "")[:300]
-        for k, v in (sets_custom.items() if isinstance(sets_custom, dict) else [])
-        if isinstance(v, dict) and str(v.get("description") or "").strip()
-    }
-    if not set_notes:
-        blind_spots.append("No Step 12 baselined set descriptions exist yet — location tokens could not be cross-checked against imported photos.")
+    # Step 08 is checked against itself and earlier steps only: Step 12 set descriptions (a later step) are not used.
 
     engine = "deterministic"
     prompt = (
         "You are a Continuity Script Supervisor & Production Designer auditing Step 08 (Continuity Book) BEFORE cast portraits, sets, and Step 13 shots are built.\n"
         "Audit every character, location, and prop token:\n"
         "1. CHARACTERS: must be described using ONLY text about the character (species, age, relative size vs adults [~5'4\"-5'10\" adult, ~3'6\" waist-high child, ~2 ft knee-high dog, ~12-in toy], face, hair, eyes, skin/fur, and SINGULAR SOLID-COLOR worn wardrobe) — NO held props, NO distances or camera framing, NO furniture/room backgrounds, NO vague stripes/patterns, NO rendering style words like 3D/Pixar/photorealistic.\n"
-        "2. LOCATIONS: must state concrete architectural features & real furniture surfaces (aligned with any LOCKED SET DESCRIPTIONS below).\n"
+        "2. LOCATIONS: must state concrete architectural features & real furniture surfaces .\n"
         "3. PROPS: must state realistic physical size (e.g., ~4-inch mug, ~8-inch dog bowl) and home room so props never teleport rooms or change size.\n"
         "Every replacement token MUST be style-neutral and under 220 characters.\n"
         + _AUDITOR_RULES_BLOCK
@@ -1680,7 +1665,6 @@ def _audit_step8(pd: Path, slug: str, *, use_llm: bool, auto_apply: bool, record
         '"token": "corrected style-neutral token under 220 chars (empty if ambiguous)"}], '
         '"blind_spots": ["optional missing context"]}\n'
         "If all tokens are already rock-solid, return {\"fixes\": [], \"blind_spots\": []}.\n\n"
-        + (f"LOCKED SET DESCRIPTIONS (Step 12):\n{json.dumps(set_notes, ensure_ascii=False)}\n\n" if set_notes else "")
         + f"CONTINUITY BOOK:\n{json.dumps({'characters': book.get('characters', []), 'locations': book.get('locations', []), 'props': book.get('props', [])}, ensure_ascii=False)[:14000]}"
     )
     ai_data, eng = _call_ai_json(prompt, use_llm=use_llm)
@@ -1921,7 +1905,7 @@ def _audit_step11(
 
     removed_cast = continuity_book._load_cast_removed(pd)
     id_overrides = character_identity.load_identity_overrides(pd)
-    locks_doc = _read_json(pd / _STEP10_LOCKS_FILE)
+    locks_doc = _read_json(step_home.data_file(pd, _STEP10_LOCKS_FILE))
     locks: dict[str, Any] = locks_doc if isinstance(locks_doc, dict) else {}
 
     # 1. Step 08 Continuity Book
@@ -1947,7 +1931,7 @@ def _audit_step11(
         if isinstance(full, dict):
             dossiers[nm.lower()] = full
 
-    raw_ws = _read_json(pd / "wardrobe_states.json")
+    raw_ws = _read_json(step_home.data_file(pd, "wardrobe_states.json"))
     ws_by_key: dict[str, list[dict[str, Any]]] = {}
     if isinstance(raw_ws, dict):
         for k, v in raw_ws.items():
@@ -2243,6 +2227,9 @@ def audit_step(
 ) -> dict[str, Any]:
     """Run the prompt continuity audit for a single pipeline step (3, 4, 5, 6, 8, 11 or 13) and persist its report."""
     step = int(step_num)
+    t0 = time.time()
+    if 1 <= step <= step_numbers.LAST:
+        say(f"Step {step:02d} {step_numbers.STEPS[step - 1][3]}: checking the step against itself and the steps before it…")
     if step == 3:
         rep = _audit_step3(pd, slug, use_llm=use_llm, auto_apply=auto_apply, record_bidirectional=record_bidirectional)
     elif step == 4:
@@ -2271,13 +2258,38 @@ def audit_step(
             auto_apply=auto_apply,
             record_bidirectional=record_bidirectional,
         )
+    elif 1 <= step <= step_numbers.LAST:                   # a step without its own checks: its prompts are still reviewed
+        rep = {"ok": True, "step": step, "issues": [], "summary": f"Step {step:02d}: prompt review"}
     else:
-        return {"ok": False, "error": f"Unsupported early prompt audit step: {step}. Valid steps: {EARLY_AUDIT_STEPS}."}
+        return {"ok": False, "error": f"Unsupported early prompt audit step: {step}. Valid steps: 1-{step_numbers.LAST}."}
 
+    add_prompt_review(pd, slug, step, rep, use_llm=use_llm)
+    n_issues = len(rep.get("issues") or [])
+    n_dec = sum(1 for i in rep.get("issues") or [] if isinstance(i, dict) and i.get("needs_user_decision"))
+    say(f"Step {step:02d} done in {time.time() - t0:.0f}s: {n_issues} finding(s)"
+        + (f", {n_dec} need your decision" if n_dec else "") + ".")
     rep["audited_at"] = round(time.time(), 2)
     with contextlib.suppress(OSError):
         save_step_report(pd, step, rep)
     return rep
+
+
+def add_prompt_review(pd: Path, slug: str, step: int, rep: dict[str, Any], *, use_llm: bool) -> None:
+    """Every audit reviews each prompt the step has saved (prompt_review.py): its findings join the report's issues."""
+    from . import prompt_review
+    say(f"Reviewing the prompts saved in Step {step:02d}…")
+    try:
+        pr = prompt_review.review(pd, slug, step, use_llm=use_llm)
+    except Exception as e:                                 # the step's own audit is still reported
+        log.warning("prompt review of step %s failed: %s", step, e)
+        rep["prompt_review"] = {"step": step, "prompts": 0, "issues": [], "error": str(e)}
+        return
+    rep["prompt_review"] = {"step": step, "prompts": pr["prompts"], "issues": len(pr["issues"])}
+    say(f"Prompt review: {pr['prompts']} prompt(s), {len(pr['issues'])} finding(s).")
+    rep["issues"] = _sort_issues(list(rep.get("issues") or []) + pr["issues"])
+    if pr["issues"] and rep.get("ok") is not False:
+        rep["summary"] = (str(rep.get("summary") or "").rstrip(". ") + f". Prompt review: {len(pr['issues'])} finding(s) "
+                          f"in {pr['prompts']} prompt(s).").lstrip(". ")
 
 
 def audit_all_early_steps(
@@ -2340,6 +2352,7 @@ def resolve_audit_decision(
 ) -> dict[str, Any]:
     """Apply a user's resolution for a `[Needs Decision]` audit finding directly to the source artifact and update saved audit reports."""
     step = int(step_num)
+    asked_from = step                 # 18 when the decision was made in Step 18, else the step itself
     if step == 18:
         step = 13
     new_txt = str(replacement_text or "").strip()
@@ -2556,9 +2569,10 @@ def resolve_audit_decision(
             _write_json(sl_path, sl_data)
             applied_file = "shots/shotlist.json"
 
-            # Sync unlocked Step 18 keyframe prompt for this shot
+            # Sync unlocked Step 18 keyframe prompt for this shot. Decided in Step 13 with the BiDir Helper off, it
+            # waits for Step 13's approval, which rebuilds unlocked keyframe prompts from the shot list.
             meta_path = pd / "keyframes_v2.json"
-            meta = _read_json(meta_path)
+            meta = _read_json(meta_path) if upstream_policy.may_write(asked_from, 18) else None
             if isinstance(meta, dict):
                 locked_ids = {str(x) for x in (meta.get("locked") or [])}
                 shot_key = f"{sid}-{shot_n:02d}"
@@ -2652,18 +2666,22 @@ def resolve_audit_decision(
                         for cn, cd in sdata["characters"].items():
                             if str(cn).strip().lower() == key and isinstance(cd, dict) and cd.get("token"):
                                 s07_locks.append(f"{sid_k}: {str(cd['token']).strip()}")
-            raw_ws = _read_json(pd / "wardrobe_states.json")
+            raw_ws = _read_json(step_home.data_file(pd, "wardrobe_states.json"))
             s08_states: list[str] = []
             if isinstance(raw_ws, dict):
                 for wk, wv in raw_ws.items():
                     if str(wk).strip().lower() == key and isinstance(wv, list):
                         s08_states = [str(st.get("wardrobe") or "").strip() for st in wv if isinstance(st, dict) and str(st.get("wardrobe") or "").strip()]
             fp_now = _step10_fingerprint([s06_txt, s07_txt, s08_desc, s08_vt, s08_cloth, "; ".join(s07_locks), "; ".join(s08_states)])
-            locks_path = pd / _STEP10_LOCKS_FILE
+            locks_path = step_home.data_file(pd, _STEP10_LOCKS_FILE)
             locks_doc = _read_json(locks_path)
             locks_map: dict[str, Any] = locks_doc if isinstance(locks_doc, dict) else {}
             locks_map[key] = {"fingerprint": fp_now, "chosen": new_txt if not keep_original else (s08_desc or s07_txt), "resolved_at": round(time.time(), 2)}
             _write_json(locks_path, locks_map)
+            try:                                           # steps/10_cast/prompts/<character> - appearance lock.txt
+                step_home.write_character_prompts(pd, slug, key)
+            except (OSError, ValueError) as e:
+                log.warning("could not write the Step 10 prompt files of %s: %s", key, e)
 
     return {
         "ok": True,

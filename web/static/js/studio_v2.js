@@ -622,8 +622,16 @@
       localStorage.setItem(V2_BIDIR_HELPER_KEY, enabled ? "true" : "false");
     } catch (_) {}
     if (enabled) v2BiDirDismissed = false;
+    tellServerBiDirHelper(enabled);
     renderV2BiDirBanner();
   };
+
+  // The server keeps the same setting (upstream_policy.py): while the helper is off, a later step never rewrites an
+  // earlier one. Sent on every switch and once when the page opens, so a server restart or another browser agrees.
+  function tellServerBiDirHelper(enabled) {
+    rawCallApi("/api/bidir_helper", { enabled: !!enabled }).catch(() => {});
+  }
+  setTimeout(() => tellServerBiDirHelper(isV2BiDirHelperEnabled()), 0);
 
   // Map every Studio tool/edit endpoint to its owning step so running tools or making edits
   // automatically updates the persistent bi-directional top banner.
@@ -673,8 +681,11 @@
       return;
     }
 
-    // Highlight every pending step pill in the top phase navigation bar (always stays active)
+    // Highlight every pending step pill in the top phase navigation bar (always stays active).
+    // BiDir Helper off: the pipeline only moves forward, so a step behind the current one is never flagged.
+    const helperOn = isV2BiDirHelperEnabled();
     pending.forEach(it => {
+      if (!helperOn && Number(it.step) < currentStep) return;
       const pill = document.querySelector(`.step-pill[data-step="${it.step}"]`);
       if (pill) pill.classList.add("v2-needs-attention");
     });
@@ -945,33 +956,31 @@
     } catch (e) {}
   }
 
+  // BiDir Helper off: Approve & Next is when this step's changes reach the later steps that use them (and this step
+  // and every earlier step are done in the queue). Server: POST /api/v2_step_approved (upstream_policy_routes.py).
+  async function approveV2StepForward(slug, stepNum) {
+    try {
+      const res = await rawCallApi("/api/v2_step_approved", { project: slug, step: stepNum });
+      if (res && res.queue) v2WorkflowState = { project: slug, queue: res.queue, banner: { active: false } };
+      _showV2SyncToast({ updated_steps: (res && res.updated_steps) || [], preserved: (res && res.preserved) || [],
+                         held_back: (res && res.held_back) || [] });
+      return res;
+    } catch (e) {
+      return null;
+    }
+  }
+
   async function handleV2ApproveNextClick() {
     const slug = _activeBookSlug();
     const q = (v2WorkflowState && v2WorkflowState.queue) || { active: false, items: [] };
+    if (slug && !isV2BiDirHelperEnabled()) {
+      const approvedStep = currentStep;
+      await approveV2StepForward(slug, approvedStep);
+      activateStep(approvedStep + 1);
+      renderV2BiDirBanner();
+      return;
+    }
     if (slug && q.active) {
-      if (!isV2BiDirHelperEnabled()) {
-        // When BiDir Helper is disabled, bypass any review requirement and directly approve + advance.
-        try {
-          await rawCallApi("/api/v2_workflow_sync_event", {
-            project: slug,
-            action: "tool_done",
-            step: currentStep,
-            note: `Approved Step ${String(currentStep).padStart(2, "0")}`,
-          });
-          const resDirect = await rawCallApi("/api/v2_workflow_sync_event", {
-            project: slug,
-            action: "approve",
-            step: currentStep,
-            current_step: currentStep,
-          });
-          if (resDirect && resDirect.queue) {
-            v2WorkflowState = { project: slug, queue: resDirect.queue, banner: resDirect.banner || { active: false } };
-          }
-          renderV2BiDirBanner();
-        } catch (e) {}
-        activateStep(currentStep + 1);
-        return;
-      }
       try {
         const res = await rawCallApi("/api/v2_workflow_sync_event", {
           project: slug,
@@ -983,37 +992,6 @@
           v2WorkflowState = { project: slug, queue: res.queue, banner: res.banner || { active: false } };
         }
         if (res && res.blocked_needs_run) {
-          if (!isV2BiDirHelperEnabled()) {
-            // When the BiDir Helper is disabled (default), Approve & Next acts as direct review + approval
-            await rawCallApi("/api/v2_workflow_sync_event", {
-              project: slug,
-              action: "tool_done",
-              step: currentStep,
-              note: `Reviewed Step ${String(currentStep).padStart(2, "0")}`,
-            });
-            const res2 = await rawCallApi("/api/v2_workflow_sync_event", {
-              project: slug,
-              action: "approve",
-              step: currentStep,
-              current_step: currentStep,
-            });
-            if (res2 && res2.queue) {
-              v2WorkflowState = { project: slug, queue: res2.queue, banner: res2.banner || { active: false } };
-            }
-            if (res2 && res2.completed) {
-              renderV2BiDirBanner();
-              activateStep(Number(res2.origin_step || (currentStep + 1)));
-              return;
-            }
-            if (res2 && res2.advanced && res2.next_step) {
-              renderV2BiDirBanner();
-              activateStep(Number(res2.next_step));
-              return;
-            }
-            renderV2BiDirBanner();
-            activateStep(currentStep + 1);
-            return;
-          }
           const reqItem = ((res.queue && res.queue.items) || []).find(it => Number(it.step) === Number(currentStep));
           const reqAction = (res.required_action || (reqItem && reqItem.action) || "").trim();
           const blockedMsg = reqAction
@@ -1047,6 +1025,7 @@
   // ===== UPSTREAM FEEDBACK SYNC (LATER STEP -> EARLIER STEPS WITH FULL TRANSITIVE ROADMAP POPUP) =====
   async function proposeUpstreamSync({ project, kind, affectedStepNums, title, message, payload, onSynced }) {
     if (!project || !kind) return false;
+    if (!isV2BiDirHelperEnabled()) return false;   // helper off: a later step never flags or changes an earlier one
     // Preview the FULL transitive chain (e.g. Step 18 -> Step 13 -> Step 08 -> Step 13 -> Step 18) BEFORE showing the popup!
     let previewLines = [];
     let allAffectedNums = Array.isArray(affectedStepNums) ? affectedStepNums.slice() : [];
@@ -1077,14 +1056,6 @@
       ? `\n\nFull step-by-step action plan required:\n${previewLines.join("\n")}`
       : "";
     try {
-      if (!isV2BiDirHelperEnabled()) {
-        await v2WorkflowRecordModification(project, currentStep, title || "Upstream change requires step update", {
-          upstreamSteps: affectedStepNums || [],
-          originStep: currentStep,
-          showPlanPopup: false,
-        });
-        return false;
-      }
       const ok = await showInstallApprovalModal(
         title || "🔄 Bi-Directional Update Required",
         message +
@@ -1141,11 +1112,31 @@
   ];
 
   let _v2SyncToastTimer = null;
+  // Earlier steps a later step did not change because the BiDir Helper is off (upstream_policy.py), from any part of a reply
+  function _heldBackOf(res) {
+    const out = [];
+    [res, res && res.sync_report, res && res.vision_sync, res && res.sync, res && res.bidirectional_sync].forEach((o) => {
+      (o && Array.isArray(o.held_back) ? o.held_back : []).forEach((t) => { if (t && !out.includes(t)) out.push(String(t)); });
+    });
+    return out;
+  }
+
+  // Changes to later steps that wait until this step is approved (BiDir Helper off; upstream_policy.py "deferred")
+  function _deferredOf(res) {
+    const out = [];
+    [res, res && res.sync_report, res && res.vision_sync, res && res.sync, res && res.bidirectional_sync].forEach((o) => {
+      (o && Array.isArray(o.deferred) ? o.deferred : []).forEach((t) => { if (t && !out.includes(t)) out.push(String(t)); });
+    });
+    return out;
+  }
+
   function _showV2SyncToast(report) {
     if (!report || typeof report !== "object") return;
     const steps = Array.isArray(report.updated_steps) ? report.updated_steps.filter(Boolean) : [];
     const preserved = Array.isArray(report.preserved) ? report.preserved.filter(Boolean) : [];
-    if (!steps.length && !preserved.length) return;
+    const held = Array.isArray(report.held_back) ? report.held_back.filter(Boolean) : [];
+    const waiting = Array.isArray(report.deferred) ? report.deferred.filter(Boolean) : [];
+    if (!steps.length && !preserved.length && !held.length && !waiting.length) return;
     let el = document.getElementById("v2RealTimeSyncToast");
     if (!el) {
       el = document.createElement("div");
@@ -1157,6 +1148,20 @@
     if (steps.length) parts.push(`<strong style="color:#34d399">🔄 Synced real-time:</strong> ${steps.join(" · ")}`);
     if (preserved.length) parts.push(`<span style="color:#94a3b8;font-size:11px">🔒 Preserved untouched: ${preserved.slice(0, 3).join(", ")}${preserved.length > 3 ? ` (+${preserved.length - 3} more)` : ""}</span>`);
     el.innerHTML = parts.join("<br>");
+    if (held.length) {                       // text only: the notes name characters, sets and props
+      if (parts.length) el.appendChild(document.createElement("br"));
+      const h = document.createElement("span");
+      h.style.cssText = "color:#fbbf24;font-size:11px";
+      h.textContent = `⏸ Earlier steps left as they were (BiDir Helper off): ${held.slice(0, 3).join(" · ")}${held.length > 3 ? ` (+${held.length - 3} more)` : ""}`;
+      el.appendChild(h);
+    }
+    if (waiting.length) {                    // text only, like the notes above
+      if (el.childNodes.length) el.appendChild(document.createElement("br"));
+      const w = document.createElement("span");
+      w.style.cssText = "color:#93c5fd;font-size:11px";
+      w.textContent = `⏳ Later steps update when you click Approve & Next: ${waiting.slice(0, 3).join(" · ")}${waiting.length > 3 ? ` (+${waiting.length - 3} more)` : ""}`;
+      el.appendChild(w);
+    }
     el.style.opacity = "1";
     el.style.display = "block";
     if (_v2SyncToastTimer) clearTimeout(_v2SyncToastTimer);
@@ -1194,7 +1199,7 @@
         <span class="v2-dbg-st status-badge" style="font-size:10px">Ready</span>
       </div>
       <div class="v2-dbg-ep" style="font-size:10px;color:#94a3b8;font-family:monospace;word-break:break-all"></div>
-      <textarea class="v2-dbg-ta" rows="8" spellcheck="false" aria-label="Exact generation payload JSON" style="width:100%;padding:6px;background:#0b0f19;color:#e2e8f0;border:1px solid #334155;border-radius:5px;font-family:monospace;font-size:10.5px;line-height:1.35"></textarea>
+      <textarea class="v2-dbg-ta" rows="8" spellcheck="false" data-no-field-memory aria-label="Exact generation payload JSON" style="width:100%;padding:6px;background:#0b0f19;color:#e2e8f0;border:1px solid #334155;border-radius:5px;font-family:monospace;font-size:10.5px;line-height:1.35"></textarea>
       <div style="display:flex;gap:5px;flex-wrap:wrap">
         <button type="button" class="btn btn--primary v2-dbg-run" style="padding:3px 8px;font-size:10.5px">▶ Re-Generate from Edit</button>
         <button type="button" class="btn btn--secondary v2-dbg-srv" style="padding:3px 8px;font-size:10.5px" title="Show exact server-resolved prompt/negative/seed">🔄 Server Dispatch</button>
@@ -1327,6 +1332,12 @@
     };
   }
 
+  // Every audit runs inside a log frame that shows its progress (audit_log.js); without it the audit just runs.
+  function _v2AuditWithLog(host, title, fn) {
+    const L = window.studioAuditLog;
+    return (L && host) ? L.run(host, title, fn) : fn("");
+  }
+
   async function callApi(url, body) {
     let stopBusy = null;
     _captureDebugMediaCall(url, body, "start");
@@ -1339,8 +1350,8 @@
     try {
       const res = await rawCallApi(url, body);
       _captureDebugMediaCall(url, body, "done", res);
-      if (body !== undefined && res && res.sync_report) {
-        _showV2SyncToast(res.sync_report);
+      if (body !== undefined && res && (res.sync_report || _heldBackOf(res).length || _deferredOf(res).length)) {
+        _showV2SyncToast(Object.assign({}, res.sync_report || {}, { held_back: _heldBackOf(res), deferred: _deferredOf(res) }));
       }
       if (body !== undefined && !url.includes("/api/v2_workflow_sync") && !url.includes("/api/v2_step_sync")) {
         const wfHit = V2_API_WORKFLOW_MAP.find(([re]) => re.test(url));
@@ -4366,6 +4377,7 @@
               const val = item.token || item.description || "";
               const inp = document.createElement("textarea");
               inp.value = val;
+              inp.setAttribute("aria-label", `Continuity book ${kind.replace(/s$/, "")} ${item.name || ""}`);
               inp.rows = Math.max(2, Math.min(6, Math.ceil(Math.max(val.length, 1) / 85)));
               inp.style.cssText = "flex:1;min-width:240px;padding:6px 8px;background:#141b27;color:#e2e8f0;border:1px solid #334155;border-radius:4px;font:inherit;font-size:var(--text-xs);line-height:1.45;resize:vertical;white-space:pre-wrap;";
               const sv = document.createElement("button");
@@ -4508,6 +4520,7 @@
           ta.maxLength = 400;
           ta.value = (c.locked && c.locked.token) || c.current || "";
           ta.placeholder = `Scene-specific costume, prop, or appearance for ${c.name} in ${s.id} (max 400 chars)…`;
+          ta.setAttribute("aria-label", `${c.name} in ${s.id} continuity`);
           ta.style.cssText = "width:100%;padding:6px 8px;background:#070b12;color:#f8fafc;border:1px solid #334155;border-radius:5px;font:inherit;font-size:11px;";
           card.appendChild(ta);
 
@@ -4649,6 +4662,16 @@
       reader.onload = () => resolve(String(reader.result || ""));
       reader.onerror = () => reject(new Error("Could not read selected image file."));
       reader.readAsDataURL(file);
+    });
+  }
+
+  // The reference image / video prompt window (reference_prompts.js): what a vision model wrote from the imported reference
+  function mountRefPrompt(container, step, name, textarea) {
+    if (!window.studioRefPrompt || !container || !name) return null;
+    return window.studioRefPrompt.mount(container, {
+      step,
+      name,
+      onUse: textarea ? (txt) => { textarea.value = txt; textarea.dispatchEvent(new Event("input", { bubbles: true })); } : null,
     });
   }
 
@@ -4903,6 +4926,8 @@
         mediaRow.appendChild(ph);
       }
       card.appendChild(mediaRow);
+      const propRefSlot = document.createElement("div");       // filled once the prompt box below exists
+      card.appendChild(propRefSlot);
 
       // Editable pre-populated prompt
       const promptTa = document.createElement("textarea");
@@ -4912,6 +4937,7 @@
       promptTa.placeholder = `Visual generation prompt for ${it.name}…`;
       promptTa.style.cssText = "width:100%;padding:6px 8px;background:#141b27;color:#f8fafc;border:1px solid #334155;border-radius:6px;font:inherit;font-size:11px;";
       card.appendChild(promptTa);
+      mountRefPrompt(propRefSlot, 9, it.name, promptTa);
 
       // Action buttons
       const actions = document.createElement("div");
@@ -5042,6 +5068,7 @@
             await loadV2WorkflowSync(slug);
           }
           const earliest = r && r.earliest_inception_step ? `Step ${String(r.earliest_inception_step).padStart(2, "0")}` : "earlier step";
+          if (r && r.reference_prompt && window.studioRefPrompt) window.studioRefPrompt.show(r.reference_prompt);
           const visOk = r && r.vision_sync && r.vision_sync.ok;
           const statusNote = visOk
             ? `✓ Imported, prompt updated via vision, bi-directional update queued from ${earliest}.`
@@ -6390,6 +6417,8 @@
       refMeta.appendChild(refBtns);
       refBox.appendChild(refMeta);
       card.appendChild(refBox);
+      const castRefSlot = document.createElement("div");       // the reference prompt window, filled below once descTa exists
+      card.appendChild(castRefSlot);
 
       // Character Type (42+ archetypes + custom) & Visual Style Override (30+ styles for mixed-media films)
       const typeRow = document.createElement("div");
@@ -6447,9 +6476,11 @@
       descTa.rows = 3;
       descTa.value = c.description || "";
       descTa.placeholder = "Describe age, face, hair, clothing, and key visual traits…";
+      descTa.setAttribute("aria-label", `Description of ${c.name}`);
       descTa.style.cssText = "width:100%;padding:8px;background:#0a0d14;color:#f8fafc;border:1px solid #334155;border-radius:6px;font:inherit;font-size:var(--text-xs);";
       card.appendChild(descLabel);
       card.appendChild(descTa);
+      mountRefPrompt(castRefSlot, 10, c.name, descTa);
 
       // Scene / Location Wardrobe States (separate descriptions when character changes clothes or location)
       const wsKey = Object.keys(wardrobeStatesMap).find(k => k.toLowerCase() === c.name.toLowerCase());
@@ -6533,7 +6564,10 @@
           await callApi("/api/v2_wardrobe_states_save", { project: slug, character: c.name, states });
           if (states.some(s => s.wardrobe.length >= 12)) clearNeedsAttention(card);
           msg.textContent = `✓ Saved ${states.length} wardrobe state(s)`;
-          try {
+          // BiDir Helper off: Step 11 (a later step) is redrawn there, after Step 10's Approve & Next flags it
+          if (!isV2BiDirHelperEnabled()) {
+            msg.textContent = `✓ Saved ${states.length} wardrobe state(s) — Step 11 turnarounds follow when you click Approve & Next`;
+          } else try {
             const n = await refreshCastTurnarounds(slug, c.name, {
               desc: (descTa.value || "").trim(),
               onStatus: (t) => { msg.style.color = "#34d399"; msg.textContent = t; },
@@ -6548,7 +6582,7 @@
             proposeUpstreamSync({
               project: slug,
               kind: "character_to_continuity",
-              affectedStepNums: [7],
+              affectedStepNums: [8],
               title: `🔄 Sync ${c.name}'s Wardrobe Back to Step 07?`,
               message: `You updated ${c.name}'s wardrobe in Step 10 ("${states[0].wardrobe.slice(0, 80)}").\n\nWould you like to update Step 08 (Continuity Book) so earlier steps match?`,
               payload: { name: c.name, token: `${c.name}: ${(descTa.value || "").trim().slice(0, 90)} | ${states[0].wardrobe}`.trim() },
@@ -6611,7 +6645,10 @@
             });
           }
           msg.textContent = "✓ Saved";
-          if (changed) {
+          if (changed && !isV2BiDirHelperEnabled()) {
+            // BiDir Helper off: Step 11 (a later step) is redrawn there, after Step 10's Approve & Next flags it
+            msg.textContent = "✓ Saved — Step 11 turnarounds follow when you click Approve & Next";
+          } else if (changed) {
             try {
               const n = await refreshCastTurnarounds(slug, c.name, {
                 desc: newDesc,
@@ -7719,6 +7756,7 @@
       descTa.rows = 3;
       descTa.value = loc.description || "";
       descTa.placeholder = "Describe terrain, architecture, key props, and colors to keep consistent…";
+      descTa.setAttribute("aria-label", `Description of ${loc.name}`);
       descTa.style.cssText = "width:100%;padding:8px;background:#0a0d14;color:#f8fafc;border:1px solid #334155;border-radius:6px;font:inherit;font-size:var(--text-xs);";
       card.appendChild(descLabel);
       card.appendChild(descTa);
@@ -8130,6 +8168,7 @@
         }
 
         vItem.appendChild(vAct);
+        if (vw.has_ref) mountRefPrompt(vItem, 12, (!vw.id || vw.id === "main") ? loc.name : `${loc.name} (${vw.label || String(vw.id).replace(/_/g, " ")})`, descTa);
         attachInlineDebugPane({
           card: vItem,
           mediaUrl: "/api/v2_set_render",
@@ -8526,7 +8565,7 @@
         camTa.rows = 4;
         camTa.value = camText;
         camTa.placeholder = "Camera height, movement, lighting & motion notes...";
-        camTa.setAttribute("aria-label", `Shot ${s.n || idx + 1} Camera and Motion`);
+        camTa.setAttribute("aria-label", `${sc.id} shot ${s.n || idx + 1} camera and motion`);
         camTa.style.cssText = shotTaStyle;
         camTa.addEventListener("change", () => v2ShotEdit(sc.id, s.n, { action: "edit", fields: { camera_motion: camTa.value } }));
         tdCam.appendChild(camTa);
@@ -8547,7 +8586,7 @@
         actTa.rows = 4;
         actTa.value = subjActText;
         actTa.placeholder = "Subject: framing & visual placement\nAction: what happens in the shot...";
-        actTa.setAttribute("aria-label", `Shot ${s.n || idx + 1} Subject and Action`);
+        actTa.setAttribute("aria-label", `${sc.id} shot ${s.n || idx + 1} subject and action`);
         actTa.style.cssText = shotTaStyle;
         actTa.addEventListener("change", () => v2ShotEdit(sc.id, s.n, { action: "edit", fields: { subject_action: actTa.value } }));
         tdAct.appendChild(actTa);
@@ -9635,7 +9674,9 @@
           if (stepNum === 13 && v2ShotScenes[v2ShotActiveSceneIdx]) {
             payload.scene = v2ShotScenes[v2ShotActiveSceneIdx].id || "";
           }
-          const res = await callApi("/api/v2_early_prompt_audit", payload);
+          const res = await _v2AuditWithLog(outEl || btn.closest(".step-panel"),
+            `Step ${String(stepNum).padStart(2, "0")} audit`,
+            (runId) => callApi("/api/v2_early_prompt_audit", { ...payload, audit_run: runId }));
           window._v2EarlyAuditCache = window._v2EarlyAuditCache || {};
           window._v2EarlyAuditCache[`${slug}:${stepNum}`] = res;
           updateResolveBtnCount(stepNum, res);
@@ -10852,6 +10893,7 @@
       cueIn.className = "v2-sc-sfx-cue";
       cueIn.value = sc.sfx_cue || "";
       cueIn.placeholder = "Type custom SFX (e.g. a low spaceship hum and distant voices in background)…";
+      cueIn.setAttribute("aria-label", `${sc.id} sound effects cue`);
       cueWrap.appendChild(cueLbl);
       cueWrap.appendChild(cueIn);
 
@@ -11348,7 +11390,7 @@
             proposeUpstreamSync({
               project: slug,
               kind: "score_to_continuity",
-              affectedStepNums: [7],
+              affectedStepNums: [8],
               title: "🔄 Sync Score Theme Back to Step 08 (Continuity Book)?",
               message: `You updated the film's musical score in Step 17.\n\nWould you like to update Step 08 (Continuity Book music theme) to match?`,
               payload: { music_theme: scorePrompt },
@@ -11837,7 +11879,8 @@
             shot.image_url = res.image_url + "?t=" + Date.now();
             renderV2KfScenesBar();
             renderV2KfGrid();
-            setV2KfStatus(`✓ Uploaded custom keyframe "${f.name}" for ${shot.id}.`);
+            if (res.reference_prompt && window.studioRefPrompt) window.studioRefPrompt.show(res.reference_prompt);
+            setV2KfStatus(`✓ Uploaded custom keyframe "${f.name}" for ${shot.id} — writing its prompt from the picture.`);
           } catch (err) {
             setV2KfStatus("Upload failed: " + (err.message || err), true);
           } finally {
@@ -11879,7 +11922,7 @@
           proposeUpstreamSync({
             project: v2KfState.project,
             kind: "keyframe_to_shotlist",
-            affectedStepNums: [12],
+            affectedStepNums: [13],
             title: `🔄 Sync ${shot.id} Prompt Edit Back to Step 13 (Shot List)?`,
             message: `You edited the keyframe prompt for ${shot.id} in Step 18.\n\nWould you like to update Step 13 (Shot List) to match?`,
             payload: { prompts: { [shot.id]: newPrompt } },
@@ -12175,7 +12218,7 @@
               proposeUpstreamSync({
                 project: v2KfState.project,
                 kind: "keyframe_to_shotlist",
-                affectedStepNums: [12],
+                affectedStepNums: [13],
                 title: `🔄 Sync Locked ${shot.id} Prompt Back to Step 13?`,
                 message: `Your cascaded modifications to ${shot.id} were merged into its prompt when locked.\n\nUpdate Step 13 (Shot List) to match?`,
                 payload: { prompts: { [shot.id]: res.updated_prompt } },
@@ -12221,6 +12264,7 @@
       row.appendChild(upIn);
       card.appendChild(row);
       if (clonePanel) card.appendChild(clonePanel);
+      mountRefPrompt(card, 18, shot.id, ta);
       if (anglePanel) card.appendChild(anglePanel);
 
       // Separate Cascading Modification Boxes (clears automatically when 🔒 Lock is pushed)
@@ -12868,7 +12912,8 @@
         const stopBusy = startBusyFeedback(btnContAudit, $("v2KfGrid"), `Auditing shot continuity & scale (${curSc || "ALL"})…`);
         setV2KfStatus(`Auditing shot-to-shot prop persistence, grounded surfaces & character/prop scale (${curSc || "all scenes"})…`);
         try {
-          const res = await callApi("/api/v2_shot_continuity_audit", { project: slug, scene: curSc, record_bidirectional: true });
+          const res = await _v2AuditWithLog($("v2EarlyAuditOut18") || $("v2KfGrid"), `Shot continuity audit (${curSc || "all scenes"})`,
+            (runId) => callApi("/api/v2_shot_continuity_audit", { project: slug, scene: curSc, record_bidirectional: true, source_step: 18, audit_run: runId }));
           const rep12 = res && res.report ? res.report : {
             step: 13,
             label: "Step 13: Shot List",
@@ -12913,7 +12958,8 @@
         plateAuditBox.style.display = "block";
         plateAuditBox.innerHTML = `<div style="font-size:12px;color:#94a3b8">🧩 Building per-plate consistency contact sheets (Step 11 characters &amp; Step 12 sets vs Step 18 keyframes)…</div>`;
         try {
-          const res = await callApi("/api/v2_plate_audit", { project: slug });
+          const res = await _v2AuditWithLog(plateAuditBox, "Plate consistency audit",
+            (runId) => callApi("/api/v2_plate_audit", { project: slug, audit_run: runId }));
           const sheets = res.sheets || [];
           const warns = res.warnings || [];
           const ts = Date.now();
@@ -13018,7 +13064,7 @@
           proposeUpstreamSync({
             project: v2KfState.project,
             kind: "keyframe_to_shotlist",
-            affectedStepNums: [12],
+            affectedStepNums: [13],
             title: `🔄 Sync ${sc.id} Prompt Edits Back to Step 13 (Shot List)?`,
             message: `You edited keyframe shot description(s) in Step 18 for ${sc.id}.\n\nWould you like to update Step 13 (Shot List) so the shot descriptions match?`,
             payload: { prompts },
@@ -13380,7 +13426,8 @@
                 });
                 of.views[vk] = { has_image: true, image_url: res.image_url + "?t=" + Date.now() };
                 renderV2Turnarounds();
-                setV2TurnStatus(`✓ Uploaded ${vlabel} reference for ${c.name} (${of.scenes}).`);
+                if (res.reference_prompt && window.studioRefPrompt) window.studioRefPrompt.show(res.reference_prompt);
+                setV2TurnStatus(`✓ Uploaded ${vlabel} reference for ${c.name} (${of.scenes}) — writing its prompt from the picture.`);
               } catch (err) {
                 setV2TurnStatus("Upload failed: " + (err.message || err), true);
               } finally {
@@ -13430,6 +13477,7 @@
           }
           row.appendChild(upIn);
           box.appendChild(row);
+          mountRefPrompt(box, 11, `${c.name} (${vk.replace(/_/g, " ")}${of.id && of.id !== "default" ? ", " + of.id : ""})`, null);
 
           // One-Click Restyle Front View into any of the 30+ visual styles (FLUX.2-klein-4B -r ref)
           if (vk === "front" && vinfo.has_image) {
@@ -13616,13 +13664,14 @@
     if (!slug) return;
     const outEl = $("v2EarlyAuditOut11");
     try {
-      const res = await callApi("/api/v2_early_prompt_audit", {
+      const res = await _v2AuditWithLog(outEl, "Step 11 appearance audit", (runId) => callApi("/api/v2_early_prompt_audit", {
         project: slug,
         step: 11,
         use_llm: false,
         auto_apply: false,
         record_bidirectional: false,
-      });
+        audit_run: runId,
+      }));
       window._v2EarlyAuditCache = window._v2EarlyAuditCache || {};
       window._v2EarlyAuditCache[`${slug}:11`] = res;
       updateResolveBtnCount(11, res);
@@ -14417,6 +14466,7 @@
             url: ($("v2RefVidUrl")?.value || "").trim(),
             use_whisper: Boolean($("v2RefVidWhisper")?.checked),
           });
+          if (window.studioRefPrompt) window.studioRefPrompt.mountAll($("v2RefVidPrompts"), { step: 21 });   // the video's prompt is being written
           if ($("v2TlCrossfade") && res.recommended_crossfade != null) {
             $("v2TlCrossfade").value = String(res.recommended_crossfade);
           }
@@ -14509,6 +14559,7 @@
     if (selProj) {
       selProj.addEventListener("change", () => {
         if (currentStep >= 20 && currentStep <= 23) loadV2PostProd();
+      if (currentStep === 21 && window.studioRefPrompt) window.studioRefPrompt.mountAll($("v2RefVidPrompts"), { step: 21 });
       });
     }
   }
@@ -14625,6 +14676,7 @@
       if (currentStep === 17) loadV2SoundDesign();
       if (currentStep === 18) loadV2Keyframes();
       if (currentStep >= 20 && currentStep <= 23) loadV2PostProd();
+      if (currentStep === 21 && window.studioRefPrompt) window.studioRefPrompt.mountAll($("v2RefVidPrompts"), { step: 21 });
 
       // Hide splash screen after app initialization
       hideSplashScreen();

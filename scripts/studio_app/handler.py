@@ -18,7 +18,8 @@ import shares
 from bookkit import SLUG_RE, slugify
 from layout import project_dir as pdir     # a name -> its folder (books/, characters/ or prompts/); see layout.py
 
-from . import breakdown_routes, clips_routes, collab_routes, crew_routes, edit_routes, library_routes, media_routes, mcp_routes, menu_routes, pictures_routes, readin_routes, routes_get, routes_post, series_routes, setup_install, sound_routes, sources_routes, styles_routes, v1_routes  # noqa: F401  (importing them registers the routes)
+from . import audit_log, breakdown_routes, clips_routes, collab_routes, crew_routes, edit_routes, library_routes, media_routes, mcp_routes, menu_routes, pictures_routes, readin_routes, reference_prompts_routes, routes_get, routes_post, series_routes, setup_install, sound_routes, sources_routes, step_files_routes, styles_routes, upstream_policy_routes, v1_routes  # noqa: F401  (importing them registers the routes)
+import step_layout
 from .api import ROUTES, Request, dispatch, has_route  # noqa: F401  (ROUTES kept for legacy callers/tests)
 
 OPTIONAL_ROUTE_MODULES = ("apps_routes", "compose_routes")
@@ -104,6 +105,10 @@ def safe_project_file(prefix: str, path: str, allowed: tuple[str, ...]) -> Path 
         return None
     base = pdir(parts[0]).resolve()
     target = (base / parts[1]).resolve()
+    if not target.is_file():                              # a link to where a step's file used to be (keyframes/...)
+        target = (base / step_layout.rel_place(base, parts[1])).resolve()
+    if not target.is_file():                              # a step-folder link of a project not moved yet
+        target = (base / step_layout.rel_old(base, parts[1])).resolve()
     if base not in target.parents or target.suffix.lower() not in allowed or not target.is_file():
         return None
     return target

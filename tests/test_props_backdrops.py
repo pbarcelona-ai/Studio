@@ -1,6 +1,8 @@
 """Tests for Step 12 Static Sets rename, Step 09 Props & Backdrops extraction/prompts/bi-directional import sync, and Step 18 multi-ref attachment."""
 from __future__ import annotations
 
+import pytest
+
 import base64
 import io
 import json
@@ -195,6 +197,7 @@ def test_extract_props_and_backdrops_from_script_prepopulates_prompts(tmp_path: 
     assert toybox2["prompt"] == "Custom hand-painted pine toybox with brass hinges"
 
 
+@pytest.mark.bidir_on
 def test_prop_and_backdrop_import_converts_as_is_updates_prompts_and_triggers_bidirectional_sync(
     tmp_path: Path, monkeypatch: Any
 ) -> None:

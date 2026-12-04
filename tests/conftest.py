@@ -9,6 +9,8 @@ from pathlib import Path
 
 import pytest
 
+os.environ["STUDIO_NO_STEP_MOVE"] = "1"   # a Studio started by a test (also as a subprocess) never moves real projects
+
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "scripts"))
 os.environ.setdefault("STUDIO_NO_BUSY_CHECK", "1")        # a real run on this computer must not block the tests that start jobs
 os.environ.setdefault("STUDIO_JOB_DIR", tempfile.mkdtemp(prefix="studio-jobs-"))      # job logs and state of the tests stay out of the project
@@ -128,8 +130,10 @@ def write_csv(path, rows):
 @pytest.fixture()
 def book(fake_root):
     """books/demo with 4 shots in one movie, chapters and a continuity book."""
-    d = fake_root / "projects" / "books" / "demo"
-    shots = [{"chapter": "1", "shot": i, "prompt": p, "negative": "", "width": 768, "height": 512, "frames": 49, "steps": 30, "guidance": 5, "seed": 1}
+    import step_layout
+    (fake_root / "projects" / "books" / "demo").mkdir(parents=True, exist_ok=True)
+    d = step_layout.project_path(fake_root / "projects" / "books" / "demo")   # as layout.project_dir gives it
+    shots =[{"chapter": "1", "shot": i, "prompt": p, "negative": "", "width": 768, "height": 512, "frames": 49, "steps": 30, "guidance": 5, "seed": 1}
              for i, p in enumerate(["a woman walks in a garden", "a mountain at dawn", "he raises his hand", "a river at night"], 1)]
     write_csv(d / "all_shots.csv", shots)
     write_csv(d / "audio_shots.csv", [{"chapter": "1", "shot": i, "narration": f"line {i}", "sfx": "wind", "music": "calm"} for i in range(1, 5)])
@@ -178,3 +182,19 @@ def film(book):
         shots = [{"n": i, "prompt": f"p{i}", "narration": f"line {i}"} for i in range(1, 5)] if n == 1 else []
         (book / "scripts" / f"chapter-{n:03d}.json").write_text(json.dumps({"chapter": n, "shots": shots}))
     return book
+
+
+@pytest.fixture(autouse=True)
+def bidir_helper_setting(tmp_path_factory, monkeypatch, request):
+    """Every test has its own BiDir Helper setting, off (the page's default), never the real projects/bidir_helper.json.
+    A test marked @pytest.mark.bidir_on runs with the helper on (later steps may then change earlier ones)."""
+    from studio_app import upstream_policy
+    f = tmp_path_factory.mktemp("bidir") / upstream_policy.FILE_NAME
+    monkeypatch.setattr(upstream_policy, "setting_file", lambda: f)
+    if request.node.get_closest_marker("bidir_on"):
+        upstream_policy.set_enabled(True)
+    return upstream_policy
+
+
+def pytest_configure(config):
+    config.addinivalue_line("markers", "bidir_on: run with the BiDir Helper on (later steps may update earlier ones)")

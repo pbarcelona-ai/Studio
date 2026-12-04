@@ -6,6 +6,9 @@ unmodified characters, unmodified fields, and locked keyframes.
 
 `source_step` names the step the edit came from by its id in studio_app/step_numbers.STEPS ("structure",
 "screenplay", "continuity", "cast", "locations"), never by number, so the step it skips stays right when steps move.
+
+A step earlier than `source_step` is only changed while the BiDir Helper is on (studio_app/upstream_policy.py);
+otherwise the report's "held_back" says what was left alone.
 """
 from __future__ import annotations
 
@@ -20,6 +23,9 @@ import cast_lock
 import character_identity
 import character_tokens
 import continuity_book
+from studio_app import step_numbers as _S
+from studio_app.upstream_policy import forward_on_approve, may_write
+from studio_app import step_home
 
 log = logging.getLogger("studio.sync")
 
@@ -165,6 +171,7 @@ def _replace_phrase_ci(text: str, old_phrase: str, new_phrase: str) -> tuple[str
     return updated, (updated != src)
 
 
+@forward_on_approve("")
 def sync_scene_wardrobe(
     pd: Path,
     slug: str,
@@ -208,7 +215,7 @@ def sync_scene_wardrobe(
     overrides = character_identity.load_identity_overrides(pd)
 
     # 1. Step 08 (cast_lock.json) — when edited from Step 10 / Step 11
-    if source_step != "continuity" and plan and target_sids:
+    if source_step != "continuity" and plan and target_sids and may_write(source_step, _S.CONTINUITY, report, f"{char}'s wardrobe lock"):
         lock = cast_lock.load(pd)
         valid_plan_sids = {str(s["id"]) for s in plan.get("scenes") or []}
         locked_count = 0
@@ -227,8 +234,8 @@ def sync_scene_wardrobe(
             _record(report, "Step 08 (Scene Continuity Locks)", f"Updated {char} wardrobe lock in {locked_count} scene(s) ({', '.join(target_sids[:4])})")
 
     # 2. Step 10 & Step 11 (wardrobe_states.json) — when edited from Step 08
-    if source_step != "cast" and target_sids:
-        ws_path = pd / "wardrobe_states.json"
+    if source_step != "cast" and target_sids and may_write(source_step, _S.CAST, report, f"{char}'s outfit states"):
+        ws_path = step_home.data_file(pd, "wardrobe_states.json")
         ws_data = _read_json(ws_path)
         ws: dict[str, Any] = ws_data if isinstance(ws_data, dict) else {}
         ws_key = next((k for k in ws if k.lower() == char.lower()), char)
@@ -264,7 +271,7 @@ def sync_scene_wardrobe(
 
     # 3. Step 13 (shots/shotlist.json) — ONLY shots in target_sids featuring `character`
     affected_shot_ids: set[str] = set()
-    if isinstance(sl, dict) and target_sids:
+    if isinstance(sl, dict) and target_sids and may_write(source_step, _S.SHOTS, report, f"{char}'s wardrobe in the shots"):
         target_set = {s.lower() for s in target_sids}
         sl_changed = 0
         for sc in sl.get("scenes") or []:
@@ -288,7 +295,7 @@ def sync_scene_wardrobe(
     # 4. Step 18 (keyframes_v2.json) — ONLY unlocked prompts in target_sids featuring `character`
     kf_path = pd / "keyframes_v2.json"
     kf_meta = _read_json(kf_path)
-    if isinstance(kf_meta, dict) and target_sids:
+    if isinstance(kf_meta, dict) and target_sids and may_write(source_step, _S.KEYFRAMES, report, f"{char}'s wardrobe in the keyframe prompts"):
         locked_set = {str(x) for x in (kf_meta.get("locked") or [])}
         prompts = dict(kf_meta.get("prompts") or {})
         target_prefixes = tuple(f"{s}-".lower() for s in target_sids)
@@ -317,6 +324,7 @@ def sync_scene_wardrobe(
     return report
 
 
+@forward_on_approve("")
 def sync_character_profile(
     pd: Path,
     slug: str,
@@ -340,7 +348,7 @@ def sync_character_profile(
         return report
 
     # 1. Step 08 Continuity Book (when edited outside Step 08)
-    if source_step != "continuity":
+    if source_step != "continuity" and may_write(source_step, _S.CONTINUITY, report, f"{cname} in the continuity book"):
         cb_updated = False
         for cb_path in _continuity_paths(pd, slug):
             cb = _read_json(cb_path)
@@ -367,7 +375,7 @@ def sync_character_profile(
             _record(report, "Step 08 (Continuity Book)", f"Updated {cname} in continuity book")
 
     # 2. Step 10 Character Dossier (and Step 11 Turnarounds, which read Step 10 live)
-    if source_step != "cast":
+    if source_step != "cast" and may_write(source_step, _S.CAST, report, f"{cname}'s dossier"):
         existing_ch = character_tokens.load_character(slug, cname)
         if isinstance(existing_ch, dict):
             ch_changed = False
@@ -390,7 +398,7 @@ def sync_character_profile(
                 _record(report, "Step 10 (Cast) & Step 11 (Turnarounds)", f"Updated {cname} dossier")
 
     # 3. Step 03 Coverage (only matching character's description if token changed)
-    if tok_changed:
+    if tok_changed and may_write(source_step, _S.COVERAGE, report, f"{cname}'s description in the coverage"):
         cov_path = pd / "readin" / "coverage.json"
         cov = _read_json(cov_path)
         if isinstance(cov, dict) and isinstance(cov.get("characters"), list):
@@ -408,7 +416,7 @@ def sync_character_profile(
     if tok_changed and old_token.strip() and len(old_token.strip()) >= 4:
         sl_path = pd / "shots" / "shotlist.json"
         sl = _read_json(sl_path)
-        if isinstance(sl, dict):
+        if isinstance(sl, dict) and may_write(source_step, _S.SHOTS, report, f"{cname} in the shots"):
             sl_hits = 0
             for sc in sl.get("scenes") or []:
                 for sh in sc.get("shots") or []:
@@ -425,7 +433,7 @@ def sync_character_profile(
 
         kf_path = pd / "keyframes_v2.json"
         kf_meta = _read_json(kf_path)
-        if isinstance(kf_meta, dict) and isinstance(kf_meta.get("prompts"), dict):
+        if isinstance(kf_meta, dict) and isinstance(kf_meta.get("prompts"), dict) and may_write(source_step, _S.KEYFRAMES, report, f"{cname} in the keyframe prompts"):
             locked_set = {str(x) for x in (kf_meta.get("locked") or [])}
             prompts = dict(kf_meta["prompts"])
             kf_hits = 0
@@ -449,6 +457,7 @@ def sync_character_profile(
     return report
 
 
+@forward_on_approve("")
 def sync_location_change(
     pd: Path,
     slug: str,
@@ -470,7 +479,7 @@ def sync_location_change(
         combined_tok = f"{combined_tok}. Lighting: {lighting.strip()}".strip(". ")
 
     # 1. Step 08 Continuity Book (when edited in Step 12)
-    if source_step != "continuity" and combined_tok:
+    if source_step != "continuity" and combined_tok and may_write(source_step, _S.CONTINUITY, report, f"location {lname} in the continuity book"):
         cb_paths = _continuity_paths(pd, slug)
         cb_updated = False
         for cb_path in cb_paths:
@@ -507,7 +516,7 @@ def sync_location_change(
             _record(report, "Step 08 (Continuity Book)", f"Updated location {lname} in continuity book")
 
     # 2. Step 12 persisted custom set details (when edited in Step 08)
-    if source_step != "locations" and (new_desc.strip() or lighting.strip()):
+    if source_step != "locations" and (new_desc.strip() or lighting.strip()) and may_write(source_step, _S.SETS, report, f"set {lname}"):
         sets_meta_path = pd / "sets_custom.json"
         sm = _read_json(sets_meta_path)
         sets_map: dict[str, Any] = sm if isinstance(sm, dict) else {}
@@ -526,7 +535,11 @@ def sync_location_change(
         sl_path = pd / "shots" / "shotlist.json"
         sl = _read_json(sl_path)
         matching_sids: set[str] = set()
-        if isinstance(sl, dict):
+        if isinstance(sl, dict) and not may_write(source_step, _S.SHOTS, report, f"{lname} in the shots"):
+            for sc in sl.get("scenes") or []:              # still find the scenes, so only their keyframes change
+                if lname.lower() in str(sc.get("heading") or "").lower():
+                    matching_sids.add(str(sc.get("id") or "").lower())
+        elif isinstance(sl, dict):
             sl_hits = 0
             for sc in sl.get("scenes") or []:
                 sc_id = str(sc.get("id") or "")
@@ -547,7 +560,7 @@ def sync_location_change(
 
         kf_path = pd / "keyframes_v2.json"
         kf_meta = _read_json(kf_path)
-        if isinstance(kf_meta, dict) and isinstance(kf_meta.get("prompts"), dict):
+        if isinstance(kf_meta, dict) and isinstance(kf_meta.get("prompts"), dict) and may_write(source_step, _S.KEYFRAMES, report, f"{lname} in the keyframe prompts"):
             locked_set = {str(x) for x in (kf_meta.get("locked") or [])}
             prompts = dict(kf_meta["prompts"])
             kf_hits = 0
@@ -570,6 +583,7 @@ def sync_location_change(
     return report
 
 
+@forward_on_approve("")
 def sync_scene_edit(
     pd: Path,
     slug: str,
@@ -597,7 +611,7 @@ def sync_scene_edit(
         if new_loc and new_loc.lower() != old_loc.lower():
             sp_path = pd / "screenplay" / f"scene-{sid}.json"
             sc_doc = _read_json(sp_path)
-            if isinstance(sc_doc, dict) and sc_doc.get("heading"):
+            if isinstance(sc_doc, dict) and sc_doc.get("heading") and may_write(source_step, _S.SCREENPLAY, report, f"{sid}'s heading"):
                 cur_h = str(sc_doc["heading"])
                 m = _HEADING_RE.match(cur_h.strip())
                 if m:
@@ -611,7 +625,7 @@ def sync_scene_edit(
         if (new_loc and new_loc.lower() != old_loc.lower()) or (new_title and new_title != old_title):
             sl_path = pd / "shots" / "shotlist.json"
             sl = _read_json(sl_path)
-            if isinstance(sl, dict):
+            if isinstance(sl, dict) and may_write(source_step, _S.SHOTS, report, f"{sid}'s scene header in the shot list"):
                 changed_sl = False
                 for sc in sl.get("scenes") or []:
                     if str(sc.get("id") or "") == sid:
@@ -650,7 +664,7 @@ def sync_scene_edit(
                     dlg_rows.append({"character": sp_char, "text": sp_txt, "note": sp_note})
 
         # 1. Step 05 (adaptation.json): update ONLY this scene's changed location/time and add any newly introduced speakers
-        plan = ad.load(pd)
+        plan = ad.load(pd) if may_write(source_step, _S.OUTLINE, report, f"{sid}'s location, time and cast in the outline") else None
         if plan:
             plan_changed = False
             for sc in plan.get("scenes") or []:
@@ -680,7 +694,7 @@ def sync_scene_edit(
                 _record(report, "Step 05 (Story Breakdown) & Step 12 (Sets)", f"Synced {sid} location/cast from screenplay")
 
         # 2. Step 13 (shots/shotlist.json): update ONLY this scene's heading if changed
-        if heading:
+        if heading and may_write(source_step, _S.SHOTS, report, f"{sid}'s heading in the shot list"):
             sl_path = pd / "shots" / "shotlist.json"
             sl = _read_json(sl_path)
             if isinstance(sl, dict):
@@ -696,7 +710,7 @@ def sync_scene_edit(
         # 3. Step 16 (dialogue_lines.json): update ONLY this scene's dialogue lines, preserving other scenes & voice settings
         dlg_path = pd / "dialogue_lines.json"
         dlg_data = _read_json(dlg_path)
-        if isinstance(dlg_data, dict) and isinstance(dlg_data.get("lines"), list) and dlg_rows:
+        if isinstance(dlg_data, dict) and isinstance(dlg_data.get("lines"), list) and dlg_rows                 and may_write(source_step, _S.DIALOGUE, report, f"{sid}'s dialogue lines"):
             existing_lines = list(dlg_data["lines"])
             # Preserve per-line audio/voice metadata for this scene by index
             scene_old = [ln for ln in existing_lines if isinstance(ln, dict) and str(ln.get("scene") or "") == sid]
@@ -723,6 +737,7 @@ def sync_scene_edit(
     return report
 
 
+@forward_on_approve(_S.SHOTS)
 def sync_shot_edit(
     pd: Path,
     slug: str,
@@ -738,6 +753,8 @@ def sync_shot_edit(
         return report
 
     shot_id = f"{sid}-{shot_n:02d}"
+    if not may_write(_S.SHOTS, _S.KEYFRAMES, report, f"{shot_id}'s keyframe prompt"):
+        return report
     kf_path = pd / "keyframes_v2.json"
     kf_meta = _read_json(kf_path)
     if not isinstance(kf_meta, dict):

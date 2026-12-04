@@ -16,6 +16,7 @@ import time
 from pathlib import Path
 
 from bookkit import read_json
+import step_layout  # noqa: E402  (a project folder keeps its step folders)
 
 FILM_RE = re.compile(r"^[A-Za-z0-9_.-]{1,100}\.mp4$")
 MAX_LINKS = 50
@@ -30,7 +31,7 @@ class ShareError(ValueError):
 
 
 def shares_file(pdir: Path) -> Path:
-    return Path(pdir) / "shares.json"
+    return step_layout.project_path(pdir) / "shares.json"
 
 
 def _load(pdir: Path) -> dict:
@@ -52,7 +53,7 @@ def _save(pdir: Path, links: dict) -> None:
 
 def create(pdir: Path, film: str, hours: float | None = 168, title: str = "", now: float | None = None) -> dict:
     """A new link for films/<film>. hours = how long it works (None or 0 = until revoked). Returns {"token", ...}."""
-    pdir = Path(pdir)
+    pdir = step_layout.project_path(pdir)
     if not FILM_RE.match(film or "") or not (pdir / "films" / film).is_file():
         raise ShareError("choose a finished film in this book's films folder")
     if hours not in (None, 0):
@@ -88,7 +89,7 @@ def revoke(pdir: Path, token: str) -> bool:
 
 def lookup(pdir: Path, token: str, now: float | None = None, count_view: bool = False) -> dict | None:
     """The link's details if the token is valid and has not expired (and its film still exists), else None. Constant-time comparison; expired links are removed."""
-    pdir = Path(pdir)
+    pdir = step_layout.project_path(pdir)
     with _LOCK:
         links = _load(pdir)
         now = time.time() if now is None else now

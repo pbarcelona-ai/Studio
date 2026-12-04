@@ -21,6 +21,7 @@ import logging
 import re
 from pathlib import Path
 from typing import Any
+from studio_app import step_home
 
 log = logging.getLogger("studio.keyframe_context")
 
@@ -178,7 +179,7 @@ def load_keyframe_project_context(slug: str, pd: Path) -> dict[str, Any]:
     # Respect Step 10 cast deletions so removed characters are never resurrected from continuity.json
     removed_chars: set[str] = {
         str(x).strip().lower()
-        for x in (_read_json_dict(pd / "cast_removed.json").get("removed") or [])
+        for x in (_read_json_dict(step_home.data_file(pd, "cast_removed.json")).get("removed") or [])
         if str(x or "").strip()
     }
 
@@ -225,7 +226,7 @@ def load_keyframe_project_context(slug: str, pd: Path) -> dict[str, Any]:
 
     # Step 08 wardrobe states per scene/location
     wardrobe_states: dict[str, list[dict[str, Any]]] = {}
-    raw_ws = _read_json_dict(pd / "wardrobe_states.json")
+    raw_ws = _read_json_dict(step_home.data_file(pd, "wardrobe_states.json"))
     for k, v in raw_ws.items():
         if isinstance(v, list):
             wardrobe_states[str(k).lower()] = [x for x in v if isinstance(x, dict)]

@@ -132,7 +132,8 @@ def book_steps(opt, slug):
     if st.get("ingest"):
         raw = str(opt.get("pdf", ""))
         name = Path(raw).name
-        path = f"books/{name}" if raw.startswith("books/") else f"{layout.rel(slug)}/source/{name}"
+        path = (f"books/{name}" if raw.startswith("books/")                 # the project's source/ is in its Step 01 folder
+                else (layout.project_dir(slug) / "source" / name).relative_to(ROOT).as_posix())
         if not name.lower().endswith(BOOK_EXTS) or not (ROOT / path).exists():
             raise PlanError("choose a book to read: a PDF, EPUB, Word, HTML or text file (put them in the books folder)")
         kind = READ_LABELS.get(Path(name).suffix.lower(), "text")

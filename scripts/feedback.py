@@ -13,6 +13,7 @@ from pathlib import Path
 
 import adaptation as ad
 from bookkit import read_json
+import step_layout  # noqa: E402  (a project folder keeps its step folders)
 
 FILE = "feedback.json"
 # The steps visited again, in order, after the storyboard changed (the screenplay is the first one: it must be updated and approved).
@@ -21,7 +22,7 @@ TEXT_MAX = 300
 
 
 def _path(pdir: Path) -> Path:
-    return Path(pdir) / FILE
+    return step_layout.project_path(pdir) / FILE
 
 
 def load(pdir: Path) -> dict:

@@ -1,6 +1,7 @@
 """Tests for Step 01 script ingestion (.fdx, .fountain, .trelby) with Step 06 -> Steps 01-05 backflow."""
 from __future__ import annotations
 
+import step_layout
 import json
 import sys
 from pathlib import Path
@@ -14,7 +15,7 @@ import screenplay_import  # noqa: E402
 
 
 def test_ingest_fountain_populates_screenplay_and_backflows_earlier_steps(tmp_path: Path) -> None:
-    pdir = tmp_path / "fountain_film"
+    pdir = step_layout.project_path(tmp_path / "fountain_film")
     script = tmp_path / "chase_script.fountain"
     script.write_text(
         "INT. MEADOW - DAY\n\n"
@@ -71,7 +72,7 @@ def test_ingest_trelby_and_fdx_with_backflow(tmp_path: Path) -> None:
         ".:Good morning!\n",
         encoding="utf-8",
     )
-    p1 = tmp_path / "trelby_proj"
+    p1 = step_layout.project_path(tmp_path / "trelby_proj")
     r1 = screenplay_import.ingest_script_with_backflow(p1, trelby_file)
     assert r1["scenes"] == 1
     sc1 = screenplay.load_scene(p1, "S001")
@@ -87,7 +88,7 @@ def test_ingest_trelby_and_fdx_with_backflow(tmp_path: Path) -> None:
         "</Content></FinalDraft>\n",
         encoding="utf-8",
     )
-    p2 = tmp_path / "fdx_proj"
+    p2 = step_layout.project_path(tmp_path / "fdx_proj")
     r2 = screenplay_import.ingest_script_with_backflow(p2, fdx_file)
     assert r2["scenes"] == 1
     sc2 = screenplay.load_scene(p2, "S001")

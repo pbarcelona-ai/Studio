@@ -15,6 +15,7 @@ from pathlib import Path
 
 import adaptation as ad
 from bookkit import read_json, words
+import step_layout  # noqa: E402  (a project folder keeps its step folders)
 
 TYPES = ("action", "dialogue", "transition")
 HEADING_MAX, TEXT_MAX, NAME_MAX = 120, 2000, 60
@@ -25,7 +26,7 @@ class ScreenplayError(ValueError):
 
 
 def sp_dir(pdir: Path) -> Path:
-    return Path(pdir) / "screenplay"
+    return step_layout.project_path(pdir) / "screenplay"
 
 
 def scene_file(pdir: Path, sid: str) -> Path:
@@ -198,7 +199,7 @@ def fingerprint(pdir: Path) -> str | None:
 
 def stamp_shots(pdir: Path) -> None:
     """Called when the shot list is built: remember which approved screenplay it came from (nothing is written for a book without a film plan)."""
-    f = Path(pdir) / STAMP_FILE
+    f = step_layout.project_path(pdir) / STAMP_FILE
     fp = fingerprint(pdir)
     if fp is None:
         f.unlink(missing_ok=True)
@@ -208,5 +209,5 @@ def stamp_shots(pdir: Path) -> None:
 
 def storyline_changed(pdir: Path) -> bool:
     """True when the shots were built from a screenplay that has since been edited or replaced. False when unknown (an older book)."""
-    stamp = read_json(Path(pdir) / STAMP_FILE, {}) or {}
+    stamp = read_json(step_layout.project_path(pdir) / STAMP_FILE, {}) or {}
     return bool(stamp.get("fingerprint")) and stamp["fingerprint"] != fingerprint(pdir)
