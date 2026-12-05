@@ -125,6 +125,8 @@ def _prompt_set_save(r: Request):
     name = _set_name(r.body.get("set"))
     d = _set_dir(name)
     d.mkdir(parents=True, exist_ok=True)
+    if not (d / "promptset.json").exists():            # the marker Run batch / the ticked-model run look for
+        (d / "promptset.json").write_text(json.dumps({"type": "prompts"}), encoding="utf-8")
     raw = r.body.get("data") if isinstance(r.body.get("data"), dict) else {}
     refs = list(raw.get("refs") or []) if isinstance(raw.get("refs"), list) else []
     # Uploaded pictures (data URLs) become files of the set, so they come back with it.

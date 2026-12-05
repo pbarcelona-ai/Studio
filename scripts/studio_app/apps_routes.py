@@ -601,6 +601,28 @@ def _active_project_model_refs() -> set[str]:
     return refs
 
 
+def _builtin_engine_files() -> set[str]:
+    """Lower-case names of the model files the built-in image engines load by name: ComfyUI's GGUF workflows (FLUX.2 klein,
+    Z-Image) and sd-cli. No model pack lists them, so "Delete All Unused" used to delete them (it took models/sd_cli,
+    and Single Prompts lost FLUX.2 klein)."""
+    from local_runners import comfyui_gguf_workflows, sd_cli_runner
+    names: set[str] = set()
+
+    def walk(v: Any) -> None:
+        if isinstance(v, str):
+            if Path(v).suffix.lower() in _MODEL_FILE_EXTS:
+                names.add(Path(v).name.lower())
+        elif isinstance(v, dict):
+            for x in v.values():
+                walk(x)
+        elif isinstance(v, (list, tuple, set)):
+            for x in v:
+                walk(x)
+    walk(comfyui_gguf_workflows.GGUF_MODEL_SPECS)
+    walk(sd_cli_runner.MODEL_CATALOG)
+    return names
+
+
 def _scan_models_disk() -> dict[str, Any]:
     mdir = _models_root()
     mdir.mkdir(parents=True, exist_ok=True)
@@ -609,6 +631,7 @@ def _scan_models_disk() -> dict[str, Any]:
     catalog = model_packs.load_pack_catalog(_packs_root())
     hw_by_pack = _aggregate_pack_hardware()
     proj_refs = _active_project_model_refs()
+    builtin = _builtin_engine_files()
 
     pack_by_rel: dict[str, list[tuple[str, float]]] = {}
     for pid, pdata in catalog.items():
@@ -643,7 +666,9 @@ def _scan_models_disk() -> dict[str, Any]:
 
         unused = False
         reason = "In pack & compatible with current GPU"
-        if not matched_packs:
+        if p.name.lower() in builtin:
+            reason = "Used by the built-in image engine (ComfyUI FLUX.2 klein / Z-Image, sd-cli)"
+        elif not matched_packs:
             unused = True
             reason = "Not referenced by any model pack"
         elif vram_gb > 0 and all(mv > vram_gb for _pid, mv in matched_packs):

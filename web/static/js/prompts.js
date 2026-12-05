@@ -53,13 +53,16 @@ function promptTargets() {
   return [...on("vmodel").filter(m => !/(^|_)i2v(_|$)/.test(m)).map(model => ({ kind: "video", model })), ...on("imodel").map(model => ({ kind: "image", model }))];
 }
 function promptOptions(t = promptTargets()[0] || { kind: "video", model: "" }) {
+  // the Visual Style frame's style goes as style_id (its words are added to each prompt by the planner); "look" is only the
+  // Look option under Advanced. The style used to be sent as a look, and every style that is not one of the 6 looks was
+  // refused ("unknown look").
   const pickedStyle = ($("pStyleSel") && $("pStyleSel").value) ? $("pStyleSel").value.trim() : "";
-  const lookVal = pickedStyle || ($("pLook").checked ? (radio("look") || "") : "");
+  const lookVal = $("pLook").checked ? (radio("look") || "") : "";
   return {
     mode: "prompts", set: $("pset").value.trim().toLowerCase(), kind: t.kind, model: t.model, prompts: $("ptext").value,
     opts: { width: num("pw"), height: num("ph"), frames: num("pframes"), steps: num("psteps"), guidance: num("pguid"), seed: num("pseed"),
             variations: num("pvar") || 1, negative: $("pneg").value },
-    look: lookVal,
+    look: lookVal, style_id: pickedStyle,
     service: radio("svc"), gpu: $("gpu").value, kaggle_user: $("kuser").value, batch: $("batch").value,
     engine: $("engine").value, claude_model: $("cmodel").value, keep_going: false,
   };
@@ -565,14 +568,157 @@ function setPRefBusy(on) {
   ["bPRefGenImg", "bPRefGenVid"].forEach(id => { if ($(id)) $(id).disabled = on; });
 }
 
-// The big buttons: every prompt line in turn, each with the reference(s) attached.
+// The reference picture(s) attached on this tab (stack, upload or cast reference).
+function pHasRefs() {
+  return pRefStackItems.length > 0 || Boolean(pUploadedRefDataUrl) || Boolean($("pCastRef") && $("pCastRef").value.trim());
+}
+
+// The two model pickers of the Generate card: "" is the built-in FLUX.2 klein (video: klein picture animated by Wan); the
+// others are the models of the Models tab that run on this computer (adult ones only with the adult switch on). Filled from
+// the drawn model lists, so they follow the adult switch and the status; the pick is kept in this browser.
+const P_GEN_PICKS = { image: ["pGenImgModel", "imodels", "imodel"], video: ["pGenVidModel", "vmodels", "vmodel"] };
+function fillPGenModels() {
+  const adultOn = Boolean(typeof ST !== "undefined" && ST && ST.adult_models && ST.adult_models.enabled);
+  for (const [kind, [selId, boxId, name]] of Object.entries(P_GEN_PICKS)) {
+    const sel = $(selId), box = $(boxId);
+    if (!sel || !box) continue;
+    const want = sel.value || localStorage.getItem(`studio.pgen.${kind}`) || "";
+    const opts = [sel.options[0].outerHTML];
+    box.querySelectorAll(`input[name=${name}]`).forEach(inp => {
+      const m = inp.value, lab = inp.closest("label");
+      if (/^tpu_|^pika_|(^|_)i2v(_|$)/.test(m)) return;                // Kaggle-TPU or online-only models, or picture-to-video
+      if (lab && lab.hasAttribute("data-adult") && !adultOn) return;
+      const blurbTxt = (lab && lab.querySelector("small") ? lab.querySelector("small").textContent : "").trim();
+      const tag = lab && lab.hasAttribute("data-adult") ? " (adult)" : lab && lab.hasAttribute("data-advanced") ? " (experimental)" : "";
+      opts.push(`<option value="${escapeHtml(m)}">${escapeHtml(m + tag + (blurbTxt ? " — " + blurbTxt.slice(0, 70) : ""))}</option>`);
+    });
+    sel.innerHTML = opts.join("");
+    sel.value = [...sel.options].some(o => o.value === want) ? want : "";
+  }
+  pGenModelNote();
+}
+function pGenModelNote() {
+  const img = $("pGenImgModel")?.value || "", vid = $("pGenVidModel")?.value || "", el = $("pGenModelNote");
+  if (!el) return;
+  const picked = [img, vid].filter(Boolean);
+  el.textContent = picked.length
+    ? `The first picture or clip with ${picked.join(" / ")} installs that model on this computer (a few minutes, large models longer). Reference pictures need FLUX.2 klein: with one attached, klein is used.`
+    : "";
+}
+for (const kind of Object.keys(P_GEN_PICKS)) {
+  const sel = $(P_GEN_PICKS[kind][0]);
+  if (sel) sel.addEventListener("change", () => { localStorage.setItem(`studio.pgen.${kind}`, sel.value); pGenModelNote(); });
+}
+window.fillPGenModels = fillPGenModels;
+
+// The big buttons: the model picked above makes a picture (or clip) of every prompt line, on this computer. FLUX.2 klein
+// (the first choice) makes it when nothing else is picked or when reference picture(s) are attached (it follows them).
 async function runPRefGenerateAll(mode) {
+  const picked = ($(P_GEN_PICKS[mode][0])?.value || "").trim();
+  if (picked && !pHasRefs()) return runPTicked(mode, [{ kind: mode, model: picked }]);
+  if (picked) pLog(`ℹ Reference picture(s) attached: FLUX.2 klein makes the ${mode === "video" ? "opening picture" : "picture"}, as it follows references (${picked} cannot take them).`);
   const lines = pPromptLines();
   if (!lines.length) return runPRefGenerate(mode, "");
   for (const [i, line] of lines.entries()) {
     const ok = await runPRefGenerate(mode, line, lines.length > 1 ? `${i + 1}/${lines.length}` : "");
     if (!ok) break;
   }
+}
+
+// A result card for a file made by a ticked model (newest first, up to 12 kept).
+function pAddTickedCard(mode, url, model, prompt) {
+  const resultEl = $("pRefResult");
+  if (!resultEl) return;
+  const card = document.createElement("div");
+  card.className = "p-result-card";
+  card.style.cssText = "display:flex;flex-wrap:wrap;gap:12px;align-items:flex-start;padding:10px;background:#0a0d14;border:1px solid #334155;border-radius:8px;margin-bottom:8px;";
+  const media = document.createElement(mode === "video" ? "video" : "img");
+  media.src = url + "?t=" + Date.now();
+  if (mode === "video") { media.controls = true; media.loop = true; media.playsInline = true; }
+  else media.alt = `Picture made by ${model}`;
+  media.style.cssText = "max-width:420px;width:100%;border-radius:6px;border:1px solid #475569;";
+  media.addEventListener("error", () => card.remove());           // a row the model did not make (it failed): no empty card
+  card.appendChild(media);
+  const meta = document.createElement("div");
+  meta.style.cssText = "flex:1;min-width:180px;font-size:var(--text-xs);color:#cbd5e1;display:flex;flex-direction:column;gap:6px;";
+  const link = document.createElement("a");
+  link.href = url; link.target = "_blank"; link.rel = "noopener noreferrer"; link.textContent = `↗ Open full ${mode}`; link.style.color = "#f59e0b";
+  const info = document.createElement("div");
+  info.textContent = `Model: ${model} (this computer)`;
+  const said = document.createElement("div");
+  said.textContent = prompt ? `Prompt: ${prompt}` : "";
+  said.style.color = "#94a3b8";
+  meta.append(link, info, said);
+  card.appendChild(meta);
+  resultEl.prepend(card);
+  while (resultEl.children.length > 12) resultEl.lastElementChild.remove();
+}
+
+// Generate Image / Generate Video with the ticked models: the same run as "Run batch", always on this computer, then the
+// results are shown here. Returns true when every model finished.
+async function runPTicked(mode, targets) {
+  if (pRefBusy) return false;
+  const statusEl = $("pRefStatus");
+  const lines = pPromptLines();
+  if (!lines.length) {
+    if (statusEl) { statusEl.textContent = "Type a prompt in the Prompts box above first."; statusEl.className = "err"; }
+    if ($("ptext")) $("ptext").focus();
+    return false;
+  }
+  // the set name as the planner accepts it (2-40 lowercase letters, digits, _): "My Set!" becomes my_set
+  if ($("pset")) $("pset").value = ($("pset").value.trim().toLowerCase().replace(/[^a-z0-9_]+/g, "_").replace(/^_+|_+$/g, "").slice(0, 40) || "single_refs").padEnd(2, "_");
+  setPRefBusy(true);
+  const say = (text, cls = "warn") => { if (statusEl) { statusEl.textContent = text; statusEl.className = cls; } };
+  let allOk = true;
+  try {
+    for (const [i, t] of targets.entries()) {
+      const o = { ...promptOptions(t), service: "computer", gpu: "local" };     // the Generate buttons always run here
+      // pictures follow the Aspect Ratio beside the buttons unless Advanced sets a size (about the model's own picture area)
+      if (mode === "image" && !o.opts.width && !o.opts.height) {
+        const [aw, ah] = (($("pRefAspect")?.value) || "1:1").split(":").map(Number);
+        const side = /turbo/.test(t.model) && /^sdxl/.test(t.model) ? 512 : 1024;
+        if (aw > 0 && ah > 0) {
+          const r = aw / ah;
+          o.opts = { ...o.opts, width: String(Math.round(side * Math.sqrt(r) / 16) * 16), height: String(Math.round(side / Math.sqrt(r) / 16) * 16) };
+        }
+      }
+      const tag = targets.length > 1 ? ` (${i + 1}/${targets.length})` : "";
+      say(`⏳ ${t.model}${tag}: planning…`);
+      pLog(`▶ Generate ${mode} with ${t.model} on this computer: ${lines.length} prompt line(s)`);
+      let plan;
+      try {
+        plan = await api("/api/plan", o);
+      } catch (e) {
+        pLog(`✗ ${t.model}: ${e.message}`, true); say(`✗ ${t.model}: ${e.message}`, "err"); allOk = false; continue;
+      }
+      (plan.warnings || []).forEach(w => pLog(w, true));
+      const rows = [];
+      plan.steps.forEach(s => { const m = s.label.match(/rows (\d+)-(\d+)/); if (m) for (let n = +m[1]; n <= +m[2]; n++) rows.push(n); });
+      try {
+        await api("/api/run", o);
+      } catch (e) {
+        pLog(`✗ Could not start ${t.model}: ${e.message}`, true); say(`✗ ${e.message}`, "err"); allOk = false; continue;
+      }
+      $("pStop") && ($("pStop").disabled = false);
+      say(`⏳ ${t.model}${tag}: running on this computer (its first run installs it: several minutes). The log below follows it.`);
+      const out = await followJob(pLog);
+      $("pStop") && ($("pStop").disabled = true);
+      const made = out.some(l => /✅ \d+ file\(s\) now in/.test(l));          // run_local_model.py's last line when it made files
+      if (!made) { allOk = false; say(`✗ ${t.model} made nothing: see the log below.`, "err"); continue; }
+      const set = o.set;
+      const per = rows.length && lines.length ? Math.max(1, Math.round(rows.length / lines.length)) : 1;   // variations per line
+      rows.forEach((n, k) => {
+        const file = mode === "video" ? `videos/${t.model}/shot-${String(n).padStart(4, "0")}.mp4`
+                                      : `images/${t.model}/image-${String(n).padStart(4, "0")}.png`;
+        pAddTickedCard(mode, `/file/${set}/${file}`, t.model, lines[Math.floor(k / per)] || "");
+      });
+      say(`✓ ${t.model} finished: saved in projects/prompts/${set}/${mode === "video" ? "videos" : "images"}/${t.model}/`, "chip done");
+    }
+  } finally {
+    setPRefBusy(false);
+    if (typeof loadPGallery === "function") loadPGallery();
+  }
+  return allOk;
 }
 
 // One picture or clip of one prompt line with the reference(s). Returns true when it was made.

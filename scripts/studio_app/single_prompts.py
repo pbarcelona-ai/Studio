@@ -275,6 +275,19 @@ def prompt_plan(opt, commit):
         takes_neg = "negative" not in (MODEL_DEFAULTS.get(model, {}).get("locked") or []) and model not in ("hunyuan_video", "hunyuan_video_lora", "tpu_mage_flow", "tpu_flux_jax")
         for r in rows:
             r["prompt"], r["negative"] = model_advisor.apply_look(r["prompt"], r["negative"], look, takes_neg)
+    style_id = str(opt.get("style_id") or "").strip()
+    if style_id:                                   # the Visual Style frame: its words go with every prompt, as on the Generate path
+        import character_types_registry as ctr
+        st = ctr.get_style(style_id)
+        if not st:
+            raise PlanError(f"unknown visual style {style_id!r}")
+        pos, neg = str(st.get("positives") or "").strip(), str(st.get("negatives") or "").strip()
+        neg_ok = "negative" not in (MODEL_DEFAULTS.get(model, {}).get("locked") or []) and model not in ("hunyuan_video", "hunyuan_video_lora", "tpu_mage_flow", "tpu_flux_jax")
+        for r in rows:
+            if pos and pos.lower() not in r["prompt"].lower():
+                r["prompt"] = f"{r['prompt'].rstrip(' ,.')}. Style: {pos}"
+            if neg and neg_ok:
+                r["negative"] = ", ".join(x for x in (r["negative"], neg) if x)
     gname = local_gpu_label() if service == "computer" else gpu      # the T4 limits below also apply to a T4 in this computer
     if model in WAN_HEADS:
         for r in rows:

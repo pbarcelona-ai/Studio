@@ -8049,10 +8049,14 @@ def _v2_single_prompt_render(r: Request):
     neg_raw = str(r.body.get("negative_prompt") or r.body.get("negative") or "").strip()
     style_id = str(r.body.get("style_id") or "").strip()
     duration = max(2, min(16, int(r.body.get("duration") or r.body.get("duration_sec") or 4)))
-    req_engine = str(r.body.get("engine") or "auto").strip().lower()
+    # "local" by default: this computer only. With "auto" a failed local render went to Gemini without a word whenever a
+    # Gemini key was saved (it did, after the FLUX.2 klein files were deleted). Now the local error is shown instead.
+    req_engine = str(r.body.get("engine") or "local").strip().lower()
 
     set_dir = ROOT / "projects" / "prompts" / set_name
     set_dir.mkdir(parents=True, exist_ok=True)
+    if not (set_dir / "promptset.json").exists():      # mark it a prompt set, so the ticked models can run in it too
+        (set_dir / "promptset.json").write_text(json.dumps({"type": "prompts"}), encoding="utf-8")
     # plus a short random tag: two renders in one second (one per prompt line) wrote the same file name
     import uuid as _uuid
     stamp = _time.strftime("%Y%m%d_%H%M%S") + "_" + _uuid.uuid4().hex[:6]

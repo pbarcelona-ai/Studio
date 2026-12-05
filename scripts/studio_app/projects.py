@@ -84,8 +84,13 @@ def codex_models():
 
 
 def is_promptset(slug):
+    """A prompt set: a folder with promptset.json, or any folder in projects/prompts/. Save Prompt Set and the Single Prompts
+    Generate buttons make that folder without the marker (only Run batch wrote it), and the ticked-model run then refused
+    the set as "a book"."""
     d = layout.find_dir(slug)
-    return d is not None and (d / "promptset.json").exists()
+    if d is None:
+        return False
+    return (d / "promptset.json").exists() or Path(d).resolve().parent == layout.PROMPTS.resolve()
 
 
 def promptset_info(slug):

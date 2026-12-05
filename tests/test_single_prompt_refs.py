@@ -184,3 +184,81 @@ def test_sdxl_notebooks_read_long_prompts_in_pieces_and_t5_windows_are_512():
         assert "def long_prompt(" in g and '**long_prompt(pipe, row["prompt"]' in g and 'prompt=row["prompt"], negative' not in g, k
     for mod in (make_image, make_video):
         assert "max_sequence_length=256" not in Path(mod.__file__).read_text(encoding="utf-8")
+
+
+def test_single_prompts_stay_on_this_computer(tmp_path, monkeypatch):
+    """engine "auto" sent a failed local render to Gemini without a word whenever a Gemini key was saved."""
+    _res, calls = _render(monkeypatch, tmp_path, {"prompt": "a red fox in snow"})
+    assert calls[0]["engine"] == "local"
+
+
+def test_generate_buttons_use_the_picked_model_unless_references_are_attached():
+    js = (WEB / "static" / "js" / "prompts.js").read_text(encoding="utf-8")
+    body = js[js.index("async function runPRefGenerateAll(mode)"):][:900]
+    assert "P_GEN_PICKS[mode][0]" in body and "runPTicked(mode, [{ kind: mode, model: picked }])" in body and "pHasRefs()" in body
+    tick = js[js.index("async function runPTicked(mode, targets)"):][:2500]
+    assert 'service: "computer", gpu: "local"' in tick and '"/api/plan"' in tick and '"/api/run"' in tick
+
+
+JS = Path(__file__).resolve().parent / "js"
+
+
+@pytest.mark.skipif(not __import__("shutil").which("node") or not (JS / "node_modules" / "jsdom").is_dir(), reason="node or jsdom is not installed")
+def test_generate_image_runs_the_picked_model_on_this_computer(server):
+    """Pick a model, type a prompt, press Generate: the Generate buttons used to run FLUX.2 klein (then Gemini) whatever was chosen."""
+    import json
+    import subprocess
+
+    from conftest import TOKEN
+    r = subprocess.run(["node", "tickedgen.js", f"http://127.0.0.1:{server.port}/?t={TOKEN}"], cwd=JS, capture_output=True,
+                       text=True, encoding="utf-8", timeout=90)
+    assert r.stdout.strip(), r.stderr[-600:]
+    out = json.loads(r.stdout.strip().splitlines()[-1])
+    assert out["errors"] == [], out
+    assert [s["path"] for s in out["sent"]] == ["/api/plan", "/api/run"], out
+    assert all(s["model"] == "sdxl_turbo" and s["kind"] == "image" and s["service"] == "computer" and s["gpu"] == "local" for s in out["sent"])
+    assert out["options"][0] == "" and "sdxl_turbo" in out["options"] and not [m for m in out["options"] if m.startswith("tpu_")]
+    assert not [m for m in out["videoOptions"] if re.search(r"(^|_)i2v(_|$)", m)]      # picture-to-video only; ti2v takes text
+    assert all(s["set"] == "my_set" and s["width"] == "688" and s["height"] == "384" for s in out["sent"]), out   # 16:9 at Turbo's size
+    assert out["resultSrc"] == "/file/my_set/images/sdxl_turbo/image-0004.png", out
+    assert "sdxl_turbo finished" in out["status"]
+
+
+def test_a_saved_prompt_set_can_be_run_with_the_ticked_models(fake_root):
+    """Save Prompt Set made projects/prompts/<set> without promptset.json, so Generate Image with a ticked model was refused:
+    "babe is a book, not a prompt set; pick another name". A folder in projects/prompts is a prompt set, marker or not."""
+    from studio_app import prompt_set_routes as ps
+    from studio_app.routes_post import build_plan
+    ps._prompt_set_save(Request(query={}, body={"set": "babe", "data": {"prompts": "a red fox in snow"}}))
+    assert (fake_root / "projects" / "prompts" / "babe" / "promptset.json").is_file()
+    body = {"mode": "prompts", "set": "babe", "kind": "image", "model": "sdxl", "prompts": "a red fox in snow",
+            "opts": {"variations": "1"}, "look": "", "service": "computer", "gpu": "local"}
+    try:
+        steps = build_plan(body)
+    except PlanError as e:
+        assert "is a book" not in str(e), e
+        pytest.skip(str(e))                                    # this test computer's GPU may refuse the model
+    assert steps and "sdxl" in steps[0]["label"]
+    old = fake_root / "projects" / "prompts" / "old_set"          # a set saved before the fix: no marker
+    old.mkdir(parents=True)
+    from studio_app.projects import is_promptset
+    assert is_promptset("old_set")
+
+
+def test_a_visual_style_is_sent_as_a_style_and_its_words_reach_the_prompt(fake_root):
+    """The style was sent as a "look", and every style that is not one of the 6 looks was refused ("unknown look")."""
+    import character_types_registry as ctr
+    from studio_app.routes_post import build_plan
+    st = next(s for s in ctr.list_styles() if s.get("positives") and s["id"] not in ("live_action", "pixar_3d", "claymation"))
+    body = {"mode": "prompts", "set": "styled", "kind": "image", "model": "sdxl", "prompts": "a fox", "opts": {"variations": "1"},
+            "look": "", "style_id": st["id"], "service": "computer", "gpu": "local"}
+    try:
+        build_plan(body, commit=True)
+    except PlanError as e:
+        assert "unknown" not in str(e), e
+        pytest.skip(str(e))
+    import csv
+    rows = list(csv.DictReader((fake_root / "projects" / "prompts" / "styled" / "all_images.csv").open(encoding="utf-8")))
+    assert rows[-1]["prompt"].startswith("a fox. Style: ") and st["positives"].strip() in rows[-1]["prompt"]
+    js = (WEB / "static" / "js" / "prompts.js").read_text(encoding="utf-8")
+    assert "look: lookVal, style_id: pickedStyle" in js and 'const lookVal = $("pLook").checked' in js

@@ -3166,6 +3166,10 @@
   }
   .p-generate-bar button { min-height: 48px; font-size: var(--text-md, 1rem); font-weight: 700; }
   @media (max-width: 520px) { .p-generate-bar { grid-template-columns: 1fr; } }
+  .p-model-pick { display: grid; grid-template-columns: 1fr 1fr; gap: 10px 14px; margin-bottom: 12px; }
+  .p-model-pick select { width: 100%; min-height: 40px; }
+  .p-model-pick small { grid-column: 1 / -1; }
+  @media (max-width: 520px) { .p-model-pick { grid-template-columns: 1fr; } }
   .p-advanced { margin-top: 18px; border-top: 1px solid #334155; padding-top: 10px; }
   .p-advanced > summary { cursor: pointer; color: #94a3b8; font-size: var(--text-sm); }
 

@@ -83,3 +83,28 @@ def test_delete_models_removes_unused_and_blocks_traversal(tmp_path: Path) -> No
         assert res["deleted"] == ["loras/orphan.safetensors"]
         assert not victim.exists()
         assert not (mdir / "loras").exists()  # empty subdir cleaned up
+
+
+def test_delete_all_unused_keeps_the_built_in_image_engine_files(tmp_path: Path) -> None:
+    """No model pack lists the FLUX.2 klein files that ComfyUI's GGUF workflow and sd-cli load by name, so
+    "Delete All Unused" deleted models/sd_cli and Single Prompts fell back to Gemini."""
+    mdir = tmp_path / "models"
+    (mdir / "sd_cli").mkdir(parents=True)
+    kept = [mdir / "sd_cli" / n for n in ("flux-2-klein-4b-Q8_0.gguf", "Qwen3-4B-Instruct-2507-UD-Q4_K_XL.gguf", "flux2_ae.safetensors")]
+    for f in kept:
+        f.write_bytes(b"k" * 1024)
+    orphan = mdir / "sd_cli" / "something_else.gguf"
+    orphan.write_bytes(b"o" * 1024)
+
+    with (
+        patch.object(apps_routes, "_models_root", return_value=mdir),
+        patch.object(apps_routes.config, "ROOT", tmp_path),
+        patch.object(apps_routes.gpus, "gpu_profile", return_value={"vram_gb": 24.0}),
+        patch.object(apps_routes.model_packs, "load_pack_catalog", return_value={}),
+        patch.object(apps_routes, "_aggregate_pack_hardware", return_value={}),
+    ):
+        scan = apps_routes._scan_models_disk()
+        assert {f["name"]: f["unused"] for f in scan["files"]} == {f.name: False for f in kept} | {orphan.name: True}
+        res = apps_routes._delete_models(Request(body={"delete_unused": True}))
+    assert res["deleted"] == ["sd_cli/something_else.gguf"]
+    assert all(f.is_file() for f in kept)

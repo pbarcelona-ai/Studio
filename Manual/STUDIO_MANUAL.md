@@ -303,7 +303,15 @@ Access via **View → Creative Workbench** (or the workbench pill bar):
 - **Single Prompts & Prompt Library:** Run quick one-off experiments and save reusable prompts.
   - **The prompt set is your project:** name it (or pick a saved one from the list, which opens it) at the top. **💾 Save Prompt Set** keeps the prompts, negative prompt, idea, reference pictures (uploaded ones become files of the set), visual style, aspect ratio, video length and seed in `projects/prompts/<set>/single_prompt_set.json`, and the prompts also in `prompts.txt`. **📂 Import Prompts** adds the lines of a `.txt` file to the Prompts box, or opens a saved prompt set (`.json`).
   - **The page, top to bottom:** prompts → **📷 Reference Picture(s)** → **🎨 Visual Style** (its own frame) → Results → **Generate**.
-  - **Just two buttons:** at the bottom, **🖼️ Generate Image** and **🎬 Generate Video**, side by side. Each renders every prompt line in turn on this computer, with the reference picture(s) and visual style (none = from the prompt alone), the aspect ratio and, for video, the length set beside them. Results stay listed newest first, each with its prompt, and are saved in `projects/prompts/<set>/`.
+  - **Just two buttons:** at the bottom, **🖼️ Generate Image** and **🎬 Generate Video**, side by side. Each renders every prompt line on this computer.
+    - **Three steps:** pick a model, type a prompt, press a Generate button. Nothing else is needed: the set name, size and style have defaults.
+    - **Which model:** pick it in **Image model** / **Video model** on the Generate card. The lists hold the models this computer can run; adult ones appear only with the adult switch on.
+    - **The default:** the first choice is the built-in FLUX.2 klein, the fastest, with no install. For video, a klein picture is animated by Wan.
+    - **First run:** the first picture with another model installs it, which takes several minutes, longer for large models. The log follows the run.
+    - **Reference pictures:** with reference picture(s) attached, FLUX.2 klein makes the picture, since it is the model that follows references.
+    - **Picture size:** pictures follow the Aspect Ratio, at the model's own picture size, unless Advanced sets a width and height.
+    - **Settings that apply:** the reference picture(s), visual style (none = from the prompt alone), aspect ratio and, for video, the length set beside the buttons.
+    - **No silent cloud fallback:** nothing goes to Gemini or another cloud service. If the local run fails, you see its error. Results stay listed newest first, each with its prompt, and are saved in `projects/prompts/<set>/`.
   - **A new picture each click:** leave **Seed** blank for a new seed every time; type a seed to repeat a picture exactly.
   - **Advanced (folded):** the batch run with the models ticked on the Models tab (Kaggle or this computer), with its size, steps and variations options, is under **Advanced** below the two buttons.
   - **Your prompt is never cut:** every word goes to the model.
