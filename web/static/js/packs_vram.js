@@ -14,6 +14,49 @@
     return { ok: r.ok, status: r.status, data: j };
   }
 
+  // A pack downloads in the background (POST /api/packs/<id>/download answers at once); this follows it through
+  // GET /api/packs until its files are all in, or the download stops with failures, then redraws the list.
+  async function followPackDownload(packId, statusLine, dlBtn, host) {
+    const doc = (host && host.ownerDocument) || d;
+    const win = (doc && doc.defaultView) || w;
+    const pause = (ms) => new Promise(res => (win.setTimeout || setTimeout)(res, ms));
+    let idle = 0;
+    for (;;) {
+      await pause(3000);
+      let r;
+      try { r = await fetchJson("/api/packs", undefined, host); } catch (_e) { continue; }
+      const payload = (r && r.data) || {};
+      const list = Array.isArray(payload.packs) ? payload.packs : Object.values(payload.packs || {});
+      const p = list.find(x => String(x.pack || x.id || "") === packId);
+      if (!p) return;
+      const job = (payload.downloads && payload.downloads.job) || null;
+      if (p.installed) {
+        statusLine.className = "ok";
+        statusLine.textContent = `Downloaded ${packId}`;
+        dlBtn.textContent = `✓ ${packId} Ready`;
+        await initPacksVram(host);
+        return;
+      }
+      if (p.downloading && job) {
+        idle = 0;
+        statusLine.className = "warn";
+        statusLine.textContent = `Downloading ${packId}: ${Number(job.done_gb || 0).toFixed(1)} of ${Number(job.total_gb || p.missing_gb || 0).toFixed(1)} GB` +
+          (job.file ? ` (now ${job.file}: ${Number(job.file_done_gb || 0).toFixed(1)} of ${Number(job.file_total_gb || 0).toFixed(1)} GB)` : "");
+        continue;
+      }
+      if (++idle < 2) continue;                      // the background download may not have written its first progress yet
+      const failed = (payload.downloads && payload.downloads.failed) || {};
+      const reasons = Object.entries(failed)
+        .filter(([k]) => k === `pack:${packId}` || (p.models || []).some(m => k.endsWith("/" + String(m.name || String(m.file || "").split("/").pop()))))
+        .map(([k, v]) => `${k}: ${(v && v.reason) || "failed"}`);
+      statusLine.className = "err";
+      statusLine.textContent = reasons.length ? `Download stopped: ${reasons.join("; ")}` : `Download stopped with ${p.missing} file(s) still missing; press Download to resume.`;
+      dlBtn.disabled = false;
+      dlBtn.textContent = `Download ${packId}`;
+      return;
+    }
+  }
+
   async function initPacksVram(container) {
     const host = container || (d && d.getElementById("packsVramHost"));
     if (!host) return;
@@ -135,11 +178,15 @@
         statusLine.textContent = `Starting download for ${packId}…`;
         try {
           const r = await fetchJson(`/api/packs/${encodeURIComponent(packId)}/download`, {}, host);
-          if (r.ok) {
-            statusLine.className = "ok";
-            statusLine.textContent = String((r.data && (r.data.message || r.data.status)) || `Downloaded ${packId}`);
-            dlBtn.textContent = `✓ ${packId} Ready`;
-            await initPacksVram(host);
+          if (r.ok && r.data && r.data.started === false) {
+            statusLine.className = "warn";                 // another pack is downloading; one at a time
+            statusLine.textContent = String(r.data.message || "Another download is running");
+            dlBtn.disabled = false;
+            dlBtn.textContent = origText;
+          } else if (r.ok) {
+            statusLine.className = "warn";
+            statusLine.textContent = String((r.data && r.data.message) || `Downloading ${packId}…`);
+            await followPackDownload(packId, statusLine, dlBtn, host);
           } else {
             statusLine.className = "err";
             statusLine.textContent = String((r.data && (r.data.error || r.data.message)) || `Download failed (${r.status})`);
@@ -154,6 +201,13 @@
         }
       });
       btnRow.appendChild(dlBtn);
+      if (p.downloading && !p.installed) {             // reopened while this pack downloads: show it and follow it
+        dlBtn.disabled = true;
+        dlBtn.textContent = `Downloading ${packId}…`;
+        statusLine.className = "warn";
+        statusLine.textContent = `Downloading ${packId}…`;
+        followPackDownload(packId, statusLine, dlBtn, host);
+      }
 
       if (doneGb > 0) {
         const delPackBtn = doc.createElement("button");

@@ -4,9 +4,12 @@ from __future__ import annotations
 import base64
 import csv
 import json
+import logging
 from pathlib import Path
 import re
 import shutil
+import threading
+import time
 from typing import Any
 
 from bookkit import SLUG_RE
@@ -18,6 +21,8 @@ from local_runners.pantry import resolve_values
 from . import config, gpus, handler
 from .api import HttpError, Request, route
 from .common import PlanError
+
+log = logging.getLogger("studio.apps_routes")
 
 
 def _read_csv_rows(path: Path) -> list[dict[str, str]]:
@@ -448,6 +453,10 @@ def _list_packs(_r: Request) -> dict[str, Any]:
             else:
                 missing_count += 1
                 missing_gb += gb
+                part = model_packs._part_path(dest)          # a download in progress, or stopped and to be resumed
+                if part.is_file():
+                    done_gb += min(part.stat().st_size / 1e9, gb)
+        job = dl_state.get("job") if isinstance(dl_state.get("job"), dict) else None
         hw = hw_by_pack.get(pid, {})
         plats = sorted(hw.get("platforms") or ["win_cuda", "linux_cuda", "mac_metal"])
         min_vram = float(pdata.get("min_vram_gb") or hw.get("min_vram_gb") or 0.0)
@@ -463,6 +472,7 @@ def _list_packs(_r: Request) -> dict[str, Any]:
             "missing_gb": round(missing_gb, 2),
             "missing": missing_count,
             "installed": missing_count == 0,
+            "downloading": bool(job and pid in (job.get("packs") or [])),
             "needs_hf_token": gated_any,
             "gated": gated_any,
             "min_vram_gb": min_vram,
@@ -525,21 +535,47 @@ def _download_pack(r: Request) -> dict[str, Any]:
             if probe == "license":
                 raise HttpError(403, f"Gated model license not accepted on Hugging Face for {m['repo']} (403 GatedRepo)")
 
+    # The download runs in the background and the answer comes at once: a pack is many GB (video-wan 24.9 GB), and
+    # downloading it inside this request held the page's "Downloading…" for an hour or more. GET /api/packs shows its
+    # progress ("downloads.job") and any failures ("downloads.failed").
+    with _PACK_DL_LOCK:
+        running = _PACK_DL_THREAD[0]
+        if running is not None and running.is_alive():
+            return {"ok": True, "started": False, "running": True, "pack": pack_id,
+                    "message": f"A model download is already running ({_PACK_DL_NAME[0]}); this one can start when it ends."}
+
+        def _bg() -> None:
+            try:
+                res = model_packs.download_packs([pack], models_dir=mdir, packs_dir=_packs_root())
+                if not res.get("ok"):
+                    log.warning("pack %s download: %s", pack_id, "; ".join(f"{k}: {v.get('reason')}" for k, v in (res.get("failed") or {}).items()))
+                else:
+                    log.info("pack %s downloaded: %s", pack_id, ", ".join(res.get("downloaded") or []) or "nothing new")
+            except Exception as exc:                       # disk check, lock timeout, a bug: record it for the page
+                log.warning("pack %s download failed: %s", pack_id, exc)
+                _record_pack_failure(mdir, pack_id, str(exc))
+
+        t = threading.Thread(target=_bg, name=f"pack-download-{pack_id}", daemon=True)
+        _PACK_DL_THREAD[0], _PACK_DL_NAME[0] = t, pack_id
+        t.start()
+    return {"ok": True, "started": True, "pack": pack_id,
+            "message": f"Downloading {pack_id} ({needed_gb:.1f} GB) in the background; this list shows its progress."}
+
+
+_PACK_DL_LOCK = threading.Lock()
+_PACK_DL_THREAD: list[threading.Thread | None] = [None]
+_PACK_DL_NAME: list[str] = [""]
+
+
+def _record_pack_failure(mdir: Path, pack_id: str, reason: str) -> None:
+    """A whole-pack failure (not one file's) goes in .downloads.json's failed list, keyed by the pack."""
     try:
-        res = model_packs.download_packs([pack], models_dir=mdir, packs_dir=_packs_root())
-    except RuntimeError as exc:
-        raise PlanError(str(exc)) from exc
-
-    if not res.get("ok"):
-        failed = res.get("failed") or {}
-        reasons = "; ".join(f"{k}: {v.get('reason')}" for k, v in failed.items())
-        if "license" in reasons.lower() or "403" in reasons.lower():
-            raise HttpError(403, f"Gated model license not accepted (403): {reasons}")
-        if "token" in reasons.lower() or "401" in reasons.lower():
-            raise HttpError(401, f"Valid Hugging Face token required (401): {reasons}")
-        raise PlanError(f"Pack download failed: {reasons}")
-
-    return {"ok": True, "started": True, "pack": pack_id, "downloaded": res.get("downloaded", [])}
+        state = model_packs._read_downloads_file(mdir)
+        state["job"] = None
+        state.setdefault("failed", {})[f"pack:{pack_id}"] = {"reason": reason, "repo": "", "at": int(time.time())}
+        model_packs._write_downloads_file(mdir, state)
+    except OSError:
+        pass
 
 
 @route("POST", "/api/hf/token")

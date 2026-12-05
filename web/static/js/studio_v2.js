@@ -1338,6 +1338,22 @@
     return (L && host) ? L.run(host, title, fn) : fn("");
   }
 
+  // A model pack downloads in the background (the POST answers at once); follow GET /api/packs until it is in or stops.
+  async function waitForPack(packId, onTick) {
+    let idle = 0;
+    for (;;) {
+      await new Promise(res => setTimeout(res, 3000));
+      let j;
+      try { j = await callApi("/api/packs"); } catch (_e) { continue; }
+      const list = Array.isArray(j && j.packs) ? j.packs : Object.values((j && j.packs) || {});
+      const p = list.find(x => String(x.pack || x.id || "") === packId);
+      if (!p || p.installed) return true;
+      const job = j.downloads && j.downloads.job;
+      if (p.downloading && job) { idle = 0; if (onTick) onTick(job); continue; }
+      if (++idle >= 2) return false;
+    }
+  }
+
   async function callApi(url, body) {
     let stopBusy = null;
     _captureDebugMediaCall(url, body, "start");
@@ -12731,7 +12747,12 @@
             pBtn.disabled = true;
             pBtn.textContent = "Installing pack…";
             try {
-              await callApi(`/api/packs/${encodeURIComponent(pk.pack_id)}/download`, {});
+              const st = await callApi(`/api/packs/${encodeURIComponent(pk.pack_id)}/download`, {});
+              if (st && st.started === false) throw new Error(st.message || "another model download is running");
+              const done = await waitForPack(pk.pack_id, job => {
+                pBtn.textContent = `Downloading… ${Number(job.done_gb || 0).toFixed(1)} of ${Number(job.total_gb || 0).toFixed(1)} GB`;
+              });
+              if (!done) throw new Error("the download stopped before every file was in (see Models → Packs); press Install to resume");
               loadV2LocalConsistencyPanel(step, box, showAll);
             } catch (err) {
               pBtn.disabled = false;
@@ -12849,7 +12870,12 @@
             cfInstallBtn.disabled = true;
             cfInstallBtn.textContent = "Installing pack…";
             try {
-              await callApi("/api/packs/image-qwen-edit/download", {});
+              const st = await callApi("/api/packs/image-qwen-edit/download", {});
+              if (st && st.started === false) throw new Error(st.message || "another model download is running");
+              const done = await waitForPack("image-qwen-edit", job => {
+                cfInstallBtn.textContent = `Downloading… ${Number(job.done_gb || 0).toFixed(1)} of ${Number(job.total_gb || 0).toFixed(1)} GB`;
+              });
+              if (!done) throw new Error("the download stopped before every file was in (see Models → Packs); press Install to resume");
               loadV2LocalConsistencyPanel(step, box, showAll);
             } catch (err) {
               cfInstallBtn.disabled = false;

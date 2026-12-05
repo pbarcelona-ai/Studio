@@ -186,6 +186,46 @@ def probe_license(repo: str, file: str, token: str | None = None) -> str:
         return "unknown"
 
 
+def _pid_alive(pid: int) -> bool:
+    """Is process `pid` running? (On Windows os.kill(pid, 0) would terminate it, so ask the OS instead.)"""
+    if pid <= 0:
+        return False
+    if os.name == "nt":
+        import ctypes
+        from ctypes import wintypes
+        k32 = ctypes.WinDLL("kernel32", use_last_error=True)
+        k32.OpenProcess.restype = wintypes.HANDLE
+        k32.OpenProcess.argtypes = (wintypes.DWORD, wintypes.BOOL, wintypes.DWORD)
+        k32.GetExitCodeProcess.argtypes = (wintypes.HANDLE, ctypes.POINTER(wintypes.DWORD))
+        k32.CloseHandle.argtypes = (wintypes.HANDLE,)
+        handle = k32.OpenProcess(0x1000, False, pid)            # PROCESS_QUERY_LIMITED_INFORMATION
+        if not handle:
+            return ctypes.get_last_error() == 5                  # access denied: it exists, owned by someone else
+        try:
+            code = wintypes.DWORD()
+            return bool(k32.GetExitCodeProcess(handle, ctypes.byref(code))) and code.value == 259   # STILL_ACTIVE
+        finally:
+            k32.CloseHandle(handle)
+    try:
+        os.kill(pid, 0)
+    except ProcessLookupError:
+        return False
+    except PermissionError:
+        return True
+    return True
+
+
+def _lock_owner_gone(token_path: Path) -> bool:
+    """The lock file names a process that no longer runs (an unreadable or empty file is left alone: it may be mid-write)."""
+    try:
+        text = token_path.read_text(encoding="ascii").strip()
+    except OSError:
+        return False
+    if not text.isdigit():
+        return False
+    return not _pid_alive(int(text))
+
+
 @contextmanager
 def _download_lock(models_dir: Path, timeout: float = 30.0) -> Iterator[Path]:
     """Cross-platform process + thread lock using `.download.lock` inside `models_dir`."""
@@ -201,6 +241,14 @@ def _download_lock(models_dir: Path, timeout: float = 30.0) -> Iterator[Path]:
                 os.close(fd)
                 break
             except FileExistsError:
+                if _lock_owner_gone(token_path):
+                    # Studio was closed or killed mid-download: the lock outlived its process and blocked every
+                    # later download ("Timed out waiting for download lock").
+                    try:
+                        token_path.unlink()
+                    except OSError:
+                        pass
+                    continue
                 if time.monotonic() >= deadline:
                     raise TimeoutError(f"Timed out waiting for download lock {lock_path}") from None
                 time.sleep(0.02)
@@ -244,7 +292,11 @@ def downloads_status(models_dir: Path | str | None = None) -> dict[str, Any]:
     state = _read_downloads_file(mdir)
     failed = dict(state.get("failed") or {})
     pruned = {rel: info for rel, info in failed.items() if not (mdir / rel).is_file()}
-    if len(pruned) != len(failed) and mdir.is_dir():
+    job = state.get("job")
+    stale_job = isinstance(job, dict) and isinstance(job.get("pid"), int) and not _pid_alive(job["pid"])
+    if stale_job:
+        state["job"] = None                    # its Studio was closed mid-download; the .part file resumes next time
+    if (len(pruned) != len(failed) or stale_job) and mdir.is_dir():
         state["failed"] = pruned
         try:
             _write_downloads_file(mdir, state)
@@ -273,36 +325,76 @@ def load_pack_catalog(packs_dir: Path | str | None = None) -> dict[str, dict[str
     return catalog
 
 
-def _download_single_file(repo: str, file: str, dest: Path, *, token: str, gated: bool) -> None:
+_CHUNK = 8 * 1024 * 1024
+_NETWORK_TRIES = 4
+
+
+def _part_path(dest: Path) -> Path:
+    """Where a download in progress is written: one stable name per file, so a stopped download resumes."""
+    return dest.parent / f".{dest.name}.part"
+
+
+def _download_single_file(repo: str, file: str, dest: Path, *, token: str, gated: bool,
+                          on_bytes: Any = None) -> None:
+    """Stream repo/file to dest in 8 MB pieces (a model file can be 16 GB+; it used to be read whole into memory).
+    The bytes go to <dest dir>/.<name>.part, which is picked up again with an HTTP Range request when a download was
+    stopped; it is renamed to dest only when complete. on_bytes(done, total) reports progress (total 0 when unknown)."""
     url = _hf_resolve_url(repo, file)
-    headers: dict[str, str] = {}
-    if token:
-        headers["Authorization"] = f"Bearer {token}"
-
-    def _fetch(hdrs: dict[str, str]) -> bytes:
-        req = urllib.request.Request(url, headers=hdrs, method="GET")
-        with urllib.request.urlopen(req, timeout=30.0) as resp:
-            return resp.read()
-
-    try:
-        payload = _fetch(headers)
-    except urllib.error.HTTPError as exc:
-        if exc.code == 401 and token and not gated:
-            # Stale token on a public model: retry anonymously
-            payload = _fetch({})
-        elif exc.code == 401:
-            raise PermissionError(f"401 Unauthorized downloading {repo}/{file}: valid HF token required") from exc
-        elif exc.code == 403:
-            raise PermissionError(f"403 GatedRepo: accept the model license at huggingface.co/{repo}") from exc
-        else:
-            raise RuntimeError(f"HTTP {exc.code} downloading {repo}/{file}") from exc
-    except (urllib.error.URLError, OSError) as exc:
-        raise RuntimeError(f"Network failure downloading {repo}/{file}: {exc}") from exc
-
+    auth: dict[str, str] = {"Authorization": f"Bearer {token}"} if token else {}
     dest.parent.mkdir(parents=True, exist_ok=True)
-    tmp = dest.parent / f".{dest.name}.{os.getpid()}.{threading.get_ident()}.tmp"
-    tmp.write_bytes(payload)
-    os.replace(tmp, dest)
+    part = _part_path(dest)
+
+    def _stream(hdrs: dict[str, str]) -> None:
+        have = part.stat().st_size if part.is_file() else 0
+        req_hdrs = dict(hdrs)
+        if have:
+            req_hdrs["Range"] = f"bytes={have}-"
+        req = urllib.request.Request(url, headers=req_hdrs, method="GET")
+        try:
+            resp_cm = urllib.request.urlopen(req, timeout=60.0)
+        except urllib.error.HTTPError as exc:
+            if exc.code == 416 and have:                       # the part file is already the whole file
+                return
+            raise
+        with resp_cm as resp:
+            if have and resp.status != 206:                    # the server ignored Range: start over
+                have = 0
+            length = int(resp.headers.get("Content-Length") or 0)
+            total = have + length if length else 0
+            done = have
+            with part.open("ab" if have else "wb") as fh:
+                while True:
+                    chunk = resp.read(_CHUNK)
+                    if not chunk:
+                        break
+                    fh.write(chunk)
+                    done += len(chunk)
+                    if on_bytes:
+                        on_bytes(done, total)
+            if total and done < total:
+                raise ConnectionError(f"connection closed at {done} of {total} bytes")
+
+    hdrs = auth
+    for attempt in range(1, _NETWORK_TRIES + 1):
+        try:
+            _stream(hdrs)
+            break
+        except urllib.error.HTTPError as exc:
+            if exc.code == 401 and hdrs and not gated:
+                hdrs = {}                                       # stale token on a public model: retry anonymously
+                continue
+            if exc.code == 401:
+                raise PermissionError(f"401 Unauthorized downloading {repo}/{file}: valid HF token required") from exc
+            if exc.code == 403:
+                raise PermissionError(f"403 GatedRepo: accept the model license at huggingface.co/{repo}") from exc
+            raise RuntimeError(f"HTTP {exc.code} downloading {repo}/{file}") from exc
+        except (urllib.error.URLError, OSError) as exc:     # ConnectionError, timeouts: resume from the part file
+            if attempt == _NETWORK_TRIES:
+                raise RuntimeError(f"Network failure downloading {repo}/{file} (kept {part.name} to resume): {exc}") from exc
+            time.sleep(min(2.0 * attempt, 10.0))
+    else:
+        raise RuntimeError(f"Could not download {repo}/{file} after {_NETWORK_TRIES} tries")
+    os.replace(part, dest)
 
 
 def download_packs(
@@ -356,6 +448,25 @@ def download_packs(
         failed = dict(state.get("failed") or {})
         # Prune already-present files
         failed = {rel: info for rel, info in failed.items() if not (mdir / rel).is_file()}
+        pack_ids = [str(p.get("pack") or "") for p in resolved_packs]
+        total_gb = round(needed_gb, 2)
+        finished_gb = 0.0
+        last_write = [0.0]
+
+        def _job(rel_key: str, done: int, total: int) -> None:
+            """Write the running job to .downloads.json (about once a second) for GET /api/packs."""
+            now = time.monotonic()
+            if now - last_write[0] < 1.0 and done != total:
+                return
+            last_write[0] = now
+            state["job"] = {"packs": pack_ids, "file": rel_key, "file_done_gb": round(done / 1e9, 2),
+                            "file_total_gb": round(total / 1e9, 2), "done_gb": round(finished_gb + done / 1e9, 2),
+                            "total_gb": total_gb, "pid": os.getpid(), "updated": int(time.time())}
+            state["failed"] = failed
+            try:
+                _write_downloads_file(mdir, state)
+            except OSError:
+                pass
 
         for m in missing_models:
             repo = str(m["repo"])
@@ -379,11 +490,14 @@ def download_packs(
                     continue
 
             try:
-                _download_single_file(repo, rfile, dest, token=token, gated=gated)
+                _job(rel_key, 0, int(float(m.get("gb") or 0.0) * 1e9))
+                _download_single_file(repo, rfile, dest, token=token, gated=gated,
+                                      on_bytes=lambda d, t, k=rel_key: _job(k, d, t))
                 failed.pop(rel_key, None)
                 downloaded.append(rel_key)
             except Exception as exc:
                 failed[rel_key] = {"reason": str(exc), "repo": repo, "at": int(time.time())}
+            finished_gb += float(m.get("gb") or 0.0)
 
         state["job"] = None
         state["failed"] = failed

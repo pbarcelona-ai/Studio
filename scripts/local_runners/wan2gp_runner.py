@@ -19,6 +19,8 @@ from .base import LocalRunner, ProgressCallback
 from .gpu_lease import acquire_media_lease
 
 _ANSI_RE = re.compile(r"\x1b\[[0-9;]*[A-Za-z]")
+# ctypes' "AttributeError: function 'vmm_work_reset' not found" from a native library older than the Python calling it
+_STALE_NATIVE_RE = re.compile(r"AttributeError: function '(\w+)' not found")
 _BRACKET_STEP_RE = re.compile(r"\[(\d+)\s*/\s*(\d+)\]\s*(.*)")
 _SAVED_PATH_RE = re.compile(r"saved to Path:\s*(.+)", re.IGNORECASE)
 _QUEUE_DONE_RE = re.compile(r"Queue completed:\s*(\d+)\s*/\s*(\d+)\s*tasks", re.IGNORECASE)
@@ -426,6 +428,15 @@ class Wan2GPRunner(LocalRunner):
         if rc != 0:
             if "outofmemory" in joined.lower() or "out of memory" in joined.lower():
                 raise RuntimeError(f"Wan2GP OOM / insufficient VRAM: {joined.strip()[-300:]}")
+            stale = _STALE_NATIVE_RE.search(joined)
+            if stale:
+                # e.g. "function 'vmm_work_reset' not found": Wan2GP's Python files were updated but a prebuilt native
+                # library (mmgp/allocator/*_win_amd64.dll) was not, typically because a running Python held it open.
+                raise RuntimeError(
+                    f"Wan2GP's install is half-updated: its code calls {stale.group(1)}, which its prebuilt library "
+                    f"(mmgp/allocator) does not have. Close every Wan2GP / Python window (one holding the library stops "
+                    f"an update from replacing it), then in {self.install_dir} run 'git fetch' and "
+                    f"'git checkout origin/main -- mmgp/allocator' so the library is as new as the code.")
             raise RuntimeError(f"Wan2GP failed (exit {rc}): {joined.strip()[-300:]}")
 
         if parser.completed_tasks is not None and parser.completed_tasks[0] == 0:
