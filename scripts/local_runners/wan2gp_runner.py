@@ -33,6 +33,12 @@ WAN2GP_CATALOG: dict[str, dict[str, Any]] = {
     "wan2gp:wan21-t2v-1.3b": {"model_type": "t2v_1.3B", "task": "video", "resolution": "832x480", "vram_gb": 8.0},
     "wan2gp:wan22-t2v": {"model_type": "t2v_2_2", "task": "video", "resolution": "832x480", "vram_gb": 12.0},
     "wan2gp:wan22-i2v": {"model_type": "i2v_2_2", "task": "video", "resolution": "832x480", "requires_image": True, "vram_gb": 12.0},
+    # Wan 2.2 i2v distilled to 4 steps (guidance 1, one model pass a step): ~7x faster than the 30-step model on the RTX
+    # 5090 Laptop (1m 45s vs 12m 28s, 33 frames 832x480), same look. Used when its two files are in ckpts/.
+    "wan2gp:wan22-i2v-lightning": {"model_type": "i2v_2_2_Enhanced_Lightning_v2", "task": "video", "resolution": "832x480",
+                                   "requires_image": True, "vram_gb": 12.0,
+                                   "files": ("wan22EnhancedLightning_v2I2VFP8HIGH.safetensors",
+                                             "wan22EnhancedLightning_v2I2VFP8LOW.safetensors")},
     "wan2gp:hunyuan-video": {"model_type": "hunyuan", "task": "video", "resolution": "832x480", "vram_gb": 14.0},
     "wan2gp:ltx-video": {"model_type": "ltx_video", "task": "video", "resolution": "832x480", "vram_gb": 10.0},
 }
@@ -168,6 +174,23 @@ class Wan2GPRunner(LocalRunner):
         wgp = self.install_dir / "wgp.py"
         py = self._python_exe()
         return wgp.is_file() and py is not None and (py.is_file() or py.is_symlink())
+
+    def has_model_files(self, model_id: str) -> bool:
+        """True when every file the catalog lists for `model_id` is in ckpts/ (a model with no list: True)."""
+        files = WAN2GP_CATALOG.get(model_id, {}).get("files") or ()
+        if not files:
+            return True
+        if self.install_dir is None:
+            return False
+        ckpts = self.install_dir / "ckpts"
+        # > 1 GB: a download cut short leaves a small or empty file under the final name.
+        return all((ckpts / f).is_file() and (ckpts / f).stat().st_size > 1 << 30 for f in files)
+
+    def i2v_model_id(self, *, standard: bool = False) -> str:
+        """The image-to-video model to use: Lightning (4 steps) when its files are here, else the 30-step Wan 2.2."""
+        if not standard and self.has_model_files("wan2gp:wan22-i2v-lightning"):
+            return "wan2gp:wan22-i2v-lightning"
+        return "wan2gp:wan22-i2v"
 
     def install(self, on_progress: ProgressCallback | None = None, **_kwargs: Any) -> dict[str, Any]:
         if on_progress:

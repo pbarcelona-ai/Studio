@@ -99,6 +99,9 @@ class _FakeWan:
     def is_installed(self):
         return True
 
+    def i2v_model_id(self, *, standard=False):
+        return "wan2gp:wan22-i2v"
+
     def cancel(self):
         self.stopped.set()
 
@@ -183,3 +186,34 @@ def test_the_pages_follow_the_job_and_offer_cancel():
     assert "async function runRenderJob(" in core and "/api/v2_render_job_cancel" in core
     assert 'runRenderJob("/api/v2_single_prompt_render"' in prompts and 'id="bPRefCancel"' in html
     assert "runV2ClipWithProgress(" in v2 and 'rawCallApi("/api/v2_render_job_cancel", { id: autoJobId })' in v2
+
+
+# --- Wan 2.2 Lightning (4 steps) is used when its files are present ----------------------------------------------------
+
+def test_lightning_is_picked_only_when_both_files_are_complete(tmp_path):
+    from local_runners.wan2gp_runner import WAN2GP_CATALOG, Wan2GPRunner
+    (tmp_path / "wgp.py").write_text("")
+    runner = Wan2GPRunner(install_dir=tmp_path)
+    assert runner.i2v_model_id() == "wan2gp:wan22-i2v"                       # not downloaded
+    ckpts = tmp_path / "ckpts"
+    ckpts.mkdir()
+    files = WAN2GP_CATALOG["wan2gp:wan22-i2v-lightning"]["files"]
+    for f in files:
+        with open(ckpts / f, "wb") as fh:                                     # sparse 2 GB files
+            fh.seek(2 << 30)
+            fh.write(b"\0")
+    assert runner.i2v_model_id() == "wan2gp:wan22-i2v-lightning"
+    assert runner.i2v_model_id(standard=True) == "wan2gp:wan22-i2v"
+    (ckpts / files[1]).write_bytes(b"cut short")                              # a broken download
+    assert runner.i2v_model_id() == "wan2gp:wan22-i2v"
+    s = runner._build_settings({"model_id": "wan2gp:wan22-i2v-lightning", "prompt": "p", "image_start": "a.png",
+                                "duration_seconds": 2})
+    assert s["model_type"] == "i2v_2_2_Enhanced_Lightning_v2" and s["video_length"] == 33
+
+
+def test_step18_standard_engine_asks_for_the_30_step_model():
+    from pathlib import Path
+    src = (Path(__file__).resolve().parents[1] / "scripts" / "studio_app" / "routes_post.py").read_text(encoding="utf-8")
+    assert 'wan_standard = engine == "wan2gp_standard"' in src and "wgp.i2v_model_id(standard=wan_standard)" in src
+    html = (Path(__file__).resolve().parents[1] / "web" / "index.html").read_text(encoding="utf-8")
+    assert 'value="wan2gp_standard"' in html

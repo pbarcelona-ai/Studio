@@ -7635,6 +7635,9 @@ def _v2_video_render(r: Request):
         req_dur = 0.0
     duration = round(max(1.0, min(30.0, req_dur or _shotlist_seconds(pd).get(shot_id, 4.0))), 2)
     engine = str(r.body.get("engine") or "auto").strip().lower()
+    wan_standard = engine == "wan2gp_standard"        # the 30-step Wan 2.2, not the 4-step Lightning one
+    if wan_standard:
+        engine = "wan2gp"
     auto_engine = engine in ("", "auto")
     if auto_engine:
         step_vid_pref = _infer_step_default_model(out_mp4)
@@ -7690,7 +7693,7 @@ def _v2_video_render(r: Request):
                 # Wan2GP saves under its own file name: move its clip to `<shot>.mp4`. Without that the check below
                 # finds no `<shot>.mp4` (or a stale one) and replaces the motion clip with a still animatic.
                 wgp_res = wgp.run({
-                    "model_id": "wan2gp:wan22-i2v" if kf_png.is_file() else "wan2gp:wan21-t2v-1.3b",
+                    "model_id": wgp.i2v_model_id(standard=wan_standard) if kf_png.is_file() else "wan2gp:wan21-t2v-1.3b",
                     "prompt": prompt,
                     "image_start": str(kf_png) if kf_png.is_file() else None,
                     "seed": vid_seed,
@@ -8259,7 +8262,7 @@ def _v2_single_prompt_render(r: Request):
                 if wgp.is_installed():
                     render_jobs.set_canceller(wgp.cancel)
                     wgp_res = wgp.run({
-                        "model_id": "wan2gp:wan22-i2v",
+                        "model_id": wgp.i2v_model_id(),
                         "prompt": vid_prompt,
                         "image_start": str(start_frame),
                         "seed": vid_seed,
