@@ -3166,6 +3166,10 @@
   }
   .p-generate-bar button { min-height: 48px; font-size: var(--text-md, 1rem); font-weight: 700; }
   @media (max-width: 520px) { .p-generate-bar { grid-template-columns: 1fr; } }
+  .p-render-progress { display: flex; align-items: center; gap: 10px; margin-top: 10px; }
+  .p-render-progress[hidden] { display: none; }
+  .p-render-progress progress { flex: 1; height: 12px; accent-color: #f59e0b; }
+  .p-render-progress button { min-height: 48px; min-width: 120px; }
   .p-model-pick { display: grid; grid-template-columns: 1fr 1fr; gap: 10px 14px; margin-bottom: 12px; }
   .p-model-pick select { width: 100%; min-height: 40px; }
   .p-model-pick small { grid-column: 1 / -1; }

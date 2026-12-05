@@ -752,11 +752,14 @@ async function runPRefGenerate(mode, promptLine, countTag = "") {
   const refTag = totalRefs > 1
     ? `combining ${totalRefs} hybrid references`
     : (totalRefs === 1 ? "using reference picture" : "from prompt");
+  let lastProgress = null;                   // the video render's progress, from its background job
   const tick = () => {
     const sec = Math.floor((Date.now() - startedAt) / 1000);
     if (statusEl) {
       statusEl.className = "warn";
-      statusEl.textContent = `⏳ Generating ${modeLbl}${countTag ? ` ${countTag}` : ""} ${refTag}… (${sec}s elapsed): ${prompt.slice(0, 60)}`;
+      statusEl.textContent = lastProgress
+        ? `⏳ ${modeLbl}${countTag ? ` ${countTag}` : ""}: ${renderProgressText(lastProgress)} · ${sec}s elapsed`
+        : `⏳ Generating ${modeLbl}${countTag ? ` ${countTag}` : ""} ${refTag}… (${sec}s elapsed): ${prompt.slice(0, 60)}`;
     }
   };
   tick();
@@ -783,7 +786,13 @@ async function runPRefGenerate(mode, promptLine, countTag = "") {
       payload.ref_paths = refPaths;
     }
 
-    const res = await api("/api/v2_single_prompt_render", payload);
+    // A video takes minutes: it runs as a background job, so the steps show here and Cancel can stop it.
+    const res = mode === "video"
+      ? await runRenderJob("/api/v2_single_prompt_render", payload, {
+          onStart: cancel => pShowRenderProgress(cancel),
+          onProgress: prog => { lastProgress = prog; pSetRenderProgress(prog); tick(); },
+        })
+      : await api("/api/v2_single_prompt_render", payload);
     clearInterval(timer);
     const elapsed = ((Date.now() - startedAt) / 1000).toFixed(1);
     const mediaUrl = res.video_url || res.image_url || res.url || "";
@@ -849,13 +858,45 @@ async function runPRefGenerate(mode, promptLine, countTag = "") {
     return true;
   } catch (err) {
     clearInterval(timer);
+    if (err && err.name === "RenderCancelled") {
+      if (statusEl) { statusEl.className = "warn"; statusEl.textContent = `⏹ Cancelled the ${modeLbl}${countTag ? ` (${countTag})` : ""}; nothing was saved.`; }
+      pLog(`⏹ Single Prompt ${modeLbl} cancelled`);
+      return false;                          // runPRefGenerateAll stops: the next prompt lines are not started
+    }
     if (statusEl) { statusEl.className = "err"; statusEl.textContent = "✗ " + (err.message || err); }
     pLog(`✗ Single Prompt ${modeLbl} render failed: ${err.message || err}`, true);
     return false;
   } finally {
+    pHideRenderProgress();
     setPRefBusy(false);
   }
 }
+
+// The progress bar and Cancel button under the Generate buttons, while a video renders as a background job.
+let pRenderCancel = null;
+function pShowRenderProgress(cancel) {
+  pRenderCancel = cancel;
+  const row = $("pRefProgressRow"), bar = $("pRefProgress"), btn = $("bPRefCancel");
+  if (bar) bar.value = 0;
+  if (btn) { btn.disabled = false; btn.textContent = "⏹ Cancel"; }
+  if (row) row.hidden = false;
+}
+function pSetRenderProgress(prog) {
+  const bar = $("pRefProgress");
+  if (bar && typeof prog.progress === "number") bar.value = Math.round(prog.progress * 100);
+}
+function pHideRenderProgress() {
+  pRenderCancel = null;
+  if ($("pRefProgressRow")) $("pRefProgressRow").hidden = true;
+}
+if ($("bPRefCancel")) $("bPRefCancel").addEventListener("click", () => {
+  if (!pRenderCancel) return;
+  const btn = $("bPRefCancel");
+  btn.disabled = true;
+  btn.textContent = "Cancelling…";
+  pLog("⏹ Cancel pressed: stopping the render");
+  pRenderCancel();
+});
 
 // ---------- the prompt set is the project of this tab: Save Prompt Set, Import Prompts, open a saved set ----------
 let pSetSaved = [];        // [{set, saved, prompts}] from the server

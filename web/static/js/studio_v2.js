@@ -1354,6 +1354,31 @@
     }
   }
 
+  // A Step 18 clip render as a background job: its steps show in statusEl ("S001-01: Denoising · step 3/8 ..."), and a
+  // Cancel button beside it stops the render on the server. Rejects with an Error named "RenderCancelled" when cancelled.
+  async function runV2ClipWithProgress(body, statusEl, prefix) {
+    let cancelBtn = null;
+    try {
+      return await window.runRenderJob("/api/v2_video_render", body, {
+        onStart: cancel => {
+          if (!statusEl || !statusEl.parentNode) return;
+          cancelBtn = document.createElement("button");
+          cancelBtn.type = "button";
+          cancelBtn.className = "btn btn--secondary";
+          cancelBtn.textContent = "⏹ Cancel";
+          cancelBtn.style.cssText = "margin-left:8px;min-height:40px";
+          cancelBtn.addEventListener("click", () => { cancelBtn.disabled = true; cancelBtn.textContent = "Cancelling…"; cancel(); });
+          statusEl.parentNode.insertBefore(cancelBtn, statusEl.nextSibling);
+        },
+        onProgress: prog => {
+          if (statusEl && prog && prog.phase) statusEl.textContent = `${prefix}: ${window.renderProgressText(prog)}`;
+        },
+      });
+    } finally {
+      if (cancelBtn) cancelBtn.remove();
+    }
+  }
+
   async function callApi(url, body) {
     let stopBusy = null;
     _captureDebugMediaCall(url, body, "start");
@@ -1983,15 +2008,25 @@
     };
     // Long renders (local video models take minutes per clip) run as server jobs and are polled here,
     // so no single request stays open long enough for the browser to time it out.
+    let autoJobId = "";                    // the render job running now: Stop cancels it on the server too
     const autoJob = async (url, body) => {
       const job = await autoApi(url, { ...body, async: true });
       if (!job || !job.poll_url) return job;
-      for (;;) {
-        await new Promise(r => setTimeout(r, 3000));
-        const st = await autoApi(job.poll_url);
-        const rec = (st && st.job) || {};
-        if (rec.status === "done") return rec.result;
-        if (rec.status === "error") throw new Error(rec.error || "render job failed");
+      autoJobId = job.job_id || "";
+      try {
+        for (;;) {
+          await new Promise(r => setTimeout(r, 3000));
+          const st = await autoApi(job.poll_url);
+          const rec = (st && st.job) || {};
+          if (rec.progress && rec.progress.phase && stageEl && typeof window.renderProgressText === "function") {
+            stageEl.textContent = `${rec.label || "Render"}: ${window.renderProgressText(rec.progress)}`;
+          }
+          if (rec.status === "done") return rec.result;
+          if (rec.status === "cancelled") throw makeCancelErr();
+          if (rec.status === "error") throw new Error(rec.error || "render job failed");
+        }
+      } finally {
+        autoJobId = "";
       }
     };
 
@@ -2057,6 +2092,8 @@
       log("⏹ Stop requested — halting current task safely…");
       // Tell backend to gracefully stop any running job and clear queued steps
       rawCallApi("/api/stop", {}).catch(() => {});
+      // and the clip render running now (a background render job: /api/stop does not reach it)
+      if (autoJobId) rawCallApi("/api/v2_render_job_cancel", { id: autoJobId }).catch(() => {});
       // Abort any in-flight autopilot HTTP request immediately
       try { ac.abort(); } catch (e) {}
     };
@@ -5717,10 +5754,11 @@
         const stopBusy = startBusyFeedback(btnLocalVid, $("v2LocalVideoCard"), `Synthesizing ${shotId} video locally…`);
         if (st) { st.style.color = "#34d399"; st.textContent = `Synthesizing ${shotId} (${dur}s) via ${eng}…`; }
         try {
-          const res = await callApi("/api/v2_video_render", { project: slug, id: shotId, engine: eng, duration: dur });
+          const res = await runV2ClipWithProgress({ project: slug, id: shotId, engine: eng, duration: dur }, st, shotId);
           if (st) st.textContent = `✓ Rendered ${shotId} (${res.engine}) -> ${res.video_url}`;
           await loadV2VideoClips();
         } catch (err) {
+          if (err && err.name === "RenderCancelled") { if (st) { st.style.color = "#fbbf24"; st.textContent = `⏹ Cancelled ${shotId}; its earlier clip (if any) is kept.`; } return; }
           if (st) { st.style.color = "#f87171"; st.textContent = "Local video synthesis failed: " + (err.message || err); }
         } finally {
           stopBusy();
@@ -5745,11 +5783,16 @@
           for (let i = 0; i < shots.length; i++) {
             const s = shots[i];
             if (st) { st.style.color = "#34d399"; st.textContent = `Synthesizing ${s.id} (${i + 1}/${shots.length})…`; }
-            await callApi("/api/v2_video_render", { project: slug, id: s.id, prompt: s.prompt, engine: eng, duration: dur });
+            await runV2ClipWithProgress({ project: slug, id: s.id, prompt: s.prompt, engine: eng, duration: dur }, st, `${s.id} (${i + 1}/${shots.length})`);
           }
           if (st) st.textContent = `✓ Rendered ${shots.length} shot video clip(s)!`;
           await loadV2VideoClips();
         } catch (err) {
+          if (err && err.name === "RenderCancelled") {
+            if (st) { st.style.color = "#fbbf24"; st.textContent = "⏹ Cancelled: the remaining shots were not started."; }
+            await loadV2VideoClips();
+            return;
+          }
           if (st) { st.style.color = "#f87171"; st.textContent = "Batch video synthesis stopped: " + (err.message || err); }
         } finally {
           stopBusy();

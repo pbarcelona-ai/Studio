@@ -56,6 +56,40 @@ const api = async (path, body) => {
   return j;
 };
 
+// A long render as a background job the page follows: POST `path` with async: true, then poll /api/v2_render_job about
+// once a second, passing its progress ({phase, step, total, label, timing, progress}) to onProgress. Resolves with the
+// render's result; rejects with an Error named "RenderCancelled" when it was cancelled, or with the render's error.
+// opts.onStart(cancel) gets a function that stops the render (POST /api/v2_render_job_cancel).
+async function runRenderJob(path, body, opts = {}) {
+  const job = await api(path, { ...body, async: true });
+  if (!job || !job.job_id) return job;                          // a server that answered at once
+  const cancel = () => api("/api/v2_render_job_cancel", { id: job.job_id }).catch(() => {});
+  if (opts.onStart) opts.onStart(cancel);
+  for (;;) {
+    await new Promise(res => setTimeout(res, opts.intervalMs || 1000));
+    let rec;
+    try { rec = ((await api(`/api/v2_render_job?id=${encodeURIComponent(job.job_id)}`)) || {}).job || {}; }
+    catch (e) { if (/unknown render job/.test(e.message)) throw new Error("The render was lost (Studio restarted?)"); continue; }
+    if (opts.onProgress && rec.progress) opts.onProgress(rec.progress, rec);
+    if (rec.status === "done") return rec.result;
+    if (rec.status === "cancelled") { const e = new Error("Cancelled"); e.name = "RenderCancelled"; throw e; }
+    if (rec.status === "error") throw new Error(rec.error || "render failed");
+  }
+}
+window.runRenderJob = runRenderJob;
+
+// One line for a render's progress: "Denoising · Phase 1/2 High Noise: step 3/8 · 22.1s / 1m 05s (40%)".
+function renderProgressText(p) {
+  if (!p) return "";
+  const what = p.label || ({ loading: "Loading the model", encoding: "Reading the prompt", generating: "Generating",
+    decoding: "Decoding the frames", saving: "Saving", picture: "Making the start picture" }[p.phase] || p.phase || "Working");
+  const step = p.step != null && p.total ? `: step ${p.step}/${p.total}` : "";
+  const timing = p.timing ? ` · ${p.timing}` : "";
+  const pct = typeof p.progress === "number" && p.progress > 0 ? ` (${Math.round(p.progress * 100)}%)` : "";
+  return `${what}${step}${timing}${pct}`;
+}
+window.renderProgressText = renderProgressText;
+
 // Delete previous notebooks before generating
 async function deleteNotebooks() {
   try {

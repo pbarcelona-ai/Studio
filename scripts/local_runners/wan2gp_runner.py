@@ -22,6 +22,8 @@ _ANSI_RE = re.compile(r"\x1b\[[0-9;]*[A-Za-z]")
 # ctypes' "AttributeError: function 'vmm_work_reset' not found" from a native library older than the Python calling it
 _STALE_NATIVE_RE = re.compile(r"AttributeError: function '(\w+)' not found")
 _BRACKET_STEP_RE = re.compile(r"\[(\d+)\s*/\s*(\d+)\]\s*(.*)")
+# the timing at the end of a step line: "4.3s", "22.1s / 1m 05s", "1m 02s / 1m 05s"
+_TIMING_RE = re.compile(r"(?:\d+h\s*)?(?:\d+m\s*)?[\d.]+s(?:\s*/\s*(?:\d+h\s*)?(?:\d+m\s*)?[\d.]+s)?")
 _SAVED_PATH_RE = re.compile(r"saved to Path:\s*(.+)", re.IGNORECASE)
 _QUEUE_DONE_RE = re.compile(r"Queue completed:\s*(\d+)\s*/\s*(\d+)\s*tasks", re.IGNORECASE)
 
@@ -71,7 +73,7 @@ class Wan2GPProgressParser:
             return "encoding"
         if "denoising" in low or "generating" in low or "sampling" in low:
             return "generating"
-        if "decoding" in low or "vae" in low:
+        if "decoding" in low:               # not any "vae": "Hooked to model 'vae'" is printed while loading
             return "decoding"
         if "saving" in low or "saved to path:" in low:
             return "saving"
@@ -98,14 +100,21 @@ class Wan2GPProgressParser:
                 continue
             lo, hi = _PHASE_BANDS[phase]
             m_step = _BRACKET_STEP_RE.search(line)
+            ev: dict[str, Any] = {"phase": phase}
             if m_step:
                 cur, tot = int(m_step.group(1)), int(m_step.group(2))
                 frac = max(0.0, min(1.0, cur / float(tot))) if tot > 0 else 0.0
                 cand = lo + (hi - lo) * frac
+                # "[3/8] Denoising | Phase 1/2 High Noise | 22.1s / 1m 05s": the step, what it is, elapsed / expected
+                parts = [p.strip() for p in m_step.group(3).split("|")]
+                timing = parts[-1] if len(parts) > 1 and _TIMING_RE.fullmatch(parts[-1]) else ""
+                label = " · ".join(p for p in (parts[:-1] if timing else parts) if p)
+                ev.update({"step": cur, "total": tot, "label": label, "timing": timing})
             else:
                 cand = lo
             self.progress = max(self.progress, min(0.99, cand))
-            events.append({"phase": phase, "progress": round(self.progress, 4), "message": line})
+            ev.update({"progress": round(self.progress, 4), "message": line})
+            events.append(ev)
         return events
 
 

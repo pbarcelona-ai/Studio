@@ -7663,10 +7663,12 @@ def _v2_video_render(r: Request):
 
     runner_used = ""
     fallback_reason = ""
+    from studio_app import render_jobs             # progress + Cancel when this runs as a background job (async)
     try:
         if engine == "wan_diffusers":
             w_runner = WanDiffusersRunner()
             if w_runner.is_installed():
+                render_jobs.set_canceller(w_runner.cancel)
                 op = "image_to_video" if kf_png.is_file() else "text_to_video"
                 mtime_before = out_mp4.stat().st_mtime if out_mp4.is_file() else -1.0
                 w_runner.run({
@@ -7677,13 +7679,14 @@ def _v2_video_render(r: Request):
                     "seed": vid_seed,
                     "output_path": str(out_mp4),
                     "profile": prof,
-                })
+                }, on_progress=render_jobs.report)
                 # Only count it when the runner actually (re)wrote the clip, never a stale one from an earlier take.
                 if out_mp4.is_file() and out_mp4.stat().st_mtime != mtime_before:
                     runner_used = "wan_diffusers"
         elif engine == "wan2gp":
             wgp = Wan2GPRunner()
             if wgp.is_installed():
+                render_jobs.set_canceller(wgp.cancel)
                 # Wan2GP saves under its own file name: move its clip to `<shot>.mp4`. Without that the check below
                 # finds no `<shot>.mp4` (or a stale one) and replaces the motion clip with a still animatic.
                 wgp_res = wgp.run({
@@ -7694,16 +7697,20 @@ def _v2_video_render(r: Request):
                     "duration_seconds": float(duration),
                     "output_dir": str(vid_dir),
                     "profile": prof,
-                })
+                }, on_progress=render_jobs.report)
                 if _move_runner_clip(wgp_res, out_mp4):
                     runner_used = "wan2gp"
     except Exception as e:
+        render_jobs.check_cancelled()              # stopped from the page: no animatic in its place
         if not auto_engine:
             raise
         # "auto" promised a playable clip: fall back to the animatic and say why.
         fallback_reason = f"{engine} failed: {str(e)[-200:]}"
         log.warning("Step 18 %s: %s; using the local animatic", shot_id, fallback_reason)
         runner_used = ""
+    finally:
+        render_jobs.set_canceller(None)
+    render_jobs.check_cancelled()
 
     if not runner_used:
         if not kf_png.is_file():
@@ -8028,6 +8035,19 @@ def _v2_turnaround_restyle(r: Request):
     }
 
 
+@route("POST", "/api/v2_render_job_cancel")
+def _v2_render_job_cancel(r: Request):
+    """Stop a background render job (`async: true`): its running model is stopped and the job ends as "cancelled"."""
+    from studio_app import render_jobs
+
+    jid = str(r.body.get("id") or r.body.get("job_id") or "").strip()
+    if not jid:
+        raise PlanError("id is required")
+    if render_jobs.get_render_job(jid) is None:
+        raise HttpError(404, f"unknown render job: {jid}")
+    return {"status": "ok", "job_id": jid, "cancelled": render_jobs.cancel_render_job(jid)}
+
+
 @route("POST", "/api/v2_single_prompt_render")
 def _v2_single_prompt_render(r: Request):
     """Direct reference-aware Single Prompt generator (Image or Video) using a cast reference photo or uploaded image."""
@@ -8045,6 +8065,13 @@ def _v2_single_prompt_render(r: Request):
     mode = str(r.body.get("mode") or "image").strip().lower()
     if mode not in ("image", "video"):
         raise PlanError("mode must be 'image' or 'video'")
+    if bool(r.body.get("async", False)):
+        # A video takes minutes: run it as a background job; the page polls /api/v2_render_job for the steps
+        # ("[3/8] Denoising ...") and can stop it with /api/v2_render_job_cancel.
+        from studio_app import render_jobs
+        sync_body = {k: v for k, v in r.body.items() if k != "async"}
+        return render_jobs.submit_render_job(f"single:{mode}", lambda: _v2_single_prompt_render(Request(query=r.query, body=sync_body)))
+    from studio_app import render_jobs
     aspect_ratio = str(r.body.get("aspect_ratio") or r.body.get("aspect") or ("16:9" if mode == "video" else "1:1")).strip()
     neg_raw = str(r.body.get("negative_prompt") or r.body.get("negative") or "").strip()
     style_id = str(r.body.get("style_id") or "").strip()
@@ -8170,6 +8197,7 @@ def _v2_single_prompt_render(r: Request):
     if use_ref_directly and ref_png is not None:
         start_frame = ref_png
     else:
+        render_jobs.report(phase="picture", progress=0.01, step=None, total=None, label="Making the start picture", timing="")
         img_model = _render_keyframe_local_or_gemini(
             img_prompt,
             out_img,
@@ -8185,6 +8213,7 @@ def _v2_single_prompt_render(r: Request):
         )
         start_frame = out_img
         start_frame_url = img_url
+    render_jobs.check_cancelled()                  # Cancel while the picture was made: stop before the video
 
     vid_dir = set_dir / "videos"
     vid_dir.mkdir(parents=True, exist_ok=True)
@@ -8199,12 +8228,14 @@ def _v2_single_prompt_render(r: Request):
     vid_seed = _deterministic_video_seed(vid_prompt, [start_frame], duration=duration, extra=style_id)
     prof = gpu_profile()
     runner_used = ""
+    wan_failures: list[str] = []
 
     if prof.get("tier") != "mac_8g_lite":
         if req_engine in ("auto", "wan_diffusers", "local"):
             try:
                 w_runner = WanDiffusersRunner()
                 if w_runner.is_installed():
+                    render_jobs.set_canceller(w_runner.cancel)
                     w_runner.run({
                         "operation": "image_to_video",
                         "prompt": vid_prompt,
@@ -8213,15 +8244,20 @@ def _v2_single_prompt_render(r: Request):
                         "seed": vid_seed,
                         "output_path": str(out_mp4),
                         "profile": prof,
-                    })
+                    }, on_progress=render_jobs.report)
                     if out_mp4.is_file() and out_mp4.stat().st_size > 100:
                         runner_used = "wan_diffusers"
             except Exception as e:
+                render_jobs.check_cancelled()
                 log.warning("single prompt wan_diffusers failed: %s", e)
+                wan_failures.append(f"wan_diffusers: {str(e)[-300:]}")
+            finally:
+                render_jobs.set_canceller(None)
         if not runner_used and req_engine in ("auto", "wan2gp", "local"):
             try:
                 wgp = Wan2GPRunner()
                 if wgp.is_installed():
+                    render_jobs.set_canceller(wgp.cancel)
                     wgp_res = wgp.run({
                         "model_id": "wan2gp:wan22-i2v",
                         "prompt": vid_prompt,
@@ -8230,14 +8266,19 @@ def _v2_single_prompt_render(r: Request):
                         "duration_seconds": float(duration),
                         "output_dir": str(vid_dir),
                         "profile": prof,
-                    })
+                    }, on_progress=render_jobs.report)
                     # Wan2GP names its own file: move it to the expected clip path before checking.
                     _move_runner_clip(wgp_res, out_mp4)
                     if out_mp4.is_file() and out_mp4.stat().st_size > 100:
                         runner_used = "wan2gp"
             except Exception as e:
+                render_jobs.check_cancelled()          # stopped from the page: no animatic in its place
                 log.warning("single prompt wan2gp failed: %s", e)
+                wan_failures.append(f"Wan2GP: {str(e)[-300:]}")
+            finally:
+                render_jobs.set_canceller(None)
 
+    render_jobs.check_cancelled()
     if not runner_used or not out_mp4.is_file():
         # Smooth camera Ken Burns / gentle push-in animatic fallback using FFmpeg so a playable MP4 is always returned
         ffmpeg = post_tools._ffmpeg_bin()
@@ -8271,7 +8312,10 @@ def _v2_single_prompt_render(r: Request):
         "model": runner_used,
         "style_id": style_id,
         "duration": duration,
-        "warnings": vid_warnings if runner_used in ("wan_diffusers", "wan2gp") else [],
+        "warnings": (vid_warnings if runner_used in ("wan_diffusers", "wan2gp") else
+                     # the animatic is a slow zoom over the start picture: say why Wan did not make the clip (a crash
+                     # such as Wan2GP's half-update went unnoticed, as the render still "succeeded")
+                     [f"⚠ Wan did not make this clip, so it is a slow zoom over the start picture. {f}" for f in wan_failures]),
         "used_reference": bool(ref_pngs),
         "reference_count": len(ref_pngs),
     }

@@ -3596,6 +3596,10 @@
         <button type="button" id="bPRefGenImg" class="primary">🖼️ Generate Image</button>
         <button type="button" id="bPRefGenVid" class="primary">🎬 Generate Video</button>
       </div>
+      <div class="p-render-progress" id="pRefProgressRow" hidden>
+        <progress id="pRefProgress" max="100" value="0" aria-label="Render progress"></progress>
+        <button type="button" id="bPRefCancel" class="danger">⏹ Cancel</button>
+      </div>
       <div id="pRefStatus" class="warn" role="status" aria-live="polite" style="margin-top:8px"></div>
       <div id="pRefResult" style="margin-top:10px"></div>
 
