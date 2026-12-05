@@ -54,6 +54,14 @@ def readin_step(body: dict) -> dict:
     argv = ["python3", "read_it_in.py", slug] + (["--engine", "fake"] if engine == "fake" else engine_args(body))
     if body.get("force"):
         argv.append("--force")
+    raw_min = body.get("minutes") if body.get("minutes") is not None else body.get("target_minutes")
+    if raw_min is not None:
+        try:
+            tm = float(raw_min)
+            if 0.5 <= tm <= 600:
+                argv.extend(["--minutes", str(round(tm, 1))])
+        except (TypeError, ValueError):
+            pass
     return {"label": "Read it in: from the sources to a shooting script", "argv": argv, "env": {}}
 
 

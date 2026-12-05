@@ -1919,10 +1919,17 @@
               <textarea id="v2ScorePrompt" aria-label="Soundtrack score prompt" rows="3" placeholder="Describe the musical score (e.g., sweeping strings, French horns, warm celesta sparkles)…" style="width:100%;padding:8px;background:#0a0d14;color:#f8fafc;border:1px solid #334155;border-radius:6px;font-size:var(--text-xs);resize:vertical"></textarea>
               <div style="display:flex;gap:8px;flex-wrap:wrap">
                 <select id="v2ScoreMood" aria-label="Soundtrack score mood" style="flex:1;padding:6px;background:#0f172a;color:#f8fafc;border:1px solid #334155;border-radius:4px;font-size:var(--text-xs)">
+                  <option value="drama">Mood: Drama (Emotional Strings &amp; Piano)</option>
+                  <option value="noir">Mood: Noir (Smoky Jazz &amp; Brass)</option>
+                  <option value="thriller">Mood: Thriller (Tense Pulse &amp; Suspense)</option>
+                  <option value="horror">Mood: Horror (Dread Drone &amp; Dissonance)</option>
+                  <option value="action">Mood: Action (Driving Percussion &amp; Brass)</option>
+                  <option value="comedy">Mood: Comedy (Bouncy Pizzicato &amp; Woodwinds)</option>
+                  <option value="romance">Mood: Romance (Warm Piano &amp; Strings)</option>
                   <option value="wonder">Mood: Wonder &amp; Discovery</option>
-                  <option value="epic">Mood: Epic Space Adventure</option>
+                  <option value="epic">Mood: Epic Adventure</option>
                   <option value="cozy">Mood: Warm &amp; Cozy Family</option>
-                  <option value="mysterious">Mood: Cosmic Mystery</option>
+                  <option value="mysterious">Mood: Mystery &amp; Intrigue</option>
                   <option value="playful">Mood: Playful &amp; Whimsical</option>
                   <option value="none">Mood: Silent (No Score)</option>
                 </select>
@@ -4487,6 +4494,7 @@ projects/characters/main/references/adam/ref_02.png" autocomplete="off"></textar
                 <label class="f" for="mbBaseLength">Target Film Length</label>
                 <select id="mbBaseLength" style="width:100%;padding:8px 10px;border-radius:6px;border:1px solid var(--border);background:var(--bg);color:var(--fg);">
                     <option value="0" selected>Auto (Match Book / Script Length)</option>
+                    <option value="0.5">30 sec (0.5 min) — Micro-Short</option>
                     <option value="1">1 min — Trailer / Teaser</option>
                     <option value="1.5">90 sec — Social Short / Reel</option>
                     <option value="3">3 min — Mini-Short</option>

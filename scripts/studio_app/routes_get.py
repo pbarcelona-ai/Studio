@@ -716,18 +716,14 @@ def _v2_sound_design(r: Request):
                 "scene": sc_id,
                 "heading": heading,
                 "hint": hint,
-                "sfx_cue": ov["sfx_cue"] if "sfx_cue" in ov else auto_cue,
-                "sfx_preset": ov.get("sfx_preset") or auto_preset,
+                "sfx_cue": ov["sfx_cue"] if "sfx_cue" in ov else "",
+                "sfx_preset": ov.get("sfx_preset") or "silent",
                 "score_mood": ov.get("score_mood") or auto_mood,
                 "has_sfx": has_sc_wav,
                 "sfx_url": f"/file/{slug}/audio/foley/scene_{sc_id}.wav" if has_sc_wav else "",
             })
 
     story_presets = build_story_sfx_presets(pd, slug)
-    default_story_preset = next((p for p in story_presets if p.get("group") == "This Story"), None) or next(
-        (p for p in story_presets if p.get("id") not in ("custom", "silent")),
-        {"id": "soft_rain_room", "prompt": "Quiet cozy indoor room ambiance, subtle natural air."},
-    )
 
     foley_wav = pd / "audio" / "foley" / "foley_master.wav"
     score_wav = pd / "audio" / "score" / "score_master.wav"
@@ -738,8 +734,8 @@ def _v2_sound_design(r: Request):
         "sfx_mode": str(saved.get("sfx_mode") or "hybrid"),
         "presets": story_presets,
         "foley": {
-            "prompt": foley_cfg.get("prompt") or str(default_story_preset.get("prompt") or ""),
-            "preset": foley_cfg.get("preset") or str(default_story_preset.get("id") or "custom"),
+            "prompt": foley_cfg.get("prompt") if "prompt" in foley_cfg else "",
+            "preset": foley_cfg.get("preset") or "silent",
             "duration": int(foley_cfg.get("duration") or 12),
             "has_audio": foley_wav.is_file() and foley_wav.stat().st_size > 100,
             "audio_url": f"/file/{slug}/audio/foley/foley_master.wav" if (foley_wav.is_file() and foley_wav.stat().st_size > 100) else "",

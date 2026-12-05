@@ -1770,12 +1770,28 @@ def collect_render_references(
         re.search(r"\b(rain|rainy|raining|raindrops?|rivulets?|drizzle|downpour|storm|snow|snowing|sleet|hail)\b", prompt or "", re.IGNORECASE)
     )
     if is_interior_scene and has_exterior_weather:
+        is_night_weather = bool(re.search(r"\b(midnight|night|late\s+night)\b", f"{heading} {prompt}", re.IGNORECASE))
+        outdoor_sky = "dark nighttime rain confined strictly outdoors beyond the pitch-black window pane" if is_night_weather else "overcast weather confined strictly outdoors beyond the existing window pane"
         continuity_prefix = (
             continuity_prefix
-            + "DRY INDOOR ROOM & ARCHITECTURE LOCK: Keep every wall, open hallway, doorway, and existing window in the exact positions of the attached set plate without adding or replacing openings. Keep the indoor ceiling, walls, hallway, TV, sofa, rug, and hardwood floor completely dry and spotless, with overcast weather confined strictly outdoors beyond the existing window pane.\n"
+            + f"DRY INDOOR ROOM & ARCHITECTURE LOCK: Keep every wall, open hallway, doorway, and existing window in the exact positions of the attached set plate without adding or replacing openings. Keep the indoor ceiling, walls, hallway, furniture, and floor completely dry and spotless, with {outdoor_sky}.\n"
         )
-        weather_neg = "rain inside room, indoor rain, rain on camera lens, wet lens, raindrops on screen, water streaks across frame, rain over furniture, rain on floor, rain on TV, extra windows, blocked hallway, rain overlay"
+        weather_neg = "rain inside room, indoor rain, rain on camera lens, wet lens, raindrops on screen, water streaks across frame, rain over furniture, rain on floor, extra windows, blocked hallway, rain overlay"
         effective_negatives = ", ".join(x for x in (effective_negatives, weather_neg) if x)
+
+    # Era & Time-of-Day World Rules Lock: prevent period anachronisms (e.g., modern keyboards in 1940s)
+    # and daylight leaks on NIGHT/MIDNIGHT scenes.
+    try:
+        import continuity_book as _cb_mod
+        wr = _cb_mod.infer_era_and_time_world_rules(ctx["pd"], scene_heading=heading, shot_prompt=prompt)
+    except Exception:
+        wr = {}
+    if wr.get("era_positive"):
+        continuity_prefix = continuity_prefix + f"ERA & PERIOD LOCK ({wr.get('era', 'period')}): {wr['era_positive']}.\n"
+    if wr.get("tod_positive"):
+        continuity_prefix = continuity_prefix + f"LIGHTING & TIME-OF-DAY LOCK: {wr['tod_positive']}.\n"
+    if wr.get("negative_rules"):
+        effective_negatives = ", ".join(x for x in (effective_negatives, wr["negative_rules"]) if x)
 
     return {
         "ref_imgs": ref_imgs,

@@ -162,22 +162,49 @@ def canonical_character_key(
             tokens = tokens[1:]
             changed = True
 
-    # If the remaining phrase ends with a known standalone cast member's base name and all
-    # leading words are non-relational modifiers (e.g. "STARSHIP CAPTAIN TOMMY" with "TOMMY" in cast),
-    # collapse to that known base name.
+    # If the remaining phrase matches a known standalone cast member's base name:
+    # 1) Suffix match: leading words are non-relational modifiers (e.g. "STARSHIP CAPTAIN TOMMY" with "TOMMY" in cast).
+    # 2) Prefix match (First + Last name): "Jack Marlowe" with standalone "Jack" in cast, provided no OTHER
+    #    distinct multi-word cast member shares that same first name (e.g. "Jack Marlowe" vs "Jack Vance" stay distinct).
     if known_names and len(tokens) > 1:
         known_bases: set[str] = set()
+        multi_by_first: dict[str, set[tuple[str, ...]]] = {}
         for kn in known_names:
             k_raw = str(kn or "").strip()
-            if not k_raw or k_raw.lower() == low:
+            if not k_raw:
                 continue
             if "'s " in k_raw.lower() or "\u2019s " in k_raw.lower():
                 continue
             k_toks = _clean_tokens(_SUFFIX_STATE_RE.sub("", _PAREN_MOD_RE.sub(" ", k_raw)).strip())
-            if len(k_toks) == 1 and k_toks[0] not in _DISTINCT_RELATION_WORDS and k_toks[0] not in _SINGLE_WORD_PREFIXES:
-                known_bases.add(k_toks[0])
+            if not k_toks:
+                continue
+            # Strip leading role/rank prefixes when indexing multi-word names
+            k_stripped = list(k_toks)
+            k_ch = True
+            while k_ch and len(k_stripped) > 1:
+                k_ch = False
+                for mp in _MULTI_WORD_PREFIXES:
+                    n = len(mp)
+                    if len(k_stripped) > n and tuple(k_stripped[:n]) == mp:
+                        k_stripped = k_stripped[n:]
+                        k_ch = True
+                        break
+                if not k_ch and len(k_stripped) > 1 and k_stripped[0] in _SINGLE_WORD_PREFIXES:
+                    k_stripped = k_stripped[1:]
+                    k_ch = True
+            if len(k_stripped) == 1 and k_raw.lower() != low:
+                if k_stripped[0] not in _DISTINCT_RELATION_WORDS and k_stripped[0] not in _SINGLE_WORD_PREFIXES:
+                    known_bases.add(k_stripped[0])
+            elif len(k_stripped) > 1 and not any(t in _DISTINCT_RELATION_WORDS for t in k_stripped):
+                multi_by_first.setdefault(k_stripped[0], set()).add(tuple(k_stripped))
         if tokens[-1] in known_bases and not any(t in _DISTINCT_RELATION_WORDS for t in tokens[:-1]):
             tokens = [tokens[-1]]
+        elif (
+            tokens[0] in known_bases
+            and not any(t in _DISTINCT_RELATION_WORDS for t in tokens)
+            and len(multi_by_first.get(tokens[0], {tuple(tokens)})) <= 1
+        ):
+            tokens = [tokens[0]]
 
     return "_".join(tokens) or safe_char_slug(raw)
 

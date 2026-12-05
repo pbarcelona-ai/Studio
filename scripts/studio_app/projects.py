@@ -172,9 +172,14 @@ def save_global_params(
         try:
             import production
             pd = pdir(project)
+            had_prod = production.path(pd).is_file()
             prod = production.load(pd)
             if doc.get("target_minutes"):
                 prod["target_minutes"] = max(0.5, min(600.0, round(float(doc["target_minutes"]), 1)))
+            elif not had_prod:
+                est_min = production.estimate_book_minutes(pd)
+                if est_min is not None:
+                    prod["target_minutes"] = est_min
             if look:
                 mapped_id = "realistic" if eff_look == "live_action" else eff_look
                 if mapped_id in production.STYLES:

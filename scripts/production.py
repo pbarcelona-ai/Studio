@@ -81,6 +81,39 @@ def path(pdir: Path) -> Path:
     return pdir / "production.json"
 
 
+def estimate_book_minutes(pdir: Path) -> float | None:
+    """Estimate a faithful film runtime (in minutes, rounded to 0.5, clamped to [0.5, 180.0])
+    from the ingested book's word count in chapters.json or source_text.txt.
+
+    Matches the Step 01 / Step 04 formula: ~145 wpm spoken reading pace * 0.7 dramatic adaptation.
+    Returns None when no chapter/source text is available yet.
+    """
+    total_words = 0
+    ch_path = pdir / "chapters.json"
+    if ch_path.is_file():
+        try:
+            data = json.loads(ch_path.read_text(encoding="utf-8")) or {}
+            chapters = data.get("chapters") if isinstance(data, dict) else None
+            if isinstance(chapters, list):
+                for c in chapters:
+                    if isinstance(c, dict):
+                        total_words += int(c.get("words") or 0)
+        except (OSError, ValueError, TypeError):
+            total_words = 0
+    if total_words <= 0:
+        src_txt = pdir / "source_text.txt"
+        if src_txt.is_file():
+            try:
+                total_words = len(src_txt.read_text(encoding="utf-8", errors="ignore").split())
+            except OSError:
+                total_words = 0
+    if total_words <= 0:
+        return None
+    read_min = max(0.5, round((total_words / 145.0) * 2.0) / 2.0)
+    faithful_min = max(0.5, round((read_min * 0.7) * 2.0) / 2.0)
+    return min(180.0, round(faithful_min, 1))
+
+
 def defaults(recipe_name: str = "") -> dict:
     r = crew.recipe(recipe_name) if recipe_name else {}
     products = [p for p in r.get("products", ["screenplay", "storyboard", "animatic", "film"]) if p in PRODUCTS]

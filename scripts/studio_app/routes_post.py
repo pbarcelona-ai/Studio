@@ -2100,7 +2100,7 @@ def _v2_dialogue_render(r: Request):
                 cmd.append(text)
                 subprocess.run(cmd, stdin=subprocess.DEVNULL, check=True, timeout=30)
                 if afconvert_bin:
-                    subprocess.run([afconvert_bin, "-f", "WAVE", "-d", "LEI16@22050", str(aiff_path), str(wav_path)], stdin=subprocess.DEVNULL, check=True, timeout=20)
+                    subprocess.run([afconvert_bin, "-f", "WAVE", "-d", "LEI16@48000", str(aiff_path), str(wav_path)], stdin=subprocess.DEVNULL, check=True, timeout=20)
                 else:
                     shutil.copyfile(aiff_path, wav_path)
             finally:
@@ -2240,7 +2240,7 @@ def _synth_custom_text_foley_wav(wav_path: Path, prompt: str, duration: int = 10
     import struct
     import wave
 
-    sr = 22050
+    sr = 48000
     dur = max(4, min(_SYNTH_MAX_SECONDS, int(duration or 10)))
     n = sr * dur
     layers, gain = _parse_custom_foley_layers(prompt)
@@ -2464,10 +2464,10 @@ def _synth_foley_wav(wav_path: Path, prompt: str, preset: str, duration: int = 1
     import struct
     import wave
 
-    sr = 22050
+    sr = 48000
     dur = max(4, min(_SYNTH_MAX_SECONDS, int(duration or 10)))
     n = sr * dur
-    mode = (preset or "space_adventure").strip().lower()
+    mode = (preset or "silent").strip().lower()
     clean_prompt = " ".join(str(prompt or "").strip().lower().split())
 
     # Custom text overrides the pulldown whenever mode=="custom" OR user typed non-stock custom text
@@ -2619,7 +2619,7 @@ def _synth_score_wav(wav_path: Path, mood: str, duration: int = 12):
     import struct
     import wave
 
-    sr = 22050
+    sr = 48000
     dur = max(6, min(_SYNTH_MAX_SECONDS, int(duration or 12)))
     n = sr * dur
     m = (mood or "wonder").strip().lower()
@@ -2637,7 +2637,138 @@ def _synth_score_wav(wav_path: Path, mood: str, duration: int = 12):
         env = min(1.0, t / 0.7) * min(1.0, (dur - t) / 0.9)
         sig_l = sig_r = 0.0
 
-        if m == "epic":
+        if m == "noir":
+            # Smoky late-night 1940s jazz noir: slow minor-9th chords, walking upright bass, muted brass swell
+            noir_chords = [
+                (73.42, 174.61, 220.0, 261.63, 329.63),   # Dm9
+                (98.00, 174.61, 220.0, 246.94, 329.63),   # G13
+                (65.41, 164.81, 196.0, 246.94, 293.66),   # Cmaj9
+                (82.41, 164.81, 207.65, 246.94, 329.63),  # E7alt
+            ]
+            bar = int(t / 2.4) % len(noir_chords)
+            ch = noir_chords[bar]
+            # Walking upright bass (quarter notes every 0.6s)
+            walk_step = int(t / 0.6) % 4
+            wt = t % 0.6
+            walk_ratios = (1.0, 1.189, 1.335, 1.498)
+            bf = ch[0] * walk_ratios[walk_step]
+            bass = 0.25 * math.exp(-wt * 4.2) * (math.sin(2 * math.pi * bf * t) + 0.35 * math.sin(2 * math.pi * bf * 2.0 * t))
+            # Soft smoky Rhodes pad
+            pad_env = 0.45 + 0.35 * math.sin(2 * math.pi * 0.21 * t)
+            pad = 0.10 * pad_env * (
+                math.sin(2 * math.pi * ch[1] * t) + 0.9 * math.sin(2 * math.pi * ch[2] * t)
+                + 0.8 * math.sin(2 * math.pi * ch[3] * t) + 0.7 * math.sin(2 * math.pi * ch[4] * t)
+            )
+            # Lonely muted trumpet / sax swell every 4.8s
+            horn_t = t % 4.8
+            horn_f = [293.66, 329.63, 261.63, 246.94][int(t / 4.8) % 4]
+            horn_vib = 1.0 + 0.005 * math.sin(2 * math.pi * 5.2 * t)
+            horn_env = math.sin(math.pi * min(1.0, horn_t / 3.2)) * math.exp(-horn_t * 0.45) if horn_t < 3.2 else 0.0
+            horn = 0.14 * horn_env * (math.sin(2 * math.pi * horn_f * horn_vib * t) + 0.4 * math.sin(2 * math.pi * horn_f * 2.0 * horn_vib * t))
+            sig_l = bass + pad * 0.95 + horn * 0.8
+            sig_r = bass * 0.95 + pad * 1.05 + horn * 1.15
+
+        elif m == "thriller":
+            # Tense 132 BPM pulsing bass ostinato + tight rhythmic clockwork tick + suspended minor tension
+            pulse_t = (t * 4.4) % 1.0
+            root = [65.41, 65.41, 61.74, 58.27][int(t / 2.0) % 4]
+            ost = 0.26 * math.exp(-pulse_t * 7.5) * (math.sin(2 * math.pi * root * t) + 0.5 * math.sin(2 * math.pi * root * 2.0 * t))
+            # Tight high-pitched suspense tick on 8th notes
+            tick_t = (t * 2.2) % 1.0
+            tick = 0.10 * math.exp(-tick_t * 38.0) * math.sin(2 * math.pi * 1760.0 * t)
+            # Suspended minor-second string tension swell
+            sw = 0.4 + 0.6 * (0.5 + 0.5 * math.sin(2 * math.pi * 0.18 * t))
+            tens = 0.11 * sw * (math.sin(2 * math.pi * 261.63 * t) + 0.85 * math.sin(2 * math.pi * 277.18 * t))
+            sig_l = ost + tick * 1.1 + tens * 0.85
+            sig_r = ost * 0.95 + tick * 0.7 + tens * 1.15
+
+        elif m == "drama":
+            # Emotional cello + gentle piano arpeggios in D minor -> Bb -> F -> C
+            drama_chords = [
+                (73.42, 146.83, 220.00, 293.66, 349.23),
+                (58.27, 116.54, 174.61, 233.08, 293.66),
+                (87.31, 174.61, 220.00, 261.63, 349.23),
+                (65.41, 130.81, 196.00, 261.63, 329.63),
+            ]
+            ci = int(t / 2.4) % len(drama_chords)
+            ch = drama_chords[ci]
+            # Warm bowed cello sustaining root & fifth
+            c_vib = 1.0 + 0.004 * math.sin(2 * math.pi * 4.8 * t)
+            cello = 0.20 * (math.sin(2 * math.pi * ch[0] * c_vib * t) + 0.45 * math.sin(2 * math.pi * ch[1] * c_vib * t))
+            # Delicate piano arpeggio every 0.6s
+            p_step = int(t / 0.6) % 4
+            pt = t % 0.6
+            pf = ch[1 + p_step]
+            piano = 0.16 * math.exp(-pt * 3.8) * (math.sin(2 * math.pi * pf * t) + 0.3 * math.sin(2 * math.pi * pf * 2.0 * t))
+            sig_l = cello * 1.05 + piano * 0.85
+            sig_r = cello * 0.95 + piano * 1.10
+
+        elif m == "horror":
+            # Deep sub-bass dread drone + dissonant detuned tritone cluster + sparse eerie metallic hit
+            sub = 0.24 * math.sin(2 * math.pi * 41.20 * t) + 0.14 * math.sin(2 * math.pi * 43.65 * t)
+            wob = 1.0 + 0.012 * math.sin(2 * math.pi * 0.31 * t)
+            cluster = 0.10 * (0.4 + 0.6 * math.sin(2 * math.pi * 0.14 * t)) * (
+                math.sin(2 * math.pi * 220.0 * wob * t)
+                + math.sin(2 * math.pi * 233.08 * t)
+                + 0.8 * math.sin(2 * math.pi * 311.13 * t)
+            )
+            hit_t = t % 3.7
+            hit = 0.18 * math.exp(-hit_t * 2.1) * (math.sin(2 * math.pi * 523.25 * t) + 0.6 * math.sin(2 * math.pi * 740.0 * t))
+            sig_l = sub + cluster * 1.15 + hit * 0.65
+            sig_r = sub + cluster * 0.80 + hit * 1.20
+
+        elif m == "action":
+            # Driving 136 BPM percussive hits + aggressive low brass fifths + rapid 16th-note pulse
+            act_chords = [(82.41, 123.47, 164.81), (73.42, 110.0, 146.83), (98.0, 146.83, 196.0), (87.31, 130.81, 174.61)]
+            ch = act_chords[int(t / 1.76) % len(act_chords)]
+            p16 = (t * 4.53) % 1.0
+            ost = 0.28 * math.exp(-p16 * 8.0) * (math.sin(2 * math.pi * ch[0] * t) + 0.55 * math.sin(2 * math.pi * ch[1] * t))
+            kick_t = t % 0.44
+            kick = 0.30 * math.exp(-kick_t * 14.0) * math.sin(2 * math.pi * (80.0 - 40.0 * min(1.0, kick_t * 12.0)) * kick_t)
+            stab_t = t % 1.76
+            stab = 0.16 * math.exp(-stab_t * 3.0) * (math.sin(2 * math.pi * ch[2] * t) + 0.5 * math.sin(2 * math.pi * ch[2] * 1.5 * t))
+            sig_l = ost + kick + stab * 0.9
+            sig_r = ost * 0.95 + kick + stab * 1.1
+
+        elif m == "comedy":
+            # Bouncy jaunty pizzicato bass + staccato woodwind/marimba melody
+            mel = [392.0, 440.0, 493.88, 523.25, 493.88, 440.0, 392.0, 329.63, 349.23, 392.0, 440.0, 392.0]
+            bass = [130.81, 196.0, 146.83, 196.0, 164.81, 196.0]
+            step = int(t * 4.2)
+            st = (t * 4.2) - step
+            mf = mel[step % len(mel)]
+            bf = bass[(step // 2) % len(bass)]
+            marimba = 0.21 * math.exp(-st * 12.0) * (math.sin(2 * math.pi * mf * t) + 0.25 * math.sin(2 * math.pi * mf * 4.0 * t))
+            bt = (t * 2.1) % 1.0
+            pizz = 0.24 * math.exp(-bt * 9.5) * math.sin(2 * math.pi * bf * t)
+            pan = 0.35 + 0.3 * (step % 2)
+            sig_l = pizz + marimba * (1.0 - pan)
+            sig_r = pizz + marimba * pan
+
+        elif m == "romance":
+            # Lush slow 6/8 warm piano + soaring legato strings in F Major
+            rom_chords = [
+                (87.31, 174.61, 220.00, 261.63, 349.23),   # F
+                (73.42, 146.83, 220.00, 261.63, 329.63),   # Dm7
+                (116.54, 174.61, 233.08, 293.66, 349.23),  # Bb
+                (65.41, 130.81, 196.00, 261.63, 329.63),   # C
+            ]
+            ci = int(t / 2.4) % len(rom_chords)
+            ch = rom_chords[ci]
+            vib = 1.0 + 0.005 * math.sin(2 * math.pi * 5.0 * t)
+            strings = 0.14 * (
+                math.sin(2 * math.pi * ch[1] * vib * t)
+                + 0.85 * math.sin(2 * math.pi * ch[2] * vib * t)
+                + 0.75 * math.sin(2 * math.pi * ch[4] * vib * t)
+            )
+            arp_step = int(t / 0.4) % 4
+            at = t % 0.4
+            pf = ch[1 + arp_step]
+            piano = 0.14 * math.exp(-at * 4.5) * math.sin(2 * math.pi * pf * t)
+            sig_l = strings * 0.95 + piano * 1.1
+            sig_r = strings * 1.05 + piano * 0.85
+
+        elif m == "epic":
             # Driving 120 BPM orchestral ostinato + bold brass fifths + deep timpani hits
             chords = [(110.0, 164.81, 220.0, 329.63), (87.31, 130.81, 174.61, 261.63), (130.81, 196.0, 261.63, 392.0), (98.0, 146.83, 196.0, 293.66)]
             ci = int(t / 2.0) % len(chords)
@@ -2818,7 +2949,7 @@ def _v2_sound_design_render(r: Request):
                 tmp_in = Path(tf.name)
             try:
                 if afconvert_bin:
-                    subprocess.run([afconvert_bin, "-f", "WAVE", "-d", "LEI16@22050", str(tmp_in), str(wav_path)], stdin=subprocess.DEVNULL, check=True, timeout=30)
+                    subprocess.run([afconvert_bin, "-f", "WAVE", "-d", "LEI16@48000", str(tmp_in), str(wav_path)], stdin=subprocess.DEVNULL, check=True, timeout=30)
                 elif ffmpeg_bin:
                     subprocess.run([ffmpeg_bin, "-y", "-i", str(tmp_in), str(wav_path)], stdin=subprocess.DEVNULL, check=True, timeout=30)
                 else:
@@ -2833,7 +2964,7 @@ def _v2_sound_design_render(r: Request):
     duration = int(r.body.get("duration") or planned or (10 if kind == "foley" else 12))
     synth_layers: list[str] = []
     if kind == "foley":
-        preset = str(r.body.get("preset") or "space_adventure").strip()
+        preset = str(r.body.get("preset") or "silent").strip()
         synth_layers = _synth_foley_wav(wav_path, prompt, preset, duration)
     else:
         mood = str(r.body.get("mood") or "wonder").strip()
@@ -6431,6 +6562,18 @@ def _render_set_view_plate(
 
     _look, style_pos, style_neg, is_photo = _resolve_set_film_style(pd)
 
+    # Enforce Step 08 Era & Time-of-Day World Rules on Step 12 static set plates
+    world_rules: dict[str, str] = {}
+    try:
+        import continuity_book as _cb_mod
+        world_rules = _cb_mod.infer_era_and_time_world_rules(pd, scene_heading=name, shot_prompt=f"{desc} {lighting}")
+    except Exception:
+        world_rules = {}
+    if not lighting and world_rules.get("tod_positive"):
+        lighting = world_rules["tod_positive"]
+    if world_rules.get("negative_rules"):
+        style_neg = _dedupe_csv(", ".join(x for x in (style_neg, world_rules["negative_rules"]) if x))
+
     # Check for imported reference photo on THIS view
     ref_rel = str(vrec.get("ref_image") or "").strip()
     ref_img: Path | None = None
@@ -6515,6 +6658,7 @@ def _render_set_view_plate(
             view_heading,
             view_desc,
             desc,
+            f"Period accuracy: {world_rules['era_positive']}" if world_rules.get("era_positive") else "",
             f"Real-world reference: {ref_facts}" if ref_facts else "",
             f"Lighting: {lighting}" if lighting else "",
             style_pos,
@@ -7133,20 +7277,233 @@ def _v2_postprod_save(r: Request):
     return {"status": "ok", "saved": cur}
 
 
-_MIX_RATE = 22050
+_MIX_RATE = 48000
 _MIX_MAX_DIALOGUE_FILES = 20
 _MIX_DIALOGUE_GAP_S = 0.35
 
 
+def _norm_scene_key(raw: str) -> str:
+    """Normalize scene identifiers ('S001', '001', '1', 'scene-001') to a canonical numeric key ('1') or lowercase stem."""
+    s = str(raw or "").strip()
+    m = re.search(r"(\d+)", s)
+    if m:
+        return str(int(m.group(1)))
+    return s.lower()
+
+
+def _parse_dialogue_stem(stem: str) -> tuple[str, int]:
+    """Parse dialogue WAV stem like 'S001-02' or '1-02' into (normalized_scene_key, line_index)."""
+    m = re.match(r"^(.+?)-(\d+)$", str(stem or "").strip())
+    if not m:
+        return ("", 0)
+    return (_norm_scene_key(m.group(1)), int(m.group(2)))
+
+
+def _load_screenplay_dialogue_texts(pd: Path) -> dict[tuple[str, int], str]:
+    """Map (normalized_scene_key, 1-based line_idx) -> spoken text from screenplay/scene-*.json."""
+    out: dict[tuple[str, int], str] = {}
+    sp_dir = pd / "screenplay"
+    if not sp_dir.is_dir():
+        return out
+    for sp_file in sorted(sp_dir.glob("scene-*.json")):
+        try:
+            sc = json.loads(sp_file.read_text(encoding="utf-8")) or {}
+        except (OSError, ValueError):
+            continue
+        sc_key = _norm_scene_key(str(sc.get("scene") or sp_file.stem.replace("scene-", "")))
+        idx = 0
+        for el in sc.get("elements") or []:
+            if not isinstance(el, dict) or el.get("type") != "dialogue":
+                continue
+            idx += 1
+            out[(sc_key, idx)] = str(el.get("text") or "").strip()
+    return out
+
+
+def _rendered_timeline_slots(pd: Path) -> list[dict[str, Any]]:
+    """Return rendered shots in exact cut order with [start, end] timecodes and shotlist dialogue metadata."""
+    timeline = _film_timeline(pd)
+    if not timeline:
+        return []
+    shot_meta: dict[str, dict[str, Any]] = {}
+    scene_shot_counts: dict[str, int] = {}
+    sl_path = pd / "shots" / "shotlist.json"
+    if sl_path.is_file():
+        try:
+            sl = json.loads(sl_path.read_text(encoding="utf-8")) or {}
+            for sc in (sl.get("scenes") or []) if isinstance(sl, dict) else []:
+                if not isinstance(sc, dict):
+                    continue
+                sc_id = str(sc.get("id") or "").upper()
+                sc_key = _norm_scene_key(sc_id)
+                shots = [sh for sh in (sc.get("shots") or []) if isinstance(sh, dict)]
+                scene_shot_counts[sc_key] = len(shots)
+                for idx, sh in enumerate(shots, start=1):
+                    try:
+                        n = int(sh.get("n") or idx)
+                    except (TypeError, ValueError):
+                        n = idx
+                    sid = f"{sc_id}-{n:02d}"
+                    shot_meta[sid] = {
+                        "scene_key": sc_key,
+                        "dialogue": str(sh.get("dialogue") or "").strip(),
+                    }
+        except (OSError, ValueError):
+            pass
+
+    slots: list[dict[str, Any]] = []
+    cur = 0.0
+    for path, secs in timeline:
+        sid = path.stem.upper()
+        meta = shot_meta.get(sid) or {}
+        sc_key = meta.get("scene_key") or _norm_scene_key(sid.split("-", 1)[0])
+        slots.append({
+            "shot_id": sid,
+            "scene_key": sc_key,
+            "start": cur,
+            "end": cur + secs,
+            "seconds": secs,
+            "dialogue": str(meta.get("dialogue") or ""),
+            "scene_total_shots": scene_shot_counts.get(sc_key, 0),
+        })
+        cur += secs
+    return slots
+
+
+def _schedule_dialogue_for_timeline(pd: Path, dlg_files: list[Path]) -> list[tuple[Path, float]]:
+    """Scope dialogue WAVs strictly to rendered shots and compute their exact start timecode (seconds).
+
+    Returns [] when no rendered timeline exists yet (caller falls back to sequential preview mixing).
+    """
+    import math
+
+    slots = _rendered_timeline_slots(pd)
+    if not slots:
+        return []
+
+    by_scene: dict[str, list[dict[str, Any]]] = {}
+    for sl in slots:
+        by_scene.setdefault(sl["scene_key"], []).append(sl)
+
+    # Also read all shots per scene from shotlist.json so we know if a line matches an UNRENDERED shot
+    all_scene_shots: dict[str, list[dict[str, Any]]] = {}
+    sl_path = pd / "shots" / "shotlist.json"
+    if sl_path.is_file():
+        try:
+            sl_doc = json.loads(sl_path.read_text(encoding="utf-8")) or {}
+            for sc in (sl_doc.get("scenes") or []) if isinstance(sl_doc, dict) else []:
+                if not isinstance(sc, dict):
+                    continue
+                sc_id = str(sc.get("id") or "").upper()
+                sc_key = _norm_scene_key(sc_id)
+                for idx, sh in enumerate(sc.get("shots") or [], start=1):
+                    if not isinstance(sh, dict):
+                        continue
+                    try:
+                        n = int(sh.get("n") or idx)
+                    except (TypeError, ValueError):
+                        n = idx
+                    all_scene_shots.setdefault(sc_key, []).append({
+                        "shot_id": f"{sc_id}-{n:02d}",
+                        "dialogue": str(sh.get("dialogue") or "").strip(),
+                    })
+        except (OSError, ValueError):
+            pass
+
+    rendered_by_id = {sl["shot_id"]: sl for sl in slots}
+    line_texts = _load_screenplay_dialogue_texts(pd)
+
+    # Group candidate dialogue files by scene
+    files_by_scene: dict[str, list[tuple[int, Path]]] = {}
+    for df in dlg_files:
+        sc_key, l_idx = _parse_dialogue_stem(df.stem)
+        if sc_key and sc_key in by_scene:
+            files_by_scene.setdefault(sc_key, []).append((l_idx, df))
+
+    def _norm_words(txt: str) -> set[str]:
+        return {w for w in re.findall(r"[a-z0-9]+", txt.lower()) if len(w) > 2}
+
+    scheduled: list[tuple[Path, float]] = []
+    for sc_key, sc_slots in by_scene.items():
+        sc_files = sorted(files_by_scene.get(sc_key) or [], key=lambda x: x[0])
+        if not sc_files:
+            continue
+
+        full_shots = all_scene_shots.get(sc_key) or []
+        shots_with_dlg = [sh for sh in full_shots if sh.get("dialogue")]
+        scene_start = sc_slots[0]["start"]
+        scene_end = sc_slots[-1]["end"]
+        scene_dur = max(0.5, scene_end - scene_start)
+
+        if shots_with_dlg:
+            # Match each dialogue line to the exact shot in this scene that carries it
+            shot_cursor: dict[str, float] = {}
+            for l_idx, df in sc_files:
+                l_txt = line_texts.get((sc_key, l_idx), "")
+                l_words = _norm_words(l_txt)
+                best_sid = ""
+                best_score = 0.0
+                if l_txt:
+                    l_low = " ".join(l_txt.lower().split())
+                    for sh in shots_with_dlg:
+                        sh_low = " ".join(sh["dialogue"].lower().split())
+                        if l_low and (l_low in sh_low or sh_low in l_low):
+                            score = 1.0
+                        else:
+                            sh_w = _norm_words(sh_low)
+                            score = (len(l_words & sh_w) / max(1, len(l_words))) if l_words and sh_w else 0.0
+                        if score > best_score:
+                            best_score = score
+                            best_sid = sh["shot_id"]
+                if best_sid and best_score >= 0.35:
+                    if best_sid not in rendered_by_id:
+                        continue  # belongs to an unrendered shot in this scene -> omit!
+                    slot = rendered_by_id[best_sid]
+                    t0 = max(slot["start"], shot_cursor.get(best_sid, slot["start"]))
+                    scheduled.append((df, t0))
+                    shot_cursor[best_sid] = t0 + _MIX_DIALOGUE_GAP_S
+                else:
+                    # Unmatched line: keep only if within rendered prefix of scene
+                    total_sc_shots = max(len(full_shots), len(sc_slots))
+                    max_lines = max(1, math.ceil(len(sc_files) * len(sc_slots) / max(1, total_sc_shots)))
+                    pos = [p for _, p in sc_files].index(df)
+                    if pos >= max_lines:
+                        continue
+                    slot = sc_slots[min(len(sc_slots) - 1, int(pos * len(sc_slots) / max(1, max_lines)))]
+                    t0 = max(slot["start"], shot_cursor.get(slot["shot_id"], slot["start"]))
+                    scheduled.append((df, t0))
+                    shot_cursor[slot["shot_id"]] = t0 + _MIX_DIALOGUE_GAP_S
+        else:
+            # Shots have no dialogue text metadata: scope proportionally to rendered shots in this scene
+            total_sc_shots = max(len(full_shots), sc_slots[0].get("scene_total_shots") or 0, len(sc_slots))
+            max_lines = len(sc_files) if len(sc_slots) >= total_sc_shots else max(1, math.ceil(len(sc_files) * len(sc_slots) / max(1, total_sc_shots)))
+            kept = sc_files[:max_lines]
+            step = scene_dur / max(1, len(kept))
+            for idx_k, (_l_idx, df) in enumerate(kept):
+                scheduled.append((df, scene_start + idx_k * step))
+
+    scheduled.sort(key=lambda item: item[1])
+    return scheduled
+
+
 def _mix_dialogue_files(pd: Path) -> list[Path]:
-    """The Step 16 dialogue WAVs the Step 22 mix lays end to end, in mix order (a dub must use the same list)."""
+    """The Step 16 dialogue WAVs included in the Step 22 mix.
+
+    When rendered shots exist (e.g. First 12 Shots), scopes strictly to dialogue belonging to those rendered shots;
+    when no shots are rendered yet, returns up to _MIX_MAX_DIALOGUE_FILES in sorted order.
+    """
     dlg_dir = pd / "audio" / "dialogue"
-    return (sorted(dlg_dir.glob("*.wav")) if dlg_dir.is_dir() else [])[:_MIX_MAX_DIALOGUE_FILES]
+    all_wavs = sorted(dlg_dir.glob("*.wav")) if dlg_dir.is_dir() else []
+    if not all_wavs:
+        return []
+    if _film_timeline(pd):
+        return [p for p, _t in _schedule_dialogue_for_timeline(pd, all_wavs)]
+    return all_wavs[:_MIX_MAX_DIALOGUE_FILES]
 
 
-def _read_mono_22k(path: Path) -> list[float]:
-    """A 16-bit PCM WAV as mono floats at 22.05 kHz (nearest-sample resampling); [] for other sample widths."""
-    import struct
+def _read_stereo_48k(path: Path) -> tuple[list[float], list[float]]:
+    """Read a 16-bit PCM WAV as stereo (left, right) float lists at _MIX_RATE (48 kHz) with linear resampling."""
+    import array
     import wave
 
     with wave.open(str(path), "rb") as wf:
@@ -7154,15 +7511,41 @@ def _read_mono_22k(path: Path) -> list[float]:
         sw = wf.getsampwidth()
         sr = wf.getframerate()
         raw = wf.readframes(wf.getnframes())
-    if sw != 2:
-        return []
-    vals = struct.unpack(f"<{len(raw)//2}h", raw)
-    mono = [(vals[i] / 32768.0) for i in range(0, len(vals), ch)] if ch > 1 else [v / 32768.0 for v in vals]
-    if sr != _MIX_RATE and mono:
+    if sw != 2 or not raw:
+        return [], []
+    arr = array.array("h")
+    arr.frombytes(raw)
+    inv = 1.0 / 32768.0
+    if ch == 1:
+        left = [v * inv for v in arr]
+        right = list(left)
+    else:
+        left = [arr[i] * inv for i in range(0, len(arr) - (ch - 1), ch)]
+        right = [arr[i + 1] * inv for i in range(0, len(arr) - (ch - 1), ch)]
+    if sr != _MIX_RATE and left:
         ratio = sr / float(_MIX_RATE)
-        out_n = max(1, int(len(mono) / ratio))
-        mono = [mono[min(len(mono) - 1, int(i * ratio))] for i in range(out_n)]
-    return mono
+        out_n = max(1, int(round(len(left) / ratio)))
+        max_idx = len(left) - 1
+        rs_l: list[float] = [0.0] * out_n
+        rs_r: list[float] = [0.0] * out_n
+        for i in range(out_n):
+            pos = i * ratio
+            i0 = int(pos)
+            if i0 >= max_idx:
+                rs_l[i] = left[max_idx]
+                rs_r[i] = right[max_idx]
+            else:
+                frac = pos - i0
+                rs_l[i] = left[i0] + (left[i0 + 1] - left[i0]) * frac
+                rs_r[i] = right[i0] + (right[i0 + 1] - right[i0]) * frac
+        return rs_l, rs_r
+    return left, right
+
+
+def _read_mono_22k(path: Path) -> list[float]:
+    """Compatibility helper returning mono floats at _MIX_RATE."""
+    left, right = _read_stereo_48k(path)
+    return [(l + r) * 0.5 for l, r in zip(left, right)]
 
 
 def _mix_stems_to_wav(
@@ -7175,51 +7558,117 @@ def _mix_stems_to_wav(
     score_db: float = -6.0,
     ducking: bool = True,
 ) -> int:
-    """Mix the dialogue WAVs (end to end, 0.35 s apart) over the looped Foley and Score masters into a mono
-    22.05 kHz WAV for the whole planned film. Returns the length in samples."""
-    import struct
+    """Mix dialogue (placed at exact rendered shot timecodes when a timeline exists) over stereo Foley & Score
+    into a 48 kHz 16-bit Stereo WAV. Returns the length in stereo frames."""
+    import array
     import wave
 
-    dlg_track: list[float] = []
-    gap = [0.0] * int(_MIX_RATE * _MIX_DIALOGUE_GAP_S)
-    for dlg_file in dlg_files:
-        try:
-            dlg_track.extend(_read_mono_22k(dlg_file))
-            dlg_track.extend(gap)
-        except Exception as e:
-            log.debug("skipping dialogue file %s: %s", dlg_file.name, e)
-            continue
+    timeline = _film_timeline(pd)
+    scheduled = _schedule_dialogue_for_timeline(pd, dlg_files) if timeline else []
+
+    if timeline:
+        film_secs = sum(secs for _, secs in timeline)
+    else:
+        film_secs = sum(_shotlist_seconds(pd).values())
+    film_len = int(round(film_secs * _MIX_RATE))
+
+    # Build dialogue mono track (centered in stereo mix) at exact timecodes or sequential preview
+    dlg_len_est = max(film_len, _MIX_RATE * 4)
+    if timeline and scheduled:
+        placed: list[tuple[int, list[float]]] = []
+        cursor = 0
+        gap_samples = int(_MIX_RATE * _MIX_DIALOGUE_GAP_S)
+        for dlg_file, start_sec in scheduled:
+            try:
+                dl, dr = _read_stereo_48k(dlg_file)
+                mono = [(l + r) * 0.5 for l, r in zip(dl, dr)]
+            except Exception as e:
+                log.debug("skipping dialogue file %s: %s", dlg_file.name, e)
+                continue
+            if not mono:
+                continue
+            start_samp = max(int(round(start_sec * _MIX_RATE)), cursor)
+            if film_len > 0 and start_samp >= film_len:
+                continue  # never spill dialogue past the end of the rendered cut
+            placed.append((start_samp, mono))
+            cursor = start_samp + len(mono) + gap_samples
+        max_end = max((s + len(m) for s, m in placed), default=0)
+        dlg_track = [0.0] * min(max_end, film_len if film_len > 0 else max_end)
+        for start_samp, mono in placed:
+            end_samp = min(len(dlg_track), start_samp + len(mono))
+            for k in range(end_samp - start_samp):
+                dlg_track[start_samp + k] += mono[k]
+    elif not timeline:
+        dlg_track = []
+        gap = [0.0] * int(_MIX_RATE * _MIX_DIALOGUE_GAP_S)
+        for dlg_file in dlg_files:
+            try:
+                dl, dr = _read_stereo_48k(dlg_file)
+                if dl:
+                    dlg_track.extend((l + r) * 0.5 for l, r in zip(dl, dr))
+                    dlg_track.extend(gap)
+            except Exception as e:
+                log.debug("skipping dialogue file %s: %s", dlg_file.name, e)
+                continue
+    else:
+        dlg_track = []
 
     foley_file = pd / "audio" / "foley" / "foley_master.wav"
     score_file = pd / "audio" / "score" / "score_master.wav"
-    foley_track = _read_mono_22k(foley_file) if foley_file.is_file() else []
-    score_track = _read_mono_22k(score_file) if score_file.is_file() else []
+    foley_l, foley_r = _read_stereo_48k(foley_file) if foley_file.is_file() else ([], [])
+    score_l, score_r = _read_stereo_48k(score_file) if score_file.is_file() else ([], [])
 
-    # Run the mix for the whole film (the planned Step 13 runtime): score and foley loop below, so short stems
-    # (the One-Click pass renders 12-15 s) no longer cut the exported film down to the stem length.
-    film_len = int(round(sum(_shotlist_seconds(pd).values()) * _MIX_RATE))
-    total_len = max(len(dlg_track), len(foley_track), len(score_track), film_len, _MIX_RATE * 4)
-    total_len = min(total_len, _MIX_RATE * max(120, int(film_len / _MIX_RATE) + 2))  # 2 min cap for previews, else the film
+    if timeline and film_len > 0:
+        total_len = film_len
+    else:
+        total_len = max(len(dlg_track), len(foley_l), len(score_l), dlg_len_est)
+        total_len = min(total_len, _MIX_RATE * max(120, int(film_len / _MIX_RATE) + 2))
 
     g_dlg = 10.0 ** (dlg_db / 20.0)
     g_fol = 10.0 ** (foley_db / 20.0)
     g_sco = 10.0 ** (score_db / 20.0)
 
     out_wav.parent.mkdir(parents=True, exist_ok=True)
-    frames = bytearray()
+    pcm = array.array("h", [0]) * (total_len * 2)
+    n_dlg = len(dlg_track)
+    n_fol = len(foley_l)
+    n_sco = len(score_l)
     for i in range(total_len):
-        d = dlg_track[i] * g_dlg if i < len(dlg_track) else 0.0
-        duck = 0.45 if (ducking and abs(d) > 0.02) else 1.0
-        f = (foley_track[i % len(foley_track)] * g_fol * (0.75 if duck < 1.0 else 1.0)) if foley_track else 0.0
-        s = (score_track[i % len(score_track)] * g_sco * duck) if score_track else 0.0
-        v = max(-0.96, min(0.96, d + f + s))
-        frames.extend(struct.pack("<h", int(v * 32767)))
+        d = dlg_track[i] * g_dlg if i < n_dlg else 0.0
+        duck = 0.45 if (ducking and (d > 0.02 or d < -0.02)) else 1.0
+        if n_fol:
+            fi = i % n_fol
+            fg = g_fol * (0.75 if duck < 1.0 else 1.0)
+            fl = foley_l[fi] * fg
+            fr = foley_r[fi] * fg
+        else:
+            fl = fr = 0.0
+        if n_sco:
+            si = i % n_sco
+            sg = g_sco * duck
+            sl_v = score_l[si] * sg
+            sr_v = score_r[si] * sg
+        else:
+            sl_v = sr_v = 0.0
+        vl = d + fl + sl_v
+        vr = d + fr + sr_v
+        if vl > 0.96:
+            vl = 0.96
+        elif vl < -0.96:
+            vl = -0.96
+        if vr > 0.96:
+            vr = 0.96
+        elif vr < -0.96:
+            vr = -0.96
+        j = i * 2
+        pcm[j] = int(vl * 32767)
+        pcm[j + 1] = int(vr * 32767)
 
     with wave.open(str(out_wav), "wb") as wf:
-        wf.setnchannels(1)
+        wf.setnchannels(2)
         wf.setsampwidth(2)
         wf.setframerate(_MIX_RATE)
-        wf.writeframes(bytes(frames))
+        wf.writeframes(pcm.tobytes())
     return total_len
 
 
@@ -7275,7 +7724,9 @@ def _v2_audio_mix_render(r: Request):
     return {
         "status": "ok",
         "audio_url": f"/file/{slug}/audio/mix/master_mix.wav",
-        "duration_sec": round(total_len / 22050.0, 1),
+        "duration_sec": round(total_len / float(_MIX_RATE), 1),
+        "sample_rate": _MIX_RATE,
+        "channels": 2,
         "stems": {"dialogue_files": len(dlg_files), "foley": foley_file.is_file(), "score": score_file.is_file()},
         "lufs_master": lufs_info,
     }
@@ -7409,7 +7860,7 @@ def _v2_export_make(r: Request):
         cmd.extend(["-filter_complex", graph, "-map", "[vout]"])
         if has_mix:
             # Pad the mix with silence so the picture, not the audio, decides where the film ends.
-            cmd.extend(["-map", f"{n}:a:0", "-af", "apad", "-shortest", "-c:a", "aac"])
+            cmd.extend(["-map", f"{n}:a:0", "-af", "apad", "-shortest", "-ar", "48000", "-ac", "2", "-c:a", "aac", "-b:a", "192k"])
         cmd.extend(["-c:v", "libx264", "-pix_fmt", "yuv420p", "-r", "24", str(out_mp4)])
         proc = subprocess.run(cmd, stdin=subprocess.DEVNULL, capture_output=True, text=True, timeout=1800)
         if proc.returncode != 0:

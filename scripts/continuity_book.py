@@ -656,6 +656,183 @@ def sanitize_character_token(text: str, fallback: str = "", max_len: int = 1000)
     return _clean_token(out, fallback or raw, max_len=max_len)
 
 
+_ERA_RULES: tuple[tuple[re.Pattern[str], str, str, str], ...] = (
+    (
+        re.compile(r"\b(?:1940s|1930s|1920s|1950s|194\d|193\d|192\d|195\d|film\s+noir|hardboiled|post-?war|world\s+war\s+ii|wwii|mid-?century)\b", re.I),
+        "1940s period setting",
+        "authentic mid-20th-century period setting, vintage manual typewriter, rotary telephone, brass desk lamp, venetian blinds, period-accurate props and architecture",
+        "modern computer, laptop, computer keyboard, monitor, flat screen, smartphone, cell phone, tablet, LED screen, fluorescent office ceiling, modern plastic electronics, contemporary cars, modern clothing",
+    ),
+    (
+        re.compile(r"\b(?:1960s|1970s|1980s|196\d|197\d|198\d)\b", re.I),
+        "retro 20th-century period setting",
+        "authentic period-accurate props, vehicles, and architecture of the era",
+        "smartphone, iPhone, tablet, flat-screen monitor, modern laptop, modern LED screen, contemporary cars",
+    ),
+    (
+        re.compile(r"\b(?:victorian|edwardian|regency|1800s|1700s|18\d\d|17\d\d|19th\s+century|18th\s+century|medieval|renaissance|ancient\s+(?:rome|greece|egypt))\b", re.I),
+        "historical pre-modern period setting",
+        "authentic historical period architecture, candlelight or gaslight, period-accurate clothing and props",
+        "modern computer, laptop, computer keyboard, monitor, smartphone, electric light bulb, fluorescent lights, modern plastic, contemporary cars, modern clothing",
+    ),
+)
+
+_NIGHT_HEADING_RE = re.compile(r"\b(?:midnight|late\s+night|night|after\s+midnight|2\s*a\.?m\.?|3\s*a\.?m\.?)\b", re.I)
+_DAY_HEADING_RE = re.compile(r"\b(?:day|daytime|morning|afternoon|noon|midday|sunrise)\b", re.I)
+_MIDNIGHT_TEXT_RE = re.compile(r"\b(?:midnight|after\s+midnight|dead\s+of\s+night|middle\s+of\s+the\s+night|2\s*a\.?m\.?|3\s*a\.?m\.?)\b", re.I)
+
+
+def _dedupe_csv_rules(*parts: str) -> str:
+    seen: set[str] = set()
+    out: list[str] = []
+    for part in parts:
+        for tok in str(part or "").split(","):
+            clean = tok.strip()
+            low = clean.lower()
+            if clean and low not in seen:
+                seen.add(low)
+                out.append(clean)
+    return ", ".join(out)
+
+
+def infer_era_and_time_world_rules(
+    pdir: Path,
+    *,
+    scene_heading: str = "",
+    shot_prompt: str = "",
+) -> dict[str, str]:
+    """Automatically infer historical Era and Time-of-Day positive/negative world rules from story sources,
+    Step 06 screenplay headings, and saved Step 08 continuity book.
+
+    Prevents a 1940s + MIDNIGHT story from rendering overcast daylight or modern computer keyboards in Step 12/18.
+    """
+    text_chunks: list[str] = []
+    headings: list[str] = []
+
+    # 1. Saved continuity book (may already have explicit world_rules or setting)
+    saved_wr: dict[str, Any] = {}
+    cb = load(pdir)
+    if isinstance(cb, dict):
+        if cb.get("setting"):
+            text_chunks.append(str(cb["setting"]))
+        if isinstance(cb.get("world_rules"), dict):
+            saved_wr = cb["world_rules"]
+        for loc in cb.get("locations") or []:
+            if isinstance(loc, dict):
+                text_chunks.append(f"{loc.get('name', '')} {loc.get('token', '')} {loc.get('lighting', '')}")
+
+    # 2. Coverage & source text
+    cov_path = pdir / "readin" / "coverage.json"
+    if cov_path.is_file():
+        try:
+            cov = json.loads(cov_path.read_text(encoding="utf-8")) or {}
+            for k in ("genre", "tone", "setting", "logline", "synopsis"):
+                if cov.get(k):
+                    text_chunks.append(str(cov[k]))
+        except (OSError, ValueError):
+            pass
+    src_txt = pdir / "source_text.txt"
+    if src_txt.is_file():
+        try:
+            text_chunks.append(src_txt.read_text(encoding="utf-8", errors="ignore")[:4000])
+        except OSError:
+            pass
+
+    # 3. Screenplay scenes
+    sp_dir = pdir / "screenplay"
+    if sp_dir.is_dir():
+        for sf in sorted(sp_dir.glob("scene-*.json"))[:20]:
+            try:
+                sc = json.loads(sf.read_text(encoding="utf-8")) or {}
+            except (OSError, ValueError):
+                continue
+            hd = str(sc.get("heading") or "").strip()
+            if hd:
+                headings.append(hd)
+                text_chunks.append(hd)
+            for el in (sc.get("elements") or [])[:6]:
+                if isinstance(el, dict) and el.get("type") == "action" and el.get("text"):
+                    text_chunks.append(str(el["text"])[:300])
+
+    if scene_heading:
+        text_chunks.append(scene_heading)
+    if shot_prompt:
+        text_chunks.append(shot_prompt)
+
+    blob = " ".join(text_chunks)
+
+    # Era detection
+    era_label = str(saved_wr.get("era") or "").strip()
+    era_pos = ""
+    era_neg = ""
+    for pat, lbl, pos, neg in _ERA_RULES:
+        if pat.search(blob):
+            if not era_label:
+                era_label = lbl
+            era_pos = pos
+            era_neg = neg
+            break
+
+    # Time-of-day detection: scene heading takes precedence when explicitly DAY vs NIGHT
+    tod_label = ""
+    tod_pos = ""
+    tod_neg = ""
+    explicit_day = bool(scene_heading and _DAY_HEADING_RE.search(scene_heading) and not _NIGHT_HEADING_RE.search(scene_heading))
+    explicit_night = bool(scene_heading and _NIGHT_HEADING_RE.search(scene_heading))
+    if not explicit_day:
+        night_headings = sum(1 for h in headings if _NIGHT_HEADING_RE.search(h))
+        day_headings = sum(1 for h in headings if _DAY_HEADING_RE.search(h) and not _NIGHT_HEADING_RE.search(h))
+        story_is_night = (
+            explicit_night
+            or (night_headings > 0 and day_headings == 0)
+            or (not headings and bool(_MIDNIGHT_TEXT_RE.search(blob)))
+            or ("night" in str(saved_wr.get("time_of_day") or "").lower() or "midnight" in str(saved_wr.get("time_of_day") or "").lower())
+        )
+        if story_is_night:
+            is_midnight = bool(_MIDNIGHT_TEXT_RE.search(scene_heading or "") or _MIDNIGHT_TEXT_RE.search(blob))
+            tod_label = "strict midnight night lighting" if is_midnight else "strict night lighting"
+            tod_pos = (
+                "strict midnight night lighting, pitch-black night sky outside windows, deep noir shadows, low-key practical desk lamp or streetlights only"
+                if is_midnight
+                else "strict night lighting, dark night sky outside windows, low-key moody shadows, practical interior lamps or streetlights only"
+            )
+            tod_neg = "daylight, bright daylight, overcast daylight, sunlit window, blue daytime sky, afternoon sunlight, morning sun, bright daytime lighting"
+
+    positive_rules = _dedupe_csv_rules(str(saved_wr.get("positive_rules") or ""), era_pos, tod_pos)
+    negative_rules = _dedupe_csv_rules(str(saved_wr.get("negative_rules") or ""), era_neg, tod_neg)
+
+    return {
+        "era": era_label,
+        "time_of_day": tod_label,
+        "era_positive": era_pos,
+        "era_negative": era_neg,
+        "tod_positive": tod_pos,
+        "tod_negative": tod_neg,
+        "positive_rules": positive_rules,
+        "negative_rules": negative_rules,
+    }
+
+
+def _merge_world_negatives_into_global_params(pdir: Path, negative_rules: str) -> None:
+    """Append inferred era/time-of-day negative rules into global_params.json without clobbering user settings."""
+    if not negative_rules:
+        return
+    gp_path = pdir / "global_params.json"
+    gp: dict[str, Any] = {}
+    if gp_path.is_file():
+        try:
+            gp = json.loads(gp_path.read_text(encoding="utf-8")) or {}
+        except (OSError, ValueError):
+            gp = {}
+    if not isinstance(gp, dict):
+        gp = {}
+    merged_neg = _dedupe_csv_rules(str(gp.get("negatives") or ""), negative_rules)
+    if merged_neg != str(gp.get("negatives") or "").strip():
+        gp["negatives"] = merged_neg
+        gp.setdefault("positives", "")
+        gp_path.write_text(json.dumps(gp, indent=1, ensure_ascii=False), encoding="utf-8")
+
+
 def bootstrap_from_readin(pdir: Path) -> dict:
     """Instantly build a valid, style-neutral continuity book from the authoritative Step 06 screenplay (falling back to readin/)."""
     rd = pdir / "readin"
@@ -733,6 +910,31 @@ def bootstrap_from_readin(pdir: Path) -> dict:
             },
         }
 
+    # Deduplicate cast spellings (e.g. "Jack Marlowe" and "Jack") so Step 08/10/11 never create two turnarounds
+    # for the same character.
+    try:
+        import character_identity as _ci_mod
+        if len(chars_by_key) > 1:
+            overrides = _ci_mod.load_identity_overrides(pdir)
+            raw_names = [v["name"] for v in chars_by_key.values()]
+            groups = _ci_mod.group_cast_names(raw_names, overrides=overrides, known_names=sorted(removed_cast))
+            merged_chars: dict[str, dict] = {}
+            for g in groups:
+                members = [chars_by_key[n.lower()] for n in [g["name"], *g["aliases"]] if n.lower() in chars_by_key]
+                if not members:
+                    continue
+                # Prefer the entry with the richest non-generic token/description
+                best = max(members, key=lambda m: (not str(m.get("token") or "").lower().startswith("a normal "), len(str(m.get("token") or ""))))
+                # Prefer a full multi-word name if present (e.g. "Jack Marlowe" over bare "Jack") for clarity in Step 08
+                full_name = max([m["name"] for m in members], key=lambda nm: (len(nm.split()), len(nm)))
+                entry = dict(best)
+                entry["name"] = full_name
+                merged_chars[full_name.lower()] = entry
+            if merged_chars:
+                chars_by_key = merged_chars
+    except Exception:
+        pass
+
     locs_by_key: dict[str, dict] = {}
     props_by_key: dict[str, dict] = {}
     for s in scenes:
@@ -742,10 +944,17 @@ def bootstrap_from_readin(pdir: Path) -> dict:
             loc_name = (m.group(1).strip() if m else heading)[:80]
             if loc_name and loc_name.lower() not in locs_by_key:
                 tod = (m.group(2).strip() if m and m.group(2) else "")
-                locs_by_key[loc_name.lower()] = {
+                loc_entry: dict[str, Any] = {
                     "name": loc_name,
                     "token": _clean_token(f"{loc_name}, {tod}" if tod else loc_name, loc_name),
                 }
+                if tod and _NIGHT_HEADING_RE.search(tod):
+                    loc_entry["lighting"] = (
+                        "strict midnight night lighting, pitch-black night sky outside windows, deep shadows, practical lamps only"
+                        if _MIDNIGHT_TEXT_RE.search(tod)
+                        else "strict night lighting, dark night sky outside windows, low-key shadows, practical lamps only"
+                    )
+                locs_by_key[loc_name.lower()] = loc_entry
         if not from_step06:
             blk = s.get("block") or {}
             for pname in blk.get("props", []) or []:
@@ -757,11 +966,24 @@ def bootstrap_from_readin(pdir: Path) -> dict:
         raise ContinuityError("No characters found in the Step 06 screenplay or readin/coverage.json yet. Write or import a script first.")
 
     old = load(pdir)
+    wr = infer_era_and_time_world_rules(pdir)
+    base_setting = _clean_token(str(cov.get("genre") or cov.get("tone") or "story world"), "story world")
+    setting_bits = [base_setting]
+    if wr.get("era") and wr["era"].lower() not in base_setting.lower():
+        setting_bits.append(wr["era"])
+    if wr.get("time_of_day") and wr["time_of_day"].lower() not in base_setting.lower():
+        setting_bits.append(wr["time_of_day"])
     book = {
         "title": pdir.name.replace("_", " ").title(),
-        "setting": _clean_token(str(cov.get("genre") or cov.get("tone") or "story world"), "story world"),
+        "setting": _clean_token(", ".join(setting_bits), base_setting),
         "music_theme": _clean_token(str(cov.get("tone") or "cinematic score"), "cinematic score"),
         "visual_style": str(old.get("visual_style") or ""),
+        "world_rules": {
+            "era": wr.get("era") or "",
+            "time_of_day": wr.get("time_of_day") or "",
+            "positive_rules": wr.get("positive_rules") or "",
+            "negative_rules": wr.get("negative_rules") or "",
+        },
         "characters": list(chars_by_key.values()),
         "locations": sanitize_and_dedupe_locations(list(locs_by_key.values())),
         "props": list(props_by_key.values()) if props_by_key else (old.get("props") if isinstance(old.get("props"), list) else []),
@@ -772,6 +994,8 @@ def bootstrap_from_readin(pdir: Path) -> dict:
     if f.is_file():
         shutil.copy2(f, f.with_suffix(".json.bak"))
     f.write_text(json.dumps(book, indent=1, ensure_ascii=False), encoding="utf-8")
+    if wr.get("negative_rules"):
+        _merge_world_negatives_into_global_params(pdir, wr["negative_rules"])
     import contextlib
     with contextlib.suppress(Exception):
         from studio_app import early_prompt_audit

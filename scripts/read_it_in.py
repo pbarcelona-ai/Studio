@@ -232,20 +232,28 @@ def check_notes(d) -> None:
 
 # ---------------------------------------------------------------------------------------------- the job
 class ReadItIn:
-    def __init__(self, pdir: Path, ask: Ask, say: Callable[[str], None] = print, *, use_llm_audit: bool = False) -> None:
+    def __init__(self, pdir: Path, ask: Ask, say: Callable[[str], None] = print, *, use_llm_audit: bool = False, target_minutes: float | None = None) -> None:
         self.pdir, self.ask, self._say = pdir, ask, say
         self.use_llm_audit = bool(use_llm_audit)
         self.dir = folder(pdir)
         self.settings = production.load(pdir)
-        if not production.path(pdir).is_file():
+        if target_minutes is not None and 0.5 <= float(target_minutes) <= 600:
+            self.settings["target_minutes"] = round(float(target_minutes), 1)
+        elif not production.path(pdir).is_file():
+            resolved = False
             try:
                 gp = json.loads((pdir / "global_params.json").read_text(encoding="utf-8"))
                 if isinstance(gp, dict) and gp.get("target_minutes"):
                     tm = float(gp["target_minutes"])
                     if 0.5 <= tm <= 600:
                         self.settings["target_minutes"] = round(tm, 1)
+                        resolved = True
             except (OSError, ValueError, TypeError):
                 pass
+            if not resolved:
+                est_min = production.estimate_book_minutes(pdir)
+                if est_min is not None:
+                    self.settings["target_minutes"] = est_min
         self.recipe = crew.recipe(self.settings["recipe"]) if self.settings["recipe"] else {}
         self.series = bool(self.recipe.get("series"))
         crit = self.recipe.get("critique", {})
@@ -721,6 +729,7 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--engine", default="claude", choices=["claude", "fcc-claude", "codex", "fcc-codex", "hf", "local", "fake"])
     ap.add_argument("--model", default=None)
     ap.add_argument("--force", action="store_true", help="start again from the coverage, even if nothing changed")
+    ap.add_argument("--minutes", type=float, default=None, help="override target film length in minutes (0.5..600)")
     a = ap.parse_args(argv)
     from layout import project_dir
     try:
@@ -733,7 +742,7 @@ def main(argv: list[str] | None = None) -> int:
         return 1
     ask = fake_ask(pdir) if a.engine == "fake" else llm_ask(pdir, a.engine, a.model)
     try:
-        ReadItIn(pdir, ask, lambda t: print(t, flush=True), use_llm_audit=(a.engine != "fake")).run(force=a.force)
+        ReadItIn(pdir, ask, lambda t: print(t, flush=True), use_llm_audit=(a.engine != "fake"), target_minutes=a.minutes).run(force=a.force)
     except (ReadError, sources.SourceError, adaptation.AdaptationError, screenplay.ScreenplayError) as e:
         print(f"Read it in stopped: {e}", flush=True)
         return 1

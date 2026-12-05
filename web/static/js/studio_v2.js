@@ -1835,6 +1835,8 @@
               <label class="f" for="v2AutoLength">Target Film Length</label>
               <select id="v2AutoLength" style="width:100%;padding:8px;background:#0a0d14;color:#f8fafc;border:1px solid #334155;border-radius:6px;font-size:13px">
                 <option value="0" selected>Auto (Match Book Length)</option>
+                <option value="0.5">30 sec (0.5 min) — Micro-Short</option>
+                <option value="1">1 min — Flash Short / Teaser</option>
                 <option value="2">2 min — Micro Short / Teaser</option>
                 <option value="5">5 min — Short Film</option>
                 <option value="10">10 min — Extended Short</option>
@@ -1873,11 +1875,19 @@
             <div>
               <label class="f" for="v2AutoScoreMood">Musical Score Mood</label>
               <select id="v2AutoScoreMood" style="width:100%;padding:8px;background:#0a0d14;color:#f8fafc;border:1px solid #334155;border-radius:6px;font-size:13px">
-                <option value="wonder" selected>Wonder &amp; Discovery</option>
-                <option value="epic">Epic Space Adventure</option>
+                <option value="drama" selected>Drama — Emotional Strings &amp; Piano</option>
+                <option value="noir">Noir — Smoky Jazz &amp; Muted Brass</option>
+                <option value="thriller">Thriller — Tense Pulse &amp; Suspense</option>
+                <option value="horror">Horror — Dread Drone &amp; Dissonance</option>
+                <option value="action">Action — Driving Percussion &amp; Brass</option>
+                <option value="comedy">Comedy — Bouncy Pizzicato &amp; Woodwinds</option>
+                <option value="romance">Romance — Warm Piano &amp; Sweeping Strings</option>
+                <option value="wonder">Wonder &amp; Discovery</option>
                 <option value="cozy">Warm &amp; Cozy Family</option>
-                <option value="mysterious">Cosmic Mystery</option>
+                <option value="mysterious">Mystery &amp; Intrigue</option>
+                <option value="epic">Epic Adventure</option>
                 <option value="playful">Playful &amp; Whimsical</option>
+                <option value="none">Silent (No Score)</option>
               </select>
             </div>
           </div>
@@ -1916,7 +1926,7 @@
       box.querySelector("#bV2AutoStart").addEventListener("click", () => {
         finish({
           look: box.querySelector("#v2AutoLook").value,
-          lengthMin: parseInt(box.querySelector("#v2AutoLength").value, 10) || 0,
+          lengthMin: parseFloat(box.querySelector("#v2AutoLength").value) || 0,
           voiceEngine: box.querySelector("#v2AutoVoiceEng").value,
           visualEngine: box.querySelector("#v2AutoVisualEng")?.value || "local",
           dialect: box.querySelector("#v2AutoDialect").value,
@@ -2101,19 +2111,37 @@
     try {
       // 1. Ensure book is read & chapters split
       setStage(8, "Step 02: Reading book & splitting chapters…");
+      let autoChapters = [];
       try {
         const ch = await autoApi(`/api/chapters?project=${encodeURIComponent(slug)}`);
         if (!ch || !(ch.chapters || []).length) throw new Error("not read");
-        log(`  ✓ ${ch.chapters.length} chapter(s) already ready.`);
+        autoChapters = ch.chapters || [];
+        log(`  ✓ ${autoChapters.length} chapter(s) already ready.`);
       } catch (e) {
         if (cancelled || e?.name === "AbortError" || e?.name === "AutopilotCancelled") throw makeCancelErr();
         const ing = await autoApi("/api/v2_ingest_book", { project: slug });
         log(`  ✓ Book read & split into ${ing.chapters || 1} chapter(s).`);
+        try {
+          const ch2 = await autoApi(`/api/chapters?project=${encodeURIComponent(slug)}`);
+          if (ch2 && Array.isArray(ch2.chapters)) autoChapters = ch2.chapters;
+        } catch (_) {}
       }
       checkCancelled();
 
+      // Resolve effective target runtime: when Auto (0), respect the book's actual word-count estimate
+      // instead of falling back to production.defaults()'s 10.0 min.
+      let effectiveMin = cfg.lengthMin > 0 ? cfg.lengthMin : 0;
+      if (effectiveMin <= 0) {
+        const totalWords = autoChapters.reduce((acc, c) => acc + (Number(c.words) || 0), 0);
+        if (totalWords > 0) {
+          const readMin = roundHalf(totalWords / 145);
+          effectiveMin = Math.min(180, roundHalf(readMin * 0.7));
+          log(`  ✓ Auto length matched book (${totalWords.toLocaleString()} words → ~${effectiveMin} min).`);
+        }
+      }
+
       // 2. Save chosen film style & target runtime
-      const lenLbl = cfg.lengthMin > 0 ? `${cfg.lengthMin} min` : "auto";
+      const lenLbl = effectiveMin > 0 ? `${effectiveMin} min` : "auto";
       setStage(16, `Step 07: Locking visual style (${cfg.look}) & target length (${lenLbl})…`);
       const lookRecipe = V2_STYLE_RECIPES[cfg.look] || {};
       await autoApi("/api/global_params", {
@@ -2122,7 +2150,7 @@
         ...(lookRecipe.positives ? { positives: lookRecipe.positives } : {}),
         ...(lookRecipe.negatives ? { negatives: lookRecipe.negatives } : {}),
         ...(lookRecipe.motion_cadence ? { motion_cadence: lookRecipe.motion_cadence } : {}),
-        ...(cfg.lengthMin > 0 ? { target_minutes: cfg.lengthMin } : {}),
+        ...(effectiveMin > 0 ? { target_minutes: effectiveMin } : {}),
       });
       checkCancelled();
 
@@ -2136,7 +2164,7 @@
         log(`  Writing coverage, beats & screenplay (target: ${lenLbl})…`);
         await autoApi("/api/read_it_in", {
           project: slug,
-          ...(cfg.lengthMin > 0 ? { minutes: cfg.lengthMin } : {}),
+          ...(effectiveMin > 0 ? { minutes: effectiveMin } : {}),
         });
         const ok = await waitForStudioJob(() => cancelled, (ln) => log("  " + ln), ac.signal);
         if (!ok) throw makeCancelErr();
@@ -2263,11 +2291,26 @@
       log("  ✓ Shot list ready & approved.");
       checkCancelled();
 
-      // 6. Voice Casting & Spoken Dialogue
+      // 6. Voice Casting & Spoken Dialogue (scoped to scenes covered by kfLimit shots)
       setStage(58, `Steps 15–16: Casting voices (${cfg.dialect}) & rendering dialogue via ${cfg.voiceEngine}…`);
       await autoApi("/api/redo_audio", { project: slug, mode: "dialogue", dialect: cfg.dialect });
+      let allowedSceneKeys = null;
+      if (cfg.kfLimit < 9999) {
+        try {
+          const kfScope = await autoApi(`/api/v2_keyframes?project=${encodeURIComponent(slug)}`);
+          const scShots = (kfScope.scenes || []).flatMap(sc => (sc.shots || []).map(sh => ({ ...sh, _scene: sc.id || sc.scene || "" })));
+          const existingShots = scShots.filter(s => s.has_image || s.locked);
+          const plannedNew = scShots.filter(s => !s.has_image && !s.locked).slice(0, cfg.kfLimit);
+          const normSc = (x) => { const m = String(x || "").match(/(\d+)/); return m ? String(parseInt(m[1], 10)) : String(x || "").toLowerCase(); };
+          allowedSceneKeys = new Set([...existingShots, ...plannedNew].map(s => normSc(s._scene || (s.id || "").split("-")[0])));
+        } catch (_) {}
+      }
       const dlg = await autoApi(`/api/v2_dialogue?project=${encodeURIComponent(slug)}`);
-      const unrenderedDlg = (dlg.lines || []).filter(l => !l.has_audio);
+      const normScKey = (x) => { const m = String(x || "").match(/(\d+)/); return m ? String(parseInt(m[1], 10)) : String(x || "").toLowerCase(); };
+      const scopedDlg = allowedSceneKeys
+        ? (dlg.lines || []).filter(l => allowedSceneKeys.has(normScKey(l.scene || (l.id || "").split("-")[0])))
+        : (dlg.lines || []);
+      const unrenderedDlg = scopedDlg.filter(l => !l.has_audio);
       if (unrenderedDlg.length) {
         // IndexTTS loads a large model once per request, so it gets bigger batches than the other engines.
         const per = cfg.voiceEngine === "indextts2" ? 20 : 4;
@@ -2284,15 +2327,15 @@
           (dres && dres.failed || []).forEach(f => log(`  ⚠ ${f.id} was not rendered: ${f.error}`));
         }
       }
-      log(`  ✓ Spoken dialogue ready (${(dlg.lines || []).length} lines).`);
+      log(`  ✓ Spoken dialogue ready (${scopedDlg.length} line(s) scoped to rendered shots).`);
       checkCancelled();
 
-      // 7. Score & Foley
-      setStage(70, `Step 17: Generating Foley & Cinematic Score (${cfg.scoreMood})…`);
+      // 7. Score & Foley (SFX silent by default unless user customizes Step 17)
+      setStage(70, `Step 17: Generating Cinematic Score (${cfg.scoreMood}) & Silent SFX track…`);
       // No duration: the server renders whole-film stems at the planned Step 13 runtime (no audible loop seams).
-      await autoApi("/api/v2_sound_design_render", { project: slug, kind: "foley", preset: cfg.scoreMood || "ambient" });
+      await autoApi("/api/v2_sound_design_render", { project: slug, kind: "foley", preset: "silent" });
       await autoApi("/api/v2_sound_design_render", { project: slug, kind: "score", mood: cfg.scoreMood });
-      log("  ✓ Foley & Score tracks rendered.");
+      log("  ✓ Score & Silent SFX tracks rendered.");
       checkCancelled();
 
       // 8. Storyboard Keyframes (up to chosen cap, skipping already rendered/locked)
@@ -2342,7 +2385,7 @@
       await autoApi("/api/v2_export_make", { project: slug, target: "master_mp4" });
       setStage(100, "🎉 Full Film Complete! Opening Cinema Premiere (Step 23)…");
       await new Promise(r => setTimeout(r, 900));
-      document.removeEventListener("keydown", onKeyDown);
+      document.removeEventListener("keydown", handleKeyDown);
       overlay.remove();
       activateStep(23);
     } catch (err) {
@@ -2923,6 +2966,7 @@
     const grpStd = document.createElement("optgroup");
     grpStd.label = "Standard Film & Short Formats";
     const stdOpts = [
+      { id: "std_micro30", min: 0.5, label: `Micro-Short (30 sec · ~${mkClips(0.5)} clips)` },
       { id: "std_trailer", min: 1, label: `Trailer / Teaser (1 min · ~${mkClips(1)} clips)` },
       { id: "std_reel", min: 1.5, label: `Social Short / Reel (90 sec · ~${mkClips(1.5)} clips)` },
       { id: "std_mini", min: 3, label: `Mini-Short (3 min · ~${mkClips(3)} clips)` },
@@ -10892,6 +10936,13 @@
     window._populateV2FoleyPresetSelect = populateV2FoleyPresetSelect;
 
     const MOODS = [
+      ["drama", "Score: Drama"],
+      ["noir", "Score: Noir"],
+      ["thriller", "Score: Thriller"],
+      ["horror", "Score: Horror"],
+      ["action", "Score: Action"],
+      ["comedy", "Score: Comedy"],
+      ["romance", "Score: Romance"],
       ["wonder", "Score: Wonder"],
       ["epic", "Score: Epic"],
       ["cozy", "Score: Cozy"],
