@@ -275,9 +275,18 @@ class ReadItIn:
 
     def rules(self) -> str:
         s = self.settings
-        base = (f"Target length: about {s['target_minutes']} minutes. Rating: {production.RATINGS[s['rating']]} (keep every scene within it). "
+        tm = float(s["target_minutes"])
+        base = (f"Target length: about {tm} minutes. Rating: {production.RATINGS[s['rating']]} (keep every scene within it). "
                 f"Faithfulness to the source: {production.FAITHFULNESS[s['faithfulness']]}. Aspect ratio {s['aspect']}."
                 + (" The story is told in episodes." if self.series else ""))
+        if not self.series and tm <= 1.5:
+            tsec = max(15, round(tm * 60))
+            max_sc = 2 if tm <= 0.75 else 3
+            base += (
+                f" MICRO-SHORT RUNTIME LOCK ({tsec} seconds total): Hold strictly to the source story's existing characters, "
+                f"locations, and plot — NEVER invent new characters, subplots, or extra locations to pad runtime. "
+                f"Write at most {max_sc} tightly focused scene(s) totaling about {tsec} seconds."
+            )
         craft = getattr(self, "_story_craft", "")
         return f"{base} {craft}".strip() if craft else base
 
@@ -357,6 +366,10 @@ class ReadItIn:
 
     # ---- 5.3 development
     def development(self, src: dict, cov: dict) -> dict | None:
+        # For a micro-short (<= 1.5 min), a short source text (>= 25 words) is already the right scope:
+        # do NOT run development expansion that invents extra characters, locations, or subplots.
+        if not self.series and float(self.settings.get("target_minutes") or 10) <= 1.5 and words(src.get("text", "")) >= 25:
+            return None
         if not (src["thin"] or cov.get("length") == "too_short" or self.series):
             return None
         self.say("development", "Your development executive is growing the story")
@@ -386,7 +399,12 @@ class ReadItIn:
     def beats(self, story: str, plan: dict) -> dict:
         self.say("beats", "Your screenwriter is writing the beat sheet")
         need = ", ".join(EPISODE_BEATS if self.series else FILM_BEATS)
-        shape = "one act per episode, each with a hook, rising stakes and a cliffhanger" if self.series else "three acts"
+        is_micro = not self.series and float(self.settings.get("target_minutes") or 10) <= 1.5
+        shape = (
+            "one act per episode, each with a hook, rising stakes and a cliffhanger"
+            if self.series
+            else ("one single concise act (1-2 scenes max, keeping strictly to the source story)" if is_micro else "three acts")
+        )
         return self.ask(f"Write the beat sheet: {shape}, with numbered beats. It must name these beats: {need}. Give each act a 'share' of the "
                         "runtime (the shares add up to 1). For EVERY beat, include 'viewer_expectation' (what concrete information or visual payoff "
                         "the viewer expects here) and 'open_loop' (the unanswered question, curiosity gap, or dramatic tension that pulls the viewer "
@@ -423,8 +441,9 @@ class ReadItIn:
                     "character's clothes in a new scene. "
                     "EXACT SCENE & LOCATION CONTINUITY: Keep the exact same location heading, spatial layout, key furniture, props, and lighting across "
                     "consecutive scenes in the same place unless the story explicitly transitions characters to a new location. "
-                    "NATURAL HUMAN DIALOGUE (NO AI CLICHES): Write dialogue the way real people speak aloud — plain, direct, character-specific phrasing "
-                    "with natural contractions and subtext. Never use robotic AI filler or clichés ('welcome back', 'folks', 'embarking', 'enchanting', "
+                    "NATURAL HUMAN DIALOGUE (NO AI CLICHES, NO STAGE DIRECTIONS IN DIALOGUE): Write dialogue the way real people speak aloud — plain, direct, character-specific phrasing "
+                    "with natural contractions and subtext. Every 'dialogue' element MUST contain ONLY words spoken aloud by the character; NEVER put visual descriptions, "
+                    "camera notes, or physical stage directions (e.g. 'Fading bruise circles her wrist') inside 'dialogue' — those belong strictly in 'action' elements. Never use robotic AI filler or clichés ('welcome back', 'folks', 'embarking', 'enchanting', "
                     "'delve', 'tapestry', 'testament', 'unleash', or excessive em-dashes). "
                     "SMOOTH SCENE-BY-SCENE & MULTI-STORYLINE FLOW: Every scene must flow seamlessly into the next with strong narrative momentum; "
                     "jumps between separate storylines or subplots within the overall story are allowed, but must use smooth, motivated transitions "

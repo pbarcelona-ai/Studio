@@ -55,16 +55,78 @@ def check_scene(d) -> None:
                 raise ValueError("'note' (the parenthetical, e.g. 'whispering') must be short text")
 
 
+_INLINE_STAGE_DIR_RE = re.compile(r"\s*(?:\([^)]{1,120}\)|\[[^\]]{1,120}\]|\*[^*]{1,80}\*)\s*")
+_VO_OR_NARRATOR_RE = re.compile(r"\b(?:v\.?o\.?|voice[\s-]*over|narrator)\b", re.I)
+_SPOKEN_PRONOUN_RE = re.compile(r"\b(?:i|i'm|i've|i'll|i'd|me|my|mine|we|we're|we've|we'll|us|our|you|you're|you've|you'll|you'd|your|hey|wait|stop|look|listen|please|sorry|thanks|yes|no|yeah|nah|okay|ok|hello|hi|bye|goodbye|who|what|where|when|why|how|don't|can't|won't|isn't|aren't|didn't|let's)\b", re.I)
+_CAMERA_OR_ACTION_LEAD_RE = re.compile(
+    r"^\s*(?:close\s+on|tight\s+on|angle\s+on|pov|insert|cut\s+to|fade\s+(?:in|out)|camera\s+|"
+    r"fading\s+|a\s+fading\s+|he\s+|she\s+|they\s+|his\s+|her\s+|their\s+|the\s+camera\s+|"
+    r"silence\.?|beat\.?|pause\.?)",
+    re.I,
+)
+_VISUAL_STAGE_NOUN_VERB_RE = re.compile(
+    r"\b(?:bruise|wrist|jaw|eyes?|gaze|shoulders?|fingers?|hand|hands|footsteps|shadow|shadows|"
+    r"silhouette|rain|neon|window|doorway|hallway|desk|lamp|coat|collar|hat|brim|cigarette|smoke)\b.*"
+    r"\b(?:circles?|trembles?|narrows?|widens?|flinches?|shifts?|drops?|rises?|flickers?|glints?|"
+    r"gleams?|drips?|streaks?|clenches?|tightens?|relaxes?|turns?|steps?|walks?|enters?|exits?|"
+    r"pauses?|freezes?|stares?|glances?|watches?|leans?|reaches?|pulls?|pushes?|opens?|closes?)\b",
+    re.I,
+)
+
+
+def strip_stage_directions(text: str) -> str:
+    """Remove inline parenthetical/bracketed/asterisk stage directions from spoken dialogue text."""
+    cleaned = _INLINE_STAGE_DIR_RE.sub(" ", str(text or "")).strip()
+    return " ".join(cleaned.split())
+
+
+def is_stage_direction_only(text: str, character: str = "") -> bool:
+    """Return True when a screenplay dialogue line is actually a visual stage direction / action line
+    (e.g. 'Fading purple-yellow bruise circles her wrist.') rather than words spoken aloud.
+    """
+    raw = " ".join(str(text or "").split())
+    if not raw:
+        return True
+    spoken = strip_stage_directions(raw)
+    if not spoken:
+        return True
+    # Voice-over / Narrator lines are allowed to be third-person prose
+    if _VO_OR_NARRATOR_RE.search(str(character or "")):
+        return False
+    # Quoted speech or questions/exclamations or direct first/second-person speech are spoken dialogue
+    if "?" in spoken or "!" in spoken or '"' in spoken or "\u201c" in spoken:
+        return False
+    if _SPOKEN_PRONOUN_RE.search(spoken):
+        return False
+    if _VISUAL_STAGE_NOUN_VERB_RE.search(spoken):
+        return True
+    if _CAMERA_OR_ACTION_LEAD_RE.search(spoken) and re.search(
+        r"\b(?:circles?|steps?|turns?|walks?|looks?|stares?|glances?|reaches?|pulls?|pushes?|drops?|rises?|sits?|stands?|opens?|closes?|flickers?|streaks?|drips?|trembles?|narrows?|clenches?|holds?|taps?|nods?|shakes?)\b",
+        spoken,
+        re.I,
+    ):
+        return True
+    return False
+
+
 def clean_scene(d: dict) -> dict:
-    """Only the known keys, with whitespace tidied (what is stored)."""
+    """Only the known keys, with whitespace tidied (what is stored).
+    Converts misclassified visual stage directions inside dialogue elements back to 'action'."""
     els = []
     for e in d["elements"]:
-        item = {"type": e["type"], "text": " ".join(e["text"].split())}
+        raw_text = " ".join(e["text"].split())
         if e["type"] == "dialogue":
-            item["character"] = " ".join(e["character"].split()).upper()[:NAME_MAX]
+            char_up = " ".join(e["character"].split()).upper()[:NAME_MAX]
+            if is_stage_direction_only(raw_text, char_up):
+                els.append({"type": "action", "text": raw_text})
+                continue
+            spoken = strip_stage_directions(raw_text) or raw_text
+            item: dict = {"type": "dialogue", "character": char_up, "text": spoken}
             if e.get("note"):
                 item["note"] = " ".join(e["note"].split())[:120]
-        els.append(item)
+            els.append(item)
+        else:
+            els.append({"type": e["type"], "text": raw_text})
     return {"heading": " ".join(d["heading"].split()).upper()[:HEADING_MAX], "elements": els}
 
 

@@ -2051,8 +2051,15 @@ def _v2_dialogue_render(r: Request):
     indextts_jobs: list[dict[str, Any]] = []
     for item in items:
         lid = str(item.get("id") or "").strip()
-        text = str(item.get("text") or "").strip()
-        if not lid or not text:
+        character = str(item.get("character") or "").strip()
+        raw_text = str(item.get("text") or "").strip()
+        if not lid or not raw_text:
+            continue
+        import screenplay as _sp_mod
+        if _sp_mod.is_stage_direction_only(raw_text, character):
+            continue
+        text = _sp_mod.strip_stage_directions(raw_text)
+        if not text:
             continue
         safe_id = "".join(c for c in lid if c.isalnum() or c in "-_")
         if not safe_id:
@@ -2067,7 +2074,6 @@ def _v2_dialogue_render(r: Request):
         speed = max(0.5, min(1.8, float(item.get("speed") or 1.0)))
         wav_path = out_dir / f"{safe_id}.wav"
 
-        character = str(item.get("character") or "").strip()
         # Check if this character has a locked voice baseline WAV in voice_cast.json or the global cross-film library
         ref_wav = _character_ref_wav(pd, character)
         if engine == "gemini-tts":
@@ -2630,7 +2636,14 @@ def _synth_score_wav(wav_path: Path, mood: str, duration: int = 12):
             wf.setframerate(sr)
             wf.writeframes(bytes(n * 4))
         return
-    frames = bytearray()
+    import array
+    import random
+
+    rng = random.Random(hash("score:" + m) & 0xFFFFFFFF)
+    pcm = array.array("h", [0]) * (n * 2)
+    lp_l = lp_r = 0.0
+    brush_lp = 0.0
+    two_pi = 2.0 * math.pi
 
     for i in range(n):
         t = i / sr
@@ -2638,47 +2651,89 @@ def _synth_score_wav(wav_path: Path, mood: str, duration: int = 12):
         sig_l = sig_r = 0.0
 
         if m == "noir":
-            # Smoky late-night 1940s jazz noir: slow minor-9th chords, walking upright bass, muted brass swell
-            noir_chords = [
-                (73.42, 174.61, 220.0, 261.63, 329.63),   # Dm9
-                (98.00, 174.61, 220.0, 246.94, 329.63),   # G13
-                (65.41, 164.81, 196.0, 246.94, 293.66),   # Cmaj9
-                (82.41, 164.81, 207.65, 246.94, 329.63),  # E7alt
+            # Smoky 1940s jazz noir (72 BPM, 8-bar evolving progression — warm upright bass, Rhodes chords,
+            # subtle brushed ride, and lyrical muted flugelhorn with proper phase-modulated vibrato).
+            noir_bars = [
+                (73.42, (174.61, 220.00, 261.63, 329.63), (293.66, 329.63, 349.23, 329.63)),  # Dm9
+                (98.00, (174.61, 220.00, 246.94, 329.63), (329.63, 293.66, 261.63, 246.94)),  # G13
+                (65.41, (164.81, 196.00, 246.94, 293.66), (261.63, 293.66, 329.63, 293.66)),  # Cmaj9
+                (55.00, (155.56, 196.00, 220.00, 261.63), (246.94, 220.00, 207.65, 220.00)),  # A7b9
+                (73.42, (174.61, 220.00, 261.63, 329.63), (349.23, 329.63, 293.66, 261.63)),  # Dm9
+                (58.27, (155.56, 196.00, 233.08, 293.66), (293.66, 261.63, 233.08, 220.00)),  # Bb9
+                (82.41, (164.81, 196.00, 233.08, 293.66), (261.63, 246.94, 220.00, 196.00)),  # Em7b5
+                (55.00, (155.56, 196.00, 233.08, 277.18), (220.00, 246.94, 261.63, 220.00)),  # A7alt
             ]
-            bar = int(t / 2.4) % len(noir_chords)
-            ch = noir_chords[bar]
-            # Walking upright bass (quarter notes every 0.6s)
-            walk_step = int(t / 0.6) % 4
-            wt = t % 0.6
-            walk_ratios = (1.0, 1.189, 1.335, 1.498)
-            bf = ch[0] * walk_ratios[walk_step]
-            bass = 0.25 * math.exp(-wt * 4.2) * (math.sin(2 * math.pi * bf * t) + 0.35 * math.sin(2 * math.pi * bf * 2.0 * t))
-            # Soft smoky Rhodes pad
-            pad_env = 0.45 + 0.35 * math.sin(2 * math.pi * 0.21 * t)
-            pad = 0.10 * pad_env * (
-                math.sin(2 * math.pi * ch[1] * t) + 0.9 * math.sin(2 * math.pi * ch[2] * t)
-                + 0.8 * math.sin(2 * math.pi * ch[3] * t) + 0.7 * math.sin(2 * math.pi * ch[4] * t)
+            beat_dur = 60.0 / 72.0  # 0.8333s per quarter note
+            bar_dur = beat_dur * 4.0
+            bar_idx = int(t / bar_dur) % len(noir_bars)
+            bar_t = t % bar_dur
+            root_f, chord_fs, mel_fs = noir_bars[bar_idx]
+
+            # Warm acoustic upright bass (soft attack, woody fundamental + muted 2nd harmonic)
+            beat_idx = int(bar_t / beat_dur) % 4
+            bt = bar_t % beat_dur
+            walk_mult = (1.0, 1.189, 1.335, 1.498)[beat_idx]
+            bf = root_f * walk_mult
+            bass_env = min(1.0, bt / 0.025) * math.exp(-bt * 2.1)
+            bass = 0.24 * bass_env * (
+                math.sin(two_pi * bf * t)
+                + 0.30 * math.sin(two_pi * bf * 2.0 * t)
+                + 0.10 * math.sin(two_pi * bf * 3.0 * t)
             )
-            # Lonely muted trumpet / sax swell every 4.8s
-            horn_t = t % 4.8
-            horn_f = [293.66, 329.63, 261.63, 246.94][int(t / 4.8) % 4]
-            horn_vib = 1.0 + 0.005 * math.sin(2 * math.pi * 5.2 * t)
-            horn_env = math.sin(math.pi * min(1.0, horn_t / 3.2)) * math.exp(-horn_t * 0.45) if horn_t < 3.2 else 0.0
-            horn = 0.14 * horn_env * (math.sin(2 * math.pi * horn_f * horn_vib * t) + 0.4 * math.sin(2 * math.pi * horn_f * 2.0 * horn_vib * t))
-            sig_l = bass + pad * 0.95 + horn * 0.8
-            sig_r = bass * 0.95 + pad * 1.05 + horn * 1.15
+
+            # Warm smoky Rhodes chord voicing (soft attack on bar 1 & beat 3)
+            ch_t = bar_t % (beat_dur * 2.0)
+            ch_env = min(1.0, ch_t / 0.06) * math.exp(-ch_t * 0.65)
+            pad_l = pad_r = 0.0
+            for ci_n, cf in enumerate(chord_fs):
+                ph = two_pi * cf * t
+                voice_v = math.sin(ph) + 0.18 * math.sin(ph * 2.0) * math.exp(-ch_t * 2.5)
+                if ci_n % 2 == 0:
+                    pad_l += voice_v * 0.065
+                    pad_r += voice_v * 0.048
+                else:
+                    pad_l += voice_v * 0.048
+                    pad_r += voice_v * 0.065
+            pad_l *= ch_env
+            pad_r *= ch_env
+
+            # Muted jazz brass / flugelhorn slow legato phrase (proper phase-modulated vibrato, zero FM chirp)
+            phr_dur = beat_dur * 2.0
+            phr_idx = int(bar_t / phr_dur) % 2
+            pt = bar_t % phr_dur
+            hf = mel_fs[(bar_idx + phr_idx) % len(mel_fs)]
+            h_env = min(1.0, pt / 0.18) * math.exp(-max(0.0, pt - 0.35) * 0.95) * (0.85 if phr_idx == 0 else 0.55)
+            h_phase = two_pi * hf * t + 0.08 * math.sin(two_pi * 4.6 * t)
+            horn = 0.11 * h_env * (
+                math.sin(h_phase)
+                + 0.42 * math.sin(2.0 * h_phase)
+                + 0.18 * math.sin(3.0 * h_phase)
+                + 0.07 * math.sin(4.0 * h_phase)
+            )
+
+            # Subtle brushed jazz snare/ride swish (very gentle warm air)
+            sw_env = math.exp(-((bt) * 6.0)) * 0.5 + math.exp(-(max(0.0, bt - beat_dur * 0.66) * 9.0)) * 0.35
+            raw_n = rng.uniform(-1.0, 1.0)
+            brush_lp = brush_lp * 0.72 + raw_n * 0.28
+            brush = (raw_n - brush_lp) * 0.022 * sw_env
+
+            raw_l = bass + pad_l + horn * 0.85 + brush * 0.7
+            raw_r = bass * 0.96 + pad_r + horn * 1.15 + brush * 1.1
+            # Warm 1-pole low-pass filter (~3.2 kHz warmth) to eliminate any digital harshness
+            lp_l = lp_l * 0.65 + raw_l * 0.35
+            lp_r = lp_r * 0.65 + raw_r * 0.35
+            sig_l = lp_l
+            sig_r = lp_r
 
         elif m == "thriller":
             # Tense 132 BPM pulsing bass ostinato + tight rhythmic clockwork tick + suspended minor tension
             pulse_t = (t * 4.4) % 1.0
             root = [65.41, 65.41, 61.74, 58.27][int(t / 2.0) % 4]
-            ost = 0.26 * math.exp(-pulse_t * 7.5) * (math.sin(2 * math.pi * root * t) + 0.5 * math.sin(2 * math.pi * root * 2.0 * t))
-            # Tight high-pitched suspense tick on 8th notes
+            ost = 0.26 * math.exp(-pulse_t * 7.5) * (math.sin(two_pi * root * t) + 0.5 * math.sin(two_pi * root * 2.0 * t))
             tick_t = (t * 2.2) % 1.0
-            tick = 0.10 * math.exp(-tick_t * 38.0) * math.sin(2 * math.pi * 1760.0 * t)
-            # Suspended minor-second string tension swell
-            sw = 0.4 + 0.6 * (0.5 + 0.5 * math.sin(2 * math.pi * 0.18 * t))
-            tens = 0.11 * sw * (math.sin(2 * math.pi * 261.63 * t) + 0.85 * math.sin(2 * math.pi * 277.18 * t))
+            tick = 0.08 * math.exp(-tick_t * 38.0) * math.sin(two_pi * 1760.0 * t)
+            sw = 0.4 + 0.6 * (0.5 + 0.5 * math.sin(two_pi * 0.18 * t))
+            tens = 0.10 * sw * (math.sin(two_pi * 261.63 * t) + 0.85 * math.sin(two_pi * 277.18 * t))
             sig_l = ost + tick * 1.1 + tens * 0.85
             sig_r = ost * 0.95 + tick * 0.7 + tens * 1.15
 
@@ -2692,28 +2747,26 @@ def _synth_score_wav(wav_path: Path, mood: str, duration: int = 12):
             ]
             ci = int(t / 2.4) % len(drama_chords)
             ch = drama_chords[ci]
-            # Warm bowed cello sustaining root & fifth
-            c_vib = 1.0 + 0.004 * math.sin(2 * math.pi * 4.8 * t)
-            cello = 0.20 * (math.sin(2 * math.pi * ch[0] * c_vib * t) + 0.45 * math.sin(2 * math.pi * ch[1] * c_vib * t))
-            # Delicate piano arpeggio every 0.6s
+            v_mod = 0.07 * math.sin(two_pi * 4.8 * t)
+            cello = 0.20 * (math.sin(two_pi * ch[0] * t + v_mod) + 0.45 * math.sin(two_pi * ch[1] * t + v_mod))
             p_step = int(t / 0.6) % 4
             pt = t % 0.6
             pf = ch[1 + p_step]
-            piano = 0.16 * math.exp(-pt * 3.8) * (math.sin(2 * math.pi * pf * t) + 0.3 * math.sin(2 * math.pi * pf * 2.0 * t))
+            piano = 0.16 * min(1.0, pt / 0.015) * math.exp(-pt * 3.8) * (math.sin(two_pi * pf * t) + 0.3 * math.sin(two_pi * pf * 2.0 * t))
             sig_l = cello * 1.05 + piano * 0.85
             sig_r = cello * 0.95 + piano * 1.10
 
         elif m == "horror":
             # Deep sub-bass dread drone + dissonant detuned tritone cluster + sparse eerie metallic hit
-            sub = 0.24 * math.sin(2 * math.pi * 41.20 * t) + 0.14 * math.sin(2 * math.pi * 43.65 * t)
-            wob = 1.0 + 0.012 * math.sin(2 * math.pi * 0.31 * t)
-            cluster = 0.10 * (0.4 + 0.6 * math.sin(2 * math.pi * 0.14 * t)) * (
-                math.sin(2 * math.pi * 220.0 * wob * t)
-                + math.sin(2 * math.pi * 233.08 * t)
-                + 0.8 * math.sin(2 * math.pi * 311.13 * t)
+            sub = 0.24 * math.sin(two_pi * 41.20 * t) + 0.14 * math.sin(two_pi * 43.65 * t)
+            w_mod = 0.35 * math.sin(two_pi * 0.31 * t)
+            cluster = 0.10 * (0.4 + 0.6 * math.sin(two_pi * 0.14 * t)) * (
+                math.sin(two_pi * 220.0 * t + w_mod)
+                + math.sin(two_pi * 233.08 * t)
+                + 0.8 * math.sin(two_pi * 311.13 * t)
             )
             hit_t = t % 3.7
-            hit = 0.18 * math.exp(-hit_t * 2.1) * (math.sin(2 * math.pi * 523.25 * t) + 0.6 * math.sin(2 * math.pi * 740.0 * t))
+            hit = 0.18 * math.exp(-hit_t * 2.1) * (math.sin(two_pi * 523.25 * t) + 0.6 * math.sin(two_pi * 740.0 * t))
             sig_l = sub + cluster * 1.15 + hit * 0.65
             sig_r = sub + cluster * 0.80 + hit * 1.20
 
@@ -2722,11 +2775,11 @@ def _synth_score_wav(wav_path: Path, mood: str, duration: int = 12):
             act_chords = [(82.41, 123.47, 164.81), (73.42, 110.0, 146.83), (98.0, 146.83, 196.0), (87.31, 130.81, 174.61)]
             ch = act_chords[int(t / 1.76) % len(act_chords)]
             p16 = (t * 4.53) % 1.0
-            ost = 0.28 * math.exp(-p16 * 8.0) * (math.sin(2 * math.pi * ch[0] * t) + 0.55 * math.sin(2 * math.pi * ch[1] * t))
+            ost = 0.28 * math.exp(-p16 * 8.0) * (math.sin(two_pi * ch[0] * t) + 0.55 * math.sin(two_pi * ch[1] * t))
             kick_t = t % 0.44
-            kick = 0.30 * math.exp(-kick_t * 14.0) * math.sin(2 * math.pi * (80.0 - 40.0 * min(1.0, kick_t * 12.0)) * kick_t)
+            kick = 0.30 * math.exp(-kick_t * 14.0) * math.sin(two_pi * (80.0 - 40.0 * min(1.0, kick_t * 12.0)) * kick_t)
             stab_t = t % 1.76
-            stab = 0.16 * math.exp(-stab_t * 3.0) * (math.sin(2 * math.pi * ch[2] * t) + 0.5 * math.sin(2 * math.pi * ch[2] * 1.5 * t))
+            stab = 0.16 * math.exp(-stab_t * 3.0) * (math.sin(two_pi * ch[2] * t) + 0.5 * math.sin(two_pi * ch[2] * 1.5 * t))
             sig_l = ost + kick + stab * 0.9
             sig_r = ost * 0.95 + kick + stab * 1.1
 
@@ -2738,9 +2791,9 @@ def _synth_score_wav(wav_path: Path, mood: str, duration: int = 12):
             st = (t * 4.2) - step
             mf = mel[step % len(mel)]
             bf = bass[(step // 2) % len(bass)]
-            marimba = 0.21 * math.exp(-st * 12.0) * (math.sin(2 * math.pi * mf * t) + 0.25 * math.sin(2 * math.pi * mf * 4.0 * t))
+            marimba = 0.21 * math.exp(-st * 12.0) * (math.sin(two_pi * mf * t) + 0.25 * math.sin(two_pi * mf * 4.0 * t))
             bt = (t * 2.1) % 1.0
-            pizz = 0.24 * math.exp(-bt * 9.5) * math.sin(2 * math.pi * bf * t)
+            pizz = 0.24 * math.exp(-bt * 9.5) * math.sin(two_pi * bf * t)
             pan = 0.35 + 0.3 * (step % 2)
             sig_l = pizz + marimba * (1.0 - pan)
             sig_r = pizz + marimba * pan
@@ -2755,16 +2808,16 @@ def _synth_score_wav(wav_path: Path, mood: str, duration: int = 12):
             ]
             ci = int(t / 2.4) % len(rom_chords)
             ch = rom_chords[ci]
-            vib = 1.0 + 0.005 * math.sin(2 * math.pi * 5.0 * t)
+            v_mod = 0.08 * math.sin(two_pi * 5.0 * t)
             strings = 0.14 * (
-                math.sin(2 * math.pi * ch[1] * vib * t)
-                + 0.85 * math.sin(2 * math.pi * ch[2] * vib * t)
-                + 0.75 * math.sin(2 * math.pi * ch[4] * vib * t)
+                math.sin(two_pi * ch[1] * t + v_mod)
+                + 0.85 * math.sin(two_pi * ch[2] * t + v_mod)
+                + 0.75 * math.sin(two_pi * ch[4] * t + v_mod)
             )
             arp_step = int(t / 0.4) % 4
             at = t % 0.4
             pf = ch[1 + arp_step]
-            piano = 0.14 * math.exp(-at * 4.5) * math.sin(2 * math.pi * pf * t)
+            piano = 0.14 * min(1.0, at / 0.015) * math.exp(-at * 4.5) * math.sin(two_pi * pf * t)
             sig_l = strings * 0.95 + piano * 1.1
             sig_r = strings * 1.05 + piano * 0.85
 
@@ -2829,14 +2882,14 @@ def _synth_score_wav(wav_path: Path, mood: str, duration: int = 12):
             sig_r += mb * 0.8
 
         elif m == "mysterious":
-            # Dark minor cosmic drone + eerie glass-harmonica vibrato + sparse echoing bell
-            vib = 1.0 + 0.008 * math.sin(2 * math.pi * 4.5 * t)
-            drone = 0.22 * math.sin(2 * math.pi * 55.0 * t) + 0.14 * math.sin(2 * math.pi * 82.41 * t)
-            eerie = 0.12 * (0.5 + 0.5 * math.sin(2 * math.pi * 0.19 * t)) * math.sin(2 * math.pi * 311.13 * vib * t)
+            # Dark minor drone + eerie glass-harmonica (proper phase-modulated vibrato) + sparse echoing bell
+            v_mod = 0.12 * math.sin(two_pi * 4.5 * t)
+            drone = 0.22 * math.sin(two_pi * 55.0 * t) + 0.14 * math.sin(two_pi * 82.41 * t)
+            eerie = 0.12 * (0.5 + 0.5 * math.sin(two_pi * 0.19 * t)) * math.sin(two_pi * 311.13 * t + v_mod)
             # Sparse echoing metallic bell every 2.8s
             bell_t = t % 2.8
             bell_f = [440.0, 466.16, 392.0, 329.63][int(t / 2.8) % 4]
-            bell = 0.18 * math.exp(-bell_t * 1.8) * (math.sin(2 * math.pi * bell_f * t) + 0.3 * math.sin(2 * math.pi * bell_f * 2.756 * t))
+            bell = 0.18 * math.exp(-bell_t * 1.8) * (math.sin(two_pi * bell_f * t) + 0.3 * math.sin(two_pi * bell_f * 2.756 * t))
             sig_l = drone + eerie * 1.1 + bell * 0.7
             sig_r = drone * 0.95 + eerie * 0.7 + bell * 1.1
 
@@ -2861,13 +2914,15 @@ def _synth_score_wav(wav_path: Path, mood: str, duration: int = 12):
 
         sig_l = max(-0.95, min(0.95, sig_l * env))
         sig_r = max(-0.95, min(0.95, sig_r * env))
-        frames.extend(struct.pack("<hh", int(sig_l * 32767), int(sig_r * 32767)))
+        j = i * 2
+        pcm[j] = int(sig_l * 32767)
+        pcm[j + 1] = int(sig_r * 32767)
 
     with wave.open(str(wav_path), "wb") as wf:
         wf.setnchannels(2)
         wf.setsampwidth(2)
         wf.setframerate(sr)
-        wf.writeframes(bytes(frames))
+        wf.writeframes(pcm.tobytes())
 
 
 @route("POST", "/api/v2_sound_design_save")
@@ -6573,6 +6628,7 @@ def _render_set_view_plate(
         lighting = world_rules["tod_positive"]
     if world_rules.get("negative_rules"):
         style_neg = _dedupe_csv(", ".join(x for x in (style_neg, world_rules["negative_rules"]) if x))
+    style_neg = _dedupe_csv(", ".join(x for x in (style_neg, "garbled text, misspelled neon sign, gibberish letters, horizontal glitch streaks") if x))
 
     # Check for imported reference photo on THIS view
     ref_rel = str(vrec.get("ref_image") or "").strip()

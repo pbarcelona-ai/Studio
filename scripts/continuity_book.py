@@ -660,7 +660,7 @@ _ERA_RULES: tuple[tuple[re.Pattern[str], str, str, str], ...] = (
     (
         re.compile(r"\b(?:1940s|1930s|1920s|1950s|194\d|193\d|192\d|195\d|film\s+noir|hardboiled|post-?war|world\s+war\s+ii|wwii|mid-?century)\b", re.I),
         "1940s period setting",
-        "authentic mid-20th-century period setting, vintage manual typewriter, rotary telephone, brass desk lamp, venetian blinds, period-accurate props and architecture",
+        "authentic 1940s mid-century period aesthetic, period-accurate architecture, vehicles, and wardrobe",
         "modern computer, laptop, computer keyboard, monitor, flat screen, smartphone, cell phone, tablet, LED screen, fluorescent office ceiling, modern plastic electronics, contemporary cars, modern clothing",
     ),
     (

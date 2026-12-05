@@ -1793,6 +1793,56 @@ def collect_render_references(
     if wr.get("negative_rules"):
         effective_negatives = ", ".join(x for x in (effective_negatives, wr["negative_rules"]) if x)
 
+    # Interior Neon Boundary & Garbled-Sign / Glitch Artifact Guard
+    if is_interior_scene:
+        if re.search(r"\bneon\b", f"{heading} {prompt}", re.IGNORECASE):
+            continuity_prefix = (
+                continuity_prefix
+                + "INTERIOR NEON BOUNDARY: Any neon light is strictly colored glow shining from outdoors through the window — NEVER hang or mount a physical neon sign on an interior room wall.\n"
+            )
+        effective_negatives = ", ".join(
+            x for x in (
+                effective_negatives,
+                "neon sign inside room, glowing sign on interior wall, outdoor street sign indoors",
+            ) if x
+        )
+    effective_negatives = ", ".join(
+        x for x in (
+            effective_negatives,
+            "garbled text, misspelled neon sign, gibberish letters, distorted lettering, horizontal glitch streaks, scanline artifacts, black cloth over face",
+        ) if x
+    )
+
+    # Always enforce Face/Age/Grooming consistency and Anti-Clone guard whenever character refs are attached
+    # (even on close-ups or shots without a set plate).
+    if char_refs_used:
+        c_names = [str(ci.get("name") or "").strip() for ci in char_refs_used if str(ci.get("name") or "").strip()]
+        if len(c_names) == 1:
+            if "NEVER duplicate or clone" not in continuity_prefix:
+                continuity_prefix = (
+                    continuity_prefix
+                    + f"EXACTLY ONE SINGLE CHARACTER IN FRAME ({c_names[0]} ONLY — NEVER duplicate or clone {c_names[0]}).\n"
+                )
+            effective_negatives = ", ".join(x for x in (effective_negatives, "duplicate person, clone, two people, second figure") if x)
+        # Prevent actor age-swap / sudden white beard when character's locked profile is not bearded/elderly
+        has_unbearded_human = False
+        for cn in c_names:
+            rec = ctx["cast_profiles"].get(cn.lower()) or {}
+            blob = f"{cn} {rec.get('token', '')} {rec.get('archetype', '')}".lower()
+            if re.search(r"\b(fox|panther|dog|labrador|puppy|cat|kitten|wolf|bear|bird|lion|tiger|rabbit|plush|stuffed|toy|doll|robot|creature|monster)\b", blob):
+                continue
+            if not re.search(r"\b(beard|bearded|white\s+beard|gray\s+beard|grey\s+beard|elderly|old\s+man|grandfather)\b", blob):
+                has_unbearded_human = True
+                break
+        if has_unbearded_human:
+            continuity_prefix = (
+                continuity_prefix
+                + "ACTOR IDENTITY & AGE LOCK: Keep the exact face, age, and grooming of the attached character reference — never age the actor or add a beard.\n"
+            )
+            effective_negatives = ", ".join(
+                x for x in (effective_negatives, "sudden beard, white beard, gray beard, elderly man, actor swap, different face") if x
+            )
+
     return {
         "ref_imgs": ref_imgs,
         "init_image": init_image,

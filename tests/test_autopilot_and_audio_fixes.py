@@ -286,3 +286,147 @@ def test_cast_deduplicates_first_name_with_full_name_safely():
     ambig = ci.group_cast_names(["Jack Marlowe", "Jack Vance", "Jack"])
     keys = {g["key"] for g in ambig}
     assert "jack_marlowe" in keys and "jack_vance" in keys
+
+
+# 7. Stage direction never spoken as dialogue ------------------------------------------------------
+
+def test_stage_direction_filtered_from_dialogue(tmp_path, monkeypatch):
+    import screenplay as sp_mod
+
+    assert sp_mod.is_stage_direction_only("Fading purple-yellow bruise circles her wrist.", "JACK")
+    assert sp_mod.is_stage_direction_only("(turns slowly toward the door)", "VERA")
+    assert not sp_mod.is_stage_direction_only("Who sent you, Marlowe?", "VERA")
+    assert not sp_mod.is_stage_direction_only("We go now.", "MARA")
+    # V.O. narration is still allowed
+    assert not sp_mod.is_stage_direction_only("Fading purple-yellow bruise circles her wrist.", "JACK (V.O.)")
+
+    cleaned = sp_mod.clean_scene({
+        "heading": "INT. HOTEL ROOM - MIDNIGHT",
+        "elements": [
+            {"type": "dialogue", "character": "JACK", "text": "Fading purple-yellow bruise circles her wrist."},
+            {"type": "dialogue", "character": "VERA", "text": "(whispering) Don't look at it."},
+        ],
+    })
+    assert cleaned["elements"][0]["type"] == "action"
+    assert cleaned["elements"][1]["type"] == "dialogue"
+    assert cleaned["elements"][1]["text"] == "Don't look at it."
+
+    # _v2_dialogue also filters stage directions from already-saved screenplay files
+    pd = tmp_path / "stage_dir_test"
+    (pd / "screenplay").mkdir(parents=True)
+    (pd / "screenplay" / "scene-001.json").write_text(
+        json.dumps({
+            "scene": "S001",
+            "heading": "INT. ROOM - MIDNIGHT",
+            "elements": [
+                {"type": "dialogue", "character": "JACK", "text": "Fading purple-yellow bruise circles her wrist."},
+                {"type": "dialogue", "character": "JACK", "text": "Who did this to you?"},
+            ],
+        }),
+        encoding="utf-8",
+    )
+    monkeypatch.setattr(rg, "pdir", lambda slug, kind="book": pd)
+    dlg = rg._v2_dialogue(Request(query={"project": "stage_dir_test"}))
+    assert [l["text"] for l in dlg["lines"]] == ["Who did this to you?"]
+
+
+# 8. 30s target skips subplot expansion & caps rapid-fire shot bloat -------------------------------
+
+def test_micro_short_skips_development_and_caps_shot_bloat(tmp_path):
+    import shot_list
+
+    pd = tmp_path / "micro_30s"
+    (pd / "screenplay").mkdir(parents=True)
+    (pd / "readin").mkdir(parents=True)
+    production.save(pd, {**production.defaults(), "target_minutes": 0.5})
+
+    job = read_it_in.ReadItIn(pd, lambda *a, **k: {})
+    short_story = " ".join(["word"] * 60)
+    # 60-word story for a 30s film must NOT trigger subplot-inventing development expansion
+    assert job.development({"thin": True, "text": short_story}, {"length": "too_short"}) is None
+    assert "MICRO-SHORT RUNTIME LOCK" in job.rules()
+
+    # Shot list hard guard: even if LLM returns 20 rapid-fire 1.5s shots for a 30s scene, cap tightly
+    (pd / "micro_30s.json").write_text(
+        json.dumps({
+            "title": "Micro",
+            "setting": "1940s noir",
+            "music_theme": "noir",
+            "characters": [{"name": "Jack", "token": "clean-shaven 1940s detective in trench coat", "voice": "male",
+                            "personality": {"temperament": "calm", "motivation": "truth", "speech": "terse", "mannerisms": "still", "movement": "slow"}}],
+            "locations": [{"name": "Office", "token": "dark office"}],
+            "props": [],
+        }),
+        encoding="utf-8",
+    )
+    (pd / "adaptation").mkdir(parents=True)
+    (pd / "adaptation" / "adaptation.json").write_text(
+        json.dumps({"runtime_minutes": 0.5, "scenes": [{"id": "S001", "seconds": 30.0, "characters": ["Jack"], "location": "Office", "time_of_day": "midnight"}]}),
+        encoding="utf-8",
+    )
+    (pd / "screenplay" / "scene-S001.json").write_text(
+        json.dumps({"scene": "S001", "heading": "INT. OFFICE - MIDNIGHT", "elements": [{"type": "action", "text": "Jack listens to the rain."}]}),
+        encoding="utf-8",
+    )
+
+    def _bloated_ask(prompt, roles, step, validate):
+        if "scene" in step:
+            return {
+                "breakdown": {"intent": "noir", "emotional_beat": "dread", "blocking": "desk", "performance": "still"},
+                "shots": [
+                    {"type": "MS", "lens_mm": 35, "height": "eye", "angle": "straight", "movement": "static",
+                     "composition": "framed", "lighting": "low-key", "blocking": "desk", "action": f"beat {i}",
+                     "expression": "grim", "dialogue": "", "sound": "rain", "seconds": 1.5, "transition": "cut",
+                     "priority": 1 if i <= 6 else 3, "characters": ["Jack"], "props": [], "source": "ai"}
+                    for i in range(1, 21)
+                ],
+            }
+        return {"issues": []}
+
+    data = shot_list.write(pd, _bloated_ask, say=lambda *a: None, force=True, run_ai_audit=False)
+    shots = data["scenes"][0]["shots"]
+    assert len(shots) <= 9
+    assert all(s["seconds"] >= 3.0 for s in shots)
+
+
+# 9. No exterior typewriter bleed, interior neon boundary, and actor age/clone lock ----------------
+
+def test_no_exterior_typewriter_and_interior_neon_and_age_lock(tmp_path):
+    pd = tmp_path / "noir_guards"
+    (pd / "screenplay").mkdir(parents=True)
+    (pd / "readin").mkdir(parents=True)
+    (pd / "source_text.txt").write_text("1940s film noir at midnight outside the hotel.", encoding="utf-8")
+    (pd / "readin" / "coverage.json").write_text(
+        json.dumps({"genre": "1940s Noir", "tone": "midnight", "characters": [{"name": "Jack Marlowe", "description": "clean-shaven 35-year-old detective"}]}),
+        encoding="utf-8",
+    )
+    (pd / "screenplay" / "scene-001.json").write_text(
+        json.dumps({"scene": "S001", "heading": "INT. BEDROOM - MIDNIGHT", "elements": [{"type": "dialogue", "character": "JACK", "text": "Stay quiet."}]}),
+        encoding="utf-8",
+    )
+    cb.bootstrap_from_readin(pd)
+    _png(pd / "assets" / "turnarounds" / "jack_marlowe_front.png")
+
+    wr_ext = cb.infer_era_and_time_world_rules(pd, scene_heading="EXT. HOTEL STREET - MIDNIGHT")
+    assert "typewriter" not in wr_ext["era_positive"].lower()
+
+    ctx = kc.load_keyframe_project_context("noir_guards", pd)
+    sl_data = {
+        "scenes": [
+            {
+                "id": "S001",
+                "heading": "INT. BEDROOM - MIDNIGHT",
+                "shots": [{"n": 1, "seconds": 4.0, "characters": ["Jack Marlowe"], "action": "Red neon glow hits the curtains."}],
+            }
+        ]
+    }
+    pack = kc.collect_render_references(
+        ctx, "S001-01", "Close-up of Jack Marlowe in the bedroom as red neon glows through the window.", sl_data, pd / "keyframes", {}
+    )
+    assert "INTERIOR NEON BOUNDARY" in pack["continuity_prefix"]
+    assert "ACTOR IDENTITY & AGE LOCK" in pack["continuity_prefix"]
+    assert "neon sign inside room" in pack["style_negatives"].lower()
+    assert "white beard" in pack["style_negatives"].lower()
+    assert "garbled text" in pack["style_negatives"].lower()
+    assert "duplicate person" in pack["style_negatives"].lower()
+

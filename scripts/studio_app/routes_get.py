@@ -470,8 +470,8 @@ def _v2_voice_cast(r: Request):
 
 @route("GET", "/api/v2_dialogue")
 def _v2_dialogue(r: Request):
-    """Extract all spoken dialogue lines from screenplay/scene-*.json merged with voice_cast.json and dialogue_lines.json."""
     import json
+    import screenplay
 
     slug = r.q("project")
     if not slug:
@@ -577,10 +577,13 @@ def _v2_dialogue(r: Request):
             for el in sc.get("elements") or []:
                 if not isinstance(el, dict) or el.get("type") != "dialogue":
                     continue
+                char = str(el.get("character") or "SPEAKER").strip()
+                raw_text = str(el.get("text") or "").strip()
+                if screenplay.is_stage_direction_only(raw_text, char):
+                    continue
                 idx += 1
                 lid = f"{sc_id}-{idx:02d}"
-                char = str(el.get("character") or "SPEAKER").strip()
-                text = str(el.get("text") or "").strip()
+                text = screenplay.strip_stage_directions(raw_text) or raw_text
                 note = str(el.get("note") or "").strip()
                 raw_ov = saved.get(lid)
                 ov: dict[str, Any] = raw_ov if isinstance(raw_ov, dict) else {}

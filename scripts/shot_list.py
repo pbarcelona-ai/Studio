@@ -525,7 +525,7 @@ SCENE_PROMPT = """Break down scene {n} of {of} and write its shot list. First th
 performance notes using the characters' personalities), then the shots: shot type ({types}), lens in mm, camera height ({heights}), angle,
 movement ({moves}), composition, lighting setup, blocking, action, expression, the dialogue spoken in the shot, sound, length in seconds,
 transition to the next shot ({transitions}), priority (1 must have, 3 nice to have), characters and props in frame, and source "ai" (or
-"footage" when the owner's own footage will be used). The shots together run about {seconds} seconds. {rules}
+"footage" when the owner's own footage will be used). The shots together run about {seconds} seconds. {shot_budget} {rules}
 STRICT CONTINUITY RULES:
 - WARDROBE LOCK: Every character must keep their exact, singular locked outfit and exact clothing colours from the continuity book across every shot in this scene (never change or improvise clothing mid-scene; an outfit change belongs in a new scene).
 - LOCATION LOCK: Keep every shot strictly anchored in this scene's single locked location, spatial layout, and background props; characters stay in this location until a scene transition explicitly moves them to the next scene's location.
@@ -573,13 +573,27 @@ def write(pdir: Path, ask: Ask, say: Callable[[str], None] = print, force: bool 
     settings = production.load(pdir)
     rules = (f"Aspect ratio {settings['aspect']}. Rating {production.RATINGS[settings['rating']]}.")
     scenes = scenes_of(pdir)
+    target_total_sec = round(float(settings["target_minutes"]) * 60.0, 1)
+    raw_total_sec = sum(float(sc.get("seconds", 30)) for sc in scenes)
+    if target_total_sec > 0 and raw_total_sec > target_total_sec * 1.25:
+        scale = target_total_sec / raw_total_sec
+        for sc in scenes:
+            sc["seconds"] = max(4.0, round(float(sc.get("seconds", 30)) * scale, 1))
     cache_dir = pdir / "shots" / "cache"
     cache_dir.mkdir(parents=True, exist_ok=True)
     out_scenes = []
     for i, sc in enumerate(scenes, 1):
         set_ctx = scene_set_and_props_context(pdir, sc, book)
         wardrobe_ctx = _scene_wardrobe_context(pdir, sc)
-        key = scene_key(sc, book, set_ctx, rules=rules, wardrobe_context=wardrobe_ctx)
+        sc_secs = float(sc.get("seconds", 30))
+        target_shots = max(1, min(14, round(sc_secs / 4.5)))
+        min_shots = max(1, target_shots - 1)
+        max_shots = max(min_shots, target_shots + 1)
+        shot_budget = (
+            f"SHOT COUNT & DURATION BUDGET: Write {min_shots}-{max_shots} shots (average ~4-5 seconds each, minimum 3 seconds per shot) "
+            f"totaling ~{round(sc_secs)} seconds. Do NOT split this scene into rapid-fire 1-2 second micro-cuts."
+        )
+        key = scene_key(sc, book, set_ctx, rules=f"{rules} {shot_budget}", wardrobe_context=wardrobe_ctx)
         cache = cache_dir / f"{sc['id']}-{key}.json"
         if cache.is_file() and not force:
             d = json.loads(cache.read_text(encoding="utf-8"))
@@ -587,13 +601,25 @@ def write(pdir: Path, ask: Ask, say: Callable[[str], None] = print, force: bool 
             say(f"Your director and cinematographer are breaking down scene {i} of {len(scenes)}")
             text = sc["heading"] + "\n" + "\n".join((f"{e['character']}: " if e["type"] == "dialogue" else "") + e["text"] for e in sc["elements"])
             d = ask(SCENE_PROMPT.format(n=i, of=len(scenes), types=", ".join(SHOT_TYPES), heights=", ".join(HEIGHTS), moves=", ".join(MOVES),
-                                        transitions=", ".join(TRANSITIONS), seconds=round(sc["seconds"]), rules=rules,
+                                        transitions=", ".join(TRANSITIONS), seconds=round(sc_secs), shot_budget=shot_budget, rules=rules,
                                         people=people(book, wardrobe_ctx),
                                         set_context=set_ctx, scene=text + f"\nBLOCK: {json.dumps(sc['block'], ensure_ascii=False)}"),
                     ["director", "cinematographer", "editor"], f"shot list: scene {i}", check_scene_reply)
             cache.write_text(json.dumps(d, ensure_ascii=False), encoding="utf-8")
+        cleaned_shots = [clean_shot(s, n) for n, s in enumerate(d["shots"], 1)]
+        # Hard guard for short-form films: if the model still generated rapid-fire micro-cuts way over budget,
+        # keep the highest-priority shots within the budget and scale their durations to match the scene target.
+        if target_total_sec <= 95.0 and len(cleaned_shots) > max_shots + 2:
+            keep_n = max_shots + 1
+            ranked_idx = sorted(range(len(cleaned_shots)), key=lambda idx: (int(cleaned_shots[idx].get("priority", 2)), idx))
+            kept_indices = sorted(ranked_idx[:keep_n])
+            cleaned_shots = [cleaned_shots[idx] for idx in kept_indices]
+            per_sec = round(max(3.0, min(8.0, sc_secs / max(1, len(cleaned_shots)))), 1)
+            for new_n, sh in enumerate(cleaned_shots, 1):
+                sh["n"] = new_n
+                sh["seconds"] = per_sec
         out_scenes.append({"id": sc["id"], "heading": sc["heading"], "breakdown": {k: str(d["breakdown"][k]) for k in ("intent", "emotional_beat", "blocking", "performance")},
-                           "shots": [clean_shot(s, n) for n, s in enumerate(d["shots"], 1)], "target_seconds": sc["seconds"]})
+                           "shots": cleaned_shots, "target_seconds": sc_secs})
     data = {"scenes": out_scenes, "target_seconds": round(settings["target_minutes"] * 60, 1), "checks": {}}
     say("Your script supervisor is checking continuity")
     data["checks"]["continuity"] = continuity_check(data, book, ask)
