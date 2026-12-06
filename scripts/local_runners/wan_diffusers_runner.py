@@ -29,6 +29,12 @@ WAN_VARIANTS: dict[str, dict[str, Any]] = {
         "is_moe": True,
         "ops": {"image_to_video", "first_last_frame", "video_to_video"},
     },
+    "wan2.2-i2v-a14b-uc": {
+        "repo": "uncensored123/Wan2.2-I2V-A14B-Diffusers",
+        "vram_bf16_gb": 36.0,
+        "is_moe": True,
+        "ops": {"image_to_video", "first_last_frame", "video_to_video"},
+    },
     "wan2.1-14b": {
         "repo": "Wan-AI/Wan2.1-T2V-14B-Diffusers",
         "vram_bf16_gb": 32.0,

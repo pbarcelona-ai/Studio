@@ -204,6 +204,15 @@
     },
     "default": false
   },
+  "video-ltx25-uncensored": {
+    "apps": [
+      "video-uncensored"
+    ],
+    "download_gb": 40.1,
+    "needs_hf_token": false,
+    "gated": {},
+    "default": false
+  },
   "video-scail": {
     "apps": [
       "recast"

@@ -14,7 +14,7 @@ def off(monkeypatch, fake_root):
 
 
 def test_the_set_is_the_two_adult_groups():
-    assert {"wan22_t2v_a14b_lora", "hunyuan_video_lora", "noobai_xl", "illustrious_xl", "qwen_image_21_uc"} <= config.ADULT_MODELS and "ltx_video" not in config.ADULT_MODELS
+    assert {"wan22_t2v_a14b_lora", "hunyuan_video_lora", "wan22_i2v_a14b_uc", "noobai_xl", "illustrious_xl", "qwen_image_21_uc"} <= config.ADULT_MODELS and "ltx_video" not in config.ADULT_MODELS
 
 
 def test_refused_by_default_and_allowed_when_switched_on(monkeypatch):

@@ -3104,6 +3104,25 @@
       }
     }
 
+    // Restore the aspect ratio saved with the last approval (production.json, else the adaptation plan)
+    try {
+      const aspEl = $("v2Aspect");
+      if (aspEl) {
+        let savedAspect = "";
+        try {
+          const pr = await callApi(`/api/production?project=${encodeURIComponent(slug)}`);
+          savedAspect = (pr && pr.settings && pr.settings.aspect) || "";
+        } catch (e) {}
+        if (!savedAspect) {
+          try {
+            const ad2 = await callApi(`/api/adaptation?project=${encodeURIComponent(slug)}`);
+            savedAspect = (ad2 && ad2.exists && ad2.plan && ad2.plan.aspect) || "";
+          } catch (e) {}
+        }
+        if (savedAspect && [...aspEl.options].some(o => o.value === savedAspect)) aspEl.value = savedAspect;
+      }
+    } catch (e) {}
+
     rebuildV2DurationOptions(slug, chaps, savedMinutes);
   }
 
@@ -3124,7 +3143,7 @@
       const aspect = aspectEl ? aspectEl.value : "";
       const clipSec = clipEl ? (parseInt(clipEl.value, 10) || 5) : 5;
       const scopeMode = modeEl ? modeEl.value : "";
-      if (slug && mins > 0) {
+      if (slug && (mins > 0 || aspect)) {
         callApi("/api/v2_scope_save", {
           project: slug,
           target_minutes: mins,

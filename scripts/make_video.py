@@ -347,6 +347,22 @@ pipe.enable_model_cpu_offload()""",
                 num_inference_steps=opt(row, "steps", STEPS), guidance_scale=opt(row, "guidance", GUIDANCE, float),
                 generator=torch.Generator("cuda").manual_seed(seed)).frames[0])''')
 
+MODELS["wan22_i2v_a14b_uc"] = dict(
+  title="Wan 2.2 (I2V A14B, uncensored)", repo="uncensored123/Wan2.2-I2V-A14B-Diffusers", fps=16,
+  note="Experimental, adult content, no filter. Community copy of Wan 2.2 14B image-to-video (uncensored123/Wan2.2-I2V-A14B-Diffusers, Apache-2.0 tag): two MoE experts, animates each shot's keyframe. Full-precision files are about 126 GB to download, so it suits this computer (24 GB+ GPU, 64 GB RAM) rather than Kaggle disk. Clearly adult, fictional subjects only. Not run yet.",
+  config='MODEL_ID = "uncensored123/Wan2.2-I2V-A14B-Diffusers"\nWIDTH, HEIGHT = 832, 480    # multiples of 16\nNUM_FRAMES = 81            # 4*k+1, 5.0 s at 16 fps\nFPS = 16\nSTEPS = 40\nGUIDANCE = 5.0\nPROMPT_PREFIX = ""',
+  load="""from diffusers import AutoencoderKLWan, WanImageToVideoPipeline
+
+vae = AutoencoderKLWan.from_pretrained(MODEL_ID, subfolder="vae", torch_dtype=torch.float32)
+pipe = WanImageToVideoPipeline.from_pretrained(MODEL_ID, vae=vae, torch_dtype=torch.bfloat16)
+pipe.enable_model_cpu_offload()""",
+  gen=OPT + _KEYFRAME + '''def generate(row, seed):
+    w, h = opt(row, "width", WIDTH), opt(row, "height", HEIGHT)
+    return remember(row, pipe(image=keyframe(row, w, h), prompt=PROMPT_PREFIX + row["prompt"], negative_prompt=row.get("negative") or NEGATIVE,
+                width=w, height=h, num_frames=opt(row, "frames", NUM_FRAMES),
+                num_inference_steps=opt(row, "steps", STEPS), guidance_scale=opt(row, "guidance", GUIDANCE, float),
+                generator=torch.Generator("cuda").manual_seed(seed)).frames[0])''')
+
 
 # ---------------------------------------------------------------------------------------------------------------------------
 # Upscaling: not a generator. Each row's existing clip (uploaded by the run script next to the CSV as in-NNNN.mp4, from

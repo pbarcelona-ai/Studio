@@ -517,6 +517,7 @@ function initLocalLlm() {                                     // the box looks g
   $("localLlmNote").textContent = L.ready ? `Ready: a model server answers at ${L.url} with ${L.models.length} model(s). Ticking this uses it instead of the engine above.`
     : `Not available on this computer: ${L.reason}. Click the box to see what is needed.`;
   box.checked = L.ready && $("engine").value === "local";
+  if (L.ready && $("engine").value === "local" && (/^(sonnet|opus|haiku)\b/i.test($("cmodel").value.trim()) || !$("cmodel").value.trim())) $("cmodel").value = localWriterModel();   // a Claude alias or blank means nothing to a local server
 }
 // A real disabled checkbox swallows clicks, so this one only looks disabled: clicking it explains what is needed.
 function showLocalDialog() {
@@ -617,7 +618,7 @@ $("dirFollowup").addEventListener("keydown", e => { if (e.key === "Enter") { e.p
 
 $("fvideo").onchange = () => { chooseFilmAudio(); renderFilmTable(); };
 for (const [, id] of FILM_KINDS) $(id).onchange = renderFilmTable; $("bRuns").onclick = () => loadRuns(false); $("bFetch").onclick = () => loadRuns(true); $("bStop").onclick = () => api("/api/stop", {});
-try { $("kuser").value = localStorage.getItem("kaggle_user") || ""; $("engine").value = localStorage.getItem("engine") || "claude"; $("cmodel").value = localStorage.getItem("claude_model") ?? "sonnet"; } catch (e) {}
+try { $("kuser").value = localStorage.getItem("kaggle_user") || ""; const savedEngine = localStorage.getItem("engine") || "local"; $("engine").value = savedEngine; $("cmodel").value = localStorage.getItem("claude_model") ?? (savedEngine === "claude" ? "sonnet" : ""); if (savedEngine === "local" && /^(sonnet|opus|haiku)\b/i.test($("cmodel").value)) $("cmodel").value = ""; } catch (e) {}
 $("kuser").addEventListener("change", () => { try { localStorage.setItem("kaggle_user", $("kuser").value); } catch (e) {} });
 $("cmodel").addEventListener("change", () => { try { localStorage.setItem("claude_model", $("cmodel").value); } catch (e) {} });
 $("engine").addEventListener("change", () => { try { localStorage.setItem("engine", $("engine").value); localStorage.setItem("claude_model", $("cmodel").value); } catch (e) {} });

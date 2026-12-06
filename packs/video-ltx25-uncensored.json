@@ -1,0 +1,88 @@
+{
+  "pack": "video-ltx25-uncensored",
+  "apps": [
+    "video-uncensored"
+  ],
+  "download_gb": 40.1,
+  "needs_hf_token": false,
+  "custom_nodes": [
+    {
+      "repo": "https://github.com/Lightricks/ComfyUI-LTXVideo",
+      "commit": "44c8a36b7c31ee00b4271daed11dc2a4aa481140"
+    }
+  ],
+  "models": [
+    {
+      "repo": "ChrisColeTech/LTX-2.5-uncensored-v1.1-FP8",
+      "file": "split/diffusion_models/ltx25_uncensored_v1.1-fp8_scaled.safetensors",
+      "dir": "diffusion_models",
+      "gb": 20.0,
+      "name": "ltx25_uncensored_v1.1-fp8_scaled.safetensors",
+      "gated": false,
+      "license": "Unknown licence (repo says 'unknown'); base models: LTX-2.x Community License",
+      "used_by": [
+        "video-uncensored"
+      ]
+    },
+    {
+      "repo": "ChrisColeTech/LTX-2.5-uncensored-v1.1-FP8",
+      "file": "split/text_encoders/gemma4_12b_ltx25_uncensored-int8.safetensors",
+      "dir": "text_encoders",
+      "gb": 12.3,
+      "name": "gemma4_12b_ltx25_uncensored-int8.safetensors",
+      "gated": false,
+      "license": "Unknown licence (repo says 'unknown'); base models: LTX-2.x Community License",
+      "used_by": [
+        "video-uncensored"
+      ]
+    },
+    {
+      "repo": "ChrisColeTech/LTX-2.5-uncensored-v1.1-FP8",
+      "file": "split/vae/ltx25_uncensored_video_vae.safetensors",
+      "dir": "vae",
+      "gb": 1.4,
+      "name": "ltx25_uncensored_video_vae.safetensors",
+      "gated": false,
+      "license": "Unknown licence (repo says 'unknown'); base models: LTX-2.x Community License",
+      "used_by": [
+        "video-uncensored"
+      ]
+    },
+    {
+      "repo": "ChrisColeTech/LTX-2.5-uncensored-v1.1-FP8",
+      "file": "split/vae/ltx25_uncensored_audio_vae.safetensors",
+      "dir": "vae",
+      "gb": 0.3,
+      "name": "ltx25_uncensored_audio_vae.safetensors",
+      "gated": false,
+      "license": "Unknown licence (repo says 'unknown'); base models: LTX-2.x Community License",
+      "used_by": [
+        "video-uncensored"
+      ]
+    },
+    {
+      "repo": "ChrisColeTech/LTX-2.5-uncensored-v1.1-FP8",
+      "file": "split/latent_upscale_models/ltx-2.5-latent-spatial-upscaler-x2-bf16-1.0.safetensors",
+      "dir": "latent_upscale_models",
+      "gb": 0.9,
+      "name": "ltx-2.5-latent-spatial-upscaler-x2-bf16-1.0.safetensors",
+      "gated": false,
+      "license": "Unknown licence (repo says 'unknown'); base models: LTX-2.x Community License",
+      "used_by": [
+        "video-uncensored"
+      ]
+    },
+    {
+      "repo": "Comfy-Org/gemma-4",
+      "file": "text_encoders/gemma4_e2b_it_int8_convrot.safetensors",
+      "dir": "text_encoders",
+      "gb": 5.2,
+      "name": "gemma4_e2b_it_int8_convrot.safetensors",
+      "gated": false,
+      "license": "Apache-2.0",
+      "used_by": [
+        "video-uncensored"
+      ]
+    }
+  ]
+}

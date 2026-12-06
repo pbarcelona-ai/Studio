@@ -225,6 +225,7 @@ const MODEL_NOTES = {
                   tpu_flux_jax: "TEXT TO IMAGE ONLY. FLUX.1-dev on the TPU via the diffuse library. Experimental and untested; may run out of memory.",
                   wan22_ti2v_5b: "Experimental. Wan 2.2 5B (Apache-2.0): better than Wan 2.1, 24 fps, default 704x384 (sizes in multiples of 32). Slow on a T4.",
                   wan22_t2v_a14b: "Experimental. Wan 2.2 14B as two 3-bit GGUF files: the best Wan quality, but it needs most of Kaggle's RAM (use the 5B if it runs out).",
+                  wan22_i2v_a14b_uc: "Experimental, adult content, no filter. Image-to-video: Wan 2.2 14B community copy (uncensored123). Animates each keyframe; about 126 GB download, best on this computer. Clearly adult, fictional subjects only.",
                   wan22_t2v_a14b_lora: "Experimental, adult content, no filter. Wan 2.2 14B plus an adult LoRA pair (JERRYNPC). Clearly adult, fictional subjects only. Same RAM needs as the 14B.",
                   hunyuan_video: "Experimental. HunyuanVideo 13B as a 4-bit GGUF: realistic motion, 33 frames at 15 fps (480x272 on a T4), no negative prompt. Kaggle only (large text encoder).",
                   hunyuan_video_lora: "Experimental, adult content, no filter. HunyuanVideo plus the BigStationW adult LoRA; the trigger word nsfwsks is added for you. Clearly adult, fictional subjects only.",
