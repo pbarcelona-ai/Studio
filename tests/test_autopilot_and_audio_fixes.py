@@ -485,3 +485,132 @@ def test_handler_serve_zero_byte_range_returns_200_not_416(tmp_path):
     assert sent["length"] == 0
 
 
+# 12. Step 12 POST /api/v2_set_render no longer throws NameError HTTP 500 --------------------------
+
+def test_step12_set_render_succeeds_without_dedupe_nameerror(tmp_path, monkeypatch):
+    pd = tmp_path / "noir_set"
+    pd.mkdir()
+    monkeypatch.setattr(rp, "pdir", lambda slug, kind="book": pd)
+    captured = {}
+
+    def _fake_render(prompt, out_png, **kw):
+        captured["prompt"] = prompt
+        captured["extra_negative"] = kw.get("extra_negative", "")
+        _png(out_png)
+        return "fake_local"
+
+    monkeypatch.setattr(rp, "_render_keyframe_local_or_gemini", _fake_render)
+    res = rp._v2_set_render(Request(body={"project": "noir_set", "name": "Marlowe's Office", "description": "1940s noir office at midnight"}))
+    assert res["status"] == "ok"
+    assert "garbled text" in captured["extra_negative"].lower()
+    assert (pd / "assets" / "sets" / "marlowe_s_office.png").is_file()
+
+
+# 13. Wan2GP motion prompt sanitizer strips S001 / shot / camera tokens ----------------------------
+
+def test_sanitize_wan2gp_motion_prompt_strips_technical_tokens():
+    raw = "S001-01 MLS 35mm tracking shot: camera pushes in on Jack as he turns in the rain, shot on DSLR camera"
+    clean = rp._sanitize_wan2gp_motion_prompt(raw)
+    low = clean.lower()
+    assert "s001" not in low
+    assert "shot" not in low
+    assert "camera" not in low
+    assert "35mm" not in low
+    assert "dslr" not in low
+    assert "jack" in low and "rain" in low
+
+
+# 14. Shot-chaining relaxes on framing changes (MLS -> CU / ECU / LS) ------------------------------
+
+@pytest.mark.parametrize("cur_type", ["CU", "ECU", "LS", "WS"])
+def test_framing_change_drops_prev_frame_conditioning(cur_type):
+    mode, strength = kc.detect_camera_continuity(
+        {"type": cur_type, "lens_mm": 50, "height": "eye", "angle": "straight", "action": "Jack looks up"},
+        {"type": "MLS", "lens_mm": 35, "height": "eye", "angle": "straight", "action": "Jack looks up"},
+        "Jack looks up",
+        "Jack looks up",
+    )
+    assert mode == "scene_cut"
+    assert strength is None
+
+
+# 15. Step 17 per-scene custom SFX wired into Step 22 mix at exact scene timecodes -----------------
+
+def test_step17_scene_sfx_wired_into_step22_mix(tmp_path, monkeypatch):
+    pd = tmp_path / "scene_sfx"
+    (pd / "shots").mkdir(parents=True)
+    (pd / "shots" / "shotlist.json").write_text(
+        json.dumps({
+            "scenes": [
+                {"id": "S001", "shots": [{"n": 1, "seconds": 2.0}]},
+                {"id": "S002", "shots": [{"n": 1, "seconds": 2.0}]},
+            ]
+        }),
+        encoding="utf-8",
+    )
+    _png(pd / "keyframes" / "S001-01.png")
+    _png(pd / "keyframes" / "S002-01.png")
+    # Scene 1 has NO custom SFX (silent master); Scene 2 has a loud custom SFX WAV
+    _write_wav(pd / "audio" / "foley" / "scene_S002.wav", 1.0, freq_amp=14000, sr=48000, ch=2)
+
+    monkeypatch.setattr(rp, "pdir", lambda slug, kind="book": pd)
+    res = rp._v2_audio_mix_render(Request(body={"project": "scene_sfx", "foley_db": 0.0}))
+    assert res["stems"]["scene_foley"] is True
+    with wave.open(str(pd / "audio" / "mix" / "master_mix.wav"), "rb") as wf:
+        raw = wf.readframes(wf.getnframes())
+    pcm = array.array("h")
+    pcm.frombytes(raw)
+    # Scene 1 (0..1.8s) is silent; Scene 2 (2.2..3.8s) has the custom scene SFX!
+    assert max(abs(x) for x in pcm[: int(1.8 * 48000 * 2)]) == 0
+    s2 = int(2.2 * 48000 * 2)
+    assert max(abs(x) for x in pcm[s2 : s2 + 4800]) > 2000
+
+
+# 16. .fdx discovery in books/ and Step 06 steps/06_screenplay/ priority picker --------------------
+
+def test_fdx_discovery_and_step06_folder_picker(tmp_path, monkeypatch):
+    from studio_app import readin_routes
+
+    books_dir = tmp_path / "books"
+    books_dir.mkdir()
+    (books_dir / "noir_script.fdx").write_text("<FinalDraft/>", encoding="utf-8")
+    (books_dir / "pilot.fountain").write_text("INT. OFFICE - NIGHT\n", encoding="utf-8")
+    monkeypatch.setattr(studio_projects, "LIBRARY", books_dir)
+    lib = studio_projects.library_files()
+    assert "noir_script.fdx" in lib and "pilot.fountain" in lib
+
+    pd = tmp_path / "proj_fdx"
+    (pd / "steps" / "06_screenplay").mkdir(parents=True)
+    (pd / "steps" / "06_screenplay" / "draft.fdx").write_text("<FinalDraft/>", encoding="utf-8")
+    monkeypatch.setattr(readin_routes, "_book", lambda slug: pd)
+    import layout
+    monkeypatch.setattr(layout, "ROOT", tmp_path)
+
+    listed = readin_routes._import_files(Request(query={"project": "proj_fdx"}))
+    assert listed["files"][0]["name"] == "draft.fdx"
+    assert listed["files"][0]["location"] == "steps/06_screenplay/"
+
+
+# 17. Single Prompts saves per-image .render.json provenance ---------------------------------------
+
+def test_single_prompt_saves_render_json_provenance(tmp_path, monkeypatch):
+    monkeypatch.setattr(rp, "ROOT", tmp_path)
+    monkeypatch.setattr(rp, "_render_keyframe_local_or_gemini", lambda prompt, out_png, **kw: (_png(out_png), "flux2_klein")[1])
+    res = rp._v2_single_prompt_render(Request(body={
+        "set": "pitch_room",
+        "mode": "image",
+        "prompt": "1940s detective under neon rain",
+        "style_id": "live_action",
+        "aspect_ratio": "16:9",
+    }))
+    assert res["status"] == "ok"
+    assert res["rel_path"].startswith("projects/prompts/pitch_room/images/")
+    prov_file = tmp_path / res["provenance_path"]
+    assert prov_file.is_file()
+    prov = json.loads(prov_file.read_text(encoding="utf-8"))
+    assert prov["prompt"] == "1940s detective under neon rain"
+    assert prov["model"] == "flux2_klein"
+    assert prov["aspect_ratio"] == "16:9"
+
+
+

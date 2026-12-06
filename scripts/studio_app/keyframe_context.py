@@ -451,13 +451,19 @@ def detect_camera_continuity(
         if "reverse" in c_angle or ("behind" in c_angle) != ("behind" in r_angle):
             return "scene_cut", None
 
-        # Switching between wide/medium establishing framing and tight/detail framing (INSERT, CU, MCU, ECU)
-        # or jumping focal length >= 15mm is ALWAYS a real camera cut — never smear the previous wide frame!
-        tight_types = {"INSERT", "ECU", "CU", "MCU"}
-        wide_types = {"EWS", "WS", "MLS", "LS", "MS", "TWO", "OTS"}
+        # Framing-scale jump (e.g. MLS -> CU / ECU / LS, MS -> WS, WS -> CU) or focal-length jump >= 15mm
+        # is ALWAYS a real camera cut: drop previous-frame img2img conditioning so the camera actually cuts in/out!
+        _FRAMING_TIER = {
+            "EWS": 0, "ELS": 0, "WS": 0, "LS": 0,
+            "MLS": 1, "MS": 1, "TWO": 1, "OTS": 1,
+            "MCU": 2, "CU": 2,
+            "ECU": 3, "INSERT": 3,
+        }
         if c_type == "INSERT" and r_type != "INSERT":
             return "scene_cut", None
-        if (c_type in tight_types and r_type in wide_types) or (c_type in wide_types and r_type in tight_types):
+        c_tier = _FRAMING_TIER.get(c_type)
+        r_tier = _FRAMING_TIER.get(r_type)
+        if c_tier is not None and r_tier is not None and c_tier != r_tier:
             return "scene_cut", None
         if c_lens and r_lens and abs(c_lens - r_lens) >= 15:
             return "scene_cut", None
@@ -1530,6 +1536,10 @@ def collect_render_references(
                 legend_parts.append(
                     f"Image {len(ref_imgs)} = {role_lbl} {primary_ref_id} (match scene lighting & continuity)"
                 )
+        elif continuity_mode == "scene_cut":
+            # Framing change (e.g. MLS -> CU/ECU/LS) with no set plate: do NOT feed the previous shot's wide/medium
+            # framing as Image 1 (which locks 4-step image models to the old angle); let character turnarounds & prompt drive the cut!
+            _attach_set_plate()
         else:
             ref_imgs.append(primary_ref_png)
             seen_paths.add(primary_ref_png.resolve())

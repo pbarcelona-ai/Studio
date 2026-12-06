@@ -849,6 +849,46 @@ async function runPRefGenerate(mode, promptLine, countTag = "") {
       said.textContent = `Prompt: ${prompt}`;
       said.style.color = "#94a3b8";
       meta.appendChild(said);
+      if (mode === "image" && mediaUrl) {
+        const relPath = res.rel_path || `projects/prompts/${setFolder}/images/${mediaUrl.split("/").pop().split("?")[0]}`;
+        const actRow = document.createElement("div");
+        actRow.style.cssText = "display:flex;flex-wrap:wrap;gap:6px;margin-top:4px;";
+        const btnUseRef = document.createElement("button");
+        btnUseRef.type = "button";
+        btnUseRef.className = "btn btn--secondary";
+        btnUseRef.style.cssText = "padding:4px 10px;font-size:11.5px;";
+        btnUseRef.textContent = "📎 Use as Reference";
+        btnUseRef.addEventListener("click", () => {
+          if (!pRefStackItems.some(x => x.rel_path === relPath)) {
+            pRefStackItems.push({ kind: "rel", label: relPath.split("/").pop(), rel_path: relPath, url: mediaUrl });
+          }
+          renderPRefStack();
+          if (statusEl) {
+            statusEl.className = "chip done";
+            statusEl.textContent = `📎 Added ${relPath.split("/").pop()} as active Reference Image.`;
+          }
+        });
+        const btnAnim = document.createElement("button");
+        btnAnim.type = "button";
+        btnAnim.className = "btn btn--primary";
+        btnAnim.style.cssText = "padding:4px 10px;font-size:11.5px;";
+        btnAnim.textContent = "🎬 Animate This Image";
+        btnAnim.addEventListener("click", () => {
+          pRefStackItems = [{ kind: "rel", label: relPath.split("/").pop(), rel_path: relPath, url: mediaUrl }];
+          renderPRefStack();
+          const useRefChk = $("pUseRefAsStartFrame");
+          if (useRefChk) useRefChk.checked = true;
+          const pBox = $("prompts");
+          if (pBox && !pBox.value.trim()) pBox.value = prompt;
+          if (typeof runPRefGenerateAll === "function") {
+            runPRefGenerateAll("video");
+          } else if ($("bPRefGenVideo")) {
+            $("bPRefGenVideo").click();
+          }
+        });
+        actRow.append(btnUseRef, btnAnim);
+        meta.appendChild(actRow);
+      }
       card.appendChild(meta);
       card.style.marginBottom = "8px";
       resultEl.prepend(card);

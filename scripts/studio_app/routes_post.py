@@ -6589,21 +6589,23 @@ def _resolve_set_film_style(pd: Path) -> tuple[str, str, str, bool]:
     st = ctr.get_style(look)
     raw_pos = gp_pos or str((st or {}).get("positives") or "cinematic wide establishing shot, 35mm lens, warm practical lighting")
 
-    def _dedupe_csv(s: str) -> str:
-        seen: set[str] = set()
-        out: list[str] = []
-        for part in str(s or "").split(","):
-            p = part.strip()
-            k = p.lower()
-            if p and k not in seen:
-                seen.add(k)
-                out.append(p)
-        return ", ".join(out)
-
     style_pos = _dedupe_csv(_sanitize_style_for_environment(raw_pos))
     style_neg = _dedupe_csv(gp_neg or str((st or {}).get("negatives") or ""))
     is_photo = look == "live_action" and "photorealistic" not in style_neg.lower()
     return look, style_pos, style_neg, is_photo
+
+
+def _dedupe_csv(s: str) -> str:
+    """Deduplicate comma-separated prompt/negative clauses while preserving order."""
+    seen: set[str] = set()
+    out: list[str] = []
+    for part in str(s or "").split(","):
+        p = part.strip()
+        k = p.lower()
+        if p and k not in seen:
+            seen.add(k)
+            out.append(p)
+    return ", ".join(out)
 
 
 def _render_set_view_plate(
@@ -7689,16 +7691,53 @@ def _mix_stems_to_wav(
     else:
         dlg_track = []
 
-    foley_file = pd / "audio" / "foley" / "foley_master.wav"
+    foley_dir = pd / "audio" / "foley"
+    foley_file = foley_dir / "foley_master.wav"
     score_file = pd / "audio" / "score" / "score_master.wav"
-    foley_l, foley_r = _read_stereo_48k(foley_file) if foley_file.is_file() else ([], [])
+    master_fol_l, master_fol_r = _read_stereo_48k(foley_file) if foley_file.is_file() else ([], [])
     score_l, score_r = _read_stereo_48k(score_file) if score_file.is_file() else ([], [])
+
+    # Discover Step 17 per-scene custom SFX WAVs (audio/foley/scene_<id>.wav) keyed by normalized scene key
+    scene_sfx_files: dict[str, Path] = {}
+    if foley_dir.is_dir():
+        for sf in sorted(foley_dir.glob("scene_*.wav")):
+            if sf.stat().st_size > 100:
+                sc_raw = sf.stem[len("scene_"):]
+                scene_sfx_files[_norm_scene_key(sc_raw)] = sf
 
     if timeline and film_len > 0:
         total_len = film_len
     else:
-        total_len = max(len(dlg_track), len(foley_l), len(score_l), dlg_len_est)
+        total_len = max(len(dlg_track), len(master_fol_l), len(score_l), dlg_len_est)
         total_len = min(total_len, _MIX_RATE * max(120, int(film_len / _MIX_RATE) + 2))
+
+    # Build scene-aligned stereo foley bus when per-scene custom SFX exist and a timeline is present
+    if timeline and scene_sfx_files and total_len > 0:
+        foley_l = [0.0] * total_len
+        foley_r = [0.0] * total_len
+        slots = _rendered_timeline_slots(pd)
+        scene_audio_cache: dict[str, tuple[list[float], list[float]]] = {}
+        for sl in slots:
+            s0 = max(0, min(total_len, int(round(sl["start"] * _MIX_RATE))))
+            s1 = max(s0, min(total_len, int(round(sl["end"] * _MIX_RATE))))
+            sc_k = sl["scene_key"]
+            if sc_k in scene_sfx_files:
+                if sc_k not in scene_audio_cache:
+                    try:
+                        scene_audio_cache[sc_k] = _read_stereo_48k(scene_sfx_files[sc_k])
+                    except Exception:
+                        scene_audio_cache[sc_k] = ([], [])
+                src_l, src_r = scene_audio_cache[sc_k]
+            else:
+                src_l, src_r = master_fol_l, master_fol_r
+            if src_l:
+                n_src = len(src_l)
+                for idx_s in range(s0, s1):
+                    si = (idx_s - s0) % n_src
+                    foley_l[idx_s] = src_l[si]
+                    foley_r[idx_s] = src_r[si]
+    else:
+        foley_l, foley_r = master_fol_l, master_fol_r
 
     g_dlg = 10.0 ** (dlg_db / 20.0)
     g_fol = 10.0 ** (foley_db / 20.0)
@@ -7772,9 +7811,12 @@ def _v2_audio_mix_render(r: Request):
     pp_path.write_text(json.dumps(cur, indent=2), encoding="utf-8")
 
     dlg_files = _mix_dialogue_files(pd)
-    foley_file = pd / "audio" / "foley" / "foley_master.wav"
+    foley_dir = pd / "audio" / "foley"
+    foley_file = foley_dir / "foley_master.wav"
+    has_scene_foley = foley_dir.is_dir() and any(p.stat().st_size > 100 for p in foley_dir.glob("scene_*.wav"))
+    has_foley = foley_file.is_file() or has_scene_foley
     score_file = pd / "audio" / "score" / "score_master.wav"
-    if not dlg_files and not foley_file.is_file() and not score_file.is_file():
+    if not dlg_files and not has_foley and not score_file.is_file():
         raise PlanError("No audio tracks found yet. Render at least one Dialogue line (Step 16) or Score/Foley track (Step 17) first.")
 
     out_dir = pd / "audio" / "mix"
@@ -7803,7 +7845,7 @@ def _v2_audio_mix_render(r: Request):
         "duration_sec": round(total_len / float(_MIX_RATE), 1),
         "sample_rate": _MIX_RATE,
         "channels": 2,
-        "stems": {"dialogue_files": len(dlg_files), "foley": foley_file.is_file(), "score": score_file.is_file()},
+        "stems": {"dialogue_files": len(dlg_files), "foley": has_foley, "scene_foley": has_scene_foley, "score": score_file.is_file()},
         "lufs_master": lufs_info,
     }
 
@@ -8126,6 +8168,42 @@ def _film_timeline(pd: Path) -> list[tuple[Path, float]]:
     return timeline
 
 
+_WAN_TECH_PHRASES: tuple[tuple[re.Pattern[str], str], ...] = (
+    (re.compile(r"\bcamera\s+pushes\s+in\b", re.I), "slowly moving closer"),
+    (re.compile(r"\bcamera\s+pulls\s+back\b", re.I), "slowly pulling back"),
+    (re.compile(r"\bcamera\s+pans\s+(left|right|across|slowly)\b", re.I), r"view gliding \1"),
+    (re.compile(r"\bcamera\s+pans\b", re.I), "view gliding smoothly"),
+    (re.compile(r"\bcamera\s+tilts\s+(up|down)\b", re.I), r"view tilting \1"),
+    (re.compile(r"\bcamera\s+tilts\b", re.I), "view gently tilting"),
+    (re.compile(r"\bcamera\s+(?:holds?\s+steady|is\s+locked|stays?\s+still|static)\b", re.I), "steady locked framing"),
+    (re.compile(r"\bcamera\s+tracks?\b", re.I), "smoothly following"),
+    (re.compile(r"\bcamera\s+follows?\b", re.I), "smoothly following"),
+    (re.compile(r"\b(?:tracking|dolly|crane|handheld|establishing|cinematic|medium|wide|close[\s-]*up)\s+shots?\b", re.I), "continuous motion"),
+)
+
+_WAN_STRIP_TOKENS_RE = re.compile(
+    r"\b(?:S\d{2,4}(?:-\d{1,3})?|scene\s*\d+|shot\s*\d+|shots?|camera|cameras|dslr|tripod|gimbal|dolly|crane|"
+    r"lens|\d{2,3}\s*mm|WS|MLS|MS|MCU|CU|ECU|LS|ELS|OTS|POV|TWO-SHOT)\b",
+    re.I,
+)
+
+
+def _sanitize_wan2gp_motion_prompt(prompt: str) -> str:
+    """Strip technical production tokens (S001, 'shot', 'camera', lens sizes, framing codes) from local Wan2GP
+    motion prompts so 4-step Lightning models don't hallucinate guns ('shot'), blowtorches, or DSLR cameras."""
+    txt = str(prompt or "").strip()
+    if not txt:
+        return "Subtle natural movement, gentle atmospheric motion, steady locked framing."
+    for pat, repl in _WAN_TECH_PHRASES:
+        txt = pat.sub(repl, txt)
+    txt = _WAN_STRIP_TOKENS_RE.sub("", txt)
+    # Clean leftover punctuation gaps from stripped tokens
+    txt = re.sub(r"\s*([,;:])\s*(?:[,;:]\s*)+", r"\1 ", txt)
+    txt = re.sub(r"\(\s*\)", "", txt)
+    txt = re.sub(r"\s{2,}", " ", txt).strip(" ,;:-")
+    return txt or "Subtle natural movement, gentle atmospheric motion, steady locked framing."
+
+
 @route("POST", "/api/v2_video_render")
 def _v2_video_render(r: Request):
     """Synthesize a Step 19 shot video clip using WanDiffusersRunner, Wan2GPRunner, ComfyUIRunner, or local FFmpeg motion animatic."""
@@ -8168,7 +8246,22 @@ def _v2_video_render(r: Request):
     # Step 13). Before, a render without a prompt sent "Cinematic shot <id>" and Wan invented the motion.
     from studio_app import video_prompt_audit
     beat = _beat_motion_prompt(pd, shot_id, duration)
-    prompt = str(r.body.get("prompt") or "").strip() or beat["prompt"]
+    caller_prompt = str(r.body.get("prompt") or "").strip()
+    if caller_prompt:
+        vp_path = pd / "video_prompts.json"
+        vp_map: dict[str, Any] = {}
+        if vp_path.is_file():
+            try:
+                vp_map = json.loads(vp_path.read_text(encoding="utf-8")) or {}
+            except (OSError, ValueError):
+                vp_map = {}
+        if isinstance(vp_map, dict):
+            vp_map[shot_id] = caller_prompt
+            try:
+                vp_path.write_text(json.dumps(vp_map, indent=2, ensure_ascii=False), encoding="utf-8")
+            except OSError:
+                pass
+    prompt = caller_prompt or beat["prompt"]
     # Every video prompt is audited and fixed before the model sees it: no cuts, extra people, text or sound cues;
     # a scene lock (only the shot's characters, once each) and physics detail for the shot's motion.
     prompt_audit: dict[str, Any] | None = None
@@ -8176,9 +8269,11 @@ def _v2_video_render(r: Request):
         prompt_audit = video_prompt_audit.audit_video_prompt(
             prompt, characters=beat["characters"], duration=duration, camera=beat["camera"], silent=True,
             motion_text=beat["action"] if prompt == beat["prompt"] else None)
-        prompt = prompt_audit["prompt"]
+        if prompt_audit and prompt_audit.get("prompt"):
+            prompt = str(prompt_audit["prompt"]).strip() or prompt
+    wan_prompt = _sanitize_wan2gp_motion_prompt(prompt)
     # steps/19_video/prompts/<shot> - video motion, <what happens>.txt: the prompt the model was given.
-    step_files.save_titled_prompt(pd, step_numbers.VIDEO, shot_id, step_files.video_prompt_title(pd, shot_id), prompt)
+    step_files.save_titled_prompt(pd, step_numbers.VIDEO, shot_id, step_files.video_prompt_title(pd, shot_id), wan_prompt)
     engine = str(r.body.get("engine") or "auto").strip().lower()
     wan_standard = engine == "wan2gp_standard"        # the 30-step Wan 2.2, not the 4-step Lightning one
     if wan_standard:
@@ -8222,7 +8317,7 @@ def _v2_video_render(r: Request):
                 try:
                     w_runner.run({
                         "operation": op,
-                        "prompt": prompt,
+                        "prompt": wan_prompt,
                         "reference_image_path": str(kf_png) if kf_png.is_file() else None,
                         "duration_seconds": float(duration),
                         "seed": vid_seed,
@@ -8242,7 +8337,7 @@ def _v2_video_render(r: Request):
                 # finds no `<shot>.mp4` (or a stale one) and replaces the motion clip with a still animatic.
                 wgp_res = wgp.run({
                     "model_id": wgp.i2v_model_id(standard=wan_standard) if kf_png.is_file() else "wan2gp:wan21-t2v-1.3b",
-                    "prompt": prompt,
+                    "prompt": wan_prompt,
                     "image_start": str(kf_png) if kf_png.is_file() else None,
                     "seed": vid_seed,
                     "duration_seconds": float(duration),
@@ -8739,12 +8834,37 @@ def _v2_single_prompt_render(r: Request):
             extra_negative=full_neg,
             max_prompt_chars=0,                 # Single Prompts: never cut or shorten what was typed
         )
+        rel_img_path = f"projects/prompts/{set_name}/images/{out_img.name}"
+        prov_path = out_img.with_name(out_img.name + ".render.json")
+        prov_doc = {
+            "mode": "image",
+            "set": set_name,
+            "file": out_img.name,
+            "rel_path": rel_img_path,
+            "prompt": prompt_raw,
+            "effective_prompt": img_prompt,
+            "negative_prompt": full_neg,
+            "model": model_used,
+            "engine": req_engine,
+            "style_id": style_id,
+            "aspect_ratio": aspect_ratio,
+            "seed": seed_req,
+            "fresh_seed": fresh,
+            "references": [rp.relative_to(ROOT).as_posix() for rp in ref_pngs if rp.is_file()],
+            "timestamp": _time.strftime("%Y-%m-%dT%H:%M:%SZ", _time.gmtime()),
+        }
+        try:
+            prov_path.write_text(json.dumps(prov_doc, indent=2, ensure_ascii=False), encoding="utf-8")
+        except OSError as e:
+            log.debug("single prompt provenance write failed: %s", e)
         return {
             "status": "ok",
             "mode": "image",
             "set": set_name,
             "url": img_url,
             "image_url": img_url,
+            "rel_path": rel_img_path,
+            "provenance_path": f"{rel_img_path}.render.json",
             "model": model_used,
             "style_id": style_id,
             "used_reference": bool(ref_pngs),

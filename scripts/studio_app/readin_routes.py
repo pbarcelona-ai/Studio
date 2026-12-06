@@ -104,9 +104,80 @@ def _export(r: Request):
 MAX_IMPORT_SIZE = 10 * 1024 * 1024  # 10 MB
 
 
+_SCREENPLAY_IMPORT_EXTS = (".fdx", ".fountain", ".fntn", ".trelby")
+
+
+@route("GET", "/api/readin_import_files")
+def _import_files(r: Request):
+    """List .fdx/.fountain/.trelby files available for Step 06 Import, prioritizing steps/06_screenplay/ first."""
+    import layout
+
+    slug = str(r.q("project") or "").strip()
+    d = _book(slug)
+    found: list[dict] = []
+    seen: set[str] = set()
+
+    def _scan(folder: Path, location: str, rel_prefix: str) -> None:
+        if not folder.is_dir():
+            return
+        for p in sorted(folder.iterdir()):
+            if not p.is_file() or p.suffix.lower() not in _SCREENPLAY_IMPORT_EXTS:
+                continue
+            rp = f"{rel_prefix}/{p.name}" if rel_prefix else p.name
+            if rp in seen:
+                continue
+            seen.add(rp)
+            found.append({
+                "name": p.name,
+                "rel_path": rp,
+                "location": location,
+                "bytes": p.stat().st_size,
+            })
+
+    # Priority 1: steps/06_screenplay/ (matches Manual)
+    _scan(d / "steps" / "06_screenplay", "steps/06_screenplay/", "steps/06_screenplay")
+    # Priority 2: project exports/ and screenplay/
+    _scan(d / "exports", "exports/", "exports")
+    _scan(d / "screenplay", "screenplay/", "screenplay")
+    # Priority 3: workspace books/
+    _scan(layout.ROOT / "books", "books/", "books")
+    return {"files": found}
+
+
 @route("POST", "/api/readin_import")
 def _import(r: Request):
+    import layout
+
     d = _book(str(r.body.get("project") or ""))
+    local_path = str(r.body.get("local_path") or "").strip()
+    if local_path:
+        norm = local_path.replace("\\", "/").lstrip("/")
+        if norm.startswith("books/"):
+            base_dir = (layout.ROOT / "books").resolve()
+            cand = (layout.ROOT / norm).resolve()
+        else:
+            base_dir = d.resolve()
+            cand = (d / norm).resolve()
+        try:
+            cand.relative_to(base_dir)
+        except ValueError:
+            raise PlanError("invalid local_path") from None
+        if not cand.is_file() or cand.suffix.lower() not in _SCREENPLAY_IMPORT_EXTS:
+            raise PlanError(f"screenplay file not found: {local_path}")
+        suffix = cand.suffix.lower()
+        if suffix == ".fdx":
+            result = screenplay_import.import_fdx(d, cand)
+        elif suffix == ".trelby":
+            result = screenplay_import.import_trelby(d, cand)
+        else:
+            result = screenplay_import.import_fountain(d, cand)
+        if result.get("errors"):
+            raise PlanError("import completed with errors")
+        import adaptation
+
+        beat_sync = result.get("beat_sync") or adaptation.sync_beats_from_screenplay(d)
+        return {**result, "beat_sync": beat_sync, "source_file": cand.name}
+
     file_data = r.body.get("file")
     if not file_data or not isinstance(file_data, dict):
         raise PlanError("file object required with 'name' and 'content_base64'")

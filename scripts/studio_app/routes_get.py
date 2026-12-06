@@ -945,6 +945,13 @@ def _v2_keyframes(r: Request):
             log.debug("keyframes_v2.json read failed: %s", e)
 
     sl_path = pd / "shots" / "shotlist.json"
+    saved_vid_prompts: dict[str, Any] = {}
+    vp_path = pd / "video_prompts.json"
+    if vp_path.is_file():
+        try:
+            saved_vid_prompts = json.loads(vp_path.read_text(encoding="utf-8")) or {}
+        except (OSError, ValueError):
+            saved_vid_prompts = {}
     raw_scenes: list[Any] = []
     if sl_path.is_file():
         try:
@@ -1068,6 +1075,8 @@ def _v2_keyframes(r: Request):
                 "prev_rendered_id": prev_rendered_id,
                 "is_anchor": bool(anchor_shot_id and anchor_shot_id == sid),
                 "has_image": has_img,
+                "has_video": bool((pd / "videos" / f"{sid}.mp4").is_file() and (pd / "videos" / f"{sid}.mp4").stat().st_size > 100),
+                "motion_prompt": str((saved_vid_prompts.get(sid) if isinstance(saved_vid_prompts, dict) else "") or sh.get("action") or "").strip(),
                 "has_pass1": has_p1,
                 "pass1_url": f"/file/{slug}/{p1_rel}" if has_p1 else "",
                 "locked": is_locked,
@@ -1412,6 +1421,13 @@ def _v2_postprod(r: Request):
     total_sec = 0.0
     tl_scenes = []
     sl_path = pd / "shots" / "shotlist.json"
+    saved_vid_prompts: dict[str, Any] = {}
+    vp_path = pd / "video_prompts.json"
+    if vp_path.is_file():
+        try:
+            saved_vid_prompts = json.loads(vp_path.read_text(encoding="utf-8")) or {}
+        except (OSError, ValueError):
+            saved_vid_prompts = {}
     if sl_path.is_file():
         try:
             sl = json.loads(sl_path.read_text(encoding="utf-8")) or {}

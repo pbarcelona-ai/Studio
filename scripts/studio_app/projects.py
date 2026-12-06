@@ -20,17 +20,20 @@ def count_files(folder, pattern):
     return len(list(folder.glob(pattern))) if folder.exists() else 0
 
 
+_BOOK_AND_SCREENPLAY_EXTS = (*BOOK_EXTS, ".fdx", ".fountain", ".fntn", ".trelby")
+
+
 def library_files():
     LIBRARY.mkdir(exist_ok=True)
-    return sorted(p.name for p in LIBRARY.iterdir() if p.is_file() and p.suffix.lower() in BOOK_EXTS)
+    return sorted(p.name for p in LIBRARY.iterdir() if p.is_file() and p.suffix.lower() in _BOOK_AND_SCREENPLAY_EXTS)
 
 
 def pdf_choices(slug):
-    """PDFs a project can be read from: the matching file in books/ first, then PDFs already copied to its source/."""
+    """Documents a project can be read from: the matching file in books/ first, then files already copied to its source/."""
     out = [{"value": f"books/{f}", "label": f"books/{f}"} for f in library_files() if slugify(Path(f).stem) == slug]
     out += [{"value": f"books/{f}", "label": f"books/{f} (other)"} for f in library_files() if slugify(Path(f).stem) != slug]
     src = pdir(slug) / "source"
-    out += [{"value": p.name, "label": p.relative_to(layout.ROOT).as_posix()} for p in sorted(src.iterdir()) if p.suffix.lower() in BOOK_EXTS] if src.exists() else []
+    out += [{"value": p.name, "label": p.relative_to(layout.ROOT).as_posix()} for p in sorted(src.iterdir()) if p.suffix.lower() in _BOOK_AND_SCREENPLAY_EXTS] if src.exists() else []
     return out
 
 

@@ -204,7 +204,7 @@ async function runCleanup() {
 
 function loadPGallery() {
   const proj = $("pset").value.trim().toLowerCase();
-  $("pgalsrc").textContent = proj ? `· ${projPath(proj)}/` : "";
+  if ($("pgalsrc")) $("pgalsrc").textContent = proj ? `· projects/prompts/${proj}/` : "";
   return renderGallery($("pGallery"), proj, "Name a prompt set above to see its results.");
 }
 

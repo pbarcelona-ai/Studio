@@ -2338,41 +2338,57 @@
       log("  ✓ Score & Silent SFX tracks rendered.");
       checkCancelled();
 
-      // 8. Storyboard Keyframes (up to chosen cap, skipping already rendered/locked)
+      // 8. Storyboard Keyframes (resumable, per-shot error recovery, skipping already rendered/locked)
       setStage(80, `Step 18: Rendering storyboard keyframes (up to ${cfg.kfLimit === 9999 ? "all" : cfg.kfLimit} shots)…`);
       const kf = await autoApi(`/api/v2_keyframes?project=${encodeURIComponent(slug)}`);
       const allShots = (kf.scenes || []).flatMap(sc => sc.shots || []);
       const todoShots = allShots.filter(s => !s.has_image && !s.locked).slice(0, cfg.kfLimit);
+      let kfFailed = 0;
       for (let i = 0; i < todoShots.length; i++) {
         checkCancelled();
         const sh = todoShots[i];
         log(`  Rendering keyframe ${sh.id} (${i + 1}/${todoShots.length}) via ${cfg.visualEngine || "local"}…`);
-        await autoApi("/api/v2_keyframe_render", {
-          project: slug,
-          id: sh.id,
-          prompt: sh.prompt,
-          aspect_ratio: "16:9",
-          engine: cfg.visualEngine || "local",
-          fix_findings: true,             // a character twice or movement: fixed before it is drawn
-        });
+        try {
+          await autoApi("/api/v2_keyframe_render", {
+            project: slug,
+            id: sh.id,
+            prompt: sh.prompt,
+            aspect_ratio: "16:9",
+            engine: cfg.visualEngine || "local",
+            fix_findings: true,             // a character twice or movement: fixed before it is drawn
+          });
+        } catch (kfErr) {
+          if (cancelled || kfErr?.name === "AbortError" || kfErr?.name === "AutopilotCancelled") throw makeCancelErr();
+          kfFailed++;
+          log(`  ⚠ Keyframe ${sh.id} failed (${kfErr.message || kfErr}) — continuing queue.`);
+        }
       }
-      log(`  ✓ Keyframes ready.`);
+      log(`  ✓ Keyframes ready` + (kfFailed ? ` (${kfFailed} failed — re-run to resume).` : `.`));
       checkCancelled();
 
-      // 8b. Step 19 motion clips for every keyframed shot. engine "auto" uses an installed local video model
-      // (Wan) and falls back to a push-in animatic per shot; no duration = each shot's planned Step 13 length.
+      // 8b. Step 19 motion clips for every keyframed shot (resumable: skips already-rendered clips, per-shot error recovery).
       setStage(85, "Step 19: Animating keyframes into video clips…");
       const kfVid = await autoApi(`/api/v2_keyframes?project=${encodeURIComponent(slug)}`);
-      const vidShots = (kfVid.scenes || []).flatMap(sc => sc.shots || []).filter(s => s.has_image);
+      const allVidShots = (kfVid.scenes || []).flatMap(sc => sc.shots || []).filter(s => s.has_image);
+      const vidShots = allVidShots.filter(s => !s.has_video);
+      if (allVidShots.length > vidShots.length) {
+        log(`  ↻ Resuming: skipping ${allVidShots.length - vidShots.length} already-rendered video clip(s).`);
+      }
+      let vidFailed = 0;
       for (let i = 0; i < vidShots.length; i++) {
         checkCancelled();
         const sh = vidShots[i];
         log(`  Animating ${sh.id} (${i + 1}/${vidShots.length})…`);
-        // No prompt: the server builds the shot's motion prompt (sh.prompt is the still keyframe's) and audits it.
-        const vr = await autoJob("/api/v2_video_render", { project: slug, id: sh.id, engine: "auto" });
-        if (vr && vr.fallback_reason) log(`    ↳ ${sh.id}: used animatic (${vr.fallback_reason})`);
+        try {
+          const vr = await autoJob("/api/v2_video_render", { project: slug, id: sh.id, engine: "auto" });
+          if (vr && vr.fallback_reason) log(`    ↳ ${sh.id}: used animatic (${vr.fallback_reason})`);
+        } catch (vErr) {
+          if (cancelled || vErr?.name === "AbortError" || vErr?.name === "AutopilotCancelled") throw makeCancelErr();
+          vidFailed++;
+          log(`  ⚠ Video clip ${sh.id} failed (${vErr.message || vErr}) — continuing queue.`);
+        }
       }
-      log(`  ✓ Video clips ready.`);
+      log(`  ✓ Video clips ready` + (vidFailed ? ` (${vidFailed} failed — re-run to resume).` : `.`));
       checkCancelled();
 
       // 9. Mix Master Audio
@@ -3991,8 +4007,71 @@
       });
     }
 
-    // Import screenplay (.fdx or .fountain)
+    // Import screenplay (.fdx or .fountain) — list files in steps/06_screenplay/ first (matching Manual), with Browse fallback
     if (btnImportFile) {
+      let bypassPicker = false;
+      const importTrigger = btnImportFile.closest("label") || btnImportFile;
+      importTrigger.addEventListener("click", async (ev) => {
+        if (bypassPicker) { bypassPicker = false; return; }
+        const selProj = $("proj");
+        const slug = (selProj && selProj.value) || activeProject || "";
+        if (!slug) return;
+        ev.preventDefault();
+        let files = [];
+        try {
+          const res = await callApi(`/api/readin_import_files?project=${encodeURIComponent(slug)}`);
+          files = (res && Array.isArray(res.files)) ? res.files : [];
+        } catch (_) {}
+        if (!files.length) {
+          bypassPicker = true;
+          btnImportFile.click();
+          return;
+        }
+        const backdrop = document.createElement("div");
+        backdrop.style.cssText = "position:fixed;inset:0;background:rgba(2,6,23,0.82);backdrop-filter:blur(5px);display:flex;align-items:center;justify-content:center;z-index:9999;padding:16px";
+        const box = document.createElement("div");
+        box.style.cssText = "background:#0f172a;border:1px solid #f59e0b;border-radius:12px;max-width:480px;width:100%;padding:18px;color:#f8fafc;box-shadow:0 20px 50px rgba(0,0,0,0.75)";
+        box.innerHTML = `<h3 style="margin:0 0 8px;font-size:16px;color:#f59e0b">📥 Import Screenplay (.fdx / .fountain)</h3>
+          <p style="margin:0 0 12px;font-size:12.5px;color:#cbd5e1">Pick a screenplay file from <code>steps/06_screenplay/</code> or <code>books/</code>, or browse your computer:</p>
+          <div class="v2-import-list" style="display:flex;flex-direction:column;gap:6px;max-height:240px;overflow:auto;margin-bottom:14px"></div>
+          <div style="display:flex;justify-content:space-between;gap:8px">
+            <button type="button" class="btn btn--secondary v2-imp-browse">📂 Browse Computer…</button>
+            <button type="button" class="btn btn--ghost v2-imp-cancel">Cancel</button>
+          </div>`;
+        const listEl = box.querySelector(".v2-import-list");
+        files.forEach((f) => {
+          const rowBtn = document.createElement("button");
+          rowBtn.type = "button";
+          rowBtn.className = "btn btn--ghost";
+          rowBtn.style.cssText = "justify-content:space-between;text-align:left;padding:8px 10px;border:1px solid #334155;border-radius:6px;font-size:12.5px";
+          rowBtn.innerHTML = `<span><strong>${f.name}</strong> <span style="color:#94a3b8;font-size:11px">(${f.location})</span></span><span style="color:#f59e0b;font-size:11px">Import →</span>`;
+          rowBtn.addEventListener("click", async () => {
+            backdrop.remove();
+            if (!confirm(`Import "${f.name}"? This will replace the current screenplay.`)) return;
+            const progressEl = $("riProgress") || $("v2SpSaveMsg");
+            if (progressEl) progressEl.textContent = `Importing ${f.name}…`;
+            try {
+              const result = await callApi("/api/readin_import", { project: slug, local_path: f.rel_path });
+              if (progressEl) progressEl.textContent = `Imported ${result.imported} of ${result.total_plan_scenes} scenes from ${f.name}. Refreshing…`;
+              await loadV2Screenplay();
+              await checkStepStorylineDrift();
+            } catch (err) {
+              if (progressEl) progressEl.textContent = err.message || "Import failed";
+            }
+          });
+          listEl.appendChild(rowBtn);
+        });
+        box.querySelector(".v2-imp-browse").addEventListener("click", () => {
+          backdrop.remove();
+          bypassPicker = true;
+          btnImportFile.click();
+        });
+        box.querySelector(".v2-imp-cancel").addEventListener("click", () => backdrop.remove());
+        backdrop.addEventListener("click", (e) => { if (e.target === backdrop) backdrop.remove(); });
+        backdrop.appendChild(box);
+        document.body.appendChild(backdrop);
+      });
+
       btnImportFile.addEventListener("change", async () => {
         const file = btnImportFile.files[0];
         if (!file) return;
@@ -5619,6 +5698,20 @@
       status.innerHTML = `<strong style="color:#f59e0b">Active Backend:</strong> ${V2_HW_LABELS[key]} &mdash; Autopilot and video/image runners will target this backend.`;
     }
     try { localStorage.setItem("studio_v2_hardware", key); } catch (e) {}
+    if (key === "computer") {
+      // Sticky Local-First: keep LLM engine & Step 16 TTS local instead of drifting back to Claude / Gemini
+      const engSel = $("engine");
+      if (engSel && engSel.value === "claude" && [...engSel.options].some(o => o.value === "local")) {
+        engSel.value = "local";
+        engSel.dispatchEvent(new Event("change"));
+      }
+      if (!v2DialogueState.engine || v2DialogueState.engine === "gemini-tts") {
+        if ((v2DialogueState.engines || {}).kokoro) {
+          v2DialogueState.engine = "kokoro";
+          renderV2DialogueEngineUI();
+        }
+      }
+    }
     loadStepAutopilot();
   }
 
@@ -5795,11 +5888,15 @@
         const shotId = $("v2LocalVideoShotSelect")?.value || "S001-01";
         const eng = $("v2LocalVideoEngine")?.value || "auto";
         const dur = parseInt($("v2LocalVideoDuration")?.value || "4", 10) || 4;
+        const cardTa = document.querySelector(`#v2VideoClipsGrid .deliverable-card[data-shot-id="${shotId}"] .v2-vid-motion-prompt`);
+        const motionPrompt = cardTa ? cardTa.value.trim() : "";
         const st = $("v2LocalVideoStatus");
         const stopBusy = startBusyFeedback(btnLocalVid, $("v2LocalVideoCard"), `Synthesizing ${shotId} video locally…`);
         if (st) { st.style.color = "#34d399"; st.textContent = `Synthesizing ${shotId} (${dur}s) via ${eng}…`; }
         try {
-          const res = await runV2ClipWithProgress({ project: slug, id: shotId, engine: eng, duration: dur }, st, shotId);
+          const payload = { project: slug, id: shotId, engine: eng, duration: dur };
+          if (motionPrompt) payload.prompt = motionPrompt;
+          const res = await runV2ClipWithProgress(payload, st, shotId);
           if (st) st.textContent = `✓ Rendered ${shotId} (${res.engine}) -> ${res.video_url}`
             + (res.prompt_audit && res.prompt_audit.summary ? `\n${res.prompt_audit.summary}` : "")
             + ((res.prompt_audit?.findings || []).filter(f => !f.fixed).map(f => `\n⚠ ${f.message}${f.words ? ` (“${f.words}”)` : ""}`).join(""));
@@ -5819,25 +5916,53 @@
         const eng = $("v2LocalVideoEngine")?.value || "auto";
         const dur = parseInt($("v2LocalVideoDuration")?.value || "4", 10) || 4;
         const st = $("v2LocalVideoStatus");
-        const stopBusy = startBusyFeedback(btnLocalVidBatch, $("v2LocalVideoCard"), "Synthesizing all keyframed shots…");
+        const stopBusy = startBusyFeedback(btnLocalVidBatch, $("v2LocalVideoCard"), "Synthesizing remaining keyframed shots…");
         try {
           const kf = await callApi(`/api/v2_keyframes?project=${encodeURIComponent(slug)}`);
-          const shots = (kf.scenes || []).flatMap(sc => sc.shots || []).filter(s => s.has_image);
-          if (!shots.length) {
+          const allKf = (kf.scenes || []).flatMap(sc => sc.shots || []).filter(s => s.has_image);
+          if (!allKf.length) {
             if (st) { st.style.color = "#f87171"; st.textContent = "No rendered keyframes found yet. Generate keyframes in Step 18 first."; }
             return;
           }
-          for (let i = 0; i < shots.length; i++) {
-            const s = shots[i];
-            if (st) { st.style.color = "#34d399"; st.textContent = `Synthesizing ${s.id} (${i + 1}/${shots.length})…`; }
-            // No prompt: the server builds each shot's motion prompt (s.prompt is the still keyframe's) and audits it.
-            await runV2ClipWithProgress({ project: slug, id: s.id, engine: eng, duration: dur }, st, `${s.id} (${i + 1}/${shots.length})`);
+          // Resumable batch queue: skip shots that already have a valid rendered video clip
+          const pending = allKf.filter(s => !s.has_video);
+          const skipped = allKf.length - pending.length;
+          if (!pending.length) {
+            if (st) { st.style.color = "#34d399"; st.textContent = `✓ All ${allKf.length} keyframed shot(s) already have rendered video clips (nothing to resume).`; }
+            return;
           }
-          if (st) st.textContent = `✓ Rendered ${shots.length} shot video clip(s)!`;
+          const failed = [];
+          let doneCount = 0;
+          for (let i = 0; i < pending.length; i++) {
+            const s = pending[i];
+            const cardTa = document.querySelector(`#v2VideoClipsGrid .deliverable-card[data-shot-id="${s.id}"] .v2-vid-motion-prompt`);
+            const motionPrompt = cardTa ? cardTa.value.trim() : "";
+            const shotDur = Number(s.seconds) || dur;
+            if (st) {
+              st.style.color = "#34d399";
+              st.textContent = `Synthesizing ${s.id} (${i + 1}/${pending.length}` + (skipped ? `, ${skipped} already done` : "") + ")…";
+            }
+            const payload = { project: slug, id: s.id, engine: eng, duration: shotDur };
+            if (motionPrompt) payload.prompt = motionPrompt;
+            try {
+              await runV2ClipWithProgress(payload, st, `${s.id} (${i + 1}/${pending.length})`);
+              doneCount++;
+            } catch (shotErr) {
+              if (shotErr && shotErr.name === "RenderCancelled") throw shotErr;
+              failed.push({ id: s.id, error: String(shotErr?.message || shotErr) });
+              if (st) { st.style.color = "#fbbf24"; st.textContent = `⚠ ${s.id} failed (${shotErr?.message || shotErr}) — continuing queue…`; }
+            }
+          }
+          if (st) {
+            st.style.color = failed.length ? "#fbbf24" : "#34d399";
+            st.textContent = `✓ Batch complete: ${doneCount} rendered` +
+              (skipped ? `, ${skipped} skipped (already done)` : "") +
+              (failed.length ? `, ${failed.length} failed (${failed.map(f => f.id).join(", ")}) — click Batch again to retry failed.` : "!");
+          }
           await loadV2VideoClips();
         } catch (err) {
           if (err && err.name === "RenderCancelled") {
-            if (st) { st.style.color = "#fbbf24"; st.textContent = "⏹ Cancelled: the remaining shots were not started."; }
+            if (st) { st.style.color = "#fbbf24"; st.textContent = "⏹ Cancelled: completed clips are saved; click Batch again to resume."; }
             await loadV2VideoClips();
             return;
           }
@@ -10179,7 +10304,7 @@
   }
 
   function renderV2DialogueEngineUI() {
-    const active = v2DialogueState.engine || "gemini-tts";
+    const active = v2DialogueState.engine || (v2SelectedHardware === "computer" ? "kokoro" : "gemini-tts");
     const eng = v2DialogueState.engines || {};
     const bGem = $("v2DlgEngBadgeGemini");
     const bKok = $("v2DlgEngBadgeKokoro");
@@ -11606,19 +11731,42 @@
         }
         const card = document.createElement("div");
         card.className = "deliverable-card";
-        const vidUrl = `/file/${slug}/videos/${s.id}.mp4`;
+        card.dataset.shotId = s.id;
+        const vidUrl = `/file/${slug}/videos/${s.id}.mp4` + (s.has_video ? `?t=${Date.now()}` : "");
+        const defaultMotion = String(s.motion_prompt || s.action || "").trim();
         card.innerHTML = `
           <div style="background:#000;aspect-ratio:16/9;border-radius:6px;overflow:hidden;display:flex;align-items:center;justify-content:center;color:#38bdf8;position:relative">
-            <video src="${vidUrl}" poster="${s.image_url || ""}" controls preload="metadata" style="width:100%;height:100%;object-fit:cover"></video>
+            <video src="${s.has_video ? vidUrl : ""}" poster="${s.image_url || ""}" controls preload="metadata" style="width:100%;height:100%;object-fit:cover"></video>
           </div>
-          <strong style="color:#f59e0b;margin-top:6px">${s.id} &middot; ${s.type || "Shot"} (${s.seconds || 4}s)</strong>
+          <strong style="color:#f59e0b;margin-top:6px">${s.id} &middot; ${s.type || "Shot"} (${s.seconds || 4}s)${s.has_video ? " ✓" : ""}</strong>
+          <label style="display:block;font-size:10.5px;color:#94a3b8;margin-top:4px">Motion Prompt (Wan2GP — technical tokens auto-sanitized)</label>
+          <textarea class="v2-vid-motion-prompt" rows="2" placeholder="Describe subtle subject motion (e.g. rain falls softly, detective slowly turns head)…" style="width:100%;margin-top:2px;padding:6px;background:#0a0d14;color:#f8fafc;border:1px solid #334155;border-radius:6px;font-size:11.5px;resize:vertical"></textarea>
           <button type="button" class="btn btn--secondary v2-redo-clip-btn" data-shot-id="${s.id}" style="margin-top:4px;font-size:var(--text-xs)">🎬 Synthesize / Redo Clip</button>
         `;
+        const motionTa = card.querySelector(".v2-vid-motion-prompt");
+        if (motionTa) motionTa.value = defaultMotion;
         const btn = card.querySelector(".v2-redo-clip-btn");
         if (btn) {
           btn.addEventListener("click", async () => {
             if (selShot) selShot.value = s.id;
-            $("bV2RunLocalVideo")?.click();
+            const eng = $("v2LocalVideoEngine")?.value || "auto";
+            const dur = Number(s.seconds) || parseInt($("v2LocalVideoDuration")?.value || "4", 10) || 4;
+            const st = $("v2LocalVideoStatus");
+            const motionTxt = motionTa ? motionTa.value.trim() : "";
+            const stopBusy = startBusyFeedback(btn, card, `Synthesizing ${s.id} video…`);
+            if (st) { st.style.color = "#34d399"; st.textContent = `Synthesizing ${s.id} (${dur}s) via ${eng}…`; }
+            try {
+              const payload = { project: slug, id: s.id, engine: eng, duration: dur };
+              if (motionTxt) payload.prompt = motionTxt;
+              const res = await runV2ClipWithProgress(payload, st, s.id);
+              if (st) st.textContent = `✓ Rendered ${s.id} (${res.engine}) -> ${res.video_url}`;
+              await loadV2VideoClips();
+            } catch (err) {
+              if (err && err.name === "RenderCancelled") { if (st) { st.style.color = "#fbbf24"; st.textContent = `⏹ Cancelled ${s.id}; its earlier clip (if any) is kept.`; } return; }
+              if (st) { st.style.color = "#f87171"; st.textContent = `Clip ${s.id} failed: ` + (err.message || err); }
+            } finally {
+              stopBusy();
+            }
           });
         }
         grid.appendChild(card);
