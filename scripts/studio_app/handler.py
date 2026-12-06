@@ -338,6 +338,9 @@ class Handler(BaseHTTPRequestHandler):
     def _serve(self, target: Path, ctype: str, extra_headers: dict | None = None):
         """Send a file with Range support (a 206 for a partial request)."""
         size = target.stat().st_size
+        if size == 0:
+            extra = {"Accept-Ranges": "bytes", **(extra_headers or {})}
+            return self._headers(200, ctype, 0, extra=extra)
         start, end, code = 0, size - 1, 200
         rng = re.fullmatch(r"bytes=(\d*)-(\d*)", self.headers.get("Range", ""))
         if rng and (rng.group(1) or rng.group(2)):

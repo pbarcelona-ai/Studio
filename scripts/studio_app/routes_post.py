@@ -2129,6 +2129,26 @@ def _v2_dialogue_render(r: Request):
         if not rendered:
             raise PlanError(f"IndexTTS 2 render failed: {failed[0]['error']}")
 
+    # Remember the project's chosen TTS engine in dialogue_lines.json so Step 16 reopens with it selected
+    if rendered:
+        dl_path = pd / "dialogue_lines.json"
+        dl_cur: dict[str, Any] = {}
+        if dl_path.is_file():
+            try:
+                dl_cur = json.loads(dl_path.read_text(encoding="utf-8")) or {}
+            except Exception:
+                dl_cur = {}
+        if not isinstance(dl_cur, dict):
+            dl_cur = {}
+        dl_cur["engine"] = engine
+        if dialect:
+            dl_cur["dialect"] = dialect
+        dl_cur.setdefault("lines", {})
+        try:
+            dl_path.write_text(json.dumps(dl_cur, indent=2, ensure_ascii=False), encoding="utf-8")
+        except OSError as e:
+            log.debug("dialogue_lines.json engine save failed: %s", e)
+
     out: dict[str, Any] = {"status": "ok", "engine": engine, "rendered": rendered}
     if failed:
         out["failed"] = failed
@@ -7917,10 +7937,16 @@ def _v2_export_make(r: Request):
         if has_mix:
             # Pad the mix with silence so the picture, not the audio, decides where the film ends.
             cmd.extend(["-map", f"{n}:a:0", "-af", "apad", "-shortest", "-ar", "48000", "-ac", "2", "-c:a", "aac", "-b:a", "192k"])
-        cmd.extend(["-c:v", "libx264", "-pix_fmt", "yuv420p", "-r", "24", str(out_mp4)])
-        proc = subprocess.run(cmd, stdin=subprocess.DEVNULL, capture_output=True, text=True, timeout=1800)
-        if proc.returncode != 0:
-            raise PlanError(f"Assembling the film failed: {proc.stderr[-300:]}")
+        tmp_mp4 = films_dir / f".tmp_{out_mp4.name}"
+        cmd.extend(["-c:v", "libx264", "-pix_fmt", "yuv420p", "-r", "24", "-movflags", "+faststart", str(tmp_mp4)])
+        try:
+            proc = subprocess.run(cmd, stdin=subprocess.DEVNULL, capture_output=True, text=True, timeout=1800)
+            if proc.returncode != 0:
+                raise PlanError(f"Assembling the film failed: {proc.stderr[-300:]}")
+            if tmp_mp4.is_file() and tmp_mp4.stat().st_size > 0:
+                tmp_mp4.replace(out_mp4)
+        finally:
+            tmp_mp4.unlink(missing_ok=True)
 
         import post_tools
         if target == "shorts_9x16" and bool(r.body.get("auto_reframe")):
@@ -8132,15 +8158,27 @@ def _v2_video_render(r: Request):
     rel_url = f"/file/{slug}/videos/{shot_id}.mp4"
 
     kf_png = pd / "keyframes" / f"{shot_id}.png"
-    prompt = str(r.body.get("prompt") or f"Cinematic shot {shot_id}").strip()
-    if str(r.body.get("prompt") or "").strip():            # steps/19_video/prompts/<shot> - video motion, <what happens>.txt
-        step_files.save_titled_prompt(pd, step_numbers.VIDEO, shot_id, step_files.video_prompt_title(pd, shot_id), prompt)
     # The shot's planned length from Step 13 unless the caller gives one, so the cut runs to the planned runtime.
     try:
         req_dur = float(r.body.get("duration") or 0)
     except (TypeError, ValueError):
         req_dur = 0.0
     duration = round(max(1.0, min(30.0, req_dur or _shotlist_seconds(pd).get(shot_id, 4.0))), 2)
+    # The video prompt: the caller's, else the shot's beat-by-beat motion prompt (its action, cast, camera move from
+    # Step 13). Before, a render without a prompt sent "Cinematic shot <id>" and Wan invented the motion.
+    from studio_app import video_prompt_audit
+    beat = _beat_motion_prompt(pd, shot_id, duration)
+    prompt = str(r.body.get("prompt") or "").strip() or beat["prompt"]
+    # Every video prompt is audited and fixed before the model sees it: no cuts, extra people, text or sound cues;
+    # a scene lock (only the shot's characters, once each) and physics detail for the shot's motion.
+    prompt_audit: dict[str, Any] | None = None
+    if r.body.get("audit", True) is not False:
+        prompt_audit = video_prompt_audit.audit_video_prompt(
+            prompt, characters=beat["characters"], duration=duration, camera=beat["camera"], silent=True,
+            motion_text=beat["action"] if prompt == beat["prompt"] else None)
+        prompt = prompt_audit["prompt"]
+    # steps/19_video/prompts/<shot> - video motion, <what happens>.txt: the prompt the model was given.
+    step_files.save_titled_prompt(pd, step_numbers.VIDEO, shot_id, step_files.video_prompt_title(pd, shot_id), prompt)
     engine = str(r.body.get("engine") or "auto").strip().lower()
     wan_standard = engine == "wan2gp_standard"        # the 30-step Wan 2.2, not the 4-step Lightning one
     if wan_standard:
@@ -8180,19 +8218,22 @@ def _v2_video_render(r: Request):
             if w_runner.is_installed():
                 render_jobs.set_canceller(w_runner.cancel)
                 op = "image_to_video" if kf_png.is_file() else "text_to_video"
-                mtime_before = out_mp4.stat().st_mtime if out_mp4.is_file() else -1.0
-                w_runner.run({
-                    "operation": op,
-                    "prompt": prompt,
-                    "reference_image_path": str(kf_png) if kf_png.is_file() else None,
-                    "duration_seconds": float(duration),
-                    "seed": vid_seed,
-                    "output_path": str(out_mp4),
-                    "profile": prof,
-                }, on_progress=render_jobs.report)
-                # Only count it when the runner actually (re)wrote the clip, never a stale one from an earlier take.
-                if out_mp4.is_file() and out_mp4.stat().st_mtime != mtime_before:
-                    runner_used = "wan_diffusers"
+                tmp_wan = vid_dir / f".tmp_{shot_id}_{os.getpid()}.mp4"
+                try:
+                    w_runner.run({
+                        "operation": op,
+                        "prompt": prompt,
+                        "reference_image_path": str(kf_png) if kf_png.is_file() else None,
+                        "duration_seconds": float(duration),
+                        "seed": vid_seed,
+                        "output_path": str(tmp_wan),
+                        "profile": prof,
+                    }, on_progress=render_jobs.report)
+                    if tmp_wan.is_file() and tmp_wan.stat().st_size > 100:
+                        tmp_wan.replace(out_mp4)
+                        runner_used = "wan_diffusers"
+                finally:
+                    tmp_wan.unlink(missing_ok=True)
         elif engine == "wan2gp":
             wgp = Wan2GPRunner()
             if wgp.is_installed():
@@ -8227,6 +8268,7 @@ def _v2_video_render(r: Request):
             _synthesize_local_preview_png(prompt, kf_png, aspect_ratio="16:9")
         ffmpeg = post_tools._ffmpeg_bin()
         frames = max(24, int(round(duration * 24)))
+        tmp_anim = vid_dir / f".tmp_{shot_id}_{os.getpid()}.mp4"
         cmd = [
             ffmpeg,
             "-v",
@@ -8248,11 +8290,18 @@ def _v2_video_render(r: Request):
             "yuv420p",
             "-r",
             "24",
-            str(out_mp4),
+            "-movflags",
+            "+faststart",
+            str(tmp_anim),
         ]
-        proc = subprocess.run(cmd, stdin=subprocess.DEVNULL, capture_output=True, text=True, timeout=60)
-        if proc.returncode != 0:
-            raise PlanError(f"Local motion clip synthesis failed: {proc.stderr[-250:]}")
+        try:
+            proc = subprocess.run(cmd, stdin=subprocess.DEVNULL, capture_output=True, text=True, timeout=60)
+            if proc.returncode != 0:
+                raise PlanError(f"Local motion clip synthesis failed: {proc.stderr[-250:]}")
+            if tmp_anim.is_file() and tmp_anim.stat().st_size > 0:
+                tmp_anim.replace(out_mp4)
+        finally:
+            tmp_anim.unlink(missing_ok=True)
         runner_used = "local_animatic"
 
     return {
@@ -8263,6 +8312,9 @@ def _v2_video_render(r: Request):
         "duration": duration,
         "seed_used": vid_seed,
         "fallback_reason": fallback_reason,
+        "prompt": prompt,
+        "prompt_audit": ({"findings": prompt_audit["findings"], "physics": prompt_audit["physics"],
+                          "summary": video_prompt_audit.summary(prompt_audit)} if prompt_audit else None),
     }
 
 
@@ -8730,6 +8782,12 @@ def _v2_single_prompt_render(r: Request):
     out_mp4 = vid_dir / f"single_{stamp}.mp4"
     vid_url = f"/file/{set_name}/videos/{out_mp4.name}"
     vid_prompt = f"{prompt_raw}. Motion cadence: {motion_cadence}" if motion_cadence else prompt_raw
+    # Automatic prompt audit (video_prompt_audit): no cuts, sound cues or filler; a scene lock (only what is in the
+    # start picture, nothing new appears) and physics detail for the motion the typed prompt describes.
+    from studio_app import video_prompt_audit
+    vid_audit = video_prompt_audit.audit_video_prompt(vid_prompt, duration=float(duration), silent=True,
+                                                      motion_text=prompt_raw)
+    vid_prompt = vid_audit["prompt"]
     # Wan's umT5 text encoder reads 512 tokens: a longer prompt is not cut here, but the model ignores its end, so say so
     from .single_prompts import approx_tokens
     vid_tokens = approx_tokens(vid_prompt)
@@ -8825,7 +8883,12 @@ def _v2_single_prompt_render(r: Request):
         "warnings": (vid_warnings if runner_used in ("wan_diffusers", "wan2gp") else
                      # the animatic is a slow zoom over the start picture: say why Wan did not make the clip (a crash
                      # such as Wan2GP's half-update went unnoticed, as the render still "succeeded")
-                     [f"⚠ Wan did not make this clip, so it is a slow zoom over the start picture. {f}" for f in wan_failures]),
+                     [f"⚠ Wan did not make this clip, so it is a slow zoom over the start picture. {f}" for f in wan_failures])
+                    + [f"Prompt auditor: {x['message']} (“{x['words']}”)" if x.get("words") else f"Prompt auditor: {x['message']}"
+                       for x in vid_audit["findings"] if not x.get("fixed")],
+        "prompt": vid_prompt,
+        "prompt_audit": {"findings": vid_audit["findings"], "physics": vid_audit["physics"],
+                         "summary": video_prompt_audit.summary(vid_audit)},
         "used_reference": bool(ref_pngs),
         "reference_count": len(ref_pngs),
     }
@@ -9356,14 +9419,36 @@ def _v2_plate_audit_post(r: Request):
 
 @route("POST", "/api/v2_beat_motion_prompt")
 def _v2_beat_motion_prompt(r: Request):
-    """Build a structured beat-by-beat timed Step 19 animation prompt (0.0-Xs beats + ESSENTIAL SEQUENCE + STYLE LOCK + AUDIO Foley cues)."""
-    import character_types_registry as ctr
+    """Build a structured beat-by-beat timed Step 19 animation prompt (0.0-Xs beats + ESSENTIAL SEQUENCE + STYLE LOCK + AUDIO Foley cues),
+    then audit it (video_prompt_audit: scene lock and physics; sound cues kept unless `silent`)."""
+    from studio_app import video_prompt_audit
 
     slug = str(r.body.get("project") or "").strip()
-    shot_id = str(r.body.get("shot_id") or "").strip()
     if not slug:
         raise PlanError("project is required")
     pd = pdir(slug, "book")
+    res = _beat_motion_prompt(pd, str(r.body.get("shot_id") or "").strip(), r.body.get("duration"),
+                              style_id=r.body.get("style_id"), action=r.body.get("action"), audio_cue=r.body.get("audio_cue"))
+    audit = video_prompt_audit.audit_video_prompt(res["prompt"], characters=res["characters"], duration=res["duration"],
+                                                  camera=res["camera"], silent=bool(r.body.get("silent", False)),
+                                                  motion_text=res["action"], token_budget=None)
+    return {
+        "status": "ok",
+        "project": slug,
+        "shot_id": res["shot_id"],
+        "style_id": res["style_id"],
+        "style_name": res["style_name"],
+        "duration": res["duration"],
+        "prompt": audit["prompt"],
+        "prompt_audit": {"findings": audit["findings"], "physics": audit["physics"], "summary": video_prompt_audit.summary(audit)},
+    }
+
+
+def _beat_motion_prompt(pd: Path, shot_id: str, duration: Any = None, *, style_id: Any = None, action: Any = None,
+                        audio_cue: Any = None) -> dict[str, Any]:
+    """The beat-by-beat motion prompt for one shot from shots/shotlist.json (its action, characters, camera move, props).
+    Returns {"prompt", "shot_id", "style_id", "style_name", "duration", "characters", "camera", "action"}."""
+    import character_types_registry as ctr
 
     gp_doc: dict[str, Any] = {}
     gp_path = pd / "global_params.json"
@@ -9372,7 +9457,7 @@ def _v2_beat_motion_prompt(r: Request):
             gp_doc = json.loads(gp_path.read_text(encoding="utf-8")) or {}
         except Exception:
             gp_doc = {}
-    style_id = str(r.body.get("style_id") or gp_doc.get("look") or "pixar_3d").strip()
+    style_id = str(style_id or gp_doc.get("look") or "pixar_3d").strip()
     st = ctr.get_style(style_id) or {}
     style_name = str(st.get("name") or style_id)
     motion_cadence = str(st.get("motion_cadence") or "smooth 24-fps cinema animation with grounded physics and zero morphing")
@@ -9403,13 +9488,16 @@ def _v2_beat_motion_prompt(r: Request):
         except Exception as e:
             log.debug("failed reading shotlist for beat prompt: %s", e)
 
-    dur = max(3.0, min(15.0, float(r.body.get("duration") or (target_shot or {}).get("seconds") or 6.0)))
+    try:
+        dur = max(3.0, min(15.0, float(duration or (target_shot or {}).get("seconds") or 6.0)))
+    except (TypeError, ValueError):
+        dur = 6.0
     heading = str((target_scene or {}).get("heading") or "Scene Location")
     chars = [str(c) for c in ((target_shot or {}).get("characters") or []) if c]
-    char_str = ", ".join(chars) if chars else "the main subject"
+    char_str = (chars[0] if len(chars) == 1 else ", ".join(chars[:-1]) + " and " + chars[-1]) if chars else "the main subject"
     cam_move = str((target_shot or {}).get("movement") or "locked camera").strip()
-    action = str(r.body.get("action") or (target_shot or {}).get("action") or (target_shot or {}).get("composition") or "performs the key story beat smoothly").strip()
-    expr = str((target_shot or {}).get("expression") or "natural expressive reaction").strip()
+    action = str(action or (target_shot or {}).get("action") or (target_shot or {}).get("composition") or "performs the key story beat smoothly").strip().rstrip(".")
+    expr = str((target_shot or {}).get("expression") or "a natural expressive reaction").strip().rstrip(".")
     props = [str(p) for p in ((target_shot or {}).get("props") or []) if p]
     prop_str = f", preserving {', '.join(props)}" if props else ""
 
@@ -9421,18 +9509,18 @@ def _v2_beat_motion_prompt(r: Request):
         if cam_move.lower() in ("", "static", "locked", "locked camera")
         else f"One continuous shot with smooth, controlled camera move: {cam_move}. No jump cuts."
     )
-    foley_hint = str(r.body.get("audio_cue") or f"subtle natural ambient room tone for {heading.lower()}, crisp grounded footsteps/prop Foley matching physical contact. No music or extra dialogue.").strip()
+    foley_hint = str(audio_cue or f"subtle natural ambient room tone for {heading.lower()}, crisp grounded footsteps/prop Foley matching physical contact. No music or extra dialogue.").strip()
 
     prompt_text = (
         f"Animate the uploaded keyframe ({shot_id or 'shot'}) into a {dur:.1f}-second {style_name} shot. "
         f"Use the uploaded image as the exact opening frame. Preserve {char_str}, wardrobe, lighting, {heading}{prop_str}. "
         f"{cam_rule}\n\n"
         f"0.0–{t1:.1f} seconds — ANTICIPATION & SETUP\n"
-        f"{char_str} holds the opening composition, settles weight naturally, and begins the clear anticipation cue before main movement.\n\n"
+        f"{char_str} {'hold' if len(chars) > 1 else 'holds'} the opening composition, {'settle' if len(chars) > 1 else 'settles'} weight naturally, and {'begin' if len(chars) > 1 else 'begins'} the clear anticipation cue before main movement.\n\n"
         f"{t1:.1f}–{t2:.1f} seconds — PRIMARY ACTION\n"
         f"{action}. Keep hands, feet, and solid props physically grounded with zero sliding, clipping, or shape drift.\n\n"
         f"{t2:.1f}–{t3:.1f} seconds — FOLLOW-THROUGH & REACTION\n"
-        f"Complete the motion cleanly with {expr}. Secondary motion (hair, fabric, props) settles naturally under gravity.\n\n"
+        f"Complete the motion cleanly. Expression: {expr}. Secondary motion (hair, fabric, props) settles naturally under gravity.\n\n"
         f"{t3:.1f}–{dur:.1f} seconds — FINAL HOLD\n"
         f"Hold the clean, readable ending pose so the cut lands cleanly on the beat.\n\n"
         f"ESSENTIAL SEQUENCE: opening pose locked → anticipation → {action} → natural reaction & settle → clean hold.\n"
@@ -9440,13 +9528,14 @@ def _v2_beat_motion_prompt(r: Request):
         f"AUDIO: {foley_hint}"
     )
     return {
-        "status": "ok",
-        "project": slug,
+        "prompt": prompt_text,
         "shot_id": shot_id or "S001-01",
         "style_id": style_id,
         "style_name": style_name,
         "duration": dur,
-        "prompt": prompt_text,
+        "characters": chars,
+        "camera": cam_move,
+        "action": action,
     }
 
 

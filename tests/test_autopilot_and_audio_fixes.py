@@ -430,3 +430,58 @@ def test_no_exterior_typewriter_and_interior_neon_and_age_lock(tmp_path):
     assert "garbled text" in pack["style_negatives"].lower()
     assert "duplicate person" in pack["style_negatives"].lower()
 
+
+# 10. Step 16 remembers chosen local TTS engine (Kokoro) -------------------------------------------
+
+def test_step16_remembers_chosen_local_tts_engine(tmp_path, monkeypatch):
+    pd = tmp_path / "local_kokoro"
+    (pd / "screenplay").mkdir(parents=True)
+    (pd / "screenplay" / "scene-001.json").write_text(
+        json.dumps({"scene": "S001", "heading": "INT. OFFICE - NIGHT", "elements": [{"type": "dialogue", "character": "JACK", "text": "Stay put."}]}),
+        encoding="utf-8",
+    )
+    monkeypatch.setattr(rp, "pdir", lambda slug, kind="book": pd)
+    monkeypatch.setattr(rg, "pdir", lambda slug, kind="book": pd)
+    monkeypatch.setattr(rp, "_render_line_kokoro", lambda text, voice_id, dialect, speed, wav_path, **kw: (_write_wav(wav_path, 0.5), "am_puck")[1])
+
+    # Render locally with kokoro
+    res = rp._v2_dialogue_render(Request(body={
+        "project": "local_kokoro",
+        "engine": "kokoro",
+        "dialect": "american",
+        "lines": [{"id": "S001-01", "character": "JACK", "text": "Stay put."}],
+    }))
+    assert res["engine"] == "kokoro"
+    dl = json.loads((pd / "dialogue_lines.json").read_text(encoding="utf-8"))
+    assert dl["engine"] == "kokoro"
+
+    # Reopening Step 16 returns kokoro even if Gemini is ready
+    monkeypatch.setattr(rg, "_indextts2_ready", lambda: False)
+    dlg = rg._v2_dialogue(Request(query={"project": "local_kokoro"}))
+    assert dlg["engine"] == "kokoro"
+
+
+# 11. Range serving on 0-byte file does not emit 416 -----------------------------------------------
+
+def test_handler_serve_zero_byte_range_returns_200_not_416(tmp_path):
+    from studio_app.handler import Handler
+
+    empty_mp4 = tmp_path / "empty.mp4"
+    empty_mp4.write_bytes(b"")
+
+    sent = {}
+
+    class _FakeHandler:
+        headers = {"Range": "bytes=0-"}
+        command = "GET"
+
+        def _headers(self, code, ctype, length, extra=None):
+            sent["code"] = code
+            sent["length"] = length
+            sent["extra"] = extra or {}
+
+    Handler._serve(_FakeHandler(), empty_mp4, "video/mp4")
+    assert sent["code"] == 200
+    assert sent["length"] == 0
+
+

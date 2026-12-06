@@ -559,7 +559,7 @@ def _v2_dialogue(r: Request):
         except Exception as e:
             log.debug("say -v probe failed: %s", e)
     if not saved_engine:
-        saved_engine = "gemini-tts" if gemini_ready else ("kokoro" if kokoro_ready else "macos-say")
+        saved_engine = "kokoro" if kokoro_ready else ("gemini-tts" if gemini_ready else "macos-say")
 
     lines = []
     scenes_seen = []

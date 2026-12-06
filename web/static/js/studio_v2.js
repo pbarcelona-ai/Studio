@@ -2368,7 +2368,8 @@
         checkCancelled();
         const sh = vidShots[i];
         log(`  Animating ${sh.id} (${i + 1}/${vidShots.length})…`);
-        const vr = await autoJob("/api/v2_video_render", { project: slug, id: sh.id, prompt: sh.prompt, engine: "auto" });
+        // No prompt: the server builds the shot's motion prompt (sh.prompt is the still keyframe's) and audits it.
+        const vr = await autoJob("/api/v2_video_render", { project: slug, id: sh.id, engine: "auto" });
         if (vr && vr.fallback_reason) log(`    ↳ ${sh.id}: used animatic (${vr.fallback_reason})`);
       }
       log(`  ✓ Video clips ready.`);
@@ -5799,7 +5800,9 @@
         if (st) { st.style.color = "#34d399"; st.textContent = `Synthesizing ${shotId} (${dur}s) via ${eng}…`; }
         try {
           const res = await runV2ClipWithProgress({ project: slug, id: shotId, engine: eng, duration: dur }, st, shotId);
-          if (st) st.textContent = `✓ Rendered ${shotId} (${res.engine}) -> ${res.video_url}`;
+          if (st) st.textContent = `✓ Rendered ${shotId} (${res.engine}) -> ${res.video_url}`
+            + (res.prompt_audit && res.prompt_audit.summary ? `\n${res.prompt_audit.summary}` : "")
+            + ((res.prompt_audit?.findings || []).filter(f => !f.fixed).map(f => `\n⚠ ${f.message}${f.words ? ` (“${f.words}”)` : ""}`).join(""));
           await loadV2VideoClips();
         } catch (err) {
           if (err && err.name === "RenderCancelled") { if (st) { st.style.color = "#fbbf24"; st.textContent = `⏹ Cancelled ${shotId}; its earlier clip (if any) is kept.`; } return; }
@@ -5827,7 +5830,8 @@
           for (let i = 0; i < shots.length; i++) {
             const s = shots[i];
             if (st) { st.style.color = "#34d399"; st.textContent = `Synthesizing ${s.id} (${i + 1}/${shots.length})…`; }
-            await runV2ClipWithProgress({ project: slug, id: s.id, prompt: s.prompt, engine: eng, duration: dur }, st, `${s.id} (${i + 1}/${shots.length})`);
+            // No prompt: the server builds each shot's motion prompt (s.prompt is the still keyframe's) and audits it.
+            await runV2ClipWithProgress({ project: slug, id: s.id, engine: eng, duration: dur }, st, `${s.id} (${i + 1}/${shots.length})`);
           }
           if (st) st.textContent = `✓ Rendered ${shots.length} shot video clip(s)!`;
           await loadV2VideoClips();
@@ -11518,6 +11522,7 @@
 
   // ===== STEP 18: STORYBOARD KEYFRAMES =====
   let v2KfState = { project: "", scenes: [], activeSceneId: "", look: "", total_shots: 0, rendered_shots: 0 };
+  const v2KfFreshSeedSet = new Set();
 
   function setV2KfStatus(msg, isErr) {
     const el = $("v2KfStatus");
@@ -11932,11 +11937,17 @@
       }
       camTop.appendChild(modeBadge);
 
+      const seedKey = `${v2KfState.project || ""}:${shot.id}`;
       const seedLbl = document.createElement("label");
       seedLbl.style.cssText = "display:inline-flex;align-items:center;gap:4px;font-size:10.5px;color:#94a3b8;cursor:pointer";
       const freshSeedChk = document.createElement("input");
       freshSeedChk.type = "checkbox";
       freshSeedChk.className = "v2-kf-fresh-seed";
+      freshSeedChk.checked = v2KfFreshSeedSet.has(seedKey);
+      freshSeedChk.addEventListener("change", () => {
+        if (freshSeedChk.checked) v2KfFreshSeedSet.add(seedKey);
+        else v2KfFreshSeedSet.delete(seedKey);
+      });
       seedLbl.appendChild(freshSeedChk);
       seedLbl.appendChild(document.createTextNode("🎲 New Seed"));
       seedLbl.title = "Unchecked = share deterministic Scene Seed across this scene for maximum consistency; check to roll a random seed";
