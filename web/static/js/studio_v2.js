@@ -14219,7 +14219,25 @@
       // Step 20: Polish
       if ($("v2PolishBadge")) $("v2PolishBadge").textContent = `${c.videos || 0} Clips · ${c.dialogue_wavs || 0} Dialogue WAVs`;
       if ($("v2PolishLipDesc")) $("v2PolishLipDesc").textContent = `${c.dialogue_wavs || 0} rendered dialogue lines and ${c.videos || 0} video clips ready for synchronization in "${data.title}".`;
-      if ($("v2PolishLipMode") && data.polish) $("v2PolishLipMode").value = data.polish.lipsync_mode || "gemini_native";
+      if ($("v2PolishLipMode") && data.polish) {
+        const defaultLip = v2SelectedHardware === "computer" ? "latentsync" : "gemini_native";
+        $("v2PolishLipMode").value = data.polish.lipsync_mode || defaultLip;
+      }
+      const lsBadge = $("v2LipsyncEngineBadge");
+      if (lsBadge && data.polish && data.polish.lipsync_engines) {
+        const le = data.polish.lipsync_engines;
+        const doneN = (data.polish.lipsync_done || []).length;
+        if (le.latentsync) {
+          lsBadge.className = "status-badge status-badge--synced";
+          lsBadge.textContent = doneN ? `✓ LatentSync Ready (${doneN} synced)` : "✓ LatentSync 1.6 Ready";
+        } else if (le.liveportrait || le.wav2lip) {
+          lsBadge.className = "status-badge status-badge--synced";
+          lsBadge.textContent = le.liveportrait ? "✓ LivePortrait Ready" : "✓ Wav2Lip Ready";
+        } else {
+          lsBadge.className = "status-badge";
+          lsBadge.textContent = "Install LatentSync in .local_ai/LatentSync";
+        }
+      }
       if ($("v2PolishUpscale") && data.polish) $("v2PolishUpscale").value = data.polish.upscale_target || "1080p";
       if ($("v2PolishDeflicker") && data.polish) $("v2PolishDeflicker").checked = Boolean(data.polish.deflicker);
 
@@ -14300,6 +14318,44 @@
 
   function initV2PostProd() {
     const getSlug = () => ($("proj")?.value || "").trim();
+
+    // Step 20 Run Real Local Lip-Sync
+    const btnRunLip = $("bV2RunLipsync");
+    if (btnRunLip) {
+      btnRunLip.addEventListener("click", async () => {
+        const slug = getSlug();
+        if (!slug) return;
+        const mode = $("v2PolishLipMode")?.value || "latentsync";
+        const st = $("v2PolishStatus");
+        const stopBusy = startBusyFeedback(btnRunLip, btnRunLip.closest(".deliverable-card"), `Running ${mode} lip-sync…`);
+        if (st) { st.style.color = "#34d399"; st.textContent = `Running ${mode} lip-sync on speaking shots…`; }
+        try {
+          const res = typeof window.runRenderJob === "function"
+            ? await window.runRenderJob("/api/v2_lipsync_run", { project: slug, mode }, {
+                onProgress: (prog) => {
+                  if (st && prog && prog.label) st.textContent = `🎤 ${prog.label} (${prog.step || 1}/${prog.total || "?"})…`;
+                },
+              })
+            : await callApi("/api/v2_lipsync_run", { project: slug, mode });
+          const nOk = (res && res.synced || []).length;
+          const nFail = (res && res.failed || []).length;
+          if (st) {
+            st.style.color = nFail ? "#fbbf24" : "#34d399";
+            st.textContent = `✓ Lip-sync complete (${res.mode || mode}): ${nOk} speaking shot(s) synced` +
+              (nFail ? `, ${nFail} failed.` : ".");
+          }
+          await loadV2PostProd();
+        } catch (err) {
+          if (err && err.name === "RenderCancelled") {
+            if (st) { st.style.color = "#fbbf24"; st.textContent = "⏹ Lip-sync cancelled."; }
+            return;
+          }
+          if (st) { st.style.color = "#f87171"; st.textContent = "Lip-sync error: " + (err.message || err); }
+        } finally {
+          stopBusy();
+        }
+      });
+    }
 
     // Step 20 Save
     const btnPolish = $("bV2PolishSave");

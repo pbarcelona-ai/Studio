@@ -504,6 +504,49 @@ def _v2_dialogue(r: Request):
     vc_norm = {_norm_voice_char(str(k)): v for k, v in vc.items()}
     prof_lc = {str(k).lower(): v for k, v in profiles.items() if isinstance(v, dict)}
     prof_norm = {_norm_voice_char(str(k)): v for k, v in profiles.items() if isinstance(v, dict)}
+
+    # Build canonical-character-key alias maps (e.g. ARTHUR <-> ARTHUR PENN) + continuity voice gender fallback
+    import character_identity as _ci_dlg
+    cb_voice_gender: dict[str, str] = {}
+    all_cast_names: list[str] = list(vc.keys()) + list(profiles.keys()) + list(baselines_raw.keys())
+    for cb_cand in (pd / f"{slug}.json", pd / "continuity.json"):
+        if cb_cand.is_file():
+            try:
+                cb_doc = json.loads(cb_cand.read_text(encoding="utf-8")) or {}
+                for c_ent in cb_doc.get("characters") or []:
+                    if isinstance(c_ent, dict) and c_ent.get("name"):
+                        cn = str(c_ent["name"]).strip()
+                        all_cast_names.append(cn)
+                        if c_ent.get("voice"):
+                            cb_voice_gender[cn.lower()] = str(c_ent["voice"]).strip().lower()
+                break
+            except (OSError, ValueError):
+                pass
+    _dlg_overrides = _ci_dlg.load_identity_overrides(pd)
+    # Include screenplay speakers in known_names so ARTHUR <-> ARTHUR PENN resolves canonically
+    sp_dir_pre = pd / "screenplay"
+    if sp_dir_pre.is_dir():
+        for sp_f in sorted(sp_dir_pre.glob("scene-*.json")):
+            try:
+                sc_p = json.loads(sp_f.read_text(encoding="utf-8")) or {}
+                for el_p in sc_p.get("elements") or []:
+                    if isinstance(el_p, dict) and el_p.get("type") == "dialogue" and el_p.get("character"):
+                        all_cast_names.append(str(el_p["character"]).strip())
+            except (OSError, ValueError):
+                continue
+    vc_canon: dict[str, Any] = {}
+    for k, v in vc.items():
+        ck = _ci_dlg.canonical_character_key(str(k), known_names=all_cast_names, overrides=_dlg_overrides)
+        vc_canon.setdefault(ck, v)
+    prof_canon: dict[str, Any] = {}
+    for k, v in profiles.items():
+        if isinstance(v, dict):
+            ck = _ci_dlg.canonical_character_key(str(k), known_names=all_cast_names, overrides=_dlg_overrides)
+            prof_canon.setdefault(ck, v)
+    gender_canon: dict[str, str] = {}
+    for k, g in cb_voice_gender.items():
+        ck = _ci_dlg.canonical_character_key(k, known_names=all_cast_names, overrides=_dlg_overrides)
+        gender_canon.setdefault(ck, g)
     baselines = {}
     for ch_name, binfo in baselines_raw.items():
         if not isinstance(binfo, dict) or not binfo.get("file"):
@@ -588,13 +631,19 @@ def _v2_dialogue(r: Request):
                 raw_ov = saved.get(lid)
                 ov: dict[str, Any] = raw_ov if isinstance(raw_ov, dict) else {}
                 ch_norm = _norm_voice_char(char)
+                ch_canon = _ci_dlg.canonical_character_key(char, known_names=all_cast_names, overrides=_dlg_overrides)
                 g_entry = global_lib_lc.get(char.lower()) or global_lib_norm.get(ch_norm) or {}
                 b_entry = next(
-                    (bv for bk, bv in baselines.items() if bk.lower() == char.lower() or _norm_voice_char(bk) == ch_norm),
+                    (
+                        bv for bk, bv in baselines.items()
+                        if bk.lower() == char.lower()
+                        or _norm_voice_char(bk) == ch_norm
+                        or _ci_dlg.canonical_character_key(bk, known_names=all_cast_names, overrides=_dlg_overrides) == ch_canon
+                    ),
                     {},
                 )
                 b_prof = b_entry.get("profile") if isinstance(b_entry, dict) and isinstance(b_entry.get("profile"), dict) else {}
-                cp = prof_lc.get(char.lower()) or prof_norm.get(ch_norm) or b_prof or g_entry or {}
+                cp = prof_lc.get(char.lower()) or prof_norm.get(ch_norm) or prof_canon.get(ch_canon) or b_prof or g_entry or {}
                 # Auto-inherit baseline WAV from global cross-film library for new films if not cleared/set yet
                 if (
                     char.lower() not in {k.lower() for k in baselines}
@@ -621,7 +670,12 @@ def _v2_dialogue(r: Request):
                             "profile": cp,
                             "audio_url": f"/file/{slug}/{rel_f}",
                         }
-                voice = ov.get("voice") or vc_lc.get(char.lower()) or vc_norm.get(ch_norm) or cp.get("kokoro_voice") or ("bm_fable" if dialect == "british" else "am_puck")
+                ch_gender = cb_voice_gender.get(char.lower()) or gender_canon.get(ch_canon) or ""
+                if ch_gender == "female":
+                    fallback_voice = "bf_emma" if dialect == "british" else "af_bella"
+                else:
+                    fallback_voice = "bm_fable" if dialect == "british" else "am_puck"
+                voice = ov.get("voice") or vc_lc.get(char.lower()) or vc_norm.get(ch_norm) or vc_canon.get(ch_canon) or cp.get("kokoro_voice") or fallback_voice
                 wav_rel = f"audio/dialogue/{lid}.wav"
                 wav_path = pd / wav_rel
                 has_audio = wav_path.is_file() and wav_path.stat().st_size > 100
@@ -1386,8 +1440,9 @@ def _v2_postprod(r: Request):
     if cov_path.is_file():
         try:
             cov = json.loads(cov_path.read_text(encoding="utf-8")) or {}
-            if cov.get("title"):
-                title = str(cov["title"])
+            raw_t = str(cov.get("title") or "").strip()
+            if raw_t and not re.fullmatch(r"tmp[a-z0-9_]{6,}", raw_t, re.I):
+                title = raw_t
         except Exception as e:
             log.debug("coverage.json read failed: %s", e)
 
@@ -1451,6 +1506,11 @@ def _v2_postprod(r: Request):
     mix_cfg = saved.get("mix") or {}
     tl_cfg = saved.get("timeline") or {}
 
+    from .routes_post import _detect_local_lipsync_engines
+
+    ls_engines = _detect_local_lipsync_engines()
+    default_lip = "latentsync" if ls_engines.get("latentsync") else ("liveportrait" if ls_engines.get("liveportrait") else "latentsync")
+
     return {
         "project": slug,
         "title": title,
@@ -1464,9 +1524,11 @@ def _v2_postprod(r: Request):
             "total_seconds": round(total_sec, 1),
         },
         "polish": {
-            "lipsync_mode": polish_cfg.get("lipsync_mode") or "gemini_native",
+            "lipsync_mode": polish_cfg.get("lipsync_mode") or default_lip,
             "upscale_target": polish_cfg.get("upscale_target") or "1080p",
             "deflicker": bool(polish_cfg.get("deflicker", True)),
+            "lipsync_engines": ls_engines,
+            "lipsync_done": list(polish_cfg.get("lipsync_done") or []),
         },
         "timeline": {
             "crossfade_sec": float(tl_cfg.get("crossfade_sec", 0.5)),

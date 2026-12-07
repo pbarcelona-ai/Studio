@@ -4476,6 +4476,8 @@ def _v2_keyframe_render(r: Request):
         "characters": ref_pack["resolved_characters"],
         "rendered_with_findings": [p for p, _ in found],
     })
+    if _is_monochrome_project(str(ctx.get("look") or ""), str(ctx.get("style_prefix") or ""), pd):
+        _enforce_monochrome_png(out_png)
     return {
         "status": "ok",
         "id": shot_id,
@@ -5907,6 +5909,10 @@ def _v2_turnaround_render(r: Request):
     style_obj = ctr.get_style(effective_look) or {}
     look_desc = str(style_obj.get("positives") or effective_look)
     style_neg = str(style_obj.get("negatives") or "")
+    is_mono_turn = _is_monochrome_project(effective_look, look_desc, pd)
+    if is_mono_turn:
+        look_desc = f"{look_desc}, strict black and white monochrome film noir, grayscale silver-halide photography, zero color"
+        style_neg = _dedupe_csv(", ".join(x for x in (style_neg, _MONO_NEG_GUARD) if x))
     view_desc = {
         "front": "straight-on front view facing the camera",
         "three_quarter": "three-quarter angle view turned slightly to the side",
@@ -6189,6 +6195,9 @@ def _v2_turnaround_render(r: Request):
                 except Exception as e:
                     log.debug("non-twin diversify retry failed: %s", e)
                     out_png.write_bytes(first_bytes)
+
+    if is_mono_turn:
+        _enforce_monochrome_png(out_png)
 
     return {
         "status": "ok",
@@ -6595,6 +6604,42 @@ def _resolve_set_film_style(pd: Path) -> tuple[str, str, str, bool]:
     return look, style_pos, style_neg, is_photo
 
 
+_MONO_LOOK_RE = re.compile(r"\b(?:noir[\s_-]*bw|film[\s_-]*noir[\s_-]*bw|film[\s_-]*noir|black[\s_-]*and[\s_-]*white|b&w|b_w|monochrome|grayscale|silver[\s_-]*halide)\b", re.I)
+_MONO_NEG_GUARD = "color, full color, colorful, vibrant colors, red, blue, green, yellow, orange, sepia, warm tint, colored skin, colored lighting, chromatic"
+
+
+def _is_monochrome_project(look: str = "", style_pos: str = "", pd: Path | None = None) -> bool:
+    """True when the project's active look or Step 07 global_params specifies strict B&W / Film Noir monochrome."""
+    blob = f"{look} {style_pos}"
+    if pd is not None:
+        gp_path = pd / "global_params.json"
+        if gp_path.is_file():
+            try:
+                gp = json.loads(gp_path.read_text(encoding="utf-8")) or {}
+                blob += f" {gp.get('look', '')} {gp.get('positives', '')}"
+            except (OSError, ValueError):
+                pass
+    low = blob.lower()
+    if "color noir" in low or "neo-noir color" in low or "full color" in low:
+        return False
+    return bool(_MONO_LOOK_RE.search(blob))
+
+
+def _enforce_monochrome_png(png_path: Path) -> bool:
+    """Convert a rendered PNG to true 3-channel grayscale (R == G == B) so B&W Film Noir renders have zero color leaks."""
+    if not (png_path.is_file() and png_path.stat().st_size > 100):
+        return False
+    try:
+        from PIL import Image, ImageOps
+        with Image.open(png_path) as im:
+            gray = ImageOps.grayscale(im).convert("RGB")
+            gray.save(png_path, format="PNG")
+        return True
+    except Exception as e:
+        log.debug("monochrome PNG conversion skipped for %s: %s", png_path.name, e)
+        return False
+
+
 def _dedupe_csv(s: str) -> str:
     """Deduplicate comma-separated prompt/negative clauses while preserving order."""
     seen: set[str] = set()
@@ -6638,6 +6683,10 @@ def _render_set_view_plate(
     out_png.parent.mkdir(parents=True, exist_ok=True)
 
     _look, style_pos, style_neg, is_photo = _resolve_set_film_style(pd)
+    is_mono_set = _is_monochrome_project(_look, style_pos, pd)
+    if is_mono_set:
+        style_pos = _dedupe_csv(f"{style_pos}, strict black and white monochrome film noir, grayscale silver-halide photography")
+        style_neg = _dedupe_csv(", ".join(x for x in (style_neg, _MONO_NEG_GUARD) if x))
 
     # Enforce Step 08 Era & Time-of-Day World Rules on Step 12 static set plates
     world_rules: dict[str, str] = {}
@@ -6766,6 +6815,9 @@ def _render_set_view_plate(
         bypass_cache=True,
         extra_negative=style_neg,
     )
+
+    if is_mono_set:
+        _enforce_monochrome_png(out_png)
 
     vrec["converted_image"] = out_rel
     _save_sets_views_doc(pd, doc)
@@ -7353,6 +7405,203 @@ def _v2_postprod_save(r: Request):
             cur[section] = {**(cur.get(section) or {}), **r.body[section]}
     pp_path.write_text(json.dumps(cur, indent=2), encoding="utf-8")
     return {"status": "ok", "saved": cur}
+
+
+def _detect_local_lipsync_engines() -> dict[str, bool]:
+    """Check which local GPU lip-sync runners are installed under .local_ai/."""
+    local_ai = ROOT / ".local_ai"
+    ls_dir = local_ai / "LatentSync"
+    lp_dir = local_ai / "LivePortrait"
+    w2l_dir = local_ai / "Wav2Lip"
+    return {
+        "latentsync": ls_dir.is_dir() and (ls_dir / "scripts" / "inference.py").is_file(),
+        "liveportrait": lp_dir.is_dir() and (lp_dir / "inference.py").is_file(),
+        "wav2lip": w2l_dir.is_dir() and (w2l_dir / "inference.py").is_file(),
+    }
+
+
+def _lipsync_python(tool_dir: Path) -> str:
+    """Resolve the best Python interpreter for a local lip-sync checkout."""
+    for cand in (
+        tool_dir / ".venv" / "Scripts" / "python.exe",
+        tool_dir / ".venv" / "bin" / "python",
+        tool_dir / "venv" / "Scripts" / "python.exe",
+        tool_dir / "venv" / "bin" / "python",
+        ROOT / ".gpu_envs" / "latentsync" / "Scripts" / "python.exe",
+        ROOT / ".gpu_envs" / "latentsync" / "bin" / "python",
+    ):
+        if cand.is_file():
+            return str(cand)
+    return sys.executable
+
+
+def _speaking_shot_pairs(pd: Path, shot_filter: str = "") -> list[dict[str, Any]]:
+    """Pair each rendered speaking shot's MP4 clip with its scheduled Step 16 dialogue WAV(s)."""
+    slots = _rendered_timeline_slots(pd)
+    dlg_dir = pd / "audio" / "dialogue"
+    all_wavs = sorted(dlg_dir.glob("*.wav")) if dlg_dir.is_dir() else []
+    if not slots or not all_wavs:
+        return []
+    scheduled = _schedule_dialogue_for_timeline(pd, all_wavs)
+    if not scheduled:
+        return []
+
+    # Map each scheduled dialogue WAV to the rendered shot slot covering its start time
+    by_shot: dict[str, list[Path]] = {}
+    for wav_p, t_start in scheduled:
+        matched = next((sl for sl in slots if sl["start"] - 0.05 <= t_start < sl["end"]), None)
+        if matched is None:
+            continue
+        by_shot.setdefault(matched["shot_id"], []).append(wav_p)
+
+    vid_dir = pd / "videos"
+    pairs: list[dict[str, Any]] = []
+    for sl in slots:
+        sid = sl["shot_id"]
+        if shot_filter and sid.upper() != shot_filter.upper():
+            continue
+        wavs = by_shot.get(sid) or []
+        if not wavs:
+            continue
+        mp4 = vid_dir / f"{sid}.mp4"
+        if not (mp4.is_file() and mp4.stat().st_size > 100):
+            continue
+        pairs.append({"shot_id": sid, "video": mp4, "wavs": wavs, "seconds": sl["seconds"]})
+    return pairs
+
+
+def _run_latentsync_clip(tool_dir: Path, in_mp4: Path, in_wav: Path, out_mp4: Path) -> None:
+    """Execute LatentSync 1.6 local diffusion lip-sync on one (video, audio) pair."""
+    py = _lipsync_python(tool_dir)
+    unet_cfg = tool_dir / "configs" / "unet" / "stage2_512.yaml"
+    if not unet_cfg.is_file():
+        unet_cfg = tool_dir / "configs" / "unet" / "stage2.yaml"
+    ckpt = tool_dir / "checkpoints" / "latentsync_unet.pt"
+    if not ckpt.is_file():
+        raise PlanError(f"LatentSync checkpoint missing: expected {ckpt}")
+    cmd = [
+        py,
+        str(tool_dir / "scripts" / "inference.py"),
+        "--unet_config_path", str(unet_cfg),
+        "--inference_ckpt_path", str(ckpt),
+        "--video_path", str(in_mp4),
+        "--audio_path", str(in_wav),
+        "--video_out_path", str(out_mp4),
+    ]
+    proc = subprocess.run(cmd, cwd=str(tool_dir), stdin=subprocess.DEVNULL, capture_output=True, text=True, timeout=900)
+    if proc.returncode != 0 or not (out_mp4.is_file() and out_mp4.stat().st_size > 100):
+        raise PlanError(f"LatentSync failed on {in_mp4.name}: {(proc.stderr or proc.stdout)[-300:]}")
+
+
+@route("POST", "/api/v2_lipsync_run")
+def _v2_lipsync_run(r: Request):
+    """Execute real local lip-sync (LatentSync / LivePortrait / Wav2Lip) on speaking shots in Step 20."""
+    slug = str(r.body.get("project") or "").strip()
+    if not slug:
+        raise PlanError("project is required")
+    mode = str(r.body.get("mode") or "latentsync").strip().lower()
+    shot_filter = str(r.body.get("shot_id") or "").strip()
+
+    if bool(r.body.get("async", False)):
+        from studio_app import render_jobs
+
+        sync_body = {k: v for k, v in r.body.items() if k != "async"}
+        return render_jobs.submit_render_job(
+            f"lipsync:{slug}:{shot_filter or 'all'}",
+            lambda: _v2_lipsync_run(Request(query=r.query, body=sync_body)),
+        )
+
+    if mode in ("off", "none"):
+        return {"status": "ok", "mode": mode, "synced": [], "skipped": 0, "message": "Lip-sync mode is Off."}
+
+    pd = pdir(slug, "book")
+    pairs = _speaking_shot_pairs(pd, shot_filter=shot_filter)
+    if not pairs:
+        raise PlanError("No speaking shots with both a Step 19 video clip and Step 16 dialogue WAV were found yet.")
+
+    engines = _detect_local_lipsync_engines()
+    chosen = mode
+    if chosen in ("auto", "gemini_native"):
+        chosen = "latentsync" if engines["latentsync"] else ("liveportrait" if engines["liveportrait"] else ("wav2lip" if engines["wav2lip"] else "latentsync"))
+    if not engines.get(chosen):
+        raise PlanError(
+            f"Local lip-sync runner '{chosen}' is not installed under .local_ai/ "
+            f"(expected .local_ai/LatentSync/scripts/inference.py + checkpoints/latentsync_unet.pt). "
+            f"Install LatentSync 1.6 into .local_ai/LatentSync and click Run Lip-Sync again."
+        )
+
+    from studio_app import render_jobs
+
+    backup_dir = pd / "videos" / "pre_lipsync"
+    backup_dir.mkdir(parents=True, exist_ok=True)
+    synced: list[str] = []
+    failed: list[dict[str, str]] = []
+    local_ai = ROOT / ".local_ai"
+
+    for idx, pair in enumerate(pairs, start=1):
+        render_jobs.check_cancelled()
+        sid = pair["shot_id"]
+        in_mp4: Path = pair["video"]
+        in_wav: Path = pair["wavs"][0]
+        render_jobs.report(
+            phase="lipsync",
+            progress=round((idx - 1) / max(1, len(pairs)), 3),
+            step=idx,
+            total=len(pairs),
+            label=f"Lip-syncing {sid} ({chosen})",
+            timing="",
+        )
+        # Preserve original pre-lipsync clip once so it's reversible
+        bak = backup_dir / in_mp4.name
+        if not bak.is_file():
+            shutil.copy2(in_mp4, bak)
+        tmp_out = in_mp4.parent / f".tmp_ls_{sid}_{os.getpid()}.mp4"
+        try:
+            if chosen == "latentsync":
+                _run_latentsync_clip(local_ai / "LatentSync", in_mp4, in_wav, tmp_out)
+            elif chosen == "wav2lip":
+                tool_dir = local_ai / "Wav2Lip"
+                py = _lipsync_python(tool_dir)
+                cmd = [py, str(tool_dir / "inference.py"), "--face", str(in_mp4), "--audio", str(in_wav), "--outfile", str(tmp_out)]
+                proc = subprocess.run(cmd, cwd=str(tool_dir), stdin=subprocess.DEVNULL, capture_output=True, text=True, timeout=600)
+                if proc.returncode != 0 or not (tmp_out.is_file() and tmp_out.stat().st_size > 100):
+                    raise PlanError(f"Wav2Lip failed on {sid}: {(proc.stderr or proc.stdout)[-250:]}")
+            else:
+                tool_dir = local_ai / "LivePortrait"
+                py = _lipsync_python(tool_dir)
+                cmd = [py, str(tool_dir / "inference.py"), "-s", str(in_mp4), "-d", str(in_wav), "-o", str(tmp_out.parent)]
+                proc = subprocess.run(cmd, cwd=str(tool_dir), stdin=subprocess.DEVNULL, capture_output=True, text=True, timeout=600)
+                if proc.returncode != 0:
+                    raise PlanError(f"LivePortrait failed on {sid}: {(proc.stderr or proc.stdout)[-250:]}")
+            if tmp_out.is_file() and tmp_out.stat().st_size > 100:
+                tmp_out.replace(in_mp4)
+                synced.append(sid)
+        except Exception as e:
+            failed.append({"shot_id": sid, "error": str(e)})
+        finally:
+            tmp_out.unlink(missing_ok=True)
+
+    # Record lip-sync state in postprod_v2.json
+    pp_path = pd / "postprod_v2.json"
+    cur: dict[str, Any] = {}
+    if pp_path.is_file():
+        try:
+            cur = json.loads(pp_path.read_text(encoding="utf-8")) or {}
+        except Exception:
+            cur = {}
+    pol = dict(cur.get("polish") or {})
+    pol["lipsync_mode"] = chosen
+    pol["lipsync_done"] = sorted(set(pol.get("lipsync_done") or []) | set(synced))
+    cur["polish"] = pol
+    pp_path.write_text(json.dumps(cur, indent=2), encoding="utf-8")
+
+    return {
+        "status": "ok",
+        "mode": chosen,
+        "synced": synced,
+        "failed": failed,
+        "total_speaking_shots": len(pairs),
+    }
 
 
 _MIX_RATE = 48000

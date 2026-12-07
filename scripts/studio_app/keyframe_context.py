@@ -235,6 +235,32 @@ def load_keyframe_project_context(slug: str, pd: Path) -> dict[str, Any]:
     identity_overrides = character_identity.load_identity_overrides(pd)
     known_names = [rec["name"] for rec in cast_profiles.values()]
 
+    # Register unambiguous first-name aliases (e.g. "ARTHUR" <-> "ARTHUR PENN") so Step 18 auto-attaches
+    # turnarounds and cast profiles whether the shot lists the full name or first name only.
+    first_word_map: dict[str, list[str]] = {}
+    for k_cp, rec_cp in list(cast_profiles.items()):
+        toks = re.findall(r"[a-z0-9]+", k_cp)
+        if len(toks) >= 2:
+            first_word_map.setdefault(toks[0], []).append(k_cp)
+    for first_tok, full_keys in first_word_map.items():
+        if len(full_keys) == 1:
+            full_k = full_keys[0]
+            if first_tok not in cast_profiles:
+                cast_profiles[first_tok] = cast_profiles[full_k]
+                known_names.append(first_tok.title())
+            else:
+                # Merge richer token/ref_photo between "arthur" and "arthur penn"
+                a_rec = cast_profiles[first_tok]
+                f_rec = cast_profiles[full_k]
+                if len(str(f_rec.get("token") or "")) > len(str(a_rec.get("token") or "")):
+                    a_rec["token"] = f_rec["token"]
+                elif len(str(a_rec.get("token") or "")) > len(str(f_rec.get("token") or "")):
+                    f_rec["token"] = a_rec["token"]
+                if f_rec.get("ref_photo") and not a_rec.get("ref_photo"):
+                    a_rec["ref_photo"] = f_rec["ref_photo"]
+                elif a_rec.get("ref_photo") and not f_rec.get("ref_photo"):
+                    f_rec["ref_photo"] = a_rec["ref_photo"]
+
     # --- Step 12: Locations / Sets (continuity + sets_custom.json + assets/sets/*.png) ---
     deleted_set_keys: set[str] = set()
     for del_fname in ("sets_deleted.json", "sets_state.json"):
@@ -1802,6 +1828,14 @@ def collect_render_references(
         continuity_prefix = continuity_prefix + f"LIGHTING & TIME-OF-DAY LOCK: {wr['tod_positive']}.\n"
     if wr.get("negative_rules"):
         effective_negatives = ", ".join(x for x in (effective_negatives, wr["negative_rules"]) if x)
+
+    # Strict Monochrome guard for Film Noir (B&W) projects
+    look_blob = f"{ctx.get('look', '')} {ctx.get('style_prefix', '')}"
+    if re.search(r"\b(?:noir[\s_-]*bw|film[\s_-]*noir|black[\s_-]*and[\s_-]*white|b&w|monochrome|grayscale)\b", look_blob, re.I) and "full color" not in look_blob.lower():
+        continuity_prefix = continuity_prefix + "STRICT MONOCHROME B&W LOCK: Render purely in black-and-white silver-halide grayscale with zero color.\n"
+        effective_negatives = ", ".join(
+            x for x in (effective_negatives, "color, full color, colorful, vibrant colors, red, blue, green, yellow, sepia, warm tint, colored lighting") if x
+        )
 
     # Interior Neon Boundary & Garbled-Sign / Glitch Artifact Guard
     if is_interior_scene:

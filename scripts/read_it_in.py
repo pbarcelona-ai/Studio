@@ -490,6 +490,40 @@ class ReadItIn:
             write_json(self.dir / "screenplay.json", {"scenes": scenes})
         return scenes, rounds
 
+    @staticmethod
+    def _parse_scene_nums(raw) -> set[int]:
+        """Parse a critique note's 'scene' field into a set of 1-based scene numbers.
+        Handles ints (3), ranges ('4-5', '4–6', '4 to 6'), comma lists ('2, 4-5'), lists ([4, 5]),
+        and whole-script markers (0, '', 'all') -> empty set."""
+        if raw is None or raw == "" or raw == 0:
+            return set()
+        if isinstance(raw, (int, float)):
+            n = int(raw)
+            return {n} if n > 0 else set()
+        if isinstance(raw, list):
+            out: set[int] = set()
+            for item in raw:
+                out |= ReadItIn._parse_scene_nums(item)
+            return out
+        s = str(raw).strip()
+        if not s or s.lower() in ("all", "global", "script", "whole", "whole script", "none", "0"):
+            return set()
+        out = set()
+        # Expand ranges like "4-5", "4–6", "4—6", "4 to 6"
+        for m in re.finditer(r"(\d+)\s*(?:[-–—]|\bto\b)\s*(\d+)", s, re.I):
+            lo, hi = int(m.group(1)), int(m.group(2))
+            if lo > hi:
+                lo, hi = hi, lo
+            for k in range(max(1, lo), min(hi, lo + 200) + 1):
+                out.add(k)
+        # Also include standalone numbers (e.g. "2, 4-5" or "Scene 3")
+        cleaned = re.sub(r"\d+\s*(?:[-–—]|\bto\b)\s*\d+", " ", s, flags=re.I)
+        for m in re.finditer(r"\d+", cleaned):
+            n = int(m.group(0))
+            if n > 0:
+                out.add(n)
+        return out
+
     def revise(self, scenes: list[dict], acts: list[dict], doctor: dict, director: dict, r: int) -> list[dict]:
         out: list[dict] = []
         numbered = list(enumerate(scenes, 1))
@@ -497,8 +531,12 @@ class ReadItIn:
         for a in acts_used:
             mine = [(i, s) for i, s in numbered if s.get("act", 1) == a]
             nums = {i for i, _ in mine}
-            notes = [{"from": who, **n} for who, d in (("script doctor", doctor), ("director", director)) for n in d["notes"]
-                     if int(n.get("scene", 0) or 0) in nums or not n.get("scene")]
+            notes = []
+            for who, d in (("script doctor", doctor), ("director", director)):
+                for n in d["notes"]:
+                    note_nums = self._parse_scene_nums(n.get("scene"))
+                    if not note_nums or (note_nums & nums):
+                        notes.append({"from": who, **n})
             if not notes:
                 out += [s for _, s in mine]
                 continue

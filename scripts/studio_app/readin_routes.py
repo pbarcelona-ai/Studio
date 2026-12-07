@@ -203,19 +203,16 @@ def _import(r: Request):
     if suffix == ".fdx" and not (content.lstrip().startswith(b"<?xml") or b"<FinalDraft" in content[:512]):
         raise PlanError("invalid .fdx file: missing XML / FinalDraft header")
 
-    with tempfile.NamedTemporaryFile(suffix=suffix, delete=False) as tmp:
-        tmp.write(content)
-        tmp_path = Path(tmp.name)
-
-    try:
+    safe_orig = "".join(c if (c.isalnum() or c in "._- ") else "_" for c in Path(name).name).strip() or f"screenplay{suffix}"
+    with tempfile.TemporaryDirectory() as tmp_dir:
+        tmp_path = Path(tmp_dir) / safe_orig
+        tmp_path.write_bytes(content)
         if suffix == ".fdx":
             result = screenplay_import.import_fdx(d, tmp_path)
         elif suffix == ".trelby":
             result = screenplay_import.import_trelby(d, tmp_path)
         else:
             result = screenplay_import.import_fountain(d, tmp_path)
-    finally:
-        tmp_path.unlink(missing_ok=True)
 
     if result.get("errors"):
         raise PlanError("import completed with errors")

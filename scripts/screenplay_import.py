@@ -465,7 +465,11 @@ def ingest_script_with_backflow(pdir: Path, script_path: Path) -> dict:
     production.save(pdir, prod)
 
     # Step 03: Backflow coverage & logline into readin/coverage.json
-    title = script_path.stem.replace("_", " ").strip().title() or pdir.name
+    raw_stem = script_path.stem.strip()
+    if not raw_stem or re.fullmatch(r"tmp[a-z0-9_]{6,}", raw_stem, re.I):
+        title = pdir.name.replace("_", " ").strip().title() or pdir.name
+    else:
+        title = raw_stem.replace("_", " ").strip().title() or pdir.name
     synopsis_parts = [str(s.get("summary") or "").strip() for s in (plan.get("scenes") or []) if str(s.get("summary") or "").strip()]
     synopsis_txt = " ".join(synopsis_parts[:6])[:900] or f"Imported screenplay ({len(saved_ids)} scenes) from {script_path.name}."
     top_chars = ", ".join(ch for ch, _ in sorted(char_counts.items(), key=lambda x: -x[1])[:5]) or "Ensemble"

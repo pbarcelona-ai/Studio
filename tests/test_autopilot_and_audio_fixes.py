@@ -613,4 +613,151 @@ def test_single_prompt_saves_render_json_provenance(tmp_path, monkeypatch):
     assert prov["aspect_ratio"] == "16:9"
 
 
+# 18. 90-minute feature crash fix: revise() parses scene-range strings like '4-5' ------------------
+
+def test_read_it_in_revise_parses_scene_ranges_without_crashing(tmp_path):
+    assert read_it_in.ReadItIn._parse_scene_nums("4-5") == {4, 5}
+    assert read_it_in.ReadItIn._parse_scene_nums("Scenes 2, 4–6") == {2, 4, 5, 6}
+    assert read_it_in.ReadItIn._parse_scene_nums(0) == set()
+    assert read_it_in.ReadItIn._parse_scene_nums("all") == set()
+
+    pd = tmp_path / "feat90"
+    pd.mkdir()
+    scenes = [
+        {"heading": f"INT. ROOM {i} - NIGHT", "elements": [{"type": "action", "text": f"Scene {i}."}],
+         "block": {"characters": ["JACK"], "location": f"room {i}", "time_of_day": "night", "props": [], "wardrobe": [],
+                   "scene_type": "Action", "purpose": "p", "sequence": "s", "goal": "g", "conflict": "c",
+                   "turning_point": "t", "outcome": "o", "story_beats": ["b"], "emotional_beat": "dread", "seconds": 30},
+         "act": 1 if i <= 3 else 2}
+        for i in range(1, 6)
+    ]
+    revised_acts = []
+
+    def _fake_ask(prompt, roles, step, validate):
+        revised_acts.append(step)
+        return {"scenes": [
+            {"heading": "INT. ROOM 4 - NIGHT", "elements": [{"type": "action", "text": "Revised 4."}], "block": scenes[3]["block"]},
+            {"heading": "INT. ROOM 5 - NIGHT", "elements": [{"type": "action", "text": "Revised 5."}], "block": scenes[4]["block"]},
+        ]}
+
+    job = read_it_in.ReadItIn(pd, _fake_ask, say=lambda *a: None)
+    doctor = {"score": 7, "notes": [{"scene": "4-5", "note": "Tighten pacing across scenes 4-5."}]}
+    director = {"score": 8, "notes": []}
+    out = job.revise(scenes, [{"n": 1, "name": "Act 1"}, {"n": 2, "name": "Act 2"}], doctor, director, 1)
+    assert len(out) == 5
+    assert len(revised_acts) == 1  # Act 1 untouched, Act 2 revised cleanly!
+
+
+# 19. Step 20 temp title sanitization + local LatentSync runner execution --------------------------
+
+def test_step20_sanitizes_tmp_title_and_executes_local_lipsync(tmp_path, monkeypatch):
+    pd = tmp_path / "test5_fdx_import"
+    (pd / "readin").mkdir(parents=True)
+    (pd / "shots").mkdir(parents=True)
+    (pd / "videos").mkdir(parents=True)
+    (pd / "screenplay").mkdir(parents=True)
+    # Simulate old garbled temp title saved in coverage.json
+    (pd / "readin" / "coverage.json").write_text(json.dumps({"title": "Tmpn7Cwqify"}), encoding="utf-8")
+    (pd / "shots" / "shotlist.json").write_text(
+        json.dumps({"scenes": [{"id": "S001", "shots": [{"n": 1, "seconds": 4.0, "dialogue": "Train leaves at 12. Fix it."}]}]}),
+        encoding="utf-8",
+    )
+    (pd / "screenplay" / "scene-001.json").write_text(
+        json.dumps({"scene": "S001", "heading": "INT. STATION - NIGHT", "elements": [{"type": "dialogue", "character": "ARTHUR", "text": "Train leaves at 12. Fix it."}]}),
+        encoding="utf-8",
+    )
+    (pd / "videos" / "S001-01.mp4").write_bytes(b"v" * 500)
+    _write_wav(pd / "audio" / "dialogue" / "S001-01.wav", 1.5, sr=48000, ch=1)
+
+    monkeypatch.setattr(rg, "pdir", lambda slug, kind="book": pd)
+    monkeypatch.setattr(rp, "pdir", lambda slug, kind="book": pd)
+
+    pp = rg._v2_postprod(Request(query={"project": ["test5_fdx_import"]}))
+    assert pp["title"] == "Test5 Fdx Import"  # never "Tmpn7Cwqify"!
+
+    # Mock installed LatentSync runner and verify POST /api/v2_lipsync_run executes and backs up pre-lipsync clip
+    monkeypatch.setattr(rp, "_detect_local_lipsync_engines", lambda: {"latentsync": True, "liveportrait": False, "wav2lip": False})
+    called = []
+
+    def _fake_ls(tool_dir, in_mp4, in_wav, out_mp4):
+        called.append((in_mp4.name, in_wav.name))
+        out_mp4.write_bytes(b"SYNCED" * 100)
+
+    monkeypatch.setattr(rp, "_run_latentsync_clip", _fake_ls)
+    res = rp._v2_lipsync_run(Request(body={"project": "test5_fdx_import", "mode": "latentsync"}))
+    assert res["status"] == "ok"
+    assert res["synced"] == ["S001-01"]
+    assert called == [("S001-01.mp4", "S001-01.wav")]
+    assert (pd / "videos" / "pre_lipsync" / "S001-01.mp4").is_file()
+    assert (pd / "videos" / "S001-01.mp4").read_bytes().startswith(b"SYNCED")
+
+
+# 20. Strict Monochrome B&W enforcement + ARTHUR <-> ARTHUR PENN alias resolution ------------------
+
+def test_strict_monochrome_bw_and_arthur_alias_resolution(tmp_path, monkeypatch):
+    from PIL import Image
+
+    pd = tmp_path / "noir_bw_test"
+    (pd / "screenplay").mkdir(parents=True)
+    (pd / "global_params.json").write_text(
+        json.dumps({"look": "film_noir_bw", "positives": "1940s black and white film noir, silver halide"}),
+        encoding="utf-8",
+    )
+    (pd / "noir_bw_test.json").write_text(
+        json.dumps({
+            "title": "Noir",
+            "setting": "1940s city",
+            "music_theme": "noir",
+            "characters": [
+                {"name": "Arthur Penn", "token": "1940s watchmaker in tweed vest", "voice": "male",
+                 "personality": {"temperament": "calm", "motivation": "truth", "speech": "measured", "mannerisms": "still", "movement": "steady"}},
+                {"name": "Vera Vance", "token": "woman in trench coat", "voice": "female",
+                 "personality": {"temperament": "sharp", "motivation": "survival", "speech": "quick", "mannerisms": "poised", "movement": "swift"}},
+            ],
+            "locations": [],
+            "props": [],
+        }),
+        encoding="utf-8",
+    )
+    (pd / "voice_cast.json").write_text(
+        json.dumps({"dialect": "american", "cast": {"Arthur Penn": "am_michael", "Vera Vance": "af_bella"}}),
+        encoding="utf-8",
+    )
+    (pd / "screenplay" / "scene-001.json").write_text(
+        json.dumps({
+            "scene": "S001",
+            "heading": "INT. SHOP - MIDNIGHT",
+            "elements": [
+                {"type": "dialogue", "character": "ARTHUR", "text": "Train leaves at 12."},
+                {"type": "dialogue", "character": "VERA", "text": "Fix it."},
+            ],
+        }),
+        encoding="utf-8",
+    )
+
+    # 1. Step 15/16 voice alias resolution: ARTHUR inherits Arthur Penn's male voice (am_michael)
+    monkeypatch.setattr(rg, "pdir", lambda slug, kind="book": pd)
+    dlg = rg._v2_dialogue(Request(query={"project": "noir_bw_test"}))
+    voices = {l["character"]: l["voice"] for l in dlg["lines"]}
+    assert voices["ARTHUR"] == "am_michael"
+    assert voices["VERA"] == "af_bella"
+
+    # 2. Step 18 alias resolution: ARTHUR auto-attaches arthur_penn_front.png
+    _png(pd / "assets" / "turnarounds" / "arthur_penn_front.png")
+    ctx = kc.load_keyframe_project_context("noir_bw_test", pd)
+    ref_p, _, _ = kc.find_character_visual_ref(ctx, "ARTHUR")
+    assert ref_p is not None and ref_p.name == "arthur_penn_front.png"
+
+    # 3. Strict monochrome PNG post-processing removes all color leaks (R == G == B on every pixel)
+    color_png = pd / "assets" / "turnarounds" / "vera_vance_front.png"
+    color_png.parent.mkdir(parents=True, exist_ok=True)
+    Image.new("RGB", (32, 32), (220, 40, 30)).save(color_png, format="PNG")
+    assert rp._is_monochrome_project("film_noir_bw", "", pd) is True
+    assert rp._enforce_monochrome_png(color_png) is True
+    with Image.open(color_png) as im:
+        r, g, b = im.getpixel((16, 16))
+        assert r == g == b
+
+
+
 
