@@ -824,26 +824,240 @@ def _v2_workflow_sync(r: Request):
     return {"queue": doc, "banner": banner}
 
 
+_GLOBAL_STEP_MODELS_FILE = ROOT / ".studio_step_overrides.json"
+
+
+def _read_global_step_models() -> dict[str, str]:
+    import json as _json
+
+    if _GLOBAL_STEP_MODELS_FILE.is_file():
+        try:
+            raw = _json.loads(_GLOBAL_STEP_MODELS_FILE.read_text(encoding="utf-8")) or {}
+            if isinstance(raw, dict):
+                return {str(k): str(v).strip() for k, v in raw.items() if str(k).strip() and str(v or "").strip()}
+        except (OSError, ValueError):
+            pass
+    return {}
+
+
 def _read_step_models(pd: Path) -> dict[str, str]:
     import json as _json
 
+    merged = _read_global_step_models()
     p = pd / "step_models.json"
-    if not p.is_file():
-        return {}
+    if p.is_file():
+        try:
+            raw = _json.loads(p.read_text(encoding="utf-8")) or {}
+            if isinstance(raw, dict):
+                for k, v in raw.items():
+                    sk = str(k).strip()
+                    sv = str(v or "").strip()
+                    if sk and sv:
+                        merged[sk] = sv
+        except (OSError, ValueError):
+            pass
+    return merged
+
+
+def build_step_hardware_plan(slug: str = "") -> dict[str, Any]:
+    """Compute hardware-aware automatic engine selection + sticky user overrides for every Studio step (1..23)."""
+    import shutil
+    from local_runners.comfyui_runner import ComfyUIRunner
+    from local_runners.sd_cli_runner import SdCliRunner
+    from local_runners.wan2gp_runner import Wan2GPRunner
+    from local_runners.wan_diffusers_runner import WanDiffusersRunner
+    from studio_app import local_vision_qa, routes_post
+    from .gpus import gpu_profile as _gpu_profile
+
+    prof = _gpu_profile()
+    backend = str(prof.get("backend") or "cpu").lower()
+    vram = float(prof.get("vram_gb") or 0.0)
+    gpu_name = str(prof.get("name") or backend.upper())
+    tier = str(prof.get("tier") or "cpu")
+
+    overrides = _read_step_models(pdir(slug, "book")) if slug else _read_global_step_models()
+
+    comfy_ok = False
+    wgp_ok = False
+    wd_ok = False
+    sd_ok = False
+    ollama_ok = False
+    kokoro_ok = False
     try:
-        raw = _json.loads(p.read_text(encoding="utf-8")) or {}
-        if isinstance(raw, dict):
-            return {str(k): str(v).strip() for k, v in raw.items() if str(k).strip() and str(v or "").strip()}
-    except (OSError, ValueError):
+        comfy_ok = ComfyUIRunner().is_installed()
+    except Exception:
         pass
-    return {}
+    try:
+        wgp_ok = Wan2GPRunner().is_installed()
+    except Exception:
+        pass
+    try:
+        wd_ok = WanDiffusersRunner().is_installed()
+    except Exception:
+        pass
+    try:
+        sd_ok = SdCliRunner().is_installed()
+    except Exception:
+        pass
+    try:
+        ol = local_vision_qa.detect_ollama_vision_models(timeout=0.8)
+        ollama_ok = bool(ol.get("running") or ol.get("models"))
+    except Exception:
+        pass
+    try:
+        kokoro_ok = bool(routes_post.find_kokoro_python())
+    except Exception:
+        pass
+    ls_eng = routes_post._detect_local_lipsync_engines()
+
+    # 1. Writing / LLM steps (1-8, 13-14)
+    if ollama_ok and (vram >= 12.0 or backend == "mps"):
+        llm_auto = ("local", f"Local GPU ({gpu_name}, {vram:.0f} GB) + Ollama → Local LLM")
+    else:
+        llm_auto = ("local" if ollama_ok else "claude", f"Hardware ({gpu_name}) → {'Local Ollama' if ollama_ok else 'Cloud LLM (Claude)'}")
+    llm_opts = [
+        {"id": "local", "label": "Local LLM (Ollama)", "ready": ollama_ok},
+        {"id": "claude", "label": "Claude (Cloud)", "ready": True},
+        {"id": "codex", "label": "Codex (Cloud)", "ready": True},
+        {"id": "gemini", "label": "Gemini (Cloud)", "ready": True},
+    ]
+
+    # 2. Image / Visual steps (9-12, 18)
+    if backend in ("cuda", "rocm") and vram >= 16.0:
+        if comfy_ok:
+            img_auto = ("comfyui", f"High-VRAM GPU ({gpu_name}, {vram:.0f} GB) → ComfyUI")
+        elif sd_ok:
+            img_auto = ("sd_cli", f"GPU ({gpu_name}, {vram:.0f} GB; ComfyUI offline) → Local sd-cli (FLUX.2)")
+        else:
+            img_auto = ("local", f"GPU ({gpu_name}, {vram:.0f} GB) → Local GPU")
+    elif backend in ("cuda", "rocm", "mps") and sd_ok:
+        img_auto = ("sd_cli", f"Hardware ({gpu_name}, {vram:.0f} GB {backend}) → Local sd-cli (FLUX.2)")
+    elif comfy_ok:
+        img_auto = ("comfyui", f"Hardware ({gpu_name}) → ComfyUI")
+    else:
+        img_auto = ("gemini", f"No local image GPU ({gpu_name}) → Cloud Gemini")
+    img_opts = [
+        {"id": "comfyui", "label": "ComfyUI (Local GPU)", "ready": comfy_ok},
+        {"id": "sd_cli", "label": "sd-cli FLUX.2-klein (Local)", "ready": sd_ok},
+        {"id": "local", "label": "Local GPU (Auto)", "ready": comfy_ok or sd_ok},
+        {"id": "gemini", "label": "Google Gemini (Cloud)", "ready": True},
+    ]
+
+    # 3. Voice / Dialogue steps (15-16)
+    idx_ok = _indextts2_ready()
+    tts_auto = ("kokoro", f"Local-First ({gpu_name}) → Kokoro-82M Neural") if kokoro_ok else ("gemini-tts", "Kokoro not installed → Gemini Neural TTS")
+    tts_opts = [
+        {"id": "kokoro", "label": "Kokoro-82M (Local Neural)", "ready": kokoro_ok},
+        {"id": "indextts2", "label": "IndexTTS 2 (Local Clone)", "ready": idx_ok},
+        {"id": "gemini-tts", "label": "Gemini Neural TTS (Cloud)", "ready": True},
+        {"id": "macos-say", "label": "Scratch Preview (macOS say)", "ready": bool(shutil.which("say"))},
+    ]
+
+    # 4. Score & SFX step (17)
+    sfx_auto = ("local_synth", f"48 kHz Stereo Local Synth ({gpu_name})")
+    sfx_opts = [
+        {"id": "local_synth", "label": "48 kHz Stereo Local Synth", "ready": True},
+        {"id": "musicgen", "label": "MusicGen (Local GPU)", "ready": vram >= 8.0},
+        {"id": "ace_step", "label": "ACE-Step 1.5 (Local 48 kHz)", "ready": vram >= 12.0},
+    ]
+
+    # 5. Video step (19) — hardware-aware Wan2GP vs ComfyUI selector
+    vid_eng, vid_reason = routes_post._select_keyframe_to_video_engine(
+        prof, wan2gp_ready=wgp_ok, comfyui_ready=comfy_ok, wan_diffusers_ready=wd_ok
+    )
+    vid_opts = [
+        {"id": "comfyui", "label": "ComfyUI Video Workflow", "ready": comfy_ok},
+        {"id": "wan2gp", "label": "Wan2GP (Lightning 4-step)", "ready": wgp_ok},
+        {"id": "wan2gp_standard", "label": "Wan2GP Standard (30-step)", "ready": wgp_ok},
+        {"id": "wan_diffusers", "label": "Wan 2.2 Diffusers", "ready": wd_ok},
+        {"id": "local_animatic", "label": "Local FFmpeg Animatic", "ready": True},
+    ]
+
+    # 6. Polish & Lip-Sync step (20)
+    if ls_eng.get("latentsync") and vram >= 12.0:
+        lip_auto = ("latentsync", f"GPU ({gpu_name}, {vram:.0f} GB) → LatentSync 1.6 Local")
+    elif ls_eng.get("liveportrait"):
+        lip_auto = ("liveportrait", f"Local GPU ({gpu_name}) → LivePortrait")
+    elif ls_eng.get("wav2lip"):
+        lip_auto = ("wav2lip", f"Local ({gpu_name}) → Wav2Lip")
+    else:
+        lip_auto = ("off", f"No local lip-sync checkpoint ({gpu_name}) → Off")
+    lip_opts = [
+        {"id": "latentsync", "label": "LatentSync 1.6 (Local GPU)", "ready": bool(ls_eng.get("latentsync"))},
+        {"id": "liveportrait", "label": "LivePortrait (Local)", "ready": bool(ls_eng.get("liveportrait"))},
+        {"id": "wav2lip", "label": "Wav2Lip (Local Fast)", "ready": bool(ls_eng.get("wav2lip"))},
+        {"id": "gemini_native", "label": "Gemini Omni Native", "ready": True},
+        {"id": "off", "label": "Off (Raw Motion)", "ready": True},
+    ]
+
+    # 7. Timeline / Audio Mix / Export steps (21-23)
+    enc_auto = ("nvenc", f"NVIDIA CUDA ({gpu_name}) → Hardware NVENC Encode") if backend == "cuda" else ("cpu_ffmpeg", f"FFmpeg Software Encode ({gpu_name})")
+    enc_opts = [
+        {"id": "nvenc", "label": "NVIDIA NVENC (GPU Encode)", "ready": backend == "cuda"},
+        {"id": "cpu_ffmpeg", "label": "FFmpeg libx264 (CPU)", "ready": True},
+    ]
+
+    def _entry(step_num: int, category: str, auto_pair: tuple[str, str], opts: list[dict[str, Any]]) -> dict[str, Any]:
+        auto_id, reason = auto_pair
+        ov = overrides.get(str(step_num), "")
+        if ov == "auto":
+            ov = ""
+        eff = ov or auto_id
+        auto_lbl = next((o["label"] for o in opts if o["id"] == auto_id), auto_id)
+        eff_lbl = next((o["label"] for o in opts if o["id"] == eff), eff)
+        return {
+            "step": step_num,
+            "category": category,
+            "auto_engine": auto_id,
+            "auto_label": auto_lbl,
+            "reason": reason,
+            "override": ov,
+            "effective": eff,
+            "effective_label": eff_lbl,
+            "options": opts,
+        }
+
+    steps_plan: dict[str, Any] = {}
+    for s in range(1, 24):
+        if s in (1, 2, 3, 4, 5, 6, 7, 8, 13, 14):
+            steps_plan[str(s)] = _entry(s, "llm", llm_auto, llm_opts)
+        elif s in (9, 10, 11, 12, 18):
+            steps_plan[str(s)] = _entry(s, "image", img_auto, img_opts)
+        elif s in (15, 16):
+            steps_plan[str(s)] = _entry(s, "voice", tts_auto, tts_opts)
+        elif s == 17:
+            steps_plan[str(s)] = _entry(s, "audio", sfx_auto, sfx_opts)
+        elif s == 19:
+            steps_plan[str(s)] = _entry(s, "video", (vid_eng, vid_reason), vid_opts)
+        elif s == 20:
+            steps_plan[str(s)] = _entry(s, "lipsync", lip_auto, lip_opts)
+        else:
+            steps_plan[str(s)] = _entry(s, "encode", enc_auto, enc_opts)
+
+    return {
+        "hardware": {
+            "name": gpu_name,
+            "backend": backend,
+            "vram_gb": vram,
+            "ram_gb": float(prof.get("ram_gb") or 0.0),
+            "tier": tier,
+        },
+        "steps": steps_plan,
+    }
+
+
+@route("GET", "/api/v2_step_hardware")
+def _v2_step_hardware(r: Request):
+    """Return hardware-aware automatic engine recommendations and sticky overrides for all 23 steps."""
+    slug = str(r.q("project") or "").strip()
+    return build_step_hardware_plan(slug)
 
 
 @route("GET", "/api/v2_step_models")
 def _v2_step_models(r: Request):
     slug = str(r.q("project") or "").strip()
     if not slug:
-        return {"step_models": {}}
+        return {"step_models": _read_global_step_models()}
     return {"step_models": _read_step_models(pdir(slug, "book"))}
 
 
@@ -882,12 +1096,34 @@ def _v2_local_consistency_status(r: Request):
     except Exception as e:
         log.debug("angles app readiness probe failed: %s", e)
 
+    from local_runners.wan2gp_runner import Wan2GPRunner
+    from local_runners.wan_diffusers_runner import WanDiffusersRunner
+    from .gpus import gpu_profile as _gpu_profile
+
+    _hw_prof = _gpu_profile()
+    _wgp_ok = False
+    _wd_ok = False
+    try:
+        _wgp_ok = Wan2GPRunner().is_installed()
+    except Exception:
+        pass
+    try:
+        _wd_ok = WanDiffusersRunner().is_installed()
+    except Exception:
+        pass
+    auto_vid_eng, auto_vid_reason = routes_post._select_keyframe_to_video_engine(
+        _hw_prof,
+        wan2gp_ready=_wgp_ok,
+        comfyui_ready=comfy_installed,
+        wan_diffusers_ready=_wd_ok,
+    )
+
     video_models = [
         {
             "id": "auto",
-            "label": "Auto (Best for Detected GPU)",
+            "label": f"Auto ({auto_vid_eng.upper()} — Best for Detected GPU)",
             "ready": True,
-            "summary": "Automatically selects the best local video engine available for your GPU.",
+            "summary": auto_vid_reason,
         },
         {
             "id": "wan_diffusers",

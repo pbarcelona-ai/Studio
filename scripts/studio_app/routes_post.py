@@ -5078,29 +5078,39 @@ def _infer_step_default_model(out_path: Path) -> str:
 
 @route("POST", "/api/v2_step_models")
 def _v2_step_models_save(r: Request):
-    """Persist the default local model selection for a specific pipeline step (7, 9, 10, 11, 12, 18, 19)."""
+    """Persist sticky per-step engine override for any step (1..23) in <project>/step_models.json and global sticky defaults."""
     slug = str(r.body.get("project") or "").strip()
     step = str(r.body.get("step") or "").strip()
     model_id = str(r.body.get("model_id") or "").strip()
-    if not slug or not step:
-        raise PlanError("project and step are required")
-    pd = pdir(slug, "book")
-    pd.mkdir(parents=True, exist_ok=True)
-    sm_path = pd / "step_models.json"
-    doc: dict[str, str] = {}
-    if sm_path.is_file():
-        try:
-            raw = json.loads(sm_path.read_text(encoding="utf-8")) or {}
-            if isinstance(raw, dict):
-                doc = {str(k): str(v) for k, v in raw.items()}
-        except (OSError, ValueError):
-            doc = {}
-    if not model_id or model_id == "auto":
-        doc.pop(step, None)
-    else:
-        doc[step] = model_id
-    sm_path.write_text(json.dumps(doc, indent=2), encoding="utf-8")
-    return {"status": "ok", "step": step, "model_id": model_id or "auto", "step_models": doc}
+    if not step:
+        raise PlanError("step is required")
+
+    def _update_json_map(path: Path) -> dict[str, str]:
+        doc: dict[str, str] = {}
+        if path.is_file():
+            try:
+                raw = json.loads(path.read_text(encoding="utf-8")) or {}
+                if isinstance(raw, dict):
+                    doc = {str(k): str(v) for k, v in raw.items()}
+            except (OSError, ValueError):
+                doc = {}
+        if not model_id or model_id == "auto":
+            doc.pop(step, None)
+        else:
+            doc[step] = model_id
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(json.dumps(doc, indent=2), encoding="utf-8")
+        return doc
+
+    global_doc = _update_json_map(ROOT / ".studio_step_overrides.json")
+    if slug:
+        pd = pdir(slug, "book")
+        proj_doc = _update_json_map(pd / "step_models.json")
+        merged = {**global_doc, **proj_doc}
+        if not model_id or model_id == "auto":
+            merged.pop(step, None)
+        return {"status": "ok", "step": step, "model_id": model_id or "auto", "step_models": merged}
+    return {"status": "ok", "step": step, "model_id": model_id or "auto", "step_models": global_doc}
 
 
 @route("POST", "/api/v2_local_consistency_download")
@@ -7408,13 +7418,18 @@ def _v2_postprod_save(r: Request):
 
 
 def _detect_local_lipsync_engines() -> dict[str, bool]:
-    """Check which local GPU lip-sync runners are installed under .local_ai/."""
+    """Check which local GPU lip-sync runners are truly ready (code + required checkpoints) under .local_ai/."""
     local_ai = ROOT / ".local_ai"
     ls_dir = local_ai / "LatentSync"
     lp_dir = local_ai / "LivePortrait"
     w2l_dir = local_ai / "Wav2Lip"
+    ls_code = ls_dir.is_dir() and (ls_dir / "scripts" / "inference.py").is_file()
+    ls_unet = (ls_dir / "checkpoints" / "latentsync_unet.pt").is_file() and (ls_dir / "checkpoints" / "latentsync_unet.pt").stat().st_size > 1_000_000
+    ls_whisper = (ls_dir / "checkpoints" / "whisper" / "tiny.pt").is_file() and (ls_dir / "checkpoints" / "whisper" / "tiny.pt").stat().st_size > 100_000
     return {
-        "latentsync": ls_dir.is_dir() and (ls_dir / "scripts" / "inference.py").is_file(),
+        "latentsync": ls_code and ls_unet and ls_whisper,
+        "latentsync_code_present": ls_code,
+        "latentsync_missing_ckpt": ls_code and not (ls_unet and ls_whisper),
         "liveportrait": lp_dir.is_dir() and (lp_dir / "inference.py").is_file(),
         "wav2lip": w2l_dir.is_dir() and (w2l_dir / "inference.py").is_file(),
     }
@@ -7481,9 +7496,12 @@ def _run_latentsync_clip(tool_dir: Path, in_mp4: Path, in_wav: Path, out_mp4: Pa
         raise PlanError(f"LatentSync checkpoint missing: expected {ckpt}")
     cmd = [
         py,
-        str(tool_dir / "scripts" / "inference.py"),
+        "-m", "scripts.inference",
         "--unet_config_path", str(unet_cfg),
         "--inference_ckpt_path", str(ckpt),
+        "--inference_steps", "20",
+        "--guidance_scale", "1.5",
+        "--enable_deepcache",
         "--video_path", str(in_mp4),
         "--audio_path", str(in_wav),
         "--video_out_path", str(out_mp4),
@@ -7582,18 +7600,22 @@ def _v2_lipsync_run(r: Request):
             tmp_out.unlink(missing_ok=True)
 
     # Record lip-sync state in postprod_v2.json
-    pp_path = pd / "postprod_v2.json"
-    cur: dict[str, Any] = {}
-    if pp_path.is_file():
-        try:
-            cur = json.loads(pp_path.read_text(encoding="utf-8")) or {}
-        except Exception:
-            cur = {}
-    pol = dict(cur.get("polish") or {})
-    pol["lipsync_mode"] = chosen
-    pol["lipsync_done"] = sorted(set(pol.get("lipsync_done") or []) | set(synced))
-    cur["polish"] = pol
-    pp_path.write_text(json.dumps(cur, indent=2), encoding="utf-8")
+    if synced:
+        pp_path = pd / "postprod_v2.json"
+        cur: dict[str, Any] = {}
+        if pp_path.is_file():
+            try:
+                cur = json.loads(pp_path.read_text(encoding="utf-8")) or {}
+            except Exception:
+                cur = {}
+        pol = dict(cur.get("polish") or {})
+        pol["lipsync_mode"] = chosen
+        pol["lipsync_done"] = sorted(set(pol.get("lipsync_done") or []) | set(synced))
+        cur["polish"] = pol
+        pp_path.write_text(json.dumps(cur, indent=2), encoding="utf-8")
+
+    if not synced and failed:
+        raise PlanError(f"Lip-sync failed on all {len(failed)} shot(s): {failed[0]['error']}")
 
     return {
         "status": "ok",
@@ -8453,10 +8475,75 @@ def _sanitize_wan2gp_motion_prompt(prompt: str) -> str:
     return txt or "Subtle natural movement, gentle atmospheric motion, steady locked framing."
 
 
+def _select_keyframe_to_video_engine(
+    prof: dict[str, Any],
+    *,
+    wan2gp_ready: bool,
+    comfyui_ready: bool,
+    wan_diffusers_ready: bool = False,
+) -> tuple[str, str]:
+    """Automatically select between ComfyUI and Wan2GP (or diffusers/animatic) for keyframe-to-video
+    based on the computer's detected GPU hardware profile.
+
+    - High-VRAM GPU (CUDA/ROCm >= 20 GB, e.g. RTX 4090/5090): prefers ComfyUI (LTX-2.5 / full pipeline),
+      falling back to Wan2GP, then WanDiffusers.
+    - Mid-VRAM GPU (CUDA/ROCm 12-19 GB, or Apple Silicon MPS >= 24 GB): prefers Wan2GP (quantized low-VRAM
+      offload), falling back to ComfyUI (if CUDA/ROCm >= 16 GB), then WanDiffusers.
+    - Low-VRAM (< 12 GB), CPU-only, or 8 GB Mac (`mac_8g_lite`): selects `local_animatic` to avoid OOM.
+    """
+    backend = str(prof.get("backend") or "cpu").lower()
+    vram = float(prof.get("vram_gb") or 0.0)
+    tier = str(prof.get("tier") or "cpu").lower()
+    gpu_name = str(prof.get("name") or backend.upper())
+
+    if tier == "mac_8g_lite" or backend == "cpu" or not prof.get("supports_local_video", False):
+        return "local_animatic", f"Hardware ({gpu_name}, {vram:.0f} GB {backend}) → Local FFmpeg Animatic (avoids OOM)"
+
+    # High-VRAM workstation GPU (>= 20 GB CUDA/ROCm): prefer ComfyUI, fallback to Wan2GP
+    if backend in ("cuda", "rocm") and vram >= 20.0:
+        if comfyui_ready:
+            return "comfyui", f"High-VRAM GPU ({gpu_name}, {vram:.0f} GB) → ComfyUI"
+        if wan2gp_ready:
+            return "wan2gp", f"High-VRAM GPU ({gpu_name}, {vram:.0f} GB; ComfyUI offline) → Wan2GP"
+        if wan_diffusers_ready:
+            return "wan_diffusers", f"High-VRAM GPU ({gpu_name}, {vram:.0f} GB) → Wan Diffusers"
+        return "local_animatic", f"No local video runner installed/running ({gpu_name}) → Local FFmpeg Animatic"
+
+    # Mid-VRAM GPU (12-19 GB CUDA/ROCm) or Apple Silicon MPS (>= 24 GB unified memory): prefer Wan2GP
+    if wan2gp_ready:
+        return "wan2gp", f"Mid-VRAM / Unified GPU ({gpu_name}, {vram:.0f} GB {backend}) → Wan2GP (memory-efficient offload)"
+    if comfyui_ready and backend in ("cuda", "rocm") and vram >= 16.0:
+        return "comfyui", f"Mid-VRAM GPU ({gpu_name}, {vram:.0f} GB; Wan2GP not installed) → ComfyUI"
+    if wan_diffusers_ready and vram >= 16.0:
+        return "wan_diffusers", f"Mid-VRAM GPU ({gpu_name}, {vram:.0f} GB) → Wan Diffusers"
+    return "local_animatic", f"No compatible local video runner ready ({gpu_name}, {vram:.0f} GB) → Local FFmpeg Animatic"
+
+
+def _move_comfyui_video_output(res: Any, out_mp4: Path) -> bool:
+    """Extract the first .mp4/.webm clip from a ComfyUIRunner result and atomically move it to `out_mp4`."""
+    if not isinstance(res, dict):
+        return False
+    cands: list[Path] = []
+    if res.get("output_path"):
+        cands.append(Path(str(res["output_path"])))
+    for item in res.get("outputs") or []:
+        if isinstance(item, dict) and item.get("path"):
+            cands.append(Path(str(item["path"])))
+        elif isinstance(item, (str, Path)):
+            cands.append(Path(str(item)))
+    for src in cands:
+        if src.suffix.lower() in (".mp4", ".webm", ".mov") and src.is_file() and src.stat().st_size > 100:
+            if src.resolve() != out_mp4.resolve():
+                src.replace(out_mp4)
+            return out_mp4.is_file()
+    return False
+
+
 @route("POST", "/api/v2_video_render")
 def _v2_video_render(r: Request):
     """Synthesize a Step 19 shot video clip using WanDiffusersRunner, Wan2GPRunner, ComfyUIRunner, or local FFmpeg motion animatic."""
     import random
+    from local_runners.comfyui_runner import ComfyUIRunner
     from local_runners.wan2gp_runner import Wan2GPRunner
     from local_runners.wan_diffusers_runner import WanDiffusersRunner
     import post_tools
@@ -8523,20 +8610,25 @@ def _v2_video_render(r: Request):
     wan_prompt = _sanitize_wan2gp_motion_prompt(prompt)
     # steps/19_video/prompts/<shot> - video motion, <what happens>.txt: the prompt the model was given.
     step_files.save_titled_prompt(pd, step_numbers.VIDEO, shot_id, step_files.video_prompt_title(pd, shot_id), wan_prompt)
+    prof = gpu_profile()
     engine = str(r.body.get("engine") or "auto").strip().lower()
     wan_standard = engine == "wan2gp_standard"        # the 30-step Wan 2.2, not the 4-step Lightning one
     if wan_standard:
         engine = "wan2gp"
     auto_engine = engine in ("", "auto")
+    engine_selection_reason = ""
     if auto_engine:
         step_vid_pref = _infer_step_default_model(out_mp4)
         if step_vid_pref:
             engine = step_vid_pref.lower()
-        elif WanDiffusersRunner().is_installed():
-            engine = "wan_diffusers"
-        elif Wan2GPRunner().is_installed():
-            engine = "wan2gp"
-        # else stays "auto" -> local FFmpeg animatic below
+            engine_selection_reason = f"Step 19 default preference → {engine}"
+        else:
+            engine, engine_selection_reason = _select_keyframe_to_video_engine(
+                prof,
+                wan2gp_ready=Wan2GPRunner().is_installed(),
+                comfyui_ready=ComfyUIRunner().is_installed(),
+                wan_diffusers_ready=WanDiffusersRunner().is_installed(),
+            )
     fresh_seed = bool(r.body.get("fresh_seed", False))
     raw_seed = r.body.get("seed")
     if fresh_seed:
@@ -8545,9 +8637,8 @@ def _v2_video_render(r: Request):
         vid_seed = int(raw_seed)
     else:
         vid_seed = _deterministic_video_seed(prompt, [kf_png] if kf_png.is_file() else None, duration=duration, extra=engine)
-    prof = gpu_profile()
 
-    if engine in ("wan_diffusers", "wan2gp") and prof.get("tier") == "mac_8g_lite":
+    if engine in ("wan_diffusers", "wan2gp", "comfyui") and prof.get("tier") == "mac_8g_lite":
         raise PlanError(
             f"Local video engine '{engine}' is gated off on 8 GB Apple Silicon Mac (mac_8g_lite). "
             "Select 'Local FFmpeg Motion Animatic' or run on the 48 GB Windows RTX 5090 PC."
@@ -8557,7 +8648,46 @@ def _v2_video_render(r: Request):
     fallback_reason = ""
     from studio_app import render_jobs             # progress + Cancel when this runs as a background job (async)
     try:
-        if engine == "wan_diffusers":
+        if engine == "comfyui":
+            comfy = ComfyUIRunner()
+            if comfy.is_installed():
+                render_jobs.set_canceller(comfy.cancel)
+                app_dir = ROOT / "apps" / ("video" if kf_png.is_file() else "video-t2v")
+                if app_dir.is_dir():
+                    c_inputs: dict[str, Any] = {
+                        "prompt": wan_prompt,
+                        "duration": max(2, min(10, int(round(duration)))),
+                        "enhance": False,
+                        "aspect": "16:9 (Widescreen)",
+                        "seed": vid_seed,
+                    }
+                    if kf_png.is_file():
+                        c_inputs["image"] = str(kf_png)
+                    c_res = comfy.run({
+                        "app_dir": str(app_dir),
+                        "inputs": c_inputs,
+                        "output_dir": str(vid_dir),
+                        "profile": prof,
+                    }, on_progress=render_jobs.report)
+                    if _move_comfyui_video_output(c_res, out_mp4):
+                        runner_used = "comfyui"
+            # In auto mode, if ComfyUI didn't produce a clip (e.g. LTX pack not installed), seamlessly try Wan2GP
+            if not runner_used and auto_engine and Wan2GPRunner().is_installed():
+                wgp = Wan2GPRunner()
+                render_jobs.set_canceller(wgp.cancel)
+                wgp_res = wgp.run({
+                    "model_id": wgp.i2v_model_id(standard=wan_standard) if kf_png.is_file() else "wan2gp:wan21-t2v-1.3b",
+                    "prompt": wan_prompt,
+                    "image_start": str(kf_png) if kf_png.is_file() else None,
+                    "seed": vid_seed,
+                    "duration_seconds": float(duration),
+                    "output_dir": str(vid_dir),
+                    "profile": prof,
+                }, on_progress=render_jobs.report)
+                if _move_runner_clip(wgp_res, out_mp4):
+                    runner_used = "wan2gp"
+                    engine_selection_reason = f"{engine_selection_reason} (fallback → Wan2GP)"
+        elif engine == "wan_diffusers":
             w_runner = WanDiffusersRunner()
             if w_runner.is_installed():
                 render_jobs.set_canceller(w_runner.cancel)
@@ -8599,10 +8729,33 @@ def _v2_video_render(r: Request):
         render_jobs.check_cancelled()              # stopped from the page: no animatic in its place
         if not auto_engine:
             raise
-        # "auto" promised a playable clip: fall back to the animatic and say why.
-        fallback_reason = f"{engine} failed: {str(e)[-200:]}"
-        log.warning("Step 18 %s: %s; using the local animatic", shot_id, fallback_reason)
-        runner_used = ""
+        # In auto mode, if ComfyUI failed (e.g. LTX pack not installed) and Wan2GP is installed, try Wan2GP before animatic!
+        if engine == "comfyui" and Wan2GPRunner().is_installed():
+            try:
+                wgp = Wan2GPRunner()
+                render_jobs.set_canceller(wgp.cancel)
+                wgp_res = wgp.run({
+                    "model_id": wgp.i2v_model_id(standard=wan_standard) if kf_png.is_file() else "wan2gp:wan21-t2v-1.3b",
+                    "prompt": wan_prompt,
+                    "image_start": str(kf_png) if kf_png.is_file() else None,
+                    "seed": vid_seed,
+                    "duration_seconds": float(duration),
+                    "output_dir": str(vid_dir),
+                    "profile": prof,
+                }, on_progress=render_jobs.report)
+                if _move_runner_clip(wgp_res, out_mp4):
+                    runner_used = "wan2gp"
+                    engine_selection_reason = f"{engine_selection_reason} (ComfyUI fallback → Wan2GP)"
+            except Exception as e2:
+                render_jobs.check_cancelled()
+                fallback_reason = f"comfyui failed ({str(e)[-120:]}); wan2gp failed ({str(e2)[-120:]})"
+                log.warning("Step 19 %s: %s; using the local animatic", shot_id, fallback_reason)
+                runner_used = ""
+        if not runner_used and not fallback_reason:
+            # "auto" promised a playable clip: fall back to the animatic and say why.
+            fallback_reason = f"{engine} failed: {str(e)[-200:]}"
+            log.warning("Step 19 %s: %s; using the local animatic", shot_id, fallback_reason)
+            runner_used = ""
     finally:
         render_jobs.set_canceller(None)
     render_jobs.check_cancelled()
@@ -8653,8 +8806,11 @@ def _v2_video_render(r: Request):
         "id": shot_id,
         "video_url": rel_url,
         "engine": runner_used,
+        "engine_selection_reason": engine_selection_reason,
+        "hardware_tier": str(prof.get("tier") or ""),
         "duration": duration,
         "seed_used": vid_seed,
+        "motion_prompt_used": wan_prompt,
         "fallback_reason": fallback_reason,
         "prompt": prompt,
         "prompt_audit": ({"findings": prompt_audit["findings"], "physics": prompt_audit["physics"],
@@ -8960,6 +9116,7 @@ def _v2_single_prompt_render(r: Request):
     import time as _time
     import character_types_registry as ctr
     import post_tools
+    from local_runners.comfyui_runner import ComfyUIRunner
     from local_runners.wan2gp_runner import Wan2GPRunner
     from local_runners.wan_diffusers_runner import WanDiffusersRunner
     from .gpus import gpu_profile

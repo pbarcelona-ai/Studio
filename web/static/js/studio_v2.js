@@ -2648,6 +2648,118 @@
     });
   }
 
+  let _v2StepHwCache = { slug: "", ts: 0, data: null };
+
+  function _syncNativeStepEngineControl(stepNum, effectiveId) {
+    if (!effectiveId) return;
+    if (stepNum === 19 && $("v2LocalVideoEngine")) {
+      const sel = $("v2LocalVideoEngine");
+      if ([...sel.options].some(o => o.value === effectiveId)) sel.value = effectiveId;
+    } else if (stepNum === 20 && $("v2PolishLipMode")) {
+      const sel = $("v2PolishLipMode");
+      if ([...sel.options].some(o => o.value === effectiveId)) sel.value = effectiveId;
+    } else if ((stepNum === 15 || stepNum === 16) && typeof selectV2DialogueEngine === "function") {
+      if (["kokoro", "indextts2", "gemini-tts", "macos-say"].includes(effectiveId) && v2DialogueState.engine !== effectiveId) {
+        selectV2DialogueEngine(effectiveId, false);
+      }
+    } else if ([1, 2, 3, 4, 5, 6, 7, 8, 13, 14].includes(stepNum) && $("engine")) {
+      const sel = $("engine");
+      if ([...sel.options].some(o => o.value === effectiveId)) {
+        sel.value = effectiveId;
+        sel.dispatchEvent(new Event("change"));
+      }
+    }
+  }
+
+  async function refreshV2StepHardwareBar(stepNum, force = false) {
+    const step = Number(stepNum || currentStep || 1);
+    const panel = document.querySelector(`.step-panel[data-step="${step}"]`);
+    if (!panel) return;
+    const header = panel.querySelector(".step-zone-header");
+    if (!header) return;
+
+    const slug = ($("proj")?.value || activeProject || "").trim();
+    const now = Date.now();
+    if (force || !_v2StepHwCache.data || _v2StepHwCache.slug !== slug || (now - _v2StepHwCache.ts) > 20000) {
+      try {
+        const qs = slug ? `?project=${encodeURIComponent(slug)}` : "";
+        const data = await callApi(`/api/v2_step_hardware${qs}`);
+        _v2StepHwCache = { slug, ts: now, data };
+      } catch (_) {
+        return;
+      }
+    }
+    const plan = _v2StepHwCache.data;
+    const info = plan && plan.steps && plan.steps[String(step)];
+    if (!info) return;
+
+    let wrap = header.querySelector(".v2-step-hw-picker");
+    if (!wrap) {
+      wrap = document.createElement("div");
+      wrap.className = "v2-step-hw-picker";
+      wrap.style.cssText = "display:inline-flex;align-items:center;gap:6px;background:#0a0d14;border:1px solid #334155;border-radius:8px;padding:3px 8px;font-size:11.5px;flex-shrink:0";
+      const badge = document.createElement("span");
+      badge.className = "v2-step-hw-badge";
+      badge.style.cssText = "font-weight:700;font-size:10.5px;white-space:nowrap";
+      const sel = document.createElement("select");
+      sel.className = "v2-step-hw-select";
+      sel.setAttribute("aria-label", `Step ${step} hardware engine override`);
+      sel.style.cssText = "background:#0f172a;color:#f8fafc;border:1px solid #334155;border-radius:5px;padding:2px 6px;font-size:11px;cursor:pointer;max-width:210px";
+      sel.addEventListener("change", async () => {
+        const chosen = sel.value || "auto";
+        const curSlug = ($("proj")?.value || activeProject || "").trim();
+        try {
+          const savedMap = JSON.parse(localStorage.getItem("studio_v2_step_overrides") || "{}");
+          if (chosen === "auto") delete savedMap[String(step)];
+          else savedMap[String(step)] = chosen;
+          localStorage.setItem("studio_v2_step_overrides", JSON.stringify(savedMap));
+        } catch (_) {}
+        try {
+          await callApi("/api/v2_step_models", { project: curSlug, step: String(step), model_id: chosen });
+        } catch (_) {}
+        _v2StepHwCache.ts = 0;
+        await refreshV2StepHardwareBar(step, true);
+        const updated = _v2StepHwCache.data && _v2StepHwCache.data.steps && _v2StepHwCache.data.steps[String(step)];
+        if (updated) {
+          _syncNativeStepEngineControl(step, chosen === "auto" ? updated.auto_engine : chosen);
+        }
+      });
+      wrap.append(badge, sel);
+      header.appendChild(wrap);
+    }
+
+    const badge = wrap.querySelector(".v2-step-hw-badge");
+    const sel = wrap.querySelector(".v2-step-hw-select");
+    const isOverride = Boolean(info.override);
+    if (badge) {
+      badge.textContent = isOverride ? "📌 Sticky" : "⚡ Auto";
+      badge.style.color = isOverride ? "#fbbf24" : "#34d399";
+    }
+    wrap.style.borderColor = isOverride ? "#f59e0b" : "#334155";
+    const hw = plan.hardware || {};
+    wrap.title = isOverride
+      ? `Sticky override active for Step ${step}: ${info.effective_label} (Hardware auto: ${info.reason})`
+      : `Hardware-aware Auto (${hw.name || hw.backend || "CPU"}): ${info.reason}`;
+
+    if (sel) {
+      sel.textContent = "";
+      const optAuto = document.createElement("option");
+      optAuto.value = "auto";
+      optAuto.textContent = `⚡ Auto (${info.auto_label})`;
+      sel.appendChild(optAuto);
+      (info.options || []).forEach((o) => {
+        const opt = document.createElement("option");
+        opt.value = o.id;
+        opt.textContent = `${o.label}${o.ready === false ? " (not installed)" : ""}`;
+        sel.appendChild(opt);
+      });
+      sel.value = isOverride ? info.override : "auto";
+    }
+    if (isOverride) {
+      _syncNativeStepEngineControl(step, info.override);
+    }
+  }
+
   function activateStep(stepNum) {
     const prevStep = currentStep;
     currentStep = Math.max(1, Math.min(V2_STEPS.length, stepNum));
@@ -2686,6 +2798,7 @@
     if (prevStep !== currentStep) {
       window.scrollTo({ top: 0, behavior: "smooth" });
     }
+    refreshV2StepHardwareBar(currentStep);
 
     // Save step progress to localStorage
     try {
@@ -14230,6 +14343,9 @@
         if (le.latentsync) {
           lsBadge.className = "status-badge status-badge--synced";
           lsBadge.textContent = doneN ? `✓ LatentSync Ready (${doneN} synced)` : "✓ LatentSync 1.6 Ready";
+        } else if (le.latentsync_missing_ckpt) {
+          lsBadge.className = "status-badge status-badge--drift";
+          lsBadge.textContent = "⚠ LatentSync checkpoint missing (latentsync_unet.pt)";
         } else if (le.liveportrait || le.wav2lip) {
           lsBadge.className = "status-badge status-badge--synced";
           lsBadge.textContent = le.liveportrait ? "✓ LivePortrait Ready" : "✓ Wav2Lip Ready";
@@ -14338,11 +14454,20 @@
               })
             : await callApi("/api/v2_lipsync_run", { project: slug, mode });
           const nOk = (res && res.synced || []).length;
-          const nFail = (res && res.failed || []).length;
+          const failedArr = (res && res.failed) || [];
+          const nFail = failedArr.length;
+          const firstErr = failedArr.length ? String(failedArr[0].error || failedArr[0].shot_id || "unknown error") : "";
           if (st) {
-            st.style.color = nFail ? "#fbbf24" : "#34d399";
-            st.textContent = `✓ Lip-sync complete (${res.mode || mode}): ${nOk} speaking shot(s) synced` +
-              (nFail ? `, ${nFail} failed.` : ".");
+            if (nOk === 0 && nFail > 0) {
+              st.style.color = "#f87171";
+              st.textContent = `❌ Lip-sync failed (0 synced, ${nFail} failed): ${firstErr}`;
+            } else if (nFail > 0) {
+              st.style.color = "#fbbf24";
+              st.textContent = `⚠ Lip-sync partial (${res.mode || mode}): ${nOk} synced, ${nFail} failed — ${firstErr}`;
+            } else {
+              st.style.color = "#34d399";
+              st.textContent = `✓ Lip-sync complete (${res.mode || mode}): ${nOk} speaking shot(s) synced.`;
+            }
           }
           await loadV2PostProd();
         } catch (err) {

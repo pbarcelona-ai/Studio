@@ -759,5 +759,147 @@ def test_strict_monochrome_bw_and_arthur_alias_resolution(tmp_path, monkeypatch)
         assert r == g == b
 
 
+# 21. LatentSync Ready badge requires real checkpoints & all-failed raises PlanError ---------------
+
+def test_latentsync_detection_requires_checkpoints_and_surfaces_failure(tmp_path, monkeypatch):
+    from studio_app.common import PlanError
+
+    ls_dir = tmp_path / ".local_ai" / "LatentSync"
+    (ls_dir / "scripts").mkdir(parents=True)
+    (ls_dir / "scripts" / "inference.py").write_text("# stub", encoding="utf-8")
+    monkeypatch.setattr(rp, "ROOT", tmp_path)
+
+    # Code present, checkpoints missing -> NOT ready, missing_ckpt=True!
+    det = rp._detect_local_lipsync_engines()
+    assert det["latentsync"] is False
+    assert det["latentsync_missing_ckpt"] is True
+
+    # Add valid checkpoints -> Ready!
+    (ls_dir / "checkpoints" / "whisper").mkdir(parents=True)
+    (ls_dir / "checkpoints" / "latentsync_unet.pt").write_bytes(b"x" * 1_100_000)
+    (ls_dir / "checkpoints" / "whisper" / "tiny.pt").write_bytes(b"x" * 200_000)
+    det2 = rp._detect_local_lipsync_engines()
+    assert det2["latentsync"] is True
+    assert det2["latentsync_missing_ckpt"] is False
+
+    # If all shots fail during _v2_lipsync_run, it raises PlanError with the real error (never 0-synced success)
+    pd = tmp_path / "fail_ls"
+    (pd / "shots").mkdir(parents=True)
+    (pd / "videos").mkdir(parents=True)
+    (pd / "screenplay").mkdir(parents=True)
+    (pd / "shots" / "shotlist.json").write_text(
+        json.dumps({"scenes": [{"id": "S001", "shots": [{"n": 1, "seconds": 4.0, "dialogue": "Hello."}]}]}),
+        encoding="utf-8",
+    )
+    (pd / "screenplay" / "scene-001.json").write_text(
+        json.dumps({"scene": "S001", "heading": "INT. ROOM - NIGHT", "elements": [{"type": "dialogue", "character": "JACK", "text": "Hello."}]}),
+        encoding="utf-8",
+    )
+    (pd / "videos" / "S001-01.mp4").write_bytes(b"v" * 500)
+    _write_wav(pd / "audio" / "dialogue" / "S001-01.wav", 1.0, sr=48000, ch=1)
+    monkeypatch.setattr(rp, "pdir", lambda slug, kind="book": pd)
+    monkeypatch.setattr(rp, "_run_latentsync_clip", lambda *a, **k: (_ for _ in ()).throw(PlanError("CUDA OOM")))
+    with pytest.raises(PlanError, match="CUDA OOM"):
+        rp._v2_lipsync_run(Request(body={"project": "fail_ls", "mode": "latentsync"}))
+
+
+# 22. Hardware-aware automatic selection between ComfyUI and Wan2GP for keyframe-to-video ----------
+
+def test_auto_select_keyframe_to_video_engine_by_hardware(tmp_path, monkeypatch):
+    # High-VRAM RTX 5090 (48 GB CUDA): ComfyUI when running, Wan2GP when ComfyUI offline
+    p_5090 = {"backend": "cuda", "name": "NVIDIA RTX 5090", "vram_gb": 48.0, "tier": "full_48g", "supports_local_video": True}
+    eng, reason = rp._select_keyframe_to_video_engine(p_5090, wan2gp_ready=True, comfyui_ready=True)
+    assert eng == "comfyui" and "ComfyUI" in reason
+    eng2, reason2 = rp._select_keyframe_to_video_engine(p_5090, wan2gp_ready=True, comfyui_ready=False)
+    assert eng2 == "wan2gp" and "Wan2GP" in reason2
+
+    # Mid-VRAM GPU (16 GB CUDA): prefers Wan2GP (low-VRAM offload) even if ComfyUI is also running
+    p_4070 = {"backend": "cuda", "name": "NVIDIA RTX 4070 Ti", "vram_gb": 16.0, "tier": "standard_gpu", "supports_local_video": True}
+    eng3, _ = rp._select_keyframe_to_video_engine(p_4070, wan2gp_ready=True, comfyui_ready=True)
+    assert eng3 == "wan2gp"
+    eng4, _ = rp._select_keyframe_to_video_engine(p_4070, wan2gp_ready=False, comfyui_ready=True)
+    assert eng4 == "comfyui"
+
+    # Apple Silicon 36 GB MPS: prefers Wan2GP
+    p_mac36 = {"backend": "mps", "name": "Apple M3 Max", "vram_gb": 36.0, "tier": "standard_gpu", "supports_local_video": True}
+    eng5, _ = rp._select_keyframe_to_video_engine(p_mac36, wan2gp_ready=True, comfyui_ready=False)
+    assert eng5 == "wan2gp"
+
+    # 8 GB Mac / CPU-only: safe local_animatic
+    p_mac8 = {"backend": "mps", "name": "Apple M1", "vram_gb": 8.0, "tier": "mac_8g_lite", "supports_local_video": False}
+    eng6, _ = rp._select_keyframe_to_video_engine(p_mac8, wan2gp_ready=True, comfyui_ready=True)
+    assert eng6 == "local_animatic"
+
+    # End-to-end auto fallback: on 48 GB GPU if ComfyUI raises, seamlessly falls back to Wan2GP
+    from local_runners import comfyui_runner, wan2gp_runner, wan_diffusers_runner
+    from studio_app import gpus as gpus_mod
+
+    pd = tmp_path / "hw_auto_vid"
+    (pd / "shots").mkdir(parents=True)
+    (pd / "shots" / "shotlist.json").write_text(
+        json.dumps({"scenes": [{"id": "S001", "shots": [{"n": 1, "seconds": 4.0, "action": "Rain falls softly."}]}]}),
+        encoding="utf-8",
+    )
+    _png(pd / "keyframes" / "S001-01.png")
+    monkeypatch.setattr(rp, "pdir", lambda slug, kind="book": pd)
+    monkeypatch.setattr(gpus_mod, "gpu_profile", lambda: p_5090)
+    monkeypatch.setattr(comfyui_runner.ComfyUIRunner, "is_installed", lambda self: True)
+    monkeypatch.setattr(comfyui_runner.ComfyUIRunner, "run", lambda self, *a, **k: (_ for _ in ()).throw(RuntimeError("LTX pack missing")))
+    monkeypatch.setattr(wan_diffusers_runner.WanDiffusersRunner, "is_installed", lambda self: False)
+    monkeypatch.setattr(wan2gp_runner.Wan2GPRunner, "is_installed", lambda self: True)
+
+    def _fake_wgp_run(self, spec, **kw):
+        out_p = Path(spec["output_dir"]) / "wgp_out.mp4"
+        out_p.write_bytes(b"MP4" * 200)
+        return {"output_path": str(out_p)}
+
+    monkeypatch.setattr(wan2gp_runner.Wan2GPRunner, "run", _fake_wgp_run)
+    res = rp._v2_video_render(Request(body={"project": "hw_auto_vid", "id": "S001-01", "engine": "auto"}))
+    assert res["engine"] == "wan2gp"
+    assert "fallback" in res["engine_selection_reason"].lower()
+    assert (pd / "videos" / "S001-01.mp4").is_file()
+
+
+# 23. Every step (1..23) is hardware-aware with sticky user overrides ------------------------------
+
+def test_every_step_hardware_aware_with_sticky_override(tmp_path, monkeypatch):
+    from studio_app import gpus as gpus_mod
+
+    pd = tmp_path / "hw_steps_proj"
+    pd.mkdir()
+    monkeypatch.setattr(rp, "ROOT", tmp_path)
+    monkeypatch.setattr(rg, "ROOT", tmp_path)
+    monkeypatch.setattr(rg, "_GLOBAL_STEP_MODELS_FILE", tmp_path / ".studio_step_overrides.json")
+    monkeypatch.setattr(rp, "pdir", lambda slug, kind="book": pd)
+    monkeypatch.setattr(rg, "pdir", lambda slug, kind="book": pd)
+    monkeypatch.setattr(
+        gpus_mod,
+        "gpu_profile",
+        lambda: {"backend": "cuda", "name": "NVIDIA RTX 5090", "vram_gb": 48.0, "ram_gb": 64.0, "tier": "full_48g", "supports_local_video": True},
+    )
+
+    plan = rg.build_step_hardware_plan("hw_steps_proj")
+    assert set(plan["steps"].keys()) == {str(i) for i in range(1, 24)}
+    assert plan["hardware"]["tier"] == "full_48g"
+    assert plan["steps"]["19"]["override"] == ""
+    assert len(plan["steps"]["19"]["options"]) >= 4
+
+    # Save sticky override on Step 19 -> Wan2GP
+    saved = rp._v2_step_models_save(Request(body={"project": "hw_steps_proj", "step": "19", "model_id": "wan2gp"}))
+    assert saved["step_models"]["19"] == "wan2gp"
+
+    plan2 = rg.build_step_hardware_plan("hw_steps_proj")
+    assert plan2["steps"]["19"]["override"] == "wan2gp"
+    assert plan2["steps"]["19"]["effective"] == "wan2gp"
+
+    # Resetting back to "auto" clears the sticky override cleanly
+    rp._v2_step_models_save(Request(body={"project": "hw_steps_proj", "step": "19", "model_id": "auto"}))
+    plan3 = rg.build_step_hardware_plan("hw_steps_proj")
+    assert plan3["steps"]["19"]["override"] == ""
+
+
+
+
+
 
 
