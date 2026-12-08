@@ -898,6 +898,64 @@ def test_every_step_hardware_aware_with_sticky_override(tmp_path, monkeypatch):
     assert plan3["steps"]["19"]["override"] == ""
 
 
+# 24. LatentSync clip-duration splice preserves full original clip length & two-shot speaker ROI ---
+
+def test_lipsync_splice_preserves_full_duration_and_two_shot_targeting(tmp_path):
+    import shutil
+    import subprocess
+
+    # Two-shot speaker side inference
+    assert rp._infer_two_shot_speaker_side("CLARA", ["Arthur", "Clara"], "Arthur stands on the left, Clara speaks on the right.") == "right"
+    assert rp._infer_two_shot_speaker_side("CLARA", ["Arthur", "Clara"], "Arthur is on the left side of the desk.") == "right"
+    assert rp._infer_two_shot_speaker_side("ARTHUR", ["Arthur"], "Arthur stands on the left.") == ""
+
+    ffmpeg = shutil.which("ffmpeg")
+    if not ffmpeg:
+        pytest.skip("ffmpeg not installed")
+
+    orig = tmp_path / "orig_6s.mp4"
+    synced = tmp_path / "synced_2s.mp4"
+    spliced = tmp_path / "spliced.mp4"
+    subprocess.run([ffmpeg, "-y", "-v", "error", "-f", "lavfi", "-i", "testsrc=size=320x240:rate=24", "-t", "6", "-pix_fmt", "yuv420p", str(orig)], check=True)
+    subprocess.run([ffmpeg, "-y", "-v", "error", "-f", "lavfi", "-i", "testsrc=size=320x240:rate=24", "-t", "2", "-pix_fmt", "yuv420p", str(synced)], check=True)
+
+    # Full-frame splice restores 6.0s duration instead of staying trimmed to 2.0s!
+    assert rp._splice_lipsync_into_full_clip(orig, synced, spliced) is True
+    dur, w, h = rp._probe_video_meta(spliced)
+    assert dur == pytest.approx(6.0, abs=0.3)
+    assert (w, h) == (320, 240)
+
+    # Two-shot ROI crop overlay also preserves full 6.0s duration!
+    roi_out = tmp_path / "spliced_roi.mp4"
+    assert rp._splice_lipsync_into_full_clip(orig, synced, roi_out, crop_box=(144, 0, 176, 240)) is True
+    dur_roi, _, _ = rp._probe_video_meta(roi_out)
+    assert dur_roi == pytest.approx(6.0, abs=0.3)
+
+
+# 25. Negative motion prompt box, negation-trap extraction, and train/clock physics ----------------
+
+def test_motion_negation_trap_extraction_and_train_clock_physics():
+    from local_runners.wan2gp_runner import Wan2GPRunner
+    from studio_app import video_prompt_audit
+
+    pos, neg = rp._extract_negations_from_motion_prompt("Jade cylinder floats gently, no wings, without extra people")
+    assert "wings" not in pos.lower()
+    assert "wings" in neg.lower() and "extra people" in neg.lower()
+
+    full_neg = rp._build_motion_negative_prompt("Steam train departs past the station clock", user_neg="blurry", extracted_neg=neg)
+    assert "jumping train" in full_neg.lower()
+    assert "man emerging from clock" in full_neg.lower()
+    assert "wings" in full_neg.lower()
+
+    settings = Wan2GPRunner()._build_settings({"model_id": "wan2gp:wan22-i2v", "image_start": "kf.png", "prompt": pos, "negative_prompt": full_neg})
+    assert settings["negative_prompt"] == full_neg
+
+    audit = video_prompt_audit.audit_video_prompt("The steam train glides forward out of the station.", duration=5.0)
+    assert "rail_train" in audit["physics"]
+    assert "locked on the iron rails" in audit["prompt"].lower()
+
+
+
 
 
 

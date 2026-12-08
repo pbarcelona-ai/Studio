@@ -230,6 +230,8 @@ class Wan2GPRunner(LocalRunner):
             "prompt": str(spec.get("prompt") or ""),
             "resolution": str(spec.get("resolution") or entry.get("resolution", "832x480")),
         }
+        if str(spec.get("negative_prompt") or "").strip():
+            payload["negative_prompt"] = str(spec["negative_prompt"]).strip()
         if spec.get("seed") is not None and int(spec["seed"]) >= 0:
             payload["seed"] = int(spec["seed"])
         if model_id.startswith("wan2gp:wan") and spec.get("duration_seconds"):

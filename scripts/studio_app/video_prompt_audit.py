@@ -100,7 +100,10 @@ _PHYSICS: tuple[tuple[str, re.Pattern[str], str], ...] = (
     ("fly", re.compile(r"\b(?:fl(?:y|ies|ying|ew)|soar\w*|glid\w*|hover\w*|wings?|flutter\w*|flap\w*|swoop\w*|bird\w*|"
                        r"butterfl\w*|bee|bees)\b", re.I),
      "Wings beat in a steady rhythm with lift balancing weight; the body bobs slightly with each beat and banks into turns."),
-    ("vehicle", re.compile(r"\b(?:car|cars|truck|bus|bike|bicycle|motorcycle|cart|wagon|train|boat|ship|canoe|carriage|"
+    ("rail_train", re.compile(r"\b(?:train|trains|locomotive|steam\s+engine|railcar|boxcar|subway|tram|trolley)\b", re.I),
+     "Heavy steel train wheels remain firmly locked on the iron rails at all times, gliding smoothly in one steady "
+     "horizontal forward direction with zero vertical bounce, jumping, lifting, or reversing."),
+    ("vehicle", re.compile(r"\b(?:car|cars|truck|bus|bike|bicycle|motorcycle|cart|wagon|boat|ship|canoe|carriage|"
                            r"wheel\w*|sled|skateboard)\b", re.I),
      "Vehicles stay on the ground or water, wheels turn at the speed the vehicle moves, and the vehicle leans and slows "
      "with momentum, never stopping instantly."),

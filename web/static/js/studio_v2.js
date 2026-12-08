@@ -6021,13 +6021,16 @@
         const eng = $("v2LocalVideoEngine")?.value || "auto";
         const dur = parseInt($("v2LocalVideoDuration")?.value || "4", 10) || 4;
         const cardTa = document.querySelector(`#v2VideoClipsGrid .deliverable-card[data-shot-id="${shotId}"] .v2-vid-motion-prompt`);
+        const cardNegTa = document.querySelector(`#v2VideoClipsGrid .deliverable-card[data-shot-id="${shotId}"] .v2-vid-neg-motion-prompt`);
         const motionPrompt = cardTa ? cardTa.value.trim() : "";
+        const negMotionPrompt = cardNegTa ? cardNegTa.value.trim() : "";
         const st = $("v2LocalVideoStatus");
         const stopBusy = startBusyFeedback(btnLocalVid, $("v2LocalVideoCard"), `Synthesizing ${shotId} video locally…`);
         if (st) { st.style.color = "#34d399"; st.textContent = `Synthesizing ${shotId} (${dur}s) via ${eng}…`; }
         try {
           const payload = { project: slug, id: shotId, engine: eng, duration: dur };
           if (motionPrompt) payload.prompt = motionPrompt;
+          if (negMotionPrompt) payload.negative_prompt = negMotionPrompt;
           const res = await runV2ClipWithProgress(payload, st, shotId);
           if (st) st.textContent = `✓ Rendered ${shotId} (${res.engine}) -> ${res.video_url}`
             + (res.prompt_audit && res.prompt_audit.summary ? `\n${res.prompt_audit.summary}` : "")
@@ -6068,7 +6071,9 @@
           for (let i = 0; i < pending.length; i++) {
             const s = pending[i];
             const cardTa = document.querySelector(`#v2VideoClipsGrid .deliverable-card[data-shot-id="${s.id}"] .v2-vid-motion-prompt`);
+            const cardNegTa = document.querySelector(`#v2VideoClipsGrid .deliverable-card[data-shot-id="${s.id}"] .v2-vid-neg-motion-prompt`);
             const motionPrompt = cardTa ? cardTa.value.trim() : "";
+            const negMotionPrompt = cardNegTa ? cardNegTa.value.trim() : "";
             const shotDur = Number(s.seconds) || dur;
             if (st) {
               st.style.color = "#34d399";
@@ -6076,6 +6081,7 @@
             }
             const payload = { project: slug, id: s.id, engine: eng, duration: shotDur };
             if (motionPrompt) payload.prompt = motionPrompt;
+            if (negMotionPrompt) payload.negative_prompt = negMotionPrompt;
             try {
               await runV2ClipWithProgress(payload, st, `${s.id} (${i + 1}/${pending.length})`);
               doneCount++;
@@ -10767,16 +10773,6 @@
             project: v2DialogueState.project,
             character: line.character,
             gemini_voice: p.gemini_voice,
-            kokoro_voice: p.kokoro_voice,
-            kokoro_blend: p.kokoro_blend,
-            macos_voice: p.macos_voice,
-            persona: p.persona,
-            speed: p.speed,
-          });
-          // Update in-memory state for all lines of this character WITHOUT touching emotion/tone or note
-          applyVoiceProfileInMemory(line.character, res.profile || p);
-          renderV2DialogueList();
-          setV2DialogueStatus(`✓ Saved ${line.character}'s voice profile (voice, blend, persona, speed) across ${res.updated_lines || 0} lines in all scenes (scene tones untouched).`);
         } catch (err) {
           setV2DialogueStatus("Could not apply voice profile: " + (err.message || err), true);
         }
@@ -11866,17 +11862,22 @@
         card.dataset.shotId = s.id;
         const vidUrl = `/file/${slug}/videos/${s.id}.mp4` + (s.has_video ? `?t=${Date.now()}` : "");
         const defaultMotion = String(s.motion_prompt || s.action || "").trim();
+        const defaultNegMotion = String(s.negative_motion_prompt || "").trim();
         card.innerHTML = `
           <div style="background:#000;aspect-ratio:16/9;border-radius:6px;overflow:hidden;display:flex;align-items:center;justify-content:center;color:#38bdf8;position:relative">
             <video src="${s.has_video ? vidUrl : ""}" poster="${s.image_url || ""}" controls preload="metadata" style="width:100%;height:100%;object-fit:cover"></video>
           </div>
           <strong style="color:#f59e0b;margin-top:6px">${s.id} &middot; ${s.type || "Shot"} (${s.seconds || 4}s)${s.has_video ? " ✓" : ""}</strong>
-          <label style="display:block;font-size:10.5px;color:#94a3b8;margin-top:4px">Motion Prompt (Wan2GP — technical tokens auto-sanitized)</label>
-          <textarea class="v2-vid-motion-prompt" rows="2" placeholder="Describe subtle subject motion (e.g. rain falls softly, detective slowly turns head)…" style="width:100%;margin-top:2px;padding:6px;background:#0a0d14;color:#f8fafc;border:1px solid #334155;border-radius:6px;font-size:11.5px;resize:vertical"></textarea>
+          <label style="display:block;font-size:10.5px;color:#94a3b8;margin-top:4px">Motion Prompt (describe only what SHOULD move)</label>
+          <textarea class="v2-vid-motion-prompt" rows="2" placeholder="Describe subtle subject motion (e.g. rain falls softly, train glides forward smoothly)…" style="width:100%;margin-top:2px;padding:6px;background:#0a0d14;color:#f8fafc;border:1px solid #334155;border-radius:6px;font-size:11.5px;resize:vertical"></textarea>
+          <label style="display:block;font-size:10.5px;color:#fca5a5;margin-top:4px">Negative Motion Prompt (avoid — e.g. wings, jumping train, man emerging from clock)</label>
+          <textarea class="v2-vid-neg-motion-prompt" rows="1" placeholder="wings, jumping train, morphing, extra people…" style="width:100%;margin-top:2px;padding:5px 6px;background:#0a0d14;color:#fecaca;border:1px solid #475569;border-radius:6px;font-size:11px;resize:vertical"></textarea>
           <button type="button" class="btn btn--secondary v2-redo-clip-btn" data-shot-id="${s.id}" style="margin-top:4px;font-size:var(--text-xs)">🎬 Synthesize / Redo Clip</button>
         `;
         const motionTa = card.querySelector(".v2-vid-motion-prompt");
         if (motionTa) motionTa.value = defaultMotion;
+        const negMotionTa = card.querySelector(".v2-vid-neg-motion-prompt");
+        if (negMotionTa) negMotionTa.value = defaultNegMotion;
         const btn = card.querySelector(".v2-redo-clip-btn");
         if (btn) {
           btn.addEventListener("click", async () => {
@@ -11885,11 +11886,13 @@
             const dur = Number(s.seconds) || parseInt($("v2LocalVideoDuration")?.value || "4", 10) || 4;
             const st = $("v2LocalVideoStatus");
             const motionTxt = motionTa ? motionTa.value.trim() : "";
+            const negMotionTxt = negMotionTa ? negMotionTa.value.trim() : "";
             const stopBusy = startBusyFeedback(btn, card, `Synthesizing ${s.id} video…`);
             if (st) { st.style.color = "#34d399"; st.textContent = `Synthesizing ${s.id} (${dur}s) via ${eng}…`; }
             try {
               const payload = { project: slug, id: s.id, engine: eng, duration: dur };
               if (motionTxt) payload.prompt = motionTxt;
+              if (negMotionTxt) payload.negative_prompt = negMotionTxt;
               const res = await runV2ClipWithProgress(payload, st, s.id);
               if (st) st.textContent = `✓ Rendered ${s.id} (${res.engine}) -> ${res.video_url}`;
               await loadV2VideoClips();

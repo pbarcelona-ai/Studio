@@ -7450,8 +7450,125 @@ def _lipsync_python(tool_dir: Path) -> str:
     return sys.executable
 
 
+def _infer_two_shot_speaker_side(speaker: str, characters: list[str], blocking_blob: str) -> str:
+    """Infer 'left' or 'right' screen side for the speaking character in a two-shot from Step 13 blocking/composition.
+    Returns '' when not a two-shot or when side cannot be inferred reliably."""
+    if not speaker or len(characters) < 2:
+        return ""
+    blob = str(blocking_blob or "").lower()
+    sp_low = speaker.strip().lower()
+    sp_first = sp_low.split()[0] if sp_low else ""
+    if not sp_first:
+        return ""
+    # Check explicit directional phrasing near the speaker's name (e.g. "Clara on the right", "right: Clara")
+    for side in ("left", "right"):
+        if re.search(rf"\b{re.escape(sp_first)}\b[^.;,\n]{{0,45}}\b{side}\b", blob):
+            return side
+        if re.search(rf"\b{side}\b[^.;,\n]{{0,30}}\b{re.escape(sp_first)}\b", blob):
+            return side
+    # If the OTHER character is explicitly placed on one side, speaker is on the opposite side
+    other_names = [str(c).strip().lower().split()[0] for c in characters if str(c).strip().lower().split()[0] != sp_first]
+    for oth in other_names:
+        if not oth:
+            continue
+        if re.search(rf"\b{re.escape(oth)}\b[^.;,\n]{{0,45}}\bleft\b", blob) or re.search(rf"\bleft\b[^.;,\n]{{0,30}}\b{re.escape(oth)}\b", blob):
+            return "right"
+        if re.search(rf"\b{re.escape(oth)}\b[^.;,\n]{{0,45}}\bright\b", blob) or re.search(rf"\bright\b[^.;,\n]{{0,30}}\b{re.escape(oth)}\b", blob):
+            return "left"
+    return ""
+
+
+def _probe_video_meta(video_path: Path) -> tuple[float, int, int]:
+    """Return (duration_sec, width, height) for a video file using ffprobe (0.0, 0, 0 on failure)."""
+    ffprobe = shutil.which("ffprobe")
+    if not ffprobe or not video_path.is_file():
+        return 0.0, 0, 0
+    try:
+        out = subprocess.check_output(
+            [
+                ffprobe, "-v", "error", "-select_streams", "v:0",
+                "-show_entries", "stream=width,height:format=duration",
+                "-of", "json", str(video_path),
+            ],
+            stdin=subprocess.DEVNULL,
+            text=True,
+            timeout=15,
+        )
+        info = json.loads(out) or {}
+        dur = float((info.get("format") or {}).get("duration") or 0.0)
+        st0 = (info.get("streams") or [{}])[0]
+        return dur, int(st0.get("width") or 0), int(st0.get("height") or 0)
+    except Exception:
+        return 0.0, 0, 0
+
+
+def _splice_lipsync_into_full_clip(
+    orig_mp4: Path,
+    synced_mp4: Path,
+    out_mp4: Path,
+    *,
+    crop_box: tuple[int, int, int, int] | None = None,
+) -> bool:
+    """Restore the full original clip duration after LatentSync trims output to the shorter dialogue WAV.
+
+    - If `crop_box=(x, y, cw, ch)` is provided (two-shot speaker targeting), overlays the lip-synced speaker ROI
+      onto the full original clip (`eof_action=pass` seamlessly keeps the untouched tail after speech ends!).
+    - Otherwise, if `synced_mp4` is shorter than `orig_mp4`, splices `synced_mp4` + untouched tail `[sync_dur..orig_dur]`.
+    """
+    ffmpeg = shutil.which("ffmpeg")
+    if not ffmpeg or not orig_mp4.is_file() or not synced_mp4.is_file():
+        return False
+    orig_dur, orig_w, orig_h = _probe_video_meta(orig_mp4)
+    sync_dur, _, _ = _probe_video_meta(synced_mp4)
+    if orig_w <= 0 or orig_h <= 0:
+        return False
+
+    if crop_box is not None:
+        cx, cy, cw, ch = crop_box
+        # Overlay synced speaker crop at (cx, cy); eof_action=pass preserves the full original clip & untouched tail!
+        fg = (
+            f"[1:v]scale={cw}:{ch},fps=24,setsar=1,format=yuv420p[ls];"
+            f"[0:v]fps=24,setsar=1,format=yuv420p[base];"
+            f"[base][ls]overlay=x={cx}:y={cy}:eof_action=pass[vout]"
+        )
+        cmd = [
+            ffmpeg, "-y", "-v", "error",
+            "-i", str(orig_mp4),
+            "-i", str(synced_mp4),
+            "-filter_complex", fg,
+            "-map", "[vout]",
+            "-c:v", "libx264", "-pix_fmt", "yuv420p", "-r", "24", "-movflags", "+faststart",
+            str(out_mp4),
+        ]
+        proc = subprocess.run(cmd, stdin=subprocess.DEVNULL, capture_output=True, text=True, timeout=300)
+        return proc.returncode == 0 and out_mp4.is_file() and out_mp4.stat().st_size > 100
+
+    # Full-frame LatentSync trimmed to WAV length: splice synced head + untouched original tail!
+    if orig_dur > 0.2 and 0.05 < sync_dur < (orig_dur - 0.15):
+        fg = (
+            f"[0:v]scale={orig_w}:{orig_h}:force_original_aspect_ratio=decrease,"
+            f"pad={orig_w}:{orig_h}:(ow-iw)/2:(oh-ih)/2,fps=24,setsar=1,format=yuv420p[v0];"
+            f"[1:v]trim=start={sync_dur:.3f},setpts=PTS-STARTPTS,"
+            f"scale={orig_w}:{orig_h}:force_original_aspect_ratio=decrease,"
+            f"pad={orig_w}:{orig_h}:(ow-iw)/2:(oh-ih)/2,fps=24,setsar=1,format=yuv420p[v1];"
+            f"[v0][v1]concat=n=2:v=1:a=0[vout]"
+        )
+        cmd = [
+            ffmpeg, "-y", "-v", "error",
+            "-i", str(synced_mp4),
+            "-i", str(orig_mp4),
+            "-filter_complex", fg,
+            "-map", "[vout]",
+            "-c:v", "libx264", "-pix_fmt", "yuv420p", "-r", "24", "-movflags", "+faststart",
+            str(out_mp4),
+        ]
+        proc = subprocess.run(cmd, stdin=subprocess.DEVNULL, capture_output=True, text=True, timeout=300)
+        return proc.returncode == 0 and out_mp4.is_file() and out_mp4.stat().st_size > 100
+    return False
+
+
 def _speaking_shot_pairs(pd: Path, shot_filter: str = "") -> list[dict[str, Any]]:
-    """Pair each rendered speaking shot's MP4 clip with its scheduled Step 16 dialogue WAV(s)."""
+    """Pair each rendered speaking shot's MP4 clip with its scheduled Step 16 dialogue WAV(s), speaker, and two-shot side."""
     slots = _rendered_timeline_slots(pd)
     dlg_dir = pd / "audio" / "dialogue"
     all_wavs = sorted(dlg_dir.glob("*.wav")) if dlg_dir.is_dir() else []
@@ -7460,6 +7577,43 @@ def _speaking_shot_pairs(pd: Path, shot_filter: str = "") -> list[dict[str, Any]
     scheduled = _schedule_dialogue_for_timeline(pd, all_wavs)
     if not scheduled:
         return []
+
+    # Load speaker names per (scene_key, line_idx) from screenplay/scene-*.json
+    line_speakers: dict[tuple[str, int], str] = {}
+    sp_dir = pd / "screenplay"
+    if sp_dir.is_dir():
+        for sp_f in sorted(sp_dir.glob("scene-*.json")):
+            try:
+                sc = json.loads(sp_f.read_text(encoding="utf-8")) or {}
+            except (OSError, ValueError):
+                continue
+            sc_k = _norm_scene_key(str(sc.get("scene") or sp_f.stem.replace("scene-", "")))
+            l_idx = 0
+            for el in sc.get("elements") or []:
+                if isinstance(el, dict) and el.get("type") == "dialogue":
+                    l_idx += 1
+                    line_speakers[(sc_k, l_idx)] = str(el.get("character") or "").strip()
+
+    # Load shot characters & blocking/composition from shots/shotlist.json
+    shot_info_map: dict[str, dict[str, Any]] = {}
+    sl_path = pd / "shots" / "shotlist.json"
+    if sl_path.is_file():
+        try:
+            sl_doc = json.loads(sl_path.read_text(encoding="utf-8")) or {}
+            for sc in sl_doc.get("scenes") or []:
+                if not isinstance(sc, dict):
+                    continue
+                sc_id = str(sc.get("id") or "").upper()
+                for idx_s, sh in enumerate(sc.get("shots") or [], start=1):
+                    if not isinstance(sh, dict):
+                        continue
+                    try:
+                        n = int(sh.get("n") or idx_s)
+                    except (TypeError, ValueError):
+                        n = idx_s
+                    shot_info_map[f"{sc_id}-{n:02d}"] = sh
+        except (OSError, ValueError):
+            pass
 
     # Map each scheduled dialogue WAV to the rendered shot slot covering its start time
     by_shot: dict[str, list[Path]] = {}
@@ -7481,7 +7635,22 @@ def _speaking_shot_pairs(pd: Path, shot_filter: str = "") -> list[dict[str, Any]
         mp4 = vid_dir / f"{sid}.mp4"
         if not (mp4.is_file() and mp4.stat().st_size > 100):
             continue
-        pairs.append({"shot_id": sid, "video": mp4, "wavs": wavs, "seconds": sl["seconds"]})
+        w_sc, w_idx = _parse_dialogue_stem(wavs[0].stem)
+        speaker = line_speakers.get((w_sc, w_idx), "")
+        sh_meta = shot_info_map.get(sid) or {}
+        chars = [str(c).strip() for c in (sh_meta.get("characters") or []) if str(c).strip()]
+        blk_blob = f"{sh_meta.get('composition', '')} {sh_meta.get('blocking', '')} {sh_meta.get('action', '')}"
+        side = _infer_two_shot_speaker_side(speaker, chars, blk_blob)
+        pairs.append({
+            "shot_id": sid,
+            "video": mp4,
+            "wavs": wavs,
+            "seconds": sl["seconds"],
+            "speaker": speaker,
+            "characters": chars,
+            "is_two_shot": len(chars) >= 2,
+            "speaker_side": side,
+        })
     return pairs
 
 
@@ -7573,17 +7742,43 @@ def _v2_lipsync_run(r: Request):
         bak = backup_dir / in_mp4.name
         if not bak.is_file():
             shutil.copy2(in_mp4, bak)
+        tmp_raw = in_mp4.parent / f".tmp_ls_raw_{sid}_{os.getpid()}.mp4"
+        tmp_crop = in_mp4.parent / f".tmp_ls_crop_{sid}_{os.getpid()}.mp4"
         tmp_out = in_mp4.parent / f".tmp_ls_{sid}_{os.getpid()}.mp4"
         try:
+            eff_side = str(r.body.get("speaker_side") or pair.get("speaker_side") or "").strip().lower()
+            crop_box: tuple[int, int, int, int] | None = None
+            ls_input = in_mp4
+            if chosen == "latentsync" and eff_side in ("left", "right"):
+                _od, ow, oh = _probe_video_meta(in_mp4)
+                ffmpeg_bin = shutil.which("ffmpeg")
+                if ffmpeg_bin and ow >= 320 and oh >= 240:
+                    cw = (int(ow * 0.55) // 2) * 2
+                    cx = 0 if eff_side == "left" else max(0, ((ow - cw) // 2) * 2)
+                    c_proc = subprocess.run(
+                        [ffmpeg_bin, "-y", "-v", "error", "-i", str(in_mp4), "-vf", f"crop={cw}:{oh}:{cx}:0",
+                         "-c:v", "libx264", "-pix_fmt", "yuv420p", str(tmp_crop)],
+                        stdin=subprocess.DEVNULL, capture_output=True, text=True, timeout=120,
+                    )
+                    if c_proc.returncode == 0 and tmp_crop.is_file() and tmp_crop.stat().st_size > 100:
+                        ls_input = tmp_crop
+                        crop_box = (cx, 0, cw, oh)
+
             if chosen == "latentsync":
-                _run_latentsync_clip(local_ai / "LatentSync", in_mp4, in_wav, tmp_out)
+                _run_latentsync_clip(local_ai / "LatentSync", ls_input, in_wav, tmp_raw)
+                # Splice lip-synced segment back into full original clip duration (and composite two-shot ROI if cropped)
+                if not _splice_lipsync_into_full_clip(in_mp4, tmp_raw, tmp_out, crop_box=crop_box):
+                    if tmp_raw.is_file():
+                        tmp_raw.replace(tmp_out)
             elif chosen == "wav2lip":
                 tool_dir = local_ai / "Wav2Lip"
                 py = _lipsync_python(tool_dir)
-                cmd = [py, str(tool_dir / "inference.py"), "--face", str(in_mp4), "--audio", str(in_wav), "--outfile", str(tmp_out)]
+                cmd = [py, str(tool_dir / "inference.py"), "--face", str(in_mp4), "--audio", str(in_wav), "--outfile", str(tmp_raw)]
                 proc = subprocess.run(cmd, cwd=str(tool_dir), stdin=subprocess.DEVNULL, capture_output=True, text=True, timeout=600)
-                if proc.returncode != 0 or not (tmp_out.is_file() and tmp_out.stat().st_size > 100):
+                if proc.returncode != 0 or not (tmp_raw.is_file() and tmp_raw.stat().st_size > 100):
                     raise PlanError(f"Wav2Lip failed on {sid}: {(proc.stderr or proc.stdout)[-250:]}")
+                if not _splice_lipsync_into_full_clip(in_mp4, tmp_raw, tmp_out):
+                    tmp_raw.replace(tmp_out)
             else:
                 tool_dir = local_ai / "LivePortrait"
                 py = _lipsync_python(tool_dir)
@@ -7597,6 +7792,8 @@ def _v2_lipsync_run(r: Request):
         except Exception as e:
             failed.append({"shot_id": sid, "error": str(e)})
         finally:
+            tmp_raw.unlink(missing_ok=True)
+            tmp_crop.unlink(missing_ok=True)
             tmp_out.unlink(missing_ok=True)
 
     # Record lip-sync state in postprod_v2.json
@@ -8459,6 +8656,43 @@ _WAN_STRIP_TOKENS_RE = re.compile(
 )
 
 
+_MOTION_NEGATION_TRAP_RE = re.compile(
+    r"(?:,\s*|\b)(?:with\s+)?(?:no|without|never\s+(?:add|show|draw|grow)|zero)\s+([a-z][a-z0-9\s-]{1,36}?)(?=[,.;!\n]|$)",
+    re.I,
+)
+
+
+def _extract_negations_from_motion_prompt(prompt: str) -> tuple[str, str]:
+    """Strip positive-prompt negation traps (e.g. 'no wings', 'without extra people') from Wan2GP motion prompts
+    and move those nouns cleanly into the separate negative_prompt so 4-step models don't draw them."""
+    extracted: list[str] = []
+
+    def _repl(m: re.Match[str]) -> str:
+        phrase = " ".join(m.group(1).split()).strip(" ,.;:-")
+        if phrase and phrase.lower() not in ("vertical bounce", "bounce", "jumping", "lifting", "reversing", "text", "sound", "cuts"):
+            extracted.append(phrase)
+        elif phrase:
+            extracted.append(phrase)
+        return ""
+
+    cleaned = _MOTION_NEGATION_TRAP_RE.sub(_repl, str(prompt or ""))
+    cleaned = re.sub(r"\s*([,;:])\s*(?:[,;:]\s*)+", r"\1 ", cleaned)
+    cleaned = re.sub(r"\s{2,}", " ", cleaned).strip(" ,;:-")
+    return cleaned, _dedupe_csv(", ".join(extracted))
+
+
+def _build_motion_negative_prompt(prompt: str, user_neg: str = "", extracted_neg: str = "") -> str:
+    """Assemble a clean negative motion prompt for Wan2GP / WanDiffusers, adding targeted physics & anti-hallucination guards."""
+    parts = [user_neg, extracted_neg]
+    low = f"{prompt} {user_neg}".lower()
+    if re.search(r"\b(?:train|locomotive|steam\s+engine|railcar|tram|trolley)\b", low):
+        parts.append("jumping train, bouncing train, train lifting off tracks, flying train, oscillating back and forth, reversing direction")
+    if re.search(r"\b(?:clock|watch|pocket\s+watch|cylinder|box|desk|lamp|doorway)\b", low):
+        parts.append("man emerging from clock, person coming out of object, morphing object into person, unexpected figure appearing")
+    parts.append("morphing, deformed fingers, extra limbs, gibberish text, watermark, glitch streaks")
+    return _dedupe_csv(", ".join(p for p in parts if p))
+
+
 def _sanitize_wan2gp_motion_prompt(prompt: str) -> str:
     """Strip technical production tokens (S001, 'shot', 'camera', lens sizes, framing codes) from local Wan2GP
     motion prompts so 4-step Lightning models don't hallucinate guns ('shot'), blowtorches, or DSLR cameras."""
@@ -8583,20 +8817,28 @@ def _v2_video_render(r: Request):
     from studio_app import video_prompt_audit
     beat = _beat_motion_prompt(pd, shot_id, duration)
     caller_prompt = str(r.body.get("prompt") or "").strip()
-    if caller_prompt:
-        vp_path = pd / "video_prompts.json"
-        vp_map: dict[str, Any] = {}
-        if vp_path.is_file():
-            try:
-                vp_map = json.loads(vp_path.read_text(encoding="utf-8")) or {}
-            except (OSError, ValueError):
-                vp_map = {}
-        if isinstance(vp_map, dict):
-            vp_map[shot_id] = caller_prompt
-            try:
-                vp_path.write_text(json.dumps(vp_map, indent=2, ensure_ascii=False), encoding="utf-8")
-            except OSError:
-                pass
+    caller_neg = str(r.body.get("negative_prompt") or "").strip()
+    vp_path = pd / "video_prompts.json"
+    vp_map: dict[str, Any] = {}
+    if vp_path.is_file():
+        try:
+            vp_map = json.loads(vp_path.read_text(encoding="utf-8")) or {}
+        except (OSError, ValueError):
+            vp_map = {}
+    if not isinstance(vp_map, dict):
+        vp_map = {}
+    prev_vp = vp_map.get(shot_id)
+    saved_neg = str(prev_vp.get("negative_prompt") or "").strip() if isinstance(prev_vp, dict) else ""
+    if caller_prompt or ("negative_prompt" in r.body):
+        vp_map[shot_id] = {
+            "prompt": caller_prompt or (prev_vp.get("prompt", "") if isinstance(prev_vp, dict) else str(prev_vp or "")),
+            "negative_prompt": caller_neg if "negative_prompt" in r.body else saved_neg,
+        }
+        try:
+            vp_path.write_text(json.dumps(vp_map, indent=2, ensure_ascii=False), encoding="utf-8")
+        except OSError:
+            pass
+    eff_user_neg = caller_neg if "negative_prompt" in r.body else saved_neg
     prompt = caller_prompt or beat["prompt"]
     # Every video prompt is audited and fixed before the model sees it: no cuts, extra people, text or sound cues;
     # a scene lock (only the shot's characters, once each) and physics detail for the shot's motion.
@@ -8607,7 +8849,9 @@ def _v2_video_render(r: Request):
             motion_text=beat["action"] if prompt == beat["prompt"] else None)
         if prompt_audit and prompt_audit.get("prompt"):
             prompt = str(prompt_audit["prompt"]).strip() or prompt
-    wan_prompt = _sanitize_wan2gp_motion_prompt(prompt)
+    prompt_no_traps, extracted_neg = _extract_negations_from_motion_prompt(prompt)
+    wan_prompt = _sanitize_wan2gp_motion_prompt(prompt_no_traps)
+    wan_neg_prompt = _build_motion_negative_prompt(prompt, eff_user_neg, extracted_neg)
     # steps/19_video/prompts/<shot> - video motion, <what happens>.txt: the prompt the model was given.
     step_files.save_titled_prompt(pd, step_numbers.VIDEO, shot_id, step_files.video_prompt_title(pd, shot_id), wan_prompt)
     prof = gpu_profile()
@@ -8697,6 +8941,7 @@ def _v2_video_render(r: Request):
                     w_runner.run({
                         "operation": op,
                         "prompt": wan_prompt,
+                        "negative_prompt": wan_neg_prompt,
                         "reference_image_path": str(kf_png) if kf_png.is_file() else None,
                         "duration_seconds": float(duration),
                         "seed": vid_seed,
@@ -8717,6 +8962,7 @@ def _v2_video_render(r: Request):
                 wgp_res = wgp.run({
                     "model_id": wgp.i2v_model_id(standard=wan_standard) if kf_png.is_file() else "wan2gp:wan21-t2v-1.3b",
                     "prompt": wan_prompt,
+                    "negative_prompt": wan_neg_prompt,
                     "image_start": str(kf_png) if kf_png.is_file() else None,
                     "seed": vid_seed,
                     "duration_seconds": float(duration),
@@ -8811,6 +9057,7 @@ def _v2_video_render(r: Request):
         "duration": duration,
         "seed_used": vid_seed,
         "motion_prompt_used": wan_prompt,
+        "negative_motion_prompt_used": wan_neg_prompt,
         "fallback_reason": fallback_reason,
         "prompt": prompt,
         "prompt_audit": ({"findings": prompt_audit["findings"], "physics": prompt_audit["physics"],
