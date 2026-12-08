@@ -232,6 +232,17 @@ class Wan2GPRunner(LocalRunner):
         }
         if str(spec.get("negative_prompt") or "").strip():
             payload["negative_prompt"] = str(spec["negative_prompt"]).strip()
+        # Wan 2.2 Lightning presets default to guidance_scale=1 / guidance2_scale=1, which skips the
+        # unconditional pass completely and silently ignores negative_prompt. When a negative_prompt is
+        # supplied on a Lightning model, bump high-noise guidance_scale to 1.5 so negative constraints
+        # actively suppress unwanted objects/motion while keeping low-noise guidance2_scale=1.0 crisp.
+        if spec.get("guidance_scale") is not None:
+            payload["guidance_scale"] = float(spec["guidance_scale"])
+        elif "lightning" in model_id.lower() and payload.get("negative_prompt"):
+            payload["guidance_scale"] = 1.5
+            payload["guidance2_scale"] = float(spec["guidance2_scale"]) if spec.get("guidance2_scale") is not None else 1.0
+        if spec.get("guidance2_scale") is not None and "guidance2_scale" not in payload:
+            payload["guidance2_scale"] = float(spec["guidance2_scale"])
         if spec.get("seed") is not None and int(spec["seed"]) >= 0:
             payload["seed"] = int(spec["seed"])
         if model_id.startswith("wan2gp:wan") and spec.get("duration_seconds"):

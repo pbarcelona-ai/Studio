@@ -411,24 +411,6 @@
   }
 
   async function openOpenProjectDialog() {
-    flashStatus("Opening project picker (projects/)…", false);
-    try {
-      const res = await api("/api/studio/project/browse_open", {});
-      if (res && res.cancelled) {
-        flashStatus("Open Project cancelled", false);
-        return;
-      }
-      if (res && res.project) {
-        selectProjectInStudio(res.project, res.story_preview);
-        flashStatus(`✓ Opened "${res.project.name}"${res.book_source ? ` (Book: ${res.book_source})` : ""}`, false);
-        return;
-      }
-    } catch (err) {
-      if (err && err.message && !/fallback/i.test(err.message)) {
-        flashStatus(`Open Project error: ${err.message}`, true);
-        return;
-      }
-    }
     const msg = $("mbOpenMsg");
     if (msg) {
       msg.style.color = "#94a3b8";
@@ -461,26 +443,15 @@
     }
   }
 
-  async function triggerOpenFile() {
-    flashStatus("Opening file picker (books/)…", false);
-    try {
-      const res = await api("/api/studio/file/browse", {});
-      if (res && res.cancelled) {
-        flashStatus("Open File cancelled", false);
-        return;
-      }
-      if (res && res.project) {
-        applyOpenedFileResponse(res);
-        return;
-      }
-    } catch (err) {
-      if (err && err.message && !/fallback/i.test(err.message)) {
-        flashStatus(`Open File error: ${err.message}`, true);
-        return;
-      }
-    }
+  function triggerOpenFile() {
+    // Trigger browser-native OS file picker synchronously inside the click gesture
+    // (calling input.click() after an await gets blocked by browser user-activation rules,
+    // and server-side tkinter dialogs often open unfocused behind the browser on Windows).
     const inp = $("mbOpenFileInput");
-    if (!inp) return;
+    if (!inp) {
+      flashStatus("File picker input not available.", true);
+      return;
+    }
     inp.value = "";
     inp.click();
   }
@@ -533,32 +504,11 @@
     }
   }
 
-  async function openSaveAsDialog() {
+  function openSaveAsDialog() {
     const slug = currentSlug();
     if (!slug) {
       flashStatus("Open a project first before using Save As.", true);
       return;
-    }
-    flashStatus("Opening Save As dialog (projects/)…", false);
-    try {
-      const res = await api("/api/studio/project/browse_save_as", {
-        source_slug: slug,
-        last_step: currentStepNum(),
-      });
-      if (res && res.cancelled) {
-        flashStatus("Save As cancelled", false);
-        return;
-      }
-      if (res && res.project) {
-        selectProjectInStudio(res.project);
-        flashStatus(`✓ Saved project as "${res.project.name}"`, false);
-        return;
-      }
-    } catch (err) {
-      if (err && err.message && !/fallback/i.test(err.message)) {
-        flashStatus(`Save As error: ${err.message}`, true);
-        return;
-      }
     }
     if ($("mbSaveAsMsg")) $("mbSaveAsMsg").textContent = "";
     if ($("mbSaveAsHint")) $("mbSaveAsHint").textContent = `Clone "${(activeProjectMeta && activeProjectMeta.name) || slug}" into a new named project folder.`;
@@ -1134,6 +1084,12 @@
       $("mbOpenFileInput").addEventListener("change", (e) => {
         const file = e.target && e.target.files && e.target.files[0];
         if (file) handleOpenFilePicked(file);
+      });
+    }
+    if ($("bMbOpenBrowseFile")) {
+      $("bMbOpenBrowseFile").addEventListener("click", () => {
+        closeModal("mbOpenProjectModal");
+        triggerOpenFile();
       });
     }
     if ($("bMbBaseApply")) $("bMbBaseApply").addEventListener("click", submitNewBaseline);

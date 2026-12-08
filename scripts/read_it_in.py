@@ -495,7 +495,7 @@ class ReadItIn:
         """Parse a critique note's 'scene' field into a set of 1-based scene numbers.
         Handles ints (3), ranges ('4-5', '4–6', '4 to 6'), comma lists ('2, 4-5'), lists ([4, 5]),
         and whole-script markers (0, '', 'all') -> empty set."""
-        if raw is None or raw == "" or raw == 0:
+        if raw is None or isinstance(raw, bool) or raw == "" or raw == 0:
             return set()
         if isinstance(raw, (int, float)):
             n = int(raw)

@@ -4476,7 +4476,7 @@ def _v2_keyframe_render(r: Request):
         "characters": ref_pack["resolved_characters"],
         "rendered_with_findings": [p for p, _ in found],
     })
-    if _is_monochrome_project(str(ctx.get("look") or ""), str(ctx.get("style_prefix") or ""), pd):
+    if _is_monochrome_project(str(ref_pack.get("look") or ""), str(ref_pack.get("style_prefix") or ""), pd):
         _enforce_monochrome_png(out_png)
     return {
         "status": "ok",
@@ -6614,23 +6614,36 @@ def _resolve_set_film_style(pd: Path) -> tuple[str, str, str, bool]:
     return look, style_pos, style_neg, is_photo
 
 
-_MONO_LOOK_RE = re.compile(r"\b(?:noir[\s_-]*bw|film[\s_-]*noir[\s_-]*bw|film[\s_-]*noir|black[\s_-]*and[\s_-]*white|b&w|b_w|monochrome|grayscale|silver[\s_-]*halide)\b", re.I)
+_MONO_LOOK_RE = re.compile(r"\b(?:noir[\s_-]*bw|film[\s_-]*noir[\s_-]*bw|film[\s_-]*noir|noir|black[\s_-]*and[\s_-]*white|b&w|b_w|monochrome|grayscale|silver[\s_-]*halide)\b", re.I)
 _MONO_NEG_GUARD = "color, full color, colorful, vibrant colors, red, blue, green, yellow, orange, sepia, warm tint, colored skin, colored lighting, chromatic"
 
 
 def _is_monochrome_project(look: str = "", style_pos: str = "", pd: Path | None = None) -> bool:
-    """True when the project's active look or Step 07 global_params specifies strict B&W / Film Noir monochrome."""
+    """True when the project's active look, production.json, or Step 07 global_params specifies strict B&W / Film Noir monochrome."""
     blob = f"{look} {style_pos}"
     if pd is not None:
         gp_path = pd / "global_params.json"
         if gp_path.is_file():
             try:
                 gp = json.loads(gp_path.read_text(encoding="utf-8")) or {}
-                blob += f" {gp.get('look', '')} {gp.get('positives', '')}"
+                blob += f" {gp.get('look', '')} {gp.get('style', '')} {gp.get('positives', '')}"
             except (OSError, ValueError):
                 pass
+        for _cand in (pd / "production.json",):
+            if _cand.is_file():
+                try:
+                    _pc = json.loads(_cand.read_text(encoding="utf-8")) or {}
+                    blob += f" {_pc.get('look', '')} {_pc.get('style', '')}"
+                except (OSError, ValueError):
+                    pass
+        try:
+            import production as _prod_mono
+            prod_cfg = _prod_mono.load(pd) or {}
+            blob += f" {prod_cfg.get('look', '')} {prod_cfg.get('style', '')}"
+        except Exception:
+            pass
     low = blob.lower()
-    if "color noir" in low or "neo-noir color" in low or "full color" in low:
+    if "color noir" in low or "neo-noir color" in low or "neo noir color" in low or "full color" in low:
         return False
     return bool(_MONO_LOOK_RE.search(blob))
 
@@ -6648,6 +6661,32 @@ def _enforce_monochrome_png(png_path: Path) -> bool:
     except Exception as e:
         log.debug("monochrome PNG conversion skipped for %s: %s", png_path.name, e)
         return False
+
+
+def _enforce_monochrome_mp4(mp4_path: Path) -> bool:
+    """Desaturate a rendered MP4 to strict monochrome (hue=s=0) so B&W Film Noir videos have zero color leaks."""
+    if not (mp4_path.is_file() and mp4_path.stat().st_size > 1024):
+        return False
+    tmp_bw = mp4_path.with_name(f".tmp_bw_{mp4_path.stem}_{os.getpid()}.mp4")
+    try:
+        import post_tools as _pt_bw
+        ffmpeg = _pt_bw._ffmpeg_bin()
+        cmd = [
+            ffmpeg, "-v", "error", "-y", "-i", str(mp4_path),
+            "-vf", "hue=s=0",
+            "-c:v", "libx264", "-crf", "18", "-pix_fmt", "yuv420p",
+            "-c:a", "copy", "-movflags", "+faststart",
+            str(tmp_bw),
+        ]
+        proc = subprocess.run(cmd, stdin=subprocess.DEVNULL, capture_output=True, text=True, timeout=120)
+        if proc.returncode == 0 and tmp_bw.is_file() and tmp_bw.stat().st_size > 1024:
+            tmp_bw.replace(mp4_path)
+            return True
+    except Exception as e:
+        log.debug("monochrome MP4 conversion skipped for %s: %s", mp4_path.name, e)
+    finally:
+        tmp_bw.unlink(missing_ok=True)
+    return False
 
 
 def _dedupe_csv(s: str) -> str:
@@ -8922,6 +8961,7 @@ def _v2_video_render(r: Request):
                 wgp_res = wgp.run({
                     "model_id": wgp.i2v_model_id(standard=wan_standard) if kf_png.is_file() else "wan2gp:wan21-t2v-1.3b",
                     "prompt": wan_prompt,
+                    "negative_prompt": wan_neg_prompt,
                     "image_start": str(kf_png) if kf_png.is_file() else None,
                     "seed": vid_seed,
                     "duration_seconds": float(duration),
@@ -9046,6 +9086,9 @@ def _v2_video_render(r: Request):
         finally:
             tmp_anim.unlink(missing_ok=True)
         runner_used = "local_animatic"
+
+    if _is_monochrome_project(pd=pd):
+        _enforce_monochrome_mp4(out_mp4)
 
     return {
         "status": "ok",
@@ -9333,6 +9376,8 @@ def _v2_turnaround_restyle(r: Request):
             bypass_cache=True,
             extra_negative=str(st.get("negatives") or ""),
         )
+    if _is_monochrome_project(str(st.get("id") or ""), str(st.get("positives") or ""), pd):
+        _enforce_monochrome_png(target_png)
     return {
         "status": "ok",
         "character": char_name,
@@ -9928,6 +9973,8 @@ def _v2_turnaround_sheet(r: Request):
             qa_notes.append(q_back)
 
         turnaround_sheet.compose_3panel_sheet([p_portrait, p_front, p_back], out_png)
+        if _is_monochrome_project(str(look or ""), "", pd):
+            _enforce_monochrome_png(out_png)
 
     model_used = next((m for m in models_used if m and m != "reused_front_view"), models_used[0] if models_used else "local")
     return {
@@ -10955,6 +11002,8 @@ def _render_prop_or_backdrop_plate(
         bypass_cache=True,
         extra_negative=eff_neg,
     )
+    if _is_monochrome_project(pd=pd):
+        _enforce_monochrome_png(out_png)
 
     updated_item = props_backdrops.update_item_assets(
         pd,

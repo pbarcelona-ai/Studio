@@ -2540,7 +2540,12 @@
     if (!el || el === document.body) return false;
     const panel = document.querySelector(".step-panel.active");
     if (!panel || !panel.contains(el)) return false;
-    return el.isContentEditable || ["INPUT", "TEXTAREA", "SELECT"].includes(el.tagName);
+    if (el.isContentEditable || el.tagName === "TEXTAREA") return true;
+    if (el.tagName === "INPUT") {
+      const t = String(el.type || "text").toLowerCase();
+      return !["checkbox", "radio", "button", "submit", "reset", "file"].includes(t);
+    }
+    return false;
   }
 
   function v2ReloadForNewMedia() {
@@ -2558,7 +2563,31 @@
   window.studioReloadStep = n => reloadV2Step(Number(n));        // prompt_chat.js after a pasted reply is applied
   document.addEventListener("studio:media-changed", ev => {
     const d = ev.detail || {};
-    if (!d.unseen || !d.unseen.length || d.project !== _activeBookSlug() || v2MediaReloadTimer) return;
+    if (d.project !== _activeBookSlug()) return;
+    // Step 18: immediately refresh completed keyframe cards in-place (no 4s delay, no grid rebuild, works even while editing)
+    if (currentStep === 18 && typeof refreshV2KeyframeCardImage === "function") {
+      const allChanged = [...(d.changed || []), ...(d.unseen || [])];
+      let handledAny = false;
+      const seenIds = new Set();
+      allChanged.forEach(item => {
+        const rel = String((item && item.path) || "").replace(/\\/g, "/");
+        const m = rel.match(/^keyframes\/([A-Za-z0-9_-]+)\.png$/i);
+        if (!m) return;
+        const shotId = m[1];
+        if (seenIds.has(shotId)) return;
+        seenIds.add(shotId);
+        const ver = (item && item.v) ? item.v : Date.now();
+        if (refreshV2KeyframeCardImage(shotId, `/file/${encodeURIComponent(d.project)}/${rel}`, ver)) {
+          handledAny = true;
+        }
+      });
+      if (handledAny) {
+        // Still allow a lightweight reload only if non-keyframe unseen files arrived
+        const nonKfUnseen = (d.unseen || []).filter(item => !/^keyframes\/[A-Za-z0-9_-]+\.png$/i.test(String((item && item.path) || "").replace(/\\/g, "/")));
+        if (!nonKfUnseen.length) return;
+      }
+    }
+    if (!d.unseen || !d.unseen.length || v2MediaReloadTimer) return;
     // a batch render adds files every few seconds: reload the step at most every 4 s
     v2MediaReloadTimer = setTimeout(v2ReloadForNewMedia, Math.max(0, 4000 - (Date.now() - v2MediaReloadAt)));
   });
@@ -10173,19 +10202,29 @@
     } catch (e) {}
 
     // 2. Discover ALL characters from continuity_book, readin/coverage, screenplay, and savedCast
-    const chars = new Map(); // lower -> { name, hint, defaultVoice }
+    //    and deduplicate them with the exact same /api/v2_cast_groups engine used by Step 10.
+    const chars = new Map(); // lower -> { name, hint, defaultVoice, aliases }
+    const _cleanVoiceName = (raw) => String(raw || "")
+      .replace(/\s*\((?:v\.o\.|o\.s\.|cont'd|contd|off-screen|voice over)\)\s*/gi, "")
+      .trim();
+    const _pickDefaultVoice = (clean, hint) => {
+      const low = (clean + " " + (hint || "")).toLowerCase();
+      const isFemale = /\b(mom|mother|woman|girl|she|her|female|queen|princess|aunt|sister)\b/.test(low);
+      const isYoung = /\b(boy|kid|child|5-year|young|doll|toy|puck)\b/.test(low);
+      return isFemale ? (savedDialect === "british" ? "bf_emma" : "af_bella")
+        : isYoung ? (savedDialect === "british" ? "bm_fable" : "am_puck")
+        : (savedDialect === "british" ? "bm_george" : "am_michael");
+    };
     const addChar = (name, hint) => {
-      const clean = String(name || "").trim();
+      const clean = _cleanVoiceName(name);
       if (!clean) return;
       const key = clean.toLowerCase();
       if (!chars.has(key)) {
-        const low = (clean + " " + (hint || "")).toLowerCase();
-        const isFemale = /\b(mom|mother|woman|girl|she|her|female|queen|princess|aunt|sister)\b/.test(low);
-        const isYoung = /\b(boy|kid|child|5-year|young|doll|toy|puck)\b/.test(low);
-        let def = isFemale ? (savedDialect === "british" ? "bf_emma" : "af_bella")
-          : isYoung ? (savedDialect === "british" ? "bm_fable" : "am_puck")
-          : (savedDialect === "british" ? "bm_george" : "am_michael");
-        chars.set(key, { name: clean, hint: hint || "", defaultVoice: def });
+        chars.set(key, { name: clean, hint: hint || "", defaultVoice: _pickDefaultVoice(clean, hint), aliases: [] });
+      } else if (hint && !chars.get(key).hint) {
+        const cur = chars.get(key);
+        cur.hint = hint;
+        cur.defaultVoice = _pickDefaultVoice(cur.name, cur.hint);
       }
     };
 
@@ -10207,7 +10246,42 @@
     } catch (e) {}
     Object.keys(savedCast).forEach(name => addChar(name, ""));
 
-    const list = [...chars.values()].sort((a, b) =>
+    // Deduplicate aliases (e.g. ARTHUR <-> Arthur Penn) and drop characters removed in Step 10
+    let deduped = [...chars.values()];
+    if (deduped.length > 0) {
+      try {
+        const grpRes = await callApi("/api/v2_cast_groups", {
+          project: slug,
+          names: deduped.map(c => c.name),
+          saved: [],
+        });
+        if (grpRes && Array.isArray(grpRes.groups)) {
+          deduped = grpRes.groups.map(g => {
+            const spellings = [g.name, ...(g.aliases || [])].filter(Boolean);
+            const members = spellings.map(sp => chars.get(String(sp).toLowerCase())).filter(Boolean);
+            const combinedHint = members.map(m => m.hint).filter(Boolean).join(" ").trim();
+            // Prefer the fullest non-ALL-CAPS spelling (e.g. "Arthur Penn" over "ARTHUR")
+            const bestName = spellings.reduce((best, cur) => {
+              const bestCaps = best === best.toUpperCase() && /[A-Z]/.test(best);
+              const curCaps = cur === cur.toUpperCase() && /[A-Z]/.test(cur);
+              if (bestCaps && !curCaps) return cur;
+              if (!bestCaps && curCaps) return best;
+              const bw = best.split(/\s+/).length, cw = cur.split(/\s+/).length;
+              if (cw !== bw) return cw > bw ? cur : best;
+              return cur.length > best.length ? cur : best;
+            }, g.name || spellings[0] || "");
+            return {
+              name: bestName,
+              hint: combinedHint,
+              defaultVoice: _pickDefaultVoice(bestName, combinedHint),
+              aliases: spellings.filter(sp => sp.toLowerCase() !== bestName.toLowerCase()),
+            };
+          });
+        }
+      } catch (e) {}
+    }
+
+    const list = deduped.sort((a, b) =>
       String(a.name || "").localeCompare(String(b.name || ""), undefined, { sensitivity: "base" })
     );
     if (summaryEl) {
@@ -10241,8 +10315,9 @@
     let mIdx = 0, fIdx = 0;
 
     list.forEach(c => {
-      // Find saved voice case-insensitively
-      const savedKey = Object.keys(savedCast).find(k => k.toLowerCase() === c.name.toLowerCase());
+      // Find saved voice case-insensitively across canonical name and any merged aliases
+      const matchNames = new Set([c.name, ...(c.aliases || [])].map(n => String(n || "").toLowerCase()));
+      const savedKey = Object.keys(savedCast).find(k => matchNames.has(k.toLowerCase()));
       let assigned = savedKey ? savedCast[savedKey] : "";
       if (!assigned) {
         const isFem = c.defaultVoice.startsWith("af_") || c.defaultVoice.startsWith("bf_");
@@ -11988,6 +12063,63 @@
     }
   }
 
+  function refreshV2KeyframeCardImage(shotId, rawImageUrl, cacheBust) {
+    if (!shotId || !v2KfState || !Array.isArray(v2KfState.scenes)) return false;
+    let targetShot = null;
+    for (const sc of v2KfState.scenes) {
+      const hit = (sc.shots || []).find(sh => sh.id === shotId);
+      if (hit) { targetShot = hit; break; }
+    }
+    if (!targetShot) return false;
+    const baseUrl = String(rawImageUrl || targetShot.image_url || "").split("?")[0];
+    if (!baseUrl) return false;
+    const bustedUrl = `${baseUrl}?t=${cacheBust || Date.now()}`;
+    if (!targetShot.has_image) {
+      targetShot.has_image = true;
+      v2KfState.rendered_shots = (v2KfState.rendered_shots || 0) + 1;
+    }
+    targetShot.image_url = bustedUrl;
+    renderV2KfScenesBar();
+    const summaryEl = $("v2KfSummary");
+    const badgeEl = $("v2KfBadge");
+    if (summaryEl && v2KfState.total_shots) {
+      summaryEl.textContent = `${v2KfState.rendered_shots || 0}/${v2KfState.total_shots} storyboard keyframes rendered across ${v2KfState.scenes.length} scene(s)`;
+    }
+    if (badgeEl && v2KfState.total_shots) {
+      badgeEl.textContent = `✓ ${v2KfState.rendered_shots || 0}/${v2KfState.total_shots} Rendered`;
+    }
+    const card = document.querySelector(`#v2KfGrid .v2-kf-card[data-shot-id="${shotId}"]`);
+    if (!card) return true;
+    card.classList.remove("v2-busy-card");
+    const preview = card.querySelector(".v2-kf-preview") || card.firstElementChild;
+    if (preview) {
+      let img = preview.querySelector("img");
+      if (!img) {
+        preview.textContent = "";
+        img = document.createElement("img");
+        img.alt = `Keyframe ${shotId}`;
+        img.style.cssText = "width:100%;height:100%;object-fit:cover;cursor:zoom-in;display:block";
+        img.title = "Click to view full-size keyframe";
+        img.addEventListener("click", () => window.open(img.src, "_blank"));
+        preview.appendChild(img);
+        if (targetShot.is_anchor) {
+          const ab = document.createElement("span");
+          ab.style.cssText = "position:absolute;top:6px;left:6px;padding:2px 8px;border-radius:999px;background:rgba(56,189,248,0.92);color:#082f49;font-size:10.5px;font-weight:700;";
+          ab.textContent = "📍 Scene Anchor";
+          preview.appendChild(ab);
+        }
+        if (targetShot.locked) {
+          const lbadge = document.createElement("span");
+          lbadge.style.cssText = "position:absolute;top:6px;right:6px;padding:2px 8px;border-radius:999px;background:rgba(16,185,129,0.92);color:#022c22;font-size:11px;font-weight:700;";
+          lbadge.textContent = "🔒 Locked";
+          preview.appendChild(lbadge);
+        }
+      }
+      img.src = bustedUrl;
+    }
+    return true;
+  }
+
   function renderV2KfGrid() {
     const grid = $("v2KfGrid");
     const summary = $("v2KfSummary");
@@ -12036,6 +12168,7 @@
       // 16:9 Preview Box
       const preview = document.createElement("div");
       preview.style.cssText = "background:#000;aspect-ratio:16/9;border-radius:6px;overflow:hidden;display:flex;align-items:center;justify-content:center;color:#64748b;position:relative;border:1px solid #1e293b";
+      preview.classList.add("v2-kf-preview");
       if (shot.has_image && shot.image_url) {
         const img = document.createElement("img");
         img.src = shot.image_url;
@@ -13621,12 +13754,8 @@
                 res = await callApi("/api/v2_keyframe_render", body);
               }
               shot.prompt = res.prompt || promptText;
-              if (!shot.has_image) v2KfState.rendered_shots++;
-              shot.has_image = true;
-              shot.image_url = res.image_url + "?t=" + Date.now();
               okCount++;
-              renderV2KfScenesBar();
-              renderV2KfGrid();
+              refreshV2KeyframeCardImage(shot.id, res.image_url, Date.now());
             } catch (err) {
               setV2KfStatus(`Stopped at ${shot.id}: ` + (err.message || err), true);
               break;

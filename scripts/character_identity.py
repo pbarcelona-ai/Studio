@@ -169,6 +169,7 @@ def canonical_character_key(
     if known_names and len(tokens) > 1:
         known_bases: set[str] = set()
         multi_by_first: dict[str, set[tuple[str, ...]]] = {}
+        multi_by_last: dict[str, set[tuple[str, ...]]] = {}
         for kn in known_names:
             k_raw = str(kn or "").strip()
             if not k_raw:
@@ -197,7 +198,12 @@ def canonical_character_key(
                     known_bases.add(k_stripped[0])
             elif len(k_stripped) > 1 and not any(t in _DISTINCT_RELATION_WORDS for t in k_stripped):
                 multi_by_first.setdefault(k_stripped[0], set()).add(tuple(k_stripped))
-        if tokens[-1] in known_bases and not any(t in _DISTINCT_RELATION_WORDS for t in tokens[:-1]):
+                multi_by_last.setdefault(k_stripped[-1], set()).add(tuple(k_stripped))
+        if (
+            tokens[-1] in known_bases
+            and not any(t in _DISTINCT_RELATION_WORDS for t in tokens[:-1])
+            and len(multi_by_last.get(tokens[-1], {tuple(tokens)})) <= 1
+        ):
             tokens = [tokens[-1]]
         elif (
             tokens[0] in known_bases

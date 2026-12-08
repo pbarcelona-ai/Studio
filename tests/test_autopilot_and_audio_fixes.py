@@ -955,6 +955,64 @@ def test_motion_negation_trap_extraction_and_train_clock_physics():
     assert "locked on the iron rails" in audit["prompt"].lower()
 
 
+# 26. Lightning negative-prompt CFG, read_it_in bool guard, bare noir B&W + MP4, surname alias guard
+
+def test_lightning_cfg_bare_noir_and_alias_dedup(tmp_path):
+    from local_runners.wan2gp_runner import Wan2GPRunner
+    import character_identity
+    import read_it_in
+
+    # 1. Wan 2.2 Lightning bumps high-noise guidance_scale to 1.5 when negative_prompt is present
+    wgp = Wan2GPRunner()
+    s_neg = wgp._build_settings({
+        "model_id": "wan2gp:wan22-i2v-lightning",
+        "image_start": "kf.png",
+        "prompt": "Steam train departs smoothly",
+        "negative_prompt": "wings, jumping train",
+    })
+    assert s_neg["guidance_scale"] == 1.5
+    assert s_neg["guidance2_scale"] == 1.0
+
+    s_none = wgp._build_settings({
+        "model_id": "wan2gp:wan22-i2v-lightning",
+        "image_start": "kf.png",
+        "prompt": "Steam train departs smoothly",
+    })
+    assert "guidance_scale" not in s_none
+
+    s_explicit = wgp._build_settings({
+        "model_id": "wan2gp:wan22-i2v-lightning",
+        "image_start": "kf.png",
+        "prompt": "Steam train departs smoothly",
+        "negative_prompt": "wings",
+        "guidance_scale": 2.0,
+        "guidance2_scale": 1.2,
+    })
+    assert s_explicit["guidance_scale"] == 2.0
+    assert s_explicit["guidance2_scale"] == 1.2
+
+    # 2. read_it_in._parse_scene_nums handles ranges & ignores booleans
+    assert read_it_in.ReadItIn._parse_scene_nums("4-5") == {4, 5}
+    assert read_it_in.ReadItIn._parse_scene_nums(True) == set()
+    assert read_it_in.ReadItIn._parse_scene_nums(False) == set()
+
+    # 3. Bare "noir" style ID and production.json look="noir" both trigger monochrome enforcement
+    assert rp._is_monochrome_project("noir", "") is True
+    assert rp._is_monochrome_project("color noir", "") is False
+    pd_noir = tmp_path / "bare_noir_proj"
+    pd_noir.mkdir()
+    (pd_noir / "production.json").write_text(json.dumps({"look": "noir"}), encoding="utf-8")
+    assert rp._is_monochrome_project("", "", pd_noir) is True
+
+    # 4. Character alias deduplication: single Vance merges; two Vances stay distinct
+    g_single = character_identity.group_cast_names(["DETECTIVE VANCE", "VERA VANCE", "ARTHUR", "ARTHUR PENN"])
+    assert len(g_single) == 2
+    g_two = character_identity.group_cast_names(["VERA VANCE", "MARCUS VANCE", "DETECTIVE VANCE"])
+    keys_two = {g["key"] for g in g_two}
+    assert "vera_vance" in keys_two and "marcus_vance" in keys_two
+
+
+
 
 
 
