@@ -1,9 +1,11 @@
 """POST routes of the JSON API (uploads are streamed by handler.py instead)."""
+import contextlib
 import json
 import os
 import re
 import shutil
 import subprocess
+import sys
 import time
 from pathlib import Path
 from typing import Any
@@ -5393,9 +5395,18 @@ def _v2_keyframe_prompts_save(r: Request):
     meta = keyframe_store.load(pd)
     ctx = None
     saved, mine = [], []
+    before = dict(meta.get("prompts") or {})
+    unchanged = 0
     for sid, txt in incoming.items():
         clean_id = "".join(c for c in str(sid).strip() if c.isalnum() or c in "-_")
         if not clean_id:
+            continue
+        # "Save All Prompts" sends every shot of every scene: a box whose text is what is already saved keeps its status
+        # (yours stays yours; a built one is not turned into yours, so later Step 07-13 changes still reach it).
+        if clean_id in before and str(before.get(clean_id) or "").strip() == str(txt or "").strip():
+            unchanged += 1
+            if clean_id in {str(x) for x in (meta.get("user_edited") or [])}:
+                mine.append(clean_id)
             continue
         # The page sends every box of the scene: only one that differs from the built prompt is marked as yours, so
         # "Save Prompts Only" no longer shields every untouched prompt of the scene from later rebuilds.
@@ -5405,8 +5416,9 @@ def _v2_keyframe_prompts_save(r: Request):
         saved.append(clean_id)
         if clean_id in {str(x) for x in (meta.get("user_edited") or [])}:
             mine.append(clean_id)
-    keyframe_store.save(pd, meta, saved)    # and each as steps/18_keyframes/prompts/<shot> - keyframe, <…>.txt
-    return {"status": "ok", "saved": len(saved), "yours": mine}
+    if saved:
+        keyframe_store.save(pd, meta, saved)    # and each as steps/18_keyframes/prompts/<shot> - keyframe, <…>.txt
+    return {"status": "ok", "saved": len(saved), "unchanged": unchanged, "yours": mine}
 
 
 @route("POST", "/api/v2_keyframe_edit")
@@ -6208,6 +6220,7 @@ def _v2_turnaround_render(r: Request):
 
     if is_mono_turn:
         _enforce_monochrome_png(out_png)
+        _enforce_monochrome_dir(t_dir)            # older colour turnarounds from before the B&W lock
 
     return {
         "status": "ok",
@@ -6639,13 +6652,48 @@ def _is_monochrome_project(look: str = "", style_pos: str = "", pd: Path | None 
         try:
             import production as _prod_mono
             prod_cfg = _prod_mono.load(pd) or {}
-            blob += f" {prod_cfg.get('look', '')} {prod_cfg.get('style', '')}"
+            blob += f" {prod_cfg.get('look', '')} {prod_cfg.get('style', '')} {prod_cfg.get('master', '')}"
+            blob += " " + " ".join(str(st.get("id", "")) for st in (prod_cfg.get("styles") or []) if isinstance(st, dict))
         except Exception:
             pass
+        # The owner's world rules (Step 08 project_rules.json): "No color" / "black-and-white only" locks B&W too.
+        rules_path = pd / "project_rules.json"
+        if rules_path.is_file():
+            try:
+                rules_body = str((json.loads(rules_path.read_text(encoding="utf-8")) or {}).get("body") or "")
+                if _NO_COLOR_RULE_RE.search(rules_body):
+                    return True
+            except (OSError, ValueError, AttributeError):
+                pass
     low = blob.lower()
     if "color noir" in low or "neo-noir color" in low or "neo noir color" in low or "full color" in low:
         return False
     return bool(_MONO_LOOK_RE.search(blob))
+
+
+_NO_COLOR_RULE_RE = re.compile(r"\b(?:no\s+colou?rs?|zero\s+colou?r|black[\s-]*and[\s-]*white\s+only|strictly\s+(?:black[\s-]*and[\s-]*white|monochrome|grayscale|greyscale))\b", re.I)
+
+
+def _enforce_monochrome_dir(folder: Path, min_spread: int = 12) -> int:
+    """Grey every PNG in `folder` that still carries colour (made before the B&W lock, or by another route).
+    Returns how many files were converted."""
+    fixed = 0
+    if not folder.is_dir():
+        return 0
+    try:
+        from PIL import Image
+    except ImportError:
+        return 0
+    for png in sorted(folder.glob("*.png")):
+        try:
+            with Image.open(png) as im:
+                small = im.convert("RGB").resize((48, 48))
+                spread = max((max(px) - min(px)) for px in small.getdata())
+        except Exception:
+            continue
+        if spread > min_spread and _enforce_monochrome_png(png):
+            fixed += 1
+    return fixed
 
 
 def _enforce_monochrome_png(png_path: Path) -> bool:
@@ -7693,6 +7741,193 @@ def _speaking_shot_pairs(pd: Path, shot_filter: str = "") -> list[dict[str, Any]
     return pairs
 
 
+_LIPSYNC_SIDES = ("auto", "left", "center", "right", "full")
+
+
+def _lipsync_saved_targets(pd: Path) -> dict[str, dict[str, Any]]:
+    """Step 20 per-shot speaker targets the person chose ({shot_id: {"side": ..., "box": [x, y, w, h]}}), saved in
+    postprod_v2.json polish.speaker_targets so a re-run keeps them."""
+    pp = pd / "postprod_v2.json"
+    try:
+        cur = json.loads(pp.read_text(encoding="utf-8")) if pp.is_file() else {}
+    except (OSError, ValueError):
+        cur = {}
+    raw = ((cur or {}).get("polish") or {}).get("speaker_targets") or {}
+    return {str(k): v for k, v in raw.items() if isinstance(v, dict)} if isinstance(raw, dict) else {}
+
+
+def _clean_speaker_box(box: Any) -> list[float] | None:
+    """[x, y, w, h] as fractions of the frame (0-1), at least 15% wide and tall; None when not a usable box."""
+    if not isinstance(box, (list, tuple)) or len(box) != 4:
+        return None
+    try:
+        x, y, w, h = (float(v) for v in box)
+    except (TypeError, ValueError):
+        return None
+    if not (0 <= x < 1 and 0 <= y < 1 and 0.15 <= w <= 1 and 0.15 <= h <= 1):
+        return None
+    return [round(x, 4), round(y, 4), round(min(w, 1 - x), 4), round(min(h, 1 - y), 4)]
+
+
+def _lipsync_target_for(sid: str, pair: dict[str, Any], body: dict[str, Any], saved: dict[str, dict[str, Any]]) -> tuple[str, list[float] | None]:
+    """Which part of the frame LatentSync should animate for shot `sid`: the request's per-shot choice
+    (speaker_targets[sid]), then the saved one, then the request's global speaker_side, then the side inferred from
+    Step 13 blocking. 'full' (or no side) animates the whole frame (LatentSync then picks the largest face)."""
+    raw_targets = body.get("speaker_targets")
+    req_targets: dict[str, Any] = raw_targets if isinstance(raw_targets, dict) else {}
+    for src in (req_targets.get(sid), saved.get(sid)):
+        if isinstance(src, dict):
+            box = _clean_speaker_box(src.get("box"))
+            side = str(src.get("side") or "auto").strip().lower()
+            if box:
+                return "box", box
+            if side in ("left", "center", "right", "full"):
+                return side, None
+    glob = str(body.get("speaker_side") or "").strip().lower()
+    if glob in ("left", "center", "right", "full"):
+        return glob, None
+    return str(pair.get("speaker_side") or "").strip().lower(), None
+
+
+def _lipsync_crop_rect(ow: int, oh: int, side: str, box: list[float] | None) -> tuple[int, int, int, int]:
+    """(x, y, w, h) in pixels, even-sized, for a speaker side ('left' / 'center' / 'right': 55% of the width, full
+    height) or a fractional face box."""
+    if box:
+        x, y, w, h = box
+        cw = max(64, (int(ow * w) // 2) * 2)
+        chh = max(64, (int(oh * h) // 2) * 2)
+        cx = min(max(0, (int(ow * x) // 2) * 2), ow - cw)
+        cy = min(max(0, (int(oh * y) // 2) * 2), oh - chh)
+        return cx, cy, cw, chh
+    cw = (int(ow * 0.55) // 2) * 2
+    if side == "left":
+        cx = 0
+    elif side == "center":
+        cx = ((ow - cw) // 4) * 2
+    else:
+        cx = max(0, ((ow - cw) // 2) * 2)
+    return cx, 0, cw, oh
+
+
+_QUEUE_SHOT_RE = re.compile(r"^S\d{3}-\d{2}$")
+
+
+def parse_scene_range(spec: str) -> set[int] | None:
+    """Scene numbers from a Step 19 batch range: "3-5", "1,4,7-8", "S003-S005". None = every scene; PlanError if bad."""
+    txt = str(spec or "").strip().upper().replace(" ", "")
+    if not txt or txt in ("ALL", "*"):
+        return None
+    out: set[int] = set()
+    for part in txt.split(","):
+        m = re.fullmatch(r"S?(\d{1,3})(?:-S?(\d{1,3}))?", part)
+        if not m:
+            raise PlanError(f"bad scene range {spec!r}: use e.g. 3-5 or 1,4,7-8")
+        lo = int(m.group(1))
+        hi = int(m.group(2) or lo)
+        if lo < 1 or hi < lo or hi - lo > 999:
+            raise PlanError(f"bad scene range {spec!r}")
+        out.update(range(lo, hi + 1))
+    return out
+
+
+@route("POST", "/api/v2_video_queue")
+def _v2_video_queue(r: Request):
+    """Step 19 feature-length batch checkpoint (steps/.../render_queue.json): survives a reload or a server restart.
+    {project, action: "get"|"save"|"clear", scenes?, pending?, done?, failed?: [{id, error, tries}]}"""
+    slug = str(r.body.get("project") or "").strip()
+    pd = pdir(slug, "book")
+    if not slug or not Path(pd).is_dir():
+        raise PlanError("pick a book first")
+    q_path = pd / "render_queue.json"
+    action = str(r.body.get("action") or "get").strip().lower()
+    if action == "clear":
+        with contextlib.suppress(OSError):
+            q_path.unlink()
+        return {"ok": True, "queue": None}
+    if action == "save":
+        def _ids(key: str) -> list[str]:
+            vals = r.body.get(key) or []
+            return [str(v).upper() for v in vals if isinstance(v, str) and _QUEUE_SHOT_RE.match(v.upper())][:5000] if isinstance(vals, list) else []
+        failed: list[dict[str, Any]] = []
+        for f in (r.body.get("failed") or [])[:5000] if isinstance(r.body.get("failed"), list) else []:
+            if isinstance(f, dict) and _QUEUE_SHOT_RE.match(str(f.get("id") or "").upper()):
+                try:
+                    tries = max(0, min(99, int(f.get("tries") or 1)))
+                except (TypeError, ValueError):
+                    tries = 1
+                failed.append({"id": str(f["id"]).upper(), "error": str(f.get("error") or "")[:300], "tries": tries})
+        scenes = str(r.body.get("scenes") or "").strip()[:80]
+        parse_scene_range(scenes)                                   # validate
+        doc = {"scenes": scenes, "pending": _ids("pending"), "done": _ids("done"), "failed": failed,
+               "updated": time.strftime("%Y-%m-%d %H:%M:%S")}
+        q_path.parent.mkdir(parents=True, exist_ok=True)
+        tmp = q_path.with_suffix(".json.tmp")
+        tmp.write_text(json.dumps(doc, indent=1), encoding="utf-8")
+        os.replace(tmp, q_path)
+        return {"ok": True, "queue": doc}
+    if action != "get":
+        raise PlanError(f"unknown queue action {action!r}")
+    saved: Any = None
+    if q_path.is_file():
+        try:
+            saved = json.loads(q_path.read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            saved = None
+    return {"ok": True, "queue": saved if isinstance(saved, dict) else None}
+
+
+@route("POST", "/api/v2_lipsync_targets")
+def _v2_lipsync_targets(r: Request):
+    """Step 20 speaking shots with their speaker, cast, inferred side and saved target, for the two-shot speaker
+    selector. With "shot_id" and "side" (auto | left | center | right | full) and/or "box" ([x, y, w, h] fractions)
+    it saves that shot's target first."""
+    slug = str(r.body.get("project") or "").strip()
+    if not slug:
+        raise PlanError("project is required")
+    pd = pdir(slug, "book")
+    sid_set = str(r.body.get("shot_id") or "").strip()
+    if sid_set:
+        if not re.fullmatch(r"S\d{3}-\d{2}", sid_set):
+            raise PlanError("shot_id looks like S001-01")
+        side = str(r.body.get("side") or "auto").strip().lower()
+        if side not in _LIPSYNC_SIDES:
+            raise PlanError("side is auto, left, center, right or full")
+        box = _clean_speaker_box(r.body.get("box")) if r.body.get("box") is not None else None
+        if r.body.get("box") is not None and box is None:
+            raise PlanError("box is [x, y, w, h] as fractions of the frame (each 0-1, at least 0.15 wide and tall)")
+        pp = pd / "postprod_v2.json"
+        try:
+            cur = json.loads(pp.read_text(encoding="utf-8")) if pp.is_file() else {}
+        except (OSError, ValueError):
+            cur = {}
+        pol = dict((cur or {}).get("polish") or {})
+        targets = dict(pol.get("speaker_targets") or {})
+        if side == "auto" and not box:
+            targets.pop(sid_set, None)
+        else:
+            targets[sid_set] = {"side": side, **({"box": box} if box else {})}
+        pol["speaker_targets"] = targets
+        cur = dict(cur or {})
+        cur["polish"] = pol
+        pp.write_text(json.dumps(cur, indent=2), encoding="utf-8")
+    saved = _lipsync_saved_targets(pd)
+    shots = []
+    for pair in _speaking_shot_pairs(pd):
+        sid = pair["shot_id"]
+        kf = pd / "keyframes" / f"{sid}.png"
+        shots.append({
+            "shot_id": sid,
+            "speaker": pair.get("speaker", ""),
+            "characters": pair.get("characters", []),
+            "is_two_shot": bool(pair.get("is_two_shot")),
+            "inferred_side": pair.get("speaker_side", ""),
+            "side": str((saved.get(sid) or {}).get("side") or "auto"),
+            "box": (saved.get(sid) or {}).get("box"),
+            "keyframe_url": f"/file/{slug}/keyframes/{sid}.png" if kf.is_file() else "",
+        })
+    return {"status": "ok", "shots": shots}
+
+
 def _run_latentsync_clip(tool_dir: Path, in_mp4: Path, in_wav: Path, out_mp4: Path) -> None:
     """Execute LatentSync 1.6 local diffusion lip-sync on one (video, audio) pair."""
     py = _lipsync_python(tool_dir)
@@ -7758,6 +7993,7 @@ def _v2_lipsync_run(r: Request):
 
     from studio_app import render_jobs
 
+    saved_targets = _lipsync_saved_targets(pd)
     backup_dir = pd / "videos" / "pre_lipsync"
     backup_dir.mkdir(parents=True, exist_ok=True)
     synced: list[str] = []
@@ -7785,23 +8021,22 @@ def _v2_lipsync_run(r: Request):
         tmp_crop = in_mp4.parent / f".tmp_ls_crop_{sid}_{os.getpid()}.mp4"
         tmp_out = in_mp4.parent / f".tmp_ls_{sid}_{os.getpid()}.mp4"
         try:
-            eff_side = str(r.body.get("speaker_side") or pair.get("speaker_side") or "").strip().lower()
+            eff_side, eff_box = _lipsync_target_for(sid, pair, r.body, saved_targets)
             crop_box: tuple[int, int, int, int] | None = None
             ls_input = in_mp4
-            if chosen == "latentsync" and eff_side in ("left", "right"):
+            if chosen == "latentsync" and (eff_side in ("left", "center", "right") or eff_box):
                 _od, ow, oh = _probe_video_meta(in_mp4)
                 ffmpeg_bin = shutil.which("ffmpeg")
                 if ffmpeg_bin and ow >= 320 and oh >= 240:
-                    cw = (int(ow * 0.55) // 2) * 2
-                    cx = 0 if eff_side == "left" else max(0, ((ow - cw) // 2) * 2)
+                    cx, cy, cw, chh = _lipsync_crop_rect(ow, oh, eff_side, eff_box)
                     c_proc = subprocess.run(
-                        [ffmpeg_bin, "-y", "-v", "error", "-i", str(in_mp4), "-vf", f"crop={cw}:{oh}:{cx}:0",
+                        [ffmpeg_bin, "-y", "-v", "error", "-i", str(in_mp4), "-vf", f"crop={cw}:{chh}:{cx}:{cy}",
                          "-c:v", "libx264", "-pix_fmt", "yuv420p", str(tmp_crop)],
                         stdin=subprocess.DEVNULL, capture_output=True, text=True, timeout=120,
                     )
                     if c_proc.returncode == 0 and tmp_crop.is_file() and tmp_crop.stat().st_size > 100:
                         ls_input = tmp_crop
-                        crop_box = (cx, 0, cw, oh)
+                        crop_box = (cx, cy, cw, chh)
 
             if chosen == "latentsync":
                 _run_latentsync_clip(local_ai / "LatentSync", ls_input, in_wav, tmp_raw)
@@ -8620,6 +8855,110 @@ def _move_runner_clip(res: Any, out_mp4: Path) -> bool:
     return out_mp4.is_file()
 
 
+_WGP_LEFTOVER_RE = re.compile(r"_seed\d+", re.I)
+
+
+def _sweep_wan2gp_leftovers(vid_dir: Path) -> int:
+    """Delete Wan2GP's self-named `*_seed<N>*.mp4` copies left beside the shot clips (`S001-01.mp4`) by older
+    renders; they doubled the disk use of every project. Shot clips themselves never carry `_seed`."""
+    removed = 0
+    with contextlib.suppress(OSError):
+        for p in vid_dir.glob("*.mp4"):
+            if _WGP_LEFTOVER_RE.search(p.stem):
+                with contextlib.suppress(OSError):
+                    p.unlink()
+                    removed += 1
+    return removed
+
+
+def _run_wan2gp_clip(wgp: Any, spec: dict[str, Any], out_mp4: Path, on_progress: Any = None) -> bool:
+    """Run Wan2GP into a private temp folder beside `out_mp4`, move its final clip to `out_mp4` and remove the
+    folder, so no `*_seed*.mp4` intermediates are left next to the shot clips."""
+    tmp_dir = out_mp4.parent / f".wgp_{out_mp4.stem}_{os.getpid()}"
+    tmp_dir.mkdir(parents=True, exist_ok=True)
+    try:
+        res = wgp.run({**spec, "output_dir": str(tmp_dir)}, on_progress=on_progress)
+        return _move_runner_clip(res, out_mp4)
+    finally:
+        shutil.rmtree(tmp_dir, ignore_errors=True)
+
+
+def _hero_prop_motion_clause(pd: Path, text: str, *, limit: int = 2) -> tuple[str, list[str]]:
+    """The Step 09 hero props a shot's motion prompt names, as one short continuity clause for Step 19.
+
+    Image-to-video takes only the keyframe as a picture, so the locked prop look rides in the prompt instead: a shot that
+    says "the watch" gets "the watch is the Pocket Watch: ornate brass, period-accurate ..." and Wan stops turning it into
+    a modern wristwatch mid-clip. Returns (clause, prop names); ('', []) when none match."""
+    doc: dict[str, Any] = {}
+    p = pd / "props_backdrops.json"
+    if p.is_file():
+        try:
+            doc = json.loads(p.read_text(encoding="utf-8")) or {}
+        except (OSError, ValueError):
+            doc = {}
+    low = f" {str(text or '').lower()} "
+    items = [it for it in (doc.get("items") or []) if isinstance(it, dict) and str(it.get("kind") or "prop") == "prop"]
+    heads: dict[str, int] = {}
+    for it in items:
+        words = re.findall(r"[a-z0-9]+", str(it.get("name") or "").lower())
+        if words:
+            heads[words[-1]] = heads.get(words[-1], 0) + 1
+    clauses: list[str] = []
+    names: list[str] = []
+    for it in items:
+        name = str(it.get("name") or "").strip()
+        words = re.findall(r"[a-z0-9]+", name.lower())
+        if not words:
+            continue
+        full_hit = re.search(rf"\b{re.escape(' '.join(words))}\b", low)
+        head_hit = len(words[-1]) >= 3 and heads.get(words[-1]) == 1 and re.search(rf"\b{re.escape(words[-1])}e?s?\b", low)
+        if not (full_hit or head_hit):
+            continue
+        desc = re.sub(r"^\s*hero story prop:\s*", "", str(it.get("prompt") or ""), flags=re.I)
+        desc = re.sub(r",?\s*clean neutral framing with no people or characters", "", desc, flags=re.I)
+        desc = re.sub(r"\s{2,}", " ", desc).strip(" ,.")
+        if desc.lower().startswith(name.lower()):
+            desc = desc[len(name):].strip(" ,.:-")
+        if len(desc) > 160:
+            desc = desc[:160].rsplit(" ", 1)[0]
+        clauses.append(f"the {words[-1]} stays the same {name}" + (f" ({desc})" if desc and desc.lower() != name.lower() else "")
+                       + ", unchanged in shape and design for the whole clip")
+        names.append(name)
+        if len(names) >= limit:
+            break
+    return ("Prop continuity: " + "; ".join(clauses) + ".") if clauses else "", names
+
+
+def _strip_negated_terms(prompt: str, negative: str) -> tuple[str, list[str]]:
+    """Remove words the person put in the negative motion prompt from the positive one.
+
+    Distilled 4-step Lightning models run at CFG ~1, where the negative prompt has little pull: the only reliable
+    way to keep 'wings' out of a shot is not to say 'wings' (or 'angelic', 'feathered') in the positive prompt."""
+    removed: list[str] = []
+    txt = str(prompt or "")
+    for term in [t.strip() for t in str(negative or "").split(",") if t.strip()]:
+        words = term.split()
+        if len(words) == 1:
+            stem = term.lower()
+            if len(stem) > 4 and stem.endswith("s"):
+                stem = stem[:-1]
+            if len(stem) < 3:
+                continue
+            pat = re.compile(rf"\b{re.escape(stem)}\w*\b", re.I)
+        else:
+            pat = re.compile(rf"\b{re.escape(term)}\b", re.I)
+        if pat.search(txt):
+            removed.append(term)
+            txt = pat.sub("", txt)
+    if removed:
+        txt = re.sub(r"\b(?:with|and|of|a|an|the)\s+(?=[,.;:]|$)", "", txt, flags=re.I)
+        txt = re.sub(r"\s*([,;:])\s*(?:[,;:]\s*)+", r"\1 ", txt)
+        txt = re.sub(r"\s+([,.;:])", r"\1", txt)
+        txt = re.sub(r"\b([Aa])n\s+(?=[b-df-hj-np-tv-z])", r"\1 ", txt)   # "An angelic woman" -> "A woman"
+        txt = re.sub(r"\s{2,}", " ", txt).strip(" ,;:-")
+    return txt, removed
+
+
 def _shotlist_seconds(pd: Path) -> dict[str, float]:
     """Planned on-screen seconds per shot id (`S001-01`) from Step 13 `shots/shotlist.json`."""
     out: dict[str, float] = {}
@@ -8891,6 +9230,23 @@ def _v2_video_render(r: Request):
     prompt_no_traps, extracted_neg = _extract_negations_from_motion_prompt(prompt)
     wan_prompt = _sanitize_wan2gp_motion_prompt(prompt_no_traps)
     wan_neg_prompt = _build_motion_negative_prompt(prompt, eff_user_neg, extracted_neg)
+    # At CFG ~1 (4-step Lightning) the negative prompt barely pulls: also take the person's negated words out of
+    # the positive prompt, so "wings" in the negative box is never asked for by "angelic, winged" in the positive.
+    wan_prompt, neg_terms_removed = _strip_negated_terms(wan_prompt, ", ".join(p for p in (eff_user_neg, extracted_neg) if p))
+    if not wan_prompt:
+        wan_prompt = "Subtle natural movement, gentle atmospheric motion, steady locked framing."
+    # Hero prop continuity lock (Step 09 plates): the named props keep their locked look through the clip.
+    prop_clause, hero_props_locked = _hero_prop_motion_clause(pd, f"{prompt} {beat.get('action', '')}")
+    if prop_clause and prop_clause.lower() not in wan_prompt.lower():
+        wan_prompt = f"{wan_prompt.rstrip('. ')}. {prop_clause}"
+    try:
+        motion_cfg = float(r.body["motion_cfg"]) if r.body.get("motion_cfg") not in (None, "") else None
+    except (TypeError, ValueError):
+        raise PlanError("motion_cfg must be a number (1.0-8.0)") from None
+    if motion_cfg is not None and not 1.0 <= motion_cfg <= 8.0:
+        raise PlanError("motion_cfg must be between 1.0 and 8.0")
+    wgp_cfg = motion_cfg                    # None: the runner picks (CFG > 1 on Lightning when a negative is given)
+    _sweep_wan2gp_leftovers(vid_dir)
     # steps/19_video/prompts/<shot> - video motion, <what happens>.txt: the prompt the model was given.
     step_files.save_titled_prompt(pd, step_numbers.VIDEO, shot_id, step_files.video_prompt_title(pd, shot_id), wan_prompt)
     prof = gpu_profile()
@@ -8958,17 +9314,16 @@ def _v2_video_render(r: Request):
             if not runner_used and auto_engine and Wan2GPRunner().is_installed():
                 wgp = Wan2GPRunner()
                 render_jobs.set_canceller(wgp.cancel)
-                wgp_res = wgp.run({
+                if _run_wan2gp_clip(wgp, {
                     "model_id": wgp.i2v_model_id(standard=wan_standard) if kf_png.is_file() else "wan2gp:wan21-t2v-1.3b",
                     "prompt": wan_prompt,
                     "negative_prompt": wan_neg_prompt,
                     "image_start": str(kf_png) if kf_png.is_file() else None,
                     "seed": vid_seed,
                     "duration_seconds": float(duration),
-                    "output_dir": str(vid_dir),
                     "profile": prof,
-                }, on_progress=render_jobs.report)
-                if _move_runner_clip(wgp_res, out_mp4):
+                    "guidance_scale": wgp_cfg,
+                }, out_mp4, on_progress=render_jobs.report):
                     runner_used = "wan2gp"
                     engine_selection_reason = f"{engine_selection_reason} (fallback → Wan2GP)"
         elif engine == "wan_diffusers":
@@ -8999,17 +9354,16 @@ def _v2_video_render(r: Request):
                 render_jobs.set_canceller(wgp.cancel)
                 # Wan2GP saves under its own file name: move its clip to `<shot>.mp4`. Without that the check below
                 # finds no `<shot>.mp4` (or a stale one) and replaces the motion clip with a still animatic.
-                wgp_res = wgp.run({
+                if _run_wan2gp_clip(wgp, {
                     "model_id": wgp.i2v_model_id(standard=wan_standard) if kf_png.is_file() else "wan2gp:wan21-t2v-1.3b",
                     "prompt": wan_prompt,
                     "negative_prompt": wan_neg_prompt,
                     "image_start": str(kf_png) if kf_png.is_file() else None,
                     "seed": vid_seed,
                     "duration_seconds": float(duration),
-                    "output_dir": str(vid_dir),
                     "profile": prof,
-                }, on_progress=render_jobs.report)
-                if _move_runner_clip(wgp_res, out_mp4):
+                    "guidance_scale": wgp_cfg,
+                }, out_mp4, on_progress=render_jobs.report):
                     runner_used = "wan2gp"
     except Exception as e:
         render_jobs.check_cancelled()              # stopped from the page: no animatic in its place
@@ -9020,16 +9374,16 @@ def _v2_video_render(r: Request):
             try:
                 wgp = Wan2GPRunner()
                 render_jobs.set_canceller(wgp.cancel)
-                wgp_res = wgp.run({
+                if _run_wan2gp_clip(wgp, {
                     "model_id": wgp.i2v_model_id(standard=wan_standard) if kf_png.is_file() else "wan2gp:wan21-t2v-1.3b",
                     "prompt": wan_prompt,
+                    "negative_prompt": wan_neg_prompt,
                     "image_start": str(kf_png) if kf_png.is_file() else None,
                     "seed": vid_seed,
                     "duration_seconds": float(duration),
-                    "output_dir": str(vid_dir),
                     "profile": prof,
-                }, on_progress=render_jobs.report)
-                if _move_runner_clip(wgp_res, out_mp4):
+                    "guidance_scale": wgp_cfg,
+                }, out_mp4, on_progress=render_jobs.report):
                     runner_used = "wan2gp"
                     engine_selection_reason = f"{engine_selection_reason} (ComfyUI fallback → Wan2GP)"
             except Exception as e2:
@@ -9090,10 +9444,26 @@ def _v2_video_render(r: Request):
     if _is_monochrome_project(pd=pd):
         _enforce_monochrome_mp4(out_mp4)
 
+    negative_prompt_note = ""
+    if runner_used == "wan2gp" and eff_user_neg and kf_png.is_file() and not wan_standard:
+        from local_runners.wan2gp_runner import LIGHTNING_NEG_CFG
+        if "lightning" in Wan2GPRunner().i2v_model_id(standard=False):
+            used_cfg = wgp_cfg if wgp_cfg is not None else LIGHTNING_NEG_CFG
+            negative_prompt_note = (
+                f"4-step Lightning normally runs at CFG 1.0, where a negative prompt has almost no effect. This clip used "
+                f"CFG {used_cfg:g} so your negative motion prompt counts"
+                + (f", and '{', '.join(neg_terms_removed)}' was taken out of the motion prompt" if neg_terms_removed else "")
+                + ". If those things still appear, raise Motion CFG (2.5-3.5) or render with the 30-step Wan 2.2 engine, "
+                  "which honours negative prompts fully.")
+
     return {
         "status": "ok",
         "id": shot_id,
         "video_url": rel_url,
+        "negative_prompt_note": negative_prompt_note,
+        "negative_terms_removed": neg_terms_removed,
+        "hero_props_locked": hero_props_locked,
+        "motion_cfg": wgp_cfg,
         "engine": runner_used,
         "engine_selection_reason": engine_selection_reason,
         "hardware_tier": str(prof.get("tier") or ""),
@@ -9156,6 +9526,8 @@ def _v2_character_ref_upload(r: Request):
     if not convert_now and (bool(r.body.get("set_as_front", False)) or not (front_png.is_file() and front_png.stat().st_size > 100)):
         front_png.write_bytes(raw)
         seeded_front = True
+        if _is_monochrome_project(pd=pd):
+            _enforce_monochrome_png(front_png)    # a colour photo seeded as a B&W project's Front View
 
     # Register in character dossier JSON
     repo_root = pd.parent.parent.parent
@@ -9644,17 +10016,17 @@ def _v2_single_prompt_render(r: Request):
                 wgp = Wan2GPRunner()
                 if wgp.is_installed():
                     render_jobs.set_canceller(wgp.cancel)
-                    wgp_res = wgp.run({
+                    # Wan2GP names its own file: _run_wan2gp_clip runs it in a temp folder and moves its clip to
+                    # out_mp4, so no `*_seed*.mp4` copy is left beside it.
+                    _run_wan2gp_clip(wgp, {
                         "model_id": wgp.i2v_model_id(),
                         "prompt": vid_prompt,
+                        "negative_prompt": full_neg,
                         "image_start": str(start_frame),
                         "seed": vid_seed,
                         "duration_seconds": float(duration),
-                        "output_dir": str(vid_dir),
                         "profile": prof,
-                    }, on_progress=render_jobs.report)
-                    # Wan2GP names its own file: move it to the expected clip path before checking.
-                    _move_runner_clip(wgp_res, out_mp4)
+                    }, out_mp4, on_progress=render_jobs.report)
                     if out_mp4.is_file() and out_mp4.stat().st_size > 100:
                         runner_used = "wan2gp"
             except Exception as e:
@@ -9687,10 +10059,26 @@ def _v2_single_prompt_render(r: Request):
             raise PlanError(f"Video synthesis failed: {proc.stderr[-250:]}")
         runner_used = "local_i2v_animatic"
 
+    # Per-clip provenance beside the clip (like the image's .render.json): seed, style, prompt, model, start picture.
+    rel_vid_path = f"projects/prompts/{set_name}/videos/{out_mp4.name}"
+    try:
+        out_mp4.with_name(out_mp4.name + ".render.json").write_text(json.dumps({
+            "mode": "video", "set": set_name, "file": out_mp4.name, "rel_path": rel_vid_path,
+            "prompt": prompt_raw, "effective_prompt": vid_prompt, "negative_prompt": full_neg,
+            "model": runner_used, "image_model": img_model, "engine": req_engine, "style_id": style_id,
+            "aspect_ratio": aspect_ratio, "duration": duration, "seed": vid_seed,
+            "start_frame": (start_frame.relative_to(ROOT).as_posix() if start_frame.is_file() and ROOT in start_frame.resolve().parents else ""),
+            "references": [rp.relative_to(ROOT).as_posix() for rp in ref_pngs if rp.is_file()],
+            "timestamp": _time.strftime("%Y-%m-%dT%H:%M:%SZ", _time.gmtime()),
+        }, indent=2, ensure_ascii=False), encoding="utf-8")
+    except (OSError, ValueError) as e:
+        log.debug("single prompt video provenance write failed: %s", e)
+
     return {
         "status": "ok",
         "mode": "video",
         "set": set_name,
+        "provenance_path": f"{rel_vid_path}.render.json",
         "url": vid_url,
         "video_url": vid_url,
         "start_frame_url": start_frame_url,

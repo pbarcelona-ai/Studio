@@ -1,6 +1,6 @@
 # External apps that are part of Studio
 
-"Installed" is checked on this PC (Dec 2, 2026).
+"Installed" is checked on this PC (Dec 8, 2026, with Studio's own tool detection).
 
 ## 1. Apps and tools Studio finds and uses
 
@@ -26,13 +26,13 @@ step's newest file in the app (for example Krita the cast picture at Step 10, Au
 | KoboldCpp | One-file language-model server. The "local" writer with a `koboldcpp/<model>` model writes the Step 06 screenplay, the scene rewrites and the shot and keyframe prompts. Studio starts it with the model when it writes, and closes it before a local render (Wan2GP, ComfyUI, sd-cli, IndexTTS) so the GPU is free. Step 06 has an "Open in KoboldCpp" button that opens its own writing page with the project's screenplay loaded as the story. A "llama.cpp chat" button opens llama.cpp's chat page (served by KoboldCpp) with the screenplay sent as the first message; on Steps 13 and 18 the same button sends a prompt-writing brief (style, rules, characters, sets, every shot), and the step's "Paste the chat's reply" box puts the model's answer back into the shots or keyframe prompts. A "Close KoboldCpp" button next to it ends KoboldCpp and frees the GPU. Its "Stable UI" page (Steps 07, 10, 12, 18) makes pictures by hand with Z-Image-Turbo, and its "Music UI" page (Step 17) makes music by hand with ACE-Step 1.5; opening either restarts KoboldCpp in that mode, and the writer comes back the next time Studio writes. Writer model: Qwen3.8-27B, Q4_K_M, 16.5 GB. | https://github.com/LostRuins/koboldcpp (models: https://huggingface.co/unsloth/Qwen3.8-27B-GGUF, https://huggingface.co/koboldcpp/music) | Installed (`.local_ai/koboldcpp`, v1.125.1; writer model in `.local_ai/models/llm`, ACE-Step GGUF files in `.local_ai/models/music` (14.5 GB); image models from the Hugging Face cache) |
 | ComfyUI | Node-based image and video AI engine. Runs local workflows such as keyframes and camera-angle edits. | https://github.com/comfyanonymous/ComfyUI | Installed |
 | stable-diffusion.cpp | Image generator. Makes FLUX images locally on the GPU from GGUF model files. | https://github.com/leejet/stable-diffusion.cpp | Installed |
-| Wan2GP | Video generator. Makes text-to-video and image-to-video clips on the GPU (Wan 2.1/2.2, Hunyuan, LTX). | https://github.com/deepbeepmeep/Wan2GP | Installed |
+| Wan2GP | Video generator. Makes text-to-video and image-to-video clips on the GPU (Wan 2.1/2.2, Hunyuan, LTX). Step 19's local default is Wan 2.2 image-to-video Lightning (4 steps): a negative motion prompt runs it at CFG 2.0 (at CFG 1 it would be ignored), negated words are also taken out of the motion prompt, and shots of 4-6 s work best. Each clip runs in its own temporary folder, so no `*_seed*.mp4` copies are left behind. Step 19's "Render All" queue can be limited to a scene range, saves a checkpoint after every shot (resumes after a reload or restart) and retries a failed shot once. Single Prompts videos use it too. | https://github.com/deepbeepmeep/Wan2GP | Installed |
 | Demucs | Audio separator. Splits imported audio into voice, music and effects. | https://github.com/facebookresearch/demucs | Installed |
 | WhisperX | Speech aligner. Lines words up with the audio exactly and tells speakers apart. | https://github.com/m-bain/whisperX | Installed |
 | F5-TTS | Voice cloning. Copies a character's voice from a short sample. | https://github.com/SWivid/F5-TTS | Installed |
 | IndexTTS 2 | Voice cloning with emotion. Step 16 uses each line's emotion and delivery note. Studio runs version 2.5 (version 2 also works). | https://github.com/index-tts/index-tts (model: https://huggingface.co/IndexTeam/IndexTTS-2.5) | Installed (`.local_ai/index-tts`) |
 | ACE-Step 1.5 | Music generator. Makes 48 kHz stereo score cues locally. | https://github.com/ace-step/ACE-Step-1.5 | Installed |
-| LatentSync | Lip-sync. Step 20 re-times mouths to the dialogue. | https://github.com/bytedance/LatentSync | Installed |
+| LatentSync | Lip-sync. Step 20 re-times mouths to the dialogue on the speaking shots and splices the synced part back into the full clip. In a two-shot you pick who speaks per shot (left, center, right or a face box), saved with the project. | https://github.com/bytedance/LatentSync | Installed (`.local_ai/LatentSync`, version 1.6 checkpoints: `latentsync_unet.pt` 5.1 GB and `whisper/tiny.pt`) |
 
 ## 2. Engines installed inside Studio
 
@@ -56,6 +56,8 @@ Studio's code supports these. Each feature works without them, using the alterna
 | App | Function in Studio | Website / source | Installed |
 |---|---|---|---|
 | RapidOCR | Reads scanned books when Tesseract is not installed (Tesseract is now installed, so it is not needed here). | https://github.com/RapidAI/RapidOCR | Not installed in Studio's environment (Step 01 adds it, with onnxruntime, for the run that reads a scanned book) |
+| LivePortrait | Lip-sync and face animation. Step 20 uses it when LatentSync is not ready. | https://github.com/KwaiVGI/LivePortrait | Not installed (LatentSync is used) |
+| Wav2Lip | Lip-sync. Step 20's last fallback when neither LatentSync nor LivePortrait is ready. | https://github.com/Rudrabha/Wav2Lip | Not installed (LatentSync is used) |
 | Hugging Face Diffusers | Python engine for Studio's local "Wan Diffusers" video runner, and for the cloud notebooks below. | https://github.com/huggingface/diffusers | Not installed on this PC (Wan2GP and ComfyUI are used) |
 
 ## 4. Engines Studio runs on a Kaggle or Colab GPU

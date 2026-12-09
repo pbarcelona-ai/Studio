@@ -328,5 +328,20 @@ def gallery(slug, limit=60):
             text = rows[n - 1]["prompt"] if kind != "film" and 0 < n <= len(rows) else ""
             items.append({"kind": kind, "model": model, "row": n, "name": f.name, "prompt": text[:600],
                           "path": f.relative_to(d).as_posix(), "mtime": f.stat().st_mtime})
+    # Single Prompts results (projects/prompts/<set>/images|videos/single_*.png|mp4): their prompt, model, style and seed
+    # are in the .render.json beside each file. Without these the Results card said "Nothing generated here yet".
+    for sub, pattern, kind in (("images", "single_*.png", "image"), ("videos", "single_*.mp4", "video")):
+        for f in (d / sub).glob(pattern) if (d / sub).is_dir() else []:
+            prov: dict[str, Any] = {}
+            side = f.with_name(f.name + ".render.json")
+            if side.is_file():
+                try:
+                    loaded = json.loads(side.read_text(encoding="utf-8"))
+                    prov = loaded if isinstance(loaded, dict) else {}
+                except (OSError, ValueError):
+                    prov = {}
+            items.append({"kind": kind, "model": str(prov.get("model") or "single prompt"), "row": 0, "name": f.name,
+                          "prompt": str(prov.get("prompt") or "")[:600], "style_id": str(prov.get("style_id") or ""),
+                          "seed": prov.get("seed"), "path": f.relative_to(d).as_posix(), "mtime": f.stat().st_mtime})
     items.sort(key=lambda x: -x["mtime"])
     return items[:limit]

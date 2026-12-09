@@ -352,8 +352,14 @@ async function renderGallery(box, proj, emptyHint = "Pick a book or name a promp
     box.innerHTML = items.length ? items.map(it => {
       const url = `/file/${proj}/${it.path.split("/").map(encodeURIComponent).join("/")}?t=${TOKEN}`;
       const media = it.kind === "image" ? `<a href="${url}" target="_blank" rel="noopener noreferrer"><img loading="lazy" src="${url}"></a>` : `<video controls preload="metadata" src="${url}"></video>`;
-      const label = it.kind === "film" ? it.name : `${it.model} · row ${it.row}`;
-      return `<div class="cell">${media}<div class="cap"><b>${label}</b><br>${(it.prompt || "").replace(/</g, "&lt;")}</div></div>`;
+      const escG = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+      const label = it.kind === "film" ? it.name : it.row ? `${it.model} · row ${it.row}` : `${it.model}${it.style_id ? ` · ${it.style_id}` : ""}${it.seed != null && it.seed >= 0 ? ` · seed ${it.seed}` : ""}`;
+      // Single Prompts pictures: the same 1-click "Use as Reference" / "Animate This Image" as a fresh render's card
+      // (prompts.js handles the clicks on #pGallery).
+      const acts = box.id === "pGallery" && it.kind === "image"
+        ? `<div class="pgal-acts" style="display:flex;gap:4px;margin-top:4px"><button type="button" class="btn btn--secondary pgal-ref" data-rel="projects/prompts/${escG(proj)}/${escG(it.path)}" data-url="${escG(url)}" style="padding:2px 8px;font-size:11px">📎 Use as Reference</button><button type="button" class="btn btn--primary pgal-anim" data-rel="projects/prompts/${escG(proj)}/${escG(it.path)}" data-url="${escG(url)}" data-prompt="${escG(it.prompt || "")}" style="padding:2px 8px;font-size:11px">🎬 Animate</button></div>`
+        : "";
+      return `<div class="cell">${media}<div class="cap"><b>${escG(label)}</b><br>${escG(it.prompt || "")}${acts}</div></div>`;
     }).join("") : '<span class="warn">Nothing generated here yet.</span>';
   } catch (e) { box.innerHTML = `<span class="err">${e.message}</span>`; }
 }

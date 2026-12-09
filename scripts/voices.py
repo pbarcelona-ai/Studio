@@ -152,7 +152,12 @@ def auto_cast(characters: list[dict], keep: dict[str, str] | None = None) -> dic
         if not name or name in cast or name.upper() == "NARRATOR":
             continue
         t = guess_traits(f"{c.get('token', '')} {c.get('voice', '')}")
-        sex = t["sex"] or ("f" if str(c.get("voice", "")).lower() in ("female", "girl", "woman") else "m" if str(c.get("voice", "")).lower() in ("male", "boy", "man", "elder") else "")
+        # The book's explicit voice ("female" / "male") wins over pronoun counts in the bio: a daughter's bio that
+        # mentions "her father" many times must not get a male voice (CLARA / ELENA / MARCUS were misgendered).
+        explicit = str(c.get("voice", "")).strip().lower()
+        explicit_sex = ("f" if explicit in ("female", "girl", "woman") else
+                        "m" if explicit in ("male", "boy", "man", "elder") else "")
+        sex = explicit_sex or t["sex"]
         pools = [FEMALE_POOL] if sex == "f" else [MALE_POOL] if sex == "m" else [MALE_POOL, FEMALE_POOL]
         prefer: list[str] = []
         if t["old"]:

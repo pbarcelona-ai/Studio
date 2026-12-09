@@ -962,7 +962,7 @@ def test_lightning_cfg_bare_noir_and_alias_dedup(tmp_path):
     import character_identity
     import read_it_in
 
-    # 1. Wan 2.2 Lightning bumps high-noise guidance_scale to 1.5 when negative_prompt is present
+    # 1. Wan 2.2 Lightning bumps high-noise guidance_scale to LIGHTNING_NEG_CFG (2.0) when negative_prompt is present
     wgp = Wan2GPRunner()
     s_neg = wgp._build_settings({
         "model_id": "wan2gp:wan22-i2v-lightning",
@@ -970,7 +970,7 @@ def test_lightning_cfg_bare_noir_and_alias_dedup(tmp_path):
         "prompt": "Steam train departs smoothly",
         "negative_prompt": "wings, jumping train",
     })
-    assert s_neg["guidance_scale"] == 1.5
+    assert s_neg["guidance_scale"] == 2.0
     assert s_neg["guidance2_scale"] == 1.0
 
     s_none = wgp._build_settings({

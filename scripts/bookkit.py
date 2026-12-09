@@ -688,11 +688,36 @@ def apply_film_format(pdir, aspect=None, chain=None):
         rows = read_csv(pdir / name)
         if not rows:
             continue
+        prev_tier: int | None = None
         for r in rows:
             r["aspect"] = fmt["aspect"]
-            r["chain"] = "1" if fmt["chain"] and str(r.get("continues") or "") == "1" else ""
+            tier = framing_tier(r)
+            # Adaptive chaining: a shot that cuts in or out (MLS/WS -> CU/ECU, CU -> WS) starts from its own keyframe,
+            # not the last frame of the wider/closer shot before, so the camera really cuts instead of staying on one angle.
+            framing_cut = tier is not None and prev_tier is not None and tier != prev_tier
+            r["chain"] = "1" if fmt["chain"] and str(r.get("continues") or "") == "1" and not framing_cut else ""
+            prev_tier = tier
         _write_csv(pdir / name, rows)
     return fmt
+
+
+# Shot sizes by framing tier (keyframe_context.detect_camera_continuity uses the same tiers): a change of tier is a cut.
+FRAMING_TIERS = {"EWS": 0, "ELS": 0, "WS": 0, "LS": 0, "MLS": 1, "MS": 1, "TWO SHOT": 1, "TWO": 1, "OTS": 1,
+                 "MCU": 2, "CU": 2, "ECU": 3, "INSERT": 3}
+_FRAMING_RE = re.compile(r"\b(EWS|ELS|WS|LS|MLS|MS|TWO[\s-]SHOT|OTS|MCU|ECU|CU|INSERT)\b")
+
+
+def framing_tier(row: dict) -> int | None:
+    """The framing tier of a shot row (0 wide .. 3 extreme close / insert) from its type column, else from a shot-size
+    code in the first words of its prompt ('MLS: Arthur ...'); None when the row does not say."""
+    for col in ("type", "shot_type", "framing", "size"):
+        v = str(row.get(col) or "").strip().upper().replace("-", " ")
+        if v in FRAMING_TIERS:
+            return FRAMING_TIERS[v]
+    m = _FRAMING_RE.search(str(row.get("prompt") or "")[:60])
+    if m:
+        return FRAMING_TIERS.get(m.group(1).replace("-", " ").upper())
+    return None
 
 
 def voice_id(word):

@@ -402,10 +402,27 @@ function updatePStylePreview() {
   if (desc) desc.textContent = style.summary || style.positives || "";
 }
 
-function selectPStyle(styleId) {
+function selectPStyle(styleId, fromTopBar = false) {
   const sel = $("pStyleSel");
   if (sel) sel.value = styleId || "";
   updatePStylePreview();
+  if (!fromTopBar) syncTopLookFromPStyle(styleId);
+}
+
+// The Workbench's top look bar and this Visual Style menu are one choice: picking either moves the other
+// (models.js lookChanged calls selectPStyle(id, true) the other way). Only the look radios / "more" menu are set here;
+// the Global Parameters are left alone (byPerson false), as a Single Prompts style is not a book's look.
+function syncTopLookFromPStyle(styleId) {
+  if (!styleId) return;
+  const radioEl = document.querySelector(`input[name=look][value="${CSS.escape(styleId)}"]`);
+  const more = $("lookMoreSelect");
+  const inMore = more && [...more.options].some(o => o.value === styleId);
+  if (!radioEl && !inMore) return;
+  const current = (document.querySelector("input[name=look]:checked") || {}).value || (more ? more.value : "");
+  if (current === styleId) return;
+  document.querySelectorAll("input[name=look]").forEach(r => { r.checked = r.value === styleId; });
+  if (more) more.value = radioEl ? "" : styleId;
+  if (typeof lookChanged === "function") lookChanged(false, styleId);
 }
 
 function renderPStyleGallery() {
@@ -563,6 +580,9 @@ function pPromptLines() {
   return ($("ptext")?.value || "").split(/\r?\n/).map(l => l.trim()).filter(Boolean);
 }
 let pRefBusy = false;
+// Set by "Animate This Image": the next video render uses the reference picture itself as its first frame
+// (use_ref_as_start_frame) instead of drawing a new start picture from the prompt.
+let pAnimateFromRef = false;
 function setPRefBusy(on) {
   pRefBusy = on;
   ["bPRefGenImg", "bPRefGenVid"].forEach(id => { if ($(id)) $(id).disabled = on; });
@@ -578,7 +598,9 @@ function pHasRefs() {
 // the drawn model lists, so they follow the adult switch and the status; the pick is kept in this browser.
 const P_GEN_PICKS = { image: ["pGenImgModel", "imodels", "imodel"], video: ["pGenVidModel", "vmodels", "vmodel"] };
 function fillPGenModels() {
-  const adultOn = Boolean(typeof ST !== "undefined" && ST && ST.adult_models && ST.adult_models.enabled);
+  // Adult models only when the server has them on AND the switch in the page is on (it is the one the person sees).
+  const tgl = document.getElementById("adultToggle");
+  const adultOn = Boolean(typeof ST !== "undefined" && ST && ST.adult_models && ST.adult_models.enabled) && (!tgl || tgl.checked);
   for (const [kind, [selId, boxId, name]] of Object.entries(P_GEN_PICKS)) {
     const sel = $(selId), box = $(boxId);
     if (!sel || !box) continue;
@@ -587,9 +609,10 @@ function fillPGenModels() {
     box.querySelectorAll(`input[name=${name}]`).forEach(inp => {
       const m = inp.value, lab = inp.closest("label");
       if (/^tpu_|^pika_|(^|_)i2v(_|$)/.test(m)) return;                // Kaggle-TPU or online-only models, or picture-to-video
-      if (lab && lab.hasAttribute("data-adult") && !adultOn) return;
+      const isAdultModel = (lab && lab.hasAttribute("data-adult")) || /_uc$|nsfw|uncensored/i.test(m);
+      if (isAdultModel && !adultOn) return;
       const blurbTxt = (lab && lab.querySelector("small") ? lab.querySelector("small").textContent : "").trim();
-      const tag = lab && lab.hasAttribute("data-adult") ? " (adult)" : lab && lab.hasAttribute("data-advanced") ? " (experimental)" : "";
+      const tag = isAdultModel ? " (adult)" : lab && lab.hasAttribute("data-advanced") ? " (experimental)" : "";
       opts.push(`<option value="${escapeHtml(m)}">${escapeHtml(m + tag + (blurbTxt ? " — " + blurbTxt.slice(0, 70) : ""))}</option>`);
     });
     sel.innerHTML = opts.join("");
@@ -785,6 +808,7 @@ async function runPRefGenerate(mode, promptLine, countTag = "") {
     if (refPaths.length) {
       payload.ref_paths = refPaths;
     }
+    if (mode === "video" && pAnimateFromRef && totalRefs) payload.use_ref_as_start_frame = true;
 
     // A video takes minutes: it runs as a background job, so the steps show here and Cancel can stop it.
     const res = mode === "video"
@@ -876,15 +900,10 @@ async function runPRefGenerate(mode, promptLine, countTag = "") {
         btnAnim.addEventListener("click", () => {
           pRefStackItems = [{ kind: "rel", label: relPath.split("/").pop(), rel_path: relPath, url: mediaUrl }];
           renderPRefStack();
-          const useRefChk = $("pUseRefAsStartFrame");
-          if (useRefChk) useRefChk.checked = true;
-          const pBox = $("prompts");
+          const pBox = $("ptext");
           if (pBox && !pBox.value.trim()) pBox.value = prompt;
-          if (typeof runPRefGenerateAll === "function") {
-            runPRefGenerateAll("video");
-          } else if ($("bPRefGenVideo")) {
-            $("bPRefGenVideo").click();
-          }
+          pAnimateFromRef = true;
+          Promise.resolve(runPRefGenerateAll("video")).finally(() => { pAnimateFromRef = false; });
         });
         actRow.append(btnUseRef, btnAnim);
         meta.appendChild(actRow);
@@ -1153,7 +1172,7 @@ function importPFile(file) {
   const btnStyleClear = $("bPStyleClear");
   const btnStyleAppend = $("bPStyleAppend");
   if (selStyle) {
-    selStyle.addEventListener("change", () => updatePStylePreview());
+    selStyle.addEventListener("change", () => { updatePStylePreview(); syncTopLookFromPStyle(selStyle.value); });
   }
   if (btnStyleToggle && galleryPanel) {
     btnStyleToggle.addEventListener("click", () => {
@@ -1290,3 +1309,26 @@ async function uploadChosenBook(log, status) {
     }
     return { uploaded };
 }
+
+// Results gallery (#pGallery, film.js renderGallery): "Use as Reference" / "Animate" on each Single Prompts picture.
+document.addEventListener("click", ev => {
+  const btn = ev.target && ev.target.closest ? ev.target.closest("#pGallery .pgal-ref, #pGallery .pgal-anim") : null;
+  if (!btn) return;
+  const rel = btn.dataset.rel || "";
+  const url = btn.dataset.url || "";
+  if (!rel) return;
+  const item = { kind: "rel", label: rel.split("/").pop(), rel_path: rel, url };
+  const statusEl = $("pRefStatus");
+  if (btn.classList.contains("pgal-ref")) {
+    if (!pRefStackItems.some(x => x.rel_path === rel)) pRefStackItems.push(item);
+    renderPRefStack();
+    if (statusEl) { statusEl.className = "chip done"; statusEl.textContent = `📎 Added ${item.label} as active Reference Image.`; }
+    return;
+  }
+  pRefStackItems = [item];
+  renderPRefStack();
+  const pBox = $("ptext");
+  if (pBox && !pBox.value.trim() && btn.dataset.prompt) pBox.value = btn.dataset.prompt;
+  pAnimateFromRef = true;
+  Promise.resolve(runPRefGenerateAll("video")).finally(() => { pAnimateFromRef = false; });
+});

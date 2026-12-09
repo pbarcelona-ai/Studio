@@ -31,6 +31,7 @@ document.getElementById("adultToggle").addEventListener("change", async e => {
     $("vmodels").innerHTML = modelGroupsHtml("vmodel", ST.video_groups, ST.video_models);
     $("imodels").innerHTML = modelGroupsHtml("imodel", ST.image_groups, ST.image_models || []);
     if (typeof updatePromptModels === "function") updatePromptModels();
+    if (typeof fillPGenModels === "function") fillPGenModels();     // Single Prompts' pickers drop / show "(adult)" models now
     if (typeof applyConstraints === "function") applyConstraints();
   } catch (err) { t.checked = !t.checked; alert(err.message); }
 });

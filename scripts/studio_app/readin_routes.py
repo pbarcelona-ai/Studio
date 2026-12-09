@@ -20,8 +20,11 @@ from layout import project_dir
 
 from .api import Request, route
 from .common import PlanError
+from .log import get_logger
 from .jobs import JOB
 from .steps import engine_args
+
+log = get_logger(__name__)
 
 
 def _book(slug: str) -> Path:
@@ -257,6 +260,14 @@ def _v2_scope_save(r: Request):
         if val:
             prod[key] = val[:80]
     production.save(d, prod)
+
+    # Step 04 "Chain consecutive shots" (film_format.json): framing cuts never chain (bookkit.apply_film_format).
+    if isinstance(r.body.get("chain"), bool):
+        import bookkit
+        try:
+            bookkit.apply_film_format(d, chain=bool(r.body["chain"]))
+        except (OSError, ValueError) as e:
+            log.debug("film format chain save failed: %s", e)
 
     if saved_min is not None:
         save_global_params(slug, None, None, target_minutes=saved_min)

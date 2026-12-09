@@ -399,6 +399,21 @@ def load_keyframe_project_context(slug: str, pd: Path) -> dict[str, Any]:
             if nk and nk not in prop_images:
                 prop_images[nk] = {"path": p, "name": raw_lbl.title(), "kind": "prop", "prompt": ""}
 
+    # Hero-prop continuity lock: a shot says "the watch" while the Step 09 plate is "Pocket Watch" (or "Brass Key" vs
+    # "the key"). Also index each hero prop by its last word when no other prop or backdrop ends in the same word, so
+    # the plate is attached to every shot that names the object, as cast turnarounds and set plates are.
+    head_owner: dict[str, list[str]] = {}
+    for k, ent in prop_images.items():
+        words = k.split()
+        if len(words) > 1 and str(ent.get("kind") or "prop") == "prop":
+            head_owner.setdefault(words[-1], []).append(k)
+    for head, owners in head_owner.items():
+        uniq = {id(prop_images[o]) for o in owners}
+        if len(head) >= 3 and len(uniq) == 1 and head not in prop_images:
+            prop_images[head] = prop_images[owners[0]]
+            if head not in props_map and owners[0] in props_map:
+                props_map[head] = props_map[owners[0]]
+
     return {
         "slug": slug,
         "pd": pd,

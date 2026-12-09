@@ -263,6 +263,77 @@ def _attach_urls(pd: Path, slug: str, item: dict[str, Any]) -> dict[str, Any]:
     return rec
 
 
+# Hand-held / story objects a screenplay's action lines name ("He pries the casing open, revealing a tiny brass key").
+# Wardrobe (coat, skirt, boots) is Step 10's, not a prop, so it is not here.
+_HERO_PROP_NOUNS = (
+    "watch", "pocket watch", "clock", "key", "letter", "envelope", "note", "telegram", "ticket", "photograph", "photo",
+    "map", "journal", "diary", "notebook", "book", "ledger", "file", "folder", "briefcase", "suitcase", "satchel",
+    "bag", "box", "chest", "locket", "ring", "necklace", "bracelet", "pendant", "medallion", "badge", "coin", "wallet",
+    "gun", "pistol", "revolver", "rifle", "shotgun", "knife", "dagger", "sword", "lantern", "lamp", "candle", "torch",
+    "flashlight", "lighter", "matchbox", "cigarette", "cigar", "pipe", "bottle", "flask", "glass", "cup", "mug",
+    "teacup", "phone", "telephone", "radio", "camera", "typewriter", "umbrella", "cane", "walking stick", "compass",
+    "telescope", "binoculars", "mirror", "music box", "toy", "doll", "teddy bear", "ball", "kite", "crown", "wand",
+    "scroll", "tablet", "laptop", "remote", "syringe", "vial", "potion", "rose", "bouquet", "gift", "package", "parcel",
+    "newspaper", "magazine", "card", "handkerchief", "violin", "guitar", "piano", "trumpet", "harmonica",
+)
+_HERO_PROP_MODIFIERS = frozenset({
+    "pocket", "brass", "gold", "golden", "silver", "wooden", "leather", "iron", "steel", "copper", "bronze", "glass",
+    "paper", "crystal", "porcelain", "velvet", "silk", "antique", "rusty", "ornate", "engraved", "sealed", "torn",
+    "old", "broken", "cracked", "tiny", "small", "little", "large", "heavy", "red", "black", "white", "blue", "green",
+    "music", "oil", "kerosene", "hunting", "pearl", "diamond", "ruby", "emerald", "train", "railway", "walking",
+})
+_SIZE_WORDS = frozenset({"tiny", "small", "little", "large", "heavy", "old"})
+_HERO_PROP_RE = re.compile(
+    r"\b(?:the|a|an|his|her|their|its|my|your|our|this|that)\s+((?:[a-z]+\s+){0,3}?)(" +
+    "|".join(sorted((re.escape(n).replace(r"\ ", r"\s+") for n in _HERO_PROP_NOUNS), key=len, reverse=True)) +
+    r")(?:es|s)?\b", re.IGNORECASE)
+
+
+def extract_hero_props(scene_texts: list[tuple[str, str]]) -> list[tuple[str, list[str]]]:
+    """Hero props named in a screenplay's action lines, whatever built the continuity book (Quick-Build too).
+
+    `scene_texts` is [(scene_id, action text)]. Returns [(display name, [scene ids])] keyed by the object noun, named
+    with the most specific material / type words the script gives it ("watch" + "the pocket watch" -> "Pocket Watch";
+    "a tiny brass key" -> "Brass Key"); size words are dropped from the name."""
+    found: dict[str, dict[str, Any]] = {}
+    for sc_id, text in scene_texts:
+        for m in _HERO_PROP_RE.finditer(str(text or "")):
+            noun = re.sub(r"\s+", " ", m.group(2).lower())
+            mods = [w.lower() for w in m.group(1).split() if w.lower() in _HERO_PROP_MODIFIERS]
+            if "pocket" in mods and noun == "watch":
+                noun, mods = "pocket watch", [w for w in mods if w != "pocket"]
+            rec = found.setdefault(noun, {"mods": {}, "scenes": [], "count": 0})
+            rec["count"] += 1
+            for w in mods:
+                if w not in _SIZE_WORDS:
+                    rec["mods"][w] = rec["mods"].get(w, 0) + 1
+            if sc_id and sc_id not in rec["scenes"]:
+                rec["scenes"].append(sc_id)
+    if "pocket watch" in found and "watch" in found:          # "the watch" later in the scene is the same pocket watch
+        w = found.pop("watch")
+        pw = found["pocket watch"]
+        pw["count"] += w["count"]
+        pw["scenes"] += [s for s in w["scenes"] if s not in pw["scenes"]]
+        for k, v in w["mods"].items():
+            pw["mods"][k] = pw["mods"].get(k, 0) + v
+    out: list[tuple[str, list[str]]] = []
+    for noun, rec in found.items():
+        best_mod = max(rec["mods"], key=lambda k: rec["mods"][k]) if rec["mods"] else ""
+        name = f"{best_mod} {noun}".strip() if best_mod else noun
+        out.append((" ".join(w[:1].upper() + w[1:] for w in name.split()), rec["scenes"]))
+    return out
+
+
+def _story_era(pd: Path) -> str:
+    """The story's era / period words from the continuity book's world rules ('1938 London'), or ''."""
+    try:
+        import continuity_book
+        wr = continuity_book.infer_era_and_time_world_rules(pd) or {}
+        return str(wr.get("era_positive") or "").strip()
+    except Exception:
+        return ""
+
+
 def extract_props_and_backdrops_from_script(
     pd: Path,
     slug: str,
@@ -369,6 +440,7 @@ def extract_props_and_backdrops_from_script(
 
     # 2. Step 06 Screenplay (`screenplay/scene-*.json`): headings + action/dialogue text
     scene_texts: list[tuple[str, str, str]] = []  # (scene_id, heading, body_text)
+    action_texts: list[tuple[str, str]] = []      # (scene_id, action line): hero props are read from these
     sp_dir = pd / "screenplay"
     if sp_dir.is_dir():
         for idx, sp_f in enumerate(sorted(sp_dir.glob("scene-*.json")), start=1):
@@ -381,6 +453,8 @@ def extract_props_and_backdrops_from_script(
             for el in sc.get("elements") or []:
                 if isinstance(el, dict) and el.get("text"):
                     parts.append(str(el["text"]))
+                    if str(el.get("type") or "action") == "action":
+                        action_texts.append((sc_id, str(el["text"])))
             body = " ".join(parts)
             scene_texts.append((sc_id, heading, body))
 
@@ -432,6 +506,23 @@ def extract_props_and_backdrops_from_script(
         for cname, pat, dprompt in _SCRIPT_BACKDROP_PATTERNS:
             if re.search(pat, body, re.IGNORECASE):
                 _upsert(cname, "backdrop", prompt=dprompt, scene_id=sc_id, source="script")
+
+    # 5b. Hero props the action lines name ("revealing a tiny brass key", "the pocket watch"), so Pull from Script finds
+    #     them even when Step 08 was a Quick-Build with no props list. Existing items with the same object noun win.
+    era = _story_era(pd)
+    have_nouns = {norm_item_key(str(r.get("name") or "")).split(" ")[-1] for r in by_key.values() if r.get("kind") == "prop"}
+    for hp_name, hp_scenes in extract_hero_props(action_texts):
+        if norm_item_key(hp_name).split(" ")[-1] in have_nouns:
+            for sid in hp_scenes:                    # same object already listed: just tag its scenes
+                for r in by_key.values():
+                    if norm_item_key(str(r.get("name") or "")).split(" ")[-1] == norm_item_key(hp_name).split(" ")[-1]:
+                        if sid not in (r.get("scenes") or []):
+                            r["scenes"] = list(r.get("scenes") or []) + [sid]
+            continue
+        base = _default_prompt_for(hp_name, "prop")
+        prompt = f"{base}, period-accurate design matching the story's {era.split(',')[0].strip()}" if era else base
+        for i, sid in enumerate(hp_scenes or [""]):
+            _upsert(hp_name, "prop", prompt=prompt if i == 0 else "", scene_id=sid, source="script")
 
     # 6. Also tag scenes on any already-extracted items whose name appears in scene_texts
     for rec in by_key.values():

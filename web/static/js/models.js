@@ -136,6 +136,9 @@ async function lookChanged(byPerson, explicitId = "") {
     $("msg").textContent = `Look: ${l.label}. Its style words are now in the Global Parameters (Movies tab). Prompts already written for a book keep their words until the book's shots are written again; keyframes made from now on take the new look.`;
     $("msg").className = "warn";
   }
+  // Keep Single Prompts' Visual Style menu on the same style (prompts.js selectPStyle; fromTopBar stops the echo back)
+  const pSel = $("pStyleSel");
+  if (pSel && pSel.value !== id && [...pSel.options].some(o => o.value === id) && typeof selectPStyle === "function") selectPStyle(id, true);
   await refreshSuggestions(id);
 }
 async function refreshSuggestions(explicitLook = "") {

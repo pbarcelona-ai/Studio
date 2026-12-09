@@ -591,7 +591,7 @@ def _v2_dialogue(r: Request):
     macos_voices: list[dict[str, str]] = []
     if say_bin:
         try:
-            out = subprocess.check_output([say_bin, "-v", "?"], text=True, timeout=5)
+            out = subprocess.check_output([say_bin, "-v", "?"], text=True, timeout=5, stdin=subprocess.DEVNULL)
             for ln in out.splitlines():
                 parts = ln.split()
                 if len(parts) >= 2 and parts[1].startswith("en_"):
@@ -1296,7 +1296,7 @@ def _v2_keyframes(r: Request):
             sid = f"{sc_id}-{n:02d}"
             stype = str(sh.get("type") or "MS")
             lens = sh.get("lens_mm") or 35
-            secs = float(sh.get("seconds") or 4.0)
+            secs = round(float(sh.get("seconds") or 4.0), 2)    # float noise: 5.199999809265137 -> 5.2
             tc_start = round(cursor_sec, 1)
             tc_end = round(cursor_sec + secs, 1)
             cursor_sec += secs
@@ -1663,6 +1663,18 @@ def _v2_turnarounds(r: Request):
     return {"characters": out, "look": look, "hybrid_mode": hybrid_mode}
 
 
+
+_TMP_NAME_RE = re.compile(r"\btmp[a-z0-9_]{5,}(?:\.[a-z0-9]{1,5})?\b", re.I)
+
+
+def _clean_display_title(raw: str) -> str:
+    """A title fit to show: temp-file names (tmpn7cwqify, tmpn7cwqify.txt) and file extensions removed; '' if nothing
+    is left."""
+    t = _TMP_NAME_RE.sub(" ", str(raw or ""))
+    t = re.sub(r"\.(?:txt|pdf|epub|docx?|fdx|fountain|md)$", "", t.strip(), flags=re.I)
+    t = re.sub(r"\s{2,}", " ", t).strip(" -_:")
+    return t
+
 @route("GET", "/api/v2_postprod")
 def _v2_postprod(r: Request):
     """Unified dynamic state for Steps 20 (Polish), 20 (Timeline), 21 (Audio Mix), and 22 (Premiere & Export)."""
@@ -1672,16 +1684,21 @@ def _v2_postprod(r: Request):
     if not slug:
         return {"project": "", "title": "", "polish": {}, "timeline": {}, "mix": {}, "exports": {}}
     pd = pdir(slug, "book")
-    title = slug.replace("_", " ").title()
-    cov_path = pd / "readin" / "coverage.json"
-    if cov_path.is_file():
+    title = _clean_display_title(slug.replace("_", " ").title()) or slug
+    # The book's own title: the coverage's, else the continuity book's. A temp upload name ("tmpn7cwqify.txt",
+    # shown as "Tmpn7Cwqify") is never a title.
+    for t_path in (pd / "readin" / "coverage.json", pd / f"{slug}.json"):
+        if not t_path.is_file():
+            continue
         try:
-            cov = json.loads(cov_path.read_text(encoding="utf-8")) or {}
-            raw_t = str(cov.get("title") or "").strip()
-            if raw_t and not re.fullmatch(r"tmp[a-z0-9_]{6,}", raw_t, re.I):
-                title = raw_t
+            doc_t = json.loads(t_path.read_text(encoding="utf-8")) or {}
+            cand_t = _clean_display_title(str(doc_t.get("title") or "")) if isinstance(doc_t, dict) else ""
         except Exception as e:
-            log.debug("coverage.json read failed: %s", e)
+            log.debug("%s title read failed: %s", t_path.name, e)
+            cand_t = ""
+        if cand_t:
+            title = cand_t
+            break
 
     # Discover rendered media dynamically for this book
     kf_files = sorted((pd / "keyframes").glob("*.png")) if (pd / "keyframes").is_dir() else []
@@ -1691,6 +1708,9 @@ def _v2_postprod(r: Request):
             vid_files.extend(sorted(vdir.glob("*.mp4")))
     dlg_files = sorted((pd / "audio" / "dialogue").glob("*.wav")) if (pd / "audio" / "dialogue").is_dir() else []
     foley_master = pd / "audio" / "foley" / "foley_master.wav"
+    foley_dir = pd / "audio" / "foley"
+    # Step 17 per-scene SFX clips (audio/foley/scene_<id>.wav): Step 22 mixes them under their scenes' shots
+    scene_foley = sorted(f for f in foley_dir.glob("scene_*.wav") if f.stat().st_size > 100) if foley_dir.is_dir() else []
     score_master = pd / "audio" / "score" / "score_master.wav"
     mix_master = pd / "audio" / "mix" / "master_mix.wav"
     film_master = pd / "films" / "master_cut.mp4"
@@ -1755,7 +1775,8 @@ def _v2_postprod(r: Request):
             "keyframes": len(kf_files),
             "videos": len(vid_files),
             "dialogue_wavs": len(dlg_files),
-            "has_foley": foley_master.is_file(),
+            "has_foley": foley_master.is_file() or bool(scene_foley),
+            "scene_foley": [f.stem[len("scene_"):] for f in scene_foley],
             "has_score": score_master.is_file(),
             "total_shots": total_shots,
             "total_seconds": round(total_sec, 1),

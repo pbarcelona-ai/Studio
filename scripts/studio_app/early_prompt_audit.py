@@ -75,6 +75,26 @@ def _norm_severity(val: Any, default: str = "major") -> str:
     return s if s in _SEVERITY_RANK else default
 
 
+_GARMENT_RE = re.compile(
+    r"\b(?:coat|overcoat|trench\s*coat|jacket|blazer|vest|waistcoat|shirt|blouse|sweater|cardigan|hoodie|dress|gown|skirt|"
+    r"trousers|pants|jeans|slacks|shorts|stockings|tights|socks|boots|shoes|heels|sneakers|sandals|hat|fedora|cap|bonnet|"
+    r"scarf|shawl|gloves|tie|bow\s*tie|suit|uniform|apron|robe|cloak|cape|veil|earrings|necklace|bracelet)s?\b",
+    re.IGNORECASE,
+)
+
+
+def _added_garments(old: str, new: str) -> list[str]:
+    """Garment words a rewrite adds that the original line did not have ('grey skirt, black stockings' added to a
+    line about Arthur). Wording changes to clothes already named are not counted."""
+    have = {re.sub(r"\s+", " ", m.group(0).lower()).rstrip("s") for m in _GARMENT_RE.finditer(str(old or ""))}
+    added: list[str] = []
+    for m in _GARMENT_RE.finditer(str(new or "")):
+        g = re.sub(r"\s+", " ", m.group(0).lower()).rstrip("s")
+        if g not in have and g not in added:
+            added.append(g)
+    return added
+
+
 def _make_issue(
     target: str,
     field: str,
@@ -1389,6 +1409,16 @@ def _audit_step6(
                     el_type = str(cur_el.get("type") or "action")
                     el_char = str(cur_el.get("character") or "")
                     fixed = False
+                    added_garments = _added_garments(cur_txt, new_txt) if new_txt else []
+                    if added_garments and not is_amb:
+                        # A "fix" that dresses a character in clothes the line did not mention is how Clara's grey skirt
+                        # and black stockings ended up on Arthur Penn: never apply it silently, ask instead.
+                        is_amb = True
+                        fx = {**fx, "issue": f"{fx.get('issue')} (the suggested fix adds wardrobe: {', '.join(added_garments)}; check whose clothes these are)",
+                              "highlight": fx.get("highlight") or cur_txt[:80],
+                              "options": (fx.get("options") if isinstance(fx.get("options"), list) else []) + [
+                                  {"label": "Apply the suggested rewrite", "summary": "adds " + ", ".join(added_garments), "replacement_text": new_txt},
+                                  {"label": "Keep the line as written", "summary": "no wardrobe change", "replacement_text": cur_txt}]}
                     if auto_apply and not is_amb and 0 <= idx < len(els) and isinstance(els[idx], dict) and new_txt:
                         if cur_txt.strip() != new_txt:
                             els[idx]["text"] = new_txt[:1200]

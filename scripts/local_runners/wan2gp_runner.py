@@ -27,6 +27,10 @@ _TIMING_RE = re.compile(r"(?:\d+h\s*)?(?:\d+m\s*)?[\d.]+s(?:\s*/\s*(?:\d+h\s*)?(
 _SAVED_PATH_RE = re.compile(r"saved to Path:\s*(.+)", re.IGNORECASE)
 _QUEUE_DONE_RE = re.compile(r"Queue completed:\s*(\d+)\s*/\s*(\d+)\s*tasks", re.IGNORECASE)
 
+# High-noise CFG used on the 4-step Lightning model when a negative prompt is given (its preset runs at 1.0,
+# which skips the unconditional pass and ignores the negative prompt). Low-noise guidance2 stays at 1.0.
+LIGHTNING_NEG_CFG = 2.0
+
 WAN2GP_CATALOG: dict[str, dict[str, Any]] = {
     "wan2gp:flux-dev": {"model_type": "flux_dev", "task": "image", "resolution": "1024x1024", "vram_gb": 12.0},
     "wan2gp:qwen-image": {"model_type": "qwen_image", "task": "image", "resolution": "1024x1024", "vram_gb": 12.0},
@@ -234,12 +238,13 @@ class Wan2GPRunner(LocalRunner):
             payload["negative_prompt"] = str(spec["negative_prompt"]).strip()
         # Wan 2.2 Lightning presets default to guidance_scale=1 / guidance2_scale=1, which skips the
         # unconditional pass completely and silently ignores negative_prompt. When a negative_prompt is
-        # supplied on a Lightning model, bump high-noise guidance_scale to 1.5 so negative constraints
+        # supplied on a Lightning model, bump high-noise guidance_scale to LIGHTNING_NEG_CFG (1.5 was too weak to stop
+        # e.g. wings in S002-02) so negative constraints
         # actively suppress unwanted objects/motion while keeping low-noise guidance2_scale=1.0 crisp.
         if spec.get("guidance_scale") is not None:
             payload["guidance_scale"] = float(spec["guidance_scale"])
         elif "lightning" in model_id.lower() and payload.get("negative_prompt"):
-            payload["guidance_scale"] = 1.5
+            payload["guidance_scale"] = LIGHTNING_NEG_CFG
             payload["guidance2_scale"] = float(spec["guidance2_scale"]) if spec.get("guidance2_scale") is not None else 1.0
         if spec.get("guidance2_scale") is not None and "guidance2_scale" not in payload:
             payload["guidance2_scale"] = float(spec["guidance2_scale"])

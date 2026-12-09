@@ -73,25 +73,93 @@ def _clean_tokens(text: str) -> list[str]:
     return [t for t in re.findall(r"[a-z0-9]+", text.lower()) if t]
 
 
-def load_identity_overrides(project_dir: Path) -> dict[str, str]:
-    """Load optional manual character identity links from `<project>/character_identity.json`."""
-    p = step_home.data_file(project_dir, "character_identity.json")
-    if not p.is_file():
-        return {}
+def _book_cast_names(project_dir: Path) -> list[str]:
+    """The character names of the project's continuity book (Step 08), e.g. ["Arthur Penn", "Clara Penn"]."""
     try:
-        data = json.loads(p.read_text(encoding="utf-8")) or {}
-        links = data.get("links") if isinstance(data, dict) else {}
-        if isinstance(links, dict):
-            return {str(k).strip().lower(): str(v).strip() for k, v in links.items() if str(k).strip() and str(v).strip()}
+        import step_layout
+        pd = step_layout.project_path(project_dir)       # keeps the steps/08_continuity/ redirect
+        cands = [pd / f"{pd.name}.json", pd / "continuity.json"]
+    except (TypeError, ImportError):
+        return []
+    for cand in cands:
+        try:
+            if cand.is_file():
+                doc = json.loads(cand.read_text(encoding="utf-8")) or {}
+                return [str(c.get("name") or "").strip() for c in (doc.get("characters") or [])
+                        if isinstance(c, dict) and str(c.get("name") or "").strip()]
+        except (OSError, ValueError, AttributeError):
+            continue
+    return []
+
+
+def auto_alias_links(full_names: list[str] | tuple[str, ...]) -> dict[str, str]:
+    """Short-name aliases for multi-word cast names: the screenplay's "ARTHUR" and "CLARA" are the book's
+    "Arthur Penn" and "Clara Penn"; "HALE" is "Inspector Hale".
+
+    A first name (after role prefixes) or a last name links to the full name only when exactly one cast member has it,
+    so "PENN" (shared by Arthur Penn and Clara Penn) links to nobody, and "Jack" stays apart when there is both a
+    "Jack Marlowe" and a "Jack Vance". Possessive and family names ("Tommy's Mom", "Mr. Smith") never link."""
+    by_first: dict[str, set[str]] = {}
+    by_last: dict[str, set[str]] = {}
+    singles: set[str] = set()
+    for full in full_names:
+        raw = str(full or "").strip()
+        low = raw.lower()
+        if not raw or "'s " in low or "’s " in low:
+            continue
+        toks = _clean_tokens(_SUFFIX_STATE_RE.sub("", _PAREN_MOD_RE.sub(" ", raw)).strip())
+        while len(toks) > 1 and toks[0] in _SINGLE_WORD_PREFIXES:
+            toks = toks[1:]
+        if any(t in _DISTINCT_RELATION_WORDS for t in toks):
+            continue
+        if len(toks) == 1:
+            singles.add(toks[0])
+            continue
+        if len(toks) < 2:
+            continue
+        by_first.setdefault(toks[0], set()).add(raw)
+        by_last.setdefault(toks[-1], set()).add(raw)
+    links: dict[str, str] = {}
+    for table in (by_first, by_last):
+        for short, owners in table.items():
+            if len(owners) != 1 or short in _SINGLE_WORD_PREFIXES or len(short) < 2:
+                continue
+            other_table = by_last if table is by_first else by_first
+            if any(o not in owners for o in other_table.get(short, set())):
+                continue                         # "Hale" is one person's first name and another's last: ambiguous
+            target = next(iter(owners))
+            if short.lower() != target.lower():
+                links.setdefault(short, target)
+    return links
+
+
+def load_identity_overrides(project_dir: Path, *, auto: bool = True) -> dict[str, str]:
+    """Character identity links: the manual ones from `<project>/character_identity.json`, plus (with `auto`) the
+    first-name / last-name aliases of the continuity book's full names (auto_alias_links), so "ARTHUR" in the
+    screenplay is "Arthur Penn" in Steps 06, 08, 11, 15 and 18. A manual link always wins over an automatic one."""
+    manual: dict[str, str] = {}
+    p = step_home.data_file(project_dir, "character_identity.json")
+    if p.is_file():
+        try:
+            data = json.loads(p.read_text(encoding="utf-8")) or {}
+            links = data.get("links") if isinstance(data, dict) else {}
+            if isinstance(links, dict):
+                manual = {str(k).strip().lower(): str(v).strip() for k, v in links.items() if str(k).strip() and str(v).strip()}
+        except Exception:
+            manual = {}
+    if not auto:
+        return manual
+    try:
+        auto_links = auto_alias_links(_book_cast_names(project_dir))
     except Exception:
-        return {}
-    return {}
+        auto_links = {}
+    return {**auto_links, **manual}
 
 
 def save_identity_override(project_dir: Path, char_name: str, target_base: str) -> dict[str, str]:
     """Persist a manual identity link (`""` resets to Auto, `"__self__"` forces independent)."""
     p = step_home.data_file(project_dir, "character_identity.json")
-    links = load_identity_overrides(project_dir)
+    links = load_identity_overrides(project_dir, auto=False)   # never persist the automatic aliases
     key = str(char_name or "").strip().lower()
     val = str(target_base or "").strip()
     if key:

@@ -2516,7 +2516,7 @@
       resumeV2JobIfRunning(_v2JobConfigForStep(13));
     } else if (n === 14 || n === 19) {
       loadV2GeminiStatus();
-      if (n === 19) loadV2VideoClips();
+      if (n === 19) { loadV2VideoClips(); showV2VideoQueueResume(($("proj")?.value || activeProject || "").trim()); }
     } else if (n === 15) {
       loadV2VoiceCast();
     } else if (n === 16) {
@@ -2688,7 +2688,9 @@
       const sel = $("v2PolishLipMode");
       if ([...sel.options].some(o => o.value === effectiveId)) sel.value = effectiveId;
     } else if ((stepNum === 15 || stepNum === 16) && typeof selectV2DialogueEngine === "function") {
-      if (["kokoro", "indextts2", "gemini-tts", "macos-say"].includes(effectiveId) && v2DialogueState.engine !== effectiveId) {
+      // Sticky local-first: a cloud default never replaces Kokoro on "This Computer" hardware.
+      const cloudOnLocal = effectiveId === "gemini-tts" && v2SelectedHardware === "computer" && (v2DialogueState.engines || {}).kokoro;
+      if (!cloudOnLocal && ["kokoro", "indextts2", "gemini-tts", "macos-say"].includes(effectiveId) && v2DialogueState.engine !== effectiveId) {
         selectV2DialogueEngine(effectiveId, false);
       }
     } else if ([1, 2, 3, 4, 5, 6, 7, 8, 13, 14].includes(stepNum) && $("engine")) {
@@ -3254,6 +3256,7 @@
         try {
           const pr = await callApi(`/api/production?project=${encodeURIComponent(slug)}`);
           savedAspect = (pr && pr.settings && pr.settings.aspect) || "";
+          if ($("v2ChainShots") && pr && pr.film_format) $("v2ChainShots").checked = !!pr.film_format.chain;
         } catch (e) {}
         if (!savedAspect) {
           try {
@@ -3266,6 +3269,38 @@
     } catch (e) {}
 
     rebuildV2DurationOptions(slug, chaps, savedMinutes);
+  }
+
+  // "3-5", "1,4,7-8", "S003-S005" -> Set of scene numbers; null = every scene; false = unreadable.
+  function v2ParseSceneRange(spec) {
+    const txt = String(spec || "").trim().toUpperCase().replace(/\s+/g, "");
+    if (!txt || txt === "ALL" || txt === "*") return null;
+    const out = new Set();
+    for (const part of txt.split(",")) {
+      const m = part.match(/^S?(\d{1,3})(?:-S?(\d{1,3}))?$/);
+      if (!m) return false;
+      const lo = parseInt(m[1], 10);
+      const hi = parseInt(m[2] || m[1], 10);
+      if (lo < 1 || hi < lo || hi - lo > 999) return false;
+      for (let n = lo; n <= hi; n++) out.add(n);
+    }
+    return out;
+  }
+
+  // Step 19: show the saved batch checkpoint (render_queue.json) so a reload/restart can resume it.
+  async function showV2VideoQueueResume(slug) {
+    const st = $("v2LocalVideoStatus");
+    if (!slug || !st) return;
+    try {
+      const r = await callApi("/api/v2_video_queue", { project: slug, action: "get" });
+      const q = r && r.queue;
+      if (!q || (!(q.pending || []).length && !(q.failed || []).length)) return;
+      if ($("v2LocalVideoBatchScenes") && q.scenes && !$("v2LocalVideoBatchScenes").value) $("v2LocalVideoBatchScenes").value = q.scenes;
+      st.style.color = "#fbbf24";
+      st.textContent = `⏸ Unfinished batch from ${q.updated || "earlier"}${q.scenes ? ` (scenes ${q.scenes})` : ""}: ` +
+        `${(q.done || []).length} done, ${(q.pending || []).length} pending, ${(q.failed || []).length} failed` +
+        ((q.failed || []).length ? ` (${q.failed.map(f => f.id).join(", ")})` : "") + ". Click ⚡ Render All to resume.";
+    } catch (e) { /* no checkpoint */ }
   }
 
   function initV2Scope() {
@@ -3292,6 +3327,7 @@
           aspect,
           clip_sec: clipSec,
           scope_mode: scopeMode,
+          chain: !!($("v2ChainShots") && $("v2ChainShots").checked),
         }).catch(() => {});
       }
     };
@@ -3317,6 +3353,7 @@
       minEl.addEventListener("input", updateV2ScopeEstimate);
       minEl.addEventListener("change", persistScopeMinutes);
     }
+    if ($("v2ChainShots")) $("v2ChainShots").addEventListener("change", persistScopeMinutes);
     if (clipEl) {
       clipEl.addEventListener("change", () => {
         const selProj = $("proj");
@@ -3729,7 +3766,7 @@
   let spActiveIdx = 0;
   let spViewMode = "single"; // "single" | "all"
   let spSourceKind = "adaptation"; // "adaptation" | "readin" | "chapters"
-  let spFilter = "D"; // "A" | "D" | "T" | "AD" | "AT" | "DT" | "ADT" - default to Dialogue only
+  let spFilter = "ADT"; // "A" | "D" | "T" | "AD" | "AT" | "DT" | "ADT" - default to All, so action-only scenes are not shown empty
 
   function spElementsToText(els, filter) {
     if (!Array.isArray(els)) return "";
@@ -6027,6 +6064,22 @@
     const btnLocalVidBatch = $("bV2RunLocalVideoBatch");
     const btnReloadVid = $("bV2ReloadVideos");
     if (btnReloadVid) btnReloadVid.addEventListener("click", () => loadV2VideoClips());
+    // A different project: drop Step 19's clips, shot list and status at once (they used to stay until a page reload).
+    const selProjVid = $("proj");
+    if (selProjVid) {
+      selProjVid.addEventListener("change", () => {
+        const grid = $("v2VideoClipsGrid");
+        if (grid) grid.textContent = "";
+        const st = $("v2LocalVideoStatus");
+        if (st) st.textContent = "";
+        const sel = $("v2LocalVideoShotSelect");
+        if (sel) sel.textContent = "";
+        if ($("v2LocalVideoCfg")) $("v2LocalVideoCfg").value = "";
+        if ($("v2LocalVideoBatchScenes")) $("v2LocalVideoBatchScenes").value = "";
+        loadV2VideoClips();
+        showV2VideoQueueResume(selProjVid.value);
+      });
+    }
     if (btnLocalVid) {
       const localVidCard = $("v2LocalVideoCard");
       if (localVidCard && !localVidCard.dataset.debugAttached) {
@@ -6060,8 +6113,11 @@
           const payload = { project: slug, id: shotId, engine: eng, duration: dur };
           if (motionPrompt) payload.prompt = motionPrompt;
           if (negMotionPrompt) payload.negative_prompt = negMotionPrompt;
+          const cfgVal = parseFloat($("v2LocalVideoCfg")?.value || "");
+          if (Number.isFinite(cfgVal)) payload.motion_cfg = cfgVal;
           const res = await runV2ClipWithProgress(payload, st, shotId);
           if (st) st.textContent = `✓ Rendered ${shotId} (${res.engine}) -> ${res.video_url}`
+            + (res.negative_prompt_note ? `\n⚠ ${res.negative_prompt_note}` : "")
             + (res.prompt_audit && res.prompt_audit.summary ? `\n${res.prompt_audit.summary}` : "")
             + ((res.prompt_audit?.findings || []).filter(f => !f.fixed).map(f => `\n⚠ ${f.message}${f.words ? ` (“${f.words}”)` : ""}`).join(""));
           await loadV2VideoClips();
@@ -6071,6 +6127,15 @@
         } finally {
           stopBusy();
         }
+      });
+    }
+    if ($("bV2ClearVideoQueue")) {
+      $("bV2ClearVideoQueue").addEventListener("click", async () => {
+        const slug = ($("proj")?.value || activeProject || "").trim();
+        if (!slug) return;
+        await callApi("/api/v2_video_queue", { project: slug, action: "clear" }).catch(() => {});
+        const st = $("v2LocalVideoStatus");
+        if (st) { st.style.color = "#94a3b8"; st.textContent = "Batch checkpoint cleared."; }
       });
     }
     if (btnLocalVidBatch) {
@@ -6088,14 +6153,28 @@
             if (st) { st.style.color = "#f87171"; st.textContent = "No rendered keyframes found yet. Generate keyframes in Step 18 first."; }
             return;
           }
-          // Resumable batch queue: skip shots that already have a valid rendered video clip
-          const pending = allKf.filter(s => !s.has_video);
-          const skipped = allKf.length - pending.length;
+          // Feature-length queue: limit to a scene/chapter range, skip shots that already have a clip (resume),
+          // checkpoint after every shot (render_queue.json survives a reload or restart), retry each failure once.
+          const sceneSpec = ($("v2LocalVideoBatchScenes")?.value || "").trim();
+          const sceneSet = v2ParseSceneRange(sceneSpec);
+          if (sceneSet === false) {
+            if (st) { st.style.color = "#f87171"; st.textContent = `Bad scene range "${sceneSpec}": use e.g. 3-5 or 1,4,7-8.`; }
+            return;
+          }
+          const inRange = allKf.filter(s => !sceneSet || sceneSet.has(parseInt(String(s.id).slice(1, 4), 10)));
+          const pending = inRange.filter(s => !s.has_video);
+          const skipped = inRange.length - pending.length;
           if (!pending.length) {
-            if (st) { st.style.color = "#34d399"; st.textContent = `✓ All ${allKf.length} keyframed shot(s) already have rendered video clips (nothing to resume).`; }
+            if (st) { st.style.color = "#34d399"; st.textContent = `✓ All ${inRange.length} keyframed shot(s)${sceneSpec ? ` in scenes ${sceneSpec}` : ""} already have rendered video clips (nothing to resume).`; }
+            callApi("/api/v2_video_queue", { project: slug, action: "clear" }).catch(() => {});
             return;
           }
           const failed = [];
+          const doneIds = inRange.filter(s => s.has_video).map(s => s.id);
+          const saveCheckpoint = (rest) => callApi("/api/v2_video_queue", {
+            project: slug, action: "save", scenes: sceneSpec, pending: rest, done: doneIds, failed,
+          }).catch(() => {});
+          await saveCheckpoint(pending.map(s => s.id));
           let doneCount = 0;
           for (let i = 0; i < pending.length; i++) {
             const s = pending[i];
@@ -6111,15 +6190,30 @@
             const payload = { project: slug, id: s.id, engine: eng, duration: shotDur };
             if (motionPrompt) payload.prompt = motionPrompt;
             if (negMotionPrompt) payload.negative_prompt = negMotionPrompt;
-            try {
-              await runV2ClipWithProgress(payload, st, `${s.id} (${i + 1}/${pending.length})`);
-              doneCount++;
-            } catch (shotErr) {
-              if (shotErr && shotErr.name === "RenderCancelled") throw shotErr;
-              failed.push({ id: s.id, error: String(shotErr?.message || shotErr) });
-              if (st) { st.style.color = "#fbbf24"; st.textContent = `⚠ ${s.id} failed (${shotErr?.message || shotErr}) — continuing queue…`; }
+            const batchCfg = parseFloat($("v2LocalVideoCfg")?.value || "");
+            if (Number.isFinite(batchCfg)) payload.motion_cfg = batchCfg;
+            let lastErr = null;
+            for (let attempt = 1; attempt <= 2; attempt++) {
+              try {
+                await runV2ClipWithProgress(payload, st, `${s.id} (${i + 1}/${pending.length})` + (attempt > 1 ? " — retry" : ""));
+                lastErr = null;
+                break;
+              } catch (shotErr) {
+                if (shotErr && shotErr.name === "RenderCancelled") throw shotErr;
+                lastErr = shotErr;
+                if (attempt < 2 && st) { st.style.color = "#fbbf24"; st.textContent = `⚠ ${s.id} failed (${shotErr?.message || shotErr}) — retrying once…`; }
+              }
             }
+            if (lastErr) {
+              failed.push({ id: s.id, error: String(lastErr?.message || lastErr), tries: 2 });
+              if (st) { st.style.color = "#fbbf24"; st.textContent = `⚠ ${s.id} failed twice (${lastErr?.message || lastErr}) — continuing queue…`; }
+            } else {
+              doneCount++;
+              doneIds.push(s.id);
+            }
+            await saveCheckpoint(pending.slice(i + 1).map(p => p.id));
           }
+          if (!failed.length) callApi("/api/v2_video_queue", { project: slug, action: "clear" }).catch(() => {});
           if (st) {
             st.style.color = failed.length ? "#fbbf24" : "#34d399";
             st.textContent = `✓ Batch complete: ${doneCount} rendered` +
@@ -9069,6 +9163,22 @@
         const totalShots = L.scenes.reduce((a, sc) => a + (sc.shots ? sc.shots.length : 0), 0);
         const mins = s => `${Math.floor((s || 0) / 60)}:${String(Math.round((s || 0) % 60)).padStart(2, "0")}`;
         summaryEl.innerHTML = `<strong style="color:#f59e0b">${totalShots} shot(s)</strong> across <strong>${L.scenes.length} scene(s)</strong> · Runtime ${mins(L.runtime_seconds)} / ${mins(L.target_seconds)}`;
+        // Wan 2.2 4-step Lightning (the local default) drifts past ~6 s: finger deformation, ping-pong loops, new objects.
+        // On local hardware, name the long shots so they can be split or shortened to 4-6 s here, before Step 19.
+        if (v2SelectedHardware === "computer") {
+          const longShots = [];
+          L.scenes.forEach(sc => (sc.shots || []).forEach((sh, i) => {
+            const secs = Number(sh.seconds) || 0;
+            if (secs > 6) longShots.push(`${sc.id}-${String(sh.n || i + 1).padStart(2, "0")} (${Math.round(secs * 10) / 10}s)`);
+          }));
+          if (longShots.length) {
+            const warn = document.createElement("div");
+            warn.style.cssText = "margin-top:4px;color:#fbbf24;font-size:var(--text-xs)";
+            warn.textContent = `⚠ ${longShots.length} shot(s) run over 6 s: ${longShots.slice(0, 8).join(", ")}${longShots.length > 8 ? "…" : ""}. ` +
+              "Local Wan 2.2 Lightning (4-step) clips drift past about 6 s (hand deformation, ping-pong motion, hallucinated objects): keep shots at 4-6 s, or split long ones.";
+            summaryEl.appendChild(warn);
+          }
+        }
         if (badgeEl) {
           const ok = r.gate && r.gate.approved;
           badgeEl.textContent = ok ? `✓ ${totalShots} Shots Approved` : `${totalShots} Shots (Review)`;
@@ -10207,9 +10317,23 @@
     const _cleanVoiceName = (raw) => String(raw || "")
       .replace(/\s*\((?:v\.o\.|o\.s\.|cont'd|contd|off-screen|voice over)\)\s*/gi, "")
       .trim();
+    // Voice gender from the bio: the continuity book's explicit voice ("female" / "male") outweighs pronouns, and
+    // pronouns are counted, so "Arthur's estranged daughter... Her motivation" reads female while a father whose bio
+    // mentions "his daughter ... her safety" still reads male (more he/his/father cues than she/her).
+    const _voiceGender = (clean, hint) => {
+      const low = (clean + " " + (hint || "")).toLowerCase();
+      const count = (re) => (low.match(re) || []).length;
+      const fem = 5 * count(/\b(?:female|woman|girl|actress|heroine)\b/g)
+        + 2 * count(/\b(?:mom|mother|queen|princess|aunt|sister|daughter|wife|grandmother|grandma|niece|lady|mrs|ms|miss|madam)\b/g)
+        + count(/\b(?:she|her|hers|herself)\b/g);
+      const male = 5 * count(/\b(?:male|man|boy|actor|hero|elder)\b/g)
+        + 2 * count(/\b(?:dad|father|king|prince|uncle|brother|son|husband|grandfather|grandpa|nephew|lord|mr|sir)\b/g)
+        + count(/\b(?:he|him|his|himself)\b/g);
+      return fem > male ? "f" : male > fem ? "m" : "";
+    };
     const _pickDefaultVoice = (clean, hint) => {
       const low = (clean + " " + (hint || "")).toLowerCase();
-      const isFemale = /\b(mom|mother|woman|girl|she|her|female|queen|princess|aunt|sister)\b/.test(low);
+      const isFemale = _voiceGender(clean, hint) === "f";
       const isYoung = /\b(boy|kid|child|5-year|young|doll|toy|puck)\b/.test(low);
       return isFemale ? (savedDialect === "british" ? "bf_emma" : "af_bella")
         : isYoung ? (savedDialect === "british" ? "bm_fable" : "am_puck")
@@ -10374,7 +10498,9 @@
   }
 
   // ===== STEP 16: SPOKEN DIALOGUE DELIVERY =====
-  let v2DialogueState = { project: "", lines: [], scenes: [], dialect: "american", activeScene: "ALL", engine: "gemini-tts", engines: {}, baselines: {}, profiles: {} };
+  let v2DialogueState = { project: "", lines: [], scenes: [], dialect: "american", activeScene: "ALL", engine: "", engines: {}, baselines: {}, profiles: {} };
+  // Local-first TTS: on "This Computer" hardware use Kokoro when it is installed (or not yet known), never drift to Gemini.
+  const _defaultTtsEngine = () => (v2SelectedHardware === "computer" && (v2DialogueState.engines || {}).kokoro !== false ? "kokoro" : "gemini-tts");
 
   function normVoiceChar(name) {
     return String(name || "").replace(/\s*\([^)]*\)\s*/g, " ").trim().toLowerCase();
@@ -10517,7 +10643,7 @@
   }
 
   function renderV2DialogueEngineUI() {
-    const active = v2DialogueState.engine || (v2SelectedHardware === "computer" ? "kokoro" : "gemini-tts");
+    const active = v2DialogueState.engine || _defaultTtsEngine();
     const eng = v2DialogueState.engines || {};
     const bGem = $("v2DlgEngBadgeGemini");
     const bKok = $("v2DlgEngBadgeKokoro");
@@ -10590,7 +10716,7 @@
   }
 
   function extractCardPayload(card, line) {
-    const eng = v2DialogueState.engine || "gemini-tts";
+    const eng = v2DialogueState.engine || _defaultTtsEngine();
     const text = (card.querySelector(".v2-dlg-text")?.value || "").trim();
     const pickedVoice = card.querySelector(".v2-dlg-voice")?.value || "";
     const blend = card.querySelector(".v2-dlg-blend")?.value || "";
@@ -10630,7 +10756,7 @@
   async function renderV2DialogueLines(linesToRender, autoPlayId, triggerBtn) {
     const proj = v2DialogueState.project;
     if (!proj || !linesToRender.length) return;
-    const engine = v2DialogueState.engine || "gemini-tts";
+    const engine = v2DialogueState.engine || _defaultTtsEngine();
     const activeCards = linesToRender
       .map(l => document.querySelector(`#v2DialogueList .v2-dlg-card[data-line-id="${l.id}"]`))
       .filter(Boolean);
@@ -10727,7 +10853,7 @@
     if (prevH > 0) list.style.minHeight = prevH + "px";
     list.innerHTML = "";
 
-    const eng = v2DialogueState.engine || "gemini-tts";
+    const eng = v2DialogueState.engine || _defaultTtsEngine();
     const filtered = v2DialogueState.activeScene === "ALL"
       ? v2DialogueState.lines
       : v2DialogueState.lines.filter(l => l.scene === v2DialogueState.activeScene);
@@ -11095,8 +11221,8 @@
       v2DialogueState.lines = data.lines || [];
       v2DialogueState.scenes = data.scenes || [];
       v2DialogueState.dialect = data.dialect || "american";
-      v2DialogueState.engine = data.engine || "gemini-tts";
       v2DialogueState.engines = data.engines || {};
+      v2DialogueState.engine = data.engine || _defaultTtsEngine();
       v2DialogueState.macos_voices = data.macos_voices || [];
       v2DialogueState.baselines = data.baselines || {};
       v2DialogueState.profiles = data.profiles || {};
@@ -11860,6 +11986,33 @@
 
   // ===== STEP 18: STORYBOARD KEYFRAMES =====
   let v2KfState = { project: "", scenes: [], activeSceneId: "", look: "", total_shots: 0, rendered_shots: 0 };
+
+  // Step 18 prompt drafts: an edit not yet saved is kept per project (localStorage) so switching scenes, a grid
+  // refresh after a render, or a page reload never reverts it. Cleared only when that prompt is saved.
+  const v2KfDraftKey = proj => `v2KfPromptDrafts:${proj}`;
+  function v2KfDrafts(proj) {
+    if (!proj) return {};
+    try { return JSON.parse(localStorage.getItem(v2KfDraftKey(proj)) || "{}") || {}; } catch (e) { return {}; }
+  }
+  function v2KfSetDraft(proj, sid, text) {
+    if (!proj || !sid) return;
+    const d = v2KfDrafts(proj);
+    if (text === null) delete d[sid]; else d[sid] = text;
+    try {
+      if (Object.keys(d).length) localStorage.setItem(v2KfDraftKey(proj), JSON.stringify(d));
+      else localStorage.removeItem(v2KfDraftKey(proj));
+    } catch (e) { /* storage full or blocked: the edit stays on screen only */ }
+  }
+  function v2KfClearDrafts(proj, sids) {
+    (sids || []).forEach(sid => v2KfSetDraft(proj, sid, null));
+  }
+  // Rendered count from the shots themselves (a re-roll used to add one more each time: "✓ 6/5 Rendered").
+  function _v2KfRecount() {
+    let n = 0;
+    (v2KfState.scenes || []).forEach(sc => (sc.shots || []).forEach(sh => { if (sh && sh.has_image) n++; }));
+    v2KfState.rendered_shots = v2KfState.total_shots ? Math.min(n, v2KfState.total_shots) : n;
+    return v2KfState.rendered_shots;
+  }
   const v2KfFreshSeedSet = new Set();
 
   function setV2KfStatus(msg, isErr) {
@@ -11904,10 +12057,17 @@
     if (!grid || !slug) return;
     try {
       const kf = await callApi(`/api/v2_keyframes?project=${encodeURIComponent(slug)}`);
+      if (($("proj")?.value || activeProject || "").trim() !== slug) return;   // the project changed while loading
       const shots = (kf.scenes || []).flatMap(sc => sc.shots || []);
-      if (selShot && shots.length) {
+      if (selShot) {
         const prev = selShot.value;
-        selShot.innerHTML = shots.map(s => `<option value="${s.id}">${s.id} · ${s.type || "Shot"} (${s.seconds || 4}s)${s.has_image ? " ✓KF" : ""}</option>`).join("");
+        selShot.textContent = "";
+        shots.forEach(s => {
+          const o = document.createElement("option");
+          o.value = s.id;
+          o.textContent = `${s.id} · ${s.type || "Shot"} (${Math.round((Number(s.seconds) || 4) * 10) / 10}s)${s.has_image ? " ✓KF" : ""}`;
+          selShot.appendChild(o);
+        });
         if (shots.some(s => s.id === prev)) selShot.value = prev;
       }
       grid.innerHTML = "";
@@ -11991,7 +12151,14 @@
         }
         grid.appendChild(card);
       });
-    } catch (e) {}
+    } catch (e) {
+      grid.textContent = "";                         // never leave another project's clips on screen
+      const err = document.createElement("div");
+      err.className = "direct-story-card";
+      err.style.cssText = "grid-column:1/-1;color:#f87171;font-size:var(--text-sm)";
+      err.textContent = "Could not load this project's shots: " + (e && e.message ? e.message : e);
+      grid.appendChild(err);
+    }
   }
 
   async function renderSingleKeyframe(shot, promptText, triggerBtn, cardEl, opts = {}) {
@@ -12031,8 +12198,7 @@
       shot.prompt = res.prompt || promptText;
       const cardTa = cardEl && cardEl.querySelector ? cardEl.querySelector(".v2-kf-prompt") : null;
       if (cardTa && res.prompt) cardTa.value = res.prompt;
-      if (!shot.has_image) v2KfState.rendered_shots++;
-      shot.has_image = true;
+            shot.has_image = true; _v2KfRecount();
       shot.image_url = res.image_url + "?t=" + Date.now();
       if (res.physics_passed === false && res.physics_issues && res.physics_issues.length) {
         shot.needs_attention = true;
@@ -12074,10 +12240,8 @@
     const baseUrl = String(rawImageUrl || targetShot.image_url || "").split("?")[0];
     if (!baseUrl) return false;
     const bustedUrl = `${baseUrl}?t=${cacheBust || Date.now()}`;
-    if (!targetShot.has_image) {
-      targetShot.has_image = true;
-      v2KfState.rendered_shots = (v2KfState.rendered_shots || 0) + 1;
-    }
+    targetShot.has_image = true;
+    _v2KfRecount();
     targetShot.image_url = bustedUrl;
     renderV2KfScenesBar();
     const summaryEl = $("v2KfSummary");
@@ -12244,16 +12408,19 @@
       durIn.min = "1.5";
       durIn.max = "12";
       durIn.step = "0.5";
-      durIn.value = String(shot.seconds || 4);
+      durIn.value = String(Math.round((Number(shot.seconds) || 4) * 10) / 10);   // 5.199999809265137 -> 5.2
       durIn.ariaLabel = `Duration seconds for ${shot.id}`;
       durIn.style.cssText = "width:58px;padding:2px 5px;background:#0a0d14;color:#f8fafc;border:1px solid #334155;border-radius:4px;font-size:11px";
       durIn.addEventListener("change", async () => {
         const slug = v2KfState.project || ($("proj")?.value || "").trim();
-        const nextSec = Math.max(1.5, Math.min(12, parseFloat(durIn.value) || 4));
+        const nextSec = Math.round(Math.max(1.5, Math.min(12, parseFloat(durIn.value) || 4)) * 10) / 10;
         durIn.value = String(nextSec);
         if (!slug) return;
+        // Same payload as Step 13 (v2ShotEdit): {n, fields: {seconds}}. Sending {shot, seconds} made the route read
+        // n = 0 and fields = undefined -> HTTP 400.
+        const shotN = Number(shot.n) || parseInt(String(shot.id || "").split("-").pop(), 10) || 0;
         try {
-          await callApi("/api/shot_edit", { project: slug, scene: sc.id, shot: shot.n, seconds: nextSec });
+          await callApi("/api/shot_edit", { project: slug, scene: sc.id, n: shotN, action: "edit", fields: { seconds: nextSec } });
           setV2KfStatus(`✓ Aligned ${shot.id} to ${nextSec}s across Step 13, Step 18 & Step 21`);
           await loadV2Keyframes();
         } catch (err) {
@@ -12336,6 +12503,9 @@
       ta.className = "v2-kf-prompt";
       ta.rows = 4;
       ta.value = shot.prompt || "";
+      const kfDraft = v2KfDrafts(v2KfState.project)[shot.id];
+      if (typeof kfDraft === "string" && kfDraft.trim() !== String(shot.prompt || "").trim()) ta.value = kfDraft;
+      else if (typeof kfDraft === "string") v2KfSetDraft(v2KfState.project, shot.id, null);
       ta.setAttribute("aria-label", `Prompt for keyframe ${shot.id}`);
       ta.style.cssText = "width:100%;padding:6px 8px;background:#0a0d14;color:#e2e8f0;border:1px solid #334155;border-radius:4px;font-size:11px;resize:vertical;margin-top:4px";
       card.appendChild(ta);
@@ -12440,8 +12610,7 @@
               prompt: ta.value.trim(),
               image_base64: reader.result,
             });
-            if (!shot.has_image) v2KfState.rendered_shots++;
-            shot.has_image = true;
+                        shot.has_image = true; _v2KfRecount();
             shot.image_url = res.image_url + "?t=" + Date.now();
             renderV2KfScenesBar();
             renderV2KfGrid();
@@ -12468,7 +12637,12 @@
         btnSavePrompt.style.borderColor = isDirty ? "#f59e0b" : "";
         btnSavePrompt.style.color = isDirty ? "#fcd34d" : "";
       };
-      ta.addEventListener("input", markPromptDirty);
+      ta.addEventListener("input", () => {
+        markPromptDirty();
+        const dirty = ta.value.trim() !== String(shot.prompt || "").trim();
+        v2KfSetDraft(v2KfState.project, shot.id, dirty ? ta.value : null);
+      });
+      markPromptDirty();
       btnSavePrompt.addEventListener("click", async () => {
         if (!v2KfState.project) return;
         const newPrompt = ta.value.trim();
@@ -12481,6 +12655,7 @@
           });
           shot.prompt = newPrompt;
           shot.prompt_outdated = false;
+          v2KfSetDraft(v2KfState.project, shot.id, null);
           btnSavePrompt.style.borderColor = "#22c55e";
           btnSavePrompt.style.color = "#4ade80";
           btnSavePrompt.textContent = "✓ Saved";
@@ -12605,8 +12780,7 @@
               strength: 0.38,
               engine: _currentV2VisualEngine(),
             });
-            if (!shot.has_image) v2KfState.rendered_shots++;
-            shot.has_image = true;
+                        shot.has_image = true; _v2KfRecount();
             shot.image_url = res.image_url + "?t=" + Date.now();
             renderV2KfScenesBar();
             renderV2KfGrid();
@@ -12631,8 +12805,7 @@
               source_id: cloneSourceId,
               apply_edit: false,
             });
-            if (!shot.has_image) v2KfState.rendered_shots++;
-            shot.has_image = true;
+                        shot.has_image = true; _v2KfRecount();
             shot.image_url = res.image_url + "?t=" + Date.now();
             renderV2KfScenesBar();
             renderV2KfGrid();
@@ -12708,8 +12881,7 @@
               details: ta.value.trim(),
               engine: _currentV2VisualEngine(),
             });
-            if (!shot.has_image) v2KfState.rendered_shots++;
-            shot.has_image = true;
+                        shot.has_image = true; _v2KfRecount();
             shot.image_url = res.image_url + "?t=" + Date.now();
             renderV2KfScenesBar();
             renderV2KfGrid();
@@ -13066,8 +13238,7 @@
               cartoon_refs: pickedSheets,
               engine: _currentV2VisualEngine(),
             });
-            if (!shot.has_image) v2KfState.rendered_shots++;
-            shot.has_image = true;
+                        shot.has_image = true; _v2KfRecount();
             shot.image_url = res.image_url + "?t=" + Date.now();
             renderV2KfScenesBar();
             renderV2KfGrid();
@@ -13675,6 +13846,48 @@
         }
       });
     }
+    const btnSaveAllPrompts = $("bV2KfSaveAllPrompts");
+    if (btnSaveAllPrompts) {
+      btnSaveAllPrompts.addEventListener("click", async () => {
+        const proj = v2KfState.project;
+        if (!proj || !(v2KfState.scenes || []).length) return;
+        // Every shot of every scene: the box on screen, else an unsaved draft, else the prompt already saved.
+        const drafts = v2KfDrafts(proj);
+        const onScreen = {};
+        document.querySelectorAll("#v2KfGrid .v2-kf-card").forEach(cardEl => {
+          const sid = cardEl.dataset.shotId;
+          const ta = cardEl.querySelector(".v2-kf-prompt");
+          if (sid && ta) onScreen[sid] = ta.value;
+        });
+        const prompts = {};
+        (v2KfState.scenes || []).forEach(sc => (sc.shots || []).forEach(sh => {
+          if (!sh || !sh.id) return;
+          const txt = (onScreen[sh.id] ?? drafts[sh.id] ?? sh.prompt ?? "").trim();
+          if (txt) prompts[sh.id] = txt;
+        }));
+        const n = Object.keys(prompts).length;
+        if (!n) { setV2KfStatus("No keyframe prompts to save yet.", true); return; }
+        btnSaveAllPrompts.disabled = true;
+        setV2KfStatus(`Saving ${n} prompt(s) across ${(v2KfState.scenes || []).length} scene(s)…`);
+        try {
+          const res = await callApi("/api/v2_keyframe_prompts_save", { project: proj, prompts });
+          (v2KfState.scenes || []).forEach(sc => (sc.shots || []).forEach(sh => {
+            if (sh && prompts[sh.id] !== undefined) { sh.prompt = prompts[sh.id]; sh.prompt_outdated = false; }
+          }));
+          v2KfClearDrafts(proj, Object.keys(prompts));
+          document.querySelectorAll("#v2KfGrid .v2-kf-card").forEach(cardEl => {
+            const ta = cardEl.querySelector(".v2-kf-prompt");
+            if (ta) ta.dispatchEvent(new Event("input"));       // refresh the per-card "unsaved" markers
+          });
+          setV2KfStatus(`✓ Saved all prompts: ${res.saved || 0} changed, ${res.unchanged || 0} already saved, across every scene. ` +
+            `${(res.yours || []).length} prompt(s) are marked as yours and will not be rebuilt unless you click Sync.`);
+        } catch (err) {
+          setV2KfStatus("Could not save all prompts: " + (err.message || err), true);
+        } finally {
+          btnSaveAllPrompts.disabled = false;
+        }
+      });
+    }
     if (btnSavePrompts) {
       btnSavePrompts.addEventListener("click", async () => {
         const sc = (v2KfState.scenes || []).find(s => s.id === v2KfState.activeSceneId);
@@ -13692,7 +13905,8 @@
         setV2KfStatus(`Saving prompts for ${sc.id}…`);
         try {
           const res = await callApi("/api/v2_keyframe_prompts_save", { project: v2KfState.project, prompts });
-          setV2KfStatus(`✓ Saved ${res.saved || Object.keys(prompts).length} prompt(s) for ${sc.id} (no images re-rendered).`);
+          v2KfClearDrafts(v2KfState.project, Object.keys(prompts));
+          setV2KfStatus(`✓ Saved ${res.saved || 0} changed prompt(s) for ${sc.id} (no images re-rendered).`);
           proposeUpstreamSync({
             project: v2KfState.project,
             kind: "keyframe_to_shotlist",
@@ -14463,9 +14677,64 @@
   // ===== STEPS 20-23: POLISH, TIMELINE, AUDIO MIX, PREMIERE & EXPORT =====
   let v2PostState = null;
 
+  // Step 20 two-shot speaker targeting: one selector per speaking shot, saved per shot (polish.speaker_targets).
+  async function loadV2LipsyncTargets(slug) {
+    const box = $("v2LipsyncTargets");
+    if (!box || !slug) return;
+    let res;
+    try {
+      res = await callApi("/api/v2_lipsync_targets", { project: slug });
+    } catch (e) {
+      box.textContent = "Could not load speaking shots: " + (e.message || e);
+      return;
+    }
+    const shots = (res && res.shots) || [];
+    box.textContent = "";
+    if (!shots.length) {
+      box.textContent = "No speaking shots yet (needs a Step 19 clip and a Step 16 dialogue line).";
+      return;
+    }
+    const sides = [["auto", "Auto"], ["left", "Speaker on left"], ["center", "Speaker in center"], ["right", "Speaker on right"], ["full", "Full frame (largest face)"]];
+    shots.forEach(sh => {
+      const row = document.createElement("label");
+      row.style.cssText = "display:flex;align-items:center;gap:8px;flex-wrap:wrap";
+      const lbl = document.createElement("span");
+      lbl.style.cssText = "min-width:170px;color:" + (sh.is_two_shot ? "#fbbf24" : "#94a3b8");
+      lbl.textContent = `${sh.shot_id} · ${sh.speaker || "?"}` + (sh.is_two_shot ? " (two-shot)" : "");
+      const sel = document.createElement("select");
+      sel.setAttribute("aria-label", `Speaker position for ${sh.shot_id}`);
+      sel.style.cssText = "padding:3px 6px;background:#0a0d14;color:#f8fafc;border:1px solid #334155;border-radius:4px;font-size:11px";
+      sides.forEach(([v, t]) => {
+        const o = document.createElement("option");
+        o.value = v;
+        o.textContent = v === "auto" ? `Auto${sh.inferred_side ? ` (${sh.inferred_side})` : " (largest face)"}` : t;
+        sel.appendChild(o);
+      });
+      sel.value = sh.box ? "auto" : (sh.side || "auto");
+      const note = document.createElement("span");
+      note.style.cssText = "color:#64748b";
+      if (sh.box) note.textContent = "custom face box saved";
+      sel.addEventListener("change", async () => {
+        try {
+          await callApi("/api/v2_lipsync_targets", { project: slug, shot_id: sh.shot_id, side: sel.value });
+          note.style.color = "#34d399";
+          note.textContent = "✓ saved";
+        } catch (err) {
+          note.style.color = "#f87171";
+          note.textContent = "Could not save: " + (err.message || err);
+        }
+      });
+      row.appendChild(lbl);
+      row.appendChild(sel);
+      row.appendChild(note);
+      box.appendChild(row);
+    });
+  }
+
   async function loadV2PostProd() {
     const slug = ($("proj")?.value || "").trim();
     if (!slug) return;
+    loadV2LipsyncTargets(slug);
     try {
       const data = await callApi(`/api/v2_postprod?project=${encodeURIComponent(slug)}`);
       v2PostState = data;
@@ -14538,7 +14807,12 @@
       const mx = data.mix || {};
       if ($("v2MixBadge")) $("v2MixBadge").textContent = mx.master_audio_url ? "✓ Master Mixed" : "Ready to Mix";
       if ($("v2MixDlgDesc")) $("v2MixDlgDesc").textContent = `${c.dialogue_wavs || 0} rendered dialogue WAV(s) found.`;
-      if ($("v2MixFolDesc")) $("v2MixFolDesc").textContent = c.has_foley ? "✓ Foley master WAV ready." : "Not rendered yet (Step 17).";
+      if ($("v2MixFolDesc")) {
+        const scFol = c.scene_foley || [];
+        $("v2MixFolDesc").textContent = c.has_foley
+          ? (scFol.length ? `✓ Foley ready: per-scene SFX for ${scFol.join(", ")} (mixed under those scenes' shots)` : "✓ Foley master WAV ready.")
+          : "Not rendered yet (Step 17).";
+      }
       if ($("v2MixScoDesc")) $("v2MixScoDesc").textContent = c.has_score ? "✓ Score master WAV ready." : "Not rendered yet (Step 17).";
       if ($("v2MixDlgRange")) { $("v2MixDlgRange").value = String(mx.dialogue_db ?? 0); if ($("v2MixDlgLbl")) $("v2MixDlgLbl").textContent = `Volume: ${mx.dialogue_db ?? 0} dB`; }
       if ($("v2MixFolRange")) { $("v2MixFolRange").value = String(mx.foley_db ?? -3); if ($("v2MixFolLbl")) $("v2MixFolLbl").textContent = `Volume: ${mx.foley_db ?? -3} dB`; }

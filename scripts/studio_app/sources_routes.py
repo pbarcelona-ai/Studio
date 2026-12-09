@@ -110,7 +110,9 @@ def _production(r: Request):
     except PlanError:                                          # not a book (yet): the page shows nothing
         return {"settings": None, "notes": [], "estimate": None, "catalog": production.catalog()}
     d = production.load(pdir)
-    return {"settings": d, "notes": [], "estimate": production.estimate(d), "catalog": production.catalog()}
+    import bookkit
+    return {"settings": d, "notes": [], "estimate": production.estimate(d), "catalog": production.catalog(),
+            "film_format": bookkit.read_film_format(pdir)}
 
 
 @route("POST", "/api/production")
