@@ -10094,7 +10094,53 @@
     }
   }
 
+  // Every step has an auditor (scripts/studio_app/step_standards.py): it checks the step against its craft standard
+  // and the story and fixes what is safe to fix. A step panel without an Audit button gets one here, with a Resolve
+  // Decisions button and a results box, before the buttons are bound below.
+  function ensureV2StepAuditButtons() {
+    document.querySelectorAll("section.step-panel[data-step]").forEach((panel) => {
+      const n = Number(panel.getAttribute("data-step") || 0);
+      if (!n || panel.querySelector(`.v2-early-audit-btn[data-audit-step="${n}"]`)) return;
+      const header = panel.querySelector(".step-zone-header");
+      if (!header) return;
+      const nn = String(n).padStart(2, "0");
+      const bar = document.createElement("div");
+      bar.className = "v2-step-audit-bar";
+      bar.style.cssText = "display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:6px 0 8px";
+      const btn = document.createElement("button");
+      btn.type = "button";
+      btn.className = "btn btn--secondary v2-early-audit-btn";
+      btn.setAttribute("data-audit-step", String(n));
+      btn.style.cssText = "padding:5px 12px;font-size:var(--text-xs)";
+      btn.title = `Check Step ${nn} against its craft standard and the story, and fix what is safe to fix. `
+        + "Prompts you edited or locked are never rewritten: their fix is offered as a decision.";
+      btn.textContent = `🔍 Audit Step ${nn} (Standards & Story)`;
+      bar.appendChild(btn);
+      if (!panel.querySelector(`.v2-resolve-decisions-btn[data-resolve-step="${n}"]`)) {
+        const rb = document.createElement("button");
+        rb.type = "button";
+        rb.className = "btn btn--secondary v2-resolve-decisions-btn";
+        rb.setAttribute("data-resolve-step", String(n));
+        rb.style.cssText = "padding:5px 12px;font-size:var(--text-xs);border-color:#f59e0b;color:#fde68a";
+        rb.title = `Open the Step ${nn} audit findings and decide the ones that need you`;
+        rb.textContent = "⚖️ Resolve Decisions";
+        bar.appendChild(rb);
+      }
+      header.insertAdjacentElement("afterend", bar);
+      if (!$(`v2EarlyAuditOut${n}`)) {
+        const out = document.createElement("div");
+        out.id = `v2EarlyAuditOut${n}`;
+        out.className = "hidden";
+        out.setAttribute("aria-live", "polite");
+        out.style.cssText = "margin-bottom:8px;padding:8px 10px;background:#0a0d14;border:1px solid #334155;"
+          + "border-radius:6px;font-size:var(--text-xs);color:#cbd5e1";
+        bar.insertAdjacentElement("afterend", out);
+      }
+    });
+  }
+
   function initV2EarlyPromptAudit() {
+    ensureV2StepAuditButtons();
     document.querySelectorAll(".v2-resolve-decisions-btn").forEach((resolveBtn) => {
       if (resolveBtn.dataset.resolveBound) return;
       resolveBtn.dataset.resolveBound = "1";
@@ -10206,6 +10252,26 @@
           else if (stepNum === 5 && typeof loadV2StoryBreakdown === "function") await loadV2StoryBreakdown();
           else if (stepNum === 4 && typeof loadV2Scope === "function") await loadV2Scope();
           else if (stepNum === 3 && typeof loadV2Coverage === "function") await loadV2Coverage();
+          else {
+            // The other steps: show what the auditor fixed, then open its decisions (a fix it would not apply alone).
+            const reloaders = {
+              7: typeof loadV2Style === "function" ? loadV2Style : null,
+              9: typeof loadV2PropsBackdrops === "function" ? loadV2PropsBackdrops : null,
+              10: typeof loadV2Cast === "function" ? loadV2Cast : null,
+              12: typeof loadV2Locations === "function" ? loadV2Locations : null,
+              15: typeof loadV2VoiceCast === "function" ? loadV2VoiceCast : null,
+              16: typeof loadV2Dialogue === "function" ? loadV2Dialogue : null,
+              17: typeof loadV2SoundDesign === "function" ? loadV2SoundDesign : null,
+              18: typeof loadV2Keyframes === "function" ? loadV2Keyframes : null,
+              19: typeof loadV2VideoClips === "function" ? loadV2VideoClips : null,
+              20: typeof loadV2PostProd === "function" ? loadV2PostProd : null,
+              22: typeof loadV2PostProd === "function" ? loadV2PostProd : null,
+            };
+            if (reloaders[stepNum]) {
+              try { await reloaders[stepNum](); } catch (e) { console.warn(`Step ${stepNum} reload after audit:`, e); }
+            }
+            if (_v2GetPendingDecisions(res).length > 0) openV2AuditDecisionModal(stepNum, res, 0);
+          }
         } catch (err) {
           if (outEl) {
             outEl.classList.remove("hidden");

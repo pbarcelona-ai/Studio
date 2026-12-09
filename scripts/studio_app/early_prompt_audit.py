@@ -2293,6 +2293,7 @@ def audit_step(
     else:
         return {"ok": False, "error": f"Unsupported early prompt audit step: {step}. Valid steps: 1-{step_numbers.LAST}."}
 
+    add_standards_review(pd, slug, step, rep, auto_apply=auto_apply)
     add_prompt_review(pd, slug, step, rep, use_llm=use_llm)
     n_issues = len(rep.get("issues") or [])
     n_dec = sum(1 for i in rep.get("issues") or [] if isinstance(i, dict) and i.get("needs_user_decision"))
@@ -2302,6 +2303,35 @@ def audit_step(
     with contextlib.suppress(OSError):
         save_step_report(pd, step, rep)
     return rep
+
+
+def add_standards_review(pd: Path, slug: str, step: int, rep: dict[str, Any], *, auto_apply: bool) -> None:
+    """Every audit holds its step to the step's craft standard and to the story (step_standards.py), fixing what is
+    safe to fix (never a Step 18 prompt you edited or locked): its findings join the report's issues."""
+    from . import step_standards
+    say(f"Checking Step {step:02d} against its craft standard and the story…")
+    std = step_standards.audit(pd, slug, step, auto_apply=auto_apply)
+    found = list(std.get("issues") or [])
+    rep["standards"] = {"step": step, "issues": len(found), "fixes": int(std.get("fixes") or 0)}
+    if std.get("error"):
+        rep["standards"]["error"] = std["error"]
+    if not found:
+        say("Standards and story: no findings.")
+        return
+    rep["issues"] = _sort_issues(list(rep.get("issues") or []) + found)
+    rep["issues_count"] = len(rep["issues"])
+    rep["fixes_applied"] = int(rep.get("fixes_applied") or 0) + int(std.get("fixes") or 0)
+    rep["ambiguous_count"] = sum(1 for i in rep["issues"] if isinstance(i, dict) and i.get("ambiguous"))
+    say(f"Standards and story: {len(found)} finding(s), {std.get('fixes') or 0} fixed.")
+    rep["summary"] = (str(rep.get("summary") or "").rstrip(". ") + f". Standards & story: {len(found)} finding(s), "
+                      f"{std.get('fixes') or 0} fixed.").lstrip(". ")
+
+
+def _prompt_key(field: Any) -> str:
+    """'S001-04 - keyframe, MCU ….txt' and 'S001-04.txt' -> 'S001-04'; 'Kitchen.txt' -> 'Kitchen'; '' when the field
+    is not a prompt file."""
+    m = re.match(r"^(S\d+-\d+|.+?)(?:\s+-\s+.*)?\.txt$", str(field or ""))
+    return m.group(1) if m else ""
 
 
 def add_prompt_review(pd: Path, slug: str, step: int, rep: dict[str, Any], *, use_llm: bool) -> None:
@@ -2314,6 +2344,14 @@ def add_prompt_review(pd: Path, slug: str, step: int, rep: dict[str, Any], *, us
         log.warning("prompt review of step %s failed: %s", step, e)
         rep["prompt_review"] = {"step": step, "prompts": 0, "issues": [], "error": str(e)}
         return
+    # A prompt the standards check already fixed or offered a full fix for is not reported twice (its fix covers the
+    # still-moment rewrite too); the review's scene-transition findings are kept.
+    label = f"Step {step:02d} {step_numbers.STEPS[step - 1][3]}" if 1 <= step <= step_numbers.LAST else ""
+    covered = {_prompt_key(i.get("field")) for i in rep.get("issues") or [] if isinstance(i, dict)
+               and str(i.get("target") or "") == label and (i.get("fixed") or i.get("options"))} - {""}
+    if covered:
+        pr["issues"] = [i for i in pr["issues"]
+                        if not (str(i.get("target") or "") == label and _prompt_key(i.get("field")) in covered)]
     rep["prompt_review"] = {"step": step, "prompts": pr["prompts"], "issues": len(pr["issues"])}
     say(f"Prompt review: {pr['prompts']} prompt(s), {len(pr['issues'])} finding(s).")
     rep["issues"] = _sort_issues(list(rep.get("issues") or []) + pr["issues"])

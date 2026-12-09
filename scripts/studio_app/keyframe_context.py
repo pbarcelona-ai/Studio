@@ -21,7 +21,7 @@ import logging
 import re
 from pathlib import Path
 from typing import Any
-from studio_app import step_home
+from studio_app import step_home, step_standards
 
 log = logging.getLogger("studio.keyframe_context")
 
@@ -154,7 +154,8 @@ def load_keyframe_project_context(slug: str, pd: Path) -> dict[str, Any]:
         if not clean:
             return
         k = clean.lower()
-        t = str(token_text or "").strip()
+        # A picture shows only what can be seen: dossier notes ("Core motivation: …") in a token were drawn as words.
+        t = step_standards.visual_only(str(token_text or "").strip()) or str(token_text or "").strip()
         if k not in cast_profiles:
             cast_profiles[k] = {
                 "name": clean,
