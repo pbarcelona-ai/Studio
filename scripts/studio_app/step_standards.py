@@ -4,39 +4,54 @@ audit(pd, slug, step) runs the checks of one pipeline step (01-23) and returns f
 (early_prompt_audit._make_issue). early_prompt_audit.audit_step() runs it for every step, after the step's own checks
 and before the prompt review, so every "Audit" button of the page runs it.
 
-What each step is held to (industry practice, then the story):
+What each step is held to (story_flow_requirements.md, kept as data in scripts/story_standards.py, then the story):
 
   01 Ingest       the source text is there, readable (no mis-decoded characters such as "â€™": fixed).
   02 Chapters     every chapter has text; chapters are numbered 1..n in order (fixed).
-  03 Coverage     the logline is one or two sentences of at most 50 words and names the protagonist; key events exist.
-  04 Scope        a standard delivery aspect ratio; the planned runtime matches the shot list's running time (±35 %).
-  05 Outline      the acts' shares add up to 100 % (fixed); in three acts, Act I and Act III are each 15-35 %.
-  06 Screenplay   scene headings in master-scene format "INT. PLACE - TIME" (fixed); a time of day on every heading;
-                  short parentheticals; action paragraphs of at most 4 lines; no camera directions in action; every
-                  speaker is a character of the story; a dialogue line that reads as stage direction is flagged.
-  07 Style        no word both asked for and forbidden (taken out of the negatives: fixed); a style prompt exists; the
-                  style does not ask for what the world rules forbid.
-  08 Continuity   a character token describes what can be seen (motivation, flaw, speech and arc notes taken out:
-                  fixed); a token says what the character looks like; the voice matches the character's pronouns in
-                  the story (fixed); every character of the coverage and every scene location has an entry.
-  09 Props        a prop picture shows the prop alone on a plain background (fixed), without people.
-  10 Cast         a character picture shows that character only, by what can be seen (fixed).
-  11 Turnarounds  neutral pose on a plain background (fixed); front, side and back views.
-  12 Static Sets  a set is an empty plate: no people or characters (fixed); every scene location has a set.
-  13 Shots        a shot size on every shot; a scene opens on an establishing size; no jump cut (same size, angle and
-                  people twice in a row); 1-15 s per shot; the shot's people are characters of its scene; a character
-                  named in a shot's action is in its cast list (fixed).
+  03 Coverage     logline: 1-2 sentences, 25-35 words (50 at most), a descriptor instead of the protagonist's name
+                  (replaced by the coverage's logline_descriptor: fixed), a goal and stakes; a present-tense synopsis
+                  of 300+ characters; script and writer verdicts; comments on premise, plot & pacing, characters,
+                  dialogue, structure, commercial viability; header format and page count (fixed), title (fixed).
+  04 Scope        a standard delivery aspect ratio; the planned runtime matches the shot list's running time (±35 %);
+                  locations and speaking cast within the scope of the runtime (story_standards.scope_for).
+  05 Outline      the acts' shares add up to 100 % (fixed); Acts I/II/III about 25/50/25 %; the 11 beats of the
+                  three-act template; beats linked by cause and effect; the overview (title, genre, logline: fixed
+                  from the coverage; theme, want, need, antagonist).
+  06 Screenplay   scene headings "INT. PLACE - TIME" (fixed); a time of day; character cues in CAPS (fixed); present
+                  tense action of what the camera sees (no thoughts); short parentheticals; action paragraphs of at
+                  most 4 lines; no camera directions; few transitions; 1 page ~ 1 minute; every speaker is a character
+                  of the story; a dialogue line that reads as stage direction is flagged.
+  07 Style        no word both asked for and forbidden (fixed); a style prompt exists; the style does not ask for what
+                  the world rules forbid; the negatives suppress AI artifacts (morphing, extra fingers, …: fixed).
+  08 Continuity   a token describes what can be seen (dossier notes taken out: fixed) and locks age, hair, eyes and
+                  wardrobe, without micro-detail; the voice matches the story's pronouns (fixed); locations lock 2-3
+                  landmarks and a light source; a scene-by-scene log (time, place, characters, props: fixed); every
+                  character and scene location has an entry.
+  09 Props        a prop picture shows the prop alone on a plain background (fixed), names its material, has no
+                  micro-detail; a backdrop is an empty plate with depth planes (fixed) and lighting; every prop has
+                  a tier: hero, supporting or background (fixed).
+  10 Cast         a character picture shows that character only, by what can be seen (fixed); a 15-25 word token;
+                  no micro-detail; no two characters with the same palette.
+  11 Turnarounds  neutral pose on a plain background (fixed); front, 3/4, side and back views.
+  12 Static Sets  an empty plate (fixed), a 35mm master view (fixed), depth planes (fixed), a fixed light source with
+                  a direction, 2-3 landmarks, restrained detail; every scene location has a set.
+  13 Shots        a size and an action on every shot; a scene opens on an establishing size; conversations get a
+                  medium/OTS/two-shot, longer scenes a close-up; 1-2 characters and props a shot; no jump cut; 1-15 s
+                  per shot; the shot's people are characters of its scene; one named in the action is in its cast
+                  list (fixed).
   14 Hardware     every assigned engine is a known engine.
   15 Voices       every speaking character has a voice; two speakers do not share one.
   16 Dialogue     every line has its recording; a line fits its shot (about 2.5 words a second).
   17 Score        the score and foley run as long as the film (fixed); foley is not silent when shots have sound.
-  18 Keyframes    each prompt is one discrete moment (prompt_review), in the scene's static set (added: fixed),
-                  with the shot's characters (added: fixed) and no character the scene does not have (taken out:
-                  fixed), and only what can be seen (dossier notes taken out: fixed). Prompts you edited or locked
-                  are never rewritten: their fix is offered as a decision.
-  19 Video        every shot has its clip; your motion prompts name only the shot's characters and pass the video
-                  prompt auditor.
-  20 Polish       every shot with dialogue and a clip is lip-synced.
+  18 Keyframes    each prompt is one discrete moment (prompt_review), in the scene's static set, with the shot's
+                  characters and no character the scene does not have, only what can be seen, with its shot size,
+                  the film's aspect ratio and the shot's lighting (all fixed); no keyframe repeats the one before.
+                  Prompts you edited or locked are never rewritten: their fix is offered as a decision.
+  19 Video        every shot has its clip; your motion prompts name only the shot's characters, describe motion, ask
+                  for one camera move and pass the video prompt auditor.
+  20 Polish       every speaking close or medium shot is lip-synced with the engine its style routes to
+                  (lipsync_router); a speaker with no human mouth has the mouth in the motion prompt; profile and
+                  two-shots without a speaker side are flagged; the last run's failures and short clips are flagged.
   21 Timeline     every shot is in the cut, in story order, with a running time above zero.
   22 Audio Mix    loudness target -24..-9 LUFS (else -14, the streaming standard: fixed); dialogue at least 6 dB over
                   the score (fixed), ducking on when there is dialogue (fixed).
@@ -54,6 +69,7 @@ from pathlib import Path
 from typing import Any
 
 import step_layout
+import story_standards as std
 
 from . import step_files, step_numbers
 
@@ -395,25 +411,117 @@ def _step2(pd: Path, slug: str, run: _Run) -> None:
 
 
 def _step3(pd: Path, slug: str, run: _Run) -> None:
-    cov = _read_json(_p(pd, "readin", "coverage.json"))
+    path = _p(pd, "readin", "coverage.json")
+    cov = _read_json(path)
     if not isinstance(cov, dict):
         return
+    changed = False
     log_line = str(cov.get("logline") or "").strip()
+    chars = [c for c in (cov.get("characters") or []) if isinstance(c, dict)]
     if log_line:
         n_words, n_sent = len(log_line.split()), len(sentences(log_line))
-        if n_words > 50 or n_sent > 2:
-            run.flag("logline", f"The logline is {n_words} words in {n_sent} sentences: the standard is one sentence "
-                     "(two at most) of 25-50 words: protagonist, goal, obstacle, stakes.", current_text=log_line)
-        chars = [c for c in (cov.get("characters") or []) if isinstance(c, dict)]
-        lead = next((c for c in chars if "protagonist" in str(c.get("role") or "").lower()), chars[0] if chars else None)
-        if lead and str(lead.get("name") or "").strip():
-            name = str(lead["name"]).strip()
-            parts = [w for w in re.findall(r"[A-Za-z']+", name) if len(w) > 2]
-            if parts and not any(re.search(rf"\b{re.escape(w)}\b", log_line, re.IGNORECASE) for w in parts):
-                run.flag("logline", f"The logline does not name the protagonist ({name}): a logline is built on them.",
-                         severity="major", current_text=log_line)
+        if n_words > std.LOGLINE_MAX or n_sent > 2:
+            run.flag("logline", f"The logline is {n_words} words in {n_sent} sentences: the standard is 1-2 sentences, "
+                     f"ideally {std.LOGLINE_IDEAL[0]}-{std.LOGLINE_IDEAL[1]} words (never over {std.LOGLINE_MAX}).",
+                     severity="major", current_text=log_line)
+        elif n_words < 15:
+            run.flag("logline", f"The logline is {n_words} words: too thin to carry protagonist, goal, obstacle and "
+                     "stakes.", current_text=log_line)
+        # A logline uses an evocative descriptor, not a proper name ("a burned-out detective").
+        named = [str(c.get("name") or "").strip() for c in chars
+                 if str(c.get("name") or "").strip() and _named(str(c["name"]), log_line)]
+        descriptor = str(cov.get("logline_descriptor") or "").strip()
+        hero = next((c for c in chars if "protagonist" in str(c.get("role") or "").lower()), chars[0] if chars else {})
+        if named:
+            fixed = log_line
+            lead = named[0]
+            # The descriptor describes the protagonist: only their name is replaced by it.
+            if descriptor and str(hero.get("name") or "").strip() in named:
+                lead = str(hero["name"]).strip()
+                words_ = [w for w in re.findall(r"[A-Za-z0-9']+", re.sub(r"\s*\([^)]*\)", "", lead)) if w]
+                pat = r"\b" + r"\s+".join(re.escape(w) for w in words_) + r"\b" if words_ else ""
+                if pat and re.search(pat, fixed, re.IGNORECASE):
+                    # First mention: the descriptor ("a burned-out detective"); later ones: "the detective".
+                    fixed = re.sub(pat, descriptor, fixed, count=1, flags=re.IGNORECASE)
+                    later = f"the {descriptor.split()[-1]}"
+                    fixed = re.sub(pat, later, fixed, flags=re.IGNORECASE)
+                    for w in words_:                 # "Jack" or "Marlowe" alone, not a title such as "Captain"
+                        if len(w) >= 3 and w.lower() not in _TITLES:
+                            fixed = re.sub(rf"\b{re.escape(w)}\b", later, fixed, flags=re.IGNORECASE)
+                    fixed = fixed[:1].upper() + fixed[1:]
+            if fixed != log_line and run.auto:
+                cov["logline"] = fixed
+                changed = True
+                run.fixed("logline", f"The logline named {lead}: replaced by the descriptor \"{descriptor}\" (a "
+                          "logline uses an evocative descriptor, not a proper name).", current_text=fixed)
+            else:
+                run.flag("logline", f"The logline names {', '.join(named)}: use an evocative descriptor (\"a burned-out "
+                         "detective\") instead of a proper name, unless they are a famous real figure.",
+                         current_text=log_line, highlight=named[0],
+                         ambiguous=fixed != log_line,
+                         options=[{"label": "Use the descriptor", "summary": descriptor, "replacement_text": fixed}]
+                         if fixed != log_line else None)
+        if not std.GOAL_WORDS.search(log_line):
+            run.flag("logline", "The logline has no concrete goal (\"must …\"): " + std.LOGLINE_FORMULA,
+                     current_text=log_line)
+        if not std.STAKES_WORDS.search(log_line):
+            run.flag("logline", "The logline does not say what is at stake (\"or else …\"): " + std.LOGLINE_FORMULA,
+                     current_text=log_line)
+    syn = str(cov.get("synopsis") or "").strip()
+    if not syn:
+        run.flag("synopsis", "Coverage has no synopsis: a linear, present-tense summary of the whole plot, ending "
+                 "included.", severity="major")
+    else:
+        past, pres = len(std.PAST_TENSE.findall(syn)), len(std.PRESENT_TENSE.findall(syn))
+        if past >= 3 and past > pres:
+            run.flag("synopsis", f"The synopsis is told in the past tense ({past} past-tense verbs): coverage writes it "
+                     "strictly in the present tense.", current_text=syn)
+        if len(syn) < 300:
+            run.flag("synopsis", f"The synopsis is {len(syn)} characters: it tells the whole plot, ending included "
+                     "(300 characters at least).", current_text=syn)
+    if str(cov.get("verdict") or "").strip() not in std.VERDICTS:
+        run.flag("verdict", "Coverage has no verdict for the script (Pass, Consider or Recommend).", severity="major")
+    if str(cov.get("writer_verdict") or "").strip() not in std.VERDICTS:
+        run.flag("writer_verdict", "Coverage has no verdict for the writer (Pass, Consider or Recommend): the "
+                 "standard grades both script and writer.")
+    raw_notes = cov.get("coverage_notes")
+    notes: dict[str, Any] = raw_notes if isinstance(raw_notes, dict) else {}
+    missing = [k for k in std.COVERAGE_COMMENTS if not str(notes.get(k) or "").strip()]
+    if missing:
+        run.flag("coverage_notes", "The comments do not cover " + ", ".join(k.replace("_", " & ") for k in missing)
+                 + " (the standard evaluates premise, plot & pacing, characters, dialogue, structure and commercial "
+                 "viability: budget, audience, comparable titles).")
+    # The header block: title, genre, format, page count (1 page = about 1 minute).
+    prod = _read_json(_p(pd, "production.json"))
+    minutes = 0.0
+    if isinstance(prod, dict):
+        try:
+            minutes = float(prod.get("target_minutes") or 0)
+        except (TypeError, ValueError):
+            minutes = 0.0
+    if minutes > 0 and run.auto:
+        add: dict[str, Any] = {}
+        if not str(cov.get("format") or "").strip():
+            add["format"] = "feature" if minutes >= 60 else ("pilot" if 40 <= minutes < 60 else "short")
+        if not cov.get("page_count"):
+            add["page_count"] = max(1, int(round(minutes)))
+        if add:
+            cov.update(add)
+            changed = True
+            run.fixed("header", "Coverage header completed: " + ", ".join(f"{k} {v}" for k, v in add.items())
+                      + " (one page is about one minute of screen time).")
+    if not str(cov.get("title") or "").strip():
+        title = str(_book(pd).get("title") or "").strip()
+        if title and run.auto:
+            cov["title"] = title
+            changed = True
+            run.fixed("title", f"Coverage header title set to \"{title}\" (from the continuity book).")
+        elif not title:
+            run.flag("title", "The coverage header has no title.")
     if not [e for e in (cov.get("key_events") or []) if str(e).strip()]:
         run.flag("key_events", "Coverage lists no key events: the outline and screenplay follow them.", severity="major")
+    if changed:
+        _write_json(path, cov)
 
 
 def _step4(pd: Path, slug: str, run: _Run) -> None:
@@ -432,6 +540,17 @@ def _step4(pd: Path, slug: str, run: _Run) -> None:
     if target > 0 and film > 0 and abs(film - target) > 0.35 * target:
         run.flag("target_minutes", f"Planned runtime {target / 60:.1f} min, but the shot list runs {film / 60:.1f} min: "
                  "change the runtime or the shot list so the story fits it.", severity="major")
+    if target > 0:
+        lim = std.scope_for(target / 60)
+        script = _screenplay(pd)
+        places = {place_of(str(d.get("heading") or "")).lower() for d in script.values()} - {""}
+        speakers = _speakers(pd)
+        if len(places) > int(lim["locations"]):
+            run.flag("locations", f"{len(places)} locations for a {lim['label']} of {target / 60:g} min: a tight scope "
+                     f"keeps to {lim['locations']} primary settings (merge or cut locations).")
+        if len(speakers) > int(lim["cast"]):
+            run.flag("cast", f"{len(speakers)} speaking characters for a {lim['label']}: cap the active cast at about "
+                     f"{lim['cast']} so every arc resolves.")
 
 
 def _step5(pd: Path, slug: str, run: _Run) -> None:
@@ -454,11 +573,41 @@ def _step5(pd: Path, slug: str, run: _Run) -> None:
             shares = [float(a["share"]) for a in acts]
         else:
             run.flag("acts", f"Act shares add up to {sum(shares) * 100:.0f} %, not 100 %.")
-    if len(shares) == 3:
-        for i in (0, 2):
-            if not 0.15 <= shares[i] <= 0.35:
-                run.flag(f"act {i + 1}", f"Act {'I' if i == 0 else 'III'} takes {shares[i] * 100:.0f} % of the film: "
-                         "three-act structure keeps it at about a quarter (15-35 %).")
+    # A three-act film (an episodic series has one act per episode and its own beats).
+    three_act = len(acts) == 3 and not any("episode" in str(a.get("name") or "").lower() for a in acts)
+    if three_act and len(shares) == 3:
+        for i, (lo, hi) in enumerate(std.ACT_SHARES):
+            if not lo <= shares[i] <= hi:
+                run.flag(f"act {i + 1}", f"Act {'I' * (i + 1)} takes {shares[i] * 100:.0f} % of the film: the "
+                         f"three-act outline keeps it at about {'half' if i == 1 else 'a quarter'} "
+                         f"({lo * 100:.0f}-{hi * 100:.0f} %).")
+        text = " ".join(f"{b.get('name') or ''} {b.get('description') or ''}" for a in acts
+                        for b in (a.get("beats") or []) if isinstance(b, dict)).lower()
+        gone = [name for name, keys in std.OUTLINE_BEATS if not any(k in text for k in keys)]
+        if gone:
+            run.flag("beats", "The outline does not show these beats of the three-act template: " + ", ".join(gone) + ".")
+    prev_beats = [b for a in acts for b in (a.get("beats") or []) if isinstance(b, dict)]
+    for b in prev_beats[1:]:
+        desc = str(b.get("description") or "")
+        if std.AND_THEN.match(desc):
+            run.flag(str(b.get("name") or "beat"), f"\"{b.get('name')}\" follows with \"and then\": link beats by cause "
+                     "and effect (\"therefore\" or \"but\").", current_text=desc)
+    ov = d.get("overview") if isinstance(d.get("overview"), dict) else None
+    cov = _read_json(_p(pd, "readin", "coverage.json"))
+    cov = cov if isinstance(cov, dict) else {}
+    if three_act:
+        fill ={k: str(cov.get(k) or "").strip() for k in ("title", "genre", "logline")}
+        ov = dict(ov or {})
+        add = {k: v for k, v in fill.items() if v and not str(ov.get(k) or "").strip()}
+        if add and run.auto:
+            ov.update(add)
+            d["overview"] = ov
+            _write_json(path, d)
+            run.fixed("overview", "Story overview completed from the coverage: " + ", ".join(add) + ".")
+        gone_ov = [k for k in ("theme", "want", "need", "antagonist") if not str(ov.get(k) or "").strip()]
+        if gone_ov:
+            run.flag("overview", "The story overview has no " + ", ".join(gone_ov) + " (theme, the protagonist's want "
+                     "vs need, the antagonist or primary obstacle).")
     for a in acts:
         for b in a.get("beats") or []:
             if isinstance(b, dict) and not str(b.get("description") or "").strip():
@@ -486,10 +635,14 @@ def normalize_heading(heading: str, time_of_day: str = "") -> str:
 def _step6(pd: Path, slug: str, run: _Run) -> None:
     names = _names(pd, slug)
     lownames = [n.lower() for n in names]
+    import screenplay
+    fp_before = _fingerprint(screenplay, pd)
+    touched = False
     for sid, doc in _screenplay(pd).items():
         path = _p(pd, "screenplay", f"scene-{sid}.json")
         heading = str(doc.get("heading") or "")
         changed = False
+        before = screenplay.content_hash(doc)
         good = normalize_heading(heading, str(doc.get("time_of_day") or ""))
         if heading and good != heading and HEADING.match(good):
             if run.auto:
@@ -513,6 +666,15 @@ def _step6(pd: Path, slug: str, run: _Run) -> None:
                     run.flag(f"{sid} line {i + 1}", f"{sid} line {i + 1}: an action paragraph of {len(txt.split())} "
                              "words: keep action to 4 lines (about 60 words) a paragraph.", scene_id=sid,
                              line_index=i, element_type="action", current_text=txt)
+                th = std.THOUGHT.search(txt)
+                if th:
+                    run.flag(f"{sid} line {i + 1}", f"{sid} line {i + 1}: \"{th.group(0)}\" is a thought the camera "
+                             "cannot film: show it through action or sound.", scene_id=sid, line_index=i,
+                             element_type="action", current_text=txt, highlight=th.group(0))
+                if std.PAST_ACTION.search(txt) and not std.PRESENT_TENSE.search(txt):
+                    run.flag(f"{sid} line {i + 1}", f"{sid} line {i + 1}: action is written in the past tense: "
+                             "screenplay action is strictly present tense.", scene_id=sid, line_index=i,
+                             element_type="action", current_text=txt)
                 cm = CAMERA_IN_ACTION.search(txt)
                 if cm:
                     run.flag(f"{sid} line {i + 1}", f"{sid} line {i + 1}: \"{cm.group(0)}\" is a camera direction; "
@@ -520,6 +682,16 @@ def _step6(pd: Path, slug: str, run: _Run) -> None:
                              line_index=i, element_type="action", current_text=txt, highlight=cm.group(0))
             elif e.get("type") == "dialogue":
                 who = re.sub(r"\s*\([^)]*\)", "", str(e.get("character") or "")).strip()
+                cue = str(e.get("character") or "")
+                if who and cue != cue.upper():
+                    if run.auto:
+                        e["character"] = cue.upper()
+                        changed = True
+                        run.fixed(f"{sid} line {i + 1}", f"{sid}: character cue \"{cue}\" written in ALL CAPS.",
+                                  scene_id=sid)
+                    else:
+                        run.flag(f"{sid} line {i + 1}", f"{sid}: character cue \"{cue}\" is not in ALL CAPS.",
+                                 scene_id=sid)
                 note = str(e.get("note") or "").strip()
                 if len(note.split()) > 8:
                     run.flag(f"{sid} line {i + 1}", f"{sid} line {i + 1}: the parenthetical \"{note}\" is long: a "
@@ -535,6 +707,56 @@ def _step6(pd: Path, slug: str, run: _Run) -> None:
                              line_index=i, element_type="dialogue", character=who, current_text=txt)
         if changed:
             _write_json(path, doc)
+            _keep_approval(pd, sid, before, screenplay.content_hash(doc))
+            touched = True
+    if touched and fp_before:
+        # The shot list was built from this screenplay: a format fix must not mark it as built from an old draft.
+        stamp_path = _p(pd, screenplay.STAMP_FILE)
+        stamp = _read_json(stamp_path)
+        fp_after = _fingerprint(screenplay, pd)
+        if isinstance(stamp, dict) and stamp.get("fingerprint") == fp_before and fp_after:
+            stamp["fingerprint"] = fp_after
+            _write_json(stamp_path, stamp)
+    _screenplay_length(pd, run)
+
+
+def _fingerprint(screenplay: Any, pd: Path) -> str:
+    try:
+        return str(screenplay.fingerprint(pd) or "")
+    except Exception as e:                          # no film plan, or an unreadable one: nothing to carry over
+        log.debug("screenplay fingerprint of %s: %s", pd, e)
+        return ""
+
+
+def _keep_approval(pd: Path, sid: str, before: str, after: str) -> None:
+    """A format fix (heading case, cue in capitals) is not a new draft: an approved scene stays approved."""
+    path = _p(pd, "screenplay", "approval.json")
+    ap = _read_json(path)
+    hashes = ap.get("hashes") if isinstance(ap, dict) else None
+    if isinstance(hashes, dict) and hashes.get(sid) == before:
+        hashes[sid] = after
+        _write_json(path, ap)
+
+
+def _screenplay_length(pd: Path, run: _Run) -> None:
+    """1 page is about 1 minute; transitions are used sparingly."""
+    script = _screenplay(pd)
+    if not script:
+        return
+    words = sum(len(str(e.get("text") or "").split()) for d in script.values() for e in _elements(d))
+    trans = sum(1 for d in script.values() for e in _elements(d) if e.get("type") == "transition")
+    if trans > len(script):
+        run.flag("transitions", f"{trans} transitions in {len(script)} scenes: modern scripts use CUT TO: and the "
+                 "like sparingly, only where the cut means something.")
+    prod = _read_json(_p(pd, "production.json"))
+    try:
+        minutes = float(prod.get("target_minutes") or 0) if isinstance(prod, dict) else 0.0
+    except (TypeError, ValueError):
+        minutes = 0.0
+    pages = words / std.WORDS_PER_PAGE
+    if minutes >= 3 and pages and not 0.5 * minutes <= pages <= 1.5 * minutes:
+        run.flag("length", f"The screenplay is about {pages:.1f} pages for a {minutes:g} minute film: one page is about "
+                 "one minute of screen time.")
 
 
 # ------------------------------------------------------------------------------------------- 07-08: look and world
@@ -560,6 +782,16 @@ def _step7(pd: Path, slug: str, run: _Run) -> None:
                       severity="major")
         else:
             run.flag("negatives", f"Asked for and forbidden at once: {', '.join(both)}.", severity="major")
+    neg_now = _terms(str(gp.get("negatives") or ""))
+    low_neg = " ".join(neg_now).lower()
+    add_neg = [t for t in std.AI_NEGATIVES if t not in low_neg]
+    if add_neg:
+        if run.auto:
+            gp["negatives"] = ", ".join([*neg_now, *add_neg])
+            _write_json(path, gp)
+            run.fixed("negatives", "Negative constraints against AI video artifacts added: " + ", ".join(add_neg) + ".")
+        else:
+            run.flag("negatives", "The negatives do not suppress the common AI video artifacts: " + ", ".join(add_neg))
     rules = (_book(pd).get("world_rules") or {})
     forbidden = _terms(str(rules.get("negative_rules") or "") if isinstance(rules, dict) else "")
     clash = [t for t in forbidden if len(t) > 3 and re.search(rf"\b{re.escape(t)}\b", str(gp.get("positives") or ""),
@@ -611,6 +843,15 @@ def _step8(pd: Path, slug: str, run: _Run) -> None:
             run.flag(f"{name} token", f"{name}: the token \"{tok}\" does not say what they look like (age, build, "
                      "hair, clothes): every picture of them is guessed.", severity="major", character=name,
                      current_text=tok)
+        lacks = [k for k, rx in (("age", std.AGE), ("hair", std.HAIR), ("eyes", std.EYES), ("wardrobe", std.WARDROBE))
+                 if not rx.search(tok)]
+        if tok and len(words) >= 6 and lacks:
+            run.flag(f"{name} token", f"{name}: the look token does not lock {', '.join(lacks)}: continuity locks age, "
+                     "hair, eyes and wardrobe so they never shift.", character=name, current_text=tok)
+        md = std.MICRO_DETAIL.search(tok)
+        if md:
+            run.flag(f"{name} token", f"{name}: \"{md.group(0)}\" is a micro-detail that flickers in video: use a solid, "
+                     "simple anchor instead.", character=name, current_text=tok, highlight=md.group(0))
         desc = " ".join([str(x.get("description") or "") for x in cov_chars if _same(str(x.get("name") or ""), name)])
         # The story's own pronouns near the name: the screenplay lines that name them.
         near = " ".join(s for s in sentences(story_text) if name and _named(name, s))
@@ -631,6 +872,28 @@ def _step8(pd: Path, slug: str, run: _Run) -> None:
         if n and not any(_same(n, h) or _named(h, n) or _named(n, h) for h in have):
             run.flag(f"{n}", f"{n} is a character in the coverage but has no continuity entry: their look is not locked.",
                      severity="major", character=n)
+    for x in (book.get("locations") or []):
+        if not isinstance(x, dict):
+            continue
+        ln, lt = str(x.get("name") or "").strip(), str(x.get("token") or "").strip()
+        if not lt:
+            continue
+        marks = {m.lower() for m in std.LANDMARK.findall(lt)}
+        if len(marks) < 2:
+            run.flag(f"{ln} location", f"{ln}: the location token names {len(marks)} landmark(s): lock 2-3 persistent "
+                     "landmarks so every angle shows the same place.", current_text=lt)
+        if not std.LIGHT.search(lt):
+            run.flag(f"{ln} location", f"{ln}: the location token has no light source: lock its direction and colour "
+                     "temperature so the shadows match across cuts.", current_text=lt)
+    log_rows = _scene_log(pd, _names(pd, slug))
+    if log_rows and log_rows != book.get("scene_log"):
+        if run.auto:
+            book["scene_log"] = log_rows
+            changed = True
+            run.fixed("scene_log", f"Scene-by-scene continuity log written ({len(log_rows)} scenes: time, location, "
+                      "characters and props of each).")
+        else:
+            run.flag("scene_log", "The continuity book has no up-to-date scene-by-scene log.")
     locs = [str(x.get("name") or "") for x in (book.get("locations") or []) if isinstance(x, dict)]
     for sid, doc in _screenplay(pd).items():
         place = place_of(str(doc.get("heading") or ""))
@@ -639,6 +902,26 @@ def _step8(pd: Path, slug: str, run: _Run) -> None:
             run.flag(f"{sid} location", f"{sid}: {place} has no continuity location entry.", scene_id=sid)
     if changed:
         _write_json(path, book)
+
+
+def _scene_log(pd: Path, names: list[str]) -> list[dict[str, Any]]:
+    """[{scene, heading, location, time, characters, props, seconds}] of every scene (the continuity log)."""
+    script = _screenplay(pd)
+    shots = {_sid(sc): sc for sc in _scenes(pd)}
+    out = []
+    for sid in sorted(set(script) | set(shots)):
+        doc = script.get(sid) or {}
+        heading = str(doc.get("heading") or (shots.get(sid) or {}).get("heading") or "")
+        m = HEADING.match(normalize_heading(heading))
+        props = sorted({str(p).strip() for _i, sh in _shots(shots.get(sid) or {}) for p in (sh.get("props") or [])
+                        if str(p).strip()})
+        people = _scene_people(doc, names) if doc else sorted({str(c) for _i, sh in _shots(shots.get(sid) or {})
+                                                             for c in (sh.get("characters") or [])})
+        out.append({"scene": sid, "heading": heading, "location": place_of(heading),
+                    "time": (m.group(3) if m and m.group(3) else str(doc.get("time_of_day") or "")).strip(),
+                    "characters": people, "props": props,
+                    "seconds": round(sum(_seconds(sh) for _i, sh in _shots(shots.get(sid) or {})), 1)})
+    return out
 
 
 # -------------------------------------------------------------------------------- 09-12: the pictures of the world
@@ -662,12 +945,32 @@ def _step9(pd: Path, slug: str, run: _Run) -> None:
             if not NO_PEOPLE.search(new or text):
                 new = f"{(new or text).rstrip('. ')}. Empty backdrop, no people."
                 why.append("marked as an empty backdrop plate")
-        elif not BACKGROUND.search(new or text):
-            new = f"{(new or text).rstrip('. ')}. Isolated on a plain neutral background."
-            why.append("plain neutral background added (prop plate standard)")
+            if not std.DEPTH.search(new or text):
+                new = f"{(new or text).rstrip('. ')}. Layered foreground, midground and background planes."
+                why.append("depth planes added (a dynamic backdrop separates foreground, midground and background)")
+            if not std.LIGHT.search(new or text):
+                run.flag(fname, f"{fname[:-4]}: the backdrop has no lighting descriptor: lock it (\"overcast diffused "
+                         "daylight\", \"warm tungsten streetlamp glow\") so it matches the shots.", current_text=text)
+            if not std.AMBIENT.search(text):
+                run.flag(fname, f"{fname[:-4]}: no ambient motion: a dynamic backdrop keeps slow, controlled movement "
+                         "(drifting fog, swaying branches, a flickering sign) so the world feels alive.",
+                         current_text=text)
+        else:
+            if not std.MATERIAL.search(text):
+                run.flag(fname, f"{fname[:-4]}: no material or surface (\"scratched matte leather\", \"oxidized "
+                         "copper\"): the model keeps its reflections consistent only when the material is named.",
+                         current_text=text)
+            md = std.MICRO_DETAIL.search(text)
+            if md:
+                run.flag(fname, f"{fname[:-4]}: \"{md.group(0)}\" is a tiny or intricate detail that melts or flickers "
+                         "in video: simplify it.", current_text=text, highlight=md.group(0))
+            if not BACKGROUND.search(new or text):
+                new = f"{(new or text).rstrip('. ')}. Isolated on a plain neutral background."
+                why.append("plain neutral background added (prop plate standard)")
         if why:
             run.prompt_fix(pd, fname, text, new, "; ".join(why), severity="minor")
     if isinstance(pb, dict):
+        _prop_tiers(pd, pb, run)
         have = {str(i.get("name") or "").lower() for i in (pb.get("items") or []) if isinstance(i, dict)}
         deleted = {str(x).lower() for x in (pb.get("deleted") or [])}
         uses: dict[str, int] = {}
@@ -683,6 +986,47 @@ def _step9(pd: Path, slug: str, run: _Run) -> None:
                          "shot.")
 
 
+def _prop_tiers(pd: Path, pb: dict[str, Any], run: _Run) -> None:
+    """Hero (handled by a character or seen in 3+ shots), supporting (1-2 shots) or background: set on every prop."""
+    uses: dict[str, int] = {}
+    handled: set[str] = set()
+    for sc in _scenes(pd):
+        for _id, sh in _shots(sc):
+            action = f"{sh.get('action') or ''} {sh.get('blocking') or ''}"
+            for p in sh.get("props") or []:
+                k = str(p).strip().lower()
+                if not k:
+                    continue
+                uses[k] = uses.get(k, 0) + 1
+                last = k.split()[-1]
+                if std.HERO_USE.search(action) and re.search(rf"\b{re.escape(last)}\b", action, re.IGNORECASE):
+                    handled.add(k)
+    changed = []
+    for it in pb.get("items") or []:
+        if not isinstance(it, dict) or str(it.get("kind") or "prop").lower() != "prop" or it.get("tier"):
+            continue
+        name = str(it.get("name") or "").strip().lower()
+        keys = [k for k in uses if k == name or k in name or name in k]
+        n = sum(uses[k] for k in keys)
+        tier = "hero" if any(k in handled for k in keys) or n >= 3 else ("supporting" if n else "background")
+        it["tier"] = tier
+        changed.append(f"{it.get('name')}: {tier}")
+    if changed:
+        if run.auto:
+            _write_json(_p(pd, "props_backdrops.json"), pb)
+            run.fixed("tiers", f"Prop tiers set ({len(changed)}): " + "; ".join(changed[:8])
+                      + ("…" if len(changed) > 8 else "") + " (hero = handled on screen, supporting = in a shot, "
+                      "background = set dressing).")
+        else:
+            run.flag("tiers", f"{len(changed)} props have no tier (hero, supporting or background).")
+
+
+def _colours(text: str) -> set[str]:
+    return {w.lower() for w in re.findall(r"\b(?:black|white|gr[ae]y|silver|red|crimson|scarlet|orange|amber|yellow|"
+                                         r"gold(?:en)?|green|olive|teal|blue|navy|purple|violet|pink|brown|tan|beige|"
+                                         r"rust|maroon|cream|ivory|blond(?:e)?|auburn|ginger|chestnut)\b", text, re.I)}
+
+
 def _step10(pd: Path, slug: str, run: _Run) -> None:
     names = _names(pd, slug)
     for fname, text in _prompt_files(pd, slug, step_numbers.CAST):
@@ -691,6 +1035,26 @@ def _step10(pd: Path, slug: str, run: _Run) -> None:
         if new != " ".join(sentences(text)):
             run.prompt_fix(pd, fname, text, new, f"only {own}, as seen: other characters and dossier notes taken out "
                            "(a character picture shows one character)")
+        md = std.MICRO_DETAIL.search(text)
+        if md:
+            run.flag(fname, f"{own}: \"{md.group(0)}\" is a micro-detail (pattern, small text, intricate jewellery) that "
+                     "flickers or morphs in video: use a solid anchor marker instead.", character=own,
+                     current_text=text, highlight=md.group(0))
+    chars = [c for c in (_book(pd).get("characters") or []) if isinstance(c, dict)]
+    for c in chars:
+        name, tok = str(c.get("name") or "").strip(), visual_only(str(c.get("token") or ""))
+        n = len(tok.split())
+        if tok and not std.TOKEN_WORDS[0] <= n <= std.TOKEN_MAX_WORDS:
+            run.flag(f"{name} token", f"{name}: the character token is {n} words: the standard is a fixed "
+                     f"{std.TOKEN_WORDS[0]}-{std.TOKEN_WORDS[1]} word physical + wardrobe description reused verbatim "
+                     "in every shot.", character=name, current_text=tok)
+    for i, a in enumerate(chars):
+        for b in chars[i + 1:]:
+            ca, cb = _colours(str(a.get("token") or "")), _colours(str(b.get("token") or ""))
+            if len(ca) >= 2 and len(cb) >= 2 and len(ca & cb) / len(ca | cb) >= 0.75:
+                run.flag(f"{a.get('name')} / {b.get('name')}", f"{a.get('name')} and {b.get('name')} share the same "
+                         f"colours ({', '.join(sorted(ca & cb))}): give each a distinct silhouette and signature "
+                         "palette so the model does not blend them.", severity="major")
 
 
 def _step11(pd: Path, slug: str, run: _Run) -> None:
@@ -717,11 +1081,25 @@ def _step11(pd: Path, slug: str, run: _Run) -> None:
             why.append("turnaround standard added (neutral A-pose, plain background)")
         if why:
             run.prompt_fix(pd, fname, text, new, "; ".join(why), severity="minor")
-    for who, have in sorted(views.items()):
-        miss = [v for v in ("front", "side", "back") if v not in have]
+    t_dir = _p(pd, "assets", "turnarounds")
+    for c in [c for c in (_book(pd).get("characters") or []) if isinstance(c, dict)] if t_dir.is_dir() else []:
+        who = str(c.get("name") or "").strip()
+        safe = "".join(ch if ch.isalnum() else "_" for ch in who.lower()).strip("_") or "char"
+        def _has(view: str, safe: str = safe) -> bool:     # <safe>_<view>.png or <safe>_outfitN_<view>.png
+            return (t_dir / f"{safe}_{view}.png").is_file() or any(
+                f.is_file() for f in t_dir.glob(f"{safe}_outfit*_{view}.png"))
+        have = {v for v in ("front", "three_quarter", "profile") if _has(v)}
+        if _has("sheet"):
+            have.add("back")                      # the 3-panel sheet carries the full-body back view
+        have |= views.get(who, set()) & {"back"}
+        if not have:
+            continue                              # not started: Step 11's own page lists it
+        miss = [v.replace("three_quarter", "3/4").replace("profile", "side") for v in std.TURNAROUND_VIEWS
+                if v not in have]
         if miss:
-            run.flag(who, f"{who}: the turnaround has no {', '.join(miss)} view: a model sheet shows front, side and "
-                     "back so every angle stays on model.", character=who)
+            run.flag(who, f"{who}: the turnaround has no {', '.join(miss)} view: front, 3/4, side and back keep every "
+                     "angle on model (generate the missing views, or the sheet for the back; the 4-view ComfyUI graph "
+                     f"is {std.TURNAROUND_WORKFLOW}).", character=who)
 
 
 def _step12(pd: Path, slug: str, run: _Run) -> None:
@@ -734,6 +1112,29 @@ def _step12(pd: Path, slug: str, run: _Run) -> None:
         if not NO_PEOPLE.search(new or text):
             new = f"{(new or text).rstrip('. ')}. Empty set, no people."
             why.append("marked as an empty set")
+        if not std.LENS.search(new or text):
+            new = f"{(new or text).rstrip('. ')}. Wide master view, 35mm lens."
+            why.append("lens focal length locked (35mm master view)")
+        if not std.DEPTH.search(new or text):
+            new = f"{(new or text).rstrip('. ')}. Foreground framing, open midground, softer background."
+            why.append("three depth planes added")
+        if not std.LIGHT.search(text):
+            run.flag(fname, f"{fname[:-4]}: no fixed light source: lock its direction, colour temperature and "
+                     "hardness (\"cool morning sunlight from the left window\").", current_text=text)
+        else:
+            lacks = [w for w, rx in (("direction", std.LIGHT_DIRECTION), ("colour temperature", std.COLOR_TEMP))
+                     if not rx.search(text)]
+            if lacks:
+                run.flag(fname, f"{fname[:-4]}: the light has no {' or '.join(lacks)}: lock both so the shadows and "
+                         "colour of every shot in this set match.", current_text=text)
+        if len({m.lower() for m in std.LANDMARK.findall(text)}) < 2:
+            run.flag(fname, f"{fname[:-4]}: fewer than 2 persistent landmarks (a clock, a window frame, a "
+                     "bookshelf): reverse angles need them to read as one room.", current_text=text)
+        busy = re.search(r"\b(?:busy|cluttered|dense(?:ly)?\s+pattern\w*|patterned\s+wallpaper|wallpaper\s+pattern|"
+                         r"chaotic|crowded\s+shel\w+)\b", text, re.IGNORECASE)
+        if busy:
+            run.flag(fname, f"{fname[:-4]}: \"{busy.group(0)}\" behind the characters shimmers in video and pulls the "
+                     "eye from faces: keep detail restrained.", current_text=text, highlight=busy.group(0))
         if why:
             run.prompt_fix(pd, fname, text, new, "a static set is an empty plate the characters are placed in: "
                            + "; ".join(why))
@@ -772,6 +1173,8 @@ def _step13(pd: Path, slug: str, run: _Run) -> None:
                      f"scene is \"{story_head}\": the shots, set and keyframes follow the wrong place.",
                      severity="major", scene_id=sid)
         prev: dict[str, Any] | None = None
+        crowded: list[str] = []
+        busy: list[str] = []
         for k, (shot_id, sh) in enumerate(shots):
             size = shot_size(sh)
             if not size:
@@ -810,7 +1213,36 @@ def _step13(pd: Path, slug: str, run: _Run) -> None:
                     and str(sh.get("transition") or "cut").lower() == "cut":
                 run.flag(shot_id, f"{shot_id} repeats the shot before it (same {size}, angle and people): a jump cut. "
                          "Change the size or move the camera at least 30°.", scene_id=sid)
+            # The size is checked above; an empty cast list is a valid (empty) shot.
+            blank = [f for f in std.SHOT_FIELDS if f not in ("type", "characters") and not str(sh.get(f) or "").strip()]
+            if blank:
+                run.flag(shot_id, f"{shot_id}: no {', '.join(blank)}: a shot list gives every shot its size, angle, "
+                         "movement, action, duration and cast.", severity="major" if "action" in blank else "minor",
+                         scene_id=sid)
+            if len(cast) > std.MAX_CAST_PER_SHOT:
+                crowded.append(f"{shot_id} ({len(cast)})")
+            # Interactive props: the ones the shot's action touches (set dressing in the list does not count).
+            moving = [p for p in (sh.get("props") or []) if str(p).strip()
+                      and re.search(rf"\b{re.escape(str(p).split()[-1])}\b", said, re.IGNORECASE)]
+            if len(moving) > std.MAX_PROPS_PER_SHOT:
+                busy.append(f"{shot_id} ({len(moving)})")
             prev = sh
+        if crowded:
+            run.flag(f"{sid} cast density", f"{sid}: more than 2 characters in frame in {', '.join(crowded)}: keep 1-2 "
+                     "so the video model does not swap faces or merge limbs (split the shot or make the others "
+                     "background).", scene_id=sid)
+        if busy:
+            run.flag(f"{sid} props", f"{sid}: more than 2 interactive props in {', '.join(busy)}: keep 1-2 or the "
+                     "model morphs them into one another.", scene_id=sid)
+        sizes = {shot_size(sh) for _i, sh in shots}
+        talkers = {re.sub(r"\s*\([^)]*\)", "", str(e.get("character") or "")).strip().upper()
+                   for e in _elements(script.get(sid) or {}) if e.get("type") == "dialogue"} - {""}
+        if len(talkers) >= 2 and shots and not sizes & std.CONVERSATION_SIZES:
+            run.flag(f"{sid} coverage", f"{sid} is a conversation ({', '.join(sorted(talkers))}) without a medium, "
+                     "two-shot or over-the-shoulder angle to anchor it.", scene_id=sid)
+        if len(shots) >= 4 and not sizes & std.DETAIL_SIZES:
+            run.flag(f"{sid} coverage", f"{sid} has {len(shots)} shots and no close-up or insert: emotional turns and "
+                     "key objects need one.", scene_id=sid)
     if changed:
         _write_json(path, data)
 
@@ -891,7 +1323,7 @@ def _step17(pd: Path, slug: str, run: _Run) -> None:
 
 # ----------------------------------------------------------------------------------------------- 18: keyframes
 def keyframe_fix(text: str, *, names: list[str], cast: list[str], scene_people: list[str], place: str,
-                 set_token: str) -> tuple[str, list[str]]:
+                 set_token: str, size: str = "", aspect: str = "", lighting: str = "") -> tuple[str, list[str]]:
     """A Step 18 prompt held to the standard: one discrete moment, the scene's static set, the shot's characters and
     no character the scene does not have, only what can be seen. Returns (fixed text, what was changed)."""
     from . import prompt_review
@@ -915,6 +1347,15 @@ def keyframe_fix(text: str, *, names: list[str], cast: list[str], scene_people: 
     if place and not any(w.lower() in out.lower() for w in re.findall(r"[A-Za-z']{4,}", place)):
         out = f"{out.rstrip('. ')}. Set ({place}): {set_token or place}."
         why.append(f"static set {place} added")
+    if size and not std.SHOT_WORDS.search(out):
+        out = f"{out.rstrip('. ')}. Framing: {size} shot."
+        why.append(f"shot size {size} stated")
+    if aspect and not std.ASPECT_WORDS.search(out):
+        out = f"{out.rstrip('. ')}. Frame: {aspect}."
+        why.append(f"aspect ratio {aspect} locked")
+    if lighting.strip() and not std.LIGHT.search(out):
+        out = f"{out.rstrip('. ')}. Lighting: {lighting.strip().rstrip('.')}."
+        why.append("the shot's lighting locked")
     return out.strip(), why
 
 
@@ -931,6 +1372,9 @@ def _step18(pd: Path, slug: str, run: _Run) -> None:
     book_locs = {str(x.get("name") or "").strip().lower(): str(x.get("token") or "")
                  for x in (_book(pd).get("locations") or []) if isinstance(x, dict)}
     sets = _set_names(pd)
+    prod = _read_json(_p(pd, "production.json"))
+    aspect = str(prod.get("aspect") or "").strip() if isinstance(prod, dict) else ""
+    aspect = aspect if aspect in ASPECTS else ""
     changed: list[str] = []
     for sc in _scenes(pd):
         sid = _sid(sc)
@@ -941,13 +1385,21 @@ def _step18(pd: Path, slug: str, run: _Run) -> None:
             or book_locs.get(place.lower(), "")
         set_token = " ".join(sentences(set_token)[:2])
         people = _scene_people(script.get(sid), names)
+        prev_norm = ""
         for shot_id, sh in _shots(sc):
             text = str(prompts.get(shot_id) or "").strip()
             if not text:
                 continue
             cast = [str(c) for c in (sh.get("characters") or []) if str(c).strip()]
             new, why = keyframe_fix(text, names=names, cast=cast, scene_people=people,
-                                    place=(set_name.upper() if set_name else place), set_token=set_token)
+                                    place=(set_name.upper() if set_name else place), set_token=set_token,
+                                    size=shot_size(sh), aspect=aspect, lighting=str(sh.get("lighting") or ""))
+            norm = re.sub(r"\W+", " ", text).strip().lower()
+            if prev_norm and norm == prev_norm:
+                run.flag(shot_id, f"{shot_id} repeats the keyframe before it word for word: a keyframe marks a change "
+                         "of visual state (new angle, action beat, lighting); change it or merge the shots.",
+                         scene_id=sid, current_text=text)
+            prev_norm = norm
             for other in re.findall(r"\bSet\s*\(([^)]+)\)", text):
                 if place and not (_same(other, place) or (set_name and _same(other, set_name))):
                     run.flag(shot_id, f"{shot_id} is in {place} but its prompt places it in the set {other}.",
@@ -991,19 +1443,82 @@ def _step19(pd: Path, slug: str, run: _Run) -> None:
                 run.flag(shot_id, f"{shot_id}: your motion prompt brings in {', '.join(extra)}, who {'is' if len(extra) == 1 else 'are'} "
                          "not in the shot: the clip will add them.", severity="major", scene_id=_sid(sc),
                          current_text=text)
+            moves = {m.lower().split()[0].rstrip("s") for m in std.CAMERA_MOVES.findall(text)}
+            if len(moves) > 1:
+                run.flag(shot_id, f"{shot_id}: the motion prompt asks for {len(moves)} camera moves ("
+                         f"{', '.join(sorted(moves))}): keep one clear camera direction so the motion stays readable.",
+                         scene_id=_sid(sc), current_text=text)
+            if moves and std.STATIC_CAMERA.search(text):
+                run.flag(shot_id, f"{shot_id}: the motion prompt asks for a static camera and a camera move "
+                         f"({', '.join(sorted(moves))}): pick one.", scene_id=_sid(sc), current_text=text)
+            if not std.MOTION_VERB.search(text) and not std.CAMERA_MOVES.search(text):
+                run.flag(shot_id, f"{shot_id}: the motion prompt describes no motion: say how bodies, props, light "
+                         "and camera move between the frames, not what the frame already shows.", scene_id=_sid(sc),
+                         current_text=text)
             res = video_prompt_audit.audit_video_prompt(text, characters=cast, duration=_seconds(sh) or 4.0)
             for f in res.get("findings") or []:
                 if not f.get("fixed"):
                     run.flag(shot_id, f"{shot_id}: {f.get('message')}", scene_id=_sid(sc), highlight=str(f.get("words") or ""))
 
 
+_MOUTH_MOTION = re.compile(r"\b(?:mouth|jaw|beak|lips?|snout|muzzle)\b[^.]{0,60}\b(?:open\w*|clos\w*|flap\w*|"
+                          r"hing\w*|mov\w*|snap\w*|talk\w*|speak\w*)|\b(?:talking|speaking)\b", re.IGNORECASE)
+
+
 def _step20(pd: Path, slug: str, run: _Run) -> None:
+    """Lip-sync to STEP 20: each speaking shot is routed by style and shot (lipsync_router); a shot the router syncs
+    is lip-synced, one it cannot track has its mouth in the motion prompt, and the last run's QC holds."""
+    from . import lipsync_router as lr
+    from .routes_post import _infer_two_shot_speaker_side
     pre = _p(pd, "videos", "pre_lipsync")
+    pp = _read_json(_p(pd, "postprod_v2.json"))
+    targets = ((pp.get("polish") or {}).get("speaker_targets") or {}) if isinstance(pp, dict) else {}
+    targets = targets if isinstance(targets, dict) else {}
+    look = lr.project_look(pd)
+    profiles = lr.cast_profiles(slug, pd)
+    vp = _read_json(_p(pd, "video_prompts.json"))
+    vp = vp if isinstance(vp, dict) else {}
+    qc = _read_json(_p(pd, "lipsync", "qc.json"))
+    qc_shots = {str(x.get("shot_id")): x for x in (qc.get("shots") or []) if isinstance(x, dict)} \
+        if isinstance(qc, dict) else {}
     for sc in _scenes(pd):
         for shot_id, sh in _shots(sc):
-            if str(sh.get("dialogue") or "").strip() and _p(pd, "videos", f"{shot_id}.mp4").is_file() \
-                    and not (pre / f"{shot_id}.mp4").is_file():
-                run.flag(shot_id, f"{shot_id} has dialogue but is not lip-synced.", scene_id=_sid(sc))
+            dlg = str(sh.get("dialogue") or "").strip()
+            if not dlg or not _p(pd, "videos", f"{shot_id}.mp4").is_file():
+                continue
+            cast = [str(c).strip() for c in (sh.get("characters") or []) if str(c).strip()]
+            m = re.match(r"^\s*([A-Z][A-Za-z .'-]{1,40}?)\s*(?:\([^)]*\))?\s*:", dlg)
+            speaker = m.group(1).strip() if m else (cast[0] if len(cast) == 1 else "")
+            side = "single" if len(cast) < 2 else ("set" if shot_id in targets else _infer_two_shot_speaker_side(
+                speaker, cast, f"{sh.get('composition', '')} {sh.get('blocking', '')} {sh.get('action', '')}"))
+            pair = {"shot_id": shot_id, "speaker": speaker, "characters": cast, "is_two_shot": len(cast) >= 2,
+                    "speaker_side": side}
+            plan = lr.route_shot(look, pair, sh, profiles)
+            if plan["action"] == "skip":
+                continue                                    # a wide shot: the mouth is too small to sync
+            if plan["action"] == "prompt":
+                rec = vp.get(shot_id)
+                text = str(rec.get("prompt") if isinstance(rec, dict) else rec or "").strip()
+                if text and not _MOUTH_MOTION.search(text):
+                    pos, neg = plan["template"]
+                    run.flag(shot_id, f"{shot_id}: {speaker or 'the speaker'} cannot be lip-synced (no human mouth "
+                             f"landmarks), and the motion prompt does not move the mouth: add \"{pos}\" (negative: "
+                             f"{neg}).", scene_id=_sid(sc), current_text=text)
+                continue
+            for why in plan["issues"]:
+                if why.startswith(("profile", "two-shot")):
+                    run.flag(shot_id, f"{shot_id}: {why}", scene_id=_sid(sc))
+            q = qc_shots.get(shot_id) or {}
+            if q.get("status") == "failed":
+                run.flag(shot_id, f"{shot_id}: the last lip-sync run failed ({q.get('error') or 'no reason given'}).",
+                         severity="major", scene_id=_sid(sc))
+            elif not (pre / f"{shot_id}.mp4").is_file():
+                run.flag(shot_id, f"{shot_id} has dialogue but is not lip-synced (Auto would use {plan['engine']}, "
+                         f"{plan['finisher']} finish).", scene_id=_sid(sc))
+            elif (q.get("qc") or {}).get("length_match") is False:
+                run.flag(shot_id, f"{shot_id}: the synced clip ({q['qc'].get('clip_seconds')} s) is shorter than its "
+                         f"line ({q['qc'].get('audio_seconds')} s): trim or extend so the line is not cut.",
+                         severity="major", scene_id=_sid(sc))
 
 
 def _step21(pd: Path, slug: str, run: _Run) -> None:

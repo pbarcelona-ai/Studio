@@ -25,6 +25,7 @@ from typing import Any
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import crew  # noqa: E402
+import story_standards  # noqa: E402
 from bookkit import VOICE_MAP, continuity_file  # noqa: E402
 from studio_app import step_home
 
@@ -288,10 +289,19 @@ Reply ONLY with one valid JSON object:
 {material}"""
 
 
+# The story-flow requirements (Steps 08-10): fixed 15-25 word tokens with 1-2 anchor markers, distinct looks, no
+# micro-detail; locations with landmarks and a fixed light source. Put before the reply format of each prompt.
+_STANDARDS = (story_standards.brief(8) + " " + story_standards.brief(10)).replace("{", "(").replace("}", ")")
+PROMPT = PROMPT.replace("Reply ONLY with", _STANDARDS + "\nReply ONLY with", 1)
+PROMPT_CHARS = PROMPT_CHARS.replace("Reply ONLY with", _STANDARDS + "\nReply ONLY with", 1)
+
+
 PROMPT_LOCS_PROPS = """Write ONLY the distinct locations (actual scenes / physical sets / environments) and key recurring/hero props (at most 20 props) from this screenplay.
 Tokens describe IDENTITY, never rendering (no photorealistic, clay, 3D, anime, cartoon, painted). Lock spatial landmarks, wall/ground colours,
 and key furniture for locations. NEVER list standalone objects or props (e.g. a stone, rock, stick, bowl, lamp, chair, key) as a location — put them in "props".
 Deduplicate locations with slightly different wording (e.g. "kitchen" vs "the kitchen") into ONE single canonical entry per physical set. Keep each token concise and under 180 characters.
+Each location token locks 2-3 persistent landmarks and one fixed light source (direction and colour temperature); each prop token
+names its material and surface (e.g. scratched matte leather) and avoids tiny, intricate or thin details.
 Reply ONLY with one valid JSON object:
 {{"locations": [{{"name": "the lighthouse", "token": "..."}}], "props": [{{"name": "the brass lamp", "token": "..."}}]}}
 

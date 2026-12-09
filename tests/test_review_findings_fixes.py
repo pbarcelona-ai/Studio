@@ -227,3 +227,22 @@ def test_cleanup_scan_cache_and_invalidation():
     cleanup.invalidate_cleanup_cache()
     third = cleanup.cleanup_scan()
     assert third is not first
+
+
+def test_cleanup_scan_skips_installed_tools_and_venvs(tmp_path, monkeypatch):
+    """.local_ai holds whole AI tool checkouts with their own venvs (tens of thousands of __pycache__ folders): the
+    scan must not walk them (it stalled the Clean-up page) and must not offer their caches for deletion."""
+    for d in ("scripts/__pycache__", ".local_ai/MuseTalk/.venv/Lib/x/__pycache__", ".venv/Lib/y/__pycache__",
+              "venv/z/__pycache__"):
+        (tmp_path / d).mkdir(parents=True)
+        (tmp_path / d / "m.pyc").write_bytes(b"x")
+    monkeypatch.setattr(cleanup, "ROOT", tmp_path)
+    monkeypatch.setattr(cleanup.layout, "all_dirs", lambda: [])
+    cleanup.invalidate_cleanup_cache()
+    try:
+        found = cleanup.cleanup_scan(force=True)
+        paths = [i["path"] for cat in found for i in cat["items"]]
+        assert "scripts/__pycache__" in paths
+        assert not [p for p in paths if p.startswith((".local_ai", ".venv", "venv/"))]
+    finally:
+        cleanup.invalidate_cleanup_cache()

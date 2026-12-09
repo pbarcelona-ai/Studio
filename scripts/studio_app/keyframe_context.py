@@ -432,7 +432,16 @@ def load_keyframe_project_context(slug: str, pd: Path) -> dict[str, Any]:
         "set_plates_count": len(set_images),
         "props_map": props_map,
         "prop_images": prop_images,
+        "aspect": _project_aspect(pd),
     }
+
+
+def _project_aspect(pd: Path) -> str:
+    """The film's aspect ratio (Step 04): a keyframe prompt restates it as a continuity lock."""
+    import step_layout
+    prod = _read_json_dict(step_layout.project_path(pd) / "production.json")
+    aspect = str(prod.get("aspect") or "").strip()
+    return aspect if re.match(r"^\d+(?:\.\d+)?:\d+(?:\.\d+)?$", aspect) else ""
 
 
 def compute_scene_seed(slug: str, sc_id: str) -> int:
@@ -1123,6 +1132,8 @@ def build_shot_keyframe_info(
     # Assemble succinct still-image prompt from the approved shot & live refs.
     # Camera movement (pan/truck/dolly) is reserved for Step 19 Video synthesis, not still keyframes.
     cam_specs = [f"{stype} shot", f"{lens}mm lens"]
+    if ctx.get("aspect"):
+        cam_specs.append(f"{ctx['aspect']} frame")
     if height and height.lower() != "eye":
         cam_specs.append(f"{height} angle")
     if angle and angle.lower() != "straight":

@@ -1,0 +1,24 @@
+## Summary of Remaining Issues to Fix & Enhancements to Build
+
+### Must-Fix Bugs (P0 / P1)
+1. **P0 — Feature-Length Crash (`scripts/read_it_in.py:501`):** `ValueError: invalid literal for int() with base 10: '4-5'` at `[8/9]` during 90-minute screenplay revision when the LLM returns a scene range (`"4-5"`) instead of a single integer. *Fix: parse ranges or guard `int()` in `revise` so Step 05 populates cleanly on feature-length scripts.*
+2. **P1 — Step 19 Negative Motion Prompt Ineffective on 4-Step Lightning:** Even with `"wings, feathers, angels, birds"` in the new `Negative Motion Prompt` box, Wan 2.2 4-step Lightning still rendered giant white wings on `S002-02` (`00:26–00:29`). *Fix: distilled 4-step Lightning typically runs at `CFG ≈ 1.0` (ignoring negative prompts); enable `CFG > 1` when a non-empty negative prompt is supplied, warn the user, or auto-switch/offer a CFG-capable profile.*
+3. **P1 — B&W Film Noir Color Leaks:** `🕵️ Film Noir (B&W)` + `"No color"` world rules still leaked full color onto 2 of 3 character turnarounds (`vera_vance_front.png`, `victor_kane_front.png`). *Fix: enforce a deterministic grayscale/monochrome post-pass (or stronger monochrome conditioning) whenever a B&W style is active.*
+4. **P1 — Character Alias Normalization (`ARTHUR` vs `ARTHUR PENN`):** Caused Step 15 to create duplicate voice cards and misgender `CLARA` (and previously swapped `ELENA`/`MARCUS` genders), and caused Step 18 to miss Step 11 turnarounds (`⚠ Arthur Penn (no turnaround)`). *Fix: canonicalize first-name/full-name aliases across Steps 06, 08, 11, 15, and 18, and infer voice gender reliably from character bios.*
+5. **P1 — Step 09 `Pull from Script` After `Quick-Build`:** Still returned `0 props` in Test 6 when Step 08 used `Quick-Build` instead of `Write with AI` (leaving hero props like the pocket watch without a locked visual reference). *Fix: extract props directly from Step 06 screenplay regardless of Step 08 build mode.*
+6. **P1 — Step 18 Shot Duration Spinbutton `HTTP 400`:** Editing clip duration on Step 18 fails with `HTTP 400` (works on Step 13). *Fix: align Step 18's duration PATCH/POST payload with Step 13 and round float noise (`5.199999809265137` → `5.2`).*
+7. **P1 — Step 20 Two-Shot Speaker Selection:** In two-shots (`S001-01`), LatentSync defaults to the largest frontal face rather than the active speaker if framing is ambiguous. *Fix: add an optional active-speaker face box / left-right speaker selector hint in Step 20.*
+
+### Minor Bugs & UX Polish (P2)
+8. **Local-First Sticky Defaults:** Step 16 still defaults to `Gemini Neural TTS` on local projects, and Step 22 ignores Step 17's per-scene custom SFX clips (`S001`).
+9. **Step 06 Auto-Fix Wardrobe Bleed & Default Filter:** `ollama:qwen2.5vl:7b` auto-fix bled Clara's wardrobe onto Arthur Penn; Step 06 also opens on the `D Dialogue` filter (making action-only scenes look empty).
+10. **Step 19 Disk Hygiene & Cross-Project State:** Wan2GP leaves duplicate `*_seed*.mp4` temp files beside every `S001-01.mp4` (doubling disk usage); Step 19 can also retain stale DOM state from the previous project until reload, and Step 18 can display `✓ 6/5 Rendered` after re-rolls.
+11. **Single Prompts UX Nits:** Dedicated **Results** card checks `projects/books/` instead of `projects/prompts/`; top Workbench style bar doesn't sync with Single Prompts' `Visual Style` dropdown; `(adult)` models still appear when the adult toggle is off.
+12. **Step 20 Temp Label:** Clean up the garbled temp directory/model label (`"Tmpn7Cwqify"`) shown in Step 20.
+
+### High-Impact Product Enhancements
+13. **Pitch-Room Single Prompts Workflow:** Save per-image `.render.json` provenance (seed, style, prompt, model) and add 1-click **`Use as Reference`** and **`Animate This Image`** buttons on every rendered image card.
+14. **Hero Prop Continuity Locking:** Auto-attach Step 09 hero prop reference plates (e.g., 1938 gold pocket watch) into Step 18/19 just like Step 11 cast turnarounds and Step 12 set plates — eliminating prop style drift across shots.
+15. **Adaptive Shot-Chaining on Framing Changes:** When Step 04 shot-chaining is enabled and Step 13 cuts from `MLS`/`WS` → `CU`/`ECU`, automatically reduce or drop previous-frame image conditioning so the camera genuinely cuts in instead of locking to one angle.
+16. **Short-Clip Auto-Cap Guidance for Wan 2.2 Lightning:** Clips over `5–6s` on 4-step Lightning frequently drift (finger deformation, ping-pong motion loops, hallucinated objects). Default or recommend `4–6s` per shot in Step 13 when Lightning is active.
+17. **Feature-Length Batch Queue & Resume (`90 min` / `~1,080` clips):** At `55–80s`/clip on an RTX 5090, a 90-minute feature is ~18 hours of local GPU time — genuinely feasible overnight/weekend once resilient chapter-level batch queueing, checkpoint resume, and per-shot error retry are added.

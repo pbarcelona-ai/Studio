@@ -119,7 +119,10 @@ def test_step8_token_and_voice_follow_the_story(tmp_path, monkeypatch):
     book = json.loads(bookkit.continuity_file(pd).read_text(encoding="utf-8"))
     assert book["characters"][0]["voice"] == "male"
     assert "Core motivation" not in book["characters"][0]["token"]
-    assert rep["fixes"] == 2
+    assert book["scene_log"][0]["location"] == "HOTEL ASTORIA" and book["scene_log"][0]["time"] == "MIDNIGHT"
+    assert rep["fixes"] == 3                                              # token, voice, scene log
+    msgs = " | ".join(i["issue"] for i in rep["issues"])
+    assert "landmark" in msgs                                              # a location locks 2-3 landmarks
 
 
 def test_step12_set_is_an_empty_plate(tmp_path, monkeypatch):
@@ -166,3 +169,155 @@ def test_every_step_has_an_auditor_and_audit_step_runs_it(tmp_path, monkeypatch)
     monkeypatch.setattr(early_prompt_audit, "add_prompt_review", lambda *a, **k: None)
     rep = early_prompt_audit.audit_step(pd, "noir", 16, use_llm=False)
     assert rep["standards"]["step"] == 16
+
+
+# ------------------------------------------------------------------- story_flow_requirements.md (story_standards.py)
+def test_step3_logline_uses_a_descriptor_not_a_name(tmp_path, monkeypatch):
+    pd = _project(tmp_path, monkeypatch)
+    _w(pd / "production.json", {"target_minutes": 12, "aspect": "16:9"})
+    _w(pd / "readin" / "coverage.json", {
+        "logline": "When a client is murdered, Jack Marlowe must find the killer before Jack loses his license.",
+        "logline_descriptor": "a burned-out detective",
+        "synopsis": "Jack took the case. He went to the hotel. He found the key.",
+        "characters": [{"name": "Jack Marlowe", "role": "protagonist"}], "key_events": ["murder"],
+        "verdict": "Consider", "coverage_notes": {"premise": "x"}})
+    rep = ss.audit(pd, "noir", 3)
+    cov = json.loads((pd / "readin" / "coverage.json").read_text(encoding="utf-8"))
+    assert "Jack" not in cov["logline"] and "a burned-out detective must" in cov["logline"]
+    assert "the detective loses" in cov["logline"]
+    assert cov["format"] == "short" and cov["page_count"] == 12          # header: 1 page = 1 minute
+    msgs = " | ".join(i["issue"] for i in rep["issues"])
+    assert "past tense" in msgs and "writer" in msgs and "plot & pacing" in msgs
+
+
+def test_step5_template_beats_and_overview(tmp_path, monkeypatch):
+    pd = _project(tmp_path, monkeypatch)
+    _w(pd / "readin" / "coverage.json", {"title": "Noir", "genre": "crime", "logline": "When x, y must z."})
+    _w(pd / "readin" / "beats.json", {"acts": [
+        {"share": 0.25, "beats": [{"name": "Opening image", "description": "Rain."}]},
+        {"share": 0.5, "beats": [{"name": "Midpoint", "description": "And then he finds the key."}]},
+        {"share": 0.25, "beats": [{"name": "Climax", "description": "But the gun is empty."}]}]})
+    rep = ss.audit(pd, "noir", 5)
+    d = json.loads((pd / "readin" / "beats.json").read_text(encoding="utf-8"))
+    assert d["overview"]["title"] == "Noir" and d["overview"]["logline"]
+    msgs = " | ".join(i["issue"] for i in rep["issues"])
+    assert "Inciting Incident" in msgs and "and then" in msgs and "want" in msgs
+
+
+def test_step6_thoughts_tense_and_caps(tmp_path, monkeypatch):
+    pd = _project(tmp_path, monkeypatch)
+    _w(pd / "screenplay" / "scene-S003.json", {"scene": "S003", "heading": "INT. OFFICE - NIGHT", "elements": [
+        {"type": "action", "text": "Jack remembers the war."},
+        {"type": "action", "text": "Jack walked to the window."},
+        {"type": "dialogue", "character": "Jack", "text": "Not tonight."}]})
+    rep = ss.audit(pd, "noir", 6)
+    doc = json.loads((pd / "screenplay" / "scene-S003.json").read_text(encoding="utf-8"))
+    assert doc["elements"][2]["character"] == "JACK"
+    msgs = " | ".join(i["issue"] for i in rep["issues"])
+    assert "cannot film" in msgs and "past tense" in msgs
+
+
+def test_step7_adds_ai_artifact_negatives(tmp_path, monkeypatch):
+    pd = _project(tmp_path, monkeypatch)
+    _w(pd / "global_params.json", {"positives": "film noir", "negatives": "blurry"})
+    ss.audit(pd, "noir", 7)
+    neg = json.loads((pd / "global_params.json").read_text(encoding="utf-8"))["negatives"]
+    assert neg.startswith("blurry") and "morphing objects" in neg and "extra fingers" in neg
+
+
+def test_step9_backdrop_depth_and_prop_tiers(tmp_path, monkeypatch):
+    from studio_app import step_files
+    pd = _project(tmp_path, monkeypatch)
+    sl = json.loads((pd / "shots" / "shotlist.json").read_text(encoding="utf-8"))
+    sl["scenes"][0]["shots"][1].update(props=["brass key"], action="Jack picks up the key.")
+    _w(pd / "shots" / "shotlist.json", sl)
+    _w(pd / "props_backdrops.json", {"items": [{"name": "brass key", "kind": "prop"},
+                                               {"name": "city skyline", "kind": "backdrop"}]})
+    folder = step_files.folder(pd, 9, "prompts", create=True)
+    (folder / "city skyline.txt").write_text("A rain-soaked city skyline at night under neon glow, empty of people.",
+                                             encoding="utf-8")
+    ss.audit(pd, "noir", 9)
+    assert "midground" in (folder / "city skyline.txt").read_text(encoding="utf-8")
+    items = json.loads((pd / "props_backdrops.json").read_text(encoding="utf-8"))["items"]
+    assert items[0]["tier"] == "hero"                                      # Jack picks up the key: handled on screen
+
+
+def test_step12_set_gets_lens_and_depth_and_light_flag(tmp_path, monkeypatch):
+    from studio_app import step_files
+    pd = _project(tmp_path, monkeypatch)
+    folder = step_files.folder(pd, 12, "prompts", create=True)
+    (folder / "OFFICE.txt").write_text("A cramped detective office with a desk and a window. Empty, no people.",
+                                       encoding="utf-8")
+    rep = ss.audit(pd, "noir", 12)
+    text = (folder / "OFFICE.txt").read_text(encoding="utf-8")
+    assert "35mm" in text and "midground" in text
+    assert "light source" in " | ".join(i["issue"] for i in rep["issues"])
+
+
+def test_step13_density_and_coverage(tmp_path, monkeypatch):
+    pd = _project(tmp_path, monkeypatch)
+    sl = json.loads((pd / "shots" / "shotlist.json").read_text(encoding="utf-8"))
+    sl["scenes"][0]["shots"][0].update(characters=["Jack Marlowe", "Clara", "Sedan Occupant"],
+                                       props=["key", "gun", "hat"], action="Jack drops the key, the gun and the hat.")
+    _w(pd / "shots" / "shotlist.json", sl)
+    msgs = " | ".join(i["issue"] for i in ss.audit(pd, "noir", 13, auto_apply=False)["issues"])
+    assert "more than 2 characters in frame in S001-01 (3)" in msgs
+    assert "more than 2 interactive props in S001-01 (3)" in msgs
+
+
+def test_step18_adds_size_aspect_lighting_and_flags_repeats(tmp_path, monkeypatch):
+    pd = _project(tmp_path, monkeypatch)
+    _w(pd / "production.json", {"aspect": "16:9"})
+    out, why = ss.keyframe_fix("Jack stands under the sign at the HOTEL ASTORIA.", names=NAMES, cast=["Jack Marlowe"],
+                               scene_people=["JACK MARLOWE"], place="HOTEL ASTORIA", set_token="", size="LS",
+                               aspect="16:9", lighting="red neon from the left")
+    assert "Framing: LS shot." in out and "Frame: 16:9." in out and "Lighting: red neon from the left." in out
+    meta = {"prompts": {"S001-01": "Jack stands under the sign. LS shot, 16:9, neon light.",
+                        "S001-02": "Jack stands under the sign. LS shot, 16:9, neon light."}, "locked": ["S001-01",
+                                                                                                     "S001-02"]}
+    keyframe_store.save(pd, meta, ["S001-01", "S001-02"])
+    msgs = " | ".join(i["issue"] for i in ss.audit(pd, "noir", 18)["issues"])
+    assert "repeats the keyframe before it" in msgs
+
+
+def test_step19_one_camera_move(tmp_path, monkeypatch):
+    pd = _project(tmp_path, monkeypatch)
+    _w(pd / "video_prompts.json", {"S001-01": {"prompt": "Slow push-in, then pan left and tilt up as Jack turns."}})
+    msgs = " | ".join(i["issue"] for i in ss.audit(pd, "noir", 19)["issues"])
+    assert "camera moves" in msgs
+
+
+def test_generators_carry_the_standards():
+    import continuity_book
+    import read_it_in
+    import shot_list
+    import story_standards
+    assert story_standards.brief(8)[:40] in continuity_book.PROMPT
+    assert "15-25 word" in continuity_book.PROMPT_CHARS
+    assert story_standards.brief(6) in read_it_in.ReadItIn.SCREEN_RULES
+    assert "COVERAGE STANDARD" in shot_list.SCENE_PROMPT
+    continuity_book.PROMPT.format(voices="male", material="x")          # still a valid format template
+    assert story_standards.scope_for(1.0)["label"] == "micro-short"
+
+
+def test_step6_format_fix_keeps_the_approval(tmp_path, monkeypatch):
+    import screenplay
+    pd = _project(tmp_path, monkeypatch)
+    _w(pd / "screenplay" / "scene-S004.json", {"scene": "S004", "heading": "int. bar - night", "elements": [
+        {"type": "dialogue", "character": "Jack", "text": "Whiskey."}]})
+    doc = json.loads((pd / "screenplay" / "scene-S004.json").read_text(encoding="utf-8"))
+    _w(pd / "screenplay" / "approval.json", {"scene_ids": ["S004"], "hashes": {"S004": screenplay.content_hash(doc)}})
+    ss.audit(pd, "noir", 6)
+    doc = json.loads((pd / "screenplay" / "scene-S004.json").read_text(encoding="utf-8"))
+    ap = json.loads((pd / "screenplay" / "approval.json").read_text(encoding="utf-8"))
+    assert doc["heading"] == "INT. BAR - NIGHT" and doc["elements"][0]["character"] == "JACK"
+    assert ap["hashes"]["S004"] == screenplay.content_hash(doc)          # still approved
+
+
+def test_beats_sync_from_screenplay_keeps_the_overview(tmp_path, monkeypatch):
+    import adaptation
+    pd = _project(tmp_path, monkeypatch)
+    _w(pd / "readin" / "beats.json", {"overview": {"theme": "truth costs", "want": "the killer"}, "acts": []})
+    assert adaptation.sync_beats_from_screenplay(pd)["synced"]
+    d = json.loads((pd / "readin" / "beats.json").read_text(encoding="utf-8"))
+    assert d["overview"] == {"theme": "truth costs", "want": "the killer"} and d["acts"]

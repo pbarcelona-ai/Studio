@@ -371,7 +371,8 @@ def test_early_prompt_audit_ai_fixes_applied_and_persisted(tmp_path: Path):
         r8 = early_prompt_audit.audit_step(pd, "test_book", 8, use_llm=True, auto_apply=True, record_bidirectional=False)
 
     assert r3["engine"] == "gemini:gemini-3.8-flash"
-    assert r3["fixes_applied"] == 1
+    # The AI's fix, plus whatever the step's standards auditor completed (header format, page count, ...).
+    assert r3["fixes_applied"] - r3["standards"]["fixes"] == 1
     cov = json.loads((pd / "readin" / "coverage.json").read_text(encoding="utf-8"))
     assert "5-year-old human boy" in cov["characters"][0]["description"]
 

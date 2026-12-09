@@ -192,7 +192,8 @@ def _default_prompt_for(name: str, kind: str, *, home_room: str = "") -> str:
             if re.search(pat, clean_name, re.IGNORECASE) or norm_item_key(cname) == norm_item_key(clean_name):
                 return dprompt
         return (
-            f"Wide cinematic scenic backdrop plate of {clean_name or name}, rich atmospheric depth, crisp natural lighting and clear silhouette, "
+            f"Wide cinematic scenic backdrop plate of {clean_name or name}, layered foreground, midground and background planes, "
+            "gentle ambient motion such as drifting haze, crisp natural lighting from one consistent direction and clear silhouette, "
             "clean empty vista with no people or foreground characters"
         )
     # Check built-in rich prop templates first
@@ -201,8 +202,8 @@ def _default_prompt_for(name: str, kind: str, *, home_room: str = "") -> str:
             return dprompt
     room_bit = f" typically found in {home_room}," if home_room else ""
     return (
-        f"Hero story prop: {clean_name or name},{room_bit} accurate everyday materials, clear shape and color details, "
-        "realistic physical scale, clean neutral framing with no people or characters"
+        f"Hero story prop: {clean_name or name},{room_bit} accurate everyday materials with a clear surface finish, clear shape and color details, "
+        "realistic physical scale with natural wear, no tiny intricate details or small text, clean neutral framing with no people or characters"
     )
 
 

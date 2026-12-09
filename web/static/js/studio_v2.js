@@ -2391,6 +2391,21 @@
       log(`  ✓ Video clips ready` + (vidFailed ? ` (${vidFailed} failed — re-run to resume).` : `.`));
       checkCancelled();
 
+      // 8c. Step 20 lip-sync, routed by the film's style (engine, parameters, finisher), on the speaking shots.
+      // Not fatal: with no local lip-sync engine installed the film keeps its raw motion and Autopilot carries on.
+      setStage(88, "Step 20: Lip-syncing speaking shots (engine chosen by style)…");
+      try {
+        const ls = await autoJob("/api/v2_lipsync_run", { project: slug, mode: "auto" });
+        const nOk = (ls && ls.synced || []).length;
+        (ls && ls.failed || []).forEach(f => log(`  ⚠ ${f.shot_id} was not lip-synced: ${f.error}`));
+        (ls && ls.prompt_driven || []).forEach(f => log(`  ↳ ${f.shot_id}: mouth driven by the motion prompt (${f.reason})`));
+        log(`  ✓ Lip-sync: ${nOk} shot(s) synced` + ((ls && ls.skipped || []).length ? `, ${ls.skipped.length} skipped (wide or unsuited shots).` : "."));
+      } catch (lsErr) {
+        if (cancelled || lsErr?.name === "AbortError" || lsErr?.name === "AutopilotCancelled") throw makeCancelErr();
+        log(`  ⚠ Lip-sync skipped: ${lsErr.message || lsErr}`);
+      }
+      checkCancelled();
+
       // 9. Mix Master Audio
       setStage(90, "Step 22: Mixing Dialogue, Foley & Score stems…");
       await autoApi("/api/v2_audio_mix_render", { project: slug, dialogue_db: 0, foley_db: -3, score_db: -6, ducking: true });
@@ -14810,7 +14825,7 @@
       if ($("v2PolishBadge")) $("v2PolishBadge").textContent = `${c.videos || 0} Clips · ${c.dialogue_wavs || 0} Dialogue WAVs`;
       if ($("v2PolishLipDesc")) $("v2PolishLipDesc").textContent = `${c.dialogue_wavs || 0} rendered dialogue lines and ${c.videos || 0} video clips ready for synchronization in "${data.title}".`;
       if ($("v2PolishLipMode") && data.polish) {
-        const defaultLip = v2SelectedHardware === "computer" ? "latentsync" : "gemini_native";
+        const defaultLip = v2SelectedHardware === "computer" ? "auto" : "gemini_native";
         $("v2PolishLipMode").value = data.polish.lipsync_mode || defaultLip;
       }
       const lsBadge = $("v2LipsyncEngineBadge");
@@ -14923,7 +14938,7 @@
       btnRunLip.addEventListener("click", async () => {
         const slug = getSlug();
         if (!slug) return;
-        const mode = $("v2PolishLipMode")?.value || "latentsync";
+        const mode = $("v2PolishLipMode")?.value || "auto";
         const st = $("v2PolishStatus");
         const stopBusy = startBusyFeedback(btnRunLip, btnRunLip.closest(".deliverable-card"), `Running ${mode} lip-sync…`);
         if (st) { st.style.color = "#34d399"; st.textContent = `Running ${mode} lip-sync on speaking shots…`; }

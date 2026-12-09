@@ -40,6 +40,7 @@ import production  # noqa: E402
 import prompt_guides  # noqa: E402
 import screenplay  # noqa: E402
 import sources  # noqa: E402
+import story_standards  # noqa: E402
 
 STAGES = ("ingest", "coverage", "development", "plan", "beats", "treatment", "screenplay", "critique", "result")
 TWO_PASS_TOKENS = 15000
@@ -287,6 +288,9 @@ class ReadItIn:
                 f"locations, and plot — NEVER invent new characters, subplots, or extra locations to pad runtime. "
                 f"Write at most {max_sc} tightly focused scene(s) totaling about {tsec} seconds."
             )
+        lim = story_standards.scope_for(tm)
+        base += (f" {story_standards.brief(4)} For this {lim['label']}: at most {lim['locations']} primary locations, "
+                 f"{lim['cast']} speaking characters, {lim['povs']} point(s) of view and {lim['subplots']} subplot(s).")
         craft = getattr(self, "_story_craft", "")
         return f"{base} {craft}".strip() if craft else base
 
@@ -353,13 +357,17 @@ class ReadItIn:
             "If the story resists a clean logline, diagnose the structural issue in coverage_notes.structure. "
             "COVERAGE: Include a concise whole-plot 'synopsis', structured 'coverage_notes' (premise, structure, characters, dialogue), "
             "and an evaluative 'verdict' ('Pass' | 'Consider' | 'Recommend') with 'verdict_reason'. "
-            f"{PROMPT_BASELINES['coverage']} " + self.rules() +
-            ' Reply as JSON: {"logline": "...", "synopsis": "concise whole-plot summary from beginning to end", '
+            f"{PROMPT_BASELINES['coverage']} {story_standards.brief(3)} " + self.rules() +
+            ' Reply as JSON: {"title": "...", "format": "feature|short|pilot|book", "page_count": 0, '
+            '"logline": "...", "logline_descriptor": "the evocative descriptor the logline uses for the protagonist", '
+            '"synopsis": "linear present-tense summary of the whole plot from beginning to end, including the ending", '
             '"genre": "...", "tone": "...", "themes": ["..."], "characters": [{"name": "...", '
             '"role": "protagonist|antagonist|supporting", "description": "..."}], '
             '"key_events": ["3-6 concise whole-film plot milestones from setup through climax to resolution (no NOT IN SOURCE lines)"], '
             '"verdict": "Pass|Consider|Recommend", "verdict_reason": "1-sentence evaluative rationale", '
-            '"coverage_notes": {"premise": "...", "structure": "...", "characters": "...", "dialogue": "..."}, '
+            '"writer_verdict": "Pass|Consider|Recommend", '
+            '"coverage_notes": {"premise": "...", "plot_pacing": "...", "structure": "...", "characters": "...", "dialogue": "...", '
+            '"commercial": "budget level, target audience, comparable titles"}, '
             '"filmable": "what can be shown on screen, what needs inventing", "length": "too_short|right|too_long", "notes": "..."}\n\nSOURCE:\n' + material,
             "story_analyst", "read it in: coverage", check_coverage,
         )
@@ -408,8 +416,11 @@ class ReadItIn:
         return self.ask(f"Write the beat sheet: {shape}, with numbered beats. It must name these beats: {need}. Give each act a 'share' of the "
                         "runtime (the shares add up to 1). For EVERY beat, include 'viewer_expectation' (what concrete information or visual payoff "
                         "the viewer expects here) and 'open_loop' (the unanswered question, curiosity gap, or dramatic tension that pulls the viewer "
-                        f"into the next beat; empty only on the final closing beat). {PROMPT_BASELINES['beats']} " + self.rules() +
-                        ' Reply as JSON: {"acts": [{"n": 1, "name": "Act One", "purpose": "...", "share": 0.25, "beats": [{"n": 1, "name": '
+                        f"into the next beat; empty only on the final closing beat). {PROMPT_BASELINES['beats']} "
+                        + ("" if self.series or is_micro else story_standards.brief(5) + " ") + self.rules() +
+                        ' Reply as JSON: {"overview": {"title": "...", "genre": "...", "logline": "...", "theme": "...", '
+                        '"want": "the protagonist\'s external goal", "need": "their internal need or flaw", "antagonist": "..."}, '
+                        '"acts": [{"n": 1, "name": "Act One", "purpose": "...", "share": 0.25, "beats": [{"n": 1, "name": '
                         '"Opening image", "description": "...", "viewer_expectation": "...", "open_loop": "..."}]}]}\n\n'
                         f"ADAPTATION PLAN:\n{json.dumps(plan, ensure_ascii=False)}\n\n{story}",
                         "screenwriter", "read it in: beat sheet", beats_checker(self.series))
@@ -448,7 +459,7 @@ class ReadItIn:
                     "SMOOTH SCENE-BY-SCENE & MULTI-STORYLINE FLOW: Every scene must flow seamlessly into the next with strong narrative momentum; "
                     "jumps between separate storylines or subplots within the overall story are allowed, but must use smooth, motivated transitions "
                     "(visual match, sound bridge, thematic echo, or clean establishing handoff) so the story always reads and plays effortlessly. "
-                    + PROMPT_BASELINES["scene"] + " " + PROMPT_BASELINES["dialogue"])
+                    + PROMPT_BASELINES["scene"] + " " + PROMPT_BASELINES["dialogue"] + " " + story_standards.brief(6))
 
     def act_scenes(self, act: dict, n: int, of: int, treatment: str, plan: dict, cov: dict, prev: dict | None, seconds: float) -> list[dict]:
         self.say("screenplay", f"Your screenwriter is writing act {n} of {of}" + (" (episode)" if self.series else ""))

@@ -7519,6 +7519,8 @@ def _detect_local_lipsync_engines() -> dict[str, bool]:
         "latentsync_missing_ckpt": ls_code and not (ls_unet and ls_whisper),
         "liveportrait": lp_dir.is_dir() and (lp_dir / "inference.py").is_file(),
         "wav2lip": w2l_dir.is_dir() and (w2l_dir / "inference.py").is_file(),
+        "musetalk": (local_ai / "MuseTalk" / "scripts" / "inference.py").is_file()
+        and (local_ai / "MuseTalk" / "models" / "musetalkV15" / "unet.pth").is_file(),
     }
 
 
@@ -7928,8 +7930,10 @@ def _v2_lipsync_targets(r: Request):
     return {"status": "ok", "shots": shots}
 
 
-def _run_latentsync_clip(tool_dir: Path, in_mp4: Path, in_wav: Path, out_mp4: Path) -> None:
-    """Execute LatentSync 1.6 local diffusion lip-sync on one (video, audio) pair."""
+def _run_latentsync_clip(tool_dir: Path, in_mp4: Path, in_wav: Path, out_mp4: Path, *, steps: int = 20,
+                        guidance: float = 1.5, seed: int | None = None) -> None:
+    """Execute LatentSync 1.6 local diffusion lip-sync on one (video, audio) pair (Step 20 auto mode passes the
+    style's inference steps, guidance = lips_expression, and a fixed seed)."""
     py = _lipsync_python(tool_dir)
     unet_cfg = tool_dir / "configs" / "unet" / "stage2_512.yaml"
     if not unet_cfg.is_file():
@@ -7942,8 +7946,9 @@ def _run_latentsync_clip(tool_dir: Path, in_mp4: Path, in_wav: Path, out_mp4: Pa
         "-m", "scripts.inference",
         "--unet_config_path", str(unet_cfg),
         "--inference_ckpt_path", str(ckpt),
-        "--inference_steps", "20",
-        "--guidance_scale", "1.5",
+        "--inference_steps", str(int(steps)),
+        "--guidance_scale", f"{float(guidance):g}",
+        *(["--seed", str(int(seed))] if seed is not None else []),
         "--enable_deepcache",
         "--video_path", str(in_mp4),
         "--audio_path", str(in_wav),
@@ -7954,13 +7959,112 @@ def _run_latentsync_clip(tool_dir: Path, in_mp4: Path, in_wav: Path, out_mp4: Pa
         raise PlanError(f"LatentSync failed on {in_mp4.name}: {(proc.stderr or proc.stdout)[-300:]}")
 
 
+def _lipsync_record(pd: Path, mode: str, synced: list[str], shots: dict[str, Any] | None = None) -> None:
+    """Record lip-sync state in postprod_v2.json (polish.lipsync_mode / lipsync_done / lipsync_shots)."""
+    pp_path = pd / "postprod_v2.json"
+    cur: dict[str, Any] = {}
+    if pp_path.is_file():
+        try:
+            cur = json.loads(pp_path.read_text(encoding="utf-8")) or {}
+        except (OSError, ValueError):
+            cur = {}
+    pol = dict(cur.get("polish") or {})
+    pol["lipsync_mode"] = mode
+    pol["lipsync_done"] = sorted(set(pol.get("lipsync_done") or []) | set(synced))
+    if shots:
+        pol["lipsync_shots"] = {**(pol.get("lipsync_shots") or {}), **shots}
+    cur["polish"] = pol
+    pp_path.write_text(json.dumps(cur, indent=2), encoding="utf-8")
+
+
+def _lipsync_auto(slug: str, pd: Path, pairs: list[dict[str, Any]], body: dict[str, Any]) -> dict[str, Any]:
+    """Step 20 auto mode (story_flow_requirements.md STEP 20): each speaking shot is routed by the film's style and
+    the shot (lipsync_router): its engine and parameters, 25 fps / 16 kHz prep, pauses-split segments, one speaker per
+    pass, the style finisher, captions and a QC report."""
+    from studio_app import lipsync_router, render_jobs
+
+    saved_targets = _lipsync_saved_targets(pd)
+    local_ai = ROOT / ".local_ai"
+
+    def crop(sid: str, pair: dict[str, Any], src: Path, out: Path) -> tuple[Path, Any]:
+        side, box = _lipsync_target_for(sid, pair, body, saved_targets)
+        if side not in ("left", "center", "right") and not box:
+            return src, None
+        _d, ow, oh = _probe_video_meta(src)
+        if ow < 320 or oh < 240:
+            return src, None
+        cx, cy, cw, chh = _lipsync_crop_rect(ow, oh, side, box)
+        ff = shutil.which("ffmpeg")
+        if not ff:
+            return src, None
+        c = subprocess.run([ff, "-y", "-v", "error", "-i", str(src), "-vf", f"crop={cw}:{chh}:{cx}:{cy}",
+                            "-c:v", "libx264", "-pix_fmt", "yuv420p", str(out)],
+                           stdin=subprocess.DEVNULL, capture_output=True, text=True, timeout=120)
+        if c.returncode == 0 and out.is_file() and out.stat().st_size > 100:
+            return out, (cx, cy, cw, chh)
+        return src, None
+
+    def wav2lip(video: Path, wav: Path, out: Path) -> None:
+        tool_dir = local_ai / "Wav2Lip"
+        proc = subprocess.run([_lipsync_python(tool_dir), str(tool_dir / "inference.py"), "--face", str(video),
+                               "--audio", str(wav), "--outfile", str(out)],
+                              cwd=str(tool_dir), stdin=subprocess.DEVNULL, capture_output=True, text=True, timeout=600)
+        if proc.returncode != 0 or not (out.is_file() and out.stat().st_size > 100):
+            raise PlanError(f"Wav2Lip failed on {video.name}: {(proc.stderr or proc.stdout)[-250:]}")
+
+    def splice(full: Path, synced: Path, out: Path, box: Any) -> bool:
+        return _splice_lipsync_into_full_clip(full, synced, out, crop_box=box)
+
+    backup_dir = pd / "videos" / "pre_lipsync"
+    backup_dir.mkdir(parents=True, exist_ok=True)
+    res = lipsync_router.run_auto(
+        ROOT, slug, pd, pairs, latentsync=_run_latentsync_clip, wav2lip=wav2lip, py=sys.executable,
+        splice=splice, crop=crop, backup_dir=backup_dir, report=render_jobs.report, check=render_jobs.check_cancelled,
+    )
+    try:
+        scheduled = _schedule_dialogue_for_timeline(pd, sorted((pd / "audio" / "dialogue").glob("*.wav")))
+        lipsync_router.write_timeline_captions(pd, scheduled or [])
+    except Exception as e:  # noqa: BLE001  captions are a by-product: the synced clips stand without them
+        log.info("Step 20 captions not written: %s", e)
+    shots = {x["shot_id"]: {k: x[k] for k in ("status", "engine", "fallback_from", "finisher", "segments", "error")}
+             for x in res["results"]}
+    _lipsync_record(pd, "auto", res["synced"], shots)
+    if not res["synced"] and res["failed"]:
+        raise PlanError(f"Lip-sync failed on all {len(res['failed'])} shot(s): {res['failed'][0]['error']}")
+    return {
+        "status": "ok",
+        "mode": "auto",
+        "look": res["plan"]["look"],
+        "synced": res["synced"],
+        "failed": res["failed"],
+        "skipped": res["skipped"],
+        "prompt_driven": res["prompt"],
+        "total_speaking_shots": len(pairs),
+    }
+
+
+@route("POST", "/api/v2_lipsync_plan")
+def _v2_lipsync_plan(r: Request):
+    """Step 20 plan without running anything: each speaking shot's engine, parameters, finisher and preflight."""
+    from studio_app import lipsync_router
+
+    slug = str(r.body.get("project") or "").strip()
+    if not slug:
+        raise PlanError("project is required")
+    pd = pdir(slug, "book")
+    doc = lipsync_router.plan(slug, pd, _speaking_shot_pairs(pd))
+    lipsync_router.write_plan(pd, doc)
+    doc["engines"] = lipsync_router.local_engines(ROOT)
+    return doc
+
+
 @route("POST", "/api/v2_lipsync_run")
 def _v2_lipsync_run(r: Request):
     """Execute real local lip-sync (LatentSync / LivePortrait / Wav2Lip) on speaking shots in Step 20."""
     slug = str(r.body.get("project") or "").strip()
     if not slug:
         raise PlanError("project is required")
-    mode = str(r.body.get("mode") or "latentsync").strip().lower()
+    mode = str(r.body.get("mode") or "auto").strip().lower()
     shot_filter = str(r.body.get("shot_id") or "").strip()
 
     if bool(r.body.get("async", False)):
@@ -7980,9 +8084,12 @@ def _v2_lipsync_run(r: Request):
     if not pairs:
         raise PlanError("No speaking shots with both a Step 19 video clip and Step 16 dialogue WAV were found yet.")
 
+    if mode == "auto":
+        return _lipsync_auto(slug, pd, pairs, r.body)
+
     engines = _detect_local_lipsync_engines()
     chosen = mode
-    if chosen in ("auto", "gemini_native"):
+    if chosen == "gemini_native":
         chosen = "latentsync" if engines["latentsync"] else ("liveportrait" if engines["liveportrait"] else ("wav2lip" if engines["wav2lip"] else "latentsync"))
     if not engines.get(chosen):
         raise PlanError(
@@ -8072,18 +8179,7 @@ def _v2_lipsync_run(r: Request):
 
     # Record lip-sync state in postprod_v2.json
     if synced:
-        pp_path = pd / "postprod_v2.json"
-        cur: dict[str, Any] = {}
-        if pp_path.is_file():
-            try:
-                cur = json.loads(pp_path.read_text(encoding="utf-8")) or {}
-            except Exception:
-                cur = {}
-        pol = dict(cur.get("polish") or {})
-        pol["lipsync_mode"] = chosen
-        pol["lipsync_done"] = sorted(set(pol.get("lipsync_done") or []) | set(synced))
-        cur["polish"] = pol
-        pp_path.write_text(json.dumps(cur, indent=2), encoding="utf-8")
+        _lipsync_record(pd, chosen, synced)
 
     if not synced and failed:
         raise PlanError(f"Lip-sync failed on all {len(failed)} shot(s): {failed[0]['error']}")
@@ -11549,6 +11645,15 @@ def _v2_generate_asset_prompt(r: Request):
         "keyframe": "Subject: character pose/expression, wardrobe, and action; Setting: scene location; Composition: 16:9 cinematic storyboard framing with foreground-to-background depth; Lighting: concrete scene lighting; Mood: emotional beat; Constraints: no text, no watermarks.",
         "video": "Subject: clear motion action; Setting: consistent scene location; Composition & Camera Movement: MUST specify exact camera trajectory through the scene with zero ambiguity (start framing -> exact movement direction, height, and speed -> end framing); Lighting: consistent scene light; Mood: scene tone; Constraints: 4-6s single continuous shot, no text.",
     }.get(kind, "Follow [Subject], [setting], [style], [composition], [lighting], [mood], [constraints] (no text).")
+    # The story-flow requirements of the asset's step (story_standards.py): material, depth, landmarks, anchors, ...
+    std_step = {"prop": step_numbers.PROPS, "backdrop": step_numbers.PROPS, "cast": step_numbers.CAST,
+                "wardrobe": step_numbers.CAST, "set": step_numbers.SETS, "keyframe": step_numbers.KEYFRAMES,
+                "video": step_numbers.VIDEO}.get(kind)
+    if std_step:
+        import story_standards
+        kind_guide = f"{kind_guide} {story_standards.brief(std_step)}"
+        if kind == "video":                         # Step 20 syncs the speaking shots: shoot them so it can
+            kind_guide = f"{kind_guide} {story_standards.brief(step_numbers.POLISH)}"
 
     ref_facts = ""
     if name and kind in ("set", "backdrop", "cast", "prop"):

@@ -59,7 +59,7 @@ OWNED: tuple[tuple[str, int, str], ...] = (
     ("audio/sfx", 17, "sfx"),
     ("keyframes", 18, "{name}"), ("keyframes_v2.json", 18, "{name}"), ("qa", 18, "{name}"),
     ("videos", 19, "{name}"),
-    ("postprod_v2.json", 20, "{name}"),
+    ("postprod_v2.json", 20, "{name}"), ("lipsync", 20, "{name}"),
     ("edit", 21, "{name}"),
     ("audio/mix", 22, "mix"),
     ("films", 23, "{name}"), ("exports", 23, "{name}"),

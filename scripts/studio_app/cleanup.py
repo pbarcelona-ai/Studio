@@ -32,6 +32,7 @@ OUTPUT_PATTERN = re.compile(r"^(shot|image|narration|sfx|music)-(\d{4})(_alt\d)?
 
 
 _SCAN_TTL = 15.0
+_NO_WALK = frozenset({".git", "node_modules", "source", ".local_ai", ".venv", "venv", ".tox", ".mypy_cache"})
 _SCAN_LOCK = threading.Lock()
 _SCAN_CACHE: tuple[float, list[dict[str, Any]]] | None = None
 
@@ -63,7 +64,9 @@ def cleanup_scan(*, force: bool = False):
             found[cat].append({"path": path.relative_to(ROOT).as_posix(), "bytes": _size(path), "dir": path.is_dir()})
 
     for dirpath, dirnames, _ in os.walk(ROOT):
-        dirnames[:] = [d for d in dirnames if d not in (".git", "node_modules", "source")]       # never walk into a book's source folder
+        # never walk into a book's source folder, or into the installed AI tools and Python envs (.local_ai holds whole
+        # checkouts with their own venvs: tens of thousands of folders that are not the Studio's to clean)
+        dirnames[:] = [d for d in dirnames if d not in _NO_WALK]
         if "__pycache__" in dirnames:
             add("pycache", Path(dirpath) / "__pycache__")
             dirnames.remove("__pycache__")

@@ -685,7 +685,10 @@ def sync_beats_from_screenplay(pdir: Path) -> dict:
     rd_dir = pdir / "readin"
     rd_dir.mkdir(parents=True, exist_ok=True)
     beats_path = rd_dir / "beats.json"
-    tmp_b = beats_path.with_suffix(".json.tmp")
+    old_beats = read_json(beats_path)
+    if isinstance(old_beats, dict) and isinstance(old_beats.get("overview"), dict):
+        beats_doc["overview"] = old_beats["overview"]      # title, logline, theme, want vs need: not in the screenplay
+    tmp_b =beats_path.with_suffix(".json.tmp")
     tmp_b.write_text(json.dumps(beats_doc, indent=1, ensure_ascii=False), encoding="utf-8")
     os.replace(tmp_b, beats_path)
 
