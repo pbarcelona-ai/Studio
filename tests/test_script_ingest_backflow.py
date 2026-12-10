@@ -93,3 +93,87 @@ def test_ingest_trelby_and_fdx_with_backflow(tmp_path: Path) -> None:
     assert r2["scenes"] == 1
     sc2 = screenplay.load_scene(p2, "S001")
     assert sc2 is not None and sc2["heading"] == "EXT. YARD - DAY"
+
+
+_SILENT_FDX = """<?xml version="1.0" encoding="UTF-8" standalone="no" ?>
+<FinalDraft DocumentType="Script" Template="No" Version="5"><Content>
+<Paragraph Type="Scene Heading"><Text>EXT. OPEN FIELD - DAY</Text></Paragraph>
+<Paragraph Type="Action"><Text>A small RED FOX trots in: red-orange fur, white chest, a white-tipped tail and a notched left ear. A GRASSHOPPER springs up.</Text></Paragraph>
+<Paragraph Type="Action"><Text>The birdsong STOPS. In the grass lies a BLACK PANTHER, solid black coat.</Text></Paragraph>
+<Paragraph Type="Scene Heading"><Text>EXT. OPEN FIELD - LATER</Text></Paragraph>
+<Paragraph Type="Action"><Text>SNAP. The fox looks up. The panther EXPLODES out of the grass.</Text></Paragraph>
+</Content></FinalDraft>"""
+
+
+def test_action_only_script_gets_its_cast_from_capitalised_introductions(tmp_path: Path) -> None:
+    """An action-only .fdx (animals, no speaker tags) has a cast: the names introduced in CAPITALS in action lines.
+    Sound cues and verbs in capitals (SNAP, STOPS, EXPLODES) and a thing named once (GRASSHOPPER) are not cast."""
+    import continuity_book
+
+    fdx = tmp_path / "foxandpanther.fdx"
+    fdx.write_text(_SILENT_FDX, encoding="utf-8")
+    scenes = screenplay_import.parse_script_file(fdx)
+    assert screenplay_import.action_character_intros(scenes) == ["RED FOX", "BLACK PANTHER"]
+
+    pdir = step_layout.project_path(tmp_path / "foxandpanther")
+    screenplay_import.ingest_script_with_backflow(pdir, fdx)
+    cov = json.loads((pdir / "readin" / "coverage.json").read_text(encoding="utf-8"))
+    assert [c["name"] for c in cov["characters"]] == ["RED FOX", "BLACK PANTHER"]
+    legacy = json.loads((pdir / "readin" / "screenplay.json").read_text(encoding="utf-8"))["scenes"]
+    assert legacy[1]["block"]["characters"] == ["RED FOX", "BLACK PANTHER"]
+
+    book = continuity_book.bootstrap_from_readin(pdir)
+    by_name = {c["name"]: c["token"] for c in book["characters"]}
+    assert set(by_name) == {"Red Fox", "Black Panther"}
+    assert "red-orange fur" in by_name["Red Fox"]
+
+
+def test_continuity_finds_the_silent_cast_of_a_script_imported_before_the_fix(tmp_path: Path) -> None:
+    """Projects imported earlier have coverage.json with no characters; the continuity book still finds the cast."""
+    import continuity_book
+
+    fdx = tmp_path / "old.fdx"
+    fdx.write_text(_SILENT_FDX, encoding="utf-8")
+    pdir = step_layout.project_path(tmp_path / "old")
+    screenplay_import.ingest_script_with_backflow(pdir, fdx)
+    cov_path = pdir / "readin" / "coverage.json"
+    cov = json.loads(cov_path.read_text(encoding="utf-8"))
+    cov["characters"] = []
+    cov_path.write_text(json.dumps(cov), encoding="utf-8")
+    names = [c["name"] for c in continuity_book.bootstrap_from_readin(pdir)["characters"]]
+    assert names == ["Red Fox", "Black Panther"]
+
+
+def test_real_trelby_file_with_settings_block_and_wrapped_lines(tmp_path: Path) -> None:
+    """A file saved by Trelby: BOM, a long settings block before "#Start-Script", paragraphs wrapped over several lines
+    ('>' = continues, '.' = last line), a title line above the first scene, and capitalised props and directions."""
+    cfg = "".join(f"Element/Scene/Setting{i}:{i}\n" for i in range(170))
+    trelby = tmp_path / "fox_kobold.trelby"
+    trelby.write_text(
+        "\ufeff#Version 3\n#Begin-Config \n" + cfg + "#End-Config \n#Start-Script \n"
+        "..TITLE: UNDER THE STONE'S LIP\n"
+        ".\\EXT. OPEN FIELD - LATE AFTERNOON\n"
+        ">.Golden grass rolls to the horizon. The sun hangs low on the\n"
+        "..LEFT.\n"
+        ">.A LONE RED FOX trots in from the RIGHT. It veers past a FLAT\n"
+        "..GRAY STONE sitting low in the grass.\n"
+        "..CLOSE ON: FOX'S NOSE\n"
+        ">.The fox's nose dips to a SLIT under the stone's lip. The\n"
+        "..stone sits still.\n"
+        ".\\EXT. OPEN FIELD - LATER\n"
+        "..The shape resolves: A BLACK PANTHER. Belly to the ground.\n"
+        ">.The panther's paw settles on a stalk. The RED FOX bolts\n"
+        "..LEFT.\n"
+        "./CUT TO:\n",
+        encoding="utf-8",
+    )
+    scenes = screenplay_import.parse_script_file(trelby)
+    assert [s["heading"] for s in scenes] == ["EXT. OPEN FIELD - LATE AFTERNOON", "EXT. OPEN FIELD - LATER"]
+    first = [e["text"] for e in scenes[0]["elements"]]
+    assert first[0] == "Golden grass rolls to the horizon. The sun hangs low on the LEFT."
+    assert first[1] == "A LONE RED FOX trots in from the RIGHT. It veers past a FLAT GRAY STONE sitting low in the grass."
+    assert scenes[1]["elements"][-1] == {"type": "transition", "text": "CUT TO:"}
+    assert screenplay_import.action_character_intros(scenes) == ["RED FOX", "BLACK PANTHER"]
+
+    pdir = step_layout.project_path(tmp_path / "fox_kobold")
+    assert screenplay_import.ingest_script_with_backflow(pdir, trelby)["scenes"] == 2

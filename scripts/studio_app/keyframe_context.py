@@ -463,6 +463,34 @@ def _strip_shared_prompt_boilerplate(prompt: str) -> str:
     return re.sub(r"\s+", " ", txt).strip().lower()
 
 
+# Shot sizes by framing tier (bookkit.FRAMING_TIERS uses the same tiers): a change of tier is a cut in or out.
+_FRAMING_TIER = {
+    "EWS": 0, "ELS": 0, "WS": 0, "LS": 0,
+    "MLS": 1, "MS": 1, "TWO": 1, "OTS": 1,
+    "MCU": 2, "CU": 2,
+    "ECU": 3, "INSERT": 3,
+}
+
+
+def is_framing_cut(cur_shot: dict[str, Any] | None, ref_shot: dict[str, Any] | None) -> bool:
+    """True when the camera cuts in or out between two Step 13 shots: a cut to an INSERT, a change of framing tier
+    (MLS -> CU, WS -> MS) or a focal-length jump of 15 mm or more. Reverse or height changes at the same framing are not."""
+    if not (isinstance(cur_shot, dict) and isinstance(ref_shot, dict)):
+        return False
+    c_type = str(cur_shot.get("type") or "").strip().upper()
+    r_type = str(ref_shot.get("type") or "").strip().upper()
+    if c_type == "INSERT" and r_type != "INSERT":
+        return True
+    c_tier, r_tier = _FRAMING_TIER.get(c_type), _FRAMING_TIER.get(r_type)
+    if c_tier is not None and r_tier is not None and c_tier != r_tier:
+        return True
+    try:
+        c_lens, r_lens = int(cur_shot.get("lens_mm") or 0), int(ref_shot.get("lens_mm") or 0)
+    except (TypeError, ValueError):
+        return False
+    return bool(c_lens and r_lens and abs(c_lens - r_lens) >= 15)
+
+
 def detect_camera_continuity(
     cur_shot: dict[str, Any] | None,
     ref_shot: dict[str, Any] | None,
@@ -504,19 +532,7 @@ def detect_camera_continuity(
 
         # Framing-scale jump (e.g. MLS -> CU / ECU / LS, MS -> WS, WS -> CU) or focal-length jump >= 15mm
         # is ALWAYS a real camera cut: drop previous-frame img2img conditioning so the camera actually cuts in/out!
-        _FRAMING_TIER = {
-            "EWS": 0, "ELS": 0, "WS": 0, "LS": 0,
-            "MLS": 1, "MS": 1, "TWO": 1, "OTS": 1,
-            "MCU": 2, "CU": 2,
-            "ECU": 3, "INSERT": 3,
-        }
-        if c_type == "INSERT" and r_type != "INSERT":
-            return "scene_cut", None
-        c_tier = _FRAMING_TIER.get(c_type)
-        r_tier = _FRAMING_TIER.get(r_type)
-        if c_tier is not None and r_tier is not None and c_tier != r_tier:
-            return "scene_cut", None
-        if c_lens and r_lens and abs(c_lens - r_lens) >= 15:
+        if is_framing_cut(cur_shot, ref_shot):
             return "scene_cut", None
 
         lens_close = bool(c_lens and r_lens and abs(c_lens - r_lens) <= 10)
@@ -1589,9 +1605,10 @@ def collect_render_references(
                 legend_parts.append(
                     f"Image {len(ref_imgs)} = {role_lbl} {primary_ref_id} (match scene lighting & continuity)"
                 )
-        elif continuity_mode == "scene_cut":
+        elif continuity_mode == "scene_cut" and is_framing_cut(target_shot, shots_by_id.get(primary_ref_id)):
             # Framing change (e.g. MLS -> CU/ECU/LS) with no set plate: do NOT feed the previous shot's wide/medium
             # framing as Image 1 (which locks 4-step image models to the old angle); let character turnarounds & prompt drive the cut!
+            # A reverse or height change at the same framing keeps the earlier shot as Image 1 (the `angles` app re-angles it).
             _attach_set_plate()
         else:
             ref_imgs.append(primary_ref_png)

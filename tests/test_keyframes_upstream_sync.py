@@ -782,14 +782,15 @@ def test_angles_move_only_when_image_1_already_holds_the_shot(tmp_path: Path):
         _make_png(pd / "keyframes" / "S001-01.png")
         return keyframe_context.load_keyframe_project_context(slug, pd), pd
 
-    def _sl(cast2: list[str]) -> dict:
+    # Shot 2 is a reverse at the same framing (WS, 24 mm): a camera-angle cut, not a cut in, so the angles app applies.
+    def _sl(cast2: list[str], size: str = "WS", lens: int = 24) -> dict:
         return {"scenes": [{"id": "S001", "heading": "EXT. MEADOW - DAY", "shots": [
             {"n": 1, "type": "WS", "lens_mm": 24, "height": "eye", "angle": "straight", "characters": ["FOX"], "action": "The fox trots"},
-            {"n": 2, "type": "MS", "lens_mm": 50, "height": "low", "angle": "profile", "characters": cast2, "action": "The fox looks up"},
+            {"n": 2, "type": size, "lens_mm": lens, "height": "low", "angle": "reverse", "characters": cast2, "action": "The fox looks up"},
         ]}]}
 
     def _refs(ctx: dict, pd: Path, sl: dict) -> dict:
-        return keyframe_context.collect_render_references(ctx, "S001-02", "MS shot, low angle. The fox looks up", sl, pd / "keyframes", {})
+        return keyframe_context.collect_render_references(ctx, "S001-02", "WS shot, low reverse angle. The fox looks up", sl, pd / "keyframes", {})
 
     # Set plate is Image 1 and the fox is in the shot: re-angling the empty set would drop the fox.
     ctx, pd = _project("with_set", True)
@@ -806,6 +807,13 @@ def test_angles_move_only_when_image_1_already_holds_the_shot(tmp_path: Path):
 
     # A new character joins: re-angling the earlier shot would leave the hawk out.
     r = _refs(ctx, pd, _sl(["FOX", "HAWK"]))
+    assert r["suggested_angle_move"] == ""
+
+    # A framing cut (WS -> MS, 24 -> 50 mm) with no set plate: the earlier wide is not Image 1 (it would lock the old
+    # framing), the turnaround leads, and no angle move is offered.
+    r = _refs(ctx, pd, _sl(["FOX"], "MS", 50))
+    assert r["continuity_mode"] == "scene_cut"
+    assert r["ref_imgs"][0].name == "fox_front.png"
     assert r["suggested_angle_move"] == ""
 
 

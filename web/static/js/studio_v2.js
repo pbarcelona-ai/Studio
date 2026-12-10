@@ -1611,17 +1611,35 @@
       }
     });
 
-    // Also auto-ingest when a book file (.pdf, .epub, .docx, .txt) is picked in Step 01
+    // Step 01: a book or script (.pdf, .epub, .docx, .txt, .fdx, .fountain, .trelby) chosen or dropped here is uploaded
+    // and read when Import is pressed (the drop zone says "Ready: press Import").
     const fileInput = $("file");
-    if (fileInput) {
-      fileInput.addEventListener("change", async () => {
+    const btnImport = $("bStep1Import");
+    const importNote = $("step1ImportStatus");
+    const setImportNote = (text, cls) => {
+      if (importNote) { importNote.textContent = text; importNote.className = cls || "warn"; }
+      if (statusMsg) {
+        statusMsg.textContent = text;
+        statusMsg.className = cls === "ok" ? "status-badge status-badge--synced"
+          : cls === "err" ? "status-badge status-badge--drift" : "status-badge status-badge--working";
+      }
+    };
+    if (fileInput && btnImport) {
+      fileInput.addEventListener("change", () => {
         const f = fileInput.files && fileInput.files[0];
-        if (!f) return;
-        const stopBusy = startBusyFeedback(null, fileInput.closest(".card"), `Uploading & reading ${f.name}…`);
-        if (statusMsg) {
-          statusMsg.textContent = `Uploading & reading ${f.name}…`;
-          statusMsg.className = "status-badge status-badge--working";
+        btnImport.disabled = !f;
+        if (f && importNote) {                                // emptied (after an import): keep the result message
+          importNote.textContent = `Ready: ${f.name}. Press Import.`;
+          importNote.className = "warn";
         }
+      });
+      btnImport.addEventListener("click", async () => {
+        const f = fileInput.files && fileInput.files[0];
+        if (!f) { setImportNote("Choose or drop a file above first.", "err"); return; }
+        btnImport.disabled = true;
+        const stopBusy = startBusyFeedback(btnImport, fileInput.closest(".card"), `Uploading & reading ${f.name}…`);
+        setImportNote(`Uploading & reading ${f.name}…`);
+        let imported = false;
         try {
           const token = (document.querySelector('meta[name="studio-token"]') || {}).content || "";
           const headers = {};
@@ -1653,19 +1671,19 @@
           if (typeof window.loadChapters === "function") {
             try { window.loadChapters(); } catch (e) {}
           }
-          if (statusMsg) {
-            statusMsg.textContent = ing.kind === "script"
-              ? `✓ Imported script "${uploadedName}" into Step 06 & backfilled Steps 01–05 (${ing.scenes || 0} scene(s))`
-              : `✓ Ingested "${uploadedName}" (${ing.chapters || 1} chapter(s) ready)`;
-            statusMsg.className = "status-badge status-badge--synced";
-          }
+          setImportNote(ing.kind === "script"
+            ? `✓ Imported script "${uploadedName}" into Step 06 & backfilled Steps 01–05 (${ing.scenes || 0} scene(s))`
+            : `✓ Imported "${uploadedName}" (${ing.chapters || 1} chapter(s) ready)`, "ok");
+          imported = true;
         } catch (err) {
-          if (statusMsg) {
-            statusMsg.textContent = "Ingest error: " + (err.message || err);
-            statusMsg.className = "status-badge status-badge--drift";
-          }
+          setImportNote("Import failed: " + (err.message || err) + ". Fix it and press Import again.", "err");
         } finally {
           stopBusy();
+          if (imported) {                                     // the same file can be chosen again for a re-import
+            fileInput.value = "";
+            fileInput.dispatchEvent(new Event("change"));     // resets the drop zone; keeps this result message (below)
+          }
+          btnImport.disabled = !(fileInput.files && fileInput.files[0]);
         }
       });
     }

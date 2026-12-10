@@ -300,27 +300,57 @@ def parse_fountain(fountain_path: Path) -> list[dict]:
     return scenes
 
 
+# Trelby's own format (fileformat.txt): after "#Start-Script" every screen line is a linebreak byte, an element byte, then
+# the text. Linebreak: '>' the paragraph goes on after a space, '+' after two spaces, '&' with no space, '|' on a new line,
+# '.' this is its last line. Element: '\\' scene, '.' action, '_' character, '(' parenthetical, ':' dialogue,
+# '/' transition, '=' shot, '%' note, '@' act break. Trelby wraps long paragraphs, so the lines are joined before parsing.
+_TRELBY_LB = {">": " ", "+": "  ", "&": "", "|": " ", ".": None}
+_TRELBY_TYPES = {"\\": ".\\", ".": "..", "_": "._", "(": ".(", ":": ".:", "/": ".>", ">": ".>", "=": "..", "%": None, "@": None}
+
+
+def _trelby_paragraphs(lines: list[str]) -> list[tuple[str, str]]:
+    """(tag, text) per paragraph, tag in the parser's '.x' form; notes and act breaks are dropped."""
+    out: list[tuple[str, str]] = []
+    cur_type: str | None = None
+    cur_text = ""
+    for raw in lines:
+        if len(raw) < 2 or raw.startswith("#") or raw[0] not in _TRELBY_LB or raw[1] not in _TRELBY_TYPES:
+            continue
+        lb, el, text = raw[0], raw[1], raw[2:]
+        if cur_type is None:
+            cur_type, cur_text = el, text
+        else:
+            cur_text += text
+        joiner = _TRELBY_LB[lb]
+        if joiner is None:
+            tag = _TRELBY_TYPES[cur_type]
+            if tag and cur_text.strip():
+                out.append((tag, " ".join(cur_text.split())))
+            cur_type, cur_text = None, ""
+        else:
+            cur_text += joiner
+    if cur_type is not None and _TRELBY_TYPES[cur_type] and cur_text.strip():
+        out.append((_TRELBY_TYPES[cur_type], " ".join(cur_text.split())))
+    return out
+
+
 def parse_trelby(trelby_path: Path) -> list[dict]:
     """Parse a Trelby (.trelby) script file into a list of scene dicts (falling back to Fountain if plain text)."""
-    text = trelby_path.read_text(encoding="utf-8", errors="replace")
+    text = trelby_path.read_text(encoding="utf-8-sig", errors="replace")
     lines = text.splitlines()
-    has_trelby_markers = any(ln.startswith(("..\\", ".\\", "..", "._", ".:", ".(", ".>")) for ln in lines[:120])
-    if not has_trelby_markers:
-        return parse_fountain(trelby_path)
+    if "#Start-Script" in (ln.strip() for ln in lines):
+        lines = lines[[ln.strip() for ln in lines].index("#Start-Script") + 1:]
+    elif not (lines and lines[0].startswith("#Version")) and not any(ln.startswith((".\\", ">\\")) for ln in lines):
+        return parse_fountain(trelby_path)              # no Trelby header and no Trelby scene line: plain Fountain text
 
     scenes: list[dict] = []
     current_scene: dict | None = None
     current_character: str | None = None
     pending_note = ""
 
-    for raw in lines:
-        if not raw or raw.startswith("#"):
-            continue
-        if len(raw) < 2 or raw[0] != ".":
-            continue
-        tag, body = raw[:2], raw[2:].strip()
-        if not body:
-            continue
+    for tag, body in _trelby_paragraphs(lines):
+        if current_scene is None and not scenes and tag == ".." and re.match(r"(?i)^(title|written by|by)\s*:", body):
+            continue                                       # a title line above the first scene is not story action
         if tag == ".\\":
             if current_scene:
                 scenes.append(current_scene)
@@ -379,6 +409,76 @@ def parse_script_file(script_path: Path) -> list[dict]:
     return parse_fountain(script_path)
 
 
+# Screenplay convention: a character is introduced in CAPITALS in an action line the first time it appears
+# ("A small RED FOX trots in", "a BLACK PANTHER, solid black coat"). Action-only scripts (animals, silent films) have no
+# speaker tags, so these introductions are their cast. Capitalised sound cues and verbs ("SNAP.", "The birdsong STOPS",
+# "the panther EXPLODES") are not introductions: a name follows an article and its head noun comes back later
+# ("the fox", "the panther").
+_INTRO_RE = re.compile(r"\b(?:[Aa]n?|[Tt]he)\s+(?:[a-z][a-z'-]*\s+){0,2}((?:[A-Z][A-Z'-]{2,})(?:\s+[A-Z][A-Z'-]{2,}){0,2})\b(?![a-z])")
+_NOT_A_NAME = {"INSERT", "CONTINUED", "CONT'D", "CUT", "FADE", "INT", "EXT", "POV", "ANGLE", "CLOSE", "WIDE", "LATER",
+               "MOMENTS", "BACK", "SCENE", "END", "THE", "AND", "SFX", "VFX", "BEAT", "SUPER", "TITLE", "MONTAGE",
+               "LEFT", "RIGHT", "LENS", "CAMERA", "FRAME", "SCREEN", "SOUND", "SHOT", "TRACKING", "OFF", "O.S", "V.O"}
+# A character is a living thing: it has a body. Props, places and light ("a FLAT GRAY STONE", "its black SHADOW") do not.
+_BODY = (r"(?:eyes?|ears?|head|nose|snout|muzzle|paws?|tail|claws?|fur|coat|mane|chest|belly|shoulders?|haunches|flank|"
+         r"hands?|arms?|legs?|feet|foot|mouth|teeth|fangs|nostrils|whiskers|wings?|beak|feathers|scales|hair|fingers?|breath)")
+_BODY_RE = re.compile(rf"\b{_BODY}\b", re.I)
+
+
+def _has_body(head: str, after_intro: str, full: str) -> bool:
+    """A body part right after the introduction ("RED FOX trots in: red-orange fur, white chest"), a possessive body
+    part anywhere ("the panther's paw"), or a he/she sentence straight after the introduction."""
+    sentence = re.split(r"(?<=[.!?])\s+", after_intro, maxsplit=1)[0]
+    if _BODY_RE.search(sentence):
+        return True
+    if re.search(rf"\b{re.escape(head)}(?:'s|s')\s+(?:[\w-]+,?\s+){{0,2}}?{_BODY}\b", full, re.I):
+        return True
+    nxt = after_intro[len(sentence):].lstrip()
+    return bool(re.match(r"(?:He|She)\b", nxt))
+
+
+def action_character_intros(scenes: list[dict]) -> list[str]:
+    """Characters introduced in CAPITALS in the action lines of parsed scenes, in order of first appearance, as written
+    ("RED FOX"). A name counts when an article comes before it (up to two lowercase words between), its last word is
+    used again somewhere else in the script, and it has a body (see _has_body). Shorter and longer forms of one name
+    ("LONE RED FOX", "RED FOX", "FOX") are one character, named by the form the script uses most."""
+    texts = [str(el.get("text") or "") for sc in scenes or [] for el in (sc.get("elements") or [])
+             if isinstance(el, dict) and el.get("type") in ("action", None)]
+    full = "\n".join(texts)
+    groups: list[list[str]] = []                       # each: the forms of one character, first-seen first
+    rejected: set[str] = set()
+    for txt in texts:
+        for m in _INTRO_RE.finditer(txt):
+            name = re.sub(r"\s+", " ", m.group(1)).strip(" -'")
+            words = name.split()
+            if not words or any(w.strip(".,") in _NOT_A_NAME for w in words):
+                continue
+            key = name.lower()
+            if key in rejected or any(key in (f.lower() for f in g) for g in groups):
+                continue
+            head = words[-1].lower()
+            mentions = len(re.findall(rf"\b{re.escape(head)}(?:'s|s)?\b", full, re.I))
+            if mentions < 2 or not _has_body(head, txt[m.end():], full):    # a passing thing, or not a living one
+                rejected.add(key)
+                continue
+            for g in groups:                           # one form ends with the other: the same character
+                if any(key.endswith(" " + f.lower()) or f.lower().endswith(" " + key) for f in g):
+                    g.append(name)
+                    break
+            else:
+                groups.append([name])
+    names = []
+    for g in groups:
+        multi = [f for f in g if len(f.split()) > 1] or g
+        names.append(max(multi, key=lambda f: (len(re.findall(rf"\b{re.escape(f)}\b", full, re.I)), -g.index(f))))
+    return names
+
+
+def scene_mentions(scene: dict, names: list[str]) -> list[str]:
+    """The names (from action_character_intros) whose head noun is mentioned in this scene's text."""
+    blob = " ".join(str(el.get("text") or "") for el in (scene.get("elements") or []) if isinstance(el, dict))
+    return [n for n in names if re.search(rf"\b{re.escape(n.split()[-1])}(?:'s|s)?\b", blob, re.I)]
+
+
 def ingest_script_with_backflow(pdir: Path, script_path: Path) -> dict:
     """Ingest an `.fdx`, `.fountain`, or `.trelby` script directly into Step 06 and backflow Steps 01–05."""
     import adaptation as ad
@@ -406,6 +506,12 @@ def ingest_script_with_backflow(pdir: Path, script_path: Path) -> dict:
     char_counts: dict[str, int] = {}
     locations: list[str] = []
     seen_locs: set[str] = set()
+
+    # Characters introduced in CAPITALS in action lines (the whole cast of an action-only script, e.g. animals).
+    intro_names = action_character_intros(scenes)
+    speaking_lower = {str(el.get("character") or "").strip().lower() for sc in scenes for el in (sc.get("elements") or [])
+                      if isinstance(el, dict) and el.get("type") == "dialogue"}
+    silent_cast = [n for n in intro_names if n.lower() not in speaking_lower]
 
     for idx, sc in enumerate(scenes, start=1):
         sid = f"S{idx:03d}"
@@ -440,6 +546,9 @@ def ingest_script_with_backflow(pdir: Path, script_path: Path) -> dict:
                 if txt:
                     script_lines.append(txt)
         script_lines.append("")
+        for ch in scene_mentions(sc, silent_cast):
+            if ch not in sc_chars:
+                sc_chars.append(ch)
 
         legacy_scenes.append(
             {
@@ -483,13 +592,14 @@ def ingest_script_with_backflow(pdir: Path, script_path: Path) -> dict:
         "coverage_notes": {
             "premise": f"Imported {script_path.suffix.lower()} script ({len(saved_ids)} scenes).",
             "structure": f"{len(plan.get('acts') or []) or 3}-act structure across {len(saved_ids)} scene(s).",
-            "characters": f"Speaking cast ({len(char_counts)}): {top_chars}.",
+            "characters": f"Speaking cast ({len(char_counts)}): {top_chars}."
+            + (f" Cast without dialogue ({len(silent_cast)}): {', '.join(silent_cast)}." if silent_cast else ""),
             "dialogue": "Direct dialogue imported verbatim from source script.",
         },
         "characters": [
             {"name": ch, "lines": cnt, "role": "Cast"}
             for ch, cnt in sorted(char_counts.items(), key=lambda x: -x[1])
-        ],
+        ] + [{"name": ch, "lines": 0, "role": "Cast (no dialogue)"} for ch in silent_cast],
         "locations": locations,
         "scene_count": len(saved_ids),
         "synced_from_screenplay": True,

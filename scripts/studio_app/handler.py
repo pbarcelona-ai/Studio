@@ -88,6 +88,7 @@ from .session import SESSION
 
 log = get_logger("http")
 COOKIE = "studio_token"
+REFUSED_BODY_DRAIN = 64 * 1024   # the most body bytes read and dropped before an early 403 / 404 answer (see _refuse)
 CSP = ("default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data: blob:; media-src 'self' blob:; "
        "connect-src 'self'; object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'")
 MEDIA = {".mp4": "video/mp4", ".png": "image/png", ".jpg": "image/jpeg", ".wav": "audio/wav", ".srt": "text/plain; charset=utf-8"}
@@ -417,16 +418,35 @@ class Handler(BaseHTTPRequestHandler):
             return None
         return n if n >= 0 else None
 
+    def _refuse(self, code: int, obj: dict) -> None:
+        """Answer an early error before the body was read. A small unread body is read and dropped first: closing a
+        socket with unread bytes makes Windows reset the connection, so the client sees ConnectionAborted instead of
+        this answer. A large or unreadable body is not read (the refused client must not make us read it); we close."""
+        size = self._content_length()
+        if size is not None and size <= REFUSED_BODY_DRAIN:
+            old_timeout = self.connection.gettimeout()
+            try:
+                if size:
+                    self.connection.settimeout(2.0)          # a client that never sends its body cannot hold the thread
+                    self.rfile.read(size)
+            except OSError:                                   # includes socket.timeout
+                self.close_connection = True
+            finally:
+                self.connection.settimeout(old_timeout)
+        else:
+            self.close_connection = True
+        self._json(code, obj)
+
     def do_POST(self):
         if not self._authed():
-            return self._json(403, {"error": "forbidden"})
+            return self._refuse(403, {"error": "forbidden"})
         url = urlparse(self.path)
         if url.path == "/api/upload":
             return self._upload(url)
         if url.path == "/api/source_upload":
             return self._source_upload(url)
         if not has_route("POST", url.path):
-            return self._json(404, {"error": "not found"})
+            return self._refuse(404, {"error": "not found"})
         size = self._content_length()
         if size is None:
             return self._json(400, {"error": "bad Content-Length"})

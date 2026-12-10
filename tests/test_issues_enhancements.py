@@ -134,3 +134,17 @@ def test_saved_edits_survive_an_automatic_rebuild(tmp_path: Path):
     from studio_app import keyframe_store
     meta = {"prompts": {"S001-01": "mine"}, "user_edited": ["S001-01"], "locked": ["S001-02"]}
     assert keyframe_store.kept(meta) == {"S001-01", "S001-02"}      # every automatic rebuild skips these
+
+
+# --- Step 01: the drop zone says "press Import", so there is an Import button and it (not the file pick) runs the import --
+def test_step1_has_an_import_button_that_runs_the_upload():
+    web = Path(__file__).resolve().parents[1] / "web"
+    html = (web / "index.html").read_text(encoding="utf-8")
+    step1 = html[html.index('id="panel-step-1"'):html.index("<!-- STEP 02")]
+    assert 'id="bStep1Import"' in step1 and 'id="file"' in step1
+    assert step1.index('id="file"') < step1.index('id="bStep1Import"')
+    js = (web / "static" / "js" / "studio_v2.js").read_text(encoding="utf-8")
+    click = js[js.index('btnImport.addEventListener("click"'):]
+    assert "/api/upload" in click[:3000] and "/api/v2_ingest_book" in click[:3000]
+    change = js[js.index('fileInput.addEventListener("change"'):js.index('btnImport.addEventListener("click"')]
+    assert "/api/upload" not in change                       # choosing a file only gets it ready

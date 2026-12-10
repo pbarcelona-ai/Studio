@@ -72,7 +72,8 @@ _WARDROBE_CUE_RE = re.compile(
     r"(?i)\b(wears?|wearing|in\s+(?:a|an|his|her|their)\s+|becomes?|turns?\s+into|shimmers?|"
     r"hair|coat|collar|t-?shirt|shirt|jeans|trousers|pants|boots?|shoes?|socks?|hat|vest|apron|"
     r"badge|fatigues|tunic|cardigan|slippers|jacket|uniform|dress|skirt|hoodie|scarf|glasses|"
-    r"doll|action\s+figure|figure|dog|labrador|boy|girl|woman|man|year-old|five)\b"
+    r"doll|action\s+figure|figure|dog|labrador|boy|girl|woman|man|year-old|five|"
+    r"fur|feathers|scales|mane|whiskers|muzzle|snout|tail|markings|spots|stripes|antlers|beak|hooves)\b"
 )
 _TRANSFORM_CUE_RE = re.compile(
     r"(?i)\b(becomes?|turns?\s+into|shimmers?|transforms?|changes?\s+into|now\s+with|now\s+wearing)\b"
@@ -887,6 +888,15 @@ def bootstrap_from_readin(pdir: Path) -> dict:
             blk = s.get("block") or {}
             for cname in blk.get("characters", []) or []:
                 _register_name(str(cname))
+
+    # Characters introduced in CAPITALS in action lines ("A small RED FOX trots in"): the cast of an action-only script
+    # (no speaker tags), and of scripts imported before the importer read them into coverage.
+    try:
+        import screenplay_import as _si
+        for intro in _si.action_character_intros(scenes):
+            _register_name(intro)
+    except Exception as e:                                    # never block the book on this extra pass
+        print(f"continuity: action-line cast scan skipped ({e})", file=sys.stderr)
 
     # Extract authoritative visual & wardrobe descriptions straight from the Step 06 screenplay action lines!
     script_descs = _extract_script_descriptions(scenes, ordered_names)

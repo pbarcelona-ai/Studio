@@ -648,11 +648,12 @@ function initDropZone() {
     // Create drop zone
     const dropZone = document.createElement('div');
     dropZone.className = 'drop-zone';
-    dropZone.innerHTML = `
+    const emptyZone = `
         <div class="drop-zone__icon">📄</div>
-        <div style="font-weight:500;margin-bottom:4px">Drop a PDF or text file here, or click to browse</div>
-        <div style="font-size:var(--text-sm);color:var(--fg-muted)">Supports .pdf, .txt and .md files</div>
+        <div style="font-weight:500;margin-bottom:4px">Drop a book or script here, or click to browse</div>
+        <div style="font-size:var(--text-sm);color:var(--fg-muted)">.pdf, .epub, .docx, .txt, .fdx, .fountain, .trelby</div>
     `;
+    dropZone.innerHTML = emptyZone;
     
     // Insert before the file input
     container.insertBefore(dropZone, fileInput);
@@ -686,6 +687,9 @@ function initDropZone() {
                 <div style="font-size:var(--text-sm);color:var(--success)">Ready: press Import</div>
             `;
             dropZone.style.borderColor = 'var(--success)';
+        } else {
+            dropZone.innerHTML = emptyZone;                 // emptied after an import: back to the prompt
+            dropZone.style.borderColor = '';
         }
     });
 }

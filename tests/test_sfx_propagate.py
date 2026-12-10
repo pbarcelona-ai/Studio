@@ -63,7 +63,8 @@ def test_sfx_propagate_updates_only_matching_description_and_copies_wav(tmp_path
     assert by_sc["S001"]["sfx_preset"] == "soft_rain_room"
     assert by_sc["S003"]["sfx_preset"] == "soft_rain_room"
     assert by_sc["S003"]["sfx_cue"] == "Subtle muffled distant rain outside a quiet cozy room"
-    assert by_sc["S002"]["sfx_preset"] == "spaceship_voices"
+    assert by_sc["S002"]["sfx_preset"] == "silent"         # untouched scenes stay silent by default (no auto preset)
+    assert by_sc["S002"]["sfx_cue"] == ""
 
     # Propagating an EMPTY text box must clear sfx_cue across all matching scenes and stay empty on reload
     res_blank = routes_post._v2_sound_sfx_propagate(
@@ -84,7 +85,7 @@ def test_sfx_propagate_updates_only_matching_description_and_copies_wav(tmp_path
     assert by_sc2["S001"]["sfx_cue"] == ""
     assert by_sc2["S003"]["sfx_cue"] == ""
     assert by_sc2["S003"]["sfx_preset"] == "silent"
-    assert by_sc2["S002"]["sfx_preset"] == "spaceship_voices"
+    assert by_sc2["S002"]["sfx_preset"] == "silent"
 
 
 def test_dynamic_story_presets_and_reusable_library(tmp_path: Path, monkeypatch: pytest.MonkeyPatch):

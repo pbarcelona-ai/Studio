@@ -371,7 +371,7 @@
         <div class="step-flow-guide" role="note" aria-label="Step 01 workflow order">
           <span class="step-flow-guide__label">Workflow Order</span>
           <ol class="step-flow-guide__list">
-            <li><span>Write or paste your story and click <strong>Save Story as Book</strong>, or pick an existing project / upload a book or ready script (<code>.pdf</code>, <code>.epub</code>, <code>.docx</code>, <code>.txt</code>, <code>.fdx</code>, <code>.fountain</code>, <code>.trelby</code>) below.</span></li>
+            <li><span>Write or paste your story and click <strong>Save Story as Book</strong>, or pick an existing project / upload a book or ready script (<code>.pdf</code>, <code>.epub</code>, <code>.docx</code>, <code>.txt</code>, <code>.fdx</code>, <code>.fountain</code>, <code>.trelby</code>) below and press <strong>Import</strong>.</span></li>
             <li><span><em>(Optional)</em> Run <strong>Web Research</strong> for film comparables or screenplay analysis.</span></li>
             <li><span>Click <strong>Approve &amp; Next: Check Chapters</strong> to continue step by step, or click <strong>Make Full Film</strong> for 1-Click Autopilot.</span></li>
           </ol>
@@ -483,6 +483,10 @@
               <div class="upload-block" style="margin-top:12px">
                 <label for="file" class="f">Or drag and drop a book or ready script (.pdf, .epub, .docx, .txt, .fdx, .fountain, .trelby):</label>
                 <input type="file" id="file" accept="application/pdf,.pdf,.epub,.docx,.txt,.fdx,.fountain,.fntn,.trelby">
+                <div style="display:flex;gap:12px;align-items:center;flex-wrap:wrap;margin-top:8px">
+                  <button type="button" class="btn btn--primary" id="bStep1Import" disabled style="min-height:48px;padding:8px 20px">📥 Import</button>
+                  <span class="warn" id="step1ImportStatus" role="status" aria-live="polite">Choose or drop a file above, then press Import.</span>
+                </div>
               </div>
             </div>
           </div>
