@@ -1,0 +1,6 @@
+{
+  "prompt": "A close-up cinematic shot of a matte black water bottle on wet stone, condensation forming on its surface. The camera slowly pushes in. Steam rises gently from the bottle. Warm morning light, shallow depth of field, soft reflections, cozy café atmosphere",
+  "model": "wan2gp",
+  "from": "projects/prompts/library_run/videos/single_20261212_085523_e70848.mp4",
+  "snapshot_of_video": false
+}

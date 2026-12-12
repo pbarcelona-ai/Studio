@@ -1,0 +1,6 @@
+{
+  "prompt": "cinematic theatrical movie poster key art (2:3 vertical), lone protagonist in silhouette standing before a towering storm-lit city skyline, bold high-contrast teal and amber color grading, atmospheric fog, space at top and bottom for title billing, dramatic composition",
+  "model": "comfyui:flux2-klein-4b",
+  "from": "projects/prompts/library_run/images/single_20261212_081513_250423.png",
+  "snapshot_of_video": false
+}

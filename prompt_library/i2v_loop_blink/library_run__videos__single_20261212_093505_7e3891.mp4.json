@@ -1,0 +1,6 @@
+{
+  "prompt": "Character blinks and small hair strands move; camera locked; subtle ambient particles; smooth looping motion; preserve illustration style",
+  "model": "wan2gp",
+  "from": "projects/prompts/library_run/videos/single_20261212_093505_7e3891.mp4",
+  "snapshot_of_video": false
+}

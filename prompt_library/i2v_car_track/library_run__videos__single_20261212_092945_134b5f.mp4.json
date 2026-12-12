@@ -1,0 +1,6 @@
+{
+  "prompt": "Car moves forward slightly; camera tracks alongside; reflections glide across the body; dust particles drift; cinematic automotive style; preserve paint color and proportions",
+  "model": "wan2gp",
+  "from": "projects/prompts/library_run/videos/single_20261212_092945_134b5f.mp4",
+  "snapshot_of_video": false
+}

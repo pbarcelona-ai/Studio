@@ -1,0 +1,6 @@
+{
+  "prompt": "a herd of wild horses gallops across a grassy plain at golden hour, dust and manes flying, low tracking shot, slow motion, cinematic wildlife film",
+  "model": "wan2gp",
+  "from": "projects/prompts/library_run/videos/single_20261212_084417_eb2d07.mp4",
+  "snapshot_of_video": false
+}

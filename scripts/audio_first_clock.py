@@ -667,7 +667,7 @@ def burn_safe_captions_mp4(
         "-movflags", "+faststart",
         str(dst_mp4.resolve()),
     ]
-    proc = subprocess.run(cmd, cwd=str(dst_mp4.parent), capture_output=True, text=True, stdin=subprocess.DEVNULL, timeout=180)
+    proc = subprocess.run(cmd, cwd=str(dst_mp4.parent), capture_output=True, text=True, stdin=subprocess.DEVNULL, timeout=3600)
     ass_path.unlink(missing_ok=True)
     if proc.returncode != 0 or not dst_mp4.is_file() or dst_mp4.stat().st_size == 0:
         return {"ok": False, "error": (proc.stderr or "ffmpeg caption burn-in failed")[-250:]}

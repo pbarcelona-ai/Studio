@@ -271,7 +271,7 @@ def gpu_problem(gpus, platform=None):
                    if platform.startswith("linux") else "AMD cards are used only on Linux with ROCm"),
            "Apple": "the models here are set up for NVIDIA's CUDA, not Apple's Metal",
            "Intel": "it is built-in graphics, with far too little memory for these models and no CUDA"}.get(g["vendor"], "the models here need an NVIDIA graphics card (CUDA)")
-    return f"{gpu_text(g)} found, but {why}. Use Kaggle, Colab or Hugging Face on this computer"
+    return f"{gpu_text(g)} found, but {why}. Use Kaggle or Hugging Face on this computer"
 
 
 def csv_rows(path):

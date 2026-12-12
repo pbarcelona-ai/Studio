@@ -1,0 +1,6 @@
+{
+  "prompt": "a detective in a long coat walks slowly down a rain-soaked neon street at night, reflections on wet asphalt, slow dolly shot, cinematic film noir, shallow depth of field",
+  "model": "wan2gp",
+  "from": "projects/prompts/library_run/videos/single_20261212_082240_0081e9.mp4",
+  "snapshot_of_video": false
+}

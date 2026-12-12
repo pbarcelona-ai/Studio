@@ -1,0 +1,6 @@
+{
+  "prompt": "Vintage 90s fashion magazine portrait, soft pastel tones, film grain, high-contrast lighting, editorial style",
+  "model": "comfyui:flux2-klein-4b",
+  "from": "projects/prompts/library_run/images/single_20261212_081653_9f854b.png",
+  "snapshot_of_video": false
+}

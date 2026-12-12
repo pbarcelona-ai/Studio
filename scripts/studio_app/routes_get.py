@@ -13,6 +13,7 @@ from .api import HttpError, Request, route
 from .log import get_logger
 
 log = get_logger("routes_get")
+from . import engines, pipeline_engines
 from .adapt import adaptation_data, cast_lock_data, grading_data, screenplay_data
 from .chapters import chapter_list, chapter_text
 from .export import credits_get, exports_data, shares_data
@@ -694,6 +695,7 @@ def _v2_dialogue(r: Request):
                     "kokoro_voice": ov.get("kokoro_voice") or cp.get("kokoro_voice") or voice,
                     "kokoro_blend": ov.get("kokoro_blend") or cp.get("kokoro_blend") or "",
                     "macos_voice": ov.get("macos_voice") or cp.get("macos_voice") or "",
+                    "qwen_voice": ov.get("qwen_voice") or cp.get("qwen_voice") or pipeline_engines.qwen_voice_for(ov.get("kokoro_voice") or cp.get("kokoro_voice") or voice),
                     "persona": ov.get("persona") or cp.get("persona") or "",
                     "emotion": ov.get("emotion", "natural"),
                     "speed": float(eff_speed if eff_speed is not None else 1.0),
@@ -714,7 +716,9 @@ def _v2_dialogue(r: Request):
             "kokoro": kokoro_ready,
             "macos_say": macos_ready,
             "indextts2": _indextts2_ready(),
+            **{e["id"]: e["ready"] for e in engines.listing("voice")},
         },
+        "qwen_voices": [[k, v] for k, v in engines.QWEN_VOICES.items()],
     }
 
 
@@ -794,6 +798,7 @@ def _v2_sound_design(r: Request):
             "prompt": foley_cfg.get("prompt") if "prompt" in foley_cfg else "",
             "preset": foley_cfg.get("preset") or "silent",
             "duration": int(foley_cfg.get("duration") or 12),
+            "engine": foley_cfg.get("engine") or "local_synth",
             "has_audio": foley_wav.is_file() and foley_wav.stat().st_size > 100,
             "audio_url": f"/file/{slug}/audio/foley/foley_master.wav" if (foley_wav.is_file() and foley_wav.stat().st_size > 100) else "",
         },
@@ -801,6 +806,7 @@ def _v2_sound_design(r: Request):
             "prompt": score_cfg.get("prompt") or "Sweeping cinematic orchestral strings, warm French horns, and sparkling celesta arpeggios in major key.",
             "mood": score_cfg.get("mood") or (scenes[0]["score_mood"] if scenes else "wonder"),
             "duration": int(score_cfg.get("duration") or 12),
+            "engine": score_cfg.get("engine") or "local_synth",
             "has_audio": score_wav.is_file() and score_wav.stat().st_size > 100,
             "audio_url": f"/file/{slug}/audio/score/score_master.wav" if (score_wav.is_file() and score_wav.stat().st_size > 100) else "",
         },
@@ -949,6 +955,7 @@ def build_step_hardware_plan(slug: str = "") -> dict[str, Any]:
     tts_opts = [
         {"id": "kokoro", "label": "Kokoro-82M (Local Neural)", "ready": kokoro_ok},
         {"id": "indextts2", "label": "IndexTTS 2 (Local Clone)", "ready": idx_ok},
+        *engines.listing("voice"),
         {"id": "gemini-tts", "label": "Gemini Neural TTS (Cloud)", "ready": True},
         {"id": "macos-say", "label": "Scratch Preview (macOS say)", "ready": bool(shutil.which("say"))},
     ]
@@ -957,8 +964,7 @@ def build_step_hardware_plan(slug: str = "") -> dict[str, Any]:
     sfx_auto = ("local_synth", f"48 kHz Stereo Local Synth ({gpu_name})")
     sfx_opts = [
         {"id": "local_synth", "label": "48 kHz Stereo Local Synth", "ready": True},
-        {"id": "musicgen", "label": "MusicGen (Local GPU)", "ready": vram >= 8.0},
-        {"id": "ace_step", "label": "ACE-Step 1.5 (Local 48 kHz)", "ready": vram >= 12.0},
+        *engines.listing("sfx"), *engines.listing("music"),
     ]
 
     # 5. Video step (19) — hardware-aware Wan2GP vs ComfyUI selector
@@ -986,6 +992,7 @@ def build_step_hardware_plan(slug: str = "") -> dict[str, Any]:
         {"id": "latentsync", "label": "LatentSync 1.6 (Local GPU)", "ready": bool(ls_eng.get("latentsync"))},
         {"id": "liveportrait", "label": "LivePortrait + Wav2Lip (Local, sharp lips)", "ready": bool(ls_eng.get("liveportrait"))},
         {"id": "wav2lip", "label": "Wav2Lip (Local Fast)", "ready": bool(ls_eng.get("wav2lip"))},
+        {"id": "musetalk", "label": "MuseTalk 1.5 (Local GPU)", "ready": bool(ls_eng.get("musetalk"))},
         {"id": "gemini_native", "label": "Gemini Omni Native", "ready": True},
         {"id": "off", "label": "Off (Raw Motion)", "ready": True},
     ]
@@ -1805,6 +1812,8 @@ def _v2_postprod(r: Request):
         "polish": {
             "lipsync_mode": polish_cfg.get("lipsync_mode") or default_lip,
             "upscale_target": polish_cfg.get("upscale_target") or "1080p",
+            "upscale_engine": polish_cfg.get("upscale_engine") or "none",
+            "upscaled": sorted(polish_cfg.get("upscaled") or {}),
             "deflicker": bool(polish_cfg.get("deflicker", True)),
             "lipsync_engines": ls_engines,
             "lipsync_done": list(polish_cfg.get("lipsync_done") or []),

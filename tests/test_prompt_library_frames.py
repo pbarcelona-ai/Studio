@@ -65,6 +65,11 @@ def test_use_this_fills_the_create_anything_frame(server):
         u = by[tid]
         assert u.get("panel") == "panel-prompts" and u.get("box") == prompt[tid], (tid, u)
         assert u.get("batch") != prompt[tid], (tid, "went into the batch Prompts box")
+    neon = by["t2v_neon_city"]                                                    # the sound sentence is in its own box
+    assert "Audio" not in neon["box"] and neon["box"].endswith("magenta lighting.")
+    assert neon["sfx"][0] == "distant traffic hum and light rain pattering"
+    assert by["rain_noir"]["box"] == prompt["rain_noir"] and "rain" in by["rain_noir"]["sfx"][0]      # the main grid's videos too
+    assert by["i2v_soft_smile"]["sfx"][1]
     assert by["t2i_futuristic_city"]["aspect"] == "21:9"
     assert by["t2v_skincare"]["format"] == "shorts" and by["t2v_skincare"]["dur"] == "6"
     assert not [e for e in out["errors"] if "pizazz" in e or "create_anything" in e or "shell" in e], out["errors"]

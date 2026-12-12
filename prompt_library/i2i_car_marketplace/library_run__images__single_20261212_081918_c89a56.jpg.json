@@ -1,0 +1,6 @@
+{
+  "prompt": "Create a clean vehicle listing image with a bright neutral outdoor background, even daylight, accurate paint color, realistic shadows, and clear full-car visibility. Keep the exact car, wheels, body panels, lights, and proportions unchanged",
+  "model": "sd_cli:flux2-klein-4b",
+  "from": "projects/prompts/library_run/images/single_20261212_081918_c89a56.png",
+  "snapshot_of_video": false
+}

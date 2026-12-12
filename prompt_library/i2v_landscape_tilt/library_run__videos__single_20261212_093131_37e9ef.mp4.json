@@ -1,0 +1,6 @@
+{
+  "prompt": "Leaves sway gently; water ripples subtly; camera tilts upward slowly; soft atmospheric haze; maintain geography and color palette",
+  "model": "wan2gp",
+  "from": "projects/prompts/library_run/videos/single_20261212_093131_37e9ef.mp4",
+  "snapshot_of_video": false
+}

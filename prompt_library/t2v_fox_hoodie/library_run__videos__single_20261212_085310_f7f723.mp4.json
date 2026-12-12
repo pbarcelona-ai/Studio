@@ -1,0 +1,6 @@
+{
+  "prompt": "A side-view 2D animated scene of a fox in a red hoodie sliding down a snowy hill. The camera pans to follow the fox's motion. Over time, the fox lands in a snowbank and rolls playfully. Style is hand-drawn anime with soft shading and warm sunset lighting. Audio includes wind chimes and playful barks",
+  "model": "wan2gp",
+  "from": "projects/prompts/library_run/videos/single_20261212_085310_f7f723.mp4",
+  "snapshot_of_video": false
+}

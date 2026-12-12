@@ -1,0 +1,6 @@
+{
+  "prompt": "full-body character concept art turnaround (front, side, back) on a clean neutral gray background, worn traveler coat, practical leather satchel and boots, clear silhouette and material callouts, even studio lighting, production design sheet",
+  "model": "comfyui:flux2-klein-4b",
+  "from": "projects/prompts/library_run/images/single_20261212_081458_d9413e.png",
+  "snapshot_of_video": false
+}

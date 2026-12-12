@@ -1,0 +1,6 @@
+{
+  "prompt": "Product rotates slowly 30 degrees; camera performs a subtle orbit; reflections shift realistically; soft studio lighting; preserve packaging shape and brand colors",
+  "model": "wan2gp",
+  "from": "projects/prompts/library_run/videos/single_20261212_092033_ba5b76.mp4",
+  "snapshot_of_video": false
+}

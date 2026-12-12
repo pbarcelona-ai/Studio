@@ -10,6 +10,7 @@ Image: the --ar of the prompt it came from; Text to Video: the shape the prompt 
 the length the prompt asks for). "source" names where the prompt was published. Midjourney flags (--ar, --v) are not in the
 prompt text: the Studio's models would read them as words.
 """
+import re
 
 TEMPLATES = [
     # ---- Cinematic
@@ -174,3 +175,55 @@ TEMPLATES = [
     {"id": "i2i_car_marketplace", "category": "Image to Image", "group": "Cars", "kind": "image", "title": "Clean Marketplace Car Photo",
      "prompt": "Create a clean vehicle listing image with a bright neutral outdoor background, even daylight, accurate paint color, realistic shadows, and clear full-car visibility. Keep the exact car, wheels, body panels, lights, and proportions unchanged."},
 ]
+
+# Suggested sound effects for the video prompts ("Use this" puts them in the frame's Sound effects box, apart from the video prompt)
+SFX = {
+    "city_chase": "running footsteps on asphalt, distant crowd voices, low rumble",
+    "rain_noir": "steady rain, slow footsteps on wet pavement, distant thunder",
+    "hero_walk": "crackling fire, wind, slow footsteps on gravel",
+    "car_chase": "roaring car engine, tires on asphalt, wind",
+    "eden": "birds singing, gentle breeze, flowing stream",
+    "red_sea": "roaring sea waves, strong wind, distant crowd voices",
+    "dragon": "dragon roar, large wings flapping, crackling fire, wind",
+    "space_station": "low spaceship hum, soft console beeps",
+    "waterfall": "waterfall, birds singing",
+    "ocean_storm": "crashing ocean waves, thunder, howling wind",
+    "wild_horses": "galloping horses, wind over grass",
+    "child_laugh": "child laughing, gentle breeze, birds",
+    "haunted_hall": "creaking door, howling wind, eerie room tone",
+    "mountain_cabin": "morning birds, lake water lapping, gentle breeze",
+    "t2v_bottle_stone": "soft water drips, quiet room tone",
+    "t2v_skincare": "soft water drips, gentle chime",
+    "t2v_coffee_cup": "rain on a window, quiet cafe chatter",
+    "t2v_fitness_bottle": "gym ambience, distant weights clanking",
+    "t2v_perfume": "soft airy whoosh, gentle glass chime",
+    "t2v_earbuds": "soft plastic click, light whoosh",
+    "t2v_gold_ring": "gentle shimmer chime",
+    "i2v_soft_smile": "gentle breeze, quiet outdoor air",
+    "i2v_dolly_zoom_eyes": "low rising whoosh, soft wind",
+    "i2v_head_turn": "soft breeze",
+    "i2v_product_orbit": "soft whoosh, quiet room tone",
+    "i2v_product_push": "soft whoosh, gentle chime",
+    "i2v_model_breeze": "light breeze, rustling fabric",
+    "i2v_model_pan": "quiet room tone, rustling fabric",
+    "i2v_food_steam": "gentle sizzling, quiet kitchen ambience",
+    "i2v_car_track": "car engine idling, tires on gravel",
+    "i2v_landscape_tilt": "rustling leaves, water ripples, birds",
+    "i2v_sunset_orbit": "gentle ocean waves, seagulls, breeze",
+    "i2v_loop_blink": "soft magical shimmer, gentle breeze",
+}
+_AUDIO_SENTENCE = re.compile(r"\s*\bAudio(?: includes|:)\s+([^.]+)\.?", re.I)
+_SPOKEN = re.compile(r"\bDialogue:\s*[\"\u201c]([^\"\u201d]+)[\"\u201d]\.?", re.I)
+
+
+def split_audio(t: dict) -> dict:
+    """A video template's prompt in its parts: {"video_prompt", "sfx", "dialogue"}. "Audio includes ..." and 'Dialogue: "..."'
+    leave the video prompt (the video models make no sound); without them the effects are the suggestion in SFX."""
+    prompt = t["prompt"]
+    if t.get("kind") != "video":
+        return {"video_prompt": prompt, "sfx": "", "dialogue": ""}
+    spoken = _SPOKEN.findall(prompt)
+    rest = _SPOKEN.sub("", prompt)
+    sounds = _AUDIO_SENTENCE.findall(rest)
+    return {"video_prompt": _AUDIO_SENTENCE.sub("", rest).strip(), "sfx": ", ".join(s.strip() for s in sounds) or SFX.get(t["id"], ""),
+            "dialogue": "\n".join(spoken)}

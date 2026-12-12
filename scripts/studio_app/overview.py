@@ -30,7 +30,7 @@ def status():
     slugs |= {slugify(Path(f).stem) for f in library_files()}          # books in books/ that have no project yet
     names = sorted(x for x in slugs if SLUG_RE.match(x))
 
-    tool_names = ("claude", "fcc-claude", "codex", "fcc-codex", "colab", "kaggle", "uv") if legacy else ("claude", "fcc-claude", "codex", "fcc-codex", "uv")
+    tool_names = ("claude", "fcc-claude", "codex", "fcc-codex", "kaggle", "uv") if legacy else ("claude", "fcc-claude", "codex", "fcc-codex", "uv")
     tools: dict[str, bool] = {t: bool(shutil.which(t, path=ENV_PATH)) for t in tool_names}
     if legacy:
         tools.update({"hf": True, "huggingface": True})

@@ -74,13 +74,8 @@ def cleanup_scan(*, force: bool = False):
     notebooks = sorted((f for d in nb_dirs if d.is_dir() for f in d.glob("Studio_*.ipynb")), key=lambda f: (f.stat().st_mtime, f.name), reverse=True)
     tpu = [f for f in notebooks if "tpu_" in f.name]            # the TPU experiments (Studio_Kaggle_tpu_wan, Studio_Kaggle_image_tpu_*) are never kept: they are always listed
     notebooks = [f for f in notebooks if f not in tpu]
-    kept_keys = {m.group(1) for f in notebooks[:KEEP_NOTEBOOKS] if (m := re.match(r"Studio_(?:Colab|Kaggle)_(.+)\.ipynb$", f.name))}
     for f in notebooks[KEEP_NOTEBOOKS:] + tpu:
         add("notebooks", f)
-    for d in nb_dirs:
-        for f in (d.glob("colab_generate_*.py") if d.is_dir() else []):
-            if f.name[len("colab_generate_"):-3] not in kept_keys:        # keep the script that belongs to a kept notebook
-                add("notebooks", f)
     for pat in (".batch_progress*", ".adam_progress", ".enoch_progress", ".generation_progress"):
         for f in ROOT.glob(pat):
             add("temp", f)

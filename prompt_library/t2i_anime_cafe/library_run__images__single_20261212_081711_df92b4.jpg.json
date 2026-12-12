@@ -1,0 +1,6 @@
+{
+  "prompt": "Cinematic portrait of an anime café at night, neon signs, steam from coffee cups, rain-slicked streets, cinematic lighting",
+  "model": "comfyui:flux2-klein-4b",
+  "from": "projects/prompts/library_run/images/single_20261212_081711_df92b4.png",
+  "snapshot_of_video": false
+}

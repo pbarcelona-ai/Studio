@@ -648,6 +648,51 @@ async function runPRefGenerateAll(mode) {
   }
 }
 
+// "Delete" on a Create Anything result. url: "/file/<set>/<path>". The click is handled below for every result on the page.
+function pDeleteButton(url) {
+  const btn = document.createElement("button");
+  btn.type = "button";
+  btn.className = "btn btn--danger p-del";
+  btn.dataset.file = pFileOfUrl(url);
+  btn.style.cssText = "padding:4px 10px;font-size:11.5px;align-self:flex-start;";
+  btn.textContent = "🗑 Delete";
+  btn.title = "Move this file to the Trash";
+  return btn;
+}
+function pFileOfUrl(url) { return decodeURIComponent(String(url || "").split("?")[0].replace(/^\/file\//, "")); }
+
+// The file goes to the Trash; everything on the page that shows it goes too. "studio:result-deleted" tells the frames, so a
+// deleted picture or clip is no longer offered as the last picture or as the clip to mix into.
+document.addEventListener("click", async ev => {
+  const btn = ev.target && ev.target.closest ? ev.target.closest(".p-del") : null;
+  if (!btn || btn.disabled) return;
+  const file = btn.dataset.file;
+  if (!file || !window.confirm(`Delete ${file.split("/").pop()}?\n\nIt moves to the Trash folder (.Trash in your user folder).`)) return;
+  btn.disabled = true;
+  const same = [...document.querySelectorAll(".p-del")].filter(b => b.dataset.file === file);
+  const cards = same.map(b => b.closest(".p-result-card, .cell")).filter(Boolean);
+  // a playing video keeps its file open, and Windows does not move an open file
+  const videos = [...document.querySelectorAll("video[src], audio[src]")].filter(v => pFileOfUrl(v.getAttribute("src")) === file);
+  const sources = videos.map(v => v.getAttribute("src"));
+  videos.forEach(v => { v.pause(); v.removeAttribute("src"); v.load(); });
+  try {
+    await api("/api/clip_delete", { file });
+    cards.forEach(c => c.remove());
+    pLog(`🗑 Deleted ${file} (in the Trash)`);
+    document.dispatchEvent(new CustomEvent("studio:result-deleted", { detail: { file } }));
+  } catch (e) {
+    videos.forEach((v, i) => { v.src = sources[i]; });
+    pLog(`✗ Could not delete ${file}: ${e.message}`, true);
+    window.alert(`Could not delete it: ${e.message}`);
+  } finally { btn.disabled = false; }
+});
+document.addEventListener("studio:result-deleted", ev => {
+  const rel = `projects/prompts/${ev.detail.file}`;
+  if (!pRefStackItems.some(x => x.rel_path === rel)) return;
+  pRefStackItems = pRefStackItems.filter(x => x.rel_path !== rel);
+  renderPRefStack();
+});
+
 // A result card for a file made by a ticked model (newest first, up to 12 kept).
 function pAddTickedCard(mode, url, model, prompt, resultBox) {
   const resultEl = resultBox || $("pRefResult");
@@ -671,7 +716,7 @@ function pAddTickedCard(mode, url, model, prompt, resultBox) {
   const said = document.createElement("div");
   said.textContent = prompt ? `Prompt: ${prompt}` : "";
   said.style.color = "#94a3b8";
-  meta.append(link, info, said);
+  meta.append(link, info, said, pDeleteButton(url));
   card.appendChild(meta);
   resultEl.prepend(card);
   while (resultEl.children.length > 12) resultEl.lastElementChild.remove();
@@ -685,6 +730,12 @@ function pAddTickedCard(mode, url, model, prompt, resultBox) {
 function pApplyFrameUi(o, mode, lines, ui) {
   if (ui.lines) o.prompts = lines.join("\n");
   if ("seed" in ui) o.opts = { ...o.opts, seed: String(ui.seed || "").trim() };      // the frame's own Seed box
+  // Length: the frame's own box, else the batch "Video length" unless Advanced sets a number of frames. The model's script
+  // turns the seconds into frames at its own rate.
+  if (mode === "video") {
+    if (ui.duration) o.opts = { ...o.opts, seconds: ui.duration, frames: "" };
+    else if (!o.opts.frames && $("pRefDur")) o.opts = { ...o.opts, seconds: Math.max(2, Math.min(12, parseInt($("pRefDur").value, 10) || 4)) };
+  }
   if (mode === "video" && ui.aspect && !o.opts.width && !o.opts.height) {
     const [aw, ah] = ui.aspect.split(":").map(Number);
     if (aw > 0 && ah > 0) {
@@ -694,8 +745,15 @@ function pApplyFrameUi(o, mode, lines, ui) {
   }
 }
 
+// A result made from a Prompt Library prompt goes into prompt_library/<that prompt>/ when the server lists the library
+// (gallery.library): ask for the list as soon as a run ends, which also refreshes the tiles.
+function pSaveToLibrary() {
+  if (typeof window.loadPromptLibrary === "function") window.loadPromptLibrary();
+}
+
 // ui (optional, used by the Create Anything frames): { lines, statusEl, resultEl, promptEl } in place of the Prompts box and
-// the Generate card's status / results; aspect ("9:16") and seed: the frame's own settings in place of the batch ones.
+// the Generate card's status / results; aspect ("9:16") and seed: the frame's own settings in place of the batch ones;
+// onFile({ rel, url }): called for each file made (Text to Video hands the picture on to its video model).
 async function runPTicked(mode, targets, ui = {}) {
   if (pRefBusy) return false;
   const statusEl = ui.statusEl || $("pRefStatus");
@@ -753,12 +811,14 @@ async function runPTicked(mode, targets, ui = {}) {
         const file = mode === "video" ? `videos/${t.model}/shot-${String(n).padStart(4, "0")}.mp4`
                                       : `images/${t.model}/image-${String(n).padStart(4, "0")}.png`;
         pAddTickedCard(mode, `/file/${set}/${file}`, t.model, lines[Math.floor(k / per)] || "", ui.resultEl);
+        if (typeof ui.onFile === "function") ui.onFile({ rel: `projects/prompts/${set}/${file}`, url: `/file/${set}/${file}` });
       });
       say(`✓ ${t.model} finished: saved in projects/prompts/${set}/${mode === "video" ? "videos" : "images"}/${t.model}/`, "chip done");
     }
   } finally {
     setPRefBusy(false);
     if (typeof loadPGallery === "function") loadPGallery();
+    pSaveToLibrary();
   }
   return allOk;
 }
@@ -837,7 +897,10 @@ async function runPRefGenerate(mode, promptLine, countTag = "", ui = {}) {
     if (mode === "video" && (pAnimateFromRef || ui.startFrame) && totalRefs) payload.use_ref_as_start_frame = true;
 
     // A video takes minutes: it runs as a background job, so the steps show here and Cancel can stop it.
-    const res = mode === "video"
+    const res = ui.pictureEngine
+      ? await runRenderJob("/api/clip_picture", { set: setFolder, engine: ui.pictureEngine, prompt, aspect, seed: payload.seed || 0, style_id: styleId, negative,
+          image_base64: b64List[0] || "", picture: refPaths[0] || "" }, { onProgress: prog => { lastProgress = prog; tick(); } })
+      : mode === "video"
       ? await runRenderJob("/api/v2_single_prompt_render", payload, {
           onStart: cancel => pShowRenderProgress(cancel, ui.progress),
           onProgress: prog => { lastProgress = prog; pSetRenderProgress(prog, ui.progress); tick(); },
@@ -858,6 +921,7 @@ async function runPRefGenerate(mode, promptLine, countTag = "", ui = {}) {
     if (resultEl) {
       // newest first; earlier results of this session stay below (up to 12)
       const card = document.createElement("div");
+      card.className = "p-result-card";
       card.style.cssText = "display:flex;flex-wrap:wrap;gap:12px;align-items:flex-start;padding:10px;background:#0a0d14;border:1px solid #334155;border-radius:8px;";
       if (mode === "video" && mediaUrl) {
         const vid = document.createElement("video");
@@ -935,12 +999,14 @@ async function runPRefGenerate(mode, promptLine, countTag = "", ui = {}) {
         actRow.append(btnUseRef, btnAnim);
         meta.appendChild(actRow);
       }
+      if (mediaUrl) meta.appendChild(pDeleteButton(mediaUrl));
       card.appendChild(meta);
       card.style.marginBottom = "8px";
       resultEl.prepend(card);
       while (resultEl.children.length > 12) resultEl.lastElementChild.remove();
     }
     if (typeof loadPGallery === "function") loadPGallery();
+    pSaveToLibrary();
     return true;
   } catch (err) {
     clearInterval(timer);

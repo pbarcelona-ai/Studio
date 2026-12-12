@@ -318,10 +318,10 @@ def test_t1_f2_providers_and_status_hide_legacy_cloud_by_default(
 
     assert stat["legacy_cloud"] is False
     assert set(stat["gpus"]) == {"computer"}
-    for legacy_key in ("kaggle", "colab", "huggingface", "cloud_api"):
+    for legacy_key in ("kaggle", "huggingface", "cloud_api"):
         assert legacy_key not in stat["gpus"]
         assert legacy_key not in stat["gpu_blockers"]
-    for legacy_tool in ("kaggle", "colab", "hf", "huggingface"):
+    for legacy_tool in ("kaggle", "hf", "huggingface"):
         assert legacy_tool not in stat["tools"]
 
     assert prof["legacy_cloud"] is False
@@ -346,12 +346,12 @@ def test_t1_f2_providers_and_status_expose_legacy_cloud_when_enabled(
     prof = r_prof.json()
 
     assert prov["legacy_cloud"] is True
-    assert {p["id"] for p in prov["free"]} == {"kaggle", "colab", "huggingface"}
+    assert {p["id"] for p in prov["free"]} == {"kaggle", "huggingface"}
     assert len(prov["paid"]) >= 10
 
     assert stat["legacy_cloud"] is True
-    assert {"computer", "kaggle", "colab", "huggingface", "cloud_api"} <= set(stat["gpus"])
-    assert {"kaggle", "colab", "hf", "huggingface"} <= set(stat["tools"])
+    assert {"computer", "kaggle", "huggingface", "cloud_api"} <= set(stat["gpus"])
+    assert {"kaggle", "hf", "huggingface"} <= set(stat["tools"])
     assert prof["legacy_cloud"] is True
 
 
@@ -428,7 +428,6 @@ def test_t1_f2_js_ui_hides_paid_providers_and_selects_computer_when_gated(
     if res["svcChecked"]:
         assert res["svcChecked"] == "computer"
     assert "Kaggle CLI missing" not in res["toolsText"]
-    assert "Colab CLI missing" not in res["toolsText"]
 
 
 def test_t1_f2_js_ui_populates_paid_providers_when_legacy_cloud_enabled(

@@ -2231,7 +2231,7 @@ const [url] = process.argv.slice(2);
   const mhBtn = [...d.querySelectorAll("nav button, nav [role='tab'], nav a, [data-workspace]")].find(el => /models.*hardware/i.test(el.textContent || ""));
   if (mhBtn) mhBtn.click();
   await new Promise(r => setTimeout(r, 200));
-  const visibleCloud = ["kaggle", "colab", "huggingface"].filter(val => {
+  const visibleCloud = ["kaggle", "huggingface"].filter(val => {
     const inp = d.querySelector(`input[name='svc'][value='${val}']`);
     if (!inp) return false;
     let cur = inp;
@@ -2271,7 +2271,7 @@ const [url] = process.argv.slice(2);
     r_prov_on = live_studio_server.get("/api/providers")
     prov_on = r_prov_on.json()
     assert prov_on["legacy_cloud"] is True
-    assert {p["id"] for p in prov_on["free"]} == {"kaggle", "colab", "huggingface"}
+    assert {p["id"] for p in prov_on["free"]} == {"kaggle", "huggingface"}
     assert len(prov_on["paid"]) >= 10
     r_stat_on = live_studio_server.get("/api/status")
     assert r_stat_on.json()["legacy_cloud"] is True
@@ -2279,7 +2279,7 @@ const [url] = process.argv.slice(2);
 
     dom_on = run_jsdom_harness(tmp_path, scenario, args=[f"{live_studio_server.base_url}/?t={live_studio_server.token}"])
     assert dom_on["errors"] == []
-    assert set(dom_on["visibleCloud"]) >= {"kaggle", "colab", "huggingface"}
+    assert set(dom_on["visibleCloud"]) >= {"kaggle", "huggingface"}
     assert dom_on["paidItems"] >= 10
 
 

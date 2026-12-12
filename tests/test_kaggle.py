@@ -140,9 +140,8 @@ class TestCleanup:
 
     def test_delete_notebooks_removes_generated_files(self, fake_root):
         (fake_root / "Studio_Kaggle_x.ipynb").write_text("{}")
-        (fake_root / "colab_generate_x.py").write_text("")
         (fake_root / "keep.py").write_text("")
-        assert kc.delete_notebooks() == {"notebooks": 1, "scripts": 1} and (fake_root / "keep.py").exists()
+        assert kc.delete_notebooks() == {"notebooks": 1} and (fake_root / "keep.py").exists()
 
     def test_auto_cleanup_respects_the_off_switch(self, kaggle, fake_root, monkeypatch):
         kc.AUTO_CLEAN_OFF.parent.mkdir(parents=True)
@@ -252,4 +251,4 @@ class TestMoreCleanup:
             kc.recreate_notebooks()
         monkeypatch.setattr(kc.subprocess, "run", lambda argv, **kw: SimpleNamespace(returncode=0, stdout="", stderr=""))
         (fake_root / "Studio_Kaggle_a.ipynb").write_text("{}")
-        assert kc.recreate_notebooks() == {"notebooks": 1, "scripts": 0}
+        assert kc.recreate_notebooks() == {"notebooks": 1}

@@ -1,0 +1,6 @@
+{
+  "prompt": "Transform this vehicle photo into a modern city-night campaign with controlled neon reflections, wet pavement, cinematic lighting, and realistic depth. Keep the car fully accurate and unchanged",
+  "model": "sd_cli:flux2-klein-4b",
+  "from": "projects/prompts/library_run/images/single_20261212_081903_c1d9f9.png",
+  "snapshot_of_video": false
+}

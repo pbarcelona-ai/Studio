@@ -253,7 +253,7 @@ Inside each step's folder:
     - **llama.cpp chat ↗** (Open in) opens a chat with the local writing model that already knows the film (see *Writing prompts in the llama.cpp chat* below). Ask it to rework shot descriptions, then paste its reply into **Paste the chat's reply (shot descriptions)**.
     - Render **3D Previs (Blender)** stills or a **3D Animatic MP4** to verify camera blocking before generating AI visuals.
 14. **Step 14 — Hardware & Where to Run:**
-    - Choose between **This Computer (Local GPU)** (`ComfyUI`, `sd-cli`, `Wan 2.2`, `Wan2GP`, `Kokoro-82M`, `FFmpeg`) or cloud compute (Kaggle, Colab, Hugging Face Spaces, Gemini API, Fal.ai). Kaggle's GPU choice stays in sync with this step.
+    - Choose between **This Computer (Local GPU)** (`ComfyUI`, `sd-cli`, `Wan 2.2`, `Wan2GP`, `Kokoro-82M`, `FFmpeg`) or cloud compute (Kaggle, Hugging Face Spaces, Gemini API, Fal.ai). Kaggle's GPU choice stays in sync with this step.
 
 ### Phase 4: Audio & Voices (Steps 15–17)
 15. **Step 15 — Voice Casting & Dialects:**
@@ -277,11 +277,11 @@ Inside each step's folder:
     - The clip grid lists every shot of the film in order. A shot without a keyframe says so ("No keyframe yet: make it in Step 18"), and a summary line names the missing ones.
     - Render optional 3D extruded title cards via Blender or programmatic graphics via **Remotion** / **HyperFrames**.
 20. **Step 20 — Lip-Sync & Visual Polish:**
-    - Configure lip-sync synchronization (cloud or local **LatentSync**), AI upscaling (**Real-ESRGAN**, **FlashVSR**, **SeedVR2**), and temporal deflickering.
+    - Configure lip-sync synchronization (cloud or local **LatentSync**), AI upscaling (**Real-ESRGAN**, **FlashVSR**, **SeedVR2**), and de-flickering. **Polish the Clips** applies all three: the upscaler doubles the clips, then they are fitted to 1080p or 4K. With 4K picked, the film is made in 4K too.
 
 ### Phase 6: Post & Premiere (Steps 21–23)
 21. **Step 21 — Timeline Sequence Assembly:**
-    - Review video, dialogue, and score/foley tracks, set crossfade durations, run **Pre-Render QA Check**, and assemble cuts using **FFmpeg**, **Remotion**, **HyperFrames + Ink Theater**, or **Blender 3D World**. Each clip is held to its planned length.
+    - Review video, dialogue, and score/foley tracks, set crossfade durations, run **Pre-Render QA Check**, and assemble cuts using **FFmpeg**, **Remotion**, **HyperFrames**, or **Blender** (its video editor). The Runtime and the crossfade picked here are used for the film, and for the MP4s of Step 23. Each clip is held to its planned length, and a crossfade does not move the cuts. The Multi-Runtime Composer card in Film Studio sets the same Runtime; its buttons check the shot list and the film, cut the pauses, and make 9:16 and 1:1 versions as new files.
 22. **Step 22 — Audio Stem Mix & Mastering (`-16 LUFS`):**
     - Balance Dialogue, Foley, and Score levels with sliders, toggle automatic music ducking under speech, and normalize to broadcast loudness (`-14` / `-16` LUFS). The mix runs for the whole planned film length.
 23. **Step 23 — Cinema Premiere & Multi-Format Export:**

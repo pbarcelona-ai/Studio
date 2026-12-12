@@ -193,6 +193,7 @@ class WanDiffusersRunner(LocalRunner):
                 raise ValueError(f"num_frames must be positive, got {raw_frames}")
         else:
             raw_frames = 1 if operation == "text_to_image" else 81
+        explicit_frames = spec.get("num_frames") is not None
 
         torch = importlib.import_module("torch")
         diffusers = importlib.import_module("diffusers")
@@ -240,11 +241,15 @@ class WanDiffusersRunner(LocalRunner):
             total_segments = len(seg_prompts)
             num_frames = seg_frames
         elif duration_s > 5.0:
-            total_segments = max(2, int(round((duration_s * fps) / max(1, seg_frames - 1))))
+            total_segments = max(2, -(-int(round(duration_s * fps)) // max(1, seg_frames - 1)))      # rounded up
             num_frames = seg_frames
         else:
             total_segments = 1
+            if duration_s > 0 and not explicit_frames:             # the asked length, not always 81 frames (3.4 s)
+                raw_frames = int(round(duration_s * fps))
             num_frames = _snap_temporal(raw_frames)
+        # segments are a fixed size, so a chained clip is cut to the asked length when it is written
+        wanted_frames = int(round(duration_s * fps)) if chainable and duration_s > 5.0 and len(seg_prompts) < 2 else 0
 
         # Load quantized transformers if int8/int4
         load_kwargs: dict[str, Any] = {"torch_dtype": torch.bfloat16}
@@ -394,7 +399,7 @@ class WanDiffusersRunner(LocalRunner):
             else:
                 writer = imageio.get_writer(str(out_path), fps=fps)
                 try:
-                    for fr in all_frames:
+                    for fr in (all_frames[:wanted_frames] if wanted_frames else all_frames):
                         writer.append_data(np.asarray(fr, dtype=np.uint8))
                 finally:
                     writer.close()

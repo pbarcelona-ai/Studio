@@ -1,0 +1,6 @@
+{
+  "prompt": "Product commercial of a sleek smartphone floating in swirling smoke, dramatic lighting, cinematic depth, hyperrealistic render",
+  "model": "comfyui:flux2-klein-4b",
+  "from": "projects/prompts/library_run/images/single_20261212_081635_af4cbd.png",
+  "snapshot_of_video": false
+}

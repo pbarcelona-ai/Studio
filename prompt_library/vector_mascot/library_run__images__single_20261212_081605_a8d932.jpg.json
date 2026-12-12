@@ -1,0 +1,6 @@
+{
+  "prompt": "clean flat-vector character illustration on a solid white background, bold silhouettes, cohesive limited color palette, expressive pose, crisp edges, modern editorial illustration style",
+  "model": "comfyui:flux2-klein-4b",
+  "from": "projects/prompts/library_run/images/single_20261212_081605_a8d932.png",
+  "snapshot_of_video": false
+}

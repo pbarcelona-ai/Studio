@@ -1,0 +1,6 @@
+{
+  "prompt": "a narrow cyberpunk alley at night, glowing signs in several languages, steam rising, a lone figure with an umbrella, rain, volumetric light, photorealistic, highly detailed",
+  "model": "comfyui:flux2-klein-4b",
+  "from": "projects/prompts/library_run/images/single_20261212_081358_2662a6.png",
+  "snapshot_of_video": false
+}

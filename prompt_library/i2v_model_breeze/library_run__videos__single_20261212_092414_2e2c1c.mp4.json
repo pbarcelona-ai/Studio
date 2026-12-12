@@ -1,0 +1,6 @@
+{
+  "prompt": "Model turns slightly toward the camera; fabric moves naturally in a light breeze; camera tracks forward smoothly; cinematic editorial tone; preserve outfit details",
+  "model": "wan2gp",
+  "from": "projects/prompts/library_run/videos/single_20261212_092414_2e2c1c.mp4",
+  "snapshot_of_video": false
+}

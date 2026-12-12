@@ -17,7 +17,6 @@ from .config import CATALOG, BOOK_EXTS, LEGACY, MODEL_RE, ROOT
 # Shell scripts the steps still name (saved jobs and the page show these names) and the Python that runs them on every system.
 PORTS = {
     "scripts/run_kaggle_model.sh": ["{py}", "scripts/run_kaggle_model.py"],
-    "scripts/run_colab_model.sh": ["{py}", "scripts/run_colab_model.py"],
     "scripts/fetch_kaggle_run.sh": ["{py}", "scripts/fetch_kaggle_run.py"],
     "scripts/run_hf_space.sh": ["uv", "run", "--quiet", "--with", "gradio_client", "--with", "pillow", "scripts/run_hf_space.py"],
 }
@@ -201,11 +200,9 @@ def chunks(lo: int, hi: int, batch: int) -> Iterator[tuple[int, int]]:
 
 
 def make_runner(service, gpu, user, slug):
-    """Returns runner(model, first_row, last_row, csv_name) -> (argv, env) for the Kaggle or Colab CLI scripts."""
+    """Returns runner(model, first_row, last_row, csv_name) -> (argv, env) for the chosen service's runner."""
     def runner(model, s, e, csv_name):
         env = {"PROJECT": slug, "SHOTS_CSV": csv_name}
-        if service == "colab":
-            return ["scripts/run_colab_model.sh", model, str(s), str(e), gpu], env
         if service == "huggingface":
             return ["scripts/run_hf_space.sh", model, str(s), str(e)], env
         if service == "computer":

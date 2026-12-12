@@ -1251,7 +1251,7 @@ def test_f21_t2_legacy_cloud_non_one_values_stay_gated(
         assert r_prov.status == 200
         prov = r_prov.json()
         assert prov["legacy_cloud"] is True
-        assert {p["id"] for p in prov["free"]} == {"kaggle", "colab", "huggingface"}
+        assert {p["id"] for p in prov["free"]} == {"kaggle", "huggingface"}
         assert len(prov["paid"]) >= 10
 
 

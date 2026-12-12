@@ -78,7 +78,7 @@ def render_remotion(spec: dict[str, Any]) -> dict[str, Any]:
         npx_bin,
         "remotion",
         "render",
-        "src/index.ts",
+        "src/index.tsx" if (cdir / "src" / "index.tsx").is_file() else "src/index.ts",
         comp_id,
         f"--props={props_file}",
         str(output_path),

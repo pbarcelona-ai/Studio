@@ -1,0 +1,6 @@
+{
+  "prompt": "Create a 6-second vertical 9:16 product shot of a matte black reusable water bottle standing on a gym bench. Condensation forms on the surface while the camera makes a subtle push-in. Clean overhead lighting, crisp shadows, an uncluttered background, and an athletic product-advertising style",
+  "model": "wan2gp",
+  "from": "projects/prompts/library_run/videos/single_20261212_090337_fb566b.mp4",
+  "snapshot_of_video": false
+}

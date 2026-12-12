@@ -10,7 +10,7 @@
     if (grp) grp.classList.toggle("hidden", !legacyOn);
     list.classList.toggle("hidden", !legacyOn);
     document.querySelectorAll('input[name="svc"]').forEach(inp => {
-      const isCloud = inp.value === "kaggle" || inp.value === "colab" || inp.value === "huggingface";
+      const isCloud = inp.value === "kaggle" || inp.value === "huggingface";
       if (!isCloud) return;
       const sgrp = inp.closest(".svc-group");
       if (sgrp) sgrp.classList.toggle("hidden", !legacyOn);

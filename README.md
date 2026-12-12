@@ -34,7 +34,7 @@ cd Studio
 ./run_studio.sh       # starts the Studio and opens it in your browser
 ```
 
-On **Windows**: download or clone the folder, double-click `install.bat` once, then double-click `run_studio.bat` (the page opens in your browser; close the window to stop the Studio). The Kaggle and Colab runs, the job queue and Stop work the same as on a Mac: they are Python programs (`scripts/run_kaggle_model.py`, `run_colab_model.py`, `fetch_kaggle_run.py`, `run_step.py`); the old `.sh` names still work on a Mac and only call them.
+On **Windows**: download or clone the folder, double-click `install.bat` once, then double-click `run_studio.bat` (the page opens in your browser; close the window to stop the Studio). The Kaggle runs, the job queue and Stop work the same as on a Mac: they are Python programs (`scripts/run_kaggle_model.py`, `run_colab_model.py`, `fetch_kaggle_run.py`, `run_step.py`); the old `.sh` names still work on a Mac and only call them.
 
 On a Mac you can also run `./create_app_bundle.sh` once to get a double-clickable **Pistachio's Studio** app in Applications.
 

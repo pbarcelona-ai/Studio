@@ -16,7 +16,7 @@ import model_advisor
 import run_local_model
 
 from .common import PlanError
-from .config import ADULT_MODELS, AUDIO_KINDS, COLAB_GPU_GB, GPUS, I2V_MODELS, IMAGE_MODELS, KAGGLE_GPU_GB, KAGGLE_PRE_AMPERE, SPACE_ONLY_MODELS, UPSCALE_MODELS, VIDEO_MODELS, adult_enabled
+from .config import ADULT_MODELS, AUDIO_KINDS, GPUS, I2V_MODELS, IMAGE_MODELS, KAGGLE_GPU_GB, KAGGLE_PRE_AMPERE, SPACE_ONLY_MODELS, UPSCALE_MODELS, VIDEO_MODELS, adult_enabled
 
 
 # Set to True once a TPU notebook started from the command line really gets a TPU. On Oct 27, 2026 two such runs were
@@ -39,7 +39,7 @@ def all_gpus():
 
 
 def legacy_cloud_enabled() -> bool:
-    """True only when STUDIO_LEGACY_CLOUD=1 opts back into Kaggle/Colab/HF Spaces/Cloud API UI."""
+    """True only when STUDIO_LEGACY_CLOUD=1 opts back into Kaggle/HF Spaces/Cloud API UI."""
     return os.environ.get("STUDIO_LEGACY_CLOUD", "").strip() == "1"
 
 
@@ -166,8 +166,6 @@ def gpu_memory(service, gpu):
             return gb, None
     if service == "kaggle" and gpu in KAGGLE_GPU_GB:
         return KAGGLE_GPU_GB[gpu], gpu not in KAGGLE_PRE_AMPERE
-    if service == "colab" and gpu in COLAB_GPU_GB:
-        return COLAB_GPU_GB[gpu], gpu != "T4"
     return None, None
 
 
@@ -193,9 +191,6 @@ def suggestions(look, service, gpu):
 
 
 TPU_ONLY = {"tpu_wan", "tpu_mage_flow", "tpu_flux_jax"}      # JAX models that run only on Kaggle's TPU v5e-8
-BIG_RAM_MODELS = {"wan22_i2v_a14b_uc", "wan22_ti2v_5b", "wan22_t2v_a14b", "wan22_t2v_a14b_lora", "wan22_t2v_a14b_lightning", "hunyuan_video", "hunyuan_video_lora", "hunyuan_video_15", "cogvideox_5b",
-                  "sd35_large", "sd35_large_turbo", "flux1_schnell", "flux1_dev", "flux2_klein_4b", "chroma1_hd", "qwen_image_21_lora", "z_image", "ernie_image_turbo", "qwen_image_21_turbo",
-                  "qwen_image_21", "qwen_image_21_uc", "moss_image_sft_lora", "moss_image_sft", "moss_image_base"}      # 12-25 GB of weights: more system RAM than Colab's free tier
 
 
 def model_blocker(name, service, gpu):
@@ -232,8 +227,6 @@ def model_blocker(name, service, gpu):
         return None if os.environ.get("HF_TOKEN", "").strip() else "gated model: set HF_TOKEN (a Hugging Face token that has accepted its licence) before starting the Studio"
     if name == "sd35_medium":
         return "gated model: needs a Hugging Face token, which the command-line runs cannot pass (run the notebook on the Kaggle page with your token added as a secret)"
-    if name in BIG_RAM_MODELS and service == "colab" and gpu == "T4":
-        return "needs more system RAM than Colab's free tier has (use Kaggle)"
     return None
 
 

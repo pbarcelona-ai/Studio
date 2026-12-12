@@ -1,0 +1,6 @@
+{
+  "prompt": "production design prop concept sheet of an ornate brass astrolabe with engraved celestial rings and aged patina, three-quarter hero angle plus detail callout, clean neutral background, crisp rim light, photorealistic concept render",
+  "model": "comfyui:flux2-klein-4b",
+  "from": "projects/prompts/library_run/images/single_20261212_081504_373be5.png",
+  "snapshot_of_video": false
+}

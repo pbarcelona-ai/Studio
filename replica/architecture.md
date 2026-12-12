@@ -20,7 +20,7 @@ rebuild keeps its stack.
 | payments | none | not a store (Flova's credits are out of scope) |
 | email | none | — |
 | jobs | `scripts/studio_app/jobs.py` (one running job + a queue of 10), extended with locks per project/episode/step/style | the existing resume/attach logic is worth keeping |
-| GPU | Kaggle / Colab / Hugging Face / local runners (existing) + provider adapters (v3 §10) | already built |
+| GPU | Kaggle / Hugging Face / local runners (existing) + provider adapters (v3 §10) | already built |
 | hosting | local (`python3 scripts/studio.py`) | the owner runs it on their own machine |
 
 **Storage decision.** Section 8 is a logical model, not a requirement to move into a database. Each entity is stored in a

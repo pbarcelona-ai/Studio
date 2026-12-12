@@ -1,0 +1,6 @@
+{
+  "prompt": "Create a 6-second macro product video of a polished gold ring resting on soft cream fabric. The camera moves slowly around the ring while warm light catches its edges and surface details. Use shallow depth of field, delicate reflections, and an elegant editorial jewelry-photography style",
+  "model": "wan2gp",
+  "from": "projects/prompts/library_run/videos/single_20261212_091225_451b65.mp4",
+  "snapshot_of_video": false
+}

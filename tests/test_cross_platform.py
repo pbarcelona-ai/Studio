@@ -1,17 +1,14 @@
-"""Windows and macOS: the step wrapper, process control, the step commands, and the Python versions of the Kaggle and Colab runners."""
-import io
+"""Windows and macOS: the step wrapper, process control, the step commands, and the Python versions of the Kaggle runner."""
 import json
 import os
 import subprocess
 import sys
-import tarfile
 import time
 from pathlib import Path
 
 import pytest
 
 import fetch_kaggle_run as fetch
-import run_colab_model as colab
 import run_kaggle_model as rk
 import runner_common as rc
 from studio_app import jobs, procs, steps
@@ -112,16 +109,6 @@ class TestRunnerParts:
         monkeypatch.setenv("UPSCALE_SOURCE", "../x")
         with pytest.raises(rc.RunError, match="bad UPSCALE_SOURCE"):
             rk.upscale_dirs(tmp_path, "upscale_x2", "all_shots.csv", 1, 1)
-
-    def test_colab_archive_cannot_escape(self, tmp_path):
-        tar = tmp_path / "b.tar"
-        with tarfile.open(tar, "w") as tf:
-            info = tarfile.TarInfo("../evil.txt")
-            info.size = 1
-            tf.addfile(info, io.BytesIO(b"x"))
-        with pytest.raises(rc.RunError, match="refusing"):
-            colab.safe_extract(tar, tmp_path / "out")
-        assert not (tmp_path / "evil.txt").exists()
 
     def test_fetch_suffix_and_options(self):
         assert fetch.suffix_of("demo-wan-keyframes-1-4") == "_keyframes" and fetch.suffix_of("demo-wan-1-4") == ""

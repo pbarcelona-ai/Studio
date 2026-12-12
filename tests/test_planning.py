@@ -25,7 +25,7 @@ class TestGenerationValidation:
         ({"steps": {"video": True}, "video_models": ["ltx_video"], "batch": -1}, "batch"),
         ({"steps": {"video": True}, "video_models": ["ltx_video"], "movies": {"mode": "ids", "ids": []}}, "tick at least one movie"),
         ({"steps": {"keyframes": True}, "keyframe_model": "flux2_klein_4b", "granularity": "chapters"}, "Every shot"),
-        ({"steps": {"keyframes": True}, "keyframe_model": "flux2_klein_4b", "service": "colab", "gpu": "T4"}, "Kaggle, this computer"),
+        ({"steps": {"keyframes": True}, "keyframe_model": "flux2_klein_4b", "service": "huggingface", "gpu": "ZeroGPU"}, "Kaggle, this computer"),
     ])
     def test_refused(self, book, patch, msg):
         base = {"steps": {"video": True}, "video_models": ["ltx_video"], "movies": {"mode": "all"}}
@@ -114,7 +114,7 @@ class TestFilm:
         out = generation.film_video_steps(self.OPT, "demo")
         assert [s["label"].split(": ")[1] for s in out] == ["rows 1-1", "rows 3-4"]
 
-    @pytest.mark.parametrize("patch,msg", [({"service": "colab"}, "Kaggle, this computer"), ({"gpu": "bad"}, "not an option"), ({"kaggle_user": ""}, "Kaggle username")])
+    @pytest.mark.parametrize("patch,msg", [({"service": "huggingface", "gpu": "ZeroGPU"}, "Kaggle, this computer"), ({"gpu": "bad"}, "not an option"), ({"kaggle_user": ""}, "Kaggle username")])
     def test_refusals(self, book, patch, msg):
         with pytest.raises(PlanError, match=msg):
             generation.film_steps({**self.OPT, "sync": "gentle", **patch}, "demo")

@@ -1,0 +1,6 @@
+{
+  "prompt": "an astronaut floats slowly past a large window of a space station, a blue planet turning below, soft light, quiet and awe-inspiring, cinematic sci-fi",
+  "model": "wan2gp",
+  "from": "projects/prompts/library_run/videos/single_20261212_083724_4c9911.mp4",
+  "snapshot_of_video": false
+}

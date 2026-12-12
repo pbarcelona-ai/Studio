@@ -1132,6 +1132,7 @@ def _v2_dialogue_save(r: Request):
                 "kokoro_voice": str(item.get("kokoro_voice") if "kokoro_voice" in item else prev.get("kokoro_voice", "")).strip(),
                 "kokoro_blend": str(item.get("kokoro_blend") if "kokoro_blend" in item else prev.get("kokoro_blend", "")).strip(),
                 "macos_voice": str(item.get("macos_voice") if "macos_voice" in item else prev.get("macos_voice", "")).strip(),
+                "qwen_voice": str(item.get("qwen_voice") if "qwen_voice" in item else prev.get("qwen_voice", "")).strip(),
                 "persona": str(item.get("persona") if "persona" in item else prev.get("persona", "")).strip(),
                 "emotion": str(item.get("emotion") if "emotion" in item else prev.get("emotion", "natural")).strip(),
                 "speed": max(0.5, min(1.8, float((item.get("speed") if item.get("speed") is not None else prev.get("speed")) or 1.0))),
@@ -1149,6 +1150,7 @@ def _v2_dialogue_save(r: Request):
             "kokoro_voice": str(r.body.get("kokoro_voice") if "kokoro_voice" in r.body else prev.get("kokoro_voice", "")).strip(),
             "kokoro_blend": str(r.body.get("kokoro_blend") if "kokoro_blend" in r.body else prev.get("kokoro_blend", "")).strip(),
             "macos_voice": str(r.body.get("macos_voice") if "macos_voice" in r.body else prev.get("macos_voice", "")).strip(),
+            "qwen_voice": str(r.body.get("qwen_voice") if "qwen_voice" in r.body else prev.get("qwen_voice", "")).strip(),
             "persona": str(r.body.get("persona") if "persona" in r.body else prev.get("persona", "")).strip(),
             "emotion": str(r.body.get("emotion") if "emotion" in r.body else prev.get("emotion", "natural")).strip(),
             "speed": max(0.5, min(1.8, float((r.body.get("speed") if r.body.get("speed") is not None else prev.get("speed")) or 1.0))),
@@ -1233,7 +1235,7 @@ def _apply_voice_profile_to_character(
     )
     raw_prof = profiles.get(existing_key)
     prof: dict[str, Any] = dict(raw_prof) if isinstance(raw_prof, dict) else {}
-    for field in ("gemini_voice", "kokoro_voice", "kokoro_blend", "macos_voice", "persona"):
+    for field in ("gemini_voice", "kokoro_voice", "kokoro_blend", "macos_voice", "qwen_voice", "persona"):
         if field in incoming_fields and incoming_fields[field] is not None:
             prof[field] = str(incoming_fields[field]).strip()
     if incoming_fields.get("speed") is not None:
@@ -1284,7 +1286,7 @@ def _apply_voice_profile_to_character(
                 lid = f"{sc_id}-{idx:02d}"
                 raw_cur = saved_lines.get(lid)
                 cur: dict[str, Any] = dict(raw_cur) if isinstance(raw_cur, dict) else {}
-                for field in ("gemini_voice", "kokoro_voice", "kokoro_blend", "macos_voice", "persona"):
+                for field in ("gemini_voice", "kokoro_voice", "kokoro_blend", "macos_voice", "qwen_voice", "persona"):
                     if field in prof:
                         cur[field] = prof[field]
                 if "speed" in prof:
@@ -1454,12 +1456,12 @@ def _v2_voice_baseline_set(r: Request):
                 dl_doc = json.loads(dl_path.read_text(encoding="utf-8")) or {}
                 src_line_cfg = (dl_doc.get("lines") or {}).get(from_line)
                 if isinstance(src_line_cfg, dict):
-                    for fld in ("gemini_voice", "kokoro_voice", "kokoro_blend", "macos_voice", "persona", "speed"):
+                    for fld in ("gemini_voice", "kokoro_voice", "kokoro_blend", "macos_voice", "qwen_voice", "persona", "speed"):
                         if src_line_cfg.get(fld) is not None and src_line_cfg.get(fld) != "":
                             profile_fields[fld] = src_line_cfg[fld]
             except Exception as e:
                 log.debug("dialogue_lines.json read for baseline profile failed: %s", e)
-    for fld in ("gemini_voice", "kokoro_voice", "kokoro_blend", "macos_voice", "persona", "speed"):
+    for fld in ("gemini_voice", "kokoro_voice", "kokoro_blend", "macos_voice", "qwen_voice", "persona", "speed"):
         if fld in r.body and r.body[fld] is not None:
             profile_fields[fld] = r.body[fld]
 
@@ -2030,8 +2032,15 @@ def _v2_dialogue_render(r: Request):
 
     dialect = str(r.body.get("dialect") or "american").strip().lower()
     engine = str(r.body.get("engine") or "macos-say").strip().lower()
-    if engine not in ("gemini-tts", "kokoro", "macos-say", "indextts2"):
+    from studio_app import engines as extra_engines, pipeline_engines
+
+    if engine not in ("gemini-tts", "kokoro", "macos-say", "indextts2", *pipeline_engines.VOICE_ENGINES):
         engine = "macos-say"
+    if bool(r.body.get("async", False)):                # the engines that load a model for minutes report their progress
+        from studio_app import render_jobs
+
+        sync_body = {k: v for k, v in r.body.items() if k != "async"}
+        return render_jobs.submit_render_job(f"dialogue:{slug}", lambda: _v2_dialogue_render(Request(query=r.query, body=sync_body)))
     if engine == "indextts2" and not _indextts2_paths():
         raise PlanError("IndexTTS 2 is not set up on this computer: set INDEXTTS_DIR, or put an index-tts checkout with its checkpoints/ in .local_ai/index-tts.")
 
@@ -2052,6 +2061,7 @@ def _v2_dialogue_render(r: Request):
 
     rendered = []
     indextts_jobs: list[dict[str, Any]] = []
+    extra_jobs: list[tuple[str, str, float, dict[str, Any]]] = []      # (line id, voice, speed, job item) for engines.py
     for item in items:
         lid = str(item.get("id") or "").strip()
         character = str(item.get("character") or "").strip()
@@ -2089,6 +2099,11 @@ def _v2_dialogue_render(r: Request):
             indextts_jobs.append({"id": safe_id, "text": text, "ref_wav": ref_wav, "emotion": emotion, "note": note,
                                   "wav_path": wav_path, "character": character, "lang": str(item.get("lang") or "EN")})
             continue                       # rendered together below: the model loads once for all the lines
+        elif engine in pipeline_engines.VOICE_ENGINES:
+            qwen_voice = str(item.get("qwen_voice") or "").strip() or pipeline_engines.qwen_voice_for(voice_id)
+            job = pipeline_engines.voice_item(engine, text, wav_path, voice=qwen_voice, ref=ref_wav, emotion=emotion, note=note)
+            extra_jobs.append((safe_id, job.get("voice") or (f"copy of {ref_wav.name}" if ref_wav else "Chatterbox's own voice"), speed, job))
+            continue
         else:
             assert say_bin is not None
             rate = int(round(185 * speed))
@@ -2131,6 +2146,15 @@ def _v2_dialogue_render(r: Request):
                 failed.append({"id": job["id"], "error": res["error"]})
         if not rendered:
             raise PlanError(f"IndexTTS 2 render failed: {failed[0]['error']}")
+    if extra_jobs:
+        for (lid, voice_used, speed, job), res in zip(extra_jobs, extra_engines.run(engine, [x[-1] for x in extra_jobs])):
+            if res["ok"]:
+                pipeline_engines.set_speed(Path(job["out"]), speed)
+                rendered.append({"id": lid, "audio_url": f"/file/{slug}/audio/dialogue/{lid}.wav", "voice_used": voice_used})
+            else:
+                failed.append({"id": lid, "error": res["error"]})
+        if not rendered:
+            raise PlanError(f"{extra_engines.ENGINES[engine]['label']} render failed: {failed[0]['error']}")
 
     # Remember the project's chosen TTS engine in dialogue_lines.json so Step 16 reopens with it selected
     if rendered:
@@ -3002,6 +3026,12 @@ def _v2_sound_design_render(r: Request):
     if kind not in ("foley", "score"):
         raise PlanError("kind must be 'foley' or 'score'")
 
+    if bool(r.body.get("async", False)):
+        from studio_app import render_jobs
+
+        sync_body = {k: v for k, v in r.body.items() if k != "async"}
+        return render_jobs.submit_render_job(f"sound:{slug}:{kind}", lambda: _v2_sound_design_render(Request(query=r.query, body=sync_body)))
+
     pd = pdir(slug, "book")
     sub = "foley" if kind == "foley" else "score"
     out_dir = pd / "audio" / sub
@@ -3041,7 +3071,19 @@ def _v2_sound_design_render(r: Request):
     planned = int(math.ceil(sum(_shotlist_seconds(pd).values()))) if not scene_id else 0
     duration = int(r.body.get("duration") or planned or (10 if kind == "foley" else 12))
     synth_layers: list[str] = []
-    if kind == "foley":
+    sound_engine = str(r.body.get("engine") or "local_synth").strip()
+    # silence only when it is asked for: the preset starts on "silent", and typed words override it
+    quiet = prompt.lower().startswith("silent") or (not prompt and "silent" in (r.body.get("preset"), {"none": "silent"}.get(str(r.body.get("mood")))))
+    if sound_engine != "local_synth" and not quiet:
+        from studio_app import pipeline_engines
+
+        if sound_engine == "mmaudio_video" and kind == "foley":      # it watches the rendered clips of the scene, or of the film
+            key = _norm_scene_key(scene_id) if scene_id else ""
+            seen = [(p, s) for p, s in _film_timeline(pd) if p.suffix.lower() == ".mp4" and (not key or _norm_scene_key(p.stem.split("-", 1)[0].upper()) == key)]
+            pipeline_engines.sound_for_clips(prompt, seen, wav_path)
+        else:
+            pipeline_engines.make_sound(sound_engine, prompt, wav_path, float(duration), kind="sfx" if kind == "foley" else "music")
+    elif kind == "foley":
         preset = str(r.body.get("preset") or "silent").strip()
         synth_layers = _synth_foley_wav(wav_path, prompt, preset, duration)
     else:
@@ -3069,6 +3111,7 @@ def _v2_sound_design_render(r: Request):
             **(cur.get(kind) or {}),
             "prompt": prompt,
             "duration": duration,
+            "engine": sound_engine,
             ("preset" if kind == "foley" else "mood"): str(r.body.get("preset") or r.body.get("mood") or ""),
         }
     sd_path.write_text(json.dumps(cur, indent=2), encoding="utf-8")
@@ -4463,6 +4506,11 @@ def _v2_keyframe_render(r: Request):
             f"keyframe:{slug}:{shot_id}",
             lambda: _v2_keyframe_render(Request(query=r.query, body=sync_body)),
         )
+
+    if str(r.body.get("engine") or "") in ("pose", "instantid"):
+        from studio_app import pipeline_engines
+
+        return pipeline_engines.keyframe(str(r.body["engine"]), slug, pd, shot_id, prompt, out_png, str(r.body.get("aspect_ratio") or "16:9"))
 
     # The compiled keyframe (shot_compiler): reference pictures by role, a short prompt, the end keyframe after it.
     # prompt_mode "legacy" keeps the old builder (scene anchors, the reference legend, the 2,000-character cut).
@@ -8363,7 +8411,9 @@ def _v2_lipsync_plan(r: Request):
 
 @route("POST", "/api/v2_lipsync_run")
 def _v2_lipsync_run(r: Request):
-    """Execute real local lip-sync (LatentSync / LivePortrait / Wav2Lip) on speaking shots in Step 20."""
+    """Execute real local lip-sync (LatentSync / MuseTalk / LivePortrait / Wav2Lip) on speaking shots in Step 20."""
+    from studio_app import engines as extra_engines
+
     slug = str(r.body.get("project") or "").strip()
     if not slug:
         raise PlanError("project is required")
@@ -8394,7 +8444,8 @@ def _v2_lipsync_run(r: Request):
                            "not rendered yet are synced when those shots are rendered."}
 
     if mode == "auto":
-        return _lipsync_auto(slug, pd, pairs, r.body)
+        with extra_engines.on_gpu("lipsync:auto", extra_engines.LIPSYNC_VRAM["latentsync"]):
+            return _lipsync_auto(slug, pd, pairs, r.body)
 
     engines = _detect_local_lipsync_engines()
     chosen = mode
@@ -8455,7 +8506,8 @@ def _v2_lipsync_run(r: Request):
                         crop_box = (cx, cy, cw, chh)
 
             if chosen == "latentsync":
-                _run_latentsync_clip(local_ai / "LatentSync", ls_input, in_wav, tmp_raw)
+                with extra_engines.on_gpu(chosen, extra_engines.LIPSYNC_VRAM[chosen]):
+                    _run_latentsync_clip(local_ai / "LatentSync", ls_input, in_wav, tmp_raw)
                 # Splice lip-synced segment back into full original clip duration (and composite two-shot ROI if cropped)
                 if not _splice_lipsync_into_full_clip(in_mp4, tmp_raw, tmp_out, crop_box=crop_box):
                     if tmp_raw.is_file():
@@ -8465,9 +8517,11 @@ def _v2_lipsync_run(r: Request):
                 # audio input); both run in a private temp folder (lipsync_router), on the speaker's crop if one is set
                 from studio_app import lipsync_router
 
-                run = lipsync_router.run_wav2lip if chosen == "wav2lip" else lipsync_router.run_liveportrait
+                run = {"wav2lip": lipsync_router.run_wav2lip, "liveportrait": lipsync_router.run_liveportrait,
+                       "musetalk": lambda root, v, a, o, py: lipsync_router.run_musetalk(root, v, a, o, 0, py)}[chosen]
                 try:
-                    run(ROOT, ls_input, in_wav, tmp_raw, sys.executable)
+                    with extra_engines.on_gpu(chosen, extra_engines.LIPSYNC_VRAM[chosen]):
+                        run(ROOT, ls_input, in_wav, tmp_raw, sys.executable)
                 except RuntimeError as e:
                     raise PlanError(str(e)) from e
                 if not _splice_lipsync_into_full_clip(in_mp4, tmp_raw, tmp_out, crop_box=crop_box):
@@ -9083,6 +9137,18 @@ def _v2_export_make(r: Request):
         return {"status": "ok", "target": target, "files": len(wavs), "download_url": f"/download/{slug}/exports/audio_stems.zip"}
 
     if target in ("master_mp4", "shorts_9x16"):
+        from . import film_assembly, pipeline_engines, render_jobs
+
+        if r.body.get("async"):
+            body = {k: v for k, v in r.body.items() if k != "async"}
+            return render_jobs.submit_render_job(f"film:{slug}", lambda: _v2_export_make(Request(query=r.query, body=body)))
+        runtime = str(r.body.get("runtime") or "ffmpeg").strip().lower()
+        if runtime not in film_assembly.RUNTIMES:
+            raise PlanError("unknown runtime: pick FFmpeg, Remotion, HyperFrames or Blender")
+        try:
+            crossfade = max(0.0, min(film_assembly.MAX_CROSSFADE, float(r.body.get("crossfade") or 0)))
+        except (TypeError, ValueError) as e:
+            raise PlanError("the crossfade must be a number of seconds") from e
         ffmpeg = shutil.which("ffmpeg")
         if not ffmpeg:
             raise PlanError("ffmpeg is required to assemble MP4 video cuts.")
@@ -9097,10 +9163,13 @@ def _v2_export_make(r: Request):
 
         # Every input is normalised to one size, frame rate and pixel format before the concat filter: the concat
         # demuxer used before broke on mixed Wan (832x480 @ 16 fps) and animatic (1280x720 @ 24 fps) clips.
+        # Step 20's 4K target makes a 4K film; its other choices make a 1080p one.
+        width, height = (3840, 2160) if pipeline_engines.polish_wanted(pd)["target"] == "4k" else (1920, 1080)
         if target == "shorts_9x16":
-            norm = "scale=1080:1920:force_original_aspect_ratio=increase,crop=1080:1920"
+            width, height = height, width
+            norm = f"scale={width}:{height}:force_original_aspect_ratio=increase,crop={width}:{height}"
         else:
-            norm = "scale=1920:1080:force_original_aspect_ratio=decrease,pad=1920:1080:(ow-iw)/2:(oh-ih)/2"
+            norm = f"scale={width}:{height}:force_original_aspect_ratio=decrease,pad={width}:{height}:(ow-iw)/2:(oh-ih)/2"
         cmd = [ffmpeg, "-y", "-v", "error"]
         chains: list[str] = []
         for idx, (path, secs) in enumerate(timeline):
@@ -9125,9 +9194,12 @@ def _v2_export_make(r: Request):
         tmp_mp4 = films_dir / f".tmp_{out_mp4.name}"
         cmd.extend(["-c:v", "libx264", "-pix_fmt", "yuv420p", "-r", "24", "-movflags", "+faststart", str(tmp_mp4)])
         try:
-            proc = subprocess.run(cmd, stdin=subprocess.DEVNULL, capture_output=True, text=True, timeout=1800)
-            if proc.returncode != 0:
-                raise PlanError(f"Assembling the film failed: {proc.stderr[-300:]}")
+            if runtime != "ffmpeg" or crossfade:
+                film_assembly.assemble(runtime, timeline, tmp_mp4, size=(width, height), norm=norm, crossfade=crossfade, mix=mix_wav if has_mix else None)
+            else:
+                proc = subprocess.run(cmd, stdin=subprocess.DEVNULL, capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=1800 if height <= 1920 and width <= 1920 else 7200)
+                if proc.returncode != 0:
+                    raise PlanError(f"Assembling the film failed: {proc.stderr[-300:]}")
             if tmp_mp4.is_file() and tmp_mp4.stat().st_size > 0:
                 tmp_mp4.replace(out_mp4)
         finally:
@@ -9137,7 +9209,8 @@ def _v2_export_make(r: Request):
         if target == "shorts_9x16" and bool(r.body.get("auto_reframe")):
             master_cand = films_dir / "master_cut.mp4"
             if master_cand.is_file():
-                rf_res = post_tools.auto_reframe({"input_path": str(master_cand), "output_path": str(out_mp4), "target_aspect": "portrait"})
+                rf_res = post_tools.auto_reframe({"input_path": str(master_cand), "output_path": str(out_mp4), "target_aspect": "portrait",
+                                                   "target_width": width, "target_height": height})
                 if not rf_res.get("success", False):
                     log.debug("auto_reframe fallback: %s", rf_res.get("error"))
 
@@ -10481,7 +10554,10 @@ def _v2_single_prompt_render(r: Request):
     vid_tokens = approx_tokens(vid_prompt)
     vid_warnings = ([f"⚠ This prompt is about {vid_tokens} tokens; the video model (Wan) reads only 512, "
                      "so it ignores the end of the prompt. Shorten it to be sure every word shapes the motion."] if vid_tokens > 512 else [])
-    vid_seed = _deterministic_video_seed(vid_prompt, [start_frame], duration=duration, extra=style_id)
+    # The Seed box when it is filled in, else a new seed each click. (It was made from the prompt and the picture, so the
+    # box did nothing and Image to Video gave the same clip again.)
+    import random
+    vid_seed = random.randint(1, 2_000_000_000) if fresh else seed_req
     prof = gpu_profile()
     runner_used = ""
     wan_failures: list[str] = []

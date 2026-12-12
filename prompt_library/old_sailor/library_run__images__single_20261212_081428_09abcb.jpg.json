@@ -1,0 +1,6 @@
+{
+  "prompt": "close-up portrait of an old sailor with a white beard and deep wrinkles, stormy sea behind him, dramatic side lighting, photorealistic, highly detailed",
+  "model": "comfyui:flux2-klein-4b",
+  "from": "projects/prompts/library_run/images/single_20261212_081428_09abcb.png",
+  "snapshot_of_video": false
+}

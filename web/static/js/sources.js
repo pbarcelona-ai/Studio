@@ -114,7 +114,7 @@
       <table class="data-table" aria-label="Estimate per style"><caption class="warn" style="text-align:left">About ${E.shots} shots (${E.seconds_per_shot} s each), ${E.text_calls} writing calls; +${Math.round(E.regen_allowance * 100)}% for regenerations</caption>
         <tr><th>Style</th><th>Pictures</th><th>Clips</th><th>GPU calls</th><th>GPU time</th><th>Cost</th></tr>${est}
         <tr><td><b>All styles</b></td><td></td><td></td><td></td><td><b>${E.gpu_hours} h</b></td><td><b>$${E.dollars.toFixed(2)}</b></td></tr></table>
-      <p class="warn">${E.paid ? "" : `Free GPUs (Kaggle, Colab): $0, about ${E.free_weeks} week(s) of the free weekly Kaggle time.`}</p>
+      <p class="warn">${E.paid ? "" : `Free GPUs (Kaggle): $0, about ${E.free_weeks} week(s) of the free weekly Kaggle time.`}</p>
       <p class="warn" id="prodNotes" role="status" aria-live="polite">${R.notes.map(esc).join(" ")}</p>`;
   }
   function gather() {

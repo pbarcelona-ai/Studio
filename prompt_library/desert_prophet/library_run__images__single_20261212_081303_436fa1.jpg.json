@@ -1,0 +1,6 @@
+{
+  "prompt": "an old prophet in rough robes standing on a rocky ridge at dawn, wind in his cloak, golden light across a vast desert, photorealistic epic period film still, natural faces",
+  "model": "comfyui:flux2-klein-4b",
+  "from": "projects/prompts/library_run/images/single_20261212_081303_436fa1.png",
+  "snapshot_of_video": false
+}

@@ -1,0 +1,6 @@
+{
+  "prompt": "minimalist film teaser poster key art (2:3 vertical), tight three-quarter profile of a determined heroine in dramatic chiaroscuro lighting, subtle sparks drifting across a dark background, clean negative space for title typography, high-end cinema key art",
+  "model": "comfyui:flux2-klein-4b",
+  "from": "projects/prompts/library_run/images/single_20261212_081522_d70037.png",
+  "snapshot_of_video": false
+}

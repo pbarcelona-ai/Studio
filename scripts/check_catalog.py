@@ -18,7 +18,7 @@ from studio_app.config import CATALOG
 def problems_in_catalog(cat: dict) -> list[str]:
     """Structural mistakes in catalog.json (no network)."""
     out = []
-    for key in ("kaggle_gpu_gb", "colab_gpu_gb", "claude_models", "hf_models", "hf_vision_models", "gpus", "upscale_models"):
+    for key in ("kaggle_gpu_gb", "claude_models", "hf_models", "hf_vision_models", "gpus", "upscale_models"):
         if not cat.get(key):
             out.append(f"{key} is missing or empty")
     for m in cat.get("hf_vision_models", []):

@@ -86,7 +86,7 @@ if __name__ == "__main__":
     ap = argparse.ArgumentParser()
     ap.add_argument("project")
     ap.add_argument("--model", default="ltx_video_fast_i2v")
-    ap.add_argument("--service", default="kaggle", choices=["kaggle", "colab", "huggingface", "computer", "cloud"])
+    ap.add_argument("--service", default="kaggle", choices=["kaggle", "huggingface", "computer", "cloud"])
     ap.add_argument("--gpu", default="NvidiaTeslaT4")
     ap.add_argument("--minutes", type=float, default=None, help="only used when the book has no adaptation plan")
     a = ap.parse_args()

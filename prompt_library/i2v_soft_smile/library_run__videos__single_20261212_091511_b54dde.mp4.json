@@ -1,0 +1,6 @@
+{
+  "prompt": "Slow push-in; subject blinks once and gives a soft smile; hair moves gently in the wind; subtle atmospheric particles; cinematic lighting; preserve face, clothing, and composition",
+  "model": "wan2gp",
+  "from": "projects/prompts/library_run/videos/single_20261212_091511_b54dde.mp4",
+  "snapshot_of_video": false
+}

@@ -31,6 +31,8 @@ JSDOM.fromURL(url, { beforeParse(w) { const N = class { observe() {} unobserve()
       ["libT2vBody", "t2v_skincare", "caT2vPrompt"],
       ["libI2vBody", "i2v_soft_smile", "caI2vPrompt"],
       ["libI2iBody", "i2i_car_coastal_road", "caI2iPrompt"],
+      ["libT2vBody", "t2v_neon_city", "caT2vPrompt"],
+      ["libGrid", "rain_noir", "caT2vPrompt"],
     ];
     for (const [body, id, box] of cases) {
       await openLibrary();
@@ -41,6 +43,7 @@ JSDOM.fromURL(url, { beforeParse(w) { const N = class { observe() {} unobserve()
       out.uses.push({
         id, panel: active(), box: (d.getElementById(box) || {}).value || "",
         aspect: (d.getElementById("caT2iAspect") || {}).value, format: (d.getElementById("caT2vFormat") || {}).value,
+        sfx: ["caT2vSfx", "caI2vSfx"].map((x) => (d.getElementById(x) || {}).value),
         dur: (d.getElementById("caT2vDur") || {}).value, batch: (d.getElementById("ptext") || {}).value || "",
       });
     }

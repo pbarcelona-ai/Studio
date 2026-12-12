@@ -261,6 +261,6 @@ def test_legacy_cloud_gating(monkeypatch, server):
     assert gpus.legacy_cloud_enabled() is True
     assert gpus.gpu_profile()["legacy_cloud"] is True
     pdata2 = providers.providers_data()
-    assert {p["id"] for p in pdata2["free"]} == {"kaggle", "colab", "huggingface"}
+    assert {p["id"] for p in pdata2["free"]} == {"kaggle", "huggingface"}
     assert len(pdata2["paid"]) >= 10
     assert pdata2["legacy_cloud"] is True

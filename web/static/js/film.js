@@ -56,7 +56,7 @@ async function runImport() {
     if (!p) return fail("Pick a book above, choose a file to upload, or paste some text.");
     const o = options();
     if (only && only.force) o.force_write = true;
-    // The steps ticked in the Read book, Continuity book, Write shots and Build CSVs cards; never video or audio, so nothing goes to Kaggle or Colab
+    // The steps ticked in the Read book, Continuity book, Write shots and Build CSVs cards; never video or audio, so nothing goes to Kaggle
     const tick = id => only ? only.steps.includes(id.slice(2)) : $(id).checked && !$(id).disabled;
     o.steps = p.legacy ? { extract: true, video: false, audio: false, merge: false, mix: false }
       : { ingest: tick("b_ingest") || !!uploaded, adapt: tick("b_adapt"), screenplay: tick("b_screenplay"), continuity: tick("b_continuity"), write: tick("b_write"), build: tick("b_build"), video: false, audio: false, merge: false, mix: false };
@@ -359,7 +359,9 @@ async function renderGallery(box, proj, emptyHint = "Pick a book or name a promp
       const acts = box.id === "pGallery" && it.kind === "image"
         ? `<div class="pgal-acts" style="display:flex;gap:4px;margin-top:4px"><button type="button" class="btn btn--secondary pgal-ref" data-rel="projects/prompts/${escG(proj)}/${escG(it.path)}" data-url="${escG(url)}" style="padding:2px 8px;font-size:11px">📎 Use as Reference</button><button type="button" class="btn btn--primary pgal-anim" data-rel="projects/prompts/${escG(proj)}/${escG(it.path)}" data-url="${escG(url)}" data-prompt="${escG(it.prompt || "")}" style="padding:2px 8px;font-size:11px">🎬 Animate</button></div>`
         : "";
-      return `<div class="cell">${media}<div class="cap"><b>${escG(label)}</b><br>${escG(it.prompt || "")}${acts}</div></div>`;
+      const del = box.id === "pGallery"
+        ? `<button type="button" class="btn btn--danger p-del" data-file="${escG(proj)}/${escG(it.path)}" title="Move this file to the Trash" style="padding:2px 8px;font-size:11px;margin-top:4px">🗑 Delete</button>` : "";
+      return `<div class="cell">${media}<div class="cap"><b>${escG(label)}</b><br>${escG(it.prompt || "")}${acts}${del}</div></div>`;
     }).join("") : '<span class="warn">Nothing generated here yet.</span>';
   } catch (e) { box.innerHTML = `<span class="err">${e.message}</span>`; }
 }

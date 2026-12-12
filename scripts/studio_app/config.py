@@ -21,7 +21,6 @@ UPSCALE_MODELS = {k: (v["label"], v["memory"], v["least_gb"], v["ampere"]) for k
 UPSCALE_SHORT = {k: v["short"] for k, v in CATALOG["upscale_models"].items()}        # beside each choice on the page
 KAGGLE_GPU_GB = CATALOG["kaggle_gpu_gb"]               # memory per GPU, and which are older than Ampere
 KAGGLE_PRE_AMPERE = set(CATALOG["kaggle_pre_ampere"])
-COLAB_GPU_GB = CATALOG["colab_gpu_gb"]
 CLAUDE_MODELS = CATALOG["claude_models"]
 # "paid"/"restricted" are warnings only; Kaggle's own docs say some accelerators are not open to everyone
 GPUS = {k: [tuple(x) for x in v] for k, v in CATALOG["gpus"].items()}

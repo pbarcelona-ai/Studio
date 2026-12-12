@@ -1,0 +1,6 @@
+{
+  "prompt": "Create a 6-second 16:9 product video of a wireless earbud charging case opening on a minimalist white desk. The camera moves into a macro close-up of the earbuds inside the case. Bright diffused daylight, smooth camera movement, subtle shadows, and a modern consumer-technology aesthetic",
+  "model": "wan2gp",
+  "from": "projects/prompts/library_run/videos/single_20261212_090936_8abc0b.mp4",
+  "snapshot_of_video": false
+}

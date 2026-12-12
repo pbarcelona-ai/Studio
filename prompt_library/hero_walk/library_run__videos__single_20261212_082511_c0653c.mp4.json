@@ -1,0 +1,6 @@
+{
+  "prompt": "a lone warrior walks away from the camera across a burning battlefield at sunset, embers drifting, wide anamorphic lens, epic cinematic lighting",
+  "model": "wan2gp",
+  "from": "projects/prompts/library_run/videos/single_20261212_082511_c0653c.mp4",
+  "snapshot_of_video": false
+}

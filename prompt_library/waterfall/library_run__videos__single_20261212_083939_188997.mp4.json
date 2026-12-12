@@ -1,0 +1,6 @@
+{
+  "prompt": "a tall waterfall in a lush green valley at sunrise, mist rising, birds flying across the frame, slow aerial push-in, ultra detailed, natural colors",
+  "model": "wan2gp",
+  "from": "projects/prompts/library_run/videos/single_20261212_083939_188997.mp4",
+  "snapshot_of_video": false
+}

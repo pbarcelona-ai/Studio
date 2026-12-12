@@ -1,0 +1,6 @@
+{
+  "prompt": "Camera pans left as the model shifts weight; subtle hair movement; soft diffused lighting; smooth luxury pacing",
+  "model": "wan2gp",
+  "from": "projects/prompts/library_run/videos/single_20261212_092602_3ff29e.mp4",
+  "snapshot_of_video": false
+}

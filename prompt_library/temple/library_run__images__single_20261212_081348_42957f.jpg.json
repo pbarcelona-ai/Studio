@@ -1,0 +1,6 @@
+{
+  "prompt": "interior of a vast ancient temple, shafts of golden light through high windows, carved stone columns, priests in white linen, photorealistic cinematic period film still",
+  "model": "comfyui:flux2-klein-4b",
+  "from": "projects/prompts/library_run/images/single_20261212_081348_42957f.png",
+  "snapshot_of_video": false
+}

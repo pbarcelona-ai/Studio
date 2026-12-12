@@ -1,0 +1,6 @@
+{
+  "prompt": "an anime girl standing on a rooftop at dusk, city lights beginning to glow, wind in her hair, detailed background, soft cinematic lighting, high quality illustration",
+  "model": "comfyui:flux2-klein-4b",
+  "from": "projects/prompts/library_run/images/single_20261212_081537_2f78b3.png",
+  "snapshot_of_video": false
+}

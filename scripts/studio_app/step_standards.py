@@ -103,7 +103,7 @@ THIRD_BODY = re.compile(r"^(?:a|an|the|his|her|their|its)\b.*\b(?:his|her|their)
 MOJIBAKE = re.compile(r"â€[™œ\x9d“”˜¦“–—]|Ã[©¨¡¢£¤¥¦§ª«¬®¯°±²³´µ¶·¸¹º»¼½¾¿]|Â[ ¡-¿]")
 KNOWN_ENGINES = {"auto", "comfyui", "wan2gp", "wan2gp_standard", "wan_diffusers", "diffusers", "gemini", "flux",
                  "local", "ffmpeg", "kokoro", "elevenlabs", "piper", "latentsync", "mmaudio", "stable_audio", "cloud",
-                 "kaggle", "colab", "ollama", "sdxl", "qwen", "fal", "replicate", "openai", "veo", "kling", "runway"}
+                 "kaggle", "ollama", "sdxl", "qwen", "fal", "replicate", "openai", "veo", "kling", "runway"}
 
 
 # ---------------------------------------------------------------------------------------------------------- helpers

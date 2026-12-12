@@ -225,7 +225,7 @@ class TestUpscaleStep:
     @pytest.mark.parametrize("change,msg", [
         ({"project": "ghost"}, "pick a book"), ({"model": "nope"}, "choose an upscaler"), ({"source": "videos/missing"}, "choose the video folder"),
         ({"source": "videos/ltx_video_x2"}, "already upscaled"), ({"model": "upscale_lipsync", "source": "videos/ltx_video_lipsync"}, "already lip-synced"),
-        ({"start": 3, "end": 1}, "end is before start"), ({"end": 5}, "no clip in ltx_video for row\\(s\\) 4, 5"), ({"service": "colab"}, "Kaggle or this computer"),
+        ({"start": 3, "end": 1}, "end is before start"), ({"end": 5}, "no clip in ltx_video for row\\(s\\) 4, 5"), ({"service": "huggingface"}, "Kaggle or this computer"),
         ({"gpu": "Tpu1"}, "choose a GPU"), ({"kaggle_user": "x"}, "Kaggle username"),
     ])
     def test_refusals(self, clips, change, msg):

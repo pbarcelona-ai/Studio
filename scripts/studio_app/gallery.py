@@ -3,9 +3,12 @@ import json
 import os
 from pathlib import Path
 import re
+import subprocess
 import tempfile
 import threading
 import time
+
+import model_advisor
 from bookkit import read_json, write_json
 from layout import project_dir as pdir     # a name -> its folder (books/, characters/ or prompts/); see layout.py
 
@@ -252,12 +255,23 @@ def _prompt_key(text: str) -> str:
     return " ".join(str(text or "").split()).rstrip(" ,.")
 
 
+def _typed_prompt(row_prompt: str) -> str:
+    """The prompt as it was typed, from a picked model's row: the run adds the Look's words (", <words>",
+    model_advisor.apply_look) and then the Visual Style's (". Style: <words>", single_prompts.prompt_plan)."""
+    text = _STYLE_TAIL.sub("", str(row_prompt or "")).rstrip(" ,.")
+    for st in model_advisor.STYLE.values():
+        words = st["positives"].rstrip(" ,.")
+        if text.endswith(f", {words}"):
+            return text[: -len(words) - 2]
+    return text
+
+
 def prompt_set_results() -> dict:
     """Pictures and clips made in Create Anything, by the prompt that made them: {prompt key: [items]}.
     Two kinds of file in projects/prompts/<set>/:
       - the built-in render (images/single_*.png, videos/single_*.mp4): its prompt as typed, from the .render.json beside it;
       - a picked model's run (images/<model>/image-N.png, videos/<model>/shot-N.mp4): row N of the set's all_images.csv /
-        all_shots.csv, without the Visual Style words the run added. Create Anything only ever appends rows to these, so a
+        all_shots.csv, without the Look and Visual Style words the run added. Create Anything only ever appends rows to these, so a
         row number keeps its prompt.
     Each item is like compare_data()'s, its file "<set>/<path>" (served by /file/), with no rating (stars 0)."""
     groups: dict = {}
@@ -296,7 +310,7 @@ def prompt_set_results() -> dict:
                 nums = re.findall(r"\d+", f.stem)
                 n = int(nums[0]) if nums else 0
                 if 0 < n <= len(rows):
-                    add(_STYLE_TAIL.sub("", rows[n - 1].get("prompt") or ""), f, d, f.parent.name, kind, n)
+                    add(_typed_prompt(rows[n - 1].get("prompt") or ""), f, d, f.parent.name, kind, n)
     return groups
 
 
@@ -310,26 +324,69 @@ def _flat_name(set_name: str, rel: str) -> str:
     return re.sub(r"[^A-Za-z0-9_.-]+", "_", f"{set_name}__{rel.replace('/', '__')}")
 
 
-LIBRARY_PX = 768          # longest side of what is saved in prompt_library/: enough for a tile and its enlarged view
+LIBRARY_PX = 768          # longest side of a picture saved in prompt_library/: enough for a tile and its enlarged view
+LIBRARY_CLIP_PX = 640     # longest side of a clip saved there
+_SYNC_LOCK = threading.Lock()   # two page loads at once must not make the same file
 
 
 def _save_reduced(src: Path, dest: Path) -> None:
-    """A JPEG of src at most LIBRARY_PX on its longest side: the picture itself, or for a clip one frame (a third of the
-    way in) as its snapshot. The clip itself is not kept. The JPEG gets src's time, so the newest result stays newest."""
-    im = load_rgb(src)
-    im.thumbnail((LIBRARY_PX, LIBRARY_PX))
-    _atomic_save_image(im, dest, "JPEG", quality=82, optimize=True)
+    """A small copy of src: a picture as a JPEG of at most LIBRARY_PX on its longest side, a clip as an MP4 of at most
+    LIBRARY_CLIP_PX that plays in the page. The copy gets src's time, so the newest result stays newest."""
+    if src.suffix.lower() == ".mp4":
+        import post_tools
+        part = dest.with_name(dest.name + ".part")          # not a served type: a half-made clip never shows
+        n = LIBRARY_CLIP_PX
+        try:
+            r = subprocess.run([post_tools._ffmpeg_bin(), "-v", "error", "-y", "-i", str(src), "-map", "0:v:0", "-map", "0:a:0?",
+                                "-vf", f"scale='min({n},iw)':'min({n},ih)':force_original_aspect_ratio=decrease:force_divisible_by=2",
+                                "-c:v", "libx264", "-crf", "28", "-pix_fmt", "yuv420p", "-c:a", "aac", "-b:a", "64k",
+                                "-movflags", "+faststart", "-f", "mp4", str(part)],
+                               stdin=subprocess.DEVNULL, capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=180)
+            if r.returncode != 0 or not part.is_file() or part.stat().st_size <= 0:
+                raise RuntimeError(f"ffmpeg: {(r.stderr or '').strip()[-300:]}")
+            os.replace(part, dest)
+        finally:
+            part.unlink(missing_ok=True)
+    else:
+        im = load_rgb(src)
+        im.thumbnail((LIBRARY_PX, LIBRARY_PX))
+        _atomic_save_image(im, dest, "JPEG", quality=82, optimize=True)
     st = src.stat()
     os.utime(dest, (st.st_atime, st.st_mtime))
 
 
+def _drop_old_snapshot(clip: Path, source: str) -> None:
+    """Remove the still that stood for this clip before clips were kept: only a file whose own record says it is the
+    snapshot of the same source. A picture put there by hand is never touched."""
+    still = clip.with_suffix(".jpg")
+    side = still.with_name(still.name + ".json")
+    try:
+        rec = json.loads(side.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return
+    if isinstance(rec, dict) and rec.get("snapshot_of_video") is True and rec.get("from") == source:
+        try:
+            still.unlink(missing_ok=True)
+            side.unlink(missing_ok=True)
+        except OSError as e:                         # open in another program: tried again on the next load
+            log.info("old snapshot %s not removed: %s", still, e)
+
+
 def sync_library_media(templates_list) -> int:
+    """_sync_library_media, one at a time."""
+    with _SYNC_LOCK:
+        return _sync_library_media(templates_list)
+
+
+def _sync_library_media(templates_list) -> int:
     """Save each Create Anything result made from a library prompt into prompt_library/<that prompt's id>/, reduced to save
-    disk space: a picture as a JPEG of at most LIBRARY_PX, a clip only as a snapshot JPEG of the same size. A small
-    <file>.json beside it says the prompt, model, where it came from and whether it is a clip's snapshot. The prompt set
-    keeps its own full-size file. A result already saved is not saved again; one that cannot be read (no PIL / OpenCV, a
-    broken file) is skipped, never copied full size. Returns how many files were saved."""
-    ids = {_prompt_key(t["prompt"]): t["id"] for t in templates_list if re.fullmatch(r"[a-z0-9_]{1,80}", str(t.get("id") or ""))}
+    disk space: a picture as a JPEG of at most LIBRARY_PX, a clip as an MP4 of at most LIBRARY_CLIP_PX (it takes the place
+    of the still saved for it before). A small <file>.json beside it says the prompt, model and where it came from. The
+    prompt set keeps its own full-size file. A result already saved is not saved again; one that cannot be read (no PIL /
+    FFmpeg, a broken file) is skipped, never copied full size. Returns how many files were saved."""
+    # a video prompt also without its sound sentence: "Use this" puts that in the frame's own Sound effects box
+    split = _templates().split_audio
+    ids = {_prompt_key(text): t["id"] for t in templates_list for text in (split(t)["video_prompt"], t["prompt"]) if re.fullmatch(r"[a-z0-9_]{1,80}", str(t.get("id") or ""))}
     saved = 0
     for key, items in prompt_set_results().items():
         tid = ids.get(key)
@@ -340,17 +397,21 @@ def sync_library_media(templates_list) -> int:
             src = PROMPT_SETS / set_name / rel
             if src.suffix.lower() not in LIBRARY_TYPES:
                 continue
-            dest = LIBRARY_MEDIA / tid / (_flat_name(set_name, rel).rsplit(".", 1)[0] + ".jpg")
+            dest = LIBRARY_MEDIA / tid / (_flat_name(set_name, rel).rsplit(".", 1)[0] + (".mp4" if it["kind"] == "video" else ".jpg"))
+            source = f"projects/prompts/{it['file']}"
             if dest.exists():
+                if it["kind"] == "video":
+                    _drop_old_snapshot(dest, source)
                 continue
             try:
                 dest.parent.mkdir(parents=True, exist_ok=True)
                 _save_reduced(src, dest)
                 dest.with_name(dest.name + ".json").write_text(json.dumps(
-                    {"prompt": key, "model": it["model"], "from": f"projects/prompts/{it['file']}",
-                     "snapshot_of_video": it["kind"] == "video"}, indent=2, ensure_ascii=False), encoding="utf-8")
+                    {"prompt": key, "model": it["model"], "from": source, "snapshot_of_video": False}, indent=2, ensure_ascii=False), encoding="utf-8")
                 saved += 1
-            except Exception as e:                    # no PIL / OpenCV, an unreadable file, a full disk
+                if it["kind"] == "video":
+                    _drop_old_snapshot(dest, source)
+            except Exception as e:                    # no PIL / FFmpeg, an unreadable file, a full disk
                 dest.unlink(missing_ok=True)
                 print(f"[gallery] could not save a reduced copy of {src} for the prompt library: {e}", flush=True)
     return saved
@@ -400,5 +461,5 @@ def library():
         items = (library_media(t["id"]) if re.fullmatch(r"[a-z0-9_]{1,80}", str(t.get("id") or "")) else []) or \
             sorted(regression.get(_prompt_key(t["prompt"]), []), key=lambda i: (-i["stars"], -i["mtime"]))
         want = [i for i in items if i["kind"] == t["kind"]] or items
-        out.append({**t, "sample": ({"file": want[0]["file"], "kind": want[0]["kind"], "model": want[0]["model"]} if want else None)})
+        out.append({**t, **templates.split_audio(t), "sample": ({"file": want[0]["file"], "kind": want[0]["kind"], "model": want[0]["model"]} if want else None)})
     return {"templates": out}

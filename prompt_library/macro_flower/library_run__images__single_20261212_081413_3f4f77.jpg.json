@@ -1,0 +1,6 @@
+{
+  "prompt": "macro photograph of a blooming flower covered in morning dew, soft golden backlight, creamy bokeh, extremely detailed petals",
+  "model": "comfyui:flux2-klein-4b",
+  "from": "projects/prompts/library_run/images/single_20261212_081413_3f4f77.png",
+  "snapshot_of_video": false
+}

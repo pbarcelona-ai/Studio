@@ -7,7 +7,7 @@ from pathlib import Path
 def run_cmd(argv, cwd=None):
     subprocess.run([str(a) for a in argv], cwd=cwd, check=True)
 
-# Injected by run_colab_model.sh / the notebooks; defaults suit `colab exec` on a fresh VM.
+# Set by the notebook's settings cell; the defaults are only a fallback.
 START = globals().get("START", 1)
 END = globals().get("END", 5)
 CSV_PATH = globals().get("CSV_PATH", "/content/all_shots.csv")
@@ -266,28 +266,18 @@ KINDS["kokoro"]["body"] = KINDS["kokoro"]["body"].replace("@@WORKER@@", repr(KOK
 KINDS["chatterbox_turbo"]["body"] = KINDS["chatterbox_turbo"]["body"].replace("@@CWORKER@@", repr(CHATTERBOX_WORKER))
 
 def script(k, m):
-    return f'"""{m["title"]}. Runs ON the Colab/Kaggle VM. {m["note"]}\n\nReads {m["csv_hint"]} (or the chapters variant) rows START..END and writes {m["prefix"]}-NNNN.wav files.\n"""\n' + HEADER + m["body"] + FOOTER
+    return f'"""{m["title"]}. Runs ON the Kaggle VM or this computer. {m["note"]}\n\nReads {m["csv_hint"]} (or the chapters variant) rows START..END and writes {m["prefix"]}-NNNN.wav files.\n"""\n' + HEADER + m["body"] + FOOTER
 
 
-def notebook(k, m, platform):
+def notebook(k, m):
     SUF = "SUFFIX = '_chapters' if 'chapters' in CSV_NAME else '_scenes' if 'scenes' in CSV_NAME else ''"
-    if platform == "colab":
-        intro = f"# Pistachio's Studio audio: {m['title']} on Colab\n\n{m['note']}\n\nPut `audio_shots.csv` / `audio_chapters.csv` in `MyDrive/PistachioStudio/`."
-        setup = [code("from google.colab import drive\ndrive.mount('/content/drive')")]
-        paths = ("from pathlib import Path\nBASE = Path('/content/drive/MyDrive/PistachioStudio')\nCSV_NAME = 'audio_shots.csv'   # or 'audio_chapters.csv'\n"
-                 "CSV_PATH = BASE / CSV_NAME\n" + SUF + f"\nOUT = BASE / 'audio' / ('{k}' + SUFFIX)")
-    else:
-        intro = (f"# Pistachio's Studio audio: {m['title']} on Kaggle\n\n{m['note']}\n\nAccelerator = GPU T4 x2, Internet = On, "
-                 "dataset with the CSVs attached. Files go to `/kaggle/working/audio/`.")
-        setup = []
-        paths = ("from pathlib import Path\nCSV_NAME = 'audio_shots.csv'   # or 'audio_chapters.csv'\n"
-                 "CSV_PATH = next(Path('/kaggle/input').rglob(CSV_NAME))\n" + SUF + f"\nOUT = Path('/kaggle/working/audio') / ('{k}' + SUFFIX)")
+    intro = (f"# Pistachio's Studio audio: {m['title']} on Kaggle\n\n{m['note']}\n\nAccelerator = GPU T4 x2, Internet = On, "
+             "dataset with the CSVs attached. Files go to `/kaggle/working/audio/`.")
+    paths = ("from pathlib import Path\nCSV_NAME = 'audio_shots.csv'   # or 'audio_chapters.csv'\n"
+             "CSV_PATH = next(Path('/kaggle/input').rglob(CSV_NAME))\n" + SUF + f"\nOUT = Path('/kaggle/working/audio') / ('{k}' + SUFFIX)")
     cfg = paths + "\nSTART, END = 1, 10   # CSV row numbers (1-based)\nMAKE_TAR = False"
-    meta: dict = {"accelerator": "GPU"} if platform == "colab" else {}
-    meta["kernelspec"] = {"display_name": "Python 3", "name": "python3"}
-    return notebook_dict([md(intro)] + setup + [code(cfg), code(script(k, m))], meta)
+    meta: dict = {"kernelspec": {"display_name": "Python 3", "name": "python3"}}
+    return notebook_dict([md(intro), code(cfg), code(script(k, m))], meta)
 
 for k, m in KINDS.items():
-    (root / f"colab_generate_audio_{k}.py").write_text(script(k, m))
-    write_notebook(root / f"Studio_Colab_audio_{k}.ipynb", notebook(k, m, "colab"))
-    write_notebook(root / f"Studio_Kaggle_audio_{k}.ipynb", notebook(k, m, "kaggle"))
+    write_notebook(root / f"Studio_Kaggle_audio_{k}.ipynb", notebook(k, m))

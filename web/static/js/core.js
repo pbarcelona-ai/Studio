@@ -179,7 +179,7 @@ function fillGpus() {
   if (!ST || typeof document === "undefined" || !document) return;
   const legacyOn = Boolean(ST.legacy_cloud);
   document.querySelectorAll('input[name="svc"]').forEach(inp => {
-    const isCloud = inp.value === "kaggle" || inp.value === "colab" || inp.value === "huggingface";
+    const isCloud = inp.value === "kaggle" || inp.value === "huggingface";
     if (!isCloud) return;
     const grp = inp.closest(".svc-group");
     if (grp) grp.classList.toggle("hidden", !legacyOn);
@@ -204,9 +204,9 @@ function fillGpus() {
   const firstOk = [...$("gpu").options].find(o => !o.disabled) || $("gpu").options[0]; if (firstOk) $("gpu").value = firstOk.value;
   $("userbox").style.display = svc === "kaggle" ? "" : "none";
   $("gpuhint").textContent = svc === "kaggle" ? "Only the T4 is free for everyone; the others may be refused." : svc === "huggingface" ? "Hugging Face picks the GPU (ZeroGPU). Set HF_TOKEN in the environment to use your own account's daily quota."
-    : svc === "computer" ? (ST.computer_why ? "Unavailable here: " + ST.computer_why : "Runs on the GPU listed above with scripts/run_local_model.py. The first run of each kind of model sets up its Python environment (a few GB, a few minutes).") : "Anything above T4 needs a paid Colab plan.";
+    : svc === "computer" ? (ST.computer_why ? "Unavailable here: " + ST.computer_why : "Runs on the GPU listed above with scripts/run_local_model.py. The first run of each kind of model sets up its Python environment (a few GB, a few minutes).") : "";
   $("batchhint").textContent = svc === "kaggle" ? "Kaggle: 0-60 works; each run waits in Kaggle's queue." : svc === "huggingface" ? "Hugging Face: keep it small (3-5); the free daily GPU quota is a few minutes."
-    : svc === "computer" ? "This computer: any size; a smaller batch just means the model loads more often." : "Colab: keep it small (5-10); the VM can vanish mid-run.";
+    : svc === "computer" ? "This computer: any size; a smaller batch just means the model loads more often." : "";
   $("batch").value = svc === "kaggle" ? 40 : svc === "huggingface" ? 3 : svc === "computer" ? 20 : 5;
   if (typeof updatePRunsOn === "function") updatePRunsOn();
   if (typeof fillUpscalers === "function") fillUpscalers();
@@ -365,7 +365,7 @@ async function loadStatus(applyDef) {
   ST = await api("/api/status");
   if (typeof document === "undefined" || !document) return;
   $("tools").innerHTML = Object.entries(ST.tools).map(([t, ok]) => `<span class="${ok ? "ok" : "bad"}">${ok ? "✓" : "✗"} ${t}</span>`).join("") +
-    `<span class="warn">${ST.tools.claude ? "" : "Claude Code missing (the default prompt writer). "}${ST.legacy_cloud && !ST.tools.colab ? "Colab CLI missing. " : ""}${ST.legacy_cloud && !ST.tools.kaggle ? "Kaggle CLI missing. " : ""}${ST.tools.uv ? "" : "uv missing (needed to read books and merge)."}</span>`;
+    `<span class="warn">${ST.tools.claude ? "" : "Claude Code missing (the default prompt writer). "}${ST.legacy_cloud && !ST.tools.kaggle ? "Kaggle CLI missing. " : ""}${ST.tools.uv ? "" : "uv missing (needed to read books and merge)."}</span>`;
   $("proj").innerHTML = '<option value="">Pick one…</option>' + ST.projects.map(p => `<option value="${p.slug}">${p.slug}${p.legacy ? " (imported)" : p.not_started ? " (new, from books/)" : ""}</option>`).join("");
   $("libcount").textContent = `· ${ST.library.length} book file(s) in books/`;
   if (prev && [...$("proj").options].some(o => o.value === prev)) $("proj").value = prev;

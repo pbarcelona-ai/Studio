@@ -11,7 +11,7 @@ browser ──HTTP (127.0.0.1)──► handler.py ──► api.py (route table
                                                                               │
                                                     jobs.py ──subprocess (argv list, no shell)──► scripts/*.py, run_*.sh
                                                                               │
-                                              Kaggle / Colab / Hugging Face Space / this computer's GPU
+                                              Kaggle / Hugging Face Space / this computer's GPU
 ```
 
 ## Layers (a module may import only from the layers above it)
@@ -42,7 +42,7 @@ prompts for the AI come from the crew role files in `prompts/crew/` and the form
 ## Security model (see ADR 0003)
 Listens on 127.0.0.1 only. Every request needs the Host/Origin of this server and the session token. The page's own link (`/?t=…`) sets an
 `HttpOnly; SameSite=Strict` cookie and redirects, so the token leaves the address bar. JSON bodies ≤ 8 MB, uploads ≤ 300 MB. CSP forbids inline
-scripts and event handlers (`tests/test_web.py` enforces it). Notebook templates that run on Kaggle/Colab contain static shell lines; they are never built from request data (ADR 0004).
+scripts and event handlers (`tests/test_web.py` enforces it). Notebook templates that run on Kaggle contain static shell lines; they are never built from request data (ADR 0004).
 
 ## The web page
 `web/index.html` (markup), `web/static/css/*.css`, `web/static/js/*.js` (classic scripts sharing globals, loaded in order with `defer`). The token reaches the JS through `<meta name="studio-token">`.
@@ -74,4 +74,4 @@ the whole path runs in tests without an AI:
 
 Every AI call goes through `crew.system(role, book, step)`: the role's file in prompts/crew/, the format recipe's rules, the owner's project
 rules, the rating and the open notes for that role. GPU work always goes through the existing runners (run_kaggle_model.py,
-run_colab_model.py, run_hf_space.py, run_local_model.py) on a prompt set or the book's own CSVs.
+run_hf_space.py, run_local_model.py) on a prompt set or the book's own CSVs.

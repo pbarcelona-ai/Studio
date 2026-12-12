@@ -2,7 +2,7 @@
 
 The Studio page shows the looks as buttons (one at a time) and asks suggest() which model to use for every step: pictures, keyframes,
 video clips (from keyframes or from text), narration, music and upscaling. A suggestion is the first model in the step's list that can run
-where the person chose to run (Kaggle, Colab, Hugging Face or this computer) and fits that GPU's memory; the rest are offered as
+where the person chose to run (Kaggle, Hugging Face or this computer) and fits that GPU's memory; the rest are offered as
 alternatives. The reasons say what is known about each model here (tested on a Kaggle T4, takes character pictures, speed); they are
 starting points, not measurements of how well a model draws each look.
 

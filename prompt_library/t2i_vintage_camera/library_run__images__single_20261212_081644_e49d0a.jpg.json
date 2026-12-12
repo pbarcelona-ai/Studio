@@ -1,0 +1,6 @@
+{
+  "prompt": "Macro studio shot of a vintage camera floating in mid-air, soft focus background, warm lighting, product commercial style",
+  "model": "comfyui:flux2-klein-4b",
+  "from": "projects/prompts/library_run/images/single_20261212_081644_e49d0a.png",
+  "snapshot_of_video": false
+}

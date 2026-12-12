@@ -17,7 +17,7 @@ def shaped(row):
 
 def frames_for(seconds, default):
     """Frames for a clip of `seconds` (the "seconds" column, set per shot on the storyboard) at this model's FPS. LTX makes 8*k+1 frames, most
-    others 4*k+1; models with a fixed length keep it. There is no longest clip, but a clip much longer than the model's own needs more GPU memory and
+    others 4*k+1; models with a fixed length keep it (CogVideoX clips are cut or slowed afterwards: fit_length). There is no longest clip, but a clip much longer than the model's own needs more GPU memory and
     time (only the model's own length has been tested)."""
     mid = str(globals().get("MODEL_ID", ""))
     if any(x in mid for x in ("CogVideoX", "stable-video-diffusion")):
@@ -25,6 +25,24 @@ def frames_for(seconds, default):
     step = 8 if "LTX" in mid else 4
     n = round(float(seconds) * float(globals().get("FPS", 24)))
     return max(step + 1, (n - 1 + step // 2) // step * step + 1)        # the nearest step*k+1
+
+
+def fit_length(frames, row):
+    """For a model that always makes the same number of frames: the clip at the row's "seconds". Shorter: its start. Longer: the
+    whole clip slowed down, with blended in-between frames. No "seconds": as made."""
+    if row.get("seconds") in (None, ""):
+        return frames
+    n = max(2, round(float(row["seconds"]) * FPS))
+    if n <= len(frames):
+        return frames[:n]
+    import numpy as np
+    from PIL import Image
+    at, out = np.linspace(0, len(frames) - 1, n), []
+    for t in at:
+        a = min(int(t), len(frames) - 2)
+        x, y = (np.asarray(frames[j], dtype=np.float32) for j in (a, a + 1))
+        out.append(Image.fromarray(np.clip(x + (y - x) * (t - a) + 0.5, 0, 255).astype(np.uint8)))
+    return out
 
 
 def opt(row, key, default, cast=int):
@@ -68,10 +86,11 @@ MODELS = {
   config='MODEL_ID = "THUDM/CogVideoX-2b"\nWIDTH, HEIGHT = 720, 480\nNUM_FRAMES = 49           # fixed by the model, 6 s at 8 fps\nFPS = 8\nSTEPS = 50\nGUIDANCE = 6.0',
   load='from diffusers import CogVideoXPipeline\n\npipe = CogVideoXPipeline.from_pretrained(MODEL_ID, torch_dtype=torch.float16)\npipe.enable_model_cpu_offload()\npipe.vae.enable_tiling()\npipe.vae.enable_slicing()',
   gen=OPT_BASE + '''def generate(row, seed):
-    return pipe(prompt=row["prompt"], negative_prompt=row.get("negative") or None, width=WIDTH, height=HEIGHT,
+    frames = pipe(prompt=row["prompt"], negative_prompt=row.get("negative") or None, width=WIDTH, height=HEIGHT,
                 num_frames=NUM_FRAMES,      # size and frames are fixed by this model, so those columns are ignored
                 num_inference_steps=opt(row, "steps", STEPS), guidance_scale=opt(row, "guidance", GUIDANCE, float),
-                generator=torch.Generator("cuda").manual_seed(seed)).frames[0]'''),
+                generator=torch.Generator("cuda").manual_seed(seed)).frames[0]
+    return fit_length(frames, row)'''),
 }
 
 # ---------------------------------------------------------------------------------------------------------------------------
@@ -182,7 +201,7 @@ _HUN_GEN = OPT + '''def generate(row, seed):
 
 MODELS["hunyuan_video"] = dict(
   title="HunyuanVideo (GGUF)", repo="hunyuanvideo-community/HunyuanVideo", fps=15, pip=PIP_GGUF,
-  note="Tencent's 13B text-to-video model (Tencent Hunyuan community licence; not available in the EU, UK or South Korea) as a 4-bit GGUF file (city96/HunyuanVideo-gguf) so it fits a 16 GB GPU. Good realism and motion. Its text encoder is an 8B language model (16 GB in system RAM), so it needs Kaggle rather than Colab. No negative prompt. Default 640x368, 61 frames at 15 fps. EXPERIMENTAL: not run on a GPU yet.",
+  note="Tencent's 13B text-to-video model (Tencent Hunyuan community licence; not available in the EU, UK or South Korea) as a 4-bit GGUF file (city96/HunyuanVideo-gguf) so it fits a 16 GB GPU. Good realism and motion. Its text encoder is an 8B language model (16 GB in system RAM), so on a cloud GPU it needs Kaggle. No negative prompt. Default 640x368, 61 frames at 15 fps. EXPERIMENTAL: not run on a GPU yet.",
   config=_HUN_CFG + '\nPROMPT_PREFIX = ""',
   load=_HUN_LOAD + _HUN_TAIL,
   gen=_HUN_GEN)
@@ -207,10 +226,11 @@ MODELS["cogvideox_5b"] = dict(
   config='MODEL_ID = "zai-org/CogVideoX-5b"\nWIDTH, HEIGHT = 720, 480\nNUM_FRAMES = 49           # fixed by the model, 6 s at 8 fps\nFPS = 8\nSTEPS = 50\nGUIDANCE = 6.0',
   load='from diffusers import CogVideoXPipeline\n\n# A T4 has no fast bf16 attention kernel, so bf16 attention builds the whole matrix (113 GiB at 720x480x49: out of memory). Running just the attention in fp16 uses the memory-saving kernel.\nimport torch.nn.functional as F\n_sdpa = F.scaled_dot_product_attention\ndef _sdpa_fp16(q, k, v, *a, **kw):\n    if q.dtype == torch.bfloat16 and q.is_cuda and torch.cuda.get_device_capability()[0] < 8:\n        if torch.is_tensor(kw.get("attn_mask")) and kw["attn_mask"].is_floating_point():\n            kw["attn_mask"] = kw["attn_mask"].half()\n        return _sdpa(q.half(), k.half(), v.half(), *a, **kw).to(torch.bfloat16)\n    return _sdpa(q, k, v, *a, **kw)\nF.scaled_dot_product_attention = _sdpa_fp16\npipe = CogVideoXPipeline.from_pretrained(MODEL_ID, torch_dtype=torch.bfloat16)\npipe.enable_model_cpu_offload()\npipe.vae.enable_tiling()\npipe.vae.enable_slicing()',
   gen=OPT + '''def generate(row, seed):
-    return pipe(prompt=row["prompt"], negative_prompt=row.get("negative") or None, width=WIDTH, height=HEIGHT,
+    frames = pipe(prompt=row["prompt"], negative_prompt=row.get("negative") or None, width=WIDTH, height=HEIGHT,
                 num_frames=NUM_FRAMES,      # size and frames are fixed by this model, so those columns are ignored
                 num_inference_steps=opt(row, "steps", STEPS), guidance_scale=opt(row, "guidance", GUIDANCE, float),
-                generator=torch.Generator("cuda").manual_seed(seed)).frames[0]''')
+                generator=torch.Generator("cuda").manual_seed(seed)).frames[0]
+    return fit_length(frames, row)''')
 
 
 _SDPA16 = """# A T4 has no fast bf16 attention kernel, so bf16 attention builds the whole matrix. Running just the attention in fp16 uses the memory-saving kernel.
@@ -248,7 +268,7 @@ print("VAE tiling:", pipe.vae.use_tiling, "tile (latent):", pipe.vae.tile_latent
 # ---------------------------------------------------------------------------------------------------------------------------
 # Image-to-video: each shot starts from its keyframe (a still made first by an image model and reviewed on the Storyboard), so the
 # look, framing and characters are decided before any GPU time goes into motion. The run script puts the keyframes next to the CSV
-# as kf-NNNN.png (NNNN = row number in all_shots.csv). Kaggle or this computer (run_local_model.py): the Colab and Hugging Face runners do not upload them.
+# as kf-NNNN.png (NNNN = row number in all_shots.csv). Kaggle or this computer (run_local_model.py): the Hugging Face runner does not upload them.
 # ---------------------------------------------------------------------------------------------------------------------------
 _KEYFRAME = '''from PIL import Image
 
@@ -658,52 +678,6 @@ def generate(row, seed):
     return read_frames(out)''')
 
 
-def script(name, m):
-    return f'''"""{m["title"]} generator. Runs ON the Colab VM (via `colab exec`). {m["note"]}
-
-Renders shots START..END from /content/all_shots.csv into /content/videos, then tars them to
-/content/batch_START_END.tar. START / END are injected by run_colab_model.sh.
-"""
-import csv, tarfile, time
-from pathlib import Path
-
-import torch
-from diffusers.utils import export_to_video
-
-START = globals().get("START", 1)
-END = globals().get("END", 5)
-{m["config"]}
-NEGATIVE = "{NEG}"
-
-OUT = Path("/content/videos"); OUT.mkdir(exist_ok=True)
-shots = list(csv.DictReader(open("/content/all_shots.csv", newline="")))
-END = min(END, len(shots))
-
-{m["load"]}
-
-{m["gen"]}
-
-failed = []
-for i in range(START, END + 1):
-    out = OUT / f"shot-{{i:04d}}.mp4"
-    if out.exists():
-        continue
-    t = time.time()
-    try:
-        export_to_video(generate(shots[i - 1], opt(shots[i - 1], "seed", i)), str(out), fps=FPS)
-        print(f"[{{i}}/{{END}}] ok ({{time.time() - t:.0f}}s)", flush=True)
-    except Exception as e:
-        torch.cuda.empty_cache(); failed.append(i)
-        print(f"[{{i}}/{{END}}] FAILED: {{e}}", flush=True)
-
-tar = f"/content/batch_{{START}}_{{END}}.tar"
-with tarfile.open(tar, "w") as tf:
-    for p in sorted(OUT.glob("shot-*.mp4")):
-        tf.add(p, arcname=p.name)
-print("failed:", failed or "none"); print("tar:", tar)
-'''
-
-
 PIP = "!pip install -q -U diffusers transformers accelerate sentencepiece imageio imageio-ffmpeg ftfy"
 SUFFIX = "SUFFIX = '' if CSV_NAME == 'all_shots.csv' else '_chapters'   # keeps per-shot and per-chapter clips apart"
 CSV_LINE = "CSV_NAME = 'all_shots.csv'   # or 'all_chapters.csv' for ONE prompt per chapter (~209 clips)"
@@ -724,39 +698,25 @@ print('failed:', failed or 'none')
 if failed and len(failed) == last - START + 1:
     raise RuntimeError(f'all {len(failed)} shot(s) failed; see the messages above')"""
 
-def notebook(name, m, platform):
-    if platform == "colab":
-        intro = (f"# Pistachio's Studio: {m['title']} on Colab\n\n{m['note']}\n\n"
-                 "Runtime → Change runtime type → **T4 GPU**. Put `all_shots.csv` / `all_chapters.csv` in `MyDrive/PistachioStudio/`.")
-        setup = [code("from google.colab import drive\ndrive.mount('/content/drive')")]
-        paths = ("from pathlib import Path\nBASE = Path('/content/drive/MyDrive/PistachioStudio')\n" + CSV_LINE +
-                 "\nCSV_PATH = BASE / CSV_NAME\n" + SUFFIX + f"\nOUT = BASE / 'videos' / ('{name}' + SUFFIX)")
-    else:
-        intro = (f"# Pistachio's Studio: {m['title']} on Kaggle\n\n{m['note']}\n\n"
-                 "Right panel: **Accelerator = GPU T4 x2**, **Internet = On**, add your dataset containing `all_shots.csv` / `all_chapters.csv`. "
-                 "Clips are written to `/kaggle/working/videos/` and show up in the Output tab.")
-        setup = []
-        paths = ("from pathlib import Path\n" + CSV_LINE +
-                 "\nCSV_PATH = next(Path('/kaggle/input').rglob(CSV_NAME))   # found wherever the dataset is mounted\n" + SUFFIX +
-                 f"\nOUT = Path('/kaggle/working/videos') / ('{name}' + SUFFIX)")
+def notebook(name, m):
+    intro = (f"# Pistachio's Studio: {m['title']} on Kaggle\n\n{m['note']}\n\n"
+             "Right panel: **Accelerator = GPU T4 x2**, **Internet = On**, add your dataset containing `all_shots.csv` / `all_chapters.csv`. "
+             "Clips are written to `/kaggle/working/videos/` and show up in the Output tab.")
+    paths = ("from pathlib import Path\n" + CSV_LINE +
+             "\nCSV_PATH = next(Path('/kaggle/input').rglob(CSV_NAME))   # found wherever the dataset is mounted\n" + SUFFIX +
+             f"\nOUT = Path('/kaggle/working/videos') / ('{name}' + SUFFIX)")
     config = (paths + "\nSTART, END = 1, 10          # row numbers in the CSV (1-based); raise END once you like the look\n"
               + m["config"] + f'\nNEGATIVE = "{NEG}"\nOUT.mkdir(parents=True, exist_ok=True)')
-    # Hugging Face token from the notebook's secrets (Kaggle: Add-ons > Secrets, label HF_TOKEN; Colab: the key icon). Optional: all models used here are public,
+    # Hugging Face token from the notebook's secrets (Kaggle: Add-ons > Secrets, label HF_TOKEN). Optional: all models used here are public,
     # the token only gives faster downloads and higher rate limits. It is never printed.
-    if platform == "colab":
-        secret = "import os\ntry:\n    from google.colab import userdata\n    os.environ['HF_TOKEN'] = userdata.get('HF_TOKEN')\nexcept Exception:\n    pass\nprint('HF token:', 'found' if os.environ.get('HF_TOKEN') else 'not set (public models still work)')"
-    else:
-        secret = "import os\ntry:\n    from kaggle_secrets import UserSecretsClient\n    os.environ['HF_TOKEN'] = UserSecretsClient().get_secret('HF_TOKEN')\nexcept Exception:\n    pass\nprint('HF token:', 'found' if os.environ.get('HF_TOKEN') else 'not set (public models still work)')"
-    cells = [md(intro), code(m.get("pip", PIP)), code(secret)] + setup + [
+    secret = "import os\ntry:\n    from kaggle_secrets import UserSecretsClient\n    os.environ['HF_TOKEN'] = UserSecretsClient().get_secret('HF_TOKEN')\nexcept Exception:\n    pass\nprint('HF token:', 'found' if os.environ.get('HF_TOKEN') else 'not set (public models still work)')"
+    cells = [md(intro), code(m.get("pip", PIP)), code(secret),
         code(config),
         code("import csv, time, torch\nfrom diffusers.utils import export_to_video\n"
              "shots = list(csv.DictReader(open(CSV_PATH, newline='')))\nprint(len(shots), 'rows from', CSV_PATH)"),
         code(m["load"]), code(m["gen"]), code(LOOP)]
-    meta = {"accelerator": "GPU", "colab": {"gpuType": "T4"}} if platform == "colab" else {}
-    meta["kernelspec"] = {"display_name": "Python 3", "name": "python3"}
+    meta = {"kernelspec": {"display_name": "Python 3", "name": "python3"}}
     return notebook_dict(cells, meta)
 
 for name, m in MODELS.items():
-    (root / f"colab_generate_{name}.py").write_text(script(name, m))
-    write_notebook(root / f"Studio_Colab_{name}.ipynb", notebook(name, m, "colab"))
-    write_notebook(root / f"Studio_Kaggle_{name}.ipynb", notebook(name, m, "kaggle"))
+    write_notebook(root / f"Studio_Kaggle_{name}.ipynb", notebook(name, m))

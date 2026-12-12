@@ -1,0 +1,6 @@
+{
+  "prompt": "Create an 8-second realistic product video of a handmade ceramic coffee cup on a wooden café table beside a rain-covered window. Steam rises gently while the camera moves closer from a low angle. Use warm morning light, a softly blurred background, and a comfortable neighborhood café atmosphere",
+  "model": "wan2gp",
+  "from": "projects/prompts/library_run/videos/single_20261212_090018_26ffc9.mp4",
+  "snapshot_of_video": false
+}

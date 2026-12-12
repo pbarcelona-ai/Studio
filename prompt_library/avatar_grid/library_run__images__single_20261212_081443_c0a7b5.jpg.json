@@ -1,0 +1,6 @@
+{
+  "prompt": "2x2 portrait grid of the same character showing four distinct expressions (calm, surprised, determined, wry smile), consistent face, hair, and wardrobe, clean neutral studio lighting, sharp focus, character reference sheet",
+  "model": "comfyui:flux2-klein-4b",
+  "from": "projects/prompts/library_run/images/single_20261212_081443_c0a7b5.png",
+  "snapshot_of_video": false
+}

@@ -1,0 +1,6 @@
+{
+  "prompt": "The subject turns their head slightly toward the camera; camera remains locked; soft breeze moves hair; smooth, natural pacing; maintain proportions and colors",
+  "model": "wan2gp",
+  "from": "projects/prompts/library_run/videos/single_20261212_091848_3fb4bd.mp4",
+  "snapshot_of_video": false
+}

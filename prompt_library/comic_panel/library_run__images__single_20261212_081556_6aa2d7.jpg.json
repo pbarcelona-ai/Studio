@@ -1,0 +1,6 @@
+{
+  "prompt": "graphic novel comic illustration, crisp black ink linework with subtle halftone shading and muted moody color wash, dynamic low-angle composition of a detective under a streetlamp, dramatic shadows",
+  "model": "comfyui:flux2-klein-4b",
+  "from": "projects/prompts/library_run/images/single_20261212_081556_6aa2d7.png",
+  "snapshot_of_video": false
+}

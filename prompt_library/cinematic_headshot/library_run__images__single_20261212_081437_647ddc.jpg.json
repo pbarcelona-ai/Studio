@@ -1,0 +1,6 @@
+{
+  "prompt": "cinematic character headshot portrait, 85mm f/1.8 lens, soft directional key light with subtle cool rim light, natural skin pores and catchlights in eyes, muted dark studio backdrop, shallow depth of field, photorealistic",
+  "model": "comfyui:flux2-klein-4b",
+  "from": "projects/prompts/library_run/images/single_20261212_081437_647ddc.png",
+  "snapshot_of_video": false
+}

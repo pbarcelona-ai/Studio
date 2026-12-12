@@ -10,12 +10,6 @@
  "kaggle_pre_ampere": [
   "NvidiaTeslaT4"
  ],
- "colab_gpu_gb": {
-  "T4": 15,
-  "L4": 22,
-  "A100": 40,
-  "H100": 80
- },
  "claude_models": [
   "sonnet",
   "opus",
@@ -54,24 +48,6 @@
   "Qwen/Qwen3.8-27B"
  ],
  "gpus": {
-  "colab": [
-   [
-    "T4",
-    "T4 (free tier, often unavailable)"
-   ],
-   [
-    "L4",
-    "L4 (paid)"
-   ],
-   [
-    "A100",
-    "A100 (paid)"
-   ],
-   [
-    "H100",
-    "H100 (paid)"
-   ]
-  ],
   "kaggle": [
    [
     "NvidiaTeslaT4",

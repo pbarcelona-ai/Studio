@@ -1,0 +1,6 @@
+{
+  "prompt": "Create a 6-second vertical product video of a matte white skincare bottle resting on dark wet stone. Small water droplets move down its surface as the camera makes a slow close-up push-in. Soft studio lighting, subtle background mist, natural reflections, and a clean premium beauty aesthetic. Keep the composition minimal and focused on the bottle",
+  "model": "wan2gp",
+  "from": "projects/prompts/library_run/videos/single_20261212_085736_a643f3.mp4",
+  "snapshot_of_video": false
+}

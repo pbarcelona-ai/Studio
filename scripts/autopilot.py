@@ -2,7 +2,7 @@
 """AUTOPILOT (BOOK_TO_SCREEN_BUILD.md Section 2 rule 4, Sections 10.2, 12; milestone M15): every step from the sources to the downloads.
 
   python3 autopilot.py <project> [--stop-at script,continuity,shotlist,pictures,cut] [--engine claude|... |fake] [--model M]
-                       [--service kaggle|colab|huggingface|computer --gpu G --kaggle-user U --image-model M --video-model M] [--confirm-spend]
+                       [--service kaggle|huggingface|computer --gpu G --kaggle-user U --image-model M --video-model M] [--confirm-spend]
 
 The Producer runs the same steps, prompts and data as Review mode, approving each gate itself, except the gates ticked in --stop-at: there it
 stops ("waiting for your review at the shot list"); run it again after approving and it carries on. Each step still runs its crew critique.
@@ -45,7 +45,7 @@ import sound_design  # noqa: E402
 import styles  # noqa: E402
 
 STOPS = ("script", "continuity", "shotlist", "pictures", "cut")
-LIMITS = {"kaggle": 2, "colab": 1, "huggingface": 1, "computer": 1, "fake": 4}
+LIMITS = {"kaggle": 2, "huggingface": 1, "computer": 1, "fake": 4}
 Gpu = Callable[[str, str, int, int, str, dict], None]          # (prompt set or book, model, first row, last row, csv, extra env)
 
 
@@ -148,7 +148,7 @@ class Autopilot:
         return {"made": made}
 
     def spending_check(self, st: dict) -> None:
-        est = production.estimate(st, paid=self.service not in ("kaggle", "colab", "huggingface", "computer", "fake"))
+        est = production.estimate(st, paid=self.service not in ("kaggle", "huggingface", "computer", "fake"))
         limit = float(st.get("spend_limit", 0) or 0)
         if est["dollars"] > limit and not self.confirm:
             raise Waiting(f"The pictures and clips would cost about ${est['dollars']:.2f}, over your limit of ${limit:.2f}. Raise the limit or confirm the spend.")

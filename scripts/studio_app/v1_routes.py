@@ -66,7 +66,7 @@ def _run_argv(d: Path, body: dict) -> list[str]:
     engine = requested_engine(body)
     argv = ["python3", "autopilot.py", d.name] + (["--stop-at", ",".join(stops)] if stops else [])
     argv += ["--engine", "fake"] if engine == "fake" else engine_args(body)
-    for key, flag, pat in (("service", "--service", r"kaggle|colab|huggingface|computer"), ("gpu", "--gpu", r"[A-Za-z0-9_ .-]{2,40}"),
+    for key, flag, pat in (("service", "--service", r"kaggle|huggingface|computer"), ("gpu", "--gpu", r"[A-Za-z0-9_ .-]{2,40}"),
                            ("kaggle_user", "--kaggle-user", r"[A-Za-z0-9_-]{2,40}"), ("image_model", "--image-model", r"[a-z0-9_]{2,40}"),
                            ("video_model", "--video-model", r"[a-z0-9_]{2,40}")):
         v = str(body.get(key) or "")

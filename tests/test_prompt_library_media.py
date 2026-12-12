@@ -1,9 +1,11 @@
 """The Prompt Library tiles' pictures live in Neon/prompt_library/<template id>/: Create Anything's results from a library prompt
-are saved there reduced (a picture as a JPEG of at most gallery.LIBRARY_PX, a clip only as a snapshot JPEG of that size), found
+are saved there reduced (a picture as a JPEG of at most gallery.LIBRARY_PX, a clip as a small MP4 that plays), found
 by their .render.json prompt (built-in renders) or their CSV row without the Visual Style words (a picked model's run); a
 picture put there by hand is used too, and /file/prompt_library/... serves them."""
+import csv
 import json
 import os
+import shutil
 import sys
 from pathlib import Path
 
@@ -72,8 +74,9 @@ def test_built_in_render_is_saved_reduced_in_its_prompt_folder(dirs):
     assert gallery.sync_library_media([t]) == 0                                   # not saved twice
 
 
-def test_a_clip_is_kept_only_as_a_reduced_snapshot(dirs):
-    from PIL import Image
+@pytest.mark.skipif(not shutil.which("ffmpeg"), reason="needs ffmpeg")
+def test_a_clip_is_kept_as_a_small_video_in_place_of_its_old_snapshot(dirs):
+    cv2 = pytest.importorskip("cv2")
     sets, lib = dirs
     t = _tpl("t2v_skincare")
     d = sets / "vids"
@@ -82,13 +85,51 @@ def test_a_clip_is_kept_only_as_a_reduced_snapshot(dirs):
                                      f'vids,2,"{t["prompt"].rstrip(" ,.")}. Style: soft watercolor"\n', encoding="utf-8")
     _clip(d / "videos" / "wan22_5b" / "shot-0001.mp4")
     _clip(d / "videos" / "wan22_5b" / "shot-0002.mp4", size=(1280, 720))
-    s = _sample("t2v_skincare")
-    assert s == {"file": "prompt_library/t2v_skincare/vids__videos__wan22_5b__shot-0002.jpg", "kind": "image",
-                 "model": "wan22_5b · video snapshot"}
     folder = lib / "t2v_skincare"
-    assert not list(folder.glob("*.mp4")) and len(list(folder.glob("*.jpg"))) == 1   # row 1's clip is another prompt's
-    with Image.open(folder / "vids__videos__wan22_5b__shot-0002.jpg") as im:
-        assert im.size == (gallery.LIBRARY_PX, 432)
+    folder.mkdir(parents=True)
+    old = folder / "vids__videos__wan22_5b__shot-0002.jpg"                         # the still kept for this clip before
+    old.write_bytes(PNG)
+    old.with_name(old.name + ".json").write_text(json.dumps(
+        {"from": "projects/prompts/vids/videos/wan22_5b/shot-0002.mp4", "snapshot_of_video": True}), encoding="utf-8")
+    (folder / "mine.jpg").write_bytes(PNG)                                         # put there by hand: stays
+    s = _sample("t2v_skincare")
+    assert s == {"file": "prompt_library/t2v_skincare/vids__videos__wan22_5b__shot-0002.mp4", "kind": "video", "model": "wan22_5b"}
+    assert sorted(f.name for f in folder.iterdir()) == ["mine.jpg", "vids__videos__wan22_5b__shot-0002.mp4",
+                                                        "vids__videos__wan22_5b__shot-0002.mp4.json"]   # row 1's clip is another prompt's
+    cap = cv2.VideoCapture(str(folder / "vids__videos__wan22_5b__shot-0002.mp4"))
+    size, frames = (int(cap.get(3)), int(cap.get(4))), int(cap.get(7))
+    cap.release()
+    assert size == (gallery.LIBRARY_CLIP_PX, 360) and frames == 12                   # the whole clip, smaller
+    assert gallery.sync_library_media([t]) == 0
+
+
+@pytest.mark.parametrize("look", ["live_action", "pixar_3d"])
+@pytest.mark.parametrize("style", ["", "cinematic live-action film still, film grain"])
+@pytest.mark.parametrize("tid", ["t2v_neon_city", "t2v_fox_hoodie"])
+def test_a_picked_models_row_finds_its_prompt_without_the_added_words(dirs, look, style, tid):
+    import model_advisor
+    sets, _ = dirs
+    t = _tpl(tid)
+    prompt = model_advisor.apply_look(t["prompt"], "", look)[0]
+    if style:
+        prompt = f"{prompt.rstrip(' ,.')}. Style: {style}"                        # as single_prompts.prompt_plan writes it
+    d = sets / "s"
+    (d / "videos" / "m").mkdir(parents=True)
+    (d / "videos" / "m" / "shot-0001.mp4").write_bytes(PNG)
+    with open(d / "all_shots.csv", "w", newline="", encoding="utf-8") as f:
+        w = csv.writer(f)
+        w.writerows([["chapter", "shot", "prompt"], ["s", 1, prompt]])
+    assert list(gallery.prompt_set_results()) == [gallery._prompt_key(t["prompt"])]
+
+
+def test_a_broken_clip_leaves_nothing_behind(dirs):
+    sets, lib = dirs
+    t = _tpl("t2v_skincare")
+    clip = sets / "s" / "videos" / "single_1.mp4"
+    clip.parent.mkdir(parents=True)
+    clip.write_bytes(PNG)
+    clip.with_name(clip.name + ".render.json").write_text(json.dumps({"prompt": t["prompt"]}), encoding="utf-8")
+    assert gallery.sync_library_media([t]) == 0 and not any((lib / "t2v_skincare").iterdir())
 
 
 def test_a_file_that_cannot_be_read_is_skipped_not_copied(dirs):

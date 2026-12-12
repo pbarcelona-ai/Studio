@@ -1,0 +1,6 @@
+{
+  "prompt": "Transform this car photo into a premium dark studio advertisement with controlled reflections, soft edge lighting, a clean floor, and cinematic composition. Keep the exact car model, body shape, paint color, wheels, lights, badges, and camera angle unchanged",
+  "model": "sd_cli:flux2-klein-4b",
+  "from": "projects/prompts/library_run/images/single_20261212_081805_d8e7a9.png",
+  "snapshot_of_video": false
+}

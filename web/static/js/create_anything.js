@@ -46,8 +46,8 @@
     }
     const seedEl = el(`ca${key}Seed`);
     const seed = ((seedEl && seedEl.value) || "").trim();
-    if (seed && !/^\d+$/.test(seed)) {
-      say(statusEl, "Seed must be a whole number, or blank for a new one each time.", "err");
+    if (seed && (!/^\d+$/.test(seed) || Number(seed) > 2147483647)) {
+      say(statusEl, "Seed must be a whole number up to 2147483647, or blank for a new one each time.", "err");
       if (seedEl) seedEl.focus();
       return null;
     }
@@ -72,16 +72,37 @@
   // ---------- model pickers: the same models as the Generate card (filled by prompts.js fillPGenModels) ----------
   const PICKERS = [
     { mine: "caT2iModel", from: "pGenImgModel", key: "studio.ca.t2i" },
-    { mine: "caT2vModel", from: "pGenVidModel", key: "studio.ca.t2v" },
+    { mine: "caT2vImgModel", from: "pGenImgModel", key: "studio.ca.t2vimg" },
+    // Text to Video's video model: its first group (ANIMATORS) is in the page, the models that work from the prompt alone
+    // go in the second group. first: the model picked until the user picks another
+    { mine: "caT2vModel", from: "pGenVidModel", key: "studio.ca.t2v", group: "caT2vDirect", first: "wan22_t2v_a14b_lightning" },
   ];
 
   function copyOptions(p) {
     const mine = el(p.mine), from = el(p.from);
     if (!mine || !from) return;
     let want = mine.value;
-    try { want = want || localStorage.getItem(p.key) || ""; } catch (e) { /* private window */ }
-    mine.replaceChildren(...[...from.options].map((o) => new Option(o.textContent, o.value)));
+    let saved = null;
+    try { saved = localStorage.getItem(p.key); } catch (e) { /* private window */ }
+    want = want || (saved === null ? p.first || "" : saved);
+    const opts = [...from.options].filter((o) => !p.group || o.value).map((o) => new Option(o.textContent, o.value));
+    const into = p.group ? el(p.group) : mine;
+    if (!into) return;
+    into.replaceChildren(...opts);
     mine.value = [...mine.options].some((o) => o.value === want) ? want : "";
+    if (p.group) syncT2vModels();
+  }
+
+  // Text to Video: the video models that animate a picture (the engines of /api/v2_single_prompt_render). Any other pick
+  // makes the clip from the prompt alone, so the image model is not used: its pull-down is off and the note says so.
+  const ANIMATORS = ["", "wan_diffusers", "wan2gp", "still"];
+  function syncT2vModels() {
+    const img = el("caT2vImgModel"), vid = el("caT2vModel"), note = el("caT2vModelNote");
+    if (!img || !vid) return;
+    const direct = !ANIMATORS.includes(vid.value);
+    img.disabled = direct;
+    if (note) note.textContent = !direct ? "" : "This video model works straight from the prompt, so no image model is used." +
+      (vid.value.startsWith("cogvideox") ? " It always makes 6 seconds: a shorter Length cuts the clip, a longer one slows it down." : "");
   }
 
   function initPickers() {
@@ -92,6 +113,7 @@
       if ("MutationObserver" in window) new MutationObserver(() => copyOptions(p)).observe(from, { childList: true });
       mine.addEventListener("change", () => {
         try { localStorage.setItem(p.key, mine.value); } catch (e) { /* private window */ }
+        if (p.group) syncT2vModels();
       });
     });
   }
@@ -125,10 +147,52 @@
     USE_LAST_BUTTONS.forEach((id) => { const b = el(id); if (b) b.disabled = false; });
   }
 
+  document.addEventListener("studio:result-deleted", (e) => {
+    if (!lastPicture || lastPicture.rel !== `projects/prompts/${e.detail.file}`) return;
+    lastPicture = null;
+    USE_LAST_BUTTONS.forEach((id) => { const b = el(id); if (b) b.disabled = true; });
+  });
+
   function ctrlEnter(promptEl, btn) {         // Ctrl+Enter in the prompt presses the frame's button
     promptEl.addEventListener("keydown", (e) => {
       if (e.key === "Enter" && (e.ctrlKey || e.metaKey) && !btn.disabled) { e.preventDefault(); btn.click(); }
     });
+  }
+
+  // A Wan engine picked (or "best installed") but none ran: the server made its slow zoom instead. Say so in the frame, not
+  // only in the batch log further down the page.
+  function warnIfZoom(engine, statusEl) {
+    return (res) => {
+      if (engine !== "still" && res && res.model === "local_i2v_animatic") {
+        say(statusEl, `${statusEl.textContent} ⚠ No Wan model ran (not installed, or it failed: see the log under the batch section), so this clip is a slow zoom over the picture.`, "warn");
+      }
+    };
+  }
+
+  // A finished clip goes to the frame's sound boxes (clip_audio.js) as the clip to mix into. file: "<set>/videos/..."
+  function clipFile(res) { return String((res && (res.video_url || res.url)) || "").replace(/^\/file\//, ""); }
+  function newClip(key, file) { if (file && window.studioClipAudio) window.studioClipAudio.clipMade(key, file); }
+
+  // Text to Video with an image model and a video model: the image model makes the opening picture, the video model
+  // animates it. The two built-in choices are one server render; any other pair is the picture first, then the clip from it.
+  async function pictureThenVideo(prompt, imgModel, engine, ui) {
+    const zoom = warnIfZoom(engine || "local", ui.statusEl);
+    const onResult = (res) => { zoom(res); ui.onClip(clipFile(res)); };
+    if (!imgModel && !engine) {
+      await runPRefGenerate("video", prompt, "", { ...ui, refs: { b64: [], rel: [] }, onResult });
+      return;
+    }
+    const { progress, ...picUi } = ui;                       // the progress bar is the clip's
+    let picture = null;
+    if (imgModel) {
+      await runPTicked("image", [{ kind: "image", model: imgModel }], { ...picUi, lines: [prompt], onFile: (f) => { picture = picture || f; } });
+    } else {
+      await runPRefGenerate("image", prompt, "", { ...picUi, refs: { b64: [], rel: [] },
+        onResult: (res) => { if (res && res.rel_path) picture = { rel: res.rel_path, url: res.image_url || res.url }; } });
+    }
+    if (!picture) return;                                    // the picture run already said why in the frame
+    rememberPicture({ rel_path: picture.rel, url: picture.url });
+    await runPRefGenerate("video", prompt, "", { ...ui, refs: { b64: [], rel: [picture.rel] }, startFrame: true, engine: engine || "local", onResult });
   }
 
   function textFrame(mode, key) {
@@ -144,10 +208,15 @@
       const settings = frameSettings(key, mode, statusEl);
       if (!settings) return;
       const ui = { statusEl, resultEl, promptEl, ...settings };
-      if (mode === "video") ui.progress = progressUi(key);
+      if (mode === "video") { ui.progress = progressUi(key); ui.onClip = (file) => newClip(key, file); }
       const model = modelEl ? modelEl.value.trim() : "";
-      if (model) {
-        runPTicked(mode, [{ kind: mode, model }], { ...ui, lines: prompt ? [prompt] : [] });
+      if (mode === "video" && ANIMATORS.includes(model)) {
+        if (!prompt) { say(statusEl, "Type a prompt first.", "err"); promptEl.focus(); return; }
+        const imgEl = el(`ca${key}ImgModel`);
+        pictureThenVideo(prompt, imgEl ? imgEl.value.trim() : "", model, ui);
+      } else if (model) {
+        runPTicked(mode, [{ kind: mode, model }], { ...ui, lines: prompt ? [prompt] : [],
+          onFile: mode === "video" ? (f) => ui.onClip(f.url.replace(/^\/file\//, "")) : undefined });
       } else {
         runPRefGenerate(mode, prompt, "", {
           ...ui,
@@ -202,6 +271,9 @@
     });
     const clear = el(`bCa${key}Clear`);
     if (clear) clear.addEventListener("click", () => { picture = null; showPicture("", ""); });
+    document.addEventListener("studio:result-deleted", (e) => {
+      if (picture && picture.rel === `projects/prompts/${e.detail.file}`) { picture = null; showPicture("", ""); }
+    });
 
     drop.addEventListener("dragover", (e) => { e.preventDefault(); drop.classList.add("is-over"); });
     drop.addEventListener("dragleave", () => drop.classList.remove("is-over"));
@@ -232,15 +304,11 @@
         ui.startFrame = true;                  // the picture itself is the first frame
         const modelEl = el(`ca${key}Model`);
         ui.engine = (modelEl && modelEl.value) || "local";
-        // A Wan engine picked (or "best installed") but none ran: the server made its slow zoom instead. Say so here,
-        // not only in the batch log further down the page.
-        ui.onResult = (res) => {
-          if (ui.engine !== "still" && res && res.model === "local_i2v_animatic") {
-            say(statusEl, `${statusEl.textContent} ⚠ No Wan model ran (not installed, or it failed: see the log under the batch section), so this clip is a slow zoom over the picture.`, "warn");
-          }
-        };
+        const zoom = warnIfZoom(ui.engine, statusEl);
+        ui.onResult = (res) => { zoom(res); newClip(key, clipFile(res)); };
       } else {
         ui.onResult = rememberPicture;         // the new picture can go on to Image to Video (or be changed again)
+        ui.pictureEngine = (el(`ca${key}Model`) || {}).value || "";      // "pose" or "instantid": another engine makes it
       }
       runPRefGenerate(opts.mode, prompt, "", ui);
     });
@@ -273,12 +341,21 @@
     textFrame("video", "T2v");
     pictureFrame("I2i", { mode: "image", pictureLabel: "Picture to change",
                           needPrompt: "Say what to change: the new look, setting or style." });
+    const i2iModel = el("caI2iModel");
+    if (i2iModel && window.studioEngines) {    // FLUX.2 klein, or an engine that keeps the pose or the face
+      const note = el("caI2iModelNote"), hints = { pose: "Copies how the people stand; your words say who and where.", instantid: "Keeps the face of the picture; your words say the rest. One person." };
+      const fill = () => window.studioEngines.addOptions(i2iModel, "picture").catch(() => { /* klein stays */ });
+      i2iModel.addEventListener("change", () => { if (note) note.textContent = hints[i2iModel.value] || ""; });
+      fill(); document.addEventListener("studio:engine-installed", fill);
+      window.studioEngines.installer(i2iModel, [el("bCaI2iGo")], el("caI2iStatus"));
+    }
     pictureFrame("I2v", { mode: "video", pictureLabel: "Picture to animate", defaultPrompt: DEFAULT_MOTION });
     initCancels();
     window.studioCreateAnything = {
       // the Prompt Library's Text to Video frame: "Use this". aspect "9:16" picks the first short video format of that shape
       // ("" / 16:9 = Widescreen); duration (s) goes in Length when the frame can make it (2-12 s).
-      useTextToVideo(text, aspect, duration) {
+      // sound: { sfx, dialogue, prompt }: what goes in the frame's own Sound effects and Dialogue boxes.
+      useTextToVideo(text, aspect, duration, sound) {
         const box = el("caT2vPrompt"), fmt = el("caT2vFormat"), dur = el("caT2vDur");
         if (!box) return false;
         box.value = String(text || "");
@@ -289,15 +366,17 @@
         }
         const d = parseInt(duration, 10);
         if (dur && d >= 2 && d <= 12) dur.value = String(d);
+        if (window.studioClipAudio) window.studioClipAudio.use("T2v", sound || {});
         setTimeout(() => box.focus(), 0);       // after the workspace switch shows the frame
         return true;
       },
       // the Prompt Library's Image to Image / Image to Video frames: "Use this" (key "I2i" / "I2v"): the prompt goes in, and
       // the picture is next (Choose a Picture gets the focus while the frame has none)
-      usePictureFrame(key, text) {
+      usePictureFrame(key, text, sound) {
         const box = el(`ca${key}Prompt`);
         if (!box) return false;
         box.value = String(text || "");
+        if (key === "I2v" && window.studioClipAudio) window.studioClipAudio.use("I2v", sound || {});
         setTimeout(() => {                     // after the workspace switch shows the frame
           const pick = el(`bCa${key}Pick`), preview = el(`ca${key}Preview`);
           if (pick && preview && preview.hidden) pick.focus(); else box.focus();

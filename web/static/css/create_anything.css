@@ -16,10 +16,10 @@
 .ca-set select, .ca-set input { width: 100%; min-height: 44px; }
 
 /* The four frames in one line: Text to Image, Text to Video, Image to Image, Image to Video.
-   Each frame has the same 9 slots in the same order (head, prompt, model, shape, nums, picture, go, status, result). With
+   Each frame has the same 11 slots in the same order (head, prompt, model, model2, shape, nums, picture, go, status, result, audio). With
    subgrid every frame uses the line's own rows, so each slot lines up across the frames: the prompts in one row, the model
    pull-downs in one row, the shape pull-downs in one row, the Generate buttons in one row. A slot a frame does not use
-   (the text frames' picture) is empty, so the slots after it still line up. */
+   (the text frames' picture, the second model of all but Text to Video) is empty, so the slots after it still line up. */
 .ca-frames {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
@@ -35,11 +35,13 @@
 }
 .ca-frame:focus-within { border-color: #f59e0b; }
 @supports (grid-template-rows: subgrid) {
-  .ca-frame { display: grid; grid-row: span 9; grid-template-rows: subgrid; row-gap: 8px; }
+  .ca-frame { display: grid; grid-row: span 11; grid-template-rows: subgrid; row-gap: 8px; }
 }
 .ca-slot { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
 .ca-slot--go { justify-content: flex-end; }
 .ca-slot--picture:empty { min-height: 0; }
+.ca-frame__note { color: #94a3b8; font-size: var(--text-xs, 0.8rem); }
+.ca-frame select:disabled { opacity: 0.55; }
 .ca-frame__title { margin: 0; font-size: 1.05rem; font-weight: 700; color: #f8fafc; }
 .ca-frame__sub { margin: 0 0 4px; color: #94a3b8; font-size: var(--text-xs, 0.8rem); }
 .ca-frame .f { margin: 4px 0 0; }
@@ -55,6 +57,20 @@
 /* the result cards prompts.js makes are sized for a wide page: fit them to the frame */
 .ca-frame__result > div { flex-direction: column; margin-bottom: 0 !important; }
 .ca-frame__result img, .ca-frame__result video { max-width: 100% !important; }
+
+/* Sound for the clip (clip_audio.js): dialogue, sound effects and the mix, each its own box */
+.ca-slot--audio { gap: 10px; }
+.ca-audio__box { margin: 0; padding: 10px 12px 12px; border: 1px solid #334155; border-radius: 10px; min-width: 0; display: flex; flex-direction: column; gap: 6px; }
+.ca-audio__box legend { padding: 0 6px; font-weight: 700; color: #f8fafc; }
+.ca-audio__box textarea { width: 100%; resize: vertical; padding: 8px; border-radius: 8px; background: var(--bg); color: var(--fg); border: 1px solid var(--border); font: inherit; }
+.ca-audio__box audio, .ca-audio__box video { width: 100%; }
+.ca-audio__box video { border-radius: 8px; }
+.ca-audio__box button { min-height: 44px; }
+.ca-audio__box textarea:disabled { opacity: 0.55; }
+
+/* Install button of an engine that is not here yet (engines_ui.js; the Pipeline uses it too). .btn sets display, so hidden needs saying */
+.engine-install { width: 100%; margin-top: 6px; white-space: normal; }
+.engine-install[hidden] { display: none; }
 
 /* Image to Video picture drop zone */
 .ca-drop {

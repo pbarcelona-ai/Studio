@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
-"""Make pictures or clips for rows of a project's prompt CSV by calling a public Hugging Face Space (ZeroGPU), and save them where the Kaggle and
-Colab runs save theirs, so the gallery and the rest of the Studio work unchanged.
+"""Make pictures or clips for rows of a project's prompt CSV by calling a public Hugging Face Space (ZeroGPU), and save them where the Kaggle
+runs save theirs, so the gallery and the rest of the Studio work unchanged.
 
   scripts/run_hf_space.sh MODEL START END          (PROJECT=<set> [SHOTS_CSV=all_images.csv] [HF_TOKEN=...] in the environment)
 

@@ -1,0 +1,6 @@
+{
+  "prompt": "studio portrait of a woman in her thirties, soft key light, subtle rim light, natural skin texture, 85mm lens, shallow depth of field, photorealistic",
+  "model": "comfyui:flux2-klein-4b",
+  "from": "projects/prompts/library_run/images/single_20261212_081419_90e60e.png",
+  "snapshot_of_video": false
+}

@@ -1775,14 +1775,14 @@
               <button type="button" class="btn btn--secondary v2-hw-select" data-hw="cloud_api" style="margin-top:auto;width:100%">Use Cloud API</button>
             </div>
             <div class="deliverable-card v2-hw-card" data-hw="kaggle" data-svc="kaggle" style="cursor:pointer">
-              <span class="deliverable-title">📓 Kaggle Dual T4 / Colab</span>
+              <span class="deliverable-title">📓 Kaggle Dual T4</span>
               <p class="deliverable-desc">Run batch generation through free remote Kaggle notebooks (15GB x2 VRAM).</p>
               <div style="margin-top:auto">
                 <div style="display:flex;gap:6px;margin-bottom:8px;align-items:center">
                   <input type="text" id="v2KaggleUserInput" aria-label="Kaggle username" placeholder="Kaggle username…" autocomplete="off" style="flex:1;min-width:100px;padding:6px 8px;background:#0a0d14;color:#f8fafc;border:1px solid #334155;border-radius:6px;font-size:var(--text-xs)">
                   <button type="button" class="btn btn--ghost" id="bV2KaggleSetup" style="padding:6px 10px;font-size:var(--text-xs)" title="Open Setup to verify Kaggle credentials">⚙ Setup</button>
                 </div>
-                <button type="button" class="btn btn--secondary v2-hw-select" data-hw="kaggle" style="width:100%">Use Kaggle / Colab</button>
+                <button type="button" class="btn btn--secondary v2-hw-select" data-hw="kaggle" style="width:100%">Use Kaggle</button>
               </div>
             </div>
           </div>
@@ -1868,7 +1868,7 @@
           ✨ <strong>Autopilot Pick:</strong> Dialogue-First Synthesis &mdash; <em>Uses your Step 15 voice cast &amp; dialect (narration muted unless explicitly selected).</em>
         </div>
         <div class="step-zone-workspace">
-          <!-- Voice Synthesis Engine Selector (3 Selectable Options) -->
+          <!-- Voice Synthesis Engine Selector -->
           <div id="v2DialogueEngineBar" style="display:grid;grid-template-columns:repeat(auto-fit, minmax(220px, 1fr));gap:10px;margin-bottom:var(--space-3)">
             <div class="deliverable-card v2-dlg-engine-card" data-engine="gemini-tts" role="button" tabindex="0" style="cursor:pointer;padding:12px">
               <div class="card-head" style="gap:6px">
@@ -1898,6 +1898,20 @@
                 <span class="card-head__end status-badge" id="v2DlgEngBadgeIndexTts" style="font-size:10px">Local Clone</span>
               </div>
               <p class="deliverable-desc" style="margin:4px 0 0;font-size:var(--text-xs)">Clones each character's Step 15 baseline WAV offline and acts the line's emotion &amp; delivery note (English / Chinese).</p>
+            </div>
+            <div class="deliverable-card v2-dlg-engine-card" data-engine="chatterbox_turbo" role="button" tabindex="0" style="cursor:pointer;padding:12px">
+              <div class="card-head" style="gap:6px">
+                <span class="card-head__title deliverable-title" style="font-size:var(--text-sm)">🗯️ Chatterbox-Turbo</span>
+                <span class="card-head__end status-badge" id="v2DlgEngBadgeChatterbox" style="font-size:10px">This computer</span>
+              </div>
+              <p class="deliverable-desc" style="margin:4px 0 0;font-size:var(--text-xs)">Copies each character's Step 15 baseline voice (its own voice without one). Acts [chuckle], [sigh] and [laugh] typed in a line.</p>
+            </div>
+            <div class="deliverable-card v2-dlg-engine-card" data-engine="qwen3_tts" role="button" tabindex="0" style="cursor:pointer;padding:12px">
+              <div class="card-head" style="gap:6px">
+                <span class="card-head__title deliverable-title" style="font-size:var(--text-sm)">🎬 Qwen3-TTS</span>
+                <span class="card-head__end status-badge" id="v2DlgEngBadgeQwen" style="font-size:10px">This computer</span>
+              </div>
+              <p class="deliverable-desc" style="margin:4px 0 0;font-size:var(--text-xs)">Nine natural voices that follow each line's emotion and delivery note. Pick the voice on each line.</p>
             </div>
           </div>
 
@@ -2001,6 +2015,8 @@
                   <option value="20">20 sec</option>
                 </select>
               </div>
+              <label for="v2FoleyEngine" style="display:block;font-size:var(--text-xs);color:#cbd5e1;margin-top:6px">Sound effects engine (this track and the scenes below)</label>
+              <select id="v2FoleyEngine" style="width:100%;padding:6px;background:#0f172a;color:#f8fafc;border:1px solid #334155;border-radius:4px;font-size:var(--text-xs);margin-top:4px"><option value="local_synth">Built-in synthesiser (instant)</option></select>
               <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:4px">
                 <button type="button" class="btn btn--primary" id="bV2RenderFoley" style="flex:1">✨ Generate &amp; Preview Foley</button>
                 <button type="button" class="btn btn--secondary" id="bV2SaveSfxPreset" title="Save the SFX text above into your reusable cross-story SFX library">📚 Save Preset for Reuse</button>
@@ -2041,6 +2057,8 @@
                   <option value="20">20 sec</option>
                 </select>
               </div>
+              <label for="v2ScoreEngine" style="display:block;font-size:var(--text-xs);color:#cbd5e1;margin-top:6px">Music engine</label>
+              <select id="v2ScoreEngine" style="width:100%;padding:6px;background:#0f172a;color:#f8fafc;border:1px solid #334155;border-radius:4px;font-size:var(--text-xs);margin-top:4px"><option value="local_synth">Built-in synthesiser (instant)</option></select>
               <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:4px">
                 <button type="button" class="btn btn--primary" id="bV2RenderScore" style="flex:1">✨ Generate &amp; Preview Score</button>
                 <button type="button" class="btn btn--ghost" id="bV2UploadScore">⬆ Upload Score</button>
@@ -2131,6 +2149,11 @@
                 <button type="button" class="btn btn--ghost" id="bV2KfLocalModelsToggle" title="Check &amp; install 100% free local consistency models (FLUX.1 Kontext Dev, FLUX.2 Klein 9B, Ollama Vision QA, ComfyUI Angles)">🆓 Free Local Engines</button>
                 <button type="button" class="btn btn--ghost" id="bV2KfReload">↻ Reload</button>
               </div>
+            </div>
+            <div style="max-width:460px;margin-bottom:8px">
+              <label for="v2KfPictureEngine" style="display:block;font-size:var(--text-xs);color:#cbd5e1;margin-top:6px">When you press Generate or Re-roll on one shot</label>
+              <select id="v2KfPictureEngine" style="width:100%;padding:6px;background:#0f172a;color:#f8fafc;border:1px solid #334155;border-radius:4px;font-size:var(--text-xs);margin-top:4px"><option value="">Draw it with this step's usual engine</option></select>
+              <small id="v2KfPictureNote" style="color:#94a3b8;font-size:var(--text-xs)" aria-live="polite"></small>
             </div>
             <div id="v2KfLocalModelsBox" class="v2-kf-local-panel" style="display:none"></div>
             <div id="v2KfPlateAuditBox" class="v2-kf-local-panel" style="display:none"></div>
@@ -2346,8 +2369,8 @@
           <span class="step-flow-guide__label">Workflow Order</span>
           <ol class="step-flow-guide__list">
             <li><span>Select your <strong>Mouth Synchronization (Lip-Sync)</strong> mode (Gemini Native, LivePortrait, or Off).</span></li>
-            <li><span>Choose the <strong>Super-Resolution Upscaling</strong> target (<code>1080p</code>, <code>4K</code>, or Native) and toggle <strong>temporal de-flickering</strong>.</span></li>
-            <li><span>Click <strong>Save Polish Settings</strong>.</span></li>
+            <li><span>Choose the <strong>resolution</strong> (<code>1080p</code>, <code>4K</code>, or the upscaler's own size), <strong>de-flicker</strong> and an <strong>upscaler</strong>, then click <strong>Polish the Clips</strong>.</span></li>
+            <li><span>Click <strong>Save Polish Settings</strong> to keep the choices without running them.</span></li>
             <li><span>Click <strong>Approve &amp; Next: Timeline Sequence</strong>.</span></li>
           </ol>
         </div>
@@ -2365,6 +2388,7 @@
                 <option value="latentsync">LatentSync 1.6 (Local GPU Diffusion Lip-Sync)</option>
                 <option value="liveportrait">LivePortrait Post-Process Lip-Sync (Dialogue WAVs)</option>
                 <option value="wav2lip">Wav2Lip (Local Fast Lip-Sync)</option>
+                <option value="musetalk">MuseTalk 1.5 (Local GPU, natural)</option>
                 <option value="gemini_native">Gemini Omni 1.2 Flash Native Audio Lip-Sync</option>
                 <option value="off">Off (Keep Raw Motion)</option>
               </select>
@@ -2380,15 +2404,18 @@
             </div>
             <div class="deliverable-card">
               <span class="deliverable-title">✨ Super-Resolution Upscaling &amp; Polish</span>
-              <p class="deliverable-desc" id="v2PolishUpDesc">Choose final resolution target and temporal de-flickering.</p>
+              <p class="deliverable-desc" id="v2PolishUpDesc">Choose the final resolution, then an upscaler for the detail.</p>
               <select id="v2PolishUpscale" aria-label="Upscale resolution target" style="width:100%;padding:6px;background:#0a0d14;color:#f8fafc;border:1px solid #334155;border-radius:4px;font-size:var(--text-xs);margin-top:6px">
                 <option value="1080p">1080p Full HD (Recommended)</option>
-                <option value="4k">4K Ultra HD (Real-ESRGAN x2)</option>
-                <option value="none">Keep Native Clip Resolution</option>
+                <option value="4k">4K Ultra HD (the film is made in 4K too)</option>
+                <option value="none">Keep the size the upscaler makes</option>
               </select>
               <label style="display:flex;align-items:center;gap:6px;font-size:var(--text-xs);color:#cbd5e1;margin-top:8px">
-                <input type="checkbox" id="v2PolishDeflicker" checked> Enable temporal de-flickering
+                <input type="checkbox" id="v2PolishDeflicker" checked> Steady the brightness (de-flicker)
               </label>
+              <label for="v2UpscaleEngine" style="display:block;font-size:var(--text-xs);color:#cbd5e1;margin-top:6px">Upscaler: adds detail at twice the size, before the clip is fitted to the resolution above (the originals are kept)</label>
+              <select id="v2UpscaleEngine" style="width:100%;padding:6px;background:#0f172a;color:#f8fafc;border:1px solid #334155;border-radius:4px;font-size:var(--text-xs);margin-top:4px"><option value="none">None: only resize and de-flicker, no added detail</option></select>
+              <div style="margin-top:8px"><button type="button" class="btn btn--primary" id="bV2RunUpscale" style="font-size:var(--text-xs)">🔍 Polish the Clips</button></div>
             </div>
           </div>
           <div style="display:flex;justify-content:flex-end;gap:8px;margin-top:var(--space-3)">
@@ -2431,8 +2458,8 @@
                 <select id="v2TlRuntime" aria-label="Composer runtime" style="padding:5px 8px;background:#0a0d14;color:#f8fafc;border:1px solid #334155;border-radius:4px;font-size:var(--text-xs)">
                   <option value="ffmpeg" selected>Runtime: FFmpeg (Local)</option>
                   <option value="remotion">Runtime: Remotion (React)</option>
-                  <option value="hyperframes">Runtime: HyperFrames + Ink Theater</option>
-                  <option value="blender">Runtime: Blender 4.5 3D World</option>
+                  <option value="hyperframes">Runtime: HyperFrames (HTML)</option>
+                  <option value="blender">Runtime: Blender (video editor)</option>
                 </select>
                 <select id="v2TlCrossfade" aria-label="Timeline transition crossfade" style="padding:5px 8px;background:#0a0d14;color:#f8fafc;border:1px solid #334155;border-radius:4px;font-size:var(--text-xs)">
                   <option value="0">Cut: 0.0s</option>
@@ -2759,24 +2786,27 @@
         <div class="card" id="composerQaCard">
             <div class="card__header">
                 <h2 class="card__title">Multi-Runtime Composer &amp; Pre-Render QA</h2>
-                <p class="card__subtitle">Choose composition runtime (FFmpeg, Remotion, HyperFrames / Ink Theater, Blender 4.5) and run pre-render QA &amp; post-production tools.</p>
+                <p class="card__subtitle">The program that makes the film (the same setting as Runtime in Step 21), and tools that check the open project's film or make new versions of it. The film itself is never changed.</p>
             </div>
             <div class="card__body">
                 <div class="row" style="gap:12px;align-items:flex-end;flex-wrap:wrap">
                     <div>
                         <label class="f" for="composerRuntime">Composer Runtime</label>
                         <select id="composerRuntime" name="composer_runtime">
-                            <option value="ffmpeg" selected>FFmpeg Timeline Mix (Default)</option>
-                            <option value="remotion">Remotion React Composition</option>
-                            <option value="hyperframes">HyperFrames + Ink Theater HTML5</option>
-                            <option value="blender">Blender 4.5 3D World Runtime</option>
+                            <option value="ffmpeg" selected>FFmpeg (Default)</option>
+                            <option value="remotion">Remotion (React)</option>
+                            <option value="hyperframes">HyperFrames (HTML)</option>
+                            <option value="blender">Blender (video editor)</option>
                         </select>
                     </div>
                     <button type="button" class="btn btn--secondary" id="bRunSlideshowQa">Slideshow Risk &amp; Validate QA</button>
                     <button type="button" class="btn btn--secondary" id="bRunVisualCritic">Visual Critic QA</button>
                     <button type="button" class="btn btn--secondary" id="bRunSilenceCutter">Silence Cutter</button>
                     <button type="button" class="btn btn--secondary" id="bRunAutoReframe">Auto Reframe (9:16 / 1:1)</button>
+                    <button type="button" class="btn btn--secondary" id="bComposerStop" hidden>Stop</button>
                 </div>
+                <p id="composerStatus" class="warn" role="status" aria-live="polite" style="margin:12px 0 8px"></p>
+                <div id="composerResult"></div>
             </div>
         </div>
         <div class="card" id="filmCard">
@@ -2831,7 +2861,7 @@
         <div class="card" id="stepRead">
             <div class="card__header">
                 <h2 class="card__title">Read book</h2>
-                <p class="card__subtitle">Choose a book (PDF, EPUB, Word, web page or text file), or paste text, and split it into chapters. Scanned PDFs are read with OCR. Nothing is sent to Kaggle or Colab.</p>
+                <p class="card__subtitle">Choose a book (PDF, EPUB, Word, web page or text file), or paste text, and split it into chapters. Scanned PDFs are read with OCR. Nothing is sent to Kaggle.</p>
             </div>
             <div class="card__body">
                 <section id="whatoimplement" class="bookonly">
@@ -3397,7 +3427,6 @@
         <h3 class="svc-group__title">Free, external <small>someone else's computer, no charge</small></h3>
         <div class="svc-row">
           <label class="opt svc-opt"><input type="radio" name="svc" value="kaggle" checked><span>Kaggle<small>Free weekly GPU. Needs sign-in and a phone-verified account.</small></span></label>
-          <label class="opt svc-opt"><input type="radio" name="svc" value="colab"><span>Colab<small>Free T4 is often unavailable.</small></span></label>
           <label class="opt svc-opt"><input type="radio" name="svc" value="huggingface"><span>Hugging Face<small>Free shared GPUs (daily quota). Only models with a public Space; the Space's own version of the model.</small></span></label>
         </div>
       </div>
@@ -3570,6 +3599,7 @@
                   <label class="f" for="caT2iModel">Image model</label>
                   <select id="caT2iModel"><option value="">FLUX.2 klein (built-in, fastest)</option></select>
                 </div>
+                <div class="ca-slot ca-slot--model2" aria-hidden="true"></div>
                 <div class="ca-slot ca-slot--shape">
                   <label class="f" for="caT2iAspect">Aspect ratio</label>
                   <select id="caT2iAspect">
@@ -3596,6 +3626,7 @@
                 <div class="ca-slot ca-slot--result">
                   <div id="caT2iResult" class="ca-frame__result"></div>
                 </div>
+                <div class="ca-slot ca-slot--audio" aria-hidden="true"></div>
               </section>
 
               <section class="ca-frame" id="caT2v" aria-labelledby="caT2vTitle">
@@ -3608,8 +3639,21 @@
                   <textarea id="caT2vPrompt" class="ca-frame__prompt" rows="5" placeholder="A neon-lit city street in the rain, slow dolly forward, reflections on wet asphalt" autocomplete="off"></textarea>
                 </div>
                 <div class="ca-slot ca-slot--model">
+                  <label class="f" for="caT2vImgModel">Image model (opening picture)</label>
+                  <select id="caT2vImgModel" aria-describedby="caT2vModelNote"><option value="">FLUX.2 klein (built-in, fastest)</option></select>
+                </div>
+                <div class="ca-slot ca-slot--model2">
                   <label class="f" for="caT2vModel">Video model</label>
-                  <select id="caT2vModel"><option value="">FLUX.2 klein picture, animated by Wan (built-in)</option></select>
+                  <select id="caT2vModel" aria-describedby="caT2vModelNote">
+                    <optgroup label="Animates the image model's picture">
+                      <option value="">Best installed (Wan 2.2, then Wan2GP)</option>
+                      <option value="wan_diffusers">Wan 2.2 image-to-video (diffusers)</option>
+                      <option value="wan2gp">Wan2GP image-to-video</option>
+                      <option value="still">Animated still: slow push-in, no AI model (fastest)</option>
+                    </optgroup>
+                    <optgroup label="Straight from the prompt (no image model)" id="caT2vDirect"></optgroup>
+                  </select>
+                  <small id="caT2vModelNote" class="ca-frame__note" aria-live="polite"></small>
                 </div>
                 <div class="ca-slot ca-slot--shape">
                   <label class="f" for="caT2vFormat">Short video format</label>
@@ -3645,6 +3689,7 @@
                 <div class="ca-slot ca-slot--result">
                   <div id="caT2vResult" class="ca-frame__result"></div>
                 </div>
+                <div class="ca-slot ca-slot--audio" id="caT2vAudio"></div>
               </section>
 
               <section class="ca-frame" id="caI2i" aria-labelledby="caI2iTitle">
@@ -3658,8 +3703,10 @@
                 </div>
                 <div class="ca-slot ca-slot--model">
                   <label class="f" for="caI2iModel">Image model</label>
-                  <select id="caI2iModel" disabled title="Image to Image always uses FLUX.2 klein: it is the model here that follows a picture"><option value="">FLUX.2 klein (built-in, follows the picture)</option></select>
+                  <select id="caI2iModel" aria-describedby="caI2iModelNote"><option value="">FLUX.2 klein (built-in, follows the picture)</option></select>
+                  <small id="caI2iModelNote" class="ca-frame__note" aria-live="polite"></small>
                 </div>
+                <div class="ca-slot ca-slot--model2" aria-hidden="true"></div>
                 <div class="ca-slot ca-slot--shape">
                   <label class="f" for="caI2iAspect">Aspect ratio</label>
                   <select id="caI2iAspect">
@@ -3697,6 +3744,7 @@
                 <div class="ca-slot ca-slot--result">
                   <div id="caI2iResult" class="ca-frame__result"></div>
                 </div>
+                <div class="ca-slot ca-slot--audio" aria-hidden="true"></div>
               </section>
 
               <section class="ca-frame" id="caI2v" aria-labelledby="caI2vTitle">
@@ -3717,6 +3765,7 @@
                     <option value="still">Animated still: slow push-in, no AI model (fastest)</option>
                   </select>
                 </div>
+                <div class="ca-slot ca-slot--model2" aria-hidden="true"></div>
                 <div class="ca-slot ca-slot--shape">
                   <label class="f" for="caI2vFormat">Short video format</label>
                   <select id="caI2vFormat" class="ca-format">
@@ -3762,6 +3811,7 @@
                 <div class="ca-slot ca-slot--result">
                   <div id="caI2vResult" class="ca-frame__result"></div>
                 </div>
+                <div class="ca-slot ca-slot--audio" id="caI2vAudio"></div>
               </section>
             </div>
           </div>
@@ -4562,7 +4612,6 @@ projects/characters/main/references/adam/ref_02.png" autocomplete="off"></textar
                         <dd>Say what to avoid or keep out of the result.
                             <span class="lib-frame__eg">Example: “…no extra people, no blurry faces, no text unless specified.”</span></dd>
                     </dl>
-                    <small class="pz-source">Source: image2image.app</small>
                 </div>
             </div>
             <div class="card__body" id="libI2iBody"></div>
@@ -4590,7 +4639,6 @@ projects/characters/main/references/adam/ref_02.png" autocomplete="off"></textar
                         <dt>Protection list</dt>
                         <dd>What must stay exactly the same: faces, logos, product shape, text and so on.</dd>
                     </dl>
-                    <small class="pz-source">Sources: magichour.ai, imagestovideoai.com, Renderforest</small>
                 </div>
             </div>
             <div class="card__body" id="libI2vBody"></div>
@@ -5088,6 +5136,8 @@ projects/characters/main/references/adam/ref_02.png" autocomplete="off"></textar
 </aside>
 <script src="/static/js/core.js" defer></script>
 <script src="/static/js/prompts.js" defer></script>
+<script src="/static/js/engines_ui.js" defer></script>
+<script src="/static/js/clip_audio.js" defer></script>
 <script src="/static/js/create_anything.js" defer></script>
 <script src="/static/js/film.js" defer></script>
 <script src="/static/js/chapters.js" defer></script>
@@ -5127,6 +5177,7 @@ projects/characters/main/references/adam/ref_02.png" autocomplete="off"></textar
 <script src="/static/js/studio_v2.js" defer></script>
 <script src="/static/js/paint.js" defer></script>
 <script src="/static/js/compare.js" defer></script>
+<script src="/static/js/composer_card.js" defer></script>
 <script src="/static/js/apps_gallery.js" defer></script>
 <script src="/static/js/packs_vram.js" defer></script>
 <script src="/static/js/canvas_studio.js" defer></script>

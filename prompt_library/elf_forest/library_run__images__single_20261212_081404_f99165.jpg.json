@@ -1,0 +1,6 @@
+{
+  "prompt": "an elf archer in a glowing enchanted forest, bioluminescent plants, mist between giant trees, intricate leather armor, cinematic fantasy illustration, sharp focus",
+  "model": "comfyui:flux2-klein-4b",
+  "from": "projects/prompts/library_run/images/single_20261212_081404_f99165.png",
+  "snapshot_of_video": false
+}

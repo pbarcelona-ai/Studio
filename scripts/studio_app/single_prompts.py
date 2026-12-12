@@ -78,6 +78,7 @@ def prompt_rows(opt, slug, kind, model, first_row):
     w = num(o, "width", 0, int, 0, 4096) or None
     h = num(o, "height", 0, int, 0, 4096) or None
     frames = num(o, "frames", 0, int, 0, 400) or None
+    seconds = num(o, "seconds", 0, float, 0, 30) or None        # the clip's length; the model's script turns it into frames at its own rate
     steps = num(o, "steps", 0, int, 0, 150) or None
     guidance = o.get("guidance")
     guidance = None if guidance in (None, "") else num(o, "guidance", 0, float, 0, 30)
@@ -120,6 +121,8 @@ def prompt_rows(opt, slug, kind, model, first_row):
                    "seed": "" if seed is None else seed + v}
             if kind == "video":
                 row["frames"] = frames or ""
+                if seconds and not o.get("frames"):              # a number of frames typed under Advanced wins
+                    row["seconds"] = f"{seconds:g}"
             rows.append(row)
             n += 1
     return rows
@@ -136,6 +139,7 @@ def append_rows(path, cols, new_rows):
 
 
 WAN_HEADS = {"wan": 12, "wan22_ti2v_5b": 24, "wan22_t2v_a14b": 40, "wan22_t2v_a14b_lora": 40, "wan22_t2v_a14b_lightning": 40, "hunyuan_video": 24, "hunyuan_video_lora": 24}      # attention heads per model
+WAN_FPS = {"wan22_ti2v_5b": 24, "hunyuan_video": 15, "hunyuan_video_lora": 15}      # the others 16 (make_video.py)
 WAN_ATTN_CAP_GIB = {"wan": 2.5, "wan22_ti2v_5b": 2.5, "wan22_t2v_a14b": 1.8, "wan22_t2v_a14b_lora": 1.8, "wan22_t2v_a14b_lightning": 1.8, "hunyuan_video": 2.5, "hunyuan_video_lora": 2.5}   # what is left on a 14.5 GiB T4 next to the weights
 
 
@@ -247,7 +251,7 @@ def prompt_plan(opt, commit):
         raise PlanError(f"{model} animates a book's keyframes; for single prompts {hint}")
     service = opt.get("service")
     if service not in GPUS:
-        raise PlanError("choose where the models run: Kaggle, Colab, Hugging Face or this computer")
+        raise PlanError("choose where the models run: Kaggle, Hugging Face or this computer")
     gpu = opt.get("gpu")
     if gpu not in [g for g, _ in GPUS[service]]:
         raise PlanError(f"gpu {gpu!r} is not an option for {service}")
@@ -291,7 +295,8 @@ def prompt_plan(opt, commit):
     gname = local_gpu_label() if service == "computer" else gpu      # the T4 limits below also apply to a T4 in this computer
     if model in WAN_HEADS:
         for r in rows:
-            wan_t4_check(gname, int(r["width"] or 0), int(r["height"] or 0), int(r.get("frames") or 0), model)
+            frames = int(r.get("frames") or 0) or round(float(r.get("seconds") or 0) * WAN_FPS.get(model, 16))
+            wan_t4_check(gname, int(r["width"] or 0), int(r["height"] or 0), frames, model)
     if kind == "image" and model in IMAGE_ATTN:
         for r in rows:
             image_t4_check(gname, int(r["width"] or 0), int(r["height"] or 0), model)
@@ -305,7 +310,7 @@ def prompt_plan(opt, commit):
     if commit:
         d.mkdir(parents=True, exist_ok=True)
         (d / "promptset.json").write_text(json.dumps({"type": "prompts"}))
-        append_rows(d / csv_name, cols, rows)
+        append_rows(d / csv_name, cols + (["seconds"] if any("seconds" in r for r in rows) else []), rows)
         if kind == "image" and "reference" in (opt.get("opts") or {}):     # the Characters tab: this run's picture only, so an old one is never uploaded
             shutil.rmtree(d / "keyframe_refs", ignore_errors=True)
         if ref_src:

@@ -1,0 +1,6 @@
+{
+  "prompt": "wide establishing concept art of an ancient cliffside observatory overlooking a misty valley at twilight, dramatic architectural scale, atmospheric perspective, warm interior lantern glow against cool dusk sky, painterly realism, matte painting",
+  "model": "comfyui:flux2-klein-4b",
+  "from": "projects/prompts/library_run/images/single_20261212_081449_210f6c.png",
+  "snapshot_of_video": false
+}

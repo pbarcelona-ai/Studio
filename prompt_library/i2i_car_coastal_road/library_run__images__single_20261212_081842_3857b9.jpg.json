@@ -1,0 +1,6 @@
+{
+  "prompt": "Place this car on a scenic coastal road at golden hour with realistic sunlight, natural reflections, subtle motion atmosphere, and a polished commercial look. Preserve the vehicle model, body, color, wheels, windows, and proportions",
+  "model": "sd_cli:flux2-klein-4b",
+  "from": "projects/prompts/library_run/images/single_20261212_081842_3857b9.png",
+  "snapshot_of_video": false
+}

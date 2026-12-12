@@ -47,11 +47,21 @@
     return el.currentSrc || el.getAttribute("src") || "";
   }
 
+  // Create Anything: only what the user made there gets a button, not the Visual Style samples or the pictures picked as input
+  const CREATE_PAGE = "#panel-prompts";
+  const CREATE_RESULTS = ".ca-frame__result, .ca-audio__box, #pRefResult, #pGallery";
+
+  function neverSaved(el) {
+    if (el.dataset && el.dataset.noSaveAs === "1") return true;
+    if (!el.closest) return false;
+    // not on the Prompt Library's tiles: they are reduced samples of a prompt, not results to keep
+    if (el.closest(".studio-save-as-btn, #studioMenuBar, #panel-library .pz-tile")) return true;
+    return Boolean(el.closest(CREATE_PAGE)) && !el.closest(CREATE_RESULTS);
+  }
+
   function isEligibleMedia(el) {
     if (!el || (el.tagName !== "IMG" && el.tagName !== "VIDEO")) return false;
-    if (el.dataset && el.dataset.noSaveAs === "1") return false;
-    // not on the Prompt Library's tiles: they are reduced samples of a prompt, not results to keep
-    if (el.closest && el.closest(".studio-save-as-btn, #studioMenuBar, #panel-library .pz-tile")) return false;
+    if (neverSaved(el)) return false;
     const url = getMediaUrl(el).trim();
     if (!url || url === window.location.href) return false;
     if (url.startsWith("data:image/svg+xml")) return false;
@@ -308,8 +318,7 @@
 
   function attachSaveAs(el) {
     if (!el || (el.tagName !== "IMG" && el.tagName !== "VIDEO")) return;
-    if (el.dataset && el.dataset.noSaveAs === "1") return;
-    if (el.closest && el.closest(".studio-save-as-btn, #studioMenuBar, #panel-library .pz-tile")) return;
+    if (neverSaved(el)) return;
 
     const existingId = el.dataset.saveAsAttached;
     if (existingId) {

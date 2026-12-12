@@ -1,0 +1,6 @@
+{
+  "prompt": "Create a 7-second luxury product video of a clear glass perfume bottle on a reflective black surface. The bottle turns slowly as faint mist moves through the background. Use dramatic side lighting, elegant highlights, controlled reflections, and a sophisticated fragrance campaign aesthetic. Keep the bottle centered and clearly visible",
+  "model": "wan2gp",
+  "from": "projects/prompts/library_run/videos/single_20261212_090632_a89de4.mp4",
+  "snapshot_of_video": false
+}

@@ -1,7 +1,6 @@
-"""Generate the text-to-image scripts and notebooks. Run: python3 scripts/make_image.py
+"""Generate the text-to-image notebooks. Run: python3 scripts/make_image.py
 
-For each model below this writes   colab_generate_image_<key>.py      (runs on the VM via the Colab CLI)
-                                   Studio_Kaggle_image_<key>.ipynb      and   Studio_Colab_image_<key>.ipynb
+For each model below this writes   Studio_Kaggle_image_<key>.ipynb   (run on Kaggle, or on this computer by run_local_model.py)
 Rows come from a CSV with columns  chapter,shot,prompt  plus optional  negative,width,height,steps,guidance,seed.
 Output: image-NNNN.png (NNNN = CSV row number).
 """
@@ -16,7 +15,7 @@ from pathlib import Path
 os.environ.setdefault('PYTORCH_CUDA_ALLOC_CONF', 'expandable_segments:True')     # less memory fragmentation; must be set before torch loads
 import torch
 
-# Injected by run_colab_model.sh / the notebooks; defaults suit `colab exec` on a fresh VM.
+# Set by the notebook's settings cell; the defaults are only a fallback.
 START = globals().get("START", 1)
 END = globals().get("END", 5)
 CSV_PATH = globals().get("CSV_PATH", "/content/all_shots.csv")
@@ -167,7 +166,7 @@ MODELS["sdxl_controlnet_depth"] = dict(title="SDXL + ControlNet Depth", repo="st
 # SDXL with ControlNet OpenPose
 MODELS["sdxl_controlnet_openpose"] = dict(title="SDXL + ControlNet OpenPose", repo="stabilityai/stable-diffusion-xl-base-1.0",
   note="SDXL with ControlNet OpenPose for pose-controlled generation. Uses pose keypoints to control character poses. Good for consistent character posing across shots. 1024x1024, 30 steps.",
-  config='MODEL_ID = "stabilityai/stable-diffusion-xl-base-1.0"\nCONTROLNET_REPO = "diffusers/controlnet-openpose-sdxl-1.0"\nCONTROLNET_TYPE = "openpose"\nCONTROLNET_SCALE = 0.8\nWIDTH, HEIGHT = 1024, 1024\nSTEPS = 30\nGUIDANCE = 7.0\nNEGATIVE = "blurry, low quality, distorted, text, watermark"',
+  config='MODEL_ID = "stabilityai/stable-diffusion-xl-base-1.0"\nCONTROLNET_REPO = "xinsir/controlnet-openpose-sdxl-1.0"\nCONTROLNET_TYPE = "openpose"\nCONTROLNET_SCALE = 0.8\nWIDTH, HEIGHT = 1024, 1024\nSTEPS = 30\nGUIDANCE = 7.0\nNEGATIVE = "blurry, low quality, distorted, text, watermark"',
   load='from diffusers import StableDiffusionXLControlNetPipeline, ControlNetModel\n\ncontrolnet = ControlNetModel.from_pretrained(CONTROLNET_REPO, torch_dtype=torch.float16)\npipe = StableDiffusionXLControlNetPipeline.from_pretrained(MODEL_ID, controlnet=controlnet, torch_dtype=torch.float16, variant="fp16", use_safetensors=True).to("cuda")\npipe.vae.enable_slicing()',
   gen=_SDXL_CONTROLNET_GEN)
 
@@ -207,7 +206,7 @@ def _moss(key_title, repo, note):
 
 
 MODELS["moss_image_sft"] = _moss("MOSS-Image-SFT", "OpenMOSS-Team/MOSS-Image-SFT",
-    "General-purpose fine-tuned MOSS-Image (Apache-2.0), 1024x1024, 50 steps with two transformer passes each, so it is slow on a T4 (minutes per image, my expectation). About 25 GB of weights: needs CPU offload and plenty of system RAM (Kaggle's is borderline, Colab free's is not enough). Custom pipeline code from the repo; needs diffusers>=0.38 and transformers>=5.3. EXPERIMENTAL: not tested.")
+    "General-purpose fine-tuned MOSS-Image (Apache-2.0), 1024x1024, 50 steps with two transformer passes each, so it is slow on a T4 (minutes per image, my expectation). About 25 GB of weights: needs CPU offload and plenty of system RAM (Kaggle's is borderline). Custom pipeline code from the repo; needs diffusers>=0.38 and transformers>=5.3. EXPERIMENTAL: not tested.")
 MODELS["moss_image_base"] = _moss("MOSS-Image-Base", "OpenMOSS-Team/MOSS-Image-Base",
     "The pretrained base of MOSS-Image (Apache-2.0), same size and settings as the SFT version; the SFT version is the one meant for everyday use. EXPERIMENTAL: not tested.")
 
@@ -460,7 +459,7 @@ PULID_REPO = "guozinan/PuLID"  # for ID preservation without training
 # ---------------------------------------------------------------------------------------------------------------------------
 CONTROLNET_REPOS = {
     "depth": "diffusers/controlnet-depth-sdxl-1.0",
-    "openpose": "diffusers/controlnet-openpose-sdxl-1.0",
+    "openpose": "xinsir/controlnet-openpose-sdxl-1.0",
     "canny": "diffusers/controlnet-canny-sdxl-1.0",
     "flux_depth": "InstantX/FLUX.1-dev-ControlNet-Depth",  # for FLUX
     "flux_canny": "InstantX/FLUX.1-dev-ControlNet-Canny",
@@ -929,38 +928,26 @@ for _k in [k for k in MODELS if k.startswith(("sdxl", "noobai_xl", "realvisxl", 
 
 
 def script(key, m):
-    return (f'"""{m["title"]} text-to-image. Runs ON the Colab/Kaggle VM. {m["note"]}\n\nReads rows START..END of the CSV and writes image-NNNN.png.\n"""\n'
+    return (f'"""{m["title"]} text-to-image. Runs ON the Kaggle VM or this computer. {m["note"]}\n\nReads rows START..END of the CSV and writes image-NNNN.png.\n"""\n'
             + HEADER + m["config"] + "\n\n" + m["load"] + "\n\n" + m["gen"] + "\n" + LOOP)
 
 
 PIP = "!pip install -q -U diffusers transformers accelerate sentencepiece protobuf"
 
 
-def notebook(key, m, platform):
-    if platform == "colab":
-        intro = f"# Pistachio's Studio: {m['title']} images on Colab\n\n{m['note']}\n\nRuntime → Change runtime type → **T4 GPU**. Put `all_images.csv` in `MyDrive/PistachioStudio/`."
-        secret = ("import os\ntry:\n    from google.colab import userdata\n    os.environ['HF_TOKEN'] = userdata.get('HF_TOKEN')   # only needed for gated models\n"
-                  "except Exception:\n    pass")
-        setup = [code("from google.colab import drive\ndrive.mount('/content/drive')")]
-        paths = ("from pathlib import Path\nBASE = Path('/content/drive/MyDrive/PistachioStudio')\nCSV_NAME = 'all_images.csv'\nCSV_PATH = BASE / CSV_NAME\n"
-                 f"OUT = BASE / 'images' / '{key}'")
-    else:
-        intro = (f"# Pistachio's Studio: {m['title']} images on Kaggle\n\n{m['note']}\n\nAccelerator = GPU T4 x2, Internet = On, dataset with the CSVs attached. "
-                 "Images go to `/kaggle/working/images/`.")
-        secret = ("import os\ntry:\n    from kaggle_secrets import UserSecretsClient\n    os.environ['HF_TOKEN'] = UserSecretsClient().get_secret('HF_TOKEN')   # only needed for gated models\n"
-                  "except Exception:\n    pass")
-        setup = []
-        paths = ("from pathlib import Path\nCSV_NAME = 'all_images.csv'\nCSV_PATH = next(Path('/kaggle/input').rglob(CSV_NAME))\n"
-                 f"OUT = Path('/kaggle/working/images') / '{key}'")
+def notebook(key, m):
+    intro = (f"# Pistachio's Studio: {m['title']} images on Kaggle\n\n{m['note']}\n\nAccelerator = GPU T4 x2, Internet = On, dataset with the CSVs attached. "
+             "Images go to `/kaggle/working/images/`.")
+    secret = ("import os\ntry:\n    from kaggle_secrets import UserSecretsClient\n    os.environ['HF_TOKEN'] = UserSecretsClient().get_secret('HF_TOKEN')   # only needed for gated models\n"
+              "except Exception:\n    pass")
+    paths = ("from pathlib import Path\nCSV_NAME = 'all_images.csv'\nCSV_PATH = next(Path('/kaggle/input').rglob(CSV_NAME))\n"
+             f"OUT = Path('/kaggle/working/images') / '{key}'")
     cfg = paths + "\nSTART, END = 1, 10   # CSV row numbers (1-based)\nMAKE_TAR = False"
-    meta: dict = {"accelerator": "GPU"} if platform == "colab" else {}
-    meta["kernelspec"] = {"display_name": "Python 3", "name": "python3"}
-    return {"cells": [md(intro), code(m.get("pip", PIP))] + setup + [code(secret), code(cfg), code(script(key, m))],
+    meta: dict = {"kernelspec": {"display_name": "Python 3", "name": "python3"}}
+    return {"cells": [md(intro), code(m.get("pip", PIP)), code(secret), code(cfg), code(script(key, m))],
             "metadata": meta, "nbformat": 4, "nbformat_minor": 0}
 
 
 for key, m in MODELS.items():
-    (root / f"colab_generate_image_{key}.py").write_text(script(key, m))
-    write_notebook(root / f"Studio_Colab_image_{key}.ipynb", notebook(key, m, "colab"))
-    write_notebook(root / f"Studio_Kaggle_image_{key}.ipynb", notebook(key, m, "kaggle"))
+    write_notebook(root / f"Studio_Kaggle_image_{key}.ipynb", notebook(key, m))
 print("wrote", ", ".join(MODELS))

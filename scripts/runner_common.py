@@ -1,4 +1,4 @@
-"""Shared parts of the GPU runners (run_kaggle_model.py, run_colab_model.py, fetch_kaggle_run.py): finding a command, the project's folder,
+"""Shared parts of the GPU runners (run_kaggle_model.py, fetch_kaggle_run.py): finding a command, the project's folder,
 the generated notebook or script for a model, where results go, and the end of a run's log. Standard library only; works on Windows and macOS.
 """
 from __future__ import annotations
@@ -25,7 +25,7 @@ class RunError(Exception):
 
 
 def tool(name: str) -> str | None:
-    """The full path of a command (kaggle, colab, uv), also looking in uv's tool folder (~/.local/bin) when it is not on PATH."""
+    """The full path of a command (kaggle, uv), also looking in uv's tool folder (~/.local/bin) when it is not on PATH."""
     return shutil.which(name) or shutil.which(name, path=str(Path.home() / ".local" / "bin"))
 
 
@@ -77,7 +77,7 @@ def mode_of(shots_csv: str, keyframes: bool = True) -> str:
 
 @contextlib.contextmanager
 def generated(name: str) -> Iterator[Path]:
-    """The generated notebook or script for a model (Studio_Kaggle_<model>.ipynb, colab_generate_<model>.py). The clean-up may have deleted it:
+    """The generated notebook for a model (Studio_Kaggle_<model>.ipynb). The clean-up may have deleted it:
     then it is made again in a throw-away folder, so the Studio folder stays clean."""
     here = ROOT / name
     if here.is_file():

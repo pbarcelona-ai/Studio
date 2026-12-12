@@ -1,0 +1,6 @@
+{
+  "prompt": "a children's storybook illustration of a little fox crossing a wooden bridge over a stream, warm watercolor style, soft colors, gentle light",
+  "model": "comfyui:flux2-klein-4b",
+  "from": "projects/prompts/library_run/images/single_20261212_081547_3bfaba.png",
+  "snapshot_of_video": false
+}

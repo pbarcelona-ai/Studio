@@ -15,8 +15,6 @@ def no_local_gpu(monkeypatch):
 def test_gpu_memory_known_and_unknown():
     assert gpus.gpu_memory("kaggle", "NvidiaTeslaT4") == (15, False)
     assert gpus.gpu_memory("kaggle", "NvidiaH100") == (80, True)
-    assert gpus.gpu_memory("colab", "T4") == (15, False)
-    assert gpus.gpu_memory("colab", "L4") == (22, True)
     assert gpus.gpu_memory("huggingface", "ZeroGPU") == (None, None)
 
 
@@ -33,18 +31,17 @@ def test_upscaler_needs_ampere_and_memory(monkeypatch):
     assert gpus.model_blocker("upscale_seedvr2_7b", "kaggle", "NvidiaTeslaT4") is None          # 15 GB >= its 12 GB minimum
     monkeypatch.setattr(gpus, "gpu_memory", lambda service, gpu: (4, True))
     assert "at least 8 GB" in gpus.model_blocker("upscale_seedvr2_3b", "kaggle", "NvidiaL4")
-    assert "only the Kaggle" in gpus.model_blocker("upscale_x2", "colab", "T4")
+    assert "no public Hugging Face Space" in gpus.model_blocker("upscale_x2", "huggingface", "ZeroGPU")
 
 
 def test_image_to_video_and_space_only_models():
-    assert "keyframes" in gpus.model_blocker("ltx_video_i2v", "colab", "T4")
     assert gpus.model_blocker("ltx_video_i2v", "kaggle", "NvidiaTeslaT4") is None
     assert "Hugging Face Space" in gpus.model_blocker("pika_h3_flex_i2v", "kaggle", "NvidiaTeslaT4")
     assert gpus.model_blocker("pika_h3_flex_i2v", "huggingface", "ZeroGPU") is None
 
 
 def test_tpu_rules():
-    assert gpus.model_blocker("tpu_wan", "colab", "T4") == "TPU runs are only offered through Kaggle"
+    assert gpus.model_blocker("tpu_wan", "computer", "local") == "TPU runs are only offered through Kaggle"
     assert gpus.model_blocker("tpu_wan", "kaggle", "NvidiaTeslaT4") == "needs the TPU v5e-8 accelerator"
     assert gpus.model_blocker("ltx_video", "kaggle", "TpuV5E8") == "needs a CUDA GPU, not a TPU"
 

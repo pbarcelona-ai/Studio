@@ -327,7 +327,7 @@ def _render_jump_cut(
                 f"{seg['start']:.3f}",
                 str(seg_path),
             ]
-            proc = subprocess.run(cmd, stdin=subprocess.DEVNULL, capture_output=True, text=True, timeout=120)
+            proc = subprocess.run(cmd, stdin=subprocess.DEVNULL, capture_output=True, text=True, timeout=1800)
             if proc.returncode != 0:
                 return f"Segment cut failed: {proc.stderr}"
             if seg_path.is_file() and seg_path.stat().st_size > 0:
@@ -356,7 +356,7 @@ def _render_jump_cut(
             "copy",
             str(output_path),
         ]
-        proc = subprocess.run(concat_cmd, stdin=subprocess.DEVNULL, capture_output=True, text=True, timeout=120)
+        proc = subprocess.run(concat_cmd, stdin=subprocess.DEVNULL, capture_output=True, text=True, timeout=1800)
         if proc.returncode != 0:
             return f"Concat failed: {proc.stderr}"
         return None
@@ -443,7 +443,7 @@ def _render_speed_up(
                     "192k",
                     str(seg_path),
                 ]
-            proc = subprocess.run(cmd, stdin=subprocess.DEVNULL, capture_output=True, text=True, timeout=120)
+            proc = subprocess.run(cmd, stdin=subprocess.DEVNULL, capture_output=True, text=True, timeout=1800)
             if proc.returncode != 0:
                 return f"Speed-up segment failed: {proc.stderr}"
             if seg_path.is_file() and seg_path.stat().st_size > 0:
@@ -473,7 +473,7 @@ def _render_speed_up(
             "copy",
             str(output_path),
         ]
-        proc = subprocess.run(concat_cmd, stdin=subprocess.DEVNULL, capture_output=True, text=True, timeout=120)
+        proc = subprocess.run(concat_cmd, stdin=subprocess.DEVNULL, capture_output=True, text=True, timeout=1800)
         if proc.returncode != 0:
             return f"Speed-up concat failed: {proc.stderr}"
         return None
@@ -740,7 +740,7 @@ def _render_static_reframe(
         "192k",
         str(output_path),
     ]
-    proc = subprocess.run(cmd, stdin=subprocess.DEVNULL, capture_output=True, text=True, timeout=300)
+    proc = subprocess.run(cmd, stdin=subprocess.DEVNULL, capture_output=True, text=True, timeout=3600)
     if proc.returncode != 0:
         return f"FFmpeg static reframe failed: {proc.stderr}"
     return None
@@ -798,7 +798,7 @@ def _render_dynamic_reframe(
             "192k",
             str(output_path),
         ]
-        proc = subprocess.run(cmd, stdin=subprocess.DEVNULL, capture_output=True, text=True, timeout=300)
+        proc = subprocess.run(cmd, stdin=subprocess.DEVNULL, capture_output=True, text=True, timeout=3600)
         if proc.returncode == 0 and output_path.is_file() and output_path.stat().st_size > 0:
             return None
         avg_x = int(sum(crop_xs) / len(crop_xs))

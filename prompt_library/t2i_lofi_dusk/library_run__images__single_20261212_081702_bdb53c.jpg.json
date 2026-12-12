@@ -1,0 +1,6 @@
+{
+  "prompt": "A cozy room at dusk with lofi aesthetic, warm lamp light, rain on window, soft focus, dreamy atmosphere",
+  "model": "comfyui:flux2-klein-4b",
+  "from": "projects/prompts/library_run/images/single_20261212_081702_bdb53c.png",
+  "snapshot_of_video": false
+}

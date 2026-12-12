@@ -290,17 +290,20 @@
     const use = e.target.closest("[data-use]"), copy = e.target.closest("[data-copy]"), media = e.target.closest(".pz-media");
     const btn = use || copy, t = lib.find(x => x.id === (btn ? (btn.dataset.use || btn.dataset.copy) : ""));
     const ca = window.studioCreateAnything;
-    if (use && t && FRAME_CATS[t.category] && ca && ca.useTextToImage && ca.useTextToVideo && ca.usePictureFrame) {
-      const next = { "Text to Image": "Press Generate Image.", "Text to Video": "Press Generate Video.",
+    // every video prompt goes to a video frame, its sound apart from the picture: the prompt, the Dialogue and the Sound effects
+    const frame = t && (FRAME_CATS[t.category] ? t.category : t.kind === "video" ? "Text to Video" : "");
+    if (use && t && frame && ca && ca.useTextToImage && ca.useTextToVideo && ca.usePictureFrame) {
+      const next = { "Text to Image": "Press Generate Image.", "Text to Video": "Press Generate Video, then make the sound and mix it in below.",
                      "Image to Image": "Choose a picture there, then press Make New Picture.",
-                     "Image to Video": "Choose a picture there, then press Animate Picture." }[t.category];
-      if (t.category === "Text to Video") ca.useTextToVideo(t.prompt, t.aspect || "", t.duration || 0);
-      else if (t.category === "Image to Image") ca.usePictureFrame("I2i", t.prompt);
-      else if (t.category === "Image to Video") ca.usePictureFrame("I2v", t.prompt);
+                     "Image to Video": "Choose a picture there, then press Animate Picture. The sound and the mix are below it." }[frame];
+      const video = t.video_prompt || t.prompt, sound = { sfx: t.sfx || "", dialogue: t.dialogue || "", prompt: video };
+      if (frame === "Text to Video") ca.useTextToVideo(video, t.aspect || "", t.duration || 0, sound);
+      else if (frame === "Image to Image") ca.usePictureFrame("I2i", t.prompt);
+      else if (frame === "Image to Video") ca.usePictureFrame("I2v", video, sound);
       else ca.useTextToImage(t.prompt, t.aspect || "");
       if (typeof activateWorkspaceTab === "function") activateWorkspaceTab("create-anything", true);
       else document.querySelector('[data-tab="prompts"]').click();
-      showToast(`Prompt "${t.title}" is in Create Anything's ${t.category} frame. ${next}`, "info");
+      showToast(`Prompt "${t.title}" is in Create Anything's ${frame} frame. ${next}`, "info");
     } else if (use && t) {
       $("ptext").value = t.prompt;
       $("ptext").dispatchEvent(new Event("input", { bubbles: true }));

@@ -128,8 +128,8 @@ def auto_cleanup(force=False):
         return
     try:
         local = delete_notebooks()
-        if local["notebooks"] or local["scripts"]:
-            JOB.log(f"clean-up: deleted {local['notebooks']} old local notebook(s) and {local['scripts']} script(s)")
+        if local["notebooks"]:
+            JOB.log(f"clean-up: deleted {local['notebooks']} old local notebook(s)")
         if not force and time.time() - _AUTO_CLEAN["last"] < AUTO_CLEAN_EVERY:
             return
         _AUTO_CLEAN["last"] = time.time()
@@ -156,17 +156,13 @@ def recreate_notebooks():
     r = subprocess.run([sys.executable, "scripts/make_all.py"], cwd=ROOT, env=clean_env(), capture_output=True, text=True, timeout=120)
     if r.returncode != 0:
         raise PlanError("could not re-create the notebooks: " + (r.stderr or r.stdout)[-300:])
-    return {"notebooks": len(list(ROOT.glob("Studio_*.ipynb"))), "scripts": len(list(ROOT.glob("colab_generate_*.py")))}
+    return {"notebooks": len(list(ROOT.glob("Studio_*.ipynb")))}
 
 
 def delete_notebooks():
-    """Delete all generated notebook and script files."""
-    deleted = {"notebooks": 0, "scripts": 0}
-    for pattern in ("Studio_*.ipynb", "colab_generate_*.py"):
-        for f in ROOT.glob(pattern):
-            f.unlink()
-            if f.suffix == ".ipynb":
-                deleted["notebooks"] += 1
-            else:
-                deleted["scripts"] += 1
+    """Delete all generated notebook files."""
+    deleted = {"notebooks": 0}
+    for f in ROOT.glob("Studio_*.ipynb"):
+        f.unlink()
+        deleted["notebooks"] += 1
     return deleted

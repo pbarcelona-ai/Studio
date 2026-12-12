@@ -24,7 +24,7 @@ def test_providers_are_grouped_and_paid_ones_are_unproven(monkeypatch):
     monkeypatch.setenv("STUDIO_LEGACY_CLOUD", "1")
     d = providers_data()
     assert [p["id"] for p in d["computer"]] == ["computer"]
-    assert {p["id"] for p in d["free"]} == {"kaggle", "colab", "huggingface"}
+    assert {p["id"] for p in d["free"]} == {"kaggle", "huggingface"}
     assert all(p["proven"] and p["selectable"] for p in d["computer"] + d["free"])
     assert len(d["paid"]) >= 10
     assert all(not p["proven"] and not p["selectable"] and p["url"].startswith("https://") for p in d["paid"])
@@ -45,7 +45,7 @@ def test_providers_route(server, monkeypatch):
     r2 = urllib.request.urlopen(urllib.request.Request(f"http://127.0.0.1:{server.port}/api/providers", headers={"X-Studio-Token": TOKEN}))
     data2 = json.loads(r2.read())
     assert data2["legacy_cloud"] is True
-    assert {p["id"] for p in data2["free"]} == {"kaggle", "colab", "huggingface"}
+    assert {p["id"] for p in data2["free"]} == {"kaggle", "huggingface"}
     assert len(data2["paid"]) >= 10
 
 
@@ -56,16 +56,16 @@ def test_status_legacy_cloud_gating(server, monkeypatch):
     assert st["legacy_cloud"] is False
     assert isinstance(st["gpu_profile"], dict) and "ram_gb" in st["gpu_profile"]
     assert set(st["gpus"]) == {"computer"}
-    assert not ({"kaggle", "colab", "huggingface", "cloud_api"} & set(st["gpus"]))
-    assert not ({"kaggle", "colab", "huggingface", "cloud_api"} & set(st["gpu_blockers"]))
-    assert not ({"kaggle", "colab", "hf", "huggingface"} & set(st["tools"]))
+    assert not ({"kaggle", "huggingface", "cloud_api"} & set(st["gpus"]))
+    assert not ({"kaggle", "huggingface", "cloud_api"} & set(st["gpu_blockers"]))
+    assert not ({"kaggle", "hf", "huggingface"} & set(st["tools"]))
 
     monkeypatch.setenv("STUDIO_LEGACY_CLOUD", "1")
     code2, st2 = server.api("GET", "/api/status")
     assert code2 == 200
     assert st2["legacy_cloud"] is True
-    assert {"computer", "kaggle", "colab", "huggingface", "cloud_api"} <= set(st2["gpus"])
-    assert {"kaggle", "colab", "hf", "huggingface"} <= set(st2["tools"])
+    assert {"computer", "kaggle", "huggingface", "cloud_api"} <= set(st2["gpus"])
+    assert {"kaggle", "hf", "huggingface"} <= set(st2["tools"])
 
 
 @pytest.mark.skipif(not shutil.which("node") or not (JS / "node_modules" / "jsdom").is_dir(), reason="node or jsdom is not installed (cd tests/js && npm install)")

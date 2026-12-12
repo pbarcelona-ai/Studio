@@ -1,0 +1,6 @@
+{
+  "prompt": "Studio shot of a luxury perfume bottle, glass and gold accents, soft studio lighting, shallow depth of field, product commercial style, high detail",
+  "model": "comfyui:flux2-klein-4b",
+  "from": "projects/prompts/library_run/images/single_20261212_081629_20bda4.png",
+  "snapshot_of_video": false
+}

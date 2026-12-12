@@ -92,10 +92,8 @@ class TestCleanupScan:
             f.write_text("{}")
             os.utime(f, (now - 100 + i, now - 100 + i))
         (fake_root / "Studio_Kaggle_tpu_wan.ipynb").write_text("{}")
-        (fake_root / "colab_generate_video_m0.py").write_text("")
-        (fake_root / "colab_generate_video_m4.py").write_text("")
         listed = sorted(self.categories()["notebooks"])
-        assert listed == ["Studio_Kaggle_tpu_wan.ipynb", "Studio_Kaggle_video_m0.ipynb", "Studio_Kaggle_video_m1.ipynb", "colab_generate_video_m0.py"]
+        assert listed == ["Studio_Kaggle_tpu_wan.ipynb", "Studio_Kaggle_video_m0.ipynb", "Studio_Kaggle_video_m1.ipynb"]
 
     def test_cleanup_delete_moves_only_what_the_scan_found(self, downloaded, fake_root):
         (fake_root / "scripts" / "__pycache__").mkdir(parents=True)

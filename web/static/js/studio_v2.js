@@ -2741,9 +2741,14 @@
     } else if ((stepNum === 15 || stepNum === 16) && typeof selectV2DialogueEngine === "function") {
       // Sticky local-first: a cloud default never replaces Kokoro on "This Computer" hardware.
       const cloudOnLocal = effectiveId === "gemini-tts" && v2SelectedHardware === "computer" && (v2DialogueState.engines || {}).kokoro;
-      if (!cloudOnLocal && ["kokoro", "indextts2", "gemini-tts", "macos-say"].includes(effectiveId) && v2DialogueState.engine !== effectiveId) {
+      if (!cloudOnLocal && ["kokoro", "indextts2", "chatterbox_turbo", "qwen3_tts", "gemini-tts", "macos-say"].includes(effectiveId) && v2DialogueState.engine !== effectiveId) {
         selectV2DialogueEngine(effectiveId, false);
       }
+    } else if (stepNum === 17) {                       // an effects engine goes to the effects list, a music engine to the music list, the local synth to both
+      ["v2FoleyEngine", "v2ScoreEngine"].forEach((id) => {
+        const sel = $(id);
+        if (sel && [...sel.options].some(o => o.value === effectiveId) && window.studioEngines) window.studioEngines.pick(sel, effectiveId);
+      });
     } else if ([1, 2, 3, 4, 5, 6, 7, 8, 13, 14].includes(stepNum) && $("engine")) {
       const sel = $("engine");
       if ([...sel.options].some(o => o.value === effectiveId)) {
@@ -5904,7 +5909,7 @@
     gemini: "Google Gemini API (Omni 1.2 Flash)",
     huggingface: "Hugging Face Spaces (ZeroGPU)",
     cloud_api: "Direct Cloud API (Fal / Replicate)",
-    kaggle: "Kaggle Dual T4 / Colab",
+    kaggle: "Kaggle Dual T4",
     computer: "Local Computer GPU",
   };
   let v2SelectedHardware = "computer";
@@ -10781,6 +10786,12 @@
       bIdx.textContent = eng.indextts2 ? "✓ Found (Local Clone)" : "Not Found";
       bIdx.className = "status-badge " + (eng.indextts2 ? "status-badge--synced" : "");
     }
+    [["v2DlgEngBadgeChatterbox", "chatterbox_turbo"], ["v2DlgEngBadgeQwen", "qwen3_tts"]].forEach(([id, key]) => {
+      const b = $(id);
+      if (!b) return;
+      b.textContent = eng[key] ? "✓ Installed" : "Not Installed";
+      b.className = "status-badge " + (eng[key] ? "status-badge--synced" : "");
+    });
     document.querySelectorAll("#v2DialogueEngineBar .v2-dlg-engine-card").forEach(card => {
       const isSel = card.dataset.engine === active;
       card.setAttribute("aria-pressed", isSel ? "true" : "false");
@@ -10799,6 +10810,8 @@
       "kokoro": "🎙️ Kokoro-82M Local Neural (28 Voices + Blending)",
       "macos-say": "⚡ Fast Scratch Preview (All Installed macOS Voices)",
       "indextts2": "🎭 IndexTTS 2 Local Clone (each character's baseline WAV + line emotion)",
+      "chatterbox_turbo": "🗯️ Chatterbox-Turbo (copies each character's baseline voice)",
+      "qwen3_tts": "🎬 Qwen3-TTS (a voice per line, follows the emotion and note)",
     };
     setV2DialogueStatus(`Selected engine: ${labels[engine] || engine}. Voice menus updated below.`);
     if (persist && v2DialogueState.project) {
@@ -10846,6 +10859,7 @@
       kokoro_voice: eng === "kokoro" ? pickedVoice : (line.kokoro_voice || line.voice || "am_puck"),
       kokoro_blend: eng === "kokoro" ? blend : (line.kokoro_blend || ""),
       macos_voice: eng === "macos-say" ? pickedVoice : (line.macos_voice || ""),
+      qwen_voice: eng === "qwen3_tts" ? pickedVoice : (line.qwen_voice || ""),
       persona,
       emotion,
       speed,
@@ -10879,12 +10893,10 @@
     setV2DialogueStatus(label);
     try {
       await callApi("/api/v2_dialogue_save", { project: proj, engine, lines: linesToRender });
-      const res = await callApi("/api/v2_dialogue_render", {
-        project: proj,
-        dialect: v2DialogueState.dialect || "american",
-        engine,
-        lines: linesToRender,
-      });
+      const ask = { project: proj, dialect: v2DialogueState.dialect || "american", engine, lines: linesToRender };
+      const res = ["chatterbox_turbo", "qwen3_tts"].includes(engine)      // these load a model for a while: a background job
+        ? await window.runRenderJob("/api/v2_dialogue_render", ask, { onProgress: p => setV2DialogueStatus(`${p.label || label}${p.total ? ` ${p.step}/${p.total}` : ""}…`) })
+        : await callApi("/api/v2_dialogue_render", ask);
       const rendered = res.rendered || [];
       const ts = Date.now();
       rendered.forEach(r => {
@@ -11051,7 +11063,7 @@
         const p = extractCardPayload(card, line);
         const curVoiceForEng = eng === "gemini-tts" ? (line.gemini_voice || defaultGeminiForKokoro(line.voice))
           : eng === "kokoro" ? (line.kokoro_voice || line.voice)
-          : eng === "indextts2" ? "baseline" : (line.macos_voice || "");
+          : eng === "indextts2" || eng === "chatterbox_turbo" ? "baseline" : eng === "qwen3_tts" ? (line.qwen_voice || "Ryan") : (line.macos_voice || "");
         const picked = card.querySelector(".v2-dlg-voice")?.value || "";
         const changed = p.text !== line.text || picked !== curVoiceForEng || p.persona !== (line.persona || "") || p.kokoro_blend !== (line.kokoro_blend || "") || Math.abs(p.speed - (line.speed || 1.0)) > 0.01;
         if (existingAudio && line.has_audio && !changed) {
@@ -11210,6 +11222,12 @@
       } else if (eng === "indextts2") {
         voiceOpts = [["baseline", `🎭 ${line.character || "Character"}'s Step 15 baseline voice (cloned)`]];
         activeVal = "baseline";
+      } else if (eng === "chatterbox_turbo") {
+        voiceOpts = [["baseline", `🗯️ ${line.character || "Character"}'s Step 15 baseline voice, or Chatterbox's own`]];
+        activeVal = "baseline";
+      } else if (eng === "qwen3_tts") {
+        voiceOpts = v2DialogueState.qwen_voices || [["Ryan", "Ryan"]];
+        activeVal = line.qwen_voice || "Ryan";
       }
       voiceOpts.forEach(([vid, vlabel]) => {
         const opt = document.createElement("option");
@@ -11336,6 +11354,7 @@
       v2DialogueState.engines = data.engines || {};
       v2DialogueState.engine = data.engine || _defaultTtsEngine();
       v2DialogueState.macos_voices = data.macos_voices || [];
+      v2DialogueState.qwen_voices = data.qwen_voices || null;
       v2DialogueState.baselines = data.baselines || {};
       v2DialogueState.profiles = data.profiles || {};
       if (v2DialogueState.activeScene !== "ALL" && !v2DialogueState.scenes.includes(v2DialogueState.activeScene)) {
@@ -11352,6 +11371,9 @@
 
   function initV2Dialogue() {
     document.querySelectorAll("#v2DialogueEngineBar .v2-dlg-engine-card").forEach(card => {
+      if (window.studioEngines && ["chatterbox_turbo", "qwen3_tts"].includes(card.dataset.engine)) {
+        card.appendChild(window.studioEngines.installButton(() => card.dataset.engine, [], (t) => setV2DialogueStatus(t)).btn);
+      }
       card.addEventListener("click", (e) => {
         if (e.target && e.target.id === "bV2InstallKokoro") return;
         const eng = card.dataset.engine;
@@ -11364,6 +11386,7 @@
         if (eng) selectV2DialogueEngine(eng, true);
       });
     });
+    document.addEventListener("studio:engine-installed", (e) => { (v2DialogueState.engines || {})[e.detail.engine] = true; renderV2DialogueEngineUI(); });
     const btnInstKok = $("bV2InstallKokoro");
     if (btnInstKok) {
       btnInstKok.addEventListener("click", async (e) => {
@@ -11447,6 +11470,14 @@
 
   // ===== STEP 17: SCORE & FOLEY SOUND DESIGN =====
   let v2SoundState = { project: "", sfx_mode: "hybrid", scenes: [] };
+
+  // One Step 17 track with the engine its pull-down names. The built-in synthesiser answers at once; the others take a while.
+  function renderV2Sound(body) {
+    const sel = $(body.kind === "score" ? "v2ScoreEngine" : "v2FoleyEngine");
+    const ask = { ...body, engine: (sel && sel.value) || "local_synth" };
+    return ask.engine === "local_synth" ? callApi("/api/v2_sound_design_render", ask)
+      : window.runRenderJob("/api/v2_sound_design_render", ask, { onProgress: p => setV2SoundStatus(`${p.label || "Working"}${p.total > 1 ? ` ${p.step}/${p.total}` : ""}…`) });
+  }
 
   function renderV2SoundModeUI() {
     const active = v2SoundState.sfx_mode || "hybrid";
@@ -11684,7 +11715,7 @@
         const stopBusy = startBusyFeedback(btnRen, row, `Rendering ${sc.scene} SFX…`);
         setV2SoundStatus(`Rendering custom SFX for ${sc.scene}…`);
         try {
-          const res = await callApi("/api/v2_sound_design_render", {
+          const res = await renderV2Sound({
             project: v2SoundState.project,
             kind: "foley",
             scene: sc.scene,
@@ -11718,6 +11749,11 @@
         const stopBusy = startBusyFeedback(btnProp, row, `Propagating ${sc.scene} SFX to matching scenes…`);
         setV2SoundStatus(`Saving & propagating ${sc.scene}'s SFX to all scenes with the same description…`);
         try {
+          let renderSource = presetChanged || cueChanged || !sc.has_sfx;
+          if (renderSource && ($("v2FoleyEngine")?.value || "local_synth") !== "local_synth") {      // made here with the picked engine, then copied
+            await renderV2Sound({ project: v2SoundState.project, kind: "foley", scene: sc.scene, prompt: curCue, preset: curPre, duration: 8 });
+            renderSource = false;
+          }
           const res = await callApi("/api/v2_sound_sfx_propagate", {
             project: v2SoundState.project,
             source_scene: sc.scene,
@@ -11726,7 +11762,7 @@
             sfx_preset: curPre,
             score_mood: curMood,
             duration: 8,
-            render_source: presetChanged || cueChanged || !sc.has_sfx,
+            render_source: renderSource,
           });
           const updatedIds = new Set(res.updated_scenes || [sc.scene]);
           const urls = res.audio_urls || {};
@@ -11830,6 +11866,9 @@
       if ($("v2FoleyPrompt")) $("v2FoleyPrompt").value = f.prompt || "";
       if ($("v2FoleyPreset") && f.preset) $("v2FoleyPreset").value = f.preset;
       if ($("v2FoleyDuration") && f.duration) $("v2FoleyDuration").value = String(f.duration);
+      if (window.studioEngines) { window.studioEngines.pick($("v2FoleyEngine"), f.engine || "local_synth"); window.studioEngines.pick($("v2ScoreEngine"), s.engine || "local_synth"); }
+      const pinned = _v2StepHwCache.slug === slug && _v2StepHwCache.data?.steps?.["17"]?.override;      // the engine pinned for Step 17 wins over the last one used
+      if (pinned) _syncNativeStepEngineControl(17, pinned);
       if ($("v2ScorePrompt")) $("v2ScorePrompt").value = s.prompt || "";
       if ($("v2ScoreMood") && s.mood) $("v2ScoreMood").value = s.mood;
       if ($("v2ScoreDuration") && s.duration) $("v2ScoreDuration").value = String(s.duration);
@@ -11954,6 +11993,10 @@
       });
     }
 
+    if (window.studioEngines) {
+      window.studioEngines.setUp($("v2FoleyEngine"), "sfx", [btnFoley], $("v2SoundStatus"));
+      window.studioEngines.setUp($("v2ScoreEngine"), "music", [btnScore], $("v2SoundStatus"));
+    }
     if (btnFoley) {
       btnFoley.addEventListener("click", async () => {
         const slug = getSlug();
@@ -11961,7 +12004,7 @@
         const stopBusy = startBusyFeedback(btnFoley, $("v2FoleyCard"), "Generating Foley (SFX) track…");
         setV2SoundStatus("Generating Foley (SFX) track…");
         try {
-          const res = await callApi("/api/v2_sound_design_render", {
+          const res = await renderV2Sound({
             project: slug,
             kind: "foley",
             prompt: ($("v2FoleyPrompt")?.value || "").trim(),
@@ -11989,7 +12032,7 @@
         const stopBusy = startBusyFeedback(btnScore, $("v2ScoreCard"), "Generating Cinematic Score…");
         setV2SoundStatus("Generating Cinematic Score track…");
         try {
-          const res = await callApi("/api/v2_sound_design_render", {
+          const res = await renderV2Sound({
             project: slug,
             kind: "score",
             prompt: ($("v2ScorePrompt")?.value || "").trim(),
@@ -12067,11 +12110,13 @@
               prompt: ($("v2FoleyPrompt")?.value || "").trim(),
               preset: $("v2FoleyPreset")?.value || "space_adventure",
               duration: parseInt($("v2FoleyDuration")?.value || "12", 10) || 12,
+              engine: $("v2FoleyEngine")?.value || "local_synth",
             },
             score: {
               prompt: ($("v2ScorePrompt")?.value || "").trim(),
               mood: $("v2ScoreMood")?.value || "wonder",
               duration: parseInt($("v2ScoreDuration")?.value || "12", 10) || 12,
+              engine: $("v2ScoreEngine")?.value || "local_synth",
             },
             scenes: scenesPayload,
           });
@@ -12290,6 +12335,8 @@
       if (opts.freshSeed) {
         payload.fresh_seed = true;
       }
+      const keep = $("v2KfPictureEngine")?.value || "";      // "pose" / "instantid": keeps the pose of the picture, or the face
+      if (keep) payload.engine = keep;
       let res;
       try {
         res = await callApi("/api/v2_keyframe_render", payload);
@@ -13785,6 +13832,14 @@
   }
 
   function initV2Keyframes() {
+    if (window.studioEngines && $("v2KfPictureEngine")) {
+      const sel = $("v2KfPictureEngine"), hints = {
+        pose: "The new picture copies how the people stand in the shot's present picture (render or upload one first).",
+        instantid: "The new picture keeps the face of the shot's first character, from its Step 10 / 11 picture. One person per shot.",
+      };
+      window.studioEngines.setUp(sel, "picture", [], $("v2KfStatus"));
+      sel.addEventListener("change", () => { $("v2KfPictureNote").textContent = hints[sel.value] || ""; });
+    }
     const btnLocalToggle = $("bV2KfLocalModelsToggle");
     const localBox = $("v2KfLocalModelsBox");
     if (btnLocalToggle && localBox) {
@@ -14923,6 +14978,9 @@
         }
       }
       if ($("v2PolishUpscale") && data.polish) $("v2PolishUpscale").value = data.polish.upscale_target || "1080p";
+      if (data.polish && window.studioEngines) window.studioEngines.pick($("v2UpscaleEngine"), data.polish.upscale_engine || "none");
+      const upN = ((data.polish || {}).upscaled || []).length;
+      if ($("v2PolishUpDesc")) $("v2PolishUpDesc").textContent = `Choose the final resolution, then an upscaler for the detail. ${upN ? `${upN} of ${c.videos || 0} clips are done.` : "No clip is done yet."}`;
       if ($("v2PolishDeflicker") && data.polish) $("v2PolishDeflicker").checked = Boolean(data.polish.deflicker);
 
       // Step 21: Timeline
@@ -15055,6 +15113,30 @@
       });
     }
 
+    // Step 20 Upscale: every rendered clip with the picked engine, as a background job
+    const btnUp = $("bV2RunUpscale"), selUp = $("v2UpscaleEngine");
+    if (btnUp && selUp && window.studioEngines) {
+      window.studioEngines.setUp(selUp, "upscale", [btnUp], $("v2PolishStatus"));
+      btnUp.addEventListener("click", async () => {
+        const slug = getSlug(), st = $("v2PolishStatus");
+        if (!slug || !st) return;
+        const say = (text, color = "#34d399") => { st.style.color = color; st.textContent = text; };
+        const target = $("v2PolishUpscale")?.value || "none", deflicker = Boolean($("v2PolishDeflicker")?.checked);
+        if (selUp.value === "none" && target === "none" && !deflicker) { say("Nothing to do: no upscaler, the clips' own size and no de-flickering are picked.", "#fbbf24"); return; }
+        const stopBusy = startBusyFeedback(btnUp, btnUp.closest(".deliverable-card"), "Upscaling the clips…");
+        try {
+          const res = await window.runRenderJob("/api/v2_upscale_run", { project: slug, engine: selUp.value, target, deflicker },
+            { onProgress: p => say(`🔍 ${p.label || "Upscaling"}${p.total ? ` (${p.step || 1}/${p.total})` : ""}…`) });
+          const bad = res.failed || [], done = (res.upscaled || []).length;
+          if (bad.length) say(`⚠ ${done} clip(s) done, ${bad.length} failed: ${bad[0].shot_id}: ${bad[0].error}`, "#fbbf24");
+          else say(done ? `✓ ${done} clip(s) done${res.skipped ? `, ${res.skipped} already were` : ""}. The originals are in videos/pre_upscale/.` : "✓ Every clip already has these settings.");
+          await loadV2PostProd();
+        } catch (err) {
+          if (err && err.name === "RenderCancelled") say("⏹ Upscaling cancelled.", "#fbbf24"); else say("Upscaling error: " + (err.message || err), "#f87171");
+        } finally { stopBusy(); }
+      });
+    }
+
     // Step 20 Save
     const btnPolish = $("bV2PolishSave");
     if (btnPolish) {
@@ -15068,6 +15150,7 @@
             polish: {
               lipsync_mode: $("v2PolishLipMode")?.value || "gemini_native",
               upscale_target: $("v2PolishUpscale")?.value || "1080p",
+              upscale_engine: $("v2UpscaleEngine")?.value || "none",
               deflicker: Boolean($("v2PolishDeflicker")?.checked),
             },
           });
@@ -15157,22 +15240,28 @@
       const stopBusy = startBusyFeedback(btn, null, `Building ${target} (${runtime})…`);
       if (st) { st.style.color = "#34d399"; st.textContent = `Building ${target} for "${slug}" (runtime: ${runtime})…`; }
       try {
-        const res = await callApi("/api/v2_export_make", {
+        const body = {
           project: slug,
           target,
           runtime,
+          crossfade: parseFloat($("v2TlCrossfade")?.value || "0"),
           silence_cut: silenceCut,
           auto_reframe: autoReframe,
           burn_captions: burnCaptions,
           filler_cut: fillerCut,
           caption_style: captionStyle,
-        });
+        };
+        const isFilm = target === "master_mp4" || target === "shorts_9x16";      // minutes of work: a background job that can be stopped
+        const res = isFilm && window.runRenderJob
+          ? await window.runRenderJob("/api/v2_export_make", body, { onProgress: p => { if (st && p.label) st.textContent = `🎬 ${p.label}${p.total ? ` (${p.step || 1}/${p.total})` : ""}…`; } })
+          : await callApi("/api/v2_export_make", body);
         const capTag = res.captions_burned ? ` · 💬 ${res.captions_burned} caption cue(s) burned in (${res.caption_style || "safe"})` : "";
         const fillTag = res.fillers_removed ? ` · 🧹 ${res.fillers_removed} filler/retake cut(s)` : "";
         if (st) st.textContent = `✓ Ready: ${target}${capTag}${fillTag}`;
         if (res.video_url) await loadV2PostProd();
         if (res.download_url) window.open(res.download_url, "_blank");
       } catch (err) {
+        if (err && err.name === "RenderCancelled") { if (st) { st.style.color = "#fbbf24"; st.textContent = "⏹ Stopped. The film made before is still there."; } return; }
         if (st) { st.style.color = "#f87171"; st.textContent = "Export failed: " + (err.message || err); }
       } finally {
         stopBusy();

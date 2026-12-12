@@ -193,7 +193,7 @@ def generation_steps(opt, slug):
         return film_steps(opt, slug)
     service = opt.get("service")
     if service not in GPUS:
-        raise PlanError("choose where the models run: Kaggle, Colab, Hugging Face or this computer")
+        raise PlanError("choose where the models run: Kaggle, Hugging Face or this computer")
     gpu = opt.get("gpu")
     if gpu not in [g for g, _ in GPUS[service]]:
         raise PlanError(f"gpu {gpu!r} is not an option for {service}")
@@ -218,7 +218,7 @@ def generation_steps(opt, slug):
     if refs and kmodel not in REF_IMAGE_MODELS:
         raise PlanError(f"character pictures steer only {', '.join(sorted(REF_IMAGE_MODELS))} keyframes: pick it, or untick 'Steer keyframes with character pictures'")
     if st.get("keyframes") and service not in ("kaggle", "computer", "cloud_api"):
-        raise PlanError("keyframes are made on Kaggle, this computer, or Cloud API (the Colab and Hugging Face runners do not keep them apart from other images): choose one of those")
+        raise PlanError("keyframes are made on Kaggle, this computer, or Cloud API (the Hugging Face runner does not keep them apart from other images): choose one of those")
     i2v = [m for m in vmodels if m in I2V_MODELS] if st.get("video") else []
     if (st.get("keyframes") or i2v) and chapters_mode:
         raise PlanError("keyframes and the 'from keyframes' video models work per shot: choose 'Every shot'")

@@ -64,11 +64,11 @@ class TestBookSteps:
 
 
 class TestRunners:
-    @pytest.mark.parametrize("service,first", [("colab", "scripts/run_colab_model.sh"), ("huggingface", "scripts/run_hf_space.sh"), ("computer", "python3"), ("kaggle", "scripts/run_kaggle_model.sh")])
+    @pytest.mark.parametrize("service,first", [("huggingface", "scripts/run_hf_space.sh"), ("computer", "python3"), ("kaggle", "scripts/run_kaggle_model.sh")])
     def test_each_service(self, service, first):
         argv, env = steps.make_runner(service, "T4", "pat", "demo")("ltx_video", 1, 4, "all_shots.csv")
         assert argv[0] == first and env["PROJECT"] == "demo" and env["SHOTS_CSV"] == "all_shots.csv"
-        assert ("KAGGLE_USER" in env) == (service == "kaggle") and ("T4" in argv) == (service == "colab")
+        assert ("KAGGLE_USER" in env) == (service == "kaggle") and "T4" not in argv
 
     def test_chunks(self):
         assert list(steps.chunks(1, 5, 2)) == [(1, 2), (3, 4), (5, 5)] and list(steps.chunks(1, 5, 0)) == [(1, 5)]

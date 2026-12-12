@@ -1,0 +1,6 @@
+{
+  "prompt": "a vintage muscle car speeds along a desert highway at golden hour, dust trailing behind, low tracking shot, motion blur, film grain",
+  "model": "wan2gp",
+  "from": "projects/prompts/library_run/videos/single_20261212_082739_637701.mp4",
+  "snapshot_of_video": false
+}

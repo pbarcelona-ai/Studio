@@ -1,0 +1,6 @@
+{
+  "prompt": "a young woman running towards the camera, zombies are chasing her down a city street. not blurry, no cartoon",
+  "model": "wan2gp",
+  "from": "projects/prompts/library_run/videos/single_20261212_081933_ff7f8f.mp4",
+  "snapshot_of_video": false
+}

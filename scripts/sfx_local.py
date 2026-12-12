@@ -40,7 +40,7 @@ import shot_list  # noqa: E402
 import sound_design  # noqa: E402
 
 OPENVERSE_API = "https://api.openverse.org/v1/audio/"
-USER_AGENT = "PistachiosStudio/0.1 (+https://github.com/pbarcelona-ai/Studio)"
+USER_AGENT = "PistachiosStudio/0.1"      # a generic client name: no account or project address is sent
 MAX_DOWNLOAD_BYTES = 25 * 1024 * 1024
 SR = 44100
 MODES = ("auto", "openverse", "earshot")
