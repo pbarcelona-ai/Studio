@@ -1,4 +1,4 @@
-"""The Prompt Library's frames (Text to Image, Text to Video, Image to Image, Image to Video) follow Create Anything's frame order,
+"""The Prompt Library's frames (Text to Image, Image to Image, Text to Video, Image to Video) follow Create Anything's frame order,
 and every template category with a frame on the Library tab is one pizazz.js draws and routes to its Create Anything frame."""
 import re
 import sys
@@ -8,8 +8,8 @@ ROOT = Path(__file__).resolve().parent.parent
 WEB = ROOT / "web"
 sys.path.insert(0, str(ROOT / "scripts"))
 
-FRAMES = ["Text to Image", "Text to Video", "Image to Image", "Image to Video"]
-KEYS = ["T2i", "T2v", "I2i", "I2v"]
+FRAMES = ["Text to Image", "Image to Image", "Text to Video", "Image to Video"]
+KEYS = ["T2i", "I2i", "T2v", "I2v"]
 
 
 def test_library_frames_are_in_create_anything_order():

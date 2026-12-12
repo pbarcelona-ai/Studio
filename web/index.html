@@ -3543,7 +3543,7 @@
           <button type="button" class="page-crossref-btn" data-jump-workspace="models-hardware">🧠 Models &amp; Hardware</button>
           <button type="button" class="page-crossref-btn" data-jump-workspace="canvas-compare">⚖️ Canvas &amp; Compare</button>
         </div>
-        <!-- CREATE ANYTHING: four frames side by side (web/static/js/create_anything.js) -->
+        <!-- CREATE ANYTHING: six frames in two rows (web/static/js/create_anything.js, describe_frames.js) -->
         <section class="card ca-wrap" aria-labelledby="caTitle">
           <div class="card__header">
             <h2 class="card__title" id="caTitle">Create Anything</h2>
@@ -3552,7 +3552,7 @@
           <div class="card__body">
       <section class="ca-style" id="pStyleBox" aria-labelledby="caStyleTitle">
         <h3 class="ca-style__title" id="caStyleTitle"><span aria-hidden="true">🎨</span> Visual Style <span class="warn" style="font-weight:400">(optional)</span></h3>
-        <p class="ca-style__sub">The look of every picture and clip, in the four frames below and in the batch prompts. None = the prompt as written.</p>
+        <p class="ca-style__sub">The look of every picture and clip, made in the frames below and in the batch prompts. None = the prompt as written.</p>
       <div style="min-width:240px;max-width:640px">
         <label class="f" for="pStyleSel">Visual Style (47+ styles + custom)</label>
         <div style="display:flex;gap:6px">
@@ -3629,6 +3629,115 @@
                 <div class="ca-slot ca-slot--audio" aria-hidden="true"></div>
               </section>
 
+              <section class="ca-frame" id="caI2t" aria-labelledby="caI2tTitle">
+                <div class="ca-slot ca-slot--head">
+                  <h3 class="ca-frame__title" id="caI2tTitle"><span aria-hidden="true">🔎</span> Image to Text</h3>
+                  <p class="ca-frame__sub">Pick a picture: the AI writes what it shows, or a prompt for it.</p>
+                </div>
+                <div class="ca-slot ca-slot--prompt">
+                  <label class="f" for="caI2tPrompt">Question or focus (optional)</label>
+                  <textarea id="caI2tPrompt" class="ca-frame__prompt" rows="5" maxlength="600" placeholder="What is the person holding? Or: describe the clothes in detail" autocomplete="off"></textarea>
+                </div>
+                <div class="ca-slot ca-slot--model">
+                  <label class="f" for="caI2tModel">Vision model (this computer)</label>
+                  <select id="caI2tModel" aria-describedby="caI2tModelNote"></select>
+                  <small id="caI2tModelNote" class="ca-frame__note" aria-live="polite"></small>
+                </div>
+                <div class="ca-slot ca-slot--model2" aria-hidden="true"></div>
+                <div class="ca-slot ca-slot--shape">
+                  <label class="f" for="caI2tTask">What to write</label>
+                  <select id="caI2tTask">
+                    <option value="describe">A description</option>
+                    <option value="image">A prompt to recreate the picture</option>
+                    <option value="video">A prompt to animate the picture</option>
+                    <option value="read">The text in the picture</option>
+                  </select>
+                </div>
+                <div class="ca-slot ca-slot--nums">
+                  <div class="ca-settings" role="group" aria-label="Image to Text settings">
+                    <div class="ca-set"><label class="f" for="caI2tLength">Detail</label><select id="caI2tLength"><option value="short">Short</option><option value="medium" selected>Medium</option><option value="long">Long</option></select></div>
+                  </div>
+                </div>
+                <div class="ca-slot ca-slot--picture">
+                  <div class="ca-drop" id="caI2tDrop">
+                    <img id="caI2tPreview" alt="" hidden>
+                    <span id="caI2tDropText">Drop a picture here</span>
+                    <input type="file" id="caI2tFile" accept="image/png,image/jpeg,image/webp" aria-label="Picture to describe" hidden>
+                    <div class="ca-drop__btns">
+                      <button type="button" id="bCaI2tPick">📷 Choose a Picture</button>
+                      <button type="button" id="bCaI2tUseLast" disabled title="Use the last picture made in Text to Image or Image to Image">⬅ Use Last Picture</button>
+                      <button type="button" id="bCaI2tClear" hidden aria-label="Remove the picture">✕</button>
+                    </div>
+                  </div>
+                </div>
+                <div class="ca-slot ca-slot--go">
+                  <button type="button" id="bCaI2tGo" class="primary ca-frame__go">🔎 Write the Text</button>
+                </div>
+                <div class="ca-slot ca-slot--status">
+                  <button type="button" id="bCaI2tStop" class="danger" hidden>⏹ Stop</button>
+                  <div id="caI2tStatus" class="warn ca-frame__status" role="status" aria-live="polite"></div>
+                </div>
+                <div class="ca-slot ca-slot--result">
+                  <div id="caI2tResult" class="ca-frame__result"></div>
+                </div>
+                <div class="ca-slot ca-slot--audio" aria-hidden="true"></div>
+              </section>
+
+              <section class="ca-frame" id="caI2i" aria-labelledby="caI2iTitle">
+                <div class="ca-slot ca-slot--head">
+                  <h3 class="ca-frame__title" id="caI2iTitle"><span aria-hidden="true">🎨</span> Image to Image</h3>
+                  <p class="ca-frame__sub">Say what to change, then pick the picture: the new picture keeps its subject.</p>
+                </div>
+                <div class="ca-slot ca-slot--prompt">
+                  <label class="f" for="caI2iPrompt">What to change</label>
+                  <textarea id="caI2iPrompt" class="ca-frame__prompt" rows="5" placeholder="The same scene at night under a full moon, as an oil painting" autocomplete="off"></textarea>
+                </div>
+                <div class="ca-slot ca-slot--model">
+                  <label class="f" for="caI2iModel">Image model</label>
+                  <select id="caI2iModel" aria-describedby="caI2iModelNote"><option value="">FLUX.2 klein (built-in, follows the picture)</option></select>
+                  <small id="caI2iModelNote" class="ca-frame__note" aria-live="polite"></small>
+                </div>
+                <div class="ca-slot ca-slot--model2" aria-hidden="true"></div>
+                <div class="ca-slot ca-slot--shape">
+                  <label class="f" for="caI2iAspect">Aspect ratio</label>
+                  <select id="caI2iAspect">
+                    <option value="16:9">16:9 widescreen</option>
+                    <option value="21:9">21:9 cinema</option>
+                    <option value="1:1" selected>1:1 square</option>
+                    <option value="4:5">4:5 portrait</option>
+                    <option value="9:16">9:16 vertical</option>
+                    <option value="4:3">4:3</option>
+                  </select>
+                </div>
+                <div class="ca-slot ca-slot--nums">
+                  <div class="ca-settings" role="group" aria-label="Image to Image settings">
+                    <div class="ca-set"><label class="f" for="caI2iSeed">Seed</label><input type="number" id="caI2iSeed" min="0" placeholder="new each time" autocomplete="off" inputmode="numeric"></div>
+                  </div>
+                </div>
+                <div class="ca-slot ca-slot--picture">
+                  <div class="ca-drop" id="caI2iDrop">
+                    <img id="caI2iPreview" alt="" hidden>
+                    <span id="caI2iDropText">Drop a picture here</span>
+                    <input type="file" id="caI2iFile" accept="image/png,image/jpeg,image/webp" hidden>
+                    <div class="ca-drop__btns">
+                      <button type="button" id="bCaI2iPick">📷 Choose a Picture</button>
+                      <button type="button" id="bCaI2iUseLast" disabled title="Use the last picture made in Text to Image or Image to Image">⬅ Use Last Picture</button>
+                      <button type="button" id="bCaI2iClear" hidden aria-label="Remove the picture">✕</button>
+                    </div>
+                  </div>
+                </div>
+                <div class="ca-slot ca-slot--go">
+                  <button type="button" id="bCaI2iGo" class="primary ca-frame__go">🎨 Make New Picture</button>
+                </div>
+                <div class="ca-slot ca-slot--status">
+                  <div id="caI2iStatus" class="warn ca-frame__status" role="status" aria-live="polite"></div>
+                </div>
+                <div class="ca-slot ca-slot--result">
+                  <div id="caI2iResult" class="ca-frame__result"></div>
+                </div>
+                <div class="ca-slot ca-slot--audio" aria-hidden="true"></div>
+              </section>
+
               <section class="ca-frame" id="caT2v" aria-labelledby="caT2vTitle">
                 <div class="ca-slot ca-slot--head">
                   <h3 class="ca-frame__title" id="caT2vTitle"><span aria-hidden="true">🎬</span> Text to Video</h3>
@@ -3692,57 +3801,56 @@
                 <div class="ca-slot ca-slot--audio" id="caT2vAudio"></div>
               </section>
 
-              <section class="ca-frame" id="caI2i" aria-labelledby="caI2iTitle">
+              <section class="ca-frame" id="caV2t" aria-labelledby="caV2tTitle">
                 <div class="ca-slot ca-slot--head">
-                  <h3 class="ca-frame__title" id="caI2iTitle"><span aria-hidden="true">🎨</span> Image to Image</h3>
-                  <p class="ca-frame__sub">Say what to change, then pick the picture: the new picture keeps its subject.</p>
+                  <h3 class="ca-frame__title" id="caV2tTitle"><span aria-hidden="true">📝</span> Video to Text</h3>
+                  <p class="ca-frame__sub">Pick a video: the AI writes what happens in it, what is said, or a prompt for it.</p>
                 </div>
                 <div class="ca-slot ca-slot--prompt">
-                  <label class="f" for="caI2iPrompt">What to change</label>
-                  <textarea id="caI2iPrompt" class="ca-frame__prompt" rows="5" placeholder="The same scene at night under a full moon, as an oil painting" autocomplete="off"></textarea>
+                  <label class="f" for="caV2tPrompt">Question or focus (optional)</label>
+                  <textarea id="caV2tPrompt" class="ca-frame__prompt" rows="5" maxlength="600" placeholder="What does the man do at the end? Or: describe the camera moves" autocomplete="off"></textarea>
                 </div>
                 <div class="ca-slot ca-slot--model">
-                  <label class="f" for="caI2iModel">Image model</label>
-                  <select id="caI2iModel" aria-describedby="caI2iModelNote"><option value="">FLUX.2 klein (built-in, follows the picture)</option></select>
-                  <small id="caI2iModelNote" class="ca-frame__note" aria-live="polite"></small>
+                  <label class="f" for="caV2tModel">Vision model (this computer)</label>
+                  <select id="caV2tModel" aria-describedby="caV2tModelNote"></select>
+                  <small id="caV2tModelNote" class="ca-frame__note" aria-live="polite"></small>
                 </div>
                 <div class="ca-slot ca-slot--model2" aria-hidden="true"></div>
                 <div class="ca-slot ca-slot--shape">
-                  <label class="f" for="caI2iAspect">Aspect ratio</label>
-                  <select id="caI2iAspect">
-                    <option value="16:9">16:9 widescreen</option>
-                    <option value="21:9">21:9 cinema</option>
-                    <option value="1:1" selected>1:1 square</option>
-                    <option value="4:5">4:5 portrait</option>
-                    <option value="9:16">9:16 vertical</option>
-                    <option value="4:3">4:3</option>
+                  <label class="f" for="caV2tTask">What to write</label>
+                  <select id="caV2tTask">
+                    <option value="describe">A description of what happens</option>
+                    <option value="video">A prompt to recreate the video</option>
+                    <option value="speech">Only what is said (speech to text)</option>
                   </select>
                 </div>
                 <div class="ca-slot ca-slot--nums">
-                  <div class="ca-settings" role="group" aria-label="Image to Image settings">
-                    <div class="ca-set"><label class="f" for="caI2iSeed">Seed</label><input type="number" id="caI2iSeed" min="0" placeholder="new each time" autocomplete="off" inputmode="numeric"></div>
+                  <div class="ca-settings" role="group" aria-label="Video to Text settings">
+                    <div class="ca-set"><label class="f" for="caV2tLength">Detail</label><select id="caV2tLength"><option value="short">Short</option><option value="medium" selected>Medium</option><option value="long">Long</option></select></div>
+                    <div class="ca-set"><label class="f" for="caV2tSpeech">Speech</label><select id="caV2tSpeech"><option value="1">Listen to what is said too</option><option value="">Pictures only</option></select></div>
                   </div>
                 </div>
                 <div class="ca-slot ca-slot--picture">
-                  <div class="ca-drop" id="caI2iDrop">
-                    <img id="caI2iPreview" alt="" hidden>
-                    <span id="caI2iDropText">Drop a picture here</span>
-                    <input type="file" id="caI2iFile" accept="image/png,image/jpeg,image/webp" hidden>
+                  <div class="ca-drop" id="caV2tDrop">
+                    <video id="caV2tPreview" muted playsinline controls hidden data-no-save-as="1" aria-label="The video to describe"></video>
+                    <span id="caV2tDropText">Drop a video here</span>
+                    <input type="file" id="caV2tFile" accept="video/mp4,video/quicktime,video/webm,video/x-matroska,.mkv,.m4v" aria-label="Video to describe" hidden>
                     <div class="ca-drop__btns">
-                      <button type="button" id="bCaI2iPick">📷 Choose a Picture</button>
-                      <button type="button" id="bCaI2iUseLast" disabled title="Use the last picture made in Text to Image or Image to Image">⬅ Use Last Picture</button>
-                      <button type="button" id="bCaI2iClear" hidden aria-label="Remove the picture">✕</button>
+                      <button type="button" id="bCaV2tPick">🎬 Choose a Video</button>
+                      <button type="button" id="bCaV2tUseLast" disabled title="Use the last video made in Text to Video or Image to Video">⬅ Use Last Video</button>
+                      <button type="button" id="bCaV2tClear" hidden aria-label="Remove the video">✕</button>
                     </div>
                   </div>
                 </div>
                 <div class="ca-slot ca-slot--go">
-                  <button type="button" id="bCaI2iGo" class="primary ca-frame__go">🎨 Make New Picture</button>
+                  <button type="button" id="bCaV2tGo" class="primary ca-frame__go">📝 Write the Text</button>
                 </div>
                 <div class="ca-slot ca-slot--status">
-                  <div id="caI2iStatus" class="warn ca-frame__status" role="status" aria-live="polite"></div>
+                  <button type="button" id="bCaV2tStop" class="danger" hidden>⏹ Stop</button>
+                  <div id="caV2tStatus" class="warn ca-frame__status" role="status" aria-live="polite"></div>
                 </div>
                 <div class="ca-slot ca-slot--result">
-                  <div id="caI2iResult" class="ca-frame__result"></div>
+                  <div id="caV2tResult" class="ca-frame__result"></div>
                 </div>
                 <div class="ca-slot ca-slot--audio" aria-hidden="true"></div>
               </section>
@@ -4552,6 +4660,30 @@ projects/characters/main/references/adam/ref_02.png" autocomplete="off"></textar
             </div>
             <div class="card__body" id="libT2iBody"></div>
         </section>
+        <section class="card lib-frame" id="libI2iFrame" aria-labelledby="libI2iTitle">
+            <div class="card__header">
+                <h2 class="card__title" id="libI2iTitle">🎨 Image to Image</h2>
+                <p class="card__subtitle">"What to change" prompts for a picture. <b>Use this</b> puts one into Create Anything's Image to Image frame; choose the picture there.</p>
+                <div class="lib-frame__formula">
+                    <p class="lib-frame__formula-line"><strong>Formula:</strong> [Preserve] + [Transform] + [Style / Lighting / Composition] + [Constraints / Negative Prompts]</p>
+                    <dl class="lib-frame__parts">
+                        <dt>Preserve</dt>
+                        <dd>Say what must stay the same from the reference picture: subject identity, key objects, lighting mood or text.
+                            <span class="lib-frame__eg">Example: “Keep the same person’s face and clothing…”</span></dd>
+                        <dt>Transform</dt>
+                        <dd>Describe the single, clear change you want: background swap, style shift, color change and so on.
+                            <span class="lib-frame__eg">Example: “…but replace the background with a rainy city street…”</span></dd>
+                        <dt>Style / Lighting / Composition</dt>
+                        <dd>Add the visual style, lighting and framing.
+                            <span class="lib-frame__eg">Example: “…in cinematic night lighting, shallow depth of field, rule-of-thirds framing…”</span></dd>
+                        <dt>Constraints / Negative Prompts</dt>
+                        <dd>Say what to avoid or keep out of the result.
+                            <span class="lib-frame__eg">Example: “…no extra people, no blurry faces, no text unless specified.”</span></dd>
+                    </dl>
+                </div>
+            </div>
+            <div class="card__body" id="libI2iBody"></div>
+        </section>
         <section class="card lib-frame" id="libT2vFrame" aria-labelledby="libT2vTitle">
             <div class="card__header">
                 <h2 class="card__title" id="libT2vTitle">🎬 Text to Video</h2>
@@ -4591,30 +4723,6 @@ projects/characters/main/references/adam/ref_02.png" autocomplete="off"></textar
                 </div>
             </div>
             <div class="card__body" id="libT2vBody"></div>
-        </section>
-        <section class="card lib-frame" id="libI2iFrame" aria-labelledby="libI2iTitle">
-            <div class="card__header">
-                <h2 class="card__title" id="libI2iTitle">🎨 Image to Image</h2>
-                <p class="card__subtitle">"What to change" prompts for a picture. <b>Use this</b> puts one into Create Anything's Image to Image frame; choose the picture there.</p>
-                <div class="lib-frame__formula">
-                    <p class="lib-frame__formula-line"><strong>Formula:</strong> [Preserve] + [Transform] + [Style / Lighting / Composition] + [Constraints / Negative Prompts]</p>
-                    <dl class="lib-frame__parts">
-                        <dt>Preserve</dt>
-                        <dd>Say what must stay the same from the reference picture: subject identity, key objects, lighting mood or text.
-                            <span class="lib-frame__eg">Example: “Keep the same person’s face and clothing…”</span></dd>
-                        <dt>Transform</dt>
-                        <dd>Describe the single, clear change you want: background swap, style shift, color change and so on.
-                            <span class="lib-frame__eg">Example: “…but replace the background with a rainy city street…”</span></dd>
-                        <dt>Style / Lighting / Composition</dt>
-                        <dd>Add the visual style, lighting and framing.
-                            <span class="lib-frame__eg">Example: “…in cinematic night lighting, shallow depth of field, rule-of-thirds framing…”</span></dd>
-                        <dt>Constraints / Negative Prompts</dt>
-                        <dd>Say what to avoid or keep out of the result.
-                            <span class="lib-frame__eg">Example: “…no extra people, no blurry faces, no text unless specified.”</span></dd>
-                    </dl>
-                </div>
-            </div>
-            <div class="card__body" id="libI2iBody"></div>
         </section>
         <section class="card lib-frame" id="libI2vFrame" aria-labelledby="libI2vTitle">
             <div class="card__header">
@@ -5139,6 +5247,7 @@ projects/characters/main/references/adam/ref_02.png" autocomplete="off"></textar
 <script src="/static/js/engines_ui.js" defer></script>
 <script src="/static/js/clip_audio.js" defer></script>
 <script src="/static/js/create_anything.js" defer></script>
+<script src="/static/js/describe_frames.js" defer></script>
 <script src="/static/js/film.js" defer></script>
 <script src="/static/js/chapters.js" defer></script>
 <script src="/static/js/adapt.js" defer></script>

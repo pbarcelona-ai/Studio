@@ -300,6 +300,11 @@ Access via **View → Creative Workbench** (or the workbench pill bar):
 - **ComfyUI Apps Gallery:** Browse, search, and run 120 pre-configured local GPU ComfyUI workflows (camera angles, relighting, character swap, VFX clean plates, upscaling, posters) and send outputs straight into your active project.
 - **Canvas & Compare View:** Paint precise inpainting masks over keyframes to change only one region while keeping the rest pixel-identical, or rate model outputs side by side.
 - **Models & Hardware:** Monitor GPU VRAM, verify installed local models, and manage cloud API tokens. **Downloaded & Unused Models on Disk** lists models no step uses; **🗑️ Delete All Unused** frees that space.
+- **Create Anything, six frames in two rows:** Text to Image, Image to Text, Image to Image on top; Text to Video, Video to Text, Image to Video below.
+  - **Image to Text:** choose, drop or reuse a picture, and pick what to write: a description, a prompt to recreate it, a prompt to animate it, or the text that can be read in it.
+  - **Video to Text:** the same for a video (up to 500 MB): a description of what happens, a prompt to recreate it, or only what is said. The model sees up to 12 still pictures spread over the video, so a quick moment in a long video can be missed.
+  - **The result** can be changed, copied, deleted, or sent to the frame that makes a picture or video from it.
+  - **What it needs:** Ollama running, with a model that reads pictures (such as qwen2.5vl:7b). Speech is written out by Whisper, which needs no Ollama. The picture or video stays on this computer.
 - **Single Prompts & Prompt Library:** Run quick one-off experiments and save reusable prompts.
   - **The prompt set is your project:** name it (or pick a saved one from the list, which opens it) at the top. **💾 Save Prompt Set** keeps the prompts, negative prompt, idea, reference pictures (uploaded ones become files of the set), visual style, aspect ratio, video length and seed in `projects/prompts/<set>/single_prompt_set.json`, and the prompts also in `prompts.txt`. **📂 Import Prompts** adds the lines of a `.txt` file to the Prompts box, or opens a saved prompt set (`.json`).
   - **The page, top to bottom:** prompts → **📷 Reference Picture(s)** → **🎨 Visual Style** (its own frame) → Results → **Generate**.

@@ -1,5 +1,5 @@
-// studio/create_anything.js - the four frames at the top of the Create Anything page: Text to Image, Text to Video,
-// Image to Image and Image to Video, side by side. Classic script, loaded after prompts.js: it uses that file's renderers (runPRefGenerate,
+// studio/create_anything.js - four of the six frames at the top of the Create Anything page: Text to Image, Text to Video,
+// Image to Image and Image to Video (Image to Text and Video to Text are in describe_frames.js). Classic script, loaded after prompts.js: it uses that file's renderers (runPRefGenerate,
 // runPTicked, pCancelRender) with each frame's own prompt, settings, status, progress bar and results: picture frames have
 // Aspect ratio and Seed, video frames Short video format (the clip's shape), Length and Seed. The Visual Style picker is
 // above the frames; the Negative prompt is in the batch section below.
@@ -11,6 +11,7 @@
 
   const el = (id) => document.getElementById(id);
   const MAX_PICTURE_BYTES = 20 * 1024 * 1024;
+  const MAX_SENT_BYTES = 5 * 1024 * 1024;      // a picture goes inside a JSON request, which may be 8 MB (config.MAX_JSON_BODY)
   const PICTURE_TYPES = ["image/png", "image/jpeg", "image/webp"];
   const DEFAULT_MOTION = "natural motion, subtle camera movement";
   // Image to Video's model picker -> the engine of /api/v2_single_prompt_render's animating step: "" = "local" (Wan 2.2 in
@@ -145,6 +146,7 @@
     if (!res || !res.rel_path || !url) return;
     lastPicture = { rel: res.rel_path, url };
     USE_LAST_BUTTONS.forEach((id) => { const b = el(id); if (b) b.disabled = false; });
+    document.dispatchEvent(new CustomEvent("studio:picture-made", { detail: lastPicture }));
   }
 
   document.addEventListener("studio:result-deleted", (e) => {
@@ -171,7 +173,11 @@
 
   // A finished clip goes to the frame's sound boxes (clip_audio.js) as the clip to mix into. file: "<set>/videos/..."
   function clipFile(res) { return String((res && (res.video_url || res.url)) || "").replace(/^\/file\//, ""); }
-  function newClip(key, file) { if (file && window.studioClipAudio) window.studioClipAudio.clipMade(key, file); }
+  function newClip(key, file) {
+    if (!file) return;
+    if (window.studioClipAudio) window.studioClipAudio.clipMade(key, file);
+    document.dispatchEvent(new CustomEvent("studio:clip-made", { detail: { file } }));
+  }
 
   // Text to Video with an image model and a video model: the image model makes the opening picture, the video model
   // animates it. The two built-in choices are one server render; any other pair is the picture first, then the clip from it.
@@ -230,6 +236,27 @@
 
   // ---------- Image to Image / Image to Video: a frame that starts from a picture ----------
   // key "I2i" or "I2v". Each frame keeps its own picture: { b64 } (chosen or dropped file) or { rel, url } (Use Last Picture).
+  // The picked file as a data URL. One too large to send is made smaller: 2560 px is more than any model here reads.
+  async function readPicture(file) {
+    let blob = file;
+    if (file.size > MAX_SENT_BYTES) {
+      const bmp = await createImageBitmap(file), k = Math.min(1, 2560 / Math.max(bmp.width, bmp.height));
+      const cv = document.createElement("canvas");
+      cv.width = Math.round(bmp.width * k); cv.height = Math.round(bmp.height * k);
+      const g = cv.getContext("2d");
+      g.fillStyle = "#fff"; g.fillRect(0, 0, cv.width, cv.height);      // JPEG has no see-through parts
+      g.drawImage(bmp, 0, 0, cv.width, cv.height); bmp.close();
+      blob = await new Promise((done, fail) => cv.toBlob((b) => (b ? done(b) : fail(new Error("no picture"))), "image/jpeg", 0.92));
+    }
+    return new Promise((done, fail) => {
+      const reader = new FileReader();
+      reader.onload = () => done(String(reader.result || ""));
+      reader.onerror = () => fail(reader.error);
+      reader.readAsDataURL(blob);
+    });
+  }
+
+  const givePicture = {};                    // key -> put this picture ({ b64 } or { rel, url }) in that frame
   function pictureFrame(key, opts) {
     const drop = el(`ca${key}Drop`), fileIn = el(`ca${key}File`), statusEl = el(`ca${key}Status`);
     const promptEl = el(`ca${key}Prompt`), btn = el(`bCa${key}Go`), pickBtn = el(`bCa${key}Pick`);
@@ -246,20 +273,18 @@
       if (clr) clr.hidden = !src;
     }
 
-    function takeFile(file) {
+    async function takeFile(file) {
       if (!file) return;
       if (!PICTURE_TYPES.includes(file.type)) { say(statusEl, "Pick a PNG, JPEG or WebP picture.", "err"); return; }
       if (file.size > MAX_PICTURE_BYTES) { say(statusEl, "That picture is over 20 MB. Pick a smaller one.", "err"); return; }
-      const reader = new FileReader();
-      reader.onload = () => {
-        picture = { b64: String(reader.result || "") };
+      try {
+        picture = { b64: await readPicture(file) };
         showPicture(picture.b64, file.name);
         say(statusEl, "");
-      };
-      reader.onerror = () => say(statusEl, "Could not read that picture.", "err");
-      reader.readAsDataURL(file);
+      } catch (e) { say(statusEl, "Could not read that picture.", "err"); }
     }
 
+    givePicture[key] = (pic, label) => { picture = { ...pic }; showPicture(pic.b64 || pic.url, label); say(statusEl, ""); };
     pickBtn.addEventListener("click", () => fileIn.click());
     fileIn.addEventListener("change", () => { takeFile(fileIn.files && fileIn.files[0]); fileIn.value = ""; });
     const useLast = el(`bCa${key}UseLast`);
@@ -372,10 +397,13 @@
       },
       // the Prompt Library's Image to Image / Image to Video frames: "Use this" (key "I2i" / "I2v"): the prompt goes in, and
       // the picture is next (Choose a Picture gets the focus while the frame has none)
-      usePictureFrame(key, text, sound) {
+      readPicture,
+      // picture: { b64 } or { rel, url, label }, when the text was written about a picture (describe_frames.js)
+      usePictureFrame(key, text, sound, picture) {
         const box = el(`ca${key}Prompt`);
         if (!box) return false;
         box.value = String(text || "");
+        if (picture && givePicture[key]) givePicture[key](picture, picture.label);
         if (key === "I2v" && window.studioClipAudio) window.studioClipAudio.use("I2v", sound || {});
         setTimeout(() => {                     // after the workspace switch shows the frame
           const pick = el(`bCa${key}Pick`), preview = el(`ca${key}Preview`);

@@ -251,7 +251,7 @@
   // Categories "Text to Image", "Text to Video", "Image to Image" and "Image to Video" (scripts/templates.py) each have their
   // own frame, by group, in Create Anything's order; the main grid shows the rest. "Use this" on them fills the Create
   // Anything frame of the same name.
-  const FRAME_CATS = { "Text to Image": "libT2iBody", "Text to Video": "libT2vBody", "Image to Image": "libI2iBody", "Image to Video": "libI2vBody" };
+  const FRAME_CATS = { "Text to Image": "libT2iBody", "Image to Image": "libI2iBody", "Text to Video": "libT2vBody", "Image to Video": "libI2vBody" };
   const libTile = t => `<article class="pz-tile">
       <div class="pz-media" data-file="${esc(t.sample ? t.sample.file : "")}" data-kind="${esc(t.sample ? t.sample.kind : "")}" data-cap="${esc(t.title + " - " + t.prompt)}">
         ${t.sample ? mediaHtml(t.sample.file, t.sample.kind) : (t.kind === "video" ? "🎬" : "🖼")}

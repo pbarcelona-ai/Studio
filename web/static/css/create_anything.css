@@ -1,4 +1,4 @@
-/* Create Anything - four frames side by side (web/static/js/create_anything.js) */
+/* Create Anything - six frames in two rows (web/static/js/create_anything.js, describe_frames.js) */
 .ca-wrap { margin-bottom: 16px; }
 
 /* Visual Style picker above the frames (the batch section uses it too) */
@@ -15,14 +15,14 @@
 .ca-set { display: flex; flex-direction: column; min-width: 0; }
 .ca-set select, .ca-set input { width: 100%; min-height: 44px; }
 
-/* The four frames in one line: Text to Image, Text to Video, Image to Image, Image to Video.
+/* Two rows of three: Text to Image, Image to Text, Image to Image; Text to Video, Video to Text, Image to Video.
    Each frame has the same 11 slots in the same order (head, prompt, model, model2, shape, nums, picture, go, status, result, audio). With
-   subgrid every frame uses the line's own rows, so each slot lines up across the frames: the prompts in one row, the model
+   subgrid every frame uses its row's own lines, so each slot lines up across the three frames: the prompts in one row, the model
    pull-downs in one row, the shape pull-downs in one row, the Generate buttons in one row. A slot a frame does not use
    (the text frames' picture, the second model of all but Text to Video) is empty, so the slots after it still line up. */
 .ca-frames {
   display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
+  grid-template-columns: repeat(3, minmax(0, 1fr));
   column-gap: 16px;
   row-gap: 8px;
   align-items: stretch;
@@ -35,7 +35,7 @@
 }
 .ca-frame:focus-within { border-color: #f59e0b; }
 @supports (grid-template-rows: subgrid) {
-  .ca-frame { display: grid; grid-row: span 11; grid-template-rows: subgrid; row-gap: 8px; }
+  .ca-frame { display: grid; grid-row: span 11; grid-template-rows: subgrid; row-gap: 8px; margin-bottom: 16px; }
 }
 .ca-slot { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
 .ca-slot--go { justify-content: flex-end; }
@@ -72,6 +72,12 @@
 .engine-install { width: 100%; margin-top: 6px; white-space: normal; }
 .engine-install[hidden] { display: none; }
 
+/* Image to Text / Video to Text: the written text, its buttons below it */
+.ca-text { display: flex; flex-direction: column; gap: 6px; }
+.ca-text textarea { width: 100%; min-height: 140px; resize: vertical; padding: 8px; border-radius: 8px; background: var(--bg); color: var(--fg); border: 1px solid var(--border); font: inherit; }
+.ca-text__btns { display: flex; flex-wrap: wrap; gap: 6px; }
+.ca-text__btns button { min-height: 44px; }
+
 /* Image to Video picture drop zone */
 .ca-drop {
   display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px;
@@ -80,13 +86,13 @@
   color: #94a3b8; text-align: center; font-size: var(--text-xs, 0.8rem);
 }
 .ca-drop.is-over { border-color: #f59e0b; background: rgba(245, 158, 11, 0.08); color: #fde68a; }
-.ca-drop img { max-width: 100%; max-height: 160px; border-radius: 8px; object-fit: contain; }
+.ca-drop img, .ca-drop video { max-width: 100%; max-height: 160px; border-radius: 8px; object-fit: contain; }
 .ca-drop__btns { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; }
 .ca-drop__btns button { min-height: 44px; }
 
 
-/* Narrow windows: one line would squeeze the frames below a usable width, so they wrap: 2 x 2, then one column */
-@media (max-width: 1200px) {
+/* Narrow windows: one line would squeeze the frames below a usable width, so they wrap: two in a line, then one column */
+@media (max-width: 900px) {
   .ca-frames { grid-template-columns: repeat(2, minmax(0, 1fr)); row-gap: 8px; }
   .ca-frame { margin-bottom: 8px; }
 }

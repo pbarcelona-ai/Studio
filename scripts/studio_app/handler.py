@@ -18,7 +18,7 @@ import shares
 from bookkit import SLUG_RE, slugify
 from layout import project_dir as pdir     # a name -> its folder (books/, characters/ or prompts/); see layout.py
 
-from . import audit_log, breakdown_routes, clip_audio_routes, clips_routes, collab_routes, crew_routes, edit_routes, engines, film_tools, library_routes, media_routes, mcp_routes, menu_routes, pictures_routes, pipeline_engines, prompt_set_routes, readin_routes, reference_prompts_routes, routes_get, routes_post, series_routes, setup_install, sound_routes, sources_routes, step_files_routes, styles_routes, upstream_policy_routes, v1_routes  # noqa: F401  (importing them registers the routes)
+from . import audit_log, breakdown_routes, clip_audio_routes, clips_routes, collab_routes, crew_routes, describe_routes, edit_routes, engines, film_tools, library_routes, media_routes, mcp_routes, menu_routes, pictures_routes, pipeline_engines, prompt_set_routes, readin_routes, reference_prompts_routes, routes_get, routes_post, series_routes, setup_install, sound_routes, sources_routes, step_files_routes, styles_routes, upstream_policy_routes, v1_routes  # noqa: F401  (importing them registers the routes)
 import step_layout
 from .api import ROUTES, Request, dispatch, has_route  # noqa: F401  (ROUTES kept for legacy callers/tests)
 
@@ -81,6 +81,7 @@ def load_optional_routes(package: str = __package__ or "studio_app") -> list[str
 
 
 load_optional_routes()
+from .common import PlanError
 from .config import BOOK_EXTS, LIBRARY, MAX_JSON_BODY, MAX_UPLOAD, WEB
 from .gallery import make_depth, make_thumb
 from .log import get_logger
@@ -480,6 +481,8 @@ class Handler(BaseHTTPRequestHandler):
             return self._upload(url)
         if url.path == "/api/source_upload":
             return self._source_upload(url)
+        if url.path == "/api/describe_upload":
+            return self._describe_upload(url)
         if not has_route("POST", url.path):
             return self._refuse(404, {"error": "not found"})
         size = self._content_length()
@@ -563,6 +566,20 @@ class Handler(BaseHTTPRequestHandler):
             except sources.SourceError as e:
                 return self._json(400, {"error": str(e)})
         return self._json(200, {"added": entry, **sources.summary(book)})
+
+    def _describe_upload(self, url):
+        """A clip for Create Anything's Video to Text frame, streamed to the temp folder (describe_routes.py)."""
+        size = self._content_length() or 0
+        if size <= 0 or size > describe_routes.MAX_VIDEO:
+            return self._refuse(400, {"error": f"the video must be 1 byte to {describe_routes.MAX_VIDEO // 2**20} MB"})
+        name = (parse_qs(url.query).get("filename") or [""])[0]
+        if Path(name).suffix.lower() not in describe_routes.VIDEO_TYPES:
+            return self._refuse(400, {"error": "pick a video file: MP4, MOV, WEBM, MKV or M4V"})
+        try:
+            return self._json(200, describe_routes.save_upload(name, self.rfile, size))
+        except (PlanError, OSError) as e:
+            self.close_connection = True
+            return self._json(400, {"error": str(e)})
 
     def _upload(self, url):
         import tempfile
