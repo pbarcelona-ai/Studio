@@ -1,0 +1,956 @@
+{
+ "case": "B_ol_heist_short",
+ "mode": "auto",
+ "input": "ol_heist.txt",
+ "minutes": 1,
+ "look": "claymation",
+ "mood": "thriller",
+ "kf_limit": 6,
+ "voice": "kokoro",
+ "calls": [
+  {
+   "label": "upload",
+   "ok": true,
+   "secs": 0.0,
+   "result": {
+    "filename": "hwB_ol_heist_short.txt",
+    "project": "hwb_ol_heist_short",
+    "bytes": 108
+   }
+  },
+  {
+   "label": "Step 01 ingest (v2_ingest_book)",
+   "path": "/api/v2_ingest_book",
+   "ok": true,
+   "secs": 0.2,
+   "result": {
+    "status": "ok",
+    "slug": "hwb_ol_heist_short",
+    "chapters": 1,
+    "read": true,
+    "source": "hwB_ol_heist_short.txt"
+   }
+  },
+  {
+   "label": "Step 02 chapters",
+   "path": "/api/chapters",
+   "ok": true,
+   "secs": 0.0,
+   "result": {
+    "chapters": [
+     {
+      "n": 1,
+      "title": "Section 1",
+      "words": 19,
+      "preview": "Two rival thieves crack the same museum vault at midnight and must escape together when the alarms go off."
+     }
+    ],
+    "method": "sections",
+    "format": "text",
+    "ocr_pages": 0,
+    "edited": false,
+    "front_words": 0,
+    "downstream": {
+     "scripts": 0,
+     "built": false
+    }
+   }
+  },
+  {
+   "label": "Step 06 screenplay (check)",
+   "path": "/api/screenplay",
+   "ok": true,
+   "secs": 0.0,
+   "result": "not there yet: HTTP 400 /api/screenplay?project=hwb_ol_heist_short: this book has no film plan yet"
+  },
+  {
+   "label": "Steps 03-06 read it in (coverage, beats, screenplay)",
+   "path": "/api/read_it_in",
+   "job_tail": [
+    "    | \n===== [1/1] Read it in: from the sources to a shooting script\n$ python3 scripts/read_it_in.py hwb_ol_heist_short --engine local --minutes 1.0",
+    "    | [1/9] Your producer is gathering the sources",
+    "    | [2/9] Your story analyst is writing the coverage",
+    "    | [3/9] Your development executive is growing the story",
+    "    | [4/9] Your screenwriter is planning the adaptation",
+    "    | [5/9] Your screenwriter is writing the beat sheet",
+    "    | [6/9] Your screenwriter is writing the treatment",
+    "    | [7/9] Your screenwriter is writing act 1 of 1",
+    "    | [8/9] Your script doctor is reading draft 1",
+    "    | [8/9] Your director is reading draft 1",
+    "    | [8/9] Your screenwriter is revising act 1 of 1 (round 1)",
+    "    | [8/9] Your script doctor is reading draft 2",
+    "    | [8/9] Your director is reading draft 2",
+    "    | [8/9] Your screenwriter is revising act 1 of 1 (round 2)",
+    "    | [9/9] Your producer is putting the script on your desk",
+    "    | Done: 3 scenes, about 1.0 minutes, 2 critique round(s).",
+    "    | \n===== job finished"
+   ],
+   "job_status": {
+    "status": "finished",
+    "exit_code": 0,
+    "current": ""
+   },
+   "ok": true,
+   "secs": 894.6,
+   "result": {
+    "started": true,
+    "ahead": 0
+   }
+  },
+  {
+   "label": "Step 07 style + runtime (global_params)",
+   "path": "/api/global_params",
+   "ok": true,
+   "secs": 0.0,
+   "result": {
+    "saved": true
+   }
+  },
+  {
+   "label": "Step 08 continuity (check)",
+   "path": "/api/continuity_book",
+   "ok": true,
+   "secs": 0.0,
+   "result": {
+    "book": null,
+    "gate": {
+     "approved": false,
+     "approved_at": "",
+     "changed_since": false
+    }
+   }
+  },
+  {
+   "label": "Step 08 continuity bootstrap",
+   "path": "/api/continuity_bootstrap",
+   "ok": true,
+   "secs": 0.1,
+   "result": {
+    "book": {
+     "title": "Hwb Ol Heist Short",
+     "setting": "Heist / Dark Comedy, strict midnight night lighting",
+     "music_theme": "Tense, clipped, darkly comic; staccato pacing driven by ticking-clock pressure",
+     "visual_style": "",
+     "world_rules": {
+      "era": "",
+      "time_of_day": "strict midnight night lighting",
+      "positive_rules": "strict midnight night lighting, pitch-black night sky outside windows, deep noir shadows, low-key practical desk lamp or streetlights only",
+      "negative_rules": "daylight, bright daylight, overcast daylight, sunlit window, blue daytime sky, afternoon sunlight, morning sun, bright daytime lighting"
+     },
+     "characters": [
+      {
+       "name": "Thief A",
+       "token": "THIEF A (30s, solid black tactical coat over a solid dark grey henley, solid black cargo pants, solid black steel-toe boots, black nitrile gloves, tool pouch clipped to the hip)",
+       "voice": "male",
+       "personality": {
+        "temperament": "protagonist",
+        "motivation": "follows the story arc",
+        "speech": "natural dialogue",
+        "mannerisms": "characteristic posture and gestures",
+        "movement": "clear, purposeful movement"
+       }
+      },
+      {
+       "name": "Thief B",
+       "token": "THIEF B (40s, solid navy work shirt sleeves rolled to the elbow, solid black work pants, solid brown leather work boots, solid black utility belt)",
+       "voice": "male",
+       "personality": {
+        "temperament": "antagonist",
+        "motivation": "follows the story arc",
+        "speech": "natural dialogue",
+        "mannerisms": "characteristic posture and gestures",
+        "movement": "clear, purposeful movement"
+       }
+      }
+     ],
+     "locations": [
+      {
+       "lighting": "strict midnight night lighting, pitch-black night sky outside windows, deep shadows, practical lamps only",
+       "description": "Cold white overhead.",
+       "name": "MUSEUM VAULT",
+       "token": "MUSEUM VAULT, MIDNIGHT"
+      },
+      {
+       "lighting": "strict night lighting, dark night sky outside windows, low-key shadows, practical lamps only",
+       "description": "They stand in the dark. Gravel crunches under their boots. The air is cooler, wet with the night.",
+       "name": "MUSEUM WALL",
+       "token": "MUSEUM WALL, NIGHT"
+      }
+     ],
+     "props": [],
+     "style_neutral": true,
+     "scene_log": [
+      {
+       "scene": "S001",
+       "heading": "INT. MUSEUM VAULT - MIDNIGHT",
+       "location": "MUSEUM VAULT",
+       "time": "MIDNIGHT",
+       "characters": [
+        "Thief A",
+        "Thief B"
+       ],
+       "props": [],
+       "seconds": 0
+      },
+      {
+       "scene": "S002",
+       "heading": "INT. MUSEUM VAULT - CONTINUOUS",
+       "location": "MUSEUM VAULT",
+       "time": "CONTINUOUS",
+       "characters": [
+        "Thief A",
+        "Thief B"
+       ],
+       "props": [],
+       "seconds": 0
+      },
+      {
+       "scene": "S003",
+       "heading": "EXT. MUSEUM WALL - NIGHT",
+       "location": "MUSEUM WALL",
+       "time": "NIGHT",
+       "characters": [
+        "Thief A",
+        "Thief B"
+       ],
+       "props": [],
+       "seconds": 0
+      }
+     ]
+    },
+    "gate": {
+     "approved": false,
+     "approved_at": "",
+     "changed_since": false
+    }
+   }
+  },
+  {
+   "label": "Step 08 continuity approve",
+   "path": "/api/continuity_approve",
+   "ok": true,
+   "secs": 0.1,
+   "result": {
+    "book": {
+     "title": "Hwb Ol Heist Short",
+     "setting": "Heist / Dark Comedy, strict midnight night lighting",
+     "music_theme": "Tense, clipped, darkly comic; staccato pacing driven by ticking-clock pressure",
+     "visual_style": "",
+     "world_rules": {
+      "era": "",
+      "time_of_day": "strict midnight night lighting",
+      "positive_rules": "strict midnight night lighting, pitch-black night sky outside windows, deep noir shadows, low-key practical desk lamp or streetlights only",
+      "negative_rules": "daylight, bright daylight, overcast daylight, sunlit window, blue daytime sky, afternoon sunlight, morning sun, bright daytime lighting"
+     },
+     "characters": [
+      {
+       "name": "Thief A",
+       "token": "THIEF A (30s, solid black tactical coat over a solid dark grey henley, solid black cargo pants, solid black steel-toe boots, black nitrile gloves, tool pouch clipped to the hip)",
+       "voice": "male",
+       "personality": {
+        "temperament": "protagonist",
+        "motivation": "follows the story arc",
+        "speech": "natural dialogue",
+        "mannerisms": "characteristic posture and gestures",
+        "movement": "clear, purposeful movement"
+       }
+      },
+      {
+       "name": "Thief B",
+       "token": "THIEF B (40s, solid navy work shirt sleeves rolled to the elbow, solid black work pants, solid brown leather work boots, solid black utility belt)",
+       "voice": "male",
+       "personality": {
+        "temperament": "antagonist",
+        "motivation": "follows the story arc",
+        "speech": "natural dialogue",
+        "mannerisms": "characteristic posture and gestures",
+        "movement": "clear, purposeful movement"
+       }
+      }
+     ],
+     "locations": [
+      {
+       "lighting": "strict midnight night lighting, pitch-black night sky outside windows, deep shadows, practical lamps only",
+       "description": "Cold white overhead.",
+       "name": "MUSEUM VAULT",
+       "token": "MUSEUM VAULT, MIDNIGHT"
+      },
+      {
+       "lighting": "strict night lighting, dark night sky outside windows, low-key shadows, practical lamps only",
+       "description": "They stand in the dark. Gravel crunches under their boots. The air is cooler, wet with the night.",
+       "name": "MUSEUM WALL",
+       "token": "MUSEUM WALL, NIGHT"
+      }
+     ],
+     "props": [],
+     "style_neutral": true,
+     "scene_log": [
+      {
+       "scene": "S001",
+       "heading": "INT. MUSEUM VAULT - MIDNIGHT",
+       "location": "MUSEUM VAULT",
+       "time": "MIDNIGHT",
+       "characters": [
+        "Thief A",
+        "Thief B"
+       ],
+       "props": [],
+       "seconds": 0
+      },
+      {
+       "scene": "S002",
+       "heading": "INT. MUSEUM VAULT - CONTINUOUS",
+       "location": "MUSEUM VAULT",
+       "time": "CONTINUOUS",
+       "characters": [
+        "Thief A",
+        "Thief B"
+       ],
+       "props": [],
+       "seconds": 0
+      },
+      {
+       "scene": "S003",
+       "heading": "EXT. MUSEUM WALL - NIGHT",
+       "location": "MUSEUM WALL",
+       "time": "NIGHT",
+       "characters": [
+        "Thief A",
+        "Thief B"
+       ],
+       "props": [],
+       "seconds": 0
+      }
+     ]
+    },
+    "gate": {
+     "approved": true,
+     "approved_at": "2026-12-10T06:30:25-0500",
+     "changed_since": false
+    }
+   }
+  },
+  {
+   "label": "Step 10 cast sync",
+   "path": "/api/characters",
+   "ok": true,
+   "secs": 0.0,
+   "result": {
+    "series": [
+     "_sfx_library",
+     "_voice_library",
+     "hollywood_test4_guided_painted3d",
+     "hollywood_test7_feature_90min",
+     "test_project1",
+     "tommy_and_judah_visit_saturns_moons_enha"
+    ],
+    "characters": [],
+    "removed": []
+   }
+  },
+  {
+   "label": "Step 11 turnarounds (list)",
+   "path": "/api/v2_turnarounds",
+   "ok": true,
+   "secs": 0.0,
+   "result": {
+    "characters": [
+     {
+      "name": "Thief A",
+      "aliases": [],
+      "slug": "thief_a",
+      "desc": "THIEF A (30s, solid black tactical coat over a solid dark grey henley, solid black cargo pants, solid black steel-toe boots, black nitrile gloves, tool pouch clipped to the hip)",
+      "archetype": "",
+      "style_override": "",
+      "outfits": [
+       {
+        "id": "default",
+        "scenes": "All Scenes",
+        "location": "",
+        "wardrobe": "THIEF A (30s, solid black tactical coat over a solid dark grey henley, solid black cargo pants, solid black steel-toe boots, black nitrile gloves, tool pouch clipped to the hip)",
+        "views": {
+         "front": {
+          "has_image": false,
+          "image_url": ""
+         },
+         "three_quarter": {
+          "has_image": false,
+          "image_url": ""
+         },
+         "profile": {
+          "has_image": false,
+          "image_url": ""
+         }
+        },
+        "sheet": {
+         "has_image": false,
+         "image_url": ""
+        }
+       }
+      ],
+      "views": {
+       "front": {
+        "has_image": false,
+        "image_url": ""
+       },
+       "three_quarter": {
+        "has_image": false,
+        "image_url": ""
+       },
+       "profile": {
+        "has_image": false,
+        "image_url": ""
+       }
+      },
+      "identity": {
+       "canonical_id": "thief_a",
+       "canonical_label": "THIEF A",
+       "linked_variants": [],
+       "has_canonical_ref": false,
+       "ref_source_name": "",
+       "is_twin": false,
+       "twin_with": [],
+       "override": "",
+       "ref_source_url": ""
+      }
+     },
+     {
+      "name": "Thief B",
+      "aliases": [],
+      "slug": "thief_b",
+      "desc": "THIEF B (40s, solid navy work shirt sleeves rolled to the elbow, solid black work pants, solid brown leather work boots, solid black utility belt)",
+      "archetype": "",
+      "style_override": "",
+      "outfits": [
+       {
+        "id": "default",
+        "scenes": "All Scenes",
+        "location": "",
+        "wardrobe": "THIEF B (40s, solid navy work shirt sleeves rolled to the elbow, solid black work pants, solid brown leather work boots, solid black utility belt)",
+        "views": {
+         "front": {
+          "has_image": false,
+          "image_url": ""
+         },
+         "three_quarter": {
+          "has_image": false,
+          "image_url": ""
+         },
+         "profile": {
+          "has_image": false,
+          "image_url": ""
+         }
+        },
+        "sheet": {
+         "has_image": false,
+         "image_url": ""
+        }
+       }
+      ],
+      "views": {
+       "front": {
+        "has_image": false,
+        "image_url": ""
+       },
+       "three_quarter": {
+        "has_image": false,
+        "image_url": ""
+       },
+       "profile": {
+        "has_image": false,
+        "image_url": ""
+       }
+      },
+      "identity": {
+       "canonical_id": "thief_b",
+       "canonical_label": "THIEF B",
+       "linked_variants": [],
+       "has_canonical_ref": false,
+       "ref_source_name": "",
+       "is_twin": false,
+       "twin_with": [],
+       "override": "",
+       "ref_source_url": ""
+      }
+     }
+    ],
+    "look": "claymation",
+    "hybrid_mode": {}
+   }
+  },
+  {
+   "label": "Step 11 turnaround Thief A",
+   "path": "/api/v2_turnaround_render",
+   "ok": true,
+   "secs": 20.4,
+   "result": {
+    "status": "ok",
+    "character": "Thief A",
+    "outfit_id": "default",
+    "view": "front",
+    "image_url": "/file/hwb_ol_heist_short/assets/turnarounds/thief_a_front.png",
+    "model": "comfyui:flux2-klein-4b",
+    "refs_used": 0,
+    "character_control": {
+     "canonical_id": "thief_a",
+     "canonical_label": "THIEF A",
+     "reference_source": "",
+     "reference_reason": "new_distinct_character",
+     "twin_allowed_with": [],
+     "distinctness": {}
+    }
+   }
+  },
+  {
+   "label": "Step 11 turnaround Thief B",
+   "path": "/api/v2_turnaround_render",
+   "ok": true,
+   "secs": 5.6,
+   "result": {
+    "status": "ok",
+    "character": "Thief B",
+    "outfit_id": "default",
+    "view": "front",
+    "image_url": "/file/hwb_ol_heist_short/assets/turnarounds/thief_b_front.png",
+    "model": "comfyui:flux2-klein-4b",
+    "refs_used": 0,
+    "character_control": {
+     "canonical_id": "thief_b",
+     "canonical_label": "THIEF B",
+     "reference_source": "",
+     "reference_reason": "new_distinct_character",
+     "twin_allowed_with": [],
+     "distinctness": {
+      "distinct": true,
+      "max_similarity": 0.5633,
+      "closest_character": "Thief A",
+      "threshold": 0.86
+     }
+    }
+   }
+  },
+  {
+   "label": "Step 12 continuity (locations)",
+   "path": "/api/continuity_book",
+   "ok": true,
+   "secs": 0.0,
+   "result": {
+    "book": {
+     "title": "Hwb Ol Heist Short",
+     "setting": "Heist / Dark Comedy, strict midnight night lighting",
+     "music_theme": "Tense, clipped, darkly comic; staccato pacing driven by ticking-clock pressure",
+     "visual_style": "",
+     "world_rules": {
+      "era": "",
+      "time_of_day": "strict midnight night lighting",
+      "positive_rules": "strict midnight night lighting, pitch-black night sky outside windows, deep noir shadows, low-key practical desk lamp or streetlights only",
+      "negative_rules": "daylight, bright daylight, overcast daylight, sunlit window, blue daytime sky, afternoon sunlight, morning sun, bright daytime lighting"
+     },
+     "characters": [
+      {
+       "name": "Thief A",
+       "token": "THIEF A (30s, solid black tactical coat over a solid dark grey henley, solid black cargo pants, solid black steel-toe boots, black nitrile gloves, tool pouch clipped to the hip)",
+       "voice": "male",
+       "personality": {
+        "temperament": "protagonist",
+        "motivation": "follows the story arc",
+        "speech": "natural dialogue",
+        "mannerisms": "characteristic posture and gestures",
+        "movement": "clear, purposeful movement"
+       }
+      },
+      {
+       "name": "Thief B",
+       "token": "THIEF B (40s, solid navy work shirt sleeves rolled to the elbow, solid black work pants, solid brown leather work boots, solid black utility belt)",
+       "voice": "male",
+       "personality": {
+        "temperament": "antagonist",
+        "motivation": "follows the story arc",
+        "speech": "natural dialogue",
+        "mannerisms": "characteristic posture and gestures",
+        "movement": "clear, purposeful movement"
+       }
+      }
+     ],
+     "locations": [
+      {
+       "lighting": "strict midnight night lighting, pitch-black night sky outside windows, deep shadows, practical lamps only",
+       "description": "Cold white overhead.",
+       "name": "MUSEUM VAULT",
+       "token": "MUSEUM VAULT, MIDNIGHT"
+      },
+      {
+       "lighting": "strict night lighting, dark night sky outside windows, low-key shadows, practical lamps only",
+       "description": "They stand in the dark. Gravel crunches under their boots. The air is cooler, wet with the night.",
+       "name": "MUSEUM WALL",
+       "token": "MUSEUM WALL, NIGHT"
+      }
+     ],
+     "props": [],
+     "style_neutral": true,
+     "scene_log": [
+      {
+       "scene": "S001",
+       "heading": "INT. MUSEUM VAULT - MIDNIGHT",
+       "location": "MUSEUM VAULT",
+       "time": "MIDNIGHT",
+       "characters": [
+        "Thief A",
+        "Thief B"
+       ],
+       "props": [],
+       "seconds": 0
+      },
+      {
+       "scene": "S002",
+       "heading": "INT. MUSEUM VAULT - CONTINUOUS",
+       "location": "MUSEUM VAULT",
+       "time": "CONTINUOUS",
+       "characters": [
+        "Thief A",
+        "Thief B"
+       ],
+       "props": [],
+       "seconds": 0
+      },
+      {
+       "scene": "S003",
+       "heading": "EXT. MUSEUM WALL - NIGHT",
+       "location": "MUSEUM WALL",
+       "time": "NIGHT",
+       "characters": [
+        "Thief A",
+        "Thief B"
+       ],
+       "props": [],
+       "seconds": 0
+      }
+     ]
+    },
+    "gate": {
+     "approved": true,
+     "approved_at": "2026-12-10T06:30:25-0500",
+     "changed_since": false
+    }
+   }
+  },
+  {
+   "label": "Step 12 sets hidden",
+   "path": "/api/v2_sets_hidden",
+   "ok": true,
+   "secs": 0.0,
+   "result": {
+    "deleted": [],
+    "order": [],
+    "custom": [],
+    "set_images": {},
+    "set_views": {},
+    "film_style_label": "Claymation"
+   }
+  },
+  {
+   "label": "Step 12 set plate MUSEUM VAULT",
+   "path": "/api/v2_set_render",
+   "ok": true,
+   "secs": 7.7,
+   "result": {
+    "status": "ok",
+    "name": "MUSEUM VAULT",
+    "view_id": "main",
+    "view_label": "Establishing View",
+    "image_url": "/file/hwb_ol_heist_short/assets/sets/museum_vault.png",
+    "converted_url": "/file/hwb_ol_heist_short/assets/sets/museum_vault.png",
+    "ref_url": "",
+    "used_ref_photo": false,
+    "used_baseline": false,
+    "baseline_view_id": "",
+    "rel_path": "projects/books/hwb_ol_heist_short/assets/sets/museum_vault.png",
+    "model": "comfyui:flux2-klein-4b",
+    "reserve_2d_gaps": false
+   }
+  },
+  {
+   "label": "Step 12 set plate MUSEUM WALL",
+   "path": "/api/v2_set_render",
+   "ok": true,
+   "secs": 6.7,
+   "result": {
+    "status": "ok",
+    "name": "MUSEUM WALL",
+    "view_id": "main",
+    "view_label": "Establishing View",
+    "image_url": "/file/hwb_ol_heist_short/assets/sets/museum_wall.png",
+    "converted_url": "/file/hwb_ol_heist_short/assets/sets/museum_wall.png",
+    "ref_url": "",
+    "used_ref_photo": false,
+    "used_baseline": false,
+    "baseline_view_id": "",
+    "rel_path": "projects/books/hwb_ol_heist_short/assets/sets/museum_wall.png",
+    "model": "comfyui:flux2-klein-4b",
+    "reserve_2d_gaps": false
+   }
+  },
+  {
+   "label": "Step 13 shot list (check)",
+   "path": "/api/shot_list",
+   "ok": true,
+   "secs": 0.0,
+   "result": {
+    "list": null,
+    "gate": {
+     "approved": false,
+     "approved_at": "",
+     "changed_since": false
+    }
+   }
+  },
+  {
+   "label": "Step 13 shot list write",
+   "path": "/api/shot_list",
+   "job_tail": [
+    "    | \n===== [1/1] Write the director's breakdown and the shot list\n$ python3 scripts/shot_list.py hwb_ol_heist_short --engine local",
+    "    | Your director and cinematographer are breaking down scene 1 of 3",
+    "    | Your director and cinematographer are breaking down scene 2 of 3",
+    "    | Your director and cinematographer are breaking down scene 3 of 3",
+    "    | Your script supervisor is checking continuity",
+    "    | Your editor is checking the pacing",
+    "    | Done: 14 shots in 3 scenes, 0.9 minutes.",
+    "    | \n===== job finished"
+   ],
+   "job_status": {
+    "status": "finished",
+    "exit_code": 0,
+    "current": ""
+   },
+   "ok": true,
+   "secs": 577.6,
+   "result": {
+    "started": true,
+    "ahead": 0
+   }
+  },
+  {
+   "label": "Step 13 shot list approve",
+   "path": "/api/shot_list_approve",
+   "ok": true,
+   "secs": 0.1,
+   "result": "{\"list\": {\"scenes\": [{\"id\": \"S001\", \"heading\": \"INT. MUSEUM VAULT - MIDNIGHT\", \"breakdown\": {\"intent\": \"Establish the vault as a cold, inescapable machine and the jade seal as the only warm point in it. Two professionals converge, compete, and are locked in by the very system they're trying to beat. The scene is a contained pressure cooker: reach, grab, alarm, fail, freeze. The audience should feel the steel closing in.\", \"emotional_beat\": \"Tense stillness → sharp competition → violent disruption (klaxon) → frustrated struggle → suspended, breathless decision. The emotional arc moves from controlled focus to chaos to a held breath.\", \"blocking\": \"Vault is a 12-foot-diameter cylinder. Seal on black velvet dead centre. A enters from the 9-o'clock position (left), B from 3-o'clock (right). They converge, miss, A takes the seal. Grille drops over the 6-o'clock door. Both pivot to the 12-o'clock far wall where the vent sits 8 feet up. B attacks the top bar, A works the base with the grinder. Final beat: both freeze, crowbar tip and grinder trigger both hovering.\", \"performance\": \"THIEF A: measured, surgical. Every motion is economical — the seal goes into the coat in one clean slide, the grinder is set and fired without wasted gesture. His stillness in the final beat is the stillness of a man calculating a next move he hasn't made yet. THIEF B: impatient, physical. He kicks the door the instant the grille lands, wrenches the bar with brute force, winces in silence. His final stillness is the stillness of a man who has hit a wall and is choosing not to hit it again. Neither speaks. The scene is played in bodies, hands, and the hum of the lights.\"}, \"shots\": [{\"n\": 1, \"type\": \"ELS\", \"lens_mm\": 24, \"height\": \"eye\", \"angle\": \"straight\", \"movement\": \"static\", \"composition\": \"Symmetrical. The brushed-steel cylinder fills the 16:9 frame. Jade seal (thumbnail-sized, warm green-gold) sits dead centre on a square of black velvet at mid-height. Thief A enters on the left third, Thief B on the right third. Vertical rule-of-thirds lines frame each figure.\", \"lighting\": \"Single cold-white overhead fluorescent, directly above centre. Hard 8:1 contrast ratio. Deep shadows pool beneath both figures. The jade seal catches one small warm specular highlight — the only warm colour in the frame. No fill.\", \"blocking\": \"Thief A walks in from the 9-o'clock wall, Thief B from the 3-o'clock wall. Both move purposefully toward the centre square where the seal rests.\", \"action\": \"Both thieves enter the frame simultaneously from opposite sides, walking with clear, purposeful gait toward the centre of the vault.\", \"expression\": \"A: controlled, measured, eyes locked on the seal. B: coiled, impatient, scanning the room as he walks.\", \"dialogue\": \"\", \"sound\": \"Dead silence. Faint 60 Hz fluorescent hum. Soft, deliberate footsteps on brushed steel.\", \"seconds\": 4.0, \"transition\": \"cut\", \"priority\": 1, \"characters\": [\"THIEF A\", \"THIEF B\"], \"props\": [\"jade seal\", \"black velvet square\"], \"source\": \"ai\"}, {\"n\": 2, \"type\": \"CU\", \"lens_mm\": 50, \"height\": \"low\", \"angle\": \"slightly up\", \"movement\": \"static\", \"composition\": \"Two sets of fingertips enter from left and right edges, converging at centre. The jade seal (thumbnail-sized) sits between them on the black velvet. Shallow depth of field; the brushed-steel wall behind is a soft grey wash. Fingers occupy the lower two-thirds of the frame.\", \"lighting\": \"Top-down cold white from the overhead. Fingertips fall into half-shadow. A small warm glint bounces off the jade seal onto the black nitrile glove of A's hand.\", \"blocking\": \"A's gloved fingers reach in from the left. B's bare fingers reach in from the right. They pass each other by an inch. A beat of stillness. A's fingers close around the seal and slide it left into his coat.\", \"action\": \"Fingertips miss by an inch. Both freeze for one beat. A's fingers close around the jade seal and slide it into his tactical coat in one clean, quick motion.\", \"expression\": \"N/A — han…"
+  },
+  {
+   "label": "Steps 15-16 voices (redo_audio dialogue)",
+   "path": "/api/redo_audio",
+   "ok": true,
+   "secs": 0.0,
+   "result": {
+    "status": "ok",
+    "result": {
+     "mode": "dialogue",
+     "dialect": "american",
+     "cast": {},
+     "csv_updated": false,
+     "note": "Voice cast & dialect saved to voice_cast.json (will apply automatically when audio shots are generated)."
+    }
+   }
+  },
+  {
+   "label": "Step 18 keyframes (scope)",
+   "path": "/api/v2_keyframes",
+   "ok": true,
+   "secs": 0.1,
+   "result": "{\"scenes\": [{\"id\": \"S001\", \"heading\": \"INT. MUSEUM VAULT - MIDNIGHT\", \"timeline_start\": 0.0, \"timeline_end\": 24.0, \"timeline_range\": \"00:00.0 – 00:24.0\", \"timeline_seconds\": 24.0, \"scene_seed\": 197470507, \"anchor_shot_id\": \"\", \"has_set_plate\": true, \"set_plate_url\": \"/file/hwb_ol_heist_short/steps/12_locations/sets/museum_vault.png\", \"shots\": [{\"id\": \"S001-01\", \"scene\": \"S001\", \"n\": 1, \"type\": \"ELS\", \"lens_mm\": 24, \"movement\": \"static\", \"seconds\": 4.0, \"timeline_start\": 0.0, \"timeline_end\": 4.0, \"timeline_range\": \"00:00.0 – 00:04.0\", \"action\": \"Both thieves enter the frame simultaneously from opposite sides, walking with clear, purposeful gait toward the centre of the vault.\", \"expression\": \"A: controlled, measured, eyes locked on the seal. B: coiled, impatient, scanning the room as he walks.\", \"characters\": [\"THIEF A\", \"THIEF B\"], \"char_refs\": [{\"name\": \"THIEF A\", \"has_ref\": true, \"ref_url\": \"/file/hwb_ol_heist_short/steps/11_lookdev/turnarounds/thief_a_front.png\", \"ref_path\": \"C:\\\\Users\\\\Paul\\\\dev\\\\Neon\\\\projects\\\\hwb_ol_heist_short\\\\steps\\\\11_lookdev\\\\turnarounds\\\\thief_a_front.png\", \"ref_source\": \"turnaround\", \"has_profile\": true}, {\"name\": \"THIEF B\", \"has_ref\": true, \"ref_url\": \"/file/hwb_ol_heist_short/steps/11_lookdev/turnarounds/thief_b_front.png\", \"ref_path\": \"C:\\\\Users\\\\Paul\\\\dev\\\\Neon\\\\projects\\\\hwb_ol_heist_short\\\\steps\\\\11_lookdev\\\\turnarounds\\\\thief_b_front.png\", \"ref_source\": \"turnaround\", \"has_profile\": true}], \"matched_locations\": [\"MUSEUM VAULT\"], \"set_ref_url\": \"/file/hwb_ol_heist_short/steps/12_locations/sets/museum_vault.png\", \"default_prompt\": \"stop-motion miniature film still photographed on a physical tabletop stage, hand-sculpted plasticine clay, matte-waxy clay skin with subtle sculptor fingerprint ridges and pressed seam lines, 55mm macro cinema lens, warm 4000K tabletop studio light, grounded contact shadows, ELS shot, 24mm lens, 16:9 frame. Characters: THIEF A: THIEF A (30s, solid black tactical coat over a solid dark grey henley, solid black cargo pants, solid black steel-toe boots, black nitrile gloves, tool pouch clipped to the hip); THIEF B: THIEF B (40s, solid navy work shirt sleeves rolled to the elbow, solid black work pants, solid brown leather work boots, solid black utility belt). A single frozen moment: each character appears exactly once. No comic speed lines, motion lines or impact bursts. Symmetrical. The brushed-steel cylinder fills the 16:9 frame. Jade seal (thumbnail-sized, warm green-gold) sits dead centre on a square of black velvet at mid-height. Thief A, caught entering on the left third, Thief B on the right third. Vertical rule-of-thirds lines frame each figure. Both thieves enter the frame simultaneously from opposite sides, with clear, purposeful gait toward the centre of the vault. Expression: A: controlled, measured, eyes locked on the seal. B, coiled, impatient, scanning the room. Set: museum vault (match attached reference). Lighting: Single cold-white overhead fluorescent, directly above centre. Hard 8:1 contrast ratio. Deep shadows pool beneath both figures. The jade seal catches one small warm specular highlight — the only warm colour in the frame. No fill\", \"prompt\": \"stop-motion miniature film still photographed on a physical tabletop stage, hand-sculpted plasticine clay, matte-waxy clay skin with subtle sculptor fingerprint ridges and pressed seam lines, 55mm macro cinema lens, warm 4000K tabletop studio light, grounded contact shadows, ELS shot, 24mm lens, 16:9 frame. Characters: THIEF A: THIEF A (30s, solid black tactical coat over a solid dark grey henley, solid black cargo pants, solid black steel-toe boots, black nitrile gloves, tool pouch clipped to the hip); THIEF B: THIEF B (40s, solid navy work shirt sleeves rolled to the elbow, solid black work pants, solid brown leather work boots, solid black utility belt). A single frozen moment: each character appears exactly once. No comic speed lines, motion lines or impact bursts. Symmetrical. The brushed-steel cy…"
+  },
+  {
+   "label": "Step 16 dialogue (list)",
+   "path": "/api/v2_dialogue",
+   "ok": true,
+   "secs": 0.0,
+   "result": {
+    "lines": [
+     {
+      "id": "S003-01",
+      "scene": "S003",
+      "heading": "EXT. MUSEUM WALL - NIGHT",
+      "character": "THIEF A",
+      "text": "Call it even.",
+      "note": "flat, quiet, barely above a murmur",
+      "voice": "am_puck",
+      "gemini_voice": "",
+      "kokoro_voice": "am_puck",
+      "kokoro_blend": "",
+      "macos_voice": "",
+      "persona": "",
+      "emotion": "natural",
+      "speed": 1.0,
+      "has_audio": false,
+      "audio_url": ""
+     }
+    ],
+    "scenes": [
+     "S003"
+    ],
+    "dialect": "american",
+    "cast": {},
+    "profiles": {},
+    "baselines": {},
+    "engine": "kokoro",
+    "macos_voices": [],
+    "engines": {
+     "gemini_tts": true,
+     "kokoro": true,
+     "macos_say": false,
+     "indextts2": true
+    }
+   }
+  },
+  {
+   "label": "Step 17 foley (silent preset)",
+   "path": "/api/v2_sound_design_render",
+   "ok": true,
+   "secs": 0.0,
+   "result": {
+    "status": "ok",
+    "kind": "foley",
+    "scene": "",
+    "audio_url": "/file/hwb_ol_heist_short/audio/foley/foley_master.wav",
+    "duration": 56.0,
+    "layers": [
+     "silent"
+    ]
+   }
+  },
+  {
+   "label": "Step 17 score",
+   "path": "/api/v2_sound_design_render",
+   "ok": true,
+   "secs": 2.8,
+   "result": {
+    "status": "ok",
+    "kind": "score",
+    "scene": "",
+    "audio_url": "/file/hwb_ol_heist_short/audio/score/score_master.wav",
+    "duration": 56.0,
+    "layers": []
+   }
+  },
+  {
+   "label": "Step 18 keyframes (list)",
+   "path": "/api/v2_keyframes",
+   "ok": true,
+   "secs": 0.1,
+   "result": "{\"scenes\": [{\"id\": \"S001\", \"heading\": \"INT. MUSEUM VAULT - MIDNIGHT\", \"timeline_start\": 0.0, \"timeline_end\": 24.0, \"timeline_range\": \"00:00.0 – 00:24.0\", \"timeline_seconds\": 24.0, \"scene_seed\": 197470507, \"anchor_shot_id\": \"\", \"has_set_plate\": true, \"set_plate_url\": \"/file/hwb_ol_heist_short/steps/12_locations/sets/museum_vault.png\", \"shots\": [{\"id\": \"S001-01\", \"scene\": \"S001\", \"n\": 1, \"type\": \"ELS\", \"lens_mm\": 24, \"movement\": \"static\", \"seconds\": 4.0, \"timeline_start\": 0.0, \"timeline_end\": 4.0, \"timeline_range\": \"00:00.0 – 00:04.0\", \"action\": \"Both thieves enter the frame simultaneously from opposite sides, walking with clear, purposeful gait toward the centre of the vault.\", \"expression\": \"A: controlled, measured, eyes locked on the seal. B: coiled, impatient, scanning the room as he walks.\", \"characters\": [\"THIEF A\", \"THIEF B\"], \"char_refs\": [{\"name\": \"THIEF A\", \"has_ref\": true, \"ref_url\": \"/file/hwb_ol_heist_short/steps/11_lookdev/turnarounds/thief_a_front.png\", \"ref_path\": \"C:\\\\Users\\\\Paul\\\\dev\\\\Neon\\\\projects\\\\hwb_ol_heist_short\\\\steps\\\\11_lookdev\\\\turnarounds\\\\thief_a_front.png\", \"ref_source\": \"turnaround\", \"has_profile\": true}, {\"name\": \"THIEF B\", \"has_ref\": true, \"ref_url\": \"/file/hwb_ol_heist_short/steps/11_lookdev/turnarounds/thief_b_front.png\", \"ref_path\": \"C:\\\\Users\\\\Paul\\\\dev\\\\Neon\\\\projects\\\\hwb_ol_heist_short\\\\steps\\\\11_lookdev\\\\turnarounds\\\\thief_b_front.png\", \"ref_source\": \"turnaround\", \"has_profile\": true}], \"matched_locations\": [\"MUSEUM VAULT\"], \"set_ref_url\": \"/file/hwb_ol_heist_short/steps/12_locations/sets/museum_vault.png\", \"default_prompt\": \"stop-motion miniature film still photographed on a physical tabletop stage, hand-sculpted plasticine clay, matte-waxy clay skin with subtle sculptor fingerprint ridges and pressed seam lines, 55mm macro cinema lens, warm 4000K tabletop studio light, grounded contact shadows, ELS shot, 24mm lens, 16:9 frame. Characters: THIEF A: THIEF A (30s, solid black tactical coat over a solid dark grey henley, solid black cargo pants, solid black steel-toe boots, black nitrile gloves, tool pouch clipped to the hip); THIEF B: THIEF B (40s, solid navy work shirt sleeves rolled to the elbow, solid black work pants, solid brown leather work boots, solid black utility belt). A single frozen moment: each character appears exactly once. No comic speed lines, motion lines or impact bursts. Symmetrical. The brushed-steel cylinder fills the 16:9 frame. Jade seal (thumbnail-sized, warm green-gold) sits dead centre on a square of black velvet at mid-height. Thief A, caught entering on the left third, Thief B on the right third. Vertical rule-of-thirds lines frame each figure. Both thieves enter the frame simultaneously from opposite sides, with clear, purposeful gait toward the centre of the vault. Expression: A: controlled, measured, eyes locked on the seal. B, coiled, impatient, scanning the room. Set: museum vault (match attached reference). Lighting: Single cold-white overhead fluorescent, directly above centre. Hard 8:1 contrast ratio. Deep shadows pool beneath both figures. The jade seal catches one small warm specular highlight — the only warm colour in the frame. No fill\", \"prompt\": \"stop-motion miniature film still photographed on a physical tabletop stage, hand-sculpted plasticine clay, matte-waxy clay skin with subtle sculptor fingerprint ridges and pressed seam lines, 55mm macro cinema lens, warm 4000K tabletop studio light, grounded contact shadows, ELS shot, 24mm lens, 16:9 frame. Characters: THIEF A: THIEF A (30s, solid black tactical coat over a solid dark grey henley, solid black cargo pants, solid black steel-toe boots, black nitrile gloves, tool pouch clipped to the hip); THIEF B: THIEF B (40s, solid navy work shirt sleeves rolled to the elbow, solid black work pants, solid brown leather work boots, solid black utility belt). A single frozen moment: each character appears exactly once. No comic speed lines, motion lines or impact bursts. Symmetrical. The brushed-steel cy…"
+  },
+  {
+   "label": "Step 18 keyframe S001-01 (1/6)",
+   "path": "/api/v2_keyframe_render",
+   "ok": true,
+   "secs": 66.9,
+   "result": {
+    "status": "ok",
+    "id": "S001-01",
+    "image_url": "/file/hwb_ol_heist_short/keyframes/S001-01.png",
+    "model": "sd_cli:flux2-klein-4b",
+    "prompt": "9 frame. A single frozen moment: each character appears exactly once. No comic speed lines, motion lines or impact bursts. Symmetrical. The brushed-steel cylinder fills the 16:9 frame. Jade seal (thumbnail-sized, warm green-gold) sits dead centre on a square of black velvet at mid-height. Thief A, caught entering on the left third, Thief B on the right third. Vertical rule-of-thirds lines frame each figure. Both thieves enter the frame simultaneously from opposite sides, with clear, purposeful gait toward the centre of the vault. Expression: A: controlled, measured, eyes locked on the seal. B, coiled, impatient, scanning the room. Set: museum vault (match attached reference). Lighting: Single cold-white overhead fluorescent, directly above centre. Hard 8:1 contrast ratio. Deep shadows pool beneath both figures. The jade seal catches one small warm specular highlight — the only warm colour in the frame. No fill",
+    "refs_used": 3,
+    "char_refs_used": [
+     {
+      "name": "THIEF A",
+      "url": "/file/hwb_ol_heist_short/steps/11_lookdev/turnarounds/thief_a_front.png",
+      "source": "turnaround"
+     },
+     {
+      "name": "THIEF B",
+      "url": "/file/hwb_ol_heist_short/steps/11_lookdev/turnarounds/thief_b_front.png",
+      "source": "turnaround"
+     }
+    ],
+    "set_ref_used": {
+     "name": "MUSEUM VAULT",
+     "url": "/file/hwb_ol_heist_short/steps/12_locations/sets/museum_vault.png",
+     "file": "museum_vault.png"
+    },
+    "resolved_characters": [
+     "THIEF A",
+     "THIEF B"
+    ],
+    "prev_shot_ref": "",
+    "anchor_shot_ref": "",
+    "primary_ref_id": "",
+    "seed_used": 197470507,
+    "init_strength_used": null,
+    "continuity_mode": "none",
+    "qa_engine": "ollama:qwen2.5vl:7b",
+    "physics_passed": false,
+    "physics_repaired": true,
+    "physics_issues": [
+     "Thief A's left leg is clipped behind the shelf, and Thief B's right leg is clipped behind the shelf.",
+     "No noticeable room or wardrobe drift from Image 2."
+    ],
+    "continuity_issues": [
+     "No noticeable room or wardrobe drift from Image 2."
+    ]
+   }
+  },
+  {
+   "label": "Step 18 keyframe S001-02 (2/6)",
+   "path": "/api/v2_keyframe_render",
+   "ok": true,
+   "secs": 33.0,
+   "result": {
+    "status": "ok",
+    "id": "S001-02",
+    "image_url": "/file/hwb_ol_heist_short/keyframes/S001-02.png",
+    "model": "sd_cli:flux2-klein-4b",
+    "prompt": "9 frame, low angle, slightly up. A single frozen moment: each character appears exactly once. No comic speed lines, motion lines or impact bursts. Two sets of fingertips enter from left and right edges, converging at centre. The jade seal (thumbnail-sized) sits between them on the black velvet. Shallow depth of field; the brushed-steel wall behind is a soft grey wash. Fingers occupy the lower two-thirds of the frame. Fingertips miss by an inch. Both freeze for one beat. Expression: N/A — hands only. A's gloved fingers reach in from the left. B's bare fingers reach in from the right. They pass each other by an inch. A beat of stillness. Set: museum vault (match attached reference). Lighting: Top-down cold white from the overhead. A small warm glint, caught bouncing off the jade seal onto the black nitrile glove of A's hand",
+    "refs_used": 4,
+    "char_refs_used": [
+     {
+      "name": "THIEF A",
+      "url": "/file/hwb_ol_heist_short/steps/11_lookdev/turnarounds/thief_a_face_crop.png",
+      "source": "turnaround (face close-up crop)"
+     },
+     {
+      "name": "THIEF B",
+      "url": "/file/hwb_ol_heist_short/steps/11_lookdev/turnarounds/thief_b_face_crop.png",
+      "source": "turnaround (face close-up crop)"
+     }
+    ],
+    "set_ref_used": {
+     "name": "MUSEUM VAULT",
+     "url": "/file/hwb_ol_heist_short/steps/12_locations/sets/museum_vault.png",
+     "file": "museum_vault.png"
+    },
+    "resolved_characters": [
+     "THIEF A",
+     "THIEF B"
+    ],
+    "prev_shot_ref": "S001-01",
+    "anchor_shot_ref": "",
+    "primary_ref_id": "S001-01",
+    "seed_used": 197470507,
+    "init_strength_used": null,
+    "continuity_mode": "scene_cut",
+    "qa_engine": "ollama:qwen2.5vl:7b",
+    "physics_passed": true,
+    "physics_repaired": false,
+    "physics_issues": [],
+    "continuity_issues": []
+   }
+  }
+ ],
+ "audits": {},
+ "approvals": {},
+ "errors": [],
+ "started": "2026-12-10 06:15:30",
+ "slug": "hwb_ol_heist_short",
+ "ingest": {
+  "status": "ok",
+  "slug": "hwb_ol_heist_short",
+  "chapters": 1,
+  "read": true,
+  "source": "hwB_ol_heist_short.txt"
+ },
+ "dialogue_lines_total": 1,
+ "dialogue_lines_scoped": 0,
+ "shots_total": 14,
+ "rendered_speaking_shots": []
+}

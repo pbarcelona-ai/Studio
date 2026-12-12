@@ -4,9 +4,10 @@ For every speaking shot (a Step 19 clip with a Step 16 dialogue WAV) the router 
 (Step 07 look) and the shot (Step 13 size and angle, the speaker's Step 10 archetype):
 
   * the engine: LatentSync 1.6 (live action, 3D), MuseTalk 1.5 (2D, anime, painterly, stop-motion, pixel art), Sonic
-    (still portraits), a split pass (2D meets live action: each speaker through their own engine) or "prompt" (beaks,
-    snouts and pie-eyed animals that face detectors cannot track: the mouth is driven by the Wan 2.2 motion prompt,
-    templates A-C), with the style's parameters (lips_expression = guidance, inference steps, bbox_shift, a fixed seed);
+    (still portraits), LivePortrait driven by Wav2Lip and Wav2Lip alone (any style: the last fallbacks), a split pass
+    (2D meets live action: each speaker through their own engine) or "prompt" (beaks, snouts and pie-eyed animals that
+    face detectors cannot track: the mouth is driven by the Wan 2.2 motion prompt, templates A-C), with the style's
+    parameters (lips_expression = guidance, inference steps, bbox_shift, a fixed seed);
   * the finisher after the sync: clean, claymation on twos (12 fps held in a 25 fps container), 16-bit pixel grid,
     chalk contrast, film grain / halftone (grain and LUTs go on after the sync so the patch matches the frame);
   * the preflight: no sync on wide shots (the mouth is too small) or profile shots (no bilateral landmarks); a
@@ -419,13 +420,43 @@ def local_engines(root: Path) -> dict[str, bool]:
     la = root / ".local_ai"
     ls = la / "LatentSync"
     mt = la / "MuseTalk"
+    w2l = wav2lip_ready(la / "Wav2Lip")
     ready = {
         "latentsync": (ls / "scripts" / "inference.py").is_file() and (ls / "checkpoints" / "latentsync_unet.pt").is_file(),
         "musetalk": (mt / "scripts" / "inference.py").is_file() and (mt / "models" / "musetalkV15" / "unet.pth").is_file(),
-        "wav2lip": (la / "Wav2Lip" / "inference.py").is_file(),
+        "liveportrait": w2l and liveportrait_ready(la / "LivePortrait"),     # LivePortrait is driven by a Wav2Lip pass
+        "wav2lip": w2l,
         "comfy_master": (root / MASTER_WORKFLOW).is_file(),
     }
     return ready
+
+
+# Wav2Lip (Rudrabha/Wav2Lip): the GAN checkpoint and the S3FD face detector it loads from its own folder.
+W2L_FILES = ("inference.py", "checkpoints/wav2lip_gan.pth", "face_detection/detection/sfd/s3fd.pth")
+# LivePortrait (KwaiVGI/LivePortrait): the human models and the InsightFace / landmark detectors its cropper loads.
+LP_FILES = ("inference.py",
+            "pretrained_weights/liveportrait/base_models/appearance_feature_extractor.pth",
+            "pretrained_weights/liveportrait/base_models/motion_extractor.pth",
+            "pretrained_weights/liveportrait/base_models/spade_generator.pth",
+            "pretrained_weights/liveportrait/base_models/warping_module.pth",
+            "pretrained_weights/liveportrait/retargeting_models/stitching_retargeting_module.pth",
+            "pretrained_weights/liveportrait/landmark.onnx",
+            "pretrained_weights/insightface/models/buffalo_l/det_10g.onnx",
+            "pretrained_weights/insightface/models/buffalo_l/2d106det.onnx")
+
+
+def _has_files(tool: Path, rels: tuple[str, ...]) -> bool:
+    return all((tool / r).is_file() and (tool / r).stat().st_size > 0 for r in rels)
+
+
+def wav2lip_ready(tool: Path) -> bool:
+    """Wav2Lip's code, GAN checkpoint and face detector are all in place."""
+    return _has_files(tool, W2L_FILES)
+
+
+def liveportrait_ready(tool: Path) -> bool:
+    """LivePortrait's code and the human-face weights are all in place (the animal models are not needed)."""
+    return _has_files(tool, LP_FILES)
 
 
 def engine_order(plan: dict[str, Any], ready: dict[str, bool]) -> list[str]:
@@ -433,7 +464,7 @@ def engine_order(plan: dict[str, Any], ready: dict[str, bool]) -> list[str]:
     order = [plan["engine"]]
     if plan.get("alt"):
         order.append(plan["alt"])
-    order += [e for e in ("latentsync", "musetalk", "wav2lip") if e not in order]
+    order += [e for e in ("latentsync", "musetalk", "liveportrait", "wav2lip") if e not in order]
     comfy = ready.get("comfy_master")
     return [e for e in order if (comfy and e in ENGINE_SWITCH) or ready.get(e)]
 
@@ -470,7 +501,80 @@ def run_musetalk(root: Path, video: Path, wav: Path, out: Path, bbox_shift: int,
         made = work / "v15" / "out.mp4"
         if p.returncode != 0 or not made.is_file():
             tail = "\n".join(ln for ln in (p.stdout + "\n" + p.stderr).splitlines() if "it/s]" not in ln and "s/it]" not in ln)
-            raise RuntimeError(f"MuseTalk failed on {video.name}: {tail[-400:]}")
+            # It catches its own errors, prints "Error occurred during processing: …" to stdout and exits 0; the tail of
+            # stderr is only loader warnings ("…afe serialization. Pass `allow_pickle=False`…" was the reason shown).
+            own = re.findall(r"Error occurred during processing:\s*(.+)", p.stdout or "")
+            no_face = (re.search(r"v_a/%08d\.png|temp_v_a\.mp4", tail) and "No such file" in tail) or any(
+                "division by zero" in e for e in own)          # bbox_shift averages over the faces found: none
+            if no_face:
+                # it wrote no lip-synced frame: its ffmpeg step then fails on the empty folder (the reason users saw)
+                raise RuntimeError(f"MuseTalk failed on {video.name}: it found no face it could use (the speaker may "
+                                   "face away from the lens or be too small in the frame)")
+            if own:
+                raise RuntimeError(f"MuseTalk failed on {video.name}: {own[-1].strip()[:300]}")
+            errs = [ln for ln in tail.splitlines() if re.search(r"Error|Exception|Traceback", ln)
+                    and not re.search(r"Warning|deprecated|allow_pickle|fetch models", ln)]
+            raise RuntimeError(f"MuseTalk failed on {video.name}: " + ("\n".join(errs[-3:]) or tail[-400:]))
+        shutil.move(str(made), str(out))
+    finally:
+        shutil.rmtree(base, ignore_errors=True)
+
+
+def _engine_error(name: str, video: Path, p: subprocess.CompletedProcess) -> str:
+    """The lines of a failed run that say why, without progress bars and loader warnings."""
+    tail = "\n".join(ln for ln in ((p.stdout or "") + "\n" + (p.stderr or "")).splitlines()
+                     if "it/s]" not in ln and "s/it]" not in ln and ln.strip())
+    errs = [ln for ln in tail.splitlines() if re.search(r"Error|Exception|not detected", ln)
+            and not re.search(r"Warning|deprecated", ln)]
+    return f"{name} failed on {video.name}: " + ("\n".join(errs[-3:]) or tail[-400:])
+
+
+def run_wav2lip(root: Path, video: Path, wav: Path, out: Path, py: str) -> None:
+    """Wav2Lip: redraws the lower face of every frame to match the audio (96 px mouth patch, fast, any style).
+
+    It writes temp/result.avi in its working folder and builds shell commands from the paths, so it runs in a private
+    temp folder with plain names: two runs cannot share a temp file and a project path with spaces cannot break it."""
+    tool = root / ".local_ai" / "Wav2Lip"
+    base = Path(tempfile.mkdtemp(prefix="w2l_"))
+    try:
+        (base / "temp").mkdir()
+        shutil.copyfile(video, base / "v.mp4")
+        shutil.copyfile(wav, base / "a.wav")
+        p = subprocess.run([_python_for(tool, py), str(tool / "inference.py"),
+                            "--checkpoint_path", str(tool / "checkpoints" / "wav2lip_gan.pth"),
+                            "--face", "v.mp4", "--audio", "a.wav", "--outfile", "out.mp4"],
+                           cwd=str(base), env={**os.environ, "PYTHONIOENCODING": "utf-8"}, stdin=subprocess.DEVNULL,
+                           capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=900)
+        made = base / "out.mp4"
+        if p.returncode != 0 or not (made.is_file() and made.stat().st_size > 100):
+            if "Face not detected" in (p.stdout or "") + (p.stderr or ""):
+                raise RuntimeError(f"Wav2Lip failed on {video.name}: it found no face in some frames (the speaker "
+                                   "may face away from the lens or leave the frame)")
+            raise RuntimeError(_engine_error("Wav2Lip", video, p))
+        shutil.move(str(made), str(out))
+    finally:
+        shutil.rmtree(base, ignore_errors=True)
+
+
+def run_liveportrait(root: Path, video: Path, wav: Path, out: Path, py: str) -> None:
+    """LivePortrait, driven by Wav2Lip: Wav2Lip makes a driving clip whose mouth follows the audio, and LivePortrait
+    moves only the lips of the original clip to match it (absolute lip motion, animation region "lip"). The face keeps
+    the clip's own resolution, skin and teeth instead of Wav2Lip's soft 96 px patch; head pose and eyes stay the
+    clip's. LivePortrait cannot take audio itself, so Wav2Lip must be installed too."""
+    tool = root / ".local_ai" / "LivePortrait"
+    base = Path(tempfile.mkdtemp(prefix="lp_"))
+    try:
+        run_wav2lip(root, video, wav, base / "d.mp4", py)
+        shutil.copyfile(video, base / "s.mp4")
+        p = subprocess.run([_python_for(tool, py), str(tool / "inference.py"), "-s", str(base / "s.mp4"),
+                            "-d", str(base / "d.mp4"), "-o", str(base / "o"), "--no-flag-relative-motion",
+                            "--animation-region", "lip", "--flag-crop-driving-video"],
+                           cwd=str(tool), env={**os.environ, "PYTHONIOENCODING": "utf-8", "PYTHONUTF8": "1"},
+                           stdin=subprocess.DEVNULL, capture_output=True, text=True, encoding="utf-8",
+                           errors="replace", timeout=900)
+        made = base / "o" / "s--d.mp4"          # LivePortrait names it <source>--<driving>.mp4, with the driver's audio
+        if p.returncode != 0 or not (made.is_file() and made.stat().st_size > 100):
+            raise RuntimeError(_engine_error("LivePortrait", video, p))
         shutil.move(str(made), str(out))
     finally:
         shutil.rmtree(base, ignore_errors=True)
@@ -517,6 +621,8 @@ def sync_segment(root: Path, engine: str, plan: dict[str, Any], video: Path, wav
                    seed=p["seed"])
     elif engine == "musetalk":
         run_musetalk(root, video, wav, out, p["bbox_shift"], py)
+    elif engine == "liveportrait":
+        run_liveportrait(root, video, wav, out, py)
     elif engine == "wav2lip":
         wav2lip(video, wav, out)
     else:
@@ -604,6 +710,10 @@ def dialogue_text(pd: Path) -> dict[str, str]:
     return {str(x.get("id") or ""): str(x.get("text") or "") for x in lines if isinstance(x, dict)}
 
 
+_NO_FACE = re.compile(r"(?i)face not detected|found no face|no face(?:s)? (?:detected|found)|could not (?:find|detect) "
+                      r"(?:a |any )?face")
+
+
 @dataclass
 class ShotResult:
     shot_id: str
@@ -648,7 +758,8 @@ def run_auto(root: Path, slug: str, pd: Path, pairs: list[dict[str, Any]], *,
         tries = engine_order(sp, ready)
         if not tries:
             results.append(ShotResult(sid, "failed", sp["engine"], error=f"{sp['engine']} is not installed and no "
-                                      "other lip-sync engine is (.local_ai/LatentSync, .local_ai/MuseTalk, or "
+                                      "other lip-sync engine is (.local_ai/LatentSync, .local_ai/MuseTalk, .local_ai/LivePortrait with "
+                                      ".local_ai/Wav2Lip, .local_ai/Wav2Lip alone, or "
                                       f"{MASTER_WORKFLOW} with ComfyUI running)"))
             continue
         src: Path = pair["video"]
@@ -667,7 +778,7 @@ def run_auto(root: Path, slug: str, pd: Path, pairs: list[dict[str, Any]], *,
                 a16 = prep_audio(wavs[0], tmp[1])
             secs = media_seconds(a16)
             pieces = split_points(secs, pauses_in(a16)) if secs > MAX_SEGMENT_S else [[0.0, secs]]
-            used, err = "", ""
+            used, err, first_err, errs = "", "", "", []
             for engine in tries:
                 try:
                     if len(pieces) == 1:
@@ -685,9 +796,18 @@ def run_auto(root: Path, slug: str, pd: Path, pairs: list[dict[str, Any]], *,
                     break
                 except Exception as e:  # noqa: BLE001  the next engine the style allows is tried
                     err = str(e)
+                    first_err = first_err or f"{engine}: {e}"
+                    errs.append(f"{engine}: {e}")
                     log.info("lip-sync %s with %s failed: %s", sid, engine, e)
-            if not used:
-                raise RuntimeError(err or "every engine failed")
+            if not used and errs and all(_NO_FACE.search(e) for e in errs):
+                # Every engine found no face (a speaker in profile or small in a wide shot): nothing to sync, which is
+                # how such a shot plays in a film anyway: the line runs over it. Not a failure of the step.
+                results.append(ShotResult(sid, "skipped", sp["engine"], error="no face to lip-sync (the speaker faces "
+                                          "away or is small in the frame): the line plays over the shot. Reframe the "
+                                          "shot toward the speaker to lip-sync it. " + " | ".join(errs)[:300]))
+                continue
+            if not used:                                  # every engine's reason, not only the last one tried
+                raise RuntimeError(" | ".join(errs) or err or "every engine failed")
             backup_dir.mkdir(parents=True, exist_ok=True)
             bak = backup_dir / src.name
             if not bak.is_file():
@@ -703,7 +823,9 @@ def run_auto(root: Path, slug: str, pd: Path, pairs: list[dict[str, Any]], *,
             if words:
                 (cap_dir / f"{sid}.srt").write_text(srt([(0.0, max(as_, 0.5), words)]), encoding="utf-8")
             results.append(ShotResult(sid, "synced", used, sp["engine"] if used != sp["engine"] else "",
-                                      sp["finisher"], len(pieces), qc=qc))
+                                      sp["finisher"], len(pieces), qc=qc,
+                                      # why the planned engine was not used, for the Step 20 page and its QC file
+                                      error=first_err[:300] if used != sp["engine"] else ""))
         except Exception as e:  # noqa: BLE001  one shot's failure is reported; the others still run
             results.append(ShotResult(sid, "failed", sp["engine"], error=str(e)))
         finally:

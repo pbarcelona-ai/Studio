@@ -175,6 +175,24 @@ def classify_kind(name: str, hint: str = "") -> str:
     return "prop"
 
 
+def assign_record_ids(items: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """Every prop and backdrop gets a record ID, the same way the continuity book names characters (char_…), sets
+    (set_…) and props (prop_…): prop_<name> for a prop, bg_<name> for a backdrop. An ID already given (a continuity
+    prop's own) is kept, and a prop moved to the backdrops (or back) gets the prefix of its kind."""
+    from cast_records import make_id
+
+    taken = {str(it.get("record_id")) for it in items if it.get("record_id")}
+    for it in items:
+        want = "bg" if it.get("kind") == "backdrop" else "prop"
+        rid = str(it.get("record_id") or "")
+        if rid and rid.split("_", 1)[0] == want:
+            continue
+        if rid:
+            taken.discard(rid)
+        it["record_id"] = make_id(want, str(it.get("name") or ""), taken)
+    return items
+
+
 def props_backdrops_path(pd: Path) -> Path:
     return pd / "props_backdrops.json"
 
@@ -290,6 +308,37 @@ _HERO_PROP_RE = re.compile(
     r")(?:es|s)?\b", re.IGNORECASE)
 
 
+_BODY_NOUNS = frozenset({"chest"})              # "on its chest" is the body, "a sea chest" is a prop
+_PAPER_RE = re.compile(r"(?i)\b(?:paper|written|writes?|wrote|scribbled|handwritten|folded|reads?|pinned|sticky|"
+                       r"envelope|letter|ink|pen|pencil|card)\b")
+
+
+def _not_an_object(noun: str, m: re.Match, text: str) -> bool:
+    """A word the scan matches that is not a prop in this sentence (robot 2-minute film, Step 09 listed Chest, Coin
+    and Note): a size or kind made with a hyphen ("a coin-sized disc"), a body part after a possessive ("on its
+    chest"), a sound ("a single sharp questioning note")."""
+    if text[m.end():m.end() + 1] == "-":
+        return True
+    words = m.group(0).lower().split()
+    before = text[:m.start(2)].lower().split()             # the words just before the noun
+    if noun in _BODY_NOUNS and (
+            (before and before[-1] in ("his", "her", "their", "its", "my", "your", "our"))
+            or (len(before) >= 2 and before[-1] == "the" and before[-2] in ("on", "across", "against", "to"))):
+        return True
+    if noun in _BODY_NOUNS and re.match(r"(?i)\s+(?:plate|plates|plating|panel|panels|slot|cavity|hatch|light|bar|"
+                                        r"indicator|display|casing)\b", text[m.end():]):
+        return True                                         # "the chest plate": a part of a body or a machine
+    if any(w in ("on", "in", "at", "of", "across") for w in words[1:-1]):
+        return True                                         # "the light on its chest": the object is the light
+    if noun == "note":
+        start = max(text.rfind(".", 0, m.start()), text.rfind("!", 0, m.start()), text.rfind("?", 0, m.start())) + 1
+        end = min([i for i in (text.find(".", m.end()), text.find("!", m.end()), text.find("?", m.end())) if i >= 0]
+                  or [len(text)])
+        if not _PAPER_RE.search(text[start:end]):
+            return True
+    return False
+
+
 def extract_hero_props(scene_texts: list[tuple[str, str]]) -> list[tuple[str, list[str]]]:
     """Hero props named in a screenplay's action lines, whatever built the continuity book (Quick-Build too).
 
@@ -298,8 +347,11 @@ def extract_hero_props(scene_texts: list[tuple[str, str]]) -> list[tuple[str, li
     "a tiny brass key" -> "Brass Key"); size words are dropped from the name."""
     found: dict[str, dict[str, Any]] = {}
     for sc_id, text in scene_texts:
-        for m in _HERO_PROP_RE.finditer(str(text or "")):
+        text = str(text or "")
+        for m in _HERO_PROP_RE.finditer(text):
             noun = re.sub(r"\s+", " ", m.group(2).lower())
+            if _not_an_object(noun, m, text):
+                continue
             mods = [w.lower() for w in m.group(1).split() if w.lower() in _HERO_PROP_MODIFIERS]
             if "pocket" in mods and noun == "watch":
                 noun, mods = "pocket watch", [w for w in mods if w != "pocket"]
@@ -427,6 +479,9 @@ def extract_props_and_backdrops_from_script(
         ptok = str(pr.get("token") or pr.get("description") or "").strip()
         hroom = str(pr.get("home_room") or "").strip()
         _upsert(pname, classify_kind(pname, str(pr.get("kind") or "prop")), prompt=ptok, home_room=hroom, source="continuity")
+        k = norm_item_key(pname) or safe_item_slug(pname)
+        if k in by_key and pr.get("id") and not by_key[k].get("record_id"):
+            by_key[k]["record_id"] = str(pr["id"])
 
     for loc in cb.get("locations") or []:
         if not isinstance(loc, dict):
@@ -539,6 +594,8 @@ def extract_props_and_backdrops_from_script(
                 sc_set.add(sc_id)
         rec["scenes"] = sorted(sc_set)
 
+    assign_record_ids(list(by_key.values()))
+
     # Sort backdrops & props cleanly (props first, then backdrops; alphabetical within kind while preserving explicit custom items)
     items_out = [_attach_urls(pd, slug, by_key[k]) for k in order if k in by_key]
     items_out.sort(key=lambda x: (0 if x["kind"] == "prop" else 1, str(x["name"]).lower()))
@@ -549,11 +606,13 @@ def extract_props_and_backdrops_from_script(
         "items": [
             {
                 "id": it["id"],
+                "record_id": it.get("record_id", ""),
                 "name": it["name"],
                 "kind": it["kind"],
                 "prompt": it["prompt"],
                 "home_room": it.get("home_room", ""),
                 "state": it.get("state", ""),
+                "tier": it.get("tier", ""),
                 "scenes": it.get("scenes", []),
                 "source": it.get("source", "script"),
                 "image": it.get("image", ""),
@@ -596,6 +655,16 @@ def load_props_backdrops(pd: Path, slug: str, *, auto_extract: bool = True) -> d
     raw_items_val = doc.get("items")
     raw_items: list[Any] = raw_items_val if isinstance(raw_items_val, list) else []
     items = [_attach_urls(pd, slug, it) for it in raw_items if isinstance(it, dict) and str(it.get("name") or "").strip()]
+    if any(not it.get("record_id") for it in items):
+        assign_record_ids(items)
+        ids = {str(it.get("id")): it["record_id"] for it in items}
+        for raw in raw_items:
+            if isinstance(raw, dict) and str(raw.get("id") or "") in ids:
+                raw["record_id"] = ids[str(raw.get("id"))]
+        try:
+            p.write_text(json.dumps(doc, indent=2, ensure_ascii=False), encoding="utf-8")
+        except OSError:
+            pass
     return _build_response(slug, items)
 
 
@@ -813,6 +882,7 @@ def save_prop_backdrop_item(
         if scenes is not None:
             found["scenes"] = sorted({str(s).strip() for s in scenes if str(s).strip()})
 
+    assign_record_ids([it for it in items if isinstance(it, dict)])
     doc["items"] = items
     doc["deleted"] = sorted(deleted_set)
     doc["extracted"] = True

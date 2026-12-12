@@ -22,7 +22,7 @@ from . import conflicts
 from .api import Request, route
 from .common import PlanError
 from .jobs import JOB
-from .steps import engine_args
+from .steps import engine_args, requested_engine
 
 
 def _book(slug) -> Path:
@@ -38,7 +38,7 @@ def _book(slug) -> Path:
 def _job(script: str, label: str, body: dict, force: bool = False) -> dict:
     slug = str(body.get("project") or "")
     _book(slug)
-    engine = str(body.get("engine") or "claude")
+    engine = requested_engine(body)
     argv = ["python3", script, slug] + (["--engine", "fake"] if engine == "fake" else engine_args(body)) + (["--force"] if force else [])
     ahead = JOB.start([{"label": label, "argv": argv, "env": {}}], body, queue=bool(body.get("queue")))
     return {"started": ahead == 0, "ahead": ahead}

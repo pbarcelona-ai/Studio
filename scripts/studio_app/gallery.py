@@ -1,4 +1,5 @@
 """Pictures of the results: thumbnails, depth maps, ratings, the Compare wall, the showcase and the prompt library."""
+import json
 import os
 from pathlib import Path
 import re
@@ -216,15 +217,188 @@ def showcase():
     return {"hero": vids[0]["file"] if vids else None, "art": art[:12]}
 
 
-def library():
-    """The prompt library, each template with a sample from your results when the same prompt was run."""
+_templates_mtime = None
+
+
+def _templates():
+    """scripts/templates.py, read again when the file has changed since it was last read: prompts added to the library show
+    up on the next visit to the Prompt Library, without restarting the Studio. A file that no longer loads keeps the last
+    good list (the error is logged)."""
+    global _templates_mtime
+    import importlib
     import templates
-    results = {}
+    try:
+        mtime = Path(templates.__file__).stat().st_mtime
+    except OSError:
+        return templates
+    if _templates_mtime is None:
+        _templates_mtime = mtime
+    elif mtime != _templates_mtime:
+        _templates_mtime = mtime
+        try:
+            templates = importlib.reload(templates)
+        except Exception as e:  # a half-saved or broken file: keep serving what was loaded
+            print(f"[gallery] scripts/templates.py did not load, keeping the previous prompts: {e}", flush=True)
+    return templates
+
+
+PROMPT_SETS = PROJECTS / "prompts"       # Create Anything's prompt sets: projects/prompts/<set>/
+_STYLE_TAIL = re.compile(r"\.\s*Style:\s.*$", re.S)   # the Visual Style words a picked model's run adds to each row
+
+
+def _prompt_key(text: str) -> str:
+    """A prompt as the library matches it: whitespace collapsed, trailing ", ." dropped (a run trims those before it adds
+    the style words)."""
+    return " ".join(str(text or "").split()).rstrip(" ,.")
+
+
+def prompt_set_results() -> dict:
+    """Pictures and clips made in Create Anything, by the prompt that made them: {prompt key: [items]}.
+    Two kinds of file in projects/prompts/<set>/:
+      - the built-in render (images/single_*.png, videos/single_*.mp4): its prompt as typed, from the .render.json beside it;
+      - a picked model's run (images/<model>/image-N.png, videos/<model>/shot-N.mp4): row N of the set's all_images.csv /
+        all_shots.csv, without the Visual Style words the run added. Create Anything only ever appends rows to these, so a
+        row number keeps its prompt.
+    Each item is like compare_data()'s, its file "<set>/<path>" (served by /file/), with no rating (stars 0)."""
+    groups: dict = {}
+    if not PROMPT_SETS.is_dir():
+        return groups
+
+    def add(text, f, d, model, kind, row=0):
+        key = _prompt_key(text)
+        if not key:
+            return
+        try:
+            st = f.stat()
+        except OSError:
+            return
+        if st.st_size <= 0:
+            return
+        groups.setdefault(key, []).append({"model": model or "", "kind": kind, "file": f"{d.name}/{f.relative_to(d).as_posix()}",
+                                           "row": row, "size": st.st_size, "mtime": st.st_mtime, "stars": 0, "keep": False, "minutes": None})
+
+    for d in sorted(p for p in PROMPT_SETS.iterdir() if p.is_dir()):
+        for sub, ext, kind in (("images", "png", "image"), ("videos", "mp4", "video")):
+            for side in (d / sub).glob(f"single_*.{ext}.render.json") if (d / sub).is_dir() else []:
+                try:
+                    doc = json.loads(side.read_text(encoding="utf-8"))
+                except (OSError, ValueError):
+                    continue
+                f = side.with_name(side.name[: -len(".render.json")])
+                if isinstance(doc, dict) and f.is_file():
+                    add(doc.get("prompt"), f, d, str(doc.get("model") or ""), kind)
+        for sub, pattern, kind, csv_name in (("images", "*/image-*.png", "image", "all_images.csv"),
+                                             ("videos", "*/shot-*.mp4", "video", "all_shots.csv")):
+            if not (d / sub).is_dir() or not (d / csv_name).is_file():
+                continue
+            rows = read_csv_rows(d / csv_name)
+            for f in (d / sub).glob(pattern):
+                nums = re.findall(r"\d+", f.stem)
+                n = int(nums[0]) if nums else 0
+                if 0 < n <= len(rows):
+                    add(_STYLE_TAIL.sub("", rows[n - 1].get("prompt") or ""), f, d, f.parent.name, kind, n)
+    return groups
+
+
+LIBRARY_MEDIA = ROOT / "prompt_library"   # Neon/prompt_library/<template id>/: the pictures and clips of the library's tiles
+LIBRARY_SLUG = "prompt_library"            # its name in /file/ and /thumb/ URLs (handler.media_base)
+LIBRARY_TYPES = {".png": "image", ".jpg": "image", ".mp4": "video"}   # what /file/ and /thumb/ serve
+
+
+def _flat_name(set_name: str, rel: str) -> str:
+    """The name a Create Anything result gets in prompt_library/<id>/: its set and path, flattened (one folder per prompt)."""
+    return re.sub(r"[^A-Za-z0-9_.-]+", "_", f"{set_name}__{rel.replace('/', '__')}")
+
+
+LIBRARY_PX = 768          # longest side of what is saved in prompt_library/: enough for a tile and its enlarged view
+
+
+def _save_reduced(src: Path, dest: Path) -> None:
+    """A JPEG of src at most LIBRARY_PX on its longest side: the picture itself, or for a clip one frame (a third of the
+    way in) as its snapshot. The clip itself is not kept. The JPEG gets src's time, so the newest result stays newest."""
+    im = load_rgb(src)
+    im.thumbnail((LIBRARY_PX, LIBRARY_PX))
+    _atomic_save_image(im, dest, "JPEG", quality=82, optimize=True)
+    st = src.stat()
+    os.utime(dest, (st.st_atime, st.st_mtime))
+
+
+def sync_library_media(templates_list) -> int:
+    """Save each Create Anything result made from a library prompt into prompt_library/<that prompt's id>/, reduced to save
+    disk space: a picture as a JPEG of at most LIBRARY_PX, a clip only as a snapshot JPEG of the same size. A small
+    <file>.json beside it says the prompt, model, where it came from and whether it is a clip's snapshot. The prompt set
+    keeps its own full-size file. A result already saved is not saved again; one that cannot be read (no PIL / OpenCV, a
+    broken file) is skipped, never copied full size. Returns how many files were saved."""
+    ids = {_prompt_key(t["prompt"]): t["id"] for t in templates_list if re.fullmatch(r"[a-z0-9_]{1,80}", str(t.get("id") or ""))}
+    saved = 0
+    for key, items in prompt_set_results().items():
+        tid = ids.get(key)
+        if not tid:
+            continue
+        for it in items:
+            set_name, rel = it["file"].split("/", 1)
+            src = PROMPT_SETS / set_name / rel
+            if src.suffix.lower() not in LIBRARY_TYPES:
+                continue
+            dest = LIBRARY_MEDIA / tid / (_flat_name(set_name, rel).rsplit(".", 1)[0] + ".jpg")
+            if dest.exists():
+                continue
+            try:
+                dest.parent.mkdir(parents=True, exist_ok=True)
+                _save_reduced(src, dest)
+                dest.with_name(dest.name + ".json").write_text(json.dumps(
+                    {"prompt": key, "model": it["model"], "from": f"projects/prompts/{it['file']}",
+                     "snapshot_of_video": it["kind"] == "video"}, indent=2, ensure_ascii=False), encoding="utf-8")
+                saved += 1
+            except Exception as e:                    # no PIL / OpenCV, an unreadable file, a full disk
+                dest.unlink(missing_ok=True)
+                print(f"[gallery] could not save a reduced copy of {src} for the prompt library: {e}", flush=True)
+    return saved
+
+
+def library_media(tid: str) -> list:
+    """The pictures and clips in prompt_library/<tid>/ (copied from Create Anything, or put there by hand), newest first.
+    A file put there by hand needs no record: the folder's name says which prompt it is for."""
+    d = LIBRARY_MEDIA / tid
+    if not d.is_dir():
+        return []
+    items = []
+    for f in d.iterdir():
+        kind = LIBRARY_TYPES.get(f.suffix.lower())
+        if not kind or not f.is_file():
+            continue
+        try:
+            st = f.stat()
+        except OSError:                              # removed while the folder was read
+            continue
+        side = f.with_name(f.name + ".json")
+        try:
+            meta = json.loads(side.read_text(encoding="utf-8")) if side.is_file() else {}
+        except (OSError, ValueError):                # a broken record: the picture still shows
+            meta = {}
+        if not isinstance(meta, dict):
+            meta = {}
+        if st.st_size <= 0:
+            continue
+        label = str(meta.get("model") or "your picture") + (" · video snapshot" if meta.get("snapshot_of_video") else "")
+        items.append({"file": f"{LIBRARY_SLUG}/{tid}/{f.name}", "kind": kind, "model": label,
+                      "mtime": st.st_mtime, "stars": 0})
+    return sorted(items, key=lambda i: -i["mtime"])
+
+
+def library():
+    """The prompt library, each template with a sample: the newest picture or clip in prompt_library/<template id>/ (Create
+    Anything's results from that prompt are copied there first, see sync_library_media), else the best-rated regression
+    result (compare_data) of the same prompt."""
+    templates = _templates()
+    sync_library_media(templates.TEMPLATES)
+    regression: dict = {}
     for g in compare_data()["prompts"]:
-        results[g["text"]] = sorted(g["items"], key=lambda i: (-i["stars"], i["kind"] != "video", -i["size"]))
+        regression.setdefault(_prompt_key(g["text"]), []).extend(g["items"])
     out = []
     for t in templates.TEMPLATES:
-        items = results.get(" ".join(t["prompt"].split()), [])
+        items = (library_media(t["id"]) if re.fullmatch(r"[a-z0-9_]{1,80}", str(t.get("id") or "")) else []) or \
+            sorted(regression.get(_prompt_key(t["prompt"]), []), key=lambda i: (-i["stars"], -i["mtime"]))
         want = [i for i in items if i["kind"] == t["kind"]] or items
         out.append({**t, "sample": ({"file": want[0]["file"], "kind": want[0]["kind"], "model": want[0]["model"]} if want else None)})
     return {"templates": out}

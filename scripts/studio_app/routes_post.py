@@ -7,6 +7,7 @@ import shutil
 import subprocess
 import sys
 import time
+import threading
 from pathlib import Path
 from typing import Any
 
@@ -3565,7 +3566,7 @@ def _try_comfyui_image(
 
                 uploaded_refs: list[str] = []
                 if valid_refs and spec.get("supports_ref_images"):
-                    for rp in valid_refs[:4]:
+                    for rp in valid_refs[:_ref_cap()]:
                         uploaded_refs.append(runner.upload_image(rp))
 
                 effective_init = (
@@ -3665,6 +3666,28 @@ def _try_comfyui_image(
     return ""
 
 
+_REF_CAP = threading.local()
+
+
+def _ref_cap() -> int:
+    """How many reference pictures the image model gets: 4, or 5 while a Step 18 keyframe carries its Blender layout
+    as the last picture (`_ref_limit`)."""
+    return int(getattr(_REF_CAP, "n", 4))
+
+
+@contextlib.contextmanager
+def _ref_limit(n: int):
+    old = getattr(_REF_CAP, "n", None)
+    _REF_CAP.n = max(1, int(n))
+    try:
+        yield
+    finally:
+        if old is None:
+            del _REF_CAP.n
+        else:
+            _REF_CAP.n = old
+
+
 def _try_sd_cli_image(
     prompt: str,
     out_png: Path,
@@ -3734,7 +3757,7 @@ def _try_sd_cli_image(
             "output_path": str(out_png),
         }
         if valid_refs:
-            spec["ref_images"] = [str(p) for p in valid_refs[:4]]
+            spec["ref_images"] = [str(p) for p in valid_refs[:_ref_cap()]]
         effective_init = init_image if (init_image and init_image.is_file() and init_image.stat().st_size > 100) else (valid_refs[0] if valid_refs else None)
         entry_kind = str((MODEL_CATALOG.get(chosen) or {}).get("kind") or "")
         same_as_ref = bool(
@@ -4033,7 +4056,7 @@ def _render_keyframe_gemini(prompt: str, out_png: Path, aspect_ratio: str = "16:
         raise PlanError("Gemini API key is not configured. Save your GEMINI_API_KEY in Step 14 first.")
 
     valid_refs: list[bytes] = []
-    for rp in (ref_images or [])[:4]:
+    for rp in (ref_images or [])[:_ref_cap()]:
         try:
             if rp and rp.is_file() and rp.stat().st_size > 100:
                 valid_refs.append(rp.read_bytes())
@@ -4237,6 +4260,141 @@ def _find_character_turnaround_refs(
     return [p for p, _src in refs]
 
 
+def _render_compiled_keyframe(r: Request, slug: str, pd: Path, shot_id: str, prompt: str, out_png: Path,
+                              rel_url: str, found: list[Any]) -> dict[str, Any] | None:
+    """Step 18 with the compiled prompt (shot_compiler): the approved pictures carry identity, the prompt names each
+    picture's role and says only what the shot adds. No previous keyframe is chained in (a wrong leg was copied from
+    shot to shot), the prompt is never cut, and the shot's end keyframe (`<shot>.end.png`) is rendered after it from
+    the start keyframe, for Step 19. None when the shot is not in the shot list (the legacy builder takes it)."""
+    from studio_app import keyframe_context, keyframe_store, shot_compiler, shot_layout
+
+    kf_ctx = keyframe_context.load_keyframe_project_context(slug, pd)
+    plan = shot_compiler.plan_shot(pd, slug, shot_id, ctx=kf_ctx)
+    if plan is None:
+        return None
+    refs: list[Path] = list(plan["refs"])
+    labels = " ".join(str(x.get("label") or "") for x in plan["roles"] if x.get("label"))
+    # your own prompt keeps its words; the picture roles go in front when it does not name them
+    sent = prompt if (not labels or re.search(r"(?i)\bimage\s+1\b", prompt)) else f"{labels} {prompt}"
+    sent = cast_records_strip(sent)
+    # the shot laid out in 3D (Blender): where each one stands, how big, sitting or standing, the camera. It goes in
+    # as the last picture, named as a sketch to copy places and sizes from only (as the start image it was ignored
+    # with reference pictures, and without them FLUX.2 klein painted its grey blocks; robot film 2026-12-11)
+    use_layout = r.body.get("use_blender_layout")
+    if use_layout is None:      # on unless turned off for this render or for the Studio (STUDIO_SHOT_LAYOUTS=0)
+        use_layout = os.environ.get("STUDIO_SHOT_LAYOUTS", "1").strip().lower() not in ("0", "false", "no", "off")
+    # the ComfyUI graph takes 4 pictures: there the layout goes in only when the plan leaves room
+    room = len(refs) < 4 or str(r.body.get("engine") or "auto").strip().lower() != "comfyui"
+    layout = _shot_layout_picture(pd, shot_id, plan) if (bool(use_layout) and room) else None
+    if layout is not None:
+        n_lay = len(refs) + 1
+        set_n = next((int(x["image"]) for x in plan["roles"] if x.get("role") == "set"), 0)
+        lay_label = shot_layout.layout_label(n_lay, set_n)
+        refs.append(layout)
+        last = next((x.get("label") for x in reversed(plan["roles"]) if x.get("label")), "")
+        k = sent.find(last) if last else -1
+        sent = (sent[:k + len(last)] + " " + lay_label + sent[k + len(last):]) if k >= 0 else f"{lay_label} {sent}"
+    fresh_seed = bool(r.body.get("fresh_seed", False))
+    seed = -1 if fresh_seed else int(keyframe_context.compute_scene_seed(slug, plan["scene_id"] or shot_id))
+    aspect = str(r.body.get("aspect_ratio") or "16:9")
+    req_engine = str(r.body.get("engine") or "auto").strip().lower()
+    style_negatives = str(kf_ctx.get("style_negatives") or "")
+
+    def draw(text: str, out: Path, images: list[Path], sd: int, fresh: bool) -> str:
+        with _ref_limit(max(4, len(images))):
+            return _render_keyframe_local_or_gemini(
+                text, out, aspect_ratio=aspect, ref_images=images, engine=req_engine, seed=sd, bypass_cache=fresh,
+                fresh_seed=fresh, extra_negative=style_negatives, max_prompt_chars=0)
+
+    model_used = draw(sent, out_png, refs, seed, fresh_seed)
+    shot_entry = _shot_entry(pd, shot_id)
+    cast_qa = _cast_checked_picture(
+        pd, out_png, list(plan["cast"]), part_shot=_is_part_shot(shot_entry),
+        again=lambda: draw(sent, out_png, refs, -1, True),
+        tries=0 if r.body.get("cast_retry") is False else 2)
+
+    # the end keyframe: where the shot arrives (Step 19 animates from the start picture to it)
+    end_info: dict[str, Any] = {"rendered": False}
+    end_png = out_png.with_name(f"{shot_id}.end.png")
+    if bool(r.body.get("end_frame", True)):
+        end_plan = shot_compiler.plan_end(pd, slug, shot_id, out_png, ctx=kf_ctx)
+        if end_plan is not None:
+            try:
+                draw(end_plan["prompt"], end_png, list(end_plan["refs"]), seed, fresh_seed)
+                end_qa = _cast_checked_picture(
+                    pd, end_png, list(end_plan["cast"]), part_shot=_is_part_shot(shot_entry),
+                    again=lambda: draw(end_plan["prompt"], end_png, list(end_plan["refs"]), -1, True),
+                    tries=0 if r.body.get("cast_retry") is False else 1)
+                end_info = {"rendered": end_png.is_file(), "prompt": end_plan["prompt"],
+                            "references": [str(x) for x in end_plan["refs"]],
+                            "image_url": f"/file/{slug}/keyframes/{end_png.name}",
+                            "cast_check": {k: end_qa.get(k) for k in ("ran", "passed", "problems", "rerenders")}}
+                # an end picture that is the start picture again pins the clip still (Wan holds both ends):
+                # it is kept only when the shot visibly changes, else Step 19 animates from the start alone
+                changed = shot_compiler.changed_share(out_png, end_png) if end_png.is_file() else 0.0
+                end_info["changed_share"] = round(changed, 3)
+                if end_png.is_file() and changed < shot_compiler.END_MIN_CHANGE:
+                    end_png.unlink(missing_ok=True)
+                    end_info.update(rendered=False, dropped="the end picture is the start picture again "
+                                                            f"({changed:.1%} of it changed)")
+            except Exception as e:  # noqa: BLE001  the start keyframe stands; Step 19 animates from it alone
+                log.warning("Step 18 %s: end keyframe failed: %s", shot_id, e)
+                end_info = {"rendered": False, "error": str(e)[-300:]}
+    elif end_png.is_file():
+        end_png.unlink(missing_ok=True)       # a stale end picture would steer a clip of a changed shot
+
+    keyframe_store.record_render(pd, shot_id, {
+        "at": time.strftime("%Y-%m-%d %H:%M:%S"),
+        "prompt": prompt,
+        "sent_prompt": sent,
+        "prompt_mode": "compiled",
+        "model": model_used,
+        "engine": req_engine,
+        "seed": seed,
+        "references": [str(x) for x in refs],
+        "roles": [{k: v for k, v in x.items() if k != "path"} for x in plan["roles"]],
+        "characters": plan["cast"],
+        "layout": str(layout) if layout is not None else "",
+        "rendered_with_findings": [p for p, _ in found],
+        "cast_check": {k: cast_qa.get(k) for k in ("ran", "passed", "problems", "figures", "rerenders", "model")},
+        "end_frame": end_info,
+    })
+    if _is_monochrome_project(str(kf_ctx.get("look") or ""), str(kf_ctx.get("style_prefix") or ""), pd):
+        _enforce_monochrome_png(out_png)
+        if end_png.is_file():
+            _enforce_monochrome_png(end_png)
+    return {
+        "status": "ok", "id": shot_id, "image_url": rel_url, "model": model_used, "prompt": prompt,
+        "sent_prompt": sent, "prompt_mode": "compiled", "refs_used": len(refs),
+        "roles": [{k: v for k, v in x.items() if k != "path"} for x in plan["roles"]],
+        "resolved_characters": plan["cast"], "seed_used": seed, "continuity_mode": "references",
+        "cast_check": {k: cast_qa.get(k) for k in ("ran", "passed", "problems", "rerenders")},
+        "end_frame": end_info,
+        "layout_url": f"/file/{slug}/{'/'.join(shot_layout.LAYOUT_DIR)}/{layout.name}" if layout is not None else "",
+    }
+
+
+def _shot_layout_picture(pd: Path, shot_id: str, plan: dict[str, Any]) -> Path | None:
+    """The shot's Blender layout picture (rendered now when missing or out of date), or None when Blender is not
+    installed, the shot has nobody and nothing to place, or the render failed: the keyframe is then drawn without it."""
+    from studio_app import shot_layout
+
+    try:
+        spec = shot_layout.layout_spec(pd, plan)
+        if not spec["items"]:
+            return None
+        spec["shot_id"] = shot_id
+        return shot_layout.ensure_layouts(pd, {shot_id: spec}).get(shot_id)
+    except Exception as e:  # noqa: BLE001  the keyframe is drawn without a layout
+        log.warning("Step 18 %s: no Blender layout (%s)", shot_id, e)
+        return None
+
+
+def cast_records_strip(text: str) -> str:
+    import cast_records
+    return cast_records.strip_notes(text)
+
+
 @route("POST", "/api/v2_keyframe_render")
 def _v2_keyframe_render(r: Request):
     """Generate or upload a storyboard keyframe PNG in <project>/keyframes/<shot_id>.png."""
@@ -4305,6 +4463,13 @@ def _v2_keyframe_render(r: Request):
             f"keyframe:{slug}:{shot_id}",
             lambda: _v2_keyframe_render(Request(query=r.query, body=sync_body)),
         )
+
+    # The compiled keyframe (shot_compiler): reference pictures by role, a short prompt, the end keyframe after it.
+    # prompt_mode "legacy" keeps the old builder (scene anchors, the reference legend, the 2,000-character cut).
+    if str(r.body.get("prompt_mode") or "compiled").strip().lower() != "legacy":
+        compiled = _render_compiled_keyframe(r, slug, pd, shot_id, prompt, out_png, rel_url, found)
+        if compiled is not None:
+            return compiled
 
     # Collect Step 11 character turnarounds, Step 10 cast photos, Step 12 set plate,
     # pinned Scene Anchor, and same-scene previous keyframe continuity using the shared Step 18 context builder.
@@ -4463,6 +4628,18 @@ def _v2_keyframe_render(r: Request):
         except Exception as e:
             log.debug("physics repair pass failed: %s", e)
 
+    # the cast check: who is in the picture against the cast records (an extra person, a missing character, a fox of
+    # the wrong colour); a faulty keyframe is made again with a new seed, up to twice
+    shot_entry = _shot_entry(pd, shot_id)
+    cast_qa = _cast_checked_picture(
+        pd, out_png, list(ref_pack["resolved_characters"]), part_shot=_is_part_shot(shot_entry),
+        again=lambda: _render_keyframe_local_or_gemini(
+            final_prompt, out_png, aspect_ratio=str(r.body.get("aspect_ratio") or "16:9"), ref_images=ref_imgs,
+            engine=req_engine, angle_move=suggested_angle_move, seed=-1, init_strength=init_strength,
+            init_image=init_image, prefer_edit=use_edit_model, bypass_cache=True, fresh_seed=True,
+            extra_negative=style_negatives, max_prompt_chars=KEYFRAME_PROMPT_CHARS),
+        tries=0 if r.body.get("cast_retry") is False else 2)
+
     keyframe_store.record_render(pd, shot_id, {     # keyframes/<shot>.render.json: what made this picture
         "at": time.strftime("%Y-%m-%d %H:%M:%S"),
         "prompt": prompt,
@@ -4477,6 +4654,7 @@ def _v2_keyframe_render(r: Request):
         "references": [str(p) for p in ref_imgs],
         "characters": ref_pack["resolved_characters"],
         "rendered_with_findings": [p for p, _ in found],
+        "cast_check": {k: cast_qa.get(k) for k in ("ran", "passed", "problems", "figures", "rerenders", "model")},
     })
     if _is_monochrome_project(str(ref_pack.get("look") or ""), str(ref_pack.get("style_prefix") or ""), pd):
         _enforce_monochrome_png(out_png)
@@ -4501,6 +4679,7 @@ def _v2_keyframe_render(r: Request):
         "physics_repaired": physics_repaired,
         "physics_issues": qa.get("issues") or [],
         "continuity_issues": qa.get("continuity_issues") or [],
+        "cast_check": {k: cast_qa.get(k) for k in ("ran", "passed", "problems", "rerenders")},
     }
 
 
@@ -5873,8 +6052,8 @@ def _v2_turnaround_render(r: Request):
     char_name = str(r.body.get("character") or "").strip()
     view = str(r.body.get("view") or "front").strip().lower()
     outfit_id = "".join(c for c in str(r.body.get("outfit_id") or "default").strip().lower() if c.isalnum() or c in "_-") or "default"
-    if not slug or not char_name or view not in ("front", "three_quarter", "profile"):
-        raise PlanError("project, character, and valid view (front, three_quarter, profile) are required")
+    if not slug or not char_name or view not in ("front", "three_quarter", "profile", "back"):
+        raise PlanError("project, character, and valid view (front, three_quarter, profile, back) are required")
 
     pd = pdir(slug, "book")
     safe = "".join(c if c.isalnum() else "_" for c in char_name.lower()).strip("_") or "char"
@@ -5939,6 +6118,7 @@ def _v2_turnaround_render(r: Request):
         "front": "straight-on front view facing the camera",
         "three_quarter": "three-quarter angle view turned slightly to the side",
         "profile": "strict 90-degree side profile view",
+        "back": "full back view seen from directly behind",
     }[view]
 
     import character_identity
@@ -5968,7 +6148,7 @@ def _v2_turnaround_render(r: Request):
     other_non_twin: list[dict[str, str]] = []
     other_front_pngs: list[tuple[str, Path]] = []
 
-    if view in ("three_quarter", "profile"):
+    if view in ("three_quarter", "profile", "back"):
         if front_ref is None:
             raise PlanError(f"Generate or upload the Front View of {char_name} first — 3/4 Angle and Side Profile require the Front View as a visual reference.")
         tq_candidates = (
@@ -6062,7 +6242,15 @@ def _v2_turnaround_render(r: Request):
     clean_desc = turnaround_sheet.sanitize_turnaround_subject(desc, wardrobe)
     archetype_str = str((saved_ch or {}).get("archetype") or "") if isinstance(saved_ch, dict) else ""
     is_non_human = turnaround_sheet.is_non_humanoid(char_name, clean_desc or desc, archetype_str)
+    if is_non_human:
+        look_desc = turnaround_sheet.style_without_people(look_desc) or look_desc
     _anat_front, _anat_back, anat_neg = turnaround_sheet.anatomy_clauses(char_name, clean_desc or desc, archetype_str)
+    # A character with a cast record is drawn from its fields alone (head, face, limbs, how it moves): the generic
+    # species clause contradicted them ("a mechanical head with lens or sensor eyes" for a one-lens robot drew two eyes)
+    rec_look = _record_look(pd, char_name) if outfit_id == "default" else ""   # a scene outfit keeps its wardrobe
+    if rec_look:
+        clean_desc = rec_look
+        _anat_front = "full body standing upright, neutral pose, centered, plain light grey studio backdrop"
     wardrobe_clause = f" Wearing: {wardrobe}." if (wardrobe and wardrobe.lower() not in (clean_desc or "").lower()) else ""
     req_engine = str(r.body.get("engine") or "auto").strip().lower()
     distinct_cues, distinct_neg = (
@@ -6076,7 +6264,7 @@ def _v2_turnaround_render(r: Request):
         distinct_clause = f" Distinctive individual features: {extra_distinct}." if extra_distinct else ""
         subj_desc = clean_desc or desc
         if req_engine in ("gemini", "cloud"):
-            if ref_imgs and view in ("three_quarter", "profile"):
+            if ref_imgs and view in ("three_quarter", "profile", "back"):
                 ref_note = f" Using the attached Front View reference image of {char_name}, keep the EXACT SAME face, hair, body, and clothing, rendered as ONE single figure from a {view_desc}."
             elif ref_imgs and ref_reason == "uploaded_cast_photo_restyle":
                 restyle_hint = str(style_obj.get("restyle_prompt") or f"Complete style transformation into {look_desc}")
@@ -6105,8 +6293,8 @@ def _v2_turnaround_render(r: Request):
             )
 
         # Keep local positive prompts concise and free of "turnaround sheet / grid / duplicate" words (CFG=1 models ignore "NO"!)
-        if ref_imgs and view in ("three_quarter", "profile"):
-            dir_cue = " facing left"
+        if ref_imgs and view in ("three_quarter", "profile", "back"):
+            dir_cue = "" if view == "back" else " facing left"
             insect_cue = " Strictly 6 jointed legs planted on the floor, 2 antennae, horizontal insect body." if turnaround_sheet.is_insect(char_name, subj_desc, archetype_str) else ""
             return (
                 f"Same character ({char_name}) from reference, rotated to solo full-body {view_desc}{dir_cue}: {subj_desc}.{wardrobe_clause}{insect_cue} {_anat_front}. {look_desc}, soft even studio lighting."
@@ -6175,7 +6363,7 @@ def _v2_turnaround_render(r: Request):
     )
     seed_blob = f"{slug}:{canon_id}:{safe}:{outfit_id}:{effective_look}:{view}:{clean_desc or desc}:{ref_digests}"
     char_seed = -1 if fresh_seed else ((int.from_bytes(hashlib.sha256(seed_blob.encode("utf-8", errors="ignore")).digest()[:4], "little") % 2_000_000_000) + 1)
-    must_use_ref = bool(ref_imgs) and (view in ("three_quarter", "profile") or ref_reason in ("same_character_costume_change", "explicit_twin"))
+    must_use_ref = bool(ref_imgs) and (view in ("three_quarter", "profile", "back") or ref_reason in ("same_character_costume_change", "explicit_twin"))
     model_used = _render_keyframe_local_or_gemini(
         prompt, out_png, aspect_ratio="1:1", ref_images=ref_imgs, engine=req_engine,
         view=view, seed=char_seed, init_strength=None,
@@ -6553,7 +6741,10 @@ def _ensure_set_view_entry(doc: dict[str, Any], set_name: str, view_id: str = "m
 _ENV_STYLE_DROP_RE = re.compile(
     r"\b("
     r"eyes?|eyebrows?|eyelashes?|pupils?|faces?|facial|mouths?|noses?|ears?|smiles?|"
-    r"hair|hairpieces?|hands?|fingers?|legs?|arms?|limbs?|anatomy|skin|"
+    # "hand-sculpted / hand-painted / hand-made" is a craft, not a hand: dropping it took the only clay words out of
+    # a claymation set plate, which came out photoreal (Hollywood heist short)
+    r"hair|hairpieces?|hands?(?![- ](?:sculpted|made|painted|crafted|drawn|built|carved|cut|knitted|stitched|inked|"
+    r"tinted|lettered|stop|animated|molded|moulded|formed|shaped))|fingers?(?!-?print)|legs?|arms?|limbs?|anatomy|skin|"
     r"characters?|minifigures?|actors?|humans?|people|persons?|figures?|figurines?|"
     r"puppets?|dolls?|creatures?|sprites?|costumes?|wardrobes?|clothing|outfits?"
     r")\b",
@@ -6750,6 +6941,93 @@ def _dedupe_csv(s: str) -> str:
     return ", ".join(out)
 
 
+def _plain_place_words(heading: str) -> str:
+    """The set as plain words for a video prompt ("EXT. JUNIPER STATION PLATFORM - NIGHT" -> "exterior juniper station
+    platform, night"): a heading in capitals is drawn as a sign ("GSRV" over the station)."""
+    from .keyframe_context import _plain_place
+    return _plain_place(heading)
+
+
+_PEOPLE_WORDS_RE = re.compile(
+    r"(?i)(?:,?\s*(?:and|with)\s+)?(?:,\s*)?\b(?:(?:a\s+few|a\s+couple\s+of|some|several|many|a\s+few\s+late|lots\s+of)\s+)?"
+    r"(?:(?:bustling|busy|cheering|milling|noisy|late|lone)\s+)?"
+    r"(?:crowds?|people|onlookers|spectators|shoppers|visitors|passers-?by|customers|patrons|townsfolk|villagers)\b"
+    r"(?:\s+(?:at|in|on|by|near|along)\s+the\s+[\w-]+)?")
+
+
+def _without_people(text: str) -> str:
+    """A set plate is the empty set: people words are taken out of its description, because the 4-step picture model
+    draws every noun it is given and ignores the negative prompt ("…striped tents, a Ferris wheel and crowds")."""
+    t = _PEOPLE_WORDS_RE.sub("", str(text or ""))
+    t = re.sub(r"(?i)\b(?:a|an)\s+(?:bustling|busy)\s+", "a ", t)
+    return re.sub(r"\s+([,.])", r"\1", re.sub(r"\s{2,}", " ", t)).strip()
+
+
+def _shot_entry(pd: Path, shot_id: str) -> dict[str, Any]:
+    """The shot of shots/shotlist.json with this id ("S001-04"), or {}."""
+    try:
+        data = json.loads((pd / "shots" / "shotlist.json").read_text(encoding="utf-8")) or {}
+    except (OSError, ValueError):
+        return {}
+    for sc in data.get("scenes") or []:
+        for idx, sh in enumerate(sc.get("shots") or [], 1):
+            if f"{sc.get('id')}-{int(sh.get('n') or idx):02d}" == shot_id:
+                return sh
+    return {}
+
+
+def _is_part_shot(sh: dict[str, Any]) -> bool:
+    """An insert or extreme close-up, or a shot that frames only part of someone ("hand only"): whole characters are
+    not expected in it."""
+    from studio_app import keyframe_context
+    return str(sh.get("type") or "").upper() in keyframe_context._PART_SHOTS or bool(sh.get("framing"))
+
+
+def _cast_checked_picture(pd: Path, png: Path, names: list[str], *, part_shot: bool, again, tries: int = 2
+                          ) -> dict[str, Any]:
+    """The cast check of a picture just rendered (studio_app.cast_check): when it finds a fault, `again()` renders it
+    anew (a fresh seed) up to `tries` times, and the picture with the fewest faults is kept. STUDIO_CAST_CHECK=0 turns
+    it off."""
+    if os.environ.get("STUDIO_CAST_CHECK", "1").strip().lower() in ("0", "false", "no", "off"):
+        return {"ran": False, "passed": True, "problems": [], "rerenders": 0}
+    from studio_app import cast_check
+    qa = cast_check.check_picture(pd, png, names, part_shot=part_shot)
+    best = (len(qa["problems"]), png.read_bytes() if png.is_file() else b"", qa)
+    done = 0
+    while qa.get("ran") and not qa.get("passed") and done < tries:
+        done += 1
+        try:
+            again()
+        except Exception as e:  # noqa: BLE001 - a failed re-render keeps the first picture
+            log.debug("cast check re-render failed: %s", e)
+            break
+        qa = cast_check.check_picture(pd, png, names, part_shot=part_shot)
+        if len(qa["problems"]) < best[0]:
+            best = (len(qa["problems"]), png.read_bytes(), qa)
+    if best[1] and png.is_file() and png.read_bytes() != best[1]:
+        png.write_bytes(best[1])
+    qa = dict(best[2])
+    qa["rerenders"] = done
+    return qa
+
+
+def _set_record_text(pd: Path, name: str, desc: str) -> str:
+    """The set's record text (cast_records: place, layout, fixtures, surfaces, palette) in place of the stored
+    description, which is the scene's opening paragraph with its people in it (seven people on the robot short's
+    rooftop). A description the person typed for this render is kept."""
+    try:
+        import cast_records
+        import continuity_book
+        locs = (continuity_book.load(pd) or {}).get("locations") or []
+        ent = cast_records.find([x for x in locs if isinstance(x, dict)], name)
+    except Exception:  # noqa: BLE001 - no book: the description as given
+        return desc
+    if not ent or ent.get("manual") or not isinstance(ent.get("record"), dict):
+        return desc
+    stored = {str(ent.get("description") or "").strip(), str(ent.get("token") or "").strip(), ""}
+    return str(ent.get("token") or desc) if desc.strip() in stored else desc
+
+
 def _render_set_view_plate(
     slug: str,
     pd: Path,
@@ -6768,6 +7046,7 @@ def _render_set_view_plate(
     style_strength: float | None = None,
 ) -> dict[str, Any]:
     """Core Step 12 set/view renderer supporting imported photo style-conversion AND baselined view anchoring."""
+    desc = _set_record_text(pd, name, desc)
     safe = _safe_set_slug(name)
     vid = _safe_view_id(view_id)
     doc = _load_sets_views_doc(pd)
@@ -6865,7 +7144,9 @@ def _render_set_view_plate(
 
     view_lbl = str(vrec.get("label") or "").strip()
     view_desc = str(vrec.get("notes") or "").strip()
-    view_heading = f"{name} — {view_lbl}" if (view_lbl and vid != "main") else name
+    from .keyframe_context import _plain_place
+    # plain words: a set name in capitals is painted as a sign ("HILLSIDE APIARY" lettered across the plate)
+    view_heading = f"{_plain_place(name)} — {view_lbl}" if (view_lbl and vid != "main") else _plain_place(name)
     if ref_img is not None:
         # When converting an imported photo, convert the image AS-IS into the target art style
         # WITHOUT following the old pre-import text prompt or mentioning unrelated nouns.
@@ -6878,20 +7159,26 @@ def _render_set_view_plate(
                 ref_facts = lookup_visual_facts(name, kind="habitat")
         except Exception:
             ref_facts = ""
+        # the look first: a CFG-1 model weighs the start of a prompt most, and a style line at the end lost to
+        # "brushed-steel walls" (a photoreal vault in a claymation film)
         bits = list(directives) + [
+            style_pos,
             view_heading,
             view_desc,
-            desc,
+            _without_people(desc),
+            "A deserted, unoccupied set, as before anyone arrives",
             f"Period accuracy: {world_rules['era_positive']}" if world_rules.get("era_positive") else "",
             f"Real-world reference: {ref_facts}" if ref_facts else "",
             f"Lighting: {lighting}" if lighting else "",
-            style_pos,
         ]
     if reserve_2d_gaps:
+        # names nobody: "open foreground space for characters" drew seven people (two with rifles) onto the robot
+        # short's rooftop plate, and every keyframe used it as the background (CFG 1 draws each noun it reads)
+        gap_notes = re.sub(r"(?i)\b(?:characters?|people|persons?|figures?|actors?|cast)\b", "", str(gap_notes or "")).strip(" ,;")
         gap_clause = (
-            f"Keep clear open space for characters ({gap_notes})."
+            f"Keep clear empty open space ({gap_notes})."
             if gap_notes
-            else "Keep clear open foreground space for characters."
+            else "Keep clear empty open foreground space."
         )
         bits.append(gap_clause)
         style_neg = ", ".join(x for x in (style_neg, "people, characters, person, crowd") if x)
@@ -6912,6 +7199,16 @@ def _render_set_view_plate(
         bypass_cache=True,
         extra_negative=style_neg,
     )
+    # a set plate is the empty set: the cast check finds people in it (sixteen on the robot short's rooftop) and the
+    # plate is made again with a new seed, keeping the one with the fewest
+    cast_qa = _cast_checked_picture(
+        pd, out_png, [], part_shot=False,
+        again=lambda: _render_keyframe_local_or_gemini(
+            prompt, out_png, aspect_ratio="16:9", ref_images=ref_imgs if ref_imgs else None, engine=req_engine,
+            seed=-1, init_strength=init_strength, init_image=init_img, prefer_edit=bool(ref_imgs), bypass_cache=True,
+            fresh_seed=True, extra_negative=style_neg),
+        tries=1)
+    vrec["cast_check"] = {k: cast_qa.get(k) for k in ("ran", "passed", "problems", "rerenders")}
 
     if is_mono_set:
         _enforce_monochrome_png(out_png)
@@ -7506,10 +7803,11 @@ def _v2_postprod_save(r: Request):
 
 def _detect_local_lipsync_engines() -> dict[str, bool]:
     """Check which local GPU lip-sync runners are truly ready (code + required checkpoints) under .local_ai/."""
+    from studio_app import lipsync_router
+
     local_ai = ROOT / ".local_ai"
     ls_dir = local_ai / "LatentSync"
-    lp_dir = local_ai / "LivePortrait"
-    w2l_dir = local_ai / "Wav2Lip"
+    w2l_ready = lipsync_router.wav2lip_ready(local_ai / "Wav2Lip")
     ls_code = ls_dir.is_dir() and (ls_dir / "scripts" / "inference.py").is_file()
     ls_unet = (ls_dir / "checkpoints" / "latentsync_unet.pt").is_file() and (ls_dir / "checkpoints" / "latentsync_unet.pt").stat().st_size > 1_000_000
     ls_whisper = (ls_dir / "checkpoints" / "whisper" / "tiny.pt").is_file() and (ls_dir / "checkpoints" / "whisper" / "tiny.pt").stat().st_size > 100_000
@@ -7517,8 +7815,9 @@ def _detect_local_lipsync_engines() -> dict[str, bool]:
         "latentsync": ls_code and ls_unet and ls_whisper,
         "latentsync_code_present": ls_code,
         "latentsync_missing_ckpt": ls_code and not (ls_unet and ls_whisper),
-        "liveportrait": lp_dir.is_dir() and (lp_dir / "inference.py").is_file(),
-        "wav2lip": w2l_dir.is_dir() and (w2l_dir / "inference.py").is_file(),
+        # LivePortrait has no audio input: Studio drives its lips with a Wav2Lip pass, so it needs both installed
+        "liveportrait": w2l_ready and lipsync_router.liveportrait_ready(local_ai / "LivePortrait"),
+        "wav2lip": w2l_ready,
         "musetalk": (local_ai / "MuseTalk" / "scripts" / "inference.py").is_file()
         and (local_ai / "MuseTalk" / "models" / "musetalkV15" / "unet.pth").is_file(),
     }
@@ -7930,6 +8229,16 @@ def _v2_lipsync_targets(r: Request):
     return {"status": "ok", "shots": shots}
 
 
+def _tool_error_line(out: str, limit: int = 300) -> str:
+    """The line of a tool's output that says what went wrong (the last "SomethingError: …" or "Exception: …"),
+    not the last 300 characters, which cut a traceback mid-word ("ssor.affine_transform(frame)")."""
+    lines = [ln.strip() for ln in str(out or "").splitlines() if ln.strip()]
+    for ln in reversed(lines):
+        if re.match(r"^[\w.]*(?:Error|Exception|Exit|Interrupt)\b.*", ln) or ln.lower().startswith(("error", "fatal")):
+            return ln[:limit]
+    return (lines[-1] if lines else "no output")[:limit]
+
+
 def _run_latentsync_clip(tool_dir: Path, in_mp4: Path, in_wav: Path, out_mp4: Path, *, steps: int = 20,
                         guidance: float = 1.5, seed: int | None = None) -> None:
     """Execute LatentSync 1.6 local diffusion lip-sync on one (video, audio) pair (Step 20 auto mode passes the
@@ -7956,7 +8265,7 @@ def _run_latentsync_clip(tool_dir: Path, in_mp4: Path, in_wav: Path, out_mp4: Pa
     ]
     proc = subprocess.run(cmd, cwd=str(tool_dir), stdin=subprocess.DEVNULL, capture_output=True, text=True, timeout=900)
     if proc.returncode != 0 or not (out_mp4.is_file() and out_mp4.stat().st_size > 100):
-        raise PlanError(f"LatentSync failed on {in_mp4.name}: {(proc.stderr or proc.stdout)[-300:]}")
+        raise PlanError(f"LatentSync failed on {in_mp4.name}: {_tool_error_line(proc.stderr or proc.stdout)}")
 
 
 def _lipsync_record(pd: Path, mode: str, synced: list[str], shots: dict[str, Any] | None = None) -> None:
@@ -7984,7 +8293,6 @@ def _lipsync_auto(slug: str, pd: Path, pairs: list[dict[str, Any]], body: dict[s
     from studio_app import lipsync_router, render_jobs
 
     saved_targets = _lipsync_saved_targets(pd)
-    local_ai = ROOT / ".local_ai"
 
     def crop(sid: str, pair: dict[str, Any], src: Path, out: Path) -> tuple[Path, Any]:
         side, box = _lipsync_target_for(sid, pair, body, saved_targets)
@@ -8005,12 +8313,7 @@ def _lipsync_auto(slug: str, pd: Path, pairs: list[dict[str, Any]], body: dict[s
         return src, None
 
     def wav2lip(video: Path, wav: Path, out: Path) -> None:
-        tool_dir = local_ai / "Wav2Lip"
-        proc = subprocess.run([_lipsync_python(tool_dir), str(tool_dir / "inference.py"), "--face", str(video),
-                               "--audio", str(wav), "--outfile", str(out)],
-                              cwd=str(tool_dir), stdin=subprocess.DEVNULL, capture_output=True, text=True, timeout=600)
-        if proc.returncode != 0 or not (out.is_file() and out.stat().st_size > 100):
-            raise PlanError(f"Wav2Lip failed on {video.name}: {(proc.stderr or proc.stdout)[-250:]}")
+        lipsync_router.run_wav2lip(ROOT, video, wav, out, sys.executable)
 
     def splice(full: Path, synced: Path, out: Path, box: Any) -> bool:
         return _splice_lipsync_into_full_clip(full, synced, out, crop_box=box)
@@ -8081,8 +8384,14 @@ def _v2_lipsync_run(r: Request):
 
     pd = pdir(slug, "book")
     pairs = _speaking_shot_pairs(pd, shot_filter=shot_filter)
+    if not pairs and shot_filter:
+        raise PlanError(f"Shot {shot_filter} has no Step 19 video clip with a Step 16 dialogue line to sync.")
     if not pairs:
-        raise PlanError("No speaking shots with both a Step 19 video clip and Step 16 dialogue WAV were found yet.")
+        # A film with no spoken line in its rendered shots (a silent short, or dialogue only in shots not rendered
+        # yet) has nothing to sync: that is a finished Step 20, not an error that stops Autopilot.
+        return {"status": "ok", "mode": mode, "synced": [], "failed": [], "skipped": 0, "total_speaking_shots": 0,
+                "message": "No rendered shot has a dialogue line, so there is nothing to lip-sync. Lines in shots "
+                           "not rendered yet are synced when those shots are rendered."}
 
     if mode == "auto":
         return _lipsync_auto(slug, pd, pairs, r.body)
@@ -8131,7 +8440,7 @@ def _v2_lipsync_run(r: Request):
             eff_side, eff_box = _lipsync_target_for(sid, pair, r.body, saved_targets)
             crop_box: tuple[int, int, int, int] | None = None
             ls_input = in_mp4
-            if chosen == "latentsync" and (eff_side in ("left", "center", "right") or eff_box):
+            if eff_side in ("left", "center", "right") or eff_box:
                 _od, ow, oh = _probe_video_meta(in_mp4)
                 ffmpeg_bin = shutil.which("ffmpeg")
                 if ffmpeg_bin and ow >= 320 and oh >= 240:
@@ -8151,22 +8460,18 @@ def _v2_lipsync_run(r: Request):
                 if not _splice_lipsync_into_full_clip(in_mp4, tmp_raw, tmp_out, crop_box=crop_box):
                     if tmp_raw.is_file():
                         tmp_raw.replace(tmp_out)
-            elif chosen == "wav2lip":
-                tool_dir = local_ai / "Wav2Lip"
-                py = _lipsync_python(tool_dir)
-                cmd = [py, str(tool_dir / "inference.py"), "--face", str(in_mp4), "--audio", str(in_wav), "--outfile", str(tmp_raw)]
-                proc = subprocess.run(cmd, cwd=str(tool_dir), stdin=subprocess.DEVNULL, capture_output=True, text=True, timeout=600)
-                if proc.returncode != 0 or not (tmp_raw.is_file() and tmp_raw.stat().st_size > 100):
-                    raise PlanError(f"Wav2Lip failed on {sid}: {(proc.stderr or proc.stdout)[-250:]}")
-                if not _splice_lipsync_into_full_clip(in_mp4, tmp_raw, tmp_out):
-                    tmp_raw.replace(tmp_out)
             else:
-                tool_dir = local_ai / "LivePortrait"
-                py = _lipsync_python(tool_dir)
-                cmd = [py, str(tool_dir / "inference.py"), "-s", str(in_mp4), "-d", str(in_wav), "-o", str(tmp_out.parent)]
-                proc = subprocess.run(cmd, cwd=str(tool_dir), stdin=subprocess.DEVNULL, capture_output=True, text=True, timeout=600)
-                if proc.returncode != 0:
-                    raise PlanError(f"LivePortrait failed on {sid}: {(proc.stderr or proc.stdout)[-250:]}")
+                # Wav2Lip alone, or LivePortrait moving the clip's own lips to a Wav2Lip driving pass (it has no
+                # audio input); both run in a private temp folder (lipsync_router), on the speaker's crop if one is set
+                from studio_app import lipsync_router
+
+                run = lipsync_router.run_wav2lip if chosen == "wav2lip" else lipsync_router.run_liveportrait
+                try:
+                    run(ROOT, ls_input, in_wav, tmp_raw, sys.executable)
+                except RuntimeError as e:
+                    raise PlanError(str(e)) from e
+                if not _splice_lipsync_into_full_clip(in_mp4, tmp_raw, tmp_out, crop_box=crop_box):
+                    tmp_raw.replace(tmp_out)
             if tmp_out.is_file() and tmp_out.stat().st_size > 100:
                 tmp_out.replace(in_mp4)
                 synced.append(sid)
@@ -9125,13 +9430,20 @@ _WAN_TECH_PHRASES: tuple[tuple[re.Pattern[str], str], ...] = (
 
 _WAN_STRIP_TOKENS_RE = re.compile(
     r"\b(?:S\d{2,4}(?:-\d{1,3})?|scene\s*\d+|shot\s*\d+|shots?|camera|cameras|dslr|tripod|gimbal|dolly|crane|"
-    r"lens|\d{2,3}\s*mm|WS|MLS|MS|MCU|CU|ECU|LS|ELS|OTS|POV|TWO-SHOT)\b",
+    r"(?:\d{2,3}\s*mm\s+|(?:wide|wide-angle|long|telephoto|macro|zoom|prime|anamorphic|fisheye|portrait)[\s-]+)lens(?:es)?|"
+    r"\d{2,3}\s*mm|WS|MLS|MS|MCU|CU|ECU|LS|ELS|OTS|POV|TWO-SHOT)\b",
     re.I,
 )
+# a bare "lens" is a thing in the story (the robot's "single optical lens", the lighthouse's "Fresnel lens"): kept.
+# Stripped, the robot lost its one eye and the video model gave it a pair of binocular eyes (robot short)
 
 
+# The whole negated clause, to the end of its sentence: stopping at the first comma turned "no other people, animals or
+# objects enter, appear or vanish. No text, signs or watermarks." into "animals or objects enter, appear or vanish.
+# , signs or watermarks." — the opposite instruction (Hollywood test: a grey panel and lettering grew in the clip).
 _MOTION_NEGATION_TRAP_RE = re.compile(
-    r"(?:,\s*|\b)(?:with\s+)?(?:no|without|never\s+(?:add|show|draw|grow)|zero)\s+([a-z][a-z0-9\s-]{1,36}?)(?=[,.;!\n]|$)",
+    r"(?:,\s*|;\s*|\b)(?:with\s+)?(?:no|without|never\s+(?:add|show|draw|grow)|zero)\s+"
+    r"([a-z][^.;!\n—–]{1,140}?)(?=[.;!\n—–]|$)",
     re.I,
 )
 
@@ -9142,14 +9454,31 @@ def _extract_negations_from_motion_prompt(prompt: str) -> tuple[str, str]:
     extracted: list[str] = []
 
     def _repl(m: re.Match[str]) -> str:
-        phrase = " ".join(m.group(1).split()).strip(" ,.;:-")
+        clause = m.group(1)
+        head, sep, rest = clause.partition(",")
+        if sep and not re.search(r"\b(?:or|nor|and)\b", rest, re.I):
+            # not a list ("no wings, flowing tail visible"): only the first part is negated; the rest stays
+            phrase = " ".join(head.split()).strip(" ,.;:-")
+            if phrase:
+                extracted.append(phrase)
+            return ", " + rest.strip()
+        phrase = " ".join(clause.split()).strip(" ,.;:-")
         if phrase and phrase.lower() not in ("vertical bounce", "bounce", "jumping", "lifting", "reversing", "text", "sound", "cuts"):
             extracted.append(phrase)
         elif phrase:
             extracted.append(phrase)
         return ""
 
-    cleaned = _MOTION_NEGATION_TRAP_RE.sub(_repl, str(prompt or ""))
+    cleaned = str(prompt or "")
+    for _ in range(6):                     # a kept remainder may hold the next negation ("no wings, without extras")
+        nxt = _MOTION_NEGATION_TRAP_RE.sub(_repl, cleaned)
+        if nxt == cleaned:
+            break
+        cleaned = nxt
+    cleaned = re.sub(r"([.!?])\s*[—–]\s*", r"\1 ", cleaned)              # "No smile—determined." -> ". determined."
+    cleaned = re.sub(r"\s+([.;:,!?])", r"\1", cleaned)                  # "grounded ." -> "grounded."
+    cleaned = re.sub(r"([.!?])(?:\s*[.;,])+", r"\1", cleaned)            # "once. ." / "once.;" -> "once."
+    cleaned = re.sub(r"([.!?]\s+)([a-z])", lambda m: m.group(1) + m.group(2).upper(), cleaned)
     cleaned = re.sub(r"\s*([,;:])\s*(?:[,;:]\s*)+", r"\1 ", cleaned)
     cleaned = re.sub(r"\s{2,}", " ", cleaned).strip(" ,;:-")
     return cleaned, _dedupe_csv(", ".join(extracted))
@@ -9167,6 +9496,33 @@ def _build_motion_negative_prompt(prompt: str, user_neg: str = "", extracted_neg
     return _dedupe_csv(", ".join(p for p in parts if p))
 
 
+# Framing words a sentence still needs, said without "shot" or a code ("tightens from MS to near-CU over the shot's
+# duration" was cut to "tightens from to near- over the 's duration").
+_WAN_FRAMING_WORDS: tuple[tuple[re.Pattern[str], str], ...] = (
+    # reword, never delete: stripping "camera" and "shot" left "One continuous locked- ." and "a 12-second
+    # Pixar-Disney Storybook 3D ." in the Diner test's prompts
+    (re.compile(r"\b(continuous|single|one|unbroken)\s+locked[- ](?:off[- ])?camera\s+shot\b", re.I),
+     r"\1 take with steady locked framing"),
+    (re.compile(r"\blocked[- ](?:off[- ])?camera\b", re.I), "steady locked framing"),
+    (re.compile(r"\bshot'?s\b(?=\s+(?:duration|length|end|start|beginning))", re.I), "clip's"),
+    (re.compile(r"\b(continuous|single|one|unbroken)\s+shot\b", re.I), r"\1 take"),
+    (re.compile(r"\bTWO[\s-]SHOT\b", re.I), "two-person framing"),
+    (re.compile(r"\bECU\b"), "extreme close-up"),
+    (re.compile(r"\bMCU\b"), "medium close-up"),
+    (re.compile(r"\bCU\b"), "close-up"),
+    (re.compile(r"\bMLS\b"), "knee-up framing"),
+    (re.compile(r"\bMS\b"), "waist-up framing"),
+    (re.compile(r"\bELS\b"), "very wide framing"),
+    (re.compile(r"\b(?:LS|WS)\b"), "wide framing"),
+    (re.compile(r"\bOTS\b"), "over-the-shoulder framing"),
+    (re.compile(r"\bPOV\b"), "first-person view"),
+    (re.compile(r"\bnear-\s*close-up\b", re.I), "near close-up"),
+    (re.compile(r"\bcamera\s+(move|movement)\b", re.I), r"\1"),
+    (re.compile(r"\bshot\b(?!\s*\d)", re.I), "clip"),
+    (re.compile(r"\bshots\b", re.I), "clips"),
+)
+
+
 def _sanitize_wan2gp_motion_prompt(prompt: str) -> str:
     """Strip technical production tokens (S001, 'shot', 'camera', lens sizes, framing codes) from local Wan2GP
     motion prompts so 4-step Lightning models don't hallucinate guns ('shot'), blowtorches, or DSLR cameras."""
@@ -9175,8 +9531,11 @@ def _sanitize_wan2gp_motion_prompt(prompt: str) -> str:
         return "Subtle natural movement, gentle atmospheric motion, steady locked framing."
     for pat, repl in _WAN_TECH_PHRASES:
         txt = pat.sub(repl, txt)
+    for pat, repl in _WAN_FRAMING_WORDS:
+        txt = pat.sub(repl, txt)
     txt = _WAN_STRIP_TOKENS_RE.sub("", txt)
     # Clean leftover punctuation gaps from stripped tokens
+    txt = re.sub(r"(?:^|(?<=[.!?]))\s*[,;:]\s*", " ", txt)       # a sentence that now starts with ", "
     txt = re.sub(r"\s*([,;:])\s*(?:[,;:]\s*)+", r"\1 ", txt)
     txt = re.sub(r"\(\s*\)", "", txt)
     txt = re.sub(r"\s{2,}", " ", txt).strip(" ,;:-")
@@ -9280,6 +9639,11 @@ def _v2_video_render(r: Request):
     rel_url = f"/file/{slug}/videos/{shot_id}.mp4"
 
     kf_png = pd / "keyframes" / f"{shot_id}.png"
+    # The shot's end keyframe (Step 18, `<shot>.end.png`): Wan 2.2 then animates from the start picture to the end
+    # picture instead of inventing where the shot goes. use_end_frame=false animates from the start picture only.
+    kf_end_png = pd / "keyframes" / f"{shot_id}.end.png"
+    end_frame = str(kf_end_png) if (bool(r.body.get("use_end_frame", True)) and kf_png.is_file()
+                                    and kf_end_png.is_file() and kf_end_png.stat().st_size > 100) else None
     # The shot's planned length from Step 13 unless the caller gives one, so the cut runs to the planned runtime.
     try:
         req_dur = float(r.body.get("duration") or 0)
@@ -9320,7 +9684,10 @@ def _v2_video_render(r: Request):
     if r.body.get("audit", True) is not False:
         prompt_audit = video_prompt_audit.audit_video_prompt(
             prompt, characters=beat["characters"], duration=duration, camera=beat["camera"], silent=True,
-            motion_text=beat["action"] if prompt == beat["prompt"] else None)
+            motion_text=beat["action"] if prompt == beat["prompt"] else None,
+            identities=video_prompt_audit.cast_identities(pd, beat["characters"], shot_id.split("-")[0]),
+            speaking=video_prompt_audit.has_speech(beat.get("dialogue")),
+            motion_kinds=beat.get("motion") if prompt == beat["prompt"] else None)
         if prompt_audit and prompt_audit.get("prompt"):
             prompt = str(prompt_audit["prompt"]).strip() or prompt
     prompt_no_traps, extracted_neg = _extract_negations_from_motion_prompt(prompt)
@@ -9341,7 +9708,11 @@ def _v2_video_render(r: Request):
         raise PlanError("motion_cfg must be a number (1.0-8.0)") from None
     if motion_cfg is not None and not 1.0 <= motion_cfg <= 8.0:
         raise PlanError("motion_cfg must be between 1.0 and 8.0")
-    wgp_cfg = motion_cfg                    # None: the runner picks (CFG > 1 on Lightning when a negative is given)
+    # Lightning (4-step, distilled for CFG 1) at CFG 2 against Studio's own guard negatives carved flat dark
+    # rectangles and black bands into clips (Hollywood test, Juniper S001-02: same seed and prompt, CFG 2 banded,
+    # CFG 1 clean). Those guards already work at CFG 1 (their words are kept out of the positive prompt above), so
+    # CFG goes above 1 only for a negative the person wrote, or a CFG they set. None: the runner picks.
+    wgp_cfg = motion_cfg if motion_cfg is not None else (None if str(eff_user_neg or "").strip() else 1.0)
     _sweep_wan2gp_leftovers(vid_dir)
     # steps/19_video/prompts/<shot> - video motion, <what happens>.txt: the prompt the model was given.
     step_files.save_titled_prompt(pd, step_numbers.VIDEO, shot_id, step_files.video_prompt_title(pd, shot_id), wan_prompt)
@@ -9415,6 +9786,7 @@ def _v2_video_render(r: Request):
                     "prompt": wan_prompt,
                     "negative_prompt": wan_neg_prompt,
                     "image_start": str(kf_png) if kf_png.is_file() else None,
+                    "image_end": end_frame,
                     "seed": vid_seed,
                     "duration_seconds": float(duration),
                     "profile": prof,
@@ -9455,6 +9827,7 @@ def _v2_video_render(r: Request):
                     "prompt": wan_prompt,
                     "negative_prompt": wan_neg_prompt,
                     "image_start": str(kf_png) if kf_png.is_file() else None,
+                    "image_end": end_frame,
                     "seed": vid_seed,
                     "duration_seconds": float(duration),
                     "profile": prof,
@@ -9475,6 +9848,7 @@ def _v2_video_render(r: Request):
                     "prompt": wan_prompt,
                     "negative_prompt": wan_neg_prompt,
                     "image_start": str(kf_png) if kf_png.is_file() else None,
+                    "image_end": end_frame,
                     "seed": vid_seed,
                     "duration_seconds": float(duration),
                     "profile": prof,
@@ -9552,14 +9926,42 @@ def _v2_video_render(r: Request):
                 + ". If those things still appear, raise Motion CFG (2.5-3.5) or render with the 30-step Wan 2.2 engine, "
                   "which honours negative prompts fully.")
 
+    # the cast check on frames across the clip (a fox that turns red, a girl who becomes a woman, a second fox): a
+    # faulty clip is made once more with a new seed, and the one with fewer faults is kept
+    cast_qa: dict[str, Any] = {"ran": False, "passed": True, "problems": []}
+    if (os.environ.get("STUDIO_CAST_CHECK", "1").strip().lower() not in ("0", "false", "no", "off")
+            and out_mp4.is_file() and r.body.get("cast_check", True) is not False):
+        from studio_app import cast_check
+        part = _is_part_shot(_shot_entry(pd, shot_id))
+        cast_qa = cast_check.check_clip(pd, out_mp4, list(beat["characters"]), part_shot=part)
+        if cast_qa.get("ran") and not cast_qa.get("passed") and r.body.get("cast_retry", True) is not False:
+            first = out_mp4.with_name(f"{shot_id}.first.mp4")
+            shutil.copy2(out_mp4, first)
+            try:
+                again = _v2_video_render(Request(query=r.query, body={**r.body, "fresh_seed": True, "seed": None,
+                                                                      "cast_retry": False, "async": False}))
+            except Exception as e:  # noqa: BLE001 - a failed re-render keeps the first clip
+                log.debug("cast check clip re-render failed: %s", e)
+                again = None
+            qa2 = (again or {}).get("cast_check") or {}
+            if again and len(qa2.get("problems") or []) < len(cast_qa["problems"]):
+                first.unlink(missing_ok=True)
+                again["cast_check"] = {**qa2, "rerenders": 1, "first_problems": cast_qa["problems"]}
+                return again
+            shutil.move(str(first), str(out_mp4))
+            cast_qa = {**cast_qa, "rerenders": 1, "second_problems": qa2.get("problems") or []}
+
     return {
         "status": "ok",
         "id": shot_id,
         "video_url": rel_url,
+        "cast_check": {k: cast_qa.get(k) for k in ("ran", "passed", "problems", "rerenders", "first_problems",
+                                                    "second_problems") if k in cast_qa},
         "negative_prompt_note": negative_prompt_note,
         "negative_terms_removed": neg_terms_removed,
         "hero_props_locked": hero_props_locked,
         "motion_cfg": wgp_cfg,
+        "end_frame_used": bool(end_frame) and runner_used == "wan2gp",
         "engine": runner_used,
         "engine_selection_reason": engine_selection_reason,
         "hardware_tier": str(prof.get("tier") or ""),
@@ -10101,6 +10503,9 @@ def _v2_single_prompt_render(r: Request):
                     }, on_progress=render_jobs.report)
                     if out_mp4.is_file() and out_mp4.stat().st_size > 100:
                         runner_used = "wan_diffusers"
+                elif req_engine == "wan_diffusers":
+                    # asked for by name but not installed: say so (the clip silently became a zoom over the still)
+                    wan_failures.append("wan_diffusers: not installed (torch + diffusers are missing from the Studio's Python)")
             except Exception as e:
                 render_jobs.check_cancelled()
                 log.warning("single prompt wan_diffusers failed: %s", e)
@@ -10122,9 +10527,14 @@ def _v2_single_prompt_render(r: Request):
                         "seed": vid_seed,
                         "duration_seconds": float(duration),
                         "profile": prof,
+                        # CFG > 1 on Lightning only for a negative the person typed: the style's own negatives at
+                        # CFG 2 carve dark rectangles into the clip (see _v2_video_render)
+                        "guidance_scale": None if str(neg_raw or "").strip() else 1.0,
                     }, out_mp4, on_progress=render_jobs.report)
                     if out_mp4.is_file() and out_mp4.stat().st_size > 100:
                         runner_used = "wan2gp"
+                elif req_engine == "wan2gp":
+                    wan_failures.append("Wan2GP: not installed (.local_ai/Wan2GP is missing)")
             except Exception as e:
                 render_jobs.check_cancelled()          # stopped from the page: no animatic in its place
                 log.warning("single prompt wan2gp failed: %s", e)
@@ -10185,7 +10595,8 @@ def _v2_single_prompt_render(r: Request):
         "warnings": (vid_warnings if runner_used in ("wan_diffusers", "wan2gp") else
                      # the animatic is a slow zoom over the start picture: say why Wan did not make the clip (a crash
                      # such as Wan2GP's half-update went unnoticed, as the render still "succeeded")
-                     [f"⚠ Wan did not make this clip, so it is a slow zoom over the start picture. {f}" for f in wan_failures])
+                     [f"⚠ Wan did not make this clip, so it is a slow zoom over the start picture. {f}"
+                      for f in (wan_failures or ["No local video engine ran for this request."])])
                     + [f"Prompt auditor: {x['message']} (“{x['words']}”)" if x.get("words") else f"Prompt auditor: {x['message']}"
                        for x in vid_audit["findings"] if not x.get("fixed")],
         "prompt": vid_prompt,
@@ -10194,6 +10605,153 @@ def _v2_single_prompt_render(r: Request):
         "used_reference": bool(ref_pngs),
         "reference_count": len(ref_pngs),
     }
+
+
+def _one_canvas(prompt: str, refs: list[Path], out_png: Path, *, engine: str, seed_key: str, want: int,
+                tries: int = 3) -> tuple[str, list[tuple[int, int]], int]:
+    """A reference sheet drawn in one 21:9 picture (views share their details), redrawn with another seed until it
+    holds `want` separate figures. Returns (model, figure spans, tries used)."""
+    import hashlib
+
+    from studio_app import turnaround_sheet
+
+    model, spans = "", []
+    for i in range(tries):
+        seed = (int.from_bytes(hashlib.sha256(f"{seed_key}:{i}".encode()).digest()[:4], "little") % 2_000_000_000) + 1
+        model = _render_keyframe_local_or_gemini(prompt, out_png, aspect_ratio="21:9", ref_images=refs, engine=engine,
+                                                 seed=seed, bypass_cache=True, require_ref=True, max_prompt_chars=0)
+        spans = turnaround_sheet.split_views(out_png, want)
+        if len(spans) >= want:
+            return model, spans, i + 1
+    return model, spans, tries
+
+
+def _record_look(pd: Path, name: str) -> str:
+    """The look of a character with a cast record, from its fields (cast_records.compile_token); "" without one."""
+    import cast_records
+
+    rec, _kind = _record_of(pd, name)
+    return cast_records.compile_token(rec) if rec and rec.get("who") else ""
+
+
+def _record_of(pd: Path, name: str) -> tuple[dict[str, Any], str]:
+    """(the character's cast record, its kind: person / machine / creature / animal) from the continuity book."""
+    import cast_records
+    import continuity_book
+
+    ent = cast_records.find([c for c in (continuity_book.load(pd) or {}).get("characters") or [] if isinstance(c, dict)],
+                            name) or {}
+    rec = ent.get("record") if isinstance(ent.get("record"), dict) else {}
+    return rec, str(rec.get("kind") or "person")
+
+
+def _front_view(pd: Path, name: str, outfit_id: str = "default") -> tuple[Path, str, str]:
+    import character_identity
+
+    safe = character_identity.safe_char_slug(name)
+    # the outfit id becomes part of a file name: letters, digits, _ and - only (no "..", no slashes)
+    outfit_id = "".join(c for c in str(outfit_id or "").strip().lower() if c.isalnum() or c in "_-") or "default"
+    tag = "" if outfit_id == "default" else f"_{outfit_id}"
+    t_dir = pd / "assets" / "turnarounds"
+    front = t_dir / f"{safe}{tag}_front.png"
+    if not (front.is_file() and front.stat().st_size > 100):
+        raise PlanError(f"Render or upload the front view of {name} first: every other view is drawn from it.")
+    return front, safe, tag
+
+
+@route("POST", "/api/v2_turnaround_views")
+def _v2_turnaround_views(r: Request):
+    """Step 11: the three-quarter, side and back views drawn in ONE canvas from the approved front view, so every view
+    shares the same details (the requirement's "generated in one canvas"), then cut apart into
+    `<char>_three_quarter.png`, `<char>_profile.png` and `<char>_back.png`; the canvas is `<char>_views.png`."""
+    from studio_app import turnaround_sheet
+
+    slug = str(r.body.get("project") or "").strip()
+    name = str(r.body.get("character") or "").strip()
+    if not slug or not name:
+        raise PlanError("project and character are required")
+    pd = pdir(slug, "book")
+    front, safe, tag = _front_view(pd, name, str(r.body.get("outfit_id") or "default"))
+    t_dir = front.parent
+    _rec, kind = _record_of(pd, name)
+    sheet = t_dir / f"{safe}{tag}_views.png"
+    prompt = turnaround_sheet.one_canvas_prompt(name, kind)
+    model, spans, used = _one_canvas(prompt, [front], sheet, engine=str(r.body.get("engine") or "auto").lower(),
+                                     seed_key=f"{slug}:{safe}{tag}:views", want=4)
+    saved: dict[str, str] = {}
+    if len(spans) >= 4:
+        for view, img in zip(turnaround_sheet.VIEW_ORDER, turnaround_sheet.crop_views(sheet, spans)):
+            if view == "front":
+                continue                          # the approved front view stays the identity
+            dest = t_dir / f"{safe}{tag}_{view}.png"
+            img.save(dest)
+            saved[view] = f"/file/{slug}/assets/turnarounds/{dest.name}"
+    try:
+        step_files.save_titled_prompt(pd, step_numbers.TURNAROUNDS, f"{name} views", "one-canvas turnaround prompt", prompt)
+    except (OSError, ValueError) as e:
+        log.warning("could not save the Step 11 views prompt of %s: %s", name, e)
+    return {"status": "ok" if saved else "incomplete", "character": name, "model": model, "tries": used,
+            "figures": len(spans), "views": saved, "sheet_url": f"/file/{slug}/assets/turnarounds/{sheet.name}",
+            "message": "" if saved else f"The canvas held {len(spans)} views instead of 4 after {used} tries: "
+                                        "draw it again or upload the views."}
+
+
+@route("POST", "/api/v2_expression_sheet")
+def _v2_expression_sheet(r: Request):
+    """Step 10: the character's expression & pose sheet in one canvas from the approved front view
+    (`<char>_expressions.png`): four expressions of a person's head, three full-body poses of anything else."""
+    from studio_app import turnaround_sheet
+
+    slug = str(r.body.get("project") or "").strip()
+    name = str(r.body.get("character") or "").strip()
+    if not slug or not name:
+        raise PlanError("project and character are required")
+    pd = pdir(slug, "book")
+    front, safe, tag = _front_view(pd, name, str(r.body.get("outfit_id") or "default"))
+    _rec, kind = _record_of(pd, name)
+    out = front.parent / f"{safe}{tag}_expressions.png"
+    prompt = turnaround_sheet.expression_sheet_prompt(name, kind)
+    want = turnaround_sheet.expression_sheet_count(kind)
+    model, spans, used = _one_canvas(prompt, [front], out, engine=str(r.body.get("engine") or "auto").lower(),
+                                     seed_key=f"{slug}:{safe}{tag}:expressions", want=want)
+    return {"status": "ok" if len(spans) >= want else "incomplete", "character": name, "kind": kind,
+            "sheet": "expressions" if kind == "person" else "poses", "model": model, "tries": used,
+            "figures": len(spans), "image_url": f"/file/{slug}/assets/turnarounds/{out.name}"}
+
+
+@route("POST", "/api/v2_cast_lineup")
+def _v2_cast_lineup(r: Request):
+    """Step 10: the scale line-up, the cast (up to 4, from their front views) side by side on one ground line at their
+    true relative size (`assets/turnarounds/cast_lineup.png`)."""
+    import cast_records
+    import continuity_book
+    import character_identity
+    from studio_app import turnaround_sheet
+
+    slug = str(r.body.get("project") or "").strip()
+    if not slug:
+        raise PlanError("project is required")
+    pd = pdir(slug, "book")
+    t_dir = pd / "assets" / "turnarounds"
+    names, heights, refs = [], [], []
+    for c in (continuity_book.load(pd) or {}).get("characters") or []:
+        if not isinstance(c, dict) or len(refs) >= 4:
+            continue
+        front = t_dir / f"{character_identity.safe_char_slug(str(c.get('name') or ''))}_front.png"
+        if not (front.is_file() and front.stat().st_size > 100):
+            continue
+        rec = c.get("record") if isinstance(c.get("record"), dict) else {}
+        names.append(str(c.get("name")))
+        heights.append(cast_records.clean_field(rec.get("build") or "", 50))
+        refs.append(front)
+    if len(refs) < 2:
+        return {"status": "skipped", "message": "A line-up needs the front views of at least 2 characters."}
+    out = t_dir / "cast_lineup.png"
+    prompt = turnaround_sheet.lineup_prompt(names, heights)
+    model, spans, used = _one_canvas(prompt, refs, out, engine=str(r.body.get("engine") or "auto").lower(),
+                                     seed_key=f"{slug}:lineup:{'|'.join(names)}", want=len(refs))
+    return {"status": "ok" if len(spans) >= len(refs) else "incomplete", "characters": names, "model": model,
+            "tries": used, "figures": len(spans), "image_url": f"/file/{slug}/assets/turnarounds/{out.name}"}
 
 
 @route("POST", "/api/v2_turnaround_sheet")
@@ -10735,7 +11293,8 @@ def _v2_beat_motion_prompt(r: Request):
                               style_id=r.body.get("style_id"), action=r.body.get("action"), audio_cue=r.body.get("audio_cue"))
     audit = video_prompt_audit.audit_video_prompt(res["prompt"], characters=res["characters"], duration=res["duration"],
                                                   camera=res["camera"], silent=bool(r.body.get("silent", False)),
-                                                  motion_text=res["action"], token_budget=None)
+                                                  motion_text=res["action"], token_budget=None,
+                                                  motion_kinds=res.get("motion"))
     return {
         "status": "ok",
         "project": slug,
@@ -10798,10 +11357,26 @@ def _beat_motion_prompt(pd: Path, shot_id: str, duration: Any = None, *, style_i
         dur = 6.0
     heading = str((target_scene or {}).get("heading") or "Scene Location")
     chars = [str(c) for c in ((target_shot or {}).get("characters") or []) if c]
-    char_str = (chars[0] if len(chars) == 1 else ", ".join(chars[:-1]) + " and " + chars[-1]) if chars else "the main subject"
+    try:
+        from studio_app.keyframe_context import offscreen_in_shot
+        chars = [c for c in chars if not offscreen_in_shot(target_shot, c)]   # kept out of frame by the shot itself
+    except Exception as e:  # noqa: BLE001
+        log.debug("offscreen check skipped: %s", e)
+    try:
+        import cast_records
+        import continuity_book
+        chars = cast_records.cast_only((continuity_book.load(pd) or {}).get("characters") or [], chars)
+    except Exception as e:  # noqa: BLE001
+        log.debug("cast filter skipped: %s", e)
+    # no character in the shot: no stand-in "main subject" who "settles weight" (Wan drew a stranger beside the Diner's
+    # empty spacecraft)
+    char_str = (chars[0] if len(chars) == 1 else ", ".join(chars[:-1]) + " and " + chars[-1]) if chars else ""
     cam_move = str((target_shot or {}).get("movement") or "locked camera").strip()
     action = str(action or (target_shot or {}).get("action") or (target_shot or {}).get("composition") or "performs the key story beat smoothly").strip().rstrip(".")
     expr = str((target_shot or {}).get("expression") or "a natural expressive reaction").strip().rstrip(".")
+    if re.match(r"(?i)^\s*(?:n/?a|none|no\s+one|nobody|no\s+characters?|[-—–]+)\b", expr) or (not chars and
+                                                                                         expr == "a natural expressive reaction"):
+        expr = ""
     props = [str(p) for p in ((target_shot or {}).get("props") or []) if p]
     prop_str = f", preserving {', '.join(props)}" if props else ""
 
@@ -10817,14 +11392,16 @@ def _beat_motion_prompt(pd: Path, shot_id: str, duration: Any = None, *, style_i
 
     prompt_text = (
         f"Animate the uploaded keyframe ({shot_id or 'shot'}) into a {dur:.1f}-second {style_name} shot. "
-        f"Use the uploaded image as the exact opening frame. Preserve {char_str}, wardrobe, lighting, {heading}{prop_str}. "
+        f"Use the uploaded image as the exact opening frame. Preserve {char_str + ', wardrobe, ' if chars else ''}lighting, "
+        f"{_plain_place_words(heading)}{prop_str}. "
         f"{cam_rule}\n\n"
         f"0.0–{t1:.1f} seconds — ANTICIPATION & SETUP\n"
-        f"{char_str} {'hold' if len(chars) > 1 else 'holds'} the opening composition, {'settle' if len(chars) > 1 else 'settles'} weight naturally, and {'begin' if len(chars) > 1 else 'begins'} the clear anticipation cue before main movement.\n\n"
+        + (f"{char_str} {'hold' if len(chars) > 1 else 'holds'} the opening composition, {'settle' if len(chars) > 1 else 'settles'} weight naturally, and {'begin' if len(chars) > 1 else 'begins'} the clear anticipation cue before main movement.\n\n"
+           if chars else "The opening composition holds still for a beat before the main movement.\n\n") +
         f"{t1:.1f}–{t2:.1f} seconds — PRIMARY ACTION\n"
         f"{action}. Keep hands, feet, and solid props physically grounded with zero sliding, clipping, or shape drift.\n\n"
         f"{t2:.1f}–{t3:.1f} seconds — FOLLOW-THROUGH & REACTION\n"
-        f"Complete the motion cleanly. Expression: {expr}. Secondary motion (hair, fabric, props) settles naturally under gravity.\n\n"
+        f"Complete the motion cleanly.{f' Expression: {expr}.' if expr else ''} Secondary motion {'(hair, fabric, props)' if chars else '(dust, smoke, props)'} settles naturally under gravity.\n\n"
         f"{t3:.1f}–{dur:.1f} seconds — FINAL HOLD\n"
         f"Hold the clean, readable ending pose so the cut lands cleanly on the beat.\n\n"
         f"ESSENTIAL SEQUENCE: opening pose locked → anticipation → {action} → natural reaction & settle → clean hold.\n"
@@ -10840,6 +11417,11 @@ def _beat_motion_prompt(pd: Path, shot_id: str, duration: Any = None, *, style_i
         "characters": chars,
         "camera": cam_move,
         "action": action,
+        # spoken words in this shot (none: mouths stay closed; the fox short's silent fox seemed to talk)
+        "dialogue": str((target_shot or {}).get("dialogue") or "").strip(),
+        # what moves, as the shot list says (shot_list.MOTION_KINDS); None for an older shot list without it
+        "motion": (list((target_shot or {}).get("motion") or [])
+                   if isinstance((target_shot or {}).get("motion"), list) else None),
     }
 
 
@@ -11222,6 +11804,32 @@ def _v2_blender_depth_guide(r: Request):
         return {"status": "ok", "scene": sid, "count": len(guides), "guides": guides}
     except (RuntimeError, ValueError) as e:
         raise PlanError(str(e)) from e
+
+
+@route("POST", "/api/v2_shot_layouts")
+def _v2_shot_layouts(r: Request):
+    """Step 18: lay out the shots in 3D (Blender, one run for all of them): where each character and prop stands, how
+    big, and the camera, from the shot list and the book. The keyframe renders use these pictures; this route makes
+    them ahead (the film test calls it before Step 18) and shows them. Body: project, shots (optional list of ids) or
+    scene (its shots only)."""
+    from local_runners import blender_runner
+    from studio_app import shot_layout
+
+    slug = str(r.body.get("project") or "").strip()
+    if not slug:
+        raise PlanError("project is required")
+    pd = pdir(slug, "book")
+    if blender_runner.find_blender_executable() is None:
+        raise PlanError("Blender is not installed: put it in .local_ai/blender/ or set BLENDER_BIN")
+    want = [str(x) for x in (r.body.get("shots") or []) if str(x).strip()]
+    scene = str(r.body.get("scene") or "").strip()
+    ids = want or [sid for sid in shot_layout.all_shot_ids(pd) if not scene or sid.startswith(scene + "-")]
+    specs = shot_layout.specs_for(pd, slug, ids)
+    done = shot_layout.ensure_layouts(pd, specs)
+    base = f"/file/{slug}/{'/'.join(shot_layout.LAYOUT_DIR)}"
+    return {"status": "ok", "count": len(done),
+            "layouts": {sid: f"{base}/{p.name}" for sid, p in done.items()},
+            "skipped": [sid for sid in ids if sid not in done]}
 
 
 @route("POST", "/api/v2_blender_set_angles")

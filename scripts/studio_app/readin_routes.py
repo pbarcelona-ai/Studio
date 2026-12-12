@@ -22,7 +22,7 @@ from .api import Request, route
 from .common import PlanError
 from .log import get_logger
 from .jobs import JOB
-from .steps import engine_args
+from .steps import engine_args, requested_engine
 
 log = get_logger(__name__)
 
@@ -53,7 +53,7 @@ def exports_of(d: Path) -> list[dict]:
 def readin_step(body: dict) -> dict:
     slug = str(body.get("project") or "")
     _book(slug)
-    engine = str(body.get("engine") or "claude")
+    engine = requested_engine(body)
     argv = ["python3", "read_it_in.py", slug] + (["--engine", "fake"] if engine == "fake" else engine_args(body))
     if body.get("force"):
         argv.append("--force")

@@ -193,7 +193,7 @@ def test_set_import_converts_as_is_without_old_prompt_and_updates_prompt_via_vis
     # Step 18 unlocked keyframe prompt is rebuilt; with a set picture on disk it points at that picture (the new converted
     # kitchen) instead of repeating the set's description (succinct image prompts, f4af292)
     kf_set = json.loads((pd / "keyframes_v2.json").read_text(encoding="utf-8"))
-    assert "Set: Kitchen (match attached reference)" in kf_set["prompts"]["S001-01"]
+    assert "the kitchen from image 1" in kf_set["prompts"]["S001-01"]          # compiled: the set by its picture
     assert "OLD_YELLOW_WALLS_NEVER_USE" not in kf_set["prompts"]["S001-01"]
 
 
@@ -307,5 +307,5 @@ def test_character_import_converts_as_is_and_updates_prompt_via_vision(tmp_path:
     cov_after = json.loads((pd / "readin" / "coverage.json").read_text(encoding="utf-8"))
     assert "navy hoodie" in cov_after["characters"][0]["description"].lower()
     kf_char = json.loads((pd / "keyframes_v2.json").read_text(encoding="utf-8"))
-    assert "navy hoodie" in kf_char["prompts"]["S001-01"].lower()
+    assert "tommy from image 1, exactly as in image 1" in kf_char["prompts"]["S001-01"].lower()   # by its new picture
 

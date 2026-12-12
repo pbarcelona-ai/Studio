@@ -93,7 +93,7 @@ def test_local_chat_sends_koboldcpp_models_to_koboldcpp(monkeypatch):
     bookkit.local_chat([{"role": "user", "content": "hi"}], "koboldcpp/W")
     bookkit.local_chat([{"role": "user", "content": "hi"}], "gemma3:12b")
     assert sent[0] == ("http://127.0.0.1:5001/v1/chat/completions", "koboldcpp/W", koboldcpp.MIN_REPLY_TOKENS)
-    assert sent[1] == (bookkit.LOCAL_LLM_URL, "gemma3:12b", 4096)
+    assert sent[1] == (bookkit.LOCAL_LLM_URL, "gemma3:12b", bookkit.LOCAL_REPLY_TOKENS)   # room for a thinking model
 
 
 def test_a_failed_start_is_not_retried(monkeypatch):

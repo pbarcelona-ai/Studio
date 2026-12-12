@@ -99,12 +99,19 @@ DOWNLOADS = {".pdf": "application/pdf", ".fountain": "text/plain; charset=utf-8"
              ".epub": "application/epub+zip", ".m4b": "audio/mp4", ".mp3": "audio/mpeg"}
 
 
+def media_base(slug: str) -> Path:
+    """The folder a /file/<slug>/... or /thumb/<slug>/... URL is served from: a project's, or Neon/prompt_library for
+    "prompt_library" (the Prompt Library tiles' pictures, gallery.LIBRARY_MEDIA)."""
+    from .gallery import LIBRARY_MEDIA, LIBRARY_SLUG
+    return LIBRARY_MEDIA.resolve() if slug == LIBRARY_SLUG else pdir(slug).resolve()
+
+
 def safe_project_file(prefix: str, path: str, allowed: tuple[str, ...]) -> Path | None:
     """/<prefix>/<project>/<path under it> -> the real file, only if it is inside that project's folder and has an allowed suffix."""
     parts = path[len(prefix):].split("/", 1)
     if len(parts) != 2 or not SLUG_RE.match(parts[0]):
         return None
-    base = pdir(parts[0]).resolve()
+    base = media_base(parts[0])
     target = (base / parts[1]).resolve()
     if not target.is_file():                              # a link to where a step's file used to be (keyframes/...)
         target = (base / step_layout.rel_place(base, parts[1])).resolve()
@@ -301,7 +308,7 @@ class Handler(BaseHTTPRequestHandler):
         target = safe_project_file(f"/{kind}/", url.path, allowed)
         if target is None:
             return self._json(404, {"error": "not found"})
-        base = pdir(url.path.split("/")[2]).resolve()
+        base = media_base(url.path.split("/")[2])
         ext, make, ctype = (".jpg", make_thumb, "image/jpeg") if kind == "thumb" else (".png", make_depth, "image/png")
         dest = base / f".{kind}s" if kind == "thumb" else base / ".depth"
         try:
@@ -421,7 +428,9 @@ class Handler(BaseHTTPRequestHandler):
     def _refuse(self, code: int, obj: dict) -> None:
         """Answer an early error before the body was read. A small unread body is read and dropped first: closing a
         socket with unread bytes makes Windows reset the connection, so the client sees ConnectionAborted instead of
-        this answer. A large or unreadable body is not read (the refused client must not make us read it); we close."""
+        this answer. A large or unreadable body is not read in full (the refused client must not make us read it): the
+        answer is sent, our side is shut, and what arrives is dropped for a moment (a lingering close), so the reset
+        does not wipe the answer from the client's buffer."""
         size = self._content_length()
         if size is not None and size <= REFUSED_BODY_DRAIN:
             old_timeout = self.connection.gettimeout()
@@ -433,9 +442,35 @@ class Handler(BaseHTTPRequestHandler):
                 self.close_connection = True
             finally:
                 self.connection.settimeout(old_timeout)
-        else:
-            self.close_connection = True
+            return self._json(code, obj)
+        self.close_connection = True
         self._json(code, obj)
+        self._linger_close()
+
+    def _linger_close(self, max_secs: float = 2.0, idle_secs: float = 0.25) -> None:
+        """Shut our sending side and drop incoming bytes until the client stops sending (idle_secs of quiet) or
+        max_secs pass, whichever is first: bounded, so a client streaming a huge body cannot hold the thread."""
+        import socket
+        import time
+        try:
+            self.wfile.flush()
+            self.connection.shutdown(socket.SHUT_WR)
+        except OSError:
+            return
+        old_timeout = self.connection.gettimeout()
+        deadline = time.monotonic() + max_secs
+        try:
+            self.connection.settimeout(idle_secs)
+            while time.monotonic() < deadline:
+                if not self.connection.recv(1 << 16):
+                    break                                     # the client closed its side
+        except OSError:                                       # quiet for idle_secs, or reset
+            pass
+        finally:
+            try:
+                self.connection.settimeout(old_timeout)
+            except OSError:
+                pass
 
     def do_POST(self):
         if not self._authed():
@@ -449,9 +484,9 @@ class Handler(BaseHTTPRequestHandler):
             return self._refuse(404, {"error": "not found"})
         size = self._content_length()
         if size is None:
-            return self._json(400, {"error": "bad Content-Length"})
+            return self._refuse(400, {"error": "bad Content-Length"})
         if size > MAX_JSON_BODY:
-            return self._json(413, {"error": f"request too large (limit {MAX_JSON_BODY // 2**20} MB)"})
+            return self._refuse(413, {"error": f"request too large (limit {MAX_JSON_BODY // 2**20} MB)"})
         try:
             body = json.loads(self.rfile.read(size) or b"{}")
             if not isinstance(body, dict):
@@ -498,17 +533,17 @@ class Handler(BaseHTTPRequestHandler):
         one = lambda k, d="": q.get(k, [d])[0]                     # noqa: E731
         fname = re.sub(r"[^A-Za-z0-9._ -]", "_", Path(one("filename", "source")).name).strip()[:120]
         if not fname.lower().endswith(sources.ACCEPTED) or len(fname) < 3:
-            return self._json(400, {"error": "that kind of file cannot be used as a source"})
+            return self._refuse(400, {"error": "that kind of file cannot be used as a source"})
         try:
             book = pdir(one("project"), "book")
         except ValueError as e:
-            return self._json(400, {"error": str(e)})
+            return self._refuse(400, {"error": str(e)})
         if one("rights") != "1":
-            return self._json(400, {"error": "Tick the box to confirm you have the right to use this source."})
+            return self._refuse(400, {"error": "Tick the box to confirm you have the right to use this source."})
         limit = sources.MAX_VIDEO if fname.lower().endswith(sources.MEDIA_EXTS) else sources.MAX_DOC
         size = self._content_length() or 0
         if size <= 0 or size > limit:
-            return self._json(400, {"error": f"the file must be 1 byte to {limit // 2**20} MB"})
+            return self._refuse(400, {"error": f"the file must be 1 byte to {limit // 2**20} MB"})
         book.mkdir(parents=True, exist_ok=True)
         with tempfile.TemporaryDirectory(prefix="studio-src-", dir=book) as t:
             tmp = Path(t) / "upload.part"
@@ -537,12 +572,12 @@ class Handler(BaseHTTPRequestHandler):
         fname = re.sub(r"[^A-Za-z0-9._ -]", "_", Path(raw_fname).name).strip()
         accepted_exts = (*BOOK_EXTS, ".fdx", ".fountain", ".fntn", ".trelby")
         if not fname.lower().endswith(accepted_exts) or len(fname) < 5:
-            return self._json(400, {"error": "only .pdf, .epub, .docx, .odt, .rtf, .html, .txt, .md, .fdx, .fountain, or .trelby files"})
+            return self._refuse(400, {"error": "only .pdf, .epub, .docx, .odt, .rtf, .html, .txt, .md, .fdx, .fountain, or .trelby files"})
         if not SLUG_RE.match(slugify(Path(fname).stem)):
-            return self._json(400, {"error": "that file name has no letters or digits to name the book from"})
+            return self._refuse(400, {"error": "that file name has no letters or digits to name the book from"})
         size = self._content_length() or 0
         if size <= 0 or size > MAX_UPLOAD:
-            return self._json(400, {"error": f"file must be 1 byte to {MAX_UPLOAD // 2**20} MB"})
+            return self._refuse(400, {"error": f"file must be 1 byte to {MAX_UPLOAD // 2**20} MB"})
         LIBRARY.mkdir(exist_ok=True)
         tmp: Path | None = None
         try:

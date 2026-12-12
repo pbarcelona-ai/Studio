@@ -363,7 +363,12 @@ def test_continuity_book_does_not_chop_full_character_descriptions(tmp_path):
     (pd / "readin" / "screenplay.json").write_text(json.dumps({"scenes": []}), encoding="utf-8")
 
     book = cb.bootstrap_from_readin(pd)
-    assert long_desc in book["characters"][0]["token"]
+    # every fact a picture can show is kept (a cast record: built from its fields, cast_records), none chopped
+    tok = book["characters"][0]["token"]
+    for fact in ("5-year-old human boy", "3.5 feet tall", "messy brown hair", "solid brown shirt, jeans and white socks"):
+        assert fact in tok, tok
+    # story notes are not drawn (Hollywood test: a robot's "core directive" in its token)
+    assert "speaks to camera" not in book["characters"][0]["token"]
     # Word-boundary clipping when over max_len never chops mid-word
     clipped = cb._clean_token("alpha beta gamma delta epsilon", "fallback", max_len=15)
     assert clipped == "alpha beta"
@@ -429,6 +434,15 @@ def test_continuity_book_follows_edited_screenplay_over_stale_readin(tmp_path):
     # 2. Quick-Build bootstrap_from_readin() must also pull the Step 06 maroon uniform (not stale gold uniform)!
     book = cb.bootstrap_from_readin(pd)
     tommy = next(c for c in book["characters"] if c["name"] == "Tommy")
-    assert "solid maroon shirt" in tommy["token"]
-    assert "solid black trousers" in tommy["token"]
+    # his first outfit is the look; the bridge outfit is an outfit change from S007 on (Step 08's per-scene wardrobe,
+    # read by keyframes, clips and Step 11's outfit turnarounds); never the stale gold uniform of the old read-in
+    assert "solid brown t-shirt" in tommy["token"]
     assert "gold uniform" not in tommy["token"]
+    from studio_app import step_home
+    import cast_records
+    assert "solid maroon shirt" in cast_records.outfit_for(tommy["record"], "S007")
+    assert "solid brown t-shirt" in cast_records.outfit_for(tommy["record"], "S001")
+    ws = json.loads(step_home.data_file(pd, "wardrobe_states.json").read_text(encoding="utf-8"))
+    rows = ws["tommy"]
+    assert rows[0]["scenes"].startswith("S001") and "brown t-shirt" in rows[0]["wardrobe"]
+    assert any("maroon" in r["wardrobe"] and r["scenes"].startswith("S007") for r in rows)

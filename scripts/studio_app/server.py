@@ -1,5 +1,7 @@
 """Start-up: choose a port, make the HTTP server, print the link, run until Ctrl-C."""
 import argparse
+import sys
+import socket
 import threading
 import time
 import urllib.parse
@@ -53,6 +55,14 @@ def request_shutdown(*, stop_jobs: bool = True, delay_s: float = 0.25) -> bool:
 class StudioServer(ThreadingHTTPServer):
     request_queue_size = 128          # the page fetches a dozen files at once; the default backlog of 5 resets connections
     daemon_threads = True             # allow immediate clean exit on Ctrl+C even if browser tabs keep sockets open
+    # On Windows SO_REUSEADDR lets a second Studio bind a port the first one is listening on: both then answered on
+    # 8765 and requests went to either (2026-12-10). Windows binds exclusively, so the second one moves to 8766.
+    allow_reuse_address = sys.platform != "win32"
+
+    def server_bind(self) -> None:
+        if sys.platform == "win32" and hasattr(socket, "SO_EXCLUSIVEADDRUSE"):
+            self.socket.setsockopt(socket.SOL_SOCKET, socket.SO_EXCLUSIVEADDRUSE, 1)
+        super().server_bind()
 
 
 def make_server(preferred_ports, host: str = "127.0.0.1") -> ThreadingHTTPServer:

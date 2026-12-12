@@ -1,0 +1,6 @@
+{
+  "prompt": "A vast cyberpunk megacity at night, neon-lit skyscrapers extending into rain clouds, aerial perspective, flying vehicles, holographic advertisements, hyperrealistic rendering, epic scale",
+  "model": "comfyui:flux2-klein-4b",
+  "from": "projects/prompts/single_refs/images/single_20261211_165648_25960f.png",
+  "snapshot_of_video": false
+}

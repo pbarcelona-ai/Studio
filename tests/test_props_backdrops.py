@@ -264,7 +264,8 @@ def test_prop_and_backdrop_import_converts_as_is_updates_prompts_and_triggers_bi
     box_cb = next(p for p in cb_after["props"] if "cardboard box" in p["name"].lower())
     assert "red fragile arrows" in box_cb["token"]
     kf_meta = json.loads((pd / "keyframes_v2.json").read_text(encoding="utf-8"))
-    assert "red fragile arrows" in kf_meta["prompts"]["S001-01"]
+    # compiled keyframe prompt: the box by its new picture, not by its words
+    assert "Image 1 is the cardboard box." in kf_meta["prompts"]["S001-01"]
 
     # Bi-directional sync queued from earliest inception (Step 03 Coverage mentions cardboard box!)
     assert out["earliest_inception_step"] == 3

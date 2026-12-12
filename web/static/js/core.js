@@ -382,7 +382,7 @@ async function loadStatus(applyDef) {
     initLooks();
   }
   if (typeof syncAdultToggle === "function") syncAdultToggle();   // the adult switch as the server has it, once ST is here
-  if (typeof fillPGenModels === "function") fillPGenModels();     // Single Prompts' model pickers follow the model lists
+  if (typeof fillPGenModels === "function") fillPGenModels();     // Create Anything's model pickers follow the model lists
   renderProject(applyDef || !loaded);
   loaded = true;
   setMode();

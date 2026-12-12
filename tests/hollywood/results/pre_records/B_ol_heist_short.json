@@ -1,0 +1,3040 @@
+{
+ "case": "B_ol_heist_short",
+ "mode": "auto",
+ "input": "ol_heist.txt",
+ "minutes": 1,
+ "look": "claymation",
+ "mood": "thriller",
+ "kf_limit": 6,
+ "voice": "kokoro",
+ "calls": [
+  {
+   "label": "upload",
+   "ok": true,
+   "secs": 0.0,
+   "result": {
+    "filename": "hwB_ol_heist_short.txt",
+    "project": "hwb_ol_heist_short",
+    "bytes": 108
+   }
+  },
+  {
+   "label": "Step 01 ingest (v2_ingest_book)",
+   "path": "/api/v2_ingest_book",
+   "ok": true,
+   "secs": 0.2,
+   "result": {
+    "status": "ok",
+    "slug": "hwb_ol_heist_short",
+    "chapters": 1,
+    "read": true,
+    "source": "hwB_ol_heist_short.txt"
+   }
+  },
+  {
+   "label": "Step 02 chapters",
+   "path": "/api/chapters",
+   "ok": true,
+   "secs": 0.0,
+   "result": {
+    "chapters": [
+     {
+      "n": 1,
+      "title": "Section 1",
+      "words": 19,
+      "preview": "Two rival thieves crack the same museum vault at midnight and must escape together when the alarms go off."
+     }
+    ],
+    "method": "sections",
+    "format": "text",
+    "ocr_pages": 0,
+    "edited": false,
+    "front_words": 0,
+    "downstream": {
+     "scripts": 0,
+     "built": false
+    }
+   }
+  },
+  {
+   "label": "Step 06 screenplay (check)",
+   "path": "/api/screenplay",
+   "ok": true,
+   "secs": 0.0,
+   "result": "not there yet: HTTP 400 /api/screenplay?project=hwb_ol_heist_short: this book has no film plan yet"
+  },
+  {
+   "label": "Steps 03-06 read it in (coverage, beats, screenplay)",
+   "path": "/api/read_it_in",
+   "job_tail": [
+    "    | \n===== [1/1] Read it in: from the sources to a shooting script\n$ python3 scripts/read_it_in.py hwb_ol_heist_short --engine local --minutes 1.0",
+    "    | [1/9] Your producer is gathering the sources",
+    "    | [2/9] Your story analyst is writing the coverage",
+    "    | [3/9] Your development executive is growing the story",
+    "    | [4/9] Your screenwriter is planning the adaptation",
+    "    | [5/9] Your screenwriter is writing the beat sheet",
+    "    | [6/9] Your screenwriter is writing the treatment",
+    "    | [7/9] Your screenwriter is writing act 1 of 1",
+    "    | [8/9] Your script doctor is reading draft 1",
+    "    | [8/9] Your director is reading draft 1",
+    "    | [9/9] Your producer is putting the script on your desk",
+    "    | Done: 3 scenes, about 1.0 minutes, 1 critique round(s).",
+    "    | \n===== job finished"
+   ],
+   "job_status": {
+    "status": "finished",
+    "exit_code": 0,
+    "current": ""
+   },
+   "ok": true,
+   "secs": 531.6,
+   "result": {
+    "started": true,
+    "ahead": 0
+   }
+  },
+  {
+   "label": "Step 07 style + runtime (global_params)",
+   "path": "/api/global_params",
+   "ok": true,
+   "secs": 0.0,
+   "result": {
+    "saved": true
+   }
+  },
+  {
+   "label": "Step 08 continuity (check)",
+   "path": "/api/continuity_book",
+   "ok": true,
+   "secs": 0.0,
+   "result": {
+    "book": null,
+    "gate": {
+     "approved": false,
+     "approved_at": "",
+     "changed_since": false
+    }
+   }
+  },
+  {
+   "label": "Step 08 continuity bootstrap",
+   "path": "/api/continuity_bootstrap",
+   "ok": true,
+   "secs": 0.1,
+   "result": {
+    "book": {
+     "title": "Hwb Ol Heist Short",
+     "setting": "heist / thriller, strict midnight night lighting",
+     "music_theme": "tense, kinetic, darkly comic; staccato pacing with one sustained moment of forced cooperation",
+     "visual_style": "",
+     "world_rules": {
+      "era": "",
+      "time_of_day": "strict midnight night lighting",
+      "positive_rules": "strict midnight night lighting, pitch-black night sky outside windows, deep noir shadows, low-key practical desk lamp or streetlights only",
+      "negative_rules": "daylight, bright daylight, overcast daylight, sunlit window, blue daytime sky, afternoon sunlight, morning sun, bright daytime lighting"
+     },
+     "characters": [
+      {
+       "name": "Thief A",
+       "token": "THIEF A — mid-twenties, solid black bomber jacket unzipped and open over a solid white crew-neck t-shirt, solid dark grey cargo pants, solid black steel-toe work boots, knuckles scarred — squares up, jaw already working; short chestnut-brown hair",
+       "voice": "male",
+       "personality": {
+        "temperament": "protagonist",
+        "motivation": "follows the story arc",
+        "speech": "natural dialogue",
+        "mannerisms": "characteristic posture and gestures",
+        "movement": "clear, purposeful movement"
+       }
+      },
+      {
+       "name": "Thief B",
+       "token": "THIEF B — older, solid charcoal grey turtleneck, solid black slim trousers, solid black leather shoes, solid black leather gloves on both hands, posture perfectly neutral — meets his eyes; short sandy blond hair",
+       "voice": "male",
+       "personality": {
+        "temperament": "antagonist",
+        "motivation": "follows the story arc",
+        "speech": "natural dialogue",
+        "mannerisms": "characteristic posture and gestures",
+        "movement": "clear, purposeful movement"
+       }
+      }
+     ],
+     "locations": [
+      {
+       "lighting": "strict midnight night lighting, pitch-black night sky outside windows, deep shadows, practical lamps only",
+       "name": "MUSEUM VAULT",
+       "token": "MUSEUM VAULT, MIDNIGHT"
+      },
+      {
+       "name": "CORRIDOR",
+       "token": "CORRIDOR, CONTINUOUS"
+      }
+     ],
+     "props": [],
+     "style_neutral": true,
+     "scene_log": [
+      {
+       "scene": "S001",
+       "heading": "INT. MUSEUM VAULT - MIDNIGHT",
+       "location": "MUSEUM VAULT",
+       "time": "MIDNIGHT",
+       "characters": [
+        "Thief A",
+        "Thief B"
+       ],
+       "props": [],
+       "seconds": 0
+      },
+      {
+       "scene": "S002",
+       "heading": "INT. MUSEUM VAULT - CONTINUOUS",
+       "location": "MUSEUM VAULT",
+       "time": "CONTINUOUS",
+       "characters": [
+        "Thief A",
+        "Thief B"
+       ],
+       "props": [],
+       "seconds": 0
+      },
+      {
+       "scene": "S003",
+       "heading": "INT. CORRIDOR - CONTINUOUS",
+       "location": "CORRIDOR",
+       "time": "CONTINUOUS",
+       "characters": [
+        "Thief A",
+        "Thief B"
+       ],
+       "props": [],
+       "seconds": 0
+      }
+     ]
+    },
+    "gate": {
+     "approved": false,
+     "approved_at": "",
+     "changed_since": false
+    }
+   }
+  },
+  {
+   "label": "Step 08 continuity approve",
+   "path": "/api/continuity_approve",
+   "ok": true,
+   "secs": 0.1,
+   "result": {
+    "book": {
+     "title": "Hwb Ol Heist Short",
+     "setting": "heist / thriller, strict midnight night lighting",
+     "music_theme": "tense, kinetic, darkly comic; staccato pacing with one sustained moment of forced cooperation",
+     "visual_style": "",
+     "world_rules": {
+      "era": "",
+      "time_of_day": "strict midnight night lighting",
+      "positive_rules": "strict midnight night lighting, pitch-black night sky outside windows, deep noir shadows, low-key practical desk lamp or streetlights only",
+      "negative_rules": "daylight, bright daylight, overcast daylight, sunlit window, blue daytime sky, afternoon sunlight, morning sun, bright daytime lighting"
+     },
+     "characters": [
+      {
+       "name": "Thief A",
+       "token": "THIEF A — mid-twenties, solid black bomber jacket unzipped and open over a solid white crew-neck t-shirt, solid dark grey cargo pants, solid black steel-toe work boots, knuckles scarred — squares up, jaw already working; short chestnut-brown hair",
+       "voice": "male",
+       "personality": {
+        "temperament": "protagonist",
+        "motivation": "follows the story arc",
+        "speech": "natural dialogue",
+        "mannerisms": "characteristic posture and gestures",
+        "movement": "clear, purposeful movement"
+       }
+      },
+      {
+       "name": "Thief B",
+       "token": "THIEF B — older, solid charcoal grey turtleneck, solid black slim trousers, solid black leather shoes, solid black leather gloves on both hands, posture perfectly neutral — meets his eyes; short sandy blond hair",
+       "voice": "male",
+       "personality": {
+        "temperament": "antagonist",
+        "motivation": "follows the story arc",
+        "speech": "natural dialogue",
+        "mannerisms": "characteristic posture and gestures",
+        "movement": "clear, purposeful movement"
+       }
+      }
+     ],
+     "locations": [
+      {
+       "lighting": "strict midnight night lighting, pitch-black night sky outside windows, deep shadows, practical lamps only",
+       "name": "MUSEUM VAULT",
+       "token": "MUSEUM VAULT, MIDNIGHT"
+      },
+      {
+       "name": "CORRIDOR",
+       "token": "CORRIDOR, CONTINUOUS"
+      }
+     ],
+     "props": [],
+     "style_neutral": true,
+     "scene_log": [
+      {
+       "scene": "S001",
+       "heading": "INT. MUSEUM VAULT - MIDNIGHT",
+       "location": "MUSEUM VAULT",
+       "time": "MIDNIGHT",
+       "characters": [
+        "Thief A",
+        "Thief B"
+       ],
+       "props": [],
+       "seconds": 0
+      },
+      {
+       "scene": "S002",
+       "heading": "INT. MUSEUM VAULT - CONTINUOUS",
+       "location": "MUSEUM VAULT",
+       "time": "CONTINUOUS",
+       "characters": [
+        "Thief A",
+        "Thief B"
+       ],
+       "props": [],
+       "seconds": 0
+      },
+      {
+       "scene": "S003",
+       "heading": "INT. CORRIDOR - CONTINUOUS",
+       "location": "CORRIDOR",
+       "time": "CONTINUOUS",
+       "characters": [
+        "Thief A",
+        "Thief B"
+       ],
+       "props": [],
+       "seconds": 0
+      }
+     ]
+    },
+    "gate": {
+     "approved": true,
+     "approved_at": "2026-12-10T13:08:04-0500",
+     "changed_since": false
+    }
+   }
+  },
+  {
+   "label": "Step 10 cast sync",
+   "path": "/api/characters",
+   "ok": true,
+   "secs": 0.0,
+   "result": {
+    "series": [
+     "_sfx_library",
+     "_voice_library",
+     "hollywood_test4_guided_painted3d",
+     "hollywood_test7_feature_90min",
+     "test_project1",
+     "tommy_and_judah_visit_saturns_moons_enha"
+    ],
+    "characters": [],
+    "removed": []
+   }
+  },
+  {
+   "label": "Step 11 turnarounds (list)",
+   "path": "/api/v2_turnarounds",
+   "ok": true,
+   "secs": 0.0,
+   "result": {
+    "characters": [
+     {
+      "name": "Thief A",
+      "aliases": [],
+      "slug": "thief_a",
+      "desc": "THIEF A — mid-twenties, solid black bomber jacket unzipped and open over a solid white crew-neck t-shirt, solid dark grey cargo pants, solid black steel-toe work boots, knuckles scarred — squares up, jaw already working; short chestnut-brown hair",
+      "archetype": "",
+      "style_override": "",
+      "outfits": [
+       {
+        "id": "default",
+        "scenes": "All Scenes",
+        "location": "",
+        "wardrobe": "THIEF A — mid-twenties, solid black bomber jacket unzipped and open over a solid white crew-neck t-shirt, solid dark grey cargo pants, solid black steel-toe work boots, knuckles scarred — squares up, jaw already working; short chestnut-brown hair",
+        "views": {
+         "front": {
+          "has_image": false,
+          "image_url": ""
+         },
+         "three_quarter": {
+          "has_image": false,
+          "image_url": ""
+         },
+         "profile": {
+          "has_image": false,
+          "image_url": ""
+         }
+        },
+        "sheet": {
+         "has_image": false,
+         "image_url": ""
+        }
+       }
+      ],
+      "views": {
+       "front": {
+        "has_image": false,
+        "image_url": ""
+       },
+       "three_quarter": {
+        "has_image": false,
+        "image_url": ""
+       },
+       "profile": {
+        "has_image": false,
+        "image_url": ""
+       }
+      },
+      "identity": {
+       "canonical_id": "thief_a",
+       "canonical_label": "THIEF A",
+       "linked_variants": [],
+       "has_canonical_ref": false,
+       "ref_source_name": "",
+       "is_twin": false,
+       "twin_with": [],
+       "override": "",
+       "ref_source_url": ""
+      }
+     },
+     {
+      "name": "Thief B",
+      "aliases": [],
+      "slug": "thief_b",
+      "desc": "THIEF B — older, solid charcoal grey turtleneck, solid black slim trousers, solid black leather shoes, solid black leather gloves on both hands, posture perfectly neutral — meets his eyes; short sandy blond hair",
+      "archetype": "",
+      "style_override": "",
+      "outfits": [
+       {
+        "id": "default",
+        "scenes": "All Scenes",
+        "location": "",
+        "wardrobe": "THIEF B — older, solid charcoal grey turtleneck, solid black slim trousers, solid black leather shoes, solid black leather gloves on both hands, posture perfectly neutral — meets his eyes; short sandy blond hair",
+        "views": {
+         "front": {
+          "has_image": false,
+          "image_url": ""
+         },
+         "three_quarter": {
+          "has_image": false,
+          "image_url": ""
+         },
+         "profile": {
+          "has_image": false,
+          "image_url": ""
+         }
+        },
+        "sheet": {
+         "has_image": false,
+         "image_url": ""
+        }
+       }
+      ],
+      "views": {
+       "front": {
+        "has_image": false,
+        "image_url": ""
+       },
+       "three_quarter": {
+        "has_image": false,
+        "image_url": ""
+       },
+       "profile": {
+        "has_image": false,
+        "image_url": ""
+       }
+      },
+      "identity": {
+       "canonical_id": "thief_b",
+       "canonical_label": "THIEF B",
+       "linked_variants": [],
+       "has_canonical_ref": false,
+       "ref_source_name": "",
+       "is_twin": false,
+       "twin_with": [],
+       "override": "",
+       "ref_source_url": ""
+      }
+     }
+    ],
+    "look": "claymation",
+    "hybrid_mode": {}
+   }
+  },
+  {
+   "label": "Step 11 turnaround Thief A",
+   "path": "/api/v2_turnaround_render",
+   "ok": true,
+   "secs": 35.2,
+   "result": {
+    "status": "ok",
+    "character": "Thief A",
+    "outfit_id": "default",
+    "view": "front",
+    "image_url": "/file/hwb_ol_heist_short/assets/turnarounds/thief_a_front.png",
+    "model": "comfyui:flux2-klein-4b",
+    "refs_used": 0,
+    "character_control": {
+     "canonical_id": "thief_a",
+     "canonical_label": "THIEF A",
+     "reference_source": "",
+     "reference_reason": "new_distinct_character",
+     "twin_allowed_with": [],
+     "distinctness": {}
+    }
+   }
+  },
+  {
+   "label": "Step 11 turnaround Thief B",
+   "path": "/api/v2_turnaround_render",
+   "ok": true,
+   "secs": 5.6,
+   "result": {
+    "status": "ok",
+    "character": "Thief B",
+    "outfit_id": "default",
+    "view": "front",
+    "image_url": "/file/hwb_ol_heist_short/assets/turnarounds/thief_b_front.png",
+    "model": "comfyui:flux2-klein-4b",
+    "refs_used": 0,
+    "character_control": {
+     "canonical_id": "thief_b",
+     "canonical_label": "THIEF B",
+     "reference_source": "",
+     "reference_reason": "new_distinct_character",
+     "twin_allowed_with": [],
+     "distinctness": {
+      "distinct": true,
+      "max_similarity": 0.3899,
+      "closest_character": "Thief A",
+      "threshold": 0.86
+     }
+    }
+   }
+  },
+  {
+   "label": "Step 12 continuity (locations)",
+   "path": "/api/continuity_book",
+   "ok": true,
+   "secs": 0.0,
+   "result": {
+    "book": {
+     "title": "Hwb Ol Heist Short",
+     "setting": "heist / thriller, strict midnight night lighting",
+     "music_theme": "tense, kinetic, darkly comic; staccato pacing with one sustained moment of forced cooperation",
+     "visual_style": "",
+     "world_rules": {
+      "era": "",
+      "time_of_day": "strict midnight night lighting",
+      "positive_rules": "strict midnight night lighting, pitch-black night sky outside windows, deep noir shadows, low-key practical desk lamp or streetlights only",
+      "negative_rules": "daylight, bright daylight, overcast daylight, sunlit window, blue daytime sky, afternoon sunlight, morning sun, bright daytime lighting"
+     },
+     "characters": [
+      {
+       "name": "Thief A",
+       "token": "THIEF A — mid-twenties, solid black bomber jacket unzipped and open over a solid white crew-neck t-shirt, solid dark grey cargo pants, solid black steel-toe work boots, knuckles scarred — squares up, jaw already working; short chestnut-brown hair",
+       "voice": "male",
+       "personality": {
+        "temperament": "protagonist",
+        "motivation": "follows the story arc",
+        "speech": "natural dialogue",
+        "mannerisms": "characteristic posture and gestures",
+        "movement": "clear, purposeful movement"
+       }
+      },
+      {
+       "name": "Thief B",
+       "token": "THIEF B — older, solid charcoal grey turtleneck, solid black slim trousers, solid black leather shoes, solid black leather gloves on both hands, posture perfectly neutral — meets his eyes; short sandy blond hair",
+       "voice": "male",
+       "personality": {
+        "temperament": "antagonist",
+        "motivation": "follows the story arc",
+        "speech": "natural dialogue",
+        "mannerisms": "characteristic posture and gestures",
+        "movement": "clear, purposeful movement"
+       }
+      }
+     ],
+     "locations": [
+      {
+       "lighting": "strict midnight night lighting, pitch-black night sky outside windows, deep shadows, practical lamps only",
+       "name": "MUSEUM VAULT",
+       "token": "MUSEUM VAULT, MIDNIGHT"
+      },
+      {
+       "name": "CORRIDOR",
+       "token": "CORRIDOR, CONTINUOUS"
+      }
+     ],
+     "props": [],
+     "style_neutral": true,
+     "scene_log": [
+      {
+       "scene": "S001",
+       "heading": "INT. MUSEUM VAULT - MIDNIGHT",
+       "location": "MUSEUM VAULT",
+       "time": "MIDNIGHT",
+       "characters": [
+        "Thief A",
+        "Thief B"
+       ],
+       "props": [],
+       "seconds": 0
+      },
+      {
+       "scene": "S002",
+       "heading": "INT. MUSEUM VAULT - CONTINUOUS",
+       "location": "MUSEUM VAULT",
+       "time": "CONTINUOUS",
+       "characters": [
+        "Thief A",
+        "Thief B"
+       ],
+       "props": [],
+       "seconds": 0
+      },
+      {
+       "scene": "S003",
+       "heading": "INT. CORRIDOR - CONTINUOUS",
+       "location": "CORRIDOR",
+       "time": "CONTINUOUS",
+       "characters": [
+        "Thief A",
+        "Thief B"
+       ],
+       "props": [],
+       "seconds": 0
+      }
+     ]
+    },
+    "gate": {
+     "approved": true,
+     "approved_at": "2026-12-10T13:08:04-0500",
+     "changed_since": false
+    }
+   }
+  },
+  {
+   "label": "Step 12 sets hidden",
+   "path": "/api/v2_sets_hidden",
+   "ok": true,
+   "secs": 0.0,
+   "result": {
+    "deleted": [],
+    "order": [],
+    "custom": [],
+    "set_images": {},
+    "set_views": {},
+    "film_style_label": "Claymation"
+   }
+  },
+  {
+   "label": "Step 12 set plate MUSEUM VAULT",
+   "path": "/api/v2_set_render",
+   "ok": true,
+   "secs": 5.9,
+   "result": {
+    "status": "ok",
+    "name": "MUSEUM VAULT",
+    "view_id": "main",
+    "view_label": "Establishing View",
+    "image_url": "/file/hwb_ol_heist_short/assets/sets/museum_vault.png",
+    "converted_url": "/file/hwb_ol_heist_short/assets/sets/museum_vault.png",
+    "ref_url": "",
+    "used_ref_photo": false,
+    "used_baseline": false,
+    "baseline_view_id": "",
+    "rel_path": "projects/books/hwb_ol_heist_short/assets/sets/museum_vault.png",
+    "model": "comfyui:flux2-klein-4b",
+    "reserve_2d_gaps": false
+   }
+  },
+  {
+   "label": "Step 12 set plate CORRIDOR",
+   "path": "/api/v2_set_render",
+   "ok": true,
+   "secs": 7.5,
+   "result": {
+    "status": "ok",
+    "name": "CORRIDOR",
+    "view_id": "main",
+    "view_label": "Establishing View",
+    "image_url": "/file/hwb_ol_heist_short/assets/sets/corridor.png",
+    "converted_url": "/file/hwb_ol_heist_short/assets/sets/corridor.png",
+    "ref_url": "",
+    "used_ref_photo": false,
+    "used_baseline": false,
+    "baseline_view_id": "",
+    "rel_path": "projects/books/hwb_ol_heist_short/assets/sets/corridor.png",
+    "model": "comfyui:flux2-klein-4b",
+    "reserve_2d_gaps": false
+   }
+  },
+  {
+   "label": "Step 13 shot list (check)",
+   "path": "/api/shot_list",
+   "ok": true,
+   "secs": 0.0,
+   "result": {
+    "list": null,
+    "gate": {
+     "approved": false,
+     "approved_at": "",
+     "changed_since": false
+    }
+   }
+  },
+  {
+   "label": "Step 13 shot list write",
+   "path": "/api/shot_list",
+   "job_tail": [
+    "    | \n===== [1/1] Write the director's breakdown and the shot list\n$ python3 scripts/shot_list.py hwb_ol_heist_short --engine local",
+    "    | Your director and cinematographer are breaking down scene 1 of 3",
+    "    | Your director and cinematographer are breaking down scene 2 of 3",
+    "    | Your director and cinematographer are breaking down scene 3 of 3",
+    "    | Your script supervisor is checking continuity",
+    "    | Your editor is checking the pacing",
+    "    | Done: 14 shots in 3 scenes, 1.0 minutes.",
+    "    | \n===== job finished"
+   ],
+   "job_status": {
+    "status": "finished",
+    "exit_code": 0,
+    "current": ""
+   },
+   "ok": true,
+   "secs": 441.7,
+   "result": {
+    "started": true,
+    "ahead": 0
+   }
+  },
+  {
+   "label": "Step 13 shot list approve",
+   "path": "/api/shot_list_approve",
+   "ok": true,
+   "secs": 0.1,
+   "result": "{\"list\": {\"scenes\": [{\"id\": \"S001\", \"heading\": \"INT. MUSEUM VAULT - MIDNIGHT\", \"breakdown\": {\"intent\": \"Two thieves collide in a sealed room. The scene is a slow-burn standoff that detonates in a single mechanical click. The intent is to make the audience feel the pressure of enclosed silence before the alarm breaks it. The figurine is the MacGuffin; the brass pin is the trigger; the blast door is the consequence. Every beat escalates from stillness to violence without either character raising a voice.\", \"emotional_beat\": \"Cold recognition → suppressed aggression (A) → clinical detachment (B) → involuntary mechanical escalation (the pin, the alarm, the door). The emotional turn is the shift from 'we are alone and in control' to 'we are trapped together and the room is closing.' The audience should feel the vault tightening around both characters and themselves.\", \"blocking\": \"Characters enter from opposite lateral edges of frame (A from screen-left, B from screen-right) and converge on the central glass case. They freeze with hands on the figurine, then pull back to face-to-face standoff distance (roughly 4 feet apart, case between them). A squares up, weight on forefeet, jaw working. B stays perfectly still, weight centred. B's attention then drops to the lock panel beneath the case; his gloved right hand extends to work the tumbler. A does not move. The blast door is frame-back, descending throughout the final beat. The figurine transfers from the case to A's closed fist between the freeze and the confrontation and stays there to the end.\", \"performance\": \"THIEF A is physical and reactive: the freeze is involuntary, the pull-back is a half-step back, the jaw works visibly as he holds the words down. His 'You again' is low, flat, almost a growl—not a question. His fist on the figurine is a closed, unconscious clench; he has not decided to keep it. THIEF B is surgical and bored: his eyes never leave A's, his posture does not shift a degree. The thumb work on the lock is the only movement and it is small, deliberate, almost meditative. He does not look up when the pin snaps. Neither character blinks during the standoff. The contrast—A's contained rage versus B's procedural calm—is the engine of the scene.\"}, \"shots\": [{\"n\": 1, \"type\": \"WS\", \"lens_mm\": 24, \"height\": \"eye\", \"angle\": \"straight on\", \"movement\": \"static\", \"composition\": \"Symmetrical frame. The glass display case sits dead centre, the thumb-sized obsidian figurine visible through the glass catching a thin white highlight from the blue LED strip. The LED strip runs the full width of the ceiling edge, flattening the vault in cool surgical blue. Steel floor fills the lower third. The blast door is visible as a heavy vertical slab in the deep background, centred behind the case. Both characters enter as dark silhouettes from the left and right edges of frame, walking purposefully toward the case. Rule of thirds: case on the centre vertical, characters on the left a\", \"lighting\": \"Single motivated source: the blue LED strip along the ceiling edge, producing flat, shadowless, cool-white-blue key light from above. No fill. The figurine's polished surface throws a single thin specular highlight. The vault hums at the bottom of hearing. Deep shadows pool under the case and at the characters' feet. Contrast ratio moderate—the LED washes the space evenly but the periphery stays dark.\", \"blocking\": \"THIEF A enters from screen-left, THIEF B from screen-right. Both walk at a steady, purposeful pace toward the central case. A's right hand and B's left hand reach toward the figurine simultaneously from opposite sides. Fingers close on the obsidian. Both freeze mid-reach. A beat of total stillness. Then both hands pull back; A's closed fist (holding the figurine) drops to his side, B's gloved hand retreats. They settle into a face-to-face standoff, roughly four feet apart, the case between them.\", \"action\": \"Two figures cross the vault from opposite sides. Hands reach in, fingers clo…"
+  },
+  {
+   "label": "Steps 15-16 voices (redo_audio dialogue)",
+   "path": "/api/redo_audio",
+   "ok": true,
+   "secs": 0.0,
+   "result": {
+    "status": "ok",
+    "result": {
+     "mode": "dialogue",
+     "dialect": "american",
+     "cast": {},
+     "csv_updated": false,
+     "note": "Voice cast & dialect saved to voice_cast.json (will apply automatically when audio shots are generated)."
+    }
+   }
+  },
+  {
+   "label": "Step 18 keyframes (scope)",
+   "path": "/api/v2_keyframes",
+   "ok": true,
+   "secs": 0.1,
+   "result": "{\"scenes\": [{\"id\": \"S001\", \"heading\": \"INT. MUSEUM VAULT - MIDNIGHT\", \"timeline_start\": 0.0, \"timeline_end\": 20.0, \"timeline_range\": \"00:00.0 – 00:20.0\", \"timeline_seconds\": 20.0, \"scene_seed\": 197470507, \"anchor_shot_id\": \"\", \"has_set_plate\": true, \"set_plate_url\": \"/file/hwb_ol_heist_short/steps/12_locations/sets/museum_vault.png\", \"shots\": [{\"id\": \"S001-01\", \"scene\": \"S001\", \"n\": 1, \"type\": \"WS\", \"lens_mm\": 24, \"movement\": \"static\", \"seconds\": 5.0, \"timeline_start\": 0.0, \"timeline_end\": 5.0, \"timeline_range\": \"00:00.0 – 00:05.0\", \"action\": \"Two figures cross the vault from opposite sides. Hands reach in, fingers close on the same small figurine. Both freeze. Hands pull back. A's fist clenches the figurine. They stand square to each other.\", \"expression\": \"A: jaw already working, eyes locked on B, nostrils slightly flared. B: perfectly neutral, eyes flat, no micro-expression. Neither blinks.\", \"characters\": [\"THIEF A\", \"THIEF B\"], \"char_refs\": [{\"name\": \"THIEF A\", \"has_ref\": true, \"ref_url\": \"/file/hwb_ol_heist_short/steps/11_lookdev/turnarounds/thief_a_front.png\", \"ref_path\": \"C:\\\\Users\\\\Paul\\\\dev\\\\Neon\\\\projects\\\\hwb_ol_heist_short\\\\steps\\\\11_lookdev\\\\turnarounds\\\\thief_a_front.png\", \"ref_source\": \"turnaround\", \"has_profile\": true}, {\"name\": \"THIEF B\", \"has_ref\": true, \"ref_url\": \"/file/hwb_ol_heist_short/steps/11_lookdev/turnarounds/thief_b_front.png\", \"ref_path\": \"C:\\\\Users\\\\Paul\\\\dev\\\\Neon\\\\projects\\\\hwb_ol_heist_short\\\\steps\\\\11_lookdev\\\\turnarounds\\\\thief_b_front.png\", \"ref_source\": \"turnaround\", \"has_profile\": true}], \"matched_locations\": [\"MUSEUM VAULT\"], \"set_ref_url\": \"/file/hwb_ol_heist_short/steps/12_locations/sets/museum_vault.png\", \"default_prompt\": \"stop-motion miniature film still photographed on a physical tabletop stage, hand-sculpted plasticine clay, matte-waxy clay skin with subtle sculptor fingerprint ridges and pressed seam lines, 55mm macro cinema lens, warm 4000K tabletop studio light, grounded contact shadows, WS shot, 24mm lens, 16:9 frame, straight on. Characters: THIEF A: THIEF A — mid-twenties, solid black bomber jacket unzipped and open over a solid white crew-neck t-shirt, solid dark grey cargo pants, solid black steel-toe work boots, knuckles scarred — squares up, jaw already working; short chestnut-brown hair; THIEF B: THIEF B — older, solid charcoal grey turtleneck, solid black slim trousers, solid black leather shoes, solid black leather gloves on both hands, posture perfectly neutral — meets his eyes; short sandy blond hair. A single frozen moment: each character appears exactly once. Every hand and finger is sculpted from the same plasticine clay as the figures: smooth, simplified, slightly chunky clay fingers with soft sculpted creases. No comic speed lines, motion lines or impact bursts. Symmetrical frame. The glass display case sits dead centre, the thumb-sized obsidian figurine visible through the glass catching a thin white highlight from the blue LED strip. The LED strip, caught running the full width of the ceiling edge, flattening the vault in cool surgical blue. Steel floor fills the lower third. The blast door is visible as a heavy vertical slab in the deep background, centred behind the case. Both characters enter. Rule of thirds: case on the centre vertical, characters on the left a. Two figures cross the vault from opposite sides. Hands reach in, fingers close on the same small figurine. Both freeze. A's fist clenches the figurine. They stand square to each other. Expression: A: jaw already working, eyes locked on B, nostrils slightly flared. B: perfectly neutral, eyes flat, no micro-expression. Neither blinks. THIEF A, caught entering from screen-left, THIEF B from screen-right. A's right hand and B's left hand reach toward the figurine simultaneously from opposite sides. Fingers close on the obsidian. Both freeze mid-reach. A beat of total stillness. They settle into a face-to-face standoff, roughly four feet apart, the case between them. Set: museum vault (match attached …"
+  },
+  {
+   "label": "Step 16 dialogue (list)",
+   "path": "/api/v2_dialogue",
+   "ok": true,
+   "secs": 0.0,
+   "result": {
+    "lines": [
+     {
+      "id": "S001-01",
+      "scene": "S001",
+      "heading": "INT. MUSEUM VAULT - MIDNIGHT",
+      "character": "THIEF A",
+      "text": "You again.",
+      "note": "",
+      "voice": "am_puck",
+      "gemini_voice": "",
+      "kokoro_voice": "am_puck",
+      "kokoro_blend": "",
+      "macos_voice": "",
+      "persona": "",
+      "emotion": "natural",
+      "speed": 1.0,
+      "has_audio": false,
+      "audio_url": ""
+     },
+     {
+      "id": "S002-01",
+      "scene": "S002",
+      "heading": "INT. MUSEUM VAULT - CONTINUOUS",
+      "character": "THIEF A",
+      "text": "Let go. I'm opening it.",
+      "note": "teeth bared",
+      "voice": "am_puck",
+      "gemini_voice": "",
+      "kokoro_voice": "am_puck",
+      "kokoro_blend": "",
+      "macos_voice": "",
+      "persona": "",
+      "emotion": "natural",
+      "speed": 1.0,
+      "has_audio": false,
+      "audio_url": ""
+     },
+     {
+      "id": "S002-02",
+      "scene": "S002",
+      "heading": "INT. MUSEUM VAULT - CONTINUOUS",
+      "character": "THIEF B",
+      "text": "Two-point-three seconds of clearance. You're going to crush your hand.",
+      "note": "flat, counting under his breath",
+      "voice": "am_puck",
+      "gemini_voice": "",
+      "kokoro_voice": "am_puck",
+      "kokoro_blend": "",
+      "macos_voice": "",
+      "persona": "",
+      "emotion": "natural",
+      "speed": 1.0,
+      "has_audio": false,
+      "audio_url": ""
+     }
+    ],
+    "scenes": [
+     "S001",
+     "S002"
+    ],
+    "dialect": "american",
+    "cast": {},
+    "profiles": {},
+    "baselines": {},
+    "engine": "kokoro",
+    "macos_voices": [],
+    "engines": {
+     "gemini_tts": true,
+     "kokoro": true,
+     "macos_say": false,
+     "indextts2": true
+    }
+   }
+  },
+  {
+   "label": "Step 16 render lines 1-3",
+   "path": "/api/v2_dialogue_render",
+   "ok": true,
+   "secs": 41.4,
+   "result": {
+    "status": "ok",
+    "engine": "kokoro",
+    "rendered": [
+     {
+      "id": "S001-01",
+      "audio_url": "/file/hwb_ol_heist_short/audio/dialogue/S001-01.wav",
+      "voice_used": "am_puck"
+     },
+     {
+      "id": "S002-01",
+      "audio_url": "/file/hwb_ol_heist_short/audio/dialogue/S002-01.wav",
+      "voice_used": "am_puck"
+     },
+     {
+      "id": "S002-02",
+      "audio_url": "/file/hwb_ol_heist_short/audio/dialogue/S002-02.wav",
+      "voice_used": "am_puck"
+     }
+    ]
+   }
+  },
+  {
+   "label": "Step 17 foley (silent preset)",
+   "path": "/api/v2_sound_design_render",
+   "ok": true,
+   "secs": 0.0,
+   "result": {
+    "status": "ok",
+    "kind": "foley",
+    "scene": "",
+    "audio_url": "/file/hwb_ol_heist_short/audio/foley/foley_master.wav",
+    "duration": 60.0,
+    "layers": [
+     "silent"
+    ]
+   }
+  },
+  {
+   "label": "Step 17 score",
+   "path": "/api/v2_sound_design_render",
+   "ok": true,
+   "secs": 3.0,
+   "result": {
+    "status": "ok",
+    "kind": "score",
+    "scene": "",
+    "audio_url": "/file/hwb_ol_heist_short/audio/score/score_master.wav",
+    "duration": 60.0,
+    "layers": []
+   }
+  },
+  {
+   "label": "Step 18 keyframes (list)",
+   "path": "/api/v2_keyframes",
+   "ok": true,
+   "secs": 0.0,
+   "result": "{\"scenes\": [{\"id\": \"S001\", \"heading\": \"INT. MUSEUM VAULT - MIDNIGHT\", \"timeline_start\": 0.0, \"timeline_end\": 20.0, \"timeline_range\": \"00:00.0 – 00:20.0\", \"timeline_seconds\": 20.0, \"scene_seed\": 197470507, \"anchor_shot_id\": \"\", \"has_set_plate\": true, \"set_plate_url\": \"/file/hwb_ol_heist_short/steps/12_locations/sets/museum_vault.png\", \"shots\": [{\"id\": \"S001-01\", \"scene\": \"S001\", \"n\": 1, \"type\": \"WS\", \"lens_mm\": 24, \"movement\": \"static\", \"seconds\": 5.0, \"timeline_start\": 0.0, \"timeline_end\": 5.0, \"timeline_range\": \"00:00.0 – 00:05.0\", \"action\": \"Two figures cross the vault from opposite sides. Hands reach in, fingers close on the same small figurine. Both freeze. Hands pull back. A's fist clenches the figurine. They stand square to each other.\", \"expression\": \"A: jaw already working, eyes locked on B, nostrils slightly flared. B: perfectly neutral, eyes flat, no micro-expression. Neither blinks.\", \"characters\": [\"THIEF A\", \"THIEF B\"], \"char_refs\": [{\"name\": \"THIEF A\", \"has_ref\": true, \"ref_url\": \"/file/hwb_ol_heist_short/steps/11_lookdev/turnarounds/thief_a_front.png\", \"ref_path\": \"C:\\\\Users\\\\Paul\\\\dev\\\\Neon\\\\projects\\\\hwb_ol_heist_short\\\\steps\\\\11_lookdev\\\\turnarounds\\\\thief_a_front.png\", \"ref_source\": \"turnaround\", \"has_profile\": true}, {\"name\": \"THIEF B\", \"has_ref\": true, \"ref_url\": \"/file/hwb_ol_heist_short/steps/11_lookdev/turnarounds/thief_b_front.png\", \"ref_path\": \"C:\\\\Users\\\\Paul\\\\dev\\\\Neon\\\\projects\\\\hwb_ol_heist_short\\\\steps\\\\11_lookdev\\\\turnarounds\\\\thief_b_front.png\", \"ref_source\": \"turnaround\", \"has_profile\": true}], \"matched_locations\": [\"MUSEUM VAULT\"], \"set_ref_url\": \"/file/hwb_ol_heist_short/steps/12_locations/sets/museum_vault.png\", \"default_prompt\": \"stop-motion miniature film still photographed on a physical tabletop stage, hand-sculpted plasticine clay, matte-waxy clay skin with subtle sculptor fingerprint ridges and pressed seam lines, 55mm macro cinema lens, warm 4000K tabletop studio light, grounded contact shadows, WS shot, 24mm lens, 16:9 frame, straight on. Characters: THIEF A: THIEF A — mid-twenties, solid black bomber jacket unzipped and open over a solid white crew-neck t-shirt, solid dark grey cargo pants, solid black steel-toe work boots, knuckles scarred — squares up, jaw already working; short chestnut-brown hair; THIEF B: THIEF B — older, solid charcoal grey turtleneck, solid black slim trousers, solid black leather shoes, solid black leather gloves on both hands, posture perfectly neutral — meets his eyes; short sandy blond hair. A single frozen moment: each character appears exactly once. Every hand and finger is sculpted from the same plasticine clay as the figures: smooth, simplified, slightly chunky clay fingers with soft sculpted creases. No comic speed lines, motion lines or impact bursts. Symmetrical frame. The glass display case sits dead centre, the thumb-sized obsidian figurine visible through the glass catching a thin white highlight from the blue LED strip. The LED strip, caught running the full width of the ceiling edge, flattening the vault in cool surgical blue. Steel floor fills the lower third. The blast door is visible as a heavy vertical slab in the deep background, centred behind the case. Both characters enter. Rule of thirds: case on the centre vertical, characters on the left a. Two figures cross the vault from opposite sides. Hands reach in, fingers close on the same small figurine. Both freeze. A's fist clenches the figurine. They stand square to each other. Expression: A: jaw already working, eyes locked on B, nostrils slightly flared. B: perfectly neutral, eyes flat, no micro-expression. Neither blinks. THIEF A, caught entering from screen-left, THIEF B from screen-right. A's right hand and B's left hand reach toward the figurine simultaneously from opposite sides. Fingers close on the obsidian. Both freeze mid-reach. A beat of total stillness. They settle into a face-to-face standoff, roughly four feet apart, the case between them. Set: museum vault (match attached …"
+  },
+  {
+   "label": "Step 18 keyframe S001-01 (1/6)",
+   "path": "/api/v2_keyframe_render",
+   "ok": true,
+   "secs": 67.4,
+   "result": {
+    "status": "ok",
+    "id": "S001-01",
+    "image_url": "/file/hwb_ol_heist_short/keyframes/S001-01.png",
+    "model": "sd_cli:flux2-klein-4b",
+    "prompt": "stop-motion miniature film still photographed on a physical tabletop stage, hand-sculpted plasticine clay, matte-waxy clay skin with subtle sculptor fingerprint ridges and pressed seam lines, 55mm macro cinema lens, warm 4000K tabletop studio light, grounded contact shadows, WS shot, 24mm lens, 16:9 frame, straight on. Characters: THIEF A: THIEF A — mid-twenties, solid black bomber jacket unzipped and open over a solid white crew-neck t-shirt, solid dark grey cargo pants, solid black steel-toe work boots, knuckles scarred — squares up, jaw already working; short chestnut-brown hair; THIEF B: THIEF B — older, solid charcoal grey turtleneck, solid black slim trousers, solid black leather shoes, solid black leather gloves on both hands, posture perfectly neutral — meets his eyes; short sandy blond hair. A single frozen moment: each character appears exactly once. Every hand and finger is sculpted from the same plasticine clay as the figures: smooth, simplified, slightly chunky clay fingers with soft sculpted creases. No comic speed lines, motion lines or impact bursts. Symmetrical frame. The glass display case sits dead centre, the thumb-sized obsidian figurine visible through the glass catching a thin white highlight from the blue LED strip. The LED strip, caught running the full width of the ceiling edge, flattening the vault in cool surgical blue. Steel floor fills the lower third. The blast door is visible as a heavy vertical slab in the deep background, centred behind the case. Both characters enter. Rule of thirds: case on the centre vertical, characters on the left a. Two figures cross the vault from opposite sides. Hands reach in, fingers close on the same small figurine. Both freeze. A's fist clenches the figurine. They stand square to each other. Expression: A: jaw already working, eyes locked on B, nostrils slightly flared. B: perfectly neutral, eyes flat, no micro-expression. Neither blinks. THIEF A, caught entering from screen-left, THIEF B from screen-right. A's right hand and B's left hand reach toward the figurine simultaneously from opposite sides. Fingers close on the obsidian. Both freeze mid-reach. A beat of total stillness. They settle into a face-to-face standoff, roughly four feet apart, the case between them. Set: museum vault (match attached reference). Lighting: Single motivated source: the blue LED strip along the ceiling edge, producing flat, shadowless, cool-white-blue key light from above. No fill. The figurine's polished surface throws a single thin specular highlight. The vault hums at the bottom of hearing. Deep shadows pool under the case and at the characters' feet. Contrast ratio moderate—the LED washes the space evenly but the periphery stays dark",
+    "refs_used": 3,
+    "char_refs_used": [
+     {
+      "name": "THIEF A",
+      "url": "/file/hwb_ol_heist_short/steps/11_lookdev/turnarounds/thief_a_front.png",
+      "source": "turnaround"
+     },
+     {
+      "name": "THIEF B",
+      "url": "/file/hwb_ol_heist_short/steps/11_lookdev/turnarounds/thief_b_front.png",
+      "source": "turnaround"
+     }
+    ],
+    "set_ref_used": {
+     "name": "MUSEUM VAULT",
+     "url": "/file/hwb_ol_heist_short/steps/12_locations/sets/museum_vault.png",
+     "file": "museum_vault.png"
+    },
+    "resolved_characters": [
+     "THIEF A",
+     "THIEF B",
+     "Thief"
+    ],
+    "prev_shot_ref": "",
+    "anchor_shot_ref": "",
+    "primary_ref_id": "",
+    "seed_used": 197470507,
+    "init_strength_used": null,
+    "continuity_mode": "none",
+    "qa_engine": "ollama:qwen2.5vl:7b",
+    "physics_passed": false,
+    "physics_repaired": true,
+    "physics_issues": [
+     "solid-object clipping, limbs/tails/toys passing through furniture or bodies, extra/fused limbs, floating objects",
+     "room/wardrobe drift"
+    ],
+    "continuity_issues": [
+     "room/wardrobe drift"
+    ]
+   }
+  },
+  {
+   "label": "Step 18 keyframe S001-02 (2/6)",
+   "path": "/api/v2_keyframe_render",
+   "ok": true,
+   "secs": 52.7,
+   "result": "{\"status\": \"ok\", \"id\": \"S001-02\", \"image_url\": \"/file/hwb_ol_heist_short/keyframes/S001-02.png\", \"model\": \"sd_cli:flux2-klein-4b\", \"prompt\": \"stop-motion miniature film still photographed on a physical tabletop stage, hand-sculpted plasticine clay, matte-waxy clay skin with subtle sculptor fingerprint ridges and pressed seam lines, 55mm macro cinema lens, warm 4000K tabletop studio light, grounded contact shadows, MS shot, 35mm lens, 16:9 frame, straight on. Characters: THIEF A: THIEF A — mid-twenties, solid black bomber jacket unzipped and open over a solid white crew-neck t-shirt, solid dark grey cargo pants, solid black steel-toe work boots, knuckles scarred — squares up, jaw already working; short chestnut-brown hair; THIEF B: THIEF B — older, solid charcoal grey turtleneck, solid black slim trousers, solid black leather shoes, solid black leather gloves on both hands, posture perfectly neutral — meets his eyes; short sandy blond hair. A single frozen moment: each character appears exactly once. Every hand and finger is sculpted from the same plasticine clay as the figures: smooth, simplified, slightly chunky clay fingers with soft sculpted creases. No comic speed lines, motion lines or impact bursts. Medium two-shot, both characters from the waist up, facing each other in profile/three-quarter. A on screen-left (black bomber jacket unzipped over white crew-neck tee, dark grey cargo pants visible at waist), B on screen-right (charcoal grey turtleneck, black slim trousers, black leather gloves visible at his sides). The glass case and its top edge are visible between them in the mid-ground. Background is the flat blue-lit vault wall. A's clenched fist (figurine inside) rests at his right hip. B's gloved hands hang at his sides, palms slightly inward. Eye-level, symmetrical framing emphasises. A's jaw works. He speaks one line. B holds the stare. His right gloved hand extends slightly downward. A remains frozen, fist clenched at his hip. Expression: A: controlled anger, jaw clenching and releasing, eyes hard. B: absolute stillness, no blink, the gaze shifting down with mechanical precision as if reading a diagram. No emotion registers on B's face. Both characters hold the freeze from the previous shot. A's weight is forward on his boots, shoulders squared, jaw working. B is still, weight centred, posture perfectly neutral. A speaks. B does not react—his eyes simply hold. After the line, B's gaze drops and clinically down toward the lock panel beneath the case (just below frame). Neither blinks. Set: museum vault (match attached reference). Lighting: Same blue LED overhead as key. A's white t-shirt catches the blue and reads as a pale grey-white patch against the dark jacket. B's charcoal turtleneck absorbs most of the light, making his head and shoulders the brightest area on his side. The blue light flattens both faces; no shadow separation. A's scarred knuckles are faintly visible on his clenched fist. Low contrast on faces, higher contrast on the background wall\", \"refs_used\": 4, \"char_refs_used\": [{\"name\": \"THIEF A\", \"url\": \"/file/hwb_ol_heist_short/steps/11_lookdev/turnarounds/thief_a_front.png\", \"source\": \"turnaround\"}, {\"name\": \"THIEF B\", \"url\": \"/file/hwb_ol_heist_short/steps/11_lookdev/turnarounds/thief_b_front.png\", \"source\": \"turnaround\"}], \"set_ref_used\": {\"name\": \"MUSEUM VAULT\", \"url\": \"/file/hwb_ol_heist_short/steps/12_locations/sets/museum_vault.png\", \"file\": \"museum_vault.png\"}, \"resolved_characters\": [\"THIEF A\", \"THIEF B\", \"Thief\"], \"prev_shot_ref\": \"S001-01\", \"anchor_shot_ref\": \"\", \"primary_ref_id\": \"S001-01\", \"seed_used\": 197470507, \"init_strength_used\": null, \"continuity_mode\": \"scene_cut\", \"qa_engine\": \"ollama:qwen2.5vl:7b\", \"physics_passed\": false, \"physics_repaired\": true, \"physics_issues\": [\"Character limbs appear to be passing through the glass case, creating a floating effect.\", \"No significant room or wardrobe drift detected from the reference frame.\"], \"continuity_issues\": [\"No significant room or…"
+  },
+  {
+   "label": "Step 18 keyframe S001-03 (3/6)",
+   "path": "/api/v2_keyframe_render",
+   "ok": true,
+   "secs": 47.6,
+   "result": "{\"status\": \"ok\", \"id\": \"S001-03\", \"image_url\": \"/file/hwb_ol_heist_short/keyframes/S001-03.png\", \"model\": \"sd_cli:flux2-klein-4b\", \"prompt\": \"stop-motion miniature film still photographed on a physical tabletop stage, hand-sculpted plasticine clay, matte-waxy clay skin with subtle sculptor fingerprint ridges and pressed seam lines, 55mm macro cinema lens, warm 4000K tabletop studio light, grounded contact shadows, INSERT shot, 85mm lens, 16:9 frame, low angle, slight low angle, looking up at the lock panel. Characters (only the part named below is in frame, the rest of the body is outside the picture): THIEF B: THIEF B — older, solid charcoal grey turtleneck, solid black slim trousers, solid black leather shoes, solid black leather gloves on both hands, posture perfectly neutral — meets his eyes; short sandy blond hair. A single frozen moment: each character appears exactly once. Every hand and finger is sculpted from the same plasticine clay as the figures: smooth, simplified, slightly chunky clay fingers with soft sculpted creases. No comic speed lines, motion lines or impact bursts. Extreme close-up insert. B's black leather-gloved right thumb and forefinger occupy the upper two-thirds of frame, working the small tumbler mechanism on the lock panel beneath the glass case. The panel is a brushed-steel rectangle, roughly 6 inches wide. The thumb-sized brass tumbler pin is visible as a tiny golden sliver in the mechanism. The steel vault floor fills the lower third. Shallow depth of field, the pin and thumb are razor-sharp, the rest, caught falling into soft blue bokeh. The pin is the single point of focus. Thumb rotates the tumbler pin. The pin catches, resists. The tiny brass sliver drops two inches and hits the steel floor. B's hand remains still. Expression: Not visible (hands only). The mechanical precision of the thumb conveys B's clinical, unbothered state. B's gloved thumb works the tumbler with small, deliberate, meditative pressure—two, three micro-rotations. The forefinger stabilises. The pin resists. The brass sliver, no thicker than a grain of rice, snaps clean off the tumbler. It drops,, roughly thirty inches and strikes the steel floor. The impact is a tiny, bright clink. He does not look down. Set: museum vault (match attached reference). Lighting: The blue LED from above rakes across the steel panel, creating a long specular streak. B's black leather glove is nearly black, absorbing the light, but the thumb's knuckle catches a thin blue highlight. The brass pin glows with a faint warm golden reflection against the cool blue—this is the only warm element in the shot. The steel floor below is dark, catching a faint blue sheen\", \"refs_used\": 3, \"char_refs_used\": [{\"name\": \"THIEF B\", \"url\": \"/file/hwb_ol_heist_short/steps/11_lookdev/turnarounds/thief_b_face_crop.png\", \"source\": \"turnaround (face close-up crop)\"}, {\"name\": \"Thief\", \"url\": \"/file/hwb_ol_heist_short/steps/11_lookdev/turnarounds/thief_face_crop.png\", \"source\": \"turnaround (face close-up crop)\"}], \"set_ref_used\": {\"name\": \"MUSEUM VAULT\", \"url\": \"/file/hwb_ol_heist_short/steps/12_locations/sets/museum_vault.png\", \"file\": \"museum_vault.png\"}, \"resolved_characters\": [\"THIEF B\", \"Thief\"], \"prev_shot_ref\": \"S001-02\", \"anchor_shot_ref\": \"\", \"primary_ref_id\": \"S001-01\", \"seed_used\": 197470507, \"init_strength_used\": null, \"continuity_mode\": \"scene_cut\", \"qa_engine\": \"ollama:qwen2.5vl:7b\", \"physics_passed\": false, \"physics_repaired\": true, \"physics_issues\": [\"The hand appears to be floating above the lock panel without any visible support or interaction with the lock, which contradicts the shot description of a low angle shot looking up at the lock panel.\", \"The character's clothing does not match the description of an older, solid character, as the figure appears to be a younger male doll in a gray turtleneck sweater.\"], \"continuity_issues\": [\"The character's clothing does not match the description of an older, solid character, as the figure appears to be a yo…"
+  },
+  {
+   "label": "Step 18 keyframe S001-04 (4/6)",
+   "path": "/api/v2_keyframe_render",
+   "ok": true,
+   "secs": 53.0,
+   "result": "{\"status\": \"ok\", \"id\": \"S001-04\", \"image_url\": \"/file/hwb_ol_heist_short/keyframes/S001-04.png\", \"model\": \"sd_cli:flux2-klein-4b\", \"prompt\": \"stop-motion miniature film still photographed on a physical tabletop stage, hand-sculpted plasticine clay, matte-waxy clay skin with subtle sculptor fingerprint ridges and pressed seam lines, 55mm macro cinema lens, warm 4000K tabletop studio light, grounded contact shadows, MS shot, 35mm lens, 16:9 frame, straight on, slight Dutch tilt (3 degrees) to convey the jol. Characters: THIEF A: THIEF A — mid-twenties, solid black bomber jacket unzipped and open over a solid white crew-neck t-shirt, solid dark grey cargo pants, solid black steel-toe work boots, knuckles scarred — squares up, jaw already working; short chestnut-brown hair; THIEF B: THIEF B — older, solid charcoal grey turtleneck, solid black slim trousers, solid black leather shoes, solid black leather gloves on both hands, posture perfectly neutral — meets his eyes; short sandy blond hair. A single frozen moment: each character appears exactly once. Every hand and finger is sculpted from the same plasticine clay as the figures: smooth, simplified, slightly chunky clay fingers with soft sculpted creases. No comic speed lines, motion lines or impact bursts. Medium two-shot, same framing as shot 2 but now flooded in arterial red. Both characters from the waist up. A on screen-left, B on screen-right. The red strobes (visible as two small bright rectangles on the ceiling edge, replacing the blue LED) strobe on and off, pulsing. The blast door is visible in the background, a heavy vertical slab, now clearly descending—its upper edge has dropped maybe six inches, a dark gap widening at the top. The hydraulic seal on the door's upper track is visible, hissing. A's clenched fist is raised slightly, the obsidian figurine catching a red specular highligh. The red strobes SLAM on. The blast door groans, the hydraulic seal hisses, and the heavy door begins its slow descent. A's fist is still closed on the figurine. B's hand is still, gaze still down. The door drops another inch. The strobe pulses. Expression: A: shock warring with the held anger, eyes slightly wider, jaw still tight but the anger has curdled into something more desperate. B: utterly unchanged. No reaction. No blink. The neutral stare, now lit in arterial red, is almost frightening in its calm. A is frozen, fist raised at chest height, figurine clutched, eyes wide, staring at B. His gaze is still down at the lock panel, his expression unchanged—still perfectly neutral, as if the alarm is an inconvenience. The blast door behind them descends, the hydraulic seal hissing, metal grinding. A's weight shifts back a half-step, boots scuffing. B does not react to the door. The strobe pulses. The door groans lower. Set: museum vault (match attached reference). Lighting: The blue LED is overwhelmed. Red strobe lights (motivated: vault alarm system triggered by the pin break) slam on, flooding the space in deep arterial red. The strobe pulses create a 1-second on / 0.5-second off rhythm. In the red, A's white t-shirt reads as a pale grey, his black jacket as near-black. B's charcoal turtleneck is lost in shadow, his black leather gloves invisible. The obsidian figurine in A's fist throws a thin white-red specular line. The steel floor reflects a deep red wash. Contrast ratio is high: the strobe creates hard, shifting shadows that lurch across both faces with ea\", \"refs_used\": 4, \"char_refs_used\": [{\"name\": \"THIEF A\", \"url\": \"/file/hwb_ol_heist_short/steps/11_lookdev/turnarounds/thief_a_front.png\", \"source\": \"turnaround\"}, {\"name\": \"THIEF B\", \"url\": \"/file/hwb_ol_heist_short/steps/11_lookdev/turnarounds/thief_b_front.png\", \"source\": \"turnaround\"}], \"set_ref_used\": {\"name\": \"MUSEUM VAULT\", \"url\": \"/file/hwb_ol_heist_short/steps/12_locations/sets/museum_vault.png\", \"file\": \"museum_vault.png\"}, \"resolved_characters\": [\"THIEF A\", \"THIEF B\", \"Thief\"], \"prev_shot_ref\": \"S001-03\", \"anchor_shot…"
+  },
+  {
+   "label": "Step 18 keyframe S002-01 (5/6)",
+   "path": "/api/v2_keyframe_render",
+   "ok": true,
+   "secs": 47.4,
+   "result": {
+    "status": "ok",
+    "id": "S002-01",
+    "image_url": "/file/hwb_ol_heist_short/keyframes/S002-01.png",
+    "model": "sd_cli:flux2-klein-4b",
+    "prompt": "stop-motion miniature film still photographed on a physical tabletop stage, hand-sculpted plasticine clay, matte-waxy clay skin with subtle sculptor fingerprint ridges and pressed seam lines, 55mm macro cinema lens, warm 4000K tabletop studio light, grounded contact shadows, LS shot, 24mm lens, 16:9 frame. Characters: THIEF A: THIEF A — mid-twenties, solid black bomber jacket unzipped and open over a solid white crew-neck t-shirt, solid dark grey cargo pants, solid black steel-toe work boots, knuckles scarred — squares up, jaw already working; short chestnut-brown hair; THIEF B: THIEF B — older, solid charcoal grey turtleneck, solid black slim trousers, solid black leather shoes, solid black leather gloves on both hands, posture perfectly neutral — meets his eyes; short sandy blond hair. A single frozen moment: each character appears exactly once. Every hand and finger is sculpted from the same plasticine clay as the figures: smooth, simplified, slightly chunky clay fingers with soft sculpted creases. No comic speed lines, motion lines or impact bursts. Rule of thirds: massive steel vault door occupies the left third of frame, two figures center-right. Steel floor reflects the red strobe. The door is two-thirds closed, a dark gap visible at the top. B's gloved hand extends and clamps A's wrist — not a grab, a ratchet-lock. Both figures freeze in the mid-step. Expression: A: jaw already working, eyes locked on the door. B: perfectly neutral, eyes meeting A's over the clamp. A stands center-right, chestnut-brown hair catching the red pulse, black bomber jacket open over white t-shirt, dark grey cargo pants, black steel-toe boots. B stands slightly behind and to A's right, charcoal grey turtleneck, black slim trousers, black leather gloves visible at his sides. The door is the dominant set piece on the left. Set: museum vault (match attached reference). Lighting: Red strobe as dominant key from above, pulsing at roughly one-second intervals. Cold steel-blue ambient fill from vault panel edges. High contrast ratio, deep shadows under the door gap",
+    "refs_used": 3,
+    "char_refs_used": [
+     {
+      "name": "THIEF A",
+      "url": "/file/hwb_ol_heist_short/steps/11_lookdev/turnarounds/thief_a_front.png",
+      "source": "turnaround"
+     },
+     {
+      "name": "THIEF B",
+      "url": "/file/hwb_ol_heist_short/steps/11_lookdev/turnarounds/thief_b_front.png",
+      "source": "turnaround"
+     }
+    ],
+    "set_ref_used": {
+     "name": "MUSEUM VAULT",
+     "url": "/file/hwb_ol_heist_short/steps/12_locations/sets/museum_vault.png",
+     "file": "museum_vault.png"
+    },
+    "resolved_characters": [
+     "THIEF A",
+     "THIEF B",
+     "Thief"
+    ],
+    "prev_shot_ref": "",
+    "anchor_shot_ref": "",
+    "primary_ref_id": "",
+    "seed_used": 1382238448,
+    "init_strength_used": null,
+    "continuity_mode": "none",
+    "qa_engine": "ollama:qwen2.5vl:7b",
+    "physics_passed": false,
+    "physics_repaired": true,
+    "physics_issues": [
+     "Character A's hand is passing through the wall",
+     "Character A's clothing details are inconsistent with the shot description"
+    ],
+    "continuity_issues": [
+     "Character A's clothing details are inconsistent with the shot description"
+    ]
+   }
+  },
+  {
+   "label": "Step 18 keyframe S002-02 (6/6)",
+   "path": "/api/v2_keyframe_render",
+   "ok": true,
+   "secs": 53.0,
+   "result": {
+    "status": "ok",
+    "id": "S002-02",
+    "image_url": "/file/hwb_ol_heist_short/keyframes/S002-02.png",
+    "model": "sd_cli:flux2-klein-4b",
+    "prompt": "stop-motion miniature film still photographed on a physical tabletop stage, hand-sculpted plasticine clay, matte-waxy clay skin with subtle sculptor fingerprint ridges and pressed seam lines, 55mm macro cinema lens, warm 4000K tabletop studio light, grounded contact shadows, MCU shot, 50mm lens, 16:9 frame. Characters: THIEF A: THIEF A — mid-twenties, solid black bomber jacket unzipped and open over a solid white crew-neck t-shirt, solid dark grey cargo pants, solid black steel-toe work boots, knuckles scarred — squares up, jaw already working; short chestnut-brown hair; THIEF B: THIEF B — older, solid charcoal grey turtleneck, solid black slim trousers, solid black leather shoes, solid black leather gloves on both hands, posture perfectly neutral — meets his eyes; short sandy blond hair. A single frozen moment: each character appears exactly once. Every hand and finger is sculpted from the same plasticine clay as the figures: smooth, simplified, slightly chunky clay fingers with soft sculpted creases. No comic speed lines, motion lines or impact bursts. Two faces in tight frame, shoulders pressed together. B's black leather-gloved hand locked on A's scarred wrist sits in the lower foreground, slightly out of focus. The red strobe pulses directly between their faces, strobing skin in and out. They shudder apart from the initial clamp. A wrenches his jaw, speaks. B does not blink, responds in flat cadence. A rips his wrist free in a sharp lateral snap. Expression: A: raw anger, jaw working, eyes blazing. B: calm, arithmetic, unhurried — meets A's eyes the whole time without shifting. Faces are close enough to trade breath. A's chestnut-brown hair and jaw dominate the left; B's sandy blond hair and neutral eyes dominate the right. The clamped wrist bridges the lower third. Set: museum vault (match attached reference). Lighting: Red strobe as the sole motivated key, pulsing. Skin flashes between red and near-black. No fill; the contrast is the point. B's charcoal turtleneck and A's white t-shirt create a tonal split down the center of frame",
+    "refs_used": 4,
+    "char_refs_used": [
+     {
+      "name": "THIEF A",
+      "url": "/file/hwb_ol_heist_short/steps/11_lookdev/turnarounds/thief_a_face_crop.png",
+      "source": "turnaround (face close-up crop)"
+     },
+     {
+      "name": "THIEF B",
+      "url": "/file/hwb_ol_heist_short/steps/11_lookdev/turnarounds/thief_b_face_crop.png",
+      "source": "turnaround (face close-up crop)"
+     }
+    ],
+    "set_ref_used": {
+     "name": "MUSEUM VAULT",
+     "url": "/file/hwb_ol_heist_short/steps/12_locations/sets/museum_vault.png",
+     "file": "museum_vault.png"
+    },
+    "resolved_characters": [
+     "THIEF A",
+     "THIEF B",
+     "Thief"
+    ],
+    "prev_shot_ref": "S002-01",
+    "anchor_shot_ref": "",
+    "primary_ref_id": "S002-01",
+    "seed_used": 1382238448,
+    "init_strength_used": null,
+    "continuity_mode": "scene_cut",
+    "qa_engine": "ollama:qwen2.5vl:7b",
+    "physics_passed": false,
+    "physics_repaired": true,
+    "physics_issues": [
+     "Character A's hand is not in a natural position, suggesting a possible error in the animation or setup",
+     "Character A's clothing appears slightly different in terms of texture and lighting compared to the reference frame"
+    ],
+    "continuity_issues": [
+     "Character A's clothing appears slightly different in terms of texture and lighting compared to the reference frame"
+    ]
+   }
+  },
+  {
+   "label": "Step 19 clips (list)",
+   "path": "/api/v2_keyframes",
+   "ok": true,
+   "secs": 0.1,
+   "result": "{\"scenes\": [{\"id\": \"S001\", \"heading\": \"INT. MUSEUM VAULT - MIDNIGHT\", \"timeline_start\": 0.0, \"timeline_end\": 20.0, \"timeline_range\": \"00:00.0 – 00:20.0\", \"timeline_seconds\": 20.0, \"scene_seed\": 197470507, \"anchor_shot_id\": \"\", \"has_set_plate\": true, \"set_plate_url\": \"/file/hwb_ol_heist_short/steps/12_locations/sets/museum_vault.png\", \"shots\": [{\"id\": \"S001-01\", \"scene\": \"S001\", \"n\": 1, \"type\": \"WS\", \"lens_mm\": 24, \"movement\": \"static\", \"seconds\": 5.0, \"timeline_start\": 0.0, \"timeline_end\": 5.0, \"timeline_range\": \"00:00.0 – 00:05.0\", \"action\": \"Two figures cross the vault from opposite sides. Hands reach in, fingers close on the same small figurine. Both freeze. Hands pull back. A's fist clenches the figurine. They stand square to each other.\", \"expression\": \"A: jaw already working, eyes locked on B, nostrils slightly flared. B: perfectly neutral, eyes flat, no micro-expression. Neither blinks.\", \"characters\": [\"THIEF A\", \"THIEF B\"], \"char_refs\": [{\"name\": \"THIEF A\", \"has_ref\": true, \"ref_url\": \"/file/hwb_ol_heist_short/steps/11_lookdev/turnarounds/thief_a_front.png\", \"ref_path\": \"C:\\\\Users\\\\Paul\\\\dev\\\\Neon\\\\projects\\\\hwb_ol_heist_short\\\\steps\\\\11_lookdev\\\\turnarounds\\\\thief_a_front.png\", \"ref_source\": \"turnaround\", \"has_profile\": true}, {\"name\": \"THIEF B\", \"has_ref\": true, \"ref_url\": \"/file/hwb_ol_heist_short/steps/11_lookdev/turnarounds/thief_b_front.png\", \"ref_path\": \"C:\\\\Users\\\\Paul\\\\dev\\\\Neon\\\\projects\\\\hwb_ol_heist_short\\\\steps\\\\11_lookdev\\\\turnarounds\\\\thief_b_front.png\", \"ref_source\": \"turnaround\", \"has_profile\": true}], \"matched_locations\": [\"MUSEUM VAULT\"], \"set_ref_url\": \"/file/hwb_ol_heist_short/steps/12_locations/sets/museum_vault.png\", \"default_prompt\": \"stop-motion miniature film still photographed on a physical tabletop stage, hand-sculpted plasticine clay, matte-waxy clay skin with subtle sculptor fingerprint ridges and pressed seam lines, 55mm macro cinema lens, warm 4000K tabletop studio light, grounded contact shadows, WS shot, 24mm lens, 16:9 frame, straight on. Characters: THIEF A: THIEF A — mid-twenties, solid black bomber jacket unzipped and open over a solid white crew-neck t-shirt, solid dark grey cargo pants, solid black steel-toe work boots, knuckles scarred — squares up, jaw already working; short chestnut-brown hair; THIEF B: THIEF B — older, solid charcoal grey turtleneck, solid black slim trousers, solid black leather shoes, solid black leather gloves on both hands, posture perfectly neutral — meets his eyes; short sandy blond hair. A single frozen moment: each character appears exactly once. Every hand and finger is sculpted from the same plasticine clay as the figures: smooth, simplified, slightly chunky clay fingers with soft sculpted creases. No comic speed lines, motion lines or impact bursts. Symmetrical frame. The glass display case sits dead centre, the thumb-sized obsidian figurine visible through the glass catching a thin white highlight from the blue LED strip. The LED strip, caught running the full width of the ceiling edge, flattening the vault in cool surgical blue. Steel floor fills the lower third. The blast door is visible as a heavy vertical slab in the deep background, centred behind the case. Both characters enter. Rule of thirds: case on the centre vertical, characters on the left a. Two figures cross the vault from opposite sides. Hands reach in, fingers close on the same small figurine. Both freeze. A's fist clenches the figurine. They stand square to each other. Expression: A: jaw already working, eyes locked on B, nostrils slightly flared. B: perfectly neutral, eyes flat, no micro-expression. Neither blinks. THIEF A, caught entering from screen-left, THIEF B from screen-right. A's right hand and B's left hand reach toward the figurine simultaneously from opposite sides. Fingers close on the obsidian. Both freeze mid-reach. A beat of total stillness. They settle into a face-to-face standoff, roughly four feet apart, the case between them. Set: museum vault (match attached …"
+  },
+  {
+   "label": "Step 19 video S001-01 (1/6)",
+   "path": "/api/v2_video_render",
+   "ok": true,
+   "secs": 126.7,
+   "result": "{\"status\": \"ok\", \"id\": \"S001-01\", \"video_url\": \"/file/hwb_ol_heist_short/videos/S001-01.mp4\", \"negative_prompt_note\": \"\", \"negative_terms_removed\": [], \"hero_props_locked\": [], \"motion_cfg\": 1.0, \"engine\": \"wan2gp\", \"engine_selection_reason\": \"High-VRAM GPU (NVIDIA GeForce RTX 5090 Laptop GPU, 24 GB) → ComfyUI (ComfyUI fallback → Wan2GP)\", \"hardware_tier\": \"standard_gpu\", \"duration\": 5.0, \"seed_used\": 936320884, \"motion_prompt_used\": \"Animate the uploaded keyframe into a 5.0-second Claymation clip. Use the uploaded image as the exact opening frame. Preserve THIEF A and THIEF B, wardrobe, lighting, interior museum vault, midnight, preserving glass display case, obsidian figurine (thumb-sized), blast door (background). One continuous take with steady locked framing. 0.0–1.1 seconds — ANTICIPATION & SETUP\\nTHIEF A and THIEF B hold the opening composition, settle weight naturally, and begin the clear anticipation cue before main movement. 1.1–2.8 seconds — PRIMARY ACTION\\nTwo figures cross the vault from opposite sides. Hands reach in, fingers close on the same small figurine. Both freeze. 2.8–4.0 seconds — FOLLOW-THROUGH & REACTION\\nComplete the motion cleanly. Expression: A: jaw already working, eyes locked on B, nostrils slightly flared. B: perfectly neutral, eyes flat. Neither blinks. 4.0–5.0 seconds — FINAL HOLD\\nHold the clean, readable ending pose so the cut lands cleanly on the beat. STYLE & CONSISTENCY RULES: stepped 12-fps stop-motion cadence ('on twos').\\nSCENE LOCK: One continuous take from the start picture. Only THIEF A and THIEF B appear, each exactly once. Mouths stay closed: nobody speaks.\\nPHYSICS: A jump loads first (knees bend, body crouches), pushes off the ground, follows one smooth arc under gravity, and the knees bend again to absorb the landing. What is held stays in the same hand, moves with it, keeps its shape and never passes through the fingers. Real physics: gravity, weight and momentum; contact before movement; solid things never pass through each other; every object keeps its size, shape, colour and count; bodies keep their anatomy (two arms, two legs, five fingers); shadows follow what casts them; nothing morphs, appears or vanishes.\", \"negative_motion_prompt_used\": \"unintended pan, tilt, or zoom, micro-expression, motion blur, rigid sculpted clay volumes, tiny crisp clay micro-movement, firm grounded foot contact with zero sliding or melting, cuts, other people, animals or objects enter, appear or vanish, text, signs or watermarks, morphing, deformed fingers, extra limbs, gibberish text, watermark, glitch streaks\", \"fallback_reason\": \"\", \"prompt\": \"Animate the uploaded keyframe (S001-01) into a 5.0-second Claymation shot. Use the uploaded image as the exact opening frame. Preserve THIEF A and THIEF B, wardrobe, lighting, interior museum vault, midnight, preserving glass display case, obsidian figurine (thumb-sized), blast door (background). One continuous locked-camera shot with zero unintended pan, tilt, or zoom.\\n\\n0.0–1.1 seconds — ANTICIPATION & SETUP\\nTHIEF A and THIEF B hold the opening composition, settle weight naturally, and begin the clear anticipation cue before main movement.\\n\\n1.1–2.8 seconds — PRIMARY ACTION\\nTwo figures cross the vault from opposite sides. Hands reach in, fingers close on the same small figurine. Both freeze.\\n\\n2.8–4.0 seconds — FOLLOW-THROUGH & REACTION\\nComplete the motion cleanly. Expression: A: jaw already working, eyes locked on B, nostrils slightly flared. B: perfectly neutral, eyes flat, no micro-expression. Neither blinks.\\n\\n4.0–5.0 seconds — FINAL HOLD\\nHold the clean, readable ending pose so the cut lands cleanly on the beat.\\n\\nSTYLE & CONSISTENCY RULES: stepped 12-fps stop-motion cadence ('on twos') with zero motion blur, rigid sculpted clay volumes, tiny crisp clay micro-movement, firm grounded foot contact with zero sliding or melting.\\nSCENE LOCK: One continuous shot from the start picture, no cuts. Only THIEF A and THIEF B appear, each exactly onc…"
+  },
+  {
+   "label": "Step 19 video S001-02 (2/6)",
+   "path": "/api/v2_video_render",
+   "ok": true,
+   "secs": 117.6,
+   "result": "{\"status\": \"ok\", \"id\": \"S001-02\", \"video_url\": \"/file/hwb_ol_heist_short/videos/S001-02.mp4\", \"negative_prompt_note\": \"\", \"negative_terms_removed\": [], \"hero_props_locked\": [], \"motion_cfg\": 1.0, \"engine\": \"wan2gp\", \"engine_selection_reason\": \"High-VRAM GPU (NVIDIA GeForce RTX 5090 Laptop GPU, 24 GB) → ComfyUI (ComfyUI fallback → Wan2GP)\", \"hardware_tier\": \"standard_gpu\", \"duration\": 5.0, \"seed_used\": 1179125496, \"motion_prompt_used\": \"Animate the uploaded keyframe into a 5.0-second Claymation clip. Use the uploaded image as the exact opening frame. Preserve THIEF A and THIEF B, wardrobe, lighting, interior museum vault, midnight, preserving obsidian figurine (in A's fist, at his hip), lock panel (visible below frame, implied). One continuous take with steady locked framing. 0.0–1.1 seconds — ANTICIPATION & SETUP\\nTHIEF A and THIEF B hold the opening composition, settle weight naturally, and begin the clear anticipation cue before main movement. 1.1–2.8 seconds — PRIMARY ACTION\\nA's jaw works. He speaks one line. B holds the stare, then his eyes track down to the lock panel. 2.8–4.0 seconds — FOLLOW-THROUGH & REACTION\\nComplete the motion cleanly. Expression: A: controlled anger, jaw clenching and releasing, eyes hard. B: absolute stillness, the gaze shifting down with mechanical precision as if reading a diagram. Secondary motion (hair, fabric, props) settles naturally under gravity. 4.0–5.0 seconds — FINAL HOLD\\nHold the clean, readable ending pose so the cut lands cleanly on the beat. STYLE & CONSISTENCY RULES: stepped 12-fps stop-motion cadence ('on twos').\\nSCENE LOCK: One continuous take from the start picture. Only THIEF A and THIEF B appear, each exactly once.\\nPHYSICS: Real physics: gravity, weight and momentum; contact before movement; solid things never pass through each other; every object keeps its size, shape, colour and count; bodies keep their anatomy (two arms, two legs, five fingers); shadows follow what casts them; nothing morphs, appears or vanishes.\", \"negative_motion_prompt_used\": \"unintended pan, tilt, or zoom, blink, emotion registers on B's face, motion blur, rigid sculpted clay volumes, tiny crisp clay micro-movement, firm grounded foot contact with zero sliding or melting, cuts, other people, animals or objects enter, appear or vanish, text, signs or watermarks, morphing, deformed fingers, extra limbs, gibberish text, watermark, glitch streaks\", \"fallback_reason\": \"\", \"prompt\": \"Animate the uploaded keyframe (S001-02) into a 5.0-second Claymation shot. Use the uploaded image as the exact opening frame. Preserve THIEF A and THIEF B, wardrobe, lighting, interior museum vault, midnight, preserving obsidian figurine (in A's fist, at his hip), lock panel (visible below frame, implied). One continuous locked-camera shot with zero unintended pan, tilt, or zoom.\\n\\n0.0–1.1 seconds — ANTICIPATION & SETUP\\nTHIEF A and THIEF B hold the opening composition, settle weight naturally, and begin the clear anticipation cue before main movement.\\n\\n1.1–2.8 seconds — PRIMARY ACTION\\nA's jaw works. He speaks one line. B holds the stare, then his eyes track down to the lock panel.\\n\\n2.8–4.0 seconds — FOLLOW-THROUGH & REACTION\\nComplete the motion cleanly. Expression: A: controlled anger, jaw clenching and releasing, eyes hard. B: absolute stillness, no blink, the gaze shifting down with mechanical precision as if reading a diagram. No emotion registers on B's face. Secondary motion (hair, fabric, props) settles naturally under gravity.\\n\\n4.0–5.0 seconds — FINAL HOLD\\nHold the clean, readable ending pose so the cut lands cleanly on the beat.\\n\\nSTYLE & CONSISTENCY RULES: stepped 12-fps stop-motion cadence ('on twos') with zero motion blur, rigid sculpted clay volumes, tiny crisp clay micro-movement, firm grounded foot contact with zero sliding or melting.\\nSCENE LOCK: One continuous shot from the start picture, no cuts. Only THIEF A and THIEF B appear, each exactly once; no other people, animals or objects enter, appear…"
+  },
+  {
+   "label": "Step 19 video S001-03 (3/6)",
+   "path": "/api/v2_video_render",
+   "ok": true,
+   "secs": 105.4,
+   "result": "{\"status\": \"ok\", \"id\": \"S001-03\", \"video_url\": \"/file/hwb_ol_heist_short/videos/S001-03.mp4\", \"negative_prompt_note\": \"\", \"negative_terms_removed\": [], \"hero_props_locked\": [], \"motion_cfg\": 1.0, \"engine\": \"wan2gp\", \"engine_selection_reason\": \"High-VRAM GPU (NVIDIA GeForce RTX 5090 Laptop GPU, 24 GB) → ComfyUI (ComfyUI fallback → Wan2GP)\", \"hardware_tier\": \"standard_gpu\", \"duration\": 4.0, \"seed_used\": 323168254, \"motion_prompt_used\": \"Animate the uploaded keyframe into a 4.0-second Claymation clip. Use the uploaded image as the exact opening frame. Preserve THIEF B, wardrobe, lighting, interior museum vault, midnight, preserving lock panel, brass tumbler pin (snaps off), steel vault floor. One continuous take with steady locked framing. 0.0–0.9 seconds — ANTICIPATION & SETUP\\nTHIEF B holds the opening composition, settles weight naturally, and begins the clear anticipation cue before main movement. 0.9–2.2 seconds — PRIMARY ACTION\\nThumb rotates the tumbler pin. The pin catches, resists, then snaps. 2.2–3.2 seconds — FOLLOW-THROUGH & REACTION\\nComplete the motion cleanly. Expression: Not visible (hands only). The mechanical precision of the thumb conveys B's clinical, unbothered state. Secondary motion (hair, fabric, props) settles naturally under gravity. 3.2–4.0 seconds — FINAL HOLD\\nHold the clean, readable ending pose so the cut lands cleanly on the beat. STYLE & CONSISTENCY RULES: stepped 12-fps stop-motion cadence ('on twos').\\nSCENE LOCK: One continuous take from the start picture. Only THIEF B appears, each exactly once. Mouths stay closed: nobody speaks.\\nPHYSICS: Falling things accelerate downward under gravity, hit the ground, and stop or bounce once, smaller each time; nothing floats or hangs in the air. Real physics: gravity, weight and momentum; contact before movement; solid things never pass through each other; every object keeps its size, shape, colour and count; bodies keep their anatomy (two arms, two legs, five fingers); shadows follow what casts them; nothing morphs, appears or vanishes.\", \"negative_motion_prompt_used\": \"unintended pan, tilt, or zoom, motion blur, rigid sculpted clay volumes, tiny crisp clay micro-movement, firm grounded foot contact with zero sliding or melting, cuts, other people, animals or objects enter, appear or vanish, text, signs or watermarks, morphing, deformed fingers, extra limbs, gibberish text, watermark, glitch streaks\", \"fallback_reason\": \"\", \"prompt\": \"Animate the uploaded keyframe (S001-03) into a 4.0-second Claymation shot. Use the uploaded image as the exact opening frame. Preserve THIEF B, wardrobe, lighting, interior museum vault, midnight, preserving lock panel, brass tumbler pin (snaps off), steel vault floor. One continuous locked-camera shot with zero unintended pan, tilt, or zoom.\\n\\n0.0–0.9 seconds — ANTICIPATION & SETUP\\nTHIEF B holds the opening composition, settles weight naturally, and begins the clear anticipation cue before main movement.\\n\\n0.9–2.2 seconds — PRIMARY ACTION\\nThumb rotates the tumbler pin. The pin catches, resists, then snaps.\\n\\n2.2–3.2 seconds — FOLLOW-THROUGH & REACTION\\nComplete the motion cleanly. Expression: Not visible (hands only). The mechanical precision of the thumb conveys B's clinical, unbothered state. Secondary motion (hair, fabric, props) settles naturally under gravity.\\n\\n3.2–4.0 seconds — FINAL HOLD\\nHold the clean, readable ending pose so the cut lands cleanly on the beat.\\n\\nSTYLE & CONSISTENCY RULES: stepped 12-fps stop-motion cadence ('on twos') with zero motion blur, rigid sculpted clay volumes, tiny crisp clay micro-movement, firm grounded foot contact with zero sliding or melting.\\nSCENE LOCK: One continuous shot from the start picture, no cuts. Only THIEF B appears, each exactly once; no other people, animals or objects enter, appear or vanish. Mouths stay closed: nobody speaks. No text, signs or watermarks.\\nPHYSICS: Falling things accelerate downward under gravity, hit the ground, and stop or bounce once, smalle…"
+  },
+  {
+   "label": "Step 19 video S001-04 (4/6)",
+   "path": "/api/v2_video_render",
+   "ok": true,
+   "secs": 132.6,
+   "result": "{\"status\": \"ok\", \"id\": \"S001-04\", \"video_url\": \"/file/hwb_ol_heist_short/videos/S001-04.mp4\", \"negative_prompt_note\": \"\", \"negative_terms_removed\": [\"reaction\"], \"hero_props_locked\": [], \"motion_cfg\": 1.0, \"engine\": \"wan2gp\", \"engine_selection_reason\": \"High-VRAM GPU (NVIDIA GeForce RTX 5090 Laptop GPU, 24 GB) → ComfyUI (ComfyUI fallback → Wan2GP)\", \"hardware_tier\": \"standard_gpu\", \"duration\": 6.0, \"seed_used\": 304647220, \"motion_prompt_used\": \"Animate the uploaded keyframe into a 6.0-second Claymation clip. Use the uploaded image as the exact opening frame. Preserve THIEF A and THIEF B, wardrobe, lighting, interior museum vault, midnight, preserving obsidian figurine (in A's fist), blast door (descending, background), hydraulic seal (on blast door), red strobe lights (ceiling). One continuous take with smooth, controlled move: handheld. 0.0–1.3 seconds — ANTICIPATION & SETUP\\n1.3–3.3 seconds — PRIMARY ACTION\\nThe red strobes SLAM on. A's fist is still closed on the figurine. B's hand is still, gaze still down. The door drops another inch. 3.3–4.8 seconds — FOLLOW-THROUGH & Expression: A: shock warring with the held anger, eyes slightly wider, jaw still tight but the anger has curdled into something more desperate. B: utterly unchanged. The neutral stare, now lit in arterial red, is almost frightening in its calm. 4.8–6.0 seconds — FINAL HOLD\\nSTYLE & CONSISTENCY RULES: stepped 12-fps stop-motion cadence ('on twos').\\nSCENE LOCK: One continuous take from the start picture. Only THIEF A and THIEF B appear, each exactly once. Mouths stay closed: nobody speaks. handheld.\\nPHYSICS: Falling things accelerate downward under gravity, hit the ground, and stop or bounce once, smaller each time; nothing floats or hangs in the air. Real physics: gravity, weight and momentum; contact before movement; solid things never pass through each other; every object keeps its size, shape, colour and count; bodies keep their anatomy (two arms, two legs, five fingers); shadows follow what casts them; nothing morphs, appears or vanishes.\", \"negative_motion_prompt_used\": \"jump cuts, reaction, blink, motion blur, rigid sculpted clay volumes, tiny crisp clay micro-movement, firm grounded foot contact with zero sliding or melting, cuts, other people, animals or objects enter, appear or vanish, text, signs or watermarks, morphing, deformed fingers, extra limbs, gibberish text, watermark, glitch streaks\", \"fallback_reason\": \"\", \"prompt\": \"Animate the uploaded keyframe (S001-04) into a 6.0-second Claymation shot. Use the uploaded image as the exact opening frame. Preserve THIEF A and THIEF B, wardrobe, lighting, interior museum vault, midnight, preserving obsidian figurine (in A's fist), blast door (descending, background), hydraulic seal (on blast door), red strobe lights (ceiling). One continuous shot with smooth, controlled camera move: handheld. No jump cuts.\\n\\n0.0–1.3 seconds — ANTICIPATION & SETUP\\n1.3–3.3 seconds — PRIMARY ACTION\\nThe red strobes SLAM on. A's fist is still closed on the figurine. B's hand is still, gaze still down. The door drops another inch.\\n\\n3.3–4.8 seconds — FOLLOW-THROUGH & REACTION\\nExpression: A: shock warring with the held anger, eyes slightly wider, jaw still tight but the anger has curdled into something more desperate. B: utterly unchanged. No reaction. No blink. The neutral stare, now lit in arterial red, is almost frightening in its calm.\\n\\n4.8–6.0 seconds — FINAL HOLD\\nSTYLE & CONSISTENCY RULES: stepped 12-fps stop-motion cadence ('on twos') with zero motion blur, rigid sculpted clay volumes, tiny crisp clay micro-movement, firm grounded foot contact with zero sliding or melting.\\nSCENE LOCK: One continuous shot from the start picture, no cuts. Only THIEF A and THIEF B appear, each exactly once; no other people, animals or objects enter, appear or vanish. Mouths stay closed: nobody speaks. No text, signs or watermarks. Camera: handheld.\\nPHYSICS: Falling things accelerate downward under gravity, hit the ground, and s…"
+  },
+  {
+   "label": "Step 19 video S002-01 (5/6)",
+   "path": "/api/v2_video_render",
+   "ok": true,
+   "secs": 99.5,
+   "result": "{\"status\": \"ok\", \"id\": \"S002-01\", \"video_url\": \"/file/hwb_ol_heist_short/videos/S002-01.mp4\", \"negative_prompt_note\": \"\", \"negative_terms_removed\": [], \"hero_props_locked\": [], \"motion_cfg\": 1.0, \"engine\": \"wan2gp\", \"engine_selection_reason\": \"High-VRAM GPU (NVIDIA GeForce RTX 5090 Laptop GPU, 24 GB) → ComfyUI (ComfyUI fallback → Wan2GP)\", \"hardware_tier\": \"standard_gpu\", \"duration\": 4.0, \"seed_used\": 759772930, \"motion_prompt_used\": \"Animate the uploaded keyframe into a 4.0-second Claymation clip. Use the uploaded image as the exact opening frame. Preserve THIEF A and THIEF B, wardrobe, lighting, interior museum vault, continuous, preserving steel vault door, steel floor. One continuous take with steady locked framing. 0.0–0.9 seconds — ANTICIPATION & SETUP\\nTHIEF A and THIEF B hold the opening composition, settle weight naturally, and begin the clear anticipation cue before main movement. 0.9–2.2 seconds — PRIMARY ACTION\\nA takes a purposeful step toward the door. B's gloved hand extends and clamps A's wrist — not a grab, a ratchet-lock. 2.2–3.2 seconds — FOLLOW-THROUGH & REACTION\\nComplete the motion cleanly. Expression: A: jaw already working, eyes locked on the door. B: perfectly neutral, eyes meeting A's over the clamp. Secondary motion (hair, fabric, props) settles naturally under gravity. 3.2–4.0 seconds — FINAL HOLD\\nHold the clean, readable ending pose so the cut lands cleanly on the beat. STYLE & CONSISTENCY RULES: stepped 12-fps stop-motion cadence ('on twos').\\nSCENE LOCK: One continuous take from the start picture. Only THIEF A and THIEF B appear, each exactly once. Mouths stay closed: nobody speaks.\\nPHYSICS: Walking: each foot plants and takes the weight before the other lifts, hips and shoulders sway in opposition, and feet never slide on the ground. What is held stays in the same hand, moves with it, keeps its shape and never passes through the fingers. Real physics: gravity, weight and momentum; contact before movement; solid things never pass through each other; every object keeps its size, shape, colour and count; bodies keep their anatomy (two arms, two legs, five fingers); shadows follow what casts them; nothing morphs, appears or vanishes.\", \"negative_motion_prompt_used\": \"unintended pan, tilt, or zoom, motion blur, rigid sculpted clay volumes, tiny crisp clay micro-movement, firm grounded foot contact with zero sliding or melting, cuts, other people, animals or objects enter, appear or vanish, text, signs or watermarks, morphing, deformed fingers, extra limbs, gibberish text, watermark, glitch streaks\", \"fallback_reason\": \"\", \"prompt\": \"Animate the uploaded keyframe (S002-01) into a 4.0-second Claymation shot. Use the uploaded image as the exact opening frame. Preserve THIEF A and THIEF B, wardrobe, lighting, interior museum vault, continuous, preserving steel vault door, steel floor. One continuous locked-camera shot with zero unintended pan, tilt, or zoom.\\n\\n0.0–0.9 seconds — ANTICIPATION & SETUP\\nTHIEF A and THIEF B hold the opening composition, settle weight naturally, and begin the clear anticipation cue before main movement.\\n\\n0.9–2.2 seconds — PRIMARY ACTION\\nA takes a purposeful step toward the door. B's gloved hand extends and clamps A's wrist — not a grab, a ratchet-lock.\\n\\n2.2–3.2 seconds — FOLLOW-THROUGH & REACTION\\nComplete the motion cleanly. Expression: A: jaw already working, eyes locked on the door. B: perfectly neutral, eyes meeting A's over the clamp. Secondary motion (hair, fabric, props) settles naturally under gravity.\\n\\n3.2–4.0 seconds — FINAL HOLD\\nHold the clean, readable ending pose so the cut lands cleanly on the beat.\\n\\nSTYLE & CONSISTENCY RULES: stepped 12-fps stop-motion cadence ('on twos') with zero motion blur, rigid sculpted clay volumes, tiny crisp clay micro-movement, firm grounded foot contact with zero sliding or melting.\\nSCENE LOCK: One continuous shot from the start picture, no cuts. Only THIEF A and THIEF B appear, each exactly once; no other people, animal…"
+  },
+  {
+   "label": "Step 19 video S002-02 (6/6)",
+   "path": "/api/v2_video_render",
+   "ok": true,
+   "secs": 102.6,
+   "result": "{\"status\": \"ok\", \"id\": \"S002-02\", \"video_url\": \"/file/hwb_ol_heist_short/videos/S002-02.mp4\", \"negative_prompt_note\": \"\", \"negative_terms_removed\": [], \"hero_props_locked\": [], \"motion_cfg\": 1.0, \"engine\": \"wan2gp\", \"engine_selection_reason\": \"High-VRAM GPU (NVIDIA GeForce RTX 5090 Laptop GPU, 24 GB) → ComfyUI (ComfyUI fallback → Wan2GP)\", \"hardware_tier\": \"standard_gpu\", \"duration\": 5.0, \"seed_used\": 1752628918, \"motion_prompt_used\": \"Animate the uploaded keyframe into a 5.0-second Claymation clip. Use the uploaded image as the exact opening frame. Preserve THIEF A and THIEF B, wardrobe, lighting, interior museum vault, continuous, preserving black leather gloves. One continuous take with steady locked framing. 0.0–1.1 seconds — ANTICIPATION & SETUP\\nTHIEF A and THIEF B hold the opening composition, settle weight naturally, and begin the clear anticipation cue before main movement. 1.1–2.8 seconds — PRIMARY ACTION\\nThey shudder apart from the initial clamp. A wrenches his jaw, speaks. B does not blink, responds in flat cadence. 2.8–4.0 seconds — FOLLOW-THROUGH & REACTION\\nComplete the motion cleanly. Expression: A: raw anger, jaw working, eyes blazing. B: calm, arithmetic, unhurried — meets A's eyes the whole time. Secondary motion (hair, fabric, props) settles naturally under gravity. 4.0–5.0 seconds — FINAL HOLD\\nHold the clean, readable ending pose so the cut lands cleanly on the beat. STYLE & CONSISTENCY RULES: stepped 12-fps stop-motion cadence ('on twos').\\nSCENE LOCK: One continuous take from the start picture. Only THIEF A and THIEF B appear, each exactly once.\\nPHYSICS: Real physics: gravity, weight and momentum; contact before movement; solid things never pass through each other; every object keeps its size, shape, colour and count; bodies keep their anatomy (two arms, two legs, five fingers); shadows follow what casts them; nothing morphs, appears or vanishes.\", \"negative_motion_prompt_used\": \"unintended pan, tilt, or zoom, shifting, motion blur, rigid sculpted clay volumes, tiny crisp clay micro-movement, firm grounded foot contact with zero sliding or melting, cuts, other people, animals or objects enter, appear or vanish, text, signs or watermarks, morphing, deformed fingers, extra limbs, gibberish text, watermark, glitch streaks\", \"fallback_reason\": \"\", \"prompt\": \"Animate the uploaded keyframe (S002-02) into a 5.0-second Claymation shot. Use the uploaded image as the exact opening frame. Preserve THIEF A and THIEF B, wardrobe, lighting, interior museum vault, continuous, preserving black leather gloves. One continuous locked-camera shot with zero unintended pan, tilt, or zoom.\\n\\n0.0–1.1 seconds — ANTICIPATION & SETUP\\nTHIEF A and THIEF B hold the opening composition, settle weight naturally, and begin the clear anticipation cue before main movement.\\n\\n1.1–2.8 seconds — PRIMARY ACTION\\nThey shudder apart from the initial clamp. A wrenches his jaw, speaks. B does not blink, responds in flat cadence.\\n\\n2.8–4.0 seconds — FOLLOW-THROUGH & REACTION\\nComplete the motion cleanly. Expression: A: raw anger, jaw working, eyes blazing. B: calm, arithmetic, unhurried — meets A's eyes the whole time without shifting. Secondary motion (hair, fabric, props) settles naturally under gravity.\\n\\n4.0–5.0 seconds — FINAL HOLD\\nHold the clean, readable ending pose so the cut lands cleanly on the beat.\\n\\nSTYLE & CONSISTENCY RULES: stepped 12-fps stop-motion cadence ('on twos') with zero motion blur, rigid sculpted clay volumes, tiny crisp clay micro-movement, firm grounded foot contact with zero sliding or melting.\\nSCENE LOCK: One continuous shot from the start picture, no cuts. Only THIEF A and THIEF B appear, each exactly once; no other people, animals or objects enter, appear or vanish. No text, signs or watermarks.\\nPHYSICS: Real physics: gravity, weight and momentum; contact before movement; solid things never pass through each other; every object keeps its size, shape, colour and count; bodies keep their anatomy (two arms,…"
+  },
+  {
+   "label": "Step 20 lip-sync (auto router)",
+   "path": "/api/v2_lipsync_run",
+   "ok": true,
+   "secs": 153.9,
+   "result": {
+    "status": "ok",
+    "mode": "auto",
+    "look": "claymation",
+    "synced": [
+     "S001-02",
+     "S002-02"
+    ],
+    "failed": [],
+    "skipped": [],
+    "prompt_driven": [],
+    "total_speaking_shots": 2
+   }
+  },
+  {
+   "label": "Step 22 audio mix",
+   "path": "/api/v2_audio_mix_render",
+   "ok": true,
+   "secs": 1.5,
+   "result": {
+    "status": "ok",
+    "audio_url": "/file/hwb_ol_heist_short/audio/mix/master_mix.wav",
+    "duration_sec": 29.0,
+    "sample_rate": 48000,
+    "channels": 2,
+    "stems": {
+     "dialogue_files": 3,
+     "foley": true,
+     "scene_foley": false,
+     "score": true
+    },
+    "lufs_master": {}
+   }
+  },
+  {
+   "label": "Step 23 master MP4",
+   "path": "/api/v2_export_make",
+   "ok": true,
+   "secs": 5.1,
+   "result": {
+    "status": "ok",
+    "target": "master_mp4",
+    "captions_burned": 0,
+    "caption_style": "",
+    "fillers_removed": 0,
+    "video_url": "/file/hwb_ol_heist_short/films/master_cut.mp4",
+    "download_url": "/download/hwb_ol_heist_short/films/master_cut.mp4"
+   }
+  },
+  {
+   "label": "audit step 01",
+   "path": "/api/v2_early_prompt_audit",
+   "ok": true,
+   "secs": 0.0,
+   "result": {
+    "status": "ok",
+    "ok": true,
+    "step": 1,
+    "issues": [
+     {
+      "target": "Step 01 Story Ingest & Source",
+      "field": "source_text.txt",
+      "severity": "major",
+      "risk": "",
+      "issue": "The source has 19 words: a story needs a beginning, a middle and an end before it can be adapted (at least 50 words).",
+      "fixed": false,
+      "ambiguous": false,
+      "needs_user_decision": false
+     }
+    ],
+    "summary": "Step 01: prompt review. Standards & story: 1 finding(s), 0 fixed.",
+    "standards": {
+     "step": 1,
+     "issues": 1,
+     "fixes": 0
+    },
+    "issues_count": 1,
+    "fixes_applied": 0,
+    "ambiguous_count": 0,
+    "prompt_review": {
+     "step": 1,
+     "prompts": 0,
+     "issues": 0
+    },
+    "audited_at": 1796927791.23
+   }
+  },
+  {
+   "label": "audit step 02",
+   "path": "/api/v2_early_prompt_audit",
+   "ok": true,
+   "secs": 0.0,
+   "result": {
+    "status": "ok",
+    "ok": true,
+    "step": 2,
+    "issues": [],
+    "summary": "Step 02: prompt review",
+    "standards": {
+     "step": 2,
+     "issues": 0,
+     "fixes": 0
+    },
+    "prompt_review": {
+     "step": 2,
+     "prompts": 0,
+     "issues": 0
+    },
+    "audited_at": 1796927791.25
+   }
+  },
+  {
+   "label": "audit step 03",
+   "path": "/api/v2_early_prompt_audit",
+   "ok": true,
+   "secs": 41.8,
+   "result": {
+    "status": "ok",
+    "ok": true,
+    "step": 3,
+    "label": "Step 03: Coverage & Logline",
+    "engine": "deterministic",
+    "issues_count": 1,
+    "fixes_applied": 0,
+    "ambiguous_count": 0,
+    "scorecard": [
+     {
+      "criterion": "Character Identity & Scale",
+      "rating": "Pass",
+      "reason": "Characters have clear visual identity and relative scale."
+     },
+     {
+      "criterion": "Premise & Event Flow",
+      "rating": "Pass",
+      "reason": "Logline and key events flow without contradictions."
+     }
+    ],
+    "blind_spots": [
+     "Offline deterministic check only — AI semantic review did not run."
+    ],
+    "issues": [
+     {
+      "target": "Step 03 Coverage & Logline",
+      "field": "logline",
+      "severity": "minor",
+      "risk": "",
+      "issue": "The logline names Thief A: use an evocative descriptor (\"a burned-out detective\") instead of a proper name, unless they are a famous real figure.",
+      "fixed": false,
+      "ambiguous": false,
+      "needs_user_decision": false,
+      "current_text": "When rival thieves crack the same museum vault at midnight, a cocky safecracker must escape before the alarm lockdown, despite a rival who wants the prize for himself, or both go to prison. The safecracker's goal is to retrieve the artifact before the vault's sensor grid triggers.",
+      "highlight": "Thief A"
+     }
+    ],
+    "message": "Step 03 Coverage: 1 craft/story finding(s) to review, 0 fixed.",
+    "standards": {
+     "step": 3,
+     "issues": 1,
+     "fixes": 0
+    },
+    "summary": "Standards & story: 1 finding(s), 0 fixed.",
+    "prompt_review": {
+     "step": 3,
+     "prompts": 0,
+     "issues": 0
+    },
+    "audited_at": 1796927833.01
+   }
+  },
+  {
+   "label": "audit step 04",
+   "path": "/api/v2_early_prompt_audit",
+   "ok": true,
+   "secs": 21.5,
+   "result": "{\"status\": \"ok\", \"ok\": true, \"step\": 4, \"label\": \"Step 04: Format & Runtime Scope\", \"engine\": \"ollama:qwen2.5vl:7b\", \"issues_count\": 5, \"fixes_applied\": 0, \"ambiguous_count\": 1, \"scorecard\": [{\"criterion\": \"Runtime & Pacing Fit\", \"rating\": \"Fail\", \"reason\": \"2 critical/ambiguous item(s) need attention.\"}, {\"criterion\": \"Format & Rating Alignment\", \"rating\": \"Fail\", \"reason\": \"1 critical/ambiguous item(s) need attention.\"}], \"blind_spots\": [\"The source material's specific pacing and tone are not detailed in the coverage summary.\", \"The source material's specific genre elements are not detailed in the coverage summary.\"], \"issues\": [{\"target\": \"target_minutes\", \"field\": \"target_minutes\", \"severity\": \"major\", \"risk\": \"Compressing too many chapters into too few minutes causes teleporting locations and rushed transitions.\", \"issue\": \"Target runtime (1 min) is tight for 1 chapters (19 words); scenes may become overcrowded and cause abrupt prop/location jumps.\", \"fixed\": false, \"ambiguous\": true, \"needs_user_decision\": true, \"current_text\": \"target_minutes: 1 (across 1 chapters / 19 words)\", \"highlight\": \"1\", \"options\": [{\"label\": \"Expand target runtime to 2 min (Recommended)\", \"summary\": \"Gives each chapter enough breathing room for smooth transitions and grounded sets.\", \"replacement_text\": \"2\"}, {\"label\": \"Moderate condensed runtime (1.5 min)\", \"summary\": \"Balances tighter pacing while avoiding abrupt room-to-room cuts.\", \"replacement_text\": \"1.5\"}, {\"label\": \"Keep short highlight cut (1 min)\", \"summary\": \"Intentionally trims minor chapters to stay within your tight target duration.\", \"replacement_text\": \"1\"}]}, {\"target\": \"target_minutes|rating|aspect|faithfulness\", \"field\": \"target_minutes|rating|aspect|faithfulness\", \"severity\": \"critical\", \"risk\": \"Downstream beats and screenplay may struggle to convey the necessary tension and action, leading to a less engaging film.\", \"issue\": \"The target_minutes (1.0) is too short for a heist thriller with a tense, kinetic, and darkly comic tone. This could lead to downstream beats and scenes feeling cramped or padded.\", \"fixed\": false, \"ambiguous\": false, \"needs_user_decision\": false, \"highlight\": \"1.0\", \"options\": [{\"label\": \"10\", \"summary\": \"A more appropriate length for a thriller with this tone.\", \"replacement_text\": \"10\"}, {\"label\": \"15\", \"summary\": \"A longer runtime to accommodate the story's complexity and tone.\", \"replacement_text\": \"15\"}]}, {\"target\": \"aspect|faithfulness\", \"field\": \"aspect|faithfulness\", \"severity\": \"major\", \"risk\": \"The visual style may not align with the film's tone, leading to a less engaging and immersive viewing experience.\", \"issue\": \"The aspect ratio (16:9) is not suitable for a heist thriller with a tense, kinetic, and darkly comic tone. This could lead to visual disorientation and a less immersive experience.\", \"fixed\": false, \"ambiguous\": false, \"needs_user_decision\": false, \"highlight\": \"16:9\", \"options\": [{\"label\": \"1.85:1\", \"summary\": \"A more appropriate aspect ratio for a thriller with this tone.\", \"replacement_text\": \"1.85:1\"}, {\"label\": \"2.35:1\", \"summary\": \"A more immersive aspect ratio for a thriller with this tone.\", \"replacement_text\": \"2.35:1\"}]}, {\"target\": \"faithfulness\", \"field\": \"faithfulness\", \"severity\": \"major\", \"risk\": \"The film may not fully capture the essence of the source material, leading to a less engaging and immersive viewing experience.\", \"issue\": \"The faithfulness (balanced) is not suitable for a heist thriller with a tense, kinetic, and darkly comic tone. This could lead to a less engaging and immersive experience.\", \"fixed\": false, \"ambiguous\": false, \"needs_user_decision\": false, \"current_text\": \"faithfulness: balanced\", \"highlight\": \"balanced\", \"options\": [{\"label\": \"high\", \"summary\": \"A more faithful adaptation of the source material.\", \"replacement_text\": \"high\"}, {\"label\": \"low\", \"summary\": \"A less faithful adaptation of the source material.\", \"replacement_text\": \"low\"}]}, {\"target\": \"rating|aspect|faithfulness\", \"fie…"
+  },
+  {
+   "label": "audit step 05",
+   "path": "/api/v2_early_prompt_audit",
+   "ok": true,
+   "secs": 2.7,
+   "result": {
+    "status": "ok",
+    "ok": true,
+    "step": 5,
+    "label": "Step 05: Story Structure & Beats",
+    "engine": "ollama:qwen2.5vl:7b",
+    "issues_count": 0,
+    "fixes_applied": 0,
+    "ambiguous_count": 0,
+    "scorecard": [
+     {
+      "criterion": "Location Continuity",
+      "rating": "Pass",
+      "reason": "Scene locations are named consistently."
+     },
+     {
+      "criterion": "Time-of-Day Flow",
+      "rating": "Pass",
+      "reason": "Time-of-day progresses cleanly across scenes."
+     },
+     {
+      "criterion": "Cast & Beat Momentum",
+      "rating": "Pass",
+      "reason": "Cast presence and beat progression flow cleanly."
+     }
+    ],
+    "blind_spots": [
+     "The exact nature of the figurine and its significance is not clear. It is ambiguous whether it is a key, a prize, or a symbol of the operation."
+    ],
+    "issues": [],
+    "message": "Step 05 Beats clean (ollama:qwen2.5vl:7b) — scene locations, timing & cast flow consistently.",
+    "standards": {
+     "step": 5,
+     "issues": 0,
+     "fixes": 0
+    },
+    "prompt_review": {
+     "step": 5,
+     "prompts": 0,
+     "issues": 0
+    },
+    "audited_at": 1796927857.32
+   }
+  },
+  {
+   "label": "audit step 06",
+   "path": "/api/v2_early_prompt_audit",
+   "ok": true,
+   "secs": 6.8,
+   "result": "{\"status\": \"ok\", \"ok\": true, \"step\": 6, \"label\": \"Step 06: Screenplay\", \"engine\": \"ollama:qwen2.5vl:7b\", \"scenes_audited\": 3, \"issues_count\": 5, \"fixes_applied\": 0, \"ambiguous_count\": 0, \"touched_scenes\": [], \"scorecard\": [{\"criterion\": \"Prop & Object Continuity\", \"rating\": \"Pass\", \"reason\": \"Props stay consistent across consecutive action lines.\"}, {\"criterion\": \"Room & Surface Grounding\", \"rating\": \"Pass\", \"reason\": \"Props and action respect room boundaries and furniture.\"}, {\"criterion\": \"Scale & Visual Clarity\", \"rating\": \"Pass\", \"reason\": \"Action phrasing supports true-to-life proportions and natural dialogue.\"}], \"blind_spots\": [], \"issues\": [{\"target\": \"S001 line 1\", \"field\": \"action\", \"severity\": \"major\", \"risk\": \"The scene could be perceived as inconsistent with the lighting setup, leading to confusion about the visibility of the figurine.\", \"issue\": \"The LED strip is described as 'flattening everything in surgical light,' but the figurine is not mentioned as being in shadow or having any specific lighting effect on it.\", \"fixed\": false, \"ambiguous\": false, \"needs_user_decision\": false, \"scene_id\": \"S001\", \"line_index\": 0, \"element_type\": \"action\", \"current_text\": \"A single blue LED strip runs the ceiling edge, flattening everything in surgical light. The room hums at the bottom of hearing. In the centre, a glass display case holds a carved obsidian figurine, no bigger than a thumb, its surface catching the blue in a thin white line.\", \"highlight\": \"A single blue LED strip runs the ceiling edge, flattening everything in surgical light.\", \"options\": [{\"label\": \"Option A\", \"summary\": \"Clarify the lighting effect on the figurine.\", \"replacement_text\": \"A single blue LED strip runs the ceiling edge, casting a surgical light that illuminates the entire room, including the glass display case where the figurine is held.\"}]}, {\"target\": \"S001 line 3\", \"field\": \"action\", \"severity\": \"major\", \"risk\": \"This discrepancy could lead to confusion about the size of the figurine and the actions of the characters.\", \"issue\": \"The figurine is described as 'no bigger than a thumb,' but it is later mentioned as being held in a fist by Thief A.\", \"fixed\": false, \"ambiguous\": false, \"needs_user_decision\": false, \"scene_id\": \"S001\", \"line_index\": 2, \"element_type\": \"action\", \"current_text\": \"The hands pull back. THIEF A — mid-twenties, solid black bomber jacket unzipped and open over a solid white crew-neck t-shirt, solid dark grey cargo pants, solid black steel-toe work boots, knuckles scarred — squares up, jaw already working. THIEF B — older, solid charcoal grey turtleneck, solid black slim trousers, solid black leather shoes, solid black leather gloves on both hands, posture perfectly neutral — meets his eyes. Neither blinks.\", \"highlight\": \"The hands pull back. THIEF A — mid-twenties, solid black bomber jacket unzipped and open over a solid white crew-neck t-shirt, solid dark grey cargo pants, solid black steel-toe work boots, knuckles scarred — squares up, jaw already working. THIEF B — older, solid charcoal grey turtleneck, solid black slim trousers, solid black leather shoes, solid black leather gloves on both hands, posture perfectly neutral — meets his eyes. Neither blinks.\", \"options\": [{\"label\": \"Option A\", \"summary\": \"Clarify the size of the figurine.\", \"replacement_text\": \"The hands pull back. THIEF A — mid-twenties, solid black bomber jacket unzipped and open over a solid white crew-neck t-shirt, solid dark grey cargo pants, solid black steel-toe work boots, knuckles scarred — squares up, jaw already working. THIEF B — older, solid charcoal grey turtleneck, solid black slim trousers, solid black leather shoes, solid black leather gloves on both hands, posture perfectly neutral — meets his eyes. Neither blinks. The figurine is no bigger than a thumb.\"}]}, {\"target\": \"S001 line 6\", \"field\": \"action\", \"severity\": \"major\", \"risk\": \"This discrepancy could lead to confusion about the location of the figurine and the actions of the c…"
+  },
+  {
+   "label": "audit step 07",
+   "path": "/api/v2_early_prompt_audit",
+   "ok": true,
+   "secs": 0.0,
+   "result": {
+    "status": "ok",
+    "ok": true,
+    "step": 7,
+    "issues": [
+     {
+      "target": "Step 07 Art Direction & Style Recipe",
+      "field": "negatives",
+      "severity": "minor",
+      "risk": "",
+      "issue": "The negatives do not suppress the common AI video artifacts: morphing objects, extra fingers, warping background lines, sudden lighting shifts, floating props",
+      "fixed": false,
+      "ambiguous": false,
+      "needs_user_decision": false
+     }
+    ],
+    "summary": "Step 07: prompt review. Standards & story: 1 finding(s), 0 fixed.",
+    "standards": {
+     "step": 7,
+     "issues": 1,
+     "fixes": 0
+    },
+    "issues_count": 1,
+    "fixes_applied": 0,
+    "ambiguous_count": 0,
+    "prompt_review": {
+     "step": 7,
+     "prompts": 1,
+     "issues": 0
+    },
+    "audited_at": 1796927864.16
+   }
+  },
+  {
+   "label": "audit step 08",
+   "path": "/api/v2_early_prompt_audit",
+   "ok": true,
+   "secs": 41.9,
+   "result": {
+    "status": "ok",
+    "ok": true,
+    "step": 8,
+    "label": "Step 08: Continuity Book",
+    "engine": "deterministic",
+    "issues_count": 6,
+    "fixes_applied": 0,
+    "ambiguous_count": 0,
+    "scorecard": [
+     {
+      "criterion": "Style Neutrality",
+      "rating": "Pass",
+      "reason": "All tokens are style-neutral."
+     },
+     {
+      "criterion": "Wardrobe & Scale Lock",
+      "rating": "Pass",
+      "reason": "Characters specify solid wardrobe and relative scale."
+     },
+     {
+      "criterion": "Locations & Props",
+      "rating": "Pass",
+      "reason": "Locations and props state concrete surfaces, sizes, and rooms."
+     }
+    ],
+    "blind_spots": [
+     "Offline deterministic check only — AI token semantic review did not run."
+    ],
+    "issues": [
+     {
+      "target": "Step 08 Continuity & World Rules",
+      "field": "Thief A token",
+      "severity": "minor",
+      "risk": "",
+      "issue": "Thief A: the look token does not lock eyes: continuity locks age, hair, eyes and wardrobe so they never shift.",
+      "fixed": false,
+      "ambiguous": false,
+      "needs_user_decision": false,
+      "character": "Thief A",
+      "current_text": "THIEF A — mid-twenties, solid black bomber jacket unzipped and open over a solid white crew-neck t-shirt, solid dark grey cargo pants, solid black steel-toe work boots, knuckles scarred — squares up, jaw already working; short chestnut-brown hair"
+     },
+     {
+      "target": "Step 08 Continuity & World Rules",
+      "field": "MUSEUM VAULT location",
+      "severity": "minor",
+      "risk": "",
+      "issue": "MUSEUM VAULT: the location token names 0 landmark(s): lock 2-3 persistent landmarks so every angle shows the same place.",
+      "fixed": false,
+      "ambiguous": false,
+      "needs_user_decision": false,
+      "current_text": "MUSEUM VAULT, MIDNIGHT"
+     },
+     {
+      "target": "Step 08 Continuity & World Rules",
+      "field": "MUSEUM VAULT location",
+      "severity": "minor",
+      "risk": "",
+      "issue": "MUSEUM VAULT: the location token has no light source: lock its direction and colour temperature so the shadows match across cuts.",
+      "fixed": false,
+      "ambiguous": false,
+      "needs_user_decision": false,
+      "current_text": "MUSEUM VAULT, MIDNIGHT"
+     },
+     {
+      "target": "Step 08 Continuity & World Rules",
+      "field": "CORRIDOR location",
+      "severity": "minor",
+      "risk": "",
+      "issue": "CORRIDOR: the location token names 0 landmark(s): lock 2-3 persistent landmarks so every angle shows the same place.",
+      "fixed": false,
+      "ambiguous": false,
+      "needs_user_decision": false,
+      "current_text": "CORRIDOR, CONTINUOUS"
+     },
+     {
+      "target": "Step 08 Continuity & World Rules",
+      "field": "CORRIDOR location",
+      "severity": "minor",
+      "risk": "",
+      "issue": "CORRIDOR: the location token has no light source: lock its direction and colour temperature so the shadows match across cuts.",
+      "fixed": false,
+      "ambiguous": false,
+      "needs_user_decision": false,
+      "current_text": "CORRIDOR, CONTINUOUS"
+     },
+     {
+      "target": "Step 08 Continuity & World Rules",
+      "field": "scene_log",
+      "severity": "minor",
+      "risk": "",
+      "issue": "The continuity book has no up-to-date scene-by-scene log.",
+      "fixed": false,
+      "ambiguous": false,
+      "needs_user_decision": false
+     }
+    ],
+    "message": "Step 08 Continuity Book: 6 craft/story finding(s) to review, 0 fixed.",
+    "standards": {
+     "step": 8,
+     "issues": 6,
+     "fixes": 0
+    },
+    "summary": "Standards & story: 6 finding(s), 0 fixed.",
+    "prompt_review": {
+     "step": 8,
+     "prompts": 0,
+     "issues": 0
+    },
+    "audited_at": 1796927906.1
+   }
+  },
+  {
+   "label": "audit step 09",
+   "path": "/api/v2_early_prompt_audit",
+   "ok": true,
+   "secs": 0.0,
+   "result": {
+    "status": "ok",
+    "ok": true,
+    "step": 9,
+    "issues": [],
+    "summary": "Step 09: prompt review",
+    "standards": {
+     "step": 9,
+     "issues": 0,
+     "fixes": 0
+    },
+    "prompt_review": {
+     "step": 9,
+     "prompts": 0,
+     "issues": 0
+    },
+    "audited_at": 1796927906.15
+   }
+  },
+  {
+   "label": "audit step 10",
+   "path": "/api/v2_early_prompt_audit",
+   "ok": true,
+   "secs": 0.0,
+   "result": {
+    "status": "ok",
+    "ok": true,
+    "step": 10,
+    "issues": [],
+    "summary": "Step 10: prompt review",
+    "standards": {
+     "step": 10,
+     "issues": 0,
+     "fixes": 0
+    },
+    "prompt_review": {
+     "step": 10,
+     "prompts": 0,
+     "issues": 0
+    },
+    "audited_at": 1796927906.2
+   }
+  },
+  {
+   "label": "audit step 11",
+   "path": "/api/v2_early_prompt_audit",
+   "ok": true,
+   "secs": 0.0,
+   "result": "{\"status\": \"ok\", \"ok\": true, \"step\": 11, \"label\": \"Step 11: Character Appearance Audit\", \"issues\": [{\"target\": \"Step 11 Look Development & Turnarounds\", \"field\": \"Thief A front - turnaround render prompt.txt\", \"severity\": \"minor\", \"risk\": \"\", \"issue\": \"Thief A front - turnaround render prompt: turnaround standard added (neutral A-pose, plain background)\", \"fixed\": false, \"ambiguous\": true, \"needs_user_decision\": true, \"current_text\": \"A solo full-body studio portrait of one single character (Thief A), straight-on front view facing the camera. THIEF A — mid-twenties, solid black bomber jacket unzipped and open over a solid white crew-neck t-shirt, solid dark grey cargo pants, solid black steel-toe work boots, knuckles scarred — squares up, jaw already working; short chestnut-brown hair. Distinctive individual features: heart-shaped face with pointed chin, bright narrow-set eyes under straight angled eyebrows, small upturned button nose. solo figure standing straight upright in a clean neutral A-pose facing directly forward, anatomically accurate with two arms relaxed slightly away from sides, two empty open hands with five fingers each, two straight legs and two feet planted cleanly on a bare seamless neutral light-gray studio floor, centered full body head to toe, empty solid neutral light-gray studio backdrop. Style: stop-motion miniature film still photographed on a physical tabletop stage, hand-sculpted plasticine clay, matte-waxy clay skin with subtle sculptor fingerprint ridges and pressed seam lines, 55mm macro cinema lens, warm 4000K tabletop studio light, grounded contact shadows. Soft even studio lighting.\\n\\nNegative: twin, identical face, clone, duplicate character, lookalike, skin smoothing, glossy CGI 3D render, smooth vinyl shine, photorealistic human pores, real hair strands, overall blur, morphing, melting, extra limbs, extra arms, extra legs, extra hands, extra fingers, six fingers, three arms, three legs, missing arm, missing leg, missing hand, missing foot, amputated, fused limbs, deformed hands, mutated anatomy, holding object, held prop, weapon, gun, rifle, sword, stick, tool, toy, bowl, cheese, book, chair, sofa, rug, tv, console, table, furniture, room background, second person, giant hand holding figure, duplicate character, text, labels, watermark, cropped head, cropped feet, mismatched outfit\\n\", \"options\": [{\"label\": \"Use the corrected prompt\", \"summary\": \"turnaround standard added (neutral A-pose, plain background)\", \"replacement_text\": \"A solo full-body studio portrait of one single character (Thief A), straight-on front view facing the camera. THIEF A — mid-twenties, solid black bomber jacket unzipped and open over a solid white crew-neck t-shirt, solid dark grey cargo pants, solid black steel-toe work boots, knuckles scarred — squares up, jaw already working; short chestnut-brown hair. Distinctive individual features: heart-shaped face with pointed chin, bright narrow-set eyes under straight angled eyebrows, small upturned button nose. solo figure standing straight upright in a clean neutral A-pose facing directly forward, anatomically accurate with two arms relaxed slightly away from sides, two empty open hands with five fingers each, two straight legs and two feet planted cleanly on a bare seamless neutral light-gray studio floor, centered full body head to toe, empty solid neutral light-gray studio backdrop. Style: stop-motion miniature film still photographed on a physical tabletop stage, hand-sculpted plasticine clay, matte-waxy clay skin with subtle sculptor fingerprint ridges and pressed seam lines, 55mm macro cinema lens, warm 4000K tabletop studio light, grounded contact shadows. Soft even studio lighting. Negative: twin, identical face, clone, duplicate character, lookalike, skin smoothing, glossy CGI 3D render, smooth vinyl shine, photorealistic human pores, real hair strands, overall blur, morphing, melting, extra limbs, extra arms, extra legs, extra hands, extra fingers, six fingers,…"
+  },
+  {
+   "label": "audit step 12",
+   "path": "/api/v2_early_prompt_audit",
+   "ok": true,
+   "secs": 0.0,
+   "result": {
+    "status": "ok",
+    "ok": true,
+    "step": 12,
+    "issues": [],
+    "summary": "Step 12: prompt review",
+    "standards": {
+     "step": 12,
+     "issues": 0,
+     "fixes": 0
+    },
+    "prompt_review": {
+     "step": 12,
+     "prompts": 0,
+     "issues": 0
+    },
+    "audited_at": 1796927906.28
+   }
+  },
+  {
+   "label": "audit step 13",
+   "path": "/api/v2_early_prompt_audit",
+   "ok": true,
+   "secs": 4.5,
+   "result": {
+    "status": "ok",
+    "ok": true,
+    "step": 13,
+    "label": "Step 13: Shot List",
+    "engine": "ollama:qwen2.5vl:7b",
+    "issues_count": 3,
+    "fixes_applied": 1,
+    "ambiguous_count": 0,
+    "keyframes_synced": 0,
+    "touched_scenes": [
+     "S003"
+    ],
+    "scorecard": [
+     {
+      "criterion": "Prop Persistence",
+      "rating": "Pass",
+      "reason": "Props persist cleanly without contradictions."
+     },
+     {
+      "criterion": "Room & Surface Grounding",
+      "rating": "Pass",
+      "reason": "Props rest on real furniture matching the set."
+     },
+     {
+      "criterion": "Character & Prop Scale",
+      "rating": "Pass",
+      "reason": "Character & prop proportions match real-world scale."
+     },
+     {
+      "criterion": "Shot-to-Shot Continuity",
+      "rating": "Pass",
+      "reason": "Shot-to-shot flow and framing stay consistent."
+     }
+    ],
+    "blind_spots": [],
+    "issues": [
+     {
+      "target": "S003-01",
+      "field": "composition,blocking,action",
+      "severity": "major",
+      "risk": "visual impact",
+      "issue": "The obsidian figurine is not consistently present in Shot 2 and Shot 3.",
+      "fixed": true,
+      "ambiguous": false,
+      "needs_user_decision": false
+     },
+     {
+      "target": "Step 13 Shot List & Cinematography",
+      "field": "S002 props",
+      "severity": "minor",
+      "risk": "",
+      "issue": "S002: more than 2 interactive props in S002-03 (3), S002-05 (3), S002-06 (3): keep 1-2 or the model morphs them into one another.",
+      "fixed": false,
+      "ambiguous": false,
+      "needs_user_decision": false,
+      "scene_id": "S002"
+     },
+     {
+      "target": "Step 13 Shot List & Cinematography",
+      "field": "S003 coverage",
+      "severity": "minor",
+      "risk": "",
+      "issue": "S003 has 4 shots and no close-up or insert: emotional turns and key objects need one.",
+      "fixed": false,
+      "ambiguous": false,
+      "needs_user_decision": false,
+      "scene_id": "S003"
+     }
+    ],
+    "message": "Step 13 Shot List audited (ollama:qwen2.5vl:7b): 1 issue(s), 1 auto-fixed.",
+    "standards": {
+     "step": 13,
+     "issues": 2,
+     "fixes": 0
+    },
+    "summary": "Standards & story: 2 finding(s), 0 fixed.",
+    "prompt_review": {
+     "step": 13,
+     "prompts": 0,
+     "issues": 0
+    },
+    "audited_at": 1796927910.79
+   }
+  },
+  {
+   "label": "audit step 14",
+   "path": "/api/v2_early_prompt_audit",
+   "ok": true,
+   "secs": 0.0,
+   "result": {
+    "status": "ok",
+    "ok": true,
+    "step": 14,
+    "issues": [],
+    "summary": "Step 14: prompt review",
+    "standards": {
+     "step": 14,
+     "issues": 0,
+     "fixes": 0
+    },
+    "prompt_review": {
+     "step": 14,
+     "prompts": 0,
+     "issues": 0
+    },
+    "audited_at": 1796927910.83
+   }
+  },
+  {
+   "label": "audit step 15",
+   "path": "/api/v2_early_prompt_audit",
+   "ok": true,
+   "secs": 0.0,
+   "result": {
+    "status": "ok",
+    "ok": true,
+    "step": 15,
+    "issues": [
+     {
+      "target": "Step 15 Voice Casting & Dialects",
+      "field": "THIEF A",
+      "severity": "major",
+      "risk": "",
+      "issue": "THIEF A speaks but has no voice: their lines cannot be recorded.",
+      "fixed": false,
+      "ambiguous": false,
+      "needs_user_decision": false,
+      "character": "THIEF A"
+     },
+     {
+      "target": "Step 15 Voice Casting & Dialects",
+      "field": "THIEF B",
+      "severity": "major",
+      "risk": "",
+      "issue": "THIEF B speaks but has no voice: their lines cannot be recorded.",
+      "fixed": false,
+      "ambiguous": false,
+      "needs_user_decision": false,
+      "character": "THIEF B"
+     }
+    ],
+    "summary": "Step 15: prompt review. Standards & story: 2 finding(s), 0 fixed.",
+    "standards": {
+     "step": 15,
+     "issues": 2,
+     "fixes": 0
+    },
+    "issues_count": 2,
+    "fixes_applied": 0,
+    "ambiguous_count": 0,
+    "prompt_review": {
+     "step": 15,
+     "prompts": 0,
+     "issues": 0
+    },
+    "audited_at": 1796927910.86
+   }
+  },
+  {
+   "label": "audit step 16",
+   "path": "/api/v2_early_prompt_audit",
+   "ok": true,
+   "secs": 0.0,
+   "result": {
+    "status": "ok",
+    "ok": true,
+    "step": 16,
+    "issues": [
+     {
+      "target": "Step 16 Spoken Dialogue Delivery",
+      "field": "S001-02",
+      "severity": "minor",
+      "risk": "",
+      "issue": "S001-02: the line is not recorded yet.",
+      "fixed": false,
+      "ambiguous": false,
+      "needs_user_decision": false,
+      "scene_id": "S001"
+     },
+     {
+      "target": "Step 16 Spoken Dialogue Delivery",
+      "field": "S002-02",
+      "severity": "minor",
+      "risk": "",
+      "issue": "S002-02: 17 words need about 6.8 s to say; the shot is 5 s.",
+      "fixed": false,
+      "ambiguous": false,
+      "needs_user_decision": false,
+      "scene_id": "S002"
+     }
+    ],
+    "summary": "Step 16: prompt review. Standards & story: 2 finding(s), 0 fixed.",
+    "standards": {
+     "step": 16,
+     "issues": 2,
+     "fixes": 0
+    },
+    "issues_count": 2,
+    "fixes_applied": 0,
+    "ambiguous_count": 0,
+    "prompt_review": {
+     "step": 16,
+     "prompts": 0,
+     "issues": 0
+    },
+    "audited_at": 1796927910.9
+   }
+  },
+  {
+   "label": "audit step 17",
+   "path": "/api/v2_early_prompt_audit",
+   "ok": true,
+   "secs": 0.0,
+   "result": {
+    "status": "ok",
+    "ok": true,
+    "step": 17,
+    "issues": [
+     {
+      "target": "Step 17 Score & Foley Sound Design",
+      "field": "foley",
+      "severity": "major",
+      "risk": "",
+      "issue": "Foley is silent, but 14 shots have sound cues: the film plays without its sounds.",
+      "fixed": false,
+      "ambiguous": false,
+      "needs_user_decision": false
+     }
+    ],
+    "summary": "Step 17: prompt review. Standards & story: 1 finding(s), 0 fixed.",
+    "standards": {
+     "step": 17,
+     "issues": 1,
+     "fixes": 0
+    },
+    "issues_count": 1,
+    "fixes_applied": 0,
+    "ambiguous_count": 0,
+    "prompt_review": {
+     "step": 17,
+     "prompts": 0,
+     "issues": 0
+    },
+    "audited_at": 1796927910.93
+   }
+  },
+  {
+   "label": "audit step 18",
+   "path": "/api/v2_early_prompt_audit",
+   "ok": true,
+   "secs": 23.4,
+   "result": "{\"status\": \"ok\", \"ok\": true, \"step\": 18, \"issues\": [{\"target\": \"Step 18 Storyboard Keyframes\", \"field\": \"S001-01 - keyframe, WS Symmetrical frame. The glass display case sits dead….txt\", \"severity\": \"major\", \"risk\": \"\", \"issue\": \"S001-01 - keyframe, WS Symmetrical frame. The glass display case sits dead…: The prompt describes multiple instants and actions, not a single still picture.\", \"fixed\": false, \"ambiguous\": true, \"needs_user_decision\": true, \"scene_id\": \"S001\", \"current_text\": \"stop-motion miniature film still photographed on a physical tabletop stage, hand-sculpted plasticine clay, matte-waxy clay skin with subtle sculptor fingerprint ridges and pressed seam lines, 55mm macro cinema lens, warm 4000K tabletop studio light, grounded contact shadows, WS shot, 24mm lens, 16:9 frame, straight on. Characters: THIEF A: THIEF A — mid-twenties, solid black bomber jacket unzipped and open over a solid white crew-neck t-shirt, solid dark grey cargo pants, solid black steel-toe work boots, knuckles scarred — squares up, jaw already working; short chestnut-brown hair; THIEF B: THIEF B — older, solid charcoal grey turtleneck, solid black slim trousers, solid black leather shoes, solid black leather gloves on both hands, posture perfectly neutral — meets his eyes; short sandy blond hair. A single frozen moment: each character appears exactly once. Every hand and finger is sculpted from the same plasticine clay as the figures: smooth, simplified, slightly chunky clay fingers with soft sculpted creases. No comic speed lines, motion lines or impact bursts. Symmetrical frame. The glass display case sits dead centre, the thumb-sized obsidian figurine visible through the glass catching a thin white highlight from the blue LED strip. The LED strip, caught running the full width of the ceiling edge, flattening the vault in cool surgical blue. Steel floor fills the lower third. The blast door is visible as a heavy vertical slab in the deep background, centred behind the case. Both characters enter. Rule of thirds: case on the centre vertical, characters on the left a. Two figures cross the vault from opposite sides. Hands reach in, fingers close on the same small figurine. Both freeze. A's fist clenches the figurine. They stand square to each other. Expression: A: jaw already working, eyes locked on B, nostrils slightly flared. B: perfectly neutral, eyes flat, no micro-expression. Neither blinks. THIEF A, caught entering from screen-left, THIEF B from screen-right. A's right hand and B's left hand reach toward the figurine simultaneously from opposite sides. Fingers close on the obsidian. Both freeze mid-reach. A beat of total stillness. They settle into a face-to-face standoff, roughly four feet apart, the case between them. Set: museum vault (match attached reference). Lighting: Single motivated source: the blue LED strip along the ceiling edge, producing flat, shadowless, cool-white-blue key light from above. No fill. The figurine's polished surface throws a single thin specular highlight. The vault hums at the bottom of hearing. Deep shadows pool under the case and at the characters' feet. Contrast ratio moderate—the LED washes the space evenly but the periphery stays dark\\n\", \"options\": [{\"label\": \"Fix this prompt\", \"summary\": \"AI rewrite\", \"replacement_text\": \"A single frozen moment: THIEF A and THIEF B enter from opposite sides, their hands reaching toward a small obsidian figurine in the center of a glass display case. Both freeze mid-reach, their expressions tense and focused, as they stand face-to-face, roughly four feet apart, the case between them.\"}]}, {\"target\": \"Step 18 Storyboard Keyframes\", \"field\": \"S001-02 - keyframe, MS Medium two-shot, both characters from the waist up….txt\", \"severity\": \"major\", \"risk\": \"\", \"issue\": \"S001-02 - keyframe, MS Medium two-shot, both characters from the waist up…: The prompt describes multiple instants and actions, including A's clenched fist and B's gaze shifting, which are not in the picture…"
+  },
+  {
+   "label": "audit step 19",
+   "path": "/api/v2_early_prompt_audit",
+   "ok": true,
+   "secs": 0.1,
+   "result": {
+    "status": "ok",
+    "ok": true,
+    "step": 19,
+    "issues": [
+     {
+      "target": "Step 19 Motion & Video Synthesis",
+      "field": "S002-03",
+      "severity": "minor",
+      "risk": "",
+      "issue": "S002-03 has no clip yet.",
+      "fixed": false,
+      "ambiguous": false,
+      "needs_user_decision": false,
+      "scene_id": "S002"
+     },
+     {
+      "target": "Step 19 Motion & Video Synthesis",
+      "field": "S002-04",
+      "severity": "minor",
+      "risk": "",
+      "issue": "S002-04 has no clip yet.",
+      "fixed": false,
+      "ambiguous": false,
+      "needs_user_decision": false,
+      "scene_id": "S002"
+     },
+     {
+      "target": "Step 19 Motion & Video Synthesis",
+      "field": "S002-05",
+      "severity": "minor",
+      "risk": "",
+      "issue": "S002-05 has no clip yet.",
+      "fixed": false,
+      "ambiguous": false,
+      "needs_user_decision": false,
+      "scene_id": "S002"
+     },
+     {
+      "target": "Step 19 Motion & Video Synthesis",
+      "field": "S002-06",
+      "severity": "minor",
+      "risk": "",
+      "issue": "S002-06 has no clip yet.",
+      "fixed": false,
+      "ambiguous": false,
+      "needs_user_decision": false,
+      "scene_id": "S002"
+     },
+     {
+      "target": "Step 19 Motion & Video Synthesis",
+      "field": "S003-01",
+      "severity": "minor",
+      "risk": "",
+      "issue": "S003-01 has no clip yet.",
+      "fixed": false,
+      "ambiguous": false,
+      "needs_user_decision": false,
+      "scene_id": "S003"
+     },
+     {
+      "target": "Step 19 Motion & Video Synthesis",
+      "field": "S003-02",
+      "severity": "minor",
+      "risk": "",
+      "issue": "S003-02 has no clip yet.",
+      "fixed": false,
+      "ambiguous": false,
+      "needs_user_decision": false,
+      "scene_id": "S003"
+     },
+     {
+      "target": "Step 19 Motion & Video Synthesis",
+      "field": "S003-03",
+      "severity": "minor",
+      "risk": "",
+      "issue": "S003-03 has no clip yet.",
+      "fixed": false,
+      "ambiguous": false,
+      "needs_user_decision": false,
+      "scene_id": "S003"
+     },
+     {
+      "target": "Step 19 Motion & Video Synthesis",
+      "field": "S003-04",
+      "severity": "minor",
+      "risk": "",
+      "issue": "S003-04 has no clip yet.",
+      "fixed": false,
+      "ambiguous": false,
+      "needs_user_decision": false,
+      "scene_id": "S003"
+     }
+    ],
+    "summary": "Step 19: prompt review. Standards & story: 8 finding(s), 0 fixed.",
+    "standards": {
+     "step": 19,
+     "issues": 8,
+     "fixes": 0
+    },
+    "issues_count": 8,
+    "fixes_applied": 0,
+    "ambiguous_count": 0,
+    "prompt_review": {
+     "step": 19,
+     "prompts": 6,
+     "issues": 0
+    },
+    "audited_at": 1796927934.41
+   }
+  },
+  {
+   "label": "audit step 20",
+   "path": "/api/v2_early_prompt_audit",
+   "ok": true,
+   "secs": 0.0,
+   "result": {
+    "status": "ok",
+    "ok": true,
+    "step": 20,
+    "issues": [
+     {
+      "target": "Step 20 Lip-Sync & Polish",
+      "field": "S001-02",
+      "severity": "minor",
+      "risk": "",
+      "issue": "S001-02: profile angle: lip-sync needs both eyes and the mouth; use the front or 3/4 turnaround view.",
+      "fixed": false,
+      "ambiguous": false,
+      "needs_user_decision": false,
+      "scene_id": "S001"
+     },
+     {
+      "target": "Step 20 Lip-Sync & Polish",
+      "field": "S001-02",
+      "severity": "minor",
+      "risk": "",
+      "issue": "S001-02: two-shot with no speaker side: one speaker per pass (choose the side or a face box).",
+      "fixed": false,
+      "ambiguous": false,
+      "needs_user_decision": false,
+      "scene_id": "S001"
+     },
+     {
+      "target": "Step 20 Lip-Sync & Polish",
+      "field": "S002-02",
+      "severity": "minor",
+      "risk": "",
+      "issue": "S002-02: two-shot with no speaker side: one speaker per pass (choose the side or a face box).",
+      "fixed": false,
+      "ambiguous": false,
+      "needs_user_decision": false,
+      "scene_id": "S002"
+     }
+    ],
+    "summary": "Step 20: prompt review. Standards & story: 3 finding(s), 0 fixed.",
+    "standards": {
+     "step": 20,
+     "issues": 3,
+     "fixes": 0
+    },
+    "issues_count": 3,
+    "fixes_applied": 0,
+    "ambiguous_count": 0,
+    "prompt_review": {
+     "step": 20,
+     "prompts": 0,
+     "issues": 0
+    },
+    "audited_at": 1796927934.46
+   }
+  },
+  {
+   "label": "audit step 21",
+   "path": "/api/v2_early_prompt_audit",
+   "ok": true,
+   "secs": 0.0,
+   "result": {
+    "status": "ok",
+    "ok": true,
+    "step": 21,
+    "issues": [],
+    "summary": "Step 21: prompt review",
+    "standards": {
+     "step": 21,
+     "issues": 0,
+     "fixes": 0
+    },
+    "prompt_review": {
+     "step": 21,
+     "prompts": 0,
+     "issues": 0
+    },
+    "audited_at": 1796927934.51
+   }
+  },
+  {
+   "label": "audit step 22",
+   "path": "/api/v2_early_prompt_audit",
+   "ok": true,
+   "secs": 0.0,
+   "result": {
+    "status": "ok",
+    "ok": true,
+    "step": 22,
+    "issues": [],
+    "summary": "Step 22: prompt review",
+    "standards": {
+     "step": 22,
+     "issues": 0,
+     "fixes": 0
+    },
+    "prompt_review": {
+     "step": 22,
+     "prompts": 0,
+     "issues": 0
+    },
+    "audited_at": 1796927934.54
+   }
+  },
+  {
+   "label": "audit step 23",
+   "path": "/api/v2_early_prompt_audit",
+   "ok": true,
+   "secs": 0.1,
+   "result": {
+    "status": "ok",
+    "ok": true,
+    "step": 23,
+    "issues": [],
+    "summary": "Step 23: prompt review",
+    "standards": {
+     "step": 23,
+     "issues": 0,
+     "fixes": 0
+    },
+    "prompt_review": {
+     "step": 23,
+     "prompts": 0,
+     "issues": 0
+    },
+    "audited_at": 1796927934.64
+   }
+  }
+ ],
+ "audits": {
+  "1": {
+   "engine": null,
+   "issues_count": 1,
+   "fixes_applied": 0,
+   "ambiguous_count": 0,
+   "message": null,
+   "blind_spots": null,
+   "scorecard": null,
+   "issues": [
+    {
+     "severity": "major",
+     "target": "Step 01 Story Ingest & Source",
+     "field": "source_text.txt",
+     "issue": "The source has 19 words: a story needs a beginning, a middle and an end before it can be adapted (at least 50 words).",
+     "fixed": false,
+     "ambiguous": false
+    }
+   ]
+  },
+  "2": {
+   "engine": null,
+   "issues_count": null,
+   "fixes_applied": null,
+   "ambiguous_count": null,
+   "message": null,
+   "blind_spots": null,
+   "scorecard": null,
+   "issues": []
+  },
+  "3": {
+   "engine": "deterministic",
+   "issues_count": 1,
+   "fixes_applied": 0,
+   "ambiguous_count": 0,
+   "message": "Step 03 Coverage: 1 craft/story finding(s) to review, 0 fixed.",
+   "blind_spots": [
+    "Offline deterministic check only — AI semantic review did not run."
+   ],
+   "scorecard": [
+    {
+     "criterion": "Character Identity & Scale",
+     "rating": "Pass",
+     "reason": "Characters have clear visual identity and relative scale."
+    },
+    {
+     "criterion": "Premise & Event Flow",
+     "rating": "Pass",
+     "reason": "Logline and key events flow without contradictions."
+    }
+   ],
+   "issues": [
+    {
+     "severity": "minor",
+     "target": "Step 03 Coverage & Logline",
+     "field": "logline",
+     "issue": "The logline names Thief A: use an evocative descriptor (\"a burned-out detective\") instead of a proper name, unless they are a famous real figure.",
+     "fixed": false,
+     "ambiguous": false
+    }
+   ]
+  },
+  "4": {
+   "engine": "ollama:qwen2.5vl:7b",
+   "issues_count": 5,
+   "fixes_applied": 0,
+   "ambiguous_count": 1,
+   "message": "Step 04 Scope audited (ollama:qwen2.5vl:7b): 5 advisory note(s).",
+   "blind_spots": [
+    "The source material's specific pacing and tone are not detailed in the coverage summary.",
+    "The source material's specific genre elements are not detailed in the coverage summary."
+   ],
+   "scorecard": [
+    {
+     "criterion": "Runtime & Pacing Fit",
+     "rating": "Fail",
+     "reason": "2 critical/ambiguous item(s) need attention."
+    },
+    {
+     "criterion": "Format & Rating Alignment",
+     "rating": "Fail",
+     "reason": "1 critical/ambiguous item(s) need attention."
+    }
+   ],
+   "issues": [
+    {
+     "severity": "major",
+     "target": "target_minutes",
+     "field": "target_minutes",
+     "issue": "Target runtime (1 min) is tight for 1 chapters (19 words); scenes may become overcrowded and cause abrupt prop/location jumps.",
+     "fixed": false,
+     "ambiguous": true
+    },
+    {
+     "severity": "critical",
+     "target": "target_minutes|rating|aspect|faithfulness",
+     "field": "target_minutes|rating|aspect|faithfulness",
+     "issue": "The target_minutes (1.0) is too short for a heist thriller with a tense, kinetic, and darkly comic tone. This could lead to downstream beats and scenes feeling cramped or padded.",
+     "fixed": false,
+     "ambiguous": false
+    },
+    {
+     "severity": "major",
+     "target": "aspect|faithfulness",
+     "field": "aspect|faithfulness",
+     "issue": "The aspect ratio (16:9) is not suitable for a heist thriller with a tense, kinetic, and darkly comic tone. This could lead to visual disorientation and a less immersive experience.",
+     "fixed": false,
+     "ambiguous": false
+    },
+    {
+     "severity": "major",
+     "target": "faithfulness",
+     "field": "faithfulness",
+     "issue": "The faithfulness (balanced) is not suitable for a heist thriller with a tense, kinetic, and darkly comic tone. This could lead to a less engaging and immersive experience.",
+     "fixed": false,
+     "ambiguous": false
+    },
+    {
+     "severity": "major",
+     "target": "rating|aspect|faithfulness",
+     "field": "rating|aspect|faithfulness",
+     "issue": "The rating (13) is too high for a heist thriller with a tense, kinetic, and darkly comic tone. This could mislead the audience and make the film seem less relatable or engaging.",
+     "fixed": false,
+     "ambiguous": false
+    }
+   ]
+  },
+  "5": {
+   "engine": "ollama:qwen2.5vl:7b",
+   "issues_count": 0,
+   "fixes_applied": 0,
+   "ambiguous_count": 0,
+   "message": "Step 05 Beats clean (ollama:qwen2.5vl:7b) — scene locations, timing & cast flow consistently.",
+   "blind_spots": [
+    "The exact nature of the figurine and its significance is not clear. It is ambiguous whether it is a key, a prize, or a symbol of the operation."
+   ],
+   "scorecard": [
+    {
+     "criterion": "Location Continuity",
+     "rating": "Pass",
+     "reason": "Scene locations are named consistently."
+    },
+    {
+     "criterion": "Time-of-Day Flow",
+     "rating": "Pass",
+     "reason": "Time-of-day progresses cleanly across scenes."
+    },
+    {
+     "criterion": "Cast & Beat Momentum",
+     "rating": "Pass",
+     "reason": "Cast presence and beat progression flow cleanly."
+    }
+   ],
+   "issues": []
+  },
+  "6": {
+   "engine": "ollama:qwen2.5vl:7b",
+   "issues_count": 5,
+   "fixes_applied": 0,
+   "ambiguous_count": 0,
+   "message": "Step 06 Screenplay audited (ollama:qwen2.5vl:7b, 3 scene(s)): 3 issue(s), 0 auto-fixed.",
+   "blind_spots": [],
+   "scorecard": [
+    {
+     "criterion": "Prop & Object Continuity",
+     "rating": "Pass",
+     "reason": "Props stay consistent across consecutive action lines."
+    },
+    {
+     "criterion": "Room & Surface Grounding",
+     "rating": "Pass",
+     "reason": "Props and action respect room boundaries and furniture."
+    },
+    {
+     "criterion": "Scale & Visual Clarity",
+     "rating": "Pass",
+     "reason": "Action phrasing supports true-to-life proportions and natural dialogue."
+    }
+   ],
+   "issues": [
+    {
+     "severity": "major",
+     "target": "S001 line 1",
+     "field": "action",
+     "issue": "The LED strip is described as 'flattening everything in surgical light,' but the figurine is not mentioned as being in shadow or having any specific lighting effect on it.",
+     "fixed": false,
+     "ambiguous": false
+    },
+    {
+     "severity": "major",
+     "target": "S001 line 3",
+     "field": "action",
+     "issue": "The figurine is described as 'no bigger than a thumb,' but it is later mentioned as being held in a fist by Thief A.",
+     "fixed": false,
+     "ambiguous": false
+    },
+    {
+     "severity": "major",
+     "target": "S001 line 6",
+     "field": "action",
+     "issue": "The figurine is described as being held in a fist by Thief A, but it is later mentioned as being in the display case.",
+     "fixed": false,
+     "ambiguous": false
+    },
+    {
+     "severity": "minor",
+     "target": "Step 06 Screenplay Editor",
+     "field": "S001 line 2",
+     "issue": "S001 line 2: \"close on\" is a camera direction; the screenplay describes what happens, the shot list chooses the camera.",
+     "fixed": false,
+     "ambiguous": false
+    },
+    {
+     "severity": "minor",
+     "target": "Step 06 Screenplay Editor",
+     "field": "S001 line 3",
+     "issue": "S001 line 3: an action paragraph of 71 words: keep action to 4 lines (about 60 words) a paragraph.",
+     "fixed": false,
+     "ambiguous": false
+    }
+   ]
+  },
+  "7": {
+   "engine": null,
+   "issues_count": 1,
+   "fixes_applied": 0,
+   "ambiguous_count": 0,
+   "message": null,
+   "blind_spots": null,
+   "scorecard": null,
+   "issues": [
+    {
+     "severity": "minor",
+     "target": "Step 07 Art Direction & Style Recipe",
+     "field": "negatives",
+     "issue": "The negatives do not suppress the common AI video artifacts: morphing objects, extra fingers, warping background lines, sudden lighting shifts, floating props",
+     "fixed": false,
+     "ambiguous": false
+    }
+   ]
+  },
+  "8": {
+   "engine": "deterministic",
+   "issues_count": 6,
+   "fixes_applied": 0,
+   "ambiguous_count": 0,
+   "message": "Step 08 Continuity Book: 6 craft/story finding(s) to review, 0 fixed.",
+   "blind_spots": [
+    "Offline deterministic check only — AI token semantic review did not run."
+   ],
+   "scorecard": [
+    {
+     "criterion": "Style Neutrality",
+     "rating": "Pass",
+     "reason": "All tokens are style-neutral."
+    },
+    {
+     "criterion": "Wardrobe & Scale Lock",
+     "rating": "Pass",
+     "reason": "Characters specify solid wardrobe and relative scale."
+    },
+    {
+     "criterion": "Locations & Props",
+     "rating": "Pass",
+     "reason": "Locations and props state concrete surfaces, sizes, and rooms."
+    }
+   ],
+   "issues": [
+    {
+     "severity": "minor",
+     "target": "Step 08 Continuity & World Rules",
+     "field": "Thief A token",
+     "issue": "Thief A: the look token does not lock eyes: continuity locks age, hair, eyes and wardrobe so they never shift.",
+     "fixed": false,
+     "ambiguous": false
+    },
+    {
+     "severity": "minor",
+     "target": "Step 08 Continuity & World Rules",
+     "field": "MUSEUM VAULT location",
+     "issue": "MUSEUM VAULT: the location token names 0 landmark(s): lock 2-3 persistent landmarks so every angle shows the same place.",
+     "fixed": false,
+     "ambiguous": false
+    },
+    {
+     "severity": "minor",
+     "target": "Step 08 Continuity & World Rules",
+     "field": "MUSEUM VAULT location",
+     "issue": "MUSEUM VAULT: the location token has no light source: lock its direction and colour temperature so the shadows match across cuts.",
+     "fixed": false,
+     "ambiguous": false
+    },
+    {
+     "severity": "minor",
+     "target": "Step 08 Continuity & World Rules",
+     "field": "CORRIDOR location",
+     "issue": "CORRIDOR: the location token names 0 landmark(s): lock 2-3 persistent landmarks so every angle shows the same place.",
+     "fixed": false,
+     "ambiguous": false
+    },
+    {
+     "severity": "minor",
+     "target": "Step 08 Continuity & World Rules",
+     "field": "CORRIDOR location",
+     "issue": "CORRIDOR: the location token has no light source: lock its direction and colour temperature so the shadows match across cuts.",
+     "fixed": false,
+     "ambiguous": false
+    },
+    {
+     "severity": "minor",
+     "target": "Step 08 Continuity & World Rules",
+     "field": "scene_log",
+     "issue": "The continuity book has no up-to-date scene-by-scene log.",
+     "fixed": false,
+     "ambiguous": false
+    }
+   ]
+  },
+  "9": {
+   "engine": null,
+   "issues_count": null,
+   "fixes_applied": null,
+   "ambiguous_count": null,
+   "message": null,
+   "blind_spots": null,
+   "scorecard": null,
+   "issues": []
+  },
+  "10": {
+   "engine": null,
+   "issues_count": null,
+   "fixes_applied": null,
+   "ambiguous_count": null,
+   "message": null,
+   "blind_spots": null,
+   "scorecard": null,
+   "issues": []
+  },
+  "11": {
+   "engine": null,
+   "issues_count": 4,
+   "fixes_applied": 0,
+   "ambiguous_count": 2,
+   "message": "Step 11 appearance audit: all 2 character(s) match across Steps 06–10.",
+   "blind_spots": null,
+   "scorecard": [
+    {
+     "criterion": "Cross-Step Character Appearance Sync (Steps 06→08→10→11)",
+     "rating": "Pass",
+     "notes": "2/2 character(s) consistent across preceding steps; 0 discrepancy(ies) need decision."
+    }
+   ],
+   "issues": [
+    {
+     "severity": "minor",
+     "target": "Step 11 Look Development & Turnarounds",
+     "field": "Thief A front - turnaround render prompt.txt",
+     "issue": "Thief A front - turnaround render prompt: turnaround standard added (neutral A-pose, plain background)",
+     "fixed": false,
+     "ambiguous": true
+    },
+    {
+     "severity": "minor",
+     "target": "Step 11 Look Development & Turnarounds",
+     "field": "Thief B front - turnaround render prompt.txt",
+     "issue": "Thief B front - turnaround render prompt: turnaround standard added (neutral A-pose, plain background)",
+     "fixed": false,
+     "ambiguous": true
+    },
+    {
+     "severity": "minor",
+     "target": "Step 11 Look Development & Turnarounds",
+     "field": "Thief A",
+     "issue": "Thief A: the turnaround has no 3/4, side, back view: front, 3/4, side and back keep every angle on model (generate the missing views, or the sheet for the back; the 4-view ComfyUI graph is docs/workflows/turnaround_to_video_master.json).",
+     "fixed": false,
+     "ambiguous": false
+    },
+    {
+     "severity": "minor",
+     "target": "Step 11 Look Development & Turnarounds",
+     "field": "Thief B",
+     "issue": "Thief B: the turnaround has no 3/4, side, back view: front, 3/4, side and back keep every angle on model (generate the missing views, or the sheet for the back; the 4-view ComfyUI graph is docs/workflows/turnaround_to_video_master.json).",
+     "fixed": false,
+     "ambiguous": false
+    }
+   ]
+  },
+  "12": {
+   "engine": null,
+   "issues_count": null,
+   "fixes_applied": null,
+   "ambiguous_count": null,
+   "message": null,
+   "blind_spots": null,
+   "scorecard": null,
+   "issues": []
+  },
+  "13": {
+   "engine": "ollama:qwen2.5vl:7b",
+   "issues_count": 3,
+   "fixes_applied": 1,
+   "ambiguous_count": 0,
+   "message": "Step 13 Shot List audited (ollama:qwen2.5vl:7b): 1 issue(s), 1 auto-fixed.",
+   "blind_spots": [],
+   "scorecard": [
+    {
+     "criterion": "Prop Persistence",
+     "rating": "Pass",
+     "reason": "Props persist cleanly without contradictions."
+    },
+    {
+     "criterion": "Room & Surface Grounding",
+     "rating": "Pass",
+     "reason": "Props rest on real furniture matching the set."
+    },
+    {
+     "criterion": "Character & Prop Scale",
+     "rating": "Pass",
+     "reason": "Character & prop proportions match real-world scale."
+    },
+    {
+     "criterion": "Shot-to-Shot Continuity",
+     "rating": "Pass",
+     "reason": "Shot-to-shot flow and framing stay consistent."
+    }
+   ],
+   "issues": [
+    {
+     "severity": "major",
+     "target": "S003-01",
+     "field": "composition,blocking,action",
+     "issue": "The obsidian figurine is not consistently present in Shot 2 and Shot 3.",
+     "fixed": true,
+     "ambiguous": false
+    },
+    {
+     "severity": "minor",
+     "target": "Step 13 Shot List & Cinematography",
+     "field": "S002 props",
+     "issue": "S002: more than 2 interactive props in S002-03 (3), S002-05 (3), S002-06 (3): keep 1-2 or the model morphs them into one another.",
+     "fixed": false,
+     "ambiguous": false
+    },
+    {
+     "severity": "minor",
+     "target": "Step 13 Shot List & Cinematography",
+     "field": "S003 coverage",
+     "issue": "S003 has 4 shots and no close-up or insert: emotional turns and key objects need one.",
+     "fixed": false,
+     "ambiguous": false
+    }
+   ]
+  },
+  "14": {
+   "engine": null,
+   "issues_count": null,
+   "fixes_applied": null,
+   "ambiguous_count": null,
+   "message": null,
+   "blind_spots": null,
+   "scorecard": null,
+   "issues": []
+  },
+  "15": {
+   "engine": null,
+   "issues_count": 2,
+   "fixes_applied": 0,
+   "ambiguous_count": 0,
+   "message": null,
+   "blind_spots": null,
+   "scorecard": null,
+   "issues": [
+    {
+     "severity": "major",
+     "target": "Step 15 Voice Casting & Dialects",
+     "field": "THIEF A",
+     "issue": "THIEF A speaks but has no voice: their lines cannot be recorded.",
+     "fixed": false,
+     "ambiguous": false
+    },
+    {
+     "severity": "major",
+     "target": "Step 15 Voice Casting & Dialects",
+     "field": "THIEF B",
+     "issue": "THIEF B speaks but has no voice: their lines cannot be recorded.",
+     "fixed": false,
+     "ambiguous": false
+    }
+   ]
+  },
+  "16": {
+   "engine": null,
+   "issues_count": 2,
+   "fixes_applied": 0,
+   "ambiguous_count": 0,
+   "message": null,
+   "blind_spots": null,
+   "scorecard": null,
+   "issues": [
+    {
+     "severity": "minor",
+     "target": "Step 16 Spoken Dialogue Delivery",
+     "field": "S001-02",
+     "issue": "S001-02: the line is not recorded yet.",
+     "fixed": false,
+     "ambiguous": false
+    },
+    {
+     "severity": "minor",
+     "target": "Step 16 Spoken Dialogue Delivery",
+     "field": "S002-02",
+     "issue": "S002-02: 17 words need about 6.8 s to say; the shot is 5 s.",
+     "fixed": false,
+     "ambiguous": false
+    }
+   ]
+  },
+  "17": {
+   "engine": null,
+   "issues_count": 1,
+   "fixes_applied": 0,
+   "ambiguous_count": 0,
+   "message": null,
+   "blind_spots": null,
+   "scorecard": null,
+   "issues": [
+    {
+     "severity": "major",
+     "target": "Step 17 Score & Foley Sound Design",
+     "field": "foley",
+     "issue": "Foley is silent, but 14 shots have sound cues: the film plays without its sounds.",
+     "fixed": false,
+     "ambiguous": false
+    }
+   ]
+  },
+  "18": {
+   "engine": null,
+   "issues_count": null,
+   "fixes_applied": null,
+   "ambiguous_count": null,
+   "message": null,
+   "blind_spots": null,
+   "scorecard": null,
+   "issues": [
+    {
+     "severity": "major",
+     "target": "Step 18 Storyboard Keyframes",
+     "field": "S001-01 - keyframe, WS Symmetrical frame. The glass display case sits dead….txt",
+     "issue": "S001-01 - keyframe, WS Symmetrical frame. The glass display case sits dead…: The prompt describes multiple instants and actions, not a single still picture.",
+     "fixed": false,
+     "ambiguous": true
+    },
+    {
+     "severity": "major",
+     "target": "Step 18 Storyboard Keyframes",
+     "field": "S001-02 - keyframe, MS Medium two-shot, both characters from the waist up….txt",
+     "issue": "S001-02 - keyframe, MS Medium two-shot, both characters from the waist up…: The prompt describes multiple instants and actions, including A's clenched fist and B's gaze shifting, which are not in the picture.",
+     "fixed": false,
+     "ambiguous": true
+    },
+    {
+     "severity": "major",
+     "target": "Step 18 Storyboard Keyframes",
+     "field": "S001-03 - keyframe, INSERT Extreme close-up insert. B's black leather-gloved right thumb….txt",
+     "issue": "S001-03 - keyframe, INSERT Extreme close-up insert. B's black leather-gloved right thumb…: The prompt describes multiple instants and actions, not a single still picture.",
+     "fixed": false,
+     "ambiguous": true
+    },
+    {
+     "severity": "major",
+     "target": "Step 18 Storyboard Keyframes",
+     "field": "S001-04 - keyframe, MS Medium two-shot, same framing as shot 2 but….txt",
+     "issue": "S001-04 - keyframe, MS Medium two-shot, same framing as shot 2 but…: The prompt describes multiple instants and actions, not a single still picture with each character appearing exactly once.",
+     "fixed": false,
+     "ambiguous": true
+    },
+    {
+     "severity": "major",
+     "target": "Step 18 Storyboard Keyframes",
+     "field": "S002-01 - keyframe, LS Rule of thirds massive steel vault door occupies….txt",
+     "issue": "S002-01 - keyframe, LS Rule of thirds massive steel vault door occupies…: The prompt describes multiple instants and actions, not a single still image.",
+     "fixed": false,
+     "ambiguous": true
+    },
+    {
+     "severity": "major",
+     "target": "Step 18 Storyboard Keyframes",
+     "field": "S002-02 - keyframe, MCU Two faces in tight frame, shoulders pressed together….txt",
+     "issue": "S002-02 - keyframe, MCU Two faces in tight frame, shoulders pressed together…: The prompt describes multiple instants and actions, not a single still image.",
+     "fixed": false,
+     "ambiguous": true
+    }
+   ]
+  },
+  "19": {
+   "engine": null,
+   "issues_count": 8,
+   "fixes_applied": 0,
+   "ambiguous_count": 0,
+   "message": null,
+   "blind_spots": null,
+   "scorecard": null,
+   "issues": [
+    {
+     "severity": "minor",
+     "target": "Step 19 Motion & Video Synthesis",
+     "field": "S002-03",
+     "issue": "S002-03 has no clip yet.",
+     "fixed": false,
+     "ambiguous": false
+    },
+    {
+     "severity": "minor",
+     "target": "Step 19 Motion & Video Synthesis",
+     "field": "S002-04",
+     "issue": "S002-04 has no clip yet.",
+     "fixed": false,
+     "ambiguous": false
+    },
+    {
+     "severity": "minor",
+     "target": "Step 19 Motion & Video Synthesis",
+     "field": "S002-05",
+     "issue": "S002-05 has no clip yet.",
+     "fixed": false,
+     "ambiguous": false
+    },
+    {
+     "severity": "minor",
+     "target": "Step 19 Motion & Video Synthesis",
+     "field": "S002-06",
+     "issue": "S002-06 has no clip yet.",
+     "fixed": false,
+     "ambiguous": false
+    },
+    {
+     "severity": "minor",
+     "target": "Step 19 Motion & Video Synthesis",
+     "field": "S003-01",
+     "issue": "S003-01 has no clip yet.",
+     "fixed": false,
+     "ambiguous": false
+    },
+    {
+     "severity": "minor",
+     "target": "Step 19 Motion & Video Synthesis",
+     "field": "S003-02",
+     "issue": "S003-02 has no clip yet.",
+     "fixed": false,
+     "ambiguous": false
+    },
+    {
+     "severity": "minor",
+     "target": "Step 19 Motion & Video Synthesis",
+     "field": "S003-03",
+     "issue": "S003-03 has no clip yet.",
+     "fixed": false,
+     "ambiguous": false
+    },
+    {
+     "severity": "minor",
+     "target": "Step 19 Motion & Video Synthesis",
+     "field": "S003-04",
+     "issue": "S003-04 has no clip yet.",
+     "fixed": false,
+     "ambiguous": false
+    }
+   ]
+  },
+  "20": {
+   "engine": null,
+   "issues_count": 3,
+   "fixes_applied": 0,
+   "ambiguous_count": 0,
+   "message": null,
+   "blind_spots": null,
+   "scorecard": null,
+   "issues": [
+    {
+     "severity": "minor",
+     "target": "Step 20 Lip-Sync & Polish",
+     "field": "S001-02",
+     "issue": "S001-02: profile angle: lip-sync needs both eyes and the mouth; use the front or 3/4 turnaround view.",
+     "fixed": false,
+     "ambiguous": false
+    },
+    {
+     "severity": "minor",
+     "target": "Step 20 Lip-Sync & Polish",
+     "field": "S001-02",
+     "issue": "S001-02: two-shot with no speaker side: one speaker per pass (choose the side or a face box).",
+     "fixed": false,
+     "ambiguous": false
+    },
+    {
+     "severity": "minor",
+     "target": "Step 20 Lip-Sync & Polish",
+     "field": "S002-02",
+     "issue": "S002-02: two-shot with no speaker side: one speaker per pass (choose the side or a face box).",
+     "fixed": false,
+     "ambiguous": false
+    }
+   ]
+  },
+  "21": {
+   "engine": null,
+   "issues_count": null,
+   "fixes_applied": null,
+   "ambiguous_count": null,
+   "message": null,
+   "blind_spots": null,
+   "scorecard": null,
+   "issues": []
+  },
+  "22": {
+   "engine": null,
+   "issues_count": null,
+   "fixes_applied": null,
+   "ambiguous_count": null,
+   "message": null,
+   "blind_spots": null,
+   "scorecard": null,
+   "issues": []
+  },
+  "23": {
+   "engine": null,
+   "issues_count": null,
+   "fixes_applied": null,
+   "ambiguous_count": null,
+   "message": null,
+   "blind_spots": null,
+   "scorecard": null,
+   "issues": []
+  }
+ },
+ "approvals": {},
+ "errors": [],
+ "started": "2026-12-10 12:59:12",
+ "slug": "hwb_ol_heist_short",
+ "ingest": {
+  "status": "ok",
+  "slug": "hwb_ol_heist_short",
+  "chapters": 1,
+  "read": true,
+  "source": "hwB_ol_heist_short.txt"
+ },
+ "dialogue_lines_total": 3,
+ "dialogue_lines_scoped": 3,
+ "shots_total": 14,
+ "rendered_speaking_shots": [
+  "S001-02",
+  "S002-02"
+ ],
+ "video_models": [
+  {
+   "id": "S001-01",
+   "model": "wan2gp",
+   "secs": 126.7
+  },
+  {
+   "id": "S001-02",
+   "model": "wan2gp",
+   "secs": 117.6
+  },
+  {
+   "id": "S001-03",
+   "model": "wan2gp",
+   "secs": 105.4
+  },
+  {
+   "id": "S001-04",
+   "model": "wan2gp",
+   "secs": 132.6
+  },
+  {
+   "id": "S002-01",
+   "model": "wan2gp",
+   "secs": 99.5
+  },
+  {
+   "id": "S002-02",
+   "model": "wan2gp",
+   "secs": 102.6
+  }
+ ],
+ "video_fallbacks": [],
+ "lipsync": {
+  "synced": [
+   "S001-02",
+   "S002-02"
+  ],
+  "failed": [],
+  "skipped": [],
+  "prompt_driven": []
+ },
+ "secs_total": 2382.4,
+ "finished": "2026-12-10 13:38:54",
+ "artifacts": {
+  "dir": "C:\\Users\\Paul\\dev\\Neon\\projects\\hwb_ol_heist_short",
+  "01_ingest": {
+   "files": 2,
+   "png": 0,
+   "mp4": 0,
+   "wav": 0
+  },
+  "02_chapters": {
+   "files": 2,
+   "png": 0,
+   "mp4": 0,
+   "wav": 0
+  },
+  "03_coverage": {
+   "files": 2,
+   "png": 0,
+   "mp4": 0,
+   "wav": 0
+  },
+  "04_format": {
+   "files": 2,
+   "png": 0,
+   "mp4": 0,
+   "wav": 0
+  },
+  "05_structure": {
+   "files": 3,
+   "png": 0,
+   "mp4": 0,
+   "wav": 0
+  },
+  "06_screenplay": {
+   "files": 4,
+   "png": 0,
+   "mp4": 0,
+   "wav": 0
+  },
+  "07_look": {
+   "files": 2,
+   "png": 0,
+   "mp4": 0,
+   "wav": 0
+  },
+  "08_continuity": {
+   "files": 1,
+   "png": 0,
+   "mp4": 0,
+   "wav": 0
+  },
+  "09_props": {
+   "files": 0,
+   "png": 0,
+   "mp4": 0,
+   "wav": 0
+  },
+  "10_cast": {
+   "files": 0,
+   "png": 0,
+   "mp4": 0,
+   "wav": 0
+  },
+  "11_lookdev": {
+   "files": 7,
+   "png": 5,
+   "mp4": 0,
+   "wav": 0
+  },
+  "12_locations": {
+   "files": 3,
+   "png": 2,
+   "mp4": 0,
+   "wav": 0
+  },
+  "13_shots": {
+   "files": 4,
+   "png": 0,
+   "mp4": 0,
+   "wav": 0
+  },
+  "14_hardware": {
+   "files": 0,
+   "png": 0,
+   "mp4": 0,
+   "wav": 0
+  },
+  "15_voices": {
+   "files": 1,
+   "png": 0,
+   "mp4": 0,
+   "wav": 0
+  },
+  "16_dialogue": {
+   "files": 4,
+   "png": 0,
+   "mp4": 0,
+   "wav": 3
+  },
+  "17_score": {
+   "files": 3,
+   "png": 0,
+   "mp4": 0,
+   "wav": 2
+  },
+  "18_keyframes": {
+   "files": 19,
+   "png": 6,
+   "mp4": 0,
+   "wav": 0
+  },
+  "19_video": {
+   "files": 14,
+   "png": 0,
+   "mp4": 8,
+   "wav": 0
+  },
+  "20_polish": {
+   "files": 3,
+   "png": 0,
+   "mp4": 0,
+   "wav": 0
+  },
+  "21_timeline": {
+   "files": 0,
+   "png": 0,
+   "mp4": 0,
+   "wav": 0
+  },
+  "22_mix": {
+   "files": 1,
+   "png": 0,
+   "mp4": 0,
+   "wav": 1
+  },
+  "23_premiere": {
+   "files": 1,
+   "png": 0,
+   "mp4": 1,
+   "wav": 0
+  },
+  "master": "C:\\Users\\Paul\\dev\\Neon\\projects\\hwb_ol_heist_short\\steps\\23_premiere\\films\\master_cut.mp4",
+  "master_secs": 29.0
+ }
+}

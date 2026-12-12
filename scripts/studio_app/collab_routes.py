@@ -27,7 +27,7 @@ from layout import project_dir
 from .api import Request, route
 from .common import PlanError
 from .jobs import JOB
-from .steps import engine_args
+from .steps import engine_args, requested_engine
 
 
 def _book(slug) -> Path:
@@ -65,7 +65,7 @@ def _chat(r: Request):
 
 def _runner(d: Path, body: dict):
     def run_steps(names: list[str]) -> None:
-        engine = str(body.get("engine") or "claude")
+        engine = requested_engine(body)
         steps = [{"label": producer.STEPS[n][1], "argv": ["python3", producer.STEPS[n][0], d.name]
                   + (["--engine", "fake"] if engine == "fake" else engine_args(body)) + (["--force"] if n in ("read_it_in", "shot_list") else []), "env": {}}
                  for n in names]
@@ -79,7 +79,7 @@ def _runner(d: Path, body: dict):
 @route("POST", "/api/producer")
 def _ask(r: Request):
     d = _book(r.body.get("project"))
-    engine = str(r.body.get("engine") or "claude")
+    engine = requested_engine(r.body)
     if engine == "fake":
         ask = producer.fake_ask()
     else:

@@ -1,83 +1,128 @@
 # External apps that are part of Studio
 
-"Installed" is checked on this PC (Dec 8, 2026, with Studio's own tool detection).
+"Installed" is checked on this PC (Dec 11, 2026, with Studio's own tool detection). "Where it is used" names the
+Studio step or page that uses the app, and the code that wires it in (paths are under `scripts/`). Steps follow the
+Studio's step list: 01 Ingest, 06 Screenplay, 07 Style, 09 Props & Backdrops, 10 Cast, 11 Turnarounds, 12 Static Sets,
+13 Shots, 14 Hardware, 15 Voices, 16 Dialogue, 17 Score & Foley, 18 Keyframes, 19 Video, 20 Polish & Lip-Sync,
+21 Timeline, 22 Audio Mix, 23 Premiere.
 
 ## 1. Apps and tools Studio finds and uses
 
-This is Studio's External Tools list (`scripts/external_tools.py`, shown in Step 23). Each one is a separate
-open-source program that Studio finds on the computer or in `.local_ai/`. The "Open in" buttons under a step open that
-step's newest file in the app (for example Krita the cast picture at Step 10, Audacity the master mix at Step 22).
+This is Studio's External Tools list (`scripts/external_tools.py`, shown in Step 23), plus the local engines under
+`.local_ai/`. Each one is a separate open-source program that Studio finds on the computer or in `.local_ai/`. The
+"Open in" buttons under a step open that step's newest file in the app (for example Krita the cast picture at Step 10,
+Audacity the master mix at Step 22).
 
-| App | Function in Studio | Website / source | Installed |
-|---|---|---|---|
-| Trelby | Screenwriting app. Step 06 round-trips the screenplay as `.fdx`, `.fountain` and `.trelby`; its "Open in Trelby" button opens the screenplay as `.trelby`. | https://www.trelby.org | Installed |
-| Blender | 3D app. Makes previs `.blend` scenes, camera blocking and depth guides, and runs 3D renders in the background. | https://www.blender.org | Installed |
-| Kdenlive | Video editor. Step 21/23 export the film as a `.kdenlive` timeline (and an EDL) for finishing by hand. | https://kdenlive.org | Installed |
-| OpenTimelineIO | Timeline exchange library. Exports the edit as `.otio` for other editing apps. | https://github.com/AcademySoftwareFoundation/OpenTimelineIO | Installed |
-| Krita | Painting app. Paints and fixes pictures and storyboards; also has an AI painting plugin that uses ComfyUI. | https://krita.org | Installed |
-| Darktable | Photo editor. Color-grades reference photos and applies a look in batches. | https://www.darktable.org | Installed |
-| Audacity | Audio editor. Cleans up dialogue and edits WAV stems. | https://www.audacityteam.org | Installed |
-| HandBrake | Video converter. Converts the finished film for delivery to other devices and sizes. | https://handbrake.fr | Installed (desktop app and command line) |
-| Subtitle Edit | Caption editor. Checks and fixes caption (`.srt`) timing. | https://www.nikse.dk/subtitleedit | Installed |
-| Pandoc | Document converter. Converts books and scripts between formats. | https://pandoc.org | Installed |
-| Calibre | E-book manager. Reads e-books in and exports illustrated EPUBs. | https://calibre-ebook.com | Installed |
-| FFmpeg | Video and audio engine. Assembles the timeline, mixes audio, measures loudness, cuts silence, reframes, burns captions and encodes exports. | https://ffmpeg.org | Installed |
-| Ollama | Runs AI language models on this PC. Used for free local writing help and picture checks (a KoboldCpp writer still sends pictures here). | https://ollama.com | Installed |
-| KoboldCpp | One-file language-model server. The "local" writer with a `koboldcpp/<model>` model writes the Step 06 screenplay, the scene rewrites and the shot and keyframe prompts. Studio starts it with the model when it writes, and closes it before a local render (Wan2GP, ComfyUI, sd-cli, IndexTTS) so the GPU is free. Step 06 has an "Open in KoboldCpp" button that opens its own writing page with the project's screenplay loaded as the story. A "llama.cpp chat" button opens llama.cpp's chat page (served by KoboldCpp) with the screenplay sent as the first message; on Steps 13 and 18 the same button sends a prompt-writing brief (style, rules, characters, sets, every shot), and the step's "Paste the chat's reply" box puts the model's answer back into the shots or keyframe prompts. A "Close KoboldCpp" button next to it ends KoboldCpp and frees the GPU. Its "Stable UI" page (Steps 07, 10, 12, 18) makes pictures by hand with Z-Image-Turbo, and its "Music UI" page (Step 17) makes music by hand with ACE-Step 1.5; opening either restarts KoboldCpp in that mode, and the writer comes back the next time Studio writes. Writer model: Qwen3.8-27B, Q4_K_M, 16.5 GB. | https://github.com/LostRuins/koboldcpp (models: https://huggingface.co/unsloth/Qwen3.8-27B-GGUF, https://huggingface.co/koboldcpp/music) | Installed (`.local_ai/koboldcpp`, v1.125.1; writer model in `.local_ai/models/llm`, ACE-Step GGUF files in `.local_ai/models/music` (14.5 GB); image models from the Hugging Face cache) |
-| ComfyUI | Node-based image and video AI engine. Runs local workflows such as keyframes and camera-angle edits. | https://github.com/comfyanonymous/ComfyUI | Installed |
-| stable-diffusion.cpp | Image generator. Makes FLUX images locally on the GPU from GGUF model files. | https://github.com/leejet/stable-diffusion.cpp | Installed |
-| Wan2GP | Video generator. Makes text-to-video and image-to-video clips on the GPU (Wan 2.1/2.2, Hunyuan, LTX). Step 19's local default is Wan 2.2 image-to-video Lightning (4 steps): a negative motion prompt runs it at CFG 2.0 (at CFG 1 it would be ignored), negated words are also taken out of the motion prompt, and shots of 4-6 s work best. Each clip runs in its own temporary folder, so no `*_seed*.mp4` copies are left behind. Step 19's "Render All" queue can be limited to a scene range, saves a checkpoint after every shot (resumes after a reload or restart) and retries a failed shot once. Single Prompts videos use it too. | https://github.com/deepbeepmeep/Wan2GP | Installed |
-| Demucs | Audio separator. Splits imported audio into voice, music and effects. | https://github.com/facebookresearch/demucs | Installed |
-| WhisperX | Speech aligner. Lines words up with the audio exactly and tells speakers apart. | https://github.com/m-bain/whisperX | Installed |
-| F5-TTS | Voice cloning. Copies a character's voice from a short sample. | https://github.com/SWivid/F5-TTS | Installed |
-| IndexTTS 2 | Voice cloning with emotion. Step 16 uses each line's emotion and delivery note. Studio runs version 2.5 (version 2 also works). | https://github.com/index-tts/index-tts (model: https://huggingface.co/IndexTeam/IndexTTS-2.5) | Installed (`.local_ai/index-tts`) |
-| ACE-Step 1.5 | Music generator. Makes 48 kHz stereo score cues locally. | https://github.com/ace-step/ACE-Step-1.5 | Installed |
-| LatentSync | Lip-sync. Step 20 re-times mouths to the dialogue on the speaking shots and splices the synced part back into the full clip. In a two-shot you pick who speaks per shot (left, center, right or a face box), saved with the project. | https://github.com/bytedance/LatentSync | Installed (`.local_ai/LatentSync`, version 1.6 checkpoints: `latentsync_unet.pt` 5.1 GB and `whisper/tiny.pt`) |
+| App | Function in Studio | Where it is used / wired in | Website / source | Installed |
+|---|---|---|---|---|
+| Trelby | Screenwriting app. Step 06 round-trips the screenplay as `.fdx`, `.fountain` and `.trelby`; its "Open in Trelby" button opens the screenplay as `.trelby`. | Step 06 Screenplay: import/export (`screenplay_import.py`, `screenplay_export.py`), "Open in Trelby" (`studio_app/mcp_routes.py` → `external_tools.launch_trelby`) | https://www.trelby.org | Installed |
+| Blender | 3D app. Makes previs `.blend` scenes, camera blocking and depth guides, and runs 3D renders in the background. | Steps 11, 12, 13, 18: "Open in Blender" on the previs `.blend`; previs and depth renders (`local_runners/blender_runner.py`); 3D world renders (`composers/blender_world_runner.py`, `/api/composers/render`); Blender MCP bridge (`local_runners/blender_mcp_server.py`, `blender_live_addon.py`) | https://www.blender.org | Installed |
+| Kdenlive | Video editor. Step 21/23 export the film as a `.kdenlive` timeline (and an EDL) for finishing by hand. | Steps 21 and 23: timeline export (`external_tools.export_otio_and_kdenlive`, called from `studio_app/routes_post.py`), "Open in Kdenlive" | https://kdenlive.org | Installed |
+| OpenTimelineIO | Timeline exchange library. Exports the edit as `.otio` for other editing apps. | Steps 21 and 23: the same export as Kdenlive (`external_tools.export_otio_and_kdenlive`) | https://github.com/AcademySoftwareFoundation/OpenTimelineIO | Installed |
+| Krita | Painting app. Paints and fixes pictures and storyboards; also has an AI painting plugin that uses ComfyUI. | "Open in Krita" at Steps 07, 09, 10, 11, 12, 13 and 18 (`external_tools.STEP_FILE_PATTERNS`, launched by `studio_app/mcp_routes.py`) | https://krita.org | Installed (`.local_ai/apps/Krita`) |
+| Darktable | Photo editor. Color-grades reference photos and applies a look in batches. | "Open in Darktable" at Step 07 Style (`external_tools.STEP_FILE_PATTERNS`); update checks (`github_updates.py`) | https://www.darktable.org | Installed |
+| Audacity | Audio editor. Cleans up dialogue and edits WAV stems. | "Open in Audacity" at Steps 16 (dialogue), 17 (score and foley) and 22 (master mix) | https://www.audacityteam.org | Installed |
+| HandBrake | Video converter. Converts the finished film for delivery to other devices and sizes. | "Open in HandBrake" at Step 23 Premiere, on the finished film | https://handbrake.fr | Installed (desktop app and command line) |
+| Subtitle Edit | Caption editor. Checks and fixes caption (`.srt`) timing. | "Open in Subtitle Edit" at Steps 21 and 23, on the captions | https://www.nikse.dk/subtitleedit | Installed (`.local_ai/apps/SubtitleEdit`) |
+| Pandoc | Document converter. Converts books and scripts between formats. | Detected and listed in Step 23's External Tools, with update checks (`github_updates.py`); no step runs it yet | https://pandoc.org | Installed |
+| Calibre | E-book manager. Reads e-books in and exports illustrated EPUBs. | Detected and listed in Step 23's External Tools, with update checks; no step runs it yet (Studio reads and writes EPUB itself in `book_formats.py`) | https://calibre-ebook.com | Installed (`.local_ai/apps/CalibrePortable`) |
+| FFmpeg (with ffprobe) | Video and audio engine. Assembles the timeline, mixes audio, measures loudness, cuts silence, reframes, burns captions and encodes exports. | Nearly every media step: 16-23 (`mix_film.py`, `export_film.py`, `merge_videos.py`, `render_cut.py`, `post_tools.py`, `studio_app/lipsync_router.py`, `studio_app/routes_post.py`), Create Anything, thumbnails and the Prompt Library snapshots; `imageio-ffmpeg`'s bundled copy is the fallback | https://ffmpeg.org | Installed |
+| Ollama | Runs AI language models on this PC. Used for free local writing help and picture checks (a KoboldCpp writer still sends pictures here). | The "local" writer engine (`bookkit.py`, `studio_app/llm.py`), picture checks (`studio_app/local_vision_qa.py`), started and stopped by `local_runners/ollama_lifecycle.py`; Step 14 picks it | https://ollama.com | Installed |
+| KoboldCpp | One-file language-model server. The "local" writer with a `koboldcpp/<model>` model writes the Step 06 screenplay, the scene rewrites and the shot and keyframe prompts. Studio starts it with the model when it writes, and closes it before a local render (Wan2GP, ComfyUI, sd-cli, IndexTTS) so the GPU is free. Step 06 has an "Open in KoboldCpp" button that opens its own writing page with the project's screenplay loaded as the story. A "llama.cpp chat" button opens llama.cpp's chat page (served by KoboldCpp) with the screenplay sent as the first message; on Steps 13 and 18 the same button sends a prompt-writing brief (style, rules, characters, sets, every shot), and the step's "Paste the chat's reply" box puts the model's answer back into the shots or keyframe prompts. A "Close KoboldCpp" button next to it ends KoboldCpp and frees the GPU. Its "Stable UI" page (Steps 07, 10, 12, 18) makes pictures by hand with Z-Image-Turbo, and its "Music UI" page (Step 17) makes music by hand with ACE-Step 1.5; opening either restarts KoboldCpp in that mode, and the writer comes back the next time Studio writes. Writer model: Qwen3.8-27B, Q4_K_M, 16.5 GB. | Steps 06, 13, 18 (writer and chat buttons), 07, 10, 12, 18 (Stable UI), 17 (Music UI): `local_runners/koboldcpp.py`, `bookkit.py`, `studio_app/llm.py`, `studio_app/mcp_routes.py`; GPU hand-off in `local_runners/gpu_lease.py` | https://github.com/LostRuins/koboldcpp (models: https://huggingface.co/unsloth/Qwen3.8-27B-GGUF, https://huggingface.co/koboldcpp/music) | Installed (`.local_ai/koboldcpp`, v1.125.1; writer model in `.local_ai/models/llm`, ACE-Step GGUF files in `.local_ai/models/music` (14.5 GB); image models from the Hugging Face cache) |
+| ComfyUI | Node-based image and video AI engine. Runs local workflows such as keyframes and camera-angle edits. | Steps 10-12 and 18 pictures, Step 19 "ComfyUI Video Workflow", and Step 20's lip-sync master graph when `docs/workflows/master_lipsync_api.json` exists (`local_runners/comfyui_runner.py`, `comfyui_lifecycle.py`, `comfyui_gguf_workflows.py`, `local_runners/router.py`, `studio_app/lipsync_router.py`); also Krita's AI plugin | https://github.com/comfyanonymous/ComfyUI | Installed |
+| stable-diffusion.cpp | Image generator. Makes FLUX images locally on the GPU from GGUF model files. | Steps 10-12 and 18 pictures, style samples (`generate_style_samples.py`) and Create Anything pictures, through `local_runners/sd_cli_runner.py` and `local_runners/router.py` | https://github.com/leejet/stable-diffusion.cpp | Installed (`.local_ai/bin/sd-cli.exe`) |
+| Wan2GP | Video generator. Makes text-to-video and image-to-video clips on the GPU (Wan 2.1/2.2, Hunyuan, LTX). Step 19's local default is Wan 2.2 image-to-video Lightning (4 steps): a negative motion prompt runs it at CFG 2.0 (at CFG 1 it would be ignored), negated words are also taken out of the motion prompt, and shots of 4-6 s work best. Each clip runs in its own temporary folder, so no `*_seed*.mp4` copies are left behind. Step 19's "Render All" queue can be limited to a scene range, saves a checkpoint after every shot (resumes after a reload or restart) and retries a failed shot once. Single Prompts videos use it too. | Step 19 Video (Wan2GP Lightning and Standard), Create Anything text-to-video and picture-to-video: `local_runners/wan2gp_runner.py`, `local_runners/router.py` | https://github.com/deepbeepmeep/Wan2GP | Installed |
+| Demucs | Audio separator. Splits imported audio into voice, music and effects. | Detected and listed in Step 23's External Tools (`external_tools.detect_all_tools`); no step runs it yet | https://github.com/facebookresearch/demucs | Installed (`.local_ai/tools/demucs`) |
+| WhisperX | Speech aligner. Lines words up with the audio exactly and tells speakers apart. | Detected and listed in Step 23's External Tools; no step runs it yet (word timings come from faster-whisper) | https://github.com/m-bain/whisperX | Installed (`.local_ai/tools/whisperx`) |
+| F5-TTS | Voice cloning. Copies a character's voice from a short sample. | Listed in Step 23's External Tools; Step 15/16 voices can run it through a Hugging Face Space (`hf_spaces.py`, `run_hf_space.py`); the local copy is not called yet | https://github.com/SWivid/F5-TTS | Installed (`.local_ai/tools/f5-tts`) |
+| IndexTTS 2 | Voice cloning with emotion. Step 16 uses each line's emotion and delivery note. Studio runs version 2.5 (version 2 also works). | Step 16 Dialogue voice engine (`studio_app/routes_post.py`, model folder from `external_tools.indextts_model_dir`); offered on Step 14 (`studio_app/routes_get.py`) | https://github.com/index-tts/index-tts (model: https://huggingface.co/IndexTeam/IndexTTS-2.5) | Installed (`.local_ai/index-tts`) |
+| ACE-Step 1.5 | Music generator. Makes 48 kHz stereo score cues locally. | Step 17 Score & Foley "ACE-Step 1.5 (Local 48 kHz)" (`studio_app/routes_get.py`, `studio_app/step_home.py`) and KoboldCpp's Music UI | https://github.com/ace-step/ACE-Step-1.5 | Installed (`.local_ai/ACE-Step-1.5`) |
+| LatentSync | Lip-sync. Step 20 re-times mouths to the dialogue on the speaking shots and splices the synced part back into the full clip. In a two-shot you pick who speaks per shot (left, center, right or a face box), saved with the project. | Step 20 Polish & Lip-Sync: first engine for live action and 3D (`studio_app/lipsync_router.py`, `_run_latentsync_clip` in `studio_app/routes_post.py`) | https://github.com/bytedance/LatentSync | Installed (`.local_ai/LatentSync`, version 1.6 checkpoints: `latentsync_unet.pt` 5.1 GB and `whisper/tiny.pt`) |
+| MuseTalk 1.5 | Lip-sync for drawn and stylized looks (2D, anime, painterly, stop-motion, pixel art). | Step 20: the engine the router picks for those styles, and a fallback for the others (`lipsync_router.run_musetalk`) | https://github.com/TMElyralab/MuseTalk | Installed (`.local_ai/MuseTalk`, torch 2.7.1+cu128 for the RTX 5090) |
+| LivePortrait | Face animation. Studio drives it with a Wav2Lip pass: Wav2Lip makes a clip whose mouth follows the line, and LivePortrait moves only the lips of the original clip to match. The face keeps the clip's own sharpness instead of Wav2Lip's soft mouth patch; head pose and eyes stay the clip's. | Step 20: "LivePortrait + Wav2Lip" in the engine list, and the fallback after LatentSync and MuseTalk in Auto (`lipsync_router.run_liveportrait`, `engine_order`; detection in `_detect_local_lipsync_engines`) | https://github.com/KwaiVGI/LivePortrait (weights: https://huggingface.co/KwaiVGI/LivePortrait) | Installed (`.local_ai/LivePortrait`, human models only, torch 2.7.1+cu128; needs Wav2Lip) |
+| Wav2Lip | Fast lip-sync for any style. Redraws the lower face to match the line. | Step 20: "Wav2Lip (Local Fast)" in the engine list, the last fallback in Auto, and the driver for LivePortrait (`lipsync_router.run_wav2lip`) | https://github.com/Rudrabha/Wav2Lip (weights: https://huggingface.co/camenduru/Wav2Lip) | Installed (`.local_ai/Wav2Lip`, `wav2lip_gan.pth` and the S3FD face detector, torch 2.7.1+cu128) |
+| Node.js and npx | JavaScript runtime. Runs the Remotion and HyperFrames composers below, and Studio's browser tests. | `/api/composers/*` (`composers/remotion_composer.py`, `composers/hyperframes_composer.py`, `studio_app/compose_routes.py`) | https://nodejs.org | Installed (v26) |
+| Remotion | Renders motion-graphics videos (titles, code-drawn scenes) from React. | `/api/composers/render` and the code-drawn templates (`code_drawn_templates.py`, `composers/remotion_composer.py`); project in `remotion-composer/` | https://www.remotion.dev | Installed (`remotion-composer/node_modules`) |
+| HyperFrames | Renders HTML pages into video frames for animated title and text scenes. | `/api/composers/render` (`composers/hyperframes_composer.py`); `npx` fetches it when used | https://www.npmjs.com/package/hyperframes (run as `npx hyperframes`) | Not installed ahead of time (needs Node.js 22 or newer, which is installed) |
+| Claude Code CLI | Cloud writer. The "claude" and "fcc-claude" writer engines run `claude -p` for the writing steps. | Every writing step's Engine box (Steps 02-06, 13, 18 and others): `bookkit.llm_json`, `studio_app/steps.py` | https://github.com/anthropics/claude-code | Installed |
+| Codex CLI | Cloud writer. The "codex" and "fcc-codex" writer engines. | The same Engine box as Claude (`bookkit.llm_json`) | https://github.com/openai/codex | Installed |
+| Git | Version control. Checks the engines cloned in `.local_ai/` for updates and pulls them. | Update checks and pulls (`github_updates.py`), the setup check (`setup_check.py`), and the cloud notebooks that clone engines (`make_audio.py`, `make_video.py`) | https://git-scm.com | Installed |
+| uv | Python installer. Makes the separate environments the engines run in, and a temporary one for MusicGen on the CPU. | `install_studio.py`, `setup_engine.py`, `local_audio.py`, `studio_app/setup_install.py` | https://github.com/astral-sh/uv | Installed |
+| winget | Windows package manager. Installs and updates desktop apps from the update checker. | `github_updates.py` | https://github.com/microsoft/winget-cli | Installed (part of Windows) |
+| Kaggle CLI | Sends the notebooks below to Kaggle and fetches their results. | Steps that run on a cloud GPU (`run_kaggle_model.py`, `fetch_kaggle_run.py`, `studio_app/kaggle_runs.py`, `regress_kaggle.py`) | https://github.com/Kaggle/kaggle-api | Installed (Python package) |
+| Earshot | Optional command-line sound-effect synthesizer. | Step 17 sound effects, mode "earshot" (`sfx_local.try_external_earshot`, `studio_app/sound_routes.py`); without it Studio synthesizes the effect itself | (optional CLI on PATH) | Not installed (Studio's built-in synth is used) |
+| macOS `say` | Scratch voice for a quick preview of the dialogue. | Step 16 "Scratch Preview (macOS say)" (`studio_app/routes_get.py`, `studio_app/routes_post.py`) | Built into macOS | Not available on Windows |
 
 ## 2. Engines installed inside Studio
 
 These run inside Studio's own Python environment, in ComfyUI, or (Tesseract) as a program Studio calls. They have no window of their own.
 
-| App | Function in Studio | Website / source | Installed |
-|---|---|---|---|
-| Kokoro | Text-to-speech. Gives characters their voices in Step 16 and voices dubbed lines. | https://github.com/hexgrad/kokoro | Installed |
-| faster-whisper | Speech recognition on the CPU. Times caption words, finds filler words and transcribes imported media. | https://github.com/SYSTRAN/faster-whisper | Installed |
-| OpenAI Whisper | Speech recognition. Fallback for word timings when faster-whisper cannot run. | https://github.com/openai/whisper | Installed |
-| OpenVINO GenAI | Runs Whisper on the Intel NPU so the CPU stays free. Uses the OpenVINO Whisper model. | https://github.com/openvinotoolkit/openvino.genai (model: https://huggingface.co/OpenVINO/whisper-small-int8-ov) | Installed |
-| Depth Anything V2 | Depth maps for Studio's 3D view of a picture. Its model downloads on first use. | https://github.com/DepthAnything/Depth-Anything-V2 | Installed |
-| yt-dlp | Downloads a reference video from a link you are allowed to use, so the editing-style analyzer can study it. | https://github.com/yt-dlp/yt-dlp | Installed |
-| Tesseract OCR | Reads the text of scanned books and image-only PDFs at Step 01. Studio uses it first, before RapidOCR. | https://github.com/tesseract-ocr/tesseract (Windows build: https://github.com/UB-Mannheim/tesseract) | Installed (`C:\Program Files\Tesseract-OCR`, English) |
-| ComfyUI-GGUF | ComfyUI plugin. Loads GGUF model files so large models fit in GPU memory. | https://github.com/city96/ComfyUI-GGUF | Installed |
+| App | Function in Studio | Where it is used / wired in | Website / source | Installed |
+|---|---|---|---|---|
+| Kokoro | Text-to-speech. Gives characters their voices in Step 16 and voices dubbed lines. | Steps 15 and 16, dubbing and credits voice-over (`book_write.py`, `dub_film.py`, `voices.py`, `local_runners/router.py`) | https://github.com/hexgrad/kokoro | Installed |
+| faster-whisper | Speech recognition on the CPU. Times caption words, finds filler words and transcribes imported media. | Step 01 imported media (`media_sources.py`), captions (`audio_first_clock.py`), the voice check (`tts_audit.py`), `/api/post/filler-cut` | https://github.com/SYSTRAN/faster-whisper | Installed |
+| OpenAI Whisper | Speech recognition. Fallback for word timings when faster-whisper cannot run. | The same places as faster-whisper, plus `post_tools.py` | https://github.com/openai/whisper | Installed |
+| OpenVINO GenAI | Runs Whisper on the Intel NPU so the CPU stays free. Uses the OpenVINO Whisper model. | Caption timing when an Intel NPU is present (`npu.py`, `audio_first_clock.py`) | https://github.com/openvinotoolkit/openvino.genai (model: https://huggingface.co/OpenVINO/whisper-small-int8-ov) | Installed |
+| Depth Anything V2 | Depth maps for Studio's 3D view of a picture. Its model downloads on first use. | The 3D view in the picture gallery (`studio_app/gallery.py`) | https://github.com/DepthAnything/Depth-Anything-V2 | Installed |
+| yt-dlp | Downloads a reference video from a link you are allowed to use, so the editing-style analyzer can study it. | The editing-style analyzer used by Steps 13, 21 and 23 (`editing_style_analyzer.py`) | https://github.com/yt-dlp/yt-dlp | Installed |
+| Tesseract OCR | Reads the text of scanned books and image-only PDFs at Step 01. Studio uses it first, before RapidOCR. | Step 01 Ingest (`book_formats.py`, `check_ocr.py`) | https://github.com/tesseract-ocr/tesseract (Windows build: https://github.com/UB-Mannheim/tesseract) | Installed (`C:\Program Files\Tesseract-OCR`, English) |
+| ComfyUI-GGUF | ComfyUI plugin. Loads GGUF model files so large models fit in GPU memory. | Every GGUF workflow Studio sends ComfyUI (`local_runners/comfyui_gguf_workflows.py`, `studio_app/apps_routes.py`) | https://github.com/city96/ComfyUI-GGUF | Installed |
+| pypdf | Reads text and pages from PDF books. | Step 01 Ingest (`book_ingest.py`, `book_formats.py`, `studio_app/steps.py`) | https://github.com/py-pdf/pypdf | Installed |
+| python-pptx and openpyxl | Write the pitch deck (`.pptx`) and the production sheet (`.xlsx`). | Office exports (`studio_exports_office.py`, called from `studio_app/routes_post.py`) | https://github.com/scanny/python-pptx, https://openpyxl.readthedocs.io | Installed |
+| gradio_client | Calls Hugging Face Spaces as remote engines. | The Hugging Face Spaces runner (`hf_spaces.py`, `run_hf_space.py`, `studio_app/generation.py`) | https://github.com/gradio-app/gradio | Installed |
+| google-genai | Google's client for the Gemini API. | The Gemini Omni engine (`run_gemini_omni.py`), picture and set checks (`studio_app/set_vision_sync.py`) | https://github.com/googleapis/python-genai | Installed |
+| imageio-ffmpeg | A bundled FFmpeg used when FFmpeg is not on the PATH. | `export_film.py`, `make_animatic.py`, `merge_videos.py`, `local_runners/blender_runner.py` and others | https://github.com/imageio/imageio-ffmpeg | Installed |
+| Studio MCP server | Lets an AI assistant drive the Studio through its own API. | `mcp_server.py` (stdio), `studio_app/mcp_routes.py` | (part of Studio) | Installed |
 
 ## 3. Engines Studio can run on this PC but are not installed
 
 Studio's code supports these. Each feature works without them, using the alternative given.
 
-| App | Function in Studio | Website / source | Installed |
-|---|---|---|---|
-| RapidOCR | Reads scanned books when Tesseract is not installed (Tesseract is now installed, so it is not needed here). | https://github.com/RapidAI/RapidOCR | Not installed in Studio's environment (Step 01 adds it, with onnxruntime, for the run that reads a scanned book) |
-| LivePortrait | Lip-sync and face animation. Step 20 uses it when LatentSync is not ready. | https://github.com/KwaiVGI/LivePortrait | Not installed (LatentSync is used) |
-| Wav2Lip | Lip-sync. Step 20's last fallback when neither LatentSync nor LivePortrait is ready. | https://github.com/Rudrabha/Wav2Lip | Not installed (LatentSync is used) |
-| Hugging Face Diffusers | Python engine for Studio's local "Wan Diffusers" video runner, and for the cloud notebooks below. | https://github.com/huggingface/diffusers | Not installed on this PC (Wan2GP and ComfyUI are used) |
+| App | Function in Studio | Where it is used / wired in | Website / source | Installed |
+|---|---|---|---|---|
+| RapidOCR | Reads scanned books when Tesseract is not installed (Tesseract is now installed, so it is not needed here). | Step 01 Ingest fallback (`book_formats.py`, `check_ocr.py`) | https://github.com/RapidAI/RapidOCR | Not installed in Studio's environment (Step 01 adds it, with onnxruntime, for the run that reads a scanned book) |
+| Hugging Face Diffusers | Python engine for Studio's local "Wan Diffusers" video runner, and for the cloud notebooks below. | Step 19 "Wan 2.2 Diffusers" (`local_runners/wan_diffusers_runner.py`, `local_runners/router.py`) | https://github.com/huggingface/diffusers | Not installed on this PC (Wan2GP and ComfyUI are used) |
+| Sonic | Lip-sync for still portraits. | Step 20 router, still-portrait shots; runs only through the ComfyUI master graph (`lipsync_router.ENGINE_SWITCH`, `docs/workflows/master_lipsync_router.json`) | https://github.com/jixiaozhong/Sonic | Not installed (no ComfyUI Sonic nodes; LatentSync, MuseTalk, LivePortrait or Wav2Lip are used) |
 
 ## 4. Engines Studio runs on a Kaggle or Colab GPU
 
 Studio writes a notebook for these, and the notebook installs the engine on the cloud GPU each time it runs. None of
-them need to be on this PC, and none are installed here.
+them need to be on this PC, and none are installed here. They are written by `make_image.py`, `make_video.py`,
+`make_audio.py` and `make_tpu.py` (through `nbkit.py`) and run by `run_kaggle_model.py`, `run_colab_model.py` and
+`run_local_model.py`.
 
-| App | Function in Studio | Website / source | Installed |
-|---|---|---|---|
-| MusicGen (Meta AudioCraft) | Music cues for chapters and scenes. Can also run on this PC's CPU: `local_audio.py` sets up a temporary environment with `uv` (about 7 minutes per cue). | https://github.com/facebookresearch/audiocraft (model: https://huggingface.co/facebook/musicgen-small) | Not installed here (cloud GPU, or a temporary CPU environment) |
-| MMAudio | Sound effects that match what is seen in the video. | https://github.com/hkchengrex/MMAudio | Not installed here (cloud GPU) |
-| AudioLDM 2 | Sound effects and ambience from text (non-commercial license). | https://huggingface.co/cvssp/audioldm2 | Not installed here (cloud GPU) |
-| Qwen3-TTS | Narration and character voices, more natural than Kokoro. | https://huggingface.co/Qwen/Qwen3-TTS-12Hz-1.7B-CustomVoice | Not installed here (cloud GPU) |
-| Chatterbox-Turbo (Resemble AI) | Fast narration that understands tags such as [chuckle]. | https://github.com/resemble-ai/chatterbox | Not installed here (cloud GPU) |
-| MuseTalk 1.5 | Lip-syncs clips to the dialogue. | https://github.com/TMElyralab/MuseTalk | Not installed here (cloud GPU) |
-| Real-ESRGAN | Upscales clips 2x, frame by frame. | https://github.com/xinntao/Real-ESRGAN | Not installed here (cloud GPU) |
-| FlashVSR (FlashVSR-Pro) | Fast video upscaler (2x). | https://github.com/LujiaJin/FlashVSR-Pro | Not installed here (cloud GPU) |
-| SeedVR2 | Diffusion video upscaler: sharper detail than Real-ESRGAN, but slower. | https://github.com/numz/ComfyUI-SeedVR2_VideoUpscaler | Not installed here (cloud GPU) |
-| InstantID (with InsightFace) | Keeps a character's face the same across generated pictures. | https://huggingface.co/InstantX/InstantID, https://github.com/deepinsight/insightface | Not installed here (cloud GPU) |
+| App | Function in Studio | Where it is used / wired in | Website / source | Installed |
+|---|---|---|---|---|
+| MusicGen (Meta AudioCraft) | Music cues for chapters and scenes. Can also run on this PC's CPU: `local_audio.py` sets up a temporary environment with `uv` (about 7 minutes per cue). | Step 17 score cues, adaptation and credits music (`make_audio.py`, `local_audio.py`, `adaptation.py`, `credits.py`) | https://github.com/facebookresearch/audiocraft (model: https://huggingface.co/facebook/musicgen-small) | Not installed here (cloud GPU, or a temporary CPU environment) |
+| MMAudio | Sound effects that match what is seen in the video. | Step 17 foley and the mix (`make_audio.py`, `mix_film.py`; also as a Hugging Face Space) | https://github.com/hkchengrex/MMAudio | Not installed here (cloud GPU) |
+| AudioLDM 2 | Sound effects and ambience from text (non-commercial license). | Step 17 sound effects (`make_audio.py`) | https://huggingface.co/cvssp/audioldm2 | Not installed here (cloud GPU) |
+| Qwen3-TTS | Narration and character voices, more natural than Kokoro. | Steps 15 and 16 cloud voices (`make_audio.py`) | https://huggingface.co/Qwen/Qwen3-TTS-12Hz-1.7B-CustomVoice | Not installed here (cloud GPU) |
+| Chatterbox-Turbo (Resemble AI) | Fast narration that understands tags such as [chuckle]. | Steps 15 and 16 cloud narration (`make_audio.py`) | https://github.com/resemble-ai/chatterbox | Not installed here (cloud GPU) |
+| MuseTalk 1.5 (cloud) | Lip-syncs clips to the dialogue. | Step 20 on a cloud GPU (`make_video.py`); the local copy in section 1 is used first | https://github.com/TMElyralab/MuseTalk | Installed locally too (see section 1) |
+| Real-ESRGAN (loaded with Spandrel) | Upscales clips 2x, frame by frame. | Step 19/23 upscale notebook (`make_video.py`) | https://github.com/xinntao/Real-ESRGAN, https://github.com/chaiNNer-org/spandrel | Not installed here (cloud GPU) |
+| FlashVSR (FlashVSR-Pro) | Fast video upscaler (2x). | Upscale notebook and local runner option (`make_video.py`, `run_local_model.py`) | https://github.com/LujiaJin/FlashVSR-Pro | Not installed here (cloud GPU) |
+| SeedVR2 | Diffusion video upscaler: sharper detail than Real-ESRGAN, but slower. | Upscale notebook (`make_video.py`) | https://github.com/numz/ComfyUI-SeedVR2_VideoUpscaler | Not installed here (cloud GPU) |
+| InstantID (with InsightFace) | Keeps a character's face the same across generated pictures. | Steps 10 and 18 cloud pictures (`make_image.py`) | https://huggingface.co/InstantX/InstantID, https://github.com/deepinsight/insightface | Not installed here (cloud GPU) |
+| ControlNet Aux (OpenPose) | Reads a pose from a picture so a new picture keeps it. | Cloud picture notebooks (`make_image.py`) | https://github.com/huggingface/controlnet_aux | Not installed here (cloud GPU) |
+| MaxDiffusion (JAX) | Runs Wan 2.1 and FLUX on a Kaggle TPU (experimental). | TPU notebooks (`make_tpu.py`) | https://github.com/AI-Hypercomputer/maxdiffusion | Not installed here (Kaggle TPU) |
 
 AI models are not listed as separate apps. These include Wan, LTX-Video, HunyuanVideo, CogVideoX, SkyReels, Stable
 Video Diffusion, FLUX, SDXL, Qwen-Image and similar. The engines above load them: ComfyUI, Wan2GP and
 stable-diffusion.cpp on this PC, and Diffusers in the cloud notebooks.
+
+## 5. Online services Studio calls
+
+These are web services, not programs on this PC. Each needs an internet connection, and some need an account or key.
+
+| Service | Function in Studio | Where it is used / wired in | Website | Set up |
+|---|---|---|---|---|
+| Kaggle | Free cloud GPU (and TPU) that runs the notebooks in section 4. | Models tab and every step with a cloud option (`run_kaggle_model.py`, `studio_app/kaggle_runs.py`, `studio_app/providers.json`) | https://www.kaggle.com | Account and API token |
+| Google Colab | Free or paid cloud GPU for the same notebooks. | `run_colab_model.py`, Models tab | https://colab.research.google.com | Google account |
+| Hugging Face | Model downloads, Spaces as remote engines, and the "hf" writer (Inference Providers). | Model downloads everywhere (`huggingface_hub`); Spaces (`hf_spaces.py`, `run_hf_space.py`); the "hf" writer and picture checks (`bookkit.py`, `HF_ROUTER_URL`, `studio_app/llm.py`) | https://huggingface.co | Token for the writer and gated models |
+| Google Gemini API | Gemini Omni 1.2 Flash video and picture checks. | Step 19 "Gemini Omni" video, Step 20 "Gemini Omni Native", set checks (`run_gemini_omni.py`, `studio_app/set_vision_sync.py`, `model_advisor.py`) | https://aistudio.google.com | API key |
+| fal.ai and Replicate | Serverless cloud models for prompt rows, without a GPU or Kaggle. | `run_cloud_api.py`, `studio_app/gpus.py`, `setup_check.py` | https://fal.ai, https://replicate.com | API keys |
+| Anthropic (through Claude Code) and OpenAI (through Codex) | The cloud writers. | See Claude Code CLI and Codex CLI in section 1 | https://www.anthropic.com, https://openai.com | Their own sign-in |
+| Openverse | Searches openly licensed sound effects. | Step 17 sound effects, mode "openverse" (`sfx_local.py`, `studio_app/sound_routes.py`) | https://openverse.org | None (no key) |
+| Wikipedia | Looks up real people, places and things named in a book. | Reference lookup (`studio_app/reference_lookup.py`), the script humanizer (`script_humanizer.py`) | https://en.wikipedia.org | None |
+| GitHub | Checks the installed tools and engines for new releases. | Update checker (`github_updates.py`) | https://github.com | None |
+| Paid GPU clouds (RunPod, Vast.ai, Lambda, Paperspace, TensorDock, Hyperstack, Lightning AI, CoreWeave, Modal, Together AI, Hugging Face Inference Endpoints, SageMaker, Vertex AI, Azure ML, Colab Pro) | A research list shown on the Models tab. Studio has not connected to or tried any of them. | `studio_app/providers.json`, `studio_app/providers.py` (shown only with `STUDIO_LEGACY_CLOUD=1`) | See `providers.json` | Not connected |

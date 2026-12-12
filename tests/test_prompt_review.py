@@ -214,3 +214,28 @@ def test_every_step_audit_includes_the_prompt_review(tmp_path):
     assert "Prompt review:" in rep["summary"]
     assert early_prompt_audit.audit_step(pd, "demo", 22, use_llm=False)["prompt_review"]["prompts"] == 0
     assert not early_prompt_audit.audit_step(pd, "demo", 24, use_llm=False)["ok"]
+
+
+def test_a_held_moment_with_as_she_is_not_mangled():
+    """Diner test: "a tilt of her head as she delivers her line" became "caught aing she delivers her line"."""
+    out = prompt_review.still_text("A very slight tilt of her head to the left as she delivers her line.", ["June"])
+    assert "aing" not in out and "caught a" not in out and "delivering her line" in out
+
+
+def test_a_cut_moving_adjective_leaves_no_stranded_comma():
+    out = prompt_review.still_text("The crows hit the sunflower's head in a tumbling, shrieking cloud.", [])
+    assert "a , " not in out and "in a shrieking cloud" in out
+
+
+def test_the_claymation_look_and_rolled_sleeves_are_not_movement_and_the_look_survives_a_fix():
+    """Heist short: "stop-motion" and "sleeves rolled to mid-forearm" were read as movement; the fix then deleted the
+    style sentence (split at "16:9") and Koan's entry, and the keyframes came out photoreal, both men dressed alike."""
+    p = ("stop-motion miniature film still photographed on a physical tabletop stage, hand-sculpted plasticine clay, "
+         "WS shot, 24mm lens, 16:9 frame. Characters: Vex: VEX (30s, solid black bomber jacket); Koan: KOAN (30s, "
+         "solid white henley shirt with sleeves rolled to mid-forearm). No comic speed lines, motion lines or impact "
+         "bursts. Vex and Koan face each other across the case.")
+    assert prompt_review.problems(p, ["Vex", "Koan"]) == []
+    moving = p + " Then Vex walks to the door."
+    fixed = prompt_review.fix_prompt(moving, ["Vex", "Koan"])
+    assert fixed.startswith("stop-motion miniature film still") and "16:9 frame" in fixed and "henley" in fixed
+    assert "walks" not in fixed

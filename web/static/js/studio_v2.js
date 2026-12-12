@@ -1973,23 +1973,37 @@
   async function waitForStudioJob(isCancelled, onLine, signal) {
     let since = 0;
     let idleStreak = 0;
+    let reason = "";                    // the job's own "... stopped: <why>" line, for the error below
     while (!isCancelled()) {
       await _sleepAbortable(1200, signal);
       if (isCancelled()) return false;
+      let lg = null;
       try {
-        const lg = await rawCallApi(`/api/log?since=${since}`, undefined, signal);
-        since = lg.next || since;
-        if (lg.lines && lg.lines.length && onLine) {
-          onLine(String(lg.lines[lg.lines.length - 1] || "").slice(0, 120));
-        }
-        if (!lg.running && !(lg.queued > 0)) {
-          idleStreak++;
-          if (idleStreak >= 2) return true; // confirm job is truly idle before starting next stage
-        } else {
-          idleStreak = 0;
-        }
+        lg = await rawCallApi(`/api/log?since=${since}`, undefined, signal);
       } catch (e) {
         if (isCancelled() || (e && e.name === "AbortError")) return false;
+        continue;
+      }
+      since = lg.next || since;
+      (lg.lines || []).forEach((ln) => {
+        const t = String(ln || "");
+        if (/stopped|could not|was not made|failed/i.test(t) && !/^\s*Stopped\. Fix the problem/i.test(t)) reason = t.trim();
+      });
+      if (lg.lines && lg.lines.length && onLine) {
+        onLine(String(lg.lines[lg.lines.length - 1] || "").slice(0, 120));
+      }
+      if (!lg.running && !(lg.queued > 0)) {
+        idleStreak++;
+        if (idleStreak >= 2) {          // confirm job is truly idle before starting next stage
+          // A step that failed (exit code not 0) must stop Autopilot here: before, a failed Read it in or shot list
+          // looked finished, and the film went on to fail much later with "No video clips ... to assemble".
+          if (typeof lg.exit_code === "number" && lg.exit_code !== 0) {
+            throw new Error(reason || `${lg.current || "the background job"} failed (exit code ${lg.exit_code})`);
+          }
+          return true;
+        }
+      } else {
+        idleStreak = 0;
       }
     }
     return false;
@@ -2173,6 +2187,9 @@
       checkCancelled();
 
       // 3. Ensure Coverage & Screenplay exist
+      // The writer picked under "Choose the AI to Write Prompts" (none: the server's default, the local writer when ready).
+      const autoWo = typeof window.options === "function" ? (window.options() || {}) : {};
+      const autoWriter = autoWo.engine ? { engine: autoWo.engine, ...(autoWo.claude_model ? { claude_model: autoWo.claude_model } : {}) } : {};
       setStage(26, "Steps 03–06: Checking coverage, beats & screenplay…");
       let sp = null;
       try { sp = await autoApi(`/api/screenplay?project=${encodeURIComponent(slug)}`); } catch (e) {
@@ -2182,6 +2199,7 @@
         log(`  Writing coverage, beats & screenplay (target: ${lenLbl})…`);
         await autoApi("/api/read_it_in", {
           project: slug,
+          ...autoWriter,
           ...(effectiveMin > 0 ? { minutes: effectiveMin } : {}),
         });
         const ok = await waitForStudioJob(() => cancelled, (ln) => log("  " + ln), ac.signal);
@@ -2299,7 +2317,7 @@
         }
         checkCancelled();
         log("  Generating shot list…");
-        await autoApi("/api/shot_list", { project: slug, queue: true });
+        await autoApi("/api/shot_list", { project: slug, queue: true, ...autoWriter });
         const ok = await waitForStudioJob(() => cancelled, (ln) => log("  " + ln), ac.signal);
         if (!ok) throw makeCancelErr();
       }
@@ -5063,7 +5081,6 @@
   }
 
   let v2PropsItems = [];
-  let v2PropsFilter = "all";
 
   function _readFileAsDataUrl(file) {
     return new Promise((resolve, reject) => {
@@ -5220,17 +5237,20 @@
         : `No props or backdrops pulled yet for "${slug}". Click ⚡ Pull from Script or ➕ Add Prop / Backdrop.`;
     }
 
-    const visible = allItems.filter(it => v2PropsFilter === "all" || it.kind === v2PropsFilter);
+    // Props and backdrops each have their own frame; a frame with nothing in it is not shown.
+    const visible = allItems;
+    const bgGrid = $("v2BackdropsGrid");
+    const emptyEl = $("v2PropsEmpty");
     grid.textContent = "";
-    if (!visible.length) {
-      const empty = document.createElement("div");
-      empty.style.cssText = "padding:12px;background:#0a0d14;border:1px dashed #334155;border-radius:8px;color:#94a3b8;font-size:12px;";
-      empty.textContent = allItems.length
-        ? `No ${v2PropsFilter === "backdrop" ? "backdrops" : "props"} match this filter. Click All or ➕ Add Prop / Backdrop.`
-        : "Click ⚡ Pull from Script to scan your screenplay, beats, and continuity book for props & dynamic backdrops.";
-      grid.appendChild(empty);
-      return;
+    if (bgGrid) bgGrid.textContent = "";
+    const showFrame = (id, on) => { const f = $(id); if (f) f.classList.toggle("hidden", !on); };
+    showFrame("v2PropsFrame", propsCount > 0);
+    showFrame("v2BackdropsFrame", backdropsCount > 0);
+    if (emptyEl) {
+      emptyEl.classList.toggle("hidden", allItems.length > 0);
+      emptyEl.textContent = allItems.length ? "" : "Click ⚡ Pull from Script to scan your screenplay, beats, and continuity book for props & dynamic backdrops. A story with no props or backdrops shows nothing here.";
     }
+    if (!visible.length) return;
 
     const bust = `?t=${Date.now()}`;
     const propsGallery = [];
@@ -5259,6 +5279,13 @@
       kindPill.textContent = isBackdrop ? "🌌 BACKDROP" : "📦 PROP";
       titleWrap.appendChild(nm);
       titleWrap.appendChild(kindPill);
+      if (it.record_id) {
+        const idPill = document.createElement("code");
+        idPill.style.cssText = "padding:1px 6px;border-radius:4px;background:#111827;color:#a5b4fc;font-size:10px;";
+        idPill.textContent = it.record_id;
+        idPill.title = "Record ID: keyframes and the continuity book refer to this item by it";
+        titleWrap.appendChild(idPill);
+      }
 
       if (it.state || it.home_room) {
         const stPill = document.createElement("span");
@@ -5569,7 +5596,7 @@
         }),
         onReload: () => loadV2PropsBackdrops(slug),
       });
-      grid.appendChild(card);
+      ((isBackdrop && bgGrid) ? bgGrid : grid).appendChild(card);
     });
   }
 
@@ -5609,21 +5636,6 @@
     const btnAddSave = $("bV2PropsAddSave");
     const btnAddCancel = $("bV2PropsAddCancel");
     const addMsg = $("v2PropsAddMsg");
-
-    document.querySelectorAll(".v2-pb-filter").forEach(btn => {
-      btn.addEventListener("click", () => {
-        v2PropsFilter = btn.dataset.pbFilter || "all";
-        document.querySelectorAll(".v2-pb-filter").forEach(b => {
-          const active = b === btn;
-          b.classList.toggle("active", active);
-          b.classList.toggle("btn--secondary", active);
-          b.classList.toggle("btn--ghost", !active);
-        });
-        const selProj = $("proj");
-        const slug = (selProj && selProj.value) || activeProject || "";
-        renderV2PropsBackdrops(slug);
-      });
-    });
 
     if (btnExtract) {
       btnExtract.addEventListener("click", async () => {
@@ -9453,15 +9465,16 @@
         const sid = (typeof v2KfState !== "undefined" && v2KfState.activeScene && v2KfState.activeScene !== "ALL") ? v2KfState.activeScene : "S001";
         const orig = bKfGuide.textContent;
         bKfGuide.disabled = true;
-        bKfGuide.textContent = "⏳ Rendering 3D Guides…";
+        bKfGuide.textContent = "⏳ Laying out shots…";
         const statusEl = $("v2KfStatus");
-        if (statusEl) statusEl.textContent = `Rendering true-scale Blender 3D blocking & depth guides for ${sid}…`;
+        if (statusEl) statusEl.textContent = `Laying out the shots of ${sid} in 3D (Blender)…`;
         try {
-          const res = await callApi("/api/v2_blender_depth_guide", { project: slug, scene: sid });
-          const count = res.count || (res.blocking_url ? 1 : 0);
-          if (statusEl) statusEl.textContent = `✓ Rendered ${count} true-scale 3D blocking & depth guide(s) for ${sid}. Next keyframe renders automatically lock proportions to these guides!`;
+          const res = await callApi("/api/v2_shot_layouts", { project: slug, scene: sid });
+          const skipped = (res.skipped || []).length;
+          if (statusEl) statusEl.textContent = `✓ ${res.count || 0} shot layout(s) for ${sid}` + (skipped ? ` (${skipped} with nobody to place)` : "")
+            + ". Each keyframe render uses its shot's layout for where everyone stands, how big, and the camera.";
         } catch (err) {
-          if (statusEl) statusEl.textContent = `3D depth guide failed: ${err.message || err}`;
+          if (statusEl) statusEl.textContent = `3D shot layouts failed: ${err.message || err}`;
         } finally {
           bKfGuide.disabled = false;
           bKfGuide.textContent = orig;
@@ -14115,8 +14128,8 @@
     chars.forEach(c => {
       const outfits = (c.outfits && c.outfits.length) ? c.outfits : [{ id: "default", scenes: "All Scenes", location: "", wardrobe: c.desc || "", views: c.views || {} }];
       outfits.forEach(of => {
-        totalViews += 3;
-        doneViews += ["front", "three_quarter", "profile"].filter(v => of.views && of.views[v] && of.views[v].has_image).length;
+        totalViews += 4;
+        doneViews += ["front", "three_quarter", "profile", "back"].filter(v => of.views && of.views[v] && of.views[v].has_image).length;
       });
     });
     if (summary) {
@@ -14130,6 +14143,7 @@
       ["front", "Front View"],
       ["three_quarter", "3/4 Angle"],
       ["profile", "Side Profile"],
+      ["back", "Back View"],
     ];
 
     chars.forEach(c => {
@@ -14500,6 +14514,50 @@
         });
 
         sec.appendChild(grid);
+
+        // One canvas: the 3/4, side and back views drawn together from the front view (shared details), and the
+        // Step 10 expression sheet. Both need the front view.
+        const canvasBar = document.createElement("div");
+        canvasBar.style.cssText = "margin-top:10px;padding:8px;background:#0a0d14;border:1px solid rgba(167,139,250,0.4);border-radius:8px;display:flex;flex-wrap:wrap;align-items:center;gap:10px;";
+        [["canvas", "All views (one canvas)"], ["expressions", "Expression sheet"]].forEach(([key, lbl]) => {
+          const info = of[key] || {};
+          if (!(info.has_image && info.image_url)) return;
+          const im = document.createElement("img");
+          im.src = info.image_url + "?t=" + Date.now();
+          im.alt = `${c.name} ${lbl}`;
+          im.width = 210;
+          im.height = 90;
+          im.style.cssText = "width:210px;height:90px;object-fit:contain;background:#111827;border-radius:6px;border:1px solid #a78bfa;cursor:zoom-in;";
+          im.addEventListener("click", () => window.open(info.image_url, "_blank"));
+          canvasBar.appendChild(im);
+        });
+        const frontOk = !!(of.views && of.views.front && of.views.front.has_image);
+        [["/api/v2_turnaround_views", "🧩 Draw all views in one canvas", "views"],
+         ["/api/v2_expression_sheet", "🙂 Expression sheet", "expression sheet"]].forEach(([api, label, what]) => {
+          const b = document.createElement("button");
+          b.type = "button";
+          b.className = "btn btn--secondary";
+          b.style.cssText = "padding:4px 10px;font-size:11px;";
+          b.textContent = label;
+          b.disabled = !frontOk;
+          b.title = frontOk ? `Draw the ${what} of ${c.name} in one picture from the front view` : "Render the front view first";
+          b.addEventListener("click", async () => {
+            const stopBusy = startBusyFeedback(b, canvasBar, `Drawing the ${what} of ${c.name}…`);
+            try {
+              const res = await callApi(api, { project: v2TurnState.project, character: c.name, outfit_id: of.id || "default",
+                                               engine: _currentV2VisualEngine() });
+              setV2TurnStatus(res.status === "ok" ? `✓ ${c.name}: ${what} drawn (${res.figures} figures).`
+                                                  : `${c.name}: ${res.message || what + " incomplete"}`, res.status !== "ok");
+              await loadV2Turnarounds();
+            } catch (err) {
+              setV2TurnStatus(`${what} failed: ` + (err.message || err), true);
+            } finally {
+              stopBusy();
+            }
+          });
+          canvasBar.appendChild(b);
+        });
+        sec.appendChild(canvasBar);
 
         // 3-Panel Pro Character Sheet (Front Close-Up Portrait | Full Body Front | Full Body Back) from 2D_Realism_Tutorial.pdf
         const sheetBar = document.createElement("div");

@@ -44,3 +44,51 @@ def test_nothing_to_make_says_so(book):
 def test_pictures_missing():
     from pathlib import Path
     assert generation.pictures_missing(Path("/nonexistent"), 3, 6) == [(3, 6)]
+
+
+def test_a_short_shot_name_finds_its_cast_member_and_articles_are_no_aliases():
+    """Robot short: the shot list said "ROBOT" for "The Rusty Garden Robot"; unmatched, the robot had no token and no
+    reference in any keyframe and was redesigned in every shot. The context also registered "the" as an alias."""
+    from studio_app import keyframe_context as kc
+    rec = {"name": "The Rusty Garden Robot", "token": "a small worn garden robot", "archetype": "", "style_override": "",
+           "ref_photo": None}
+    ctx = {"cast_profiles": {"the rusty garden robot": rec}, "known_names": ["The Rusty Garden Robot"],
+           "identity_overrides": {}}
+    sh = {"characters": ["ROBOT", "SUNFLOWER"], "action": "The robot tends the sunflower."}
+    assert kc.resolve_shot_characters(sh, "S001", "EXT. ROOFTOP", ctx) == ["The Rusty Garden Robot", "SUNFLOWER"]
+
+
+def test_hands_in_a_stylised_close_up_are_told_their_material():
+    """Heist short (claymation): close-ups of hands drew realistic wrinkled human hands."""
+    from studio_app import keyframe_context as kc
+    assert "plasticine clay" in kc._HAND_MATERIAL["claymation"]
+    assert "live_action" not in kc._HAND_MATERIAL                     # real hands are right in live action
+
+
+def test_lettered_names_get_no_shared_nickname():
+    """Heist short: "Thief A" lost its "A" as an article, so "Thief" became Thief B's nickname and a stranger was
+    drawn into a Thief B shot from "the thief" in its text."""
+    from studio_app.keyframe_context import nickname_of
+    assert nickname_of("thief a") == "" and nickname_of("thief b") == ""
+    assert nickname_of("arthur penn") == "arthur" and nickname_of("the rusty garden robot") == ""
+
+
+def test_prop_token_names_the_prop():
+    """Robot short: the Sunflower's look "The last living flower on the rooftop" drew a pink daisy."""
+    from studio_app.keyframe_context import named_prop_token as n
+    assert n("Sunflower", "The last living flower on the rooftop.") == "Sunflower: The last living flower on the rooftop."
+    assert n("The Brass Key", "a small brass key with a worn bow") == "a small brass key with a worn bow"
+    assert n("Sunflowers", "Two tall sunflowers in a pot") == "Two tall sunflowers in a pot"
+
+
+def test_framing_notes_and_describing_words_are_no_names():
+    """Fox short run 4: "The White Fox" gave the nickname "white" (a third character from "white snow"), and "THE GIRL
+    (hand only)" got its own face crop while "WHITE FOX (distant glow)" got no reference."""
+    from studio_app.keyframe_context import nickname_of, resolve_shot_characters
+    assert nickname_of("the white fox") == "" and nickname_of("the rusty garden robot") == ""
+    ctx = {"cast_profiles": {"the girl": {"name": "The Girl", "token": "a girl"},
+                             "the white fox": {"name": "The White Fox", "token": "a white fox"}},
+           "known_names": ["The Girl", "The White Fox"], "identity_overrides": {}, "cast_lock_scenes": {},
+           "wardrobe_states": {}}
+    sh = {"characters": ["THE GIRL (hand only)", "WHITE FOX (distant glow)"], "composition": "", "action": ""}
+    assert resolve_shot_characters(sh, "S001", "EXT. FOREST", ctx) == ["THE GIRL", "The White Fox"]

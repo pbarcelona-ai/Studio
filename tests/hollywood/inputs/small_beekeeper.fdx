@@ -1,0 +1,35 @@
+<?xml version="1.0" encoding="UTF-8" standalone="no" ?>
+<FinalDraft DocumentType="Script" Template="No" Version="5">
+  <Content>
+    <Paragraph Type="Scene Heading" Number="1"><Text>EXT. HILLSIDE APIARY - DAY</Text></Paragraph>
+    <Paragraph Type="Action"><Text>Rows of white wooden beehives on a sunny lavender hillside. NORA (16, freckles, long blond braid, white beekeeping veil pushed back, green overalls) lifts a honeycomb frame dripping gold.</Text></Paragraph>
+    <Paragraph Type="Action"><Text>Her father WALTER (50s, broad, grey stubble, white beekeeping suit) coughs heavily and leans on a hive.</Text></Paragraph>
+    <Paragraph Type="Character"><Text>NORA</Text></Paragraph>
+    <Paragraph Type="Dialogue"><Text>Dad, sit down. I can finish the harvest.</Text></Paragraph>
+    <Paragraph Type="Character"><Text>WALTER</Text></Paragraph>
+    <Paragraph Type="Dialogue"><Text>The bees know my hands, Nora. Not yours. Not yet.</Text></Paragraph>
+    <Paragraph Type="Scene Heading" Number="2"><Text>INT. FARMHOUSE KITCHEN - NIGHT</Text></Paragraph>
+    <Paragraph Type="Action"><Text>A warm kitchen with copper pots and jars of amber honey on every shelf. A letter from the bank lies open on the table. Nora reads it under an oil lamp.</Text></Paragraph>
+    <Paragraph Type="Character"><Text>NORA</Text></Paragraph>
+    <Paragraph Type="Dialogue"><Text>They'll take the farm in thirty days.</Text></Paragraph>
+    <Paragraph Type="Character"><Text>WALTER</Text></Paragraph>
+    <Paragraph Type="Parenthetical"><Text>(firmly)</Text></Paragraph>
+    <Paragraph Type="Dialogue"><Text>Then we sell the honey at the county fair. All of it.</Text></Paragraph>
+    <Paragraph Type="Scene Heading" Number="3"><Text>EXT. COUNTY FAIR - DAY</Text></Paragraph>
+    <Paragraph Type="Action"><Text>A bustling county fair with striped tents, a Ferris wheel and crowds. Nora stands at a small honey stall alone. A rival seller, MR. PIKE (40s, slick black hair, checkered suit), sneers from a giant stall across the way.</Text></Paragraph>
+    <Paragraph Type="Character"><Text>MR. PIKE</Text></Paragraph>
+    <Paragraph Type="Dialogue"><Text>Nobody buys honey from a child, girl.</Text></Paragraph>
+    <Paragraph Type="Action"><Text>A swarm of bees appears over the fair, circles once, and settles calmly on Nora's stall sign. The crowd gasps and gathers.</Text></Paragraph>
+    <Paragraph Type="Character"><Text>NORA</Text></Paragraph>
+    <Paragraph Type="Parenthetical"><Text>(smiling)</Text></Paragraph>
+    <Paragraph Type="Dialogue"><Text>They know my hands now.</Text></Paragraph>
+    <Paragraph Type="Scene Heading" Number="4"><Text>EXT. HILLSIDE APIARY - SUNSET</Text></Paragraph>
+    <Paragraph Type="Action"><Text>Golden sunset. Nora and Walter sit between the hives, an empty cash box and a paid bank receipt between them. Bees drift lazily in the light.</Text></Paragraph>
+    <Paragraph Type="Character"><Text>WALTER</Text></Paragraph>
+    <Paragraph Type="Dialogue"><Text>Your mother would be proud.</Text></Paragraph>
+    <Paragraph Type="Character"><Text>NORA</Text></Paragraph>
+    <Paragraph Type="Dialogue"><Text>She'd say the bees did all the work.</Text></Paragraph>
+    <Paragraph Type="Action"><Text>They laugh as the sun sinks behind the hill.</Text></Paragraph>
+  </Content>
+  <TitlePage><Content><Paragraph Type="Title"><Text>The Beekeeper's Daughter</Text></Paragraph></Content></TitlePage>
+</FinalDraft>

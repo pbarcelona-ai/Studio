@@ -9,6 +9,8 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="/static/css/studio.css">
+<link rel="stylesheet" href="/static/css/home.css">
+<link rel="stylesheet" href="/static/css/create_anything.css">
 <!-- favicon:start (written by scripts/make_icon.py --favicon) -->
 <link rel="icon" type="image/png" sizes="32x32" href="data:image/png;base64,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">
 <link rel="icon" type="image/png" sizes="64x64" href="data:image/png;base64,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">
@@ -127,6 +129,97 @@
       .splash-content { animation: none; }
     }
   </style>
+
+  <!-- HOME PAGE (web/static/js/home.js): shown after the splash screen; the Studio loads underneath it -->
+  <div class="home-page" id="homePage" hidden>
+    <header class="home-topbar">
+      <div class="home-brand"><span class="home-brand__mark" aria-hidden="true">P</span><span>Pistachio's Studio</span></div>
+      <nav class="home-nav" aria-label="Home navigation">
+        <button type="button" aria-current="page">Home</button>
+        <button type="button" data-home-go="pipeline">Pipeline</button>
+        <button type="button" data-home-go="create-anything">Create Anything</button>
+        <button type="button" data-home-go="apps">Apps</button>
+        <button type="button" data-home-go="prompt-library">Prompt Library</button>
+      </nav>
+      <button type="button" class="home-btn home-btn--ghost" id="homeBtnStudio" title="Close Home and go back to where you were in the Studio">Open Studio</button>
+    </header>
+
+    <div class="home-main">
+      <section class="home-hero" aria-labelledby="homeTitle">
+        <p class="home-hero__eyebrow">AI Book to Film Production</p>
+        <h1 class="home-hero__title" id="homeTitle" tabindex="-1">What will you create today?</h1>
+        <p class="home-hero__sub">Turn a book into a finished film step by step, or make any picture or clip from a single prompt.</p>
+
+        <form class="home-prompt" id="homePromptForm" aria-label="Create Anything from a prompt">
+          <label for="homePromptInput">Describe what you want to create</label>
+          <input type="text" id="homePromptInput" name="home_prompt" placeholder="Describe anything: a fox running through fresh snow at dawn, golden light…" autocomplete="off" spellcheck="true" maxlength="2000">
+          <button type="submit" class="home-btn home-btn--primary" id="homeBtnCreate">✨ Create Anything</button>
+        </form>
+
+        <div class="home-hero__or">
+          <span>Making a film from a story?</span>
+          <button type="button" class="home-btn home-btn--pipeline" id="homeBtnPipeline" title="Start the guided 23-step film pipeline at Step 01: Story Ingest">🎬 Pipeline</button>
+        </div>
+
+        <div class="home-chips" role="group" aria-label="Prompt ideas">
+          <button type="button" class="home-chip" data-home-chip="A lighthouse on a stormy cliff at night, waves crashing, cinematic wide shot">Stormy lighthouse</button>
+          <button type="button" class="home-chip" data-home-chip="A cozy watercolor village in autumn, children flying kites, soft morning light">Watercolor village</button>
+          <button type="button" class="home-chip" data-home-chip="A neon-lit city street in the rain, slow dolly forward, reflections on wet asphalt">Neon rain street</button>
+          <button type="button" class="home-chip" data-home-chip="A tiny robot gardener tending glowing flowers on the moon, Pixar-style 3D">Robot gardener</button>
+        </div>
+      </section>
+
+      <section class="home-section" aria-labelledby="homeQuickTitle">
+        <div class="home-section__head">
+          <h2 class="home-section__title" id="homeQuickTitle">Quick actions</h2>
+        </div>
+        <div class="home-actions">
+          <button type="button" class="home-action home-action--pipeline" data-home-go="pipeline">
+            <span class="home-action__icon" aria-hidden="true">🎬</span>
+            <span class="home-action__name">Film Pipeline</span>
+            <span class="home-action__desc">Book or story to finished film in 23 guided steps.</span>
+          </button>
+          <button type="button" class="home-action" data-home-go="create-anything">
+            <span class="home-action__icon" aria-hidden="true">✨</span>
+            <span class="home-action__name">Create Anything</span>
+            <span class="home-action__desc">Pictures and clips from your own prompts. No book needed.</span>
+          </button>
+          <button type="button" class="home-action" data-home-go="apps">
+            <span class="home-action__icon" aria-hidden="true">🧩</span>
+            <span class="home-action__name">Apps</span>
+            <span class="home-action__desc">Ready-made ComfyUI apps and creative tools.</span>
+          </button>
+          <button type="button" class="home-action" data-home-go="canvas-compare">
+            <span class="home-action__icon" aria-hidden="true">⚖️</span>
+            <span class="home-action__name">Canvas &amp; Compare</span>
+            <span class="home-action__desc">Paint, edit and compare results side by side.</span>
+          </button>
+          <button type="button" class="home-action" data-home-go="models-hardware">
+            <span class="home-action__icon" aria-hidden="true">🧠</span>
+            <span class="home-action__name">Models &amp; Hardware</span>
+            <span class="home-action__desc">Pick models and check what this computer can run.</span>
+          </button>
+          <button type="button" class="home-action" data-home-go="prompt-library">
+            <span class="home-action__icon" aria-hidden="true">📚</span>
+            <span class="home-action__name">Prompt Library</span>
+            <span class="home-action__desc">Ready-made prompts to start from.</span>
+          </button>
+        </div>
+      </section>
+
+      <section class="home-section" aria-labelledby="homeResumeTitle">
+        <div class="home-section__head">
+          <h2 class="home-section__title" id="homeResumeTitle">Resume Project</h2>
+          <label class="home-section__hint" for="homeProjSearch">Search</label>
+          <input type="search" class="home-search" id="homeProjSearch" name="home_project_search" placeholder="Find a project…" autocomplete="off">
+          <button type="button" class="home-btn home-btn--ghost" id="homeProjRefresh" title="Read the projects folder again">↻ Refresh</button>
+        </div>
+        <p class="home-proj-status" id="homeProjStatus" role="status" aria-live="polite">Loading your projects…</p>
+        <div class="home-proj-grid" id="homeProjGrid"></div>
+      </section>
+    </div>
+  </div>
+
 <nav class="studio-menubar" id="studioMenubar" role="menubar" aria-label="Studio Menu Bar">
     <div class="mb-group">
       <div class="mb-item" data-menu="file">
@@ -161,6 +254,7 @@
       <div class="mb-item" data-menu="view">
         <button type="button" class="mb-trigger" role="menuitem" aria-haspopup="true" aria-expanded="false">View</button>
         <div class="mb-dropdown" role="menu">
+          <button type="button" class="mb-action" role="menuitem" data-mb-action="view:home"><span>🏠 Home</span></button>
           <button type="button" class="mb-action" role="menuitem" data-mb-action="view:pipeline"><span>Pipeline (23-Step Flow)</span><kbd>Ctrl+1</kbd></button>
           <button type="button" class="mb-action" role="menuitem" id="mbToggleBiDirHelper" data-mb-action="view:toggle-bidir-helper" aria-pressed="false"><span id="mbBiDirHelperLabel">Enable BiDir Helper</span></button>
           <button type="button" class="mb-action" role="menuitem" id="mbToggleUpdateNotif" data-mb-action="view:toggle-update-notif" aria-pressed="true"><span id="mbUpdateNotifLabel">✓ Update Notifications</span></button>
@@ -175,7 +269,7 @@
               <button type="button" class="mb-action" role="menuitem" data-mb-action="view:wb:panel-apps"><span>🧩 ComfyUI Apps Gallery</span></button>
               <button type="button" class="mb-action" role="menuitem" data-mb-action="view:wb:panel-compare"><span>⚖️ Canvas &amp; Compare View</span></button>
               <button type="button" class="mb-action" role="menuitem" data-mb-action="view:wb:panel-models"><span>🧠 Models &amp; Hardware</span></button>
-              <button type="button" class="mb-action" role="menuitem" data-mb-action="view:wb:panel-prompts"><span>⚡ Single Prompts</span></button>
+              <button type="button" class="mb-action" role="menuitem" data-mb-action="view:wb:panel-prompts"><span>✨ Create Anything</span></button>
               <button type="button" class="mb-action" role="menuitem" data-mb-action="view:wb:panel-library"><span>📚 Prompt Library</span></button>
             </div>
           </div>
@@ -200,7 +294,7 @@
 <header class="studio-header">
     <video class="hero-video" muted loop playsinline preload="none" aria-hidden="true" tabindex="-1"></video>
     <div class="header-brand">
-      <img class="logo" id="brandLogo" alt="" width="40" height="40">
+      <img class="logo" id="brandLogo" alt="" width="40" height="40" data-no-save-as="1">
       <div>
         <h1>Pistachio's Studio</h1>
         <p class="subtitle">AI Book to Film Production</p>
@@ -209,6 +303,7 @@
     <div style="display:flex;align-items:center;gap:1rem">
       <img id="livePreview" data-live-preview="1" class="live-preview-img hidden" alt="Live preview" width="64" height="48">
       <span class="status-badge" id="statusBadge"><span class="dot"></span><span>Connecting…</span></span>
+      <button type="button" id="headerHomeBtn" aria-label="Home" title="Home: resume a project, start the Pipeline or Create Anything">🏠</button>
       <button type="button" id="setupBtn" aria-label="Setup" title="Setup: Kaggle login, keys and what this computer needs">⚙</button>
       <button type="button" id="fxToggle" aria-pressed="true" aria-label="Visual effects" title="Turn the animated effects on or off">✨</button>
       <button class="theme-toggle" id="themeToggle" aria-label="Toggle theme" title="Toggle light/dark mode">☀</button>
@@ -240,9 +335,9 @@
             <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="3" width="20" height="14" rx="2"/><path d="M8 21h8"/><path d="M12 17v4"/></svg>
             Models &amp; Hardware
         </button>
-        <button class="tab-btn workspace-tab" role="tab" aria-selected="false" aria-controls="panel-prompts" data-tab="prompts" data-workspace="single-prompts">
+        <button class="tab-btn workspace-tab" role="tab" aria-selected="false" aria-controls="panel-prompts" data-tab="prompts" data-workspace="create-anything">
             <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg>
-            Single Prompts
+            Create Anything
         </button>
         <button class="tab-btn workspace-tab" role="tab" aria-selected="false" aria-controls="panel-library" data-tab="library" data-workspace="prompt-library">
             <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/></svg>
@@ -255,7 +350,7 @@
           <button type="button" data-tab="characters" aria-controls="panel-characters">Cast and Look</button>
           <button type="button" data-tab="movies" aria-controls="panel-movies">Storyboard and Shoot</button>
           <button type="button" data-tab="results" aria-controls="panel-results">Cut and Premiere</button>
-          <button type="button" data-tab="prompts" aria-controls="panel-prompts">Single Prompts</button>
+          <button type="button" data-tab="prompts" aria-controls="panel-prompts">Create Anything</button>
           <button type="button" data-tab="library" aria-controls="panel-library">Library</button>
         </span>
     </div>
@@ -329,7 +424,7 @@
       </div>
 
       <div class="workbench-toggle-group">
-        <button type="button" class="workbench-toggle-btn" id="workbenchToggle" title="Switch to Creative Workbench (Apps, Canvas &amp; Compare, Models &amp; Hardware, Single Prompts, Prompt Library)">
+        <button type="button" class="workbench-toggle-btn" id="workbenchToggle" title="Switch to Creative Workbench (Apps, Canvas &amp; Compare, Models &amp; Hardware, Create Anything, Prompt Library)">
           🔬 Creative Workbench
         </button>
       </div>
@@ -343,7 +438,7 @@
           <button type="button" class="step-pill wb-pill active" data-workspace="apps" data-target="panel-apps">🧩 Apps</button>
           <button type="button" class="step-pill wb-pill" data-workspace="canvas-compare" data-target="panel-compare">⚖️ Canvas &amp; Compare</button>
           <button type="button" class="step-pill wb-pill" data-workspace="models-hardware" data-target="panel-models">🧠 Models &amp; Hardware</button>
-          <button type="button" class="step-pill wb-pill" data-workspace="single-prompts" data-target="panel-prompts">⚡ Single Prompts</button>
+          <button type="button" class="step-pill wb-pill" data-workspace="create-anything" data-target="panel-prompts">✨ Create Anything</button>
           <button type="button" class="step-pill wb-pill" data-workspace="prompt-library" data-target="panel-library">📚 Prompt Library</button>
         </div>
       </div>
@@ -955,7 +1050,7 @@
 
           <!-- Inline Custom Style Form -->
           <div id="v2StyleCustomForm" class="direct-story-card hidden" style="margin-bottom:var(--space-3);display:none;flex-direction:column;gap:8px">
-            <div style="font-size:var(--text-xs);font-weight:700;color:#fde68a">🎨 Add Custom Visual Style (saved across all projects, turnarounds &amp; single prompts)</div>
+            <div style="font-size:var(--text-xs);font-weight:700;color:#fde68a">🎨 Add Custom Visual Style (saved across all projects, turnarounds &amp; Create Anything)</div>
             <div style="display:grid;grid-template-columns:repeat(auto-fit, minmax(180px, 1fr));gap:8px">
               <div>
                 <label class="f" for="v2StyleCustomLabel">Style Name</label>
@@ -1192,11 +1287,6 @@
                 <div id="v2PropsSummary" style="font-size:var(--text-xs);color:#94a3b8;margin-top:2px">Loading props &amp; backdrops from script…</div>
               </div>
               <div class="card-head__actions" style="gap:8px;align-items:center">
-                <div style="display:flex;gap:4px" role="group" aria-label="Filter props and backdrops">
-                  <button type="button" class="btn btn--secondary v2-pb-filter active" data-pb-filter="all" style="padding:4px 10px;font-size:var(--text-xs)">All</button>
-                  <button type="button" class="btn btn--ghost v2-pb-filter" data-pb-filter="prop" style="padding:4px 10px;font-size:var(--text-xs)">📦 Props</button>
-                  <button type="button" class="btn btn--ghost v2-pb-filter" data-pb-filter="backdrop" style="padding:4px 10px;font-size:var(--text-xs)">🌌 Backdrops</button>
-                </div>
                 <button type="button" class="btn btn--primary" id="bV2PropsExtract" style="padding:6px 12px;font-size:var(--text-xs)">⚡ Pull from Script</button>
                 <button type="button" class="btn btn--secondary" id="bV2PropsAddToggle" style="padding:6px 12px;font-size:var(--text-xs)">➕ Add Prop / Backdrop</button>
               </div>
@@ -1232,7 +1322,15 @@
                 <span id="v2PropsAddMsg" style="font-size:11px;color:#94a3b8" aria-live="polite"></span>
               </div>
             </div>
-            <div id="v2PropsGrid" style="margin-top:10px;display:grid;grid-template-columns:repeat(auto-fill, minmax(310px, 1fr));gap:10px;max-height:620px;overflow-y:auto"></div>
+            <div id="v2PropsEmpty" class="hidden" style="margin-top:10px;padding:12px;background:#0a0d14;border:1px dashed #334155;border-radius:8px;color:#94a3b8;font-size:12px"></div>
+            <div role="group" id="v2PropsFrame" class="hidden" aria-labelledby="v2PropsFrameTitle" style="margin-top:10px;padding:10px;border:1px solid rgba(56,189,248,0.35);border-radius:10px">
+              <h4 id="v2PropsFrameTitle" style="margin:0 0 8px;font-size:var(--text-sm);color:#7dd3fc">📦 Props</h4>
+              <div id="v2PropsGrid" style="display:grid;grid-template-columns:repeat(auto-fill, minmax(310px, 1fr));gap:10px;max-height:620px;overflow-y:auto"></div>
+            </div>
+            <div role="group" id="v2BackdropsFrame" class="hidden" aria-labelledby="v2BackdropsFrameTitle" style="margin-top:10px;padding:10px;border:1px solid rgba(139,92,246,0.4);border-radius:10px">
+              <h4 id="v2BackdropsFrameTitle" style="margin:0 0 8px;font-size:var(--text-sm);color:#c4b5fd">🌌 Backdrops</h4>
+              <div id="v2BackdropsGrid" style="display:grid;grid-template-columns:repeat(auto-fill, minmax(310px, 1fr));gap:10px;max-height:620px;overflow-y:auto"></div>
+            </div>
           </div>
         </div>
         <div class="step-zone-dock">
@@ -2027,7 +2125,7 @@
                 <button type="button" class="btn btn--ghost" id="bV2KfRebuildAllPrompts" title="Rebuild ALL unlocked scenes' prompts across the entire project from latest Steps 07-13">🔄 Sync All Scenes</button>
                 <button type="button" class="btn btn--secondary" id="bV2KfContAudit" title="Audit shot-to-shot prop persistence, grounded surfaces, and character/prop proportions across this scene and feed fixes back to Step 13, Step 18 & Bi-Directional Sync">🔍 Audit Continuity &amp; Scale</button>
                 <button type="button" class="btn btn--secondary v2-resolve-decisions-btn" id="bV2KfResolveDecisions" data-resolve-step="18" style="border-color:#f59e0b;color:#fde68a" title="Open popup to inspect highlighted Step 13/18 shot continuity findings and resolve [Needs Decision] conflicts">⚖️ Resolve Decisions</button>
-                <button type="button" class="btn btn--secondary" id="bV2KfBlenderGuide" title="Render true-scale Blender 3D blocking &amp; normalized depth guides for active scene (auto-locked into Step 18 keyframe renders)">📐 3D Scale &amp; Depth Guides</button>
+                <button type="button" class="btn btn--secondary" id="bV2KfBlenderGuide" title="Lay out the active scene's shots in 3D with Blender: where each character and prop stands, how big, and the camera. Every keyframe render uses its shot's layout (made automatically when missing).">📐 3D Shot Layouts (Blender)</button>
                 <button type="button" class="btn btn--ghost v2-blender-live-btn" data-blender-context="keyframe" title="Launch standalone Blender 5.4 GUI with Live MCP Bridge to inspect/tweak 3D blocking scenes">🖥️ Launch Blender Live</button>
                 <button type="button" class="btn btn--ghost" id="bV2KfPlateAudit" title="Build side-by-side contact sheets comparing every Step 11 character &amp; Step 12 set plate against all Step 18 keyframes">🧩 Plate Consistency Sheets</button>
                 <button type="button" class="btn btn--ghost" id="bV2KfLocalModelsToggle" title="Check &amp; install 100% free local consistency models (FLUX.1 Kontext Dev, FLUX.2 Klein 9B, Ollama Vision QA, ComfyUI Angles)">🆓 Free Local Engines</button>
@@ -2724,7 +2822,7 @@
         <input type="text" id="cmodel" name="ai_writer_model" list="models" value="sonnet" spellcheck="false" autocapitalize="off" autocomplete="off" data-lpignore="true" data-1p-ignore="true" data-bwignore="true" data-form-type="other"><datalist id="models"></datalist></div>
       <label class="opt"><input type="checkbox" id="localLlm" aria-disabled="true" aria-describedby="localLlmNote"><span>Run the writer on this computer<small id="localLlmNote" class="warn"></small></span></label>
       <small id="engineNote" class="warn" role="status" aria-live="polite"></small>
-      <small class="warn">Used by "Make the prompts" for a book and by "Expand my idea" for single prompts.</small>
+      <small class="warn">Used by "Make the prompts" for a book and by "Expand my idea" for Create Anything.</small>
     </div>
   </section>
             </div>
@@ -2738,7 +2836,7 @@
             <div class="card__body">
                 <section id="whatoimplement" class="bookonly">
     <h3 style="margin:0 0 6px;font-size:var(--text-sm)">Source <span class="warn" id="legacy_libcount"></span></h3>
-    <p class="warn" style="margin-bottom:12px">Pick the book the Characters, Creative and Movies tabs work on. Stand-alone text-to-image and text-to-video prompts have their own tab: Single Prompts.</p>
+    <p class="warn" style="margin-bottom:12px">Pick the book the Characters, Creative and Movies tabs work on. Stand-alone text-to-image and text-to-video prompts have their own tab: Create Anything.</p>
     <input type="radio" name="mode" value="book" checked hidden aria-hidden="true">
     <div class="stack">
       <div><label class="f" for="legacy_proj">Book</label><select id="legacy_proj"></select></div>
@@ -3257,7 +3355,7 @@
           <button type="button" class="page-crossref-btn" data-jump-step="17">🎬 Step 18 Keyframes</button>
           <button type="button" class="page-crossref-btn" data-jump-workspace="canvas-compare">⚖️ Canvas &amp; Compare</button>
           <button type="button" class="page-crossref-btn" data-jump-workspace="models-hardware">🧠 Models &amp; Hardware</button>
-          <button type="button" class="page-crossref-btn" data-jump-workspace="single-prompts">⚡ Single Prompts</button>
+          <button type="button" class="page-crossref-btn" data-jump-workspace="create-anything">✨ Create Anything</button>
         </div>
         <div class="card">
             <div class="card__header">
@@ -3275,7 +3373,7 @@
         <div class="page-crossref-bar" aria-label="Related workspaces">
           <strong>Related:</strong>
           <button type="button" class="page-crossref-btn" data-jump-step="13">🎬 Step 14 Hardware</button>
-          <button type="button" class="page-crossref-btn" data-jump-workspace="single-prompts">⚡ Single Prompts</button>
+          <button type="button" class="page-crossref-btn" data-jump-workspace="create-anything">✨ Create Anything</button>
           <button type="button" class="page-crossref-btn" data-jump-workspace="apps">🧩 Apps</button>
           <button type="button" class="page-crossref-btn" data-jump-workspace="canvas-compare">⚖️ Canvas &amp; Compare</button>
         </div>
@@ -3394,7 +3492,7 @@
                 <h2 class="card__title">Regression Test</h2>
             </div>
             <div class="card__body">
-                <label class="opt"><input type="checkbox" id="regOn"><span>Run the prompt from the Single Prompts tab on every video and image model<small>Off by default. Uses the prompt set, prompt, size boxes and the "where to run" choice above. Models that cannot run there are skipped and listed in the log. Audio models are tested with scripts/run_regression.sh.</small></span></label>
+                <label class="opt"><input type="checkbox" id="regOn"><span>Run the prompt from the Create Anything tab on every video and image model<small>Off by default. Uses the prompt set, prompt, size boxes and the "where to run" choice above. Models that cannot run there are skipped and listed in the log. Audio models are tested with scripts/run_regression.sh.</small></span></label>
                 <div class="row" style="margin-top:var(--space-3)">
                     <button type="button" id="regStart" disabled>Start</button>
                     <button type="button" id="regStop" disabled>Stop</button>
@@ -3407,8 +3505,8 @@
 
 </div>
 
-    <!-- SINGLE PROMPTS TAB -->
-    <div class="tab-panel workspace-panel hidden" id="panel-prompts" data-workspace-panel="single-prompts" role="tabpanel" aria-hidden="true" aria-labelledby="tab-prompts">
+    <!-- CREATE ANYTHING TAB (was Single Prompts) -->
+    <div class="tab-panel workspace-panel hidden" id="panel-prompts" data-workspace-panel="create-anything" role="tabpanel" aria-hidden="true" aria-labelledby="tab-prompts">
         <div class="page-crossref-bar" aria-label="Related workspaces">
           <strong>Related:</strong>
           <button type="button" class="page-crossref-btn" data-jump-step="1">🎬 Step 01 Story Ingest</button>
@@ -3416,13 +3514,266 @@
           <button type="button" class="page-crossref-btn" data-jump-workspace="models-hardware">🧠 Models &amp; Hardware</button>
           <button type="button" class="page-crossref-btn" data-jump-workspace="canvas-compare">⚖️ Canvas &amp; Compare</button>
         </div>
+        <!-- CREATE ANYTHING: four frames side by side (web/static/js/create_anything.js) -->
+        <section class="card ca-wrap" aria-labelledby="caTitle">
+          <div class="card__header">
+            <h2 class="card__title" id="caTitle">Create Anything</h2>
+            <p class="card__subtitle">Make a picture or a clip from a prompt, change a picture, or bring one to life. Everything runs on this computer and is saved in projects/prompts/&lt;set&gt;/.</p>
+          </div>
+          <div class="card__body">
+      <section class="ca-style" id="pStyleBox" aria-labelledby="caStyleTitle">
+        <h3 class="ca-style__title" id="caStyleTitle"><span aria-hidden="true">🎨</span> Visual Style <span class="warn" style="font-weight:400">(optional)</span></h3>
+        <p class="ca-style__sub">The look of every picture and clip, in the four frames below and in the batch prompts. None = the prompt as written.</p>
+      <div style="min-width:240px;max-width:640px">
+        <label class="f" for="pStyleSel">Visual Style (47+ styles + custom)</label>
+        <div style="display:flex;gap:6px">
+          <select id="pStyleSel" style="flex:1;min-width:0">
+            <option value="">None (use prompt as written)</option>
+          </select>
+          <button type="button" id="bPStyleGalleryToggle" title="Browse all visual styles with animated previews">🎨 Style Gallery</button>
+        </div>
+      </div>
+      <!-- Active Style Preview Banner (shown when a style is picked) -->
+      <div id="pStylePreviewBox" class="p-style-preview" style="display:none">
+        <img id="pStylePreviewImg" alt="Selected visual style preview">
+        <div class="p-style-preview__body">
+          <div class="p-style-preview__hdr">
+            <strong id="pStylePreviewTitle"></strong>
+            <span id="pStylePreviewCat" class="status-badge status-badge--synced" style="font-size:10px"></span>
+            <button type="button" id="bPStyleAppend" title="Append this style's keywords directly into the Prompts textarea">➕ Insert Keywords</button>
+            <button type="button" id="bPStyleClear" title="Clear selected visual style">✕ Clear Style</button>
+          </div>
+          <p id="pStylePreviewDesc"></p>
+        </div>
+      </div>
+
+      <!-- Visual Style Gallery Drawer (all 47+ built-in & custom styles with animated previews) -->
+      <div id="pStyleGalleryPanel" class="p-style-gallery" style="display:none">
+        <div class="p-style-gallery__bar">
+          <div id="pStyleCats" class="p-style-gallery__cats"></div>
+          <input type="search" id="pStyleSearch" aria-label="Search visual styles" placeholder="Search styles (e.g. claymation, anime, noir, pixel)…" autocomplete="off">
+        </div>
+        <div id="pStyleGrid" class="p-style-grid" role="radiogroup" aria-label="Create Anything visual style gallery"></div>
+      </div>
+      </section>
+            <div class="ca-frames">
+              <section class="ca-frame" id="caT2i" aria-labelledby="caT2iTitle">
+                <div class="ca-slot ca-slot--head">
+                  <h3 class="ca-frame__title" id="caT2iTitle"><span aria-hidden="true">🖼️</span> Text to Image</h3>
+                  <p class="ca-frame__sub">Describe a picture.</p>
+                </div>
+                <div class="ca-slot ca-slot--prompt">
+                  <label class="f" for="caT2iPrompt">Prompt</label>
+                  <textarea id="caT2iPrompt" class="ca-frame__prompt" rows="5" placeholder="A cozy watercolor village in autumn, children flying kites, soft morning light" autocomplete="off"></textarea>
+                </div>
+                <div class="ca-slot ca-slot--model">
+                  <label class="f" for="caT2iModel">Image model</label>
+                  <select id="caT2iModel"><option value="">FLUX.2 klein (built-in, fastest)</option></select>
+                </div>
+                <div class="ca-slot ca-slot--shape">
+                  <label class="f" for="caT2iAspect">Aspect ratio</label>
+                  <select id="caT2iAspect">
+                    <option value="16:9">16:9 widescreen</option>
+                    <option value="21:9">21:9 cinema</option>
+                    <option value="1:1" selected>1:1 square</option>
+                    <option value="4:5">4:5 portrait</option>
+                    <option value="9:16">9:16 vertical</option>
+                    <option value="4:3">4:3</option>
+                  </select>
+                </div>
+                <div class="ca-slot ca-slot--nums">
+                  <div class="ca-settings" role="group" aria-label="Text to Image settings">
+                    <div class="ca-set"><label class="f" for="caT2iSeed">Seed</label><input type="number" id="caT2iSeed" min="0" placeholder="new each time" autocomplete="off" inputmode="numeric"></div>
+                  </div>
+                </div>
+                <div class="ca-slot ca-slot--picture" aria-hidden="true"></div>
+                <div class="ca-slot ca-slot--go">
+                  <button type="button" id="bCaT2iGo" class="primary ca-frame__go">🖼️ Generate Image</button>
+                </div>
+                <div class="ca-slot ca-slot--status">
+                  <div id="caT2iStatus" class="warn ca-frame__status" role="status" aria-live="polite"></div>
+                </div>
+                <div class="ca-slot ca-slot--result">
+                  <div id="caT2iResult" class="ca-frame__result"></div>
+                </div>
+              </section>
+
+              <section class="ca-frame" id="caT2v" aria-labelledby="caT2vTitle">
+                <div class="ca-slot ca-slot--head">
+                  <h3 class="ca-frame__title" id="caT2vTitle"><span aria-hidden="true">🎬</span> Text to Video</h3>
+                  <p class="ca-frame__sub">Describe a clip: what happens and how the camera moves.</p>
+                </div>
+                <div class="ca-slot ca-slot--prompt">
+                  <label class="f" for="caT2vPrompt">Prompt</label>
+                  <textarea id="caT2vPrompt" class="ca-frame__prompt" rows="5" placeholder="A neon-lit city street in the rain, slow dolly forward, reflections on wet asphalt" autocomplete="off"></textarea>
+                </div>
+                <div class="ca-slot ca-slot--model">
+                  <label class="f" for="caT2vModel">Video model</label>
+                  <select id="caT2vModel"><option value="">FLUX.2 klein picture, animated by Wan (built-in)</option></select>
+                </div>
+                <div class="ca-slot ca-slot--shape">
+                  <label class="f" for="caT2vFormat">Short video format</label>
+                  <select id="caT2vFormat" class="ca-format">
+                    <option value="">Widescreen (16:9)</option>
+                    <option value="shorts">YouTube Shorts (9:16 vertical)</option>
+                    <option value="tiktok">TikTok (9:16 vertical)</option>
+                    <option value="reels">Instagram / Facebook Reels (9:16 vertical)</option>
+                    <option value="story">Instagram / Snapchat Story (9:16 vertical)</option>
+                    <option value="square">Square feed post (1:1)</option>
+                    <option value="portrait">Instagram feed portrait (4:5)</option>
+                    <option value="x">X / LinkedIn video (16:9)</option>
+                    <option value="youtube">YouTube (16:9)</option>
+                  </select>
+                </div>
+                <div class="ca-slot ca-slot--nums">
+                  <div class="ca-settings" role="group" aria-label="Text to Video settings">
+                    <div class="ca-set"><label class="f" for="caT2vDur">Length (sec)</label><input type="number" id="caT2vDur" min="2" max="12" value="4" inputmode="numeric"></div>
+                    <div class="ca-set"><label class="f" for="caT2vSeed">Seed</label><input type="number" id="caT2vSeed" min="0" placeholder="new each time" autocomplete="off" inputmode="numeric"></div>
+                  </div>
+                </div>
+                <div class="ca-slot ca-slot--picture" aria-hidden="true"></div>
+                <div class="ca-slot ca-slot--go">
+                  <button type="button" id="bCaT2vGo" class="primary ca-frame__go">🎬 Generate Video</button>
+                </div>
+                <div class="ca-slot ca-slot--status">
+                  <div class="p-render-progress" id="caT2vProgRow" hidden>
+                    <progress id="caT2vProg" max="100" value="0" aria-label="Render progress"></progress>
+                    <button type="button" id="bCaT2vCancel" class="danger">⏹ Cancel</button>
+                  </div>
+                  <div id="caT2vStatus" class="warn ca-frame__status" role="status" aria-live="polite"></div>
+                </div>
+                <div class="ca-slot ca-slot--result">
+                  <div id="caT2vResult" class="ca-frame__result"></div>
+                </div>
+              </section>
+
+              <section class="ca-frame" id="caI2i" aria-labelledby="caI2iTitle">
+                <div class="ca-slot ca-slot--head">
+                  <h3 class="ca-frame__title" id="caI2iTitle"><span aria-hidden="true">🎨</span> Image to Image</h3>
+                  <p class="ca-frame__sub">Say what to change, then pick the picture: the new picture keeps its subject.</p>
+                </div>
+                <div class="ca-slot ca-slot--prompt">
+                  <label class="f" for="caI2iPrompt">What to change</label>
+                  <textarea id="caI2iPrompt" class="ca-frame__prompt" rows="5" placeholder="The same scene at night under a full moon, as an oil painting" autocomplete="off"></textarea>
+                </div>
+                <div class="ca-slot ca-slot--model">
+                  <label class="f" for="caI2iModel">Image model</label>
+                  <select id="caI2iModel" disabled title="Image to Image always uses FLUX.2 klein: it is the model here that follows a picture"><option value="">FLUX.2 klein (built-in, follows the picture)</option></select>
+                </div>
+                <div class="ca-slot ca-slot--shape">
+                  <label class="f" for="caI2iAspect">Aspect ratio</label>
+                  <select id="caI2iAspect">
+                    <option value="16:9">16:9 widescreen</option>
+                    <option value="21:9">21:9 cinema</option>
+                    <option value="1:1" selected>1:1 square</option>
+                    <option value="4:5">4:5 portrait</option>
+                    <option value="9:16">9:16 vertical</option>
+                    <option value="4:3">4:3</option>
+                  </select>
+                </div>
+                <div class="ca-slot ca-slot--nums">
+                  <div class="ca-settings" role="group" aria-label="Image to Image settings">
+                    <div class="ca-set"><label class="f" for="caI2iSeed">Seed</label><input type="number" id="caI2iSeed" min="0" placeholder="new each time" autocomplete="off" inputmode="numeric"></div>
+                  </div>
+                </div>
+                <div class="ca-slot ca-slot--picture">
+                  <div class="ca-drop" id="caI2iDrop">
+                    <img id="caI2iPreview" alt="" hidden>
+                    <span id="caI2iDropText">Drop a picture here</span>
+                    <input type="file" id="caI2iFile" accept="image/png,image/jpeg,image/webp" hidden>
+                    <div class="ca-drop__btns">
+                      <button type="button" id="bCaI2iPick">📷 Choose a Picture</button>
+                      <button type="button" id="bCaI2iUseLast" disabled title="Use the last picture made in Text to Image or Image to Image">⬅ Use Last Picture</button>
+                      <button type="button" id="bCaI2iClear" hidden aria-label="Remove the picture">✕</button>
+                    </div>
+                  </div>
+                </div>
+                <div class="ca-slot ca-slot--go">
+                  <button type="button" id="bCaI2iGo" class="primary ca-frame__go">🎨 Make New Picture</button>
+                </div>
+                <div class="ca-slot ca-slot--status">
+                  <div id="caI2iStatus" class="warn ca-frame__status" role="status" aria-live="polite"></div>
+                </div>
+                <div class="ca-slot ca-slot--result">
+                  <div id="caI2iResult" class="ca-frame__result"></div>
+                </div>
+              </section>
+
+              <section class="ca-frame" id="caI2v" aria-labelledby="caI2vTitle">
+                <div class="ca-slot ca-slot--head">
+                  <h3 class="ca-frame__title" id="caI2vTitle"><span aria-hidden="true">🎞️</span> Image to Video</h3>
+                  <p class="ca-frame__sub">Describe the motion, then pick the picture: it becomes the first frame of the clip.</p>
+                </div>
+                <div class="ca-slot ca-slot--prompt">
+                  <label class="f" for="caI2vPrompt">Motion prompt</label>
+                  <textarea id="caI2vPrompt" class="ca-frame__prompt" rows="5" placeholder="She turns toward the camera and smiles, hair moving in the wind, slow push in" autocomplete="off"></textarea>
+                </div>
+                <div class="ca-slot ca-slot--model">
+                  <label class="f" for="caI2vModel">Video model</label>
+                  <select id="caI2vModel">
+                    <option value="">Best installed (Wan 2.2, then Wan2GP)</option>
+                    <option value="wan_diffusers">Wan 2.2 image-to-video (diffusers)</option>
+                    <option value="wan2gp">Wan2GP image-to-video</option>
+                    <option value="still">Animated still: slow push-in, no AI model (fastest)</option>
+                  </select>
+                </div>
+                <div class="ca-slot ca-slot--shape">
+                  <label class="f" for="caI2vFormat">Short video format</label>
+                  <select id="caI2vFormat" class="ca-format">
+                    <option value="">Widescreen (16:9)</option>
+                    <option value="shorts">YouTube Shorts (9:16 vertical)</option>
+                    <option value="tiktok">TikTok (9:16 vertical)</option>
+                    <option value="reels">Instagram / Facebook Reels (9:16 vertical)</option>
+                    <option value="story">Instagram / Snapchat Story (9:16 vertical)</option>
+                    <option value="square">Square feed post (1:1)</option>
+                    <option value="portrait">Instagram feed portrait (4:5)</option>
+                    <option value="x">X / LinkedIn video (16:9)</option>
+                    <option value="youtube">YouTube (16:9)</option>
+                  </select>
+                </div>
+                <div class="ca-slot ca-slot--nums">
+                  <div class="ca-settings" role="group" aria-label="Image to Video settings">
+                    <div class="ca-set"><label class="f" for="caI2vDur">Length (sec)</label><input type="number" id="caI2vDur" min="2" max="12" value="4" inputmode="numeric"></div>
+                    <div class="ca-set"><label class="f" for="caI2vSeed">Seed</label><input type="number" id="caI2vSeed" min="0" placeholder="new each time" autocomplete="off" inputmode="numeric"></div>
+                  </div>
+                </div>
+                <div class="ca-slot ca-slot--picture">
+                  <div class="ca-drop" id="caI2vDrop">
+                    <img id="caI2vPreview" alt="" hidden>
+                    <span id="caI2vDropText">Drop a picture here</span>
+                    <input type="file" id="caI2vFile" accept="image/png,image/jpeg,image/webp" hidden>
+                    <div class="ca-drop__btns">
+                      <button type="button" id="bCaI2vPick">📷 Choose a Picture</button>
+                      <button type="button" id="bCaI2vUseLast" disabled title="Use the last picture made in Text to Image or Image to Image">⬅ Use Last Picture</button>
+                      <button type="button" id="bCaI2vClear" hidden aria-label="Remove the picture">✕</button>
+                    </div>
+                  </div>
+                </div>
+                <div class="ca-slot ca-slot--go">
+                  <button type="button" id="bCaI2vGo" class="primary ca-frame__go">🎞️ Animate Picture</button>
+                </div>
+                <div class="ca-slot ca-slot--status">
+                  <div class="p-render-progress" id="caI2vProgRow" hidden>
+                    <progress id="caI2vProg" max="100" value="0" aria-label="Render progress"></progress>
+                    <button type="button" id="bCaI2vCancel" class="danger">⏹ Cancel</button>
+                  </div>
+                  <div id="caI2vStatus" class="warn ca-frame__status" role="status" aria-live="polite"></div>
+                </div>
+                <div class="ca-slot ca-slot--result">
+                  <div id="caI2vResult" class="ca-frame__result"></div>
+                </div>
+              </section>
+            </div>
+          </div>
+        </section>
+
         <div class="card">
             <div class="card__header">
-                <h2 class="card__title">Single Prompts</h2>
-                <p class="card__subtitle">Stand-alone pictures and clips from your own prompts. No book needed.</p>
+                <h2 class="card__title">Prompt Set &amp; Batch Prompts</h2>
+                <p class="card__subtitle">Many prompts at once, one per line, with reference pictures and a visual style. No book needed.</p>
             </div>
             <div class="card__body">
-                <div class="step-flow-guide step-flow-guide--card" role="note" aria-label="Single Prompts workflow order">
+                <div class="step-flow-guide step-flow-guide--card" role="note" aria-label="Create Anything workflow order">
                   <span class="step-flow-guide__label">How it works</span>
                   <ol class="step-flow-guide__list">
                     <li><span>Name a <strong>Prompt set</strong> (or pick a saved one): it is your project, kept in projects/prompts/&lt;set&gt;/.</span></li>
@@ -3464,7 +3815,7 @@
           <option value="youtube_widescreen">YouTube / Landscape (16:9)</option>
           <option value="x_post">X / Twitter (16:9)</option>
         </select>
-        <select id="pStoryFormat" aria-label="Single prompt story format">
+        <select id="pStoryFormat" aria-label="Create Anything story format">
           <option value="" selected>Format (Any)</option>
           <option value="Short Film">Short Film</option>
           <option value="Short Story">Short Story</option>
@@ -3477,7 +3828,7 @@
           <option value="Brand Story">Brand Story</option>
           <option value="Novel Chapter">Novel Chapter</option>
         </select>
-        <select id="pStoryGenre" aria-label="Single prompt genre">
+        <select id="pStoryGenre" aria-label="Create Anything genre">
           <option value="" selected>Genre (Any)</option>
           <option value="Drama">Drama</option>
           <option value="Comedy">Comedy</option>
@@ -3492,7 +3843,7 @@
           <option value="Action">Action</option>
           <option value="Animation / Family">Animation / Family</option>
         </select>
-        <select id="pStoryTone" aria-label="Single prompt tone">
+        <select id="pStoryTone" aria-label="Create Anything tone">
           <option value="" selected>Tone (Any)</option>
           <option value="Cinematic & Grounded">Cinematic &amp; Grounded</option>
           <option value="Dark & Serious">Dark &amp; Serious</option>
@@ -3537,46 +3888,6 @@
         <button type="button" id="bPRefClear" disabled>✕ Clear All Refs</button>
         <img id="pRefPreview" alt="Selected reference preview" style="display:none;width:72px;height:72px;object-fit:cover;border-radius:6px;border:1px solid #f59e0b;cursor:zoom-in">
         <div id="pRefStack" style="display:flex;gap:8px;flex-wrap:wrap;align-items:center"></div>
-      </div>
-            </div>
-        </div>
-
-        <div class="card" id="pStyleBox">
-            <div class="card__header">
-                <h2 class="card__title">🎨 Visual Style <span class="warn" style="font-weight:400">(optional)</span></h2>
-                <p class="card__subtitle">The look of every picture and clip. None = the prompt as written.</p>
-            </div>
-            <div class="card__body">
-      <div style="min-width:240px;max-width:640px">
-        <label class="f" for="pStyleSel">Visual Style (47+ styles + custom)</label>
-        <div style="display:flex;gap:6px">
-          <select id="pStyleSel" style="flex:1;min-width:0">
-            <option value="">None (use prompt as written)</option>
-          </select>
-          <button type="button" id="bPStyleGalleryToggle" title="Browse all visual styles with animated previews">🎨 Style Gallery</button>
-        </div>
-      </div>
-      <!-- Active Style Preview Banner (shown when a style is picked) -->
-      <div id="pStylePreviewBox" class="p-style-preview" style="display:none">
-        <img id="pStylePreviewImg" alt="Selected visual style preview">
-        <div class="p-style-preview__body">
-          <div class="p-style-preview__hdr">
-            <strong id="pStylePreviewTitle"></strong>
-            <span id="pStylePreviewCat" class="status-badge status-badge--synced" style="font-size:10px"></span>
-            <button type="button" id="bPStyleAppend" title="Append this style's keywords directly into the Prompts textarea">➕ Insert Keywords</button>
-            <button type="button" id="bPStyleClear" title="Clear selected visual style">✕ Clear Style</button>
-          </div>
-          <p id="pStylePreviewDesc"></p>
-        </div>
-      </div>
-
-      <!-- Visual Style Gallery Drawer (all 47+ built-in & custom styles with animated previews) -->
-      <div id="pStyleGalleryPanel" class="p-style-gallery" style="display:none">
-        <div class="p-style-gallery__bar">
-          <div id="pStyleCats" class="p-style-gallery__cats"></div>
-          <input type="search" id="pStyleSearch" aria-label="Search visual styles" placeholder="Search styles (e.g. claymation, anime, noir, pixel)…" autocomplete="off">
-        </div>
-        <div id="pStyleGrid" class="p-style-grid" role="radiogroup" aria-label="Single prompt visual style gallery"></div>
       </div>
             </div>
         </div>
@@ -4143,14 +4454,14 @@ projects/characters/main/references/adam/ref_02.png" autocomplete="off"></textar
     <div class="tab-panel workspace-panel hidden" id="panel-library" data-workspace-panel="prompt-library" role="tabpanel" aria-hidden="true" aria-labelledby="tab-library">
         <div class="page-crossref-bar" aria-label="Related workspaces">
           <strong>Related:</strong>
-          <button type="button" class="page-crossref-btn" data-jump-workspace="single-prompts">⚡ Single Prompts</button>
+          <button type="button" class="page-crossref-btn" data-jump-workspace="create-anything">✨ Create Anything</button>
           <button type="button" class="page-crossref-btn" data-jump-step="7">🎬 Step 07 Style</button>
           <button type="button" class="page-crossref-btn" data-jump-workspace="apps">🧩 Apps</button>
         </div>
         <div class="card">
             <div class="card__header"><h2 class="card__title">Prompt library</h2></div>
             <div class="card__body">
-                <p class="warn" style="margin-top:0">Ready-made prompts. Click <b>Use this</b> to put one into the Single Prompts tab. A picture or clip shows on a template when one of your own runs used exactly that prompt.</p>
+                <p class="warn" style="margin-top:0">Ready-made prompts. Click <b>Use this</b> to put one into the Create Anything tab. A picture or clip shows on a template when one of your own runs used exactly that prompt.</p>
                 <div class="pz-bar">
                     <label for="libSearch" class="f" style="margin:0">Search</label>
                     <input type="search" id="libSearch" placeholder="street, dragon, portrait..." autocomplete="off" style="min-width:220px">
@@ -4161,6 +4472,130 @@ projects/characters/main/references/adam/ref_02.png" autocomplete="off"></textar
                 <p id="libEmpty" class="warn" hidden>No templates match.</p>
             </div>
         </div>
+        <!-- The four prompt frames, side by side in Create Anything's order (tests/test_prompt_library_frames.py) -->
+        <div class="lib-frames">
+        <section class="card lib-frame" id="libT2iFrame" aria-labelledby="libT2iTitle">
+            <div class="card__header">
+                <h2 class="card__title" id="libT2iTitle">🖼️ Text to Image</h2>
+                <p class="card__subtitle">Picture prompts. <b>Use this</b> puts one into Create Anything's Text to Image frame, with its aspect ratio.</p>
+                <div class="lib-frame__formula">
+                    <p class="lib-frame__formula-line"><strong>Formula:</strong> [Subject] + [Action] + [Setting] + [Lighting] + [Style / Medium] + [Technical Details]</p>
+                    <dl class="lib-frame__parts">
+                        <dt>Overview of Idea</dt>
+                        <dd>A one-line summary of the scene.</dd>
+                        <dt>Subject</dt>
+                        <dd>The core focal point.</dd>
+                        <dt>Clothing / Attributes</dt>
+                        <dd>Appearance details.</dd>
+                        <dt>Action / Pose</dt>
+                        <dd>What is happening.</dd>
+                        <dt>Environment</dt>
+                        <dd>The background and setting.</dd>
+                        <dt>Camera</dt>
+                        <dd>Angle, lens and framing.</dd>
+                        <dt>Lighting</dt>
+                        <dd>Quality, direction and color.</dd>
+                        <dt>Style Details</dt>
+                        <dd>Medium, artistic style and mood.</dd>
+                    </dl>
+                </div>
+            </div>
+            <div class="card__body" id="libT2iBody"></div>
+        </section>
+        <section class="card lib-frame" id="libT2vFrame" aria-labelledby="libT2vTitle">
+            <div class="card__header">
+                <h2 class="card__title" id="libT2vTitle">🎬 Text to Video</h2>
+                <p class="card__subtitle">Clip prompts. <b>Use this</b> puts one into Create Anything's Text to Video frame, with the length and shape it asks for.</p>
+                <div class="lib-frame__formula">
+                    <p class="lib-frame__formula-line"><strong>Formula:</strong> [Subject] + [Action] + [Setting] + [Camera] + [Motion over time] + [Style] + [Lighting] + [Audio] + [Constraints]</p>
+                    <dl class="lib-frame__parts">
+                        <dt>Subject</dt>
+                        <dd>Who or what the clip is about. Be specific, and name it the same way all through the prompt.
+                            <span class="lib-frame__eg">Example: “a fox in a red hoodie”</span></dd>
+                        <dt>Action</dt>
+                        <dd>What the subject does: one clear action the clip can show in its few seconds.
+                            <span class="lib-frame__eg">Example: “sliding down a snowy hill”</span></dd>
+                        <dt>Setting</dt>
+                        <dd>Where it happens and when: the place, the time of day, the weather.
+                            <span class="lib-frame__eg">Example: “a futuristic cityscape at night”</span></dd>
+                        <dt>Camera</dt>
+                        <dd>The shot and how the camera moves: angle, framing and one camera move (or a locked shot).
+                            <span class="lib-frame__eg">Example: “low-angle tracking shot … The camera moves forward at walking speed”</span></dd>
+                        <dt>Motion over time</dt>
+                        <dd>How the scene changes from the start of the clip to its end: what moves, appears or grows as it plays.
+                            <span class="lib-frame__eg">Example: “Over time, rain streaks blur the lenses, and steam rises from vents”</span></dd>
+                        <dt>Style</dt>
+                        <dd>The look and medium: live-action realism, 2D animation, anime, claymation and so on.
+                            <span class="lib-frame__eg">Example: “hand-drawn anime with soft shading”</span></dd>
+                        <dt>Lighting</dt>
+                        <dd>The light's quality, direction and color.
+                            <span class="lib-frame__eg">Example: “blue and magenta lighting”</span></dd>
+                        <dt>Audio</dt>
+                        <dd>The sound to go with it, for models that make sound: ambience, effects, music, voices.
+                            <span class="lib-frame__eg">Example: “distant traffic hum and light rain pattering”</span></dd>
+                        <dt>Constraints</dt>
+                        <dd>What to keep or avoid: the framing to hold, what must stay unchanged, what must not appear.
+                            <span class="lib-frame__eg">Example: “Keep the composition minimal and focused on the bottle”</span></dd>
+                    </dl>
+                    <small class="pz-source">Examples: from the prompts in this frame</small>
+                </div>
+            </div>
+            <div class="card__body" id="libT2vBody"></div>
+        </section>
+        <section class="card lib-frame" id="libI2iFrame" aria-labelledby="libI2iTitle">
+            <div class="card__header">
+                <h2 class="card__title" id="libI2iTitle">🎨 Image to Image</h2>
+                <p class="card__subtitle">"What to change" prompts for a picture. <b>Use this</b> puts one into Create Anything's Image to Image frame; choose the picture there.</p>
+                <div class="lib-frame__formula">
+                    <p class="lib-frame__formula-line"><strong>Formula:</strong> [Preserve] + [Transform] + [Style / Lighting / Composition] + [Constraints / Negative Prompts]</p>
+                    <dl class="lib-frame__parts">
+                        <dt>Preserve</dt>
+                        <dd>Say what must stay the same from the reference picture: subject identity, key objects, lighting mood or text.
+                            <span class="lib-frame__eg">Example: “Keep the same person’s face and clothing…”</span></dd>
+                        <dt>Transform</dt>
+                        <dd>Describe the single, clear change you want: background swap, style shift, color change and so on.
+                            <span class="lib-frame__eg">Example: “…but replace the background with a rainy city street…”</span></dd>
+                        <dt>Style / Lighting / Composition</dt>
+                        <dd>Add the visual style, lighting and framing.
+                            <span class="lib-frame__eg">Example: “…in cinematic night lighting, shallow depth of field, rule-of-thirds framing…”</span></dd>
+                        <dt>Constraints / Negative Prompts</dt>
+                        <dd>Say what to avoid or keep out of the result.
+                            <span class="lib-frame__eg">Example: “…no extra people, no blurry faces, no text unless specified.”</span></dd>
+                    </dl>
+                    <small class="pz-source">Source: image2image.app</small>
+                </div>
+            </div>
+            <div class="card__body" id="libI2iBody"></div>
+        </section>
+        <section class="card lib-frame" id="libI2vFrame" aria-labelledby="libI2vTitle">
+            <div class="card__header">
+                <h2 class="card__title" id="libI2vTitle">🎞️ Image to Video</h2>
+                <p class="card__subtitle">Motion prompts for a picture. <b>Use this</b> puts one into Create Anything's Image to Video frame; choose the picture there.</p>
+                <div class="lib-frame__formula">
+                    <p class="lib-frame__formula-line"><strong>Formula:</strong> [Subject action] + [Environmental motion] + [Camera movement] + [Speed / timing / continuity] + [Protection list]</p>
+                    <p class="lib-frame__why">Your picture already sets the subject, composition, lighting and style, so the prompt's only job is to direct the motion and the camera, without describing the still again.</p>
+                    <dl class="lib-frame__parts">
+                        <dt>Subject action</dt>
+                        <dd>What the main subject does or how it moves.
+                            <span class="lib-frame__eg">Example: “The woman slowly turns her head toward the camera” (imagestovideoai.com)</span></dd>
+                        <dt>Environmental motion</dt>
+                        <dd>Any movement in the background, weather, water, foliage or particles.
+                            <span class="lib-frame__eg">Example: “Gentle raindrops fall and leaves sway in the wind” (magichour.ai)</span></dd>
+                        <dt>Camera movement</dt>
+                        <dd>One clear camera action, or a locked shot.
+                            <span class="lib-frame__eg">Example: “Slow dolly-in” or “Static shot” (magichour.ai)</span></dd>
+                        <dt>Speed / timing / continuity</dt>
+                        <dd>How fast, how long, or how the motion feels.
+                            <span class="lib-frame__eg">Example: “Smooth, cinematic pacing over 6 seconds” (Renderforest)</span></dd>
+                        <dt>Protection list</dt>
+                        <dd>What must stay exactly the same: faces, logos, product shape, text and so on.</dd>
+                    </dl>
+                    <small class="pz-source">Sources: magichour.ai, imagestovideoai.com, Renderforest</small>
+                </div>
+            </div>
+            <div class="card__body" id="libI2vBody"></div>
+        </section>
+        </div>
     </div>
 
     <!-- WORKSPACE 3: CANVAS & COMPARE -->
@@ -4169,7 +4604,7 @@ projects/characters/main/references/adam/ref_02.png" autocomplete="off"></textar
           <strong>Related:</strong>
           <button type="button" class="page-crossref-btn" data-jump-step="17">🎬 Step 18 Keyframes</button>
           <button type="button" class="page-crossref-btn" data-jump-workspace="apps">🧩 Apps</button>
-          <button type="button" class="page-crossref-btn" data-jump-workspace="single-prompts">⚡ Single Prompts</button>
+          <button type="button" class="page-crossref-btn" data-jump-workspace="create-anything">✨ Create Anything</button>
           <button type="button" class="page-crossref-btn" data-jump-workspace="models-hardware">🧠 Models &amp; Hardware</button>
         </div>
         <div class="card">
@@ -4653,6 +5088,7 @@ projects/characters/main/references/adam/ref_02.png" autocomplete="off"></textar
 </aside>
 <script src="/static/js/core.js" defer></script>
 <script src="/static/js/prompts.js" defer></script>
+<script src="/static/js/create_anything.js" defer></script>
 <script src="/static/js/film.js" defer></script>
 <script src="/static/js/chapters.js" defer></script>
 <script src="/static/js/adapt.js" defer></script>
@@ -4704,5 +5140,6 @@ projects/characters/main/references/adam/ref_02.png" autocomplete="off"></textar
 <script src="/static/js/media_live.js" defer></script>
 <script src="/static/js/step_apps.js" defer></script>
 <script src="/static/js/prompt_chat.js" defer></script>
+<script src="/static/js/home.js" defer></script>
 </body>
 </html>

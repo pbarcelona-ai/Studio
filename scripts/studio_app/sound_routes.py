@@ -23,7 +23,7 @@ from .api import Request, route
 from .common import PlanError
 from .generation import local_audio_step
 from .jobs import JOB
-from .steps import engine_args
+from .steps import engine_args, requested_engine
 
 
 def _book(slug) -> Path:
@@ -52,7 +52,7 @@ def _plan(r: Request):
     d = _book(r.body.get("project"))
     if not gates.approved(d, "shotlist", shot_list.gate_data(shot_list.load(d))):
         raise PlanError("approve the shot list first: the sound is planned shot by shot")
-    engine = str(r.body.get("engine") or "claude")
+    engine = requested_engine(r.body)
     argv = ["python3", "sound_design.py", d.name] + (["--engine", "fake"] if engine == "fake" else engine_args(r.body))
     ahead = JOB.start([{"label": "Write the voices, sound and music", "argv": argv, "env": {}}], r.body, queue=bool(r.body.get("queue")))
     return {"started": ahead == 0, "ahead": ahead}

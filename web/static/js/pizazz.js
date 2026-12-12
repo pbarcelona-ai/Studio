@@ -74,7 +74,9 @@
     if (scope) { lbSet = gallerySet(scope); want3d = false; }
     lbPos = Math.max(0, lbSet.findIndex(x => x.file === file));
     const many = lbSet.length > 1;
-    lb.innerHTML = (kind === "video" ? `<video src="${fileUrl(file)}" controls autoplay loop playsinline></video>` : `<img id="pzLbImg" src="${fileUrl(file)}" alt="">`) +
+    // a Prompt Library sample (prompt_library/...) is a reduced copy, not a result to keep: no Save As (media_save_as.js)
+    const noSave = String(file).startsWith("prompt_library/") ? ' data-no-save-as="1"' : "";
+    lb.innerHTML = (kind === "video" ? `<video src="${fileUrl(file)}" controls autoplay loop playsinline${noSave}></video>` : `<img id="pzLbImg" src="${fileUrl(file)}" alt=""${noSave}>`) +
       `<p id="pzLbCap">${esc(caption)}</p><div class="pz-lb-actions">` + (many ? `<button type="button" id="pzPrev" aria-label="Previous">&#8592; Previous</button><span id="pzCount" aria-live="polite">${lbPos + 1} / ${lbSet.length}</span><button type="button" id="pzNext" aria-label="Next">Next &#8594;</button>` : "") + (kind === "image" ? `<button type="button" id="pz3d">3D view</button><button type="button" id="pzReview" title="Claude (or a local model when this computer has one) looks at the picture and judges it against its prompt">Review with AI</button><button type="button" id="pzDescribe" title="An AI looks at the picture and writes a video prompt that brings it to life">Video prompt from this picture</button>` : "") + `<button type="button" id="pzLbClose">Close</button></div><p id="pzAiOut" role="status" aria-live="polite"></p>`;
     lb.classList.add("open");
     $("pzLbClose").focus();
@@ -120,7 +122,7 @@
       const { r, via } = await visionCall("/api/describe_image", { file, kind: "video", target: first ? first.model : "" });
       const box = $("ptext"); box.value = (box.value.trim() ? box.value.trim() + "\n" : "") + r.prompt;
       box.dispatchEvent(new Event("input", { bubbles: true }));
-      out.textContent = "Added to Single Prompts (written by " + via + "): " + r.prompt;
+      out.textContent = "Added to Create Anything (written by " + via + "): " + r.prompt;
     } catch (e) { out.textContent = e.message; }
     btn.disabled = false;
   }
@@ -246,39 +248,72 @@
       `<button type="button" class="pz-chip" data-kind="${v}" aria-pressed="${current === v}">${l}</button>`).join(" ");
     $(id).querySelectorAll("button").forEach(b => b.onclick = () => onPick(b.dataset.kind));
   }
+  // Categories "Text to Image", "Text to Video", "Image to Image" and "Image to Video" (scripts/templates.py) each have their
+  // own frame, by group, in Create Anything's order; the main grid shows the rest. "Use this" on them fills the Create
+  // Anything frame of the same name.
+  const FRAME_CATS = { "Text to Image": "libT2iBody", "Text to Video": "libT2vBody", "Image to Image": "libI2iBody", "Image to Video": "libI2vBody" };
+  const libTile = t => `<article class="pz-tile">
+      <div class="pz-media" data-file="${esc(t.sample ? t.sample.file : "")}" data-kind="${esc(t.sample ? t.sample.kind : "")}" data-cap="${esc(t.title + " - " + t.prompt)}">
+        ${t.sample ? mediaHtml(t.sample.file, t.sample.kind) : (t.kind === "video" ? "🎬" : "🖼")}
+        <span class="pz-badge">${esc([t.kind, t.aspect, t.duration ? t.duration + " s" : ""].filter(Boolean).join(" · "))}</span>${t.sample ? `<span class="pz-badge right">${esc(t.sample.model)}</span>` : ""}
+      </div>
+      <div class="pz-body"><span class="pz-cat">${esc(t.group || t.category)}</span><span class="pz-title">${esc(t.title)}</span><span class="pz-prompt">${esc(t.prompt)}</span>
+        ${t.source ? `<small class="pz-source">Source: ${esc(t.source)}</small>` : ""}
+        <div class="pz-row"><button type="button" data-use="${esc(t.id)}">Use this</button><button type="button" data-copy="${esc(t.id)}">Copy</button></div></div>
+    </article>`;
+  function renderCatFrame(cat, q) {
+    const body = $(FRAME_CATS[cat]);
+    if (!body) return;
+    const all = lib.filter(t => t.category === cat);
+    const items = all.filter(t => (!q || (t.title + " " + t.prompt + " " + (t.group || "")).toLowerCase().includes(q)));
+    const groups = [...new Set(items.map(t => t.group || cat))];
+    body.innerHTML = groups.length ? groups.map(g => `<h3 class="lib-frame__group">${esc(g)}</h3>
+      <div class="pz-grid">${items.filter(t => (t.group || cat) === g).map(libTile).join("")}</div>`).join("")
+      : `<p class="warn">${all.length ? `No ${esc(cat)} prompts match.` : `No ${esc(cat)} prompts yet: add them in scripts/templates.py (category "${esc(cat)}").`}</p>`;
+    wireHover(body);
+  }
   function renderLibrary() {
     const q = $("libSearch").value.trim().toLowerCase();
-    const cats = ["All", ...new Set(lib.map(t => t.category))];
+    Object.keys(FRAME_CATS).forEach(cat => renderCatFrame(cat, q));
+    const main = lib.filter(t => !FRAME_CATS[t.category]);
+    const cats = ["All", ...new Set(main.map(t => t.category))];
     $("libChips").innerHTML = cats.map(c => `<button type="button" class="pz-chip" data-cat="${esc(c)}" aria-pressed="${c === libCat}">${esc(c)}</button>`).join("");
     $("libChips").querySelectorAll("button").forEach(b => b.onclick = () => { libCat = b.dataset.cat; renderLibrary(); });
     kindButtons("libKinds", libKind, k => { libKind = k; renderLibrary(); });
-    const shown = lib.filter(t => (libCat === "All" || t.category === libCat) && (libKind === "all" || t.kind === libKind) &&
+    const shown = main.filter(t => (libCat === "All" || t.category === libCat) && (libKind === "all" || t.kind === libKind) &&
       (!q || (t.title + " " + t.prompt + " " + t.category).toLowerCase().includes(q)));
     $("libEmpty").hidden = shown.length > 0;
-    $("libGrid").innerHTML = shown.map(t => `<article class="pz-tile">
-      <div class="pz-media" data-file="${esc(t.sample ? t.sample.file : "")}" data-kind="${esc(t.sample ? t.sample.kind : "")}" data-cap="${esc(t.title + " - " + t.prompt)}">
-        ${t.sample ? mediaHtml(t.sample.file, t.sample.kind) : (t.kind === "video" ? "🎬" : "🖼")}
-        <span class="pz-badge">${esc(t.kind)}</span>${t.sample ? `<span class="pz-badge right">${esc(t.sample.model)}</span>` : ""}
-      </div>
-      <div class="pz-body"><span class="pz-cat">${esc(t.category)}</span><span class="pz-title">${esc(t.title)}</span><span class="pz-prompt">${esc(t.prompt)}</span>
-        <div class="pz-row"><button type="button" data-use="${esc(t.id)}">Use this</button><button type="button" data-copy="${esc(t.id)}">Copy</button></div></div>
-    </article>`).join("");
+    $("libGrid").innerHTML = shown.map(libTile).join("");
     wireHover($("libGrid"));
   }
-  $("libGrid").addEventListener("click", e => {
+  function onLibraryClick(e) {
     const use = e.target.closest("[data-use]"), copy = e.target.closest("[data-copy]"), media = e.target.closest(".pz-media");
     const btn = use || copy, t = lib.find(x => x.id === (btn ? (btn.dataset.use || btn.dataset.copy) : ""));
-    if (use && t) {
+    const ca = window.studioCreateAnything;
+    if (use && t && FRAME_CATS[t.category] && ca && ca.useTextToImage && ca.useTextToVideo && ca.usePictureFrame) {
+      const next = { "Text to Image": "Press Generate Image.", "Text to Video": "Press Generate Video.",
+                     "Image to Image": "Choose a picture there, then press Make New Picture.",
+                     "Image to Video": "Choose a picture there, then press Animate Picture." }[t.category];
+      if (t.category === "Text to Video") ca.useTextToVideo(t.prompt, t.aspect || "", t.duration || 0);
+      else if (t.category === "Image to Image") ca.usePictureFrame("I2i", t.prompt);
+      else if (t.category === "Image to Video") ca.usePictureFrame("I2v", t.prompt);
+      else ca.useTextToImage(t.prompt, t.aspect || "");
+      if (typeof activateWorkspaceTab === "function") activateWorkspaceTab("create-anything", true);
+      else document.querySelector('[data-tab="prompts"]').click();
+      showToast(`Prompt "${t.title}" is in Create Anything's ${t.category} frame. ${next}`, "info");
+    } else if (use && t) {
       $("ptext").value = t.prompt;
       $("ptext").dispatchEvent(new Event("input", { bubbles: true }));
       document.querySelector('[data-tab="prompts"]').click();
-      showToast(`Prompt "${t.title}" is in Single Prompts. Tick a ${t.kind} model on the Models tab, then Generate.`, "info");
+      showToast(`Prompt "${t.title}" is in Create Anything. Tick a ${t.kind} model on the Models tab, then Generate.`, "info");
     } else if (copy && t) {
       (navigator.clipboard ? navigator.clipboard.writeText(t.prompt) : Promise.reject()).then(() => showToast("Prompt copied", "info"), () => showToast("Could not copy; select the text instead", "error"));
     } else if (media && media.dataset.file) {
       openLightbox(media.dataset.file, media.dataset.kind, media.dataset.cap, (media.closest(".pz-tile") || media).parentElement);
     }
-  });
+  }
+  $("libGrid").addEventListener("click", onLibraryClick);
+  Object.values(FRAME_CATS).forEach(id => { if ($(id)) $(id).addEventListener("click", onLibraryClick); });
   $("libSearch").addEventListener("input", renderLibrary);
   async function loadLibrary() {
     try { lib = (await api("/api/library")).templates; } catch (e) { $("libGrid").innerHTML = `<p class="err">${esc(e.message)}</p>`; return; }
@@ -347,7 +382,7 @@
   }
 
 
-  // ---- Single Prompts: one-click camera moves and looks, added to (or removed from) every prompt line
+  // ---- Create Anything: one-click camera moves and looks, added to (or removed from) every prompt line
   const CAMERA = [["Slow zoom in", "slow zoom in"], ["Zoom out", "slow zoom out"], ["Pan left", "slow pan left"], ["Pan right", "slow pan right"], ["Dolly in", "slow dolly in"],
     ["Tracking shot", "smooth tracking shot"], ["Orbit", "camera slowly orbits the subject"], ["Handheld", "handheld camera"], ["Aerial drift", "slow aerial drift"],
     ["Crane up", "crane shot rising up"], ["Low angle", "low angle shot"], ["Static", "locked-off static camera"]];
@@ -375,6 +410,10 @@
   renderChips();
 
   document.querySelector('[data-tab="library"]').addEventListener("click", loadLibrary);
+  // The Prompt Library is opened from the workbench pills, the menu and Home (shell.js activateWorkspaceTab), not only from
+  // the hidden tab button above: shell.js calls this. (window.loadLibrary is library.js's picture library, another card.)
+  window.loadPromptLibrary = loadLibrary;
+  if ($("panel-library") && !$("panel-library").classList.contains("hidden")) loadLibrary();   // opened before this file ran
   document.querySelector('[data-tab="compare"]').addEventListener("click", loadCompare);
 
   // ---- Storyboard (Movies tab): one card per shot of a movie, with its keyframe, narration and the clips made from it

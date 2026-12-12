@@ -91,3 +91,28 @@
   #pzLightbox canvas { max-width: 92vw; max-height: 76vh; }
   #pzLightbox #pzAiOut { min-height: 1.2em; }
   #pzLightbox p { color: #fff; max-width: 900px; text-align: center; margin: 0; font-size: var(--text-sm); }
+
+  /* Library tab: the four prompt frames side by side, like Create Anything's frames (4 columns, 2 under 1200 px, 1 under
+     700 px); in each frame its prompts are one column, by group */
+  .lib-frames { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 16px; align-items: start; margin-top: 16px; }
+  .lib-frames .lib-frame { margin: 0; min-width: 0; }
+  /* no shared header row: Image to Image's formula guide is long, and would push every other frame's prompts down */
+  .lib-frames .card__header { flex-direction: column; align-items: flex-start; justify-content: flex-start; gap: 4px; }
+  .lib-frames .pz-grid { grid-template-columns: 1fr; gap: 12px; }
+  .lib-frames .pz-media { aspect-ratio: 16 / 6; font-size: 1.6rem; }
+  /* a tile with a picture shows the whole picture, in its own shape (no crop); one without keeps the placeholder above */
+  #panel-library .pz-media:has(> img) { aspect-ratio: auto; background: var(--bg-elevated, #111); }
+  #panel-library .pz-media > img { height: auto; min-height: 96px; max-height: 520px; object-fit: contain; }   /* min-height: a lazy picture needs a box to start loading */
+  @media (max-width: 1200px) { .lib-frames { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+  @media (max-width: 700px) { .lib-frames { grid-template-columns: 1fr; } }
+  .lib-frame { margin-top: 16px; }
+  .lib-frame__group { margin: 14px 0 8px; font-size: 1rem; font-weight: 700; color: var(--fg); }
+  .lib-frame__group:first-child { margin-top: 0; }
+  .pz-source { font-size: .72rem; color: var(--fg-muted); }
+  .lib-frame__formula-line { margin: 0; }
+  .lib-frame__why { margin: 6px 0 0; color: var(--fg-muted, var(--fg)); }
+  .lib-frame__parts { margin: 8px 0 4px; display: grid; gap: 2px; }
+  .lib-frame__parts dt { font-weight: 600; margin-top: 6px; }
+  .lib-frame__parts dd { margin: 0; color: var(--fg-muted, var(--fg)); }
+  .lib-frame__eg { display: block; font-style: italic; }
+  .lib-frame__formula { margin: 6px 0 0; padding: 6px 10px; border-left: 3px solid var(--accent); background: var(--bg-elevated, rgba(255,255,255,.04)); font-size: var(--text-sm); color: var(--fg); }

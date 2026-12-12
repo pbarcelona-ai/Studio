@@ -1,0 +1,6 @@
+{
+  "prompt": "A low-angle tracking shot of a futuristic cityscape at night, neon signs reflecting on wet streets. The camera moves forward at walking speed. Over time, rain streaks blur the lenses, and steam rises from vents. Style is cinematic realism with blue and magenta lighting. Audio includes distant traffic hum and light rain pattering",
+  "model": "wan2gp",
+  "from": "projects/prompts/single_refs/videos/single_20261211_165830_015a6f.mp4",
+  "snapshot_of_video": true
+}

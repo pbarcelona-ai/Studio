@@ -1,0 +1,116 @@
+<?xml version="1.0" encoding="UTF-8" standalone="no" ?>
+<FinalDraft DocumentType="Script" Template="No" Version="5">
+  <Content>
+    <Paragraph Type="Scene Heading" Number="1"><Text>EXT. STARLIGHT DINER - NIGHT</Text></Paragraph>
+    <Paragraph Type="Action"><Text>A chrome 1950s diner glowing pink and teal on an empty desert highway under a sky full of stars. A neon sign buzzes: STARLIGHT DINER - OPEN 24 HOURS.</Text></Paragraph>
+    <Paragraph Type="Action"><Text>JUNE BAKER (30s, waitress, platinum bob, mint-green uniform, name tag) flips the sign and stares at the sky.</Text></Paragraph>
+    <Paragraph Type="Scene Heading" Number="2"><Text>INT. STARLIGHT DINER - NIGHT</Text></Paragraph>
+    <Paragraph Type="Action"><Text>Red vinyl booths, a long counter, a jukebox glowing in the corner. The cook, SAL (60s, bald, tattoos of anchors, white T-shirt), scrapes the grill.</Text></Paragraph>
+    <Paragraph Type="Character"><Text>SAL</Text></Paragraph>
+    <Paragraph Type="Dialogue"><Text>Nobody's coming tonight, June. Go home.</Text></Paragraph>
+    <Paragraph Type="Character"><Text>JUNE</Text></Paragraph>
+    <Paragraph Type="Dialogue"><Text>Somebody always comes, Sal.</Text></Paragraph>
+    <Paragraph Type="Action"><Text>The lights flicker. The jukebox starts playing on its own.</Text></Paragraph>
+    <Paragraph Type="Scene Heading" Number="3"><Text>EXT. DESERT HIGHWAY - NIGHT</Text></Paragraph>
+    <Paragraph Type="Action"><Text>A silver, egg-shaped craft drifts down silently and lands in the dust beside the diner parking lot. Its hatch opens with a sigh.</Text></Paragraph>
+    <Paragraph Type="Action"><Text>A small figure steps out: ZIB, an alien child the size of a ten-year-old, with lavender skin, huge black eyes, and a too-big orange space suit with a cracked helmet under one arm.</Text></Paragraph>
+    <Paragraph Type="Scene Heading" Number="4"><Text>INT. STARLIGHT DINER - NIGHT</Text></Paragraph>
+    <Paragraph Type="Action"><Text>The door bell jingles. Zib walks in, leaving glowing footprints. Sal drops his spatula.</Text></Paragraph>
+    <Paragraph Type="Character"><Text>ZIB</Text></Paragraph>
+    <Paragraph Type="Parenthetical"><Text>(carefully)</Text></Paragraph>
+    <Paragraph Type="Dialogue"><Text>Hello. Is this a place where food happens?</Text></Paragraph>
+    <Paragraph Type="Character"><Text>JUNE</Text></Paragraph>
+    <Paragraph Type="Dialogue"><Text>Honey, this is the best place where food happens for two hundred miles.</Text></Paragraph>
+    <Paragraph Type="Action"><Text>June guides Zib to a booth and hands over a laminated menu. Zib turns it upside down.</Text></Paragraph>
+    <Paragraph Type="Scene Heading" Number="5"><Text>INT. STARLIGHT DINER - KITCHEN - NIGHT</Text></Paragraph>
+    <Paragraph Type="Action"><Text>Sal peeks through the order window, sweating, holding a cast-iron pan like a weapon.</Text></Paragraph>
+    <Paragraph Type="Character"><Text>SAL</Text></Paragraph>
+    <Paragraph Type="Dialogue"><Text>That's a Martian, June. A real live Martian.</Text></Paragraph>
+    <Paragraph Type="Character"><Text>JUNE</Text></Paragraph>
+    <Paragraph Type="Dialogue"><Text>Then make the Martian a cheeseburger, Sal.</Text></Paragraph>
+    <Paragraph Type="Scene Heading" Number="6"><Text>INT. STARLIGHT DINER - NIGHT</Text></Paragraph>
+    <Paragraph Type="Action"><Text>Zib takes a giant bite of a cheeseburger. The whole diner glows pink for a moment. Zib laughs, a sound like wind chimes.</Text></Paragraph>
+    <Paragraph Type="Character"><Text>ZIB</Text></Paragraph>
+    <Paragraph Type="Dialogue"><Text>My mother said Earth was dangerous. My mother never had a cheeseburger.</Text></Paragraph>
+    <Paragraph Type="Character"><Text>JUNE</Text></Paragraph>
+    <Paragraph Type="Dialogue"><Text>Where is your mother, sweetheart?</Text></Paragraph>
+    <Paragraph Type="Action"><Text>Zib's eyes dim. The cracked helmet sits on the table between them.</Text></Paragraph>
+    <Paragraph Type="Character"><Text>ZIB</Text></Paragraph>
+    <Paragraph Type="Dialogue"><Text>Up there. Our ship broke. I fell down in the little boat.</Text></Paragraph>
+    <Paragraph Type="Scene Heading" Number="7"><Text>EXT. STARLIGHT DINER PARKING LOT - NIGHT</Text></Paragraph>
+    <Paragraph Type="Action"><Text>Headlights. A black government sedan skids into the lot. AGENT CROSS (40s, black suit, sunglasses at night, earpiece) steps out with a flashlight and a radio.</Text></Paragraph>
+    <Paragraph Type="Character"><Text>AGENT CROSS</Text></Paragraph>
+    <Paragraph Type="Dialogue"><Text>Unidentified craft secured. Searching the premises.</Text></Paragraph>
+    <Paragraph Type="Scene Heading" Number="8"><Text>INT. STARLIGHT DINER - NIGHT</Text></Paragraph>
+    <Paragraph Type="Action"><Text>June pulls Zib behind the counter and throws a dish towel over the glowing footprints. Agent Cross enters.</Text></Paragraph>
+    <Paragraph Type="Character"><Text>AGENT CROSS</Text></Paragraph>
+    <Paragraph Type="Dialogue"><Text>Ma'am. Have you seen anything unusual tonight?</Text></Paragraph>
+    <Paragraph Type="Character"><Text>JUNE</Text></Paragraph>
+    <Paragraph Type="Dialogue"><Text>Only you, sugar. Coffee?</Text></Paragraph>
+    <Paragraph Type="Action"><Text>Behind the counter, Zib's lizard-like tail sticks out. Sal quickly sets a pie on top of it.</Text></Paragraph>
+    <Paragraph Type="Scene Heading" Number="9"><Text>INT. STARLIGHT DINER - NIGHT - LATER</Text></Paragraph>
+    <Paragraph Type="Action"><Text>Agent Cross sits at the counter eating pie, slowly. June refills his coffee for the fourth time.</Text></Paragraph>
+    <Paragraph Type="Character"><Text>AGENT CROSS</Text></Paragraph>
+    <Paragraph Type="Dialogue"><Text>My daughter believes in aliens. I tell her there's no such thing.</Text></Paragraph>
+    <Paragraph Type="Character"><Text>JUNE</Text></Paragraph>
+    <Paragraph Type="Dialogue"><Text>Maybe she knows something you don't.</Text></Paragraph>
+    <Paragraph Type="Action"><Text>The jukebox switches songs on its own. Cross looks at it. Then at June.</Text></Paragraph>
+    <Paragraph Type="Scene Heading" Number="10"><Text>INT. STARLIGHT DINER - STOREROOM - NIGHT</Text></Paragraph>
+    <Paragraph Type="Action"><Text>Shelves of canned beans and ketchup. Zib hides in a flour sack, eyes peeking out. Sal crouches beside the sack.</Text></Paragraph>
+    <Paragraph Type="Character"><Text>SAL</Text></Paragraph>
+    <Paragraph Type="Dialogue"><Text>Your folks. Can you call them?</Text></Paragraph>
+    <Paragraph Type="Character"><Text>ZIB</Text></Paragraph>
+    <Paragraph Type="Dialogue"><Text>The helmet can call. But it is broken.</Text></Paragraph>
+    <Paragraph Type="Action"><Text>Sal looks at the cracked helmet. Then at the old jukebox wires through the door.</Text></Paragraph>
+    <Paragraph Type="Character"><Text>SAL</Text></Paragraph>
+    <Paragraph Type="Dialogue"><Text>I fixed radios in the navy, kid. Let's see.</Text></Paragraph>
+    <Paragraph Type="Scene Heading" Number="11"><Text>INT. STARLIGHT DINER - NIGHT</Text></Paragraph>
+    <Paragraph Type="Action"><Text>Agent Cross stands, puts money on the counter, and walks toward the storeroom door. June steps in front of him.</Text></Paragraph>
+    <Paragraph Type="Character"><Text>AGENT CROSS</Text></Paragraph>
+    <Paragraph Type="Dialogue"><Text>Step aside, ma'am.</Text></Paragraph>
+    <Paragraph Type="Character"><Text>JUNE</Text></Paragraph>
+    <Paragraph Type="Dialogue"><Text>That's a child back there. A lost child.</Text></Paragraph>
+    <Paragraph Type="Action"><Text>Cross hesitates, his hand on the door.</Text></Paragraph>
+    <Paragraph Type="Scene Heading" Number="12"><Text>INT. STARLIGHT DINER - STOREROOM - NIGHT</Text></Paragraph>
+    <Paragraph Type="Action"><Text>Cross opens the door. Sal and Zib sit on the floor, the helmet wired to the jukebox with a tangle of cables. Zib looks up, terrified.</Text></Paragraph>
+    <Paragraph Type="Character"><Text>ZIB</Text></Paragraph>
+    <Paragraph Type="Dialogue"><Text>Please. I just want my mother.</Text></Paragraph>
+    <Paragraph Type="Action"><Text>Cross slowly takes off his sunglasses. His eyes are wet.</Text></Paragraph>
+    <Paragraph Type="Character"><Text>AGENT CROSS</Text></Paragraph>
+    <Paragraph Type="Dialogue"><Text>What do you need?</Text></Paragraph>
+    <Paragraph Type="Scene Heading" Number="13"><Text>EXT. STARLIGHT DINER ROOF - NIGHT</Text></Paragraph>
+    <Paragraph Type="Action"><Text>June, Sal, Cross and Zib on the diner roof. The jukebox speaker is tied to the neon sign. Cross holds his car battery cables to the wires.</Text></Paragraph>
+    <Paragraph Type="Character"><Text>SAL</Text></Paragraph>
+    <Paragraph Type="Dialogue"><Text>On three. One. Two. Three!</Text></Paragraph>
+    <Paragraph Type="Action"><Text>The neon sign blazes white. The STARLIGHT letters pulse in a strange rhythm into the sky.</Text></Paragraph>
+    <Paragraph Type="Scene Heading" Number="14"><Text>EXT. DESERT SKY - NIGHT</Text></Paragraph>
+    <Paragraph Type="Action"><Text>Far above, a vast mother ship the shape of a glowing seashell turns slowly toward Earth.</Text></Paragraph>
+    <Paragraph Type="Scene Heading" Number="15"><Text>EXT. STARLIGHT DINER PARKING LOT - NIGHT</Text></Paragraph>
+    <Paragraph Type="Action"><Text>A beam of soft lavender light descends. A tall lavender figure, ZIB'S MOTHER, glides down in a flowing silver robe.</Text></Paragraph>
+    <Paragraph Type="Action"><Text>Zib runs into her arms. They glow together.</Text></Paragraph>
+    <Paragraph Type="Character"><Text>ZIB</Text></Paragraph>
+    <Paragraph Type="Dialogue"><Text>Mother! They gave me a cheeseburger!</Text></Paragraph>
+    <Paragraph Type="Character"><Text>ZIB'S MOTHER</Text></Paragraph>
+    <Paragraph Type="Parenthetical"><Text>(warmly)</Text></Paragraph>
+    <Paragraph Type="Dialogue"><Text>Then we owe them everything.</Text></Paragraph>
+    <Paragraph Type="Scene Heading" Number="16"><Text>EXT. STARLIGHT DINER PARKING LOT - NIGHT - CONTINUOUS</Text></Paragraph>
+    <Paragraph Type="Action"><Text>Zib's mother touches June's forehead. A tiny star of light settles into June's palm.</Text></Paragraph>
+    <Paragraph Type="Character"><Text>ZIB'S MOTHER</Text></Paragraph>
+    <Paragraph Type="Dialogue"><Text>Whenever you need us, turn on your sign.</Text></Paragraph>
+    <Paragraph Type="Action"><Text>Zib waves from the beam as they rise. The light fades. The desert is silent.</Text></Paragraph>
+    <Paragraph Type="Scene Heading" Number="17"><Text>INT. STARLIGHT DINER - DAWN</Text></Paragraph>
+    <Paragraph Type="Action"><Text>Sunrise through the windows. Cross, June and Sal sit at the counter with three coffees. Cross's radio crackles. He switches it off.</Text></Paragraph>
+    <Paragraph Type="Character"><Text>AGENT CROSS</Text></Paragraph>
+    <Paragraph Type="Dialogue"><Text>Report says the craft was a weather balloon.</Text></Paragraph>
+    <Paragraph Type="Character"><Text>SAL</Text></Paragraph>
+    <Paragraph Type="Dialogue"><Text>Big balloon.</Text></Paragraph>
+    <Paragraph Type="Character"><Text>AGENT CROSS</Text></Paragraph>
+    <Paragraph Type="Parenthetical"><Text>(smiling)</Text></Paragraph>
+    <Paragraph Type="Dialogue"><Text>My daughter's going to love this weather balloon.</Text></Paragraph>
+    <Paragraph Type="Scene Heading" Number="18"><Text>EXT. STARLIGHT DINER - DAY</Text></Paragraph>
+    <Paragraph Type="Action"><Text>Morning. June flips the sign. The little star of light still glows in her palm. She smiles up at a clear blue sky.</Text></Paragraph>
+    <Paragraph Type="Character"><Text>JUNE</Text></Paragraph>
+    <Paragraph Type="Dialogue"><Text>Somebody always comes.</Text></Paragraph>
+  </Content>
+  <TitlePage><Content><Paragraph Type="Title"><Text>Starlight Diner</Text></Paragraph></Content></TitlePage>
+</FinalDraft>

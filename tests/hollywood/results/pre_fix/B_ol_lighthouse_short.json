@@ -1,0 +1,2081 @@
+{
+ "case": "B_ol_lighthouse_short",
+ "mode": "auto",
+ "input": "ol_lighthouse.txt",
+ "minutes": 1,
+ "look": "pixar_3d",
+ "mood": "drama",
+ "kf_limit": 6,
+ "voice": "kokoro",
+ "calls": [
+  {
+   "label": "upload",
+   "ok": true,
+   "secs": 0.0,
+   "result": {
+    "filename": "hwB_ol_lighthouse_short.txt",
+    "project": "hwb_ol_lighthouse_short",
+    "bytes": 124
+   }
+  },
+  {
+   "label": "Step 01 ingest (v2_ingest_book)",
+   "path": "/api/v2_ingest_book",
+   "ok": true,
+   "secs": 0.2,
+   "result": {
+    "status": "ok",
+    "slug": "hwb_ol_lighthouse_short",
+    "chapters": 1,
+    "read": true,
+    "source": "hwB_ol_lighthouse_short.txt"
+   }
+  },
+  {
+   "label": "Step 02 chapters",
+   "path": "/api/chapters",
+   "ok": true,
+   "secs": 0.0,
+   "result": {
+    "chapters": [
+     {
+      "n": 1,
+      "title": "Section 1",
+      "words": 23,
+      "preview": "A lonely lighthouse keeper races up the spiral stairs in a storm to relight the lamp before a fishing boat hits the rocks."
+     }
+    ],
+    "method": "sections",
+    "format": "text",
+    "ocr_pages": 0,
+    "edited": false,
+    "front_words": 0,
+    "downstream": {
+     "scripts": 0,
+     "built": false
+    }
+   }
+  },
+  {
+   "label": "Step 06 screenplay (check)",
+   "path": "/api/screenplay",
+   "ok": false,
+   "secs": 0.0,
+   "error": "ApiError: HTTP 400 /api/screenplay?project=hwb_ol_lighthouse_short: this book has no film plan yet"
+  },
+  {
+   "label": "Steps 03-06 read it in (coverage, beats, screenplay)",
+   "path": "/api/read_it_in",
+   "job_tail": [
+    "    | \n===== [1/1] Read it in: from the sources to a shooting script\n$ python3 scripts/read_it_in.py hwb_ol_lighthouse_short --engine local --minutes 1.0",
+    "    | [1/9] Your producer is gathering the sources",
+    "    | [2/9] Your story analyst is writing the coverage",
+    "    | [4/9] Your screenwriter is planning the adaptation",
+    "    | [5/9] Your screenwriter is writing the beat sheet",
+    "    | [6/9] Your screenwriter is writing the treatment",
+    "    | [7/9] Your screenwriter is writing act 1 of 1",
+    "    | [8/9] Your script doctor is reading draft 1",
+    "    | [8/9] Your director is reading draft 1",
+    "    | [8/9] Your screenwriter is revising act 1 of 1 (round 1)",
+    "    | Read it in stopped: the AI could not answer (local did not return usable JSON after 3 tries: 'scenes' is missing or empty (it must be list)). Press Read it in again to carry on where it stopped.",
+    "    | !! step failed with exit code 1",
+    "    | Stopped. Fix the problem and run again (finished work is kept).",
+    "    | \n===== job finished"
+   ],
+   "job_status": {
+    "status": "finished"
+   },
+   "ok": true,
+   "secs": 749.4,
+   "result": {
+    "started": true,
+    "ahead": 0
+   }
+  },
+  {
+   "label": "Step 07 style + runtime (global_params)",
+   "path": "/api/global_params",
+   "ok": true,
+   "secs": 0.0,
+   "result": {
+    "saved": true
+   }
+  },
+  {
+   "label": "Step 08 continuity (check)",
+   "path": "/api/continuity_book",
+   "ok": true,
+   "secs": 0.0,
+   "result": {
+    "book": null,
+    "gate": {
+     "approved": false,
+     "approved_at": "",
+     "changed_since": false
+    }
+   }
+  },
+  {
+   "label": "Step 08 continuity bootstrap",
+   "path": "/api/continuity_bootstrap",
+   "ok": true,
+   "secs": 0.1,
+   "result": {
+    "book": {
+     "title": "Hwb Ol Lighthouse Short",
+     "setting": "Drama / Thriller (contained, single-scene)",
+     "music_theme": "Urgent, claustrophobic, atmospheric; real-time tension with a quiet, earned release",
+     "visual_style": "",
+     "world_rules": {
+      "era": "",
+      "time_of_day": "",
+      "positive_rules": "",
+      "negative_rules": ""
+     },
+     "characters": [
+      {
+       "name": "The Keeper",
+       "token": "THE KEEPER — a weathered man in a solid dark charcoal wool sweater, solid black trousers, solid brown leather work boots —.",
+       "voice": "male",
+       "personality": {
+        "temperament": "protagonist",
+        "motivation": "follows the story arc",
+        "speech": "natural dialogue",
+        "mannerisms": "characteristic posture and gestures",
+        "movement": "clear, purposeful movement"
+       }
+      }
+     ],
+     "locations": [
+      {
+       "name": "LIGHTHOUSE COASTLINE",
+       "token": "LIGHTHOUSE COASTLINE, NIGHT"
+      },
+      {
+       "name": "SPIRAL STAIRCASE",
+       "token": "SPIRAL STAIRCASE, NIGHT"
+      },
+      {
+       "name": "LAMP ROOM",
+       "token": "LAMP ROOM, NIGHT"
+      }
+     ],
+     "props": [
+      {
+       "name": "cold cup of tea with condensation",
+       "token": "cold cup of tea with condensation"
+      },
+      {
+       "name": "iron handrail",
+       "token": "iron handrail"
+      },
+      {
+       "name": "narrow window",
+       "token": "narrow window"
+      },
+      {
+       "name": "floorboards",
+       "token": "floorboards"
+      },
+      {
+       "name": "iron stair rungs",
+       "token": "iron stair rungs"
+      },
+      {
+       "name": "small glass panels in stair wall",
+       "token": "small glass panels in stair wall"
+      },
+      {
+       "name": "wet iron surface",
+       "token": "wet iron surface"
+      },
+      {
+       "name": "ignition lever",
+       "token": "ignition lever"
+      },
+      {
+       "name": "great lens",
+       "token": "great lens"
+      },
+      {
+       "name": "curved glass dome",
+       "token": "curved glass dome"
+      },
+      {
+       "name": "door with gap",
+       "token": "door with gap"
+      },
+      {
+       "name": "rain spray from gap",
+       "token": "rain spray from gap"
+      }
+     ],
+     "style_neutral": true
+    },
+    "gate": {
+     "approved": false,
+     "approved_at": "",
+     "changed_since": false
+    }
+   }
+  },
+  {
+   "label": "Step 08 continuity approve",
+   "path": "/api/continuity_approve",
+   "ok": true,
+   "secs": 0.1,
+   "result": {
+    "book": {
+     "title": "Hwb Ol Lighthouse Short",
+     "setting": "Drama / Thriller (contained, single-scene)",
+     "music_theme": "Urgent, claustrophobic, atmospheric; real-time tension with a quiet, earned release",
+     "visual_style": "",
+     "world_rules": {
+      "era": "",
+      "time_of_day": "",
+      "positive_rules": "",
+      "negative_rules": ""
+     },
+     "characters": [
+      {
+       "name": "The Keeper",
+       "token": "THE KEEPER — a weathered man in a solid dark charcoal wool sweater, solid black trousers, solid brown leather work boots —.",
+       "voice": "male",
+       "personality": {
+        "temperament": "protagonist",
+        "motivation": "follows the story arc",
+        "speech": "natural dialogue",
+        "mannerisms": "characteristic posture and gestures",
+        "movement": "clear, purposeful movement"
+       }
+      }
+     ],
+     "locations": [
+      {
+       "name": "LIGHTHOUSE COASTLINE",
+       "token": "LIGHTHOUSE COASTLINE, NIGHT"
+      },
+      {
+       "name": "SPIRAL STAIRCASE",
+       "token": "SPIRAL STAIRCASE, NIGHT"
+      },
+      {
+       "name": "LAMP ROOM",
+       "token": "LAMP ROOM, NIGHT"
+      }
+     ],
+     "props": [
+      {
+       "name": "cold cup of tea with condensation",
+       "token": "cold cup of tea with condensation"
+      },
+      {
+       "name": "iron handrail",
+       "token": "iron handrail"
+      },
+      {
+       "name": "narrow window",
+       "token": "narrow window"
+      },
+      {
+       "name": "floorboards",
+       "token": "floorboards"
+      },
+      {
+       "name": "iron stair rungs",
+       "token": "iron stair rungs"
+      },
+      {
+       "name": "small glass panels in stair wall",
+       "token": "small glass panels in stair wall"
+      },
+      {
+       "name": "wet iron surface",
+       "token": "wet iron surface"
+      },
+      {
+       "name": "ignition lever",
+       "token": "ignition lever"
+      },
+      {
+       "name": "great lens",
+       "token": "great lens"
+      },
+      {
+       "name": "curved glass dome",
+       "token": "curved glass dome"
+      },
+      {
+       "name": "door with gap",
+       "token": "door with gap"
+      },
+      {
+       "name": "rain spray from gap",
+       "token": "rain spray from gap"
+      }
+     ],
+     "style_neutral": true
+    },
+    "gate": {
+     "approved": true,
+     "approved_at": "2026-12-09T23:26:14-0500",
+     "changed_since": false
+    }
+   }
+  },
+  {
+   "label": "Step 10 cast sync",
+   "path": "/api/characters",
+   "ok": true,
+   "secs": 0.0,
+   "result": {
+    "series": [
+     "_sfx_library",
+     "_voice_library",
+     "hollywood_test4_guided_painted3d",
+     "hollywood_test7_feature_90min",
+     "test_project1",
+     "tommy_and_judah_visit_saturns_moons_enha"
+    ],
+    "characters": [],
+    "removed": []
+   }
+  },
+  {
+   "label": "Step 11 turnarounds (list)",
+   "path": "/api/v2_turnarounds",
+   "ok": true,
+   "secs": 0.0,
+   "result": {
+    "characters": [
+     {
+      "name": "The Keeper",
+      "aliases": [],
+      "slug": "the_keeper",
+      "desc": "THE KEEPER — a weathered man in a solid dark charcoal wool sweater, solid black trousers, solid brown leather work boots —.",
+      "archetype": "",
+      "style_override": "",
+      "outfits": [
+       {
+        "id": "default",
+        "scenes": "All Scenes",
+        "location": "",
+        "wardrobe": "THE KEEPER — a weathered man in a solid dark charcoal wool sweater, solid black trousers, solid brown leather work boots —.",
+        "views": {
+         "front": {
+          "has_image": false,
+          "image_url": ""
+         },
+         "three_quarter": {
+          "has_image": false,
+          "image_url": ""
+         },
+         "profile": {
+          "has_image": false,
+          "image_url": ""
+         }
+        },
+        "sheet": {
+         "has_image": false,
+         "image_url": ""
+        }
+       }
+      ],
+      "views": {
+       "front": {
+        "has_image": false,
+        "image_url": ""
+       },
+       "three_quarter": {
+        "has_image": false,
+        "image_url": ""
+       },
+       "profile": {
+        "has_image": false,
+        "image_url": ""
+       }
+      },
+      "identity": {
+       "canonical_id": "the_keeper",
+       "canonical_label": "THE KEEPER",
+       "linked_variants": [],
+       "has_canonical_ref": false,
+       "ref_source_name": "",
+       "is_twin": false,
+       "twin_with": [],
+       "override": "",
+       "ref_source_url": ""
+      }
+     }
+    ],
+    "look": "pixar_3d",
+    "hybrid_mode": {}
+   }
+  },
+  {
+   "label": "Step 11 turnaround The Keeper",
+   "path": "/api/v2_turnaround_render",
+   "ok": true,
+   "secs": 31.0,
+   "result": {
+    "status": "ok",
+    "character": "The Keeper",
+    "outfit_id": "default",
+    "view": "front",
+    "image_url": "/file/hwb_ol_lighthouse_short/assets/turnarounds/the_keeper_front.png",
+    "model": "comfyui:flux2-klein-4b",
+    "refs_used": 0,
+    "character_control": {
+     "canonical_id": "the_keeper",
+     "canonical_label": "THE KEEPER",
+     "reference_source": "",
+     "reference_reason": "new_distinct_character",
+     "twin_allowed_with": [],
+     "distinctness": {}
+    }
+   }
+  },
+  {
+   "label": "Step 12 continuity (locations)",
+   "path": "/api/continuity_book",
+   "ok": true,
+   "secs": 0.0,
+   "result": {
+    "book": {
+     "title": "Hwb Ol Lighthouse Short",
+     "setting": "Drama / Thriller (contained, single-scene)",
+     "music_theme": "Urgent, claustrophobic, atmospheric; real-time tension with a quiet, earned release",
+     "visual_style": "",
+     "world_rules": {
+      "era": "",
+      "time_of_day": "",
+      "positive_rules": "",
+      "negative_rules": ""
+     },
+     "characters": [
+      {
+       "name": "The Keeper",
+       "token": "THE KEEPER — a weathered man in a solid dark charcoal wool sweater, solid black trousers, solid brown leather work boots —.",
+       "voice": "male",
+       "personality": {
+        "temperament": "protagonist",
+        "motivation": "follows the story arc",
+        "speech": "natural dialogue",
+        "mannerisms": "characteristic posture and gestures",
+        "movement": "clear, purposeful movement"
+       }
+      }
+     ],
+     "locations": [
+      {
+       "name": "LIGHTHOUSE COASTLINE",
+       "token": "LIGHTHOUSE COASTLINE, NIGHT"
+      },
+      {
+       "name": "SPIRAL STAIRCASE",
+       "token": "SPIRAL STAIRCASE, NIGHT"
+      },
+      {
+       "name": "LAMP ROOM",
+       "token": "LAMP ROOM, NIGHT"
+      }
+     ],
+     "props": [
+      {
+       "name": "cold cup of tea with condensation",
+       "token": "cold cup of tea with condensation"
+      },
+      {
+       "name": "iron handrail",
+       "token": "iron handrail"
+      },
+      {
+       "name": "narrow window",
+       "token": "narrow window"
+      },
+      {
+       "name": "floorboards",
+       "token": "floorboards"
+      },
+      {
+       "name": "iron stair rungs",
+       "token": "iron stair rungs"
+      },
+      {
+       "name": "small glass panels in stair wall",
+       "token": "small glass panels in stair wall"
+      },
+      {
+       "name": "wet iron surface",
+       "token": "wet iron surface"
+      },
+      {
+       "name": "ignition lever",
+       "token": "ignition lever"
+      },
+      {
+       "name": "great lens",
+       "token": "great lens"
+      },
+      {
+       "name": "curved glass dome",
+       "token": "curved glass dome"
+      },
+      {
+       "name": "door with gap",
+       "token": "door with gap"
+      },
+      {
+       "name": "rain spray from gap",
+       "token": "rain spray from gap"
+      }
+     ],
+     "style_neutral": true
+    },
+    "gate": {
+     "approved": true,
+     "approved_at": "2026-12-09T23:26:14-0500",
+     "changed_since": false
+    }
+   }
+  },
+  {
+   "label": "Step 12 sets hidden",
+   "path": "/api/v2_sets_hidden",
+   "ok": true,
+   "secs": 0.0,
+   "result": {
+    "deleted": [],
+    "order": [],
+    "custom": [],
+    "set_images": {},
+    "set_views": {},
+    "film_style_label": "3D Animation (Pixar-Grade)"
+   }
+  },
+  {
+   "label": "Step 12 set plate LIGHTHOUSE COASTLINE",
+   "path": "/api/v2_set_render",
+   "ok": true,
+   "secs": 6.9,
+   "result": {
+    "status": "ok",
+    "name": "LIGHTHOUSE COASTLINE",
+    "view_id": "main",
+    "view_label": "Establishing View",
+    "image_url": "/file/hwb_ol_lighthouse_short/assets/sets/lighthouse_coastline.png",
+    "converted_url": "/file/hwb_ol_lighthouse_short/assets/sets/lighthouse_coastline.png",
+    "ref_url": "",
+    "used_ref_photo": false,
+    "used_baseline": false,
+    "baseline_view_id": "",
+    "rel_path": "projects/books/hwb_ol_lighthouse_short/assets/sets/lighthouse_coastline.png",
+    "model": "comfyui:flux2-klein-4b",
+    "reserve_2d_gaps": false
+   }
+  },
+  {
+   "label": "Step 12 set plate SPIRAL STAIRCASE",
+   "path": "/api/v2_set_render",
+   "ok": true,
+   "secs": 8.5,
+   "result": {
+    "status": "ok",
+    "name": "SPIRAL STAIRCASE",
+    "view_id": "main",
+    "view_label": "Establishing View",
+    "image_url": "/file/hwb_ol_lighthouse_short/assets/sets/spiral_staircase.png",
+    "converted_url": "/file/hwb_ol_lighthouse_short/assets/sets/spiral_staircase.png",
+    "ref_url": "",
+    "used_ref_photo": false,
+    "used_baseline": false,
+    "baseline_view_id": "",
+    "rel_path": "projects/books/hwb_ol_lighthouse_short/assets/sets/spiral_staircase.png",
+    "model": "comfyui:flux2-klein-4b",
+    "reserve_2d_gaps": false
+   }
+  },
+  {
+   "label": "Step 12 set plate LAMP ROOM",
+   "path": "/api/v2_set_render",
+   "ok": true,
+   "secs": 6.5,
+   "result": {
+    "status": "ok",
+    "name": "LAMP ROOM",
+    "view_id": "main",
+    "view_label": "Establishing View",
+    "image_url": "/file/hwb_ol_lighthouse_short/assets/sets/lamp_room.png",
+    "converted_url": "/file/hwb_ol_lighthouse_short/assets/sets/lamp_room.png",
+    "ref_url": "",
+    "used_ref_photo": false,
+    "used_baseline": false,
+    "baseline_view_id": "",
+    "rel_path": "projects/books/hwb_ol_lighthouse_short/assets/sets/lamp_room.png",
+    "model": "comfyui:flux2-klein-4b",
+    "reserve_2d_gaps": false
+   }
+  },
+  {
+   "label": "Step 13 shot list (check)",
+   "path": "/api/shot_list",
+   "ok": true,
+   "secs": 0.0,
+   "result": {
+    "list": null,
+    "gate": {
+     "approved": false,
+     "approved_at": "",
+     "changed_since": false
+    }
+   }
+  },
+  {
+   "label": "Step 13 shot list write",
+   "path": "/api/shot_list",
+   "job_tail": [
+    "    | \n===== [1/1] Write the director's breakdown and the shot list\n$ python3 scripts/shot_list.py hwb_ol_lighthouse_short --engine local",
+    "    | The shot list was not made: There is no screenplay yet: press Read it in first.",
+    "    | !! step failed with exit code 1",
+    "    | Stopped. Fix the problem and run again (finished work is kept).",
+    "    | \n===== job finished"
+   ],
+   "job_status": {
+    "status": "finished"
+   },
+   "ok": true,
+   "secs": 1.0,
+   "result": {
+    "started": true,
+    "ahead": 0
+   }
+  },
+  {
+   "label": "Step 13 shot list approve",
+   "path": "/api/shot_list_approve",
+   "ok": false,
+   "secs": 0.0,
+   "error": "ApiError: HTTP 400 /api/shot_list_approve: there is no shot list to approve yet"
+  },
+  {
+   "label": "Steps 15-16 voices (redo_audio dialogue)",
+   "path": "/api/redo_audio",
+   "ok": true,
+   "secs": 0.0,
+   "result": {
+    "status": "ok",
+    "result": {
+     "mode": "dialogue",
+     "dialect": "american",
+     "cast": {},
+     "csv_updated": false,
+     "note": "Voice cast & dialect saved to voice_cast.json (will apply automatically when audio shots are generated)."
+    }
+   }
+  },
+  {
+   "label": "Step 18 keyframes (scope)",
+   "path": "/api/v2_keyframes",
+   "ok": true,
+   "secs": 0.0,
+   "result": {
+    "scenes": [],
+    "look": "pixar_3d",
+    "hybrid_mode": {},
+    "cast_sheets": [
+     {
+      "name": "THE KEEPER",
+      "kind": "Front View",
+      "url": "/file/hwb_ol_lighthouse_short/steps/11_lookdev/turnarounds/the_keeper_front.png",
+      "rel_book": "steps/11_lookdev/turnarounds/the_keeper_front.png"
+     }
+    ],
+    "set_plates_count": 3,
+    "missing_set_plates": [],
+    "total_shots": 0,
+    "rendered_shots": 0,
+    "gemini_ready": true
+   }
+  },
+  {
+   "label": "Step 16 dialogue (list)",
+   "path": "/api/v2_dialogue",
+   "ok": true,
+   "secs": 0.0,
+   "result": {
+    "lines": [],
+    "scenes": [],
+    "dialect": "american",
+    "cast": {},
+    "profiles": {},
+    "baselines": {},
+    "engine": "kokoro",
+    "macos_voices": [],
+    "engines": {
+     "gemini_tts": true,
+     "kokoro": true,
+     "macos_say": false,
+     "indextts2": true
+    }
+   }
+  },
+  {
+   "label": "Step 17 foley (silent preset)",
+   "path": "/api/v2_sound_design_render",
+   "ok": true,
+   "secs": 0.0,
+   "result": {
+    "status": "ok",
+    "kind": "foley",
+    "scene": "",
+    "audio_url": "/file/hwb_ol_lighthouse_short/audio/foley/foley_master.wav",
+    "duration": 10.0,
+    "layers": [
+     "silent"
+    ]
+   }
+  },
+  {
+   "label": "Step 17 score",
+   "path": "/api/v2_sound_design_render",
+   "ok": true,
+   "secs": 0.6,
+   "result": {
+    "status": "ok",
+    "kind": "score",
+    "scene": "",
+    "audio_url": "/file/hwb_ol_lighthouse_short/audio/score/score_master.wav",
+    "duration": 12.0,
+    "layers": []
+   }
+  },
+  {
+   "label": "Step 18 keyframes (list)",
+   "path": "/api/v2_keyframes",
+   "ok": true,
+   "secs": 0.0,
+   "result": {
+    "scenes": [],
+    "look": "pixar_3d",
+    "hybrid_mode": {},
+    "cast_sheets": [
+     {
+      "name": "THE KEEPER",
+      "kind": "Front View",
+      "url": "/file/hwb_ol_lighthouse_short/steps/11_lookdev/turnarounds/the_keeper_front.png",
+      "rel_book": "steps/11_lookdev/turnarounds/the_keeper_front.png"
+     }
+    ],
+    "set_plates_count": 3,
+    "missing_set_plates": [],
+    "total_shots": 0,
+    "rendered_shots": 0,
+    "gemini_ready": true
+   }
+  },
+  {
+   "label": "Step 19 clips (list)",
+   "path": "/api/v2_keyframes",
+   "ok": true,
+   "secs": 0.0,
+   "result": {
+    "scenes": [],
+    "look": "pixar_3d",
+    "hybrid_mode": {},
+    "cast_sheets": [
+     {
+      "name": "THE KEEPER",
+      "kind": "Front View",
+      "url": "/file/hwb_ol_lighthouse_short/steps/11_lookdev/turnarounds/the_keeper_front.png",
+      "rel_book": "steps/11_lookdev/turnarounds/the_keeper_front.png"
+     }
+    ],
+    "set_plates_count": 3,
+    "missing_set_plates": [],
+    "total_shots": 0,
+    "rendered_shots": 0,
+    "gemini_ready": true
+   }
+  },
+  {
+   "label": "Step 20 lip-sync (auto router)",
+   "path": "/api/v2_lipsync_run",
+   "ok": false,
+   "secs": 3.0,
+   "error": "ApiError: HTTP 500 /api/v2_lipsync_run: No speaking shots with both a Step 19 video clip and Step 16 dialogue WAV were found yet."
+  },
+  {
+   "label": "Step 22 audio mix",
+   "path": "/api/v2_audio_mix_render",
+   "ok": true,
+   "secs": 0.3,
+   "result": {
+    "status": "ok",
+    "audio_url": "/file/hwb_ol_lighthouse_short/audio/mix/master_mix.wav",
+    "duration_sec": 12.0,
+    "sample_rate": 48000,
+    "channels": 2,
+    "stems": {
+     "dialogue_files": 0,
+     "foley": true,
+     "scene_foley": false,
+     "score": true
+    },
+    "lufs_master": {}
+   }
+  },
+  {
+   "label": "Step 23 master MP4",
+   "path": "/api/v2_export_make",
+   "ok": false,
+   "secs": 0.0,
+   "error": "ApiError: HTTP 400 /api/v2_export_make: No video clips (Step 19) or storyboard keyframes (Step 18) rendered yet to assemble."
+  },
+  {
+   "label": "audit step 01",
+   "path": "/api/v2_early_prompt_audit",
+   "ok": true,
+   "secs": 0.0,
+   "result": {
+    "status": "ok",
+    "ok": true,
+    "step": 1,
+    "issues": [
+     {
+      "target": "Step 01 Story Ingest & Source",
+      "field": "source_text.txt",
+      "severity": "major",
+      "risk": "",
+      "issue": "The source has 23 words: a story needs a beginning, a middle and an end before it can be adapted (at least 50 words).",
+      "fixed": false,
+      "ambiguous": false,
+      "needs_user_decision": false
+     }
+    ],
+    "summary": "Step 01: prompt review. Standards & story: 1 finding(s), 0 fixed.",
+    "standards": {
+     "step": 1,
+     "issues": 1,
+     "fixes": 0
+    },
+    "issues_count": 1,
+    "fixes_applied": 0,
+    "ambiguous_count": 0,
+    "prompt_review": {
+     "step": 1,
+     "prompts": 0,
+     "issues": 0
+    },
+    "audited_at": 1796876832.87
+   }
+  },
+  {
+   "label": "audit step 02",
+   "path": "/api/v2_early_prompt_audit",
+   "ok": true,
+   "secs": 0.0,
+   "result": {
+    "status": "ok",
+    "ok": true,
+    "step": 2,
+    "issues": [],
+    "summary": "Step 02: prompt review",
+    "standards": {
+     "step": 2,
+     "issues": 0,
+     "fixes": 0
+    },
+    "prompt_review": {
+     "step": 2,
+     "prompts": 0,
+     "issues": 0
+    },
+    "audited_at": 1796876832.9
+   }
+  },
+  {
+   "label": "audit step 03",
+   "path": "/api/v2_early_prompt_audit",
+   "ok": true,
+   "secs": 4.3,
+   "result": {
+    "status": "ok",
+    "ok": true,
+    "step": 3,
+    "label": "Step 03: Coverage & Logline",
+    "engine": "ollama:qwen2.5vl:7b",
+    "issues_count": 1,
+    "fixes_applied": 0,
+    "ambiguous_count": 0,
+    "scorecard": [
+     {
+      "criterion": "Character Identity & Scale",
+      "rating": "Pass",
+      "reason": "Characters have clear visual identity and relative scale."
+     },
+     {
+      "criterion": "Premise & Event Flow",
+      "rating": "Pass",
+      "reason": "Logline and key events flow without contradictions."
+     }
+    ],
+    "blind_spots": [],
+    "issues": [
+     {
+      "target": "Step 03 Coverage & Logline",
+      "field": "logline",
+      "severity": "minor",
+      "risk": "",
+      "issue": "The logline names The Keeper: use an evocative descriptor (\"a burned-out detective\") instead of a proper name, unless they are a famous real figure.",
+      "fixed": false,
+      "ambiguous": false,
+      "needs_user_decision": false,
+      "current_text": "When the lighthouse lamp dies in a violent storm, a lonely keeper must race up the spiral stairs to relight it before a fishing boat smashes into the rocks, or else the crew drowns.",
+      "highlight": "The Keeper"
+     }
+    ],
+    "message": "Step 03 Coverage clean (ollama:qwen2.5vl:7b) — no contradictions found.",
+    "standards": {
+     "step": 3,
+     "issues": 1,
+     "fixes": 0
+    },
+    "summary": "Standards & story: 1 finding(s), 0 fixed.",
+    "prompt_review": {
+     "step": 3,
+     "prompts": 0,
+     "issues": 0
+    },
+    "audited_at": 1796876837.17
+   }
+  },
+  {
+   "label": "audit step 04",
+   "path": "/api/v2_early_prompt_audit",
+   "ok": true,
+   "secs": 8.8,
+   "result": "{\"status\": \"ok\", \"ok\": true, \"step\": 4, \"label\": \"Step 04: Format & Runtime Scope\", \"engine\": \"ollama:qwen2.5vl:7b\", \"issues_count\": 5, \"fixes_applied\": 0, \"ambiguous_count\": 1, \"scorecard\": [{\"criterion\": \"Runtime & Pacing Fit\", \"rating\": \"Fail\", \"reason\": \"2 critical/ambiguous item(s) need attention.\"}, {\"criterion\": \"Format & Rating Alignment\", \"rating\": \"Fail\", \"reason\": \"1 critical/ambiguous item(s) need attention.\"}], \"blind_spots\": [\"The story's real-time tension and quiet, earned release are not explicitly defined in the book coverage.\", \"The intended visual style and story fidelity are not explicitly defined in the book coverage.\"], \"issues\": [{\"target\": \"target_minutes\", \"field\": \"target_minutes\", \"severity\": \"major\", \"risk\": \"Compressing too many chapters into too few minutes causes teleporting locations and rushed transitions.\", \"issue\": \"Target runtime (1 min) is tight for 1 chapters (23 words); scenes may become overcrowded and cause abrupt prop/location jumps.\", \"fixed\": false, \"ambiguous\": true, \"needs_user_decision\": true, \"current_text\": \"target_minutes: 1 (across 1 chapters / 23 words)\", \"highlight\": \"1\", \"options\": [{\"label\": \"Expand target runtime to 2 min (Recommended)\", \"summary\": \"Gives each chapter enough breathing room for smooth transitions and grounded sets.\", \"replacement_text\": \"2\"}, {\"label\": \"Moderate condensed runtime (1.5 min)\", \"summary\": \"Balances tighter pacing while avoiding abrupt room-to-room cuts.\", \"replacement_text\": \"1.5\"}, {\"label\": \"Keep short highlight cut (1 min)\", \"summary\": \"Intentionally trims minor chapters to stay within your tight target duration.\", \"replacement_text\": \"1\"}]}, {\"target\": \"target_minutes|rating|aspect|faithfulness\", \"field\": \"target_minutes|rating|aspect|faithfulness\", \"severity\": \"critical\", \"risk\": \"Downstream beats and screenplay may be cramped or padded with inconsistent scenes, leading to a disjointed narrative.\", \"issue\": \"The target_minutes (1.0) is too short for the scope and tone of the story, which is a single-scene drama with a real-time tension and a quiet, earned release. This could lead to downstream beats and screenplay being cramped or padded with inconsistent scenes.\", \"fixed\": false, \"ambiguous\": false, \"needs_user_decision\": false, \"highlight\": \"1.0\", \"options\": [{\"label\": \"10\", \"summary\": \"A more appropriate length for a dramatic, tense scene.\", \"replacement_text\": \"10\"}, {\"label\": \"15\", \"summary\": \"A longer duration that allows for a more detailed and immersive experience.\", \"replacement_text\": \"15\"}]}, {\"target\": \"aspect|faithfulness\", \"field\": \"aspect|faithfulness\", \"severity\": \"major\", \"risk\": \"Downstream beats and screenplay may be inconsistent with the intended visual style, leading to a mismatch in the audience's expectations.\", \"issue\": \"The aspect ratio (16:9) is not appropriate for the scope and tone of the story, which is a drama with a real-time tension and a quiet, earned release. This could lead to downstream beats and screenplay being inconsistent with the intended visual style.\", \"fixed\": false, \"ambiguous\": false, \"needs_user_decision\": false, \"highlight\": \"16:9\", \"options\": [{\"label\": \"1.85:1\", \"summary\": \"A more appropriate aspect ratio for a drama with a real-time tension and a quiet, earned release.\", \"replacement_text\": \"1.85:1\"}, {\"label\": \"2.35:1\", \"summary\": \"A more appropriate aspect ratio for a drama with a real-time tension and a quiet, earned release.\", \"replacement_text\": \"2.35:1\"}]}, {\"target\": \"faithfulness\", \"field\": \"faithfulness\", \"severity\": \"major\", \"risk\": \"Downstream beats and screenplay may be inconsistent with the intended story fidelity, leading to a mismatch in the audience's expectations.\", \"issue\": \"The faithfulness (balanced) is not appropriate for the scope and tone of the story, which is a drama with a real-time tension and a quiet, earned release. This could lead to downstream beats and screenplay being inconsistent with the intended story fidelity.\", \"fixed\": false, \"ambiguous\": false, \"ne…"
+  },
+  {
+   "label": "audit step 05",
+   "path": "/api/v2_early_prompt_audit",
+   "ok": true,
+   "secs": 0.0,
+   "result": {
+    "status": "ok",
+    "ok": true,
+    "step": 5,
+    "label": "Step 05: Story Structure & Beats",
+    "skipped": true,
+    "engine": "deterministic",
+    "issues_count": 0,
+    "fixes_applied": 0,
+    "ambiguous_count": 0,
+    "scorecard": [],
+    "blind_spots": [
+     "No adaptation/adaptation.json scenes exist yet."
+    ],
+    "issues": [],
+    "message": "No adaptation/adaptation.json scenes yet — generate Beats / Read It In first.",
+    "standards": {
+     "step": 5,
+     "issues": 0,
+     "fixes": 0
+    },
+    "prompt_review": {
+     "step": 5,
+     "prompts": 0,
+     "issues": 0
+    },
+    "audited_at": 1796876845.98
+   }
+  },
+  {
+   "label": "audit step 06",
+   "path": "/api/v2_early_prompt_audit",
+   "ok": true,
+   "secs": 0.0,
+   "result": {
+    "status": "ok",
+    "ok": true,
+    "step": 6,
+    "label": "Step 06: Screenplay",
+    "skipped": true,
+    "engine": "deterministic",
+    "issues_count": 0,
+    "fixes_applied": 0,
+    "ambiguous_count": 0,
+    "scorecard": [],
+    "blind_spots": [
+     "No screenplay/scene-*.json files exist yet."
+    ],
+    "issues": [],
+    "message": "No screenplay/scene-*.json files yet — write Screenplay first.",
+    "standards": {
+     "step": 6,
+     "issues": 0,
+     "fixes": 0
+    },
+    "prompt_review": {
+     "step": 6,
+     "prompts": 0,
+     "issues": 0
+    },
+    "audited_at": 1796876845.99
+   }
+  },
+  {
+   "label": "audit step 07",
+   "path": "/api/v2_early_prompt_audit",
+   "ok": true,
+   "secs": 0.0,
+   "result": {
+    "status": "ok",
+    "ok": true,
+    "step": 7,
+    "issues": [
+     {
+      "target": "Step 07 Art Direction & Style Recipe",
+      "field": "negatives",
+      "severity": "minor",
+      "risk": "",
+      "issue": "The negatives do not suppress the common AI video artifacts: morphing objects, extra fingers, warping background lines, sudden lighting shifts, floating props",
+      "fixed": false,
+      "ambiguous": false,
+      "needs_user_decision": false
+     }
+    ],
+    "summary": "Step 07: prompt review. Standards & story: 1 finding(s), 0 fixed.",
+    "standards": {
+     "step": 7,
+     "issues": 1,
+     "fixes": 0
+    },
+    "issues_count": 1,
+    "fixes_applied": 0,
+    "ambiguous_count": 0,
+    "prompt_review": {
+     "step": 7,
+     "prompts": 1,
+     "issues": 0
+    },
+    "audited_at": 1796876846.01
+   }
+  },
+  {
+   "label": "audit step 08",
+   "path": "/api/v2_early_prompt_audit",
+   "ok": true,
+   "secs": 8.5,
+   "result": "{\"status\": \"ok\", \"ok\": true, \"step\": 8, \"label\": \"Step 08: Continuity Book\", \"engine\": \"ollama:qwen2.5vl:7b\", \"issues_count\": 10, \"fixes_applied\": 0, \"ambiguous_count\": 0, \"scorecard\": [{\"criterion\": \"Style Neutrality\", \"rating\": \"Pass\", \"reason\": \"All tokens are style-neutral.\"}, {\"criterion\": \"Wardrobe & Scale Lock\", \"rating\": \"Needs Work\", \"reason\": \"1 unresolved item(s) flagged.\"}, {\"criterion\": \"Locations & Props\", \"rating\": \"Needs Work\", \"reason\": \"3 unresolved item(s) flagged.\"}], \"blind_spots\": [\"missing context about the Keeper's species, age, relative size, face, hair, eyes, skin/fur, and singular solid-color wardrobe.\"], \"issues\": [{\"target\": \"character:The Keeper\", \"field\": \"token\", \"severity\": \"major\", \"risk\": \"Risk of misrepresentation in casting and visual design.\", \"issue\": \"The description lacks specific details about the character's species, age, relative size, face, hair, eyes, skin/fur, and singular solid-color wardrobe.\", \"fixed\": false, \"ambiguous\": false, \"needs_user_decision\": false, \"character\": \"The Keeper\", \"current_text\": \"THE KEEPER — a weathered man in a solid dark charcoal wool sweater, solid black trousers, solid brown leather work boots —.\", \"highlight\": \"a weathered man in a solid dark charcoal wool sweater, solid black trousers, solid brown leather work boots —.\", \"options\": [{\"label\": \"Option A\", \"summary\": \"Weathered man, 5'6\", \"replacement_text\": \"THE KEEPER — a weathered man, 5'6\"}, {\"label\": \"Option B\", \"summary\": \"Weathered man, 40 years old\", \"replacement_text\": \"THE KEEPER — a weathered man, 40 years old\"}]}, {\"target\": \"location:LAMP ROOM\", \"field\": \"token\", \"severity\": \"major\", \"risk\": \"Risk of misrepresentation in set design.\", \"issue\": \"The description lacks concrete architectural features and real furniture surfaces.\", \"fixed\": false, \"ambiguous\": false, \"needs_user_decision\": false, \"current_text\": \"LAMP ROOM, NIGHT\", \"highlight\": \"LAMP ROOM, NIGHT\", \"options\": [{\"label\": \"Option A\", \"summary\": \"Concrete architectural features and real furniture surfaces\", \"replacement_text\": \"LAMP ROOM, NIGHT, concrete walls, wooden planks, metal railing, wooden bench\"}, {\"label\": \"Option B\", \"summary\": \"Concrete architectural features and real furniture surfaces\", \"replacement_text\": \"LAMP ROOM, NIGHT, concrete walls, wooden planks, metal railing, wooden bench\"}]}, {\"target\": \"location:LIGHTHOUSE COASTLINE\", \"field\": \"token\", \"severity\": \"major\", \"risk\": \"Risk of misrepresentation in set design.\", \"issue\": \"The description lacks concrete architectural features and real furniture surfaces.\", \"fixed\": false, \"ambiguous\": false, \"needs_user_decision\": false, \"current_text\": \"LIGHTHOUSE COASTLINE, NIGHT\", \"highlight\": \"LIGHTHOUSE COASTLINE, NIGHT\", \"options\": [{\"label\": \"Option A\", \"summary\": \"Concrete architectural features and real furniture surfaces\", \"replacement_text\": \"LIGHTHOUSE COASTLINE, NIGHT, concrete walls, wooden planks, metal railing, wooden bench\"}, {\"label\": \"Option B\", \"summary\": \"Concrete architectural features and real furniture surfaces\", \"replacement_text\": \"LIGHTHOUSE COASTLINE, NIGHT, concrete walls, wooden planks, metal railing, wooden bench\"}]}, {\"target\": \"location:SPIRAL STAIRCASE\", \"field\": \"token\", \"severity\": \"major\", \"risk\": \"Risk of misrepresentation in set design.\", \"issue\": \"The description lacks concrete architectural features and real furniture surfaces.\", \"fixed\": false, \"ambiguous\": false, \"needs_user_decision\": false, \"current_text\": \"SPIRAL STAIRCASE, NIGHT\", \"highlight\": \"SPIRAL STAIRCASE, NIGHT\", \"options\": [{\"label\": \"Option A\", \"summary\": \"Concrete architectural features and real furniture surfaces\", \"replacement_text\": \"SPIRAL STAIRCASE, NIGHT, concrete walls, wooden planks, metal railing, wooden bench\"}, {\"label\": \"Option B\", \"summary\": \"Concrete architectural features and real furniture surfaces\", \"replacement_text\": \"SPIRAL STAIRCASE, NIGHT, concrete walls, wooden planks, metal railing, wooden bench\"}]}, {\"target\": \"Step 08 Continuity & World Rules\",…"
+  },
+  {
+   "label": "audit step 09",
+   "path": "/api/v2_early_prompt_audit",
+   "ok": true,
+   "secs": 0.0,
+   "result": {
+    "status": "ok",
+    "ok": true,
+    "step": 9,
+    "issues": [],
+    "summary": "Step 09: prompt review",
+    "standards": {
+     "step": 9,
+     "issues": 0,
+     "fixes": 0
+    },
+    "prompt_review": {
+     "step": 9,
+     "prompts": 0,
+     "issues": 0
+    },
+    "audited_at": 1796876854.56
+   }
+  },
+  {
+   "label": "audit step 10",
+   "path": "/api/v2_early_prompt_audit",
+   "ok": true,
+   "secs": 0.0,
+   "result": {
+    "status": "ok",
+    "ok": true,
+    "step": 10,
+    "issues": [],
+    "summary": "Step 10: prompt review",
+    "standards": {
+     "step": 10,
+     "issues": 0,
+     "fixes": 0
+    },
+    "prompt_review": {
+     "step": 10,
+     "prompts": 0,
+     "issues": 0
+    },
+    "audited_at": 1796876854.58
+   }
+  },
+  {
+   "label": "audit step 11",
+   "path": "/api/v2_early_prompt_audit",
+   "ok": true,
+   "secs": 0.0,
+   "result": "{\"status\": \"ok\", \"ok\": true, \"step\": 11, \"label\": \"Step 11: Character Appearance Audit\", \"issues\": [{\"target\": \"Step 11 Look Development & Turnarounds\", \"field\": \"The Keeper front - turnaround render prompt.txt\", \"severity\": \"minor\", \"risk\": \"\", \"issue\": \"The Keeper front - turnaround render prompt: turnaround standard added (neutral A-pose, plain background)\", \"fixed\": false, \"ambiguous\": true, \"needs_user_decision\": true, \"current_text\": \"A solo full-body studio portrait of one single character (The Keeper), straight-on front view facing the camera. THE KEEPER — a weathered man in a solid dark charcoal wool sweater, solid black trousers, solid brown leather work boots —. Wearing: THE KEEPER — a weathered man in a solid dark charcoal wool sweater, solid black trousers, solid brown leather work boots —.. solo figure standing straight upright in a clean neutral A-pose facing directly forward, anatomically accurate with two arms relaxed slightly away from sides, two empty open hands with five fingers each, two straight legs and two feet planted cleanly on a bare seamless neutral light-gray studio floor, centered full body head to toe, empty solid neutral light-gray studio backdrop. Style: polished theatrical 3D CGI animated film still, stylized appealing 3D forms, subsurface-scattered skin, groomed hair strands, woven fabric shaders, warm global illumination, rich saturated color, soft cinematic bokeh. Soft even studio lighting.\\n\\nNegative: twin, identical face, clone, duplicate character, lookalike, photorealistic human skin, clay texture, flat 2D drawing, uncanny valley, harsh flat lighting, extra limbs, extra arms, extra legs, extra hands, extra fingers, six fingers, three arms, three legs, missing arm, missing leg, missing hand, missing foot, amputated, fused limbs, deformed hands, mutated anatomy, holding object, held prop, weapon, gun, rifle, sword, stick, tool, toy, bowl, cheese, book, chair, sofa, rug, tv, console, table, furniture, room background, second person, giant hand holding figure, duplicate character, text, labels, watermark, cropped head, cropped feet, mismatched outfit\\n\", \"options\": [{\"label\": \"Use the corrected prompt\", \"summary\": \"turnaround standard added (neutral A-pose, plain background)\", \"replacement_text\": \"A solo full-body studio portrait of one single character (The Keeper), straight-on front view facing the camera. THE KEEPER — a weathered man in a solid dark charcoal wool sweater, solid black trousers, solid brown leather work boots —. Wearing: THE KEEPER — a weathered man in a solid dark charcoal wool sweater, solid black trousers, solid brown leather work boots —.. solo figure standing straight upright in a clean neutral A-pose facing directly forward, anatomically accurate with two arms relaxed slightly away from sides, two empty open hands with five fingers each, two straight legs and two feet planted cleanly on a bare seamless neutral light-gray studio floor, centered full body head to toe, empty solid neutral light-gray studio backdrop. Style: polished theatrical 3D CGI animated film still, stylized appealing 3D forms, subsurface-scattered skin, groomed hair strands, woven fabric shaders, warm global illumination, rich saturated color, soft cinematic bokeh. Soft even studio lighting. Negative: twin, identical face, clone, duplicate character, lookalike, photorealistic human skin, clay texture, flat 2D drawing, uncanny valley, harsh flat lighting, extra limbs, extra arms, extra legs, extra hands, extra fingers, six fingers, three arms, three legs, missing arm, missing leg, missing hand, missing foot, amputated, fused limbs, deformed hands, mutated anatomy, holding object, held prop, weapon, gun, rifle, sword, stick, tool, toy, bowl, cheese, book, chair, sofa, rug, tv, console, table, furniture, room background, second person, giant hand holding figure, duplicate character, text, labels, watermark, cropped head, cropped feet, mismatched outfit. on a plain white background, even flat lighting…"
+  },
+  {
+   "label": "audit step 12",
+   "path": "/api/v2_early_prompt_audit",
+   "ok": true,
+   "secs": 0.0,
+   "result": {
+    "status": "ok",
+    "ok": true,
+    "step": 12,
+    "issues": [],
+    "summary": "Step 12: prompt review",
+    "standards": {
+     "step": 12,
+     "issues": 0,
+     "fixes": 0
+    },
+    "prompt_review": {
+     "step": 12,
+     "prompts": 0,
+     "issues": 0
+    },
+    "audited_at": 1796876854.63
+   }
+  },
+  {
+   "label": "audit step 13",
+   "path": "/api/v2_early_prompt_audit",
+   "ok": true,
+   "secs": 0.0,
+   "result": {
+    "status": "ok",
+    "ok": true,
+    "step": 13,
+    "label": "Step 13: Shot List",
+    "skipped": true,
+    "engine": "deterministic",
+    "issues_count": 0,
+    "fixes_applied": 0,
+    "ambiguous_count": 0,
+    "scorecard": [],
+    "blind_spots": [
+     "No shots/shotlist.json found — build Step 13 Shot List first."
+    ],
+    "issues": [],
+    "message": "No shots/shotlist.json found — build Step 13 Shot List first.",
+    "standards": {
+     "step": 13,
+     "issues": 0,
+     "fixes": 0
+    },
+    "prompt_review": {
+     "step": 13,
+     "prompts": 0,
+     "issues": 0
+    },
+    "audited_at": 1796876854.66
+   }
+  },
+  {
+   "label": "audit step 14",
+   "path": "/api/v2_early_prompt_audit",
+   "ok": true,
+   "secs": 0.0,
+   "result": {
+    "status": "ok",
+    "ok": true,
+    "step": 14,
+    "issues": [],
+    "summary": "Step 14: prompt review",
+    "standards": {
+     "step": 14,
+     "issues": 0,
+     "fixes": 0
+    },
+    "prompt_review": {
+     "step": 14,
+     "prompts": 0,
+     "issues": 0
+    },
+    "audited_at": 1796876854.69
+   }
+  },
+  {
+   "label": "audit step 15",
+   "path": "/api/v2_early_prompt_audit",
+   "ok": true,
+   "secs": 0.0,
+   "result": {
+    "status": "ok",
+    "ok": true,
+    "step": 15,
+    "issues": [],
+    "summary": "Step 15: prompt review",
+    "standards": {
+     "step": 15,
+     "issues": 0,
+     "fixes": 0
+    },
+    "prompt_review": {
+     "step": 15,
+     "prompts": 0,
+     "issues": 0
+    },
+    "audited_at": 1796876854.72
+   }
+  },
+  {
+   "label": "audit step 16",
+   "path": "/api/v2_early_prompt_audit",
+   "ok": true,
+   "secs": 0.0,
+   "result": {
+    "status": "ok",
+    "ok": true,
+    "step": 16,
+    "issues": [],
+    "summary": "Step 16: prompt review",
+    "standards": {
+     "step": 16,
+     "issues": 0,
+     "fixes": 0
+    },
+    "prompt_review": {
+     "step": 16,
+     "prompts": 0,
+     "issues": 0
+    },
+    "audited_at": 1796876854.76
+   }
+  },
+  {
+   "label": "audit step 17",
+   "path": "/api/v2_early_prompt_audit",
+   "ok": true,
+   "secs": 0.0,
+   "result": {
+    "status": "ok",
+    "ok": true,
+    "step": 17,
+    "issues": [],
+    "summary": "Step 17: prompt review",
+    "standards": {
+     "step": 17,
+     "issues": 0,
+     "fixes": 0
+    },
+    "prompt_review": {
+     "step": 17,
+     "prompts": 0,
+     "issues": 0
+    },
+    "audited_at": 1796876854.79
+   }
+  },
+  {
+   "label": "audit step 18",
+   "path": "/api/v2_early_prompt_audit",
+   "ok": true,
+   "secs": 0.0,
+   "result": {
+    "status": "ok",
+    "ok": true,
+    "step": 18,
+    "issues": [],
+    "summary": "Step 18: prompt review",
+    "standards": {
+     "step": 18,
+     "issues": 0,
+     "fixes": 0
+    },
+    "prompt_review": {
+     "step": 18,
+     "prompts": 0,
+     "issues": 0
+    },
+    "audited_at": 1796876854.8
+   }
+  },
+  {
+   "label": "audit step 19",
+   "path": "/api/v2_early_prompt_audit",
+   "ok": true,
+   "secs": 0.0,
+   "result": {
+    "status": "ok",
+    "ok": true,
+    "step": 19,
+    "issues": [],
+    "summary": "Step 19: prompt review",
+    "standards": {
+     "step": 19,
+     "issues": 0,
+     "fixes": 0
+    },
+    "prompt_review": {
+     "step": 19,
+     "prompts": 0,
+     "issues": 0
+    },
+    "audited_at": 1796876854.83
+   }
+  },
+  {
+   "label": "audit step 20",
+   "path": "/api/v2_early_prompt_audit",
+   "ok": true,
+   "secs": 0.0,
+   "result": {
+    "status": "ok",
+    "ok": true,
+    "step": 20,
+    "issues": [],
+    "summary": "Step 20: prompt review",
+    "standards": {
+     "step": 20,
+     "issues": 0,
+     "fixes": 0
+    },
+    "prompt_review": {
+     "step": 20,
+     "prompts": 0,
+     "issues": 0
+    },
+    "audited_at": 1796876854.85
+   }
+  },
+  {
+   "label": "audit step 21",
+   "path": "/api/v2_early_prompt_audit",
+   "ok": true,
+   "secs": 0.0,
+   "result": {
+    "status": "ok",
+    "ok": true,
+    "step": 21,
+    "issues": [],
+    "summary": "Step 21: prompt review",
+    "standards": {
+     "step": 21,
+     "issues": 0,
+     "fixes": 0
+    },
+    "prompt_review": {
+     "step": 21,
+     "prompts": 0,
+     "issues": 0
+    },
+    "audited_at": 1796876854.86
+   }
+  },
+  {
+   "label": "audit step 22",
+   "path": "/api/v2_early_prompt_audit",
+   "ok": true,
+   "secs": 0.0,
+   "result": {
+    "status": "ok",
+    "ok": true,
+    "step": 22,
+    "issues": [],
+    "summary": "Step 22: prompt review",
+    "standards": {
+     "step": 22,
+     "issues": 0,
+     "fixes": 0
+    },
+    "prompt_review": {
+     "step": 22,
+     "prompts": 0,
+     "issues": 0
+    },
+    "audited_at": 1796876854.9
+   }
+  },
+  {
+   "label": "audit step 23",
+   "path": "/api/v2_early_prompt_audit",
+   "ok": true,
+   "secs": 0.0,
+   "result": {
+    "status": "ok",
+    "ok": true,
+    "step": 23,
+    "issues": [
+     {
+      "target": "Step 23 Premiere & Export",
+      "field": "master_cut.mp4",
+      "severity": "minor",
+      "risk": "",
+      "issue": "There is no master yet: export the film.",
+      "fixed": false,
+      "ambiguous": false,
+      "needs_user_decision": false
+     }
+    ],
+    "summary": "Step 23: prompt review. Standards & story: 1 finding(s), 0 fixed.",
+    "standards": {
+     "step": 23,
+     "issues": 1,
+     "fixes": 0
+    },
+    "issues_count": 1,
+    "fixes_applied": 0,
+    "ambiguous_count": 0,
+    "prompt_review": {
+     "step": 23,
+     "prompts": 0,
+     "issues": 0
+    },
+    "audited_at": 1796876854.92
+   }
+  }
+ ],
+ "audits": {
+  "1": {
+   "engine": null,
+   "issues_count": 1,
+   "fixes_applied": 0,
+   "ambiguous_count": 0,
+   "message": null,
+   "blind_spots": null,
+   "scorecard": null,
+   "issues": [
+    {
+     "severity": "major",
+     "target": "Step 01 Story Ingest & Source",
+     "field": "source_text.txt",
+     "issue": "The source has 23 words: a story needs a beginning, a middle and an end before it can be adapted (at least 50 words).",
+     "fixed": false,
+     "ambiguous": false
+    }
+   ]
+  },
+  "2": {
+   "engine": null,
+   "issues_count": null,
+   "fixes_applied": null,
+   "ambiguous_count": null,
+   "message": null,
+   "blind_spots": null,
+   "scorecard": null,
+   "issues": []
+  },
+  "3": {
+   "engine": "ollama:qwen2.5vl:7b",
+   "issues_count": 1,
+   "fixes_applied": 0,
+   "ambiguous_count": 0,
+   "message": "Step 03 Coverage clean (ollama:qwen2.5vl:7b) — no contradictions found.",
+   "blind_spots": [],
+   "scorecard": [
+    {
+     "criterion": "Character Identity & Scale",
+     "rating": "Pass",
+     "reason": "Characters have clear visual identity and relative scale."
+    },
+    {
+     "criterion": "Premise & Event Flow",
+     "rating": "Pass",
+     "reason": "Logline and key events flow without contradictions."
+    }
+   ],
+   "issues": [
+    {
+     "severity": "minor",
+     "target": "Step 03 Coverage & Logline",
+     "field": "logline",
+     "issue": "The logline names The Keeper: use an evocative descriptor (\"a burned-out detective\") instead of a proper name, unless they are a famous real figure.",
+     "fixed": false,
+     "ambiguous": false
+    }
+   ]
+  },
+  "4": {
+   "engine": "ollama:qwen2.5vl:7b",
+   "issues_count": 5,
+   "fixes_applied": 0,
+   "ambiguous_count": 1,
+   "message": "Step 04 Scope audited (ollama:qwen2.5vl:7b): 5 advisory note(s).",
+   "blind_spots": [
+    "The story's real-time tension and quiet, earned release are not explicitly defined in the book coverage.",
+    "The intended visual style and story fidelity are not explicitly defined in the book coverage."
+   ],
+   "scorecard": [
+    {
+     "criterion": "Runtime & Pacing Fit",
+     "rating": "Fail",
+     "reason": "2 critical/ambiguous item(s) need attention."
+    },
+    {
+     "criterion": "Format & Rating Alignment",
+     "rating": "Fail",
+     "reason": "1 critical/ambiguous item(s) need attention."
+    }
+   ],
+   "issues": [
+    {
+     "severity": "major",
+     "target": "target_minutes",
+     "field": "target_minutes",
+     "issue": "Target runtime (1 min) is tight for 1 chapters (23 words); scenes may become overcrowded and cause abrupt prop/location jumps.",
+     "fixed": false,
+     "ambiguous": true
+    },
+    {
+     "severity": "critical",
+     "target": "target_minutes|rating|aspect|faithfulness",
+     "field": "target_minutes|rating|aspect|faithfulness",
+     "issue": "The target_minutes (1.0) is too short for the scope and tone of the story, which is a single-scene drama with a real-time tension and a quiet, earned release. This could lead to downstream beats and screenplay being cramped or padded with inconsistent scenes.",
+     "fixed": false,
+     "ambiguous": false
+    },
+    {
+     "severity": "major",
+     "target": "aspect|faithfulness",
+     "field": "aspect|faithfulness",
+     "issue": "The aspect ratio (16:9) is not appropriate for the scope and tone of the story, which is a drama with a real-time tension and a quiet, earned release. This could lead to downstream beats and screenplay being inconsistent with the intended visual style.",
+     "fixed": false,
+     "ambiguous": false
+    },
+    {
+     "severity": "major",
+     "target": "faithfulness",
+     "field": "faithfulness",
+     "issue": "The faithfulness (balanced) is not appropriate for the scope and tone of the story, which is a drama with a real-time tension and a quiet, earned release. This could lead to downstream beats and screenplay being inconsistent with the intended story fidelity.",
+     "fixed": false,
+     "ambiguous": false
+    },
+    {
+     "severity": "major",
+     "target": "rating|aspect|faithfulness",
+     "field": "rating|aspect|faithfulness",
+     "issue": "The rating (13) is too high for the scope and tone of the story, which is a drama with a real-time tension and a quiet, earned release. This could lead to downstream beats and screenplay being inconsistent with the intended tone.",
+     "fixed": false,
+     "ambiguous": false
+    }
+   ]
+  },
+  "5": {
+   "engine": "deterministic",
+   "issues_count": 0,
+   "fixes_applied": 0,
+   "ambiguous_count": 0,
+   "message": "No adaptation/adaptation.json scenes yet — generate Beats / Read It In first.",
+   "blind_spots": [
+    "No adaptation/adaptation.json scenes exist yet."
+   ],
+   "scorecard": [],
+   "issues": []
+  },
+  "6": {
+   "engine": "deterministic",
+   "issues_count": 0,
+   "fixes_applied": 0,
+   "ambiguous_count": 0,
+   "message": "No screenplay/scene-*.json files yet — write Screenplay first.",
+   "blind_spots": [
+    "No screenplay/scene-*.json files exist yet."
+   ],
+   "scorecard": [],
+   "issues": []
+  },
+  "7": {
+   "engine": null,
+   "issues_count": 1,
+   "fixes_applied": 0,
+   "ambiguous_count": 0,
+   "message": null,
+   "blind_spots": null,
+   "scorecard": null,
+   "issues": [
+    {
+     "severity": "minor",
+     "target": "Step 07 Art Direction & Style Recipe",
+     "field": "negatives",
+     "issue": "The negatives do not suppress the common AI video artifacts: morphing objects, extra fingers, warping background lines, sudden lighting shifts, floating props",
+     "fixed": false,
+     "ambiguous": false
+    }
+   ]
+  },
+  "8": {
+   "engine": "ollama:qwen2.5vl:7b",
+   "issues_count": 10,
+   "fixes_applied": 0,
+   "ambiguous_count": 0,
+   "message": "Step 08 Continuity Book audited (ollama:qwen2.5vl:7b): 4 issue(s), 0 auto-fixed.",
+   "blind_spots": [
+    "missing context about the Keeper's species, age, relative size, face, hair, eyes, skin/fur, and singular solid-color wardrobe."
+   ],
+   "scorecard": [
+    {
+     "criterion": "Style Neutrality",
+     "rating": "Pass",
+     "reason": "All tokens are style-neutral."
+    },
+    {
+     "criterion": "Wardrobe & Scale Lock",
+     "rating": "Needs Work",
+     "reason": "1 unresolved item(s) flagged."
+    },
+    {
+     "criterion": "Locations & Props",
+     "rating": "Needs Work",
+     "reason": "3 unresolved item(s) flagged."
+    }
+   ],
+   "issues": [
+    {
+     "severity": "major",
+     "target": "character:The Keeper",
+     "field": "token",
+     "issue": "The description lacks specific details about the character's species, age, relative size, face, hair, eyes, skin/fur, and singular solid-color wardrobe.",
+     "fixed": false,
+     "ambiguous": false
+    },
+    {
+     "severity": "major",
+     "target": "location:LAMP ROOM",
+     "field": "token",
+     "issue": "The description lacks concrete architectural features and real furniture surfaces.",
+     "fixed": false,
+     "ambiguous": false
+    },
+    {
+     "severity": "major",
+     "target": "location:LIGHTHOUSE COASTLINE",
+     "field": "token",
+     "issue": "The description lacks concrete architectural features and real furniture surfaces.",
+     "fixed": false,
+     "ambiguous": false
+    },
+    {
+     "severity": "major",
+     "target": "location:SPIRAL STAIRCASE",
+     "field": "token",
+     "issue": "The description lacks concrete architectural features and real furniture surfaces.",
+     "fixed": false,
+     "ambiguous": false
+    },
+    {
+     "severity": "minor",
+     "target": "Step 08 Continuity & World Rules",
+     "field": "The Keeper token",
+     "issue": "The Keeper: the look token does not lock hair, eyes: continuity locks age, hair, eyes and wardrobe so they never shift.",
+     "fixed": false,
+     "ambiguous": false
+    },
+    {
+     "severity": "minor",
+     "target": "Step 08 Continuity & World Rules",
+     "field": "LIGHTHOUSE COASTLINE location",
+     "issue": "LIGHTHOUSE COASTLINE: the location token names 0 landmark(s): lock 2-3 persistent landmarks so every angle shows the same place.",
+     "fixed": false,
+     "ambiguous": false
+    },
+    {
+     "severity": "minor",
+     "target": "Step 08 Continuity & World Rules",
+     "field": "LIGHTHOUSE COASTLINE location",
+     "issue": "LIGHTHOUSE COASTLINE: the location token has no light source: lock its direction and colour temperature so the shadows match across cuts.",
+     "fixed": false,
+     "ambiguous": false
+    },
+    {
+     "severity": "minor",
+     "target": "Step 08 Continuity & World Rules",
+     "field": "SPIRAL STAIRCASE location",
+     "issue": "SPIRAL STAIRCASE: the location token names 1 landmark(s): lock 2-3 persistent landmarks so every angle shows the same place.",
+     "fixed": false,
+     "ambiguous": false
+    },
+    {
+     "severity": "minor",
+     "target": "Step 08 Continuity & World Rules",
+     "field": "SPIRAL STAIRCASE location",
+     "issue": "SPIRAL STAIRCASE: the location token has no light source: lock its direction and colour temperature so the shadows match across cuts.",
+     "fixed": false,
+     "ambiguous": false
+    },
+    {
+     "severity": "minor",
+     "target": "Step 08 Continuity & World Rules",
+     "field": "LAMP ROOM location",
+     "issue": "LAMP ROOM: the location token names 1 landmark(s): lock 2-3 persistent landmarks so every angle shows the same place.",
+     "fixed": false,
+     "ambiguous": false
+    }
+   ]
+  },
+  "9": {
+   "engine": null,
+   "issues_count": null,
+   "fixes_applied": null,
+   "ambiguous_count": null,
+   "message": null,
+   "blind_spots": null,
+   "scorecard": null,
+   "issues": []
+  },
+  "10": {
+   "engine": null,
+   "issues_count": null,
+   "fixes_applied": null,
+   "ambiguous_count": null,
+   "message": null,
+   "blind_spots": null,
+   "scorecard": null,
+   "issues": []
+  },
+  "11": {
+   "engine": null,
+   "issues_count": 2,
+   "fixes_applied": 0,
+   "ambiguous_count": 1,
+   "message": "Step 11 appearance audit: all 1 character(s) match across Steps 06–10.",
+   "blind_spots": null,
+   "scorecard": [
+    {
+     "criterion": "Cross-Step Character Appearance Sync (Steps 06→08→10→11)",
+     "rating": "Pass",
+     "notes": "1/1 character(s) consistent across preceding steps; 0 discrepancy(ies) need decision."
+    }
+   ],
+   "issues": [
+    {
+     "severity": "minor",
+     "target": "Step 11 Look Development & Turnarounds",
+     "field": "The Keeper front - turnaround render prompt.txt",
+     "issue": "The Keeper front - turnaround render prompt: turnaround standard added (neutral A-pose, plain background)",
+     "fixed": false,
+     "ambiguous": true
+    },
+    {
+     "severity": "minor",
+     "target": "Step 11 Look Development & Turnarounds",
+     "field": "The Keeper",
+     "issue": "The Keeper: the turnaround has no 3/4, side, back view: front, 3/4, side and back keep every angle on model (generate the missing views, or the sheet for the back; the 4-view ComfyUI graph is docs/workflows/turnaround_to_video_master.json).",
+     "fixed": false,
+     "ambiguous": false
+    }
+   ]
+  },
+  "12": {
+   "engine": null,
+   "issues_count": null,
+   "fixes_applied": null,
+   "ambiguous_count": null,
+   "message": null,
+   "blind_spots": null,
+   "scorecard": null,
+   "issues": []
+  },
+  "13": {
+   "engine": "deterministic",
+   "issues_count": 0,
+   "fixes_applied": 0,
+   "ambiguous_count": 0,
+   "message": "No shots/shotlist.json found — build Step 13 Shot List first.",
+   "blind_spots": [
+    "No shots/shotlist.json found — build Step 13 Shot List first."
+   ],
+   "scorecard": [],
+   "issues": []
+  },
+  "14": {
+   "engine": null,
+   "issues_count": null,
+   "fixes_applied": null,
+   "ambiguous_count": null,
+   "message": null,
+   "blind_spots": null,
+   "scorecard": null,
+   "issues": []
+  },
+  "15": {
+   "engine": null,
+   "issues_count": null,
+   "fixes_applied": null,
+   "ambiguous_count": null,
+   "message": null,
+   "blind_spots": null,
+   "scorecard": null,
+   "issues": []
+  },
+  "16": {
+   "engine": null,
+   "issues_count": null,
+   "fixes_applied": null,
+   "ambiguous_count": null,
+   "message": null,
+   "blind_spots": null,
+   "scorecard": null,
+   "issues": []
+  },
+  "17": {
+   "engine": null,
+   "issues_count": null,
+   "fixes_applied": null,
+   "ambiguous_count": null,
+   "message": null,
+   "blind_spots": null,
+   "scorecard": null,
+   "issues": []
+  },
+  "18": {
+   "engine": null,
+   "issues_count": null,
+   "fixes_applied": null,
+   "ambiguous_count": null,
+   "message": null,
+   "blind_spots": null,
+   "scorecard": null,
+   "issues": []
+  },
+  "19": {
+   "engine": null,
+   "issues_count": null,
+   "fixes_applied": null,
+   "ambiguous_count": null,
+   "message": null,
+   "blind_spots": null,
+   "scorecard": null,
+   "issues": []
+  },
+  "20": {
+   "engine": null,
+   "issues_count": null,
+   "fixes_applied": null,
+   "ambiguous_count": null,
+   "message": null,
+   "blind_spots": null,
+   "scorecard": null,
+   "issues": []
+  },
+  "21": {
+   "engine": null,
+   "issues_count": null,
+   "fixes_applied": null,
+   "ambiguous_count": null,
+   "message": null,
+   "blind_spots": null,
+   "scorecard": null,
+   "issues": []
+  },
+  "22": {
+   "engine": null,
+   "issues_count": null,
+   "fixes_applied": null,
+   "ambiguous_count": null,
+   "message": null,
+   "blind_spots": null,
+   "scorecard": null,
+   "issues": []
+  },
+  "23": {
+   "engine": null,
+   "issues_count": 1,
+   "fixes_applied": 0,
+   "ambiguous_count": 0,
+   "message": null,
+   "blind_spots": null,
+   "scorecard": null,
+   "issues": [
+    {
+     "severity": "minor",
+     "target": "Step 23 Premiere & Export",
+     "field": "master_cut.mp4",
+     "issue": "There is no master yet: export the film.",
+     "fixed": false,
+     "ambiguous": false
+    }
+   ]
+  }
+ },
+ "approvals": {},
+ "errors": [
+  {
+   "label": "Step 06 screenplay (check)",
+   "path": "/api/screenplay",
+   "error": "ApiError: HTTP 400 /api/screenplay?project=hwb_ol_lighthouse_short: this book has no film plan yet"
+  },
+  {
+   "label": "Step 13 shot list approve",
+   "path": "/api/shot_list_approve",
+   "error": "ApiError: HTTP 400 /api/shot_list_approve: there is no shot list to approve yet"
+  },
+  {
+   "label": "Step 20 lip-sync (auto router)",
+   "path": "/api/v2_lipsync_run",
+   "error": "ApiError: HTTP 500 /api/v2_lipsync_run: No speaking shots with both a Step 19 video clip and Step 16 dialogue WAV were found yet."
+  },
+  {
+   "label": "Step 23 master MP4",
+   "path": "/api/v2_export_make",
+   "error": "ApiError: HTTP 400 /api/v2_export_make: No video clips (Step 19) or storyboard keyframes (Step 18) rendered yet to assemble."
+  }
+ ],
+ "started": "2026-12-09 23:13:44",
+ "slug": "hwb_ol_lighthouse_short",
+ "ingest": {
+  "status": "ok",
+  "slug": "hwb_ol_lighthouse_short",
+  "chapters": 1,
+  "read": true,
+  "source": "hwB_ol_lighthouse_short.txt"
+ },
+ "dialogue_lines_total": 0,
+ "dialogue_lines_scoped": 0,
+ "shots_total": 0,
+ "video_fallbacks": [],
+ "secs_total": 830.0,
+ "finished": "2026-12-09 23:27:34",
+ "artifacts": {
+  "dir": "C:\\Users\\Paul\\dev\\Neon\\projects\\hwb_ol_lighthouse_short",
+  "01_ingest": {
+   "files": 2,
+   "png": 0,
+   "mp4": 0,
+   "wav": 0
+  },
+  "02_chapters": {
+   "files": 2,
+   "png": 0,
+   "mp4": 0,
+   "wav": 0
+  },
+  "03_coverage": {
+   "files": 2,
+   "png": 0,
+   "mp4": 0,
+   "wav": 0
+  },
+  "04_format": {
+   "files": 2,
+   "png": 0,
+   "mp4": 0,
+   "wav": 0
+  },
+  "05_structure": {
+   "files": 1,
+   "png": 0,
+   "mp4": 0,
+   "wav": 0
+  },
+  "06_screenplay": {
+   "files": 1,
+   "png": 0,
+   "mp4": 0,
+   "wav": 0
+  },
+  "07_look": {
+   "files": 2,
+   "png": 0,
+   "mp4": 0,
+   "wav": 0
+  },
+  "08_continuity": {
+   "files": 1,
+   "png": 0,
+   "mp4": 0,
+   "wav": 0
+  },
+  "09_props": {
+   "files": 0,
+   "png": 0,
+   "mp4": 0,
+   "wav": 0
+  },
+  "10_cast": {
+   "files": 0,
+   "png": 0,
+   "mp4": 0,
+   "wav": 0
+  },
+  "11_lookdev": {
+   "files": 2,
+   "png": 1,
+   "mp4": 0,
+   "wav": 0
+  },
+  "12_locations": {
+   "files": 4,
+   "png": 3,
+   "mp4": 0,
+   "wav": 0
+  },
+  "13_shots": {
+   "files": 0,
+   "png": 0,
+   "mp4": 0,
+   "wav": 0
+  },
+  "14_hardware": {
+   "files": 0,
+   "png": 0,
+   "mp4": 0,
+   "wav": 0
+  },
+  "15_voices": {
+   "files": 1,
+   "png": 0,
+   "mp4": 0,
+   "wav": 0
+  },
+  "16_dialogue": {
+   "files": 0,
+   "png": 0,
+   "mp4": 0,
+   "wav": 0
+  },
+  "17_score": {
+   "files": 3,
+   "png": 0,
+   "mp4": 0,
+   "wav": 2
+  },
+  "18_keyframes": {
+   "files": 0,
+   "png": 0,
+   "mp4": 0,
+   "wav": 0
+  },
+  "19_video": {
+   "files": 0,
+   "png": 0,
+   "mp4": 0,
+   "wav": 0
+  },
+  "20_polish": {
+   "files": 1,
+   "png": 0,
+   "mp4": 0,
+   "wav": 0
+  },
+  "21_timeline": {
+   "files": 0,
+   "png": 0,
+   "mp4": 0,
+   "wav": 0
+  },
+  "22_mix": {
+   "files": 1,
+   "png": 0,
+   "mp4": 0,
+   "wav": 1
+  },
+  "23_premiere": {
+   "files": 0,
+   "png": 0,
+   "mp4": 0,
+   "wav": 0
+  }
+ }
+}

@@ -55,9 +55,32 @@ HF_MODELS = CATALOG["hf_models"]
 HF_VISION_MODELS = CATALOG["hf_vision_models"]            # models that also read pictures (for "describe a picture" and "review a result")
 
 
+def default_engine() -> str:
+    """The writer a request uses when it names none: the local writer (Ollama / KoboldCpp) when this computer can run it,
+    as Step 14 chooses for the writing steps, otherwise Claude. Before, every route fell back to "claude", so the 1-Click
+    Autopilot (which sends no engine) wrote the whole film in the cloud while Step 14 showed "Local LLM".
+    STUDIO_DEFAULT_ENGINE (one of ENGINES) fixes the answer, e.g. for the tests."""
+    import os
+    fixed = os.environ.get("STUDIO_DEFAULT_ENGINE", "").strip()
+    if fixed in ENGINES:
+        return fixed
+    try:
+        from .llm import local_llm_status         # late import: llm imports this module
+        if (local_llm_status() or {}).get("ready"):
+            return "local"
+    except Exception:  # noqa: BLE001 - a failed probe means no local writer, never a failed request
+        pass
+    return "claude"
+
+
+def requested_engine(opt) -> str:
+    """The engine a request asked for, or default_engine() when it names none."""
+    return str((opt or {}).get("engine") or default_engine())
+
+
 def engine_args(opt):
     """--engine and --model for the Claude/Codex steps. A blank model means that tool's own default."""
-    engine = opt.get("engine") or "claude"
+    engine = requested_engine(opt)
     if engine not in ENGINES:
         raise PlanError("engine must be one of " + ", ".join(ENGINES))
     model = (opt.get("claude_model") or "").strip()

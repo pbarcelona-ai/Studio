@@ -235,7 +235,8 @@ def test_keyframe_prompt_is_succinct_no_camera_movement_and_attaches_3d_angle_vi
         p = info["default_prompt"]
         assert "camera movement" not in p.lower()
         assert "Huge off-camera room inventory" not in p
-        assert "Set: Kitchen (match attached reference)" in p
+        assert "the kitchen from image 1" in p                                     # the set plate by its role
+        assert "Set: Kitchen (match attached reference)" in info["legacy_prompt"]
         assert "The camera frames the oak island and blue mug" in p
 
         sl_data = {"scenes": [{"id": "S001", "heading": "INT. KITCHEN - MORNING", "shots": [shot]}]}
@@ -393,12 +394,14 @@ def test_animal_and_empty_shots_keep_subjects_first_and_strip_human_skin_boilerp
         }
         info = keyframe_context.build_shot_keyframe_info(shot, "S001", "EXT. MEADOW - DAY", ctx)
 
-    p = info["default_prompt"]
+    p = info["default_prompt"]                  # the compiled prompt (shot_compiler)
     assert "subsurface-scattered skin" not in p
     assert "groomed hair strands" not in p
     assert "woven fabric shaders" not in p
-    assert p.index("Characters: The Fox") < p.index("Set (Meadow):")
-    assert "Sentence three extra far ridge" not in p
+    assert "The Fox" in p and "meadow" in p.lower()
+    legacy = info["legacy_prompt"]              # the old builder (prompt_mode "legacy") keeps its own order
+    assert legacy.index("Characters: The Fox") < legacy.index("Set (Meadow):")
+    assert "Sentence three extra far ridge" not in legacy
 
 
 def test_empty_pov_shot_says_nobody_is_in_frame(tmp_path: Path) -> None:

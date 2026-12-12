@@ -422,6 +422,27 @@ _NOT_A_NAME = {"INSERT", "CONTINUED", "CONT'D", "CUT", "FADE", "INT", "EXT", "PO
 _BODY = (r"(?:eyes?|ears?|head|nose|snout|muzzle|paws?|tail|claws?|fur|coat|mane|chest|belly|shoulders?|haunches|flank|"
          r"hands?|arms?|legs?|feet|foot|mouth|teeth|fangs|nostrils|whiskers|wings?|beak|feathers|scales|hair|fingers?|breath)")
 _BODY_RE = re.compile(rf"\b{_BODY}\b", re.I)
+# what follows a capitalised verb ("SLAMS in", "ROARS to life", "BURSTS through"); never follows a name
+_CAPS_VERB_AFTER = re.compile(r"\s+(?:in|out|up|down|open|shut|through|into|onto|against|past|across|back|away|off|over|"
+                              r"to\s+life|around|apart|forward)\b")
+
+
+# Sounds in capitals ("The vault door SLAMS shut. A dry, cracking THUD."): screenplay style for a sound cue, never a
+# character. The heist short cast "Slam" and "Thud" (a He-sentence followed "A flat THUD.").
+_SOUNDS = {"slam", "thud", "bang", "crash", "boom", "crack", "clang", "clank", "click", "clack", "thwack", "wham", "whack",
+           "knock", "snap", "pop", "ring", "beep", "buzz", "hiss", "roar", "rumble", "screech", "squeal", "creak", "thump",
+           "smash", "splash", "whoosh", "whir", "whirr", "zap", "ding", "dong", "clatter", "rattle", "shatter", "crunch",
+           "scream", "shriek", "howl", "gunshot", "blast", "explosion", "thunder", "slap", "tap", "tick", "tock", "bong",
+           "honk", "siren", "alarm", "chime", "thunk", "clunk", "plop", "fizz", "sizzle", "hum", "drone", "wail", "bark"}
+
+
+def _is_sound(head: str, full: str) -> bool:
+    """A capitalised sound cue: a sound word, or a word the script also writes in capitals as a verb (SLAMS, SLAMMED)."""
+    h = head.lower().strip(".,!?'")
+    if h in _SOUNDS:
+        return True
+    up = re.escape(h.upper())
+    return bool(re.search(rf"\b{up}(?:S|ES|ED|{up[-1:]}ED|ING|{up[-1:]}ING)\b", full))
 
 
 def _has_body(head: str, after_intro: str, full: str) -> bool:
@@ -452,10 +473,19 @@ def action_character_intros(scenes: list[dict]) -> list[str]:
             words = name.split()
             if not words or any(w.strip(".,") in _NOT_A_NAME for w in words):
                 continue
+            # "a MAN'S FACE": a possessive names a part of someone, not a character
+            if any(re.search(r"'S$", w) for w in words):
+                continue
+            # "The GALE SLAMS in": a capitalised sound/action verb (screenplay style) after a noun, not part of a name
+            if len(words) > 1 and _CAPS_VERB_AFTER.match(txt[m.end():]) and words[-1].endswith("S"):
+                continue
             key = name.lower()
             if key in rejected or any(key in (f.lower() for f in g) for g in groups):
                 continue
             head = words[-1].lower()
+            if len(words) == 1 and _is_sound(head, full):
+                rejected.add(key)
+                continue
             mentions = len(re.findall(rf"\b{re.escape(head)}(?:'s|s)?\b", full, re.I))
             if mentions < 2 or not _has_body(head, txt[m.end():], full):    # a passing thing, or not a living one
                 rejected.add(key)

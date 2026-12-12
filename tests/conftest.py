@@ -15,6 +15,11 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "scripts"))
 os.environ.setdefault("STUDIO_NO_BUSY_CHECK", "1")        # a real run on this computer must not block the tests that start jobs
 os.environ.setdefault("STUDIO_JOB_DIR", tempfile.mkdtemp(prefix="studio-jobs-"))      # job logs and state of the tests stay out of the project
 os.environ.setdefault("STUDIO_GEN_DIR", tempfile.mkdtemp(prefix="studio-gen-"))       # generated colab_generate_*.py / Studio_*.ipynb stay out of repo root
+os.environ.setdefault("STUDIO_DEFAULT_ENGINE", "claude")      # the writer a request without "engine" gets: fixed, not this computer's local LLM
+os.environ.setdefault("STUDIO_KEEP_COMFY", "1")          # tests never ask a real ComfyUI on this computer to unload
+os.environ.setdefault("STUDIO_RECORDS_LLM", "0")          # cast records come from the script's words, never a real local writer
+os.environ.setdefault("STUDIO_SHOT_LAYOUTS", "0")        # keyframe renders in tests never start the real Blender (test_shot_layout fakes it)
+os.environ.setdefault("STUDIO_CAST_CHECK", "0")          # keyframe renders in tests never ask a real vision model (it timed out tests while Ollama ran)
 
 from studio_app import handler  # noqa: E402
 from studio_app.server import make_server  # noqa: E402

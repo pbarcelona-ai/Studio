@@ -292,3 +292,12 @@ def test_find_tesseract_checks_env_path_and_install_folder(tmp_path, monkeypatch
     assert bf.find_tesseract() == str(other)                            # an explicit setting wins over both
     monkeypatch.setenv("TESSERACT_CMD", str(tmp_path / "missing.exe"))
     assert bf.find_tesseract() == "/usr/bin/tesseract"                  # a wrong setting is ignored
+
+
+def test_a_short_text_pdf_is_not_a_scan():
+    """Two full pages of a short story (1,800 characters) counted as scanned through a 2,000-character floor."""
+    import book_formats as bf
+    page = "On a windy hill above a fishing village lived a girl with a paper kite. " * 13
+    assert not bf.looks_scanned([page, page[:700]])
+    assert bf.looks_scanned(["", "", "Page 3"])                       # image-only pages
+    assert bf.looks_scanned([])

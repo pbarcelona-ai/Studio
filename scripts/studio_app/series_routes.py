@@ -27,7 +27,7 @@ from layout import project_dir
 from .api import Request, route
 from .common import PlanError
 from .jobs import JOB
-from .steps import engine_args
+from .steps import engine_args, requested_engine
 
 
 def _book(slug) -> Path:
@@ -41,7 +41,7 @@ def _book(slug) -> Path:
 
 
 def _engine(body: dict) -> list[str]:
-    return ["--engine", "fake"] if str(body.get("engine") or "claude") == "fake" else engine_args(body)
+    return ["--engine", "fake"] if requested_engine(body) == "fake" else engine_args(body)
 
 
 def _state(slug: str) -> str:

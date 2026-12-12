@@ -977,14 +977,14 @@ def build_step_hardware_plan(slug: str = "") -> dict[str, Any]:
     if ls_eng.get("latentsync") and vram >= 12.0:
         lip_auto = ("latentsync", f"GPU ({gpu_name}, {vram:.0f} GB) → LatentSync 1.6 Local")
     elif ls_eng.get("liveportrait"):
-        lip_auto = ("liveportrait", f"Local GPU ({gpu_name}) → LivePortrait")
+        lip_auto = ("liveportrait", f"Local GPU ({gpu_name}) → LivePortrait driven by Wav2Lip")
     elif ls_eng.get("wav2lip"):
         lip_auto = ("wav2lip", f"Local ({gpu_name}) → Wav2Lip")
     else:
         lip_auto = ("off", f"No local lip-sync checkpoint ({gpu_name}) → Off")
     lip_opts = [
         {"id": "latentsync", "label": "LatentSync 1.6 (Local GPU)", "ready": bool(ls_eng.get("latentsync"))},
-        {"id": "liveportrait", "label": "LivePortrait (Local)", "ready": bool(ls_eng.get("liveportrait"))},
+        {"id": "liveportrait", "label": "LivePortrait + Wav2Lip (Local, sharp lips)", "ready": bool(ls_eng.get("liveportrait"))},
         {"id": "wav2lip", "label": "Wav2Lip (Local Fast)", "ready": bool(ls_eng.get("wav2lip"))},
         {"id": "gemini_native", "label": "Gemini Omni Native", "ready": True},
         {"id": "off", "label": "Off (Raw Motion)", "ready": True},
@@ -1355,6 +1355,7 @@ def _v2_keyframes(r: Request):
                 "matched_locations": info["matched_locations"],
                 "set_ref_url": info["set_ref_url"],
                 "default_prompt": default_prompt,
+                "legacy_prompt": info.get("legacy_prompt", ""),   # the old builder's text (prompt_mode "legacy")
                 "prompt": effective_prompt,
                 "prompt_outdated": prompt_outdated,
                 "auto_upgraded": healed,
@@ -1466,6 +1467,16 @@ def _merge_cast_spellings(pd: Path, chars: dict[str, dict[str, Any]], removed: s
     return out
 
 
+def _one_canvas_sheets(pd: Path, slug: str, safe: str, tag: str) -> dict[str, Any]:
+    """The one-canvas sheets of a character (Step 11 all views, Step 10 expressions) for the turnaround page."""
+    out: dict[str, Any] = {}
+    for key, stem in (("canvas", "views"), ("expressions", "expressions")):
+        rel = f"assets/turnarounds/{safe}{tag}_{stem}.png"
+        ok = (pd / rel).is_file() and (pd / rel).stat().st_size > 100
+        out[key] = {"has_image": ok, "image_url": f"/file/{slug}/{rel}" if ok else ""}
+    return out
+
+
 @route("GET", "/api/v2_turnarounds")
 def _v2_turnarounds(r: Request):
     """Return all characters for the active book dynamically synced with Step 10 dossiers & wardrobe_states.json."""
@@ -1488,7 +1499,15 @@ def _v2_turnarounds(r: Request):
         except Exception as e:
             log.debug("global_params.json read failed: %s", e)
 
-    removed_cast = _load_cast_removed(slug)
+    removed_cast = set(_load_cast_removed(slug))
+    for cb_file in (pd / f"{slug}.json", pd / "continuity.json"):  # the book's story elements are not cast either
+        if cb_file.is_file():
+            try:
+                import continuity_book as _cbk
+                removed_cast |= _cbk.story_element_names(json.loads(cb_file.read_text(encoding="utf-8")) or {})
+            except Exception as e:
+                log.debug("continuity book %s read failed: %s", cb_file.name, e)
+            break
     chars = {}
     def _add(name, desc="", prefer=False):
         clean = str(name or "").strip()
@@ -1596,7 +1615,7 @@ def _v2_turnarounds(r: Request):
                 w_txt = str(st.get("wardrobe") or "").strip()
                 oid = f"outfit{idx}"
                 views = {}
-                for v in ("front", "three_quarter", "profile"):
+                for v in ("front", "three_quarter", "profile", "back"):
                     rel = f"assets/turnarounds/{safe}_{oid}_{v}.png"
                     p = pd / rel
                     # Fallback to legacy base filename for outfit1 if already generated
@@ -1620,10 +1639,11 @@ def _v2_turnarounds(r: Request):
                     "wardrobe": w_txt,
                     "views": views,
                     "sheet": {"has_image": sh_ok, "image_url": f"/file/{slug}/{sh_rel}" if sh_ok else ""},
+                    **_one_canvas_sheets(pd, slug, safe, "" if idx == 1 else f"_{oid}"),
                 })
         else:
             views = {}
-            for v in ("front", "three_quarter", "profile"):
+            for v in ("front", "three_quarter", "profile", "back"):
                 rel = f"assets/turnarounds/{safe}_{v}.png"
                 p = pd / rel
                 ok = p.is_file() and p.stat().st_size > 100
@@ -1638,6 +1658,7 @@ def _v2_turnarounds(r: Request):
                 "wardrobe": item["desc"],
                 "views": views,
                 "sheet": {"has_image": sh_ok, "image_url": f"/file/{slug}/{sh_rel}" if sh_ok else ""},
+                **_one_canvas_sheets(pd, slug, safe, ""),
             })
 
         out.append({

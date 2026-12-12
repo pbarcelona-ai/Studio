@@ -9,7 +9,8 @@ const WORKSPACE_TO_TAB = {
     'compare': 'compare',
     'models-hardware': 'models',
     'models': 'models',
-    'single-prompts': 'prompts',
+    'create-anything': 'prompts',
+    'single-prompts': 'prompts',     // old name of Create Anything (saved hashes / localStorage)
     'prompts': 'prompts',
     'prompt-library': 'library',
     'library': 'library',
@@ -20,7 +21,7 @@ const TAB_TO_WORKSPACE = {
     'apps': 'apps',
     'compare': 'canvas-compare',
     'models': 'models-hardware',
-    'prompts': 'single-prompts',
+    'prompts': 'create-anything',
     'library': 'prompt-library',
 };
 
@@ -87,8 +88,14 @@ function activateWorkspaceTab(rawKey, updateHash = true) {
             _appsMounted = true;
             Promise.resolve(window.initAppsGallery(host)).catch(() => {});
         }
-    } else if (tabName === 'library' && typeof window.loadLibrary === 'function') {
-        try { Promise.resolve(window.loadLibrary()).catch(() => {}); } catch (e) {}
+    } else if (tabName === 'library') {
+        // the prompt templates (pizazz.js) and the picture library card (library.js) of the Prompt Library page
+        if (typeof window.loadPromptLibrary === 'function') {
+            try { Promise.resolve(window.loadPromptLibrary()).catch(() => {}); } catch (e) {}
+        }
+        if (typeof window.loadLibrary === 'function') {
+            try { Promise.resolve(window.loadLibrary()).catch(() => {}); } catch (e) {}
+        }
     } else if (tabName === 'compare' && !_canvasMounted && typeof window.mountCanvasStudio === 'function') {
         const host = document.getElementById('canvasStudioHost');
         if (host) {

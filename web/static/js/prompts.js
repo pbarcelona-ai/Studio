@@ -1,4 +1,4 @@
-// studio/prompts.js - chapter shot counts, job helpers, Movies tab, presets, Single Prompts tab, regression test, book import
+// studio/prompts.js - chapter shot counts, job helpers, Movies tab, presets, Create Anything tab, regression test, book import
 // Classic script: shares globals with the other studio/*.js files; load order is set in index.html.
 // ---------- per-chapter shot counts (saved in the book's overrides.json) ----------
 let CHS = [];
@@ -46,7 +46,7 @@ $("bChShotsClear").onclick = () => saveChShots(true);
 
 // ---------- single prompts (text to video / text to image) ----------
 const num = id => $(id).value.trim();
-// What a Single Prompts run makes comes from the Models tab: every ticked video model makes videos, every ticked image model makes images.
+// What a Create Anything run makes comes from the Models tab: every ticked video model makes videos, every ticked image model makes images.
 function promptTargets() {
   const on = n => [...document.querySelectorAll(`input[name=${n}]:checked`)].filter(e => !e.disabled).map(e => e.value);
   // image-to-video models (…_i2v, wan21_i2v_14b) animate a picture: they are not text-to-video targets
@@ -68,7 +68,7 @@ function promptOptions(t = promptTargets()[0] || { kind: "video", model: "" }) {
   };
 }
 
-// ---------- shared job helpers (Characters, Single Prompts and Movies all use these) ----------
+// ---------- shared job helpers (Characters, Create Anything and Movies all use these) ----------
 const sleepMs = ms => new Promise(resolve => setTimeout(resolve, ms));
 
 // Follow the server's single job log until it stops. log(line) is called for each new non-empty line. Returns every line.
@@ -181,7 +181,7 @@ document.querySelectorAll("input[type=range][data-out]").forEach(r => { r.addEve
 $("panel-movies").addEventListener("change", e => { if (e.target.matches("input[name=movie], input[name=msel], input[name=gran]")) updateMSummary(); });
 $("mfirst").addEventListener("input", updateMSummary);
 
-// ---------- Single Prompts tab ----------
+// ---------- Create Anything tab ----------
 function appendLog(box, msg, isErr = false) {
   if (box.dataset.empty !== "0") { box.textContent = ""; box.dataset.empty = "0"; }
   const line = document.createElement("div");
@@ -257,7 +257,7 @@ async function pStop() {
   try { await api("/api/stop", {}); pLog("Stop requested..."); } catch (e) { pLog(`✗ ${e.message}`, true); }
 }
 
-// ---------- Single Prompts: Multi-Reference Cast Sheets / Sets + Visual Style Instant Image / Video ----------
+// ---------- Create Anything: Multi-Reference Cast Sheets / Sets + Visual Style Instant Image / Video ----------
 let pUploadedRefDataUrl = "";
 let pCastRefsList = [];
 let pRefStackItems = []; // [{ kind: "rel"|"b64", label, rel_path, dataUrl, url }]
@@ -411,7 +411,7 @@ function selectPStyle(styleId, fromTopBar = false) {
 
 // The Workbench's top look bar and this Visual Style menu are one choice: picking either moves the other
 // (models.js lookChanged calls selectPStyle(id, true) the other way). Only the look radios / "more" menu are set here;
-// the Global Parameters are left alone (byPerson false), as a Single Prompts style is not a book's look.
+// the Global Parameters are left alone (byPerson false), as a Create Anything style is not a book's look.
 function syncTopLookFromPStyle(styleId) {
   if (!styleId) return;
   const radioEl = document.querySelector(`input[name=look][value="${CSS.escape(styleId)}"]`);
@@ -585,7 +585,7 @@ let pRefBusy = false;
 let pAnimateFromRef = false;
 function setPRefBusy(on) {
   pRefBusy = on;
-  ["bPRefGenImg", "bPRefGenVid"].forEach(id => { if ($(id)) $(id).disabled = on; });
+  ["bPRefGenImg", "bPRefGenVid", "bCaT2iGo", "bCaT2vGo", "bCaI2iGo", "bCaI2vGo"].forEach(id => { if ($(id)) $(id).disabled = on; });
 }
 
 // The reference picture(s) attached on this tab (stack, upload or cast reference).
@@ -649,8 +649,8 @@ async function runPRefGenerateAll(mode) {
 }
 
 // A result card for a file made by a ticked model (newest first, up to 12 kept).
-function pAddTickedCard(mode, url, model, prompt) {
-  const resultEl = $("pRefResult");
+function pAddTickedCard(mode, url, model, prompt, resultBox) {
+  const resultEl = resultBox || $("pRefResult");
   if (!resultEl) return;
   const card = document.createElement("div");
   card.className = "p-result-card";
@@ -679,13 +679,31 @@ function pAddTickedCard(mode, url, model, prompt) {
 
 // Generate Image / Generate Video with the ticked models: the same run as "Run batch", always on this computer, then the
 // results are shown here. Returns true when every model finished.
-async function runPTicked(mode, targets) {
+// A Create Anything frame's own prompt, seed and short video format on a run's options (runPTicked). The format gives a
+// video model about the area of a 832x480 clip in that shape (multiples of 32, which the local video models take), unless
+// Advanced sets a size.
+function pApplyFrameUi(o, mode, lines, ui) {
+  if (ui.lines) o.prompts = lines.join("\n");
+  if ("seed" in ui) o.opts = { ...o.opts, seed: String(ui.seed || "").trim() };      // the frame's own Seed box
+  if (mode === "video" && ui.aspect && !o.opts.width && !o.opts.height) {
+    const [aw, ah] = ui.aspect.split(":").map(Number);
+    if (aw > 0 && ah > 0) {
+      const r = aw / ah, area = 832 * 480;
+      o.opts = { ...o.opts, width: String(Math.round(Math.sqrt(area * r) / 32) * 32), height: String(Math.round(Math.sqrt(area / r) / 32) * 32) };
+    }
+  }
+}
+
+// ui (optional, used by the Create Anything frames): { lines, statusEl, resultEl, promptEl } in place of the Prompts box and
+// the Generate card's status / results; aspect ("9:16") and seed: the frame's own settings in place of the batch ones.
+async function runPTicked(mode, targets, ui = {}) {
   if (pRefBusy) return false;
-  const statusEl = $("pRefStatus");
-  const lines = pPromptLines();
+  const statusEl = ui.statusEl || $("pRefStatus");
+  const lines = ui.lines || pPromptLines();
   if (!lines.length) {
-    if (statusEl) { statusEl.textContent = "Type a prompt in the Prompts box above first."; statusEl.className = "err"; }
-    if ($("ptext")) $("ptext").focus();
+    if (statusEl) { statusEl.textContent = ui.promptEl ? "Type a prompt first." : "Type a prompt in the Prompts box above first."; statusEl.className = "err"; }
+    const box = ui.promptEl || $("ptext");
+    if (box) box.focus();
     return false;
   }
   // the set name as the planner accepts it (2-40 lowercase letters, digits, _): "My Set!" becomes my_set
@@ -696,9 +714,10 @@ async function runPTicked(mode, targets) {
   try {
     for (const [i, t] of targets.entries()) {
       const o = { ...promptOptions(t), service: "computer", gpu: "local" };     // the Generate buttons always run here
+      pApplyFrameUi(o, mode, lines, ui);
       // pictures follow the Aspect Ratio beside the buttons unless Advanced sets a size (about the model's own picture area)
       if (mode === "image" && !o.opts.width && !o.opts.height) {
-        const [aw, ah] = (($("pRefAspect")?.value) || "1:1").split(":").map(Number);
+        const [aw, ah] = (ui.aspect || ($("pRefAspect")?.value) || "1:1").split(":").map(Number);
         const side = /turbo/.test(t.model) && /^sdxl/.test(t.model) ? 512 : 1024;
         if (aw > 0 && ah > 0) {
           const r = aw / ah;
@@ -733,7 +752,7 @@ async function runPTicked(mode, targets) {
       rows.forEach((n, k) => {
         const file = mode === "video" ? `videos/${t.model}/shot-${String(n).padStart(4, "0")}.mp4`
                                       : `images/${t.model}/image-${String(n).padStart(4, "0")}.png`;
-        pAddTickedCard(mode, `/file/${set}/${file}`, t.model, lines[Math.floor(k / per)] || "");
+        pAddTickedCard(mode, `/file/${set}/${file}`, t.model, lines[Math.floor(k / per)] || "", ui.resultEl);
       });
       say(`✓ ${t.model} finished: saved in projects/prompts/${set}/${mode === "video" ? "videos" : "images"}/${t.model}/`, "chip done");
     }
@@ -745,29 +764,35 @@ async function runPTicked(mode, targets) {
 }
 
 // One picture or clip of one prompt line with the reference(s). Returns true when it was made.
-async function runPRefGenerate(mode, promptLine, countTag = "") {
-  const statusEl = $("pRefStatus");
-  const resultEl = $("pRefResult");
-  const prompt = String(promptLine || pPromptLines()[0] || "").trim();
+// ui (optional, used by the Create Anything frames): { statusEl, resultEl, promptEl, progress: {row, bar, btn},
+//   refs: { b64: [...dataUrls], rel: [...paths] } (in place of the Reference Picture(s) card; empty = from the prompt only),
+//   startFrame: true (video: the first reference picture is the first frame), aspect: "9:16", duration: 6, seed: "" or
+//   a number (a frame's own settings, in place of the batch Aspect Ratio / Video length / Seed boxes), engine: the
+//   animating engine (Image to Video), onResult(res) }.
+async function runPRefGenerate(mode, promptLine, countTag = "", ui = {}) {
+  const statusEl = ui.statusEl || $("pRefStatus");
+  const resultEl = ui.resultEl || $("pRefResult");
+  const prompt = String(promptLine || (ui.promptEl ? "" : pPromptLines()[0]) || "").trim();
   if (!prompt) {
-    if (statusEl) { statusEl.textContent = "Type a prompt in the Prompts box above first."; statusEl.className = "err"; }
-    if ($("ptext")) $("ptext").focus();
+    if (statusEl) { statusEl.textContent = ui.promptEl ? "Type a prompt first." : "Type a prompt in the Prompts box above first."; statusEl.className = "err"; }
+    const box = ui.promptEl || $("ptext");
+    if (box) box.focus();
     return false;
   }
   if (pRefBusy) return false;          // one render at a time (the runs follow each other)
   const setFolder = ($("pset")?.value || "").trim().toLowerCase().replace(/[^a-z0-9_]+/g, "_") || "single_refs";
   if ($("pset") && !$("pset").value.trim()) $("pset").value = setFolder;
-  const castRefPath = ($("pCastRef")?.value || "").trim();
+  const castRefPath = ui.refs ? "" : ($("pCastRef")?.value || "").trim();
   const styleId = ($("pStyleSel")?.value || "").trim();
-  const aspect = ($("pRefAspect")?.value || "16:9").trim();
-  const durationSec = Math.max(2, Math.min(12, parseInt($("pRefDur")?.value || "4", 10) || 4));
+  const aspect = (ui.aspect || $("pRefAspect")?.value || "16:9").trim();     // ui.aspect: a frame's short video format
+  const durationSec = Math.max(2, Math.min(12, parseInt(ui.duration || $("pRefDur")?.value || "4", 10) || 4));
   const negative = ($("pneg")?.value || "").trim();
 
   setPRefBusy(true);
-  const refPaths = pRefStackItems.filter(x => x.kind === "rel" && x.rel_path).map(x => x.rel_path);
-  const b64List = pRefStackItems.filter(x => x.kind === "b64" && x.dataUrl).map(x => x.dataUrl);
+  const refPaths = ui.refs ? [...(ui.refs.rel || [])] : pRefStackItems.filter(x => x.kind === "rel" && x.rel_path).map(x => x.rel_path);
+  const b64List = ui.refs ? [...(ui.refs.b64 || [])] : pRefStackItems.filter(x => x.kind === "b64" && x.dataUrl).map(x => x.dataUrl);
   if (castRefPath && !refPaths.includes(castRefPath)) refPaths.push(castRefPath);
-  if (pUploadedRefDataUrl && !b64List.includes(pUploadedRefDataUrl)) b64List.push(pUploadedRefDataUrl);
+  if (!ui.refs && pUploadedRefDataUrl && !b64List.includes(pUploadedRefDataUrl)) b64List.push(pUploadedRefDataUrl);
   const totalRefs = refPaths.length + b64List.length;
 
   const startedAt = Date.now();
@@ -787,7 +812,7 @@ async function runPRefGenerate(mode, promptLine, countTag = "") {
   };
   tick();
   const timer = setInterval(tick, 1000);
-  pLog(`▶ Single Prompt ${modeLbl} render (${refTag}${styleId ? `, style=${styleId}` : ""}): ${prompt.slice(0, 120)}`);
+  pLog(`▶ Create Anything ${modeLbl} render (${refTag}${styleId ? `, style=${styleId}` : ""}): ${prompt.slice(0, 120)}`);
 
   try {
     const payload = {
@@ -799,7 +824,8 @@ async function runPRefGenerate(mode, promptLine, countTag = "") {
       aspect_ratio: aspect,
       duration: durationSec,
     };
-    const seedBox = ($("pseed")?.value || "").trim();          // blank: a new seed each click
+    if (ui.engine) payload.engine = ui.engine;                 // a Create Anything frame's model pick (Image to Video)
+    const seedBox = String("seed" in ui ? ui.seed : ($("pseed")?.value || "")).trim();   // blank: a new seed each click
     if (/^\d+$/.test(seedBox)) payload.seed = parseInt(seedBox, 10);
     if (b64List.length) {
       payload.image_base64 = b64List[0];
@@ -808,13 +834,13 @@ async function runPRefGenerate(mode, promptLine, countTag = "") {
     if (refPaths.length) {
       payload.ref_paths = refPaths;
     }
-    if (mode === "video" && pAnimateFromRef && totalRefs) payload.use_ref_as_start_frame = true;
+    if (mode === "video" && (pAnimateFromRef || ui.startFrame) && totalRefs) payload.use_ref_as_start_frame = true;
 
     // A video takes minutes: it runs as a background job, so the steps show here and Cancel can stop it.
     const res = mode === "video"
       ? await runRenderJob("/api/v2_single_prompt_render", payload, {
-          onStart: cancel => pShowRenderProgress(cancel),
-          onProgress: prog => { lastProgress = prog; pSetRenderProgress(prog); tick(); },
+          onStart: cancel => pShowRenderProgress(cancel, ui.progress),
+          onProgress: prog => { lastProgress = prog; pSetRenderProgress(prog, ui.progress); tick(); },
         })
       : await api("/api/v2_single_prompt_render", payload);
     clearInterval(timer);
@@ -826,6 +852,7 @@ async function runPRefGenerate(mode, promptLine, countTag = "") {
       statusEl.textContent = `✓ Generated ${modeLbl} in ${elapsed}s (${engineInfo}${res.used_reference ? ", reference locked" : ""}) — saved to projects/prompts/${setFolder}/`;
     }
     pLog(`✅ Saved ${mediaUrl} (${engineInfo}, ${elapsed}s)`);
+    if (typeof ui.onResult === "function") { try { ui.onResult(res); } catch (e) { /* the frame's own extra, never the render */ } }
     (res.warnings || []).forEach(w => pLog(w, true));        // e.g. the prompt is longer than the video model reads
 
     if (resultEl) {
@@ -919,43 +946,49 @@ async function runPRefGenerate(mode, promptLine, countTag = "") {
     clearInterval(timer);
     if (err && err.name === "RenderCancelled") {
       if (statusEl) { statusEl.className = "warn"; statusEl.textContent = `⏹ Cancelled the ${modeLbl}${countTag ? ` (${countTag})` : ""}; nothing was saved.`; }
-      pLog(`⏹ Single Prompt ${modeLbl} cancelled`);
+      pLog(`⏹ Create Anything ${modeLbl} cancelled`);
       return false;                          // runPRefGenerateAll stops: the next prompt lines are not started
     }
     if (statusEl) { statusEl.className = "err"; statusEl.textContent = "✗ " + (err.message || err); }
-    pLog(`✗ Single Prompt ${modeLbl} render failed: ${err.message || err}`, true);
+    pLog(`✗ Create Anything ${modeLbl} render failed: ${err.message || err}`, true);
     return false;
   } finally {
-    pHideRenderProgress();
+    pHideRenderProgress(ui.progress);
     setPRefBusy(false);
   }
 }
 
 // The progress bar and Cancel button under the Generate buttons, while a video renders as a background job.
+// ui (optional): { row, bar, btn } of a Create Anything frame in place of the Generate card's row.
 let pRenderCancel = null;
-function pShowRenderProgress(cancel) {
+function pProgressUi(ui) {
+  return ui && ui.row ? ui : { row: $("pRefProgressRow"), bar: $("pRefProgress"), btn: $("bPRefCancel") };
+}
+function pShowRenderProgress(cancel, ui) {
   pRenderCancel = cancel;
-  const row = $("pRefProgressRow"), bar = $("pRefProgress"), btn = $("bPRefCancel");
+  const { row, bar, btn } = pProgressUi(ui);
   if (bar) bar.value = 0;
   if (btn) { btn.disabled = false; btn.textContent = "⏹ Cancel"; }
   if (row) row.hidden = false;
 }
-function pSetRenderProgress(prog) {
-  const bar = $("pRefProgress");
+function pSetRenderProgress(prog, ui) {
+  const { bar } = pProgressUi(ui);
   if (bar && typeof prog.progress === "number") bar.value = Math.round(prog.progress * 100);
 }
-function pHideRenderProgress() {
+function pHideRenderProgress(ui) {
   pRenderCancel = null;
-  if ($("pRefProgressRow")) $("pRefProgressRow").hidden = true;
+  const { row } = pProgressUi(ui);
+  if (row) row.hidden = true;
 }
-if ($("bPRefCancel")) $("bPRefCancel").addEventListener("click", () => {
+// Cancel on the Generate card or on a frame: one render runs at a time, so each stops the one running.
+function pCancelRender(btn) {
   if (!pRenderCancel) return;
-  const btn = $("bPRefCancel");
   btn.disabled = true;
   btn.textContent = "Cancelling…";
   pLog("⏹ Cancel pressed: stopping the render");
   pRenderCancel();
-});
+}
+if ($("bPRefCancel")) $("bPRefCancel").addEventListener("click", () => pCancelRender($("bPRefCancel")));
 
 // ---------- the prompt set is the project of this tab: Save Prompt Set, Import Prompts, open a saved set ----------
 let pSetSaved = [];        // [{set, saved, prompts}] from the server
@@ -1164,7 +1197,7 @@ function importPFile(file) {
   if (btnGenImg) btnGenImg.addEventListener("click", () => runPRefGenerateAll("image"));
   if (btnGenVid) btnGenVid.addEventListener("click", () => runPRefGenerateAll("video"));
 
-  // Style Gallery controls inside Single Prompts
+  // Style Gallery controls inside Create Anything
   const selStyle = $("pStyleSel");
   const btnStyleToggle = $("bPStyleGalleryToggle");
   const galleryPanel = $("pStyleGalleryPanel");
@@ -1226,7 +1259,7 @@ function importPFile(file) {
   setTimeout(() => { loadPCastRefs(); loadPStyles(); }, 400);
 })();
 
-// ---------- Models tab: regression test (the Single Prompts prompt on every model) ----------
+// ---------- Models tab: regression test (the Create Anything prompt on every model) ----------
 let regStopped = false, regRunning = false;
 const REG_STEPS_CAP = 6;                      // same cap as scripts/regress_kaggle.py: sizes stay at the defaults, only the steps are cut
 function regLog(text, isErr = false) {
@@ -1240,8 +1273,8 @@ function regSync() {
 async function regStart() {
   if (regRunning || !$("regOn").checked) return;
   const base = promptOptions({ kind: "video", model: "" });
-  if (!/^[a-z0-9_]{2,40}$/.test(base.set)) { $("regStatus").textContent = "Name the prompt set on the Single Prompts tab first (2-40 lowercase letters, digits or underscores)."; return; }
-  if (!base.prompts.trim()) { $("regStatus").textContent = "Type a prompt on the Single Prompts tab first."; return; }
+  if (!/^[a-z0-9_]{2,40}$/.test(base.set)) { $("regStatus").textContent = "Name the prompt set on the Create Anything tab first (2-40 lowercase letters, digits or underscores)."; return; }
+  if (!base.prompts.trim()) { $("regStatus").textContent = "Type a prompt on the Create Anything tab first."; return; }
   const targets = [...(ST.image_models || []).filter(m => !m.startsWith("tpu_")).map(model => ({ kind: "image", model })),
                    ...(ST.video_models || []).filter(m => !m.startsWith("tpu_")).map(model => ({ kind: "video", model }))];
   regRunning = true; regStopped = false; $("regLog").textContent = ""; regSync();
@@ -1310,7 +1343,7 @@ async function uploadChosenBook(log, status) {
     return { uploaded };
 }
 
-// Results gallery (#pGallery, film.js renderGallery): "Use as Reference" / "Animate" on each Single Prompts picture.
+// Results gallery (#pGallery, film.js renderGallery): "Use as Reference" / "Animate" on each Create Anything picture.
 document.addEventListener("click", ev => {
   const btn = ev.target && ev.target.closest ? ev.target.closest("#pGallery .pgal-ref, #pGallery .pgal-anim") : null;
   if (!btn) return;

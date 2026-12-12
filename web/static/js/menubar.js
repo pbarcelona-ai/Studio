@@ -140,7 +140,7 @@
       "panel-apps": "apps",
       "panel-compare": "canvas-compare",
       "panel-models": "models-hardware",
-      "panel-prompts": "single-prompts",
+      "panel-prompts": "create-anything",
       "panel-library": "prompt-library",
     };
     const ws = map[panelId];
@@ -959,6 +959,8 @@
 
   function handleMenuAction(action) {
     closeAllMenus();
+    // A shortcut (Ctrl+1, Ctrl+N, ...) pressed while Home is open: leave Home, so the view or dialog it opens can be seen
+    if (action !== "view:home" && window.studioHome) window.studioHome.hide();
     if (action === "file:new") return openNewProjectDialog();
     if (action === "file:open") return openOpenProjectDialog();
     if (action === "file:open-file") return triggerOpenFile();
@@ -971,6 +973,7 @@
     if (action === "edit:copy") return doCopy();
     if (action === "edit:paste") return doPaste();
     if (action === "edit:goto") return openGotoStepDialog();
+    if (action === "view:home") return window.studioHome && window.studioHome.show();
     if (action === "view:pipeline") return switchToPipeline();
     if (action === "view:toggle-bidir-helper") return toggleBiDirHelper();
     if (action === "view:toggle-update-notif") return toggleUpdateNotifications();

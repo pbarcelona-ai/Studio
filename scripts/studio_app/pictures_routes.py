@@ -30,7 +30,7 @@ from .common import PlanError
 from .config import GPUS, IMAGE_MODELS
 from .gpus import check_models, gpu_blocker
 from .jobs import JOB
-from .steps import engine_args, make_runner
+from .steps import engine_args, make_runner, requested_engine
 
 
 def _book(slug) -> Path:
@@ -155,7 +155,7 @@ def _approve(r: Request):
 def _page_plan(r: Request):
     d = _book(r.body.get("project"))
     sid = _style(d, str(r.body.get("style") or ""))
-    engine = str(r.body.get("engine") or "claude")
+    engine = requested_engine(r.body)
     if engine == "fake":
         ask = book_exports.fake_ask(d)
     else:
@@ -183,7 +183,7 @@ def _export(r: Request):
 
 
 def _check_step(d: Path, sid: str, body: dict) -> dict:
-    engine = str(body.get("engine") or "claude")
+    engine = requested_engine(body)
     argv = ["python3", "consistency.py", d.name, sid] + (["--engine", "fake"] if engine == "fake" else engine_args(body))
     return {"label": f"Check the {sid} pictures against the master frames", "argv": argv, "env": {}}
 

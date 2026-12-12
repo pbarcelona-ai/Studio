@@ -18,6 +18,8 @@ import re
 import shutil
 import subprocess
 import tempfile
+import urllib.error
+import urllib.request
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -175,6 +177,9 @@ def _chat(url, headers, messages, model, max_tokens, temperature, timeout, who):
         text = data["choices"][0]["message"]["content"] or ""
     except (KeyError, IndexError, TypeError):
         raise RuntimeError(f"unexpected answer from {who}: {str(data)[:200]}") from None
+    if (data["choices"][0].get("finish_reason") or "") == "length":
+        # a thinking model spent the reply room on its reasoning: the JSON is cut off ("'scenes' is missing")
+        raise ReplyTruncated(f"{who} ran out of reply room ({max_tokens} tokens) before finishing its answer")
     text = re.sub(r"<think>.*?</think>", "", text, flags=re.S)
     if "</think>" in text:                     # the chat template opened <think> itself, so only the closing tag is in the reply
         text = text.rsplit("</think>", 1)[1]
@@ -194,18 +199,91 @@ def hf_chat(messages, model=None, max_tokens=1500, temperature=0.8, timeout=180)
 LOCAL_LLM_URL = os.environ.get("LOCAL_LLM_URL", "http://127.0.0.1:11434/v1/chat/completions")     # Ollama's OpenAI-style endpoint
 
 
+class ReplyTruncated(RuntimeError):
+    """The model stopped at max_tokens (finish_reason "length"): the reply is incomplete."""
+
+
+LOCAL_REPLY_TOKENS = 16384      # a thinking model (Qwen3.x) reasons for 3,000+ tokens before a whole act of a screenplay
+
+
+def default_local_model() -> str:
+    """The local writer used when a request names no model (the 1-Click Autopilot, and every request the Studio now sends to
+    the local writer by default): STUDIO_LOCAL_MODEL, else the local server's first chat model (a Qwen first; not an
+    embedding model), else the first KoboldCpp model in .local_ai. "" when there is none. Before, a blank model stopped
+    Read it in at the coverage ("choose a local model name")."""
+    fixed = os.environ.get("STUDIO_LOCAL_MODEL", "").strip()
+    if fixed:
+        return fixed
+    try:
+        tags_url = LOCAL_LLM_URL.split("/v1/")[0] + "/api/tags"
+        with urllib.request.urlopen(tags_url, timeout=2) as r:
+            names = [m.get("name", "") for m in (json.loads(r.read()).get("models") or [])]
+        chat = [n for n in names if n and not re.search(r"embed|bge|nomic|minilm", n, re.I)]
+        chat.sort(key=lambda n: (0 if n.lower().startswith("qwen") and "vl" not in n.lower() else 1 if "vl" not in n.lower() else 2))
+        if chat:
+            return chat[0]
+    except (OSError, ValueError, urllib.error.URLError):
+        pass
+    try:
+        from local_runners import koboldcpp
+        names = koboldcpp.model_names()
+        return names[0] if names else ""
+    except Exception:  # noqa: BLE001 - no KoboldCpp means no default, never a crash
+        return ""
+
+
+_GPU_FREED_AT = {"t": 0.0}
+
+
+def free_gpu_for_writer() -> bool:
+    """Ask a running ComfyUI to unload its models when it holds more than 1 GB of GPU memory, before the local writer runs.
+    The media lease (local_runners/gpu_lease.py) unloads the writer before a render, but nothing gave the GPU back
+    afterwards: ComfyUI kept ~7 GB beside a 17 GB writer on a 24 GB card and every writing step after a picture ran
+    about 15x slower (a 4-scene shot list: 16 minutes for scene 1, 1 minute for scene 2 once freed). At most once a
+    minute per process; STUDIO_KEEP_COMFY=1 turns it off. True when ComfyUI was asked to free its models."""
+    import time
+    if os.environ.get("STUDIO_KEEP_COMFY", "").strip() in ("1", "true", "yes") or time.time() - _GPU_FREED_AT["t"] < 60:
+        return False
+    _GPU_FREED_AT["t"] = time.time()
+    base = (os.environ.get("COMFYUI_URL") or os.environ.get("COMFY_BASE_URL") or "http://127.0.0.1:8188").rstrip("/")
+    try:
+        with urllib.request.urlopen(base + "/system_stats", timeout=1.5) as r:
+            devs = json.loads(r.read()).get("devices") or []
+        held = max((float(d.get("torch_vram_total") or 0) for d in devs), default=0.0)
+        if held < 2 ** 30:
+            return False
+        req = urllib.request.Request(base + "/free", data=json.dumps({"unload_models": True, "free_memory": True}).encode(),
+                                     method="POST", headers={"Content-Type": "application/json"})
+        with urllib.request.urlopen(req, timeout=10):
+            pass
+        return True
+    except (OSError, ValueError, urllib.error.URLError):
+        return False                              # no ComfyUI running: nothing to free
+
+
 def local_chat(messages, model=None, max_tokens=4096, temperature=0.8, timeout=900):
     """One chat call to a model server running on THIS computer (any OpenAI-style endpoint, set with LOCAL_LLM_URL). No token, nothing leaves the machine.
     A model named koboldcpp/<name> goes to KoboldCpp instead, which is started with that model when it is not running
     (local_runners/koboldcpp.py); it gets room for a thinking model's reasoning plus a whole scene or shot list."""
     if not (model or "").strip():
+        model = default_local_model()
+    if not (model or "").strip():
         raise RuntimeError("choose a local model name (the model box lists the ones your local server has)")
+    free_gpu_for_writer()
     from local_runners import koboldcpp
     if koboldcpp.is_kobold_model(model):
         url = koboldcpp.ensure_running(model.strip())
-        return _chat(url, {}, messages, koboldcpp.loaded_model() or model.strip(), max(max_tokens, koboldcpp.MIN_REPLY_TOKENS),
-                     temperature, timeout, "KoboldCpp")
-    return _chat(LOCAL_LLM_URL, {}, messages, model.strip(), max_tokens, temperature, timeout, "the local model server")
+        room = max(max_tokens, koboldcpp.MIN_REPLY_TOKENS)
+        try:
+            return _chat(url, {}, messages, koboldcpp.loaded_model() or model.strip(), room, temperature, timeout, "KoboldCpp")
+        except ReplyTruncated:
+            return _chat(url, {}, messages, koboldcpp.loaded_model() or model.strip(), room * 2, temperature, timeout, "KoboldCpp")
+    room = max(max_tokens, LOCAL_REPLY_TOKENS)
+    try:
+        return _chat(LOCAL_LLM_URL, {}, messages, model.strip(), room, temperature, timeout, "the local model server")
+    except ReplyTruncated:
+        # once more with twice the room: Read it in failed three times in a row at the same 4,096-token cap
+        return _chat(LOCAL_LLM_URL, {}, messages, model.strip(), room * 2, temperature, timeout, "the local model server")
 
 
 def llm_json(prompt, system, model=None, engine="claude", validate=None, retries=2, image=None, temperature=None):

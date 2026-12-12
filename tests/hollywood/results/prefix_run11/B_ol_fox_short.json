@@ -1,0 +1,3113 @@
+{
+ "case": "B_ol_fox_short",
+ "mode": "auto",
+ "input": "ol_snow_fox.txt",
+ "minutes": 1,
+ "look": "anime",
+ "mood": "playful",
+ "kf_limit": 6,
+ "voice": "kokoro",
+ "calls": [
+  {
+   "label": "upload",
+   "ok": true,
+   "secs": 0.0,
+   "result": {
+    "filename": "hwB_ol_fox_short.txt",
+    "project": "hwb_ol_fox_short",
+    "bytes": 117
+   }
+  },
+  {
+   "label": "Step 01 ingest (v2_ingest_book)",
+   "path": "/api/v2_ingest_book",
+   "ok": true,
+   "secs": 0.2,
+   "result": {
+    "status": "ok",
+    "slug": "hwb_ol_fox_short",
+    "chapters": 1,
+    "read": true,
+    "source": "hwB_ol_fox_short.txt"
+   }
+  },
+  {
+   "label": "Step 02 chapters",
+   "path": "/api/chapters",
+   "ok": true,
+   "secs": 0.0,
+   "result": {
+    "chapters": [
+     {
+      "n": 1,
+      "title": "Section 1",
+      "words": 21,
+      "preview": "A young girl follows a glowing white fox through a snowy forest and finds her missing grandfather by a frozen lake."
+     }
+    ],
+    "method": "sections",
+    "format": "text",
+    "ocr_pages": 0,
+    "edited": false,
+    "front_words": 0,
+    "downstream": {
+     "scripts": 0,
+     "built": false
+    }
+   }
+  },
+  {
+   "label": "Step 06 screenplay (check)",
+   "path": "/api/screenplay",
+   "ok": true,
+   "secs": 0.0,
+   "result": "not there yet: HTTP 400 /api/screenplay?project=hwb_ol_fox_short: this book has no film plan yet"
+  },
+  {
+   "label": "Steps 03-06 read it in (coverage, beats, screenplay)",
+   "path": "/api/read_it_in",
+   "job_tail": [
+    "    | \n===== [1/1] Read it in: from the sources to a shooting script\n$ python3 scripts/read_it_in.py hwb_ol_fox_short --engine local --minutes 1.0",
+    "    | [1/9] Your producer is gathering the sources",
+    "    | [2/9] Your story analyst is writing the coverage",
+    "    | [4/9] Your screenwriter is planning the adaptation",
+    "    | [5/9] Your screenwriter is writing the beat sheet",
+    "    | [6/9] Your screenwriter is writing the treatment",
+    "    | [7/9] Your screenwriter is writing act 1 of 1",
+    "    | [8/9] Your script doctor is reading draft 1",
+    "    | [8/9] Your director is reading draft 1",
+    "    | [8/9] Your screenwriter is revising act 1 of 1 (round 1)",
+    "    | [8/9] Your script doctor is reading draft 2",
+    "    | [8/9] Your director is reading draft 2",
+    "    | [8/9] Your screenwriter is revising act 1 of 1 (round 2)",
+    "    | [9/9] Your producer is putting the script on your desk",
+    "    | Done: 2 scenes, about 1.0 minutes, 2 critique round(s).",
+    "    | \n===== job finished"
+   ],
+   "job_status": {
+    "status": "finished",
+    "exit_code": 0,
+    "current": ""
+   },
+   "ok": true,
+   "secs": 719.8,
+   "result": {
+    "started": true,
+    "ahead": 0
+   }
+  },
+  {
+   "label": "Step 07 style + runtime (global_params)",
+   "path": "/api/global_params",
+   "ok": true,
+   "secs": 0.0,
+   "result": {
+    "saved": true
+   }
+  },
+  {
+   "label": "Step 08 continuity (check)",
+   "path": "/api/continuity_book",
+   "ok": true,
+   "secs": 0.0,
+   "result": {
+    "book": null,
+    "gate": {
+     "approved": false,
+     "approved_at": "",
+     "changed_since": false
+    }
+   }
+  },
+  {
+   "label": "Step 08 continuity bootstrap",
+   "path": "/api/continuity_bootstrap",
+   "ok": true,
+   "secs": 0.1,
+   "result": {
+    "book": {
+     "title": "Hwb Ol Fox Short",
+     "setting": "Fantasy / Fairy-tale, strict night lighting",
+     "music_theme": "Quiet, luminous, tender; a single sustained breath of wonder and relief",
+     "visual_style": "",
+     "world_rules": {
+      "era": "",
+      "time_of_day": "strict night lighting",
+      "positive_rules": "strict night lighting, dark night sky outside windows, low-key moody shadows, practical interior lamps or streetlights only",
+      "negative_rules": "daylight, bright daylight, overcast daylight, sunlit window, blue daytime sky, afternoon sunlight, morning sun, bright daytime lighting"
+     },
+     "characters": [
+      {
+       "name": "The Girl",
+       "token": "Snow sprays from her white boots in small puffs. THE GIRL, ten or eleven. Her boots crunch; ~3'6\" tall, waist-high to an adult; short chestnut-brown hair",
+       "voice": "child",
+       "personality": {
+        "temperament": "protagonist",
+        "motivation": "follows the story arc",
+        "speech": "natural dialogue",
+        "mannerisms": "characteristic posture and gestures",
+        "movement": "clear, purposeful movement"
+       }
+      },
+      {
+       "name": "The Grandfather",
+       "token": "The girl's missing grandfather, found; short grey hair; solid burgundy hooded sweatshirt, solid black cargo trousers, solid grey canvas sneakers",
+       "voice": "male",
+       "personality": {
+        "temperament": "supporting",
+        "motivation": "follows the story arc",
+        "speech": "natural dialogue",
+        "mannerisms": "characteristic posture and gestures",
+        "movement": "clear, purposeful movement"
+       }
+      },
+      {
+       "name": "The White Fox",
+       "token": "A small fox whose fur glows with a soft white light. It appears, leads, and fades. Serves as the story's single external agent of change.",
+       "voice": "male",
+       "personality": {
+        "temperament": "supporting",
+        "motivation": "follows the story arc",
+        "speech": "natural dialogue",
+        "mannerisms": "characteristic posture and gestures",
+        "movement": "clear, purposeful movement"
+       }
+      }
+     ],
+     "locations": [
+      {
+       "lighting": "strict night lighting, dark night sky outside windows, low-key shadows, practical lamps only",
+       "description": "Bare black branches claw at a flat grey sky. Snow drifts sideways in a low, almost subliminal wind. No birds. No insects. Just the wet crunch of small boots on packed snow and the ragged fog of a child's breath hanging in the cold.",
+       "name": "SNOWY FOREST",
+       "token": "SNOWY FOREST, NIGHT"
+      },
+      {
+       "lighting": "strict night lighting, dark night sky outside windows, low-key shadows, practical lamps only",
+       "description": "The treeline breaks. A FROZEN LAKE, flat and white, stretches into the grey nothing. The wind drops. The silence changes shape—bigger, rounder, the silence of open water under ice.",
+       "name": "FROZEN LAKE",
+       "token": "FROZEN LAKE, NIGHT"
+      }
+     ],
+     "props": [],
+     "style_neutral": true,
+     "scene_log": [
+      {
+       "scene": "S001",
+       "heading": "EXT. SNOWY FOREST - NIGHT",
+       "location": "SNOWY FOREST",
+       "time": "NIGHT",
+       "characters": [
+        "The White Fox",
+        "The Girl"
+       ],
+       "props": [],
+       "seconds": 0
+      },
+      {
+       "scene": "S002",
+       "heading": "EXT. FROZEN LAKE - NIGHT",
+       "location": "FROZEN LAKE",
+       "time": "NIGHT",
+       "characters": [
+        "The Grandfather",
+        "The White Fox",
+        "The Girl"
+       ],
+       "props": [],
+       "seconds": 0
+      }
+     ]
+    },
+    "gate": {
+     "approved": false,
+     "approved_at": "",
+     "changed_since": false
+    }
+   }
+  },
+  {
+   "label": "Step 08 continuity approve",
+   "path": "/api/continuity_approve",
+   "ok": true,
+   "secs": 0.1,
+   "result": {
+    "book": {
+     "title": "Hwb Ol Fox Short",
+     "setting": "Fantasy / Fairy-tale, strict night lighting",
+     "music_theme": "Quiet, luminous, tender; a single sustained breath of wonder and relief",
+     "visual_style": "",
+     "world_rules": {
+      "era": "",
+      "time_of_day": "strict night lighting",
+      "positive_rules": "strict night lighting, dark night sky outside windows, low-key moody shadows, practical interior lamps or streetlights only",
+      "negative_rules": "daylight, bright daylight, overcast daylight, sunlit window, blue daytime sky, afternoon sunlight, morning sun, bright daytime lighting"
+     },
+     "characters": [
+      {
+       "name": "The Girl",
+       "token": "Snow sprays from her white boots in small puffs. THE GIRL, ten or eleven. Her boots crunch; ~3'6\" tall, waist-high to an adult; short chestnut-brown hair",
+       "voice": "child",
+       "personality": {
+        "temperament": "protagonist",
+        "motivation": "follows the story arc",
+        "speech": "natural dialogue",
+        "mannerisms": "characteristic posture and gestures",
+        "movement": "clear, purposeful movement"
+       }
+      },
+      {
+       "name": "The Grandfather",
+       "token": "The girl's missing grandfather, found; short grey hair; solid burgundy hooded sweatshirt, solid black cargo trousers, solid grey canvas sneakers",
+       "voice": "male",
+       "personality": {
+        "temperament": "supporting",
+        "motivation": "follows the story arc",
+        "speech": "natural dialogue",
+        "mannerisms": "characteristic posture and gestures",
+        "movement": "clear, purposeful movement"
+       }
+      },
+      {
+       "name": "The White Fox",
+       "token": "A small fox whose fur glows with a soft white light. It appears, leads, and fades. Serves as the story's single external agent of change.",
+       "voice": "male",
+       "personality": {
+        "temperament": "supporting",
+        "motivation": "follows the story arc",
+        "speech": "natural dialogue",
+        "mannerisms": "characteristic posture and gestures",
+        "movement": "clear, purposeful movement"
+       }
+      }
+     ],
+     "locations": [
+      {
+       "lighting": "strict night lighting, dark night sky outside windows, low-key shadows, practical lamps only",
+       "description": "Bare black branches claw at a flat grey sky. Snow drifts sideways in a low, almost subliminal wind. No birds. No insects. Just the wet crunch of small boots on packed snow and the ragged fog of a child's breath hanging in the cold.",
+       "name": "SNOWY FOREST",
+       "token": "SNOWY FOREST, NIGHT"
+      },
+      {
+       "lighting": "strict night lighting, dark night sky outside windows, low-key shadows, practical lamps only",
+       "description": "The treeline breaks. A FROZEN LAKE, flat and white, stretches into the grey nothing. The wind drops. The silence changes shape—bigger, rounder, the silence of open water under ice.",
+       "name": "FROZEN LAKE",
+       "token": "FROZEN LAKE, NIGHT"
+      }
+     ],
+     "props": [],
+     "style_neutral": true,
+     "scene_log": [
+      {
+       "scene": "S001",
+       "heading": "EXT. SNOWY FOREST - NIGHT",
+       "location": "SNOWY FOREST",
+       "time": "NIGHT",
+       "characters": [
+        "The White Fox",
+        "The Girl"
+       ],
+       "props": [],
+       "seconds": 0
+      },
+      {
+       "scene": "S002",
+       "heading": "EXT. FROZEN LAKE - NIGHT",
+       "location": "FROZEN LAKE",
+       "time": "NIGHT",
+       "characters": [
+        "The Grandfather",
+        "The White Fox",
+        "The Girl"
+       ],
+       "props": [],
+       "seconds": 0
+      }
+     ]
+    },
+    "gate": {
+     "approved": true,
+     "approved_at": "2026-12-10T15:27:35-0500",
+     "changed_since": false
+    }
+   }
+  },
+  {
+   "label": "Step 10 cast sync",
+   "path": "/api/characters",
+   "ok": true,
+   "secs": 0.0,
+   "result": {
+    "series": [
+     "_sfx_library",
+     "_voice_library",
+     "hollywood_test4_guided_painted3d",
+     "hollywood_test7_feature_90min",
+     "test_project1",
+     "tommy_and_judah_visit_saturns_moons_enha"
+    ],
+    "characters": [],
+    "removed": []
+   }
+  },
+  {
+   "label": "Step 11 turnarounds (list)",
+   "path": "/api/v2_turnarounds",
+   "ok": true,
+   "secs": 0.0,
+   "result": {
+    "characters": [
+     {
+      "name": "The Girl",
+      "aliases": [],
+      "slug": "the_girl",
+      "desc": "Snow sprays from her white boots in small puffs. THE GIRL, ten or eleven. Her boots crunch; ~3'6\" tall, waist-high to an adult; short chestnut-brown hair",
+      "archetype": "",
+      "style_override": "",
+      "outfits": [
+       {
+        "id": "default",
+        "scenes": "All Scenes",
+        "location": "",
+        "wardrobe": "Snow sprays from her white boots in small puffs. THE GIRL, ten or eleven. Her boots crunch; ~3'6\" tall, waist-high to an adult; short chestnut-brown hair",
+        "views": {
+         "front": {
+          "has_image": false,
+          "image_url": ""
+         },
+         "three_quarter": {
+          "has_image": false,
+          "image_url": ""
+         },
+         "profile": {
+          "has_image": false,
+          "image_url": ""
+         }
+        },
+        "sheet": {
+         "has_image": false,
+         "image_url": ""
+        }
+       }
+      ],
+      "views": {
+       "front": {
+        "has_image": false,
+        "image_url": ""
+       },
+       "three_quarter": {
+        "has_image": false,
+        "image_url": ""
+       },
+       "profile": {
+        "has_image": false,
+        "image_url": ""
+       }
+      },
+      "identity": {
+       "canonical_id": "the_girl",
+       "canonical_label": "THE GIRL",
+       "linked_variants": [],
+       "has_canonical_ref": false,
+       "ref_source_name": "",
+       "is_twin": false,
+       "twin_with": [],
+       "override": "",
+       "ref_source_url": ""
+      }
+     },
+     {
+      "name": "The Grandfather",
+      "aliases": [],
+      "slug": "the_grandfather",
+      "desc": "The girl's missing grandfather, found; short grey hair; solid burgundy hooded sweatshirt, solid black cargo trousers, solid grey canvas sneakers",
+      "archetype": "",
+      "style_override": "",
+      "outfits": [
+       {
+        "id": "default",
+        "scenes": "All Scenes",
+        "location": "",
+        "wardrobe": "The girl's missing grandfather, found; short grey hair; solid burgundy hooded sweatshirt, solid black cargo trousers, solid grey canvas sneakers",
+        "views": {
+         "front": {
+          "has_image": false,
+          "image_url": ""
+         },
+         "three_quarter": {
+          "has_image": false,
+          "image_url": ""
+         },
+         "profile": {
+          "has_image": false,
+          "image_url": ""
+         }
+        },
+        "sheet": {
+         "has_image": false,
+         "image_url": ""
+        }
+       }
+      ],
+      "views": {
+       "front": {
+        "has_image": false,
+        "image_url": ""
+       },
+       "three_quarter": {
+        "has_image": false,
+        "image_url": ""
+       },
+       "profile": {
+        "has_image": false,
+        "image_url": ""
+       }
+      },
+      "identity": {
+       "canonical_id": "the_grandfather",
+       "canonical_label": "THE GRANDFATHER",
+       "linked_variants": [],
+       "has_canonical_ref": false,
+       "ref_source_name": "",
+       "is_twin": false,
+       "twin_with": [],
+       "override": "",
+       "ref_source_url": ""
+      }
+     },
+     {
+      "name": "The White Fox",
+      "aliases": [],
+      "slug": "the_white_fox",
+      "desc": "A small fox whose fur glows with a soft white light. It appears, leads, and fades. Serves as the story's single external agent of change.",
+      "archetype": "",
+      "style_override": "",
+      "outfits": [
+       {
+        "id": "default",
+        "scenes": "All Scenes",
+        "location": "",
+        "wardrobe": "A small fox whose fur glows with a soft white light. It appears, leads, and fades. Serves as the story's single external agent of change.",
+        "views": {
+         "front": {
+          "has_image": false,
+          "image_url": ""
+         },
+         "three_quarter": {
+          "has_image": false,
+          "image_url": ""
+         },
+         "profile": {
+          "has_image": false,
+          "image_url": ""
+         }
+        },
+        "sheet": {
+         "has_image": false,
+         "image_url": ""
+        }
+       }
+      ],
+      "views": {
+       "front": {
+        "has_image": false,
+        "image_url": ""
+       },
+       "three_quarter": {
+        "has_image": false,
+        "image_url": ""
+       },
+       "profile": {
+        "has_image": false,
+        "image_url": ""
+       }
+      },
+      "identity": {
+       "canonical_id": "the_white_fox",
+       "canonical_label": "THE WHITE FOX",
+       "linked_variants": [],
+       "has_canonical_ref": false,
+       "ref_source_name": "",
+       "is_twin": false,
+       "twin_with": [],
+       "override": "",
+       "ref_source_url": ""
+      }
+     }
+    ],
+    "look": "anime",
+    "hybrid_mode": {}
+   }
+  },
+  {
+   "label": "Step 11 turnaround The Girl",
+   "path": "/api/v2_turnaround_render",
+   "ok": true,
+   "secs": 37.9,
+   "result": {
+    "status": "ok",
+    "character": "The Girl",
+    "outfit_id": "default",
+    "view": "front",
+    "image_url": "/file/hwb_ol_fox_short/assets/turnarounds/the_girl_front.png",
+    "model": "comfyui:flux2-klein-4b",
+    "refs_used": 0,
+    "character_control": {
+     "canonical_id": "the_girl",
+     "canonical_label": "THE GIRL",
+     "reference_source": "",
+     "reference_reason": "new_distinct_character",
+     "twin_allowed_with": [],
+     "distinctness": {}
+    }
+   }
+  },
+  {
+   "label": "Step 11 turnaround The Grandfather",
+   "path": "/api/v2_turnaround_render",
+   "ok": true,
+   "secs": 5.6,
+   "result": {
+    "status": "ok",
+    "character": "The Grandfather",
+    "outfit_id": "default",
+    "view": "front",
+    "image_url": "/file/hwb_ol_fox_short/assets/turnarounds/the_grandfather_front.png",
+    "model": "comfyui:flux2-klein-4b",
+    "refs_used": 0,
+    "character_control": {
+     "canonical_id": "the_grandfather",
+     "canonical_label": "THE GRANDFATHER",
+     "reference_source": "",
+     "reference_reason": "new_distinct_character",
+     "twin_allowed_with": [],
+     "distinctness": {
+      "distinct": true,
+      "max_similarity": 0.4955,
+      "closest_character": "The Girl",
+      "threshold": 0.86
+     }
+    }
+   }
+  },
+  {
+   "label": "Step 11 turnaround The White Fox",
+   "path": "/api/v2_turnaround_render",
+   "ok": true,
+   "secs": 5.6,
+   "result": {
+    "status": "ok",
+    "character": "The White Fox",
+    "outfit_id": "default",
+    "view": "front",
+    "image_url": "/file/hwb_ol_fox_short/assets/turnarounds/the_white_fox_front.png",
+    "model": "comfyui:flux2-klein-4b",
+    "refs_used": 0,
+    "character_control": {
+     "canonical_id": "the_white_fox",
+     "canonical_label": "THE WHITE FOX",
+     "reference_source": "",
+     "reference_reason": "new_distinct_character",
+     "twin_allowed_with": [],
+     "distinctness": {
+      "distinct": true,
+      "max_similarity": 0.1928,
+      "closest_character": "The Girl",
+      "threshold": 0.86
+     }
+    }
+   }
+  },
+  {
+   "label": "Step 12 continuity (locations)",
+   "path": "/api/continuity_book",
+   "ok": true,
+   "secs": 0.0,
+   "result": {
+    "book": {
+     "title": "Hwb Ol Fox Short",
+     "setting": "Fantasy / Fairy-tale, strict night lighting",
+     "music_theme": "Quiet, luminous, tender; a single sustained breath of wonder and relief",
+     "visual_style": "",
+     "world_rules": {
+      "era": "",
+      "time_of_day": "strict night lighting",
+      "positive_rules": "strict night lighting, dark night sky outside windows, low-key moody shadows, practical interior lamps or streetlights only",
+      "negative_rules": "daylight, bright daylight, overcast daylight, sunlit window, blue daytime sky, afternoon sunlight, morning sun, bright daytime lighting"
+     },
+     "characters": [
+      {
+       "name": "The Girl",
+       "token": "Snow sprays from her white boots in small puffs. THE GIRL, ten or eleven. Her boots crunch; ~3'6\" tall, waist-high to an adult; short chestnut-brown hair",
+       "voice": "child",
+       "personality": {
+        "temperament": "protagonist",
+        "motivation": "follows the story arc",
+        "speech": "natural dialogue",
+        "mannerisms": "characteristic posture and gestures",
+        "movement": "clear, purposeful movement"
+       }
+      },
+      {
+       "name": "The Grandfather",
+       "token": "The girl's missing grandfather, found; short grey hair; solid burgundy hooded sweatshirt, solid black cargo trousers, solid grey canvas sneakers",
+       "voice": "male",
+       "personality": {
+        "temperament": "supporting",
+        "motivation": "follows the story arc",
+        "speech": "natural dialogue",
+        "mannerisms": "characteristic posture and gestures",
+        "movement": "clear, purposeful movement"
+       }
+      },
+      {
+       "name": "The White Fox",
+       "token": "A small fox whose fur glows with a soft white light. It appears, leads, and fades. Serves as the story's single external agent of change.",
+       "voice": "male",
+       "personality": {
+        "temperament": "supporting",
+        "motivation": "follows the story arc",
+        "speech": "natural dialogue",
+        "mannerisms": "characteristic posture and gestures",
+        "movement": "clear, purposeful movement"
+       }
+      }
+     ],
+     "locations": [
+      {
+       "lighting": "strict night lighting, dark night sky outside windows, low-key shadows, practical lamps only",
+       "description": "Bare black branches claw at a flat grey sky. Snow drifts sideways in a low, almost subliminal wind. No birds. No insects. Just the wet crunch of small boots on packed snow and the ragged fog of a child's breath hanging in the cold.",
+       "name": "SNOWY FOREST",
+       "token": "SNOWY FOREST, NIGHT"
+      },
+      {
+       "lighting": "strict night lighting, dark night sky outside windows, low-key shadows, practical lamps only",
+       "description": "The treeline breaks. A FROZEN LAKE, flat and white, stretches into the grey nothing. The wind drops. The silence changes shape—bigger, rounder, the silence of open water under ice.",
+       "name": "FROZEN LAKE",
+       "token": "FROZEN LAKE, NIGHT"
+      }
+     ],
+     "props": [],
+     "style_neutral": true,
+     "scene_log": [
+      {
+       "scene": "S001",
+       "heading": "EXT. SNOWY FOREST - NIGHT",
+       "location": "SNOWY FOREST",
+       "time": "NIGHT",
+       "characters": [
+        "The White Fox",
+        "The Girl"
+       ],
+       "props": [],
+       "seconds": 0
+      },
+      {
+       "scene": "S002",
+       "heading": "EXT. FROZEN LAKE - NIGHT",
+       "location": "FROZEN LAKE",
+       "time": "NIGHT",
+       "characters": [
+        "The Grandfather",
+        "The White Fox",
+        "The Girl"
+       ],
+       "props": [],
+       "seconds": 0
+      }
+     ]
+    },
+    "gate": {
+     "approved": true,
+     "approved_at": "2026-12-10T15:27:35-0500",
+     "changed_since": false
+    }
+   }
+  },
+  {
+   "label": "Step 12 sets hidden",
+   "path": "/api/v2_sets_hidden",
+   "ok": true,
+   "secs": 0.0,
+   "result": {
+    "deleted": [],
+    "order": [],
+    "custom": [],
+    "set_images": {},
+    "set_views": {},
+    "film_style_label": "Anime (Japanese 2D)"
+   }
+  },
+  {
+   "label": "Step 12 set plate SNOWY FOREST",
+   "path": "/api/v2_set_render",
+   "ok": true,
+   "secs": 5.8,
+   "result": {
+    "status": "ok",
+    "name": "SNOWY FOREST",
+    "view_id": "main",
+    "view_label": "Establishing View",
+    "image_url": "/file/hwb_ol_fox_short/assets/sets/snowy_forest.png",
+    "converted_url": "/file/hwb_ol_fox_short/assets/sets/snowy_forest.png",
+    "ref_url": "",
+    "used_ref_photo": false,
+    "used_baseline": false,
+    "baseline_view_id": "",
+    "rel_path": "projects/books/hwb_ol_fox_short/assets/sets/snowy_forest.png",
+    "model": "comfyui:flux2-klein-4b",
+    "reserve_2d_gaps": false
+   }
+  },
+  {
+   "label": "Step 12 set plate FROZEN LAKE",
+   "path": "/api/v2_set_render",
+   "ok": true,
+   "secs": 5.6,
+   "result": {
+    "status": "ok",
+    "name": "FROZEN LAKE",
+    "view_id": "main",
+    "view_label": "Establishing View",
+    "image_url": "/file/hwb_ol_fox_short/assets/sets/frozen_lake.png",
+    "converted_url": "/file/hwb_ol_fox_short/assets/sets/frozen_lake.png",
+    "ref_url": "",
+    "used_ref_photo": false,
+    "used_baseline": false,
+    "baseline_view_id": "",
+    "rel_path": "projects/books/hwb_ol_fox_short/assets/sets/frozen_lake.png",
+    "model": "comfyui:flux2-klein-4b",
+    "reserve_2d_gaps": false
+   }
+  },
+  {
+   "label": "Step 13 shot list (check)",
+   "path": "/api/shot_list",
+   "ok": true,
+   "secs": 0.0,
+   "result": {
+    "list": null,
+    "gate": {
+     "approved": false,
+     "approved_at": "",
+     "changed_since": false
+    }
+   }
+  },
+  {
+   "label": "Step 13 shot list write",
+   "path": "/api/shot_list",
+   "job_tail": [
+    "    | \n===== [1/1] Write the director's breakdown and the shot list\n$ python3 scripts/shot_list.py hwb_ol_fox_short --engine local",
+    "    | Your director and cinematographer are breaking down scene 1 of 2",
+    "    | Your director and cinematographer are breaking down scene 2 of 2",
+    "    | Your script supervisor is checking continuity",
+    "    | Your editor is checking the pacing",
+    "    | Done: 13 shots in 2 scenes, 1.0 minutes.",
+    "    | \n===== job finished"
+   ],
+   "job_status": {
+    "status": "finished",
+    "exit_code": 0,
+    "current": ""
+   },
+   "ok": true,
+   "secs": 435.9,
+   "result": {
+    "started": true,
+    "ahead": 0
+   }
+  },
+  {
+   "label": "Step 13 shot list approve",
+   "path": "/api/shot_list_approve",
+   "ok": true,
+   "secs": 0.1,
+   "result": "{\"list\": {\"scenes\": [{\"id\": \"S001\", \"heading\": \"EXT. SNOWY FOREST - NIGHT\", \"breakdown\": {\"intent\": \"Establish the girl's isolation in a hostile, endless forest at night and deliver the scene's single turning-point object—the glowing White Fox—so that by the end she has made a committed choice to follow. The scene must feel like a held breath: still, cold, and then a small warm pulse that reorients her. The audience must feel the temptation and the fear in equal measure, and leave with the image of a child choosing to walk deeper into the dark.\", \"emotional_beat\": \"Despair and vigilance (she is looking, not crying) → frozen wonder at the glow → cautious, deliberate curiosity as she follows → a spike of fear when the light stutters → exhaustion and self-doubt → a quiet, exhausted resolve to keep going. The emotional arc is a slow exhale into a decision.\", \"blocking\": \"The girl starts at the lip of a snowdrift in the foreground of a wide forest plane. The fox sits roughly fifteen metres ahead between two trunks, then walks deeper. The girl follows three to four metres behind, keeping the gap. When the glow stutters she reaches forward but does not close the gap. She stops, grips her forearms, and leans her full weight against a trunk beside her. After a held beat she pushes off and walks on, the fox a pinprick ahead. All action is slow, deliberate, unhurried—no running, no sudden gestures except the one hand-reach and the final push-off.\", \"performance\": \"THE GIRL: Her scanning is not frantic; it is the methodical search of a child who has been looking for a long time. Eyes wet but not streaming—glossy, strained. When the glow appears her hand lifts, hovers, drops: a micro-hesitation, not a gasp. Following is quiet, boots deliberate. When the light stutters the hand-reach is instinctive, fingers splayed, almost pleading. The stop and forearm-grip is a physical self-anchor, knuckles whitening under wool. Leaning on the trunk is a full-body collapse into stillness, cheek pressed to rough bark, one long slow breath. The push-off is not triumphant; it is a decision made with tired muscles. THE WHITE FOX: The head-turn is one sharp, deliberate motion, held, released. The walk is unhurried, almost indifferent. The glow is a steady internal breath, not a signal flare. When it stutters it is a half-second blip, not a dramatic flicker. It does not look back.\"}, \"shots\": [{\"n\": 1, \"type\": \"ELS\", \"lens_mm\": 24, \"height\": \"eye\", \"angle\": \"straight\", \"movement\": \"static\", \"composition\": \"Rule of thirds: the girl occupies the lower-left third, small in frame (~3'6\\\" tall, waist-high to the nearest trunk). Bare black trunks fill the mid- and background in a repeating wall that blurs into one dark mass. Flat grey sky in the upper third. Snowdrift lip in the immediate foreground. Snow drifts sideways in a low wind. [CONTINUITY FLAG: 'red scarf' must be added to THE GIRL's wardrobe in the continuity book before this shot can be cleared.]\", \"lighting\": \"Flat, low-contrast moonlight from above; no warm sources. The grey sky provides a soft, diffuse top-light. Subtle blue-tinged fill from the snow reflecting ambient light. Contrast ratio low (~3:1). The overall palette is desaturated grey-black with the girl's red scarf as the only colour accent.\", \"blocking\": \"The girl stands at the lip of the snowdrift, facing the depth of the forest. She is still, scanning. No other character in frame.\", \"action\": \"The girl stands at the snowdrift lip, scanning left, right, left again. Her breath fogs in the cold. Snow drifts sideways past the trunks. She does not move her feet.\", \"expression\": \"Off-screen at this distance; the silhouette reads as small, still, watchful.\", \"dialogue\": \"\", \"sound\": \"Low subliminal wind, the wet crunch of small boots shifting on packed snow, the ragged fog of a child's breath. No birds, no insects. A faint, almost inaudible hum begins to build in the low end.\", \"seconds\": 5.0, \"transition\": \"cut\", \"priority\": 1, \"characters\": [\"THE…"
+  },
+  {
+   "label": "Steps 15-16 voices (redo_audio dialogue)",
+   "path": "/api/redo_audio",
+   "ok": true,
+   "secs": 0.0,
+   "result": {
+    "status": "ok",
+    "result": {
+     "mode": "dialogue",
+     "dialect": "american",
+     "cast": {},
+     "csv_updated": false,
+     "note": "Voice cast & dialect saved to voice_cast.json (will apply automatically when audio shots are generated)."
+    }
+   }
+  },
+  {
+   "label": "Step 18 keyframes (scope)",
+   "path": "/api/v2_keyframes",
+   "ok": true,
+   "secs": 0.1,
+   "result": "{\"scenes\": [{\"id\": \"S001\", \"heading\": \"EXT. SNOWY FOREST - NIGHT\", \"timeline_start\": 0.0, \"timeline_end\": 36.0, \"timeline_range\": \"00:00.0 – 00:36.0\", \"timeline_seconds\": 36.0, \"scene_seed\": 1331960704, \"anchor_shot_id\": \"\", \"has_set_plate\": true, \"set_plate_url\": \"/file/hwb_ol_fox_short/steps/12_locations/sets/snowy_forest.png\", \"shots\": [{\"id\": \"S001-01\", \"scene\": \"S001\", \"n\": 1, \"type\": \"ELS\", \"lens_mm\": 24, \"movement\": \"static\", \"seconds\": 5.0, \"timeline_start\": 0.0, \"timeline_end\": 5.0, \"timeline_range\": \"00:00.0 – 00:05.0\", \"action\": \"The girl stands at the snowdrift lip, scanning left, right, left again. Her breath fogs in the cold. Snow drifts sideways past the trunks. She does not move her feet.\", \"expression\": \"Off-screen at this distance; the silhouette reads as small, still, watchful.\", \"characters\": [\"THE GIRL\"], \"char_refs\": [{\"name\": \"THE GIRL\", \"has_ref\": true, \"ref_url\": \"/file/hwb_ol_fox_short/steps/11_lookdev/turnarounds/the_girl_front.png\", \"ref_path\": \"C:\\\\Users\\\\Paul\\\\dev\\\\Neon\\\\projects\\\\hwb_ol_fox_short\\\\steps\\\\11_lookdev\\\\turnarounds\\\\the_girl_front.png\", \"ref_source\": \"turnaround\", \"has_profile\": true}], \"matched_locations\": [\"SNOWY FOREST\"], \"set_ref_url\": \"/file/hwb_ol_fox_short/steps/12_locations/sets/snowy_forest.png\", \"default_prompt\": \"Japanese 2D theatrical animated film still, fine dark-brown ink outlines, crisp two-tone cel shading on character and props, expressive anime eyes, painterly gouache background brushwork, sunlit luminous atmosphere, ELS shot, 24mm lens, 16:9 frame. Characters: THE GIRL: THE GIRL, ten or eleven. Her boots crunch; ~3'6\\\" tall, waist-high to an adult; short chestnut-brown hair. A single frozen moment: each character appears exactly once. No comic speed lines, motion lines or impact bursts. Rule of thirds: the girl occupies the lower-left third, small in frame (~3'6\\\" tall, waist-high to the nearest trunk). Bare black trunks fill the mid- and background in a repeating wall that blurs into one dark mass. Flat grey sky in the upper third. Snowdrift lip in the immediate foreground. Snow drifts sideways in a low wind. [CONTINUITY FLAG: 'red scarf' must be added to THE GIRL's wardrobe in the continuity book.]. The girl stands at the snowdrift lip, scanning left, right, left again. Her breath fogs in the cold. Snow drifts sideways past the trunks. Expression: Off-screen at this distance; the silhouette reads as small, still, watchful. The girl stands at the lip of the snowdrift, facing the depth of the forest. She is still, scanning. No other character in frame. Set: snowy forest (match attached reference). Lighting: Flat, low-contrast moonlight from above; no warm sources. The grey sky provides a soft, diffuse top-light. Subtle blue-tinged fill from the snow reflecting ambient light. Contrast ratio low (~3:1). The overall palette is desaturated grey-black with the girl's red scarf as the only colour accent\", \"prompt\": \"Japanese 2D theatrical animated film still, fine dark-brown ink outlines, crisp two-tone cel shading on character and props, expressive anime eyes, painterly gouache background brushwork, sunlit luminous atmosphere, ELS shot, 24mm lens, 16:9 frame. Characters: THE GIRL: THE GIRL, ten or eleven. Her boots crunch; ~3'6\\\" tall, waist-high to an adult; short chestnut-brown hair. A single frozen moment: each character appears exactly once. No comic speed lines, motion lines or impact bursts. Rule of thirds: the girl occupies the lower-left third, small in frame (~3'6\\\" tall, waist-high to the nearest trunk). Bare black trunks fill the mid- and background in a repeating wall that blurs into one dark mass. Flat grey sky in the upper third. Snowdrift lip in the immediate foreground. Snow drifts sideways in a low wind. [CONTINUITY FLAG: 'red scarf' must be added to THE GIRL's wardrobe in the continuity book.]. The girl stands at the snowdrift lip, scanning left, right, left again. Her breath fogs in the cold. Snow drifts sideways past the trunks. Expression: Off-scre…"
+  },
+  {
+   "label": "Step 16 dialogue (list)",
+   "path": "/api/v2_dialogue",
+   "ok": true,
+   "secs": 0.0,
+   "result": {
+    "lines": [
+     {
+      "id": "S002-01",
+      "scene": "S002",
+      "heading": "EXT. FROZEN LAKE - NIGHT",
+      "character": "THE GIRL",
+      "text": "Grandpa?",
+      "note": "whispered, half into the snow",
+      "voice": "am_puck",
+      "gemini_voice": "",
+      "kokoro_voice": "am_puck",
+      "kokoro_blend": "",
+      "macos_voice": "",
+      "persona": "",
+      "emotion": "natural",
+      "speed": 1.0,
+      "has_audio": false,
+      "audio_url": ""
+     },
+     {
+      "id": "S002-02",
+      "scene": "S002",
+      "heading": "EXT. FROZEN LAKE - NIGHT",
+      "character": "THE GRANDFATHER",
+      "text": "I'm here.",
+      "note": "slurred, barely there, close-mic'd, not a full sentence",
+      "voice": "am_puck",
+      "gemini_voice": "",
+      "kokoro_voice": "am_puck",
+      "kokoro_blend": "",
+      "macos_voice": "",
+      "persona": "",
+      "emotion": "natural",
+      "speed": 1.0,
+      "has_audio": false,
+      "audio_url": ""
+     }
+    ],
+    "scenes": [
+     "S002"
+    ],
+    "dialect": "american",
+    "cast": {},
+    "profiles": {},
+    "baselines": {},
+    "engine": "kokoro",
+    "macos_voices": [],
+    "engines": {
+     "gemini_tts": true,
+     "kokoro": true,
+     "macos_say": false,
+     "indextts2": true
+    }
+   }
+  },
+  {
+   "label": "Step 17 foley (silent preset)",
+   "path": "/api/v2_sound_design_render",
+   "ok": true,
+   "secs": 0.0,
+   "result": {
+    "status": "ok",
+    "kind": "foley",
+    "scene": "",
+    "audio_url": "/file/hwb_ol_fox_short/audio/foley/foley_master.wav",
+    "duration": 60.0,
+    "layers": [
+     "silent"
+    ]
+   }
+  },
+  {
+   "label": "Step 17 score",
+   "path": "/api/v2_sound_design_render",
+   "ok": true,
+   "secs": 4.5,
+   "result": {
+    "status": "ok",
+    "kind": "score",
+    "scene": "",
+    "audio_url": "/file/hwb_ol_fox_short/audio/score/score_master.wav",
+    "duration": 60.0,
+    "layers": []
+   }
+  },
+  {
+   "label": "Step 18 keyframes (list)",
+   "path": "/api/v2_keyframes",
+   "ok": true,
+   "secs": 0.1,
+   "result": "{\"scenes\": [{\"id\": \"S001\", \"heading\": \"EXT. SNOWY FOREST - NIGHT\", \"timeline_start\": 0.0, \"timeline_end\": 36.0, \"timeline_range\": \"00:00.0 – 00:36.0\", \"timeline_seconds\": 36.0, \"scene_seed\": 1331960704, \"anchor_shot_id\": \"\", \"has_set_plate\": true, \"set_plate_url\": \"/file/hwb_ol_fox_short/steps/12_locations/sets/snowy_forest.png\", \"shots\": [{\"id\": \"S001-01\", \"scene\": \"S001\", \"n\": 1, \"type\": \"ELS\", \"lens_mm\": 24, \"movement\": \"static\", \"seconds\": 5.0, \"timeline_start\": 0.0, \"timeline_end\": 5.0, \"timeline_range\": \"00:00.0 – 00:05.0\", \"action\": \"The girl stands at the snowdrift lip, scanning left, right, left again. Her breath fogs in the cold. Snow drifts sideways past the trunks. She does not move her feet.\", \"expression\": \"Off-screen at this distance; the silhouette reads as small, still, watchful.\", \"characters\": [\"THE GIRL\"], \"char_refs\": [{\"name\": \"THE GIRL\", \"has_ref\": true, \"ref_url\": \"/file/hwb_ol_fox_short/steps/11_lookdev/turnarounds/the_girl_front.png\", \"ref_path\": \"C:\\\\Users\\\\Paul\\\\dev\\\\Neon\\\\projects\\\\hwb_ol_fox_short\\\\steps\\\\11_lookdev\\\\turnarounds\\\\the_girl_front.png\", \"ref_source\": \"turnaround\", \"has_profile\": true}], \"matched_locations\": [\"SNOWY FOREST\"], \"set_ref_url\": \"/file/hwb_ol_fox_short/steps/12_locations/sets/snowy_forest.png\", \"default_prompt\": \"Japanese 2D theatrical animated film still, fine dark-brown ink outlines, crisp two-tone cel shading on character and props, expressive anime eyes, painterly gouache background brushwork, sunlit luminous atmosphere, ELS shot, 24mm lens, 16:9 frame. Characters: THE GIRL: THE GIRL, ten or eleven. Her boots crunch; ~3'6\\\" tall, waist-high to an adult; short chestnut-brown hair. A single frozen moment: each character appears exactly once. No comic speed lines, motion lines or impact bursts. Rule of thirds: the girl occupies the lower-left third, small in frame (~3'6\\\" tall, waist-high to the nearest trunk). Bare black trunks fill the mid- and background in a repeating wall that blurs into one dark mass. Flat grey sky in the upper third. Snowdrift lip in the immediate foreground. Snow drifts sideways in a low wind. [CONTINUITY FLAG: 'red scarf' must be added to THE GIRL's wardrobe in the continuity book.]. The girl stands at the snowdrift lip, scanning left, right, left again. Her breath fogs in the cold. Snow drifts sideways past the trunks. Expression: Off-screen at this distance; the silhouette reads as small, still, watchful. The girl stands at the lip of the snowdrift, facing the depth of the forest. She is still, scanning. No other character in frame. Set: snowy forest (match attached reference). Lighting: Flat, low-contrast moonlight from above; no warm sources. The grey sky provides a soft, diffuse top-light. Subtle blue-tinged fill from the snow reflecting ambient light. Contrast ratio low (~3:1). The overall palette is desaturated grey-black with the girl's red scarf as the only colour accent\", \"prompt\": \"Japanese 2D theatrical animated film still, fine dark-brown ink outlines, crisp two-tone cel shading on character and props, expressive anime eyes, painterly gouache background brushwork, sunlit luminous atmosphere, ELS shot, 24mm lens, 16:9 frame. Characters: THE GIRL: THE GIRL, ten or eleven. Her boots crunch; ~3'6\\\" tall, waist-high to an adult; short chestnut-brown hair. A single frozen moment: each character appears exactly once. No comic speed lines, motion lines or impact bursts. Rule of thirds: the girl occupies the lower-left third, small in frame (~3'6\\\" tall, waist-high to the nearest trunk). Bare black trunks fill the mid- and background in a repeating wall that blurs into one dark mass. Flat grey sky in the upper third. Snowdrift lip in the immediate foreground. Snow drifts sideways in a low wind. [CONTINUITY FLAG: 'red scarf' must be added to THE GIRL's wardrobe in the continuity book.]. The girl stands at the snowdrift lip, scanning left, right, left again. Her breath fogs in the cold. Snow drifts sideways past the trunks. Expression: Off-scre…"
+  },
+  {
+   "label": "Step 18 keyframe S001-01 (1/6)",
+   "path": "/api/v2_keyframe_render",
+   "ok": true,
+   "secs": 43.0,
+   "result": {
+    "status": "ok",
+    "id": "S001-01",
+    "image_url": "/file/hwb_ol_fox_short/keyframes/S001-01.png",
+    "model": "sd_cli:flux2-klein-4b",
+    "prompt": "Japanese 2D theatrical animated film still, fine dark-brown ink outlines, crisp two-tone cel shading on character and props, expressive anime eyes, painterly gouache background brushwork, sunlit luminous atmosphere, ELS shot, 24mm lens, 16:9 frame. Characters: THE GIRL: THE GIRL, ten or eleven. Her boots crunch; ~3'6\" tall, waist-high to an adult; short chestnut-brown hair. A single frozen moment: each character appears exactly once. No comic speed lines, motion lines or impact bursts. Rule of thirds: the girl occupies the lower-left third, small in frame (~3'6\" tall, waist-high to the nearest trunk). Bare black trunks fill the mid- and background in a repeating wall that blurs into one dark mass. Flat grey sky in the upper third. Snowdrift lip in the immediate foreground. Snow drifts sideways in a low wind. [CONTINUITY FLAG: 'red scarf' must be added to THE GIRL's wardrobe in the continuity book.]. The girl stands at the snowdrift lip, scanning left, right, left again. Her breath fogs in the cold. Snow drifts sideways past the trunks. Expression: Off-screen at this distance; the silhouette reads as small, still, watchful. The girl stands at the lip of the snowdrift, facing the depth of the forest. She is still, scanning. No other character in frame. Set: snowy forest (match attached reference). Lighting: Flat, low-contrast moonlight from above; no warm sources. The grey sky provides a soft, diffuse top-light. Subtle blue-tinged fill from the snow reflecting ambient light. Contrast ratio low (~3:1). The overall palette is desaturated grey-black with the girl's red scarf as the only colour accent",
+    "refs_used": 2,
+    "char_refs_used": [
+     {
+      "name": "THE GIRL",
+      "url": "/file/hwb_ol_fox_short/steps/11_lookdev/turnarounds/the_girl_front.png",
+      "source": "turnaround"
+     }
+    ],
+    "set_ref_used": {
+     "name": "SNOWY FOREST",
+     "url": "/file/hwb_ol_fox_short/steps/12_locations/sets/snowy_forest.png",
+     "file": "snowy_forest.png"
+    },
+    "resolved_characters": [
+     "THE GIRL"
+    ],
+    "prev_shot_ref": "",
+    "anchor_shot_ref": "",
+    "primary_ref_id": "",
+    "seed_used": 1331960704,
+    "init_strength_used": null,
+    "continuity_mode": "none",
+    "qa_engine": "ollama:qwen2.5vl:7b",
+    "physics_passed": true,
+    "physics_repaired": false,
+    "physics_issues": [],
+    "continuity_issues": []
+   }
+  },
+  {
+   "label": "Step 18 keyframe S001-02 (2/6)",
+   "path": "/api/v2_keyframe_render",
+   "ok": true,
+   "secs": 25.2,
+   "result": {
+    "status": "ok",
+    "id": "S001-02",
+    "image_url": "/file/hwb_ol_fox_short/keyframes/S001-02.png",
+    "model": "sd_cli:flux2-klein-4b",
+    "prompt": "Japanese 2D theatrical animated film still, fine dark-brown ink outlines, crisp two-tone cel shading on character and props, expressive anime eyes, painterly gouache background brushwork, sunlit luminous atmosphere, MCU shot, 50mm lens, 16:9 frame. Characters: THE GIRL: THE GIRL, ten or eleven. Her boots crunch; ~3'6\" tall, waist-high to an adult; short chestnut-brown hair. A single frozen moment: each character appears exactly once. Every hand and finger is drawn in the same 2D cel-shaded anime line art as the figures. No comic speed lines, motion lines or impact bursts. Girl centred slightly left of frame, chest-up. The solid red scarf wraps her throat; thick black mittens are visible at the bottom edge. Short chestnut-brown hair. Background: a soft-focus wall of black trunks and flat grey sky. One shallow depth of field isolates her face. [CONTINUITY FLAG: 'red scarf' and 'black mittens' must be added to THE GIRL's wardrobe in the continuity book.]. She scans left, right, left. Her eyes are wet, glossy, strained. She is not crying. Her jaw is set. A small puff of breath fog escapes with each scan. Her mittened hand rests on the snowdrift. Expression: Wet eyes, focused, searching. Not panicked; depleted. The look of a child who has been looking for a long time and is refusing to stop. The girl is stationary, facing slightly off-camera left. Her mittened hands rest at her sides or on the snowdrift edge. Set: snowy forest (match attached reference). Lighting: Soft grey moonlight from upper-left as key; snow-bounce fill from below-right keeps shadows soft. A faint cool rim light separates her hair from the dark trunks. No warm light yet. Contrast ratio moderate (~4:1)",
+    "refs_used": 3,
+    "char_refs_used": [
+     {
+      "name": "THE GIRL",
+      "url": "/file/hwb_ol_fox_short/steps/11_lookdev/turnarounds/the_girl_face_crop.png",
+      "source": "turnaround (face close-up crop)"
+     }
+    ],
+    "set_ref_used": {
+     "name": "SNOWY FOREST",
+     "url": "/file/hwb_ol_fox_short/steps/12_locations/sets/snowy_forest.png",
+     "file": "snowy_forest.png"
+    },
+    "resolved_characters": [
+     "THE GIRL"
+    ],
+    "prev_shot_ref": "S001-01",
+    "anchor_shot_ref": "",
+    "primary_ref_id": "S001-01",
+    "seed_used": 1331960704,
+    "init_strength_used": null,
+    "continuity_mode": "scene_cut",
+    "qa_engine": "ollama:qwen2.5vl:7b",
+    "physics_passed": true,
+    "physics_repaired": false,
+    "physics_issues": [],
+    "continuity_issues": []
+   }
+  },
+  {
+   "label": "Step 18 keyframe S001-03 (3/6)",
+   "path": "/api/v2_keyframe_render",
+   "ok": true,
+   "secs": 47.3,
+   "result": {
+    "status": "ok",
+    "id": "S001-03",
+    "image_url": "/file/hwb_ol_fox_short/keyframes/S001-03.png",
+    "model": "sd_cli:flux2-klein-4b",
+    "prompt": "Japanese 2D theatrical animated film still, fine dark-brown ink outlines, crisp two-tone cel shading on character and props, expressive anime eyes, painterly gouache background brushwork, sunlit luminous atmosphere, LS shot, 35mm lens, 16:9 frame. Characters: THE GIRL: THE GIRL, ten or eleven. Her boots crunch; ~3'6\" tall, waist-high to an adult; short chestnut-brown hair. A single frozen moment: each character appears exactly once. Every hand and finger is drawn in the same 2D cel-shaded anime line art as the figures. No comic speed lines, motion lines or impact bursts. Over-the-shoulder from behind the girl (her left shoulder and the edge of the red scarf in the lower-left foreground, slightly soft). The glow is the only warm light in an otherwise cold grey-black scene. The girl's silhouette is small in the foreground. The girl freezes. Her hand lifts, hovers, drops. She holds still. The glow pulses: swell, rest, swell, rest. Two beats. She watches. Expression: Not visible (back of head and shoulder). The stillness of the body reads as arrested attention. The girl is in the foreground, back to camera, looking toward the glow. She freezes. Her right mittened hand lifts off the snowdrift, hovers in the air for a beat. Set: snowy forest (match attached reference). Lighting: The rest of the scene remains in flat grey moonlight",
+    "refs_used": 3,
+    "char_refs_used": [
+     {
+      "name": "THE GIRL",
+      "url": "/file/hwb_ol_fox_short/steps/11_lookdev/turnarounds/the_girl_front.png",
+      "source": "turnaround"
+     }
+    ],
+    "set_ref_used": {
+     "name": "SNOWY FOREST",
+     "url": "/file/hwb_ol_fox_short/steps/12_locations/sets/snowy_forest.png",
+     "file": "snowy_forest.png"
+    },
+    "resolved_characters": [
+     "THE GIRL"
+    ],
+    "prev_shot_ref": "S001-02",
+    "anchor_shot_ref": "",
+    "primary_ref_id": "S001-01",
+    "seed_used": 1331960704,
+    "init_strength_used": null,
+    "continuity_mode": "scene_cut",
+    "qa_engine": "ollama:qwen2.5vl:7b",
+    "physics_passed": false,
+    "physics_repaired": true,
+    "physics_issues": [
+     "The girl is missing from the scene in Image 1",
+     "The room layout and lighting appear different in Image 1 compared to Image 2"
+    ],
+    "continuity_issues": [
+     "The room layout and lighting appear different in Image 1 compared to Image 2"
+    ]
+   }
+  },
+  {
+   "label": "Step 18 keyframe S001-04 (4/6)",
+   "path": "/api/v2_keyframe_render",
+   "ok": true,
+   "secs": 52.8,
+   "result": {
+    "status": "ok",
+    "id": "S001-04",
+    "image_url": "/file/hwb_ol_fox_short/keyframes/S001-04.png",
+    "model": "sd_cli:flux2-klein-4b",
+    "prompt": "Japanese 2D theatrical animated film still, fine dark-brown ink outlines, crisp two-tone cel shading on character and props, expressive anime eyes, painterly gouache background brushwork, sunlit luminous atmosphere, MLS shot, 40mm lens, 16:9 frame, ground angle, low, slight upward tilt. Characters: The White Fox: A small fox whose fur glows with a soft white light. It appears, leads, and fades. Serves as the story's single external agent of change; The Girl: THE GIRL, ten or eleven. Her boots crunch; ~3'6\" tall, waist-high to an adult; short chestnut-brown hair. A single frozen moment: each character appears exactly once. No comic speed lines, motion lines or impact bursts. The White Fox sits in the snow between two trunks, centred in frame. It is house-cat sized, ~2 ft at the shoulder, small in the frame against the dark trunks. Its white fur glows from within with a slow, steady, warm breath of light. Two bare trunks frame it left and right. Snow-covered ground in the foreground. The forest wall recedes behind. The fox sits. Head turn. The glow pulses with each step like a slow breath. Expression: The fox's expression is unreadable, almost indifferent. The head-turn is precise, not friendly. It does not look back. The fox sits facing camera. Holds. Set: snowy forest (match attached reference). Lighting: The fox's internal glow is the primary light source, casting a soft white uplight on the snow beneath it and a gentle white rim on the inner bark of the two trunks. The surrounding forest remains in cold grey moonlight. The contrast between the white glow and the black trunks is the visual anchor. [CONTINUITY FLAG: align colour temperature with continuity book's 'soft white light' or update the book.]",
+    "refs_used": 4,
+    "char_refs_used": [
+     {
+      "name": "The White Fox",
+      "url": "/file/hwb_ol_fox_short/steps/11_lookdev/turnarounds/the_white_fox_front.png",
+      "source": "turnaround"
+     },
+     {
+      "name": "The Girl",
+      "url": "/file/hwb_ol_fox_short/steps/11_lookdev/turnarounds/the_girl_front.png",
+      "source": "turnaround"
+     }
+    ],
+    "set_ref_used": {
+     "name": "SNOWY FOREST",
+     "url": "/file/hwb_ol_fox_short/steps/12_locations/sets/snowy_forest.png",
+     "file": "snowy_forest.png"
+    },
+    "resolved_characters": [
+     "The White Fox",
+     "The Girl",
+     "White"
+    ],
+    "prev_shot_ref": "S001-03",
+    "anchor_shot_ref": "",
+    "primary_ref_id": "S001-01",
+    "seed_used": 1331960704,
+    "init_strength_used": null,
+    "continuity_mode": "scene_cut",
+    "qa_engine": "ollama:qwen2.5vl:7b",
+    "physics_passed": true,
+    "physics_repaired": true,
+    "physics_issues": [],
+    "continuity_issues": []
+   }
+  },
+  {
+   "label": "Step 18 keyframe S001-05 (5/6)",
+   "path": "/api/v2_keyframe_render",
+   "ok": true,
+   "secs": 25.4,
+   "result": {
+    "status": "ok",
+    "id": "S001-05",
+    "image_url": "/file/hwb_ol_fox_short/keyframes/S001-05.png",
+    "model": "sd_cli:flux2-klein-4b",
+    "prompt": "Japanese 2D theatrical animated film still, fine dark-brown ink outlines, crisp two-tone cel shading on character and props, expressive anime eyes, painterly gouache background brushwork, sunlit luminous atmosphere, MCU shot, 50mm lens, 16:9 frame. Characters: THE GIRL: THE GIRL, ten or eleven. Her boots crunch; ~3'6\" tall, waist-high to an adult; short chestnut-brown hair. A single frozen moment: each character appears exactly once. No comic speed lines, motion lines or impact bursts. The girl, caught walking away from camera, seen from behind at chest height. Her solid red scarf, thick black mittens, and white boots are visible. Snow dusts her shoulders. Bare branches press close on either side, framing her in a narrow corridor of trunks. The warm glow of the fox is a small pinprick ahead, upper-centre of frame, roughly three to four metres distant. Shallow depth of field keeps her in focus, the glow a soft warm bokeh. She takes a step. Another. Snow dusts her shoulders. Her boots crunch. Her breath fogs in the cold. She keeps a steady, cautious pace, not, not. The gap to the fox remains constant. Expression: Not visible (back of head). The steadiness of her stride reads as cautious commitment. Her pace is steady, unhurried. Branches press close. Her white boots crunch through the packed snow. Set: snowy forest (match attached reference). Lighting: Flat grey moonlight as base. The fox's glow ahead provides a faint warm backlight, creating a thin amber rim on the edges of her hair and shoulders. The surrounding trunks are in shadow. Contrast moderate",
+    "refs_used": 3,
+    "char_refs_used": [
+     {
+      "name": "THE GIRL",
+      "url": "/file/hwb_ol_fox_short/steps/11_lookdev/turnarounds/the_girl_face_crop.png",
+      "source": "turnaround (face close-up crop)"
+     }
+    ],
+    "set_ref_used": {
+     "name": "SNOWY FOREST",
+     "url": "/file/hwb_ol_fox_short/steps/12_locations/sets/snowy_forest.png",
+     "file": "snowy_forest.png"
+    },
+    "resolved_characters": [
+     "THE GIRL",
+     "WHITE FOX (distant glow)"
+    ],
+    "prev_shot_ref": "S001-04",
+    "anchor_shot_ref": "",
+    "primary_ref_id": "S001-01",
+    "seed_used": 1331960704,
+    "init_strength_used": null,
+    "continuity_mode": "scene_cut",
+    "qa_engine": "ollama:qwen2.5vl:7b",
+    "physics_passed": true,
+    "physics_repaired": false,
+    "physics_issues": [],
+    "continuity_issues": []
+   }
+  },
+  {
+   "label": "Step 18 keyframe S001-06 (6/6)",
+   "path": "/api/v2_keyframe_render",
+   "ok": true,
+   "secs": 39.5,
+   "result": {
+    "status": "ok",
+    "id": "S001-06",
+    "image_url": "/file/hwb_ol_fox_short/keyframes/S001-06.png",
+    "model": "sd_cli:flux2-klein-4b",
+    "prompt": "Japanese 2D theatrical animated film still, fine dark-brown ink outlines, crisp two-tone cel shading on character and props, expressive anime eyes, painterly gouache background brushwork, sunlit luminous atmosphere, CU shot, 85mm lens, 16:9 frame, low angle, slight upward tilt. No comic speed lines, motion lines or impact bursts. The glow occupies the upper-right of frame, now almost extinguished—barely a faint warm smudge. The fox is a small dark shape in the mid-ground, still away, its glow reduced to a pinprick. Shallow depth of field: the hand is sharp, the fox and glow are soft. The background is the black corridor of trunks. The glow stutters: half a second of near-darkness. The glow steadies. The fox does not stop. It keeps. The hand holds. Expression: Not visible (hand only). The splayed fingers and the reach read as instinctive, almost pleading. The fox is ahead, still, not stopping. The gap is the same three to four metres. The hand does not close the distance. Set: snowy forest (match attached reference). Lighting: The rest of the frame is in deep shadow with cold grey moonlight. The contrast ratio spikes: the dim glow against near-total darkness. The hand reads as a dark silhouette with a thin warm edge on the fingers",
+    "refs_used": 2,
+    "char_refs_used": [
+     {
+      "name": "THE GIRL (hand only)",
+      "url": "/file/hwb_ol_fox_short/steps/11_lookdev/turnarounds/the_girl__hand_only_face_crop.png",
+      "source": "turnaround (The Girl) (face close-up crop)"
+     }
+    ],
+    "set_ref_used": {
+     "name": "SNOWY FOREST",
+     "url": "/file/hwb_ol_fox_short/steps/12_locations/sets/snowy_forest.png",
+     "file": "snowy_forest.png"
+    },
+    "resolved_characters": [
+     "THE GIRL (hand only)",
+     "WHITE FOX (distant)"
+    ],
+    "prev_shot_ref": "S001-05",
+    "anchor_shot_ref": "",
+    "primary_ref_id": "S001-01",
+    "seed_used": 1331960704,
+    "init_strength_used": null,
+    "continuity_mode": "scene_cut",
+    "qa_engine": "ollama:qwen2.5vl:7b",
+    "physics_passed": false,
+    "physics_repaired": true,
+    "physics_issues": [
+     "The hand appears to be floating above the ground without any visible support or interaction with the environment.",
+     "The character's clothing does not match the reference frame, as the reference shows a character in a gray t-shirt, while the new frame shows a different outfit."
+    ],
+    "continuity_issues": [
+     "The character's clothing does not match the reference frame, as the reference shows a character in a gray t-shirt, while the new frame shows a different outfit."
+    ]
+   }
+  },
+  {
+   "label": "Step 19 clips (list)",
+   "path": "/api/v2_keyframes",
+   "ok": true,
+   "secs": 0.1,
+   "result": "{\"scenes\": [{\"id\": \"S001\", \"heading\": \"EXT. SNOWY FOREST - NIGHT\", \"timeline_start\": 0.0, \"timeline_end\": 36.0, \"timeline_range\": \"00:00.0 – 00:36.0\", \"timeline_seconds\": 36.0, \"scene_seed\": 1331960704, \"anchor_shot_id\": \"\", \"has_set_plate\": true, \"set_plate_url\": \"/file/hwb_ol_fox_short/steps/12_locations/sets/snowy_forest.png\", \"shots\": [{\"id\": \"S001-01\", \"scene\": \"S001\", \"n\": 1, \"type\": \"ELS\", \"lens_mm\": 24, \"movement\": \"static\", \"seconds\": 5.0, \"timeline_start\": 0.0, \"timeline_end\": 5.0, \"timeline_range\": \"00:00.0 – 00:05.0\", \"action\": \"The girl stands at the snowdrift lip, scanning left, right, left again. Her breath fogs in the cold. Snow drifts sideways past the trunks. She does not move her feet.\", \"expression\": \"Off-screen at this distance; the silhouette reads as small, still, watchful.\", \"characters\": [\"THE GIRL\"], \"char_refs\": [{\"name\": \"THE GIRL\", \"has_ref\": true, \"ref_url\": \"/file/hwb_ol_fox_short/steps/11_lookdev/turnarounds/the_girl_front.png\", \"ref_path\": \"C:\\\\Users\\\\Paul\\\\dev\\\\Neon\\\\projects\\\\hwb_ol_fox_short\\\\steps\\\\11_lookdev\\\\turnarounds\\\\the_girl_front.png\", \"ref_source\": \"turnaround\", \"has_profile\": true}], \"matched_locations\": [\"SNOWY FOREST\"], \"set_ref_url\": \"/file/hwb_ol_fox_short/steps/12_locations/sets/snowy_forest.png\", \"default_prompt\": \"Japanese 2D theatrical animated film still, fine dark-brown ink outlines, crisp two-tone cel shading on character and props, expressive anime eyes, painterly gouache background brushwork, sunlit luminous atmosphere, ELS shot, 24mm lens, 16:9 frame. Characters: THE GIRL: THE GIRL, ten or eleven. Her boots crunch; ~3'6\\\" tall, waist-high to an adult; short chestnut-brown hair. A single frozen moment: each character appears exactly once. No comic speed lines, motion lines or impact bursts. Rule of thirds: the girl occupies the lower-left third, small in frame (~3'6\\\" tall, waist-high to the nearest trunk). Bare black trunks fill the mid- and background in a repeating wall that blurs into one dark mass. Flat grey sky in the upper third. Snowdrift lip in the immediate foreground. Snow drifts sideways in a low wind. [CONTINUITY FLAG: 'red scarf' must be added to THE GIRL's wardrobe in the continuity book.]. The girl stands at the snowdrift lip, scanning left, right, left again. Her breath fogs in the cold. Snow drifts sideways past the trunks. Expression: Off-screen at this distance; the silhouette reads as small, still, watchful. The girl stands at the lip of the snowdrift, facing the depth of the forest. She is still, scanning. No other character in frame. Set: snowy forest (match attached reference). Lighting: Flat, low-contrast moonlight from above; no warm sources. The grey sky provides a soft, diffuse top-light. Subtle blue-tinged fill from the snow reflecting ambient light. Contrast ratio low (~3:1). The overall palette is desaturated grey-black with the girl's red scarf as the only colour accent\", \"prompt\": \"Japanese 2D theatrical animated film still, fine dark-brown ink outlines, crisp two-tone cel shading on character and props, expressive anime eyes, painterly gouache background brushwork, sunlit luminous atmosphere, ELS shot, 24mm lens, 16:9 frame. Characters: THE GIRL: THE GIRL, ten or eleven. Her boots crunch; ~3'6\\\" tall, waist-high to an adult; short chestnut-brown hair. A single frozen moment: each character appears exactly once. No comic speed lines, motion lines or impact bursts. Rule of thirds: the girl occupies the lower-left third, small in frame (~3'6\\\" tall, waist-high to the nearest trunk). Bare black trunks fill the mid- and background in a repeating wall that blurs into one dark mass. Flat grey sky in the upper third. Snowdrift lip in the immediate foreground. Snow drifts sideways in a low wind. [CONTINUITY FLAG: 'red scarf' must be added to THE GIRL's wardrobe in the continuity book.]. The girl stands at the snowdrift lip, scanning left, right, left again. Her breath fogs in the cold. Snow drifts sideways past the trunks. Expression: Off-scre…"
+  },
+  {
+   "label": "Step 19 video S001-01 (1/6)",
+   "path": "/api/v2_video_render",
+   "ok": true,
+   "secs": 117.7,
+   "result": "{\"status\": \"ok\", \"id\": \"S001-01\", \"video_url\": \"/file/hwb_ol_fox_short/videos/S001-01.mp4\", \"negative_prompt_note\": \"\", \"negative_terms_removed\": [], \"hero_props_locked\": [], \"motion_cfg\": 1.0, \"engine\": \"wan2gp\", \"engine_selection_reason\": \"High-VRAM GPU (NVIDIA GeForce RTX 5090 Laptop GPU, 24 GB) → ComfyUI (ComfyUI fallback → Wan2GP)\", \"hardware_tier\": \"standard_gpu\", \"duration\": 5.0, \"seed_used\": 1030011430, \"motion_prompt_used\": \"Animate the uploaded keyframe into a 5.0-second Anime (Japanese 2D) clip. Use the uploaded image as the exact opening frame. Preserve THE GIRL, wardrobe, lighting, exterior snowy forest, night, preserving snowdrift, bare tree trunks. One continuous take with steady locked framing. 0.0–1.1 seconds — ANTICIPATION & SETUP\\nTHE GIRL holds the opening composition, settles weight naturally, and begins the clear anticipation cue before main movement. 1.1–2.8 seconds — PRIMARY ACTION\\nThe girl stands at the snowdrift lip, scanning left, right, left again. Her breath fogs in the cold. Snow drifts sideways past the trunks. 2.8–4.0 seconds — FOLLOW-THROUGH & REACTION\\nComplete the motion cleanly. Expression: Off-screen at this distance; the silhouette reads as small, still, watchful. Secondary motion (hair, fabric, props) settles naturally under gravity. 4.0–5.0 seconds — FINAL HOLD\\nHold the clean, readable ending pose so the cut lands cleanly on the beat. STYLE & CONSISTENCY RULES: hand-drawn limited character animation on twos (12 fps) paired with smooth 24-fps multi-plane painted background pan, zero 3D CGI blur, subtle hair and cloth breeze flutter on twos.\\nSCENE LOCK: One continuous take from the start picture. Only THE GIRL appears, each exactly once. Mouths stay closed: nobody speaks.\\nPHYSICS: Real physics: gravity, weight and momentum; contact before movement; solid things never pass through each other; every object keeps its size, shape, colour and count; bodies keep their anatomy (two arms, two legs, five fingers); shadows follow what casts them; nothing morphs, appears or vanishes.\", \"negative_motion_prompt_used\": \"unintended pan, tilt, or zoom, cuts, other people, animals or objects enter, appear or vanish, text, signs or watermarks, morphing, deformed fingers, extra limbs, gibberish text, watermark, glitch streaks\", \"fallback_reason\": \"\", \"prompt\": \"Animate the uploaded keyframe (S001-01) into a 5.0-second Anime (Japanese 2D) shot. Use the uploaded image as the exact opening frame. Preserve THE GIRL, wardrobe, lighting, exterior snowy forest, night, preserving snowdrift, bare tree trunks. One continuous locked-camera shot with zero unintended pan, tilt, or zoom.\\n\\n0.0–1.1 seconds — ANTICIPATION & SETUP\\nTHE GIRL holds the opening composition, settles weight naturally, and begins the clear anticipation cue before main movement.\\n\\n1.1–2.8 seconds — PRIMARY ACTION\\nThe girl stands at the snowdrift lip, scanning left, right, left again. Her breath fogs in the cold. Snow drifts sideways past the trunks.\\n\\n2.8–4.0 seconds — FOLLOW-THROUGH & REACTION\\nComplete the motion cleanly. Expression: Off-screen at this distance; the silhouette reads as small, still, watchful. Secondary motion (hair, fabric, props) settles naturally under gravity.\\n\\n4.0–5.0 seconds — FINAL HOLD\\nHold the clean, readable ending pose so the cut lands cleanly on the beat.\\n\\nSTYLE & CONSISTENCY RULES: hand-drawn limited character animation on twos (12 fps) paired with smooth 24-fps multi-plane painted background pan, zero 3D CGI blur, subtle hair and cloth breeze flutter on twos.\\nSCENE LOCK: One continuous shot from the start picture, no cuts. Only THE GIRL appears, each exactly once; no other people, animals or objects enter, appear or vanish. Mouths stay closed: nobody speaks. No text, signs or watermarks.\\nPHYSICS: Real physics: gravity, weight and momentum; contact before movement; solid things never pass through each other; every object keeps its size, shape, colour and count; bodies keep their anatomy (two arms, two l…"
+  },
+  {
+   "label": "Step 19 video S001-02 (2/6)",
+   "path": "/api/v2_video_render",
+   "ok": true,
+   "secs": 117.8,
+   "result": "{\"status\": \"ok\", \"id\": \"S001-02\", \"video_url\": \"/file/hwb_ol_fox_short/videos/S001-02.mp4\", \"negative_prompt_note\": \"\", \"negative_terms_removed\": [], \"hero_props_locked\": [], \"motion_cfg\": 1.0, \"engine\": \"wan2gp\", \"engine_selection_reason\": \"High-VRAM GPU (NVIDIA GeForce RTX 5090 Laptop GPU, 24 GB) → ComfyUI (ComfyUI fallback → Wan2GP)\", \"hardware_tier\": \"standard_gpu\", \"duration\": 5.0, \"seed_used\": 293857098, \"motion_prompt_used\": \"Animate the uploaded keyframe into a 5.0-second Anime (Japanese 2D) clip. Use the uploaded image as the exact opening frame. Preserve THE GIRL, wardrobe, lighting, exterior snowy forest, night, preserving red scarf, black mittens, snowdrift edge. One continuous take with smooth, controlled move: handheld. 0.0–1.1 seconds — ANTICIPATION & SETUP\\nTHE GIRL holds the opening composition, settles weight naturally, and begins the clear anticipation cue before main movement. 1.1–2.8 seconds — PRIMARY ACTION\\nShe scans left, right, left. Her eyes are wet, glossy, strained. She is not crying. 2.8–4.0 seconds — FOLLOW-THROUGH & REACTION\\nComplete the motion cleanly. Expression: Wet eyes, focused, searching. Not panicked; depleted. The look of a child who has been looking for a long time and is refusing to stop. 4.0–5.0 seconds — FINAL HOLD\\nHold the clean, readable ending pose so the cut lands cleanly on the beat. STYLE & CONSISTENCY RULES: hand-drawn limited character animation on twos (12 fps) paired with smooth 24-fps multi-plane painted background pan, zero 3D CGI blur, subtle hair and cloth breeze flutter on twos.\\nSCENE LOCK: One continuous take from the start picture. Only THE GIRL appears, each exactly once. Mouths stay closed: nobody speaks. handheld.\\nPHYSICS: Falling things accelerate downward under gravity, hit the ground, and stop or bounce once, smaller each time; nothing floats or hangs in the air. What is held stays in the same hand, moves with it, keeps its shape and never passes through the fingers. Wings beat in a steady rhythm with lift balancing weight; the body bobs slightly with each beat and banks into turns. Real physics: gravity, weight and momentum; contact before movement; solid things never pass through each other; every object keeps its size, shape, colour and count; bodies keep their anatomy (two arms, two legs, five fingers); shadows follow what casts them; nothing morphs, appears or vanishes.\", \"negative_motion_prompt_used\": \"jump cuts, cuts, other people, animals or objects enter, appear or vanish, text, signs or watermarks, morphing, deformed fingers, extra limbs, gibberish text, watermark, glitch streaks\", \"fallback_reason\": \"\", \"prompt\": \"Animate the uploaded keyframe (S001-02) into a 5.0-second Anime (Japanese 2D) shot. Use the uploaded image as the exact opening frame. Preserve THE GIRL, wardrobe, lighting, exterior snowy forest, night, preserving red scarf, black mittens, snowdrift edge. One continuous shot with smooth, controlled camera move: handheld. No jump cuts.\\n\\n0.0–1.1 seconds — ANTICIPATION & SETUP\\nTHE GIRL holds the opening composition, settles weight naturally, and begins the clear anticipation cue before main movement.\\n\\n1.1–2.8 seconds — PRIMARY ACTION\\nShe scans left, right, left. Her eyes are wet, glossy, strained. She is not crying.\\n\\n2.8–4.0 seconds — FOLLOW-THROUGH & REACTION\\nComplete the motion cleanly. Expression: Wet eyes, focused, searching. Not panicked; depleted. The look of a child who has been looking for a long time and is refusing to stop.\\n\\n4.0–5.0 seconds — FINAL HOLD\\nHold the clean, readable ending pose so the cut lands cleanly on the beat.\\n\\nSTYLE & CONSISTENCY RULES: hand-drawn limited character animation on twos (12 fps) paired with smooth 24-fps multi-plane painted background pan, zero 3D CGI blur, subtle hair and cloth breeze flutter on twos.\\nSCENE LOCK: One continuous shot from the start picture, no cuts. Only THE GIRL appears, each exactly once; no other people, animals or objects enter, appear or vanish. Mouths stay close…"
+  },
+  {
+   "label": "Step 19 video S001-03 (3/6)",
+   "path": "/api/v2_video_render",
+   "ok": true,
+   "secs": 102.7,
+   "result": "{\"status\": \"ok\", \"id\": \"S001-03\", \"video_url\": \"/file/hwb_ol_fox_short/videos/S001-03.mp4\", \"negative_prompt_note\": \"\", \"negative_terms_removed\": [], \"hero_props_locked\": [], \"motion_cfg\": 1.0, \"engine\": \"wan2gp\", \"engine_selection_reason\": \"High-VRAM GPU (NVIDIA GeForce RTX 5090 Laptop GPU, 24 GB) → ComfyUI (ComfyUI fallback → Wan2GP)\", \"hardware_tier\": \"standard_gpu\", \"duration\": 4.0, \"seed_used\": 1990540779, \"motion_prompt_used\": \"Animate the uploaded keyframe into a 4.0-second Anime (Japanese 2D) clip. Use the uploaded image as the exact opening frame. Preserve THE GIRL, wardrobe, lighting, exterior snowy forest, night, preserving two bare trunks, glowing light source (the fox, out of focus in distance). One continuous take with steady locked framing. 0.0–0.9 seconds — ANTICIPATION & SETUP\\nTHE GIRL holds the opening composition, settles weight naturally, and begins the clear anticipation cue before main movement. 0.9–2.2 seconds — PRIMARY ACTION\\nThe girl freezes. Her hand lifts, hovers, drops. 2.2–3.2 seconds — FOLLOW-THROUGH & REACTION\\nComplete the motion cleanly. Expression: Not visible (back of head and shoulder). The stillness of the body reads as arrested attention. Secondary motion (hair, fabric, props) settles naturally under gravity. 3.2–4.0 seconds — FINAL HOLD\\nHold the clean, readable ending pose so the cut lands cleanly on the beat. STYLE & CONSISTENCY RULES: hand-drawn limited character animation on twos (12 fps) paired with smooth 24-fps multi-plane painted background pan, zero 3D CGI blur, subtle hair and cloth breeze flutter on twos.\\nSCENE LOCK: One continuous take from the start picture. Only THE GIRL appears, each exactly once. Mouths stay closed: nobody speaks.\\nPHYSICS: Falling things accelerate downward under gravity, hit the ground, and stop or bounce once, smaller each time; nothing floats or hangs in the air. What is held stays in the same hand, moves with it, keeps its shape and never passes through the fingers. Wings beat in a steady rhythm with lift balancing weight; the body bobs slightly with each beat and banks into turns. Real physics: gravity, weight and momentum; contact before movement; solid things never pass through each other; every object keeps its size, shape, colour and count; bodies keep their anatomy (two arms, two legs, five fingers); shadows follow what casts them; nothing morphs, appears or vanishes.\", \"negative_motion_prompt_used\": \"unintended pan, tilt, or zoom, cuts, other people, animals or objects enter, appear or vanish, text, signs or watermarks, morphing, deformed fingers, extra limbs, gibberish text, watermark, glitch streaks\", \"fallback_reason\": \"\", \"prompt\": \"Animate the uploaded keyframe (S001-03) into a 4.0-second Anime (Japanese 2D) shot. Use the uploaded image as the exact opening frame. Preserve THE GIRL, wardrobe, lighting, exterior snowy forest, night, preserving two bare trunks, glowing light source (the fox, out of focus in distance). One continuous locked-camera shot with zero unintended pan, tilt, or zoom.\\n\\n0.0–0.9 seconds — ANTICIPATION & SETUP\\nTHE GIRL holds the opening composition, settles weight naturally, and begins the clear anticipation cue before main movement.\\n\\n0.9–2.2 seconds — PRIMARY ACTION\\nThe girl freezes. Her hand lifts, hovers, drops.\\n\\n2.2–3.2 seconds — FOLLOW-THROUGH & REACTION\\nComplete the motion cleanly. Expression: Not visible (back of head and shoulder). The stillness of the body reads as arrested attention. Secondary motion (hair, fabric, props) settles naturally under gravity.\\n\\n3.2–4.0 seconds — FINAL HOLD\\nHold the clean, readable ending pose so the cut lands cleanly on the beat.\\n\\nSTYLE & CONSISTENCY RULES: hand-drawn limited character animation on twos (12 fps) paired with smooth 24-fps multi-plane painted background pan, zero 3D CGI blur, subtle hair and cloth breeze flutter on twos.\\nSCENE LOCK: One continuous shot from the start picture, no cuts. Only THE GIRL appears, each exactly once; no other people, animals …"
+  },
+  {
+   "label": "Step 19 video S001-04 (4/6)",
+   "path": "/api/v2_video_render",
+   "ok": true,
+   "secs": 114.8,
+   "result": "{\"status\": \"ok\", \"id\": \"S001-04\", \"video_url\": \"/file/hwb_ol_fox_short/videos/S001-04.mp4\", \"negative_prompt_note\": \"\", \"negative_terms_removed\": [\"tail\"], \"hero_props_locked\": [], \"motion_cfg\": 1.0, \"engine\": \"wan2gp\", \"engine_selection_reason\": \"High-VRAM GPU (NVIDIA GeForce RTX 5090 Laptop GPU, 24 GB) → ComfyUI (ComfyUI fallback → Wan2GP)\", \"hardware_tier\": \"standard_gpu\", \"duration\": 5.0, \"seed_used\": 1302128635, \"motion_prompt_used\": \"Animate the uploaded keyframe into a 5.0-second Anime (Japanese 2D) clip. Use the uploaded image as the exact opening frame. Preserve WHITE FOX and The Girl, wardrobe, lighting, exterior snowy forest, night, preserving two bare trunks, snow ground. One continuous take with smooth, controlled move: in. 0.0–1.1 seconds — ANTICIPATION & SETUP\\n1.1–2.8 seconds — PRIMARY ACTION\\nThe fox sits. Head turn: one sharp, deliberate motion, held for a beat. Then it turns and walks away between the trunks, unhurried, low. 2.8–4.0 seconds — FOLLOW-THROUGH & REACTION\\nExpression: The fox's expression is unreadable, almost indifferent. The head-turn is precise, not friendly. It does not look back. 4.0–5.0 seconds — FINAL HOLD\\nSTYLE & CONSISTENCY RULES: hand-drawn limited character animation on twos (12 fps) paired with smooth 24-fps multi-plane painted background pan, zero 3D CGI blur, subtle hair and cloth breeze flutter on twos.\\nSCENE LOCK: One continuous take from the start picture. Only WHITE FOX and The Girl appear, each exactly once. WHITE FOX is a small fox, the same colour in every frame. The Girl is a human girl. Mouths stay closed: nobody speaks.\\nPHYSICS: Walking: each foot plants and takes the weight before the other lifts, hips and shoulders sway in opposition, and feet never slide on the ground. What is held stays in the same hand, moves with it, keeps its shape and never passes through the fingers. Hair and fur move with the head and body and settle after the motion stops. Real physics: gravity, weight and momentum; contact before movement; solid things never pass through each other; every object keeps its size, shape, colour and count; bodies keep their anatomy (two arms, two legs, five fingers); shadows follow what casts them; nothing morphs, appears or vanishes.\", \"negative_motion_prompt_used\": \"jump cuts, cuts, other people, animals or objects enter, appear or vanish, tail, animal ears or fur, text, signs or watermarks, morphing, deformed fingers, extra limbs, gibberish text, watermark, glitch streaks\", \"fallback_reason\": \"\", \"prompt\": \"Animate the uploaded keyframe (S001-04) into a 5.0-second Anime (Japanese 2D) shot. Use the uploaded image as the exact opening frame. Preserve WHITE FOX and The Girl, wardrobe, lighting, exterior snowy forest, night, preserving two bare trunks, snow ground. One continuous shot with smooth, controlled camera move: dolly in. No jump cuts.\\n\\n0.0–1.1 seconds — ANTICIPATION & SETUP\\n1.1–2.8 seconds — PRIMARY ACTION\\nThe fox sits. Head turn: one sharp, deliberate motion, held for a beat. Then it turns and walks away between the trunks, unhurried, tail low.\\n\\n2.8–4.0 seconds — FOLLOW-THROUGH & REACTION\\nExpression: The fox's expression is unreadable, almost indifferent. The head-turn is precise, not friendly. It does not look back.\\n\\n4.0–5.0 seconds — FINAL HOLD\\nSTYLE & CONSISTENCY RULES: hand-drawn limited character animation on twos (12 fps) paired with smooth 24-fps multi-plane painted background pan, zero 3D CGI blur, subtle hair and cloth breeze flutter on twos.\\nSCENE LOCK: One continuous shot from the start picture, no cuts. Only WHITE FOX and The Girl appear, each exactly once; no other people, animals or objects enter, appear or vanish. WHITE FOX is a small fox, the same colour in every frame. The Girl is a human girl with no tail, animal ears or fur. Mouths stay closed: nobody speaks. No text, signs or watermarks.\\nPHYSICS: Walking: each foot plants and takes the weight before the other lifts, hips and shoulders sway in opposition, and feet never …"
+  },
+  {
+   "label": "Step 19 video S001-05 (5/6)",
+   "path": "/api/v2_video_render",
+   "ok": true,
+   "secs": 90.6,
+   "result": "{\"status\": \"ok\", \"id\": \"S001-05\", \"video_url\": \"/file/hwb_ol_fox_short/videos/S001-05.mp4\", \"negative_prompt_note\": \"\", \"negative_terms_removed\": [], \"hero_props_locked\": [], \"motion_cfg\": 1.0, \"engine\": \"wan2gp\", \"engine_selection_reason\": \"High-VRAM GPU (NVIDIA GeForce RTX 5090 Laptop GPU, 24 GB) → ComfyUI (ComfyUI fallback → Wan2GP)\", \"hardware_tier\": \"standard_gpu\", \"duration\": 4.0, \"seed_used\": 1174042671, \"motion_prompt_used\": \"Animate the uploaded keyframe into a 4.0-second Anime (Japanese 2D) clip. Use the uploaded image as the exact opening frame. Preserve THE GIRL and WHITE FOX (distant glow), wardrobe, lighting, exterior snowy forest, night, preserving white boots, red scarf, black mittens, bare branches. One continuous take with smooth, controlled move: tracking. 0.0–0.9 seconds — ANTICIPATION & SETUP\\n0.9–2.2 seconds — PRIMARY ACTION\\nShe takes a step. Another. 2.2–3.2 seconds — FOLLOW-THROUGH & REACTION\\nExpression: Not visible (back of head). The steadiness of her stride reads as cautious commitment. 3.2–4.0 seconds — FINAL HOLD\\nSTYLE & CONSISTENCY RULES: hand-drawn limited character animation on twos (12 fps) paired with smooth 24-fps multi-plane painted background pan, zero 3D CGI blur, subtle hair and cloth breeze flutter on twos.\\nSCENE LOCK: One continuous take from the start picture. Only THE GIRL and WHITE FOX appear, each exactly once. THE GIRL is a human girl. WHITE FOX is a small fox, the same colour in every frame. Mouths stay closed: nobody speaks. tracking.\\nPHYSICS: Running: the body leans into the run, arms swing opposite to the legs, both feet leave the ground mid-stride, and each foot lands under the body. Walking: each foot plants and takes the weight before the other lifts, hips and shoulders sway in opposition, and feet never slide on the ground. Four-legged animals move with a real gait: each paw plants and pushes off, the spine flexes with each stride, and the head stays steady. Real physics: gravity, weight and momentum; contact before movement; solid things never pass through each other; every object keeps its size, shape, colour and count; bodies keep their anatomy (two arms, two legs, five fingers); shadows follow what casts them; nothing morphs, appears or vanishes.\", \"negative_motion_prompt_used\": \"jump cuts, cuts, other people, animals or objects enter, appear or vanish, tail, animal ears or fur, text, signs or watermarks, morphing, deformed fingers, extra limbs, gibberish text, watermark, glitch streaks\", \"fallback_reason\": \"\", \"prompt\": \"Animate the uploaded keyframe (S001-05) into a 4.0-second Anime (Japanese 2D) shot. Use the uploaded image as the exact opening frame. Preserve THE GIRL and WHITE FOX (distant glow), wardrobe, lighting, exterior snowy forest, night, preserving white boots, red scarf, black mittens, bare branches. One continuous shot with smooth, controlled camera move: tracking. No jump cuts.\\n\\n0.0–0.9 seconds — ANTICIPATION & SETUP\\n0.9–2.2 seconds — PRIMARY ACTION\\nShe takes a step. Another.\\n\\n2.2–3.2 seconds — FOLLOW-THROUGH & REACTION\\nExpression: Not visible (back of head). The steadiness of her stride reads as cautious commitment.\\n\\n3.2–4.0 seconds — FINAL HOLD\\nSTYLE & CONSISTENCY RULES: hand-drawn limited character animation on twos (12 fps) paired with smooth 24-fps multi-plane painted background pan, zero 3D CGI blur, subtle hair and cloth breeze flutter on twos.\\nSCENE LOCK: One continuous shot from the start picture, no cuts. Only THE GIRL and WHITE FOX appear, each exactly once; no other people, animals or objects enter, appear or vanish. THE GIRL is a human girl with no tail, animal ears or fur. WHITE FOX is a small fox, the same colour in every frame. Mouths stay closed: nobody speaks. No text, signs or watermarks. Camera: tracking.\\nPHYSICS: Running: the body leans into the run, arms swing opposite to the legs, both feet leave the ground mid-stride, and each foot lands under the body. Walking: each foot plants and takes the weight before the oth…"
+  },
+  {
+   "label": "Step 19 video S001-06 (6/6)",
+   "path": "/api/v2_video_render",
+   "ok": true,
+   "secs": 87.6,
+   "result": "{\"status\": \"ok\", \"id\": \"S001-06\", \"video_url\": \"/file/hwb_ol_fox_short/videos/S001-06.mp4\", \"negative_prompt_note\": \"\", \"negative_terms_removed\": [], \"hero_props_locked\": [], \"motion_cfg\": 1.0, \"engine\": \"wan2gp\", \"engine_selection_reason\": \"High-VRAM GPU (NVIDIA GeForce RTX 5090 Laptop GPU, 24 GB) → ComfyUI (ComfyUI fallback → Wan2GP)\", \"hardware_tier\": \"standard_gpu\", \"duration\": 4.0, \"seed_used\": 691044943, \"motion_prompt_used\": \"Animate the uploaded keyframe into a 4.0-second Anime (Japanese 2D) clip. Use the uploaded image as the exact opening frame. Preserve THE GIRL (hand only) and WHITE FOX (distant), wardrobe, lighting, exterior snowy forest, night, preserving black mittens (on the reaching hand). One continuous take with steady locked framing. 0.0–0.9 seconds — ANTICIPATION & SETUP\\n0.9–2.2 seconds — PRIMARY ACTION\\nThe glow stutters: half a second of near-darkness. The girl's hand shoots out, fingers splayed, reaching toward the dimming glow. 2.2–3.2 seconds — FOLLOW-THROUGH & REACTION\\nExpression: Not visible (hand only). The splayed fingers and the reach read as instinctive, almost pleading. 3.2–4.0 seconds — FINAL HOLD\\nSTYLE & CONSISTENCY RULES: hand-drawn limited character animation on twos (12 fps) paired with smooth 24-fps multi-plane painted background pan, zero 3D CGI blur, subtle hair and cloth breeze flutter on twos.\\nSCENE LOCK: One continuous take from the start picture. Only THE GIRL and WHITE FOX appear, each exactly once. THE GIRL is a human girl. WHITE FOX is a small fox, the same colour in every frame. Mouths stay closed: nobody speaks.\\nPHYSICS: Walking: each foot plants and takes the weight before the other lifts, hips and shoulders sway in opposition, and feet never slide on the ground. What is held stays in the same hand, moves with it, keeps its shape and never passes through the fingers. Four-legged animals move with a real gait: each paw plants and pushes off, the spine flexes with each stride, and the head stays steady. Real physics: gravity, weight and momentum; contact before movement; solid things never pass through each other; every object keeps its size, shape, colour and count; bodies keep their anatomy (two arms, two legs, five fingers); shadows follow what casts them; nothing morphs, appears or vanishes.\", \"negative_motion_prompt_used\": \"unintended pan, tilt, or zoom, cuts, other people, animals or objects enter, appear or vanish, tail, animal ears or fur, text, signs or watermarks, morphing, deformed fingers, extra limbs, gibberish text, watermark, glitch streaks\", \"fallback_reason\": \"\", \"prompt\": \"Animate the uploaded keyframe (S001-06) into a 4.0-second Anime (Japanese 2D) shot. Use the uploaded image as the exact opening frame. Preserve THE GIRL (hand only) and WHITE FOX (distant), wardrobe, lighting, exterior snowy forest, night, preserving black mittens (on the reaching hand). One continuous locked-camera shot with zero unintended pan, tilt, or zoom.\\n\\n0.0–0.9 seconds — ANTICIPATION & SETUP\\n0.9–2.2 seconds — PRIMARY ACTION\\nThe glow stutters: half a second of near-darkness. The girl's hand shoots out, fingers splayed, reaching toward the dimming glow.\\n\\n2.2–3.2 seconds — FOLLOW-THROUGH & REACTION\\nExpression: Not visible (hand only). The splayed fingers and the reach read as instinctive, almost pleading.\\n\\n3.2–4.0 seconds — FINAL HOLD\\nSTYLE & CONSISTENCY RULES: hand-drawn limited character animation on twos (12 fps) paired with smooth 24-fps multi-plane painted background pan, zero 3D CGI blur, subtle hair and cloth breeze flutter on twos.\\nSCENE LOCK: One continuous shot from the start picture, no cuts. Only THE GIRL and WHITE FOX appear, each exactly once; no other people, animals or objects enter, appear or vanish. THE GIRL is a human girl with no tail, animal ears or fur. WHITE FOX is a small fox, the same colour in every frame. Mouths stay closed: nobody speaks. No text, signs or watermarks.\\nPHYSICS: Walking: each foot plants and takes the weight before the other li…"
+  },
+  {
+   "label": "Step 20 lip-sync (auto router)",
+   "path": "/api/v2_lipsync_run",
+   "ok": true,
+   "secs": 3.0,
+   "result": {
+    "status": "ok",
+    "mode": "auto",
+    "synced": [],
+    "failed": [],
+    "skipped": 0,
+    "total_speaking_shots": 0,
+    "message": "No rendered shot has a dialogue line, so there is nothing to lip-sync. Lines in shots not rendered yet are synced when those shots are rendered."
+   }
+  },
+  {
+   "label": "Step 22 audio mix",
+   "path": "/api/v2_audio_mix_render",
+   "ok": true,
+   "secs": 1.3,
+   "result": {
+    "status": "ok",
+    "audio_url": "/file/hwb_ol_fox_short/audio/mix/master_mix.wav",
+    "duration_sec": 27.0,
+    "sample_rate": 48000,
+    "channels": 2,
+    "stems": {
+     "dialogue_files": 0,
+     "foley": true,
+     "scene_foley": false,
+     "score": true
+    },
+    "lufs_master": {}
+   }
+  },
+  {
+   "label": "Step 23 master MP4",
+   "path": "/api/v2_export_make",
+   "ok": true,
+   "secs": 4.6,
+   "result": {
+    "status": "ok",
+    "target": "master_mp4",
+    "captions_burned": 0,
+    "caption_style": "",
+    "fillers_removed": 0,
+    "video_url": "/file/hwb_ol_fox_short/films/master_cut.mp4",
+    "download_url": "/download/hwb_ol_fox_short/films/master_cut.mp4"
+   }
+  },
+  {
+   "label": "audit step 01",
+   "path": "/api/v2_early_prompt_audit",
+   "ok": true,
+   "secs": 0.0,
+   "result": {
+    "status": "ok",
+    "ok": true,
+    "step": 1,
+    "issues": [
+     {
+      "target": "Step 01 Story Ingest & Source",
+      "field": "source_text.txt",
+      "severity": "major",
+      "risk": "",
+      "issue": "The source has 21 words: a story needs a beginning, a middle and an end before it can be adapted (at least 50 words).",
+      "fixed": false,
+      "ambiguous": false,
+      "needs_user_decision": false
+     }
+    ],
+    "summary": "Step 01: prompt review. Standards & story: 1 finding(s), 0 fixed.",
+    "standards": {
+     "step": 1,
+     "issues": 1,
+     "fixes": 0
+    },
+    "issues_count": 1,
+    "fixes_applied": 0,
+    "ambiguous_count": 0,
+    "prompt_review": {
+     "step": 1,
+     "prompts": 0,
+     "issues": 0
+    },
+    "audited_at": 1796935830.27
+   }
+  },
+  {
+   "label": "audit step 02",
+   "path": "/api/v2_early_prompt_audit",
+   "ok": true,
+   "secs": 0.0,
+   "result": {
+    "status": "ok",
+    "ok": true,
+    "step": 2,
+    "issues": [],
+    "summary": "Step 02: prompt review",
+    "standards": {
+     "step": 2,
+     "issues": 0,
+     "fixes": 0
+    },
+    "prompt_review": {
+     "step": 2,
+     "prompts": 0,
+     "issues": 0
+    },
+    "audited_at": 1796935830.28
+   }
+  },
+  {
+   "label": "audit step 03",
+   "path": "/api/v2_early_prompt_audit",
+   "ok": true,
+   "secs": 42.5,
+   "result": {
+    "status": "ok",
+    "ok": true,
+    "step": 3,
+    "label": "Step 03: Coverage & Logline",
+    "engine": "deterministic",
+    "issues_count": 1,
+    "fixes_applied": 0,
+    "ambiguous_count": 0,
+    "scorecard": [
+     {
+      "criterion": "Character Identity & Scale",
+      "rating": "Pass",
+      "reason": "Characters have clear visual identity and relative scale."
+     },
+     {
+      "criterion": "Premise & Event Flow",
+      "rating": "Pass",
+      "reason": "Logline and key events flow without contradictions."
+     }
+    ],
+    "blind_spots": [
+     "Offline deterministic check only — AI semantic review did not run."
+    ],
+    "issues": [
+     {
+      "target": "Step 03 Coverage & Logline",
+      "field": "logline",
+      "severity": "minor",
+      "risk": "",
+      "issue": "The logline names The Girl, The Grandfather, The White Fox: use an evocative descriptor (\"a burned-out detective\") instead of a proper name, unless they are a famous real figure.",
+      "fixed": false,
+      "ambiguous": false,
+      "needs_user_decision": false,
+      "current_text": "When her frightened and determined young girl grandfather vanishes into the winter dark, she must follow a glowing white fox through a howling snowy forest to a frozen lake, or lose him to the cold forever.",
+      "highlight": "The Girl"
+     }
+    ],
+    "message": "Step 03 Coverage: 1 craft/story finding(s) to review, 0 fixed.",
+    "standards": {
+     "step": 3,
+     "issues": 1,
+     "fixes": 0
+    },
+    "summary": "Standards & story: 1 finding(s), 0 fixed.",
+    "prompt_review": {
+     "step": 3,
+     "prompts": 0,
+     "issues": 0
+    },
+    "audited_at": 1796935872.77
+   }
+  },
+  {
+   "label": "audit step 04",
+   "path": "/api/v2_early_prompt_audit",
+   "ok": true,
+   "secs": 25.6,
+   "result": "{\"status\": \"ok\", \"ok\": true, \"step\": 4, \"label\": \"Step 04: Format & Runtime Scope\", \"engine\": \"ollama:qwen2.5vl:7b\", \"issues_count\": 5, \"fixes_applied\": 0, \"ambiguous_count\": 1, \"scorecard\": [{\"criterion\": \"Runtime & Pacing Fit\", \"rating\": \"Fail\", \"reason\": \"2 critical/ambiguous item(s) need attention.\"}, {\"criterion\": \"Format & Rating Alignment\", \"rating\": \"Fail\", \"reason\": \"1 critical/ambiguous item(s) need attention.\"}], \"blind_spots\": [\"The source book's scope and tone are not fully defined.\", \"The target_minutes, rating, aspect ratio, and faithfulness need to be adjusted to better align with the book's scope and tone.\"], \"issues\": [{\"target\": \"target_minutes\", \"field\": \"target_minutes\", \"severity\": \"major\", \"risk\": \"Compressing too many chapters into too few minutes causes teleporting locations and rushed transitions.\", \"issue\": \"Target runtime (1 min) is tight for 1 chapters (21 words); scenes may become overcrowded and cause abrupt prop/location jumps.\", \"fixed\": false, \"ambiguous\": true, \"needs_user_decision\": true, \"current_text\": \"target_minutes: 1 (across 1 chapters / 21 words)\", \"highlight\": \"1\", \"options\": [{\"label\": \"Expand target runtime to 2 min (Recommended)\", \"summary\": \"Gives each chapter enough breathing room for smooth transitions and grounded sets.\", \"replacement_text\": \"2\"}, {\"label\": \"Moderate condensed runtime (1.5 min)\", \"summary\": \"Balances tighter pacing while avoiding abrupt room-to-room cuts.\", \"replacement_text\": \"1.5\"}, {\"label\": \"Keep short highlight cut (1 min)\", \"summary\": \"Intentionally trims minor chapters to stay within your tight target duration.\", \"replacement_text\": \"1\"}]}, {\"target\": \"target_minutes|rating|aspect|faithfulness\", \"field\": \"target_minutes|rating|aspect|faithfulness\", \"severity\": \"critical\", \"risk\": \"Downstream beats and screenplay may not have enough time to develop the story and characters, leading to a rushed and incomplete film.\", \"issue\": \"The target_minutes (1.0) is too short for a 21-word logline in a Fantasy/Fairy-tale genre with a quiet, luminous, and tender tone. This could lead to downstream beats and screenplay being cramped or padded with inconsistent scenes.\", \"fixed\": false, \"ambiguous\": false, \"needs_user_decision\": false, \"highlight\": \"1.0\", \"options\": [{\"label\": \"10\", \"summary\": \"A more appropriate length for a short film with a rich logline and genre.\", \"replacement_text\": \"10\"}, {\"label\": \"15\", \"summary\": \"A longer runtime that allows for more development of the story and characters.\", \"replacement_text\": \"15\"}]}, {\"target\": \"aspect|faithfulness\", \"field\": \"aspect|faithfulness\", \"severity\": \"major\", \"risk\": \"The film may not feel immersive or in line with the story's setting, leading to a less engaging viewing experience.\", \"issue\": \"The aspect ratio (16:9) is not suitable for a Fantasy/Fairy-tale genre with a quiet, luminous, and tender tone. This could make the film feel less immersive and less in line with the story's setting.\", \"fixed\": false, \"ambiguous\": false, \"needs_user_decision\": false, \"highlight\": \"16:9\", \"options\": [{\"label\": \"1.85:1\", \"summary\": \"A wider aspect ratio that can enhance the immersive experience of a Fantasy/Fairy-tale setting.\", \"replacement_text\": \"1.85:1\"}, {\"label\": \"2.35:1\", \"summary\": \"A wider aspect ratio that can further enhance the immersive experience of a Fantasy/Fairy-tale setting.\", \"replacement_text\": \"2.35:1\"}]}, {\"target\": \"faithfulness\", \"field\": \"faithfulness\", \"severity\": \"major\", \"risk\": \"The film may not accurately reflect the source material's tone and setting, leading to a disconnect between the film and the book.\", \"issue\": \"The faithfulness (balanced) is not aligned with the book's scope and tone. The book's tone is quiet, luminous, and tender, which suggests a more faithful approach to the source material.\", \"fixed\": false, \"ambiguous\": false, \"needs_user_decision\": false, \"current_text\": \"faithfulness: balanced\", \"highlight\": \"balanced\", \"options\": [{\"label\": \"faithful\", \"summary\": \"A more faithful a…"
+  },
+  {
+   "label": "audit step 05",
+   "path": "/api/v2_early_prompt_audit",
+   "ok": true,
+   "secs": 1.4,
+   "result": {
+    "status": "ok",
+    "ok": true,
+    "step": 5,
+    "label": "Step 05: Story Structure & Beats",
+    "engine": "ollama:qwen2.5vl:7b",
+    "issues_count": 0,
+    "fixes_applied": 0,
+    "ambiguous_count": 0,
+    "scorecard": [
+     {
+      "criterion": "Location Continuity",
+      "rating": "Pass",
+      "reason": "Scene locations are named consistently."
+     },
+     {
+      "criterion": "Time-of-Day Flow",
+      "rating": "Pass",
+      "reason": "Time-of-day progresses cleanly across scenes."
+     },
+     {
+      "criterion": "Cast & Beat Momentum",
+      "rating": "Pass",
+      "reason": "Cast presence and beat progression flow cleanly."
+     }
+    ],
+    "blind_spots": [
+     "The purpose of Scene S002 is not fully clear. It seems to be a dialogue scene, but the specific goal and conflict are not explicitly stated. The turning point and outcome are also not fully defined."
+    ],
+    "issues": [],
+    "message": "Step 05 Beats clean (ollama:qwen2.5vl:7b) — scene locations, timing & cast flow consistently.",
+    "standards": {
+     "step": 5,
+     "issues": 0,
+     "fixes": 0
+    },
+    "prompt_review": {
+     "step": 5,
+     "prompts": 0,
+     "issues": 0
+    },
+    "audited_at": 1796935899.75
+   }
+  },
+  {
+   "label": "audit step 06",
+   "path": "/api/v2_early_prompt_audit",
+   "ok": true,
+   "secs": 0.7,
+   "result": {
+    "status": "ok",
+    "ok": true,
+    "step": 6,
+    "label": "Step 06: Screenplay",
+    "engine": "ollama:qwen2.5vl:7b",
+    "scenes_audited": 2,
+    "issues_count": 3,
+    "fixes_applied": 0,
+    "ambiguous_count": 0,
+    "touched_scenes": [],
+    "scorecard": [
+     {
+      "criterion": "Prop & Object Continuity",
+      "rating": "Pass",
+      "reason": "Props stay consistent across consecutive action lines."
+     },
+     {
+      "criterion": "Room & Surface Grounding",
+      "rating": "Pass",
+      "reason": "Props and action respect room boundaries and furniture."
+     },
+     {
+      "criterion": "Scale & Visual Clarity",
+      "rating": "Pass",
+      "reason": "Action phrasing supports true-to-life proportions and natural dialogue."
+     }
+    ],
+    "blind_spots": [],
+    "issues": [
+     {
+      "target": "Step 06 Screenplay Editor",
+      "field": "S001 line 2",
+      "severity": "minor",
+      "risk": "",
+      "issue": "S001 line 2: an action paragraph of 61 words: keep action to 4 lines (about 60 words) a paragraph.",
+      "fixed": false,
+      "ambiguous": false,
+      "needs_user_decision": false,
+      "scene_id": "S001",
+      "line_index": 1,
+      "element_type": "action",
+      "current_text": "THE GIRL, ten or eleven, stands at the lip of a snowdrift. A solid red scarf wraps her throat. Thick black mittens muffle her hands. She scans left, right, left again. Her eyes are wet. She is not crying. She is looking. The forest swallows in every direction, the same dark repeating until the trunks blur into one wall of black."
+     },
+     {
+      "target": "Step 06 Screenplay Editor",
+      "field": "S001 line 4",
+      "severity": "minor",
+      "risk": "",
+      "issue": "S001 line 4: an action paragraph of 69 words: keep action to 4 lines (about 60 words) a paragraph.",
+      "fixed": false,
+      "ambiguous": false,
+      "needs_user_decision": false,
+      "scene_id": "S001",
+      "line_index": 3,
+      "element_type": "action",
+      "current_text": "A small WHITE FOX, no bigger than a house cat, sits in the snow. Its white fur is lit from within, a slow steady breath of light. It turns its head toward her in one sharp, deliberate motion. Holds. Then it turns and walks, unhurried, deeper between the trunks. A low, steady hum radiates from its body—constant, not rising, the pitch of a finger held against a struck glass."
+     },
+     {
+      "target": "Step 06 Screenplay Editor",
+      "field": "S001 line 7",
+      "severity": "minor",
+      "risk": "",
+      "issue": "S001 line 7: an action paragraph of 66 words: keep action to 4 lines (about 60 words) a paragraph.",
+      "fixed": false,
+      "ambiguous": false,
+      "needs_user_decision": false,
+      "scene_id": "S001",
+      "line_index": 6,
+      "element_type": "action",
+      "current_text": "The GIRL slows. Her breath comes harder, fogs thick and fast. She stops. Her mittened hands grip her own forearms, knuckles white under the wool. In one slow continuous motion she leans her full weight against a trunk. Still. The fox is a pinprick ahead. Snow falls. She breathes. The bark is rough and cold under her cheek. A long beat. She pushes off. Walks on."
+     }
+    ],
+    "message": "Step 06 Screenplay: 3 craft/story finding(s) to review, 0 fixed.",
+    "standards": {
+     "step": 6,
+     "issues": 3,
+     "fixes": 0
+    },
+    "summary": "Standards & story: 3 finding(s), 0 fixed.",
+    "prompt_review": {
+     "step": 6,
+     "prompts": 0,
+     "issues": 0
+    },
+    "audited_at": 1796935900.5
+   }
+  },
+  {
+   "label": "audit step 07",
+   "path": "/api/v2_early_prompt_audit",
+   "ok": true,
+   "secs": 0.0,
+   "result": {
+    "status": "ok",
+    "ok": true,
+    "step": 7,
+    "issues": [
+     {
+      "target": "Step 07 Art Direction & Style Recipe",
+      "field": "negatives",
+      "severity": "minor",
+      "risk": "",
+      "issue": "The negatives do not suppress the common AI video artifacts: morphing objects, extra fingers, warping background lines, sudden lighting shifts, floating props",
+      "fixed": false,
+      "ambiguous": false,
+      "needs_user_decision": false
+     }
+    ],
+    "summary": "Step 07: prompt review. Standards & story: 1 finding(s), 0 fixed.",
+    "standards": {
+     "step": 7,
+     "issues": 1,
+     "fixes": 0
+    },
+    "issues_count": 1,
+    "fixes_applied": 0,
+    "ambiguous_count": 0,
+    "prompt_review": {
+     "step": 7,
+     "prompts": 1,
+     "issues": 0
+    },
+    "audited_at": 1796935900.53
+   }
+  },
+  {
+   "label": "audit step 08",
+   "path": "/api/v2_early_prompt_audit",
+   "ok": true,
+   "secs": 13.0,
+   "result": "{\"status\": \"ok\", \"ok\": true, \"step\": 8, \"label\": \"Step 08: Continuity Book\", \"engine\": \"ollama:qwen2.5vl:7b\", \"issues_count\": 12, \"fixes_applied\": 0, \"ambiguous_count\": 2, \"scorecard\": [{\"criterion\": \"Style Neutrality\", \"rating\": \"Pass\", \"reason\": \"All tokens are style-neutral.\"}, {\"criterion\": \"Wardrobe & Scale Lock\", \"rating\": \"Fail\", \"reason\": \"2 critical/ambiguous item(s) need attention.\"}, {\"criterion\": \"Locations & Props\", \"rating\": \"Needs Work\", \"reason\": \"2 unresolved item(s) flagged.\"}], \"blind_spots\": [\"The exact height of 'The Girl' is not specified.\", \"The fur color of 'The White Fox' is not specified.\", \"The architectural features and real furniture surfaces of 'SNOWY FOREST' are not specified.\", \"The architectural features and real furniture surfaces of 'FROZEN LAKE' are not specified.\"], \"issues\": [{\"target\": \"character:The Girl\", \"field\": \"token\", \"severity\": \"major\", \"risk\": \"Risk of incorrect character portrayal in cast portraits and on-screen.\", \"issue\": \"The height description is ambiguous and should be clarified.\", \"fixed\": false, \"ambiguous\": true, \"needs_user_decision\": true, \"character\": \"The Girl\", \"current_text\": \"Snow sprays from her white boots in small puffs. THE GIRL, ten or eleven. Her boots crunch; ~3'6\\\" tall, waist-high to an adult; short chestnut-brown hair\", \"highlight\": \"~3'6\\\" tall, waist-high to an adult\", \"options\": [{\"label\": \"Option A\", \"summary\": \"Specify exact height.\", \"replacement_text\": \"The Girl, ten or eleven, ~3'6\\\" tall, waist-high to an adult\"}, {\"label\": \"Option B\", \"summary\": \"Specify exact height and age.\", \"replacement_text\": \"The Girl, ten or eleven, ~3'6\\\" tall, waist-high to an adult, short chestnut-brown hair\"}]}, {\"target\": \"character:The White Fox\", \"field\": \"token\", \"severity\": \"major\", \"risk\": \"Risk of incorrect character portrayal in cast portraits and on-screen.\", \"issue\": \"The fur description is vague and should be clarified.\", \"fixed\": false, \"ambiguous\": true, \"needs_user_decision\": true, \"character\": \"The White Fox\", \"current_text\": \"A small fox whose fur glows with a soft white light. It appears, leads, and fades. Serves as the story's single external agent of change.\", \"highlight\": \"A small fox whose fur glows with a soft white light\", \"options\": [{\"label\": \"Option A\", \"summary\": \"Specify fur color.\", \"replacement_text\": \"A small fox whose fur is white\"}, {\"label\": \"Option B\", \"summary\": \"Specify fur color and size.\", \"replacement_text\": \"A small fox whose fur is white and glows with a soft light\"}]}, {\"target\": \"location:FROZEN LAKE\", \"field\": \"token\", \"severity\": \"major\", \"risk\": \"Risk of incorrect location setup and visual misalignment.\", \"issue\": \"The description lacks specific architectural features and real furniture surfaces.\", \"fixed\": false, \"ambiguous\": false, \"needs_user_decision\": false, \"current_text\": \"FROZEN LAKE, NIGHT\", \"highlight\": \"The treeline breaks. A FROZEN LAKE, flat and white, stretches into the grey nothing. The wind drops. The silence changes shape—bigger, rounder, the silence of open water under ice.\", \"options\": [{\"label\": \"Option A\", \"summary\": \"Add specific architectural features.\", \"replacement_text\": \"The treeline breaks. A FROZEN LAKE, flat and white, stretches into the grey nothing. The wind drops. The silence changes shape—bigger, rounder, the silence of open water under ice. A small wooden cabin sits nestled among the trees, its windows reflecting the moonlight.\"}, {\"label\": \"Option B\", \"summary\": \"Add specific architectural features and real furniture surfaces.\", \"replacement_text\": \"The treeline breaks. A FROZEN LAKE, flat and white, stretches into the grey nothing. The wind drops. The silence changes shape—bigger, rounder, the silence of open water under ice. A small wooden cabin sits nestled among the trees, its windows reflecting the moonlight. A lone bench faces the lake, its back to the wind.\"}]}, {\"target\": \"location:SNOWY FOREST\", \"field\": \"token\", \"severity\": \"major\", \"risk\": \"Risk of incorrect location setup …"
+  },
+  {
+   "label": "audit step 09",
+   "path": "/api/v2_early_prompt_audit",
+   "ok": true,
+   "secs": 0.0,
+   "result": {
+    "status": "ok",
+    "ok": true,
+    "step": 9,
+    "issues": [],
+    "summary": "Step 09: prompt review",
+    "standards": {
+     "step": 9,
+     "issues": 0,
+     "fixes": 0
+    },
+    "prompt_review": {
+     "step": 9,
+     "prompts": 0,
+     "issues": 0
+    },
+    "audited_at": 1796935913.54
+   }
+  },
+  {
+   "label": "audit step 10",
+   "path": "/api/v2_early_prompt_audit",
+   "ok": true,
+   "secs": 0.0,
+   "result": {
+    "status": "ok",
+    "ok": true,
+    "step": 10,
+    "issues": [],
+    "summary": "Step 10: prompt review",
+    "standards": {
+     "step": 10,
+     "issues": 0,
+     "fixes": 0
+    },
+    "prompt_review": {
+     "step": 10,
+     "prompts": 0,
+     "issues": 0
+    },
+    "audited_at": 1796935913.57
+   }
+  },
+  {
+   "label": "audit step 11",
+   "path": "/api/v2_early_prompt_audit",
+   "ok": true,
+   "secs": 0.1,
+   "result": "{\"status\": \"ok\", \"ok\": true, \"step\": 11, \"label\": \"Step 11: Character Appearance Audit\", \"issues\": [{\"severity\": \"major\", \"target\": \"character:The Girl\", \"character\": \"The Girl\", \"field\": \"appearance\", \"issue\": \"The Girl: Step 08 (Continuity Book) differs from Step 06 (Screenplay) in colors (brown).\", \"risk\": \"Step 11 turnarounds (and downstream Step 18 keyframes) will render inconsistent appearance or clothing unless one canonical description is chosen and synced across Steps 08, 10, and 11.\", \"current_text\": \"Step 08 (Continuity Book): Snow sprays from her white boots in small puffs. THE GIRL, ten or eleven. Her boots crunch; ~3'6\\\" tall, waist-high to an adult; short chestnut-brown hair\\nStep 06 (Approved Screenplay): Snow sprays from her white boots in small puffs. THE GIRL, ten or eleven, stands at the lip of a snowdrift. Her boots crunch.\", \"highlight\": \"brown\", \"fingerprint\": \"63998316b4d9e4cf\", \"ambiguous\": true, \"needs_user_decision\": true, \"fixed\": false, \"options\": [{\"label\": \"Use Step 08 (Continuity Book) Appearance\", \"summary\": \"Apply the Step 08 Continuity Book description to Step 10 Cast and Step 11 Turnarounds.\", \"replacement_text\": \"Snow sprays from her white boots in small puffs. THE GIRL, ten or eleven. Her boots crunch; ~3'6\\\" tall, waist-high to an adult; short chestnut-brown hair\"}, {\"label\": \"Use Step 06 (Approved Screenplay) Appearance\", \"summary\": \"Apply the visual/wardrobe lines from your approved Step 06 Screenplay across Steps 07, 08, and 10.\", \"replacement_text\": \"Snow sprays from her white boots in small puffs. THE GIRL, ten or eleven, stands at the lip of a snowdrift. Her boots crunch.\"}]}, {\"target\": \"Step 11 Look Development & Turnarounds\", \"field\": \"The Girl front - turnaround render prompt.txt\", \"severity\": \"minor\", \"risk\": \"\", \"issue\": \"The Girl front - turnaround render prompt: turnaround standard added (neutral A-pose, plain background)\", \"fixed\": false, \"ambiguous\": true, \"needs_user_decision\": true, \"current_text\": \"A solo full-body studio portrait of one single character (The Girl), straight-on front view facing the camera. Snow sprays from her white boots in small puffs. THE GIRL, ten or eleven. Her boots crunch; ~3'6\\\" tall, waist-high to an adult; short chestnut-brown hair. Distinctive individual features: compact round face with full cheeks, deep-set lively eyes under thick expressive eyebrows, short wide nose with soft tip. solo figure standing straight upright in a clean neutral A-pose facing directly forward, anatomically accurate with two arms relaxed slightly away from sides, two empty open hands with five fingers each, two straight legs and two feet planted cleanly on a bare seamless neutral light-gray studio floor, centered full body head to toe, empty solid neutral light-gray studio backdrop. Style: Japanese 2D theatrical animated film still, fine dark-brown ink outlines, crisp two-tone cel shading on character and props, expressive anime eyes, painterly gouache background brushwork, sunlit luminous atmosphere. Soft even studio lighting.\\n\\nNegative: twin, identical face, clone, duplicate character, lookalike, 3D CGI render, clay texture, photorealistic skin, blurry airbrush, western rubber-hose distortion, extra limbs, extra arms, extra legs, extra hands, extra fingers, six fingers, three arms, three legs, missing arm, missing leg, missing hand, missing foot, amputated, fused limbs, deformed hands, mutated anatomy, holding object, held prop, weapon, gun, rifle, sword, stick, tool, toy, bowl, cheese, book, chair, sofa, rug, tv, console, table, furniture, room background, second person, giant hand holding figure, duplicate character, text, labels, watermark, cropped head, cropped feet, mismatched outfit\\n\", \"options\": [{\"label\": \"Use the corrected prompt\", \"summary\": \"turnaround standard added (neutral A-pose, plain background)\", \"replacement_text\": \"A solo full-body studio portrait of one single character (The Girl), straight-on front view facing the camera. Snow sprays from…"
+  },
+  {
+   "label": "audit step 12",
+   "path": "/api/v2_early_prompt_audit",
+   "ok": true,
+   "secs": 0.0,
+   "result": {
+    "status": "ok",
+    "ok": true,
+    "step": 12,
+    "issues": [],
+    "summary": "Step 12: prompt review",
+    "standards": {
+     "step": 12,
+     "issues": 0,
+     "fixes": 0
+    },
+    "prompt_review": {
+     "step": 12,
+     "prompts": 0,
+     "issues": 0
+    },
+    "audited_at": 1796935913.65
+   }
+  },
+  {
+   "label": "audit step 13",
+   "path": "/api/v2_early_prompt_audit",
+   "ok": true,
+   "secs": 1.5,
+   "result": {
+    "status": "ok",
+    "ok": true,
+    "step": 13,
+    "label": "Step 13: Shot List",
+    "engine": "ollama:qwen2.5vl:7b",
+    "issues_count": 3,
+    "fixes_applied": 0,
+    "ambiguous_count": 0,
+    "keyframes_synced": 0,
+    "touched_scenes": [],
+    "scorecard": [
+     {
+      "criterion": "Prop Persistence",
+      "rating": "Pass",
+      "reason": "Props persist cleanly without contradictions."
+     },
+     {
+      "criterion": "Room & Surface Grounding",
+      "rating": "Pass",
+      "reason": "Props rest on real furniture matching the set."
+     },
+     {
+      "criterion": "Character & Prop Scale",
+      "rating": "Pass",
+      "reason": "Character & prop proportions match real-world scale."
+     },
+     {
+      "criterion": "Shot-to-Shot Continuity",
+      "rating": "Pass",
+      "reason": "Shot-to-shot flow and framing stay consistent."
+     }
+    ],
+    "blind_spots": [
+     "solid black wool overcoat"
+    ],
+    "issues": [
+     {
+      "target": "Step 13 Shot List & Cinematography",
+      "field": "S001 props",
+      "severity": "minor",
+      "risk": "",
+      "issue": "S001: more than 2 interactive props in S001-02 (3), S001-05 (4), S001-08 (4): keep 1-2 or the model morphs them into one another.",
+      "fixed": false,
+      "ambiguous": false,
+      "needs_user_decision": false,
+      "scene_id": "S001"
+     },
+     {
+      "target": "Step 13 Shot List & Cinematography",
+      "field": "S002 cast density",
+      "severity": "minor",
+      "risk": "",
+      "issue": "S002: more than 2 characters in frame in S002-04 (3), S002-05 (3): keep 1-2 so the video model does not swap faces or merge limbs (split the shot or make the others background).",
+      "fixed": false,
+      "ambiguous": false,
+      "needs_user_decision": false,
+      "scene_id": "S002"
+     },
+     {
+      "target": "Step 13 Shot List & Cinematography",
+      "field": "S002 coverage",
+      "severity": "minor",
+      "risk": "",
+      "issue": "S002 has 5 shots and no close-up or insert: emotional turns and key objects need one.",
+      "fixed": false,
+      "ambiguous": false,
+      "needs_user_decision": false,
+      "scene_id": "S002"
+     }
+    ],
+    "message": "Step 13 Shot List: 3 craft/story finding(s) to review, 0 fixed.",
+    "standards": {
+     "step": 13,
+     "issues": 3,
+     "fixes": 0
+    },
+    "summary": "Standards & story: 3 finding(s), 0 fixed.",
+    "prompt_review": {
+     "step": 13,
+     "prompts": 0,
+     "issues": 0
+    },
+    "audited_at": 1796935915.11
+   }
+  },
+  {
+   "label": "audit step 14",
+   "path": "/api/v2_early_prompt_audit",
+   "ok": true,
+   "secs": 0.0,
+   "result": {
+    "status": "ok",
+    "ok": true,
+    "step": 14,
+    "issues": [],
+    "summary": "Step 14: prompt review",
+    "standards": {
+     "step": 14,
+     "issues": 0,
+     "fixes": 0
+    },
+    "prompt_review": {
+     "step": 14,
+     "prompts": 0,
+     "issues": 0
+    },
+    "audited_at": 1796935915.15
+   }
+  },
+  {
+   "label": "audit step 15",
+   "path": "/api/v2_early_prompt_audit",
+   "ok": true,
+   "secs": 0.0,
+   "result": {
+    "status": "ok",
+    "ok": true,
+    "step": 15,
+    "issues": [
+     {
+      "target": "Step 15 Voice Casting & Dialects",
+      "field": "THE GIRL",
+      "severity": "major",
+      "risk": "",
+      "issue": "THE GIRL speaks but has no voice: their lines cannot be recorded.",
+      "fixed": false,
+      "ambiguous": false,
+      "needs_user_decision": false,
+      "character": "THE GIRL"
+     },
+     {
+      "target": "Step 15 Voice Casting & Dialects",
+      "field": "THE GRANDFATHER",
+      "severity": "major",
+      "risk": "",
+      "issue": "THE GRANDFATHER speaks but has no voice: their lines cannot be recorded.",
+      "fixed": false,
+      "ambiguous": false,
+      "needs_user_decision": false,
+      "character": "THE GRANDFATHER"
+     }
+    ],
+    "summary": "Step 15: prompt review. Standards & story: 2 finding(s), 0 fixed.",
+    "standards": {
+     "step": 15,
+     "issues": 2,
+     "fixes": 0
+    },
+    "issues_count": 2,
+    "fixes_applied": 0,
+    "ambiguous_count": 0,
+    "prompt_review": {
+     "step": 15,
+     "prompts": 0,
+     "issues": 0
+    },
+    "audited_at": 1796935915.16
+   }
+  },
+  {
+   "label": "audit step 16",
+   "path": "/api/v2_early_prompt_audit",
+   "ok": true,
+   "secs": 0.0,
+   "result": {
+    "status": "ok",
+    "ok": true,
+    "step": 16,
+    "issues": [
+     {
+      "target": "Step 16 Spoken Dialogue Delivery",
+      "field": "S002-03",
+      "severity": "minor",
+      "risk": "",
+      "issue": "S002-03: the line is not recorded yet.",
+      "fixed": false,
+      "ambiguous": false,
+      "needs_user_decision": false,
+      "scene_id": "S002"
+     }
+    ],
+    "summary": "Step 16: prompt review. Standards & story: 1 finding(s), 0 fixed.",
+    "standards": {
+     "step": 16,
+     "issues": 1,
+     "fixes": 0
+    },
+    "issues_count": 1,
+    "fixes_applied": 0,
+    "ambiguous_count": 0,
+    "prompt_review": {
+     "step": 16,
+     "prompts": 0,
+     "issues": 0
+    },
+    "audited_at": 1796935915.18
+   }
+  },
+  {
+   "label": "audit step 17",
+   "path": "/api/v2_early_prompt_audit",
+   "ok": true,
+   "secs": 0.0,
+   "result": {
+    "status": "ok",
+    "ok": true,
+    "step": 17,
+    "issues": [
+     {
+      "target": "Step 17 Score & Foley Sound Design",
+      "field": "foley",
+      "severity": "major",
+      "risk": "",
+      "issue": "Foley is silent, but 13 shots have sound cues: the film plays without its sounds.",
+      "fixed": false,
+      "ambiguous": false,
+      "needs_user_decision": false
+     }
+    ],
+    "summary": "Step 17: prompt review. Standards & story: 1 finding(s), 0 fixed.",
+    "standards": {
+     "step": 17,
+     "issues": 1,
+     "fixes": 0
+    },
+    "issues_count": 1,
+    "fixes_applied": 0,
+    "ambiguous_count": 0,
+    "prompt_review": {
+     "step": 17,
+     "prompts": 0,
+     "issues": 0
+    },
+    "audited_at": 1796935915.21
+   }
+  },
+  {
+   "label": "audit step 18",
+   "path": "/api/v2_early_prompt_audit",
+   "ok": true,
+   "secs": 9.7,
+   "result": "{\"status\": \"ok\", \"ok\": true, \"step\": 18, \"issues\": [{\"target\": \"Step 18 Storyboard Keyframes\", \"field\": \"S001-06.txt\", \"severity\": \"major\", \"risk\": \"\", \"issue\": \"S001-06 (your prompt, left as it is): THE GIRL (hand only) added: in the shot per the shot list.\", \"fixed\": false, \"ambiguous\": true, \"needs_user_decision\": true, \"scene_id\": \"S001\", \"current_text\": \"Japanese 2D theatrical animated film still, fine dark-brown ink outlines, crisp two-tone cel shading on character and props, expressive anime eyes, painterly gouache background brushwork, sunlit luminous atmosphere, CU shot, 85mm lens, 16:9 frame, low angle, slight upward tilt. No comic speed lines, motion lines or impact bursts. The glow occupies the upper-right of frame, now almost extinguished—barely a faint warm smudge. The fox is a small dark shape in the mid-ground, still away, its glow reduced to a pinprick. Shallow depth of field: the hand is sharp, the fox and glow are soft. The background is the black corridor of trunks. The glow stutters: half a second of near-darkness. The glow steadies. The fox does not stop. It keeps. The hand holds. Expression: Not visible (hand only). The splayed fingers and the reach read as instinctive, almost pleading. The fox is ahead, still, not stopping. The gap is the same three to four metres. The hand does not close the distance. Set: snowy forest (match attached reference). Lighting: The rest of the frame is in deep shadow with cold grey moonlight. The contrast ratio spikes: the dim glow against near-total darkness. The hand reads as a dark silhouette with a thin warm edge on the fingers\", \"options\": [{\"label\": \"Use the corrected prompt\", \"summary\": \"THE GIRL (hand only) added: in the shot per the shot list\", \"replacement_text\": \"Japanese 2D theatrical animated film still, fine dark-brown ink outlines, crisp two-tone cel shading on character and props, expressive anime eyes, painterly gouache background brushwork, sunlit luminous atmosphere, CU shot, 85mm lens, 16:9 frame, low angle, slight upward tilt. No comic speed lines, motion lines or impact bursts. The glow occupies the upper-right of frame, now almost extinguished—barely a faint warm smudge. The fox is a small dark shape in the mid-ground, still away, its glow reduced to a pinprick. Shallow depth of field: the hand is sharp, the fox and glow are soft. The background is the black corridor of trunks. The glow stutters: half a second of near-darkness. The glow steadies. The fox does not stop. It keeps. The hand holds. Expression: Not visible (hand only). The splayed fingers and the reach read as instinctive, almost pleading. The fox is ahead, still, not stopping. The gap is the same three to four metres. The hand does not close the distance. Set: snowy forest (match attached reference). Lighting: The rest of the frame is in deep shadow with cold grey moonlight. The contrast ratio spikes: the dim glow against near-total darkness. The hand reads as a dark silhouette with a thin warm edge on the fingers. In frame: THE GIRL (hand only).\"}]}, {\"target\": \"Step 18 Storyboard Keyframes\", \"field\": \"S001-01 - keyframe, ELS Rule of thirds the girl occupies the lower-left….txt\", \"severity\": \"major\", \"risk\": \"\", \"issue\": \"S001-01 - keyframe, ELS Rule of thirds the girl occupies the lower-left…: The prompt describes more than one instant (the girl's actions and expressions over time), the same character twice, and something that is not in the picture (the red scarf is not mentioned in the original prompt).\", \"fixed\": false, \"ambiguous\": true, \"needs_user_decision\": true, \"scene_id\": \"S001\", \"current_text\": \"Japanese 2D theatrical animated film still, fine dark-brown ink outlines, crisp two-tone cel shading on character and props, expressive anime eyes, painterly gouache background brushwork, sunlit luminous atmosphere, ELS shot, 24mm lens, 16:9 frame. Characters: THE GIRL: THE GIRL, ten or eleven. Her boots crunch; ~3'6\\\" tall, waist-high to an adult; short chestnut-brown hair. A single f…"
+  },
+  {
+   "label": "audit step 19",
+   "path": "/api/v2_early_prompt_audit",
+   "ok": true,
+   "secs": 0.0,
+   "result": {
+    "status": "ok",
+    "ok": true,
+    "step": 19,
+    "issues": [
+     {
+      "target": "Step 19 Motion & Video Synthesis",
+      "field": "S001-07",
+      "severity": "minor",
+      "risk": "",
+      "issue": "S001-07 has no clip yet.",
+      "fixed": false,
+      "ambiguous": false,
+      "needs_user_decision": false,
+      "scene_id": "S001"
+     },
+     {
+      "target": "Step 19 Motion & Video Synthesis",
+      "field": "S001-08",
+      "severity": "minor",
+      "risk": "",
+      "issue": "S001-08 has no clip yet.",
+      "fixed": false,
+      "ambiguous": false,
+      "needs_user_decision": false,
+      "scene_id": "S001"
+     },
+     {
+      "target": "Step 19 Motion & Video Synthesis",
+      "field": "S002-01",
+      "severity": "minor",
+      "risk": "",
+      "issue": "S002-01 has no clip yet.",
+      "fixed": false,
+      "ambiguous": false,
+      "needs_user_decision": false,
+      "scene_id": "S002"
+     },
+     {
+      "target": "Step 19 Motion & Video Synthesis",
+      "field": "S002-02",
+      "severity": "minor",
+      "risk": "",
+      "issue": "S002-02 has no clip yet.",
+      "fixed": false,
+      "ambiguous": false,
+      "needs_user_decision": false,
+      "scene_id": "S002"
+     },
+     {
+      "target": "Step 19 Motion & Video Synthesis",
+      "field": "S002-03",
+      "severity": "minor",
+      "risk": "",
+      "issue": "S002-03 has no clip yet.",
+      "fixed": false,
+      "ambiguous": false,
+      "needs_user_decision": false,
+      "scene_id": "S002"
+     },
+     {
+      "target": "Step 19 Motion & Video Synthesis",
+      "field": "S002-04",
+      "severity": "minor",
+      "risk": "",
+      "issue": "S002-04 has no clip yet.",
+      "fixed": false,
+      "ambiguous": false,
+      "needs_user_decision": false,
+      "scene_id": "S002"
+     },
+     {
+      "target": "Step 19 Motion & Video Synthesis",
+      "field": "S002-05",
+      "severity": "minor",
+      "risk": "",
+      "issue": "S002-05 has no clip yet.",
+      "fixed": false,
+      "ambiguous": false,
+      "needs_user_decision": false,
+      "scene_id": "S002"
+     }
+    ],
+    "summary": "Step 19: prompt review. Standards & story: 7 finding(s), 0 fixed.",
+    "standards": {
+     "step": 19,
+     "issues": 7,
+     "fixes": 0
+    },
+    "issues_count": 7,
+    "fixes_applied": 0,
+    "ambiguous_count": 0,
+    "prompt_review": {
+     "step": 19,
+     "prompts": 6,
+     "issues": 0
+    },
+    "audited_at": 1796935924.93
+   }
+  },
+  {
+   "label": "audit step 20",
+   "path": "/api/v2_early_prompt_audit",
+   "ok": true,
+   "secs": 0.0,
+   "result": {
+    "status": "ok",
+    "ok": true,
+    "step": 20,
+    "issues": [],
+    "summary": "Step 20: prompt review",
+    "standards": {
+     "step": 20,
+     "issues": 0,
+     "fixes": 0
+    },
+    "prompt_review": {
+     "step": 20,
+     "prompts": 0,
+     "issues": 0
+    },
+    "audited_at": 1796935924.96
+   }
+  },
+  {
+   "label": "audit step 21",
+   "path": "/api/v2_early_prompt_audit",
+   "ok": true,
+   "secs": 0.0,
+   "result": {
+    "status": "ok",
+    "ok": true,
+    "step": 21,
+    "issues": [],
+    "summary": "Step 21: prompt review",
+    "standards": {
+     "step": 21,
+     "issues": 0,
+     "fixes": 0
+    },
+    "prompt_review": {
+     "step": 21,
+     "prompts": 0,
+     "issues": 0
+    },
+    "audited_at": 1796935924.99
+   }
+  },
+  {
+   "label": "audit step 22",
+   "path": "/api/v2_early_prompt_audit",
+   "ok": true,
+   "secs": 0.0,
+   "result": {
+    "status": "ok",
+    "ok": true,
+    "step": 22,
+    "issues": [],
+    "summary": "Step 22: prompt review",
+    "standards": {
+     "step": 22,
+     "issues": 0,
+     "fixes": 0
+    },
+    "prompt_review": {
+     "step": 22,
+     "prompts": 0,
+     "issues": 0
+    },
+    "audited_at": 1796935925.0
+   }
+  },
+  {
+   "label": "audit step 23",
+   "path": "/api/v2_early_prompt_audit",
+   "ok": true,
+   "secs": 0.1,
+   "result": {
+    "status": "ok",
+    "ok": true,
+    "step": 23,
+    "issues": [],
+    "summary": "Step 23: prompt review",
+    "standards": {
+     "step": 23,
+     "issues": 0,
+     "fixes": 0
+    },
+    "prompt_review": {
+     "step": 23,
+     "prompts": 0,
+     "issues": 0
+    },
+    "audited_at": 1796935925.1
+   }
+  }
+ ],
+ "audits": {
+  "1": {
+   "engine": null,
+   "issues_count": 1,
+   "fixes_applied": 0,
+   "ambiguous_count": 0,
+   "message": null,
+   "blind_spots": null,
+   "scorecard": null,
+   "issues": [
+    {
+     "severity": "major",
+     "target": "Step 01 Story Ingest & Source",
+     "field": "source_text.txt",
+     "issue": "The source has 21 words: a story needs a beginning, a middle and an end before it can be adapted (at least 50 words).",
+     "fixed": false,
+     "ambiguous": false
+    }
+   ]
+  },
+  "2": {
+   "engine": null,
+   "issues_count": null,
+   "fixes_applied": null,
+   "ambiguous_count": null,
+   "message": null,
+   "blind_spots": null,
+   "scorecard": null,
+   "issues": []
+  },
+  "3": {
+   "engine": "deterministic",
+   "issues_count": 1,
+   "fixes_applied": 0,
+   "ambiguous_count": 0,
+   "message": "Step 03 Coverage: 1 craft/story finding(s) to review, 0 fixed.",
+   "blind_spots": [
+    "Offline deterministic check only — AI semantic review did not run."
+   ],
+   "scorecard": [
+    {
+     "criterion": "Character Identity & Scale",
+     "rating": "Pass",
+     "reason": "Characters have clear visual identity and relative scale."
+    },
+    {
+     "criterion": "Premise & Event Flow",
+     "rating": "Pass",
+     "reason": "Logline and key events flow without contradictions."
+    }
+   ],
+   "issues": [
+    {
+     "severity": "minor",
+     "target": "Step 03 Coverage & Logline",
+     "field": "logline",
+     "issue": "The logline names The Girl, The Grandfather, The White Fox: use an evocative descriptor (\"a burned-out detective\") instead of a proper name, unless they are a famous real figure.",
+     "fixed": false,
+     "ambiguous": false
+    }
+   ]
+  },
+  "4": {
+   "engine": "ollama:qwen2.5vl:7b",
+   "issues_count": 5,
+   "fixes_applied": 0,
+   "ambiguous_count": 1,
+   "message": "Step 04 Scope audited (ollama:qwen2.5vl:7b): 5 advisory note(s).",
+   "blind_spots": [
+    "The source book's scope and tone are not fully defined.",
+    "The target_minutes, rating, aspect ratio, and faithfulness need to be adjusted to better align with the book's scope and tone."
+   ],
+   "scorecard": [
+    {
+     "criterion": "Runtime & Pacing Fit",
+     "rating": "Fail",
+     "reason": "2 critical/ambiguous item(s) need attention."
+    },
+    {
+     "criterion": "Format & Rating Alignment",
+     "rating": "Fail",
+     "reason": "1 critical/ambiguous item(s) need attention."
+    }
+   ],
+   "issues": [
+    {
+     "severity": "major",
+     "target": "target_minutes",
+     "field": "target_minutes",
+     "issue": "Target runtime (1 min) is tight for 1 chapters (21 words); scenes may become overcrowded and cause abrupt prop/location jumps.",
+     "fixed": false,
+     "ambiguous": true
+    },
+    {
+     "severity": "critical",
+     "target": "target_minutes|rating|aspect|faithfulness",
+     "field": "target_minutes|rating|aspect|faithfulness",
+     "issue": "The target_minutes (1.0) is too short for a 21-word logline in a Fantasy/Fairy-tale genre with a quiet, luminous, and tender tone. This could lead to downstream beats and screenplay being cramped or padded with inconsistent scenes.",
+     "fixed": false,
+     "ambiguous": false
+    },
+    {
+     "severity": "major",
+     "target": "aspect|faithfulness",
+     "field": "aspect|faithfulness",
+     "issue": "The aspect ratio (16:9) is not suitable for a Fantasy/Fairy-tale genre with a quiet, luminous, and tender tone. This could make the film feel less immersive and less in line with the story's setting.",
+     "fixed": false,
+     "ambiguous": false
+    },
+    {
+     "severity": "major",
+     "target": "faithfulness",
+     "field": "faithfulness",
+     "issue": "The faithfulness (balanced) is not aligned with the book's scope and tone. The book's tone is quiet, luminous, and tender, which suggests a more faithful approach to the source material.",
+     "fixed": false,
+     "ambiguous": false
+    },
+    {
+     "severity": "major",
+     "target": "rating|aspect|faithfulness",
+     "field": "rating|aspect|faithfulness",
+     "issue": "The rating (13) is too high for a Fantasy/Fairy-tale genre with a quiet, luminous, and tender tone. This could mislead audiences and make the film seem more mature than intended.",
+     "fixed": false,
+     "ambiguous": false
+    }
+   ]
+  },
+  "5": {
+   "engine": "ollama:qwen2.5vl:7b",
+   "issues_count": 0,
+   "fixes_applied": 0,
+   "ambiguous_count": 0,
+   "message": "Step 05 Beats clean (ollama:qwen2.5vl:7b) — scene locations, timing & cast flow consistently.",
+   "blind_spots": [
+    "The purpose of Scene S002 is not fully clear. It seems to be a dialogue scene, but the specific goal and conflict are not explicitly stated. The turning point and outcome are also not fully defined."
+   ],
+   "scorecard": [
+    {
+     "criterion": "Location Continuity",
+     "rating": "Pass",
+     "reason": "Scene locations are named consistently."
+    },
+    {
+     "criterion": "Time-of-Day Flow",
+     "rating": "Pass",
+     "reason": "Time-of-day progresses cleanly across scenes."
+    },
+    {
+     "criterion": "Cast & Beat Momentum",
+     "rating": "Pass",
+     "reason": "Cast presence and beat progression flow cleanly."
+    }
+   ],
+   "issues": []
+  },
+  "6": {
+   "engine": "ollama:qwen2.5vl:7b",
+   "issues_count": 3,
+   "fixes_applied": 0,
+   "ambiguous_count": 0,
+   "message": "Step 06 Screenplay: 3 craft/story finding(s) to review, 0 fixed.",
+   "blind_spots": [],
+   "scorecard": [
+    {
+     "criterion": "Prop & Object Continuity",
+     "rating": "Pass",
+     "reason": "Props stay consistent across consecutive action lines."
+    },
+    {
+     "criterion": "Room & Surface Grounding",
+     "rating": "Pass",
+     "reason": "Props and action respect room boundaries and furniture."
+    },
+    {
+     "criterion": "Scale & Visual Clarity",
+     "rating": "Pass",
+     "reason": "Action phrasing supports true-to-life proportions and natural dialogue."
+    }
+   ],
+   "issues": [
+    {
+     "severity": "minor",
+     "target": "Step 06 Screenplay Editor",
+     "field": "S001 line 2",
+     "issue": "S001 line 2: an action paragraph of 61 words: keep action to 4 lines (about 60 words) a paragraph.",
+     "fixed": false,
+     "ambiguous": false
+    },
+    {
+     "severity": "minor",
+     "target": "Step 06 Screenplay Editor",
+     "field": "S001 line 4",
+     "issue": "S001 line 4: an action paragraph of 69 words: keep action to 4 lines (about 60 words) a paragraph.",
+     "fixed": false,
+     "ambiguous": false
+    },
+    {
+     "severity": "minor",
+     "target": "Step 06 Screenplay Editor",
+     "field": "S001 line 7",
+     "issue": "S001 line 7: an action paragraph of 66 words: keep action to 4 lines (about 60 words) a paragraph.",
+     "fixed": false,
+     "ambiguous": false
+    }
+   ]
+  },
+  "7": {
+   "engine": null,
+   "issues_count": 1,
+   "fixes_applied": 0,
+   "ambiguous_count": 0,
+   "message": null,
+   "blind_spots": null,
+   "scorecard": null,
+   "issues": [
+    {
+     "severity": "minor",
+     "target": "Step 07 Art Direction & Style Recipe",
+     "field": "negatives",
+     "issue": "The negatives do not suppress the common AI video artifacts: morphing objects, extra fingers, warping background lines, sudden lighting shifts, floating props",
+     "fixed": false,
+     "ambiguous": false
+    }
+   ]
+  },
+  "8": {
+   "engine": "ollama:qwen2.5vl:7b",
+   "issues_count": 12,
+   "fixes_applied": 0,
+   "ambiguous_count": 2,
+   "message": "Step 08 Continuity Book audited (ollama:qwen2.5vl:7b): 4 issue(s), 0 auto-fixed, 2 need decision.",
+   "blind_spots": [
+    "The exact height of 'The Girl' is not specified.",
+    "The fur color of 'The White Fox' is not specified.",
+    "The architectural features and real furniture surfaces of 'SNOWY FOREST' are not specified.",
+    "The architectural features and real furniture surfaces of 'FROZEN LAKE' are not specified."
+   ],
+   "scorecard": [
+    {
+     "criterion": "Style Neutrality",
+     "rating": "Pass",
+     "reason": "All tokens are style-neutral."
+    },
+    {
+     "criterion": "Wardrobe & Scale Lock",
+     "rating": "Fail",
+     "reason": "2 critical/ambiguous item(s) need attention."
+    },
+    {
+     "criterion": "Locations & Props",
+     "rating": "Needs Work",
+     "reason": "2 unresolved item(s) flagged."
+    }
+   ],
+   "issues": [
+    {
+     "severity": "major",
+     "target": "character:The Girl",
+     "field": "token",
+     "issue": "The height description is ambiguous and should be clarified.",
+     "fixed": false,
+     "ambiguous": true
+    },
+    {
+     "severity": "major",
+     "target": "character:The White Fox",
+     "field": "token",
+     "issue": "The fur description is vague and should be clarified.",
+     "fixed": false,
+     "ambiguous": true
+    },
+    {
+     "severity": "major",
+     "target": "location:FROZEN LAKE",
+     "field": "token",
+     "issue": "The description lacks specific architectural features and real furniture surfaces.",
+     "fixed": false,
+     "ambiguous": false
+    },
+    {
+     "severity": "major",
+     "target": "location:SNOWY FOREST",
+     "field": "token",
+     "issue": "The description lacks specific architectural features and real furniture surfaces.",
+     "fixed": false,
+     "ambiguous": false
+    },
+    {
+     "severity": "minor",
+     "target": "Step 08 Continuity & World Rules",
+     "field": "The Girl token",
+     "issue": "The Girl: the look token does not lock eyes: continuity locks age, hair, eyes and wardrobe so they never shift.",
+     "fixed": false,
+     "ambiguous": false
+    },
+    {
+     "severity": "minor",
+     "target": "Step 08 Continuity & World Rules",
+     "field": "The Grandfather token",
+     "issue": "The Grandfather: the look token does not lock eyes: continuity locks age, hair, eyes and wardrobe so they never shift.",
+     "fixed": false,
+     "ambiguous": false
+    },
+    {
+     "severity": "minor",
+     "target": "Step 08 Continuity & World Rules",
+     "field": "The White Fox token",
+     "issue": "The White Fox: the look token does not lock age, eyes, wardrobe: continuity locks age, hair, eyes and wardrobe so they never shift.",
+     "fixed": false,
+     "ambiguous": false
+    },
+    {
+     "severity": "minor",
+     "target": "Step 08 Continuity & World Rules",
+     "field": "SNOWY FOREST location",
+     "issue": "SNOWY FOREST: the location token names 0 landmark(s): lock 2-3 persistent landmarks so every angle shows the same place.",
+     "fixed": false,
+     "ambiguous": false
+    },
+    {
+     "severity": "minor",
+     "target": "Step 08 Continuity & World Rules",
+     "field": "SNOWY FOREST location",
+     "issue": "SNOWY FOREST: the location token has no light source: lock its direction and colour temperature so the shadows match across cuts.",
+     "fixed": false,
+     "ambiguous": false
+    },
+    {
+     "severity": "minor",
+     "target": "Step 08 Continuity & World Rules",
+     "field": "FROZEN LAKE location",
+     "issue": "FROZEN LAKE: the location token names 0 landmark(s): lock 2-3 persistent landmarks so every angle shows the same place.",
+     "fixed": false,
+     "ambiguous": false
+    },
+    {
+     "severity": "minor",
+     "target": "Step 08 Continuity & World Rules",
+     "field": "FROZEN LAKE location",
+     "issue": "FROZEN LAKE: the location token has no light source: lock its direction and colour temperature so the shadows match across cuts.",
+     "fixed": false,
+     "ambiguous": false
+    },
+    {
+     "severity": "minor",
+     "target": "Step 08 Continuity & World Rules",
+     "field": "scene_log",
+     "issue": "The continuity book has no up-to-date scene-by-scene log.",
+     "fixed": false,
+     "ambiguous": false
+    }
+   ]
+  },
+  "9": {
+   "engine": null,
+   "issues_count": null,
+   "fixes_applied": null,
+   "ambiguous_count": null,
+   "message": null,
+   "blind_spots": null,
+   "scorecard": null,
+   "issues": []
+  },
+  "10": {
+   "engine": null,
+   "issues_count": null,
+   "fixes_applied": null,
+   "ambiguous_count": null,
+   "message": null,
+   "blind_spots": null,
+   "scorecard": null,
+   "issues": []
+  },
+  "11": {
+   "engine": null,
+   "issues_count": 7,
+   "fixes_applied": 0,
+   "ambiguous_count": 4,
+   "message": "Step 11 appearance audit: 1 of 3 character(s) have appearance/clothing discrepancies with Steps 06–10 — click Resolve Decisions to review one character at a time.",
+   "blind_spots": null,
+   "scorecard": [
+    {
+     "criterion": "Cross-Step Character Appearance Sync (Steps 06→08→10→11)",
+     "rating": "Needs Work",
+     "notes": "2/3 character(s) consistent across preceding steps; 1 discrepancy(ies) need decision."
+    }
+   ],
+   "issues": [
+    {
+     "severity": "major",
+     "target": "character:The Girl",
+     "field": "appearance",
+     "issue": "The Girl: Step 08 (Continuity Book) differs from Step 06 (Screenplay) in colors (brown).",
+     "fixed": false,
+     "ambiguous": true
+    },
+    {
+     "severity": "minor",
+     "target": "Step 11 Look Development & Turnarounds",
+     "field": "The Girl front - turnaround render prompt.txt",
+     "issue": "The Girl front - turnaround render prompt: turnaround standard added (neutral A-pose, plain background)",
+     "fixed": false,
+     "ambiguous": true
+    },
+    {
+     "severity": "minor",
+     "target": "Step 11 Look Development & Turnarounds",
+     "field": "The Grandfather front - turnaround render prompt.txt",
+     "issue": "The Grandfather front - turnaround render prompt: other characters and dossier notes taken out; turnaround standard added (neutral A-pose, plain background)",
+     "fixed": false,
+     "ambiguous": true
+    },
+    {
+     "severity": "minor",
+     "target": "Step 11 Look Development & Turnarounds",
+     "field": "The White Fox front - turnaround render prompt.txt",
+     "issue": "The White Fox front - turnaround render prompt: turnaround standard added (neutral A-pose, plain background)",
+     "fixed": false,
+     "ambiguous": true
+    },
+    {
+     "severity": "minor",
+     "target": "Step 11 Look Development & Turnarounds",
+     "field": "The Girl",
+     "issue": "The Girl: the turnaround has no 3/4, side, back view: front, 3/4, side and back keep every angle on model (generate the missing views, or the sheet for the back; the 4-view ComfyUI graph is docs/workflows/turnaround_to_video_master.json).",
+     "fixed": false,
+     "ambiguous": false
+    },
+    {
+     "severity": "minor",
+     "target": "Step 11 Look Development & Turnarounds",
+     "field": "The Grandfather",
+     "issue": "The Grandfather: the turnaround has no 3/4, side, back view: front, 3/4, side and back keep every angle on model (generate the missing views, or the sheet for the back; the 4-view ComfyUI graph is docs/workflows/turnaround_to_video_master.json).",
+     "fixed": false,
+     "ambiguous": false
+    },
+    {
+     "severity": "minor",
+     "target": "Step 11 Look Development & Turnarounds",
+     "field": "The White Fox",
+     "issue": "The White Fox: the turnaround has no 3/4, side, back view: front, 3/4, side and back keep every angle on model (generate the missing views, or the sheet for the back; the 4-view ComfyUI graph is docs/workflows/turnaround_to_video_master.json).",
+     "fixed": false,
+     "ambiguous": false
+    }
+   ]
+  },
+  "12": {
+   "engine": null,
+   "issues_count": null,
+   "fixes_applied": null,
+   "ambiguous_count": null,
+   "message": null,
+   "blind_spots": null,
+   "scorecard": null,
+   "issues": []
+  },
+  "13": {
+   "engine": "ollama:qwen2.5vl:7b",
+   "issues_count": 3,
+   "fixes_applied": 0,
+   "ambiguous_count": 0,
+   "message": "Step 13 Shot List: 3 craft/story finding(s) to review, 0 fixed.",
+   "blind_spots": [
+    "solid black wool overcoat"
+   ],
+   "scorecard": [
+    {
+     "criterion": "Prop Persistence",
+     "rating": "Pass",
+     "reason": "Props persist cleanly without contradictions."
+    },
+    {
+     "criterion": "Room & Surface Grounding",
+     "rating": "Pass",
+     "reason": "Props rest on real furniture matching the set."
+    },
+    {
+     "criterion": "Character & Prop Scale",
+     "rating": "Pass",
+     "reason": "Character & prop proportions match real-world scale."
+    },
+    {
+     "criterion": "Shot-to-Shot Continuity",
+     "rating": "Pass",
+     "reason": "Shot-to-shot flow and framing stay consistent."
+    }
+   ],
+   "issues": [
+    {
+     "severity": "minor",
+     "target": "Step 13 Shot List & Cinematography",
+     "field": "S001 props",
+     "issue": "S001: more than 2 interactive props in S001-02 (3), S001-05 (4), S001-08 (4): keep 1-2 or the model morphs them into one another.",
+     "fixed": false,
+     "ambiguous": false
+    },
+    {
+     "severity": "minor",
+     "target": "Step 13 Shot List & Cinematography",
+     "field": "S002 cast density",
+     "issue": "S002: more than 2 characters in frame in S002-04 (3), S002-05 (3): keep 1-2 so the video model does not swap faces or merge limbs (split the shot or make the others background).",
+     "fixed": false,
+     "ambiguous": false
+    },
+    {
+     "severity": "minor",
+     "target": "Step 13 Shot List & Cinematography",
+     "field": "S002 coverage",
+     "issue": "S002 has 5 shots and no close-up or insert: emotional turns and key objects need one.",
+     "fixed": false,
+     "ambiguous": false
+    }
+   ]
+  },
+  "14": {
+   "engine": null,
+   "issues_count": null,
+   "fixes_applied": null,
+   "ambiguous_count": null,
+   "message": null,
+   "blind_spots": null,
+   "scorecard": null,
+   "issues": []
+  },
+  "15": {
+   "engine": null,
+   "issues_count": 2,
+   "fixes_applied": 0,
+   "ambiguous_count": 0,
+   "message": null,
+   "blind_spots": null,
+   "scorecard": null,
+   "issues": [
+    {
+     "severity": "major",
+     "target": "Step 15 Voice Casting & Dialects",
+     "field": "THE GIRL",
+     "issue": "THE GIRL speaks but has no voice: their lines cannot be recorded.",
+     "fixed": false,
+     "ambiguous": false
+    },
+    {
+     "severity": "major",
+     "target": "Step 15 Voice Casting & Dialects",
+     "field": "THE GRANDFATHER",
+     "issue": "THE GRANDFATHER speaks but has no voice: their lines cannot be recorded.",
+     "fixed": false,
+     "ambiguous": false
+    }
+   ]
+  },
+  "16": {
+   "engine": null,
+   "issues_count": 1,
+   "fixes_applied": 0,
+   "ambiguous_count": 0,
+   "message": null,
+   "blind_spots": null,
+   "scorecard": null,
+   "issues": [
+    {
+     "severity": "minor",
+     "target": "Step 16 Spoken Dialogue Delivery",
+     "field": "S002-03",
+     "issue": "S002-03: the line is not recorded yet.",
+     "fixed": false,
+     "ambiguous": false
+    }
+   ]
+  },
+  "17": {
+   "engine": null,
+   "issues_count": 1,
+   "fixes_applied": 0,
+   "ambiguous_count": 0,
+   "message": null,
+   "blind_spots": null,
+   "scorecard": null,
+   "issues": [
+    {
+     "severity": "major",
+     "target": "Step 17 Score & Foley Sound Design",
+     "field": "foley",
+     "issue": "Foley is silent, but 13 shots have sound cues: the film plays without its sounds.",
+     "fixed": false,
+     "ambiguous": false
+    }
+   ]
+  },
+  "18": {
+   "engine": null,
+   "issues_count": 1,
+   "fixes_applied": 0,
+   "ambiguous_count": 1,
+   "message": null,
+   "blind_spots": null,
+   "scorecard": null,
+   "issues": [
+    {
+     "severity": "major",
+     "target": "Step 18 Storyboard Keyframes",
+     "field": "S001-06.txt",
+     "issue": "S001-06 (your prompt, left as it is): THE GIRL (hand only) added: in the shot per the shot list.",
+     "fixed": false,
+     "ambiguous": true
+    },
+    {
+     "severity": "major",
+     "target": "Step 18 Storyboard Keyframes",
+     "field": "S001-01 - keyframe, ELS Rule of thirds the girl occupies the lower-left….txt",
+     "issue": "S001-01 - keyframe, ELS Rule of thirds the girl occupies the lower-left…: The prompt describes more than one instant (the girl's actions and expressions over time), the same character twice, and something that is not in the picture (the red scarf is not mentioned in the original prompt).",
+     "fixed": false,
+     "ambiguous": true
+    },
+    {
+     "severity": "major",
+     "target": "Step 18 Storyboard Keyframes",
+     "field": "S001-02 - keyframe, MCU Girl centred slightly left of frame, chest-up. The….txt",
+     "issue": "S001-02 - keyframe, MCU Girl centred slightly left of frame, chest-up. The…: The prompt describes a single character in multiple places and stages of action, which is not allowed in a keyframe for a still image.",
+     "fixed": false,
+     "ambiguous": true
+    },
+    {
+     "severity": "major",
+     "target": "Step 18 Storyboard Keyframes",
+     "field": "S001-03 - keyframe, LS Over-the-shoulder from behind the girl (her left shoulder….txt",
+     "issue": "S001-03 - keyframe, LS Over-the-shoulder from behind the girl (her left shoulder…: The prompt describes more than one instant, with the girl's hand in two different positions and the glow pulsing twice.",
+     "fixed": false,
+     "ambiguous": true
+    },
+    {
+     "severity": "major",
+     "target": "Step 18 Storyboard Keyframes",
+     "field": "S001-04 - keyframe, MLS The White Fox sits in the snow between….txt",
+     "issue": "S001-04 - keyframe, MLS The White Fox sits in the snow between…: The prompt describes multiple instants and actions for the characters, not a single still picture.",
+     "fixed": false,
+     "ambiguous": true
+    },
+    {
+     "severity": "major",
+     "target": "Step 18 Storyboard Keyframes",
+     "field": "S001-05 - keyframe, MCU The girl walks away from camera, seen from….txt",
+     "issue": "S001-05 - keyframe, MCU The girl walks away from camera, seen from…: The prompt describes multiple instants and actions, not a single still picture.",
+     "fixed": false,
+     "ambiguous": true
+    },
+    {
+     "severity": "minor",
+     "target": "Step 18 Keyframes",
+     "field": "S001-06 - keyframe, CU Tight on the girl's right hand, fingers splayed….txt",
+     "issue": "S001-06 is the last keyframe of scene S001: The Girl is there at its end in the screenplay but not in the prompt",
+     "fixed": false,
+     "ambiguous": false
+    }
+   ]
+  },
+  "19": {
+   "engine": null,
+   "issues_count": 7,
+   "fixes_applied": 0,
+   "ambiguous_count": 0,
+   "message": null,
+   "blind_spots": null,
+   "scorecard": null,
+   "issues": [
+    {
+     "severity": "minor",
+     "target": "Step 19 Motion & Video Synthesis",
+     "field": "S001-07",
+     "issue": "S001-07 has no clip yet.",
+     "fixed": false,
+     "ambiguous": false
+    },
+    {
+     "severity": "minor",
+     "target": "Step 19 Motion & Video Synthesis",
+     "field": "S001-08",
+     "issue": "S001-08 has no clip yet.",
+     "fixed": false,
+     "ambiguous": false
+    },
+    {
+     "severity": "minor",
+     "target": "Step 19 Motion & Video Synthesis",
+     "field": "S002-01",
+     "issue": "S002-01 has no clip yet.",
+     "fixed": false,
+     "ambiguous": false
+    },
+    {
+     "severity": "minor",
+     "target": "Step 19 Motion & Video Synthesis",
+     "field": "S002-02",
+     "issue": "S002-02 has no clip yet.",
+     "fixed": false,
+     "ambiguous": false
+    },
+    {
+     "severity": "minor",
+     "target": "Step 19 Motion & Video Synthesis",
+     "field": "S002-03",
+     "issue": "S002-03 has no clip yet.",
+     "fixed": false,
+     "ambiguous": false
+    },
+    {
+     "severity": "minor",
+     "target": "Step 19 Motion & Video Synthesis",
+     "field": "S002-04",
+     "issue": "S002-04 has no clip yet.",
+     "fixed": false,
+     "ambiguous": false
+    },
+    {
+     "severity": "minor",
+     "target": "Step 19 Motion & Video Synthesis",
+     "field": "S002-05",
+     "issue": "S002-05 has no clip yet.",
+     "fixed": false,
+     "ambiguous": false
+    }
+   ]
+  },
+  "20": {
+   "engine": null,
+   "issues_count": null,
+   "fixes_applied": null,
+   "ambiguous_count": null,
+   "message": null,
+   "blind_spots": null,
+   "scorecard": null,
+   "issues": []
+  },
+  "21": {
+   "engine": null,
+   "issues_count": null,
+   "fixes_applied": null,
+   "ambiguous_count": null,
+   "message": null,
+   "blind_spots": null,
+   "scorecard": null,
+   "issues": []
+  },
+  "22": {
+   "engine": null,
+   "issues_count": null,
+   "fixes_applied": null,
+   "ambiguous_count": null,
+   "message": null,
+   "blind_spots": null,
+   "scorecard": null,
+   "issues": []
+  },
+  "23": {
+   "engine": null,
+   "issues_count": null,
+   "fixes_applied": null,
+   "ambiguous_count": null,
+   "message": null,
+   "blind_spots": null,
+   "scorecard": null,
+   "issues": []
+  }
+ },
+ "approvals": {},
+ "errors": [],
+ "started": "2026-12-10 15:15:35",
+ "slug": "hwb_ol_fox_short",
+ "ingest": {
+  "status": "ok",
+  "slug": "hwb_ol_fox_short",
+  "chapters": 1,
+  "read": true,
+  "source": "hwB_ol_fox_short.txt"
+ },
+ "dialogue_lines_total": 2,
+ "dialogue_lines_scoped": 0,
+ "shots_total": 13,
+ "rendered_speaking_shots": [],
+ "video_models": [
+  {
+   "id": "S001-01",
+   "model": "wan2gp",
+   "secs": 117.7
+  },
+  {
+   "id": "S001-02",
+   "model": "wan2gp",
+   "secs": 117.8
+  },
+  {
+   "id": "S001-03",
+   "model": "wan2gp",
+   "secs": 102.7
+  },
+  {
+   "id": "S001-04",
+   "model": "wan2gp",
+   "secs": 114.8
+  },
+  {
+   "id": "S001-05",
+   "model": "wan2gp",
+   "secs": 90.6
+  },
+  {
+   "id": "S001-06",
+   "model": "wan2gp",
+   "secs": 87.6
+  }
+ ],
+ "video_fallbacks": [],
+ "lipsync": {
+  "synced": [],
+  "failed": [],
+  "skipped": 0,
+  "prompt_driven": null
+ },
+ "secs_total": 2189.7,
+ "finished": "2026-12-10 15:52:05",
+ "artifacts": {
+  "dir": "C:\\Users\\Paul\\dev\\Neon\\projects\\hwb_ol_fox_short",
+  "01_ingest": {
+   "files": 2,
+   "png": 0,
+   "mp4": 0,
+   "wav": 0
+  },
+  "02_chapters": {
+   "files": 2,
+   "png": 0,
+   "mp4": 0,
+   "wav": 0
+  },
+  "03_coverage": {
+   "files": 2,
+   "png": 0,
+   "mp4": 0,
+   "wav": 0
+  },
+  "04_format": {
+   "files": 2,
+   "png": 0,
+   "mp4": 0,
+   "wav": 0
+  },
+  "05_structure": {
+   "files": 3,
+   "png": 0,
+   "mp4": 0,
+   "wav": 0
+  },
+  "06_screenplay": {
+   "files": 3,
+   "png": 0,
+   "mp4": 0,
+   "wav": 0
+  },
+  "07_look": {
+   "files": 2,
+   "png": 0,
+   "mp4": 0,
+   "wav": 0
+  },
+  "08_continuity": {
+   "files": 1,
+   "png": 0,
+   "mp4": 0,
+   "wav": 0
+  },
+  "09_props": {
+   "files": 0,
+   "png": 0,
+   "mp4": 0,
+   "wav": 0
+  },
+  "10_cast": {
+   "files": 0,
+   "png": 0,
+   "mp4": 0,
+   "wav": 0
+  },
+  "11_lookdev": {
+   "files": 8,
+   "png": 5,
+   "mp4": 0,
+   "wav": 0
+  },
+  "12_locations": {
+   "files": 3,
+   "png": 2,
+   "mp4": 0,
+   "wav": 0
+  },
+  "13_shots": {
+   "files": 3,
+   "png": 0,
+   "mp4": 0,
+   "wav": 0
+  },
+  "14_hardware": {
+   "files": 0,
+   "png": 0,
+   "mp4": 0,
+   "wav": 0
+  },
+  "15_voices": {
+   "files": 1,
+   "png": 0,
+   "mp4": 0,
+   "wav": 0
+  },
+  "16_dialogue": {
+   "files": 0,
+   "png": 0,
+   "mp4": 0,
+   "wav": 0
+  },
+  "17_score": {
+   "files": 3,
+   "png": 0,
+   "mp4": 0,
+   "wav": 2
+  },
+  "18_keyframes": {
+   "files": 19,
+   "png": 6,
+   "mp4": 0,
+   "wav": 0
+  },
+  "19_video": {
+   "files": 12,
+   "png": 0,
+   "mp4": 6,
+   "wav": 0
+  },
+  "20_polish": {
+   "files": 1,
+   "png": 0,
+   "mp4": 0,
+   "wav": 0
+  },
+  "21_timeline": {
+   "files": 0,
+   "png": 0,
+   "mp4": 0,
+   "wav": 0
+  },
+  "22_mix": {
+   "files": 1,
+   "png": 0,
+   "mp4": 0,
+   "wav": 1
+  },
+  "23_premiere": {
+   "files": 1,
+   "png": 0,
+   "mp4": 1,
+   "wav": 0
+  },
+  "master": "C:\\Users\\Paul\\dev\\Neon\\projects\\hwb_ol_fox_short\\steps\\23_premiere\\films\\master_cut.mp4",
+  "master_secs": 27.0
+ }
+}

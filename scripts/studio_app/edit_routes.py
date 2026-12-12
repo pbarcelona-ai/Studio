@@ -23,6 +23,7 @@ from . import conflicts
 from .api import Request, route
 from .common import PlanError
 from .jobs import JOB
+from .steps import requested_engine
 
 
 def _book(slug) -> Path:
@@ -78,7 +79,7 @@ def _edit(r: Request):
 @route("POST", "/api/edl_suggest")
 def _suggest(r: Request):
     d = _book(r.body.get("project"))
-    engine = str(r.body.get("engine") or "claude")
+    engine = requested_engine(r.body)
     if engine == "fake":
         ask = edl.fake_ask()
     else:

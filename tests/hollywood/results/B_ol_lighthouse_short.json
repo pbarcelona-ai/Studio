@@ -1,0 +1,2746 @@
+{
+ "case": "B_ol_lighthouse_short",
+ "mode": "auto",
+ "input": "ol_lighthouse.txt",
+ "minutes": 1,
+ "look": "pixar_3d",
+ "mood": "drama",
+ "kf_limit": 6,
+ "voice": "kokoro",
+ "calls": [
+  {
+   "label": "upload",
+   "ok": true,
+   "secs": 0.0,
+   "result": {
+    "filename": "hwB_ol_lighthouse_short.txt",
+    "project": "hwb_ol_lighthouse_short",
+    "bytes": 124
+   }
+  },
+  {
+   "label": "Step 01 ingest (v2_ingest_book)",
+   "path": "/api/v2_ingest_book",
+   "ok": true,
+   "secs": 0.2,
+   "result": {
+    "status": "ok",
+    "slug": "hwb_ol_lighthouse_short",
+    "chapters": 1,
+    "read": true,
+    "source": "hwB_ol_lighthouse_short.txt"
+   }
+  },
+  {
+   "label": "Step 02 chapters",
+   "path": "/api/chapters",
+   "ok": true,
+   "secs": 0.0,
+   "result": {
+    "chapters": [
+     {
+      "n": 1,
+      "title": "Section 1",
+      "words": 23,
+      "preview": "A lonely lighthouse keeper races up the spiral stairs in a storm to relight the lamp before a fishing boat hits the rocks."
+     }
+    ],
+    "method": "sections",
+    "format": "text",
+    "ocr_pages": 0,
+    "edited": false,
+    "front_words": 0,
+    "downstream": {
+     "scripts": 0,
+     "built": false
+    }
+   }
+  },
+  {
+   "label": "Step 06 screenplay (check)",
+   "path": "/api/screenplay",
+   "ok": true,
+   "secs": 0.0,
+   "result": "not there yet: HTTP 400 /api/screenplay?project=hwb_ol_lighthouse_short: this book has no film plan yet"
+  },
+  {
+   "label": "Steps 03-06 read it in (coverage, beats, screenplay)",
+   "path": "/api/read_it_in",
+   "job_tail": [
+    "    | \n===== [1/1] Read it in: from the sources to a shooting script\n$ python3 scripts/read_it_in.py hwb_ol_lighthouse_short --engine local --minutes 1.0",
+    "    | [1/9] Your producer is gathering the sources",
+    "    | [2/9] Your story analyst is writing the coverage",
+    "    | [4/9] Your screenwriter is planning the adaptation",
+    "    | [5/9] Your screenwriter is writing the beat sheet",
+    "    | [6/9] Your screenwriter is writing the treatment",
+    "    | [7/9] Your screenwriter is writing act 1 of 1",
+    "    | [8/9] Your script doctor is reading draft 1",
+    "    | [8/9] Your director is reading draft 1",
+    "    | [8/9] Your screenwriter is revising act 1 of 1 (round 1)",
+    "    | [8/9] Your script doctor is reading draft 2",
+    "    | [8/9] Your director is reading draft 2",
+    "    | [8/9] Your screenwriter is revising act 1 of 1 (round 2)",
+    "    | [9/9] Your producer is putting the script on your desk",
+    "    | Done: 3 scenes, about 1.0 minutes, 2 critique round(s).",
+    "    | \n===== job finished"
+   ],
+   "job_status": {
+    "status": "finished",
+    "exit_code": 0,
+    "current": ""
+   },
+   "ok": true,
+   "secs": 737.6,
+   "result": {
+    "started": true,
+    "ahead": 0
+   }
+  },
+  {
+   "label": "Step 07 style + runtime (global_params)",
+   "path": "/api/global_params",
+   "ok": true,
+   "secs": 0.0,
+   "result": {
+    "saved": true
+   }
+  },
+  {
+   "label": "Step 08 continuity (check)",
+   "path": "/api/continuity_book",
+   "ok": true,
+   "secs": 0.0,
+   "result": {
+    "book": null,
+    "gate": {
+     "approved": false,
+     "approved_at": "",
+     "changed_since": false
+    }
+   }
+  },
+  {
+   "label": "Step 08 continuity bootstrap",
+   "path": "/api/continuity_bootstrap",
+   "ok": true,
+   "secs": 59.0,
+   "result": "{\"book\": {\"title\": \"Hwb Ol Lighthouse Short\", \"setting\": \"Drama / Thriller (micro-set-piece), strict night lighting\", \"music_theme\": \"Claustrophobic, urgent, visually stark; a single sustained breath of action punctuated by one moment of quiet aftermath\", \"visual_style\": \"\", \"world_rules\": {\"era\": \"\", \"time_of_day\": \"strict night lighting\", \"positive_rules\": \"strict night lighting, dark night sky outside windows, low-key moody shadows, practical interior lamps or streetlights only\", \"negative_rules\": \"daylight, bright daylight, overcast daylight, sunlit window, blue daytime sky, afternoon sunlight, morning sun, bright daytime lighting\"}, \"characters\": [{\"name\": \"The Lighthouse Keeper\", \"token\": \"a man in his fifties, tall, lean, weathered, short, grey, thinning, deep-set eyes, heavily lined, wearing a dark oilskin coat, dark trousers, dark boots, deep wrinkles, a small scar above his left eyebrow\", \"voice\": \"male\", \"personality\": {\"temperament\": \"protagonist\", \"motivation\": \"follows the story arc\", \"speech\": \"natural dialogue\", \"mannerisms\": \"characteristic posture and gestures\", \"movement\": \"clear, purposeful movement\"}, \"id\": \"char_lighthouse_keeper\", \"record\": {\"kind\": \"person\", \"who\": \"a man in his fifties\", \"build\": \"tall, lean, weathered\", \"hair\": \"short, grey, thinning\", \"face\": \"deep-set eyes, heavily lined\", \"outfit\": \"a dark oilskin coat, dark trousers, dark boots\", \"features\": \"deep wrinkles, a small scar above his left eyebrow\", \"outfits\": [], \"source\": \"writer\"}}, {\"name\": \"The Storm\", \"token\": \"a vast black storm, a churning mass of black water and grey wind, a flat grey wall of rain, silver streaks of rain, black water\", \"voice\": \"male\", \"personality\": {\"temperament\": \"antagonist\", \"motivation\": \"follows the story arc\", \"speech\": \"natural dialogue\", \"mannerisms\": \"characteristic posture and gestures\", \"movement\": \"clear, purposeful movement\"}, \"id\": \"char_storm\", \"record\": {\"kind\": \"creature\", \"who\": \"a vast black storm\", \"build\": \"a churning mass of black water and grey wind\", \"hair\": \"\", \"face\": \"a flat grey wall of rain\", \"outfit\": \"\", \"features\": \"silver streaks of rain, black water\", \"outfits\": [], \"source\": \"writer\"}}], \"locations\": [{\"lighting\": \"strict night lighting, dark night sky outside windows, low-key shadows, practical lamps only\", \"description\": \"WIDE. The great Fresnel lens—three feet of cold, unlit iron and glass—dominates the upper frame, a dead eye staring down at nothing.\", \"name\": \"LIGHTHOUSE, BASE LEVEL\", \"token\": \"LIGHTHOUSE, BASE LEVEL, STORM (; tall vertical space, lens elevated above floor level; three-foot Fresnel lens, iron and glass, unlit, iron frame; worn stone floor, rough plastered walls, cold grey; iron grey, black\", \"id\": \"set_lighthouse_base_level\", \"record\": {\"place\": \"LIGHTHOUSE, BASE LEVEL, STORM (\", \"layout\": \"Tall vertical space, lens elevated above floor level\", \"fixtures\": \"Three-foot Fresnel lens, iron and glass, unlit, iron frame\", \"surfaces\": \"Worn stone floor, rough plastered walls, cold grey\", \"palette\": \"Iron grey, black\", \"source\": \"writer\"}}, {\"name\": \"SPIRAL STAIRCASE\", \"token\": \"connecting base to lamp room; tight spiral ascending, narrow curved corridor; iron railing, riveted iron steps, wall-mounted iron bracket; riveted iron treads, curved stone inner wall; dark iron grey, black, cold blue\", \"id\": \"set_spiral_staircase\", \"record\": {\"place\": \"connecting base to lamp room\", \"layout\": \"Tight spiral ascending, narrow curved corridor\", \"fixtures\": \"Iron railing, riveted iron steps, wall-mounted iron bracket\", \"surfaces\": \"Riveted iron treads, curved stone inner wall\", \"palette\": \"Dark iron grey, black, cold blue\", \"source\": \"writer\"}}, {\"name\": \"LAMP ROOM\", \"token\": \"circular room housing the lens; circular room, lens centred, glass panels around perimeter; three-foot Fresnel lens, iron frame, glass panels, iron pedestal; iron floor, glass perimeter walls, cold; iron grey, glass, black, cold blue\", \"id\": \"set_lamp_room\", \"record\": {\"place\": \"circular room housi…"
+  },
+  {
+   "label": "Step 08 continuity approve",
+   "path": "/api/continuity_approve",
+   "ok": true,
+   "secs": 0.1,
+   "result": "{\"book\": {\"title\": \"Hwb Ol Lighthouse Short\", \"setting\": \"Drama / Thriller (micro-set-piece), strict night lighting\", \"music_theme\": \"Claustrophobic, urgent, visually stark; a single sustained breath of action punctuated by one moment of quiet aftermath\", \"visual_style\": \"\", \"world_rules\": {\"era\": \"\", \"time_of_day\": \"strict night lighting\", \"positive_rules\": \"strict night lighting, dark night sky outside windows, low-key moody shadows, practical interior lamps or streetlights only\", \"negative_rules\": \"daylight, bright daylight, overcast daylight, sunlit window, blue daytime sky, afternoon sunlight, morning sun, bright daytime lighting\"}, \"characters\": [{\"name\": \"The Lighthouse Keeper\", \"token\": \"a man in his fifties, tall, lean, weathered, short, grey, thinning, deep-set eyes, heavily lined, wearing a dark oilskin coat, dark trousers, dark boots, deep wrinkles, a small scar above his left eyebrow\", \"voice\": \"male\", \"personality\": {\"temperament\": \"protagonist\", \"motivation\": \"follows the story arc\", \"speech\": \"natural dialogue\", \"mannerisms\": \"characteristic posture and gestures\", \"movement\": \"clear, purposeful movement\"}, \"id\": \"char_lighthouse_keeper\", \"record\": {\"kind\": \"person\", \"who\": \"a man in his fifties\", \"build\": \"tall, lean, weathered\", \"hair\": \"short, grey, thinning\", \"face\": \"deep-set eyes, heavily lined\", \"outfit\": \"a dark oilskin coat, dark trousers, dark boots\", \"features\": \"deep wrinkles, a small scar above his left eyebrow\", \"outfits\": [], \"source\": \"writer\"}}, {\"name\": \"The Storm\", \"token\": \"a vast black storm, a churning mass of black water and grey wind, a flat grey wall of rain, silver streaks of rain, black water\", \"voice\": \"male\", \"personality\": {\"temperament\": \"antagonist\", \"motivation\": \"follows the story arc\", \"speech\": \"natural dialogue\", \"mannerisms\": \"characteristic posture and gestures\", \"movement\": \"clear, purposeful movement\"}, \"id\": \"char_storm\", \"record\": {\"kind\": \"creature\", \"who\": \"a vast black storm\", \"build\": \"a churning mass of black water and grey wind\", \"hair\": \"\", \"face\": \"a flat grey wall of rain\", \"outfit\": \"\", \"features\": \"silver streaks of rain, black water\", \"outfits\": [], \"source\": \"writer\"}}], \"locations\": [{\"lighting\": \"strict night lighting, dark night sky outside windows, low-key shadows, practical lamps only\", \"description\": \"WIDE. The great Fresnel lens—three feet of cold, unlit iron and glass—dominates the upper frame, a dead eye staring down at nothing.\", \"name\": \"LIGHTHOUSE, BASE LEVEL\", \"token\": \"LIGHTHOUSE, BASE LEVEL, STORM (; tall vertical space, lens elevated above floor level; three-foot Fresnel lens, iron and glass, unlit, iron frame; worn stone floor, rough plastered walls, cold grey; iron grey, black\", \"id\": \"set_lighthouse_base_level\", \"record\": {\"place\": \"LIGHTHOUSE, BASE LEVEL, STORM (\", \"layout\": \"Tall vertical space, lens elevated above floor level\", \"fixtures\": \"Three-foot Fresnel lens, iron and glass, unlit, iron frame\", \"surfaces\": \"Worn stone floor, rough plastered walls, cold grey\", \"palette\": \"Iron grey, black\", \"source\": \"writer\"}}, {\"name\": \"SPIRAL STAIRCASE\", \"token\": \"connecting base to lamp room; tight spiral ascending, narrow curved corridor; iron railing, riveted iron steps, wall-mounted iron bracket; riveted iron treads, curved stone inner wall; dark iron grey, black, cold blue\", \"id\": \"set_spiral_staircase\", \"record\": {\"place\": \"connecting base to lamp room\", \"layout\": \"Tight spiral ascending, narrow curved corridor\", \"fixtures\": \"Iron railing, riveted iron steps, wall-mounted iron bracket\", \"surfaces\": \"Riveted iron treads, curved stone inner wall\", \"palette\": \"Dark iron grey, black, cold blue\", \"source\": \"writer\"}}, {\"name\": \"LAMP ROOM\", \"token\": \"circular room housing the lens; circular room, lens centred, glass panels around perimeter; three-foot Fresnel lens, iron frame, glass panels, iron pedestal; iron floor, glass perimeter walls, cold; iron grey, glass, black, cold blue\", \"id\": \"set_lamp_room\", \"record\": {\"place\": \"circular room housi…"
+  },
+  {
+   "label": "Step 10 cast sync",
+   "path": "/api/characters",
+   "ok": true,
+   "secs": 0.0,
+   "result": {
+    "series": [
+     "_sfx_library",
+     "_voice_library",
+     "hollywood_test4_guided_painted3d",
+     "hollywood_test7_feature_90min",
+     "test_project1",
+     "tommy_and_judah_visit_saturns_moons_enha"
+    ],
+    "characters": [],
+    "removed": []
+   }
+  },
+  {
+   "label": "Step 11 turnarounds (list)",
+   "path": "/api/v2_turnarounds",
+   "ok": true,
+   "secs": 0.0,
+   "result": {
+    "characters": [
+     {
+      "name": "The Lighthouse Keeper",
+      "aliases": [],
+      "slug": "the_lighthouse_keeper",
+      "desc": "a man in his fifties, tall, lean, weathered, short, grey, thinning, deep-set eyes, heavily lined, wearing a dark oilskin coat, dark trousers, dark boots, deep wrinkles, a small scar above his left eyebrow",
+      "archetype": "",
+      "style_override": "",
+      "outfits": [
+       {
+        "id": "default",
+        "scenes": "All Scenes",
+        "location": "",
+        "wardrobe": "a man in his fifties, tall, lean, weathered, short, grey, thinning, deep-set eyes, heavily lined, wearing a dark oilskin coat, dark trousers, dark boots, deep wrinkles, a small scar above his left eyebrow",
+        "views": {
+         "front": {
+          "has_image": false,
+          "image_url": ""
+         },
+         "three_quarter": {
+          "has_image": false,
+          "image_url": ""
+         },
+         "profile": {
+          "has_image": false,
+          "image_url": ""
+         }
+        },
+        "sheet": {
+         "has_image": false,
+         "image_url": ""
+        }
+       }
+      ],
+      "views": {
+       "front": {
+        "has_image": false,
+        "image_url": ""
+       },
+       "three_quarter": {
+        "has_image": false,
+        "image_url": ""
+       },
+       "profile": {
+        "has_image": false,
+        "image_url": ""
+       }
+      },
+      "identity": {
+       "canonical_id": "the_lighthouse_keeper",
+       "canonical_label": "THE LIGHTHOUSE KEEPER",
+       "linked_variants": [],
+       "has_canonical_ref": false,
+       "ref_source_name": "",
+       "is_twin": false,
+       "twin_with": [],
+       "override": "",
+       "ref_source_url": ""
+      }
+     },
+     {
+      "name": "The Storm",
+      "aliases": [],
+      "slug": "the_storm",
+      "desc": "a vast black storm, a churning mass of black water and grey wind, a flat grey wall of rain, silver streaks of rain, black water",
+      "archetype": "",
+      "style_override": "",
+      "outfits": [
+       {
+        "id": "default",
+        "scenes": "All Scenes",
+        "location": "",
+        "wardrobe": "a vast black storm, a churning mass of black water and grey wind, a flat grey wall of rain, silver streaks of rain, black water",
+        "views": {
+         "front": {
+          "has_image": false,
+          "image_url": ""
+         },
+         "three_quarter": {
+          "has_image": false,
+          "image_url": ""
+         },
+         "profile": {
+          "has_image": false,
+          "image_url": ""
+         }
+        },
+        "sheet": {
+         "has_image": false,
+         "image_url": ""
+        }
+       }
+      ],
+      "views": {
+       "front": {
+        "has_image": false,
+        "image_url": ""
+       },
+       "three_quarter": {
+        "has_image": false,
+        "image_url": ""
+       },
+       "profile": {
+        "has_image": false,
+        "image_url": ""
+       }
+      },
+      "identity": {
+       "canonical_id": "the_storm",
+       "canonical_label": "THE STORM",
+       "linked_variants": [],
+       "has_canonical_ref": false,
+       "ref_source_name": "",
+       "is_twin": false,
+       "twin_with": [],
+       "override": "",
+       "ref_source_url": ""
+      }
+     }
+    ],
+    "look": "pixar_3d",
+    "hybrid_mode": {}
+   }
+  },
+  {
+   "label": "Step 11 turnaround The Lighthouse Keeper",
+   "path": "/api/v2_turnaround_render",
+   "ok": true,
+   "secs": 18.0,
+   "result": {
+    "status": "ok",
+    "character": "The Lighthouse Keeper",
+    "outfit_id": "default",
+    "view": "front",
+    "image_url": "/file/hwb_ol_lighthouse_short/assets/turnarounds/the_lighthouse_keeper_front.png",
+    "model": "comfyui:flux2-klein-4b",
+    "refs_used": 0,
+    "character_control": {
+     "canonical_id": "the_lighthouse_keeper",
+     "canonical_label": "THE LIGHTHOUSE KEEPER",
+     "reference_source": "",
+     "reference_reason": "new_distinct_character",
+     "twin_allowed_with": [],
+     "distinctness": {}
+    }
+   }
+  },
+  {
+   "label": "Step 11 turnaround The Storm",
+   "path": "/api/v2_turnaround_render",
+   "ok": true,
+   "secs": 5.5,
+   "result": {
+    "status": "ok",
+    "character": "The Storm",
+    "outfit_id": "default",
+    "view": "front",
+    "image_url": "/file/hwb_ol_lighthouse_short/assets/turnarounds/the_storm_front.png",
+    "model": "comfyui:flux2-klein-4b",
+    "refs_used": 0,
+    "character_control": {
+     "canonical_id": "the_storm",
+     "canonical_label": "THE STORM",
+     "reference_source": "",
+     "reference_reason": "new_distinct_character",
+     "twin_allowed_with": [],
+     "distinctness": {
+      "distinct": true,
+      "max_similarity": 0.2064,
+      "closest_character": "The Lighthouse Keeper",
+      "threshold": 0.86
+     }
+    }
+   }
+  },
+  {
+   "label": "Step 12 continuity (locations)",
+   "path": "/api/continuity_book",
+   "ok": true,
+   "secs": 0.0,
+   "result": "{\"book\": {\"title\": \"Hwb Ol Lighthouse Short\", \"setting\": \"Drama / Thriller (micro-set-piece), strict night lighting\", \"music_theme\": \"Claustrophobic, urgent, visually stark; a single sustained breath of action punctuated by one moment of quiet aftermath\", \"visual_style\": \"\", \"world_rules\": {\"era\": \"\", \"time_of_day\": \"strict night lighting\", \"positive_rules\": \"strict night lighting, dark night sky outside windows, low-key moody shadows, practical interior lamps or streetlights only\", \"negative_rules\": \"daylight, bright daylight, overcast daylight, sunlit window, blue daytime sky, afternoon sunlight, morning sun, bright daytime lighting\"}, \"characters\": [{\"name\": \"The Lighthouse Keeper\", \"token\": \"a man in his fifties, tall, lean, weathered, short, grey, thinning, deep-set eyes, heavily lined, wearing a dark oilskin coat, dark trousers, dark boots, deep wrinkles, a small scar above his left eyebrow\", \"voice\": \"male\", \"personality\": {\"temperament\": \"protagonist\", \"motivation\": \"follows the story arc\", \"speech\": \"natural dialogue\", \"mannerisms\": \"characteristic posture and gestures\", \"movement\": \"clear, purposeful movement\"}, \"id\": \"char_lighthouse_keeper\", \"record\": {\"kind\": \"person\", \"who\": \"a man in his fifties\", \"build\": \"tall, lean, weathered\", \"hair\": \"short, grey, thinning\", \"face\": \"deep-set eyes, heavily lined\", \"outfit\": \"a dark oilskin coat, dark trousers, dark boots\", \"features\": \"deep wrinkles, a small scar above his left eyebrow\", \"outfits\": [], \"source\": \"writer\"}}, {\"name\": \"The Storm\", \"token\": \"a vast black storm, a churning mass of black water and grey wind, a flat grey wall of rain, silver streaks of rain, black water\", \"voice\": \"male\", \"personality\": {\"temperament\": \"antagonist\", \"motivation\": \"follows the story arc\", \"speech\": \"natural dialogue\", \"mannerisms\": \"characteristic posture and gestures\", \"movement\": \"clear, purposeful movement\"}, \"id\": \"char_storm\", \"record\": {\"kind\": \"creature\", \"who\": \"a vast black storm\", \"build\": \"a churning mass of black water and grey wind\", \"hair\": \"\", \"face\": \"a flat grey wall of rain\", \"outfit\": \"\", \"features\": \"silver streaks of rain, black water\", \"outfits\": [], \"source\": \"writer\"}}], \"locations\": [{\"lighting\": \"strict night lighting, dark night sky outside windows, low-key shadows, practical lamps only\", \"description\": \"WIDE. The great Fresnel lens—three feet of cold, unlit iron and glass—dominates the upper frame, a dead eye staring down at nothing.\", \"name\": \"LIGHTHOUSE, BASE LEVEL\", \"token\": \"LIGHTHOUSE, BASE LEVEL, STORM (; tall vertical space, lens elevated above floor level; three-foot Fresnel lens, iron and glass, unlit, iron frame; worn stone floor, rough plastered walls, cold grey; iron grey, black\", \"id\": \"set_lighthouse_base_level\", \"record\": {\"place\": \"LIGHTHOUSE, BASE LEVEL, STORM (\", \"layout\": \"Tall vertical space, lens elevated above floor level\", \"fixtures\": \"Three-foot Fresnel lens, iron and glass, unlit, iron frame\", \"surfaces\": \"Worn stone floor, rough plastered walls, cold grey\", \"palette\": \"Iron grey, black\", \"source\": \"writer\"}}, {\"name\": \"SPIRAL STAIRCASE\", \"token\": \"connecting base to lamp room; tight spiral ascending, narrow curved corridor; iron railing, riveted iron steps, wall-mounted iron bracket; riveted iron treads, curved stone inner wall; dark iron grey, black, cold blue\", \"id\": \"set_spiral_staircase\", \"record\": {\"place\": \"connecting base to lamp room\", \"layout\": \"Tight spiral ascending, narrow curved corridor\", \"fixtures\": \"Iron railing, riveted iron steps, wall-mounted iron bracket\", \"surfaces\": \"Riveted iron treads, curved stone inner wall\", \"palette\": \"Dark iron grey, black, cold blue\", \"source\": \"writer\"}}, {\"name\": \"LAMP ROOM\", \"token\": \"circular room housing the lens; circular room, lens centred, glass panels around perimeter; three-foot Fresnel lens, iron frame, glass panels, iron pedestal; iron floor, glass perimeter walls, cold; iron grey, glass, black, cold blue\", \"id\": \"set_lamp_room\", \"record\": {\"place\": \"circular room housi…"
+  },
+  {
+   "label": "Step 12 sets hidden",
+   "path": "/api/v2_sets_hidden",
+   "ok": true,
+   "secs": 0.0,
+   "result": {
+    "deleted": [],
+    "order": [],
+    "custom": [],
+    "set_images": {},
+    "set_views": {},
+    "film_style_label": "3D Animation (Pixar-Grade)"
+   }
+  },
+  {
+   "label": "Step 12 set plate LIGHTHOUSE, BASE LEVEL",
+   "path": "/api/v2_set_render",
+   "ok": true,
+   "secs": 18.7,
+   "result": {
+    "status": "ok",
+    "name": "LIGHTHOUSE, BASE LEVEL",
+    "view_id": "main",
+    "view_label": "Establishing View",
+    "image_url": "/file/hwb_ol_lighthouse_short/assets/sets/lighthouse__base_level.png",
+    "converted_url": "/file/hwb_ol_lighthouse_short/assets/sets/lighthouse__base_level.png",
+    "ref_url": "",
+    "used_ref_photo": false,
+    "used_baseline": false,
+    "baseline_view_id": "",
+    "rel_path": "projects/books/hwb_ol_lighthouse_short/assets/sets/lighthouse__base_level.png",
+    "model": "comfyui:flux2-klein-4b",
+    "reserve_2d_gaps": false
+   }
+  },
+  {
+   "label": "Step 12 set plate SPIRAL STAIRCASE",
+   "path": "/api/v2_set_render",
+   "ok": true,
+   "secs": 6.1,
+   "result": {
+    "status": "ok",
+    "name": "SPIRAL STAIRCASE",
+    "view_id": "main",
+    "view_label": "Establishing View",
+    "image_url": "/file/hwb_ol_lighthouse_short/assets/sets/spiral_staircase.png",
+    "converted_url": "/file/hwb_ol_lighthouse_short/assets/sets/spiral_staircase.png",
+    "ref_url": "",
+    "used_ref_photo": false,
+    "used_baseline": false,
+    "baseline_view_id": "",
+    "rel_path": "projects/books/hwb_ol_lighthouse_short/assets/sets/spiral_staircase.png",
+    "model": "comfyui:flux2-klein-4b",
+    "reserve_2d_gaps": false
+   }
+  },
+  {
+   "label": "Step 12 set plate LAMP ROOM",
+   "path": "/api/v2_set_render",
+   "ok": true,
+   "secs": 6.0,
+   "result": {
+    "status": "ok",
+    "name": "LAMP ROOM",
+    "view_id": "main",
+    "view_label": "Establishing View",
+    "image_url": "/file/hwb_ol_lighthouse_short/assets/sets/lamp_room.png",
+    "converted_url": "/file/hwb_ol_lighthouse_short/assets/sets/lamp_room.png",
+    "ref_url": "",
+    "used_ref_photo": false,
+    "used_baseline": false,
+    "baseline_view_id": "",
+    "rel_path": "projects/books/hwb_ol_lighthouse_short/assets/sets/lamp_room.png",
+    "model": "comfyui:flux2-klein-4b",
+    "reserve_2d_gaps": false
+   }
+  },
+  {
+   "label": "Step 13 shot list (check)",
+   "path": "/api/shot_list",
+   "ok": true,
+   "secs": 0.0,
+   "result": {
+    "list": null,
+    "gate": {
+     "approved": false,
+     "approved_at": "",
+     "changed_since": false
+    }
+   }
+  },
+  {
+   "label": "Step 13 shot list write",
+   "path": "/api/shot_list",
+   "job_tail": [
+    "    | \n===== [1/1] Write the director's breakdown and the shot list\n$ python3 scripts/shot_list.py hwb_ol_lighthouse_short --engine local",
+    "    | Your director and cinematographer are breaking down scene 1 of 3",
+    "    | Your director and cinematographer are breaking down scene 2 of 3",
+    "    | Your director and cinematographer are breaking down scene 3 of 3",
+    "    | Your script supervisor is checking continuity",
+    "    | Your editor is checking the pacing",
+    "    | Done: 13 shots in 3 scenes, 1.0 minutes.",
+    "    | \n===== job finished"
+   ],
+   "job_status": {
+    "status": "finished",
+    "exit_code": 0,
+    "current": ""
+   },
+   "ok": true,
+   "secs": 459.7,
+   "result": {
+    "started": true,
+    "ahead": 0
+   }
+  },
+  {
+   "label": "Step 13 shot list approve",
+   "path": "/api/shot_list_approve",
+   "ok": true,
+   "secs": 0.1,
+   "result": "{\"list\": {\"scenes\": [{\"id\": \"S001\", \"heading\": \"INT. LIGHTHOUSE, BASE LEVEL - STORM (NIGHT)\", \"breakdown\": {\"intent\": \"Establish the lighthouse base as a cold, dead space and the Keeper as a man frozen in inaction. The scene's sole job is to break that stillness: he sees the boat, recognises the threat, and for the first time moves. The audience must feel the weight of his paralysis before the single decisive step.\", \"emotional_beat\": \"Stillness → Alarm → Resolve. The beat moves from passive dread (sitting, breath fogging, dead lens) to active fear (chin lifts, hand to mouth, eyes tracking three threats) to a single purposeful action (pushing off the floor, first step up). The emotion is not heroism; it is a man who has been waiting too long and can no longer wait.\", \"blocking\": \"Keeper enters seated on the wet stone floor, back to the Fresnel lens, shoulders drawn in, occupying the lower-left third of the frame. He does not rise until the final beat. His gaze moves in a fixed sequence: left (boat through glass) → up (dead lens) → forward-right (spiral staircase, off-frame). His hand rises to his mouth once, held. He pushes off the floor with both palms and takes one iron step. The staircase corkscrews up into black beyond the top of every frame.\", \"performance\": \"The Lighthouse Keeper plays this with minimal external gesture. His body is a closed, inward shape: shoulders drawn, spine slightly rounded, hands flat on the stone. The chin lift is slow, almost mechanical, as if the neck forgets it can move. The hand-to-mouth is not a gasp; it is a silent brake, fingers pressing the lower lip. His eyes carry the entire performance: wide, dry, tracking three objects with the flat focus of a man who has rehearsed this fear a hundred times. The push-off is abrupt, full-body, boots striking iron with no grace. No shouting. No wasted motion.\"}, \"shots\": [{\"n\": 1, \"type\": \"WS\", \"lens_mm\": 24, \"height\": \"eye\", \"angle\": \"straight\", \"movement\": \"static\", \"composition\": \"Rule of thirds: the three-foot Fresnel lens (iron frame, unlit, black glass) fills the upper third, its cold geometry staring down. The Lighthouse Keeper occupies the lower-left third, seated on the worn stone floor with his back to the lens, dark oilskin coat damp at the shoulders. Round glass panels on the left wall catch long silver streaks of rain against the flat grey storm sky. The rough plastered walls are cold grey. The spiral staircase is visible corkscrewing up into black at the far right edge, barely in frame.\", \"lighting\": \"Single motivated source: low grey storm-light entering through the round glass panels on the left, casting a flat, diffuse key across the stone floor and the Keeper's left side. Silver rain streaks on the glass act as thin specular highlights. No fill. No warm light. The Fresnel lens is pure black, absorbing all light. Contrast ratio low, mid-grey dominant. Cold colour temperature, ~7500K.\", \"blocking\": \"The Lighthouse Keeper sits motionless on the wet worn stone floor, back to the lens, shoulders drawn inward, hands flat on the stone either side of his hips. His breath fogs in the still, cold air. He does not move for the full duration of the shot. The lens above is dead and black. The rain hammers the left-wall glass continuously.\", \"action\": \"The Lighthouse Keeper sits perfectly still on the stone floor, back to the Fresnel lens. His breath fogs visibly in the cold air. Rain streaks run down the round glass panels on the left wall, catching the grey storm glow in long silver lines. The lens remains unlit and black. Nothing else moves in the frame.\", \"expression\": \"Not visible; his back is to camera. The stillness of the body reads as frozen, held, unwilling to move.\", \"dialogue\": \"\", \"sound\": \"Continuous flat roar of the storm outside. Rain hammering the round glass panels in a dense, percussive sheet. Low, sustained wind moan around the iron frame. Faint creak of the stone floor settling. The Keeper's slow, shallow breath, barely audible u…"
+  },
+  {
+   "label": "Steps 15-16 voices (redo_audio dialogue)",
+   "path": "/api/redo_audio",
+   "ok": true,
+   "secs": 0.0,
+   "result": {
+    "status": "ok",
+    "result": {
+     "mode": "dialogue",
+     "dialect": "american",
+     "cast": {},
+     "csv_updated": false,
+     "note": "Voice cast & dialect saved to voice_cast.json (will apply automatically when audio shots are generated)."
+    }
+   }
+  },
+  {
+   "label": "Step 18 keyframes (scope)",
+   "path": "/api/v2_keyframes",
+   "ok": true,
+   "secs": 0.1,
+   "result": "{\"scenes\": [{\"id\": \"S001\", \"heading\": \"INT. LIGHTHOUSE, BASE LEVEL - STORM (NIGHT)\", \"timeline_start\": 0.0, \"timeline_end\": 16.0, \"timeline_range\": \"00:00.0 – 00:16.0\", \"timeline_seconds\": 16.0, \"scene_seed\": 803400085, \"anchor_shot_id\": \"\", \"has_set_plate\": true, \"set_plate_url\": \"/file/hwb_ol_lighthouse_short/steps/12_locations/sets/lighthouse__base_level.png\", \"shots\": [{\"id\": \"S001-01\", \"scene\": \"S001\", \"n\": 1, \"type\": \"WS\", \"lens_mm\": 24, \"movement\": \"static\", \"seconds\": 5.0, \"timeline_start\": 0.0, \"timeline_end\": 5.0, \"timeline_range\": \"00:00.0 – 00:05.0\", \"action\": \"The Lighthouse Keeper sits perfectly still on the stone floor, back to the Fresnel lens. His breath fogs visibly in the cold air. Rain streaks run down the round glass panels on the left wall, catching the grey storm glow in long silver lines. The lens remains unlit and black. Nothing else moves in the frame.\", \"expression\": \"Not visible; his back is to camera. The stillness of the body reads as frozen, held, unwilling to move.\", \"characters\": [\"The Lighthouse Keeper\", \"The Storm\"], \"char_refs\": [{\"name\": \"The Lighthouse Keeper\", \"has_ref\": true, \"ref_url\": \"/file/hwb_ol_lighthouse_short/steps/11_lookdev/turnarounds/the_lighthouse_keeper_front.png\", \"ref_path\": \"C:\\\\Users\\\\Paul\\\\dev\\\\Neon\\\\projects\\\\hwb_ol_lighthouse_short\\\\steps\\\\11_lookdev\\\\turnarounds\\\\the_lighthouse_keeper_front.png\", \"ref_source\": \"turnaround\", \"has_profile\": true}, {\"name\": \"The Storm\", \"has_ref\": true, \"ref_url\": \"/file/hwb_ol_lighthouse_short/steps/11_lookdev/turnarounds/the_storm_front.png\", \"ref_path\": \"C:\\\\Users\\\\Paul\\\\dev\\\\Neon\\\\projects\\\\hwb_ol_lighthouse_short\\\\steps\\\\11_lookdev\\\\turnarounds\\\\the_storm_front.png\", \"ref_source\": \"turnaround\", \"has_profile\": true}], \"matched_locations\": [\"LIGHTHOUSE, BASE LEVEL\"], \"set_ref_url\": \"/file/hwb_ol_lighthouse_short/steps/12_locations/sets/lighthouse__base_level.png\", \"default_prompt\": \"polished theatrical 3D CGI animated film still, stylized appealing 3D forms, subsurface-scattered skin, groomed hair strands, woven fabric shaders, warm global illumination, rich saturated color, soft cinematic bokeh, WS shot, 24mm lens, 16:9 frame. Characters: The Lighthouse Keeper: a man in his fifties, tall, lean, weathered, short, grey, thinning, deep-set eyes, heavily lined, wearing a dark oilskin coat, dark trousers, dark boots, deep wrinkles, a small scar above his left eyebrow; The Storm: a vast black storm, a churning mass of black water and grey wind, a flat grey wall of rain, silver streaks of rain, black water. A single frozen moment: each character appears exactly once. The Lighthouse Keeper: full body, back to camera, seated in frame. Every hand and finger is a stylized 3D animated hand like the figures: smooth, simplified, appealing shapes. No comic speed lines, motion lines or impact bursts. Rule of thirds: the three-foot Fresnel lens (iron frame, unlit, black glass) fills the upper third, its cold geometry staring down. The Lighthouse Keeper occupies the lower-left third, seated on the worn stone floor with his back to the lens, dark oilskin coat damp at the shoulders. Round glass panels on the left wall catch long silver streaks of rain against the flat grey storm sky. The rough plastered walls are cold grey. The spiral staircase is visible corkscrewing up into black at the far right edge, barely in frame. The Lighthouse Keeper sits perfectly still on the stone floor, back to the Fresnel lens. His breath fogs visibly in the cold air. The lens remains unlit and black. Nothing else, caught moving in the frame. Expression: Not visible; his back is to camera. The stillness of the body reads. The Lighthouse Keeper sits motionless on the wet worn stone floor, back to the lens, shoulders drawn inward, hands flat on the stone either side of his hips. His breath fogs in the still, cold air. The lens above is dead and black. The rain hammers the left-wall glass continuously. Set: lighthouse, base level (match attached reference). Lighting: Single…"
+  },
+  {
+   "label": "Step 16 dialogue (list)",
+   "path": "/api/v2_dialogue",
+   "ok": true,
+   "secs": 0.0,
+   "result": {
+    "lines": [],
+    "scenes": [],
+    "dialect": "american",
+    "cast": {},
+    "profiles": {},
+    "baselines": {},
+    "engine": "kokoro",
+    "macos_voices": [],
+    "engines": {
+     "gemini_tts": true,
+     "kokoro": true,
+     "macos_say": false,
+     "indextts2": true
+    }
+   }
+  },
+  {
+   "label": "Step 17 foley (silent preset)",
+   "path": "/api/v2_sound_design_render",
+   "ok": true,
+   "secs": 0.0,
+   "result": {
+    "status": "ok",
+    "kind": "foley",
+    "scene": "",
+    "audio_url": "/file/hwb_ol_lighthouse_short/audio/foley/foley_master.wav",
+    "duration": 60.0,
+    "layers": [
+     "silent"
+    ]
+   }
+  },
+  {
+   "label": "Step 17 score",
+   "path": "/api/v2_sound_design_render",
+   "ok": true,
+   "secs": 3.1,
+   "result": {
+    "status": "ok",
+    "kind": "score",
+    "scene": "",
+    "audio_url": "/file/hwb_ol_lighthouse_short/audio/score/score_master.wav",
+    "duration": 60.0,
+    "layers": []
+   }
+  },
+  {
+   "label": "Step 18 keyframes (list)",
+   "path": "/api/v2_keyframes",
+   "ok": true,
+   "secs": 0.1,
+   "result": "{\"scenes\": [{\"id\": \"S001\", \"heading\": \"INT. LIGHTHOUSE, BASE LEVEL - STORM (NIGHT)\", \"timeline_start\": 0.0, \"timeline_end\": 16.0, \"timeline_range\": \"00:00.0 – 00:16.0\", \"timeline_seconds\": 16.0, \"scene_seed\": 803400085, \"anchor_shot_id\": \"\", \"has_set_plate\": true, \"set_plate_url\": \"/file/hwb_ol_lighthouse_short/steps/12_locations/sets/lighthouse__base_level.png\", \"shots\": [{\"id\": \"S001-01\", \"scene\": \"S001\", \"n\": 1, \"type\": \"WS\", \"lens_mm\": 24, \"movement\": \"static\", \"seconds\": 5.0, \"timeline_start\": 0.0, \"timeline_end\": 5.0, \"timeline_range\": \"00:00.0 – 00:05.0\", \"action\": \"The Lighthouse Keeper sits perfectly still on the stone floor, back to the Fresnel lens. His breath fogs visibly in the cold air. Rain streaks run down the round glass panels on the left wall, catching the grey storm glow in long silver lines. The lens remains unlit and black. Nothing else moves in the frame.\", \"expression\": \"Not visible; his back is to camera. The stillness of the body reads as frozen, held, unwilling to move.\", \"characters\": [\"The Lighthouse Keeper\", \"The Storm\"], \"char_refs\": [{\"name\": \"The Lighthouse Keeper\", \"has_ref\": true, \"ref_url\": \"/file/hwb_ol_lighthouse_short/steps/11_lookdev/turnarounds/the_lighthouse_keeper_front.png\", \"ref_path\": \"C:\\\\Users\\\\Paul\\\\dev\\\\Neon\\\\projects\\\\hwb_ol_lighthouse_short\\\\steps\\\\11_lookdev\\\\turnarounds\\\\the_lighthouse_keeper_front.png\", \"ref_source\": \"turnaround\", \"has_profile\": true}, {\"name\": \"The Storm\", \"has_ref\": true, \"ref_url\": \"/file/hwb_ol_lighthouse_short/steps/11_lookdev/turnarounds/the_storm_front.png\", \"ref_path\": \"C:\\\\Users\\\\Paul\\\\dev\\\\Neon\\\\projects\\\\hwb_ol_lighthouse_short\\\\steps\\\\11_lookdev\\\\turnarounds\\\\the_storm_front.png\", \"ref_source\": \"turnaround\", \"has_profile\": true}], \"matched_locations\": [\"LIGHTHOUSE, BASE LEVEL\"], \"set_ref_url\": \"/file/hwb_ol_lighthouse_short/steps/12_locations/sets/lighthouse__base_level.png\", \"default_prompt\": \"polished theatrical 3D CGI animated film still, stylized appealing 3D forms, subsurface-scattered skin, groomed hair strands, woven fabric shaders, warm global illumination, rich saturated color, soft cinematic bokeh, WS shot, 24mm lens, 16:9 frame. Characters: The Lighthouse Keeper: a man in his fifties, tall, lean, weathered, short, grey, thinning, deep-set eyes, heavily lined, wearing a dark oilskin coat, dark trousers, dark boots, deep wrinkles, a small scar above his left eyebrow; The Storm: a vast black storm, a churning mass of black water and grey wind, a flat grey wall of rain, silver streaks of rain, black water. A single frozen moment: each character appears exactly once. The Lighthouse Keeper: full body, back to camera, seated in frame. Every hand and finger is a stylized 3D animated hand like the figures: smooth, simplified, appealing shapes. No comic speed lines, motion lines or impact bursts. Rule of thirds: the three-foot Fresnel lens (iron frame, unlit, black glass) fills the upper third, its cold geometry staring down. The Lighthouse Keeper occupies the lower-left third, seated on the worn stone floor with his back to the lens, dark oilskin coat damp at the shoulders. Round glass panels on the left wall catch long silver streaks of rain against the flat grey storm sky. The rough plastered walls are cold grey. The spiral staircase is visible corkscrewing up into black at the far right edge, barely in frame. The Lighthouse Keeper sits perfectly still on the stone floor, back to the Fresnel lens. His breath fogs visibly in the cold air. The lens remains unlit and black. Nothing else, caught moving in the frame. Expression: Not visible; his back is to camera. The stillness of the body reads. The Lighthouse Keeper sits motionless on the wet worn stone floor, back to the lens, shoulders drawn inward, hands flat on the stone either side of his hips. His breath fogs in the still, cold air. The lens above is dead and black. The rain hammers the left-wall glass continuously. Set: lighthouse, base level (match attached reference). Lighting: Single…"
+  },
+  {
+   "label": "Step 18 keyframe S001-01 (1/6)",
+   "path": "/api/v2_keyframe_render",
+   "ok": true,
+   "secs": 64.5,
+   "result": {
+    "status": "ok",
+    "id": "S001-01",
+    "image_url": "/file/hwb_ol_lighthouse_short/keyframes/S001-01.png",
+    "model": "sd_cli:flux2-klein-4b",
+    "prompt": "polished theatrical 3D CGI animated film still, stylized appealing 3D forms, subsurface-scattered skin, groomed hair strands, woven fabric shaders, warm global illumination, rich saturated color, soft cinematic bokeh, WS shot, 24mm lens, 16:9 frame. Characters: The Lighthouse Keeper: a man in his fifties, tall, lean, weathered, short, grey, thinning, deep-set eyes, heavily lined, wearing a dark oilskin coat, dark trousers, dark boots, deep wrinkles, a small scar above his left eyebrow; The Storm: a vast black storm, a churning mass of black water and grey wind, a flat grey wall of rain, silver streaks of rain, black water. A single frozen moment: each character appears exactly once. The Lighthouse Keeper: full body, back to camera, seated in frame. Every hand and finger is a stylized 3D animated hand like the figures: smooth, simplified, appealing shapes. No comic speed lines, motion lines or impact bursts. Rule of thirds: the three-foot Fresnel lens (iron frame, unlit, black glass) fills the upper third, its cold geometry staring down. The Lighthouse Keeper occupies the lower-left third, seated on the worn stone floor with his back to the lens, dark oilskin coat damp at the shoulders. Round glass panels on the left wall catch long silver streaks of rain against the flat grey storm sky. The rough plastered walls are cold grey. The spiral staircase is visible corkscrewing up into black at the far right edge, barely in frame. The Lighthouse Keeper sits perfectly still on the stone floor, back to the Fresnel lens. His breath fogs visibly in the cold air. The lens remains unlit and black. Nothing else, caught moving in the frame. Expression: Not visible; his back is to camera. The stillness of the body reads. The Lighthouse Keeper sits motionless on the wet worn stone floor, back to the lens, shoulders drawn inward, hands flat on the stone either side of his hips. His breath fogs in the still, cold air. The lens above is dead and black. The rain hammers the left-wall glass continuously. Set: lighthouse, base level (match attached reference). Lighting: Single motivated source: low grey storm-light entering through the round glass panels on the left, casting a flat, diffuse key across the stone floor and the Keeper's left side. Silver rain streaks on the glass act as thin specular highlights. No fill. No warm light. The Fresnel lens is pure black, absorbing all light. Contrast ratio low, mid-grey dominant. Cold colour temperature, ~7500K",
+    "refs_used": 3,
+    "char_refs_used": [
+     {
+      "name": "The Lighthouse Keeper",
+      "url": "/file/hwb_ol_lighthouse_short/steps/11_lookdev/turnarounds/the_lighthouse_keeper_front.png",
+      "source": "turnaround"
+     },
+     {
+      "name": "The Storm",
+      "url": "/file/hwb_ol_lighthouse_short/steps/11_lookdev/turnarounds/the_storm_front.png",
+      "source": "turnaround"
+     }
+    ],
+    "set_ref_used": {
+     "name": "LIGHTHOUSE, BASE LEVEL",
+     "url": "/file/hwb_ol_lighthouse_short/steps/12_locations/sets/lighthouse__base_level.png",
+     "file": "lighthouse__base_level.png"
+    },
+    "resolved_characters": [
+     "The Lighthouse Keeper",
+     "The Storm",
+     "Lighthouse"
+    ],
+    "prev_shot_ref": "",
+    "anchor_shot_ref": "",
+    "primary_ref_id": "",
+    "seed_used": 803400085,
+    "init_strength_used": null,
+    "continuity_mode": "none",
+    "qa_engine": "ollama:qwen2.5vl:7b",
+    "physics_passed": false,
+    "physics_repaired": true,
+    "physics_issues": [
+     "The birdcage appears to be floating above the man, which is not physically possible in a real-world scenario.",
+     "The birdcage is not present in the reference frame, indicating a change in the scene's elements."
+    ],
+    "continuity_issues": [
+     "The birdcage is not present in the reference frame, indicating a change in the scene's elements."
+    ],
+    "cast_check": {
+     "ran": true,
+     "passed": true,
+     "problems": [],
+     "rerenders": 0
+    }
+   }
+  },
+  {
+   "label": "Step 18 keyframe S001-02 (2/6)",
+   "path": "/api/v2_keyframe_render",
+   "ok": true,
+   "secs": 64.6,
+   "result": "{\"status\": \"ok\", \"id\": \"S001-02\", \"image_url\": \"/file/hwb_ol_lighthouse_short/keyframes/S001-02.png\", \"model\": \"sd_cli:flux2-klein-4b\", \"prompt\": \"polished theatrical 3D CGI animated film still, stylized appealing 3D forms, subsurface-scattered skin, groomed hair strands, woven fabric shaders, warm global illumination, rich saturated color, soft cinematic bokeh, MCU shot, 50mm lens, 16:9 frame, three-quarter profile, facing left toward glass panels. Characters: The Lighthouse Keeper: a man in his fifties, tall, lean, weathered, short, grey, thinning, deep-set eyes, heavily lined, wearing a dark oilskin coat, dark trousers, dark boots, deep wrinkles, a small scar above his left eyebrow; The Storm: a vast black storm, a churning mass of black water and grey wind, a flat grey wall of rain, silver streaks of rain, black water. A single frozen moment: each character appears exactly once. The Lighthouse Keeper: head, neck, shoulders, 3/4 profile in frame. Every hand and finger is a stylized 3D animated hand like the figures: smooth, simplified, appealing shapes. No comic speed lines, motion lines or impact bursts. The Lighthouse Keeper's face and upper torso in the right third, 3/4 profile facing left. The rain-streaked round glass panels occupy the left third of frame. Through the glass, low in the background, the dark silhouette of the Fishing Boat / Crew rides high on black water, bow white-capped, tracking a straight line toward jagged rocks at the tower's base. The boat is small, indistinct, rain-streaked, a dark shape against the grey storm sky. The dead Fresnel lens is a black shape at the very top edge of frame, out of focus. The Lighthouse Keeper's chin lifts. His eyes, previously downcast, find the rain-streaked glass to his left. Through the glass, the dark hull of the Fishing Boat / Crew is visible, small and low in the background, bow white-capped, tracking a straight line toward the rocks. The boat is getting closer. His eyes follow its path. His jaw tightens. His hands remain flat on the stone floor. Expression: Alertness breaking through stillness. Eyes widen a fraction. Brows draw together. The jaw sets. Not panic; a cold, dawning recognition. The look of a man watching a clock he has been refusing to read. Props in shot: the Fishing Boat / Crew, Small fishing vessel, dark silhouette, black, indistinct in rain, wood hull, wet, small, low in frame, dark shape, rain-streaked, indistinct outline. The Lighthouse Keeper is still for the first half of the shot. His gaze, previously downcast, shifts to the glass panels on his left. His eyes lock onto the boat in the distance. His jaw tightens. His shoulders remain drawn in. Set: lighthouse, base level (match attached reference). Lighting: Cold grey key from the left through the rain-streaked glass, raking across the Keeper's face in thin silver lines. Deep shadow on his right side and under his jaw. The storm sky beyond the glass is a flat, featureless grey. The boat silhouette is backlit, almost black. No warm tones. Contrast ratio moderate, the silver rain-streaks providing the only highlights\", \"refs_used\": 4, \"char_refs_used\": [{\"name\": \"The Lighthouse Keeper\", \"url\": \"/file/hwb_ol_lighthouse_short/steps/11_lookdev/turnarounds/the_lighthouse_keeper_face_crop.png\", \"source\": \"turnaround (face close-up crop)\"}, {\"name\": \"The Storm\", \"url\": \"/file/hwb_ol_lighthouse_short/steps/11_lookdev/turnarounds/the_storm_face_crop.png\", \"source\": \"turnaround (face close-up crop)\"}], \"set_ref_used\": {\"name\": \"LIGHTHOUSE, BASE LEVEL\", \"url\": \"/file/hwb_ol_lighthouse_short/steps/12_locations/sets/lighthouse__base_level.png\", \"file\": \"lighthouse__base_level.png\"}, \"resolved_characters\": [\"The Lighthouse Keeper\", \"The Storm\", \"Lighthouse\"], \"prev_shot_ref\": \"S001-01\", \"anchor_shot_ref\": \"\", \"primary_ref_id\": \"S001-01\", \"seed_used\": 803400085, \"init_strength_used\": null, \"continuity_mode\": \"scene_cut\", \"qa_engine\": \"ollama:qwen2.5vl:7b\", \"physics_passed\": true, \"physics_repaired\": false, \"…"
+  },
+  {
+   "label": "Step 18 keyframe S001-03 (3/6)",
+   "path": "/api/v2_keyframe_render",
+   "ok": true,
+   "secs": 39.8,
+   "result": {
+    "status": "ok",
+    "id": "S001-03",
+    "image_url": "/file/hwb_ol_lighthouse_short/keyframes/S001-03.png",
+    "model": "sd_cli:flux2-klein-4b",
+    "prompt": "polished theatrical 3D CGI animated film still, stylized appealing 3D forms, subsurface-scattered skin, groomed hair strands, woven fabric shaders, warm global illumination, rich saturated color, soft cinematic bokeh, CU shot, 85mm lens, 16:9 frame, straight-on, slight low tilt to include lens above. Characters: The Lighthouse Keeper: a man in his fifties, tall, lean, weathered, short, grey, thinning, deep-set eyes, heavily lined, wearing a dark oilskin coat, dark trousers, dark boots, deep wrinkles, a small scar above his left eyebrow. A single frozen moment: each character appears exactly once. The Lighthouse Keeper: face, right hand at mouth in frame. Every hand and finger is a stylized 3D animated hand like the figures: smooth, simplified, appealing shapes. No comic speed lines, motion lines or impact bursts. Tight on The Lighthouse Keeper's face, centred. His hand rises into the lower frame, fingers pressing his lower lip. Above his head, the black iron-and-glass Fresnel lens looms, out of focus, a dead eye in the upper quarter. To his left, the edge of a rain-streaked glass panel with the boat's dark silhouette far in the background. To his right, the dark corkscrew of the spiral staircase vanishes into black beyond the frame. The scar above his left eyebrow is visible. The Lighthouse Keeper's right hand rises to his mouth, fingers pressing the lower lip. He does not shout. His eyes shift left to the boat's dark hull, still. His hand remains at his mouth. His jaw works once, silently. Expression: Fear held in check. The eyes are wide, dry, flat-focused. The hand at the mouth is not a gasp; it is a silent brake, a man swallowing the scream. The jaw works once, a small, controlled clench. The scar above his left eyebrow catches the grey light. This is not surprise; it is the end of a long, held breath. The Lighthouse Keeper's right hand rises from the stone floor to his mouth, fingers pressing the lower lip. He does not shout. Left (the boat, still ), up (the dead lens, black and unlit). His breath fogs in the cold air. Set: lighthouse, base level (match attached reference). Lighting: Cold grey key from the left, the same storm-light, now more directional on the close face. Silver rain-streaks from the glass panel create thin specular highlights on his temple and cheekbone. The right side of his face falls into deep shadow. The dead lens above is pure black, a void. No fill. Contrast ratio higher here, the intimacy of the 85mm compressing the shadows",
+    "refs_used": 2,
+    "char_refs_used": [
+     {
+      "name": "The Lighthouse Keeper",
+      "url": "/file/hwb_ol_lighthouse_short/steps/11_lookdev/turnarounds/the_lighthouse_keeper_face_crop.png",
+      "source": "turnaround (face close-up crop)"
+     }
+    ],
+    "set_ref_used": {
+     "name": "LIGHTHOUSE, BASE LEVEL",
+     "url": "/file/hwb_ol_lighthouse_short/steps/12_locations/sets/lighthouse__base_level.png",
+     "file": "lighthouse__base_level.png"
+    },
+    "resolved_characters": [
+     "The Lighthouse Keeper",
+     "Lighthouse"
+    ],
+    "prev_shot_ref": "S001-02",
+    "anchor_shot_ref": "",
+    "primary_ref_id": "S001-01",
+    "seed_used": 803400085,
+    "init_strength_used": null,
+    "continuity_mode": "scene_cut",
+    "qa_engine": "ollama:qwen2.5vl:7b",
+    "physics_passed": false,
+    "physics_repaired": true,
+    "physics_issues": [
+     "Character's hand is not visible in the reference frame, suggesting a possible limb clipping or missing object",
+     "The background and lighting in Image 1 are different from Image 2, indicating a change in the scene's environment"
+    ],
+    "continuity_issues": [
+     "The background and lighting in Image 1 are different from Image 2, indicating a change in the scene's environment"
+    ],
+    "cast_check": {
+     "ran": true,
+     "passed": true,
+     "problems": [],
+     "rerenders": 0
+    }
+   }
+  },
+  {
+   "label": "Step 18 keyframe S001-04 (4/6)",
+   "path": "/api/v2_keyframe_render",
+   "ok": true,
+   "secs": 53.7,
+   "result": {
+    "status": "ok",
+    "id": "S001-04",
+    "image_url": "/file/hwb_ol_lighthouse_short/keyframes/S001-04.png",
+    "model": "sd_cli:flux2-klein-4b",
+    "prompt": "polished theatrical 3D CGI animated film still, stylized appealing 3D forms, subsurface-scattered skin, groomed hair strands, woven fabric shaders, warm global illumination, rich saturated color, soft cinematic bokeh, MS shot, 35mm lens, 16:9 frame, low angle, slight low angle, looking up. Characters: The Lighthouse Keeper: a man in his fifties, tall, lean, weathered, short, grey, thinning, deep-set eyes, heavily lined, wearing a dark oilskin coat, dark trousers, dark boots, deep wrinkles, a small scar above his left eyebrow; The Storm: a vast black storm, a churning mass of black water and grey wind, a flat grey wall of rain, silver streaks of rain, black water. A single frozen moment: each character appears exactly once. The Lighthouse Keeper: full body, rising, low angle in frame. Every hand and finger is a stylized 3D animated hand like the figures: smooth, simplified, appealing shapes. No comic speed lines, motion lines or impact bursts. The Lighthouse Keeper in the lower half of frame, rising from the stone floor. The spiral staircase corkscrews up from the mid-frame into pure black at the top, its riveted iron treads and iron railing catching thin silver highlights from the storm-light on the left. The dead Fresnel lens is a dark shape at the very top, barely visible, lost in black. The worn stone floor is wet, reflecting the grey light. The rough plastered walls are cold grey on both sides. The Lighthouse Keeper pushes off the wet stone floor with both palms. He, caught turning toward the spiral staircase. His right boot slaps the wet iron of the first step. He is mid-step, rising, as the shot ends. His coat swings slightly. His hands grip the iron handrail. Expression: Determination. No hesitation. The face is set, jaw locked, eyes fixed on the staircase above. The fear from the previous shot has been swallowed and replaced by a single, narrow purpose. The scar above his left eyebrow is visible in the grey light. His right boot strikes the first iron step. He is halfway up the first step as the shot ends. His posture is no longer drawn in; it is upright, forward, purposeful. Set: lighthouse, base level (match attached reference). Lighting: Cold grey key from the left, the storm-light, now raking up from below due to the low camera position. The Keeper's dark oilskin coat catches the grey on its left side. His black leather work boots are wet, reflecting the stone. The spiral staircase disappears into black, the upper rungs lost in shadow. No fill. The contrast is high here, the darkness of the staircase above contrasting with the grey-lit floor below",
+    "refs_used": 4,
+    "char_refs_used": [
+     {
+      "name": "The Lighthouse Keeper",
+      "url": "/file/hwb_ol_lighthouse_short/steps/11_lookdev/turnarounds/the_lighthouse_keeper_front.png",
+      "source": "turnaround"
+     },
+     {
+      "name": "The Storm",
+      "url": "/file/hwb_ol_lighthouse_short/steps/11_lookdev/turnarounds/the_storm_front.png",
+      "source": "turnaround"
+     }
+    ],
+    "set_ref_used": {
+     "name": "LIGHTHOUSE, BASE LEVEL",
+     "url": "/file/hwb_ol_lighthouse_short/steps/12_locations/sets/lighthouse__base_level.png",
+     "file": "lighthouse__base_level.png"
+    },
+    "resolved_characters": [
+     "The Lighthouse Keeper",
+     "The Storm",
+     "Lighthouse"
+    ],
+    "prev_shot_ref": "S001-03",
+    "anchor_shot_ref": "",
+    "primary_ref_id": "S001-01",
+    "seed_used": 803400085,
+    "init_strength_used": null,
+    "continuity_mode": "scene_cut",
+    "qa_engine": "ollama:qwen2.5vl:7b",
+    "physics_passed": false,
+    "physics_repaired": true,
+    "physics_issues": [
+     "Character appears to be floating above the ground",
+     "Character's clothing does not match the description"
+    ],
+    "continuity_issues": [
+     "Character's clothing does not match the description"
+    ],
+    "cast_check": {
+     "ran": true,
+     "passed": true,
+     "problems": [],
+     "rerenders": 0
+    }
+   }
+  },
+  {
+   "label": "Step 18 keyframe S002-01 (5/6)",
+   "path": "/api/v2_keyframe_render",
+   "ok": true,
+   "secs": 94.9,
+   "result": {
+    "status": "ok",
+    "id": "S002-01",
+    "image_url": "/file/hwb_ol_lighthouse_short/keyframes/S002-01.png",
+    "model": "sd_cli:flux2-klein-4b",
+    "prompt": "polished theatrical 3D CGI animated film still, stylized appealing 3D forms, subsurface-scattered skin, groomed hair strands, woven fabric shaders, warm global illumination, rich saturated color, soft cinematic bokeh, LS shot, 24mm lens, 16:9 frame, ground angle, low looking up the helix. Characters: The Lighthouse Keeper: a man in his fifties, tall, lean, weathered, short, grey, thinning, deep-set eyes, heavily lined, wearing a dark oilskin coat, dark trousers, dark boots, deep wrinkles, a small scar above his left eyebrow; THE STORM: a vast black storm, a churning mass of black water and grey wind, a flat grey wall of rain, silver streaks of rain, black water. A single frozen moment: each character appears exactly once. Every hand and finger is a stylized 3D animated hand like the figures: smooth, simplified, appealing shapes. No comic speed lines, motion lines or impact bursts. The curved stone inner wall is unbroken; the only light is a faint cold-blue ambient bounce off the iron treads and the iron railing, underexposed by one stop. Right hand trails the cold iron rail, fingers splayed, knuckles going white. Left hand grips the next step. A thin rivulet of rain seeps through a hairline crack in the stone wall and drips in a slow bead onto his right shoulder. His breath comes in ragged, visible plumes of white vapour. He passes a round window; the grey smear of light washes over his face for a beat. Expression: Focused, jaw tight, eyes fixed on the step ahead. No smile, no softness. The scar above his left eyebrow is a faint ridge in the grey light. The Keeper stands on the 7th visible tread, right hand trailing the iron rail with fingers splayed and knuckles white, left hand gripping the 9th tread. His body is angled up the helix. A thin rivulet of rain seeps from a hairline crack in the stone wall behind him and drips onto his right shoulder. Set: spiral staircase (match attached reference). Lighting: No practical or motivated source inside the staircase. Only the flat grey wash of the storm filtering through the small round windows, creating brief smears of cold white as the Keeper passes each one. Fill is the cold-blue ambient bounce off the stone wall. Contrast ratio low; the overall exposure is underexposed by 1 stop. No key light; the storm IS the light source",
+    "refs_used": 3,
+    "char_refs_used": [
+     {
+      "name": "The Lighthouse Keeper",
+      "url": "/file/hwb_ol_lighthouse_short/steps/11_lookdev/turnarounds/the_lighthouse_keeper_front.png",
+      "source": "turnaround"
+     },
+     {
+      "name": "THE STORM",
+      "url": "/file/hwb_ol_lighthouse_short/steps/11_lookdev/turnarounds/the_storm_front.png",
+      "source": "turnaround"
+     }
+    ],
+    "set_ref_used": {
+     "name": "SPIRAL STAIRCASE",
+     "url": "/file/hwb_ol_lighthouse_short/steps/12_locations/sets/spiral_staircase.png",
+     "file": "spiral_staircase.png"
+    },
+    "resolved_characters": [
+     "The Lighthouse Keeper",
+     "THE STORM",
+     "Lighthouse"
+    ],
+    "prev_shot_ref": "",
+    "anchor_shot_ref": "",
+    "primary_ref_id": "",
+    "seed_used": 116399418,
+    "init_strength_used": null,
+    "continuity_mode": "none",
+    "qa_engine": "ollama:qwen2.5vl:7b",
+    "physics_passed": false,
+    "physics_repaired": true,
+    "physics_issues": [
+     "The character's hand appears to be passing through the railing, indicating a solid-object clipping issue.",
+     "The lighting in Image 1 is dimmer and more shadowed compared to Image 2, suggesting a change in lighting setup."
+    ],
+    "continuity_issues": [
+     "The lighting in Image 1 is dimmer and more shadowed compared to Image 2, suggesting a change in lighting setup."
+    ],
+    "cast_check": {
+     "ran": true,
+     "passed": false,
+     "problems": [
+      "The Lighthouse Keeper is not in the picture",
+      "THE STORM is drawn as a person, not a creature"
+     ],
+     "rerenders": 2
+    }
+   }
+  },
+  {
+   "label": "Step 18 keyframe S002-02 (6/6)",
+   "path": "/api/v2_keyframe_render",
+   "ok": true,
+   "secs": 39.7,
+   "result": {
+    "status": "ok",
+    "id": "S002-02",
+    "image_url": "/file/hwb_ol_lighthouse_short/keyframes/S002-02.png",
+    "model": "sd_cli:flux2-klein-4b",
+    "prompt": "polished theatrical 3D CGI animated film still, stylized appealing 3D forms, subsurface-scattered skin, groomed hair strands, woven fabric shaders, warm global illumination, rich saturated color, soft cinematic bokeh, MCU shot, 35mm lens, 16:9 frame, low angle, low, slightly above his boots looking up. Characters: The Lighthouse Keeper: a man in his fifties, tall, lean, weathered, short, grey, thinning, deep-set eyes, heavily lined, wearing a dark oilskin coat, dark trousers, dark boots, deep wrinkles, a small scar above his left eyebrow. A single frozen moment: each character appears exactly once. THE KEEPER: face just above top of frame, out of focus; legs, torso, bot in frame. Every hand and finger is a stylized 3D animated hand like the figures: smooth, simplified, appealing shapes. No comic speed lines, motion lines or impact bursts. The curved stone inner wall is unbroken; the only light is a faint cold-blue ambient bounce off the iron treads and the iron railing, underexposed by one stop. Left foot, caught landing on the slick tread. The sole, caught sliding. His centre of gravity shifts; he lurches sideways. His body jolts to a stop against the rail. One beat of stillness. His chest heaves once, visibly under the oilskin. Expression: A flash of shock in the jaw and neck tendons (face is just above frame, visible as a blur of weathered skin). Eyes not visible; the tension is in the hands and the rigid spine. The Keeper is mid-stride, left foot landing on the 8th tread which is slick with condensation. His right hand is on the rail, left hand reaching for the next step. The slip happens on the left foot. On impact, his whole body lurches to his right (frame-left), both hands slamming flat on the iron rail. Set: spiral staircase (match attached reference). Lighting: Same cold grey storm-wash, but now one round window is directly behind the Keeper, throwing a brief flat white backlight that rims his shoulders and the top of the rail. The step itself is in shadow, the condensation sheen catching a faint cold-blue glint. No warm light anywhere. Contrast ratio slightly higher than shot 1 due to the backlight",
+    "refs_used": 2,
+    "char_refs_used": [
+     {
+      "name": "The Lighthouse Keeper",
+      "url": "/file/hwb_ol_lighthouse_short/steps/11_lookdev/turnarounds/the_lighthouse_keeper_face_crop.png",
+      "source": "turnaround (face close-up crop)"
+     }
+    ],
+    "set_ref_used": {
+     "name": "SPIRAL STAIRCASE",
+     "url": "/file/hwb_ol_lighthouse_short/steps/12_locations/sets/spiral_staircase.png",
+     "file": "spiral_staircase.png"
+    },
+    "resolved_characters": [
+     "The Lighthouse Keeper",
+     "Lighthouse"
+    ],
+    "prev_shot_ref": "S002-01",
+    "anchor_shot_ref": "",
+    "primary_ref_id": "S002-01",
+    "seed_used": 116399418,
+    "init_strength_used": null,
+    "continuity_mode": "scene_cut",
+    "qa_engine": "ollama:qwen2.5vl:7b",
+    "physics_passed": false,
+    "physics_repaired": true,
+    "physics_issues": [
+     "Character's hands appear to be floating above the railing, which is not consistent with the shot description of a low angle shot looking up at the character's boots and lower body.",
+     "The character's clothing appears slightly different in terms of color and texture, suggesting a possible wardrobe drift from the reference frame."
+    ],
+    "continuity_issues": [
+     "The character's clothing appears slightly different in terms of color and texture, suggesting a possible wardrobe drift from the reference frame."
+    ],
+    "cast_check": {
+     "ran": true,
+     "passed": true,
+     "problems": [],
+     "rerenders": 0
+    }
+   }
+  },
+  {
+   "label": "Step 19 clips (list)",
+   "path": "/api/v2_keyframes",
+   "ok": true,
+   "secs": 0.1,
+   "result": "{\"scenes\": [{\"id\": \"S001\", \"heading\": \"INT. LIGHTHOUSE, BASE LEVEL - STORM (NIGHT)\", \"timeline_start\": 0.0, \"timeline_end\": 16.0, \"timeline_range\": \"00:00.0 – 00:16.0\", \"timeline_seconds\": 16.0, \"scene_seed\": 803400085, \"anchor_shot_id\": \"\", \"has_set_plate\": true, \"set_plate_url\": \"/file/hwb_ol_lighthouse_short/steps/12_locations/sets/lighthouse__base_level.png\", \"shots\": [{\"id\": \"S001-01\", \"scene\": \"S001\", \"n\": 1, \"type\": \"WS\", \"lens_mm\": 24, \"movement\": \"static\", \"seconds\": 5.0, \"timeline_start\": 0.0, \"timeline_end\": 5.0, \"timeline_range\": \"00:00.0 – 00:05.0\", \"action\": \"The Lighthouse Keeper sits perfectly still on the stone floor, back to the Fresnel lens. His breath fogs visibly in the cold air. Rain streaks run down the round glass panels on the left wall, catching the grey storm glow in long silver lines. The lens remains unlit and black. Nothing else moves in the frame.\", \"expression\": \"Not visible; his back is to camera. The stillness of the body reads as frozen, held, unwilling to move.\", \"characters\": [\"The Lighthouse Keeper\", \"The Storm\"], \"char_refs\": [{\"name\": \"The Lighthouse Keeper\", \"has_ref\": true, \"ref_url\": \"/file/hwb_ol_lighthouse_short/steps/11_lookdev/turnarounds/the_lighthouse_keeper_front.png\", \"ref_path\": \"C:\\\\Users\\\\Paul\\\\dev\\\\Neon\\\\projects\\\\hwb_ol_lighthouse_short\\\\steps\\\\11_lookdev\\\\turnarounds\\\\the_lighthouse_keeper_front.png\", \"ref_source\": \"turnaround\", \"has_profile\": true}, {\"name\": \"The Storm\", \"has_ref\": true, \"ref_url\": \"/file/hwb_ol_lighthouse_short/steps/11_lookdev/turnarounds/the_storm_front.png\", \"ref_path\": \"C:\\\\Users\\\\Paul\\\\dev\\\\Neon\\\\projects\\\\hwb_ol_lighthouse_short\\\\steps\\\\11_lookdev\\\\turnarounds\\\\the_storm_front.png\", \"ref_source\": \"turnaround\", \"has_profile\": true}], \"matched_locations\": [\"LIGHTHOUSE, BASE LEVEL\"], \"set_ref_url\": \"/file/hwb_ol_lighthouse_short/steps/12_locations/sets/lighthouse__base_level.png\", \"default_prompt\": \"polished theatrical 3D CGI animated film still, stylized appealing 3D forms, subsurface-scattered skin, groomed hair strands, woven fabric shaders, warm global illumination, rich saturated color, soft cinematic bokeh, WS shot, 24mm lens, 16:9 frame. Characters: The Lighthouse Keeper: a man in his fifties, tall, lean, weathered, short, grey, thinning, deep-set eyes, heavily lined, wearing a dark oilskin coat, dark trousers, dark boots, deep wrinkles, a small scar above his left eyebrow; The Storm: a vast black storm, a churning mass of black water and grey wind, a flat grey wall of rain, silver streaks of rain, black water. A single frozen moment: each character appears exactly once. The Lighthouse Keeper: full body, back to camera, seated in frame. Every hand and finger is a stylized 3D animated hand like the figures: smooth, simplified, appealing shapes. No comic speed lines, motion lines or impact bursts. Rule of thirds: the three-foot Fresnel lens (iron frame, unlit, black glass) fills the upper third, its cold geometry staring down. The Lighthouse Keeper occupies the lower-left third, seated on the worn stone floor with his back to the lens, dark oilskin coat damp at the shoulders. Round glass panels on the left wall catch long silver streaks of rain against the flat grey storm sky. The rough plastered walls are cold grey. The spiral staircase is visible corkscrewing up into black at the far right edge, barely in frame. The Lighthouse Keeper sits perfectly still on the stone floor, back to the Fresnel lens. His breath fogs visibly in the cold air. The lens remains unlit and black. Nothing else, caught moving in the frame. Expression: Not visible; his back is to camera. The stillness of the body reads. The Lighthouse Keeper sits motionless on the wet worn stone floor, back to the lens, shoulders drawn inward, hands flat on the stone either side of his hips. His breath fogs in the still, cold air. The lens above is dead and black. The rain hammers the left-wall glass continuously. Set: lighthouse, base level (match attached reference). Lighting: Single…"
+  },
+  {
+   "label": "Step 19 video S001-01 (1/6)",
+   "path": "/api/v2_video_render",
+   "ok": true,
+   "secs": 247.4,
+   "result": "{\"status\": \"ok\", \"id\": \"S001-01\", \"video_url\": \"/file/hwb_ol_lighthouse_short/videos/S001-01.mp4\", \"cast_check\": {\"ran\": true, \"passed\": false, \"problems\": [\"1 extra robot in the picture (at the end)\"], \"rerenders\": 1, \"second_problems\": [\"The Lighthouse Keeper has blonde hair, not grey (at the end)\"]}, \"negative_prompt_note\": \"\", \"negative_terms_removed\": [], \"hero_props_locked\": [], \"motion_cfg\": 1.0, \"engine\": \"wan2gp\", \"engine_selection_reason\": \"High-VRAM GPU (NVIDIA GeForce RTX 5090 Laptop GPU, 24 GB) → ComfyUI (ComfyUI fallback → Wan2GP)\", \"hardware_tier\": \"standard_gpu\", \"duration\": 5.0, \"seed_used\": 1867062971, \"motion_prompt_used\": \"Animate the uploaded keyframe into a 5.0-second 3D Animation (Pixar-Grade) clip. Use the uploaded image as the exact opening frame. Preserve The Lighthouse Keeper and The Storm, wardrobe, lighting, interior lighthouse, base level, storm (night). One continuous take with steady locked framing. 0.0–1.1 seconds — ANTICIPATION & SETUP\\n1.1–2.8 seconds — PRIMARY ACTION\\nThe Lighthouse Keeper sits perfectly still on the stone floor, back to the Fresnel . A faint wisp of his breath shows visibly in the cold air. Rain streaks run down the round glass panels on the left wall, catching the grey storm glow in long silver lines. 2.8–4.0 seconds — FOLLOW-THROUGH & REACTION\\nExpression: Not visible; his back is to . The stillness of the body reads as frozen, held, unwilling to move. 4.0–5.0 seconds — FINAL HOLD\\nSTYLE & CONSISTENCY RULES: silky-smooth 24-fps feature-animation motion with natural weight transfer, subtle cinematic motion blur, overlapping follow-through, and rich PBR lighting.\\nSCENE LOCK: One continuous take from the start picture. Only The Lighthouse Keeper and The Storm appear, each exactly once. The Lighthouse Keeper is a man in his fifties, short, grey, thinning, wearing a dark oilskin coat, dark trousers, dark boots. The Storm is a vast black storm, a churning mass of black water and grey wind, a flat grey wall of rain. Mouths stay closed: nobody speaks.\\nPHYSICS: Liquid moves only where the action moves it, falls under gravity and keeps its amount. Real physics: gravity, weight and momentum; contact before movement; solid things never pass through each other; every object keeps its size, shape, colour and count; bodies keep their anatomy (two arms, two legs, five fingers); shadows follow what casts them; nothing morphs, appears or vanishes.\", \"negative_motion_prompt_used\": \"unintended pan, tilt, or zoom, cuts, other people, animals or objects enter, appear or vanish, text, signs or watermarks, morphing, deformed fingers, extra limbs, gibberish text, watermark, glitch streaks\", \"fallback_reason\": \"\", \"prompt\": \"Animate the uploaded keyframe (S001-01) into a 5.0-second 3D Animation (Pixar-Grade) shot. Use the uploaded image as the exact opening frame. Preserve The Lighthouse Keeper and The Storm, wardrobe, lighting, interior lighthouse, base level, storm (night). One continuous locked-camera shot with zero unintended pan, tilt, or zoom.\\n\\n0.0–1.1 seconds — ANTICIPATION & SETUP\\n1.1–2.8 seconds — PRIMARY ACTION\\nThe Lighthouse Keeper sits perfectly still on the stone floor, back to the Fresnel lens. A faint wisp of his breath shows visibly in the cold air. Rain streaks run down the round glass panels on the left wall, catching the grey storm glow in long silver lines.\\n\\n2.8–4.0 seconds — FOLLOW-THROUGH & REACTION\\nExpression: Not visible; his back is to camera. The stillness of the body reads as frozen, held, unwilling to move.\\n\\n4.0–5.0 seconds — FINAL HOLD\\nSTYLE & CONSISTENCY RULES: silky-smooth 24-fps feature-animation motion with natural weight transfer, subtle cinematic motion blur, overlapping follow-through, and rich PBR lighting.\\nSCENE LOCK: One continuous shot from the start picture, no cuts. Only The Lighthouse Keeper and The Storm appear, each exactly once; no other people, animals or objects enter, appear or vanish. The Lighthouse Keeper is a man in his fifties, shor…"
+  },
+  {
+   "label": "Step 19 video S001-02 (2/6)",
+   "path": "/api/v2_video_render",
+   "ok": true,
+   "secs": 286.8,
+   "result": "{\"status\": \"ok\", \"id\": \"S001-02\", \"video_url\": \"/file/hwb_ol_lighthouse_short/videos/S001-02.mp4\", \"cast_check\": {\"ran\": true, \"passed\": true, \"problems\": [], \"rerenders\": 1, \"first_problems\": [\"15 extra person (people) in the picture (at the end)\", \"the cast changes during the clip: person → person → person, person, person, person, person, person, person, person, person, person, person, person, person, person, person, person\"]}, \"negative_prompt_note\": \"\", \"negative_terms_removed\": [], \"hero_props_locked\": [], \"motion_cfg\": 1.0, \"engine\": \"wan2gp\", \"engine_selection_reason\": \"High-VRAM GPU (NVIDIA GeForce RTX 5090 Laptop GPU, 24 GB) → ComfyUI (ComfyUI fallback → Wan2GP)\", \"hardware_tier\": \"standard_gpu\", \"duration\": 4.0, \"seed_used\": 680422201, \"motion_prompt_used\": \"Animate the uploaded keyframe into a 4.0-second 3D Animation (Pixar-Grade) clip. Use the uploaded image as the exact opening frame. Preserve The Lighthouse Keeper and The Storm, wardrobe, lighting, interior lighthouse, base level, storm (night), preserving The Fishing Boat / Crew. One continuous take with steady locked framing. 0.0–0.9 seconds — ANTICIPATION & SETUP\\n0.9–2.2 seconds — PRIMARY ACTION\\nThe Lighthouse Keeper's chin lifts slowly. His eyes, previously downcast, find the rain-streaked glass to his left. 2.2–3.2 seconds — FOLLOW-THROUGH & REACTION\\nExpression: Alertness breaking through stillness. Eyes widen a fraction. Brows draw together. The jaw sets. Not panic; a cold, dawning recognition. The look of a man watching a clock he has been refusing to read. 3.2–4.0 seconds — FINAL HOLD\\nSTYLE & CONSISTENCY RULES: silky-smooth 24-fps feature-animation motion with natural weight transfer, subtle cinematic motion blur, overlapping follow-through, and rich PBR lighting.\\nSCENE LOCK: One continuous take from the start picture. Only The Lighthouse Keeper and The Storm appear, each exactly once. The Lighthouse Keeper is a man in his fifties, short, grey, thinning, wearing a dark oilskin coat, dark trousers, dark boots. The Storm is a vast black storm, a churning mass of black water and grey wind, a flat grey wall of rain. Mouths stay closed: nobody speaks.\\nPHYSICS: Vehicles stay on the ground or water, wheels turn at the speed the vehicle moves, and the vehicle leans and slows with momentum, never stopping instantly. Real physics: gravity, weight and momentum; contact before movement; solid things never pass through each other; every object keeps its size, shape, colour and count; bodies keep their anatomy (two arms, two legs, five fingers); shadows follow what casts them; nothing morphs, appears or vanishes.\", \"negative_motion_prompt_used\": \"unintended pan, tilt, or zoom, cuts, other people, animals or objects enter, appear or vanish, text, signs or watermarks, man emerging from clock, person coming out of object, morphing object into person, unexpected figure appearing, morphing, deformed fingers, extra limbs, gibberish text, watermark, glitch streaks\", \"fallback_reason\": \"\", \"prompt\": \"Animate the uploaded keyframe (S001-02) into a 4.0-second 3D Animation (Pixar-Grade) shot. Use the uploaded image as the exact opening frame. Preserve The Lighthouse Keeper and The Storm, wardrobe, lighting, interior lighthouse, base level, storm (night), preserving The Fishing Boat / Crew. One continuous locked-camera shot with zero unintended pan, tilt, or zoom.\\n\\n0.0–0.9 seconds — ANTICIPATION & SETUP\\n0.9–2.2 seconds — PRIMARY ACTION\\nThe Lighthouse Keeper's chin lifts slowly. His eyes, previously downcast, find the rain-streaked glass to his left.\\n\\n2.2–3.2 seconds — FOLLOW-THROUGH & REACTION\\nExpression: Alertness breaking through stillness. Eyes widen a fraction. Brows draw together. The jaw sets. Not panic; a cold, dawning recognition. The look of a man watching a clock he has been refusing to read.\\n\\n3.2–4.0 seconds — FINAL HOLD\\nSTYLE & CONSISTENCY RULES: silky-smooth 24-fps feature-animation motion with natural weight transfer, subtle cinematic motion blur, ove…"
+  },
+  {
+   "label": "Step 19 video S001-03 (3/6)",
+   "path": "/api/v2_video_render",
+   "ok": true,
+   "secs": 108.6,
+   "result": "{\"status\": \"ok\", \"id\": \"S001-03\", \"video_url\": \"/file/hwb_ol_lighthouse_short/videos/S001-03.mp4\", \"cast_check\": {\"ran\": true, \"passed\": true, \"problems\": []}, \"negative_prompt_note\": \"\", \"negative_terms_removed\": [], \"hero_props_locked\": [], \"motion_cfg\": 1.0, \"engine\": \"wan2gp\", \"engine_selection_reason\": \"High-VRAM GPU (NVIDIA GeForce RTX 5090 Laptop GPU, 24 GB) → ComfyUI (ComfyUI fallback → Wan2GP)\", \"hardware_tier\": \"standard_gpu\", \"duration\": 4.0, \"seed_used\": 1316821664, \"motion_prompt_used\": \"Animate the uploaded keyframe into a 4.0-second 3D Animation (Pixar-Grade) clip. Use the uploaded image as the exact opening frame. Preserve The Lighthouse Keeper, wardrobe, lighting, interior lighthouse, base level, storm (night). One continuous take with steady locked framing. 0.0–0.9 seconds — ANTICIPATION & SETUP\\nThe Lighthouse Keeper holds the opening composition, settles weight naturally, and begins the clear anticipation cue before main movement. 0.9–2.2 seconds — PRIMARY ACTION\\nThe Lighthouse Keeper's right hand rises to his mouth, fingers pressing the lower lip. He does not shout. 2.2–3.2 seconds — FOLLOW-THROUGH & REACTION\\nComplete the motion cleanly. Expression: Fear held in check. The eyes are wide, dry, flat-focused. The jaw works once, a small, controlled clench. The scar above his left eyebrow catches the grey light. This is not surprise; it is the end of a long, held breath. Secondary motion (hair, fabric, props) settles naturally under gravity. 3.2–4.0 seconds — FINAL HOLD\\nHold the clean, readable ending pose so the cut lands cleanly on the beat. STYLE & CONSISTENCY RULES: silky-smooth 24-fps feature-animation motion with natural weight transfer, subtle cinematic motion blur, overlapping follow-through, and rich PBR lighting.\\nSCENE LOCK: One continuous take from the start picture. Only The Lighthouse Keeper appears, each exactly once. The Lighthouse Keeper is a man in his fifties, short, grey, thinning, wearing a dark oilskin coat, dark trousers, dark boots. Mouths stay closed: nobody speaks.\\nPHYSICS: Real physics: gravity, weight and momentum; contact before movement; solid things never pass through each other; every object keeps its size, shape, colour and count; bodies keep their anatomy (two arms, two legs, five fingers); shadows follow what casts them; nothing morphs, appears or vanishes.\", \"negative_motion_prompt_used\": \"unintended pan, tilt, or zoom, cuts, other people, animals or objects enter, appear or vanish, text, signs or watermarks, morphing, deformed fingers, extra limbs, gibberish text, watermark, glitch streaks\", \"fallback_reason\": \"\", \"prompt\": \"Animate the uploaded keyframe (S001-03) into a 4.0-second 3D Animation (Pixar-Grade) shot. Use the uploaded image as the exact opening frame. Preserve The Lighthouse Keeper, wardrobe, lighting, interior lighthouse, base level, storm (night). One continuous locked-camera shot with zero unintended pan, tilt, or zoom.\\n\\n0.0–0.9 seconds — ANTICIPATION & SETUP\\nThe Lighthouse Keeper holds the opening composition, settles weight naturally, and begins the clear anticipation cue before main movement.\\n\\n0.9–2.2 seconds — PRIMARY ACTION\\nThe Lighthouse Keeper's right hand rises to his mouth, fingers pressing the lower lip. He does not shout.\\n\\n2.2–3.2 seconds — FOLLOW-THROUGH & REACTION\\nComplete the motion cleanly. Expression: Fear held in check. The eyes are wide, dry, flat-focused. The jaw works once, a small, controlled clench. The scar above his left eyebrow catches the grey light. This is not surprise; it is the end of a long, held breath. Secondary motion (hair, fabric, props) settles naturally under gravity.\\n\\n3.2–4.0 seconds — FINAL HOLD\\nHold the clean, readable ending pose so the cut lands cleanly on the beat.\\n\\nSTYLE & CONSISTENCY RULES: silky-smooth 24-fps feature-animation motion with natural weight transfer, subtle cinematic motion blur, overlapping follow-through, and rich PBR lighting.\\nSCENE LOCK: One continuous shot from the start pict…"
+  },
+  {
+   "label": "Step 19 video S001-04 (4/6)",
+   "path": "/api/v2_video_render",
+   "ok": true,
+   "secs": 102.5,
+   "result": "{\"status\": \"ok\", \"id\": \"S001-04\", \"video_url\": \"/file/hwb_ol_lighthouse_short/videos/S001-04.mp4\", \"cast_check\": {\"ran\": true, \"passed\": true, \"problems\": []}, \"negative_prompt_note\": \"\", \"negative_terms_removed\": [], \"hero_props_locked\": [], \"motion_cfg\": 1.0, \"engine\": \"wan2gp\", \"engine_selection_reason\": \"High-VRAM GPU (NVIDIA GeForce RTX 5090 Laptop GPU, 24 GB) → ComfyUI (ComfyUI fallback → Wan2GP)\", \"hardware_tier\": \"standard_gpu\", \"duration\": 3.0, \"seed_used\": 1542277155, \"motion_prompt_used\": \"Animate the uploaded keyframe into a 3.0-second 3D Animation (Pixar-Grade) clip. Use the uploaded image as the exact opening frame. Preserve The Lighthouse Keeper and The Storm, wardrobe, lighting, interior lighthouse, base level, storm (night). One continuous take with steady locked framing. 0.0–0.7 seconds — ANTICIPATION & SETUP\\n0.7–1.7 seconds — PRIMARY ACTION\\nThe Lighthouse Keeper pushes off the wet stone floor with both palms. His body rises in one sharp, full-body movement. 1.7–2.4 seconds — FOLLOW-THROUGH & REACTION\\nExpression: Determination. The face is set, jaw locked, eyes fixed on the staircase above. The fear from the previous clip has been swallowed and replaced by a single, narrow purpose. The scar above his left eyebrow is visible in the grey light. 2.4–3.0 seconds — FINAL HOLD\\nSTYLE & CONSISTENCY RULES: silky-smooth 24-fps feature-animation motion with natural weight transfer, subtle cinematic motion blur, overlapping follow-through, and rich PBR lighting.\\nSCENE LOCK: One continuous take from the start picture. Only The Lighthouse Keeper and The Storm appear, each exactly once. The Lighthouse Keeper is a man in his fifties, short, grey, thinning, wearing a dark oilskin coat, dark trousers, dark boots. The Storm is a vast black storm, a churning mass of black water and grey wind, a flat grey wall of rain. Mouths stay closed: nobody speaks.\\nPHYSICS: Walking: each foot plants and takes the weight before the other lifts, hips and shoulders sway in opposition, and feet never slide on the ground. Real physics: gravity, weight and momentum; contact before movement; solid things never pass through each other; every object keeps its size, shape, colour and count; bodies keep their anatomy (two arms, two legs, five fingers); shadows follow what casts them; nothing morphs, appears or vanishes.\", \"negative_motion_prompt_used\": \"unintended pan, tilt, or zoom, hesitation, cuts, other people, animals or objects enter, appear or vanish, text, signs or watermarks, morphing, deformed fingers, extra limbs, gibberish text, watermark, glitch streaks\", \"fallback_reason\": \"\", \"prompt\": \"Animate the uploaded keyframe (S001-04) into a 3.0-second 3D Animation (Pixar-Grade) shot. Use the uploaded image as the exact opening frame. Preserve The Lighthouse Keeper and The Storm, wardrobe, lighting, interior lighthouse, base level, storm (night). One continuous locked-camera shot with zero unintended pan, tilt, or zoom.\\n\\n0.0–0.7 seconds — ANTICIPATION & SETUP\\n0.7–1.7 seconds — PRIMARY ACTION\\nThe Lighthouse Keeper pushes off the wet stone floor with both palms. His body rises in one sharp, full-body movement.\\n\\n1.7–2.4 seconds — FOLLOW-THROUGH & REACTION\\nExpression: Determination. No hesitation. The face is set, jaw locked, eyes fixed on the staircase above. The fear from the previous shot has been swallowed and replaced by a single, narrow purpose. The scar above his left eyebrow is visible in the grey light.\\n\\n2.4–3.0 seconds — FINAL HOLD\\nSTYLE & CONSISTENCY RULES: silky-smooth 24-fps feature-animation motion with natural weight transfer, subtle cinematic motion blur, overlapping follow-through, and rich PBR lighting.\\nSCENE LOCK: One continuous shot from the start picture, no cuts. Only The Lighthouse Keeper and The Storm appear, each exactly once; no other people, animals or objects enter, appear or vanish. The Lighthouse Keeper is a man in his fifties, short, grey, thinning, wearing a dark oilskin coat, dark trousers, dark boots…"
+  },
+  {
+   "label": "Step 19 video S002-01 (5/6)",
+   "path": "/api/v2_video_render",
+   "ok": true,
+   "secs": 292.7,
+   "result": "{\"status\": \"ok\", \"id\": \"S002-01\", \"video_url\": \"/file/hwb_ol_lighthouse_short/videos/S002-01.mp4\", \"cast_check\": {\"ran\": true, \"passed\": false, \"problems\": [\"THE KEEPER is not in the picture (at the start)\", \"THE STORM is drawn as a person, not a creature (at the start)\"], \"rerenders\": 1, \"second_problems\": [\"THE KEEPER is not in the picture (at the start)\", \"THE STORM is drawn as a person, not a creature (at the start)\"]}, \"negative_prompt_note\": \"\", \"negative_terms_removed\": [], \"hero_props_locked\": [], \"motion_cfg\": 1.0, \"engine\": \"wan2gp\", \"engine_selection_reason\": \"High-VRAM GPU (NVIDIA GeForce RTX 5090 Laptop GPU, 24 GB) → ComfyUI (ComfyUI fallback → Wan2GP)\", \"hardware_tier\": \"standard_gpu\", \"duration\": 5.0, \"seed_used\": 120434096, \"motion_prompt_used\": \"Animate the uploaded keyframe into a 5.0-second 3D Animation (Pixar-Grade) clip. Use the uploaded image as the exact opening frame. Preserve THE KEEPER and THE STORM, wardrobe, lighting, interior spiral staircase, continuous, preserving iron railing, riveted iron steps, curved stone inner wall, round porthole window. One continuous take with steady locked framing. 0.0–1.1 seconds — ANTICIPATION & SETUP\\n1.1–2.8 seconds — PRIMARY ACTION\\nRight hand trails the cold iron rail, fingers splayed, knuckles going white. Left hand grips the next step, then the next, in a steady mechanical rhythm. A thin rivulet of rain seeps through a hairline crack in the stone wall and drips in a slow bead onto his right shoulder. 2.8–4.0 seconds — FOLLOW-THROUGH & REACTION\\nExpression: Focused, jaw tight, eyes fixed on the step ahead. The scar above his left eyebrow is a faint ridge in the grey light. 4.0–5.0 seconds — FINAL HOLD\\nSTYLE & CONSISTENCY RULES: silky-smooth 24-fps feature-animation motion with natural weight transfer, subtle cinematic motion blur, overlapping follow-through, and rich PBR lighting.\\nSCENE LOCK: One continuous take from the start picture. Only THE KEEPER and THE STORM appear, each exactly once. THE KEEPER is a man in his fifties, short, grey, thinning, wearing a dark oilskin coat, dark trousers, dark boots. THE STORM is a vast black storm, a churning mass of black water and grey wind, a flat grey wall of rain. Mouths stay closed: nobody speaks.\\nPHYSICS: Walking: each foot plants and takes the weight before the other lifts, hips and shoulders sway in opposition, and feet never slide on the ground. Liquid moves only where the action moves it, falls under gravity and keeps its amount. Real physics: gravity, weight and momentum; contact before movement; solid things never pass through each other; every object keeps its size, shape, colour and count; bodies keep their anatomy (two arms, two legs, five fingers); shadows follow what casts them; nothing morphs, appears or vanishes.\", \"negative_motion_prompt_used\": \"unintended pan, tilt, or zoom, smile, cuts, other people, animals or objects enter, appear or vanish, text, signs or watermarks, softness, morphing, deformed fingers, extra limbs, gibberish text, watermark, glitch streaks\", \"fallback_reason\": \"\", \"prompt\": \"Animate the uploaded keyframe (S002-01) into a 5.0-second 3D Animation (Pixar-Grade) shot. Use the uploaded image as the exact opening frame. Preserve THE KEEPER and THE STORM, wardrobe, lighting, interior spiral staircase, continuous, preserving iron railing, riveted iron steps, curved stone inner wall, round porthole window. One continuous locked-camera shot with zero unintended pan, tilt, or zoom.\\n\\n0.0–1.1 seconds — ANTICIPATION & SETUP\\n1.1–2.8 seconds — PRIMARY ACTION\\nRight hand trails the cold iron rail, fingers splayed, knuckles going white. Left hand grips the next step, then the next, in a steady mechanical rhythm. A thin rivulet of rain seeps through a hairline crack in the stone wall and drips in a slow bead onto his right shoulder.\\n\\n2.8–4.0 seconds — FOLLOW-THROUGH & REACTION\\nExpression: Focused, jaw tight, eyes fixed on the step ahead. No smile, no softness. The scar above his left eyebro…"
+  },
+  {
+   "label": "Step 19 video S002-02 (6/6)",
+   "path": "/api/v2_video_render",
+   "ok": true,
+   "secs": 123.8,
+   "result": "{\"status\": \"ok\", \"id\": \"S002-02\", \"video_url\": \"/file/hwb_ol_lighthouse_short/videos/S002-02.mp4\", \"cast_check\": {\"ran\": true, \"passed\": true, \"problems\": []}, \"negative_prompt_note\": \"\", \"negative_terms_removed\": [], \"hero_props_locked\": [], \"motion_cfg\": 1.0, \"engine\": \"wan2gp\", \"engine_selection_reason\": \"High-VRAM GPU (NVIDIA GeForce RTX 5090 Laptop GPU, 24 GB) → ComfyUI (ComfyUI fallback → Wan2GP)\", \"hardware_tier\": \"standard_gpu\", \"duration\": 5.0, \"seed_used\": 1983984224, \"motion_prompt_used\": \"Animate the uploaded keyframe into a 5.0-second 3D Animation (Pixar-Grade) clip. Use the uploaded image as the exact opening frame. Preserve THE KEEPER, wardrobe, lighting, interior spiral staircase, continuous, preserving iron railing, riveted iron step, curved stone wall with hairline crack. One continuous take with smooth, controlled move: handheld. 0.0–1.1 seconds — ANTICIPATION & SETUP\\n1.1–2.8 seconds — PRIMARY ACTION\\nLeft foot lands on the slick tread. The sole slides. His centre of gravity shifts; he lurches sideways. 2.8–4.0 seconds — FOLLOW-THROUGH & REACTION\\nExpression: A flash of shock in the jaw and neck tendons (face is just above frame, visible as a blur of weathered skin). Then a hard, controlled set of the jaw. Eyes not visible; the tension is in the hands and the rigid spine. 4.0–5.0 seconds — FINAL HOLD\\nSTYLE & CONSISTENCY RULES: silky-smooth 24-fps feature-animation motion with natural weight transfer, subtle cinematic motion blur, overlapping follow-through, and rich PBR lighting.\\nSCENE LOCK: One continuous take from the start picture. Only THE KEEPER appears, each exactly once. THE KEEPER is a man in his fifties, short, grey, thinning, wearing a dark oilskin coat, dark trousers, dark boots. Mouths stay closed: nobody speaks. handheld.\\nPHYSICS: Falling things accelerate downward under gravity, hit the ground, and stop or bounce once, smaller each time; nothing floats or hangs in the air. What is held stays in the same hand, moves with it, keeps its shape and never passes through the fingers. Real physics: gravity, weight and momentum; contact before movement; solid things never pass through each other; every object keeps its size, shape, colour and count; bodies keep their anatomy (two arms, two legs, five fingers); shadows follow what casts them; nothing morphs, appears or vanishes.\", \"negative_motion_prompt_used\": \"jump cuts, cuts, other people, animals or objects enter, appear or vanish, text, signs or watermarks, morphing, deformed fingers, extra limbs, gibberish text, watermark, glitch streaks\", \"fallback_reason\": \"\", \"prompt\": \"Animate the uploaded keyframe (S002-02) into a 5.0-second 3D Animation (Pixar-Grade) shot. Use the uploaded image as the exact opening frame. Preserve THE KEEPER, wardrobe, lighting, interior spiral staircase, continuous, preserving iron railing, riveted iron step, curved stone wall with hairline crack. One continuous shot with smooth, controlled camera move: handheld. No jump cuts.\\n\\n0.0–1.1 seconds — ANTICIPATION & SETUP\\n1.1–2.8 seconds — PRIMARY ACTION\\nLeft foot lands on the slick tread. The sole slides. His centre of gravity shifts; he lurches sideways.\\n\\n2.8–4.0 seconds — FOLLOW-THROUGH & REACTION\\nExpression: A flash of shock in the jaw and neck tendons (face is just above frame, visible as a blur of weathered skin). Then a hard, controlled set of the jaw. Eyes not visible; the tension is in the hands and the rigid spine.\\n\\n4.0–5.0 seconds — FINAL HOLD\\nSTYLE & CONSISTENCY RULES: silky-smooth 24-fps feature-animation motion with natural weight transfer, subtle cinematic motion blur, overlapping follow-through, and rich PBR lighting.\\nSCENE LOCK: One continuous shot from the start picture, no cuts. Only THE KEEPER appears, each exactly once; no other people, animals or objects enter, appear or vanish. THE KEEPER is a man in his fifties, short, grey, thinning, wearing a dark oilskin coat, dark trousers, dark boots. Mouths stay closed: nobody speaks. No text, signs or…"
+  },
+  {
+   "label": "Step 20 lip-sync (auto router)",
+   "path": "/api/v2_lipsync_run",
+   "ok": true,
+   "secs": 3.0,
+   "result": {
+    "status": "ok",
+    "mode": "auto",
+    "synced": [],
+    "failed": [],
+    "skipped": 0,
+    "total_speaking_shots": 0,
+    "message": "No rendered shot has a dialogue line, so there is nothing to lip-sync. Lines in shots not rendered yet are synced when those shots are rendered."
+   }
+  },
+  {
+   "label": "Step 22 audio mix",
+   "path": "/api/v2_audio_mix_render",
+   "ok": true,
+   "secs": 1.1,
+   "result": {
+    "status": "ok",
+    "audio_url": "/file/hwb_ol_lighthouse_short/audio/mix/master_mix.wav",
+    "duration_sec": 26.0,
+    "sample_rate": 48000,
+    "channels": 2,
+    "stems": {
+     "dialogue_files": 0,
+     "foley": true,
+     "scene_foley": false,
+     "score": true
+    },
+    "lufs_master": {}
+   }
+  },
+  {
+   "label": "Step 23 master MP4",
+   "path": "/api/v2_export_make",
+   "ok": true,
+   "secs": 4.7,
+   "result": {
+    "status": "ok",
+    "target": "master_mp4",
+    "captions_burned": 0,
+    "caption_style": "",
+    "fillers_removed": 0,
+    "video_url": "/file/hwb_ol_lighthouse_short/films/master_cut.mp4",
+    "download_url": "/download/hwb_ol_lighthouse_short/films/master_cut.mp4"
+   }
+  },
+  {
+   "label": "audit step 01",
+   "path": "/api/v2_early_prompt_audit",
+   "ok": true,
+   "secs": 0.0,
+   "result": {
+    "status": "ok",
+    "ok": true,
+    "step": 1,
+    "issues": [
+     {
+      "target": "Step 01 Story Ingest & Source",
+      "field": "source_text.txt",
+      "severity": "major",
+      "risk": "",
+      "issue": "The source has 23 words: a story needs a beginning, a middle and an end before it can be adapted (at least 50 words).",
+      "fixed": false,
+      "ambiguous": false,
+      "needs_user_decision": false
+     }
+    ],
+    "summary": "Step 01: prompt review. Standards & story: 1 finding(s), 0 fixed.",
+    "standards": {
+     "step": 1,
+     "issues": 1,
+     "fixes": 0
+    },
+    "issues_count": 1,
+    "fixes_applied": 0,
+    "ambiguous_count": 0,
+    "prompt_review": {
+     "step": 1,
+     "prompts": 0,
+     "issues": 0
+    },
+    "audited_at": 1796947403.12
+   }
+  },
+  {
+   "label": "audit step 02",
+   "path": "/api/v2_early_prompt_audit",
+   "ok": true,
+   "secs": 0.0,
+   "result": {
+    "status": "ok",
+    "ok": true,
+    "step": 2,
+    "issues": [],
+    "summary": "Step 02: prompt review",
+    "standards": {
+     "step": 2,
+     "issues": 0,
+     "fixes": 0
+    },
+    "prompt_review": {
+     "step": 2,
+     "prompts": 0,
+     "issues": 0
+    },
+    "audited_at": 1796947403.13
+   }
+  },
+  {
+   "label": "audit step 03",
+   "path": "/api/v2_early_prompt_audit",
+   "ok": true,
+   "secs": 1.2,
+   "result": {
+    "status": "ok",
+    "ok": true,
+    "step": 3,
+    "label": "Step 03: Coverage & Logline",
+    "engine": "ollama:qwen2.5vl:7b",
+    "issues_count": 1,
+    "fixes_applied": 0,
+    "ambiguous_count": 0,
+    "scorecard": [
+     {
+      "criterion": "Character Identity & Scale",
+      "rating": "Pass",
+      "reason": "Characters have clear visual identity and relative scale."
+     },
+     {
+      "criterion": "Premise & Event Flow",
+      "rating": "Pass",
+      "reason": "Logline and key events flow without contradictions."
+     }
+    ],
+    "blind_spots": [],
+    "issues": [
+     {
+      "target": "Step 03 Coverage & Logline",
+      "field": "logline",
+      "severity": "minor",
+      "risk": "",
+      "issue": "The logline names The Lighthouse Keeper, The Storm, The Fishing Boat / Crew: use an evocative descriptor (\"a burned-out detective\") instead of a proper name, unless they are a famous real figure.",
+      "fixed": false,
+      "ambiguous": false,
+      "needs_user_decision": false,
+      "current_text": "When a lighthouse lamp goes dark mid-storm, a lonely keeper must race up the spiral stairs to relight it before a fishing boat smashes into the rocks, or the crew will drown.",
+      "highlight": "The Lighthouse Keeper"
+     }
+    ],
+    "message": "Step 03 Coverage: 1 craft/story finding(s) to review, 0 fixed.",
+    "standards": {
+     "step": 3,
+     "issues": 1,
+     "fixes": 0
+    },
+    "summary": "Standards & story: 1 finding(s), 0 fixed.",
+    "prompt_review": {
+     "step": 3,
+     "prompts": 0,
+     "issues": 0
+    },
+    "audited_at": 1796947404.31
+   }
+  },
+  {
+   "label": "audit step 04",
+   "path": "/api/v2_early_prompt_audit",
+   "ok": true,
+   "secs": 4.3,
+   "result": {
+    "status": "ok",
+    "ok": true,
+    "step": 4,
+    "label": "Step 04: Format & Runtime Scope",
+    "engine": "ollama:qwen2.5vl:7b",
+    "issues_count": 4,
+    "fixes_applied": 0,
+    "ambiguous_count": 1,
+    "scorecard": [
+     {
+      "criterion": "Runtime & Pacing Fit",
+      "rating": "Fail",
+      "reason": "2 critical/ambiguous item(s) need attention."
+     },
+     {
+      "criterion": "Format & Rating Alignment",
+      "rating": "Fail",
+      "reason": "1 critical/ambiguous item(s) need attention."
+     }
+    ],
+    "blind_spots": [
+     "The story's scope and tone suggest a more intense and immersive experience, which may require a longer runtime and a more appropriate rating."
+    ],
+    "issues": [
+     {
+      "target": "target_minutes",
+      "field": "target_minutes",
+      "severity": "major",
+      "risk": "Compressing too many chapters into too few minutes causes teleporting locations and rushed transitions.",
+      "issue": "Target runtime (1 min) is tight for 1 chapters (23 words); scenes may become overcrowded and cause abrupt prop/location jumps.",
+      "fixed": false,
+      "ambiguous": true,
+      "needs_user_decision": true,
+      "current_text": "target_minutes: 1 (across 1 chapters / 23 words)",
+      "highlight": "1",
+      "options": [
+       {
+        "label": "Expand target runtime to 2 min (Recommended)",
+        "summary": "Gives each chapter enough breathing room for smooth transitions and grounded sets.",
+        "replacement_text": "2"
+       },
+       {
+        "label": "Moderate condensed runtime (1.5 min)",
+        "summary": "Balances tighter pacing while avoiding abrupt room-to-room cuts.",
+        "replacement_text": "1.5"
+       },
+       {
+        "label": "Keep short highlight cut (1 min)",
+        "summary": "Intentionally trims minor chapters to stay within your tight target duration.",
+        "replacement_text": "1"
+       }
+      ]
+     },
+     {
+      "target": "target_minutes|rating|aspect|faithfulness",
+      "field": "target_minutes|rating|aspect|faithfulness",
+      "severity": "critical",
+      "risk": "Downstream beats, screenplay, and shots may be cramped or padded with inconsistent scenes, leading to a disjointed narrative.",
+      "issue": "The target_minutes (1.0) is too short for the scope and tone of the story, which is described as 'Claustrophobic, urgent, visually stark; a single sustained breath of action punctuated by one moment of quiet aftermath'.",
+      "fixed": false,
+      "ambiguous": false,
+      "needs_user_decision": false,
+      "highlight": "1.0",
+      "options": [
+       {
+        "label": "10.0",
+        "summary": "A more appropriate length for the story's scope and tone.",
+        "replacement_text": "10.0"
+       },
+       {
+        "label": "15.0",
+        "summary": "A longer runtime that allows for a more detailed and immersive experience.",
+        "replacement_text": "15.0"
+       }
+      ]
+     },
+     {
+      "target": "rating|aspect|faithfulness",
+      "field": "rating|aspect|faithfulness",
+      "severity": "major",
+      "risk": "The story may be perceived as overly mature or inappropriate for its intended audience, leading to a mismatch with the book's coverage.",
+      "issue": "The rating (13) is too high for the story's tone, which is described as 'Claustrophobic, urgent, visually stark; a single sustained breath of action punctuated by one moment of quiet aftermath'.",
+      "fixed": false,
+      "ambiguous": false,
+      "needs_user_decision": false,
+      "highlight": "13",
+      "options": [
+       {
+        "label": "12",
+        "summary": "A more suitable rating for the story's tone.",
+        "replacement_text": "12"
+       },
+       {
+        "label": "10",
+        "summary": "A more appropriate rating for the story's tone.",
+        "replacement_text": "10"
+       }
+      ]
+     },
+     {
+      "target": "Step 04 Format & Runtime Scope",
+      "field": "locations",
+      "severity": "minor",
+      "risk": "",
+      "issue": "3 locations for a micro-short of 1 min: a tight scope keeps to 2 primary settings (merge or cut locations).",
+      "fixed": false,
+      "ambiguous": false,
+      "needs_user_decision": false
+     }
+    ],
+    "message": "Step 04 Scope audited (ollama:qwen2.5vl:7b): 3 advisory note(s).",
+    "standards": {
+     "step": 4,
+     "issues": 1,
+     "fixes": 0
+    },
+    "summary": "Standards & story: 1 finding(s), 0 fixed.",
+    "prompt_review": {
+     "step": 4,
+     "prompts": 0,
+     "issues": 0
+    },
+    "audited_at": 1796947408.64
+   }
+  },
+  {
+   "label": "audit step 05",
+   "path": "/api/v2_early_prompt_audit",
+   "ok": true,
+   "secs": 0.8,
+   "result": {
+    "status": "ok",
+    "ok": true,
+    "step": 5,
+    "label": "Step 05: Story Structure & Beats",
+    "engine": "ollama:qwen2.5vl:7b",
+    "issues_count": 0,
+    "fixes_applied": 0,
+    "ambiguous_count": 0,
+    "scorecard": [
+     {
+      "criterion": "Location Continuity",
+      "rating": "Pass",
+      "reason": "Scene locations are named consistently."
+     },
+     {
+      "criterion": "Time-of-Day Flow",
+      "rating": "Pass",
+      "reason": "Time-of-day progresses cleanly across scenes."
+     },
+     {
+      "criterion": "Cast & Beat Momentum",
+      "rating": "Pass",
+      "reason": "Cast presence and beat progression flow cleanly."
+     }
+    ],
+    "blind_spots": [
+     "The exact nature of the threat and the specific details of the boat are not provided in the scene descriptions."
+    ],
+    "issues": [],
+    "message": "Step 05 Beats clean (ollama:qwen2.5vl:7b) — scene locations, timing & cast flow consistently.",
+    "standards": {
+     "step": 5,
+     "issues": 0,
+     "fixes": 0
+    },
+    "prompt_review": {
+     "step": 5,
+     "prompts": 0,
+     "issues": 0
+    },
+    "audited_at": 1796947409.49
+   }
+  },
+  {
+   "label": "audit step 06",
+   "path": "/api/v2_early_prompt_audit",
+   "ok": true,
+   "secs": 0.9,
+   "result": {
+    "status": "ok",
+    "ok": true,
+    "step": 6,
+    "label": "Step 06: Screenplay",
+    "engine": "ollama:qwen2.5vl:7b",
+    "scenes_audited": 3,
+    "issues_count": 3,
+    "fixes_applied": 0,
+    "ambiguous_count": 0,
+    "touched_scenes": [],
+    "scorecard": [
+     {
+      "criterion": "Prop & Object Continuity",
+      "rating": "Pass",
+      "reason": "Props stay consistent across consecutive action lines."
+     },
+     {
+      "criterion": "Room & Surface Grounding",
+      "rating": "Pass",
+      "reason": "Props and action respect room boundaries and furniture."
+     },
+     {
+      "criterion": "Scale & Visual Clarity",
+      "rating": "Pass",
+      "reason": "Action phrasing supports true-to-life proportions and natural dialogue."
+     }
+    ],
+    "blind_spots": [],
+    "issues": [
+     {
+      "target": "Step 06 Screenplay Editor",
+      "field": "S001 line 1",
+      "severity": "minor",
+      "risk": "",
+      "issue": "S001 line 1: an action paragraph of 69 words: keep action to 4 lines (about 60 words) a paragraph.",
+      "fixed": false,
+      "ambiguous": false,
+      "needs_user_decision": false,
+      "scene_id": "S001",
+      "line_index": 0,
+      "element_type": "action",
+      "current_text": "WIDE. The great Fresnel lens—three feet of cold, unlit iron and glass—dominates the upper frame, a dead eye staring down at nothing. Below it, on the wet flagstone floor, THE KEEPER sits with his back to the lens. Weathered, fifties. Dark charcoal wool coat, damp at the shoulders. Black wool trousers. Black leather work boots. Shoulders drawn inward. Breath fogs in the cold, still air. He is not moving."
+     },
+     {
+      "target": "Step 06 Screenplay Editor",
+      "field": "S001 line 3",
+      "severity": "minor",
+      "risk": "",
+      "issue": "S001 line 3: action is written in the past tense: screenplay action is strictly present tense.",
+      "fixed": false,
+      "ambiguous": false,
+      "needs_user_decision": false,
+      "scene_id": "S001",
+      "line_index": 2,
+      "element_type": "action",
+      "current_text": "The Keeper's chin lifts. Through the rain-streaked glass to his left, a long low hull rides high, bow white-capped, tracking a straight line toward the jagged rocks ringing the tower's base. Close. Getting closer."
+     },
+     {
+      "target": "Step 06 Screenplay Editor",
+      "field": "S003 line 1",
+      "severity": "minor",
+      "risk": "",
+      "issue": "S003 line 1: an action paragraph of 67 words: keep action to 4 lines (about 60 words) a paragraph.",
+      "fixed": false,
+      "ambiguous": false,
+      "needs_user_decision": false,
+      "scene_id": "S003",
+      "line_index": 0,
+      "element_type": "action",
+      "current_text": "The Keeper bursts through the lamp-room door, still gasping, coat flapping. He reaches past the glass housing, grabs the paraffin-wick striker, and PULLS. CLACK. A beat of darkness. Then a slow orange bloom catches the wick, steadies, swells. The mechanism hums, a low mechanical drone cutting through the storm's roar. The beam swings out—a powerful arc of white light sweeping the churning water visible through the glass."
+     }
+    ],
+    "message": "Step 06 Screenplay: 3 craft/story finding(s) to review, 0 fixed.",
+    "standards": {
+     "step": 6,
+     "issues": 3,
+     "fixes": 0
+    },
+    "summary": "Standards & story: 3 finding(s), 0 fixed.",
+    "prompt_review": {
+     "step": 6,
+     "prompts": 0,
+     "issues": 0
+    },
+    "audited_at": 1796947410.42
+   }
+  },
+  {
+   "label": "audit step 07",
+   "path": "/api/v2_early_prompt_audit",
+   "ok": true,
+   "secs": 0.0,
+   "result": {
+    "status": "ok",
+    "ok": true,
+    "step": 7,
+    "issues": [
+     {
+      "target": "Step 07 Art Direction & Style Recipe",
+      "field": "negatives",
+      "severity": "minor",
+      "risk": "",
+      "issue": "The negatives do not suppress the common AI video artifacts: morphing objects, extra fingers, warping background lines, sudden lighting shifts, floating props",
+      "fixed": false,
+      "ambiguous": false,
+      "needs_user_decision": false
+     }
+    ],
+    "summary": "Step 07: prompt review. Standards & story: 1 finding(s), 0 fixed.",
+    "standards": {
+     "step": 7,
+     "issues": 1,
+     "fixes": 0
+    },
+    "issues_count": 1,
+    "fixes_applied": 0,
+    "ambiguous_count": 0,
+    "prompt_review": {
+     "step": 7,
+     "prompts": 1,
+     "issues": 0
+    },
+    "audited_at": 1796947410.44
+   }
+  },
+  {
+   "label": "audit step 08",
+   "path": "/api/v2_early_prompt_audit",
+   "ok": true,
+   "secs": 13.2,
+   "result": "{\"status\": \"ok\", \"ok\": true, \"step\": 8, \"label\": \"Step 08: Continuity Book\", \"engine\": \"ollama:qwen2.5vl:7b\", \"issues_count\": 12, \"fixes_applied\": 0, \"ambiguous_count\": 0, \"scorecard\": [{\"criterion\": \"Style Neutrality\", \"rating\": \"Pass\", \"reason\": \"All tokens are style-neutral.\"}, {\"criterion\": \"Wardrobe & Scale Lock\", \"rating\": \"Needs Work\", \"reason\": \"2 unresolved item(s) flagged.\"}, {\"criterion\": \"Locations & Props\", \"rating\": \"Needs Work\", \"reason\": \"6 unresolved item(s) flagged.\"}], \"blind_spots\": [], \"issues\": [{\"target\": \"Step 08 Continuity & World Rules\", \"field\": \"The Fishing Boat / Crew\", \"severity\": \"major\", \"risk\": \"\", \"issue\": \"The Fishing Boat / Crew is a character in the coverage but has no continuity entry: their look is not locked.\", \"fixed\": false, \"ambiguous\": false, \"needs_user_decision\": false, \"character\": \"The Fishing Boat / Crew\"}, {\"target\": \"character:The Lighthouse Keeper\", \"field\": \"token\", \"severity\": \"major\", \"risk\": \"The character description will not be clear for the cast and crew, leading to potential misinterpretation.\", \"issue\": \"The character description is too detailed and includes props and furniture, which are not allowed.\", \"fixed\": false, \"ambiguous\": false, \"needs_user_decision\": false, \"character\": \"The Lighthouse Keeper\", \"current_text\": \"a man in his fifties, tall, lean, weathered, short, grey, thinning, deep-set eyes, heavily lined, wearing a dark oilskin coat, dark trousers, dark boots, deep wrinkles, a small scar above his left eyebrow\", \"highlight\": \"tall, lean, weathered, short, grey, thinning, deep-set eyes, heavily lined, wearing a dark oilskin coat, dark trousers, dark boots, deep wrinkles, a small scar above his left eyebrow\", \"options\": [{\"label\": \"Option A\", \"summary\": \"A man in his fifties, tall, lean, weathered, short, grey, thinning, deep-set eyes, heavily lined, wearing a dark oilskin coat, dark trousers, dark boots\", \"replacement_text\": \"a man in his fifties, tall, lean, weathered, short, grey, thinning, deep-set eyes, heavily lined, wearing a dark oilskin coat, dark trousers, dark boots\"}]}, {\"target\": \"character:The Storm\", \"field\": \"token\", \"severity\": \"major\", \"risk\": \"The character description will not be clear for the cast and crew, leading to potential misinterpretation.\", \"issue\": \"The character description is too detailed and includes props and furniture, which are not allowed.\", \"fixed\": false, \"ambiguous\": false, \"needs_user_decision\": false, \"character\": \"The Storm\", \"current_text\": \"a vast black storm, a churning mass of black water and grey wind, a flat grey wall of rain, silver streaks of rain, black water\", \"highlight\": \"a vast black storm, a churning mass of black water and grey wind, a flat grey wall of rain, silver streaks of rain, black water\", \"options\": [{\"label\": \"Option A\", \"summary\": \"a vast black storm\", \"replacement_text\": \"a vast black storm\"}]}, {\"target\": \"location:LAMP ROOM\", \"field\": \"token\", \"severity\": \"major\", \"risk\": \"The location description will not be clear for the cast and crew, leading to potential misinterpretation.\", \"issue\": \"The location description includes props and furniture, which are not allowed.\", \"fixed\": false, \"ambiguous\": false, \"needs_user_decision\": false, \"current_text\": \"circular room housing the lens; circular room, lens centred, glass panels around perimeter; three-foot Fresnel lens, iron frame, glass panels, iron pedestal; iron floor, glass perimeter walls, cold; iron grey, glass, black, cold blue\", \"highlight\": \"circular room housing the lens; circular room, lens centred, glass panels around perimeter; three-foot Fresnel lens, iron frame, glass panels, iron pedestal; iron floor, glass perimeter walls, cold; iron grey, glass, black, cold blue\", \"options\": [{\"label\": \"Option A\", \"summary\": \"LAMP ROOM\", \"replacement_text\": \"LAMP ROOM\"}]}, {\"target\": \"location:LIGHTHOUSE, BASE LEVEL\", \"field\": \"token\", \"severity\": \"major\", \"risk\": \"The location description will not be clear for the cast and crew, leading to p…"
+  },
+  {
+   "label": "audit step 09",
+   "path": "/api/v2_early_prompt_audit",
+   "ok": true,
+   "secs": 0.0,
+   "result": {
+    "status": "ok",
+    "ok": true,
+    "step": 9,
+    "issues": [],
+    "summary": "Step 09: prompt review",
+    "standards": {
+     "step": 9,
+     "issues": 0,
+     "fixes": 0
+    },
+    "prompt_review": {
+     "step": 9,
+     "prompts": 0,
+     "issues": 0
+    },
+    "audited_at": 1796947423.66
+   }
+  },
+  {
+   "label": "audit step 10",
+   "path": "/api/v2_early_prompt_audit",
+   "ok": true,
+   "secs": 0.0,
+   "result": {
+    "status": "ok",
+    "ok": true,
+    "step": 10,
+    "issues": [],
+    "summary": "Step 10: prompt review",
+    "standards": {
+     "step": 10,
+     "issues": 0,
+     "fixes": 0
+    },
+    "prompt_review": {
+     "step": 10,
+     "prompts": 0,
+     "issues": 0
+    },
+    "audited_at": 1796947423.69
+   }
+  },
+  {
+   "label": "audit step 11",
+   "path": "/api/v2_early_prompt_audit",
+   "ok": true,
+   "secs": 0.0,
+   "result": "{\"status\": \"ok\", \"ok\": true, \"step\": 11, \"label\": \"Step 11: Character Appearance Audit\", \"issues\": [{\"severity\": \"major\", \"target\": \"character:The Storm\", \"character\": \"The Storm\", \"field\": \"appearance\", \"issue\": \"The Storm: Step 08 (Continuity Book) differs from Step 06 (Screenplay) in colors (gray, silver), clothing (coat).\", \"risk\": \"Step 11 turnarounds (and downstream Step 18 keyframes) will render inconsistent appearance or clothing unless one canonical description is chosen and synced across Steps 08, 10, and 11.\", \"current_text\": \"Step 08 (Continuity Book): a vast black storm, a churning mass of black water and grey wind, a flat grey wall of rain, silver streaks of rain, black water\\nStep 06 (Approved Screenplay): The lens stays black. His coat is dark with water, his breath still fogging the cold air.\", \"highlight\": \"gray\", \"fingerprint\": \"8912fc4301fb5f19\", \"ambiguous\": true, \"needs_user_decision\": true, \"fixed\": false, \"options\": [{\"label\": \"Use Step 08 (Continuity Book) Appearance\", \"summary\": \"Apply the Step 08 Continuity Book description to Step 10 Cast and Step 11 Turnarounds.\", \"replacement_text\": \"a vast black storm, a churning mass of black water and grey wind, a flat grey wall of rain, silver streaks of rain, black water\"}, {\"label\": \"Use Step 06 (Approved Screenplay) Appearance\", \"summary\": \"Apply the visual/wardrobe lines from your approved Step 06 Screenplay across Steps 07, 08, and 10.\", \"replacement_text\": \"The lens stays black. His coat is dark with water, his breath still fogging the cold air.\"}]}, {\"target\": \"Step 11 Look Development & Turnarounds\", \"field\": \"The Lighthouse Keeper front - turnaround render prompt.txt\", \"severity\": \"minor\", \"risk\": \"\", \"issue\": \"The Lighthouse Keeper front - turnaround render prompt: turnaround standard added (neutral A-pose, plain background)\", \"fixed\": false, \"ambiguous\": true, \"needs_user_decision\": true, \"current_text\": \"A solo full-body studio portrait of one single character (The Lighthouse Keeper), straight-on front view facing the camera. a man in his fifties, tall, lean, weathered, short, grey, thinning, deep-set eyes, heavily lined, wearing a dark oilskin coat, dark trousers, dark boots, deep wrinkles, a small scar above his left eyebrow. Distinctive individual features: soft diamond-shaped face with defined cheekbones, short wide nose with soft tip, wavy tousled mid-length hair. solo figure standing straight upright in a clean neutral A-pose facing directly forward, anatomically accurate with two arms relaxed slightly away from sides, two empty open hands with five fingers each, two straight legs and two feet planted cleanly on a bare seamless neutral light-gray studio floor, centered full body head to toe, empty solid neutral light-gray studio backdrop. Style: polished theatrical 3D CGI animated film still, stylized appealing 3D forms, subsurface-scattered skin, groomed hair strands, woven fabric shaders, warm global illumination, rich saturated color, soft cinematic bokeh. Soft even studio lighting.\\n\\nNegative: twin, identical face, clone, duplicate character, lookalike, photorealistic human skin, clay texture, flat 2D drawing, uncanny valley, harsh flat lighting, extra limbs, extra arms, extra legs, extra hands, extra fingers, six fingers, three arms, three legs, missing arm, missing leg, missing hand, missing foot, amputated, fused limbs, deformed hands, mutated anatomy, holding object, held prop, weapon, gun, rifle, sword, stick, tool, toy, bowl, cheese, book, chair, sofa, rug, tv, console, table, furniture, room background, second person, giant hand holding figure, duplicate character, text, labels, watermark, cropped head, cropped feet, mismatched outfit\\n\", \"options\": [{\"label\": \"Use the corrected prompt\", \"summary\": \"turnaround standard added (neutral A-pose, plain background)\", \"replacement_text\": \"A solo full-body studio portrait of one single character (The Lighthouse Keeper), straight-on front view facing the camera. a man in his fifties, tall,…"
+  },
+  {
+   "label": "audit step 12",
+   "path": "/api/v2_early_prompt_audit",
+   "ok": true,
+   "secs": 0.0,
+   "result": {
+    "status": "ok",
+    "ok": true,
+    "step": 12,
+    "issues": [],
+    "summary": "Step 12: prompt review",
+    "standards": {
+     "step": 12,
+     "issues": 0,
+     "fixes": 0
+    },
+    "prompt_review": {
+     "step": 12,
+     "prompts": 0,
+     "issues": 0
+    },
+    "audited_at": 1796947423.75
+   }
+  },
+  {
+   "label": "audit step 13",
+   "path": "/api/v2_early_prompt_audit",
+   "ok": true,
+   "secs": 5.3,
+   "result": {
+    "status": "ok",
+    "ok": true,
+    "step": 13,
+    "label": "Step 13: Shot List",
+    "engine": "ollama:qwen2.5vl:7b",
+    "issues_count": 2,
+    "fixes_applied": 1,
+    "ambiguous_count": 0,
+    "keyframes_synced": 0,
+    "touched_scenes": [
+     "S003"
+    ],
+    "scorecard": [
+     {
+      "criterion": "Prop Persistence",
+      "rating": "Pass",
+      "reason": "Props persist cleanly without contradictions."
+     },
+     {
+      "criterion": "Room & Surface Grounding",
+      "rating": "Needs Work",
+      "reason": "1 issue(s) detected and auto-repaired."
+     },
+     {
+      "criterion": "Character & Prop Scale",
+      "rating": "Pass",
+      "reason": "Character & prop proportions match real-world scale."
+     },
+     {
+      "criterion": "Shot-to-Shot Continuity",
+      "rating": "Pass",
+      "reason": "Shot-to-shot flow and framing stay consistent."
+     }
+    ],
+    "blind_spots": [
+     "The paraffin-wick striker is not grounded in the locked set plate."
+    ],
+    "issues": [
+     {
+      "target": "S003-02",
+      "field": "composition,blocking,action",
+      "severity": "major",
+      "risk": "visual impact",
+      "issue": "The paraffin-wick striker is not grounded in the locked set plate.",
+      "fixed": true,
+      "ambiguous": false,
+      "needs_user_decision": false
+     },
+     {
+      "target": "Step 13 Shot List & Cinematography",
+      "field": "S002 props",
+      "severity": "minor",
+      "risk": "",
+      "issue": "S002: more than 2 interactive props in S002-01 (3), S002-04 (4): keep 1-2 or the model morphs them into one another.",
+      "fixed": false,
+      "ambiguous": false,
+      "needs_user_decision": false,
+      "scene_id": "S002"
+     }
+    ],
+    "message": "Step 13 Shot List audited (ollama:qwen2.5vl:7b): 1 issue(s), 1 auto-fixed.",
+    "standards": {
+     "step": 13,
+     "issues": 1,
+     "fixes": 0
+    },
+    "summary": "Standards & story: 1 finding(s), 0 fixed.",
+    "prompt_review": {
+     "step": 13,
+     "prompts": 0,
+     "issues": 0
+    },
+    "audited_at": 1796947429.04
+   }
+  },
+  {
+   "label": "audit step 14",
+   "path": "/api/v2_early_prompt_audit",
+   "ok": true,
+   "secs": 0.0,
+   "result": {
+    "status": "ok",
+    "ok": true,
+    "step": 14,
+    "issues": [],
+    "summary": "Step 14: prompt review",
+    "standards": {
+     "step": 14,
+     "issues": 0,
+     "fixes": 0
+    },
+    "prompt_review": {
+     "step": 14,
+     "prompts": 0,
+     "issues": 0
+    },
+    "audited_at": 1796947429.06
+   }
+  },
+  {
+   "label": "audit step 15",
+   "path": "/api/v2_early_prompt_audit",
+   "ok": true,
+   "secs": 0.0,
+   "result": {
+    "status": "ok",
+    "ok": true,
+    "step": 15,
+    "issues": [],
+    "summary": "Step 15: prompt review",
+    "standards": {
+     "step": 15,
+     "issues": 0,
+     "fixes": 0
+    },
+    "prompt_review": {
+     "step": 15,
+     "prompts": 0,
+     "issues": 0
+    },
+    "audited_at": 1796947429.07
+   }
+  },
+  {
+   "label": "audit step 16",
+   "path": "/api/v2_early_prompt_audit",
+   "ok": true,
+   "secs": 0.0,
+   "result": {
+    "status": "ok",
+    "ok": true,
+    "step": 16,
+    "issues": [],
+    "summary": "Step 16: prompt review",
+    "standards": {
+     "step": 16,
+     "issues": 0,
+     "fixes": 0
+    },
+    "prompt_review": {
+     "step": 16,
+     "prompts": 0,
+     "issues": 0
+    },
+    "audited_at": 1796947429.09
+   }
+  },
+  {
+   "label": "audit step 17",
+   "path": "/api/v2_early_prompt_audit",
+   "ok": true,
+   "secs": 0.0,
+   "result": {
+    "status": "ok",
+    "ok": true,
+    "step": 17,
+    "issues": [
+     {
+      "target": "Step 17 Score & Foley Sound Design",
+      "field": "foley",
+      "severity": "major",
+      "risk": "",
+      "issue": "Foley is silent, but 13 shots have sound cues: the film plays without its sounds.",
+      "fixed": false,
+      "ambiguous": false,
+      "needs_user_decision": false
+     }
+    ],
+    "summary": "Step 17: prompt review. Standards & story: 1 finding(s), 0 fixed.",
+    "standards": {
+     "step": 17,
+     "issues": 1,
+     "fixes": 0
+    },
+    "issues_count": 1,
+    "fixes_applied": 0,
+    "ambiguous_count": 0,
+    "prompt_review": {
+     "step": 17,
+     "prompts": 0,
+     "issues": 0
+    },
+    "audited_at": 1796947429.12
+   }
+  },
+  {
+   "label": "audit step 18",
+   "path": "/api/v2_early_prompt_audit",
+   "ok": true,
+   "secs": 25.5,
+   "result": "{\"status\": \"ok\", \"ok\": true, \"step\": 18, \"issues\": [{\"target\": \"Step 18 Keyframes\", \"field\": \"S002-01 - keyframe, LS The curved stone inner wall is unbroken; the….txt\", \"severity\": \"major\", \"risk\": \"\", \"issue\": \"S002-01 (scene S001 -> S002): The second prompt does not describe a still picture that carries on from the first, as it includes movement and changes in the Keeper's posture and expression.\", \"fixed\": false, \"ambiguous\": true, \"needs_user_decision\": true, \"scene_id\": \"S002\", \"current_text\": \"polished theatrical 3D CGI animated film still, stylized appealing 3D forms, subsurface-scattered skin, groomed hair strands, woven fabric shaders, warm global illumination, rich saturated color, soft cinematic bokeh, LS shot, 24mm lens, 16:9 frame, ground angle, low looking up the helix. Characters: The Lighthouse Keeper: a man in his fifties, tall, lean, weathered, short, grey, thinning, deep-set eyes, heavily lined, wearing a dark oilskin coat, dark trousers, dark boots, deep wrinkles, a small scar above his left eyebrow; THE STORM: a vast black storm, a churning mass of black water and grey wind, a flat grey wall of rain, silver streaks of rain, black water. A single frozen moment: each character appears exactly once. Every hand and finger is a stylized 3D animated hand like the figures: smooth, simplified, appealing shapes. No comic speed lines, motion lines or impact bursts. The curved stone inner wall is unbroken; the only light is a faint cold-blue ambient bounce off the iron treads and the iron railing, underexposed by one stop. Right hand trails the cold iron rail, fingers splayed, knuckles going white. Left hand grips the next step. A thin rivulet of rain seeps through a hairline crack in the stone wall and drips in a slow bead onto his right shoulder. His breath comes in ragged, visible plumes of white vapour. He passes a round window; the grey smear of light washes over his face for a beat. Expression: Focused, jaw tight, eyes fixed on the step ahead. No smile, no softness. The scar above his left eyebrow is a faint ridge in the grey light. The Keeper stands on the 7th visible tread, right hand trailing the iron rail with fingers splayed and knuckles white, left hand gripping the 9th tread. His body is angled up the helix. A thin rivulet of rain seeps from a hairline crack in the stone wall behind him and drips onto his right shoulder. Set: spiral staircase (match attached reference). Lighting: No practical or motivated source inside the staircase. Only the flat grey wash of the storm filtering through the small round windows, creating brief smears of cold white as the Keeper passes each one. Fill is the cold-blue ambient bounce off the stone wall. Contrast ratio low; the overall exposure is underexposed by 1 stop. No key light; the storm IS the light source\\n\", \"options\": [{\"label\": \"Use this rewrite\", \"summary\": \"AI suggestion\", \"replacement_text\": \"The Lighthouse Keeper stands on the 7th visible tread, right hand trailing the iron rail with fingers splayed and knuckles white, left hand gripping the 9th tread. His body is angled up the helix, his breath visible in ragged plumes of white vapour. The storm filters through the small round windows, creating brief smears of cold white as the Keeper passes each one. The Keeper's expression is focused, jaw tight, eyes fixed on the step ahead. No smile, no softness. The scar above his left eyebrow is a faint ridge in the grey light.\"}]}, {\"target\": \"Step 18 Storyboard Keyframes\", \"field\": \"S001-01 - keyframe, WS Rule of thirds the three-foot Fresnel lens (iron….txt\", \"severity\": \"major\", \"risk\": \"\", \"issue\": \"S001-01 - keyframe, WS Rule of thirds the three-foot Fresnel lens (iron…: The prompt describes more than one instant, with The Lighthouse Keeper appearing twice in different positions and actions.\", \"fixed\": false, \"ambiguous\": true, \"needs_user_decision\": true, \"scene_id\": \"S001\", \"current_text\": \"polished theatrical 3D CGI animated film still, stylized appealing 3D fo…"
+  },
+  {
+   "label": "audit step 19",
+   "path": "/api/v2_early_prompt_audit",
+   "ok": true,
+   "secs": 0.0,
+   "result": {
+    "status": "ok",
+    "ok": true,
+    "step": 19,
+    "issues": [
+     {
+      "target": "Step 19 Motion & Video Synthesis",
+      "field": "S002-03",
+      "severity": "minor",
+      "risk": "",
+      "issue": "S002-03 has no clip yet.",
+      "fixed": false,
+      "ambiguous": false,
+      "needs_user_decision": false,
+      "scene_id": "S002"
+     },
+     {
+      "target": "Step 19 Motion & Video Synthesis",
+      "field": "S002-04",
+      "severity": "minor",
+      "risk": "",
+      "issue": "S002-04 has no clip yet.",
+      "fixed": false,
+      "ambiguous": false,
+      "needs_user_decision": false,
+      "scene_id": "S002"
+     },
+     {
+      "target": "Step 19 Motion & Video Synthesis",
+      "field": "S003-01",
+      "severity": "minor",
+      "risk": "",
+      "issue": "S003-01 has no clip yet.",
+      "fixed": false,
+      "ambiguous": false,
+      "needs_user_decision": false,
+      "scene_id": "S003"
+     },
+     {
+      "target": "Step 19 Motion & Video Synthesis",
+      "field": "S003-02",
+      "severity": "minor",
+      "risk": "",
+      "issue": "S003-02 has no clip yet.",
+      "fixed": false,
+      "ambiguous": false,
+      "needs_user_decision": false,
+      "scene_id": "S003"
+     },
+     {
+      "target": "Step 19 Motion & Video Synthesis",
+      "field": "S003-03",
+      "severity": "minor",
+      "risk": "",
+      "issue": "S003-03 has no clip yet.",
+      "fixed": false,
+      "ambiguous": false,
+      "needs_user_decision": false,
+      "scene_id": "S003"
+     },
+     {
+      "target": "Step 19 Motion & Video Synthesis",
+      "field": "S003-04",
+      "severity": "minor",
+      "risk": "",
+      "issue": "S003-04 has no clip yet.",
+      "fixed": false,
+      "ambiguous": false,
+      "needs_user_decision": false,
+      "scene_id": "S003"
+     },
+     {
+      "target": "Step 19 Motion & Video Synthesis",
+      "field": "S003-05",
+      "severity": "minor",
+      "risk": "",
+      "issue": "S003-05 has no clip yet.",
+      "fixed": false,
+      "ambiguous": false,
+      "needs_user_decision": false,
+      "scene_id": "S003"
+     }
+    ],
+    "summary": "Step 19: prompt review. Standards & story: 7 finding(s), 0 fixed.",
+    "standards": {
+     "step": 19,
+     "issues": 7,
+     "fixes": 0
+    },
+    "issues_count": 7,
+    "fixes_applied": 0,
+    "ambiguous_count": 0,
+    "prompt_review": {
+     "step": 19,
+     "prompts": 6,
+     "issues": 0
+    },
+    "audited_at": 1796947454.7
+   }
+  },
+  {
+   "label": "audit step 20",
+   "path": "/api/v2_early_prompt_audit",
+   "ok": true,
+   "secs": 0.0,
+   "result": {
+    "status": "ok",
+    "ok": true,
+    "step": 20,
+    "issues": [],
+    "summary": "Step 20: prompt review",
+    "standards": {
+     "step": 20,
+     "issues": 0,
+     "fixes": 0
+    },
+    "prompt_review": {
+     "step": 20,
+     "prompts": 0,
+     "issues": 0
+    },
+    "audited_at": 1796947454.74
+   }
+  },
+  {
+   "label": "audit step 21",
+   "path": "/api/v2_early_prompt_audit",
+   "ok": true,
+   "secs": 0.0,
+   "result": {
+    "status": "ok",
+    "ok": true,
+    "step": 21,
+    "issues": [],
+    "summary": "Step 21: prompt review",
+    "standards": {
+     "step": 21,
+     "issues": 0,
+     "fixes": 0
+    },
+    "prompt_review": {
+     "step": 21,
+     "prompts": 0,
+     "issues": 0
+    },
+    "audited_at": 1796947454.79
+   }
+  },
+  {
+   "label": "audit step 22",
+   "path": "/api/v2_early_prompt_audit",
+   "ok": true,
+   "secs": 0.0,
+   "result": {
+    "status": "ok",
+    "ok": true,
+    "step": 22,
+    "issues": [],
+    "summary": "Step 22: prompt review",
+    "standards": {
+     "step": 22,
+     "issues": 0,
+     "fixes": 0
+    },
+    "prompt_review": {
+     "step": 22,
+     "prompts": 0,
+     "issues": 0
+    },
+    "audited_at": 1796947454.81
+   }
+  },
+  {
+   "label": "audit step 23",
+   "path": "/api/v2_early_prompt_audit",
+   "ok": true,
+   "secs": 0.1,
+   "result": {
+    "status": "ok",
+    "ok": true,
+    "step": 23,
+    "issues": [],
+    "summary": "Step 23: prompt review",
+    "standards": {
+     "step": 23,
+     "issues": 0,
+     "fixes": 0
+    },
+    "prompt_review": {
+     "step": 23,
+     "prompts": 0,
+     "issues": 0
+    },
+    "audited_at": 1796947454.87
+   }
+  }
+ ],
+ "audits": {
+  "1": {
+   "engine": null,
+   "issues_count": 1,
+   "fixes_applied": 0,
+   "ambiguous_count": 0,
+   "message": null,
+   "blind_spots": null,
+   "scorecard": null,
+   "issues": [
+    {
+     "severity": "major",
+     "target": "Step 01 Story Ingest & Source",
+     "field": "source_text.txt",
+     "issue": "The source has 23 words: a story needs a beginning, a middle and an end before it can be adapted (at least 50 words).",
+     "fixed": false,
+     "ambiguous": false
+    }
+   ]
+  },
+  "2": {
+   "engine": null,
+   "issues_count": null,
+   "fixes_applied": null,
+   "ambiguous_count": null,
+   "message": null,
+   "blind_spots": null,
+   "scorecard": null,
+   "issues": []
+  },
+  "3": {
+   "engine": "ollama:qwen2.5vl:7b",
+   "issues_count": 1,
+   "fixes_applied": 0,
+   "ambiguous_count": 0,
+   "message": "Step 03 Coverage: 1 craft/story finding(s) to review, 0 fixed.",
+   "blind_spots": [],
+   "scorecard": [
+    {
+     "criterion": "Character Identity & Scale",
+     "rating": "Pass",
+     "reason": "Characters have clear visual identity and relative scale."
+    },
+    {
+     "criterion": "Premise & Event Flow",
+     "rating": "Pass",
+     "reason": "Logline and key events flow without contradictions."
+    }
+   ],
+   "issues": [
+    {
+     "severity": "minor",
+     "target": "Step 03 Coverage & Logline",
+     "field": "logline",
+     "issue": "The logline names The Lighthouse Keeper, The Storm, The Fishing Boat / Crew: use an evocative descriptor (\"a burned-out detective\") instead of a proper name, unless they are a famous real figure.",
+     "fixed": false,
+     "ambiguous": false
+    }
+   ]
+  },
+  "4": {
+   "engine": "ollama:qwen2.5vl:7b",
+   "issues_count": 4,
+   "fixes_applied": 0,
+   "ambiguous_count": 1,
+   "message": "Step 04 Scope audited (ollama:qwen2.5vl:7b): 3 advisory note(s).",
+   "blind_spots": [
+    "The story's scope and tone suggest a more intense and immersive experience, which may require a longer runtime and a more appropriate rating."
+   ],
+   "scorecard": [
+    {
+     "criterion": "Runtime & Pacing Fit",
+     "rating": "Fail",
+     "reason": "2 critical/ambiguous item(s) need attention."
+    },
+    {
+     "criterion": "Format & Rating Alignment",
+     "rating": "Fail",
+     "reason": "1 critical/ambiguous item(s) need attention."
+    }
+   ],
+   "issues": [
+    {
+     "severity": "major",
+     "target": "target_minutes",
+     "field": "target_minutes",
+     "issue": "Target runtime (1 min) is tight for 1 chapters (23 words); scenes may become overcrowded and cause abrupt prop/location jumps.",
+     "fixed": false,
+     "ambiguous": true
+    },
+    {
+     "severity": "critical",
+     "target": "target_minutes|rating|aspect|faithfulness",
+     "field": "target_minutes|rating|aspect|faithfulness",
+     "issue": "The target_minutes (1.0) is too short for the scope and tone of the story, which is described as 'Claustrophobic, urgent, visually stark; a single sustained breath of action punctuated by one moment of quiet aftermath'.",
+     "fixed": false,
+     "ambiguous": false
+    },
+    {
+     "severity": "major",
+     "target": "rating|aspect|faithfulness",
+     "field": "rating|aspect|faithfulness",
+     "issue": "The rating (13) is too high for the story's tone, which is described as 'Claustrophobic, urgent, visually stark; a single sustained breath of action punctuated by one moment of quiet aftermath'.",
+     "fixed": false,
+     "ambiguous": false
+    },
+    {
+     "severity": "minor",
+     "target": "Step 04 Format & Runtime Scope",
+     "field": "locations",
+     "issue": "3 locations for a micro-short of 1 min: a tight scope keeps to 2 primary settings (merge or cut locations).",
+     "fixed": false,
+     "ambiguous": false
+    }
+   ]
+  },
+  "5": {
+   "engine": "ollama:qwen2.5vl:7b",
+   "issues_count": 0,
+   "fixes_applied": 0,
+   "ambiguous_count": 0,
+   "message": "Step 05 Beats clean (ollama:qwen2.5vl:7b) — scene locations, timing & cast flow consistently.",
+   "blind_spots": [
+    "The exact nature of the threat and the specific details of the boat are not provided in the scene descriptions."
+   ],
+   "scorecard": [
+    {
+     "criterion": "Location Continuity",
+     "rating": "Pass",
+     "reason": "Scene locations are named consistently."
+    },
+    {
+     "criterion": "Time-of-Day Flow",
+     "rating": "Pass",
+     "reason": "Time-of-day progresses cleanly across scenes."
+    },
+    {
+     "criterion": "Cast & Beat Momentum",
+     "rating": "Pass",
+     "reason": "Cast presence and beat progression flow cleanly."
+    }
+   ],
+   "issues": []
+  },
+  "6": {
+   "engine": "ollama:qwen2.5vl:7b",
+   "issues_count": 3,
+   "fixes_applied": 0,
+   "ambiguous_count": 0,
+   "message": "Step 06 Screenplay: 3 craft/story finding(s) to review, 0 fixed.",
+   "blind_spots": [],
+   "scorecard": [
+    {
+     "criterion": "Prop & Object Continuity",
+     "rating": "Pass",
+     "reason": "Props stay consistent across consecutive action lines."
+    },
+    {
+     "criterion": "Room & Surface Grounding",
+     "rating": "Pass",
+     "reason": "Props and action respect room boundaries and furniture."
+    },
+    {
+     "criterion": "Scale & Visual Clarity",
+     "rating": "Pass",
+     "reason": "Action phrasing supports true-to-life proportions and natural dialogue."
+    }
+   ],
+   "issues": [
+    {
+     "severity": "minor",
+     "target": "Step 06 Screenplay Editor",
+     "field": "S001 line 1",
+     "issue": "S001 line 1: an action paragraph of 69 words: keep action to 4 lines (about 60 words) a paragraph.",
+     "fixed": false,
+     "ambiguous": false
+    },
+    {
+     "severity": "minor",
+     "target": "Step 06 Screenplay Editor",
+     "field": "S001 line 3",
+     "issue": "S001 line 3: action is written in the past tense: screenplay action is strictly present tense.",
+     "fixed": false,
+     "ambiguous": false
+    },
+    {
+     "severity": "minor",
+     "target": "Step 06 Screenplay Editor",
+     "field": "S003 line 1",
+     "issue": "S003 line 1: an action paragraph of 67 words: keep action to 4 lines (about 60 words) a paragraph.",
+     "fixed": false,
+     "ambiguous": false
+    }
+   ]
+  },
+  "7": {
+   "engine": null,
+   "issues_count": 1,
+   "fixes_applied": 0,
+   "ambiguous_count": 0,
+   "message": null,
+   "blind_spots": null,
+   "scorecard": null,
+   "issues": [
+    {
+     "severity": "minor",
+     "target": "Step 07 Art Direction & Style Recipe",
+     "field": "negatives",
+     "issue": "The negatives do not suppress the common AI video artifacts: morphing objects, extra fingers, warping background lines, sudden lighting shifts, floating props",
+     "fixed": false,
+     "ambiguous": false
+    }
+   ]
+  },
+  "8": {
+   "engine": "ollama:qwen2.5vl:7b",
+   "issues_count": 12,
+   "fixes_applied": 0,
+   "ambiguous_count": 0,
+   "message": "Step 08 Continuity Book audited (ollama:qwen2.5vl:7b): 6 issue(s), 0 auto-fixed.",
+   "blind_spots": [],
+   "scorecard": [
+    {
+     "criterion": "Style Neutrality",
+     "rating": "Pass",
+     "reason": "All tokens are style-neutral."
+    },
+    {
+     "criterion": "Wardrobe & Scale Lock",
+     "rating": "Needs Work",
+     "reason": "2 unresolved item(s) flagged."
+    },
+    {
+     "criterion": "Locations & Props",
+     "rating": "Needs Work",
+     "reason": "6 unresolved item(s) flagged."
+    }
+   ],
+   "issues": [
+    {
+     "severity": "major",
+     "target": "Step 08 Continuity & World Rules",
+     "field": "The Fishing Boat / Crew",
+     "issue": "The Fishing Boat / Crew is a character in the coverage but has no continuity entry: their look is not locked.",
+     "fixed": false,
+     "ambiguous": false
+    },
+    {
+     "severity": "major",
+     "target": "character:The Lighthouse Keeper",
+     "field": "token",
+     "issue": "The character description is too detailed and includes props and furniture, which are not allowed.",
+     "fixed": false,
+     "ambiguous": false
+    },
+    {
+     "severity": "major",
+     "target": "character:The Storm",
+     "field": "token",
+     "issue": "The character description is too detailed and includes props and furniture, which are not allowed.",
+     "fixed": false,
+     "ambiguous": false
+    },
+    {
+     "severity": "major",
+     "target": "location:LAMP ROOM",
+     "field": "token",
+     "issue": "The location description includes props and furniture, which are not allowed.",
+     "fixed": false,
+     "ambiguous": false
+    },
+    {
+     "severity": "major",
+     "target": "location:LIGHTHOUSE, BASE LEVEL",
+     "field": "token",
+     "issue": "The location description includes props and furniture, which are not allowed.",
+     "fixed": false,
+     "ambiguous": false
+    },
+    {
+     "severity": "major",
+     "target": "location:SPIRAL STAIRCASE",
+     "field": "token",
+     "issue": "The location description includes props and furniture, which are not allowed.",
+     "fixed": false,
+     "ambiguous": false
+    },
+    {
+     "severity": "major",
+     "target": "prop:The Fishing Boat / Crew",
+     "field": "token",
+     "issue": "The prop description is too detailed and includes props and furniture, which are not allowed.",
+     "fixed": false,
+     "ambiguous": false
+    },
+    {
+     "severity": "minor",
+     "target": "Step 08 Continuity & World Rules",
+     "field": "LIGHTHOUSE, BASE LEVEL location",
+     "issue": "LIGHTHOUSE, BASE LEVEL: the location token names 0 landmark(s): lock 2-3 persistent landmarks so every angle shows the same place.",
+     "fixed": false,
+     "ambiguous": false
+    },
+    {
+     "severity": "minor",
+     "target": "Step 08 Continuity & World Rules",
+     "field": "LIGHTHOUSE, BASE LEVEL location",
+     "issue": "LIGHTHOUSE, BASE LEVEL: the location token has no light source: lock its direction and colour temperature so the shadows match across cuts.",
+     "fixed": false,
+     "ambiguous": false
+    },
+    {
+     "severity": "minor",
+     "target": "Step 08 Continuity & World Rules",
+     "field": "LAMP ROOM location",
+     "issue": "LAMP ROOM: the location token names 0 landmark(s): lock 2-3 persistent landmarks so every angle shows the same place.",
+     "fixed": false,
+     "ambiguous": false
+    },
+    {
+     "severity": "minor",
+     "target": "Step 08 Continuity & World Rules",
+     "field": "LAMP ROOM location",
+     "issue": "LAMP ROOM: the location token has no light source: lock its direction and colour temperature so the shadows match across cuts.",
+     "fixed": false,
+     "ambiguous": false
+    },
+    {
+     "severity": "minor",
+     "target": "Step 08 Continuity & World Rules",
+     "field": "scene_log",
+     "issue": "The continuity book has no up-to-date scene-by-scene log.",
+     "fixed": false,
+     "ambiguous": false
+    }
+   ]
+  },
+  "9": {
+   "engine": null,
+   "issues_count": null,
+   "fixes_applied": null,
+   "ambiguous_count": null,
+   "message": null,
+   "blind_spots": null,
+   "scorecard": null,
+   "issues": []
+  },
+  "10": {
+   "engine": null,
+   "issues_count": null,
+   "fixes_applied": null,
+   "ambiguous_count": null,
+   "message": null,
+   "blind_spots": null,
+   "scorecard": null,
+   "issues": []
+  },
+  "11": {
+   "engine": null,
+   "issues_count": 5,
+   "fixes_applied": 0,
+   "ambiguous_count": 3,
+   "message": "Step 11 appearance audit: 1 of 2 character(s) have appearance/clothing discrepancies with Steps 06–10 — click Resolve Decisions to review one character at a time.",
+   "blind_spots": null,
+   "scorecard": [
+    {
+     "criterion": "Cross-Step Character Appearance Sync (Steps 06→08→10→11)",
+     "rating": "Needs Work",
+     "notes": "1/2 character(s) consistent across preceding steps; 1 discrepancy(ies) need decision."
+    }
+   ],
+   "issues": [
+    {
+     "severity": "major",
+     "target": "character:The Storm",
+     "field": "appearance",
+     "issue": "The Storm: Step 08 (Continuity Book) differs from Step 06 (Screenplay) in colors (gray, silver), clothing (coat).",
+     "fixed": false,
+     "ambiguous": true
+    },
+    {
+     "severity": "minor",
+     "target": "Step 11 Look Development & Turnarounds",
+     "field": "The Lighthouse Keeper front - turnaround render prompt.txt",
+     "issue": "The Lighthouse Keeper front - turnaround render prompt: turnaround standard added (neutral A-pose, plain background)",
+     "fixed": false,
+     "ambiguous": true
+    },
+    {
+     "severity": "minor",
+     "target": "Step 11 Look Development & Turnarounds",
+     "field": "The Storm front - turnaround render prompt.txt",
+     "issue": "The Storm front - turnaround render prompt: turnaround standard added (neutral A-pose, plain background)",
+     "fixed": false,
+     "ambiguous": true
+    },
+    {
+     "severity": "minor",
+     "target": "Step 11 Look Development & Turnarounds",
+     "field": "The Lighthouse Keeper",
+     "issue": "The Lighthouse Keeper: the turnaround has no 3/4, side, back view: front, 3/4, side and back keep every angle on model (generate the missing views, or the sheet for the back; the 4-view ComfyUI graph is docs/workflows/turnaround_to_video_master.json).",
+     "fixed": false,
+     "ambiguous": false
+    },
+    {
+     "severity": "minor",
+     "target": "Step 11 Look Development & Turnarounds",
+     "field": "The Storm",
+     "issue": "The Storm: the turnaround has no 3/4, side, back view: front, 3/4, side and back keep every angle on model (generate the missing views, or the sheet for the back; the 4-view ComfyUI graph is docs/workflows/turnaround_to_video_master.json).",
+     "fixed": false,
+     "ambiguous": false
+    }
+   ]
+  },
+  "12": {
+   "engine": null,
+   "issues_count": null,
+   "fixes_applied": null,
+   "ambiguous_count": null,
+   "message": null,
+   "blind_spots": null,
+   "scorecard": null,
+   "issues": []
+  },
+  "13": {
+   "engine": "ollama:qwen2.5vl:7b",
+   "issues_count": 2,
+   "fixes_applied": 1,
+   "ambiguous_count": 0,
+   "message": "Step 13 Shot List audited (ollama:qwen2.5vl:7b): 1 issue(s), 1 auto-fixed.",
+   "blind_spots": [
+    "The paraffin-wick striker is not grounded in the locked set plate."
+   ],
+   "scorecard": [
+    {
+     "criterion": "Prop Persistence",
+     "rating": "Pass",
+     "reason": "Props persist cleanly without contradictions."
+    },
+    {
+     "criterion": "Room & Surface Grounding",
+     "rating": "Needs Work",
+     "reason": "1 issue(s) detected and auto-repaired."
+    },
+    {
+     "criterion": "Character & Prop Scale",
+     "rating": "Pass",
+     "reason": "Character & prop proportions match real-world scale."
+    },
+    {
+     "criterion": "Shot-to-Shot Continuity",
+     "rating": "Pass",
+     "reason": "Shot-to-shot flow and framing stay consistent."
+    }
+   ],
+   "issues": [
+    {
+     "severity": "major",
+     "target": "S003-02",
+     "field": "composition,blocking,action",
+     "issue": "The paraffin-wick striker is not grounded in the locked set plate.",
+     "fixed": true,
+     "ambiguous": false
+    },
+    {
+     "severity": "minor",
+     "target": "Step 13 Shot List & Cinematography",
+     "field": "S002 props",
+     "issue": "S002: more than 2 interactive props in S002-01 (3), S002-04 (4): keep 1-2 or the model morphs them into one another.",
+     "fixed": false,
+     "ambiguous": false
+    }
+   ]
+  },
+  "14": {
+   "engine": null,
+   "issues_count": null,
+   "fixes_applied": null,
+   "ambiguous_count": null,
+   "message": null,
+   "blind_spots": null,
+   "scorecard": null,
+   "issues": []
+  },
+  "15": {
+   "engine": null,
+   "issues_count": null,
+   "fixes_applied": null,
+   "ambiguous_count": null,
+   "message": null,
+   "blind_spots": null,
+   "scorecard": null,
+   "issues": []
+  },
+  "16": {
+   "engine": null,
+   "issues_count": null,
+   "fixes_applied": null,
+   "ambiguous_count": null,
+   "message": null,
+   "blind_spots": null,
+   "scorecard": null,
+   "issues": []
+  },
+  "17": {
+   "engine": null,
+   "issues_count": 1,
+   "fixes_applied": 0,
+   "ambiguous_count": 0,
+   "message": null,
+   "blind_spots": null,
+   "scorecard": null,
+   "issues": [
+    {
+     "severity": "major",
+     "target": "Step 17 Score & Foley Sound Design",
+     "field": "foley",
+     "issue": "Foley is silent, but 13 shots have sound cues: the film plays without its sounds.",
+     "fixed": false,
+     "ambiguous": false
+    }
+   ]
+  },
+  "18": {
+   "engine": null,
+   "issues_count": null,
+   "fixes_applied": null,
+   "ambiguous_count": null,
+   "message": null,
+   "blind_spots": null,
+   "scorecard": null,
+   "issues": [
+    {
+     "severity": "major",
+     "target": "Step 18 Keyframes",
+     "field": "S002-01 - keyframe, LS The curved stone inner wall is unbroken; the….txt",
+     "issue": "S002-01 (scene S001 -> S002): The second prompt does not describe a still picture that carries on from the first, as it includes movement and changes in the Keeper's posture and expression.",
+     "fixed": false,
+     "ambiguous": true
+    },
+    {
+     "severity": "major",
+     "target": "Step 18 Storyboard Keyframes",
+     "field": "S001-01 - keyframe, WS Rule of thirds the three-foot Fresnel lens (iron….txt",
+     "issue": "S001-01 - keyframe, WS Rule of thirds the three-foot Fresnel lens (iron…: The prompt describes more than one instant, with The Lighthouse Keeper appearing twice in different positions and actions.",
+     "fixed": false,
+     "ambiguous": true
+    },
+    {
+     "severity": "major",
+     "target": "Step 18 Storyboard Keyframes",
+     "field": "S001-02 - keyframe, MCU The Lighthouse Keeper's face and upper torso in….txt",
+     "issue": "S001-02 - keyframe, MCU The Lighthouse Keeper's face and upper torso in…: The prompt describes multiple instants and actions, not a single still picture.",
+     "fixed": false,
+     "ambiguous": true
+    },
+    {
+     "severity": "major",
+     "target": "Step 18 Storyboard Keyframes",
+     "field": "S001-03 - keyframe, CU Tight on The Lighthouse Keeper's face, centred. His….txt",
+     "issue": "S001-03 - keyframe, CU Tight on The Lighthouse Keeper's face, centred. His…: The prompt describes multiple instants and actions, not a single still picture.",
+     "fixed": false,
+     "ambiguous": true
+    },
+    {
+     "severity": "major",
+     "target": "Step 18 Storyboard Keyframes",
+     "field": "S001-04 - keyframe, MS The Lighthouse Keeper in the lower half of….txt",
+     "issue": "S001-04 - keyframe, MS The Lighthouse Keeper in the lower half of…: The prompt describes multiple instants and actions, not a single still picture.",
+     "fixed": false,
+     "ambiguous": true
+    },
+    {
+     "severity": "major",
+     "target": "Step 18 Storyboard Keyframes",
+     "field": "S002-01 - keyframe, LS The curved stone inner wall is unbroken; the….txt",
+     "issue": "S002-01 - keyframe, LS The curved stone inner wall is unbroken; the…: The prompt describes multiple instants and stages of action, with The Lighthouse Keeper in two different positions and The Storm in two different states.",
+     "fixed": false,
+     "ambiguous": true
+    },
+    {
+     "severity": "major",
+     "target": "Step 18 Storyboard Keyframes",
+     "field": "S002-02 - keyframe, MCU The curved stone inner wall is unbroken; the….txt",
+     "issue": "S002-02 - keyframe, MCU The curved stone inner wall is unbroken; the…: The prompt describes multiple instants and stages of action, not a single still image.",
+     "fixed": false,
+     "ambiguous": true
+    }
+   ]
+  },
+  "19": {
+   "engine": null,
+   "issues_count": 7,
+   "fixes_applied": 0,
+   "ambiguous_count": 0,
+   "message": null,
+   "blind_spots": null,
+   "scorecard": null,
+   "issues": [
+    {
+     "severity": "minor",
+     "target": "Step 19 Motion & Video Synthesis",
+     "field": "S002-03",
+     "issue": "S002-03 has no clip yet.",
+     "fixed": false,
+     "ambiguous": false
+    },
+    {
+     "severity": "minor",
+     "target": "Step 19 Motion & Video Synthesis",
+     "field": "S002-04",
+     "issue": "S002-04 has no clip yet.",
+     "fixed": false,
+     "ambiguous": false
+    },
+    {
+     "severity": "minor",
+     "target": "Step 19 Motion & Video Synthesis",
+     "field": "S003-01",
+     "issue": "S003-01 has no clip yet.",
+     "fixed": false,
+     "ambiguous": false
+    },
+    {
+     "severity": "minor",
+     "target": "Step 19 Motion & Video Synthesis",
+     "field": "S003-02",
+     "issue": "S003-02 has no clip yet.",
+     "fixed": false,
+     "ambiguous": false
+    },
+    {
+     "severity": "minor",
+     "target": "Step 19 Motion & Video Synthesis",
+     "field": "S003-03",
+     "issue": "S003-03 has no clip yet.",
+     "fixed": false,
+     "ambiguous": false
+    },
+    {
+     "severity": "minor",
+     "target": "Step 19 Motion & Video Synthesis",
+     "field": "S003-04",
+     "issue": "S003-04 has no clip yet.",
+     "fixed": false,
+     "ambiguous": false
+    },
+    {
+     "severity": "minor",
+     "target": "Step 19 Motion & Video Synthesis",
+     "field": "S003-05",
+     "issue": "S003-05 has no clip yet.",
+     "fixed": false,
+     "ambiguous": false
+    }
+   ]
+  },
+  "20": {
+   "engine": null,
+   "issues_count": null,
+   "fixes_applied": null,
+   "ambiguous_count": null,
+   "message": null,
+   "blind_spots": null,
+   "scorecard": null,
+   "issues": []
+  },
+  "21": {
+   "engine": null,
+   "issues_count": null,
+   "fixes_applied": null,
+   "ambiguous_count": null,
+   "message": null,
+   "blind_spots": null,
+   "scorecard": null,
+   "issues": []
+  },
+  "22": {
+   "engine": null,
+   "issues_count": null,
+   "fixes_applied": null,
+   "ambiguous_count": null,
+   "message": null,
+   "blind_spots": null,
+   "scorecard": null,
+   "issues": []
+  },
+  "23": {
+   "engine": null,
+   "issues_count": null,
+   "fixes_applied": null,
+   "ambiguous_count": null,
+   "message": null,
+   "blind_spots": null,
+   "scorecard": null,
+   "issues": []
+  }
+ },
+ "approvals": {},
+ "errors": [],
+ "started": "2026-12-10 18:16:00",
+ "slug": "hwb_ol_lighthouse_short",
+ "ingest": {
+  "status": "ok",
+  "slug": "hwb_ol_lighthouse_short",
+  "chapters": 1,
+  "read": true,
+  "source": "hwB_ol_lighthouse_short.txt"
+ },
+ "dialogue_lines_total": 0,
+ "dialogue_lines_scoped": 0,
+ "shots_total": 13,
+ "rendered_speaking_shots": [],
+ "video_models": [
+  {
+   "id": "S001-01",
+   "model": "wan2gp",
+   "secs": 247.4
+  },
+  {
+   "id": "S001-02",
+   "model": "wan2gp",
+   "secs": 286.8
+  },
+  {
+   "id": "S001-03",
+   "model": "wan2gp",
+   "secs": 108.6
+  },
+  {
+   "id": "S001-04",
+   "model": "wan2gp",
+   "secs": 102.5
+  },
+  {
+   "id": "S002-01",
+   "model": "wan2gp",
+   "secs": 292.7
+  },
+  {
+   "id": "S002-02",
+   "model": "wan2gp",
+   "secs": 123.8
+  }
+ ],
+ "video_fallbacks": [],
+ "lipsync": {
+  "synced": [],
+  "failed": [],
+  "skipped": 0,
+  "prompt_driven": null
+ },
+ "secs_total": 2894.2,
+ "finished": "2026-12-10 19:04:14",
+ "artifacts": {
+  "dir": "C:\\Users\\Paul\\dev\\Neon\\projects\\hwb_ol_lighthouse_short",
+  "01_ingest": {
+   "files": 2,
+   "png": 0,
+   "mp4": 0,
+   "wav": 0
+  },
+  "02_chapters": {
+   "files": 2,
+   "png": 0,
+   "mp4": 0,
+   "wav": 0
+  },
+  "03_coverage": {
+   "files": 2,
+   "png": 0,
+   "mp4": 0,
+   "wav": 0
+  },
+  "04_format": {
+   "files": 2,
+   "png": 0,
+   "mp4": 0,
+   "wav": 0
+  },
+  "05_structure": {
+   "files": 3,
+   "png": 0,
+   "mp4": 0,
+   "wav": 0
+  },
+  "06_screenplay": {
+   "files": 4,
+   "png": 0,
+   "mp4": 0,
+   "wav": 0
+  },
+  "07_look": {
+   "files": 2,
+   "png": 0,
+   "mp4": 0,
+   "wav": 0
+  },
+  "08_continuity": {
+   "files": 1,
+   "png": 0,
+   "mp4": 0,
+   "wav": 0
+  },
+  "09_props": {
+   "files": 0,
+   "png": 0,
+   "mp4": 0,
+   "wav": 0
+  },
+  "10_cast": {
+   "files": 0,
+   "png": 0,
+   "mp4": 0,
+   "wav": 0
+  },
+  "11_lookdev": {
+   "files": 6,
+   "png": 4,
+   "mp4": 0,
+   "wav": 0
+  },
+  "12_locations": {
+   "files": 4,
+   "png": 3,
+   "mp4": 0,
+   "wav": 0
+  },
+  "13_shots": {
+   "files": 4,
+   "png": 0,
+   "mp4": 0,
+   "wav": 0
+  },
+  "14_hardware": {
+   "files": 0,
+   "png": 0,
+   "mp4": 0,
+   "wav": 0
+  },
+  "15_voices": {
+   "files": 1,
+   "png": 0,
+   "mp4": 0,
+   "wav": 0
+  },
+  "16_dialogue": {
+   "files": 0,
+   "png": 0,
+   "mp4": 0,
+   "wav": 0
+  },
+  "17_score": {
+   "files": 3,
+   "png": 0,
+   "mp4": 0,
+   "wav": 2
+  },
+  "18_keyframes": {
+   "files": 19,
+   "png": 6,
+   "mp4": 0,
+   "wav": 0
+  },
+  "19_video": {
+   "files": 12,
+   "png": 0,
+   "mp4": 6,
+   "wav": 0
+  },
+  "20_polish": {
+   "files": 1,
+   "png": 0,
+   "mp4": 0,
+   "wav": 0
+  },
+  "21_timeline": {
+   "files": 0,
+   "png": 0,
+   "mp4": 0,
+   "wav": 0
+  },
+  "22_mix": {
+   "files": 1,
+   "png": 0,
+   "mp4": 0,
+   "wav": 1
+  },
+  "23_premiere": {
+   "files": 1,
+   "png": 0,
+   "mp4": 1,
+   "wav": 0
+  },
+  "master": "C:\\Users\\Paul\\dev\\Neon\\projects\\hwb_ol_lighthouse_short\\steps\\23_premiere\\films\\master_cut.mp4",
+  "master_secs": 26.0
+ }
+}

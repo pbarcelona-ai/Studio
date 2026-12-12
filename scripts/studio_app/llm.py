@@ -20,7 +20,7 @@ from .config import MODEL_RE
 from .log import get_logger
 from .gallery import load_rgb
 from .projects import load_global_params, read_csv_rows
-from .steps import ENGINES, HF_VISION_MODELS, engine_args
+from .steps import ENGINES, HF_VISION_MODELS, engine_args, requested_engine
 
 
 log = get_logger("llm")
@@ -118,7 +118,7 @@ def vision_model(opt):
     model = str(opt.get("claude_model") or "").strip()
     if model and not MODEL_RE.match(model):
         raise PlanError("model name may only use letters, digits and . _ : / [ ] -")
-    if (opt.get("engine") or "claude") == "hf":
+    if requested_engine(opt) == "hf":
         return model or HF_VISION_MODELS[0]
     return model                                              # claude / codex: blank = the tool's own default; local: the local server decides
 
@@ -126,7 +126,7 @@ def vision_model(opt):
 def vision_json(opt, system, text, check):
     """Show one result picture (or a frame of a clip) to a model and get a JSON reply. Engines: claude / fcc-claude (the Read tool on a private copy),
     codex / fcc-codex (-i), hf (Hugging Face vision model) and local (a vision model on this computer's model server)."""
-    engine = opt.get("engine") or "claude"
+    engine = requested_engine(opt)
     if engine not in ENGINES:
         raise PlanError("unknown engine")
     path, model = result_file(opt.get("file")), vision_model(opt)

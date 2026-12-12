@@ -1,10 +1,13 @@
 """Standalone headless Blender 5.4 runner for Pistachio's Studio (100% contained inside Neon/.local_ai/blender).
 
-Provides 4 GPU/headless production pipelines:
+Provides 6 GPU/headless production pipelines:
   1. Step 06 & Step 13 3D Previs PNGs, camera-move MP4 animatics, .blend, and .glb exports
   2. Step 18 true-scale 3D Blocking & Normalized Depth Guides (locking real-world adult/child/dog/prop scale)
   3. Step 12 multi-angle consistent 3D Set Plates (Wide, Reverse, Corner, OTS, Top-Down from one 3D room)
   4. Step 19/21 3D animated extruded Title Cards & Credits (PNG + MP4)
+  5. Step 10/11 true-scale cast line-up and 4-angle turnaround guides
+  6. Step 18 shot layouts (`render_layouts`, used by studio_app.shot_layout): every shot of a batch in one headless run,
+     the layout picture each compiled keyframe carries as its last reference
 """
 from __future__ import annotations
 
@@ -1456,3 +1459,251 @@ def launch_blender_live(blend_path: Path | None = None, *, port: int = 9876) -> 
         kw["creationflags"] = getattr(subprocess, "CREATE_NEW_PROCESS_GROUP", 0x200) | getattr(subprocess, "DETACHED_PROCESS", 0x008)
     proc = subprocess.Popen(argv, env=env, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, **kw)
     return {"ok": True, "pid": proc.pid, "port": port, "blend": str(blend_path) if blend_path else ""}
+
+
+# ==============================================================================
+# 6. STEP 18 SHOT LAYOUTS (studio_app.shot_layout): EVERY SHOT IN ONE BLENDER RUN
+# ==============================================================================
+# One headless start-up for the whole batch (a manifest of jobs, as in blender.md), EEVEE on the GPU. Each job is a
+# shot_layout spec: camera, ground, sky and every figure and prop with its height, place across the frame, depth and
+# pose. Writes the layout picture and a depth picture per shot, and prints "LAYOUT_OK <shot_id>" for each one done.
+_LAYOUT_SCRIPT = r'''
+import json, math, sys, traceback
+import bpy
+from mathutils import Vector
+
+MANIFEST = sys.argv[sys.argv.index("--") + 1]
+with open(MANIFEST, encoding="utf-8") as fh:
+    JOBS = json.load(fh)
+
+def mat(name, rgb, rough=0.8, emit=0.0):
+    m = bpy.data.materials.new(name)
+    m.use_nodes = True
+    b = next(n for n in m.node_tree.nodes if n.type == "BSDF_PRINCIPLED")
+    b.inputs["Base Color"].default_value = (rgb[0], rgb[1], rgb[2], 1.0)
+    b.inputs["Roughness"].default_value = rough
+    if emit > 0 and "Emission Strength" in b.inputs:
+        b.inputs["Emission Color"].default_value = (rgb[0], rgb[1], rgb[2], 1.0)
+        b.inputs["Emission Strength"].default_value = emit
+    return m
+
+def put(obj, m, name):
+    obj.name = name
+    obj.data.materials.append(m)
+    return obj
+
+def box(name, loc, size, m, rot=(0, 0, 0)):
+    bpy.ops.mesh.primitive_cube_add(size=1.0, location=loc, rotation=rot)
+    o = bpy.context.active_object
+    o.scale = size
+    return put(o, m, name)
+
+def cyl(name, loc, r, depth, m, rot=(0, 0, 0), verts=20):
+    bpy.ops.mesh.primitive_cylinder_add(vertices=verts, radius=r, depth=depth, location=loc, rotation=rot)
+    return put(bpy.context.active_object, m, name)
+
+def ball(name, loc, r, m, scale=(1, 1, 1)):
+    bpy.ops.mesh.primitive_uv_sphere_add(segments=20, ring_count=12, radius=r, location=loc)
+    o = bpy.context.active_object
+    o.scale = scale
+    return put(o, m, name)
+
+def biped(it, x, y, m, machine):
+    h, pose, n = it["height_m"], it["pose"], it["name"]
+    dark = mat(n + "_dark", tuple(c * 0.55 for c in it["_rgb"]))
+    head_r = h * (0.11 if machine else 0.085)
+    if pose == "lie":
+        box(n + "_body", (x, y, h * 0.09), (h * 0.7, h * 0.22, h * 0.16), m)
+        ball(n + "_head", (x - h * 0.45, y, h * 0.1), head_r, m)
+        return
+    if pose == "sit":
+        hip = h * 0.22
+        torso = h * 0.36
+        box(n + "_torso", (x, y, hip + torso / 2), (h * 0.3, h * 0.2, torso), m)
+        for s in (-1, 1):   # thighs forward to the camera, shins down
+            cyl(n + "_thigh%d" % s, (x + s * h * 0.08, y - h * 0.13, hip), h * 0.05, h * 0.26, dark, rot=(math.pi / 2, 0, 0))
+            cyl(n + "_shin%d" % s, (x + s * h * 0.08, y - h * 0.26, hip / 2), h * 0.045, hip, dark)
+            cyl(n + "_arm%d" % s, (x + s * h * 0.19, y, hip + torso * 0.45), h * 0.035, torso * 0.9, m)
+        top = hip + torso
+    else:
+        leg = h * 0.45
+        torso = h * 0.33
+        for s in (-1, 1):
+            cyl(n + "_leg%d" % s, (x + s * h * 0.07, y, leg / 2), h * 0.045, leg, dark)
+            cyl(n + "_arm%d" % s, (x + s * h * 0.19, y, leg + torso * 0.45), h * 0.035, torso * 1.0, m)
+        box(n + "_torso", (x, y, leg + torso / 2), (h * 0.3, h * 0.2, torso), m)
+        top = leg + torso
+    if machine:
+        box(n + "_head", (x, y, top + head_r * 1.1), (head_r * 2.0, head_r * 1.8, head_r * 1.8), m)
+    else:
+        ball(n + "_head", (x, y, top + head_r * 1.15), head_r, m)
+
+def quadruped(it, x, y, m):
+    h, n = it["height_m"], it["name"]
+    box(n + "_body", (x, y, h * 0.62), (h * 1.1, h * 0.45, h * 0.42), m)
+    ball(n + "_head", (x - h * 0.62, y, h * 0.88), h * 0.2, m)
+    for dx in (-0.4, 0.4):
+        for dy in (-0.15, 0.15):
+            cyl(n + "_leg", (x + dx * h, y + dy * h, h * 0.28), h * 0.06, h * 0.56, m)
+
+def bird(it, x, y, m):
+    h, n = it["height_m"], it["name"]
+    ball(n + "_body", (x, y, h * 0.45), h * 0.26, m, scale=(1.4, 0.8, 0.9))
+    ball(n + "_head", (x - h * 0.28, y, h * 0.78), h * 0.14, m)
+    box(n + "_beak", (x - h * 0.45, y, h * 0.76), (h * 0.14, h * 0.05, h * 0.05), mat(n + "_beak", (0.05, 0.05, 0.05)))
+    box(n + "_tail", (x + h * 0.42, y, h * 0.42), (h * 0.3, h * 0.12, h * 0.05), m)
+
+def plant(it, x, y, m):
+    h, n = it["height_m"], it["name"]
+    stem = mat(n + "_stem", (0.18, 0.16, 0.06))
+    if it["pose"] == "droop":
+        cyl(n + "_stem", (x, y, h * 0.42), h * 0.018, h * 0.84, stem)
+        cyl(n + "_neck", (x + h * 0.08, y, h * 0.88), h * 0.016, h * 0.2, stem, rot=(0, math.radians(55), 0))
+        cyl(n + "_head", (x + h * 0.17, y - h * 0.02, h * 0.8), h * 0.13, h * 0.04, m, rot=(math.radians(70), 0, 0), verts=28)
+    else:
+        cyl(n + "_stem", (x, y, h * 0.45), h * 0.018, h * 0.9, stem)
+        cyl(n + "_head", (x, y - h * 0.03, h * 0.92), h * 0.13, h * 0.04, m, rot=(math.radians(80), 0, 0), verts=28)
+    if h > 0.8:     # a tall plant stands in a pot
+        cyl(n + "_pot", (x, y, h * 0.1), h * 0.1, h * 0.2, mat(n + "_pot", (0.42, 0.2, 0.1)))
+
+def thing(it, x, y, m):
+    h, n, shape = it["height_m"], it["name"], it["shape"]
+    if shape == "cyl":
+        cyl(n, (x, y, h / 2), h * 0.4, h, m)
+    else:
+        w = h * (2.2 if any(k in n.lower() for k in ("planter", "trough", "bench", "table", "sofa", "bed", "car")) else 1.0)
+        box(n, (x, y, h / 2), (w, h * 0.6, h), m)
+
+def build(job):
+    spec = job["spec"]
+    bpy.ops.wm.read_factory_settings(use_empty=True)
+    scene = bpy.context.scene
+    scene.render.engine = "BLENDER_EEVEE_NEXT" if "BLENDER_EEVEE_NEXT" in [e.identifier for e in bpy.types.RenderSettings.bl_rna.properties["engine"].enum_items] else "BLENDER_EEVEE"
+    scene.render.resolution_x, scene.render.resolution_y = job.get("w", 1024), job.get("h", 576)
+    scene.render.resolution_percentage = 100
+    scene.render.image_settings.file_format = "PNG"
+    scene.render.image_settings.color_mode = "RGB"
+    scene.view_settings.view_transform = "Standard"
+    if hasattr(scene, "eevee") and hasattr(scene.eevee, "taa_render_samples"):
+        scene.eevee.taa_render_samples = 16
+    sky = spec.get("sky_rgb") or (0.55, 0.6, 0.68)
+    ground = spec.get("ground_rgb") or (0.3, 0.3, 0.3)
+    world = bpy.data.worlds.new("World")
+    scene.world = world
+    world.use_nodes = True
+    bg = next(n for n in world.node_tree.nodes if n.type == "BACKGROUND")
+    bg.inputs["Color"].default_value = (sky[0], sky[1], sky[2], 1.0)
+    bg.inputs["Strength"].default_value = 1.0
+
+    cam_s = spec["camera"]
+    dist, lens = float(cam_s["distance_m"]), float(cam_s["lens_mm"])
+    box("Ground", (0, 20, -0.05), (120, 120, 0.1), mat("Ground", ground, 0.95))
+    if spec.get("edge_wall"):
+        wall_y = max(4.0, dist * 1.2 + 3.0)
+        box("Parapet", (0, wall_y, 0.5), (60, 0.3, 1.0), mat("Parapet", tuple(min(1.0, c * 0.6 + 0.22) for c in ground), 0.9))
+
+    depth_y = {"near": -dist * 0.45, "mid": 0.0, "back": max(1.6, dist * 0.6 + 1.2), "far": max(3.5, dist * 1.2 + 2.6)}
+    for i, it in enumerate(spec["items"]):
+        rgb = it.get("color") or (tuple(min(1.0, c * 0.75 + 0.12) for c in ground) if it.get("role") == "set" else
+                                  [(0.55, 0.4, 0.3), (0.3, 0.45, 0.6), (0.5, 0.5, 0.25), (0.4, 0.3, 0.5)][i % 4])
+        it["_rgb"] = rgb
+        m = mat(it["name"], rgb, 0.6)
+        y = depth_y.get(it.get("depth"), 0.0) + (0.25 if it["role"] == "prop" and it.get("depth") == "mid" else 0.0)
+        half_w = (y + dist) * (18.0 / lens)
+        x0 = float(it.get("sx") or 0.0) * half_w * 0.85
+        n = max(1, int(it.get("count") or 1))
+        step = it["height_m"] * (3.2 if it.get("role") == "set" and it["shape"] == "box" else 1.4)
+        for k in range(n):
+            x = x0 + (k - (n - 1) / 2.0) * step
+            shape = it["shape"]
+            if shape == "biped":
+                biped(it, x, y, m, it.get("kind") == "machine")
+            elif shape == "quadruped":
+                quadruped(it, x, y, m)
+            elif shape == "bird":
+                bird(it, x, y, m)
+            elif shape == "plant":
+                plant(it, x, y, m)
+            else:
+                thing(it, x, y, m)
+
+    bpy.ops.object.light_add(type="SUN", location=(-4, -4, 6))
+    sun = bpy.context.active_object
+    sun.data.energy = 3.5
+    sun.data.color = (1.0, 0.88, 0.72)
+    sun.rotation_euler = (math.radians(55), 0, math.radians(-50))
+
+    cam_pos = Vector((0.0, -dist, float(cam_s["height_m"])))
+    aim = Vector((0.0, 0.0, float(cam_s["aim_h"])))
+    bpy.ops.object.camera_add(location=cam_pos)
+    cam = bpy.context.active_object
+    cam.data.lens = lens
+    cam.data.sensor_width = 36.0
+    cam.data.clip_start = 0.02
+    cam.rotation_euler = (aim - cam_pos).to_track_quat("-Z", "Y").to_euler()
+    scene.camera = cam
+
+    scene.render.filepath = job["png"]
+    bpy.ops.render.render(write_still=True)
+
+    dm = bpy.data.materials.new("Depth")
+    dm.use_nodes = True
+    nt = dm.node_tree
+    nt.nodes.clear()
+    cd, mr = nt.nodes.new("ShaderNodeCameraData"), nt.nodes.new("ShaderNodeMapRange")
+    em, out = nt.nodes.new("ShaderNodeEmission"), nt.nodes.new("ShaderNodeOutputMaterial")
+    mr.inputs["From Min"].default_value, mr.inputs["From Max"].default_value = 0.3, max(6.0, dist * 4)
+    mr.inputs["To Min"].default_value, mr.inputs["To Max"].default_value = 1.0, 0.0
+    nt.links.new(cd.outputs["View Z Depth"], mr.inputs["Value"])
+    nt.links.new(mr.outputs["Result"], em.inputs["Color"])
+    nt.links.new(em.outputs["Emission"], out.inputs["Surface"])
+    scene.view_layers[0].material_override = dm
+    bg.inputs["Strength"].default_value = 0.0
+    scene.render.filepath = job["depth"]
+    bpy.ops.render.render(write_still=True)
+
+for job in JOBS:
+    try:
+        build(job)
+        print("LAYOUT_OK " + job["shot_id"], flush=True)
+    except Exception:
+        print("LAYOUT_FAIL " + job["shot_id"], flush=True)
+        traceback.print_exc()
+'''
+
+
+def render_layouts(jobs: list[dict[str, Any]], *, timeout: float = 600.0) -> set[str]:
+    """Render studio_app.shot_layout specs in one headless Blender run. `jobs`: [{"shot_id", "spec", "png", "depth"}].
+    Returns the shot ids rendered; a shot that fails is left out (its error is logged), the rest go on."""
+    exe = find_blender_executable()
+    if exe is None:
+        raise RuntimeError(f"Portable Blender executable not found in {STANDALONE_BLENDER_DIR}")
+    if not jobs:
+        return set()
+    out_dir = Path(jobs[0]["png"]).parent
+    out_dir.mkdir(parents=True, exist_ok=True)
+    for j in jobs:
+        Path(j["png"]).parent.mkdir(parents=True, exist_ok=True)
+    # names of this run's own: two renders at once (the Studio serves requests in threads) must not share a manifest
+    with tempfile.NamedTemporaryFile("w", encoding="utf-8", dir=out_dir, prefix="_layout_job_", suffix=".py",
+                                     delete=False) as fh:
+        fh.write(_LAYOUT_SCRIPT)
+        script = Path(fh.name)
+    with tempfile.NamedTemporaryFile("w", encoding="utf-8", dir=out_dir, prefix="_layout_jobs_", suffix=".json",
+                                     delete=False) as fh:
+        fh.write(json.dumps(jobs, default=str))
+        manifest = Path(fh.name)
+    try:
+        proc = subprocess.run(
+            [str(exe), "--background", "--factory-startup", "--python-exit-code", "1", "--python", str(script),
+             "--", str(manifest)],
+            stdin=subprocess.DEVNULL, capture_output=True, text=True, encoding="utf-8", errors="replace",
+            timeout=timeout + 20.0 * len(jobs), cwd=str(REPO_ROOT))
+    finally:
+        script.unlink(missing_ok=True)
+        manifest.unlink(missing_ok=True)
+    done = set(re.findall(r"^LAYOUT_OK (\S+)\s*$", proc.stdout or "", flags=re.MULTILINE))
+    failed = re.findall(r"^LAYOUT_FAIL (\S+)\s*$", proc.stdout or "", flags=re.MULTILINE)
+    if failed or (proc.returncode != 0 and not done):
+        log.warning("Blender layouts failed for %s: %s", failed or "all", ((proc.stderr or "") + (proc.stdout or ""))[-800:])
+    return done

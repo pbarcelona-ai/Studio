@@ -193,3 +193,15 @@ def test_api_router_rejects_traversal_and_unquotes_before_exact_routes(server, m
     )
     assert server.api("GET", "/api/sec_apps/my%20app") == (200, {"exact": False, "id": "my app"})
     assert server.api("POST", "/api/sec_apps/my%20app/run", {}) == (200, {"ran": "my app"})
+
+
+def test_a_large_upload_refused_before_reading_still_gets_its_answer(server):
+    """A refused upload (wrong file type) is not read, but the client must get the reason, not a connection reset
+    (Windows resets a socket closed with unread bytes and wipes the answer from the client's buffer)."""
+    big = b"x" * (3 * 2**20)
+    for _ in range(3):
+        status, body = server.api("POST", "/api/upload?filename=movie.exe", raw=big,
+                                  headers={"Content-Type": "application/octet-stream"})
+        assert status == 400 and "only .pdf" in body["error"]
+    status, body = server.api("POST", "/api/plan", raw=b"{}", headers={"Content-Length": "abc"})
+    assert status == 400 and "Content-Length" in body["error"]

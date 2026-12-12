@@ -74,6 +74,7 @@ class TestHuggingFace:
 class TestLocal:
     def test_needs_a_model_and_sends_no_token(self, chat_server, monkeypatch):
         monkeypatch.setattr(bk, "LOCAL_LLM_URL", chat_server["url"])
+        monkeypatch.setattr(bk, "default_local_model", lambda: "")          # no local model installed anywhere
         with pytest.raises(RuntimeError, match="choose a local model name"):
             bk.local_chat(MSG)
         assert bk.local_chat(MSG, model=" llama3 ") == "Hello there"
@@ -90,3 +91,25 @@ class TestLocal:
         with pytest.raises(RuntimeError) as e:
             bk.local_chat(MSG, model="x")
         assert "the local model server answered 401" in str(e.value) and "HF_TOKEN" not in str(e.value)
+
+
+class TestLocalReplyRoom:
+    """A thinking model cut off at max_tokens is asked again with twice the room (Read it in failed at the 4,096 cap)."""
+
+    def test_truncated_reply_is_retried_with_more_room(self, monkeypatch):
+        seen = []
+
+        def fake_chat(url, headers, messages, model, max_tokens, temperature, timeout, who):
+            seen.append(max_tokens)
+            if len(seen) == 1:
+                raise bk.ReplyTruncated("cut off")
+            return '{"scenes": [1]}'
+        monkeypatch.setattr(bk, "_chat", fake_chat)
+        assert bk.local_chat(MSG, model="qwen3.8:27b") == '{"scenes": [1]}'
+        assert seen == [bk.LOCAL_REPLY_TOKENS, bk.LOCAL_REPLY_TOKENS * 2]
+
+    def test_a_blank_model_uses_the_default_local_model(self, monkeypatch):
+        sent = []
+        monkeypatch.setattr(bk, "default_local_model", lambda: "qwen3.8:27b")
+        monkeypatch.setattr(bk, "_chat", lambda url, h, msgs, model, *a: sent.append(model) or "ok")
+        assert bk.local_chat(MSG) == "ok" and sent == ["qwen3.8:27b"]

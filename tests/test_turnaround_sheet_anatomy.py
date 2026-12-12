@@ -219,3 +219,81 @@ def test_deterministic_video_seed_matches_for_identical_inputs(tmp_path: Path):
     assert s1 == s2
     assert s1 != s3
     assert s1 != s4
+
+
+def test_robots_and_birds_get_their_own_anatomy_not_a_human_template():
+    """Hollywood robot short: the robot's sheet had a woman's face; a crow would have been an A-posed person."""
+    from studio_app import turnaround_sheet as t
+    robot = "A small, worn garden-maintenance unit with flaking paint, a bent arm, and grinding joints."
+    assert t.is_machine("The Rusty Garden Robot", robot) and t.is_non_humanoid("Bolt", robot)
+    front, _back, neg = t.anatomy_clauses("The Rusty Garden Robot", robot)
+    assert "mechanical head" in front and "five fingers" not in front and "human face" in neg
+    assert t.is_bird("Crow", "a black crow") and "beak" in t.anatomy_clauses("Crow", "a black crow")[0]
+    # people who mention machines or birds stay people
+    assert not t.is_machine("Nora", "16, works the machine at the mill")
+    assert not t.is_bird("Ada", "a woman feeding the pigeons")
+
+
+def test_a_picture_without_people_drops_the_styles_skin_and_fabric_clauses():
+    from studio_app import turnaround_sheet as t
+    style = ("cinematic live-action film still photographed on 35mm anamorphic cinema camera, natural unretouched skin "
+             "and woven fabric textures, motivated practical lighting, organic film grain")
+    out = t.style_without_people(style)
+    assert "skin" not in out and "fabric" not in out and "organic film grain" in out
+
+
+def test_set_plate_style_keeps_craft_words_and_leads_the_prompt(tmp_path, monkeypatch):
+    """Heist short: "hand-sculpted plasticine clay" was dropped as a hand, and the style line came last; the claymation
+    vault came out photoreal. Watercolour lost "hand-painted storybook illustration" the same way."""
+    import json
+
+    import character_types_registry as ctr
+    for look, must in (("claymation", "plasticine clay"), ("watercolour", "hand-painted"), ("felt", "hand-stitched")):
+        assert must in routes_post._sanitize_style_for_environment(ctr.get_style(look)["positives"])
+    assert "eyes" not in routes_post._sanitize_style_for_environment("big expressive eyes, hand-sculpted clay")
+    pd = tmp_path / "heist"
+    pd.mkdir()
+    (pd / "global_params.json").write_text(json.dumps({"look": "claymation"}), encoding="utf-8")
+    seen = {}
+
+    def fake(prompt, out_png, **k):
+        seen["p"] = prompt
+        out_png.parent.mkdir(parents=True, exist_ok=True)
+        Image.new("RGB", (16, 9)).save(out_png)
+        return "fake"
+
+    monkeypatch.setattr(routes_post, "_render_keyframe_local_or_gemini", fake)
+    routes_post._render_set_view_plate("heist", pd, "MUSEUM VAULT", desc="Brushed-steel walls.", lighting="dim",
+                                       req_engine="local")
+    assert seen["p"].startswith("stop-motion miniature film still") and "plasticine clay" in seen["p"]
+
+
+def test_robot_with_one_sensor_light_has_one_eye():
+    """Robot short: "a dimming sensor light" (the script: "the single sensor eye") was designed with two lenses."""
+    from studio_app import turnaround_sheet as t
+    assert "one single" in t._machine_eyes("A small garden robot with dented arms and a dimming sensor light.")
+    assert t._machine_eyes("A robot with two glowing eyes") == "lens or sensor eyes"
+
+
+def test_set_plate_names_nobody(tmp_path, monkeypatch):
+    import re
+    """Robot short: "Keep clear open foreground space for characters" drew seven people (two with rifles) on the
+    empty rooftop plate that every keyframe then used as its background."""
+    import json
+    pd = tmp_path / "robot"
+    pd.mkdir()
+    (pd / "global_params.json").write_text(json.dumps({"look": "live_action"}), encoding="utf-8")
+    seen = {}
+
+    def fake(prompt, out_png, **k):
+        seen["p"] = prompt
+        out_png.parent.mkdir(parents=True, exist_ok=True)
+        Image.new("RGB", (16, 9)).save(out_png)
+        return "fake"
+
+    monkeypatch.setattr(routes_post, "_render_keyframe_local_or_gemini", fake)
+    for gaps in (True, False):
+        routes_post._render_set_view_plate("robot", pd, "ROOFTOP", desc="ROOFTOP, SUNDOWN", lighting="dusk",
+                                           req_engine="local", reserve_2d_gaps=gaps)
+        assert not re.search(r"(?i)\b(?:characters?|people|persons?|figures?|crowd)\b", seen["p"]), seen["p"]
+        assert "deserted" in seen["p"]

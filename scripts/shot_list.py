@@ -34,7 +34,10 @@ SHOT_TYPES = ("ECU", "CU", "MCU", "MS", "MLS", "LS", "ELS", "WS", "OTS", "POV", 
 HEIGHTS = ("ground", "low", "eye", "shoulder", "high", "overhead")
 MOVES = ("static", "pan", "tilt", "dolly in", "dolly out", "truck", "crane", "handheld", "steadicam", "zoom", "push in", "pull out", "tracking")
 TRANSITIONS = ("cut", "dissolve", "match cut", "smash cut", "fade in", "fade out", "whip pan", "j-cut", "l-cut")
-TEXT_FIELDS = ("composition", "lighting", "blocking", "action", "expression", "dialogue", "sound", "angle")
+# what moves in a shot, for the clip's physics (studio_app.video_prompt_audit.PHYSICS_KINDS); "still" = nothing
+MOTION_KINDS = ("still", "walk", "run", "jump", "fall", "sit", "hold", "throw", "door", "fly", "animal", "vehicle",
+                "rail_train", "liquid", "fire", "hair", "cloth")
+TEXT_FIELDS = ("composition", "lighting", "blocking", "action", "end", "expression", "dialogue", "sound", "angle")
 EDITABLE = (*TEXT_FIELDS, "type", "lens_mm", "height", "movement", "seconds", "transition", "priority", "characters", "props", "source", "camera_notes")
 MIN_SECONDS, MAX_SECONDS = 1.5, 12.0
 PACE_TOLERANCE = 0.10
@@ -192,6 +195,16 @@ def _normalize_transition(raw: object) -> str:
 
 
 # ---------------------------------------------------------------------------------------------- checking one shot
+# a dialogue field that only says there is no new line: "(continuation … no new lines)", "none", "no dialogue", "—"
+_NOT_SPOKEN_RE = re.compile(r"(?is)^\s*(?:\([^()]*\)|\[[^\[\]]*\]|none\.?|n/?a|no (?:new )?(?:dialogue|lines?)\.?|"
+                            r"silen(?:t|ce)\.?|[-–—.\s]*)\s*$")
+
+
+def _strip_notes(text: str) -> str:
+    import cast_records
+    return cast_records.strip_notes(text)       # an auditor's [question] in a shot's action is never drawn
+
+
 def clean_shot(s: dict, n: int) -> dict:
     """A checked shot (ValueError says what is wrong, for the AI or for the page)."""
     if not isinstance(s, dict):
@@ -228,12 +241,63 @@ def clean_shot(s: dict, n: int) -> dict:
         raise ValueError("source is ai or footage")
     lists = {k: [str(x)[:60] for x in s.get(k, []) if str(x).strip()] if isinstance(s.get(k, []), list) else [] for k in ("characters", "props")}
     out = {"n": n, "type": t, "lens_mm": lens, "height": h, "angle": str(s.get("angle", "straight"))[:60], "movement": mv,
-           **{k: " ".join(str(s.get(k, "")).split())[:600] for k in TEXT_FIELDS if k != "angle"}, "seconds": round(secs, 1), "transition": tr,
+           **{k: _strip_notes(" ".join(str(s.get(k, "")).split()))[:600] for k in TEXT_FIELDS if k != "angle"}, "seconds": round(secs, 1), "transition": tr,
            "priority": prio, **lists, "source": src}
+    if _NOT_SPOKEN_RE.match(out["dialogue"]):
+        out["dialogue"] = ""                      # a note about speech is not speech (lip-sync and the mix read this field)
     cam_notes = " ".join(str(s.get("camera_notes", "")).split())[:600]
     if cam_notes:
         out["camera_notes"] = cam_notes
+    seen = " ".join(str(out.get(k) or "") for k in ("composition", "blocking", "action"))
+    out["characters"] = [c for c in out["characters"] if not off_screen(c, seen)]
+    # motion: only the fixed kinds; framing: a partial view, kept out of the names ("THE GIRL (hand only)" became a
+    # new character with its own face)
+    raw_motion = s.get("motion")
+    if isinstance(raw_motion, str):
+        raw_motion = re.split(r"[,;/ ]+", raw_motion)
+    if isinstance(raw_motion, list):
+        out["motion"] = list(dict.fromkeys(str(m).strip().lower() for m in raw_motion if str(m).strip().lower() in MOTION_KINDS))
+    framing = {str(k)[:60]: " ".join(str(v).split())[:60] for k, v in (s.get("framing") or {}).items()
+               if str(k).strip() and str(v).strip()} if isinstance(s.get("framing"), dict) else {}
+    names: list[str] = []
+    for c in out["characters"]:
+        m = re.match(r"^(.*?)\s*\(([^()]+)\)\s*$", c)
+        if m and m.group(1).strip() and not _NOT_SHOWN_NOTE.search(m.group(2)):
+            framing.setdefault(m.group(1).strip(), m.group(2).strip())
+            c = m.group(1).strip()
+        if c not in names:
+            names.append(c)
+    out["characters"] = names
+    if framing:
+        out["framing"] = framing
     return out
+
+
+# a note that the character is not seen ("(O.S.)", "(shadow only)"): it stays with the name, as Step 18 reads it
+_NOT_SHOWN_NOTE = re.compile(r"(?i)\b(?:o\.\s?s|v\.\s?o|off[- ]?(?:screen|camera)|shadow|silhouette|voice|heard|"
+                             r"reflection|offstage)\b")
+
+
+_OFF = r"(?:off[- ]?(?:screen|camera|frame)|o\.\s?s\.|out\s+of\s+(?:frame|shot|view))"
+
+
+def off_screen(name: str, text: str) -> bool:
+    """Does the shot say this character is not in the picture ("facing left toward Sal (off-screen)", "Sal, out of
+    frame", "the off-screen Sal")? Listed in `characters` anyway, Sal was drawn into June's close-up as its subject,
+    June turned her back to the lens and lip-sync found no face (Diner test)."""
+    titles = {"the", "mr", "mrs", "ms", "miss", "dr", "agent", "captain", "officer", "sir", "lady", "lord", "aunt", "uncle"}
+    words = [x for x in re.findall(r"[A-Za-z][\w'-]*", str(name or "")) if x.lower().rstrip(".") not in titles]
+    if not words:
+        return False
+    # the whole name, or the given name of a longer one ("Teo" for "Teo Delgado"); never a common word of it
+    # ("Mother" of "Zib's Mother", "Man" of "Old Man"), which would drop a visible character for someone else
+    forms = [r"\s+".join(re.escape(x) for x in words)]
+    if len(words) > 1 and not words[0].lower().endswith("'s") and words[0][:1].isupper() and words[0].lower() not in (
+            "old", "young", "little", "big", "tall", "short", "fat", "thin", "the"):
+        forms.append(re.escape(words[0]))
+    w = "(?:" + "|".join(forms) + ")"
+    return bool(re.search(rf"(?i)\b{w}\b(?:'s)?[\s,(]*(?:is\s+|stays\s+|remains\s+|now\s+)?{_OFF}", text)
+                or re.search(rf"(?i){_OFF}[\s,]+(?:\w+\s+){{0,2}}{w}\b", text))
 
 
 def check_scene_reply(d) -> None:
@@ -532,11 +596,15 @@ STRICT CONTINUITY RULES:
 - PROP PERSISTENCE & ROOM BOUNDARIES: Never introduce a prop (e.g. box, newspaper, coat, bowl, mug) in one shot and make it vanish in the next shot showing the same area, and never contradict your own shot (e.g. never put a coat on an "empty/bare hook"). Keep room-specific props (like a dog bowl at a kitchen threshold) in their proper room — never teleport them into the living room rug or change their size across shots.
 - GROUNDED SURFACES & REAL-WORLD SCALE: Place every small prop (mug, bowl, remote, book) solidly ON a real furniture surface that exists in the room (never invent missing tables or drop mugs on the floor). State realistic relative sizes between adults (~5'4"-5'10"), young children (~3'6", waist-high to adults), dogs (~2 ft at shoulder, knee-high to adults — NEVER write "fills the frame" for a dog/child beside an adult), and small props (~4-inch mug, ~8-inch dog bowl).
 - COVERAGE STANDARD: Open the scene on a wide or establishing shot (WS/LS/EWS) that shows the geography; cover conversations with medium shots, two-shots or over-the-shoulder (OTS) angles; give emotional turns, reactions and important objects a close-up or insert; give every shot its size, angle, camera movement, action, seconds, sound and characters; keep at most 2 characters and at most 2 interactive props in a shot; one clear camera movement per shot; plan overlapping action and cutaways so every cut is motivated.
+- WHAT THE CAMERA SEES: "action", "composition" and "blocking" say only what is visible; every sound goes in "sound" (never "boots crunch" or "a motor whirs" in the action). "characters" lists cast names exactly as the continuity book writes them, nothing else; a partial view goes in "framing" ({{"THE GIRL": "hand only"}}), never in the name.
+- NO LOOKS IN THE ACTION: "action", "blocking", "composition" and "end" never say how a character, set or prop looks (body parts, materials, colours, clothes): the approved reference pictures show that, and words that differ from them change the character. Name them and say where they are and what they do ("The robot steps toward the planter", not "the rusted robot shuffles on its rubber treads").
+- END FRAME: "end" is one sentence saying what the LAST frame of the shot shows once its action is done (where each character is, their pose, what changed): only what can be seen, no movement words ("The robot stands at the parapet, both arms raised over the sunflower."). The clip is animated from the first frame to that last frame.
+- MOTION: "motion" lists what physically moves in the shot, from: {motion_kinds}. "walk"/"run" only for a person or animal moving on foot, "vehicle" only for a car/cart/bike that drives, "fly" only for something airborne, "liquid" for water/rain/oil that moves, "hold" for an object held in a hand; ["still"] when nothing but small gestures move.
 - SMOOTH FLOW & STORYLINE BRIDGES: Sequence shots for effortless visual rhythm and clear spatial continuity; when opening or closing a scene that jumps to or from a parallel storyline, choose a deliberate transition (match cut, L-cut/J-cut sound bridge, or clean establishing shot) so the cut flows smoothly.
 Reply as JSON: {{"breakdown": {{"intent": "...", "emotional_beat": "...", "blocking": "...", "performance": "..."}}, "shots": [{{"type": "WS",
 "lens_mm": 24, "height": "eye", "angle": "straight", "movement": "static", "composition": "...", "lighting": "...", "blocking": "...",
-"action": "...", "expression": "...", "dialogue": "", "sound": "...", "seconds": 4, "transition": "cut", "priority": 1, "characters": [],
-"props": [], "source": "ai"}}]}}
+"action": "...", "end": "...", "expression": "...", "dialogue": "", "sound": "...", "seconds": 4, "transition": "cut", "priority": 1, "characters": [],
+"props": [], "framing": {{}}, "motion": ["walk"], "source": "ai"}}]}}
 
 THE CHARACTERS (from the continuity book):
 {people}
@@ -601,7 +669,7 @@ def write(pdir: Path, ask: Ask, say: Callable[[str], None] = print, force: bool 
         else:
             say(f"Your director and cinematographer are breaking down scene {i} of {len(scenes)}")
             text = sc["heading"] + "\n" + "\n".join((f"{e['character']}: " if e["type"] == "dialogue" else "") + e["text"] for e in sc["elements"])
-            d = ask(SCENE_PROMPT.format(n=i, of=len(scenes), types=", ".join(SHOT_TYPES), heights=", ".join(HEIGHTS), moves=", ".join(MOVES),
+            d = ask(SCENE_PROMPT.format(n=i, of=len(scenes), types=", ".join(SHOT_TYPES), heights=", ".join(HEIGHTS), moves=", ".join(MOVES), motion_kinds=", ".join(MOTION_KINDS),
                                         transitions=", ".join(TRANSITIONS), seconds=round(sc_secs), shot_budget=shot_budget, rules=rules,
                                         people=people(book, wardrobe_ctx),
                                         set_context=set_ctx, scene=text + f"\nBLOCK: {json.dumps(sc['block'], ensure_ascii=False)}"),
@@ -642,6 +710,36 @@ def write(pdir: Path, ask: Ask, say: Callable[[str], None] = print, force: bool 
     return load(pdir)
 
 
+_EDIT_VERB = re.compile(r"^\s*(prepend|append|add|insert|replace|change|update|set|rewrite|amend|continue)\b[^:'\"]{0,60}:",
+                        re.IGNORECASE)
+_BARE_EDIT = re.compile(r"^\s*(?:change|update|replace|rewrite|amend|revise|fix|modify|adjust|set|make)\s+(?:the|this|its|his|"
+                        r"her|their)\s+\w+(?:\s+\w+)?\s+(?:so|to|that|by|with|from)\b", re.IGNORECASE)
+_QUOTED = re.compile(r"""(?:^|[\s:(])['"\u2018\u201c](.+?)['"\u2019\u201d](?=[\s.,;)]|$)""")
+
+
+def resolve_edit(current: str, value: str) -> str:
+    """The new text for a field from a reviewer's note. Usually the note IS the new text; sometimes the model writes an
+    edit instruction instead ("Prepend to the blocking: 'Koan's hand detaches…' Then continue: '…'"), which was saved
+    as the blocking and drawn into the keyframe prompt (Hollywood heist short). An instruction is carried out with
+    its quoted text (prepend / append / replace); one that cannot be read gives "" (the field is left as it was)."""
+    v = str(value or "").strip()
+    m = _EDIT_VERB.match(v)
+    if not m:
+        # "Change the blocking so Vex is left": an instruction without the new text
+        return "" if _BARE_EDIT.match(v) else v
+    quotes = [q.strip() for q in _QUOTED.findall(v) if q.strip()]
+    if not quotes:
+        return ""
+    verb = m.group(1).lower()
+    cur = str(current or "").strip()
+    if verb == "prepend":
+        rest = " ".join(quotes[1:]) if re.search(r"\bthen\s+continue\b", v, re.IGNORECASE) else ""
+        return " ".join(x for x in (quotes[0], rest or cur) if x)
+    if verb in ("append", "add", "insert", "continue"):
+        return " ".join(x for x in (cur, *quotes) if x)
+    return " ".join(quotes)
+
+
 def continuity_check(data: dict, book: dict, ask: Ask) -> list[dict]:
     """The Script Supervisor's continuity notes; inspects composition, blocking, action, props, surfaces, and relative scale."""
     listing = "\n".join(
@@ -665,8 +763,10 @@ def continuity_check(data: dict, book: dict, ask: Ask) -> list[dict]:
         sc = next((x for x in data["scenes"] if x["id"] == str(i.get("scene", ""))), None)
         shot = next((s for s in sc["shots"] if s["n"] == int(i.get("shot", 0) or 0)), None) if sc else None
         if shot is not None and i.get("field") in TEXT_FIELDS and str(i.get("value", "")).strip():
-            shot[i["field"]] = " ".join(str(i["value"]).split())[:600]
-            fixed = True
+            new = resolve_edit(str(shot.get(i["field"]) or ""), str(i["value"]))
+            if new:
+                shot[i["field"]] = " ".join(new.split())[:600]
+                fixed = True
         notes.append({"scene": i.get("scene", ""), "shot": i.get("shot", 0), "issue": str(i["issue"]), "fixed": fixed})
     return notes
 

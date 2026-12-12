@@ -1,0 +1,919 @@
+{
+ "case": "B_bee_short",
+ "mode": "auto",
+ "input": "small_beekeeper.fdx",
+ "minutes": 1,
+ "look": "pixar_3d",
+ "mood": "drama",
+ "kf_limit": 6,
+ "voice": "kokoro",
+ "calls": [
+  {
+   "label": "upload",
+   "ok": true,
+   "secs": 0.0,
+   "result": {
+    "filename": "hwB_bee_short.fdx",
+    "project": "hwb_bee_short",
+    "bytes": 3465
+   }
+  },
+  {
+   "label": "Step 01 ingest (v2_ingest_book)",
+   "path": "/api/v2_ingest_book",
+   "ok": true,
+   "secs": 0.0,
+   "result": {
+    "status": "ok",
+    "slug": "hwb_bee_short",
+    "kind": "script",
+    "imported": 4,
+    "scenes": 4,
+    "chapters": 1,
+    "characters": [
+     "NORA",
+     "WALTER",
+     "MR. PIKE"
+    ],
+    "locations": [
+     "HILLSIDE APIARY",
+     "FARMHOUSE KITCHEN",
+     "COUNTY FAIR"
+    ],
+    "beat_sync": {
+     "synced": true,
+     "scenes_synced": 4,
+     "beats_synced": 4
+    },
+    "backflow_steps": [
+     1,
+     2,
+     3,
+     4,
+     5,
+     6
+    ],
+    "errors": [],
+    "source": "hwB_bee_short.fdx"
+   }
+  },
+  {
+   "label": "Step 02 chapters",
+   "path": "/api/chapters",
+   "ok": true,
+   "secs": 0.0,
+   "result": {
+    "chapters": [
+     {
+      "n": 1,
+      "title": "Hwb Bee Short (Imported Script)",
+      "words": 264,
+      "preview": "EXT. HILLSIDE APIARY - DAY\nRows of white wooden beehives on a sunny lavender hillside. NORA (16, freckles, long blond braid, white beekeeping veil pushed back, "
+     }
+    ],
+    "method": null,
+    "format": null,
+    "ocr_pages": 0,
+    "edited": false,
+    "front_words": 0,
+    "downstream": {
+     "scripts": 0,
+     "built": false
+    }
+   }
+  },
+  {
+   "label": "Step 06 screenplay (check)",
+   "path": "/api/screenplay",
+   "ok": true,
+   "secs": 0.0,
+   "result": "{\"scenes\": [{\"id\": \"S001\", \"title\": \"Hillside Apiary\", \"seconds\": 24.0, \"summary\": \"Rows of white wooden beehives on a sunny lavender hillside. NORA (16, freckles, long blond braid, white beekeeping veil pushed back, green overalls) lifts a honeycomb frame dripping gold. Her father WALTER (50s, broad, grey stubble, white beekeeping suit) coughs heavily and leans on a hive.\", \"act\": \"Act I\", \"screenplay\": {\"scene\": \"S001\", \"heading\": \"EXT. HILLSIDE APIARY - DAY\", \"elements\": [{\"type\": \"action\", \"text\": \"Rows of white wooden beehives on a sunny lavender hillside. NORA (16, freckles, long blond braid, white beekeeping veil pushed back, green overalls) lifts a honeycomb frame dripping gold.\"}, {\"type\": \"action\", \"text\": \"Her father WALTER (50s, broad, grey stubble, white beekeeping suit) coughs heavily and leans on a hive.\"}, {\"type\": \"dialogue\", \"character\": \"NORA\", \"text\": \"Dad, sit down. I can finish the harvest.\"}, {\"type\": \"dialogue\", \"character\": \"WALTER\", \"text\": \"The bees know my hands, Nora. Not yours. Not yet.\"}], \"edited\": true}, \"dialogue_words\": 18}, {\"id\": \"S002\", \"title\": \"Farmhouse Kitchen\", \"seconds\": 20.0, \"summary\": \"A warm kitchen with copper pots and jars of amber honey on every shelf. A letter from the bank lies open on the table. Nora reads it under an oil lamp.\", \"act\": \"Act II\", \"screenplay\": {\"scene\": \"S002\", \"heading\": \"INT. FARMHOUSE KITCHEN - NIGHT\", \"elements\": [{\"type\": \"action\", \"text\": \"A warm kitchen with copper pots and jars of amber honey on every shelf. A letter from the bank lies open on the table. Nora reads it under an oil lamp.\"}, {\"type\": \"dialogue\", \"character\": \"NORA\", \"text\": \"They'll take the farm in thirty days.\"}, {\"type\": \"dialogue\", \"character\": \"WALTER\", \"text\": \"Then we sell the honey at the county fair. All of it.\"}], \"edited\": true}, \"dialogue_words\": 19}, {\"id\": \"S003\", \"title\": \"County Fair\", \"seconds\": 28.0, \"summary\": \"A bustling county fair with striped tents, a Ferris wheel and crowds. Nora stands at a small honey stall alone. A rival seller, MR. PIKE (40s, slick black hair, checkered suit), sneers from a giant stall across the way. A swarm of bees appears over the fair, circles once, and settles calmly on Nora's stall sign. The crowd gasps and gathers.\", \"act\": \"Act II\", \"screenplay\": {\"scene\": \"S003\", \"heading\": \"EXT. COUNTY FAIR - DAY\", \"elements\": [{\"type\": \"action\", \"text\": \"A bustling county fair with striped tents, a Ferris wheel and crowds. Nora stands at a small honey stall alone. A rival seller, MR. PIKE (40s, slick black hair, checkered suit), sneers from a giant stall across the way.\"}, {\"type\": \"dialogue\", \"character\": \"MR. PIKE\", \"text\": \"Nobody buys honey from a child, girl.\"}, {\"type\": \"action\", \"text\": \"A swarm of bees appears over the fair, circles once, and settles calmly on Nora's stall sign. The crowd gasps and gathers.\"}, {\"type\": \"dialogue\", \"character\": \"NORA\", \"text\": \"They know my hands now.\"}], \"edited\": true}, \"dialogue_words\": 12}, {\"id\": \"S004\", \"title\": \"Hillside Apiary\", \"seconds\": 16.0, \"summary\": \"Golden sunset. Nora and Walter sit between the hives, an empty cash box and a paid bank receipt between them. Bees drift lazily in the light. They laugh as the sun sinks behind the hill.\", \"act\": \"Act III\", \"screenplay\": {\"scene\": \"S004\", \"heading\": \"EXT. HILLSIDE APIARY - SUNSET\", \"elements\": [{\"type\": \"action\", \"text\": \"Golden sunset. Nora and Walter sit between the hives, an empty cash box and a paid bank receipt between them. Bees drift lazily in the light.\"}, {\"type\": \"dialogue\", \"character\": \"WALTER\", \"text\": \"Your mother would be proud.\"}, {\"type\": \"dialogue\", \"character\": \"NORA\", \"text\": \"She'd say the bees did all the work.\"}, {\"type\": \"action\", \"text\": \"They laugh as the sun sinks behind the hill.\"}], \"edited\": true}, \"dialogue_words\": 13}], \"status\": {\"exists\": true, \"total\": 4, \"written\": 4, \"missing\": [], \"approved\": false, \"approved_at\": null, \"changed\": [], \"reordered\": false}, \"text\": \"EXT. HILLSIDE APIARY - DAY   [S001, about 24…"
+  },
+  {
+   "label": "Step 07 style + runtime (global_params)",
+   "path": "/api/global_params",
+   "ok": true,
+   "secs": 0.0,
+   "result": {
+    "saved": true
+   }
+  },
+  {
+   "label": "Step 08 continuity (check)",
+   "path": "/api/continuity_book",
+   "ok": true,
+   "secs": 0.0,
+   "result": {
+    "book": null,
+    "gate": {
+     "approved": false,
+     "approved_at": "",
+     "changed_since": false
+    }
+   }
+  },
+  {
+   "label": "Step 08 continuity bootstrap",
+   "path": "/api/continuity_bootstrap",
+   "ok": true,
+   "secs": 0.0,
+   "result": {
+    "book": {
+     "title": "Hwb Bee Short",
+     "setting": "story world",
+     "music_theme": "cinematic score",
+     "visual_style": "",
+     "world_rules": {
+      "era": "",
+      "time_of_day": "",
+      "positive_rules": "",
+      "negative_rules": ""
+     },
+     "characters": [
+      {
+       "name": "Nora",
+       "token": "A normal nora",
+       "voice": "male",
+       "personality": {
+        "temperament": "Cast",
+        "motivation": "follows the story arc",
+        "speech": "natural dialogue",
+        "mannerisms": "characteristic posture and gestures",
+        "movement": "clear, purposeful movement"
+       }
+      },
+      {
+       "name": "Walter",
+       "token": "A normal walter",
+       "voice": "male",
+       "personality": {
+        "temperament": "Cast",
+        "motivation": "follows the story arc",
+        "speech": "natural dialogue",
+        "mannerisms": "characteristic posture and gestures",
+        "movement": "clear, purposeful movement"
+       }
+      },
+      {
+       "name": "Mr. Pike",
+       "token": "A normal mr. pike",
+       "voice": "male",
+       "personality": {
+        "temperament": "Cast",
+        "motivation": "follows the story arc",
+        "speech": "natural dialogue",
+        "mannerisms": "characteristic posture and gestures",
+        "movement": "clear, purposeful movement"
+       }
+      }
+     ],
+     "locations": [
+      {
+       "name": "HILLSIDE APIARY",
+       "token": "HILLSIDE APIARY, DAY"
+      },
+      {
+       "name": "FARMHOUSE KITCHEN",
+       "token": "FARMHOUSE KITCHEN, NIGHT"
+      },
+      {
+       "name": "COUNTY FAIR",
+       "token": "COUNTY FAIR, DAY"
+      }
+     ],
+     "props": [],
+     "style_neutral": true,
+     "scene_log": [
+      {
+       "scene": "S001",
+       "heading": "EXT. HILLSIDE APIARY - DAY",
+       "location": "HILLSIDE APIARY",
+       "time": "DAY",
+       "characters": [
+        "Walter",
+        "Nora"
+       ],
+       "props": [],
+       "seconds": 0
+      },
+      {
+       "scene": "S002",
+       "heading": "INT. FARMHOUSE KITCHEN - NIGHT",
+       "location": "FARMHOUSE KITCHEN",
+       "time": "NIGHT",
+       "characters": [
+        "Walter",
+        "Nora"
+       ],
+       "props": [],
+       "seconds": 0
+      },
+      {
+       "scene": "S003",
+       "heading": "EXT. COUNTY FAIR - DAY",
+       "location": "COUNTY FAIR",
+       "time": "DAY",
+       "characters": [
+        "Mr. Pike",
+        "Nora"
+       ],
+       "props": [],
+       "seconds": 0
+      },
+      {
+       "scene": "S004",
+       "heading": "EXT. HILLSIDE APIARY - SUNSET",
+       "location": "HILLSIDE APIARY",
+       "time": "SUNSET",
+       "characters": [
+        "Walter",
+        "Nora"
+       ],
+       "props": [],
+       "seconds": 0
+      }
+     ]
+    },
+    "gate": {
+     "approved": false,
+     "approved_at": "",
+     "changed_since": false
+    }
+   }
+  },
+  {
+   "label": "Step 08 continuity approve",
+   "path": "/api/continuity_approve",
+   "ok": true,
+   "secs": 0.1,
+   "result": {
+    "book": {
+     "title": "Hwb Bee Short",
+     "setting": "story world",
+     "music_theme": "cinematic score",
+     "visual_style": "",
+     "world_rules": {
+      "era": "",
+      "time_of_day": "",
+      "positive_rules": "",
+      "negative_rules": ""
+     },
+     "characters": [
+      {
+       "name": "Nora",
+       "token": "A normal nora",
+       "voice": "male",
+       "personality": {
+        "temperament": "Cast",
+        "motivation": "follows the story arc",
+        "speech": "natural dialogue",
+        "mannerisms": "characteristic posture and gestures",
+        "movement": "clear, purposeful movement"
+       }
+      },
+      {
+       "name": "Walter",
+       "token": "A normal walter",
+       "voice": "male",
+       "personality": {
+        "temperament": "Cast",
+        "motivation": "follows the story arc",
+        "speech": "natural dialogue",
+        "mannerisms": "characteristic posture and gestures",
+        "movement": "clear, purposeful movement"
+       }
+      },
+      {
+       "name": "Mr. Pike",
+       "token": "A normal mr. pike",
+       "voice": "male",
+       "personality": {
+        "temperament": "Cast",
+        "motivation": "follows the story arc",
+        "speech": "natural dialogue",
+        "mannerisms": "characteristic posture and gestures",
+        "movement": "clear, purposeful movement"
+       }
+      }
+     ],
+     "locations": [
+      {
+       "name": "HILLSIDE APIARY",
+       "token": "HILLSIDE APIARY, DAY"
+      },
+      {
+       "name": "FARMHOUSE KITCHEN",
+       "token": "FARMHOUSE KITCHEN, NIGHT"
+      },
+      {
+       "name": "COUNTY FAIR",
+       "token": "COUNTY FAIR, DAY"
+      }
+     ],
+     "props": [],
+     "style_neutral": true,
+     "scene_log": [
+      {
+       "scene": "S001",
+       "heading": "EXT. HILLSIDE APIARY - DAY",
+       "location": "HILLSIDE APIARY",
+       "time": "DAY",
+       "characters": [
+        "Walter",
+        "Nora"
+       ],
+       "props": [],
+       "seconds": 0
+      },
+      {
+       "scene": "S002",
+       "heading": "INT. FARMHOUSE KITCHEN - NIGHT",
+       "location": "FARMHOUSE KITCHEN",
+       "time": "NIGHT",
+       "characters": [
+        "Walter",
+        "Nora"
+       ],
+       "props": [],
+       "seconds": 0
+      },
+      {
+       "scene": "S003",
+       "heading": "EXT. COUNTY FAIR - DAY",
+       "location": "COUNTY FAIR",
+       "time": "DAY",
+       "characters": [
+        "Mr. Pike",
+        "Nora"
+       ],
+       "props": [],
+       "seconds": 0
+      },
+      {
+       "scene": "S004",
+       "heading": "EXT. HILLSIDE APIARY - SUNSET",
+       "location": "HILLSIDE APIARY",
+       "time": "SUNSET",
+       "characters": [
+        "Walter",
+        "Nora"
+       ],
+       "props": [],
+       "seconds": 0
+      }
+     ]
+    },
+    "gate": {
+     "approved": true,
+     "approved_at": "2026-12-09T23:27:35-0500",
+     "changed_since": false
+    }
+   }
+  },
+  {
+   "label": "Step 10 cast sync",
+   "path": "/api/characters",
+   "ok": true,
+   "secs": 0.0,
+   "result": {
+    "series": [
+     "_sfx_library",
+     "_voice_library",
+     "hollywood_test4_guided_painted3d",
+     "hollywood_test7_feature_90min",
+     "test_project1",
+     "tommy_and_judah_visit_saturns_moons_enha"
+    ],
+    "characters": [],
+    "removed": []
+   }
+  },
+  {
+   "label": "Step 11 turnarounds (list)",
+   "path": "/api/v2_turnarounds",
+   "ok": true,
+   "secs": 0.0,
+   "result": {
+    "characters": [
+     {
+      "name": "Nora",
+      "aliases": [],
+      "slug": "nora",
+      "desc": "A normal nora",
+      "archetype": "",
+      "style_override": "",
+      "outfits": [
+       {
+        "id": "default",
+        "scenes": "All Scenes",
+        "location": "",
+        "wardrobe": "A normal nora",
+        "views": {
+         "front": {
+          "has_image": false,
+          "image_url": ""
+         },
+         "three_quarter": {
+          "has_image": false,
+          "image_url": ""
+         },
+         "profile": {
+          "has_image": false,
+          "image_url": ""
+         }
+        },
+        "sheet": {
+         "has_image": false,
+         "image_url": ""
+        }
+       }
+      ],
+      "views": {
+       "front": {
+        "has_image": false,
+        "image_url": ""
+       },
+       "three_quarter": {
+        "has_image": false,
+        "image_url": ""
+       },
+       "profile": {
+        "has_image": false,
+        "image_url": ""
+       }
+      },
+      "identity": {
+       "canonical_id": "nora",
+       "canonical_label": "NORA",
+       "linked_variants": [],
+       "has_canonical_ref": false,
+       "ref_source_name": "",
+       "is_twin": false,
+       "twin_with": [],
+       "override": "",
+       "ref_source_url": ""
+      }
+     },
+     {
+      "name": "Walter",
+      "aliases": [],
+      "slug": "walter",
+      "desc": "A normal walter",
+      "archetype": "",
+      "style_override": "",
+      "outfits": [
+       {
+        "id": "default",
+        "scenes": "All Scenes",
+        "location": "",
+        "wardrobe": "A normal walter",
+        "views": {
+         "front": {
+          "has_image": false,
+          "image_url": ""
+         },
+         "three_quarter": {
+          "has_image": false,
+          "image_url": ""
+         },
+         "profile": {
+          "has_image": false,
+          "image_url": ""
+         }
+        },
+        "sheet": {
+         "has_image": false,
+         "image_url": ""
+        }
+       }
+      ],
+      "views": {
+       "front": {
+        "has_image": false,
+        "image_url": ""
+       },
+       "three_quarter": {
+        "has_image": false,
+        "image_url": ""
+       },
+       "profile": {
+        "has_image": false,
+        "image_url": ""
+       }
+      },
+      "identity": {
+       "canonical_id": "walter",
+       "canonical_label": "WALTER",
+       "linked_variants": [],
+       "has_canonical_ref": false,
+       "ref_source_name": "",
+       "is_twin": false,
+       "twin_with": [],
+       "override": "",
+       "ref_source_url": ""
+      }
+     },
+     {
+      "name": "Mr. Pike",
+      "aliases": [],
+      "slug": "mr__pike",
+      "desc": "A normal mr. pike",
+      "archetype": "",
+      "style_override": "",
+      "outfits": [
+       {
+        "id": "default",
+        "scenes": "All Scenes",
+        "location": "",
+        "wardrobe": "A normal mr. pike",
+        "views": {
+         "front": {
+          "has_image": false,
+          "image_url": ""
+         },
+         "three_quarter": {
+          "has_image": false,
+          "image_url": ""
+         },
+         "profile": {
+          "has_image": false,
+          "image_url": ""
+         }
+        },
+        "sheet": {
+         "has_image": false,
+         "image_url": ""
+        }
+       }
+      ],
+      "views": {
+       "front": {
+        "has_image": false,
+        "image_url": ""
+       },
+       "three_quarter": {
+        "has_image": false,
+        "image_url": ""
+       },
+       "profile": {
+        "has_image": false,
+        "image_url": ""
+       }
+      },
+      "identity": {
+       "canonical_id": "mr_pike",
+       "canonical_label": "MR PIKE",
+       "linked_variants": [],
+       "has_canonical_ref": false,
+       "ref_source_name": "",
+       "is_twin": false,
+       "twin_with": [],
+       "override": "",
+       "ref_source_url": ""
+      }
+     }
+    ],
+    "look": "pixar_3d",
+    "hybrid_mode": {}
+   }
+  },
+  {
+   "label": "Step 11 turnaround Nora",
+   "path": "/api/v2_turnaround_render",
+   "ok": true,
+   "secs": 5.6,
+   "result": {
+    "status": "ok",
+    "character": "Nora",
+    "outfit_id": "default",
+    "view": "front",
+    "image_url": "/file/hwb_bee_short/assets/turnarounds/nora_front.png",
+    "model": "comfyui:flux2-klein-4b",
+    "refs_used": 0,
+    "character_control": {
+     "canonical_id": "nora",
+     "canonical_label": "NORA",
+     "reference_source": "",
+     "reference_reason": "new_distinct_character",
+     "twin_allowed_with": [],
+     "distinctness": {}
+    }
+   }
+  },
+  {
+   "label": "Step 11 turnaround Walter",
+   "path": "/api/v2_turnaround_render",
+   "ok": true,
+   "secs": 5.5,
+   "result": {
+    "status": "ok",
+    "character": "Walter",
+    "outfit_id": "default",
+    "view": "front",
+    "image_url": "/file/hwb_bee_short/assets/turnarounds/walter_front.png",
+    "model": "comfyui:flux2-klein-4b",
+    "refs_used": 0,
+    "character_control": {
+     "canonical_id": "walter",
+     "canonical_label": "WALTER",
+     "reference_source": "",
+     "reference_reason": "new_distinct_character",
+     "twin_allowed_with": [],
+     "distinctness": {
+      "distinct": true,
+      "max_similarity": 0.2963,
+      "closest_character": "Nora",
+      "threshold": 0.86
+     }
+    }
+   }
+  },
+  {
+   "label": "Step 11 turnaround Mr. Pike",
+   "path": "/api/v2_turnaround_render",
+   "ok": true,
+   "secs": 5.7,
+   "result": {
+    "status": "ok",
+    "character": "Mr. Pike",
+    "outfit_id": "default",
+    "view": "front",
+    "image_url": "/file/hwb_bee_short/assets/turnarounds/mr__pike_front.png",
+    "model": "comfyui:flux2-klein-4b",
+    "refs_used": 0,
+    "character_control": {
+     "canonical_id": "mr_pike",
+     "canonical_label": "MR PIKE",
+     "reference_source": "",
+     "reference_reason": "new_distinct_character",
+     "twin_allowed_with": [],
+     "distinctness": {
+      "distinct": true,
+      "max_similarity": 0.5375,
+      "closest_character": "Walter",
+      "threshold": 0.86
+     }
+    }
+   }
+  },
+  {
+   "label": "Step 12 continuity (locations)",
+   "path": "/api/continuity_book",
+   "ok": true,
+   "secs": 0.0,
+   "result": {
+    "book": {
+     "title": "Hwb Bee Short",
+     "setting": "story world",
+     "music_theme": "cinematic score",
+     "visual_style": "",
+     "world_rules": {
+      "era": "",
+      "time_of_day": "",
+      "positive_rules": "",
+      "negative_rules": ""
+     },
+     "characters": [
+      {
+       "name": "Nora",
+       "token": "A normal nora",
+       "voice": "male",
+       "personality": {
+        "temperament": "Cast",
+        "motivation": "follows the story arc",
+        "speech": "natural dialogue",
+        "mannerisms": "characteristic posture and gestures",
+        "movement": "clear, purposeful movement"
+       }
+      },
+      {
+       "name": "Walter",
+       "token": "A normal walter",
+       "voice": "male",
+       "personality": {
+        "temperament": "Cast",
+        "motivation": "follows the story arc",
+        "speech": "natural dialogue",
+        "mannerisms": "characteristic posture and gestures",
+        "movement": "clear, purposeful movement"
+       }
+      },
+      {
+       "name": "Mr. Pike",
+       "token": "A normal mr. pike",
+       "voice": "male",
+       "personality": {
+        "temperament": "Cast",
+        "motivation": "follows the story arc",
+        "speech": "natural dialogue",
+        "mannerisms": "characteristic posture and gestures",
+        "movement": "clear, purposeful movement"
+       }
+      }
+     ],
+     "locations": [
+      {
+       "name": "HILLSIDE APIARY",
+       "token": "HILLSIDE APIARY, DAY"
+      },
+      {
+       "name": "FARMHOUSE KITCHEN",
+       "token": "FARMHOUSE KITCHEN, NIGHT"
+      },
+      {
+       "name": "COUNTY FAIR",
+       "token": "COUNTY FAIR, DAY"
+      }
+     ],
+     "props": [],
+     "style_neutral": true,
+     "scene_log": [
+      {
+       "scene": "S001",
+       "heading": "EXT. HILLSIDE APIARY - DAY",
+       "location": "HILLSIDE APIARY",
+       "time": "DAY",
+       "characters": [
+        "Walter",
+        "Nora"
+       ],
+       "props": [],
+       "seconds": 0
+      },
+      {
+       "scene": "S002",
+       "heading": "INT. FARMHOUSE KITCHEN - NIGHT",
+       "location": "FARMHOUSE KITCHEN",
+       "time": "NIGHT",
+       "characters": [
+        "Walter",
+        "Nora"
+       ],
+       "props": [],
+       "seconds": 0
+      },
+      {
+       "scene": "S003",
+       "heading": "EXT. COUNTY FAIR - DAY",
+       "location": "COUNTY FAIR",
+       "time": "DAY",
+       "characters": [
+        "Mr. Pike",
+        "Nora"
+       ],
+       "props": [],
+       "seconds": 0
+      },
+      {
+       "scene": "S004",
+       "heading": "EXT. HILLSIDE APIARY - SUNSET",
+       "location": "HILLSIDE APIARY",
+       "time": "SUNSET",
+       "characters": [
+        "Walter",
+        "Nora"
+       ],
+       "props": [],
+       "seconds": 0
+      }
+     ]
+    },
+    "gate": {
+     "approved": true,
+     "approved_at": "2026-12-09T23:27:35-0500",
+     "changed_since": false
+    }
+   }
+  },
+  {
+   "label": "Step 12 sets hidden",
+   "path": "/api/v2_sets_hidden",
+   "ok": true,
+   "secs": 0.0,
+   "result": {
+    "deleted": [],
+    "order": [],
+    "custom": [],
+    "set_images": {},
+    "set_views": {},
+    "film_style_label": "3D Animation (Pixar-Grade)"
+   }
+  },
+  {
+   "label": "Step 12 set plate HILLSIDE APIARY",
+   "path": "/api/v2_set_render",
+   "ok": true,
+   "secs": 5.9,
+   "result": {
+    "status": "ok",
+    "name": "HILLSIDE APIARY",
+    "view_id": "main",
+    "view_label": "Establishing View",
+    "image_url": "/file/hwb_bee_short/assets/sets/hillside_apiary.png",
+    "converted_url": "/file/hwb_bee_short/assets/sets/hillside_apiary.png",
+    "ref_url": "",
+    "used_ref_photo": false,
+    "used_baseline": false,
+    "baseline_view_id": "",
+    "rel_path": "projects/books/hwb_bee_short/assets/sets/hillside_apiary.png",
+    "model": "comfyui:flux2-klein-4b",
+    "reserve_2d_gaps": false
+   }
+  },
+  {
+   "label": "Step 12 set plate FARMHOUSE KITCHEN",
+   "path": "/api/v2_set_render",
+   "ok": true,
+   "secs": 8.6,
+   "result": {
+    "status": "ok",
+    "name": "FARMHOUSE KITCHEN",
+    "view_id": "main",
+    "view_label": "Establishing View",
+    "image_url": "/file/hwb_bee_short/assets/sets/farmhouse_kitchen.png",
+    "converted_url": "/file/hwb_bee_short/assets/sets/farmhouse_kitchen.png",
+    "ref_url": "",
+    "used_ref_photo": false,
+    "used_baseline": false,
+    "baseline_view_id": "",
+    "rel_path": "projects/books/hwb_bee_short/assets/sets/farmhouse_kitchen.png",
+    "model": "comfyui:flux2-klein-4b",
+    "reserve_2d_gaps": false
+   }
+  },
+  {
+   "label": "Step 12 set plate COUNTY FAIR",
+   "path": "/api/v2_set_render",
+   "ok": true,
+   "secs": 12.6,
+   "result": {
+    "status": "ok",
+    "name": "COUNTY FAIR",
+    "view_id": "main",
+    "view_label": "Establishing View",
+    "image_url": "/file/hwb_bee_short/assets/sets/county_fair.png",
+    "converted_url": "/file/hwb_bee_short/assets/sets/county_fair.png",
+    "ref_url": "",
+    "used_ref_photo": false,
+    "used_baseline": false,
+    "baseline_view_id": "",
+    "rel_path": "projects/books/hwb_bee_short/assets/sets/county_fair.png",
+    "model": "comfyui:flux2-klein-4b",
+    "reserve_2d_gaps": false
+   }
+  },
+  {
+   "label": "Step 13 shot list (check)",
+   "path": "/api/shot_list",
+   "ok": true,
+   "secs": 0.0,
+   "result": {
+    "list": null,
+    "gate": {
+     "approved": false,
+     "approved_at": "",
+     "changed_since": false
+    }
+   }
+  }
+ ],
+ "audits": {},
+ "approvals": {},
+ "errors": [],
+ "started": "2026-12-09 23:27:34",
+ "slug": "hwb_bee_short",
+ "ingest": {
+  "status": "ok",
+  "slug": "hwb_bee_short",
+  "kind": "script",
+  "imported": 4,
+  "scenes": 4,
+  "chapters": 1,
+  "characters": [
+   "NORA",
+   "WALTER",
+   "MR. PIKE"
+  ],
+  "locations": [
+   "HILLSIDE APIARY",
+   "FARMHOUSE KITCHEN",
+   "COUNTY FAIR"
+  ],
+  "beat_sync": {
+   "synced": true,
+   "scenes_synced": 4,
+   "beats_synced": 4
+  },
+  "backflow_steps": [
+   1,
+   2,
+   3,
+   4,
+   5,
+   6
+  ],
+  "errors": [],
+  "source": "hwB_bee_short.fdx"
+ },
+ "screenplay_from_import": 4
+}

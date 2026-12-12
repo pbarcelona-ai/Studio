@@ -1,0 +1,6 @@
+{
+  "prompt": "A breathtaking wide-angle photograph of a deserted tropical beach at golden hour, warm orange and pink light reflecting on calm crystal-clear water, silhouettes of palm trees, cinematic atmosphere",
+  "model": "comfyui:flux2-klein-4b",
+  "from": "projects/prompts/single_refs/images/single_20261211_165434_a5b8dd.png",
+  "snapshot_of_video": false
+}

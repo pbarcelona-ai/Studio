@@ -1,0 +1,79 @@
+/* Create Anything - four frames side by side (web/static/js/create_anything.js) */
+.ca-wrap { margin-bottom: 16px; }
+
+/* Visual Style picker above the frames (the batch section uses it too) */
+.ca-style {
+  padding: 12px 14px; margin-bottom: 12px;
+  border: 1px solid #334155; border-radius: 10px; background: #0b1220;
+}
+.ca-style__title { margin: 0; font-size: 1rem; font-weight: 700; color: #f8fafc; }
+.ca-style__sub { margin: 2px 0 8px; color: #94a3b8; font-size: var(--text-xs, 0.8rem); }
+.ca-style select, .ca-style button { min-height: 44px; }
+
+/* Each frame's own settings: aspect ratio or short video format, length, seed */
+.ca-settings { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+.ca-set { display: flex; flex-direction: column; min-width: 0; }
+.ca-set select, .ca-set input { width: 100%; min-height: 44px; }
+
+/* The four frames in one line: Text to Image, Text to Video, Image to Image, Image to Video.
+   Each frame has the same 9 slots in the same order (head, prompt, model, shape, nums, picture, go, status, result). With
+   subgrid every frame uses the line's own rows, so each slot lines up across the frames: the prompts in one row, the model
+   pull-downs in one row, the shape pull-downs in one row, the Generate buttons in one row. A slot a frame does not use
+   (the text frames' picture) is empty, so the slots after it still line up. */
+.ca-frames {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  column-gap: 16px;
+  row-gap: 8px;
+  align-items: stretch;
+}
+.ca-frame {
+  display: flex; flex-direction: column; gap: 8px; min-width: 0;   /* without subgrid: one column per frame */
+  padding: 16px;
+  border: 1px solid #334155; border-radius: 14px;
+  background: linear-gradient(180deg, #111827 0%, #0b1220 100%);
+}
+.ca-frame:focus-within { border-color: #f59e0b; }
+@supports (grid-template-rows: subgrid) {
+  .ca-frame { display: grid; grid-row: span 9; grid-template-rows: subgrid; row-gap: 8px; }
+}
+.ca-slot { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.ca-slot--go { justify-content: flex-end; }
+.ca-slot--picture:empty { min-height: 0; }
+.ca-frame__title { margin: 0; font-size: 1.05rem; font-weight: 700; color: #f8fafc; }
+.ca-frame__sub { margin: 0 0 4px; color: #94a3b8; font-size: var(--text-xs, 0.8rem); }
+.ca-frame .f { margin: 4px 0 0; }
+.ca-frame__prompt {
+  width: 100%; resize: vertical; min-height: 96px;
+  padding: 8px; border-radius: 8px;
+  background: var(--bg); color: var(--fg); border: 1px solid var(--border); font: inherit;
+}
+.ca-frame select { width: 100%; min-height: 44px; }
+.ca-frame__go { min-height: 48px; width: 100%; }
+.ca-frame__status { min-height: 1.2em; font-size: var(--text-xs, 0.8rem); overflow-wrap: anywhere; }
+.ca-frame__result { display: flex; flex-direction: column; gap: 8px; }
+/* the result cards prompts.js makes are sized for a wide page: fit them to the frame */
+.ca-frame__result > div { flex-direction: column; margin-bottom: 0 !important; }
+.ca-frame__result img, .ca-frame__result video { max-width: 100% !important; }
+
+/* Image to Video picture drop zone */
+.ca-drop {
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px;
+  min-height: 150px; padding: 12px;
+  border: 2px dashed #475569; border-radius: 10px;
+  color: #94a3b8; text-align: center; font-size: var(--text-xs, 0.8rem);
+}
+.ca-drop.is-over { border-color: #f59e0b; background: rgba(245, 158, 11, 0.08); color: #fde68a; }
+.ca-drop img { max-width: 100%; max-height: 160px; border-radius: 8px; object-fit: contain; }
+.ca-drop__btns { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; }
+.ca-drop__btns button { min-height: 44px; }
+
+
+/* Narrow windows: one line would squeeze the frames below a usable width, so they wrap: 2 x 2, then one column */
+@media (max-width: 1200px) {
+  .ca-frames { grid-template-columns: repeat(2, minmax(0, 1fr)); row-gap: 8px; }
+  .ca-frame { margin-bottom: 8px; }
+}
+@media (max-width: 700px) {
+  .ca-frames { grid-template-columns: 1fr; }
+}

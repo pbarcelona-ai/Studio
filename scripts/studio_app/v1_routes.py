@@ -25,7 +25,7 @@ import sources
 from .api import Request, route
 from .common import PlanError
 from .jobs import JOB
-from .steps import engine_args
+from .steps import engine_args, requested_engine
 
 STEP_NAMES = ("continuity", "shotlist", "lookdev", "pictures", "sound", "edit", "clips")
 
@@ -63,7 +63,7 @@ def _run_argv(d: Path, body: dict) -> list[str]:
     stops = body.get("stop_at") or []
     if not isinstance(stops, list) or any(s not in ("script", "continuity", "shotlist", "pictures", "cut") for s in stops):
         raise PlanError("stop_at is some of script, continuity, shotlist, pictures, cut")
-    engine = str(body.get("engine") or "claude")
+    engine = requested_engine(body)
     argv = ["python3", "autopilot.py", d.name] + (["--stop-at", ",".join(stops)] if stops else [])
     argv += ["--engine", "fake"] if engine == "fake" else engine_args(body)
     for key, flag, pat in (("service", "--service", r"kaggle|colab|huggingface|computer"), ("gpu", "--gpu", r"[A-Za-z0-9_ .-]{2,40}"),
@@ -146,7 +146,7 @@ def _styles(r: Request):
         st, notes = production.save(d, {**st, "styles": [*st["styles"], new]})
     except ValueError as e:
         raise PlanError(str(e)) from e
-    engine = str(r.body.get("engine") or "claude")
+    engine = requested_engine(r.body)
     argv = ["python3", "styles.py", d.name, "--style", sid] + (["--engine", "fake"] if engine == "fake" else engine_args(r.body))
     JOB.start([{"label": f"Add the {sid} style", "argv": argv, "env": {}}], {**r.body, "project": d.name}, queue=True)
     return {"styles": [s["id"] for s in st["styles"]], "notes": notes}

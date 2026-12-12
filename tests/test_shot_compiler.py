@@ -1,0 +1,233 @@
+"""Compiled Step 18 keyframes (shot_compiler), the one-canvas turnaround splitter, Step 09 record IDs and the
+Windows-exclusive Studio port."""
+from __future__ import annotations
+
+import json
+import sys
+from pathlib import Path
+from unittest.mock import patch
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT / "scripts"))
+
+from studio_app import keyframe_context, props_backdrops, shot_compiler, turnaround_sheet  # noqa: E402
+
+
+def _project(tmp_path: Path) -> Path:
+    pd = tmp_path / "kf_demo"
+    for d in ("shots", "assets/turnarounds", "assets/sets", "keyframes"):
+        (pd / d).mkdir(parents=True, exist_ok=True)
+    (pd / "global_params.json").write_text(json.dumps(
+        {"positives": "cinematic live-action film still photographed on 35mm anamorphic cinema camera, film grain"}),
+        encoding="utf-8")
+    book = {
+        "characters": [{"name": "The Garden Robot", "id": "char_garden_robot", "token": "a small rusted robot",
+                        "record": {"kind": "machine", "who": "a small rusted garden robot", "build": "squat",
+                                   "face": "one round lens", "limbs": "two arms, two legs", "moves": "two short legs"}}],
+        "locations": [{"name": "ROOFTOP", "token": "rooftop, golden hour; low parapet wall"}],
+        "props": [{"name": "The Sunflower", "id": "prop_sunflower", "token": "single sunflower in a grey pot"}],
+    }
+    (pd / "kf_demo.json").write_text(json.dumps(book), encoding="utf-8")
+    shots = {"scenes": [{"id": "S001", "heading": "EXT. ROOFTOP - LATE AFTERNOON", "shots": [
+        {"n": 1, "type": "WS", "angle": "low", "composition": "MS shot (24mm lens). The robot left of centre.",
+         "blocking": "The robot stands left of centre.", "action": "Nothing moves. The robot lifts its arm, then waves.",
+         "end": "The robot stands with its arm raised.", "lighting": "Low amber sun from the right. Cool fill.",
+         "characters": ["The Garden Robot", "The Sunflower"], "props": []},
+        {"n": 2, "type": "POV", "composition": "Robot's POV across the roof.", "characters": [], "props": []},
+        {"n": 3, "type": "MS", "angle": "from behind", "action": "[NEEDS HUMAN DECISION - treads?] The robot waits.",
+         "characters": ["The Garden Robot", "The Panther (shadow only)"], "props": []},
+    ]}]}
+    (pd / "shots" / "shotlist.json").write_text(json.dumps(shots), encoding="utf-8")
+    return pd
+
+
+def _png(p: Path) -> Path:
+    p.write_bytes(b"PNG" * 100)
+    return p
+
+
+def _plan(pd: Path, sid: str) -> dict:
+    with patch("character_tokens.list_characters", return_value=[]), \
+         patch("character_tokens.load_character", return_value=None), \
+         patch("continuity_book.load", return_value=json.loads((pd / "kf_demo.json").read_text(encoding="utf-8"))):
+        ctx = keyframe_context.load_keyframe_project_context("kf_demo", pd)
+        return shot_compiler.plan_shot(pd, "kf_demo", sid, ctx=ctx)
+
+
+def test_compiled_prompt_binds_pictures_by_role_and_never_redescribes(tmp_path: Path) -> None:
+    pd = _project(tmp_path)
+    _png(pd / "assets" / "turnarounds" / "the_garden_robot_front.png")
+    _png(pd / "assets" / "sets" / "rooftop.png")
+    plan = _plan(pd, "S001-01")
+    p = plan["prompt"]
+    assert [r["role"] for r in plan["roles"]] == ["character", "set"]          # the cast first, then the set
+    assert p.startswith("Image 1 is The Garden Robot")
+    assert "The Garden Robot from image 1, exactly as in image 1, in full view, with exactly two arms and two legs." in p
+    assert "rooftop from image 2" in p
+    assert "squat" not in p and "one round lens" not in p                       # a picture, so no description
+    assert "24mm" not in p and "35mm" not in p and "anamorphic" not in p        # no camera jargon
+    assert "Nothing moves" not in p and "then waves" not in p                   # one still moment
+    assert "The Sunflower" in p and plan["cast"] == ["The Garden Robot"]        # a book prop is never a figure
+    assert "appears once, with no other people" in p
+    assert p.endswith("Style: cinematic live-action film still.")
+
+
+def test_compiled_prompt_cases_empty_shadow_back_view_and_notes(tmp_path: Path) -> None:
+    pd = _project(tmp_path)
+    _png(pd / "assets" / "turnarounds" / "the_garden_robot_front.png")
+    back = _png(pd / "assets" / "turnarounds" / "the_garden_robot_back.png")
+    assert _plan(pd, "S001-02")["prompt"].startswith("EMPTY FRAME:")
+    plan = _plan(pd, "S001-03")
+    assert plan["refs"][0] == back                                              # seen from behind: the back view
+    assert "The Panther is NOT in frame: only its shadow" in plan["prompt"]
+    assert "NEEDS HUMAN DECISION" not in plan["prompt"] and "treads" not in plan["prompt"]
+
+
+def test_character_without_picture_gets_its_record_words(tmp_path: Path) -> None:
+    pd = _project(tmp_path)
+    p = _plan(pd, "S001-01")["prompt"]
+    assert "The Garden Robot: a small rusted garden robot" in p
+
+
+def test_end_keyframe_starts_from_the_start_picture(tmp_path: Path) -> None:
+    pd = _project(tmp_path)
+    front = _png(pd / "assets" / "turnarounds" / "the_garden_robot_front.png")
+    start = _png(pd / "keyframes" / "S001-01.png")
+    with patch("character_tokens.list_characters", return_value=[]), \
+         patch("character_tokens.load_character", return_value=None), \
+         patch("continuity_book.load", return_value=json.loads((pd / "kf_demo.json").read_text(encoding="utf-8"))):
+        end = shot_compiler.plan_end(pd, "kf_demo", "S001-01", start)
+    assert end["refs"][:2] == [start, front]
+    assert "The robot stands with its arm raised." in end["prompt"]            # the shot list's end state
+    assert "same camera position" in end["prompt"]
+
+
+def _canvas(path: Path, spans: list[tuple[int, int]], w: int = 1000, h: int = 400, shadow: bool = False) -> Path:
+    from PIL import Image, ImageDraw
+
+    im = Image.new("RGB", (w, h), (200, 200, 200))
+    d = ImageDraw.Draw(im)
+    for a, b in spans:
+        d.rectangle((a, 40, b, h - 60), fill=(90, 70, 60))
+    if shadow:                                         # a floor shadow joining every figure
+        d.rectangle((spans[0][0], h - 50, spans[-1][1], h - 30), fill=(120, 120, 120))
+    im.save(path)
+    return path
+
+
+def test_split_views_finds_each_figure_and_ignores_floor_shadows(tmp_path: Path) -> None:
+    spans = [(40, 200), (300, 420), (520, 640), (760, 950)]
+    got = turnaround_sheet.split_views(_canvas(tmp_path / "a.png", spans, shadow=True), 4)
+    assert len(got) == 4
+    assert all(abs(g[0] - s[0]) <= 2 and abs(g[1] - s[1]) <= 2 for g, s in zip(got, spans))
+    assert len(turnaround_sheet.split_views(_canvas(tmp_path / "b.png", spans[:3]), 4)) == 3   # 3 drawn: 3 found
+    crops = turnaround_sheet.crop_views(tmp_path / "a.png", got)
+    assert len(crops) == 4 and all(c.size[1] == 400 for c in crops)            # the shared ground line stays
+
+
+def test_pose_sheet_for_anything_but_a_person() -> None:
+    assert "Pose sheet" in turnaround_sheet.expression_sheet_prompt("The Robot", "machine")
+    assert "Pose sheet" in turnaround_sheet.expression_sheet_prompt("The Fox", "animal")
+    assert "Expression sheet" in turnaround_sheet.expression_sheet_prompt("June", "person")
+    assert turnaround_sheet.expression_sheet_count("machine") == 3
+    assert turnaround_sheet.expression_sheet_count("person") == 4
+    assert "facing the camera" in turnaround_sheet.one_canvas_prompt("The Robot", "machine")
+
+
+def test_props_and_backdrops_get_record_ids() -> None:
+    items = props_backdrops.assign_record_ids([
+        {"name": "The Sunflower", "kind": "prop"}, {"name": "Clay Pot", "kind": "prop", "record_id": "prop_clay_pot"},
+        {"name": "Storm Sky", "kind": "backdrop", "record_id": "prop_storm_sky"}, {"name": "Sunflower", "kind": "prop"}])
+    assert [i["record_id"] for i in items] == ["prop_sunflower", "prop_clay_pot", "bg_storm_sky", "prop_sunflower_2"]
+
+
+def test_second_studio_never_shares_the_port() -> None:
+    from studio_app.server import make_server
+
+    first = make_server([0])
+    try:
+        port = first.server_port
+        second = make_server([port, 0])
+        try:
+            assert second.server_port != port
+        finally:
+            second.server_close()
+    finally:
+        first.server_close()
+
+
+def test_a_book_prop_the_builder_resolved_as_cast_stays_a_prop(tmp_path: Path) -> None:
+    pd = _project(tmp_path)
+    _png(pd / "assets" / "turnarounds" / "the_garden_robot_front.png")
+    book = json.loads((pd / "kf_demo.json").read_text(encoding="utf-8"))
+    sc, sh = shot_compiler._shot(pd, "S001-01")
+    with patch("character_tokens.list_characters", return_value=[]), \
+         patch("character_tokens.load_character", return_value=None), \
+         patch("continuity_book.load", return_value=book):
+        ctx = keyframe_context.load_keyframe_project_context("kf_demo", pd)
+        plan = shot_compiler.plan_for(pd, "kf_demo", sc, sh, ctx=ctx, resolved=[
+            {"name": "The Garden Robot", "ref_path": "", "look": ""}, {"name": "The Sunflower", "ref_path": "", "look": ""}])
+    assert plan["cast"] == ["The Garden Robot"] and "The Sunflower" in plan["props"]
+    assert "The Sunflower: single sunflower in a grey pot." in plan["prompt"]       # its book words, not a figure
+
+
+def test_a_sentence_repeated_across_the_shot_fields_is_said_once(tmp_path: Path) -> None:
+    pd = _project(tmp_path)
+    sl = json.loads((pd / "shots" / "shotlist.json").read_text(encoding="utf-8"))
+    sh = sl["scenes"][0]["shots"][0]
+    sh["composition"] = sh["blocking"] = sh["action"] = "The robot stands left of centre."
+    (pd / "shots" / "shotlist.json").write_text(json.dumps(sl), encoding="utf-8")
+    assert _plan(pd, "S001-01")["prompt"].count("stands left of centre") == 1
+
+
+def test_the_end_keyframe_keeps_everything_else_in_place(tmp_path: Path) -> None:
+    pd = _project(tmp_path)
+    _png(pd / "assets" / "turnarounds" / "the_garden_robot_front.png")
+    start = _png(pd / "keyframes" / "S001-01.png")
+    with patch("character_tokens.list_characters", return_value=[]), \
+         patch("character_tokens.load_character", return_value=None), \
+         patch("continuity_book.load", return_value=json.loads((pd / "kf_demo.json").read_text(encoding="utf-8"))):
+        end = shot_compiler.plan_end(pd, "kf_demo", "S001-01", start)
+    assert "Everything else stays exactly where image 1 has it, including The Sunflower." in end["prompt"]
+
+
+def test_step09_scan_skips_body_parts_sizes_and_sounds() -> None:
+    text = ("A thin amber sliver in a narrow slot on the chest reads three percent. The light on its chest drops. "
+            "A dim coin-sized disc. A single sharp questioning note, then another. A hairline crack splits the chest plate. "
+            "The power bar on the chest drops.")
+    assert props_backdrops.extract_hero_props([("S1", text)]) == []
+    real = props_backdrops.extract_hero_props([("S1", "He opens the sea chest. She reads the folded note. "
+                                                       "He flips a gold coin.")])
+    assert [n for n, _s in real] == ["Chest", "Note", "Gold Coin"]
+
+
+def test_book_props_take_the_picture_slots_first(tmp_path: Path) -> None:
+    pd = _project(tmp_path)
+    _png(pd / "assets" / "turnarounds" / "the_garden_robot_front.png")
+    _png(pd / "assets" / "sets" / "rooftop.png")
+    leaf, flower = _png(tmp_path / "leaf.png"), _png(tmp_path / "sunflower.png")
+    sl = json.loads((pd / "shots" / "shotlist.json").read_text(encoding="utf-8"))
+    sl["scenes"][0]["shots"][0]["props"] = ["dried leaf"]
+    (pd / "shots" / "shotlist.json").write_text(json.dumps(sl), encoding="utf-8")
+    sc, sh = shot_compiler._shot(pd, "S001-01")
+    with patch("character_tokens.list_characters", return_value=[]), \
+         patch("character_tokens.load_character", return_value=None), \
+         patch("continuity_book.load", return_value=json.loads((pd / "kf_demo.json").read_text(encoding="utf-8"))):
+        ctx = keyframe_context.load_keyframe_project_context("kf_demo", pd)
+        ctx["prop_images"] = {"dried leaf": {"path": str(leaf)}, "the sunflower": {"path": str(flower)}}
+        plan = shot_compiler.plan_for(pd, "kf_demo", sc, sh, ctx=ctx)
+    assert [r["name"] for r in plan["roles"]] == ["The Garden Robot", "ROOFTOP", "The Sunflower", "dried leaf"]
+
+
+def test_an_end_picture_that_repeats_the_start_is_measured_as_unchanged(tmp_path: Path) -> None:
+    from PIL import Image, ImageDraw
+
+    a = tmp_path / "a.png"
+    Image.new("RGB", (512, 288), (120, 120, 120)).save(a)
+    b = tmp_path / "b.png"
+    im = Image.new("RGB", (512, 288), (122, 121, 119))             # a tone shift only
+    im.save(b)
+    assert shot_compiler.changed_share(a, b) < shot_compiler.END_MIN_CHANGE
+    ImageDraw.Draw(im).rectangle((0, 0, 200, 120), fill=(250, 250, 250))  # a real change
+    im.save(b)
+    assert shot_compiler.changed_share(a, b) > shot_compiler.END_MIN_CHANGE

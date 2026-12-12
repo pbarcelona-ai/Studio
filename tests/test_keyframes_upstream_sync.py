@@ -250,7 +250,13 @@ def test_keyframe_prompt_uses_full_cast_dossiers_sets_props_style_and_turnaround
     # matches "the living room" to "INT. LIVING ROOM - DAY", includes Step 10 positives,
     # includes Step 13 height/angle/blocking/expression + matched prop, and attaches turnarounds & set ref!
     s1_shot = scenes_by_id["S001"]["shots"][0]
-    p1 = s1_shot["prompt"]
+    # the compiled prompt (shot_compiler) names each picture by its role and never describes the character again;
+    # the old builder's text (legacy_prompt) still carries the dossier words and is the fallback
+    c1 = s1_shot["prompt"]
+    assert c1.startswith("Image 1 is MOM. Image 2 is JUDAH. Image 3 is the living room set, empty.")
+    assert "MOM and JUDAH appear once each" in c1 and "Style: warm storybook 3d animated film still" in c1
+    assert "black apron" not in c1                                       # a picture, so no description
+    p1 = s1_shot["legacy_prompt"]
     assert s1_shot["auto_upgraded"] is True
     assert "warm storybook 3d animated film still" in p1
     assert "MOM: mom" not in p1
@@ -277,13 +283,14 @@ def test_keyframe_prompt_uses_full_cast_dossiers_sets_props_style_and_turnaround
     s7_shot = scenes_by_id["S007"]["shots"][0]
     assert "TOMMY" in s7_shot["characters"]
     assert "CAPTAIN TOMMY" not in s7_shot["characters"]
-    assert "solid brown t-shirt" in s7_shot["prompt"]
+    assert "solid brown t-shirt" in s7_shot["legacy_prompt"]
 
     # 3. S010-01: starship bridge Moon flyby promotes TOMMY -> CAPTAIN TOMMY and JUDAH -> FIRST OFFICER JUDAH,
     # attaches captain_tommy_front.png + first_officer_judah_front.png, AND matches BOTH starship bridge & Moon flyby!
     s10_shot = scenes_by_id["S010"]["shots"][0]
     assert s10_shot["characters"] == ["CAPTAIN TOMMY", "FIRST OFFICER JUDAH"]
-    p10 = s10_shot["prompt"]
+    assert s10_shot["prompt"].startswith("Image 1 is CAPTAIN TOMMY. Image 2 is FIRST OFFICER JUDAH.")
+    p10 = s10_shot["legacy_prompt"]
     assert "solid gold tunic" in p10
     assert "solid blue vest" in p10
     assert "Wide starship bridge" in p10
@@ -354,6 +361,7 @@ def test_keyframe_render_attaches_turnarounds_prefers_ref_runner_and_allows_mult
                 "prompt": "MS shot of Mom and Judah in the living room.",
                 "aspect_ratio": "16:9",
                 "engine": "auto",
+                "prompt_mode": "legacy",   # the old builder (the fallback); the compiled path is checked below
             }
         )
     )  # type: ignore[arg-type]
@@ -402,8 +410,8 @@ def test_keyframe_sync_prompts_updates_unlocked_and_preserves_locked(
     assert res["skipped_locked"] == 1
     saved = json.loads(meta_path.read_text(encoding="utf-8"))
     assert saved["prompts"]["S001-01"] == "LOCKED CUSTOM PROMPT"
-    assert "solid gold tunic" in saved["prompts"]["S010-01"]
-    assert "Wide starship bridge" in saved["prompts"]["S010-01"]
+    assert saved["prompts"]["S010-01"].startswith("Image 1 is CAPTAIN TOMMY. Image 2 is FIRST OFFICER JUDAH.")
+    assert "starship bridge" in saved["prompts"]["S010-01"]
 
 
 def test_keyframe_missing_set_plates_detection_scene_seed_same_angle_anchor_clone_and_mask_inpaint(
@@ -530,7 +538,8 @@ def test_keyframe_missing_set_plates_detection_scene_seed_same_angle_anchor_clon
     monkeypatch.setattr("studio_app.local_vision_qa.inspect_keyframe_with_ollama", lambda *_a, **_k: None)
 
     ren2 = routes_post._v2_keyframe_render(
-        _FakePost({"project": slug, "id": "S001-02", "prompt": "Judah licks the bowl.", "engine": "auto"})
+        _FakePost({"project": slug, "id": "S001-02", "prompt": "Judah licks the bowl.", "engine": "auto",
+                   "prompt_mode": "legacy"})
     )  # type: ignore[arg-type]
     assert ren2["continuity_mode"] == "same_angle"
     assert ren2["init_strength_used"] == 0.45

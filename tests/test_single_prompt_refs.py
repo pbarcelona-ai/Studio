@@ -80,8 +80,9 @@ def test_the_tab_has_just_two_generate_buttons_at_the_bottom_and_style_in_its_ow
     html = (WEB / "index.html").read_text(encoding="utf-8")
     js = (WEB / "static" / "js" / "prompts.js").read_text(encoding="utf-8")
     panel = html[html.index('id="panel-prompts"'):html.index("<!-- CHARACTERS TAB -->")]
-    # order: prompts, reference frame, visual style frame, results, then Generate with the two buttons last
-    order = [panel.index(x) for x in ('id="ptext"', 'id="pRefBox"', 'id="pStyleBox"', 'id="pGallery"', 'id="pGenerateCard"')]
+    # order: visual style (above the Create Anything frames), prompts, reference frame, results, then Generate with the
+    # two buttons last
+    order = [panel.index(x) for x in ('id="pStyleBox"', 'id="ptext"', 'id="pRefBox"', 'id="pGallery"', 'id="pGenerateCard"')]
     assert order == sorted(order)
     assert panel.index('id="pStyleSel"') > panel.index('id="pStyleBox"')
     bar = panel[panel.index('class="p-generate-bar"'):]
@@ -196,7 +197,7 @@ def test_generate_buttons_use_the_picked_model_unless_references_are_attached():
     js = (WEB / "static" / "js" / "prompts.js").read_text(encoding="utf-8")
     body = js[js.index("async function runPRefGenerateAll(mode)"):][:900]
     assert "P_GEN_PICKS[mode][0]" in body and "runPTicked(mode, [{ kind: mode, model: picked }])" in body and "pHasRefs()" in body
-    tick = js[js.index("async function runPTicked(mode, targets)"):][:2500]
+    tick = js[js.index("async function runPTicked(mode, targets"):][:2500]
     assert 'service: "computer", gpu: "local"' in tick and '"/api/plan"' in tick and '"/api/run"' in tick
 
 

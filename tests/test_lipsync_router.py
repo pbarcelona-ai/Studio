@@ -269,3 +269,130 @@ def test_run_musetalk_runs_in_a_plain_temp_folder_with_utf8_output(tmp_path, mon
     with pytest.raises(RuntimeError, match="Error occurred: codec") as e:
         lr.run_musetalk(tmp_path, proj / "clip.mp4", proj / "line.wav", out, 0, sys.executable)
     assert "it/s]" not in str(e.value)
+
+
+@pytest.mark.skipif(not HAVE_FFMPEG, reason="needs ffmpeg")
+def test_a_speaker_no_engine_finds_a_face_for_is_skipped_not_a_failed_step(tmp_path, monkeypatch):
+    """Anime fox short: the girl speaks in a wide profile shot; LatentSync "Face not detected", MuseTalk "division by
+    zero". The step failed with HTTP 500 and MuseTalk's reason shown was a loader warning about allow_pickle."""
+    pd = _project(tmp_path, "claymation")
+    monkeypatch.setattr(lr, "cast_profiles", lambda _s, _p: {})
+    vid, wav = _media(pd)
+    before = vid.read_bytes()
+
+    def no_face(*_a, **_k):
+        raise RuntimeError("LatentSync failed on S001-02_v25.mp4: RuntimeError: Face not detected")
+
+    pair = {"shot_id": "S001-02", "video": vid, "wavs": [wav], "speaker": "Jack", "characters": ["Jack"],
+            "is_two_shot": False, "speaker_side": ""}
+    res = lr.run_auto(ROOT, "film", pd, [pair], latentsync=no_face, wav2lip=lambda *a: None, py=sys.executable,
+                      splice=lambda full, synced, out, box: False, backup_dir=pd / "videos" / "pre_lipsync",
+                      ready={"latentsync": True})
+    assert res["failed"] == [] and [x["shot_id"] for x in res["skipped"]] == ["S001-02"], res
+    assert "no face" in res["results"][0]["error"] and vid.read_bytes() == before
+
+
+def test_musetalk_reports_its_own_error_not_the_loader_warning(tmp_path, monkeypatch):
+    class P:
+        returncode = 0
+        stdout = "bbox_shift parameter adjustment\nError occurred during processing: division by zero\n"
+        stderr = "Defaulting to unsafe serialization. Pass `allow_pickle=False` to raise an error instead.\n"
+    monkeypatch.setattr(lr.subprocess, "run", lambda *a, **k: P())
+    v, w = tmp_path / "v.mp4", tmp_path / "a.wav"
+    v.write_bytes(b"x")
+    w.write_bytes(b"x")
+    with pytest.raises(RuntimeError, match="found no face"):
+        lr.run_musetalk(tmp_path, v, w, tmp_path / "o.mp4", 0, sys.executable)
+    P.stdout = "Error occurred during processing: CUDA out of memory\n"
+    with pytest.raises(RuntimeError, match="CUDA out of memory"):
+        lr.run_musetalk(tmp_path, v, w, tmp_path / "o.mp4", 0, sys.executable)
+
+
+# ------------------------------------------------------------------------------------------------ Wav2Lip / LivePortrait
+def _touch_all(tool: Path, rels) -> None:
+    for r in rels:
+        (tool / r).parent.mkdir(parents=True, exist_ok=True)
+        (tool / r).write_bytes(b"x")
+
+
+def test_wav2lip_and_liveportrait_need_their_weights_and_liveportrait_needs_wav2lip(tmp_path):
+    la = tmp_path / ".local_ai"
+    (la / "Wav2Lip").mkdir(parents=True)
+    (la / "Wav2Lip" / "inference.py").write_text("#", encoding="utf-8")
+    assert lr.local_engines(tmp_path)["wav2lip"] is False                     # code alone is not ready
+    _touch_all(la / "LivePortrait", lr.LP_FILES)
+    assert lr.local_engines(tmp_path)["liveportrait"] is False                # no Wav2Lip to drive its lips
+    _touch_all(la / "Wav2Lip", lr.W2L_FILES)
+    ready = lr.local_engines(tmp_path)
+    assert ready["wav2lip"] is True and ready["liveportrait"] is True
+    plan = lr.route_shot("pixar_disney", _pair(), {"type": "CU"}, {})
+    assert lr.engine_order(plan, ready) == ["liveportrait", "wav2lip"]        # sharper LivePortrait first
+
+
+def test_run_wav2lip_runs_in_a_plain_temp_folder(tmp_path, monkeypatch):
+    proj = tmp_path / "my project"
+    proj.mkdir()
+    (proj / "clip.mp4").write_bytes(b"v")
+    (proj / "line.wav").write_bytes(b"a")
+    seen = {}
+
+    def fake_run(cmd, **kw):
+        cwd = Path(kw["cwd"])
+        seen.update(cmd=cmd, cwd=cwd, temp=(cwd / "temp").is_dir(), face=(cwd / "v.mp4").read_bytes())
+        (cwd / cmd[cmd.index("--outfile") + 1]).write_bytes(b"s" * 200)
+        return subprocess.CompletedProcess(cmd, 0, "", "")
+
+    monkeypatch.setattr(lr.subprocess, "run", fake_run)
+    out = proj / "out.mp4"
+    lr.run_wav2lip(tmp_path, proj / "clip.mp4", proj / "line.wav", out, sys.executable)
+    assert out.read_bytes() == b"s" * 200
+    assert seen["temp"] and seen["face"] == b"v" and "my project" not in " ".join(seen["cmd"])
+    assert seen["cmd"][seen["cmd"].index("--checkpoint_path") + 1].endswith("wav2lip_gan.pth")
+    assert not seen["cwd"].exists()                                            # temp folder removed
+
+    def no_face(cmd, **kw):
+        return subprocess.CompletedProcess(cmd, 1, "", "ValueError: Face not detected! Ensure the video contains a face")
+
+    monkeypatch.setattr(lr.subprocess, "run", no_face)
+    with pytest.raises(RuntimeError, match="found no face"):
+        lr.run_wav2lip(tmp_path, proj / "clip.mp4", proj / "line.wav", out, sys.executable)
+
+
+def test_run_liveportrait_moves_only_the_lips_to_a_wav2lip_driver(tmp_path, monkeypatch):
+    (tmp_path / "clip.mp4").write_bytes(b"v")
+    (tmp_path / "line.wav").write_bytes(b"a")
+    calls = []
+
+    def fake_w2l(root, video, wav, out, py):
+        calls.append(("w2l", video.name))
+        out.write_bytes(b"driver")
+
+    def fake_run(cmd, **kw):
+        calls.append(("lp", cmd))
+        src, drv, odir = Path(cmd[cmd.index("-s") + 1]), Path(cmd[cmd.index("-d") + 1]), Path(cmd[cmd.index("-o") + 1])
+        assert drv.read_bytes() == b"driver" and src.read_bytes() == b"v"
+        odir.mkdir()
+        (odir / f"{src.stem}--{drv.stem}.mp4").write_bytes(b"l" * 200)
+        return subprocess.CompletedProcess(cmd, 0, "", "")
+
+    monkeypatch.setattr(lr, "run_wav2lip", fake_w2l)
+    monkeypatch.setattr(lr.subprocess, "run", fake_run)
+    out = tmp_path / "out.mp4"
+    lr.run_liveportrait(tmp_path, tmp_path / "clip.mp4", tmp_path / "line.wav", out, sys.executable)
+    assert out.read_bytes() == b"l" * 200
+    cmd = calls[1][1]
+    assert calls[0] == ("w2l", "clip.mp4")
+    assert "--no-flag-relative-motion" in cmd and cmd[cmd.index("--animation-region") + 1] == "lip"
+
+    monkeypatch.setattr(lr.subprocess, "run", lambda cmd, **kw: subprocess.CompletedProcess(cmd, 1, "", "RuntimeError: boom"))
+    with pytest.raises(RuntimeError, match="LivePortrait failed on clip.mp4: RuntimeError: boom"):
+        lr.run_liveportrait(tmp_path, tmp_path / "clip.mp4", tmp_path / "line.wav", out, sys.executable)
+
+
+def test_sync_segment_sends_liveportrait_to_its_runner(tmp_path, monkeypatch):
+    seen = []
+    monkeypatch.setattr(lr, "run_liveportrait", lambda root, v, w, o, py: seen.append((v.name, w.name, o.name)))
+    plan = lr.route_shot("pixar_disney", _pair(), {"type": "CU"}, {})
+    lr.sync_segment(tmp_path, "liveportrait", plan, tmp_path / "v.mp4", tmp_path / "a.wav", tmp_path / "o.mp4",
+                    lambda *a, **k: None, lambda *a: None, sys.executable, {"liveportrait": True})
+    assert seen == [("v.mp4", "a.wav", "o.mp4")]

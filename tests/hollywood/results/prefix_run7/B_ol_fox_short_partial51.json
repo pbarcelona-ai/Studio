@@ -1,0 +1,79 @@
+{
+ "case": "B_ol_fox_short",
+ "mode": "auto",
+ "input": "ol_snow_fox.txt",
+ "minutes": 1,
+ "look": "anime",
+ "mood": "playful",
+ "kf_limit": 6,
+ "voice": "kokoro",
+ "calls": [
+  {
+   "label": "upload",
+   "ok": true,
+   "secs": 0.0,
+   "result": {
+    "filename": "hwB_ol_fox_short.txt",
+    "project": "hwb_ol_fox_short",
+    "bytes": 117
+   }
+  },
+  {
+   "label": "Step 01 ingest (v2_ingest_book)",
+   "path": "/api/v2_ingest_book",
+   "ok": true,
+   "secs": 0.2,
+   "result": {
+    "status": "ok",
+    "slug": "hwb_ol_fox_short",
+    "chapters": 1,
+    "read": true,
+    "source": "hwB_ol_fox_short.txt"
+   }
+  },
+  {
+   "label": "Step 02 chapters",
+   "path": "/api/chapters",
+   "ok": true,
+   "secs": 0.0,
+   "result": {
+    "chapters": [
+     {
+      "n": 1,
+      "title": "Section 1",
+      "words": 21,
+      "preview": "A young girl follows a glowing white fox through a snowy forest and finds her missing grandfather by a frozen lake."
+     }
+    ],
+    "method": "sections",
+    "format": "text",
+    "ocr_pages": 0,
+    "edited": false,
+    "front_words": 0,
+    "downstream": {
+     "scripts": 0,
+     "built": false
+    }
+   }
+  },
+  {
+   "label": "Step 06 screenplay (check)",
+   "path": "/api/screenplay",
+   "ok": true,
+   "secs": 0.0,
+   "result": "not there yet: HTTP 400 /api/screenplay?project=hwb_ol_fox_short: this book has no film plan yet"
+  }
+ ],
+ "audits": {},
+ "approvals": {},
+ "errors": [],
+ "started": "2026-12-10 14:09:36",
+ "slug": "hwb_ol_fox_short",
+ "ingest": {
+  "status": "ok",
+  "slug": "hwb_ol_fox_short",
+  "chapters": 1,
+  "read": true,
+  "source": "hwB_ol_fox_short.txt"
+ }
+}

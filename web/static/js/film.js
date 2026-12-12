@@ -210,7 +210,7 @@ function loadPGallery() {
 
 let promptTpuMode = false;
 const onTpu = () => $("gpu").value.startsWith("Tpu");
-// One line per model, shown under the model list on the Single Prompts tab and (first sentence) on the Models tab.
+// One line per model, shown under the model list on the Create Anything tab and (first sentence) on the Models tab.
 const MODEL_NOTES = {
   pika_h3_flex_i2v: "Runs on its public Hugging Face Space, within the free daily quota: 5 s clips at 832x480 from your keyframes. Choose Hugging Face under Where to run after making the keyframes on Kaggle.",
   cogvideox: "Size and length are fixed by the model (720x480, 6 s, choppy 8 fps).",
@@ -262,7 +262,7 @@ function updatePromptModels() {
   }
 }
 
-// A card whose content is all hidden (Single Prompts mode, or an imported book that skips the PDF steps) would show only its title.
+// A card whose content is all hidden (Create Anything mode, or an imported book that skips the PDF steps) would show only its title.
 // Say why, and offer the switch.
 function updateEmptyStates() {
   const prompts = radio("mode") === "prompts";
@@ -277,9 +277,9 @@ function updateEmptyStates() {
     if (!allHidden) { if (old) old.remove(); return; }
     let text, label, target;
     if (kids.every(c => c.classList.contains("promptonly"))) {
-      text = "This card is for Single Prompts mode."; label = "Switch to Single Prompts"; target = "prompts";
+      text = "This card is for Create Anything mode."; label = "Switch to Create Anything"; target = "prompts";
     } else if (prompts) {
-      text = "This card is hidden because the mode is Single Prompts."; label = "Switch to Book from a PDF"; target = "book";
+      text = "This card is hidden because the mode is Create Anything."; label = "Switch to Book from a PDF"; target = "book";
     } else if (p && p.legacy && body.querySelector(".bookstep")) {
       text = `${p.slug} is an imported book, so the PDF steps do not apply. Use Imported Book Tools, or pick another project in the Import tab.`;
     } else {
@@ -354,7 +354,7 @@ async function renderGallery(box, proj, emptyHint = "Pick a book or name a promp
       const media = it.kind === "image" ? `<a href="${url}" target="_blank" rel="noopener noreferrer"><img loading="lazy" src="${url}"></a>` : `<video controls preload="metadata" src="${url}"></video>`;
       const escG = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
       const label = it.kind === "film" ? it.name : it.row ? `${it.model} · row ${it.row}` : `${it.model}${it.style_id ? ` · ${it.style_id}` : ""}${it.seed != null && it.seed >= 0 ? ` · seed ${it.seed}` : ""}`;
-      // Single Prompts pictures: the same 1-click "Use as Reference" / "Animate This Image" as a fresh render's card
+      // Create Anything pictures: the same 1-click "Use as Reference" / "Animate This Image" as a fresh render's card
       // (prompts.js handles the clicks on #pGallery).
       const acts = box.id === "pGallery" && it.kind === "image"
         ? `<div class="pgal-acts" style="display:flex;gap:4px;margin-top:4px"><button type="button" class="btn btn--secondary pgal-ref" data-rel="projects/prompts/${escG(proj)}/${escG(it.path)}" data-url="${escG(url)}" style="padding:2px 8px;font-size:11px">📎 Use as Reference</button><button type="button" class="btn btn--primary pgal-anim" data-rel="projects/prompts/${escG(proj)}/${escG(it.path)}" data-url="${escG(url)}" data-prompt="${escG(it.prompt || "")}" style="padding:2px 8px;font-size:11px">🎬 Animate</button></div>`
@@ -444,7 +444,7 @@ function applyConstraints() {
   if (lostImage && !checked("imodel").length) { const ok = firstEnabled("input[name=imodel]"); if (ok) ok.checked = true; }
   document.querySelectorAll("input[name=audio]").forEach(i => setOff(i, blockedWhy(i.value)));
 
-  // 3. Single Prompts follows the models ticked on the Models tab
+  // 3. Create Anything follows the models ticked on the Models tab
   updatePromptModels();
 
   // 4. book steps that need an earlier step first
@@ -531,7 +531,7 @@ const suffixOf = src => (src || "").endsWith("_chapters") ? "_chapters" : "";
 function fillSelect(id, names, withNone) {
   $(id).innerHTML = (withNone ? '<option value="">(none)</option>' : "") + names.map(n => `<option value="${n}">${n}</option>`).join("");
 }
-// Where a project's folder is. Books, character image sets and Single Prompts sets live in different folders (see scripts/layout.py).
+// Where a project's folder is. Books, character image sets and Create Anything sets live in different folders (see scripts/layout.py).
 function projPath(slug) {
   if (!slug) return "";
   if (/^char_/.test(slug)) return `projects/characters/${slug}`;

@@ -1,0 +1,386 @@
+"""Step 18 keyframe prompts compiled from structured fields and bound to the approved reference pictures.
+
+The approved pictures carry identity (Step 11 turnaround views, Step 12 set plates, Step 09 prop plates); the prompt
+names each picture's role ("Image 1 is The Garden Robot") and says only what the shot adds: framing, where everyone is,
+what they do, the light. It never re-describes a character that has a picture: the 2026-12-10 test (robot short
+S001-01) drew the turnaround's robot 6 of 6 times with such a prompt, and a three-legged, spiky-armed robot with the old
+2,000-character prompt that described the robot in words, called it "a real animal" and carried an auditor's note.
+
+One function builds every keyframe prompt from the same fields, in the same order, so a fix here holds for every film:
+- `plan_shot` -> the start keyframe: prompt, ordered reference pictures and their roles;
+- `plan_end` -> the end keyframe: the start keyframe as image 1, the same cast pictures, the shot's `end` state.
+"""
+from __future__ import annotations
+
+import json
+import logging
+import re
+from pathlib import Path
+from typing import Any
+
+log = logging.getLogger(__name__)
+
+MAX_REFS = 4          # FLUX.2 klein / Gemini: the cast first, then the set, then the props
+_CLOSE = {"CU", "ECU", "BCU", "MCU", "INSERT"}
+_SIZE_WORDS = {
+    "EWS": "Extreme wide shot", "ELS": "Extreme wide shot", "WS": "Wide shot", "LS": "Wide shot", "EST": "Establishing wide shot",
+    "MWS": "Medium wide shot", "MLS": "Medium wide shot", "FS": "Full shot", "MS": "Medium shot", "MCU": "Medium close-up",
+    "CU": "Close-up", "BCU": "Big close-up", "ECU": "Extreme close-up", "OTS": "Over-the-shoulder shot",
+    "TWO": "Two-shot", "2S": "Two-shot", "POV": "Point-of-view shot", "INSERT": "Insert close-up",
+}
+_PROFILE_RE = re.compile(r"(?i)\b(?:in\s+profile|side\s+(?:view|on|profile)|side-on|from\s+the\s+side)\b")
+_BACK_RE = re.compile(r"(?i)\b(?:from\s+behind|back\s+to\s+(?:the\s+)?camera|rear\s+(?:view|angle)|walks?\s+away\s+from\s+(?:the\s+)?camera)\b")
+_STYLE_TAIL_RE = re.compile(r"(?i)\s+(?:photographed|shot|captured|filmed|rendered)\s+(?:on|with|in)\b.*$")
+_SENT_RE = re.compile(r"(?<=[.!?])\s+")
+_NA_RE = re.compile(r"(?i)^\s*(?:n/?a|none|-)\b|^\s*(?:nothing|no\s+one)\s+moves\b|^\s*no\s+(?:movement|motion)\b")
+# a sentence about the camera or the film's look, not about what is in the picture ("MS shot (40mm lens, truck camera
+# movement)", "LOCKED LOCATION (...): ...", "cinematic 3D animated film still"): the framing line says it once
+_NOT_SCENE_RE = re.compile(r"(?i)\b(?:film\s+still|\d+\s?mm\b|lens\b|camera\s+(?:movement|move)|locked\s+(?:location|character)|"
+                           r"cgi|render(?:ed|ing)?\b|anamorphic|depth\s+of\s+field)")
+_LABEL_RE = re.compile(r"\b[A-Z][A-Z &/-]{3,}\s*\([^)]*\)\s*:[^.!?]*[.!?]?")
+_CAMERA_MOVE_RE = re.compile(r"(?i)^camera\s+(?:passes|tracks|pans|dollies|trucks|moves|pushes|pulls|cranes)\s+(?:in\s+on\s+|past\s+|over\s+|across\s+|to\s+)?")
+
+
+# ------------------------------------------------------------------------------------------------- small helpers
+def _read(path: Path) -> dict[str, Any]:
+    try:
+        d = json.loads(path.read_text(encoding="utf-8")) if path.is_file() else {}
+    except (OSError, ValueError):
+        return {}
+    return d if isinstance(d, dict) else {}
+
+
+def _sentences(text: str, limit: int) -> str:
+    """Whole sentences of `text` up to `limit` characters (never a cut word: the old cap cut prompts mid-word), without
+    the sentences about the camera or the look; "Camera passes the island" is the framing of a still: "Framing
+    includes the island"."""
+    import cast_records
+
+    out = ""
+    flat = cast_records.strip_notes(" ".join(str(text or "").split()))
+    flat = _LABEL_RE.sub(" ", flat)          # "LOCKED LOCATION (INT. KITCHEN - MORNING): ..." is a builder's label
+    for s in _SENT_RE.split(flat):
+        s = s.strip()
+        if not s or _NA_RE.match(s) or _NOT_SCENE_RE.search(s):
+            continue
+        if _CAMERA_MOVE_RE.match(s):
+            s = "Framing includes " + _CAMERA_MOVE_RE.sub("", s)
+        if s[-1] not in ".!?":
+            s += "."
+        if len(out) + len(s) + 1 > limit:
+            break
+        out = f"{out} {s}".strip()
+    return out
+
+
+def _png(p: Path) -> Path | None:
+    return p if p.is_file() and p.stat().st_size > 100 else None
+
+
+def style_phrase(pd: Path) -> str:
+    """The film's look in a few words ("cinematic live-action film still"), not the style's camera jargon: the set
+    plate and the turnarounds already show the look."""
+    gp = _read(pd / "global_params.json")
+    first = str(gp.get("positives") or "").split(",")[0].strip()
+    first = _STYLE_TAIL_RE.sub("", first).strip()
+    return " ".join(first.split()[:8])
+
+
+def _shot(pd: Path, shot_id: str) -> tuple[dict[str, Any], dict[str, Any]] | None:
+    sc_id, _, num = str(shot_id).rpartition("-")
+    sl = _read(pd / "shots" / "shotlist.json")
+    for sc in sl.get("scenes") or []:
+        if not isinstance(sc, dict) or str(sc.get("id") or sc.get("scene") or "") != sc_id:
+            continue
+        for idx, sh in enumerate(sc.get("shots") or [], start=1):
+            if isinstance(sh, dict) and f"{int(sh.get('n') or idx):02d}" == num:
+                return sc, sh
+    return None
+
+
+def turnaround_view(pd: Path, name: str, shot: dict[str, Any]) -> tuple[Path | None, str]:
+    """The character's Step 11 picture for this shot: the face crop for a close-up, the side or back view when the shot
+    sees them so, else the front view. Returns (picture, which view)."""
+    import character_identity
+
+    t_dir = pd / "assets" / "turnarounds"
+    safe = character_identity.safe_char_slug(name)
+    size = str(shot.get("type") or "").upper()
+    seen = " ".join(str(shot.get(k) or "") for k in ("angle", "blocking", "composition"))
+    order = ["front", "three_quarter"]
+    if size in _CLOSE:
+        order = ["face_crop", "front", "three_quarter"]
+    elif _BACK_RE.search(seen):
+        order = ["back", "front"]
+    elif _PROFILE_RE.search(seen):
+        order = ["profile", "three_quarter", "front"]
+    for view in order:
+        p = _png(t_dir / f"{safe}_{view}.png")
+        if p is not None:
+            return p, view
+    return None, ""
+
+
+# ------------------------------------------------------------------------------------------------- the plan
+def plan_shot(pd: Path, slug: str, shot_id: str, *, ctx: dict[str, Any] | None = None) -> dict[str, Any] | None:
+    """The start keyframe of one shot: {"prompt", "refs": [Path], "roles": [...], "cast", "props", "set"}. None when the
+    shot is not in the shot list."""
+    from studio_app import keyframe_context
+
+    found = _shot(pd, shot_id)
+    if found is None:
+        return None
+    sc, sh = found
+    ctx = ctx or keyframe_context.load_keyframe_project_context(slug, pd)
+    sc_id = str(sc.get("id") or sc.get("scene") or "")
+    resolved = None
+    try:   # the scene's names and pictures as the keyframe list resolves them
+        resolved = keyframe_context.build_shot_keyframe_info(sh, sc_id, str(sc.get("heading") or ""), ctx).get("compiled_cast")
+    except Exception as e:  # noqa: BLE001  the shot-list names are used instead
+        log.warning("cast resolution failed for %s: %s", shot_id, e)
+    return plan_for(pd, slug, sc, sh, ctx=ctx, resolved=resolved)
+
+
+def plan_for(pd: Path, slug: str, sc: dict[str, Any], sh: dict[str, Any], *,
+             ctx: dict[str, Any] | None = None, resolved: list[dict[str, Any]] | None = None) -> dict[str, Any]:
+    """`plan_shot` for a scene and shot already read (the keyframe list builds every shot's prompt this way).
+    `resolved`: the keyframe builder's cast for this shot ([{"name", "ref_path", "look"}]): the scene's names
+    (TOMMY is CAPTAIN TOMMY on the bridge), characters known only from their Step 10 files, and their pictures."""
+    import cast_records
+    import continuity_book
+    from studio_app import keyframe_context
+
+    sc_id = str(sc.get("id") or sc.get("scene") or "")
+    ctx = ctx or keyframe_context.load_keyframe_project_context(slug, pd)
+    book = continuity_book.load(pd) or {}
+    cast = [c for c in book.get("characters") or [] if isinstance(c, dict)]
+    book_props = [p for p in book.get("props") or [] if isinstance(p, dict)]
+
+    off = keyframe_context.offscreen_shot_characters(sh)
+    offscreen = {n.lower() for n, _how in off}
+    named = [re.sub(r"\s*\([^)]*\)", "", str(n)).strip() for n in sh.get("characters") or []]
+    named = [n for n in named if n and n.lower() not in offscreen]
+    hint = {str(r.get("name") or ""): r for r in resolved or [] if isinstance(r, dict) and r.get("name")}
+    if hint:
+        people = [n for n in hint if n.lower() not in offscreen]
+        # the builder resolved the names; a named one it left out is a prop only when it is not one of them
+        # under another name ("TOMMY" -> "CAPTAIN TOMMY")
+        extra = [n for n in named if not any(n.lower() in p.lower() or p.lower() in n.lower() for p in people)]
+        extra = [n for n in extra if not cast or not cast_records.cast_only(cast, [n])]
+        # the builder also resolves names the book holds as props ("The Sunflower"): those are props here (the
+        # sunflower drawn as a figure with no picture and no words came out twice, robot 2-minute film S001-01)
+        as_props = [n for n in people if book_props and cast_records.find(book_props, n)
+                    and not (cast and cast_records.cast_only(cast, [n]))]
+        people = [n for n in people if n not in as_props]
+        extra = as_props + [n for n in extra if n not in as_props]
+    else:
+        people = cast_records.cast_only(cast, named) if cast else named
+        extra = [n for n in named if n not in people]
+    # a name the shot list puts with the characters that the book holds as a prop or a group ("The Sunflower",
+    # "The Crows") is drawn as a prop, never locked in as a figure
+    prop_names = [str(p) for p in sh.get("props") or [] if str(p).strip()]
+    prop_names += [n for n in extra if n not in prop_names]
+
+    refs: list[Path] = []
+    roles: list[dict[str, Any]] = []
+
+    def add_ref(p: Path, role: str, name: str, rid: str = "", view: str = "") -> int:
+        refs.append(p)
+        roles.append({"image": len(refs), "role": role, "name": name, "id": rid, "path": str(p), "view": view})
+        return len(refs)
+
+    # 1. the cast: each by its own picture (up to 3; the shot-list standard is 1-2), never re-described
+    cast_lines: list[str] = []
+    for name in people[:3]:
+        ent = cast_records.find(cast, name) or {"name": name}
+        rec = ent.get("record") if isinstance(ent.get("record"), dict) else {}
+        disp = str(ent.get("name") or name)
+        outfit = cast_records.outfit_for(rec, sc_id) if (rec and rec.get("outfits")) else ""
+        first_outfit = str(rec.get("outfit") or "") if rec else ""
+        pic, view = turnaround_view(pd, disp, sh) if len(refs) < MAX_REFS else (None, "")
+        h = hint.get(name) or {}
+        if pic is None and len(refs) < MAX_REFS and h.get("ref_path") and Path(str(h["ref_path"])).is_file():
+            pic, view = Path(str(h["ref_path"])), "reference"
+        if pic is None and len(refs) < MAX_REFS:
+            p2, _url, _src = keyframe_context.find_character_visual_ref(ctx, disp, prefer_single_view=True)
+            pic, view = (p2, "reference") if p2 is not None else (None, "")
+        what = cast_records.clean_field(rec.get("who") or "", 60) if rec else ""
+        if pic is not None:
+            n = add_ref(pic, "character", disp, str(ent.get("id") or ""), view)
+            line = f"{disp} from image {n}, exactly as in image {n}, in full view"
+            limbs = str(rec.get("limbs") or "").strip() if rec and rec.get("kind") in ("machine", "creature") else ""
+            if limbs:
+                line += f", with exactly {cast_records._and(cast_records.limb_text(limbs))}"
+            if outfit and outfit.strip().lower() != first_outfit.strip().lower():
+                line += f", now wearing {outfit} instead of the clothes in image {n}"
+            cast_lines.append(line + ".")
+            roles[-1]["label"] = f"Image {n} is {disp}" + (f" ({what})" if what else "") + "."
+        else:
+            look = (cast_records.compile_token({**rec, "outfit": outfit or first_outfit}) if rec
+                    else str(h.get("look") or ent.get("token") or ""))
+            cast_lines.append(f"{disp}: {cast_records.clean_field(look, 220)}." if look else f"{disp}.")
+
+    # 2. the set: its Step 12 plate
+    heading = str(sc.get("heading") or "")
+    set_key, set_png, _hits = keyframe_context.match_location_context(ctx, heading)
+    # match_location_context answers with the location's description: name the set by its record name ("ROOFTOP")
+    loc_rec = next((v for v in (ctx.get("locations") or {}).values()
+                    if set_key and set_key in (str(v.get("token") or ""), str(v.get("name") or ""))), None)
+    place = str((loc_rec or {}).get("name") or keyframe_context._plain_place(heading) or "the location")
+    place = re.sub(r"^(?:the|a|an)\s+", "", place.strip(), flags=re.IGNORECASE) or "location"
+    set_line = ""
+    if set_png is not None and len(refs) < MAX_REFS:
+        n = add_ref(set_png, "set", place)
+        roles[-1]["label"] = f"Image {n} is the {place.lower()} set, empty."
+        set_line = f"in the {place.lower()} from image {n}, keeping its layout, landmarks and light"
+    else:
+        loc = loc_rec or (ctx.get("locations") or {}).get(keyframe_context._norm_key(place)) or {}
+        tok = cast_records.clean_field(loc.get("token") or "", 200) if loc else ""
+        set_line = f"in the {place.lower()}" + (f": {tok}" if tok else "")
+
+    # 3. the props: a Step 09 plate when there is room, else the book's words
+    prop_lines: list[str] = []
+    images = ctx.get("prop_images") or {}
+    # the book's props (the story's recurring objects: THE SUNFLOWER in 25 shots) take the picture slots before a
+    # shot's own small props (a dried leaf in 4); S001-01 sent the leaf's plate and drew the sunflower from words
+    ordered = list(dict.fromkeys(prop_names))
+    ordered.sort(key=lambda n: 0 if (book_props and cast_records.find(book_props, n)) else 1)
+    for pn in ordered[:3]:
+        key = keyframe_context._norm_key(pn)
+        ent = images.get(key) or next((v for k, v in images.items() if k and (k in key or key in k)), None)
+        bp = cast_records.find(book_props, pn)
+        disp = str((bp or {}).get("name") or pn)
+        if ent and len(refs) < MAX_REFS and _png(Path(ent["path"])) is not None:
+            n = add_ref(Path(ent["path"]), "prop", disp, str((bp or {}).get("id") or ""))
+            roles[-1]["label"] = f"Image {n} is {disp.lower() if disp.lower().startswith('the ') else 'the ' + disp.lower()}."
+            prop_lines.append(f"{disp} from image {n}, exactly as in image {n}.")
+        else:
+            tok = cast_records.clean_field((bp or {}).get("token") or "", 140) if bp else ""
+            prop_lines.append(f"{disp}: {tok}." if tok else f"{disp}.")
+
+    size = str(sh.get("type") or "").upper()
+    framing = _SIZE_WORDS.get(size, (f"{size} shot" if size else "Shot"))
+    angle = str(sh.get("angle") or "").strip()
+    angle = "" if angle.lower() in ("straight", "eye", "eye level", "eye-level", "") else angle
+    # one still moment, as the picture checks want it ("caught mid-step", never "moves" or "then"): the same reading
+    # the old builder used (prompt_review.still_text), one held pose per character across the parts
+    from studio_app import prompt_review
+
+    posed: set[str] = set()
+    absent = keyframe_context.absent_characters(ctx, list(people) + [n for n, _h in off]) if named else []
+
+    def still(text: str, limit: int) -> str:
+        return prompt_review.still_text(keyframe_context.still_moment(_sentences(text, limit)), list(people),
+                                        posed=posed, absent=absent)
+
+    composition = still(sh.get("composition") or "", 220)
+    action = still(sh.get("action") or "", 360)
+    blocking = still(sh.get("blocking") or "", 260)
+    # the shot list often repeats one sentence in composition, blocking and action: it is said once
+    said: set[str] = set()
+
+    def once(text: str) -> str:
+        keep = []
+        for sent in re.split(r"(?<=[.!?])\s+", text):
+            k = re.sub(r"[^a-z0-9]+", " ", sent.lower()).strip()
+            if k and k not in said:
+                said.add(k)
+                keep.append(sent)
+        return " ".join(keep)
+
+    composition, blocking, action = once(composition), once(blocking), once(action)
+    light = _sentences(sh.get("lighting") or "", 160).split(". ")[0].rstrip(".")
+    expression = still(sh.get("expression") or "", 120)
+    style = style_phrase(pd)
+    names = [r["name"] for r in roles if r["role"] == "character"] or [str(x) for x in people]
+
+    # nobody in the shot: said first, or the model puts the character the composition names in it ("Fox's POV")
+    parts = ["EMPTY FRAME: nobody is in the shot, only the place." if not people else ""]
+    parts.append(" ".join(r["label"] for r in roles if r.get("label")))
+    parts.append(f"{framing}{', ' + angle if angle else ''}, {set_line}.")
+    parts += cast_lines + prop_lines
+    for who, how in off:
+        if "shadow" in how.lower() or "silhouette" in how.lower():
+            parts.append(f"{who} is NOT in frame: only its {'silhouette' if 'silhouette' in how.lower() else 'shadow'} "
+                         "falls across the scene.")
+    if composition:
+        parts.append(composition)
+    if blocking:
+        parts.append(blocking)
+    if action:
+        parts.append(action)
+    if expression and size in _CLOSE:
+        parts.append(expression)
+    if light:
+        parts.append(f"Light: {light}.")
+    if names:
+        # each cast member once (the duplicate fox); not "only": a flock or a crowd the shot holds as props stays
+        parts.append(f"{names[0]} appears once, with no other people." if len(names) == 1
+                     else f"{' and '.join(names)} appear once each, with no other people.")
+    if style:
+        parts.append(f"Style: {style}.")
+    prompt = " ".join(p.strip() for p in parts if p and p.strip())
+    return {"prompt": prompt, "refs": refs, "roles": roles, "cast": names, "props": prop_names, "set": place,
+            "scene_id": sc_id, "shot": sh, "heading": heading,
+            "shot_id": f"{sc_id}-{int(sh.get('n') or 0):02d}" if str(sh.get('n') or '').isdigit() else sc_id}
+
+
+END_MIN_CHANGE = 0.02      # share of the picture that must visibly change for an end keyframe to be kept
+
+
+def changed_share(start_png: Path, end_png: Path) -> float:
+    """The share of the picture that visibly differs between two keyframes (grey levels 40+ apart at 256x144).
+    Measured on the robot 2-minute film: end frames FLUX copied from the start changed 0-1.6%, real ones 7-8%."""
+    from PIL import Image, ImageChops
+
+    a = Image.open(start_png).convert("L").resize((256, 144))
+    b = Image.open(end_png).convert("L").resize((256, 144))
+    hist = ImageChops.difference(a, b).histogram()
+    return sum(hist[41:]) / float(256 * 144)
+
+
+def plan_end(pd: Path, slug: str, shot_id: str, start_png: Path, *, ctx: dict[str, Any] | None = None) -> dict[str, Any] | None:
+    """The end keyframe of a shot: the rendered start keyframe is image 1 (the place, camera and light), the cast
+    pictures follow, and the prompt says only where the shot ends (the shot list's `end`, else the end of its action).
+    Step 19 then animates from the start picture to this one."""
+    import cast_records
+
+    base = plan_shot(pd, slug, shot_id, ctx=ctx)
+    if base is None or _png(start_png) is None:
+        return None
+    sh = base["shot"]
+    end_txt = _sentences(sh.get("end") or "", 300)
+    if not end_txt:
+        act = _sentences(sh.get("action") or "", 300)
+        if not act:
+            return None
+        end_txt = f"The moment this has just finished: {act}"
+    refs: list[Path] = [start_png]
+    roles: list[dict[str, Any]] = [{"image": 1, "role": "start", "name": shot_id, "path": str(start_png)}]
+    lines: list[str] = []
+    for r in base["roles"]:
+        if r["role"] != "character" or len(refs) >= MAX_REFS:
+            continue
+        refs.append(Path(r["path"]))
+        n = len(refs)
+        roles.append({**r, "image": n})
+        lines.append(f"{r['name']} looks exactly as in image {n}.")
+    names = base["cast"]
+    # everything the end text does not move stays as image 1 has it (the end frame of S001-01 lost both crows)
+    keep = [str(x) for x in base.get("props") or [] if str(x).strip()]
+    stay = ("Everything else stays exactly where image 1 has it" + (f", including {', '.join(keep[:4])}" if keep else "")
+            + ".")
+    style = style_phrase(pd)
+    prompt = " ".join(x for x in (
+        "Image 1 is the first frame of this shot.",
+        " ".join(f"Image {r['image']} is {r['name']}." for r in roles[1:]),
+        f"The last frame of the same shot, a few seconds later: the same place, the same camera position and framing, "
+        f"the same light as image 1. What has changed since image 1: {end_txt}",
+        stay,
+        " ".join(lines),
+        (f"{names[0]} appears once, with no other people." if len(names) == 1
+         else f"{' and '.join(names)} appear once each, with no other people.") if names else "",
+        f"Style: {style}." if style else "",
+    ) if x)
+    return {"prompt": cast_records.strip_notes(prompt), "refs": refs, "roles": roles, "cast": names,
+            "scene_id": base["scene_id"], "shot": sh}

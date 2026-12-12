@@ -160,6 +160,10 @@ STILL = re.compile(r"(?:" + "|".join((                   # wording that describe
     r"gradually\s+(?:toward|towards|into|to|fading|darker|lighter|darkening|brightening)",
     r"leaving\s+(?:the\s+)?(?:\w+\s+){0,4}(?:in\s+(?:shadow|darkness|silhouette)|subtle|dark|soft)",
     r"motion\s+blur", r"(?:frozen|caught|captured|paused|stopped)\s+(?:\w+\s+){0,2}mid[- ]?\w+",
+    # a medium and a garment state, not movement: the claymation header ("stop-motion miniature film still") and
+    # "sleeves rolled to mid-forearm" made fix_prompt delete the style line and a character (Hollywood heist short)
+    r"stop[- ]motion", r"(?:sleeves?|cuffs?|hems?|collars?|trousers|pants|jeans|chinos|socks?|shirt)\s+(?:\w+\s+)?rolled",
+    r"rolled[- ](?:up|down|back)\s+(?:\w+\s+){0,2}(?:sleeves?|cuffs?|hems?|collars?|trousers|pants|jeans|chinos|socks?)",
     r"(?:speed|motion|action|impact)\s+lines?", r"jumping\s+(?:legs?|spiders?|jacks?)",
     r"\b(?:the|a|this|that)\s+chase\b", r"chase\s+(?:line|scene|sequence|path)",
     r"(?:fill|light|bounce|sun|sunlight|glow|reflection)\s+(?:\w+\s+)?bounc(?:es|ing)", r"flying\s+(?:stalks?|seeds?|dust|sparks?|"
@@ -194,7 +198,7 @@ def movement_words(text: str) -> list[str]:
 # ------------------------------------------------------------------------------------------- one still moment
 _SENTENCES = re.compile(r"(?<=[.!?])\s+")
 _LATER = re.compile(r"(?:\s*[,;:]\s*|\s+)(?:and\s+)?(?:then|before|until|after\s+that|followed\s+by)\b.*$", re.IGNORECASE)
-_CLAUSES = re.compile(r"\s*[;:]\s*|,\s+and\s+", re.IGNORECASE)
+_CLAUSES = re.compile(r"\s*;\s*|\s*(?<!\d):(?!\d)\s*|,\s+and\s+", re.IGNORECASE)   # "16:9" is no clause break
 _SUBORDINATE = re.compile(r"\s+(?:as|while|whereupon|where)\s+", re.IGNORECASE)
 _PRONOUN = re.compile(r"^(?:it|he|she|they|its\s+\w+|his\s+\w+|her\s+\w+|their\s+\w+)$", re.IGNORECASE)
 _DANGLING = re.compile(r"(?:\s*,)?\s*\b(?:and|or|to|then|with)\s*$|\s*,\s*$", re.IGNORECASE)
@@ -207,7 +211,7 @@ def _gerund(verb: str) -> str:
     v = verb.lower()
     if v.endswith("ing"):
         return v
-    if not v.endswith("s") or v.endswith("ss"):
+    if len(v) < 3 or not v.endswith("s") or v.endswith(("ss", "us", "is")):    # "as", "us", "this" are no verbs
         return ""
     if v.endswith("ies"):
         base = v[:-3] + "y"
@@ -246,10 +250,18 @@ def _pose(clause: str, names: list[str], posed: set[str]) -> str:
     if not moves:
         return clause
     m = moves[0]
+    if re.match(r"(?i)as\s", m.group(0)):              # "a tilt of her head as she delivers her line": the moment
+        ger = _gerund(m.group(0).split()[-1])          # held -> "a tilt of her head, delivering her line"
+        head = clause[:m.start()].rstrip(" ,")
+        tail = clause[m.end():].strip()
+        return f"{head}, {ger} {tail}".strip() if ger and head else head
     verb, _, particle = m.group(0).partition(" ")
     if verb.lower().endswith("ing"):                    # "a ripple of moving grass", "snagged on it and quivering"
         cut = _DANGLING.sub("", (clause[:m.start()].rstrip() + " " + clause[m.end():].lstrip()).strip())
         cut = re.sub(r"\s{2,}", " ", cut).strip(" ,")
+        # "in a tumbling, shrieking cloud" -> "in a shrieking cloud", not "in a , shrieking cloud"
+        cut = re.sub(r"(?i)\b(a|an|the)\s*,\s*", r"\1 ", cut)
+        cut = re.sub(r"\s+([,.;])", r"\1", cut)
         return _pose(cut, names, posed) if cut and len(cut.split()) > 1 else ""
     subject = clause[:m.start()].strip(" ,")
     if _NOT_POSE.match(verb) or not subject or len(subject.split()) > 12 or re.search(r"\bcamera\b", subject, re.I):
@@ -466,9 +478,16 @@ def fix_prompt(text: str, names: list[str], step: int = step_numbers.KEYFRAMES) 
         if not left:
             break
         words = [w.lower() for _, w in left]
-        fixed = " ".join(s for s in _SENTENCES.split(fixed)
-                         if s.strip() and not any(w in s.lower() for w in words))
+        parts = _SENTENCES.split(fixed)
+        # The last resort drops the sentences still showing a problem, but never the look (the first sentence: style,
+        # shot size, lens, frame) or the cast ("Characters: …"): without them the heist short's keyframes came out
+        # photoreal with both men in one outfit. A sentence is kept when it is one of those.
+        fixed = " ".join(x for i, x in enumerate(parts)
+                         if x.strip() and (i == 0 or _KEEP_SENTENCE.match(x) or not any(w in x.lower() for w in words)))
     return fixed.strip()
+
+
+_KEEP_SENTENCE = re.compile(r"^\s*(?:Characters?|Cast|Style|Look|Set|Lighting)\s*:", re.IGNORECASE)
 
 
 def _ai_still_check(item: tuple[str, str], names: list[str]) -> dict[str, Any] | None:

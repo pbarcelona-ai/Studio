@@ -1,0 +1,2736 @@
+{
+ "case": "B_ol_robot_short",
+ "mode": "auto",
+ "input": "ol_robot_garden.txt",
+ "minutes": 1,
+ "look": "live_action",
+ "mood": "wonder",
+ "kf_limit": 6,
+ "voice": "kokoro",
+ "calls": [
+  {
+   "label": "upload",
+   "ok": true,
+   "secs": 0.0,
+   "result": {
+    "filename": "hwB_ol_robot_short.txt",
+    "project": "hwb_ol_robot_short",
+    "bytes": 102
+   }
+  },
+  {
+   "label": "Step 01 ingest (v2_ingest_book)",
+   "path": "/api/v2_ingest_book",
+   "ok": true,
+   "secs": 0.2,
+   "result": {
+    "status": "ok",
+    "slug": "hwb_ol_robot_short",
+    "chapters": 1,
+    "read": true,
+    "source": "hwB_ol_robot_short.txt"
+   }
+  },
+  {
+   "label": "Step 02 chapters",
+   "path": "/api/chapters",
+   "ok": true,
+   "secs": 0.0,
+   "result": {
+    "chapters": [
+     {
+      "n": 1,
+      "title": "Section 1",
+      "words": 19,
+      "preview": "A rusty garden robot defends the last sunflower on a rooftop from a flock of hungry crows at sunset."
+     }
+    ],
+    "method": "sections",
+    "format": "text",
+    "ocr_pages": 0,
+    "edited": false,
+    "front_words": 0,
+    "downstream": {
+     "scripts": 0,
+     "built": false
+    }
+   }
+  },
+  {
+   "label": "Step 06 screenplay (check)",
+   "path": "/api/screenplay",
+   "ok": true,
+   "secs": 0.0,
+   "result": "not there yet: HTTP 400 /api/screenplay?project=hwb_ol_robot_short: this book has no film plan yet"
+  },
+  {
+   "label": "Steps 03-06 read it in (coverage, beats, screenplay)",
+   "path": "/api/read_it_in",
+   "job_tail": [
+    "    | \n===== [1/1] Read it in: from the sources to a shooting script\n$ python3 scripts/read_it_in.py hwb_ol_robot_short --engine local --minutes 1.0",
+    "    | [1/9] Your producer is gathering the sources",
+    "    | [2/9] Your story analyst is writing the coverage",
+    "    | [3/9] Your development executive is growing the story",
+    "    | [4/9] Your screenwriter is planning the adaptation",
+    "    | [5/9] Your screenwriter is writing the beat sheet",
+    "    | [6/9] Your screenwriter is writing the treatment",
+    "    | [7/9] Your screenwriter is writing act 1 of 1",
+    "    | [8/9] Your script doctor is reading draft 1",
+    "    | [8/9] Your director is reading draft 1",
+    "    | [8/9] Your screenwriter is revising act 1 of 1 (round 1)",
+    "    | [8/9] Your script doctor is reading draft 2",
+    "    | [8/9] Your director is reading draft 2",
+    "    | [8/9] Your screenwriter is revising act 1 of 1 (round 2)",
+    "    | [9/9] Your producer is putting the script on your desk",
+    "    | Done: 3 scenes, about 1.0 minutes, 2 critique round(s).",
+    "    | \n===== job finished"
+   ],
+   "job_status": {
+    "status": "finished",
+    "exit_code": 0,
+    "current": ""
+   },
+   "ok": true,
+   "secs": 903.1,
+   "result": {
+    "started": true,
+    "ahead": 0
+   }
+  },
+  {
+   "label": "Step 07 style + runtime (global_params)",
+   "path": "/api/global_params",
+   "ok": true,
+   "secs": 0.0,
+   "result": {
+    "saved": true
+   }
+  },
+  {
+   "label": "Step 08 continuity (check)",
+   "path": "/api/continuity_book",
+   "ok": true,
+   "secs": 0.0,
+   "result": {
+    "book": null,
+    "gate": {
+     "approved": false,
+     "approved_at": "",
+     "changed_since": false
+    }
+   }
+  },
+  {
+   "label": "Step 08 continuity bootstrap",
+   "path": "/api/continuity_bootstrap",
+   "ok": true,
+   "secs": 0.1,
+   "result": {
+    "book": {
+     "title": "Hwb Ol Robot Short",
+     "setting": "animated short / fable",
+     "music_theme": "quiet, tactile, bittersweet; a small epic played at insect-scale intimacy",
+     "visual_style": "",
+     "world_rules": {
+      "era": "",
+      "time_of_day": "",
+      "positive_rules": "",
+      "negative_rules": ""
+     },
+     "characters": [
+      {
+       "name": "The Garden Robot",
+       "token": "Rusted body, paint flaked. Before it, a GARDEN ROBOT kneels in a wide, low stance.",
+       "voice": "male",
+       "personality": {
+        "temperament": "protagonist",
+        "motivation": "follows the story arc",
+        "speech": "natural dialogue",
+        "mannerisms": "characteristic posture and gestures",
+        "movement": "clear, purposeful movement"
+       }
+      }
+     ],
+     "locations": [
+      {
+       "description": "Wide. Golden-hour light rakes low across weathered grey concrete, catching salt stains in the cracks.",
+       "name": "ROOFTOP",
+       "token": "ROOFTOP, LATE AFTERNOON"
+      }
+     ],
+     "props": [
+      {
+       "name": "The Crows",
+       "token": "A dozen or more hungry crows.",
+       "kind": "group",
+       "from_cast": "The Crows (flock)"
+      },
+      {
+       "name": "The Sunflower",
+       "token": "The last surviving sunflower, half-wilted, planted in a cracked rooftop planter. It does not move except to sway in the wind.",
+       "kind": "object",
+       "from_cast": "The Sunflower"
+      }
+     ],
+     "style_neutral": true,
+     "scene_log": [
+      {
+       "scene": "S001",
+       "heading": "EXT. ROOFTOP - LATE AFTERNOON",
+       "location": "ROOFTOP",
+       "time": "LATE AFTERNOON",
+       "characters": [
+        "The Garden Robot"
+       ],
+       "props": [],
+       "seconds": 0
+      },
+      {
+       "scene": "S002",
+       "heading": "EXT. ROOFTOP - LATE AFTERNOON",
+       "location": "ROOFTOP",
+       "time": "LATE AFTERNOON",
+       "characters": [
+        "The Garden Robot"
+       ],
+       "props": [],
+       "seconds": 0
+      },
+      {
+       "scene": "S003",
+       "heading": "EXT. ROOFTOP - DUSK",
+       "location": "ROOFTOP",
+       "time": "DUSK",
+       "characters": [
+        "The Garden Robot"
+       ],
+       "props": [],
+       "seconds": 0
+      }
+     ]
+    },
+    "gate": {
+     "approved": false,
+     "approved_at": "",
+     "changed_since": false
+    }
+   }
+  },
+  {
+   "label": "Step 08 continuity approve",
+   "path": "/api/continuity_approve",
+   "ok": true,
+   "secs": 0.1,
+   "result": {
+    "book": {
+     "title": "Hwb Ol Robot Short",
+     "setting": "animated short / fable",
+     "music_theme": "quiet, tactile, bittersweet; a small epic played at insect-scale intimacy",
+     "visual_style": "",
+     "world_rules": {
+      "era": "",
+      "time_of_day": "",
+      "positive_rules": "",
+      "negative_rules": ""
+     },
+     "characters": [
+      {
+       "name": "The Garden Robot",
+       "token": "Rusted body, paint flaked. Before it, a GARDEN ROBOT kneels in a wide, low stance.",
+       "voice": "male",
+       "personality": {
+        "temperament": "protagonist",
+        "motivation": "follows the story arc",
+        "speech": "natural dialogue",
+        "mannerisms": "characteristic posture and gestures",
+        "movement": "clear, purposeful movement"
+       }
+      }
+     ],
+     "locations": [
+      {
+       "description": "Wide. Golden-hour light rakes low across weathered grey concrete, catching salt stains in the cracks.",
+       "name": "ROOFTOP",
+       "token": "ROOFTOP, LATE AFTERNOON"
+      }
+     ],
+     "props": [
+      {
+       "name": "The Crows",
+       "token": "A dozen or more hungry crows.",
+       "kind": "group",
+       "from_cast": "The Crows (flock)"
+      },
+      {
+       "name": "The Sunflower",
+       "token": "The last surviving sunflower, half-wilted, planted in a cracked rooftop planter. It does not move except to sway in the wind.",
+       "kind": "object",
+       "from_cast": "The Sunflower"
+      }
+     ],
+     "style_neutral": true,
+     "scene_log": [
+      {
+       "scene": "S001",
+       "heading": "EXT. ROOFTOP - LATE AFTERNOON",
+       "location": "ROOFTOP",
+       "time": "LATE AFTERNOON",
+       "characters": [
+        "The Garden Robot"
+       ],
+       "props": [],
+       "seconds": 0
+      },
+      {
+       "scene": "S002",
+       "heading": "EXT. ROOFTOP - LATE AFTERNOON",
+       "location": "ROOFTOP",
+       "time": "LATE AFTERNOON",
+       "characters": [
+        "The Garden Robot"
+       ],
+       "props": [],
+       "seconds": 0
+      },
+      {
+       "scene": "S003",
+       "heading": "EXT. ROOFTOP - DUSK",
+       "location": "ROOFTOP",
+       "time": "DUSK",
+       "characters": [
+        "The Garden Robot"
+       ],
+       "props": [],
+       "seconds": 0
+      }
+     ]
+    },
+    "gate": {
+     "approved": true,
+     "approved_at": "2026-12-10T16:07:53-0500",
+     "changed_since": false
+    }
+   }
+  },
+  {
+   "label": "Step 10 cast sync",
+   "path": "/api/characters",
+   "ok": true,
+   "secs": 0.0,
+   "result": {
+    "series": [
+     "_sfx_library",
+     "_voice_library",
+     "hollywood_test4_guided_painted3d",
+     "hollywood_test7_feature_90min",
+     "test_project1",
+     "tommy_and_judah_visit_saturns_moons_enha"
+    ],
+    "characters": [],
+    "removed": []
+   }
+  },
+  {
+   "label": "Step 11 turnarounds (list)",
+   "path": "/api/v2_turnarounds",
+   "ok": true,
+   "secs": 0.0,
+   "result": {
+    "characters": [
+     {
+      "name": "The Garden Robot",
+      "aliases": [],
+      "slug": "the_garden_robot",
+      "desc": "Rusted body, paint flaked. Before it, a GARDEN ROBOT kneels in a wide, low stance.",
+      "archetype": "",
+      "style_override": "",
+      "outfits": [
+       {
+        "id": "default",
+        "scenes": "All Scenes",
+        "location": "",
+        "wardrobe": "Rusted body, paint flaked. Before it, a GARDEN ROBOT kneels in a wide, low stance.",
+        "views": {
+         "front": {
+          "has_image": false,
+          "image_url": ""
+         },
+         "three_quarter": {
+          "has_image": false,
+          "image_url": ""
+         },
+         "profile": {
+          "has_image": false,
+          "image_url": ""
+         }
+        },
+        "sheet": {
+         "has_image": false,
+         "image_url": ""
+        }
+       }
+      ],
+      "views": {
+       "front": {
+        "has_image": false,
+        "image_url": ""
+       },
+       "three_quarter": {
+        "has_image": false,
+        "image_url": ""
+       },
+       "profile": {
+        "has_image": false,
+        "image_url": ""
+       }
+      },
+      "identity": {
+       "canonical_id": "the_garden_robot",
+       "canonical_label": "THE GARDEN ROBOT",
+       "linked_variants": [],
+       "has_canonical_ref": false,
+       "ref_source_name": "",
+       "is_twin": false,
+       "twin_with": [],
+       "override": "",
+       "ref_source_url": ""
+      }
+     }
+    ],
+    "look": "live_action",
+    "hybrid_mode": {}
+   }
+  },
+  {
+   "label": "Step 11 turnaround The Garden Robot",
+   "path": "/api/v2_turnaround_render",
+   "ok": true,
+   "secs": 37.3,
+   "result": {
+    "status": "ok",
+    "character": "The Garden Robot",
+    "outfit_id": "default",
+    "view": "front",
+    "image_url": "/file/hwb_ol_robot_short/assets/turnarounds/the_garden_robot_front.png",
+    "model": "comfyui:flux2-klein-4b",
+    "refs_used": 0,
+    "character_control": {
+     "canonical_id": "the_garden_robot",
+     "canonical_label": "THE GARDEN ROBOT",
+     "reference_source": "",
+     "reference_reason": "new_distinct_character",
+     "twin_allowed_with": [],
+     "distinctness": {}
+    }
+   }
+  },
+  {
+   "label": "Step 12 continuity (locations)",
+   "path": "/api/continuity_book",
+   "ok": true,
+   "secs": 0.0,
+   "result": {
+    "book": {
+     "title": "Hwb Ol Robot Short",
+     "setting": "animated short / fable",
+     "music_theme": "quiet, tactile, bittersweet; a small epic played at insect-scale intimacy",
+     "visual_style": "",
+     "world_rules": {
+      "era": "",
+      "time_of_day": "",
+      "positive_rules": "",
+      "negative_rules": ""
+     },
+     "characters": [
+      {
+       "name": "The Garden Robot",
+       "token": "Rusted body, paint flaked. Before it, a GARDEN ROBOT kneels in a wide, low stance.",
+       "voice": "male",
+       "personality": {
+        "temperament": "protagonist",
+        "motivation": "follows the story arc",
+        "speech": "natural dialogue",
+        "mannerisms": "characteristic posture and gestures",
+        "movement": "clear, purposeful movement"
+       }
+      }
+     ],
+     "locations": [
+      {
+       "description": "Wide. Golden-hour light rakes low across weathered grey concrete, catching salt stains in the cracks.",
+       "name": "ROOFTOP",
+       "token": "ROOFTOP, LATE AFTERNOON"
+      }
+     ],
+     "props": [
+      {
+       "name": "The Crows",
+       "token": "A dozen or more hungry crows.",
+       "kind": "group",
+       "from_cast": "The Crows (flock)"
+      },
+      {
+       "name": "The Sunflower",
+       "token": "The last surviving sunflower, half-wilted, planted in a cracked rooftop planter. It does not move except to sway in the wind.",
+       "kind": "object",
+       "from_cast": "The Sunflower"
+      }
+     ],
+     "style_neutral": true,
+     "scene_log": [
+      {
+       "scene": "S001",
+       "heading": "EXT. ROOFTOP - LATE AFTERNOON",
+       "location": "ROOFTOP",
+       "time": "LATE AFTERNOON",
+       "characters": [
+        "The Garden Robot"
+       ],
+       "props": [],
+       "seconds": 0
+      },
+      {
+       "scene": "S002",
+       "heading": "EXT. ROOFTOP - LATE AFTERNOON",
+       "location": "ROOFTOP",
+       "time": "LATE AFTERNOON",
+       "characters": [
+        "The Garden Robot"
+       ],
+       "props": [],
+       "seconds": 0
+      },
+      {
+       "scene": "S003",
+       "heading": "EXT. ROOFTOP - DUSK",
+       "location": "ROOFTOP",
+       "time": "DUSK",
+       "characters": [
+        "The Garden Robot"
+       ],
+       "props": [],
+       "seconds": 0
+      }
+     ]
+    },
+    "gate": {
+     "approved": true,
+     "approved_at": "2026-12-10T16:07:53-0500",
+     "changed_since": false
+    }
+   }
+  },
+  {
+   "label": "Step 12 sets hidden",
+   "path": "/api/v2_sets_hidden",
+   "ok": true,
+   "secs": 0.0,
+   "result": {
+    "deleted": [],
+    "order": [],
+    "custom": [],
+    "set_images": {},
+    "set_views": {},
+    "film_style_label": "Realistic Live Action"
+   }
+  },
+  {
+   "label": "Step 12 set plate ROOFTOP",
+   "path": "/api/v2_set_render",
+   "ok": true,
+   "secs": 5.8,
+   "result": {
+    "status": "ok",
+    "name": "ROOFTOP",
+    "view_id": "main",
+    "view_label": "Establishing View",
+    "image_url": "/file/hwb_ol_robot_short/assets/sets/rooftop.png",
+    "converted_url": "/file/hwb_ol_robot_short/assets/sets/rooftop.png",
+    "ref_url": "",
+    "used_ref_photo": false,
+    "used_baseline": false,
+    "baseline_view_id": "",
+    "rel_path": "projects/books/hwb_ol_robot_short/assets/sets/rooftop.png",
+    "model": "comfyui:flux2-klein-4b",
+    "reserve_2d_gaps": false
+   }
+  },
+  {
+   "label": "Step 13 shot list (check)",
+   "path": "/api/shot_list",
+   "ok": true,
+   "secs": 0.0,
+   "result": {
+    "list": null,
+    "gate": {
+     "approved": false,
+     "approved_at": "",
+     "changed_since": false
+    }
+   }
+  },
+  {
+   "label": "Step 13 shot list write",
+   "path": "/api/shot_list",
+   "job_tail": [
+    "    | \n===== [1/1] Write the director's breakdown and the shot list\n$ python3 scripts/shot_list.py hwb_ol_robot_short --engine local",
+    "    | Your director and cinematographer are breaking down scene 1 of 3",
+    "    | Your director and cinematographer are breaking down scene 2 of 3",
+    "    | Your director and cinematographer are breaking down scene 3 of 3",
+    "    | Your script supervisor is checking continuity",
+    "    | Your editor is checking the pacing",
+    "    | Done: 14 shots in 3 scenes, 1.0 minutes.",
+    "    | \n===== job finished"
+   ],
+   "job_status": {
+    "status": "finished",
+    "exit_code": 0,
+    "current": ""
+   },
+   "ok": true,
+   "secs": 429.3,
+   "result": {
+    "started": true,
+    "ahead": 0
+   }
+  },
+  {
+   "label": "Step 13 shot list approve",
+   "path": "/api/shot_list_approve",
+   "ok": true,
+   "secs": 0.1,
+   "result": "{\"list\": {\"scenes\": [{\"id\": \"S001\", \"heading\": \"EXT. ROOFTOP - LATE AFTERNOON\", \"breakdown\": {\"intent\": \"Establish the robot's solitary devotion to the last sunflower, then introduce the crows as a predatory threat that exposes the robot's fragility. The scene plays as a small, melancholic act of heroism: a broken machine attempting to protect a wilting flower against a hungry flock. The tone is quiet, melancholic, with a faint undercurrent of tragic dignity.\", \"emotional_beat\": \"Lonely stillness → sharp intrusion (the single crow) → escalation and menace (the flock) → a weak, almost pathetic but earnest act of defense. The emotional arc moves from solitude to threat to a small, sputtering act of will.\", \"blocking\": \"The robot remains kneeling in a wide, low stance throughout, centered before the cracked planter. The single crow lands on the parapet behind the robot (frame-right, slightly elevated). The flock enters from above and descends toward the sunflower. The robot's right arm extends forward and slightly upward toward the descending crows; the left arm remains at its side. No lateral movement of the robot's body—only the head tilt and the single arm extension.\", \"performance\": \"The robot moves with slow, deliberate mechanical purpose: each joint engages with a visible whir or clank, and the motion is slightly over-extended, as if the machine is straining. Its amber eye is the sole 'face'—a slow pulse that brightens on alert. The single crow is sharp, predatory, head tilting with calculated aggression before the caw. The flock moves as one churning, chaotic mass—no individual birds are tracked. The water jet is weak, sputtering, barely a breath—emphasizing the robot's diminished capacity.\"}, \"shots\": [{\"n\": 1, \"type\": \"WS\", \"lens_mm\": 24, \"height\": \"eye\", \"angle\": \"straight\", \"movement\": \"static\", \"composition\": \"Rule of thirds: sunflower in cracked grey concrete planter sits center-right; the garden robot kneels in a wide low stance center-left, facing the planter. Weathered grey rooftop concrete fills the lower third, salt-stained cracks visible. The parapet runs along the back edge. Fading orange sky occupies the upper third. The sunflower is roughly 2.5 feet tall, half-wilted, yellow petals drooping at the edges, brown centre. The robot is roughly waist-high to an adult in its kneeling stance.\", \"lighting\": \"Golden-hour key light rakes low from frame-left (west), casting long warm shadows across the concrete. Fill is minimal—ambient sky bounce. A faint warm rim light catches the robot's rusted shoulders and the sunflower's stem. Contrast ratio moderate (~4:1), keeping detail in the shadows.\", \"blocking\": \"Robot is stationary, kneeling, arms hanging at its sides. Sunflower sways once in a light breeze. No other movement.\", \"action\": \"The sunflower's head sways gently once in a light breeze. The robot's amber eye light pulses slow and steady. The scene holds in quiet stillness.\", \"expression\": \"The robot's single amber eye pulses with a slow, steady rhythm—meditative, patient. No other facial expression is possible; the stillness of the body conveys quiet devotion.\", \"dialogue\": \"\", \"sound\": \"Faint tick of cooling metal. Low, muffled city hum three stories below. A whisper of wind through the sunflower's petals.\", \"seconds\": 4.0, \"transition\": \"cut\", \"priority\": 1, \"characters\": [\"GARDEN ROBOT\", \"SUNFLOWER\"], \"props\": [\"Cracked grey concrete planter\", \"Sunflower (half-wilted)\"], \"source\": \"ai\"}, {\"n\": 2, \"type\": \"CU\", \"lens_mm\": 50, \"height\": \"low\", \"angle\": \"straight, slight upward tilt to include parapet\", \"movement\": \"static\", \"composition\": \"The robot's amber eye fills the lower-left third of frame, pulsing. The parapet edge cuts across the upper third. The single crow (black plumage, sharp grey beak, beady black eye) lands on the parapet in the upper-right quadrant, tilting its head. Shallow depth of field: the eye is sharp, the crow is slightly soft but clearly readable. No other elements in frame.\", \"lighting\": …"
+  },
+  {
+   "label": "Steps 15-16 voices (redo_audio dialogue)",
+   "path": "/api/redo_audio",
+   "ok": true,
+   "secs": 0.0,
+   "result": {
+    "status": "ok",
+    "result": {
+     "mode": "dialogue",
+     "dialect": "american",
+     "cast": {},
+     "csv_updated": false,
+     "note": "Voice cast & dialect saved to voice_cast.json (will apply automatically when audio shots are generated)."
+    }
+   }
+  },
+  {
+   "label": "Step 18 keyframes (scope)",
+   "path": "/api/v2_keyframes",
+   "ok": true,
+   "secs": 0.1,
+   "result": "{\"scenes\": [{\"id\": \"S001\", \"heading\": \"EXT. ROOFTOP - LATE AFTERNOON\", \"timeline_start\": 0.0, \"timeline_end\": 16.0, \"timeline_range\": \"00:00.0 – 00:16.0\", \"timeline_seconds\": 16.0, \"scene_seed\": 844613738, \"anchor_shot_id\": \"\", \"has_set_plate\": true, \"set_plate_url\": \"/file/hwb_ol_robot_short/steps/12_locations/sets/rooftop.png\", \"shots\": [{\"id\": \"S001-01\", \"scene\": \"S001\", \"n\": 1, \"type\": \"WS\", \"lens_mm\": 24, \"movement\": \"static\", \"seconds\": 4.0, \"timeline_start\": 0.0, \"timeline_end\": 4.0, \"timeline_range\": \"00:00.0 – 00:04.0\", \"action\": \"The sunflower's head sways gently once in a light breeze. The robot's amber eye light pulses slow and steady. The scene holds in quiet stillness.\", \"expression\": \"The robot's single amber eye pulses with a slow, steady rhythm—meditative, patient. No other facial expression is possible; the stillness of the body conveys quiet devotion.\", \"characters\": [\"The Garden Robot\", \"SUNFLOWER\"], \"char_refs\": [{\"name\": \"The Garden Robot\", \"has_ref\": true, \"ref_url\": \"/file/hwb_ol_robot_short/steps/11_lookdev/turnarounds/the_garden_robot_front.png\", \"ref_path\": \"C:\\\\Users\\\\Paul\\\\dev\\\\Neon\\\\projects\\\\hwb_ol_robot_short\\\\steps\\\\11_lookdev\\\\turnarounds\\\\the_garden_robot_front.png\", \"ref_source\": \"turnaround\", \"has_profile\": true}, {\"name\": \"SUNFLOWER\", \"has_ref\": false, \"ref_url\": \"\", \"ref_path\": \"\", \"ref_source\": \"\", \"has_profile\": false}], \"matched_locations\": [\"ROOFTOP\"], \"set_ref_url\": \"/file/hwb_ol_robot_short/steps/12_locations/sets/rooftop.png\", \"default_prompt\": \"cinematic live-action film still photographed on 35mm anamorphic cinema camera, motivated practical lighting, organic film grain, shallow cinematic depth of field, WS shot, 24mm lens, 16:9 frame. Characters: The Garden Robot: Rusted body, paint flaked. Before it, a GARDEN ROBOT kneels in a wide, low stance. A single frozen moment: each character appears exactly once. No comic speed lines, motion lines or impact bursts. Rule of thirds: sunflower in cracked grey concrete planter sits center-right; the garden robot kneels in a wide low stance center-left, facing the planter. Weathered grey rooftop concrete fills the lower third, salt-stained cracks visible. The parapet, caught running along the back edge. Fading orange sky occupies the upper third. The sunflower is roughly 2.5 feet tall, half-wilted, yellow petals drooping at the edges, brown centre. The robot is roughly waist-high to an adult in its kneeling stance. The sunflower's head, caught swaying gently once in a light breeze. The robot's amber eye light pulses slow and steady. The scene holds in quiet stillness. Expression: The robot's single amber eye pulses with a slow, steady rhythm—meditative, patient. No other facial expression is possible; the stillness of the body conveys quiet devotion. Props in shot: The last surviving sunflower, half-wilted, planted in a cracked rooftop planter. It does not move except to sway in the wind. Robot is stationary, kneeling, arms hanging at its sides. Set: rooftop (match attached reference). Lighting: Golden-hour key light rakes low from frame-left (west), casting long warm shadows across the concrete. Fill is minimal—ambient sky bounce. A faint warm rim light catches the robot's rusted shoulders and the sunflower's stem. Contrast ratio moderate (~4:1), keeping detail in the shadows\", \"prompt\": \"cinematic live-action film still photographed on 35mm anamorphic cinema camera, motivated practical lighting, organic film grain, shallow cinematic depth of field, WS shot, 24mm lens, 16:9 frame. Characters: The Garden Robot: Rusted body, paint flaked. Before it, a GARDEN ROBOT kneels in a wide, low stance. A single frozen moment: each character appears exactly once. No comic speed lines, motion lines or impact bursts. Rule of thirds: sunflower in cracked grey concrete planter sits center-right; the garden robot kneels in a wide low stance center-left, facing the planter. Weathered grey rooftop concrete fills the lower third, salt-stained cracks visible. T…"
+  },
+  {
+   "label": "Step 16 dialogue (list)",
+   "path": "/api/v2_dialogue",
+   "ok": true,
+   "secs": 0.0,
+   "result": {
+    "lines": [],
+    "scenes": [],
+    "dialect": "american",
+    "cast": {},
+    "profiles": {},
+    "baselines": {},
+    "engine": "kokoro",
+    "macos_voices": [],
+    "engines": {
+     "gemini_tts": true,
+     "kokoro": true,
+     "macos_say": false,
+     "indextts2": true
+    }
+   }
+  },
+  {
+   "label": "Step 17 foley (silent preset)",
+   "path": "/api/v2_sound_design_render",
+   "ok": true,
+   "secs": 0.0,
+   "result": {
+    "status": "ok",
+    "kind": "foley",
+    "scene": "",
+    "audio_url": "/file/hwb_ol_robot_short/audio/foley/foley_master.wav",
+    "duration": 60.0,
+    "layers": [
+     "silent"
+    ]
+   }
+  },
+  {
+   "label": "Step 17 score",
+   "path": "/api/v2_sound_design_render",
+   "ok": true,
+   "secs": 7.2,
+   "result": {
+    "status": "ok",
+    "kind": "score",
+    "scene": "",
+    "audio_url": "/file/hwb_ol_robot_short/audio/score/score_master.wav",
+    "duration": 60.0,
+    "layers": []
+   }
+  },
+  {
+   "label": "Step 18 keyframes (list)",
+   "path": "/api/v2_keyframes",
+   "ok": true,
+   "secs": 0.1,
+   "result": "{\"scenes\": [{\"id\": \"S001\", \"heading\": \"EXT. ROOFTOP - LATE AFTERNOON\", \"timeline_start\": 0.0, \"timeline_end\": 16.0, \"timeline_range\": \"00:00.0 – 00:16.0\", \"timeline_seconds\": 16.0, \"scene_seed\": 844613738, \"anchor_shot_id\": \"\", \"has_set_plate\": true, \"set_plate_url\": \"/file/hwb_ol_robot_short/steps/12_locations/sets/rooftop.png\", \"shots\": [{\"id\": \"S001-01\", \"scene\": \"S001\", \"n\": 1, \"type\": \"WS\", \"lens_mm\": 24, \"movement\": \"static\", \"seconds\": 4.0, \"timeline_start\": 0.0, \"timeline_end\": 4.0, \"timeline_range\": \"00:00.0 – 00:04.0\", \"action\": \"The sunflower's head sways gently once in a light breeze. The robot's amber eye light pulses slow and steady. The scene holds in quiet stillness.\", \"expression\": \"The robot's single amber eye pulses with a slow, steady rhythm—meditative, patient. No other facial expression is possible; the stillness of the body conveys quiet devotion.\", \"characters\": [\"The Garden Robot\", \"SUNFLOWER\"], \"char_refs\": [{\"name\": \"The Garden Robot\", \"has_ref\": true, \"ref_url\": \"/file/hwb_ol_robot_short/steps/11_lookdev/turnarounds/the_garden_robot_front.png\", \"ref_path\": \"C:\\\\Users\\\\Paul\\\\dev\\\\Neon\\\\projects\\\\hwb_ol_robot_short\\\\steps\\\\11_lookdev\\\\turnarounds\\\\the_garden_robot_front.png\", \"ref_source\": \"turnaround\", \"has_profile\": true}, {\"name\": \"SUNFLOWER\", \"has_ref\": false, \"ref_url\": \"\", \"ref_path\": \"\", \"ref_source\": \"\", \"has_profile\": false}], \"matched_locations\": [\"ROOFTOP\"], \"set_ref_url\": \"/file/hwb_ol_robot_short/steps/12_locations/sets/rooftop.png\", \"default_prompt\": \"cinematic live-action film still photographed on 35mm anamorphic cinema camera, motivated practical lighting, organic film grain, shallow cinematic depth of field, WS shot, 24mm lens, 16:9 frame. Characters: The Garden Robot: Rusted body, paint flaked. Before it, a GARDEN ROBOT kneels in a wide, low stance. A single frozen moment: each character appears exactly once. No comic speed lines, motion lines or impact bursts. Rule of thirds: sunflower in cracked grey concrete planter sits center-right; the garden robot kneels in a wide low stance center-left, facing the planter. Weathered grey rooftop concrete fills the lower third, salt-stained cracks visible. The parapet, caught running along the back edge. Fading orange sky occupies the upper third. The sunflower is roughly 2.5 feet tall, half-wilted, yellow petals drooping at the edges, brown centre. The robot is roughly waist-high to an adult in its kneeling stance. The sunflower's head, caught swaying gently once in a light breeze. The robot's amber eye light pulses slow and steady. The scene holds in quiet stillness. Expression: The robot's single amber eye pulses with a slow, steady rhythm—meditative, patient. No other facial expression is possible; the stillness of the body conveys quiet devotion. Props in shot: The last surviving sunflower, half-wilted, planted in a cracked rooftop planter. It does not move except to sway in the wind. Robot is stationary, kneeling, arms hanging at its sides. Set: rooftop (match attached reference). Lighting: Golden-hour key light rakes low from frame-left (west), casting long warm shadows across the concrete. Fill is minimal—ambient sky bounce. A faint warm rim light catches the robot's rusted shoulders and the sunflower's stem. Contrast ratio moderate (~4:1), keeping detail in the shadows\", \"prompt\": \"cinematic live-action film still photographed on 35mm anamorphic cinema camera, motivated practical lighting, organic film grain, shallow cinematic depth of field, WS shot, 24mm lens, 16:9 frame. Characters: The Garden Robot: Rusted body, paint flaked. Before it, a GARDEN ROBOT kneels in a wide, low stance. A single frozen moment: each character appears exactly once. No comic speed lines, motion lines or impact bursts. Rule of thirds: sunflower in cracked grey concrete planter sits center-right; the garden robot kneels in a wide low stance center-left, facing the planter. Weathered grey rooftop concrete fills the lower third, salt-stained cracks visible. T…"
+  },
+  {
+   "label": "Step 18 keyframe S001-01 (1/6)",
+   "path": "/api/v2_keyframe_render",
+   "ok": true,
+   "secs": 37.2,
+   "result": {
+    "status": "ok",
+    "id": "S001-01",
+    "image_url": "/file/hwb_ol_robot_short/keyframes/S001-01.png",
+    "model": "sd_cli:flux2-klein-4b",
+    "prompt": "cinematic live-action film still photographed on 35mm anamorphic cinema camera, motivated practical lighting, organic film grain, shallow cinematic depth of field, WS shot, 24mm lens, 16:9 frame. Characters: The Garden Robot: Rusted body, paint flaked. Before it, a GARDEN ROBOT kneels in a wide, low stance. A single frozen moment: each character appears exactly once. No comic speed lines, motion lines or impact bursts. Rule of thirds: sunflower in cracked grey concrete planter sits center-right; the garden robot kneels in a wide low stance center-left, facing the planter. Weathered grey rooftop concrete fills the lower third, salt-stained cracks visible. The parapet, caught running along the back edge. Fading orange sky occupies the upper third. The sunflower is roughly 2.5 feet tall, half-wilted, yellow petals drooping at the edges, brown centre. The robot is roughly waist-high to an adult in its kneeling stance. The sunflower's head, caught swaying gently once in a light breeze. The robot's amber eye light pulses slow and steady. The scene holds in quiet stillness. Expression: The robot's single amber eye pulses with a slow, steady rhythm—meditative, patient. No other facial expression is possible; the stillness of the body conveys quiet devotion. Props in shot: The last surviving sunflower, half-wilted, planted in a cracked rooftop planter. Robot is stationary, kneeling, arms hanging at its sides. Set: rooftop (match attached reference). Lighting: Golden-hour key light rakes low from frame-left (west), casting long warm shadows across the concrete. Fill is minimal—ambient sky bounce. A faint warm rim light catches the robot's rusted shoulders and the sunflower's stem. Contrast ratio moderate (~4:1), keeping detail in the shadows",
+    "refs_used": 2,
+    "char_refs_used": [
+     {
+      "name": "The Garden Robot",
+      "url": "/file/hwb_ol_robot_short/steps/11_lookdev/turnarounds/the_garden_robot_front.png",
+      "source": "turnaround"
+     }
+    ],
+    "set_ref_used": {
+     "name": "ROOFTOP",
+     "url": "/file/hwb_ol_robot_short/steps/12_locations/sets/rooftop.png",
+     "file": "rooftop.png"
+    },
+    "resolved_characters": [
+     "The Garden Robot",
+     "SUNFLOWER",
+     "Garden"
+    ],
+    "prev_shot_ref": "",
+    "anchor_shot_ref": "",
+    "primary_ref_id": "",
+    "seed_used": 844613738,
+    "init_strength_used": null,
+    "continuity_mode": "none",
+    "qa_engine": "ollama:qwen2.5vl:7b",
+    "physics_passed": true,
+    "physics_repaired": false,
+    "physics_issues": [],
+    "continuity_issues": []
+   }
+  },
+  {
+   "label": "Step 18 keyframe S001-02 (2/6)",
+   "path": "/api/v2_keyframe_render",
+   "ok": true,
+   "secs": 21.6,
+   "result": {
+    "status": "ok",
+    "id": "S001-02",
+    "image_url": "/file/hwb_ol_robot_short/keyframes/S001-02.png",
+    "model": "sd_cli:flux2-klein-4b",
+    "prompt": "cinematic live-action film still photographed on 35mm anamorphic cinema camera, motivated practical lighting, organic film grain, shallow cinematic depth of field, CU shot, 50mm lens, 16:9 frame, low angle, straight, slight upward tilt to include parapet. Characters: The Garden Robot: Rusted body, paint flaked. Before it, a GARDEN ROBOT kneels in a wide, low stance. A single frozen moment: each character appears exactly once. No comic speed lines, motion lines or impact bursts. The robot's amber eye fills the lower-left third of frame, pulsing. The parapet edge cuts across the upper third. The single crow (black plumage, sharp grey beak, beady black eye), caught landing on the parapet in the upper-right quadrant, tilting its head. Shallow depth of field: the eye is sharp, the crow is slightly soft but clearly readable. No other elements in frame. The crow drops onto the parapet behind the robot. It tilts its head, fixing its beady black eye on the sunflower off-frame. It opens its grey beak and delivers one dry, sharp caw. Expression: The crow's head-tilt is sharp, predatory, assessing. Its beady black eye is fixed and unblinking. The robot's eye remains steady. Robot is still, only the eye visible. Tilts its head. Beak opens for the caw. Set: rooftop (match attached reference). Lighting: Same golden-hour key from frame-left. The amber eye emits a soft warm glow that acts as a practical fill on the robot's nearby chassis. The crow is backlit by the fading sky, its black plumage reading as a dark silhouette with a warm rim on its beak and head",
+    "refs_used": 2,
+    "char_refs_used": [
+     {
+      "name": "The Garden Robot",
+      "url": "/file/hwb_ol_robot_short/steps/11_lookdev/turnarounds/the_garden_robot_face_crop.png",
+      "source": "turnaround (face close-up crop)"
+     }
+    ],
+    "set_ref_used": {
+     "name": "ROOFTOP",
+     "url": "/file/hwb_ol_robot_short/steps/12_locations/sets/rooftop.png",
+     "file": "rooftop.png"
+    },
+    "resolved_characters": [
+     "The Garden Robot",
+     "CROW",
+     "Garden"
+    ],
+    "prev_shot_ref": "S001-01",
+    "anchor_shot_ref": "",
+    "primary_ref_id": "S001-01",
+    "seed_used": 844613738,
+    "init_strength_used": null,
+    "continuity_mode": "scene_cut",
+    "qa_engine": "ollama:qwen2.5vl:7b",
+    "physics_passed": true,
+    "physics_repaired": false,
+    "physics_issues": [],
+    "continuity_issues": []
+   }
+  },
+  {
+   "label": "Step 18 keyframe S001-03 (3/6)",
+   "path": "/api/v2_keyframe_render",
+   "ok": true,
+   "secs": 40.6,
+   "result": {
+    "status": "ok",
+    "id": "S001-03",
+    "image_url": "/file/hwb_ol_robot_short/keyframes/S001-03.png",
+    "model": "sd_cli:flux2-klein-4b",
+    "prompt": "Characters: The Garden Robot: Rusted body, paint flaked. Before it, a GARDEN ROBOT kneels in a wide, low stance. A single frozen moment: each character appears exactly once. No comic speed lines, motion lines or impact bursts. Lower third: the rooftop parapet and the top of the robot's head/shoulders (rusted, paint flaked) visible at the very bottom of frame. The remaining two-thirds fill with sky. A dozen or more crows wheel overhead as a churning black mass against the fading orange sky. The sunflower's drooping head is visible at the bottom edge, tiny against the sky. The sky darkens as a dozen or more crows wheel overhead in a churning black mass. Wingbeats rattle. The robot's arms lift, joints clanking. Props in shot: The last surviving sunflower, half-wilted, planted in a cracked rooftop planter. Robot is at the bottom of frame, looking up. The flock, caught entering from the upper-left, wheels across to the upper-right. Set: rooftop (match attached reference). Lighting: The fading orange sky provides a strong backlit wash. The crows read as dark silhouettes against the warm sky. The robot's head catches a thin warm rim light. Contrast ratio high (~8:1) for the dramatic sky moment",
+    "refs_used": 2,
+    "char_refs_used": [
+     {
+      "name": "The Garden Robot",
+      "url": "/file/hwb_ol_robot_short/steps/11_lookdev/turnarounds/the_garden_robot_front.png",
+      "source": "turnaround"
+     }
+    ],
+    "set_ref_used": {
+     "name": "ROOFTOP",
+     "url": "/file/hwb_ol_robot_short/steps/12_locations/sets/rooftop.png",
+     "file": "rooftop.png"
+    },
+    "resolved_characters": [
+     "The Garden Robot",
+     "CROWS",
+     "Garden"
+    ],
+    "prev_shot_ref": "S001-02",
+    "anchor_shot_ref": "",
+    "primary_ref_id": "S001-01",
+    "seed_used": 844613738,
+    "init_strength_used": null,
+    "continuity_mode": "scene_cut",
+    "qa_engine": "ollama:qwen2.5vl:7b",
+    "physics_passed": false,
+    "physics_repaired": true,
+    "physics_issues": [
+     "The robot appears to be floating above the rooftop, which contradicts the shot description of it kneeling on the ground.",
+     "The robot's limbs and body are not in a kneeling position, and there is no indication of a garden or any objects that would suggest it is in a garden setting."
+    ],
+    "continuity_issues": [
+     "The robot's limbs and body are not in a kneeling position, and there is no indication of a garden or any objects that would suggest it is in a garden setting."
+    ]
+   }
+  },
+  {
+   "label": "Step 18 keyframe S001-04 (4/6)",
+   "path": "/api/v2_keyframe_render",
+   "ok": true,
+   "secs": 40.5,
+   "result": {
+    "status": "ok",
+    "id": "S001-04",
+    "image_url": "/file/hwb_ol_robot_short/keyframes/S001-04.png",
+    "model": "sd_cli:flux2-klein-4b",
+    "prompt": "cinematic live-action film still photographed on 35mm anamorphic cinema camera, motivated practical lighting, organic film grain, shallow cinematic depth of field, MCU shot, 40mm lens, 16:9 frame, slight low angle, looking up at the robot's extended arm and. Characters: The Garden Robot: Rusted body, paint flaked. Before it, a GARDEN ROBOT kneels in a wide, low stance. A single frozen moment: each character appears exactly once. No comic speed lines, motion lines or impact bursts. The robot's right arm extends from the lower-left of frame toward the center, the small brass nozzle at the tip (to be added to the continuity book's Garden Robot design notes). A weak, sputtering jet of water arcs from the nozzle—a thin, half-pressure burst that barely reaches the center of frame. The crows (a tight dark knot) are in the upper-right and upper-center, scattering outward. The half-wilted sunflower is visible at the bottom of frame, small. The robot's body is partially in frame at the lower-left (rusted shoulder, flaked paint). The robot extends its right arm. A weak jet of water spits from the nozzle—a sputtering, half-pressure burst, barely a breath. The crows scatter, shriek, and regroup in a tight knot above the sunflower. Expression: The robot's arm holds in its extended position, the joint whining under the strain. The water jet is feeble, almost apologetic. The crows' scatter is panicked and sharp. Props in shot: The last surviving sunflower, half-wilted, planted in a cracked rooftop planter. Robot's right arm is fully extended forward and slightly upward. Left arm remains at its side. The crows scatter outward from the water jet, shrieking. Set: rooftop (match attached reference). Lighting: Golden-hour key from frame-left. The water jet catches the low sun, scattering a faint rainbow refraction. The crows are backlit silhouettes. The robot's arm is lit warm on the top surface, shadowed underneath. Contrast moderate",
+    "refs_used": 2,
+    "char_refs_used": [
+     {
+      "name": "The Garden Robot",
+      "url": "/file/hwb_ol_robot_short/steps/11_lookdev/turnarounds/the_garden_robot_face_crop.png",
+      "source": "turnaround (face close-up crop)"
+     }
+    ],
+    "set_ref_used": {
+     "name": "ROOFTOP",
+     "url": "/file/hwb_ol_robot_short/steps/12_locations/sets/rooftop.png",
+     "file": "rooftop.png"
+    },
+    "resolved_characters": [
+     "The Garden Robot",
+     "CROWS",
+     "Garden"
+    ],
+    "prev_shot_ref": "S001-03",
+    "anchor_shot_ref": "",
+    "primary_ref_id": "S001-01",
+    "seed_used": 844613738,
+    "init_strength_used": null,
+    "continuity_mode": "scene_cut",
+    "qa_engine": "ollama:qwen2.5vl:7b",
+    "physics_passed": false,
+    "physics_repaired": true,
+    "physics_issues": [
+     "The sunflower appears to be floating and is not grounded, which contradicts the shot description of a frozen moment with no motion lines or impact bursts.",
+     "The robot's arm is extended in a way that suggests it is watering the sunflower, which is not consistent with the shot description of a frozen moment with no motion lines or impact bursts."
+    ],
+    "continuity_issues": [
+     "The robot's arm is extended in a way that suggests it is watering the sunflower, which is not consistent with the shot description of a frozen moment with no motion lines or impact bursts."
+    ]
+   }
+  },
+  {
+   "label": "Step 18 keyframe S002-01 (5/6)",
+   "path": "/api/v2_keyframe_render",
+   "ok": true,
+   "secs": 39.8,
+   "result": {
+    "status": "ok",
+    "id": "S002-01",
+    "image_url": "/file/hwb_ol_robot_short/keyframes/S002-01.png",
+    "model": "sd_cli:flux2-klein-4b",
+    "prompt": "cinematic live-action film still photographed on 35mm anamorphic cinema camera, motivated practical lighting, organic film grain, shallow cinematic depth of field, ELS shot, 24mm lens, 16:9 frame, low angle, straight, slight low. Characters: The Garden Robot: Rusted body, paint flaked. Before it, a GARDEN ROBOT kneels in a wide, low stance. A single frozen moment: each character appears exactly once. No comic speed lines, motion lines or impact bursts. Rule-of-thirds: robot centre-left in wide low braced stance, half-wilted sunflower in cracked planter on right third, crows filling upper two-thirds of frame against a deepening golden sky. Rooftop parapet, caught running along the lower edge. Negative space above the crows emphasises the swarm's scale against the small flower. The sunflower stands roughly 2.5 ft tall, half-wilted head drooping, consistent with S001 shot 1. Crows swirl in tight formation, left. Robot holds its low stance, eye light steady amber, tracking the flock. The first crows peel off and strike. Expression: Eye light steady, warm amber, focused. No other facial cue—the robot's dented flat face is neutral. Props in shot: The last surviving sunflower, half-wilted, planted in a cracked rooftop planter. Robot centred-left, arms at sides, base planted. Sunflower in planter to robot's right, approximately 3.5 ft tall, half-wilted head drooping. A dozen crows circle and begin striking left and overhead. Parapet wall runs behind the robot. Set: rooftop (match attached reference). Lighting: Golden hour key from frame-left (west), long warm shadows stretching right. Rim light catches the robot's rusted shoulders and the sunflower's outer petals. Crows are dark silhouettes against the warm sky. Fill is minimal—shadows in the robot's joints are deep. Contrast ratio roughly 4:1",
+    "refs_used": 2,
+    "char_refs_used": [
+     {
+      "name": "The Garden Robot",
+      "url": "/file/hwb_ol_robot_short/steps/11_lookdev/turnarounds/the_garden_robot_front.png",
+      "source": "turnaround"
+     }
+    ],
+    "set_ref_used": {
+     "name": "ROOFTOP",
+     "url": "/file/hwb_ol_robot_short/steps/12_locations/sets/rooftop.png",
+     "file": "rooftop.png"
+    },
+    "resolved_characters": [
+     "The Garden Robot",
+     "CROWS (swarm)",
+     "Garden"
+    ],
+    "prev_shot_ref": "",
+    "anchor_shot_ref": "",
+    "primary_ref_id": "",
+    "seed_used": 1161727849,
+    "init_strength_used": null,
+    "continuity_mode": "none",
+    "qa_engine": "ollama:qwen2.5vl:7b",
+    "physics_passed": false,
+    "physics_repaired": true,
+    "physics_issues": [
+     "birds and sunflower are not in the reference frame",
+     "room/wardrobe drift"
+    ],
+    "continuity_issues": [
+     "room/wardrobe drift"
+    ]
+   }
+  },
+  {
+   "label": "Step 18 keyframe S002-02 (6/6)",
+   "path": "/api/v2_keyframe_render",
+   "ok": true,
+   "secs": 40.2,
+   "result": {
+    "status": "ok",
+    "id": "S002-02",
+    "image_url": "/file/hwb_ol_robot_short/keyframes/S002-02.png",
+    "model": "sd_cli:flux2-klein-4b",
+    "prompt": "cinematic live-action film still photographed on 35mm anamorphic cinema camera, motivated practical lighting, organic film grain, shallow cinematic depth of field, MS shot, 35mm lens, 16:9 frame, three-quarter from robot's left. Characters: The Garden Robot: Rusted body, paint flaked. Before it, a GARDEN ROBOT kneels in a wide, low stance. A single frozen moment: each character appears exactly once. No comic speed lines, motion lines or impact bursts. Robot's torso and right arm fill the frame from mid-thigh up. The nozzle is visible at the end of the forearm. Background is the golden sky and a sliver of parapet. The arm's arc sweeps through the frame, filling and emptying the space. Wide grinding arm swing, water jet fires for one second, sputters to a thin thread, dies. Nozzle clicks. Arm drops. The robot is still, the nozzle empty. Expression: Eye light steady but slightly less bright. The head is level, watching the crows. Robot pivots on its base. Right arm swings in one wide, grinding arc from right to left. The water jet fires from the nozzle at the top of the arc, sputters, and dies. The arm completes the arc and drops. The nozzle clicks. Set: rooftop (match attached reference). Lighting: Golden hour key from left, warm and raking across the rusted paint. Deep shadow in the elbow and shoulder joints. The water jet, while it fires, catches the light and breaks into a brief spray of golden droplets",
+    "refs_used": 2,
+    "char_refs_used": [
+     {
+      "name": "The Garden Robot",
+      "url": "/file/hwb_ol_robot_short/steps/11_lookdev/turnarounds/the_garden_robot_front.png",
+      "source": "turnaround"
+     }
+    ],
+    "set_ref_used": {
+     "name": "ROOFTOP",
+     "url": "/file/hwb_ol_robot_short/steps/12_locations/sets/rooftop.png",
+     "file": "rooftop.png"
+    },
+    "resolved_characters": [
+     "The Garden Robot",
+     "Garden"
+    ],
+    "prev_shot_ref": "S002-01",
+    "anchor_shot_ref": "",
+    "primary_ref_id": "S002-01",
+    "seed_used": 1161727849,
+    "init_strength_used": null,
+    "continuity_mode": "scene_cut",
+    "qa_engine": "ollama:qwen2.5vl:7b",
+    "physics_passed": false,
+    "physics_repaired": true,
+    "physics_issues": [
+     "Robot's right arm is not in the frame"
+    ],
+    "continuity_issues": [
+     "Robot's right arm is not in the frame"
+    ]
+   }
+  },
+  {
+   "label": "Step 19 clips (list)",
+   "path": "/api/v2_keyframes",
+   "ok": true,
+   "secs": 0.1,
+   "result": "{\"scenes\": [{\"id\": \"S001\", \"heading\": \"EXT. ROOFTOP - LATE AFTERNOON\", \"timeline_start\": 0.0, \"timeline_end\": 16.0, \"timeline_range\": \"00:00.0 – 00:16.0\", \"timeline_seconds\": 16.0, \"scene_seed\": 844613738, \"anchor_shot_id\": \"\", \"has_set_plate\": true, \"set_plate_url\": \"/file/hwb_ol_robot_short/steps/12_locations/sets/rooftop.png\", \"shots\": [{\"id\": \"S001-01\", \"scene\": \"S001\", \"n\": 1, \"type\": \"WS\", \"lens_mm\": 24, \"movement\": \"static\", \"seconds\": 4.0, \"timeline_start\": 0.0, \"timeline_end\": 4.0, \"timeline_range\": \"00:00.0 – 00:04.0\", \"action\": \"The sunflower's head sways gently once in a light breeze. The robot's amber eye light pulses slow and steady. The scene holds in quiet stillness.\", \"expression\": \"The robot's single amber eye pulses with a slow, steady rhythm—meditative, patient. No other facial expression is possible; the stillness of the body conveys quiet devotion.\", \"characters\": [\"The Garden Robot\", \"SUNFLOWER\"], \"char_refs\": [{\"name\": \"The Garden Robot\", \"has_ref\": true, \"ref_url\": \"/file/hwb_ol_robot_short/steps/11_lookdev/turnarounds/the_garden_robot_front.png\", \"ref_path\": \"C:\\\\Users\\\\Paul\\\\dev\\\\Neon\\\\projects\\\\hwb_ol_robot_short\\\\steps\\\\11_lookdev\\\\turnarounds\\\\the_garden_robot_front.png\", \"ref_source\": \"turnaround\", \"has_profile\": true}, {\"name\": \"SUNFLOWER\", \"has_ref\": false, \"ref_url\": \"\", \"ref_path\": \"\", \"ref_source\": \"\", \"has_profile\": false}], \"matched_locations\": [\"ROOFTOP\"], \"set_ref_url\": \"/file/hwb_ol_robot_short/steps/12_locations/sets/rooftop.png\", \"default_prompt\": \"cinematic live-action film still photographed on 35mm anamorphic cinema camera, motivated practical lighting, organic film grain, shallow cinematic depth of field, WS shot, 24mm lens, 16:9 frame. Characters: The Garden Robot: Rusted body, paint flaked. Before it, a GARDEN ROBOT kneels in a wide, low stance. A single frozen moment: each character appears exactly once. No comic speed lines, motion lines or impact bursts. Rule of thirds: sunflower in cracked grey concrete planter sits center-right; the garden robot kneels in a wide low stance center-left, facing the planter. Weathered grey rooftop concrete fills the lower third, salt-stained cracks visible. The parapet, caught running along the back edge. Fading orange sky occupies the upper third. The sunflower is roughly 2.5 feet tall, half-wilted, yellow petals drooping at the edges, brown centre. The robot is roughly waist-high to an adult in its kneeling stance. The sunflower's head, caught swaying gently once in a light breeze. The robot's amber eye light pulses slow and steady. The scene holds in quiet stillness. Expression: The robot's single amber eye pulses with a slow, steady rhythm—meditative, patient. No other facial expression is possible; the stillness of the body conveys quiet devotion. Props in shot: The last surviving sunflower, half-wilted, planted in a cracked rooftop planter. It does not move except to sway in the wind. Robot is stationary, kneeling, arms hanging at its sides. Set: rooftop (match attached reference). Lighting: Golden-hour key light rakes low from frame-left (west), casting long warm shadows across the concrete. Fill is minimal—ambient sky bounce. A faint warm rim light catches the robot's rusted shoulders and the sunflower's stem. Contrast ratio moderate (~4:1), keeping detail in the shadows\", \"prompt\": \"cinematic live-action film still photographed on 35mm anamorphic cinema camera, motivated practical lighting, organic film grain, shallow cinematic depth of field, WS shot, 24mm lens, 16:9 frame. Characters: The Garden Robot: Rusted body, paint flaked. Before it, a GARDEN ROBOT kneels in a wide, low stance. A single frozen moment: each character appears exactly once. No comic speed lines, motion lines or impact bursts. Rule of thirds: sunflower in cracked grey concrete planter sits center-right; the garden robot kneels in a wide low stance center-left, facing the planter. Weathered grey rooftop concrete fills the lower third, salt-stained cracks visible. T…"
+  },
+  {
+   "label": "Step 19 video S001-01 (1/6)",
+   "path": "/api/v2_video_render",
+   "ok": true,
+   "secs": 114.7,
+   "result": "{\"status\": \"ok\", \"id\": \"S001-01\", \"video_url\": \"/file/hwb_ol_robot_short/videos/S001-01.mp4\", \"negative_prompt_note\": \"\", \"negative_terms_removed\": [], \"hero_props_locked\": [], \"motion_cfg\": 1.0, \"engine\": \"wan2gp\", \"engine_selection_reason\": \"High-VRAM GPU (NVIDIA GeForce RTX 5090 Laptop GPU, 24 GB) → ComfyUI (ComfyUI fallback → Wan2GP)\", \"hardware_tier\": \"standard_gpu\", \"duration\": 4.0, \"seed_used\": 1295169991, \"motion_prompt_used\": \"Animate the uploaded keyframe into a 4.0-second Realistic Live Action clip. Use the uploaded image as the exact opening frame. Preserve GARDEN ROBOT and SUNFLOWER, wardrobe, lighting, exterior rooftop, late afternoon, preserving Cracked grey concrete planter, Sunflower (half-wilted). One continuous take with steady locked framing. 0.0–0.9 seconds — ANTICIPATION & SETUP\\nGARDEN ROBOT and SUNFLOWER hold the opening composition, settle weight naturally, and begin the clear anticipation cue before main movement. 0.9–2.2 seconds — PRIMARY ACTION\\nThe sunflower's head sways gently once in a light breeze. The robot's amber eye light pulses slow and steady. 2.2–3.2 seconds — FOLLOW-THROUGH & REACTION\\nComplete the motion cleanly. Expression: The robot's single amber eye pulses with a slow, steady rhythm—meditative, patient. The stillness of the body conveys quiet devotion. Secondary motion (hair, fabric, props) settles naturally under gravity. 3.2–4.0 seconds — FINAL HOLD\\nHold the clean, readable ending pose so the cut lands cleanly on the beat. STYLE & CONSISTENCY RULES: natural 24-fps cinema motion with authentic optical motion blur, realistic human weight and physics, steady practical lighting.\\nSCENE LOCK: One continuous take from the start picture. Only GARDEN ROBOT and SUNFLOWER appear, each exactly once. GARDEN ROBOT is a robot: rusted body, paint flaked, with metal hands and a metal face, never human skin, hands or eyes. Mouths stay closed: nobody speaks.\\nPHYSICS: What is held stays in the same hand, moves with it, keeps its shape and never passes through the fingers. Real physics: gravity, weight and momentum; contact before movement; solid things never pass through each other; every object keeps its size, shape, colour and count; bodies keep their anatomy (two arms, two legs, five fingers); shadows follow what casts them; nothing morphs, appears or vanishes.\", \"negative_motion_prompt_used\": \"unintended pan, tilt, or zoom, other facial expression is possible, cuts, other people, animals or objects enter, appear or vanish, text, signs or watermarks, morphing, deformed fingers, extra limbs, gibberish text, watermark, glitch streaks\", \"fallback_reason\": \"\", \"prompt\": \"Animate the uploaded keyframe (S001-01) into a 4.0-second Realistic Live Action shot. Use the uploaded image as the exact opening frame. Preserve GARDEN ROBOT and SUNFLOWER, wardrobe, lighting, exterior rooftop, late afternoon, preserving Cracked grey concrete planter, Sunflower (half-wilted). One continuous locked-camera shot with zero unintended pan, tilt, or zoom.\\n\\n0.0–0.9 seconds — ANTICIPATION & SETUP\\nGARDEN ROBOT and SUNFLOWER hold the opening composition, settle weight naturally, and begin the clear anticipation cue before main movement.\\n\\n0.9–2.2 seconds — PRIMARY ACTION\\nThe sunflower's head sways gently once in a light breeze. The robot's amber eye light pulses slow and steady.\\n\\n2.2–3.2 seconds — FOLLOW-THROUGH & REACTION\\nComplete the motion cleanly. Expression: The robot's single amber eye pulses with a slow, steady rhythm—meditative, patient. No other facial expression is possible; the stillness of the body conveys quiet devotion. Secondary motion (hair, fabric, props) settles naturally under gravity.\\n\\n3.2–4.0 seconds — FINAL HOLD\\nHold the clean, readable ending pose so the cut lands cleanly on the beat.\\n\\nSTYLE & CONSISTENCY RULES: natural 24-fps cinema camera motion with authentic optical motion blur, realistic human weight and physics, steady practical lighting.\\nSCENE LOCK: One continuous shot from the st…"
+  },
+  {
+   "label": "Step 19 video S001-02 (2/6)",
+   "path": "/api/v2_video_render",
+   "ok": true,
+   "secs": 105.7,
+   "result": "{\"status\": \"ok\", \"id\": \"S001-02\", \"video_url\": \"/file/hwb_ol_robot_short/videos/S001-02.mp4\", \"negative_prompt_note\": \"\", \"negative_terms_removed\": [\"tilt\"], \"hero_props_locked\": [], \"motion_cfg\": 1.0, \"engine\": \"wan2gp\", \"engine_selection_reason\": \"High-VRAM GPU (NVIDIA GeForce RTX 5090 Laptop GPU, 24 GB) → ComfyUI (ComfyUI fallback → Wan2GP)\", \"hardware_tier\": \"standard_gpu\", \"duration\": 4.0, \"seed_used\": 762770759, \"motion_prompt_used\": \"Animate the uploaded keyframe into a 4.0-second Realistic Live Action clip. Use the uploaded image as the exact opening frame. Preserve GARDEN ROBOT and CROW, wardrobe, lighting, exterior rooftop, late afternoon, preserving Parapet (rooftop edge). One continuous take with steady locked framing. 0.0–0.9 seconds — ANTICIPATION & SETUP\\n0.9–2.2 seconds — PRIMARY ACTION\\nThe crow drops onto the parapet behind the robot. It its head, fixing its beady black eye on the sunflower off-frame. 2.2–3.2 seconds — FOLLOW-THROUGH & REACTION\\nExpression: The crow's head- is sharp, predatory, assessing. Its beady black eye is fixed and unblinking. The robot's eye remains steady, then brightens slightly at the caw. 3.2–4.0 seconds — FINAL HOLD\\nSTYLE & CONSISTENCY RULES: natural 24-fps cinema motion with authentic optical motion blur, realistic human weight and physics, steady practical lighting.\\nSCENE LOCK: One continuous take from the start picture. Only GARDEN ROBOT and CROW appear, each exactly once. GARDEN ROBOT is a robot: rusted body, paint flaked, with metal hands and a metal face, never human skin, hands or eyes. Mouths stay closed: nobody speaks.\\nPHYSICS: Falling things accelerate downward under gravity, hit the ground, and stop or bounce once, smaller each time; nothing floats or hangs in the air. Wings beat in a steady rhythm with lift balancing weight; the body bobs slightly with each beat and banks into turns. Real physics: gravity, weight and momentum; contact before movement; solid things never pass through each other; every object keeps its size, shape, colour and count; bodies keep their anatomy (two arms, two legs, five fingers); shadows follow what casts them; nothing morphs, appears or vanishes.\", \"negative_motion_prompt_used\": \"unintended pan, tilt, or zoom, cuts, other people, animals or objects enter, appear or vanish, text, signs or watermarks, morphing, deformed fingers, extra limbs, gibberish text, watermark, glitch streaks\", \"fallback_reason\": \"\", \"prompt\": \"Animate the uploaded keyframe (S001-02) into a 4.0-second Realistic Live Action shot. Use the uploaded image as the exact opening frame. Preserve GARDEN ROBOT and CROW, wardrobe, lighting, exterior rooftop, late afternoon, preserving Parapet (rooftop edge). One continuous locked-camera shot with zero unintended pan, tilt, or zoom.\\n\\n0.0–0.9 seconds — ANTICIPATION & SETUP\\n0.9–2.2 seconds — PRIMARY ACTION\\nThe crow drops onto the parapet behind the robot. It tilts its head, fixing its beady black eye on the sunflower off-frame.\\n\\n2.2–3.2 seconds — FOLLOW-THROUGH & REACTION\\nExpression: The crow's head-tilt is sharp, predatory, assessing. Its beady black eye is fixed and unblinking. The robot's eye remains steady, then brightens slightly at the caw.\\n\\n3.2–4.0 seconds — FINAL HOLD\\nSTYLE & CONSISTENCY RULES: natural 24-fps cinema camera motion with authentic optical motion blur, realistic human weight and physics, steady practical lighting.\\nSCENE LOCK: One continuous shot from the start picture, no cuts. Only GARDEN ROBOT and CROW appear, each exactly once; no other people, animals or objects enter, appear or vanish. GARDEN ROBOT is a robot: rusted body, paint flaked, with metal hands and a metal face, never human skin, hands or eyes. Mouths stay closed: nobody speaks. No text, signs or watermarks.\\nPHYSICS: Falling things accelerate downward under gravity, hit the ground, and stop or bounce once, smaller each time; nothing floats or hangs in the air. Wings beat in a steady rhythm with lift balancing weight; the body bobs s…"
+  },
+  {
+   "label": "Step 19 video S001-03 (3/6)",
+   "path": "/api/v2_video_render",
+   "ok": true,
+   "secs": 102.5,
+   "result": "{\"status\": \"ok\", \"id\": \"S001-03\", \"video_url\": \"/file/hwb_ol_robot_short/videos/S001-03.mp4\", \"negative_prompt_note\": \"\", \"negative_terms_removed\": [], \"hero_props_locked\": [], \"motion_cfg\": 1.0, \"engine\": \"wan2gp\", \"engine_selection_reason\": \"High-VRAM GPU (NVIDIA GeForce RTX 5090 Laptop GPU, 24 GB) → ComfyUI (ComfyUI fallback → Wan2GP)\", \"hardware_tier\": \"standard_gpu\", \"duration\": 4.0, \"seed_used\": 874136958, \"motion_prompt_used\": \"Animate the uploaded keyframe into a 4.0-second Realistic Live Action clip. Use the uploaded image as the exact opening frame. Preserve GARDEN ROBOT and CROWS, wardrobe, lighting, exterior rooftop, late afternoon, preserving Sunflower (half-wilted, at bottom edge). One continuous take with smooth, controlled move: tilt. 0.0–0.9 seconds — ANTICIPATION & SETUP\\n0.9–2.2 seconds — PRIMARY ACTION\\nThe sky darkens as a dozen or more crows wheel overhead in a churning black mass. They bank and begin to descend toward the sunflower. 2.2–3.2 seconds — FOLLOW-THROUGH & REACTION\\nExpression: The robot's arms rise with slow, strained mechanical effort—each joint engaging in sequence, slightly over-extended. The motion is deliberate but visibly labored. 3.2–4.0 seconds — FINAL HOLD\\nSTYLE & CONSISTENCY RULES: natural 24-fps cinema motion with authentic optical motion blur, realistic human weight and physics, steady practical lighting.\\nSCENE LOCK: One continuous take from the start picture. Only GARDEN ROBOT and CROWS appear, each exactly once. GARDEN ROBOT is a robot: rusted body, paint flaked, with metal hands and a metal face, never human skin, hands or eyes. Mouths stay closed: nobody speaks. tilt.\\nPHYSICS: What is held stays in the same hand, moves with it, keeps its shape and never passes through the fingers. Wings beat in a steady rhythm with lift balancing weight; the body bobs slightly with each beat and banks into turns. Real physics: gravity, weight and momentum; contact before movement; solid things never pass through each other; every object keeps its size, shape, colour and count; bodies keep their anatomy (two arms, two legs, five fingers); shadows follow what casts them; nothing morphs, appears or vanishes.\", \"negative_motion_prompt_used\": \"jump cuts, cuts, other people, animals or objects enter, appear or vanish, text, signs or watermarks, morphing, deformed fingers, extra limbs, gibberish text, watermark, glitch streaks\", \"fallback_reason\": \"\", \"prompt\": \"Animate the uploaded keyframe (S001-03) into a 4.0-second Realistic Live Action shot. Use the uploaded image as the exact opening frame. Preserve GARDEN ROBOT and CROWS, wardrobe, lighting, exterior rooftop, late afternoon, preserving Sunflower (half-wilted, at bottom edge). One continuous shot with smooth, controlled camera move: tilt. No jump cuts.\\n\\n0.0–0.9 seconds — ANTICIPATION & SETUP\\n0.9–2.2 seconds — PRIMARY ACTION\\nThe sky darkens as a dozen or more crows wheel overhead in a churning black mass. They bank and begin to descend toward the sunflower.\\n\\n2.2–3.2 seconds — FOLLOW-THROUGH & REACTION\\nExpression: The robot's arms rise with slow, strained mechanical effort—each joint engaging in sequence, slightly over-extended. The motion is deliberate but visibly labored.\\n\\n3.2–4.0 seconds — FINAL HOLD\\nSTYLE & CONSISTENCY RULES: natural 24-fps cinema camera motion with authentic optical motion blur, realistic human weight and physics, steady practical lighting.\\nSCENE LOCK: One continuous shot from the start picture, no cuts. Only GARDEN ROBOT and CROWS appear, each exactly once; no other people, animals or objects enter, appear or vanish. GARDEN ROBOT is a robot: rusted body, paint flaked, with metal hands and a metal face, never human skin, hands or eyes. Mouths stay closed: nobody speaks. No text, signs or watermarks. Camera: tilt.\\nPHYSICS: What is held stays in the same hand, moves with it, keeps its shape and never passes through the fingers. Wings beat in a steady rhythm with lift balancing weight; the body bobs slightly with…"
+  },
+  {
+   "label": "Step 19 video S001-04 (4/6)",
+   "path": "/api/v2_video_render",
+   "ok": true,
+   "secs": 105.6,
+   "result": "{\"status\": \"ok\", \"id\": \"S001-04\", \"video_url\": \"/file/hwb_ol_robot_short/videos/S001-04.mp4\", \"negative_prompt_note\": \"\", \"negative_terms_removed\": [], \"hero_props_locked\": [], \"motion_cfg\": 1.0, \"engine\": \"wan2gp\", \"engine_selection_reason\": \"High-VRAM GPU (NVIDIA GeForce RTX 5090 Laptop GPU, 24 GB) → ComfyUI (ComfyUI fallback → Wan2GP)\", \"hardware_tier\": \"standard_gpu\", \"duration\": 4.0, \"seed_used\": 1263359014, \"motion_prompt_used\": \"Animate the uploaded keyframe into a 4.0-second Realistic Live Action clip. Use the uploaded image as the exact opening frame. Preserve GARDEN ROBOT and CROWS, wardrobe, lighting, exterior rooftop, late afternoon, preserving Sunflower (half-wilted), Cracked grey concrete planter. One continuous take with steady locked framing. 0.0–0.9 seconds — ANTICIPATION & SETUP\\nGARDEN ROBOT and CROWS hold the opening composition, settle weight naturally, and begin the clear anticipation cue before main movement. 0.9–2.2 seconds — PRIMARY ACTION\\nThe robot extends its right arm. A weak jet of water spits from the nozzle—a sputtering, half-pressure burst, barely a breath. 2.2–3.2 seconds — FOLLOW-THROUGH & REACTION\\nComplete the motion cleanly. Expression: The robot's arm holds in its extended position, the joint whining under the strain. The water jet is feeble, almost apologetic. The crows' scatter is panicked and sharp, then they settle back into a tight, watching knot. 3.2–4.0 seconds — FINAL HOLD\\nHold the clean, readable ending pose so the cut lands cleanly on the beat. STYLE & CONSISTENCY RULES: natural 24-fps cinema motion with authentic optical motion blur, realistic human weight and physics, steady practical lighting.\\nSCENE LOCK: One continuous take from the start picture. Only GARDEN ROBOT and CROWS appear, each exactly once. GARDEN ROBOT is a robot: rusted body, paint flaked, with metal hands and a metal face, never human skin, hands or eyes. Mouths stay closed: nobody speaks.\\nPHYSICS: Wings beat in a steady rhythm with lift balancing weight; the body bobs slightly with each beat and banks into turns. Real physics: gravity, weight and momentum; contact before movement; solid things never pass through each other; every object keeps its size, shape, colour and count; bodies keep their anatomy (two arms, two legs, five fingers); shadows follow what casts them; nothing morphs, appears or vanishes.\", \"negative_motion_prompt_used\": \"unintended pan, tilt, or zoom, cuts, other people, animals or objects enter, appear or vanish, text, signs or watermarks, morphing, deformed fingers, extra limbs, gibberish text, watermark, glitch streaks\", \"fallback_reason\": \"\", \"prompt\": \"Animate the uploaded keyframe (S001-04) into a 4.0-second Realistic Live Action shot. Use the uploaded image as the exact opening frame. Preserve GARDEN ROBOT and CROWS, wardrobe, lighting, exterior rooftop, late afternoon, preserving Sunflower (half-wilted), Cracked grey concrete planter. One continuous locked-camera shot with zero unintended pan, tilt, or zoom.\\n\\n0.0–0.9 seconds — ANTICIPATION & SETUP\\nGARDEN ROBOT and CROWS hold the opening composition, settle weight naturally, and begin the clear anticipation cue before main movement.\\n\\n0.9–2.2 seconds — PRIMARY ACTION\\nThe robot extends its right arm. A weak jet of water spits from the nozzle—a sputtering, half-pressure burst, barely a breath.\\n\\n2.2–3.2 seconds — FOLLOW-THROUGH & REACTION\\nComplete the motion cleanly. Expression: The robot's arm holds in its extended position, the joint whining under the strain. The water jet is feeble, almost apologetic. The crows' scatter is panicked and sharp, then they settle back into a tight, watching knot.\\n\\n3.2–4.0 seconds — FINAL HOLD\\nHold the clean, readable ending pose so the cut lands cleanly on the beat.\\n\\nSTYLE & CONSISTENCY RULES: natural 24-fps cinema camera motion with authentic optical motion blur, realistic human weight and physics, steady practical lighting.\\nSCENE LOCK: One continuous shot from the start picture, no cuts.…"
+  },
+  {
+   "label": "Step 19 video S002-01 (5/6)",
+   "path": "/api/v2_video_render",
+   "ok": true,
+   "secs": 96.5,
+   "result": "{\"status\": \"ok\", \"id\": \"S002-01\", \"video_url\": \"/file/hwb_ol_robot_short/videos/S002-01.mp4\", \"negative_prompt_note\": \"\", \"negative_terms_removed\": [], \"hero_props_locked\": [], \"motion_cfg\": 1.0, \"engine\": \"wan2gp\", \"engine_selection_reason\": \"High-VRAM GPU (NVIDIA GeForce RTX 5090 Laptop GPU, 24 GB) → ComfyUI (ComfyUI fallback → Wan2GP)\", \"hardware_tier\": \"standard_gpu\", \"duration\": 4.0, \"seed_used\": 217709966, \"motion_prompt_used\": \"Animate the uploaded keyframe into a 4.0-second Realistic Live Action clip. Use the uploaded image as the exact opening frame. Preserve GARDEN ROBOT and CROWS (swarm), wardrobe, lighting, exterior rooftop, late afternoon, preserving SUNFLOWER in cracked planter. One continuous take with steady locked framing. 0.0–0.9 seconds — ANTICIPATION & SETUP\\nGARDEN ROBOT and CROWS (swarm) hold the opening composition, settle weight naturally, and begin the clear anticipation cue before main movement. 0.9–2.2 seconds — PRIMARY ACTION\\nCrows swirl in tight formation, diving left. Robot holds its low stance, eye light steady amber, tracking the flock. 2.2–3.2 seconds — FOLLOW-THROUGH & REACTION\\nComplete the motion cleanly. Expression: Eye light steady, warm amber, focused. The robot's dented flat face is neutral. 3.2–4.0 seconds — FINAL HOLD\\nHold the clean, readable ending pose so the cut lands cleanly on the beat. STYLE & CONSISTENCY RULES: natural 24-fps cinema motion with authentic optical motion blur, realistic human weight and physics, steady practical lighting.\\nSCENE LOCK: One continuous take from the start picture. Only GARDEN ROBOT and CROWS appear, each exactly once. GARDEN ROBOT is a robot: rusted body, paint flaked, with metal hands and a metal face, never human skin, hands or eyes. Mouths stay closed: nobody speaks.\\nPHYSICS: What is held stays in the same hand, moves with it, keeps its shape and never passes through the fingers. Wings beat in a steady rhythm with lift balancing weight; the body bobs slightly with each beat and banks into turns. Real physics: gravity, weight and momentum; contact before movement; solid things never pass through each other; every object keeps its size, shape, colour and count; bodies keep their anatomy (two arms, two legs, five fingers); shadows follow what casts them; nothing morphs, appears or vanishes.\", \"negative_motion_prompt_used\": \"unintended pan, tilt, or zoom, other facial cue, cuts, other people, animals or objects enter, appear or vanish, text, signs or watermarks, morphing, deformed fingers, extra limbs, gibberish text, watermark, glitch streaks\", \"fallback_reason\": \"\", \"prompt\": \"Animate the uploaded keyframe (S002-01) into a 4.0-second Realistic Live Action shot. Use the uploaded image as the exact opening frame. Preserve GARDEN ROBOT and CROWS (swarm), wardrobe, lighting, exterior rooftop, late afternoon, preserving SUNFLOWER in cracked planter. One continuous locked-camera shot with zero unintended pan, tilt, or zoom.\\n\\n0.0–0.9 seconds — ANTICIPATION & SETUP\\nGARDEN ROBOT and CROWS (swarm) hold the opening composition, settle weight naturally, and begin the clear anticipation cue before main movement.\\n\\n0.9–2.2 seconds — PRIMARY ACTION\\nCrows swirl in tight formation, diving left. Robot holds its low stance, eye light steady amber, tracking the flock.\\n\\n2.2–3.2 seconds — FOLLOW-THROUGH & REACTION\\nComplete the motion cleanly. Expression: Eye light steady, warm amber, focused. No other facial cue—the robot's dented flat face is neutral.\\n\\n3.2–4.0 seconds — FINAL HOLD\\nHold the clean, readable ending pose so the cut lands cleanly on the beat.\\n\\nSTYLE & CONSISTENCY RULES: natural 24-fps cinema camera motion with authentic optical motion blur, realistic human weight and physics, steady practical lighting.\\nSCENE LOCK: One continuous shot from the start picture, no cuts. Only GARDEN ROBOT and CROWS appear, each exactly once; no other people, animals or objects enter, appear or vanish. GARDEN ROBOT is a robot: rusted body, paint flaked, with metal…"
+  },
+  {
+   "label": "Step 19 video S002-02 (6/6)",
+   "path": "/api/v2_video_render",
+   "ok": true,
+   "secs": 87.6,
+   "result": "{\"status\": \"ok\", \"id\": \"S002-02\", \"video_url\": \"/file/hwb_ol_robot_short/videos/S002-02.mp4\", \"negative_prompt_note\": \"\", \"negative_terms_removed\": [], \"hero_props_locked\": [], \"motion_cfg\": 1.0, \"engine\": \"wan2gp\", \"engine_selection_reason\": \"High-VRAM GPU (NVIDIA GeForce RTX 5090 Laptop GPU, 24 GB) → ComfyUI (ComfyUI fallback → Wan2GP)\", \"hardware_tier\": \"standard_gpu\", \"duration\": 4.0, \"seed_used\": 1235533184, \"motion_prompt_used\": \"Animate the uploaded keyframe into a 4.0-second Realistic Live Action clip. Use the uploaded image as the exact opening frame. Preserve GARDEN ROBOT, wardrobe, lighting, exterior rooftop, late afternoon. One continuous take with smooth, controlled move: handheld. 0.0–0.9 seconds — ANTICIPATION & SETUP\\nGARDEN ROBOT holds the opening composition, settles weight naturally, and begins the clear anticipation cue before main movement. 0.9–2.2 seconds — PRIMARY ACTION\\nWide grinding arm swing, water jet fires for one second, sputters to a thin thread, dies. Nozzle clicks. 2.2–3.2 seconds — FOLLOW-THROUGH & REACTION\\nComplete the motion cleanly. Expression: Eye light steady but slightly less bright. The head is level, watching the crows. Secondary motion (hair, fabric, props) settles naturally under gravity. 3.2–4.0 seconds — FINAL HOLD\\nHold the clean, readable ending pose so the cut lands cleanly on the beat. STYLE & CONSISTENCY RULES: natural 24-fps cinema motion with authentic optical motion blur, realistic human weight and physics, steady practical lighting.\\nSCENE LOCK: One continuous take from the start picture. Only GARDEN ROBOT appears, each exactly once. GARDEN ROBOT is a robot: rusted body, paint flaked, with metal hands and a metal face, never human skin, hands or eyes. Mouths stay closed: nobody speaks. handheld.\\nPHYSICS: Falling things accelerate downward under gravity, hit the ground, and stop or bounce once, smaller each time; nothing floats or hangs in the air. Real physics: gravity, weight and momentum; contact before movement; solid things never pass through each other; every object keeps its size, shape, colour and count; bodies keep their anatomy (two arms, two legs, five fingers); shadows follow what casts them; nothing morphs, appears or vanishes.\", \"negative_motion_prompt_used\": \"jump cuts, cuts, other people, animals or objects enter, appear or vanish, text, signs or watermarks, morphing, deformed fingers, extra limbs, gibberish text, watermark, glitch streaks\", \"fallback_reason\": \"\", \"prompt\": \"Animate the uploaded keyframe (S002-02) into a 4.0-second Realistic Live Action shot. Use the uploaded image as the exact opening frame. Preserve GARDEN ROBOT, wardrobe, lighting, exterior rooftop, late afternoon. One continuous shot with smooth, controlled camera move: handheld. No jump cuts.\\n\\n0.0–0.9 seconds — ANTICIPATION & SETUP\\nGARDEN ROBOT holds the opening composition, settles weight naturally, and begins the clear anticipation cue before main movement.\\n\\n0.9–2.2 seconds — PRIMARY ACTION\\nWide grinding arm swing, water jet fires for one second, sputters to a thin thread, dies. Nozzle clicks.\\n\\n2.2–3.2 seconds — FOLLOW-THROUGH & REACTION\\nComplete the motion cleanly. Expression: Eye light steady but slightly less bright. The head is level, watching the crows. Secondary motion (hair, fabric, props) settles naturally under gravity.\\n\\n3.2–4.0 seconds — FINAL HOLD\\nHold the clean, readable ending pose so the cut lands cleanly on the beat.\\n\\nSTYLE & CONSISTENCY RULES: natural 24-fps cinema camera motion with authentic optical motion blur, realistic human weight and physics, steady practical lighting.\\nSCENE LOCK: One continuous shot from the start picture, no cuts. Only GARDEN ROBOT appears, each exactly once; no other people, animals or objects enter, appear or vanish. GARDEN ROBOT is a robot: rusted body, paint flaked, with metal hands and a metal face, never human skin, hands or eyes. Mouths stay closed: nobody speaks. No text, signs or watermarks. Camera: handheld.\\nPHYSICS…"
+  },
+  {
+   "label": "Step 20 lip-sync (auto router)",
+   "path": "/api/v2_lipsync_run",
+   "ok": true,
+   "secs": 3.0,
+   "result": {
+    "status": "ok",
+    "mode": "auto",
+    "synced": [],
+    "failed": [],
+    "skipped": 0,
+    "total_speaking_shots": 0,
+    "message": "No rendered shot has a dialogue line, so there is nothing to lip-sync. Lines in shots not rendered yet are synced when those shots are rendered."
+   }
+  },
+  {
+   "label": "Step 22 audio mix",
+   "path": "/api/v2_audio_mix_render",
+   "ok": true,
+   "secs": 1.1,
+   "result": {
+    "status": "ok",
+    "audio_url": "/file/hwb_ol_robot_short/audio/mix/master_mix.wav",
+    "duration_sec": 24.0,
+    "sample_rate": 48000,
+    "channels": 2,
+    "stems": {
+     "dialogue_files": 0,
+     "foley": true,
+     "scene_foley": false,
+     "score": true
+    },
+    "lufs_master": {}
+   }
+  },
+  {
+   "label": "Step 23 master MP4",
+   "path": "/api/v2_export_make",
+   "ok": true,
+   "secs": 4.4,
+   "result": {
+    "status": "ok",
+    "target": "master_mp4",
+    "captions_burned": 0,
+    "caption_style": "",
+    "fillers_removed": 0,
+    "video_url": "/file/hwb_ol_robot_short/films/master_cut.mp4",
+    "download_url": "/download/hwb_ol_robot_short/films/master_cut.mp4"
+   }
+  },
+  {
+   "label": "audit step 01",
+   "path": "/api/v2_early_prompt_audit",
+   "ok": true,
+   "secs": 0.0,
+   "result": {
+    "status": "ok",
+    "ok": true,
+    "step": 1,
+    "issues": [
+     {
+      "target": "Step 01 Story Ingest & Source",
+      "field": "source_text.txt",
+      "severity": "major",
+      "risk": "",
+      "issue": "The source has 19 words: a story needs a beginning, a middle and an end before it can be adapted (at least 50 words).",
+      "fixed": false,
+      "ambiguous": false,
+      "needs_user_decision": false
+     }
+    ],
+    "summary": "Step 01: prompt review. Standards & story: 1 finding(s), 0 fixed.",
+    "standards": {
+     "step": 1,
+     "issues": 1,
+     "fixes": 0
+    },
+    "issues_count": 1,
+    "fixes_applied": 0,
+    "ambiguous_count": 0,
+    "prompt_review": {
+     "step": 1,
+     "prompts": 0,
+     "issues": 0
+    },
+    "audited_at": 1796938194.45
+   }
+  },
+  {
+   "label": "audit step 02",
+   "path": "/api/v2_early_prompt_audit",
+   "ok": true,
+   "secs": 0.0,
+   "result": {
+    "status": "ok",
+    "ok": true,
+    "step": 2,
+    "issues": [],
+    "summary": "Step 02: prompt review",
+    "standards": {
+     "step": 2,
+     "issues": 0,
+     "fixes": 0
+    },
+    "prompt_review": {
+     "step": 2,
+     "prompts": 0,
+     "issues": 0
+    },
+    "audited_at": 1796938194.46
+   }
+  },
+  {
+   "label": "audit step 03",
+   "path": "/api/v2_early_prompt_audit",
+   "ok": true,
+   "secs": 42.0,
+   "result": {
+    "status": "ok",
+    "ok": true,
+    "step": 3,
+    "label": "Step 03: Coverage & Logline",
+    "engine": "deterministic",
+    "issues_count": 1,
+    "fixes_applied": 0,
+    "ambiguous_count": 0,
+    "scorecard": [
+     {
+      "criterion": "Character Identity & Scale",
+      "rating": "Pass",
+      "reason": "Characters have clear visual identity and relative scale."
+     },
+     {
+      "criterion": "Premise & Event Flow",
+      "rating": "Pass",
+      "reason": "Logline and key events flow without contradictions."
+     }
+    ],
+    "blind_spots": [
+     "Offline deterministic check only — AI semantic review did not run."
+    ],
+    "issues": [
+     {
+      "target": "Step 03 Coverage & Logline",
+      "field": "logline",
+      "severity": "minor",
+      "risk": "",
+      "issue": "The logline names The Garden Robot, The Crows (flock), The Sunflower: use an evocative descriptor (\"a burned-out detective\") instead of a proper name, unless they are a famous real figure.",
+      "fixed": false,
+      "ambiguous": false,
+      "needs_user_decision": false,
+      "current_text": "When hungry crows descend on a rooftop at sunset, a rusted garden robot must defend the last surviving sunflower from their relentless pecking, or else the final bloom is destroyed.",
+      "highlight": "The Garden Robot"
+     }
+    ],
+    "message": "Step 03 Coverage: 1 craft/story finding(s) to review, 0 fixed.",
+    "standards": {
+     "step": 3,
+     "issues": 1,
+     "fixes": 0
+    },
+    "summary": "Standards & story: 1 finding(s), 0 fixed.",
+    "prompt_review": {
+     "step": 3,
+     "prompts": 0,
+     "issues": 0
+    },
+    "audited_at": 1796938236.47
+   }
+  },
+  {
+   "label": "audit step 04",
+   "path": "/api/v2_early_prompt_audit",
+   "ok": true,
+   "secs": 18.7,
+   "result": "{\"status\": \"ok\", \"ok\": true, \"step\": 4, \"label\": \"Step 04: Format & Runtime Scope\", \"engine\": \"ollama:qwen2.5vl:7b\", \"issues_count\": 5, \"fixes_applied\": 0, \"ambiguous_count\": 1, \"scorecard\": [{\"criterion\": \"Runtime & Pacing Fit\", \"rating\": \"Fail\", \"reason\": \"2 critical/ambiguous item(s) need attention.\"}, {\"criterion\": \"Format & Rating Alignment\", \"rating\": \"Fail\", \"reason\": \"1 critical/ambiguous item(s) need attention.\"}], \"blind_spots\": [\"The story genre is 'animated short / fable', but the target_minutes is set for a 'Short Film'. This could lead to downstream beats and screenplay being inconsistent with the intended format.\", \"The story_tone is 'Cinematic & Grounded', but the aspect ratio is set for a '16:9'. This could lead to downstream beats and screenplay being inconsistent with the intended visual style.\"], \"issues\": [{\"target\": \"target_minutes\", \"field\": \"target_minutes\", \"severity\": \"major\", \"risk\": \"Compressing too many chapters into too few minutes causes teleporting locations and rushed transitions.\", \"issue\": \"Target runtime (1 min) is tight for 1 chapters (19 words); scenes may become overcrowded and cause abrupt prop/location jumps.\", \"fixed\": false, \"ambiguous\": true, \"needs_user_decision\": true, \"current_text\": \"target_minutes: 1 (across 1 chapters / 19 words)\", \"highlight\": \"1\", \"options\": [{\"label\": \"Expand target runtime to 2 min (Recommended)\", \"summary\": \"Gives each chapter enough breathing room for smooth transitions and grounded sets.\", \"replacement_text\": \"2\"}, {\"label\": \"Moderate condensed runtime (1.5 min)\", \"summary\": \"Balances tighter pacing while avoiding abrupt room-to-room cuts.\", \"replacement_text\": \"1.5\"}, {\"label\": \"Keep short highlight cut (1 min)\", \"summary\": \"Intentionally trims minor chapters to stay within your tight target duration.\", \"replacement_text\": \"1\"}]}, {\"target\": \"target_minutes|rating|aspect|faithfulness\", \"field\": \"target_minutes|rating|aspect|faithfulness\", \"severity\": \"critical\", \"risk\": \"Downstream beats and screenplay may need to be condensed or expanded to fit the target_minutes, potentially leading to inconsistent pacing and scene length.\", \"issue\": \"The target_minutes (1.0) is too low for a 19-word logline, which suggests a very short animated short. This could lead to downstream beats and screenplay being cramped or padded with inconsistent scenes.\", \"fixed\": false, \"ambiguous\": false, \"needs_user_decision\": false, \"highlight\": \"1.0\", \"options\": [{\"label\": \"10\", \"summary\": \"A more realistic runtime for a 19-word logline, allowing for a more detailed and engaging story.\", \"replacement_text\": \"10\"}, {\"label\": \"20\", \"summary\": \"A longer runtime to accommodate a richer story and more detailed scenes.\", \"replacement_text\": \"20\"}]}, {\"target\": \"aspect|faithfulness\", \"field\": \"aspect|faithfulness\", \"severity\": \"major\", \"risk\": \"Downstream beats and screenplay may need to be adjusted to reflect a more appropriate aspect ratio, potentially leading to a mismatch with the intended visual style.\", \"issue\": \"The aspect ratio (16:9) is not suitable for an animated short, which should have a more dynamic and varied aspect ratio to match the tone of the story. This could lead to downstream beats and screenplay being inconsistent with the intended visual style.\", \"fixed\": false, \"ambiguous\": false, \"needs_user_decision\": false, \"highlight\": \"16:9\", \"options\": [{\"label\": \"1.78:1\", \"summary\": \"A more dynamic aspect ratio suitable for an animated short, reflecting the tone of the story.\", \"replacement_text\": \"1.78:1\"}, {\"label\": \"2.35:1\", \"summary\": \"A more dynamic aspect ratio suitable for an animated short, reflecting the tone of the story.\", \"replacement_text\": \"2.35:1\"}]}, {\"target\": \"faithfulness\", \"field\": \"faithfulness\", \"severity\": \"major\", \"risk\": \"Downstream beats and screenplay may need to be adjusted to reflect a more faithful tone, potentially leading to a mismatch with the intended tone.\", \"issue\": \"The faithfulness (balanced) is not aligned with the book's tone, which i…"
+  },
+  {
+   "label": "audit step 05",
+   "path": "/api/v2_early_prompt_audit",
+   "ok": true,
+   "secs": 3.6,
+   "result": {
+    "status": "ok",
+    "ok": true,
+    "step": 5,
+    "label": "Step 05: Story Structure & Beats",
+    "engine": "ollama:qwen2.5vl:7b",
+    "issues_count": 0,
+    "fixes_applied": 0,
+    "ambiguous_count": 0,
+    "scorecard": [
+     {
+      "criterion": "Location Continuity",
+      "rating": "Pass",
+      "reason": "Scene locations are named consistently."
+     },
+     {
+      "criterion": "Time-of-Day Flow",
+      "rating": "Pass",
+      "reason": "Time-of-day progresses cleanly across scenes."
+     },
+     {
+      "criterion": "Cast & Beat Momentum",
+      "rating": "Pass",
+      "reason": "Cast presence and beat progression flow cleanly."
+     }
+    ],
+    "blind_spots": [
+     "The sequence grouping of scenes S001, S002, and S003 is unclear. It is not specified whether these scenes belong to the same sequence or if they are part of different sequences."
+    ],
+    "issues": [],
+    "message": "Step 05 Beats clean (ollama:qwen2.5vl:7b) — scene locations, timing & cast flow consistently.",
+    "standards": {
+     "step": 5,
+     "issues": 0,
+     "fixes": 0
+    },
+    "prompt_review": {
+     "step": 5,
+     "prompts": 0,
+     "issues": 0
+    },
+    "audited_at": 1796938258.82
+   }
+  },
+  {
+   "label": "audit step 06",
+   "path": "/api/v2_early_prompt_audit",
+   "ok": true,
+   "secs": 1.0,
+   "result": {
+    "status": "ok",
+    "ok": true,
+    "step": 6,
+    "label": "Step 06: Screenplay",
+    "engine": "ollama:qwen2.5vl:7b",
+    "scenes_audited": 3,
+    "issues_count": 3,
+    "fixes_applied": 0,
+    "ambiguous_count": 0,
+    "touched_scenes": [],
+    "scorecard": [
+     {
+      "criterion": "Prop & Object Continuity",
+      "rating": "Pass",
+      "reason": "Props stay consistent across consecutive action lines."
+     },
+     {
+      "criterion": "Room & Surface Grounding",
+      "rating": "Pass",
+      "reason": "Props and action respect room boundaries and furniture."
+     },
+     {
+      "criterion": "Scale & Visual Clarity",
+      "rating": "Pass",
+      "reason": "Action phrasing supports true-to-life proportions and natural dialogue."
+     }
+    ],
+    "blind_spots": [],
+    "issues": [
+     {
+      "target": "Step 06 Screenplay Editor",
+      "field": "S001 line 1",
+      "severity": "minor",
+      "risk": "",
+      "issue": "S001 line 1: an action paragraph of 62 words: keep action to 4 lines (about 60 words) a paragraph.",
+      "fixed": false,
+      "ambiguous": false,
+      "needs_user_decision": false,
+      "scene_id": "S001",
+      "line_index": 0,
+      "element_type": "action",
+      "current_text": "Wide. Golden-hour light rakes low across weathered grey concrete, catching salt stains in the cracks. A half-wilted SUNFLOWER—yellow petals drooping at the edges, brown centre, green stem—stands in a cracked grey concrete planter. Before it, a GARDEN ROBOT kneels in a wide, low stance. Rusted body, paint flaked. Bent arms hang at its sides. One amber eye light pulses slow and steady."
+     },
+     {
+      "target": "Step 06 Screenplay Editor",
+      "field": "S001 line 2",
+      "severity": "minor",
+      "risk": "",
+      "issue": "S001 line 2: \"Close on\" is a camera direction; the screenplay describes what happens, the shot list chooses the camera.",
+      "fixed": false,
+      "ambiguous": false,
+      "needs_user_decision": false,
+      "scene_id": "S001",
+      "line_index": 1,
+      "element_type": "action",
+      "current_text": "Close on the eye. A faint tick of cooling metal blends into a low, muffled city hum three stories below. The sunflower's head sways once in a light breeze.",
+      "highlight": "Close on"
+     },
+     {
+      "target": "Step 06 Screenplay Editor",
+      "field": "S002 line 2",
+      "severity": "minor",
+      "risk": "",
+      "issue": "S002 line 2: action is written in the past tense: screenplay action is strictly present tense.",
+      "fixed": false,
+      "ambiguous": false,
+      "needs_user_decision": false,
+      "scene_id": "S002",
+      "line_index": 1,
+      "element_type": "action",
+      "current_text": "A crow lands on the robot's left shoulder, talons raking the metal. The robot's flat, dented palm pushes the bird off the parapet. A fleck of rust tumbles into the air."
+     }
+    ],
+    "message": "Step 06 Screenplay: 3 craft/story finding(s) to review, 0 fixed.",
+    "standards": {
+     "step": 6,
+     "issues": 3,
+     "fixes": 0
+    },
+    "summary": "Standards & story: 3 finding(s), 0 fixed.",
+    "prompt_review": {
+     "step": 6,
+     "prompts": 0,
+     "issues": 0
+    },
+    "audited_at": 1796938259.84
+   }
+  },
+  {
+   "label": "audit step 07",
+   "path": "/api/v2_early_prompt_audit",
+   "ok": true,
+   "secs": 0.0,
+   "result": {
+    "status": "ok",
+    "ok": true,
+    "step": 7,
+    "issues": [
+     {
+      "target": "Step 07 Art Direction & Style Recipe",
+      "field": "negatives",
+      "severity": "minor",
+      "risk": "",
+      "issue": "The negatives do not suppress the common AI video artifacts: morphing objects, extra fingers, warping background lines, sudden lighting shifts, floating props",
+      "fixed": false,
+      "ambiguous": false,
+      "needs_user_decision": false
+     }
+    ],
+    "summary": "Step 07: prompt review. Standards & story: 1 finding(s), 0 fixed.",
+    "standards": {
+     "step": 7,
+     "issues": 1,
+     "fixes": 0
+    },
+    "issues_count": 1,
+    "fixes_applied": 0,
+    "ambiguous_count": 0,
+    "prompt_review": {
+     "step": 7,
+     "prompts": 1,
+     "issues": 0
+    },
+    "audited_at": 1796938259.87
+   }
+  },
+  {
+   "label": "audit step 08",
+   "path": "/api/v2_early_prompt_audit",
+   "ok": true,
+   "secs": 2.6,
+   "result": "{\"status\": \"ok\", \"ok\": true, \"step\": 8, \"label\": \"Step 08: Continuity Book\", \"engine\": \"ollama:qwen2.5vl:7b\", \"issues_count\": 8, \"fixes_applied\": 0, \"ambiguous_count\": 0, \"scorecard\": [{\"criterion\": \"Style Neutrality\", \"rating\": \"Pass\", \"reason\": \"All tokens are style-neutral.\"}, {\"criterion\": \"Wardrobe & Scale Lock\", \"rating\": \"Needs Work\", \"reason\": \"1 unresolved item(s) flagged.\"}, {\"criterion\": \"Locations & Props\", \"rating\": \"Pass\", \"reason\": \"Locations and props state concrete surfaces, sizes, and rooms.\"}], \"blind_spots\": [\"The exact color of the robot's wardrobe is not specified.\"], \"issues\": [{\"target\": \"Step 08 Continuity & World Rules\", \"field\": \"The Garden Robot token\", \"severity\": \"major\", \"risk\": \"\", \"issue\": \"The Garden Robot: the token \\\"Rusted body, paint flaked. Before it, a GARDEN ROBOT kneels in a wide, low stance.\\\" does not say what they look like (age, build, hair, clothes): every picture of them is guessed.\", \"fixed\": false, \"ambiguous\": false, \"needs_user_decision\": false, \"character\": \"The Garden Robot\", \"current_text\": \"Rusted body, paint flaked. Before it, a GARDEN ROBOT kneels in a wide, low stance.\"}, {\"target\": \"Step 08 Continuity & World Rules\", \"field\": \"The Crows (flock)\", \"severity\": \"major\", \"risk\": \"\", \"issue\": \"The Crows (flock) is a character in the coverage but has no continuity entry: their look is not locked.\", \"fixed\": false, \"ambiguous\": false, \"needs_user_decision\": false, \"character\": \"The Crows (flock)\"}, {\"target\": \"Step 08 Continuity & World Rules\", \"field\": \"The Sunflower\", \"severity\": \"major\", \"risk\": \"\", \"issue\": \"The Sunflower is a character in the coverage but has no continuity entry: their look is not locked.\", \"fixed\": false, \"ambiguous\": false, \"needs_user_decision\": false, \"character\": \"The Sunflower\"}, {\"target\": \"character:The Garden Robot\", \"field\": \"token\", \"severity\": \"major\", \"risk\": \"The lack of specific details may lead to confusion in the visual representation of the character.\", \"issue\": \"The description of the character is incomplete and lacks specific details about the robot's appearance and wardrobe.\", \"fixed\": false, \"ambiguous\": false, \"needs_user_decision\": false, \"character\": \"The Garden Robot\", \"current_text\": \"Rusted body, paint flaked. Before it, a GARDEN ROBOT kneels in a wide, low stance.\", \"highlight\": \"Rusted body, paint flaked.\", \"options\": [{\"label\": \"Option A\", \"summary\": \"A robot with a rusted body and peeling paint, wearing a single solid color.\", \"replacement_text\": \"Rusted body, paint flaked. Wears a single solid color.\"}, {\"label\": \"Option B\", \"summary\": \"A robot with a metallic body and a red visor, wearing a single solid color.\", \"replacement_text\": \"Metallic body, red visor. Wears a single solid color.\"}]}, {\"target\": \"Step 08 Continuity & World Rules\", \"field\": \"The Garden Robot token\", \"severity\": \"minor\", \"risk\": \"\", \"issue\": \"The Garden Robot: the look token does not lock age, hair, eyes, wardrobe: continuity locks age, hair, eyes and wardrobe so they never shift.\", \"fixed\": false, \"ambiguous\": false, \"needs_user_decision\": false, \"character\": \"The Garden Robot\", \"current_text\": \"Rusted body, paint flaked. Before it, a GARDEN ROBOT kneels in a wide, low stance.\"}, {\"target\": \"Step 08 Continuity & World Rules\", \"field\": \"ROOFTOP location\", \"severity\": \"minor\", \"risk\": \"\", \"issue\": \"ROOFTOP: the location token names 0 landmark(s): lock 2-3 persistent landmarks so every angle shows the same place.\", \"fixed\": false, \"ambiguous\": false, \"needs_user_decision\": false, \"current_text\": \"ROOFTOP, LATE AFTERNOON\"}, {\"target\": \"Step 08 Continuity & World Rules\", \"field\": \"ROOFTOP location\", \"severity\": \"minor\", \"risk\": \"\", \"issue\": \"ROOFTOP: the location token has no light source: lock its direction and colour temperature so the shadows match across cuts.\", \"fixed\": false, \"ambiguous\": false, \"needs_user_decision\": false, \"current_text\": \"ROOFTOP, LATE AFTERNOON\"}, {\"target\": \"Step 08 Continuity & World Rules\", \"field\": \"scene_log\", \"severity\":…"
+  },
+  {
+   "label": "audit step 09",
+   "path": "/api/v2_early_prompt_audit",
+   "ok": true,
+   "secs": 0.0,
+   "result": {
+    "status": "ok",
+    "ok": true,
+    "step": 9,
+    "issues": [],
+    "summary": "Step 09: prompt review",
+    "standards": {
+     "step": 9,
+     "issues": 0,
+     "fixes": 0
+    },
+    "prompt_review": {
+     "step": 9,
+     "prompts": 0,
+     "issues": 0
+    },
+    "audited_at": 1796938262.46
+   }
+  },
+  {
+   "label": "audit step 10",
+   "path": "/api/v2_early_prompt_audit",
+   "ok": true,
+   "secs": 0.0,
+   "result": {
+    "status": "ok",
+    "ok": true,
+    "step": 10,
+    "issues": [],
+    "summary": "Step 10: prompt review",
+    "standards": {
+     "step": 10,
+     "issues": 0,
+     "fixes": 0
+    },
+    "prompt_review": {
+     "step": 10,
+     "prompts": 0,
+     "issues": 0
+    },
+    "audited_at": 1796938262.5
+   }
+  },
+  {
+   "label": "audit step 11",
+   "path": "/api/v2_early_prompt_audit",
+   "ok": true,
+   "secs": 0.0,
+   "result": {
+    "status": "ok",
+    "ok": true,
+    "step": 11,
+    "label": "Step 11: Character Appearance Audit",
+    "issues": [
+     {
+      "target": "Step 11 Look Development & Turnarounds",
+      "field": "The Garden Robot front - turnaround render prompt.txt",
+      "severity": "minor",
+      "risk": "",
+      "issue": "The Garden Robot front - turnaround render prompt: turnaround standard added (neutral A-pose, plain background)",
+      "fixed": false,
+      "ambiguous": true,
+      "needs_user_decision": true,
+      "current_text": "A solo full-body studio portrait of one single character (The Garden Robot), straight-on front view facing the camera. Rusted body, paint flaked. Before it, a GARDEN ROBOT kneels in a wide, low stance. Wearing: Rusted body, paint flaked. Before it, a GARDEN ROBOT kneels in a wide, low stance.. solo machine figure standing upright on its own mechanical legs or base, full body built of metal plates, bolts, joints and visible mechanical parts, a mechanical head with lens or sensor eyes, centered full body, empty solid neutral light-gray studio backdrop. Style: cinematic live-action film still photographed on 35mm anamorphic cinema camera, motivated practical lighting, organic film grain, shallow cinematic depth of field. Soft even studio lighting.\n\nNegative: cartoon, animated, 3D CGI render, claymation, anime, plastic skin, doll-like, airbrushed, human face, human skin, human hair, person, man, woman, clothing, shirt, trousers, second figure, held object, furniture, room background, text, labels, watermark, cropped body\n",
+      "options": [
+       {
+        "label": "Use the corrected prompt",
+        "summary": "turnaround standard added (neutral A-pose, plain background)",
+        "replacement_text": "A solo full-body studio portrait of one single character (The Garden Robot), straight-on front view facing the camera. Rusted body, paint flaked. Before it, a GARDEN ROBOT kneels in a wide, low stance. Wearing: Rusted body, paint flaked. Before it, a GARDEN ROBOT kneels in a wide, low stance.. solo machine figure standing upright on its own mechanical legs or base, full body built of metal plates, bolts, joints and visible mechanical parts, a mechanical head with lens or sensor eyes, centered full body, empty solid neutral light-gray studio backdrop. Style: cinematic live-action film still photographed on 35mm anamorphic cinema camera, motivated practical lighting, organic film grain, shallow cinematic depth of field. Soft even studio lighting. Negative: cartoon, animated, 3D CGI render, claymation, anime, plastic skin, doll-like, airbrushed, human face, human skin, human hair, person, man, woman, clothing, shirt, trousers, second figure, held object, furniture, room background, text, labels, watermark, cropped body. Neutral A-pose, arms slightly away from the body, full body in frame, on a plain white background, even flat lighting."
+       }
+      ]
+     },
+     {
+      "target": "Step 11 Look Development & Turnarounds",
+      "field": "The Garden Robot",
+      "severity": "minor",
+      "risk": "",
+      "issue": "The Garden Robot: the turnaround has no 3/4, side, back view: front, 3/4, side and back keep every angle on model (generate the missing views, or the sheet for the back; the 4-view ComfyUI graph is docs/workflows/turnaround_to_video_master.json).",
+      "fixed": false,
+      "ambiguous": false,
+      "needs_user_decision": false,
+      "character": "The Garden Robot"
+     }
+    ],
+    "issues_count": 2,
+    "fixes_applied": 0,
+    "ambiguous_count": 1,
+    "checked_characters": 1,
+    "scorecard": [
+     {
+      "criterion": "Cross-Step Character Appearance Sync (Steps 06→08→10→11)",
+      "rating": "Pass",
+      "notes": "1/1 character(s) consistent across preceding steps; 0 discrepancy(ies) need decision."
+     }
+    ],
+    "message": "Step 11 appearance audit: all 1 character(s) match across Steps 06–10.",
+    "standards": {
+     "step": 11,
+     "issues": 2,
+     "fixes": 0
+    },
+    "summary": "Standards & story: 2 finding(s), 0 fixed.",
+    "prompt_review": {
+     "step": 11,
+     "prompts": 1,
+     "issues": 0
+    },
+    "audited_at": 1796938262.53
+   }
+  },
+  {
+   "label": "audit step 12",
+   "path": "/api/v2_early_prompt_audit",
+   "ok": true,
+   "secs": 0.0,
+   "result": {
+    "status": "ok",
+    "ok": true,
+    "step": 12,
+    "issues": [],
+    "summary": "Step 12: prompt review",
+    "standards": {
+     "step": 12,
+     "issues": 0,
+     "fixes": 0
+    },
+    "prompt_review": {
+     "step": 12,
+     "prompts": 0,
+     "issues": 0
+    },
+    "audited_at": 1796938262.56
+   }
+  },
+  {
+   "label": "audit step 13",
+   "path": "/api/v2_early_prompt_audit",
+   "ok": true,
+   "secs": 1.6,
+   "result": {
+    "status": "ok",
+    "ok": true,
+    "step": 13,
+    "label": "Step 13: Shot List",
+    "engine": "ollama:qwen2.5vl:7b",
+    "issues_count": 0,
+    "fixes_applied": 0,
+    "ambiguous_count": 0,
+    "keyframes_synced": 0,
+    "touched_scenes": [],
+    "scorecard": [
+     {
+      "criterion": "Prop Persistence",
+      "rating": "Pass",
+      "reason": "Props persist cleanly without contradictions."
+     },
+     {
+      "criterion": "Room & Surface Grounding",
+      "rating": "Pass",
+      "reason": "Props rest on real furniture matching the set."
+     },
+     {
+      "criterion": "Character & Prop Scale",
+      "rating": "Pass",
+      "reason": "Character & prop proportions match real-world scale."
+     },
+     {
+      "criterion": "Shot-to-Shot Continuity",
+      "rating": "Pass",
+      "reason": "Shot-to-shot flow and framing stay consistent."
+     }
+    ],
+    "blind_spots": [],
+    "issues": [],
+    "message": "Step 13 Shot List clean (ollama:qwen2.5vl:7b) — shot-to-shot continuity & scale verified.",
+    "standards": {
+     "step": 13,
+     "issues": 0,
+     "fixes": 0
+    },
+    "prompt_review": {
+     "step": 13,
+     "prompts": 0,
+     "issues": 0
+    },
+    "audited_at": 1796938264.13
+   }
+  },
+  {
+   "label": "audit step 14",
+   "path": "/api/v2_early_prompt_audit",
+   "ok": true,
+   "secs": 0.0,
+   "result": {
+    "status": "ok",
+    "ok": true,
+    "step": 14,
+    "issues": [],
+    "summary": "Step 14: prompt review",
+    "standards": {
+     "step": 14,
+     "issues": 0,
+     "fixes": 0
+    },
+    "prompt_review": {
+     "step": 14,
+     "prompts": 0,
+     "issues": 0
+    },
+    "audited_at": 1796938264.16
+   }
+  },
+  {
+   "label": "audit step 15",
+   "path": "/api/v2_early_prompt_audit",
+   "ok": true,
+   "secs": 0.0,
+   "result": {
+    "status": "ok",
+    "ok": true,
+    "step": 15,
+    "issues": [],
+    "summary": "Step 15: prompt review",
+    "standards": {
+     "step": 15,
+     "issues": 0,
+     "fixes": 0
+    },
+    "prompt_review": {
+     "step": 15,
+     "prompts": 0,
+     "issues": 0
+    },
+    "audited_at": 1796938264.17
+   }
+  },
+  {
+   "label": "audit step 16",
+   "path": "/api/v2_early_prompt_audit",
+   "ok": true,
+   "secs": 0.0,
+   "result": {
+    "status": "ok",
+    "ok": true,
+    "step": 16,
+    "issues": [],
+    "summary": "Step 16: prompt review",
+    "standards": {
+     "step": 16,
+     "issues": 0,
+     "fixes": 0
+    },
+    "prompt_review": {
+     "step": 16,
+     "prompts": 0,
+     "issues": 0
+    },
+    "audited_at": 1796938264.17
+   }
+  },
+  {
+   "label": "audit step 17",
+   "path": "/api/v2_early_prompt_audit",
+   "ok": true,
+   "secs": 0.0,
+   "result": {
+    "status": "ok",
+    "ok": true,
+    "step": 17,
+    "issues": [
+     {
+      "target": "Step 17 Score & Foley Sound Design",
+      "field": "foley",
+      "severity": "major",
+      "risk": "",
+      "issue": "Foley is silent, but 14 shots have sound cues: the film plays without its sounds.",
+      "fixed": false,
+      "ambiguous": false,
+      "needs_user_decision": false
+     }
+    ],
+    "summary": "Step 17: prompt review. Standards & story: 1 finding(s), 0 fixed.",
+    "standards": {
+     "step": 17,
+     "issues": 1,
+     "fixes": 0
+    },
+    "issues_count": 1,
+    "fixes_applied": 0,
+    "ambiguous_count": 0,
+    "prompt_review": {
+     "step": 17,
+     "prompts": 0,
+     "issues": 0
+    },
+    "audited_at": 1796938264.22
+   }
+  },
+  {
+   "label": "audit step 18",
+   "path": "/api/v2_early_prompt_audit",
+   "ok": true,
+   "secs": 19.7,
+   "result": "{\"status\": \"ok\", \"ok\": true, \"step\": 18, \"issues\": [{\"target\": \"Step 18 Keyframes\", \"field\": \"S002-01 - keyframe, ELS Rule-of-thirds robot centre-left in wide low braced stance….txt\", \"severity\": \"major\", \"risk\": \"\", \"issue\": \"S002-01 (scene S001 -> S002): The second prompt describes a scene that is not a direct continuation of the first, as it introduces new elements and changes the setting and lighting.\", \"fixed\": false, \"ambiguous\": true, \"needs_user_decision\": true, \"scene_id\": \"S002\", \"current_text\": \"cinematic live-action film still photographed on 35mm anamorphic cinema camera, motivated practical lighting, organic film grain, shallow cinematic depth of field, ELS shot, 24mm lens, 16:9 frame, low angle, straight, slight low. Characters: The Garden Robot: Rusted body, paint flaked. Before it, a GARDEN ROBOT kneels in a wide, low stance. A single frozen moment: each character appears exactly once. No comic speed lines, motion lines or impact bursts. Rule-of-thirds: robot centre-left in wide low braced stance, half-wilted sunflower in cracked planter on right third, crows filling upper two-thirds of frame against a deepening golden sky. Rooftop parapet, caught running along the lower edge. Negative space above the crows emphasises the swarm's scale against the small flower. The sunflower stands roughly 2.5 ft tall, half-wilted head drooping, consistent with S001 shot 1. Crows swirl in tight formation, left. Robot holds its low stance, eye light steady amber, tracking the flock. The first crows peel off and strike. Expression: Eye light steady, warm amber, focused. No other facial cue—the robot's dented flat face is neutral. Props in shot: The last surviving sunflower, half-wilted, planted in a cracked rooftop planter. Robot centred-left, arms at sides, base planted. Sunflower in planter to robot's right, approximately 3.5 ft tall, half-wilted head drooping. A dozen crows circle and begin striking left and overhead. Parapet wall runs behind the robot. Set: rooftop (match attached reference). Lighting: Golden hour key from frame-left (west), long warm shadows stretching right. Rim light catches the robot's rusted shoulders and the sunflower's outer petals. Crows are dark silhouettes against the warm sky. Fill is minimal—shadows in the robot's joints are deep. Contrast ratio roughly 4:1\\n\", \"options\": [{\"label\": \"Use this rewrite\", \"summary\": \"AI suggestion\", \"replacement_text\": \"The Garden Robot kneels in a wide, low stance on a rooftop, facing a flock of crows swirling overhead. The sunflower, half-wilted and planted in a cracked planter, stands to the robot's right. The robot's eye light is steady and warm amber, focused on the crows. The setting is a rooftop with a parapet wall in the background, and the lighting is golden hour from the frame-left, casting long shadows and rim light on the robot and sunflower.\"}]}, {\"target\": \"Step 18 Storyboard Keyframes\", \"field\": \"S001-03.txt\", \"severity\": \"major\", \"risk\": \"\", \"issue\": \"S001-03 (your prompt, left as it is): shot size LS stated.\", \"fixed\": false, \"ambiguous\": true, \"needs_user_decision\": true, \"scene_id\": \"S001\", \"current_text\": \"Characters: The Garden Robot: Rusted body, paint flaked. Before it, a GARDEN ROBOT kneels in a wide, low stance. A single frozen moment: each character appears exactly once. No comic speed lines, motion lines or impact bursts. Lower third: the rooftop parapet and the top of the robot's head/shoulders (rusted, paint flaked) visible at the very bottom of frame. The remaining two-thirds fill with sky. A dozen or more crows wheel overhead as a churning black mass against the fading orange sky. The sunflower's drooping head is visible at the bottom edge, tiny against the sky. The sky darkens as a dozen or more crows wheel overhead in a churning black mass. Wingbeats rattle. The robot's arms lift, joints clanking. Props in shot: The last surviving sunflower, half-wilted, planted in a cracked rooftop planter. Robot is at the bottom of frame, looking u…"
+  },
+  {
+   "label": "audit step 19",
+   "path": "/api/v2_early_prompt_audit",
+   "ok": true,
+   "secs": 0.0,
+   "result": {
+    "status": "ok",
+    "ok": true,
+    "step": 19,
+    "issues": [
+     {
+      "target": "Step 19 Motion & Video Synthesis",
+      "field": "S002-03",
+      "severity": "minor",
+      "risk": "",
+      "issue": "S002-03 has no clip yet.",
+      "fixed": false,
+      "ambiguous": false,
+      "needs_user_decision": false,
+      "scene_id": "S002"
+     },
+     {
+      "target": "Step 19 Motion & Video Synthesis",
+      "field": "S002-04",
+      "severity": "minor",
+      "risk": "",
+      "issue": "S002-04 has no clip yet.",
+      "fixed": false,
+      "ambiguous": false,
+      "needs_user_decision": false,
+      "scene_id": "S002"
+     },
+     {
+      "target": "Step 19 Motion & Video Synthesis",
+      "field": "S002-05",
+      "severity": "minor",
+      "risk": "",
+      "issue": "S002-05 has no clip yet.",
+      "fixed": false,
+      "ambiguous": false,
+      "needs_user_decision": false,
+      "scene_id": "S002"
+     },
+     {
+      "target": "Step 19 Motion & Video Synthesis",
+      "field": "S002-06",
+      "severity": "minor",
+      "risk": "",
+      "issue": "S002-06 has no clip yet.",
+      "fixed": false,
+      "ambiguous": false,
+      "needs_user_decision": false,
+      "scene_id": "S002"
+     },
+     {
+      "target": "Step 19 Motion & Video Synthesis",
+      "field": "S003-01",
+      "severity": "minor",
+      "risk": "",
+      "issue": "S003-01 has no clip yet.",
+      "fixed": false,
+      "ambiguous": false,
+      "needs_user_decision": false,
+      "scene_id": "S003"
+     },
+     {
+      "target": "Step 19 Motion & Video Synthesis",
+      "field": "S003-02",
+      "severity": "minor",
+      "risk": "",
+      "issue": "S003-02 has no clip yet.",
+      "fixed": false,
+      "ambiguous": false,
+      "needs_user_decision": false,
+      "scene_id": "S003"
+     },
+     {
+      "target": "Step 19 Motion & Video Synthesis",
+      "field": "S003-03",
+      "severity": "minor",
+      "risk": "",
+      "issue": "S003-03 has no clip yet.",
+      "fixed": false,
+      "ambiguous": false,
+      "needs_user_decision": false,
+      "scene_id": "S003"
+     },
+     {
+      "target": "Step 19 Motion & Video Synthesis",
+      "field": "S003-04",
+      "severity": "minor",
+      "risk": "",
+      "issue": "S003-04 has no clip yet.",
+      "fixed": false,
+      "ambiguous": false,
+      "needs_user_decision": false,
+      "scene_id": "S003"
+     }
+    ],
+    "summary": "Step 19: prompt review. Standards & story: 8 finding(s), 0 fixed.",
+    "standards": {
+     "step": 19,
+     "issues": 8,
+     "fixes": 0
+    },
+    "issues_count": 8,
+    "fixes_applied": 0,
+    "ambiguous_count": 0,
+    "prompt_review": {
+     "step": 19,
+     "prompts": 6,
+     "issues": 0
+    },
+    "audited_at": 1796938283.95
+   }
+  },
+  {
+   "label": "audit step 20",
+   "path": "/api/v2_early_prompt_audit",
+   "ok": true,
+   "secs": 0.0,
+   "result": {
+    "status": "ok",
+    "ok": true,
+    "step": 20,
+    "issues": [],
+    "summary": "Step 20: prompt review",
+    "standards": {
+     "step": 20,
+     "issues": 0,
+     "fixes": 0
+    },
+    "prompt_review": {
+     "step": 20,
+     "prompts": 0,
+     "issues": 0
+    },
+    "audited_at": 1796938283.97
+   }
+  },
+  {
+   "label": "audit step 21",
+   "path": "/api/v2_early_prompt_audit",
+   "ok": true,
+   "secs": 0.0,
+   "result": {
+    "status": "ok",
+    "ok": true,
+    "step": 21,
+    "issues": [],
+    "summary": "Step 21: prompt review",
+    "standards": {
+     "step": 21,
+     "issues": 0,
+     "fixes": 0
+    },
+    "prompt_review": {
+     "step": 21,
+     "prompts": 0,
+     "issues": 0
+    },
+    "audited_at": 1796938283.99
+   }
+  },
+  {
+   "label": "audit step 22",
+   "path": "/api/v2_early_prompt_audit",
+   "ok": true,
+   "secs": 0.0,
+   "result": {
+    "status": "ok",
+    "ok": true,
+    "step": 22,
+    "issues": [],
+    "summary": "Step 22: prompt review",
+    "standards": {
+     "step": 22,
+     "issues": 0,
+     "fixes": 0
+    },
+    "prompt_review": {
+     "step": 22,
+     "prompts": 0,
+     "issues": 0
+    },
+    "audited_at": 1796938284.01
+   }
+  },
+  {
+   "label": "audit step 23",
+   "path": "/api/v2_early_prompt_audit",
+   "ok": true,
+   "secs": 0.1,
+   "result": {
+    "status": "ok",
+    "ok": true,
+    "step": 23,
+    "issues": [],
+    "summary": "Step 23: prompt review",
+    "standards": {
+     "step": 23,
+     "issues": 0,
+     "fixes": 0
+    },
+    "prompt_review": {
+     "step": 23,
+     "prompts": 0,
+     "issues": 0
+    },
+    "audited_at": 1796938284.1
+   }
+  }
+ ],
+ "audits": {
+  "1": {
+   "engine": null,
+   "issues_count": 1,
+   "fixes_applied": 0,
+   "ambiguous_count": 0,
+   "message": null,
+   "blind_spots": null,
+   "scorecard": null,
+   "issues": [
+    {
+     "severity": "major",
+     "target": "Step 01 Story Ingest & Source",
+     "field": "source_text.txt",
+     "issue": "The source has 19 words: a story needs a beginning, a middle and an end before it can be adapted (at least 50 words).",
+     "fixed": false,
+     "ambiguous": false
+    }
+   ]
+  },
+  "2": {
+   "engine": null,
+   "issues_count": null,
+   "fixes_applied": null,
+   "ambiguous_count": null,
+   "message": null,
+   "blind_spots": null,
+   "scorecard": null,
+   "issues": []
+  },
+  "3": {
+   "engine": "deterministic",
+   "issues_count": 1,
+   "fixes_applied": 0,
+   "ambiguous_count": 0,
+   "message": "Step 03 Coverage: 1 craft/story finding(s) to review, 0 fixed.",
+   "blind_spots": [
+    "Offline deterministic check only — AI semantic review did not run."
+   ],
+   "scorecard": [
+    {
+     "criterion": "Character Identity & Scale",
+     "rating": "Pass",
+     "reason": "Characters have clear visual identity and relative scale."
+    },
+    {
+     "criterion": "Premise & Event Flow",
+     "rating": "Pass",
+     "reason": "Logline and key events flow without contradictions."
+    }
+   ],
+   "issues": [
+    {
+     "severity": "minor",
+     "target": "Step 03 Coverage & Logline",
+     "field": "logline",
+     "issue": "The logline names The Garden Robot, The Crows (flock), The Sunflower: use an evocative descriptor (\"a burned-out detective\") instead of a proper name, unless they are a famous real figure.",
+     "fixed": false,
+     "ambiguous": false
+    }
+   ]
+  },
+  "4": {
+   "engine": "ollama:qwen2.5vl:7b",
+   "issues_count": 5,
+   "fixes_applied": 0,
+   "ambiguous_count": 1,
+   "message": "Step 04 Scope audited (ollama:qwen2.5vl:7b): 5 advisory note(s).",
+   "blind_spots": [
+    "The story genre is 'animated short / fable', but the target_minutes is set for a 'Short Film'. This could lead to downstream beats and screenplay being inconsistent with the intended format.",
+    "The story_tone is 'Cinematic & Grounded', but the aspect ratio is set for a '16:9'. This could lead to downstream beats and screenplay being inconsistent with the intended visual style."
+   ],
+   "scorecard": [
+    {
+     "criterion": "Runtime & Pacing Fit",
+     "rating": "Fail",
+     "reason": "2 critical/ambiguous item(s) need attention."
+    },
+    {
+     "criterion": "Format & Rating Alignment",
+     "rating": "Fail",
+     "reason": "1 critical/ambiguous item(s) need attention."
+    }
+   ],
+   "issues": [
+    {
+     "severity": "major",
+     "target": "target_minutes",
+     "field": "target_minutes",
+     "issue": "Target runtime (1 min) is tight for 1 chapters (19 words); scenes may become overcrowded and cause abrupt prop/location jumps.",
+     "fixed": false,
+     "ambiguous": true
+    },
+    {
+     "severity": "critical",
+     "target": "target_minutes|rating|aspect|faithfulness",
+     "field": "target_minutes|rating|aspect|faithfulness",
+     "issue": "The target_minutes (1.0) is too low for a 19-word logline, which suggests a very short animated short. This could lead to downstream beats and screenplay being cramped or padded with inconsistent scenes.",
+     "fixed": false,
+     "ambiguous": false
+    },
+    {
+     "severity": "major",
+     "target": "aspect|faithfulness",
+     "field": "aspect|faithfulness",
+     "issue": "The aspect ratio (16:9) is not suitable for an animated short, which should have a more dynamic and varied aspect ratio to match the tone of the story. This could lead to downstream beats and screenplay being inconsistent with the intended visual style.",
+     "fixed": false,
+     "ambiguous": false
+    },
+    {
+     "severity": "major",
+     "target": "faithfulness",
+     "field": "faithfulness",
+     "issue": "The faithfulness (balanced) is not aligned with the book's tone, which is described as 'quiet, tactile, bittersweet; a small epic played at insect-scale intimacy'. This could lead to downstream beats and screenplay being inconsistent with the intended tone.",
+     "fixed": false,
+     "ambiguous": false
+    },
+    {
+     "severity": "major",
+     "target": "rating|aspect|faithfulness",
+     "field": "rating|aspect|faithfulness",
+     "issue": "The rating (13) is too high for an animated short, which should be rated for a younger audience. This could lead to downstream beats and screenplay being inconsistent with the intended audience.",
+     "fixed": false,
+     "ambiguous": false
+    }
+   ]
+  },
+  "5": {
+   "engine": "ollama:qwen2.5vl:7b",
+   "issues_count": 0,
+   "fixes_applied": 0,
+   "ambiguous_count": 0,
+   "message": "Step 05 Beats clean (ollama:qwen2.5vl:7b) — scene locations, timing & cast flow consistently.",
+   "blind_spots": [
+    "The sequence grouping of scenes S001, S002, and S003 is unclear. It is not specified whether these scenes belong to the same sequence or if they are part of different sequences."
+   ],
+   "scorecard": [
+    {
+     "criterion": "Location Continuity",
+     "rating": "Pass",
+     "reason": "Scene locations are named consistently."
+    },
+    {
+     "criterion": "Time-of-Day Flow",
+     "rating": "Pass",
+     "reason": "Time-of-day progresses cleanly across scenes."
+    },
+    {
+     "criterion": "Cast & Beat Momentum",
+     "rating": "Pass",
+     "reason": "Cast presence and beat progression flow cleanly."
+    }
+   ],
+   "issues": []
+  },
+  "6": {
+   "engine": "ollama:qwen2.5vl:7b",
+   "issues_count": 3,
+   "fixes_applied": 0,
+   "ambiguous_count": 0,
+   "message": "Step 06 Screenplay: 3 craft/story finding(s) to review, 0 fixed.",
+   "blind_spots": [],
+   "scorecard": [
+    {
+     "criterion": "Prop & Object Continuity",
+     "rating": "Pass",
+     "reason": "Props stay consistent across consecutive action lines."
+    },
+    {
+     "criterion": "Room & Surface Grounding",
+     "rating": "Pass",
+     "reason": "Props and action respect room boundaries and furniture."
+    },
+    {
+     "criterion": "Scale & Visual Clarity",
+     "rating": "Pass",
+     "reason": "Action phrasing supports true-to-life proportions and natural dialogue."
+    }
+   ],
+   "issues": [
+    {
+     "severity": "minor",
+     "target": "Step 06 Screenplay Editor",
+     "field": "S001 line 1",
+     "issue": "S001 line 1: an action paragraph of 62 words: keep action to 4 lines (about 60 words) a paragraph.",
+     "fixed": false,
+     "ambiguous": false
+    },
+    {
+     "severity": "minor",
+     "target": "Step 06 Screenplay Editor",
+     "field": "S001 line 2",
+     "issue": "S001 line 2: \"Close on\" is a camera direction; the screenplay describes what happens, the shot list chooses the camera.",
+     "fixed": false,
+     "ambiguous": false
+    },
+    {
+     "severity": "minor",
+     "target": "Step 06 Screenplay Editor",
+     "field": "S002 line 2",
+     "issue": "S002 line 2: action is written in the past tense: screenplay action is strictly present tense.",
+     "fixed": false,
+     "ambiguous": false
+    }
+   ]
+  },
+  "7": {
+   "engine": null,
+   "issues_count": 1,
+   "fixes_applied": 0,
+   "ambiguous_count": 0,
+   "message": null,
+   "blind_spots": null,
+   "scorecard": null,
+   "issues": [
+    {
+     "severity": "minor",
+     "target": "Step 07 Art Direction & Style Recipe",
+     "field": "negatives",
+     "issue": "The negatives do not suppress the common AI video artifacts: morphing objects, extra fingers, warping background lines, sudden lighting shifts, floating props",
+     "fixed": false,
+     "ambiguous": false
+    }
+   ]
+  },
+  "8": {
+   "engine": "ollama:qwen2.5vl:7b",
+   "issues_count": 8,
+   "fixes_applied": 0,
+   "ambiguous_count": 0,
+   "message": "Step 08 Continuity Book audited (ollama:qwen2.5vl:7b): 1 issue(s), 0 auto-fixed.",
+   "blind_spots": [
+    "The exact color of the robot's wardrobe is not specified."
+   ],
+   "scorecard": [
+    {
+     "criterion": "Style Neutrality",
+     "rating": "Pass",
+     "reason": "All tokens are style-neutral."
+    },
+    {
+     "criterion": "Wardrobe & Scale Lock",
+     "rating": "Needs Work",
+     "reason": "1 unresolved item(s) flagged."
+    },
+    {
+     "criterion": "Locations & Props",
+     "rating": "Pass",
+     "reason": "Locations and props state concrete surfaces, sizes, and rooms."
+    }
+   ],
+   "issues": [
+    {
+     "severity": "major",
+     "target": "Step 08 Continuity & World Rules",
+     "field": "The Garden Robot token",
+     "issue": "The Garden Robot: the token \"Rusted body, paint flaked. Before it, a GARDEN ROBOT kneels in a wide, low stance.\" does not say what they look like (age, build, hair, clothes): every picture of them is guessed.",
+     "fixed": false,
+     "ambiguous": false
+    },
+    {
+     "severity": "major",
+     "target": "Step 08 Continuity & World Rules",
+     "field": "The Crows (flock)",
+     "issue": "The Crows (flock) is a character in the coverage but has no continuity entry: their look is not locked.",
+     "fixed": false,
+     "ambiguous": false
+    },
+    {
+     "severity": "major",
+     "target": "Step 08 Continuity & World Rules",
+     "field": "The Sunflower",
+     "issue": "The Sunflower is a character in the coverage but has no continuity entry: their look is not locked.",
+     "fixed": false,
+     "ambiguous": false
+    },
+    {
+     "severity": "major",
+     "target": "character:The Garden Robot",
+     "field": "token",
+     "issue": "The description of the character is incomplete and lacks specific details about the robot's appearance and wardrobe.",
+     "fixed": false,
+     "ambiguous": false
+    },
+    {
+     "severity": "minor",
+     "target": "Step 08 Continuity & World Rules",
+     "field": "The Garden Robot token",
+     "issue": "The Garden Robot: the look token does not lock age, hair, eyes, wardrobe: continuity locks age, hair, eyes and wardrobe so they never shift.",
+     "fixed": false,
+     "ambiguous": false
+    },
+    {
+     "severity": "minor",
+     "target": "Step 08 Continuity & World Rules",
+     "field": "ROOFTOP location",
+     "issue": "ROOFTOP: the location token names 0 landmark(s): lock 2-3 persistent landmarks so every angle shows the same place.",
+     "fixed": false,
+     "ambiguous": false
+    },
+    {
+     "severity": "minor",
+     "target": "Step 08 Continuity & World Rules",
+     "field": "ROOFTOP location",
+     "issue": "ROOFTOP: the location token has no light source: lock its direction and colour temperature so the shadows match across cuts.",
+     "fixed": false,
+     "ambiguous": false
+    },
+    {
+     "severity": "minor",
+     "target": "Step 08 Continuity & World Rules",
+     "field": "scene_log",
+     "issue": "The continuity book has no up-to-date scene-by-scene log.",
+     "fixed": false,
+     "ambiguous": false
+    }
+   ]
+  },
+  "9": {
+   "engine": null,
+   "issues_count": null,
+   "fixes_applied": null,
+   "ambiguous_count": null,
+   "message": null,
+   "blind_spots": null,
+   "scorecard": null,
+   "issues": []
+  },
+  "10": {
+   "engine": null,
+   "issues_count": null,
+   "fixes_applied": null,
+   "ambiguous_count": null,
+   "message": null,
+   "blind_spots": null,
+   "scorecard": null,
+   "issues": []
+  },
+  "11": {
+   "engine": null,
+   "issues_count": 2,
+   "fixes_applied": 0,
+   "ambiguous_count": 1,
+   "message": "Step 11 appearance audit: all 1 character(s) match across Steps 06–10.",
+   "blind_spots": null,
+   "scorecard": [
+    {
+     "criterion": "Cross-Step Character Appearance Sync (Steps 06→08→10→11)",
+     "rating": "Pass",
+     "notes": "1/1 character(s) consistent across preceding steps; 0 discrepancy(ies) need decision."
+    }
+   ],
+   "issues": [
+    {
+     "severity": "minor",
+     "target": "Step 11 Look Development & Turnarounds",
+     "field": "The Garden Robot front - turnaround render prompt.txt",
+     "issue": "The Garden Robot front - turnaround render prompt: turnaround standard added (neutral A-pose, plain background)",
+     "fixed": false,
+     "ambiguous": true
+    },
+    {
+     "severity": "minor",
+     "target": "Step 11 Look Development & Turnarounds",
+     "field": "The Garden Robot",
+     "issue": "The Garden Robot: the turnaround has no 3/4, side, back view: front, 3/4, side and back keep every angle on model (generate the missing views, or the sheet for the back; the 4-view ComfyUI graph is docs/workflows/turnaround_to_video_master.json).",
+     "fixed": false,
+     "ambiguous": false
+    }
+   ]
+  },
+  "12": {
+   "engine": null,
+   "issues_count": null,
+   "fixes_applied": null,
+   "ambiguous_count": null,
+   "message": null,
+   "blind_spots": null,
+   "scorecard": null,
+   "issues": []
+  },
+  "13": {
+   "engine": "ollama:qwen2.5vl:7b",
+   "issues_count": 0,
+   "fixes_applied": 0,
+   "ambiguous_count": 0,
+   "message": "Step 13 Shot List clean (ollama:qwen2.5vl:7b) — shot-to-shot continuity & scale verified.",
+   "blind_spots": [],
+   "scorecard": [
+    {
+     "criterion": "Prop Persistence",
+     "rating": "Pass",
+     "reason": "Props persist cleanly without contradictions."
+    },
+    {
+     "criterion": "Room & Surface Grounding",
+     "rating": "Pass",
+     "reason": "Props rest on real furniture matching the set."
+    },
+    {
+     "criterion": "Character & Prop Scale",
+     "rating": "Pass",
+     "reason": "Character & prop proportions match real-world scale."
+    },
+    {
+     "criterion": "Shot-to-Shot Continuity",
+     "rating": "Pass",
+     "reason": "Shot-to-shot flow and framing stay consistent."
+    }
+   ],
+   "issues": []
+  },
+  "14": {
+   "engine": null,
+   "issues_count": null,
+   "fixes_applied": null,
+   "ambiguous_count": null,
+   "message": null,
+   "blind_spots": null,
+   "scorecard": null,
+   "issues": []
+  },
+  "15": {
+   "engine": null,
+   "issues_count": null,
+   "fixes_applied": null,
+   "ambiguous_count": null,
+   "message": null,
+   "blind_spots": null,
+   "scorecard": null,
+   "issues": []
+  },
+  "16": {
+   "engine": null,
+   "issues_count": null,
+   "fixes_applied": null,
+   "ambiguous_count": null,
+   "message": null,
+   "blind_spots": null,
+   "scorecard": null,
+   "issues": []
+  },
+  "17": {
+   "engine": null,
+   "issues_count": 1,
+   "fixes_applied": 0,
+   "ambiguous_count": 0,
+   "message": null,
+   "blind_spots": null,
+   "scorecard": null,
+   "issues": [
+    {
+     "severity": "major",
+     "target": "Step 17 Score & Foley Sound Design",
+     "field": "foley",
+     "issue": "Foley is silent, but 14 shots have sound cues: the film plays without its sounds.",
+     "fixed": false,
+     "ambiguous": false
+    }
+   ]
+  },
+  "18": {
+   "engine": null,
+   "issues_count": 1,
+   "fixes_applied": 0,
+   "ambiguous_count": 1,
+   "message": null,
+   "blind_spots": null,
+   "scorecard": null,
+   "issues": [
+    {
+     "severity": "major",
+     "target": "Step 18 Keyframes",
+     "field": "S002-01 - keyframe, ELS Rule-of-thirds robot centre-left in wide low braced stance….txt",
+     "issue": "S002-01 (scene S001 -> S002): The second prompt describes a scene that is not a direct continuation of the first, as it introduces new elements and changes the setting and lighting.",
+     "fixed": false,
+     "ambiguous": true
+    },
+    {
+     "severity": "major",
+     "target": "Step 18 Storyboard Keyframes",
+     "field": "S001-03.txt",
+     "issue": "S001-03 (your prompt, left as it is): shot size LS stated.",
+     "fixed": false,
+     "ambiguous": true
+    },
+    {
+     "severity": "major",
+     "target": "Step 18 Storyboard Keyframes",
+     "field": "S001-01 - keyframe, WS Rule of thirds sunflower in cracked grey concrete….txt",
+     "issue": "S001-01 - keyframe, WS Rule of thirds sunflower in cracked grey concrete…: The prompt describes more than one instant (the robot's eye pulsing and the sunflower swaying), the same character twice (the robot's eye and body), and something that is not in the picture (the robot's expression and the sunflower's head movement).",
+     "fixed": false,
+     "ambiguous": true
+    },
+    {
+     "severity": "major",
+     "target": "Step 18 Storyboard Keyframes",
+     "field": "S001-02 - keyframe, CU The robot's amber eye fills the lower-left third….txt",
+     "issue": "S001-02 - keyframe, CU The robot's amber eye fills the lower-left third…: The prompt describes multiple instants and actions, not a single still picture.",
+     "fixed": false,
+     "ambiguous": true
+    },
+    {
+     "severity": "major",
+     "target": "Step 18 Storyboard Keyframes",
+     "field": "S001-04 - keyframe, MCU The robot's right arm extends from the lower-left….txt",
+     "issue": "S001-04 - keyframe, MCU The robot's right arm extends from the lower-left…: The prompt describes multiple instants and actions, not a single still picture.",
+     "fixed": false,
+     "ambiguous": true
+    },
+    {
+     "severity": "major",
+     "target": "Step 18 Storyboard Keyframes",
+     "field": "S002-01 - keyframe, ELS Rule-of-thirds robot centre-left in wide low braced stance….txt",
+     "issue": "S002-01 - keyframe, ELS Rule-of-thirds robot centre-left in wide low braced stance…: The prompt describes multiple instants and actions, including the robot's stance, the crows' movement, and the sunflower's position, which are not all captured in a single still image.",
+     "fixed": false,
+     "ambiguous": true
+    },
+    {
+     "severity": "major",
+     "target": "Step 18 Storyboard Keyframes",
+     "field": "S002-02 - keyframe, MS Robot's torso and right arm fill the frame….txt",
+     "issue": "S002-02 - keyframe, MS Robot's torso and right arm fill the frame…: The prompt describes multiple instants and actions, not a single still picture with each character appearing exactly once.",
+     "fixed": false,
+     "ambiguous": true
+    }
+   ]
+  },
+  "19": {
+   "engine": null,
+   "issues_count": 8,
+   "fixes_applied": 0,
+   "ambiguous_count": 0,
+   "message": null,
+   "blind_spots": null,
+   "scorecard": null,
+   "issues": [
+    {
+     "severity": "minor",
+     "target": "Step 19 Motion & Video Synthesis",
+     "field": "S002-03",
+     "issue": "S002-03 has no clip yet.",
+     "fixed": false,
+     "ambiguous": false
+    },
+    {
+     "severity": "minor",
+     "target": "Step 19 Motion & Video Synthesis",
+     "field": "S002-04",
+     "issue": "S002-04 has no clip yet.",
+     "fixed": false,
+     "ambiguous": false
+    },
+    {
+     "severity": "minor",
+     "target": "Step 19 Motion & Video Synthesis",
+     "field": "S002-05",
+     "issue": "S002-05 has no clip yet.",
+     "fixed": false,
+     "ambiguous": false
+    },
+    {
+     "severity": "minor",
+     "target": "Step 19 Motion & Video Synthesis",
+     "field": "S002-06",
+     "issue": "S002-06 has no clip yet.",
+     "fixed": false,
+     "ambiguous": false
+    },
+    {
+     "severity": "minor",
+     "target": "Step 19 Motion & Video Synthesis",
+     "field": "S003-01",
+     "issue": "S003-01 has no clip yet.",
+     "fixed": false,
+     "ambiguous": false
+    },
+    {
+     "severity": "minor",
+     "target": "Step 19 Motion & Video Synthesis",
+     "field": "S003-02",
+     "issue": "S003-02 has no clip yet.",
+     "fixed": false,
+     "ambiguous": false
+    },
+    {
+     "severity": "minor",
+     "target": "Step 19 Motion & Video Synthesis",
+     "field": "S003-03",
+     "issue": "S003-03 has no clip yet.",
+     "fixed": false,
+     "ambiguous": false
+    },
+    {
+     "severity": "minor",
+     "target": "Step 19 Motion & Video Synthesis",
+     "field": "S003-04",
+     "issue": "S003-04 has no clip yet.",
+     "fixed": false,
+     "ambiguous": false
+    }
+   ]
+  },
+  "20": {
+   "engine": null,
+   "issues_count": null,
+   "fixes_applied": null,
+   "ambiguous_count": null,
+   "message": null,
+   "blind_spots": null,
+   "scorecard": null,
+   "issues": []
+  },
+  "21": {
+   "engine": null,
+   "issues_count": null,
+   "fixes_applied": null,
+   "ambiguous_count": null,
+   "message": null,
+   "blind_spots": null,
+   "scorecard": null,
+   "issues": []
+  },
+  "22": {
+   "engine": null,
+   "issues_count": null,
+   "fixes_applied": null,
+   "ambiguous_count": null,
+   "message": null,
+   "blind_spots": null,
+   "scorecard": null,
+   "issues": []
+  },
+  "23": {
+   "engine": null,
+   "issues_count": null,
+   "fixes_applied": null,
+   "ambiguous_count": null,
+   "message": null,
+   "blind_spots": null,
+   "scorecard": null,
+   "issues": []
+  }
+ },
+ "approvals": {},
+ "errors": [],
+ "started": "2026-12-10 15:52:49",
+ "slug": "hwb_ol_robot_short",
+ "ingest": {
+  "status": "ok",
+  "slug": "hwb_ol_robot_short",
+  "chapters": 1,
+  "read": true,
+  "source": "hwB_ol_robot_short.txt"
+ },
+ "dialogue_lines_total": 0,
+ "dialogue_lines_scoped": 0,
+ "shots_total": 14,
+ "rendered_speaking_shots": [],
+ "video_models": [
+  {
+   "id": "S001-01",
+   "model": "wan2gp",
+   "secs": 114.7
+  },
+  {
+   "id": "S001-02",
+   "model": "wan2gp",
+   "secs": 105.7
+  },
+  {
+   "id": "S001-03",
+   "model": "wan2gp",
+   "secs": 102.5
+  },
+  {
+   "id": "S001-04",
+   "model": "wan2gp",
+   "secs": 105.6
+  },
+  {
+   "id": "S002-01",
+   "model": "wan2gp",
+   "secs": 96.5
+  },
+  {
+   "id": "S002-02",
+   "model": "wan2gp",
+   "secs": 87.6
+  }
+ ],
+ "video_fallbacks": [],
+ "lipsync": {
+  "synced": [],
+  "failed": [],
+  "skipped": 0,
+  "prompt_driven": null
+ },
+ "secs_total": 2314.3,
+ "finished": "2026-12-10 16:31:24",
+ "artifacts": {
+  "dir": "C:\\Users\\Paul\\dev\\Neon\\projects\\hwb_ol_robot_short",
+  "01_ingest": {
+   "files": 2,
+   "png": 0,
+   "mp4": 0,
+   "wav": 0
+  },
+  "02_chapters": {
+   "files": 2,
+   "png": 0,
+   "mp4": 0,
+   "wav": 0
+  },
+  "03_coverage": {
+   "files": 2,
+   "png": 0,
+   "mp4": 0,
+   "wav": 0
+  },
+  "04_format": {
+   "files": 2,
+   "png": 0,
+   "mp4": 0,
+   "wav": 0
+  },
+  "05_structure": {
+   "files": 3,
+   "png": 0,
+   "mp4": 0,
+   "wav": 0
+  },
+  "06_screenplay": {
+   "files": 4,
+   "png": 0,
+   "mp4": 0,
+   "wav": 0
+  },
+  "07_look": {
+   "files": 2,
+   "png": 0,
+   "mp4": 0,
+   "wav": 0
+  },
+  "08_continuity": {
+   "files": 1,
+   "png": 0,
+   "mp4": 0,
+   "wav": 0
+  },
+  "09_props": {
+   "files": 0,
+   "png": 0,
+   "mp4": 0,
+   "wav": 0
+  },
+  "10_cast": {
+   "files": 0,
+   "png": 0,
+   "mp4": 0,
+   "wav": 0
+  },
+  "11_lookdev": {
+   "files": 3,
+   "png": 2,
+   "mp4": 0,
+   "wav": 0
+  },
+  "12_locations": {
+   "files": 2,
+   "png": 1,
+   "mp4": 0,
+   "wav": 0
+  },
+  "13_shots": {
+   "files": 4,
+   "png": 0,
+   "mp4": 0,
+   "wav": 0
+  },
+  "14_hardware": {
+   "files": 0,
+   "png": 0,
+   "mp4": 0,
+   "wav": 0
+  },
+  "15_voices": {
+   "files": 1,
+   "png": 0,
+   "mp4": 0,
+   "wav": 0
+  },
+  "16_dialogue": {
+   "files": 0,
+   "png": 0,
+   "mp4": 0,
+   "wav": 0
+  },
+  "17_score": {
+   "files": 3,
+   "png": 0,
+   "mp4": 0,
+   "wav": 2
+  },
+  "18_keyframes": {
+   "files": 19,
+   "png": 6,
+   "mp4": 0,
+   "wav": 0
+  },
+  "19_video": {
+   "files": 12,
+   "png": 0,
+   "mp4": 6,
+   "wav": 0
+  },
+  "20_polish": {
+   "files": 1,
+   "png": 0,
+   "mp4": 0,
+   "wav": 0
+  },
+  "21_timeline": {
+   "files": 0,
+   "png": 0,
+   "mp4": 0,
+   "wav": 0
+  },
+  "22_mix": {
+   "files": 1,
+   "png": 0,
+   "mp4": 0,
+   "wav": 1
+  },
+  "23_premiere": {
+   "files": 1,
+   "png": 0,
+   "mp4": 1,
+   "wav": 0
+  },
+  "master": "C:\\Users\\Paul\\dev\\Neon\\projects\\hwb_ol_robot_short\\steps\\23_premiere\\films\\master_cut.mp4",
+  "master_secs": 24.0
+ }
+}

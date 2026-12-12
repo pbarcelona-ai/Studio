@@ -72,6 +72,8 @@ _WARDROBE_CUE_RE = re.compile(
     r"(?i)\b(wears?|wearing|in\s+(?:a|an|his|her|their)\s+|becomes?|turns?\s+into|shimmers?|"
     r"hair|coat|collar|t-?shirt|shirt|jeans|trousers|pants|boots?|shoes?|socks?|hat|vest|apron|"
     r"badge|fatigues|tunic|cardigan|slippers|jacket|uniform|dress|skirt|hoodie|scarf|glasses|"
+    r"overalls|suit|veil|gown|robe|cloak|cape|sweater|jumper|coveralls|kimono|helmet|gloves|beard|stubble|"
+    r"moustache|mustache|braids?|ponytail|bun|freckles|scar|tattoo|bald|cap|beanie|raincoat|oilskin|weathered|"
     r"doll|action\s+figure|figure|dog|labrador|boy|girl|woman|man|year-old|five|"
     r"fur|feathers|scales|mane|whiskers|muzzle|snout|tail|markings|spots|stripes|antlers|beak|hooves)\b"
 )
@@ -79,6 +81,14 @@ _TRANSFORM_CUE_RE = re.compile(
     r"(?i)\b(becomes?|turns?\s+into|shimmers?|transforms?|changes?\s+into|now\s+with|now\s+wearing)\b"
 )
 _OFFSCREEN_NAME_RE = re.compile(r"(?i)\((?:referenced|heard|offstage|voice)\s*(?:only)?\)|\b(?:referenced|heard)\s+only\b")
+
+
+# A voice from a device is heard, never seen: "PA (V.O.)" got a man's reference sheet in the heist short. Its lines
+# keep the narrator's voice.
+_DEVICE_VOICE_RE = re.compile(r"(?i)^(?:the\s+)?(?:p\.?\s?a\.?(?:\s+system)?|intercom|loudspeaker|speaker\s+system|tannoy|"
+                              r"announcer'?s?\s+voice|radio|police\s+radio|car\s+radio|tv|television|news\s+anchor\s+\(tv\)|"
+                              r"gps|sat\s?nav|voicemail|answering\s+machine|recording|recorded\s+voice|automated\s+voice|"
+                              r"computer\s+voice|alarm\s+voice|security\s+system|ship'?s\s+computer)$")
 
 
 def _load_cast_removed(pdir: Path) -> set[str]:
@@ -148,22 +158,55 @@ def _load_authoritative_scenes(pdir: Path) -> tuple[list[dict], bool]:
 
 _CLOTHING_ONLY_RE = re.compile(
     r"(?i)\b(collar|t-?shirt|shirt|jeans|trousers|pants|boots?|shoes?|socks?|hat|vest|apron|"
-    r"badge|fatigues|tunic|cardigan|slippers|jacket|uniform|dress|skirt|hoodie|scarf|glasses|cape|helmet)\b"
+    r"badge|fatigues|tunic|cardigan|slippers|jacket|uniform|dress|skirt|hoodie|scarf|glasses|cape|helmet|"
+    r"overalls|suit|veil|gown|robe|cloak|sweater|jumper|coveralls|kimono|gloves|cap|beanie|raincoat|oilskin)\b"
 )
+# a sentence ends at . ! ? before a capital, but not after a title ("MR. PIKE (40s…)" is one sentence)
+_SENTENCE_SPLIT_RE = re.compile(r"(?<![Mm][Rr]\.)(?<![Mm][Rr][Ss]\.)(?<![Mm][Ss]\.)(?<![Dd][Rr]\.)(?<![Ss][Tt]\.)"
+                                r"(?<![Jj][Rr]\.)(?<![Ss][Rr]\.)(?<=[.!?])\s+(?=[A-Z\"'])")
 _PRONOUN_START_RE = re.compile(r"^(?:he|she|her|his|they|their)\b", re.I)
 
 
-def _extract_script_descriptions(scenes: list[dict], char_names: list[str]) -> dict[str, str]:
-    """Extract authoritative visual & wardrobe descriptions (including costume changes) for each character directly from screenplay action lines."""
+# What a body is made of and looks like, said without clothes: "Dark grey metal body. One amber eye-lens, cracked."
+_BODY_LOOK_RE = re.compile(r"(?i)\b(?:metal|steel|chrome|copper|brass|iron|tin|rust\w*|plates?|plating|bolts?|rivets?|"
+                           r"eye-?lens\w*|lens\w*|antenna\w*|visor|fur|pelt|feathers?|plumage|scales?|whiskers?|tail|"
+                           r"body|torso|chassis|frame|eyes?|hair|skin|beard|freckles|joints?|limbs?|wings?|horns?|"
+                           r"tall|short|small|tiny|huge|slender|stocky|thin|heavy-?set)\b")
+# a sound is no look: "A motor whir, small and strained. A low mechanical groan from its shoulder joint."
+# whole words only: "hum\w*" took "human" ("A 5-year-old human boy" lost its look)
+_SOUND_LOOK_RE = re.compile(r"(?i)\b(?:whirr?(?:s|ed|ing)?|groan(?:s|ed|ing)?|clicks?|clicked|clicking|hum(?:s|med|ming)?|"
+                            r"creak\w*|buzz\w*|beeps?|beeped|beeping|rattl\w*|clank\w*|hiss\w*|ticks?|ticking|roar\w*|"
+                            r"sounds?|noises?|noisy|caws?|cawing|squeal\w*|whine[sd]?|whining|grind(?:s|ing)?|thuds?|crunch\w*|"
+                            r"clatter\w*|chirp\w*|ring(?:s|ing)\b|echo\w*|silen\w*)\b")
+# an action, not a look: "Flakes of rust shake loose from its shoulder" names its body but shows it moving
+_LOOK_ACTION_RE = re.compile(r"(?i)\b(?:is|are|was|were|shakes?|drifts?|moves?|turns?|falls?|press(?:es)?|crouch\w*|"
+                             r"stands?|sits?|walks?|looks?|reach(?:es)?|finds?|strikes?|hits?|lifts?|raises?|grabs?|"
+                             r"pulls?|pushes?|opens?|closes?|steps?|runs?|says?|watches?|waits?)\b")
+
+
+def _extract_script_descriptions(scenes: list[dict], char_names: list[str],
+                                 aliases: dict[str, list[str]] | None = None) -> dict[str, str]:
+    """Extract authoritative visual & wardrobe descriptions (including costume changes) for each character directly from screenplay action lines.
+
+    aliases: name (lower) -> other names the script uses for them ("The Robot" is "the GARDEN ROBOT")."""
     if not scenes or not char_names:
         return {}
     patterns: dict[str, re.Pattern[str]] = {}
+    intros: dict[str, re.Pattern[str]] = {}
     for nm in char_names:
-        base = re.sub(r"\s*\([^)]*\)\s*", " ", nm).strip()
+        # "The Grandfather" is "GRANDFATHER kneels…" in the action lines
+        base = re.sub(r"^the\s+", "", re.sub(r"\s*\([^)]*\)\s*", " ", nm).strip(), flags=re.I)
         if base:
-            patterns[nm.lower()] = re.compile(rf"(?i)\b{re.escape(base)}\b")
+            alts = sorted({base, *[re.sub(r"^the\s+", "", a, flags=re.I) for a in (aliases or {}).get(nm.lower(), [])]},
+                          key=len, reverse=True)
+            patterns[nm.lower()] = re.compile(r"(?i)\b(?:" + "|".join(re.escape(a) for a in alts) + r")\b")
+            # the screenplay introduction "NORA (16, freckles, long blond braid, green overalls)": the writer's own
+            # description of the character, whatever words it uses
+            # "TEO DELGADO (20s…)" introduces "Teo": a surname may sit between the name and the parenthesis
+            intros[nm.lower()] = re.compile(rf"(?i)\b{re.escape(base)}(?:\s+[A-Z][\w'.-]*){{0,2}}\s*\(([^)]{{6,}})\)")
 
     collected: dict[str, list[str]] = {nm.lower(): [] for nm in char_names}
+    looks: dict[str, list[str]] = {nm.lower(): [] for nm in char_names}
     has_clothing_intro: dict[str, bool] = {nm.lower(): False for nm in char_names}
     has_clothing_xf: dict[str, bool] = {nm.lower(): False for nm in char_names}
 
@@ -174,45 +217,79 @@ def _extract_script_descriptions(scenes: list[dict], char_names: list[str]) -> d
             txt = str(el.get("text") or "").strip()
             if not txt:
                 continue
-            sents = re.split(r"(?<=[.!?])\s+(?=[A-Z\"'])", txt)
+            # each short fragment on its own: "Rounded torso streaked with rust. One optical lens, clouded. Jaw
+            # closed." stayed one piece and was too long to read as a look
+            sents = [f for sent in _SENTENCE_SPLIT_RE.split(txt) for f in re.split(r"(?<=[a-z][.!?])\s+(?=[A-Z])", sent)]
             active_subject: str | None = None
+            look_run: str | None = None          # the character whose nameless look fragments follow
             for sent in sents:
                 s = sent.strip()
                 if len(s) < 10:
                     continue
                 matched_keys = [k for k, pat in patterns.items() if pat.search(s)]
+                if (look_run and not matched_keys and len(s.split()) <= 16 and _BODY_LOOK_RE.search(s)
+                        and not _LOOK_ACTION_RE.search(s) and not _PRONOUN_START_RE.match(s)
+                        and not _SOUND_LOOK_RE.search(s)):
+                    # "The GARDEN ROBOT crouches beside a planter. Dark grey metal body. Orange-brown rust streaking
+                    # its torso. One amber eye-lens, cracked.": the writer's description of who was just introduced
+                    if len(looks[look_run]) < 5:
+                        looks[look_run].append(s)
+                    continue
+                look_run = None
                 if len(matched_keys) == 1:
+                    pat_m = patterns[matched_keys[0]].search(s)
+                    # "Beak and chest strike the robot's front": the character is only the object here
+                    if pat_m and pat_m.start() > 12 and s[pat_m.end():pat_m.end() + 2] == "'s" and not \
+                            (matched_keys[0] in intros and intros[matched_keys[0]].search(s)):
+                        active_subject = None
+                        continue
+                    # the introduction's run only: a later "The robot powers up. A thin ring of amber light. A motor
+                    # whir…" is a moment, not its look ("Beside it, a small GARDEN ROBOT sits in standby." is one)
+                    look_run = matched_keys[0] if pat_m and not looks[matched_keys[0]] else None
                     active_subject = matched_keys[0]
                 elif len(matched_keys) > 1:
                     active_subject = None
                 elif active_subject and _PRONOUN_START_RE.match(s):
                     matched_keys = [active_subject]
+                elif active_subject and _CLOTHING_ONLY_RE.search(s) and len(_CLOTHING_ONLY_RE.findall(s)) >= 2:
+                    # "THIEF A works inside the pool. Solid black turtleneck, black slim cargo pants, black boots.": the
+                    # costume right after the introduction names nobody; it is the character just introduced
+                    matched_keys = [active_subject]
                 else:
                     continue
 
-                if not _WARDROBE_CUE_RE.search(s):
+                is_intro = any(intros[k].search(s) for k in matched_keys if k in intros)
+                if not is_intro and not _WARDROBE_CUE_RE.search(s):
                     continue
                 has_cloth = bool(_CLOTHING_ONLY_RE.search(s))
                 is_xf = bool(_TRANSFORM_CUE_RE.search(s)) and has_cloth
 
                 for key in matched_keys:
                     cur = collected[key]
+                    m_intro = intros[key].search(s) if key in intros else None
+                    # only the introduction itself: "NORA (16, freckles, …)", not "… lifts a honeycomb frame" (an
+                    # action in the reference sheet is repeated in every shot)
+                    piece = s[m_intro.start():m_intro.end()] if m_intro else s
                     joined_low = " ".join(cur).lower()
-                    if s.lower() in joined_low:
+                    if piece.lower() in joined_low:
                         continue
                     if not has_clothing_intro[key]:
-                        if has_cloth:
-                            cur.append(s)
+                        if m_intro or _CLOTHING_ONLY_RE.search(piece):
+                            cur.append(piece)
                             has_clothing_intro[key] = True
                             if is_xf:
                                 has_clothing_xf[key] = True
                         elif len(cur) < 1:
-                            cur.append(s)
+                            cur.append(piece)
                     elif is_xf and not has_clothing_xf[key]:
-                        cur.append(s)
+                        cur.append(piece)
                         has_clothing_xf[key] = True
 
-    return {k: " ".join(v) for k, v in collected.items() if v}
+    out = {k: " ".join(v) for k, v in collected.items() if v}
+    for k, v in looks.items():
+        if v:
+            out[k] = " ".join([*v, out.get(k, "")]).strip()
+    return out
 
 
 def material(pdir: Path) -> str:
@@ -394,9 +471,12 @@ def sanitize_and_dedupe_locations(locations: list[dict]) -> list[dict]:
         if not key:
             continue
         clean_name = _TRAILING_TOD_RE.sub("", _SLUG_PREFIX_RE.sub("", name)).strip() or name
+        # other fields (lighting, description, views…) are kept: dropping them lost a NIGHT scene's lighting and the
+        # Step 12 plate of a night kitchen came out as a sunny modern kitchen
+        extra = {k: v for k, v in entry.items() if k not in ("name", "token") and v not in (None, "", [], {})}
         prev = by_key.get(key)
         if prev is None:
-            by_key[key] = {"name": clean_name, "token": token or clean_name}
+            by_key[key] = {**extra, "name": clean_name, "token": token or clean_name}
             order.append(key)
         else:
             # Prefer the cleaner name (without leading article) and the richer/longer token
@@ -404,7 +484,8 @@ def sanitize_and_dedupe_locations(locations: list[dict]) -> list[dict]:
             cur_has_art = bool(_LEADING_ARTICLE_RE.match(clean_name))
             best_name = clean_name if (prev_has_art and not cur_has_art) else prev["name"]
             best_token = token if len(token) > len(prev["token"]) else prev["token"]
-            by_key[key] = {"name": best_name, "token": best_token}
+            by_key[key] = {**extra, **{k: v for k, v in prev.items() if k not in ("name", "token")},
+                           "name": best_name, "token": best_token}
     return [by_key[k] for k in order]
 
 
@@ -493,6 +574,20 @@ def write(pdir: Path, ask: Ask, *, run_ai_audit: bool = False) -> dict:
             ],
             "locations": sanitize_and_dedupe_locations([{"name": c["name"], "token": c["token"]} for c in d.get("locations", [])]),
             "props": [{"name": c["name"], "token": c["token"]} for c in d.get("props", [])], "style_neutral": True}
+    import cast_records
+    for key in ("characters", "locations", "props"):         # what the book had before keeps its id and record
+        prev = {str(e.get("name") or "").lower(): e for e in old.get(key) or [] if isinstance(e, dict)}
+        for e in book[key]:
+            o = prev.get(str(e.get("name") or "").lower()) or {}
+            for fld in ("id", "record", "aliases", "manual"):
+                if fld in o:
+                    e[fld] = o[fld]
+    scenes_w, _ = _load_authoritative_scenes(pdir)
+    names_w = [str(e.get("name") or "") for e in book["characters"]]
+    evidence_w = {n.lower(): "\n".join(x for x in (_lines_about(n, scenes_w, names_w)[:600],
+                                                   _scene_marked_lines(n, [], scenes_w)) if x) for n in names_w}
+    cast_records.apply(book, evidence_w, cast_records.default_ask())
+    sync_record_wardrobe(pdir, book)
     f.write_text(json.dumps(book, indent=1, ensure_ascii=False), encoding="utf-8")
     import contextlib
     with contextlib.suppress(Exception):
@@ -526,6 +621,14 @@ def edit(pdir: Path, kind: str, name: str, fields: dict) -> dict:
     if kind == "characters" and "token" in cleaned_fields:
         cleaned_fields["token"] = sanitize_character_token(str(cleaned_fields["token"] or ""), fallback=f"{name}, recurring character")
     new = {**item, **cleaned_fields}
+    if "token" in cleaned_fields and cleaned_fields["token"] != item.get("token"):
+        new["manual"] = True                         # a look written by hand is used as written
+    rec_fields = fields.get("record") if isinstance(fields.get("record"), dict) else {}
+    if rec_fields:
+        import cast_records
+        rkind = {"characters": "character", "locations": "location", "props": "prop"}[kind]
+        for fk, fv in rec_fields.items():
+            cast_records.set_field(new, str(fk), str(fv), rkind)
     check({"characters": [new]} if kind == "characters" else {"characters": [_dummy()], kind: [new]})
     items[items.index(item)] = new
     continuity_file(pdir).write_text(json.dumps(book, indent=1, ensure_ascii=False), encoding="utf-8")
@@ -844,6 +947,382 @@ def _merge_world_negatives_into_global_params(pdir: Path, negative_rules: str) -
         gp_path.write_text(json.dumps(gp, indent=1, ensure_ascii=False), encoding="utf-8")
 
 
+_FEMALE_WORDS = re.compile(r"\b(?:she|her|hers|herself|woman|women|girl|lady|mom|mother|daughter|wife|sister|grandmother|"
+                           r"granny|gran|aunt|queen|princess|actress|waitress|mrs|ms|madame|miss)\b", re.I)
+_MALE_WORDS = re.compile(r"\b(?:he|him|his|himself|man|men|boy|guy|dad|father|son|husband|brother|grandfather|grandpa|uncle|"
+                         r"king|prince|mr|sir|monsieur)\b", re.I)
+_MALE_BODY_WORDS = re.compile(r"\b(?:moustache|mustache|beard(?:ed)?|stubble|sideburns|goatee)\b", re.I)
+_CHILD_WORDS = re.compile(r"\b(?:child|kid|toddler|baby|\d{1,2}-year-old|(?:five|six|seven|eight|nine|ten)-year-old)\b", re.I)
+
+
+# Last resort when a script never says he or she: common first names (the voice can be changed in Step 15).
+_FEMALE_FIRST = frozenset("""
+abigail ada addie alice amelia amy anna anne annie aria ava bea beatrice bella bess beth betty carmen caroline charlotte
+chloe clara claire daisy dana diana dolores dora edith eleanor elena eliza elizabeth ella ellie elsa emily emma esther
+eva evelyn fiona flora frances grace greta hannah harriet hazel helen ida iris isabel isla ivy jane janet jenny jessica
+josephine joy judy julia june kate katie lara laura lena lily lisa lola lucy luna mabel maggie maria marie martha mary
+maya mei mia mildred molly nadia nancy naomi nell nina nora olive olivia opal pearl penny phoebe poppy priya rosa rose
+ruby ruth sadie sally sara sarah sofia sophie stella susan tess tilly vera violet wendy willa zoe aiko yuki hana sakura
+""".split())
+_MALE_FIRST = frozenset("""
+aaron adam albert alex alfred andrew arthur ben benjamin bill bob carl charles charlie daniel david ed edgar edward eli
+elias ernest ethan felix frank fred george gus harry henry hugo ian isaac jack jacob jake james jasper jim joe john
+jonah joseph juan kai ken leo liam louis lucas luke marcus mark martin matt max michael miguel milo nathan ned nick noah
+oliver omar oscar otto owen paul pete peter ralph ray rob robert ruben sam samuel sean simon stan teddy theo thomas tim
+tom tommy victor walt walter will william wyatt hiro kenji raj tavi
+""".split())
+
+
+def _best_character_description(script_desc: str, coverage_desc: str, name: str) -> str:
+    """The Step 06 screenplay's description wins when it really describes the character: an introduction
+    "NORA (16, freckles, …)" or a line naming what they wear. A written adaptation often only has a fragment ("At the
+    crest, AIKO, eight, short black hair whipping across her"; "KENJI's black work boots on the gravel path"): then
+    the appearance sentence the coverage read from the source ("Eight, short black hair, yellow raincoat, red boots.")
+    is the description, with the fragment after it."""
+    sd, cd = script_desc.strip(), coverage_desc.strip()
+    if not sd:
+        return cd                                   # nothing in the screenplay: the whole coverage description
+    bare = re.sub(r"^the\s+", "", name, flags=re.I)
+    if re.search(rf"(?i)\b{re.escape(bare)}\b[^.()]{{0,40}}\(", sd):
+        return sd                                   # a screenplay introduction is the writer's own description
+
+    def details(t: str) -> int:
+        return len({m.lower() for m in _WARDROBE_CUE_RE.findall(t)}) + len(re.findall(r"\b(?:\d{1,2}s?|"
+                   r"(?:five|six|seven|eight|nine|ten|forty|fifty|sixty|seventy|eighty)(?:-year-old)?)\b", t, re.I))
+    if _CLOTHING_ONLY_RE.search(sd) and details(sd) >= 3:
+        return sd                                   # the (edited) screenplay really describes them: it wins
+    look = _SENTENCE_SPLIT_RE.split(cd)[0].strip() if cd else ""
+    if look and details(look) > details(sd) and len(look) <= 300:
+        return f"{name}: {look}"
+    return sd
+
+
+# Story notes in a source's character description ("Its core directive... Internal conflict: its failing body versus
+# its programming"): a picture cannot show them, and the robot's reference sheet was drawn from them.
+_NARRATIVE_RE = re.compile(
+    r"(?i)\b(?:directive|purpose|conflict|programming|motivat\w*|wants?|needs?|fears?|arc|perceives?|represents?|"
+    r"symboli[sz]\w*|stakes?|communicat\w*|speak\w*|speech|devotion|hunger|resolve|individuality|purely|personality|"
+    r"role|goals?|dreams?|believes?|hopes?|secretly|struggl\w*|tests?\s+the|does\s+not\s+act|reacts?)\b")
+
+
+# "Internal flaw: …", "Speech: …", "Arc: …": a labelled note is kept only under a label a picture can show
+_NOTE_LABEL_RE = re.compile(r"^\s*([A-Za-z][\w /&'-]{0,30}?)\s*:\s")
+_VISUAL_LABEL_RE = re.compile(r"(?i)^(?:appearance|look|looks|wardrobe|costume|clothes|clothing|outfit|dress|hair|build|"
+                              r"physique|face|features|body|height|age|visual|visuals|design|silhouette|colou?rs?|"
+                              r"skin|eyes|marks?|scars?|accessor(?:y|ies)|props?|description)$")
+
+
+def _visual_sentences(text: str) -> str:
+    """The sentences of a character description that a picture can show: a sentence of story notes goes unless it
+    also names two or more visible details, and a labelled note ("Internal flaw: …", "Speech: …") goes unless its
+    label is a visible one ("Wardrobe: …"). "" when nothing in it can be shown: the caller's plain default is better
+    than a story note drawn as a look ("Thief A" was drawn from "Internal flaw: cannot accept…")."""
+    sents = [x.strip() for x in _SENTENCE_SPLIT_RE.split(str(text or "").strip()) if x.strip()]
+
+    def _shown(x: str) -> bool:
+        cues = len({m.lower() for m in _WARDROBE_CUE_RE.findall(x)})
+        lab = _NOTE_LABEL_RE.match(x)
+        if lab and not _VISUAL_LABEL_RE.match(lab.group(1).strip()):
+            return cues >= 2
+        return not _NARRATIVE_RE.search(x) or cues >= 2
+
+    return " ".join(x for x in sents if _shown(x))
+
+
+# Not a cast member: a group that moves as one ("The Crows (flock)") or a thing ("The Sunflower") that never speaks.
+# Cast as characters they got a person's reference sheet (a man wearing a sunflower; Hollywood test, robot short) and
+# that person walked into the clips. They stay in the book as story elements (props).
+_GROUP_RE = re.compile(r"(?i)\b(?:flock|swarm|herd|pack|school|crowd|horde|army|colony|gaggle|troop|mob|murder\s+of)\b")
+_THING_RE = re.compile(
+    r"(?i)\b(?:sunflower|flower|rose|tulip|daisy|lily|plant|tree|seedling|sapling|bloom|blossom|cactus|vine|bush|"
+    r"rock|stone|statue|lamp|lantern|clock|watch|car|truck|ship|boat|house|book|letter|sword|ring|necklace|key|kite|"
+    r"balloon|egg|crown|map|chest|box|bottle|jar|music\s+box|painting|photo(?:graph)?)\b")
+_PHENOMENON_RE = re.compile(r"(?i)\b(?:storm|tempest|hurricane|gale|wind|sea|ocean|tide|waves?|rain|snow|blizzard|fog|"
+                            r"mist|fire|flames?|flood|night|darkness|dark|thunder|lightning|weather|sky|sun|moon|winter|"
+                            r"cold|frost|ice|desert|river|current|smoke|dust|plague|silence)\b")
+_OBJECT_CUE_RE = re.compile(r"(?i)\b(?:it\s+does\s+not\s+(?:act|move|speak)|inanimate|an?\s+object\b|the\s+object\s+of)\b")
+
+
+def story_element_kind(name: str, description: str = "", speaks: bool = False) -> str:
+    """"group" / "object" for a cast entry that is not a character, else "". Whatever speaks is a character (a
+    talking sunflower in a fable is cast); a person's name ("Rose") is never a thing: only "the ..." names are."""
+    if speaks:
+        return ""
+    nm = str(name or "").strip()
+    first = _SENTENCE_SPLIT_RE.split(str(description or "").strip())[0] if description else ""
+    if _GROUP_RE.search(nm) or re.search(r"(?i)^(?:an?|the)\s+(?:\w+\s+){0,2}" + _GROUP_RE.pattern[4:], first):
+        return "group"
+    if (re.match(r"(?i)(?:the|a|an)\s", nm) and _THING_RE.search(nm)) or _OBJECT_CUE_RE.search(str(description or "")):
+        return "object"
+    if re.match(r"(?i)(?:the|a|an)\s", nm) and _PHENOMENON_RE.search(nm):
+        # "The Storm" (a personified antagonist in the coverage) is weather, never a figure: cast, it was drawn as a
+        # person and the picture check counted it as one (lighthouse short)
+        return "element"
+    return ""
+
+
+def story_element_names(book: dict) -> set[str]:
+    """Lower-case names (and their original cast spellings) of the book's story elements: every list that gathers a
+    cast from several sources (Step 11 turnarounds, Step 18 keyframes) leaves them out, or the coverage's own list put
+    "The Crows" and "The Sunflower" back as person-shaped turnarounds."""
+    out: set[str] = set()
+    for p in (book or {}).get("props") or []:
+        if isinstance(p, dict) and p.get("kind") in ("group", "object"):
+            for n in (p.get("name"), p.get("from_cast")):
+                if str(n or "").strip():
+                    out.add(str(n).strip().lower())
+    return out
+
+
+def _name_case(name: str) -> str:
+    """A cast name in capitals as a name: "ZIB'S MOTHER" -> "Zib's Mother" (str.title gives "Zib'S Mother"),
+    "O'BRIEN" -> "O'Brien", "MR. PIKE" -> "Mr. Pike"."""
+    return re.sub(r"(?<=')s\b|[A-Za-z]+", lambda m: m.group(0) if m.group(0) == "s" and m.start() > 0
+                  and name.lower()[m.start() - 1] == "'" else m.group(0).capitalize(), name.lower())
+
+
+def _name_rx(name: str) -> re.Pattern[str] | None:
+    """How the action lines name a character: by the last word of its name ("Nora"), or, when that word is a short
+    label ("Thief A", "Agent K"), by the whole name or the label in capitals before a possessive or a verb ("A's jaw",
+    "A stops"): "A" alone is the article ("A grin is stuck to his face" gave Thief A the other thief's pronouns)."""
+    words = re.sub(r"^the\s+", "", str(name or ""), flags=re.I).split()
+    if not words:
+        return None
+    head = words[-1]
+    if len(head) <= 2 and len(words) > 1:
+        return re.compile(rf"(?:(?i:\b{re.escape(' '.join(words))}\b)|\b{re.escape(head.upper())}(?='s\b|\s+[a-z]+s\b))")
+    return re.compile(rf"\b{re.escape(head)}\b", re.I)
+
+
+def _scene_marked_lines(name: str, aliases: list[str], scenes: list[dict], limit: int = 2400) -> str:
+    """The script's sentences naming a character, each marked with its scene ("[S007] Tommy turns into the Captain,
+    as his t-shirt becomes a solid maroon shirt"), so the writer sees when their clothes change. Sentences with a
+    garment come first in each scene; at most `limit` characters."""
+    words = [re.sub(r"^the\s+", "", re.sub(r"\s*\([^)]*\)", "", n), flags=re.I).strip() for n in [name, *aliases]]
+    rx = re.compile("|".join(rf"\b{re.escape(w)}\b" for w in words if w), re.I) if any(words) else None
+    if rx is None:
+        return ""
+    garment = re.compile(r"(?i)\b(?:wears?|wearing|dressed|coat|jacket|shirt|dress|uniform|suit|sweater|hoodie|"
+                         r"trousers|jeans|costume|armou?r|robe|cloak|becomes|changes?\s+into)\b")
+    out: list[str] = []
+    for i, sc in enumerate(scenes, 1):
+        sid = str(sc.get("id") or f"S{i:03d}")
+        sents = [x.strip() for el in (sc.get("elements") or []) if isinstance(el, dict) and el.get("type") == "action"
+                 for x in _SENTENCE_SPLIT_RE.split(str(el.get("text") or "")) if rx.search(x)]
+        sents.sort(key=lambda x: 0 if garment.search(x) else 1)
+        if sents:
+            out.append(f"[{sid}] " + " ".join(sents[:3]))
+    text, total = [], 0
+    for line in out:
+        if total + len(line) > limit:
+            break
+        text.append(line)
+        total += len(line) + 1
+    return "\n".join(text)
+
+
+def sync_record_wardrobe(pdir: Path, book: dict) -> None:
+    """Write the records' outfit changes into Step 08's per-scene wardrobe (wardrobe_states.json), which keyframes,
+    clips and Step 11's outfit turnarounds read. Rows written by hand stay; earlier record rows are replaced."""
+    import cast_records
+    rows = cast_records.wardrobe_states(book)
+    f = step_home.data_file(pdir, "wardrobe_states.json")
+    try:
+        doc = json.loads(f.read_text(encoding="utf-8")) if f.is_file() else {}
+    except (OSError, ValueError):
+        doc = {}
+    if not isinstance(doc, dict):
+        doc = {}
+    changed = False
+    for k in list(doc):
+        if isinstance(doc[k], list):
+            kept = [x for x in doc[k] if not (isinstance(x, dict) and x.get("source") == "record")]
+            if kept != doc[k]:
+                doc[k] = kept
+                changed = True
+    for k, states in rows.items():
+        doc[k] = [*(doc.get(k) if isinstance(doc.get(k), list) else []), *states]
+        changed = True
+    if changed:
+        f.parent.mkdir(parents=True, exist_ok=True)
+        f.write_text(json.dumps({k: v for k, v in doc.items() if v}, indent=1, ensure_ascii=False), encoding="utf-8")
+
+
+def _lines_about(name: str, scenes: list[dict], others: list[str] | None = None) -> str:
+    """The action lines that mention a character, for its pronouns: from its name to the next other cast member's
+    name, and the next sentence when it starts with a pronoun, unless that sentence named someone else too ("A yanks
+    it free from B's grip. His fingers release" is B's "His")."""
+    rx = _name_rx(name)
+    orx = [r for r in (_name_rx(o) for o in (others or []) if o and o.lower() != str(name).lower()) if r]
+    out = []
+    for s in scenes or []:
+        for el in s.get("elements") or []:
+            t = str((el or {}).get("text") or "") if isinstance(el, dict) else ""
+            if not (rx and el.get("type") in ("action", None) and rx.search(t)):
+                continue
+            sents = _SENTENCE_SPLIT_RE.split(t)
+            for i, sent in enumerate(sents):
+                m = rx.search(sent)
+                if not m:
+                    continue
+                part = sent[m.start():]
+                cut = [o.search(part, m.end() - m.start()) for o in orx]
+                cut = [c.start() for c in cut if c]
+                out.append(part[:min(cut)] if cut else part)
+                if not cut and i + 1 < len(sents) and re.match(r"(?i)(?:he|she|his|her|they)\b", sents[i + 1]):
+                    out.append(sents[i + 1])
+    return " ".join(out)[:4000]
+
+
+_AGE_WORDS = {"one": 1, "two": 2, "three": 3, "four": 4, "five": 5, "six": 6, "seven": 7, "eight": 8, "nine": 9,
+              "ten": 10, "eleven": 11, "twelve": 12}
+
+
+def _age_after_name(text: str, name: str) -> int | None:
+    """The age written right after a name: "AIKO, eight," / "NORA (16, …" / "Tommy, a 5-year-old"."""
+    bare = re.sub(r"^the\s+", "", name or "", flags=re.I)
+    if not bare:
+        return None
+    m = re.search(rf"(?i)\b{re.escape(bare)}\b(?:\s+[A-Z][\w'.-]*){{0,2}}\s*[,(]\s*(?:an?\s+|aged\s+)?"
+                  r"(\d{1,2}|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve)\b", text)
+    if not m:
+        return None
+    v = m.group(1).lower()
+    return int(v) if v.isdigit() else _AGE_WORDS.get(v)
+
+
+def _voice_from_text(desc: str, context: str = "", name: str = "") -> str:
+    """female / male / child, weighing all the evidence at once: whole pronoun/noun words in the description, the
+    source's coverage description and the lines about the character; a sentence that opens "He …"/"She …" (x3, its
+    subject); a beard or moustache (x3); and a common first name (x3). One slip ("His patched oilskin" about Hana)
+    no longer decides it, and "a hand on her shoulder" in Gus's line (Rosa's shoulder) is outweighed."""
+    text = f"{desc} {context}"
+    lead_f = len(re.findall(r"(?:^|[.!?]\s+)(?:She|Her)\b", text))
+    lead_m = len(re.findall(r"(?:^|[.!?]\s+)(?:He|His)\b", text))
+    f = len(_FEMALE_WORDS.findall(text)) + 2 * lead_f
+    m = len(_MALE_WORDS.findall(text)) + 2 * lead_m + 3 * len(_MALE_BODY_WORDS.findall(text))
+    first = (re.findall(r"[a-z]+", re.sub(r"^the\s+", "", (name or "").lower())) or [""])[0]
+    if first in _FEMALE_FIRST:
+        f += 3
+    elif first in _MALE_FIRST:
+        m += 3
+    voice = "female" if f > m else "male"
+    age = _age_after_name(f"{desc} {context}", name)
+    if (_CHILD_WORDS.search(desc) or (age is not None and age <= 12)) and "child" in VOICE_MAP:
+        voice = "child"
+    return voice if voice in VOICE_MAP else "narrator"
+
+
+def _opening_set_description(scene: dict, cast: list[str], limit: int = 400) -> str:
+    """How the script describes a place: the opening action sentences of the first scene there, up to the first one
+    that names a character ("Rows of white wooden beehives on a sunny lavender hillside."). Empty when the scene opens
+    on a character."""
+    heads = {re.sub(r"^the\s+", "", c, flags=re.I).split()[-1].lower() for c in cast if c.strip()}
+    out: list[str] = []
+    for el in scene.get("elements") or []:
+        if not isinstance(el, dict):
+            continue
+        if el.get("type") not in ("action", None):
+            break
+        for sent in _SENTENCE_SPLIT_RE.split(str(el.get("text") or "").strip()):
+            words = {re.sub(r"'s$", "", w.lower()) for w in re.findall(r"[A-Za-z']+", sent)}   # "AIKO's" names Aiko
+            if not sent or words & heads or re.search(r"\b[A-Z]{3,}\s*\(", sent):
+                return " ".join(out)[:limit].strip()
+            out.append(sent.strip())
+            if len(" ".join(out)) >= limit:
+                return " ".join(out)[:limit].strip()
+    return " ".join(out)[:limit].strip()
+
+
+# "(POV)" / "(V.O.)" / "(CONT'D)" are notes about the camera or the line, not part of a name: "Thief A (POV)" never
+# matched the shot list's "Thief A", whose keyframes then had no look for him (Hollywood heist short)
+_NAME_NOTE_RE = re.compile(r"\s*\((?:v\.o\.?|o\.s\.?|o\.c\.?|cont'd|contd|off-screen|off screen|voice over|voice-over|"
+                           r"pov|p\.o\.v\.?|filtered|on phone|on radio|over radio|on tv|on screen|pre-lap|prelap|"
+                           r"into phone)\)\s*", re.I)
+
+
+def _cast_name(raw_name: Any) -> str:
+    return _NAME_NOTE_RE.sub(" ", str(raw_name or "")).strip()
+
+
+# Plain outfits for a character the story never describes: solid colours (no patterns that flicker), each distinct.
+_DEFAULT_OUTFITS = (
+    ("charcoal grey", "solid charcoal grey wool overcoat, solid white crew-neck t-shirt, solid dark blue jeans, solid black leather boots"),
+    ("burgundy", "solid burgundy hooded sweatshirt, solid black cargo trousers, solid grey canvas sneakers"),
+    ("tan", "solid tan canvas work jacket, solid navy blue t-shirt, solid brown chinos, solid brown leather boots"),
+    ("forest green", "solid forest green field jacket, solid cream henley shirt, solid khaki trousers, solid dark brown boots"),
+    ("mustard", "solid mustard yellow knit sweater, solid dark grey trousers, solid black shoes"),
+    ("light blue", "solid light blue button-up shirt, solid charcoal waistcoat, solid black trousers, solid black shoes"),
+)
+_DEFAULT_HAIR = ("short dark brown hair", "close-cropped black hair", "short sandy blond hair", "wavy auburn hair",
+                 "shoulder-length black hair", "short chestnut-brown hair")
+
+
+def default_outfit(name: str, taken: str = "") -> str:
+    """Plain solid-colour clothes for a person the story never dresses, in a colour the rest of the cast does not wear."""
+    seed = sum(ord(ch) for ch in str(name or ""))
+    low_taken = str(taken or "").lower()
+    return next((o for _k, (col, o) in sorted(enumerate(_DEFAULT_OUTFITS), key=lambda t: (t[0] - seed) % 6)
+                 if col not in low_taken), _DEFAULT_OUTFITS[seed % 6][1])
+
+
+def default_hair(name: str, taken: str = "", *, older: bool = False) -> str:
+    """A hairstyle for a person the story never gives one, distinct from the rest of the cast (`taken`): a missing
+    hairstyle drifted shot to shot (the fox short's girl: ponytail, headband, white hair)."""
+    if older:
+        return "short grey hair"
+    seed = sum(ord(ch) for ch in str(name or ""))
+    low_taken = str(taken or "").lower()
+    return next((h for _k, h in sorted(enumerate(_DEFAULT_HAIR), key=lambda t: (t[0] - seed) % 6)
+                 if h.split()[-2] not in low_taken), _DEFAULT_HAIR[seed % 6])
+
+
+def default_look(name: str, voice: str, context: str = "", taken: str = "", *, outfit: bool = True) -> str:
+    """A plain look for a person the story never describes (a point-of-view hero), so every picture shows the same
+    one: age and sex from the story, solid-colour clothes and hair the rest of the cast (`taken`) does not wear.
+    "" for anything but a man, a woman or a child (a creature or a voice is not designed blind)."""
+    v = str(voice or "").lower()
+    if v not in ("male", "female", "child", "boy", "girl"):
+        return ""
+    try:
+        from studio_app import turnaround_sheet
+        if turnaround_sheet.is_non_humanoid(name, context[:160]):     # its own description, not the story
+            return ""                                   # a fox with a voice is still a fox
+    except Exception:  # noqa: BLE001
+        pass
+    ctx = str(context or "")
+    low_taken = str(taken or "").lower()
+    age = _age_after_name(ctx, name) if "_age_after_name" in globals() else None
+    kid_name = re.search(r"(?i)\b(?:girl|boy|child|kid)\b", str(name or ""))
+    if v in ("child", "boy", "girl") or (age is not None and age <= 12) or kid_name:
+        kid_word = kid_name.group(0).lower() if kid_name else ""
+        who = "a girl" if v == "girl" or v == "female" or kid_word == "girl" else \
+            "a boy" if v in ("boy", "male") or kid_word == "boy" else "a child"
+        who = f"{who} of about {age}" if age else f"{who} of about nine"
+    else:
+        sex = "woman" if v == "female" else "man"
+        dec = re.search(r"(?i)\b((?:early|mid|late)[- ]?)?(twenties|thirties|forties|fifties|sixties|seventies|eighties)\b",
+                        ctx[:400])
+        if age:
+            band = "in his" if sex == "man" else "in her"
+            who = f"a {sex} {band} {max(20, age // 10 * 10)}s"
+        elif dec:
+            who = f"a {sex} in {'his' if sex == 'man' else 'her'} {(dec.group(1) or '').replace('-', ' ')}{dec.group(2).lower()}"
+            older = dec.group(2).lower() in ("sixties", "seventies", "eighties")
+        elif re.search(r"(?i)\b(?:old|elderly|aged|grey-haired|white-haired|grand(?:father|mother|pa|ma|dad|mum|mom)|"
+                        r"granny|gran|grandparent|elder)\b", f"{name} {ctx[:600]}"):
+            who = f"an older {sex} in {'his' if sex == 'man' else 'her'} sixties"
+            older = True
+        else:
+            who = f"a {sex} in {'his' if sex == 'man' else 'her'} thirties"
+    seed = sum(ord(ch) for ch in str(name or ""))
+    hair = default_hair(name, taken, older=locals().get("older", False))
+    clothes = next((o for _k, (col, o) in sorted(enumerate(_DEFAULT_OUTFITS), key=lambda t: (t[0] - seed) % 6)
+                    if col not in low_taken), _DEFAULT_OUTFITS[seed % 6][1])
+    shown = _name_case(name) if str(name).isupper() else name
+    return f"{shown}, {who}, average build, {hair}" + (f", {clothes}." if outfit else ".")
+
+
 def bootstrap_from_readin(pdir: Path) -> dict:
     """Instantly build a valid, style-neutral continuity book from the authoritative Step 06 screenplay (falling back to readin/)."""
     rd = pdir / "readin"
@@ -862,22 +1341,34 @@ def bootstrap_from_readin(pdir: Path) -> dict:
     seen_lower: set[str] = set()
 
     def _register_name(raw_name: str) -> None:
-        clean = re.sub(r"\s*\((?:v\.o\.|o\.s\.|cont'd|contd|off-screen|voice over)\)\s*", "", str(raw_name or ""), flags=re.I).strip()
-        if not clean or _OFFSCREEN_NAME_RE.search(clean):
+        clean = _cast_name(raw_name)
+        if not clean or _OFFSCREEN_NAME_RE.search(clean) or _DEVICE_VOICE_RE.match(clean):
             return
         k = clean.lower()
-        if k in removed_cast or k in seen_lower:
+        # "GRANDFATHER" (the speaker) is coverage's "The Grandfather": one character (fox short had two)
+        bare_k = re.sub(r"^the\s+", "", k)
+        if k in removed_cast or k in seen_lower or bare_k in seen_lower or f"the {bare_k}" in seen_lower:
             return
         seen_lower.add(k)
+        seen_lower.add(bare_k)
         # Prefer Title Case for ALL-CAPS screenplay speaker tags
-        display = clean.title() if clean.isupper() and len(clean) > 2 else clean
+        display = _name_case(clean) if clean.isupper() and len(clean) > 2 else clean
         ordered_names.append(display)
 
+    script_speakers = {_cast_name(el.get("character")).lower() for s in scenes for el in (s.get("elements") or [])
+                       if isinstance(el, dict) and el.get("type") == "dialogue" and el.get("character")}
     for c in cov.get("characters", []) or []:
         if not isinstance(c, dict) or not str(c.get("name", "")).strip():
             continue
         nm = str(c["name"]).strip()
+        # "The Meticulous Thief (Thief A)": the script calls them "THIEF A" (speaker tags, the shot list): one
+        # character, named as the script names them (two cast entries each got a look in the heist short)
+        alias = re.match(r"^(.+?)\s*\(([^()]{2,40})\)\s*$", nm)
+        if alias and alias.group(2).strip().lower() in script_speakers:
+            cov_by_key[nm.lower()] = c
+            nm = alias.group(2).strip()
         cov_by_key[nm.lower()] = c
+        cov_by_key.setdefault(_cast_name(nm).lower(), c)
         _register_name(nm)
 
     for s in scenes:
@@ -889,28 +1380,42 @@ def bootstrap_from_readin(pdir: Path) -> dict:
             for cname in blk.get("characters", []) or []:
                 _register_name(str(cname))
 
+    script_aliases: dict[str, list[str]] = {}
     # Characters introduced in CAPITALS in action lines ("A small RED FOX trots in"): the cast of an action-only script
     # (no speaker tags), and of scripts imported before the importer read them into coverage.
     try:
         import screenplay_import as _si
         for intro in _si.action_character_intros(scenes):
+            # "THIEF A's gloved hand": the scan reads "THIEF"; a part of a cast name already known is that character
+            iw = set(re.findall(r"[a-z0-9']+", intro.lower()))
+            if any(iw < set(re.findall(r"[a-z0-9']+", n.lower())) for n in ordered_names):
+                continue
+            # "the GARDEN ROBOT" is coverage's "The Robot": the same character, under a fuller name (robot short)
+            wider = [n for n in ordered_names
+                     if (nw := set(re.findall(r"[a-z0-9']+", n.lower())) - {"the", "a", "an"}) and nw < iw]
+            if len(wider) == 1:
+                script_aliases.setdefault(wider[0].lower(), []).append(intro)
+                continue
             _register_name(intro)
     except Exception as e:                                    # never block the book on this extra pass
         print(f"continuity: action-line cast scan skipped ({e})", file=sys.stderr)
 
     # Extract authoritative visual & wardrobe descriptions straight from the Step 06 screenplay action lines!
-    script_descs = _extract_script_descriptions(scenes, ordered_names)
+    script_descs = _extract_script_descriptions(scenes, ordered_names, script_aliases)
 
     chars_by_key: dict[str, dict] = {}
     for name in ordered_names:
         k = name.lower()
         cov_entry = cov_by_key.get(k, {})
         # Step 06 screenplay descriptions ALWAYS win over stale readin/coverage.json descriptions!
-        desc = script_descs.get(k) or str(cov_entry.get("description") or cov_entry.get("role") or f"{name}, recurring character")
-        low = desc.lower()
-        voice = "female" if any(w in low for w in ("woman", "girl", "mom", "mother", "she ", "her ")) else "male"
-        if any(w in low for w in ("5-year-old", "boy", "child-sized", "five,")):
-            voice = "child" if "child" in VOICE_MAP else voice
+        desc = _visual_sentences(_best_character_description(script_descs.get(k, ""),
+                                                             str(cov_entry.get("description") or ""), name)) \
+            or str(cov_entry.get("role") or f"{name}, recurring character")
+        # read the description from the name on: in "Her father WALTER (50s…)" the "Her" is someone else
+        bare = re.sub(r"^the\s+", "", name, flags=re.I)
+        nm_at = re.search(rf"(?i)\b{re.escape(bare)}\b", desc)
+        voice = _voice_from_text(desc[nm_at.start():] if nm_at else desc,
+                                 f"{cov_entry.get('description') or ''} {_lines_about(name, scenes, ordered_names)}", name)
         if voice not in VOICE_MAP:
             voice = "narrator"
         bare_name = re.sub(r"^the\s+", "", name, flags=re.I).lower()
@@ -955,8 +1460,25 @@ def bootstrap_from_readin(pdir: Path) -> dict:
     except Exception:
         pass
 
+    # groups and things that never speak are story elements, not cast (see story_element_kind)
+    speakers = {re.sub(r"\s*\([^)]*\)\s*", "", str(el.get("character") or "")).strip().lower()
+                for sc in scenes for el in (sc.get("elements") or [])
+                if isinstance(el, dict) and el.get("type") == "dialogue"}
+    elements: list[dict] = []
+    for k in list(chars_by_key):
+        ent = chars_by_key[k]
+        cov_entry = cov_by_key.get(k, {})
+        bare = re.sub(r"\s*\([^)]*\)", "", ent["name"]).strip().lower()
+        kind = story_element_kind(ent["name"], str(cov_entry.get("description") or ent.get("token") or ""),
+                                  speaks=bool({k, bare, re.sub(r"^the\s+", "", bare)} & speakers))
+        if kind and len(chars_by_key) > 1:                   # never empty the cast
+            elements.append({"name": re.sub(r"\s*\((?:flock|swarm|group|herd|crowd)\)", "", ent["name"], flags=re.I).strip(),
+                             "token": _visual_sentences(str(cov_entry.get("description") or "")) or ent["name"],
+                             "kind": kind, "from_cast": ent["name"]})
+            del chars_by_key[k]
+
     locs_by_key: dict[str, dict] = {}
-    props_by_key: dict[str, dict] = {}
+    props_by_key: dict[str, dict] = {e["name"].lower(): e for e in elements}
     for s in scenes:
         heading = str(s.get("heading") or "").strip()
         if heading:
@@ -974,6 +1496,9 @@ def bootstrap_from_readin(pdir: Path) -> dict:
                         if _MIDNIGHT_TEXT_RE.search(tod)
                         else "strict night lighting, dark night sky outside windows, low-key shadows, practical lamps only"
                     )
+                set_desc = _opening_set_description(s, ordered_names)
+                if set_desc:
+                    loc_entry["description"] = set_desc
                 locs_by_key[loc_name.lower()] = loc_entry
         if not from_step06:
             blk = s.get("block") or {}
@@ -993,6 +1518,17 @@ def bootstrap_from_readin(pdir: Path) -> dict:
         setting_bits.append(wr["era"])
     if wr.get("time_of_day") and wr["time_of_day"].lower() not in base_setting.lower():
         setting_bits.append(wr["time_of_day"])
+    # one record per character, set and prop: an id, the script's other names, the fields a picture needs; the look
+    # text is built from the fields (cast_records)
+    import cast_records
+    evidence: dict[str, str] = {}
+    for k, ent in chars_by_key.items():
+        cov_entry = cov_by_key.get(k, {})
+        marked = _scene_marked_lines(ent["name"], script_aliases.get(k, []) + list(ent.get("aliases") or []), scenes)
+        evidence[ent["name"].lower()] = "\n".join(x for x in (script_descs.get(k, ""), str(cov_entry.get("description") or ""),
+                                                              marked) if x)
+    for loc in locs_by_key.values():
+        evidence[loc["name"].lower()] = " ".join(x for x in (str(loc.get("token") or ""), str(loc.get("description") or "")) if x)
     book = {
         "title": pdir.name.replace("_", " ").title(),
         "setting": _clean_token(", ".join(setting_bits), base_setting),
@@ -1009,6 +1545,9 @@ def bootstrap_from_readin(pdir: Path) -> dict:
         "props": list(props_by_key.values()) if props_by_key else (old.get("props") if isinstance(old.get("props"), list) else []),
         "style_neutral": True,
     }
+    cast_records.apply(book, evidence, cast_records.default_ask(),
+                       aliases={k: v for k, v in script_aliases.items()})
+    sync_record_wardrobe(pdir, book)
     check(book)
     f = continuity_file(pdir)
     if f.is_file():

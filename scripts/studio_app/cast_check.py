@@ -1,0 +1,276 @@
+"""Does a rendered keyframe or clip show the cast it should? A local vision model (Ollama, on this computer) only
+DESCRIBES what it sees: each person, animal, robot or creature, with its main colour and hair. Studio then compares that
+description with the cast records (cast_records) itself: an extra person, a missing character, a fox of the wrong
+colour, a robot drawn as a person. A yes/no "is this picture right?" question to a small vision model passed nearly
+everything (the red fox, the people on the empty rooftop); a description it gets right far more often.
+
+Nothing here stops a render: without Ollama or a vision model the check says so and passes.
+"""
+from __future__ import annotations
+
+import base64
+import json
+import logging
+import re
+import subprocess
+import tempfile
+import urllib.request
+from pathlib import Path
+from typing import Any
+
+log = logging.getLogger(__name__)
+
+_FIGURE_KINDS = ("person", "animal", "robot", "creature")
+_COLOURS = ("white", "black", "red", "orange", "grey", "gray", "silver", "brown", "blue", "green", "yellow", "gold",
+            "golden", "pink", "purple", "tan", "cream", "rusty", "rust", "copper", "bronze", "beige", "navy", "burgundy")
+_SAME_COLOUR = {"gray": "grey", "golden": "gold", "rust": "rusty", "copper": "rusty", "bronze": "rusty",
+                "tan": "brown", "beige": "brown", "cream": "white", "navy": "blue", "burgundy": "red"}
+
+_DESCRIBE = ("List every person, animal, robot and creature you can see in this picture, also small or distant ones and "
+             "ones seen only in part. For each give: \"kind\" (person / animal / robot / creature), \"what\" (one or two "
+             "words: man, woman, girl, boy, fox, crow, robot ...), \"colour\" (the main colour of its fur, body or top "
+             "garment), \"hair\" (hair colour, or \"\"). Do not guess what is not visible. Reply with JSON only: "
+             "{\"figures\": [{\"kind\": \"...\", \"what\": \"...\", \"colour\": \"...\", \"hair\": \"...\"}]}. "
+             "An empty place gives {\"figures\": []}.")
+
+
+_CHILD = re.compile(r"(?i)\b(?:girl|boy|child|kid|toddler|baby|(?:[1-9]|1[0-2])-year-old|(?:five|six|seven|eight|"
+                    r"nine|ten|eleven|twelve)-year-old)\b")
+_ADULT = re.compile(r"(?i)\b(?:man|woman|adult|lady|gentleman|old|elderly)\b")
+_HAIR_SAME = {"blonde": "blond", "golden": "blond", "yellow": "blond", "sandy": "blond", "chestnut": "brown",
+              "auburn": "red", "ginger": "red", "copper": "red", "silver": "grey", "gray": "grey", "white": "grey",
+              "salt": "grey", "dark": "black", "raven": "black", "brunette": "brown"}
+_HAIR_WORDS = {"black", "brown", "blond", "red", "grey"}
+
+
+def _hair_colours(text: str) -> set[str]:
+    out = {_HAIR_SAME.get(w, w) for w in re.findall(r"[a-z]+", str(text or "").lower())}
+    return out & _HAIR_WORDS
+
+
+def _vision() -> tuple[str, str] | None:
+    try:
+        from studio_app import local_vision_qa
+        probe = local_vision_qa.detect_ollama_vision_models(timeout=1.5)
+    except Exception:  # noqa: BLE001
+        return None
+    if not probe.get("running") or not probe.get("best_model"):
+        return None
+    return str(probe["base_url"]), str(probe["best_model"])
+
+
+def _jpeg_b64(png: Path, px: int) -> str:
+    """The picture at `px` on its long side: at full size (1792 px) qwen2.5vl reported an empty snowfield around a
+    large white fox; at 768 px it saw the fox."""
+    import io
+
+    from PIL import Image
+    im = Image.open(png).convert("RGB")
+    im.thumbnail((px, px))
+    buf = io.BytesIO()
+    im.save(buf, "JPEG", quality=88)
+    return base64.b64encode(buf.getvalue()).decode("ascii")
+
+
+def describe(png: Path, timeout: float = 90.0, px: int = 768) -> dict[str, Any] | None:
+    """{"figures": [...], "model": ...} for one picture, or None when no local vision model answers."""
+    v = _vision()
+    if v is None or not (png.is_file() and png.stat().st_size > 100):
+        return None
+    base, model = v
+    try:
+        image = _jpeg_b64(png, px)
+    except Exception:  # noqa: BLE001 - an unreadable picture is no reason to stop
+        return None
+    body = json.dumps({"model": model, "stream": False, "format": "json", "keep_alive": "2m",
+                       # a reply that loops ("crow, crow, crow…") ran past 90 s: a list of figures fits in 400 tokens
+                       "options": {"temperature": 0.0, "num_predict": 400},
+                       "messages": [{"role": "user", "content": _DESCRIBE, "images": [image]}]}).encode()
+    req = urllib.request.Request(f"{base}/api/chat", data=body, headers={"Content-Type": "application/json"},
+                                 method="POST")
+    try:
+        with urllib.request.urlopen(req, timeout=timeout) as r:
+            content = str((json.loads(r.read().decode("utf-8")).get("message") or {}).get("content") or "")
+    except Exception as e:  # noqa: BLE001 - a check that cannot run never stops a render
+        log.debug("cast check: vision model failed: %s", e)
+        return None
+    try:
+        data = json.loads(content[content.find("{"):content.rfind("}") + 1] or "{}")
+    except ValueError:
+        # cut off at the reply cap while listing a crowd ("man, man, man…" on the rooftop plate): every complete
+        # figure it listed still counts
+        data = {"figures": [json.loads(m) for m in re.findall(r"\{[^{}]*\"kind\"[^{}]*\}", content)]}
+    figs = []
+    for f in data.get("figures") or []:
+        if not isinstance(f, dict):
+            continue
+        kind = str(f.get("kind") or "").strip().lower()
+        kind = "robot" if kind in ("machine", "android") else kind
+        if kind not in _FIGURE_KINDS:
+            continue
+        figs.append({"kind": kind, "what": str(f.get("what") or "").strip().lower()[:40],
+                     "colour": str(f.get("colour") or f.get("color") or "").strip().lower()[:40],
+                     "hair": str(f.get("hair") or "").strip().lower()[:40]})
+    return {"figures": figs, "model": model}
+
+
+# ---------------------------------------------------------------------------------------------------- what to expect
+def expected(pd: Path, names: list[str]) -> list[dict[str, Any]]:
+    """For each character of the shot: its record's kind, what it is (its noun), its colour words and hair."""
+    try:
+        import cast_records
+        import continuity_book
+        cast = [c for c in (continuity_book.load(pd) or {}).get("characters") or [] if isinstance(c, dict)]
+    except Exception:  # noqa: BLE001
+        return []
+    out = []
+    for n in names or []:
+        ent = cast_records.find(cast, n)
+        if ent is None and cast:
+            continue        # not cast (weather, a crowd, a prop named as a character): nothing to count
+        rec = (ent or {}).get("record") if isinstance((ent or {}).get("record"), dict) else None
+        if not rec:
+            kind = cast_records.kind_of(str(n), str((ent or {}).get("token") or ""))
+            rec = {"kind": kind, "who": str((ent or {}).get("token") or n)[:80], "hair": "", "outfit": ""}
+        who = str(rec.get("who") or "").lower()
+        kind = {"machine": "robot"}.get(str(rec.get("kind") or "person"), str(rec.get("kind") or "person"))
+        nouns = re.findall(r"[a-z]+", f"{who} {cast_records.bare_name(str(n))}")
+        out.append({"name": str(n), "kind": kind, "who": who, "nouns": set(nouns),
+                    "colours": {_SAME_COLOUR.get(c, c) for c in re.findall(r"[a-z]+", who) if c in _COLOURS}
+                    if kind != "person" else set(),
+                    "hair": _hair_colours(str(rec.get("hair") or "")) if kind == "person" else set()})
+    return out
+
+
+def compare(desc: dict[str, Any], want: list[dict[str, Any]], *, part_shot: bool = False) -> list[str]:
+    """What the picture gets wrong against the cast. Lenient on purpose: only a clear extra, a missing kind, a wrong
+    species or a plainly wrong colour counts (a small vision model miscounts by one in a crowd; that is no fault)."""
+    figs = list(desc.get("figures") or [])
+    problems: list[str] = []
+    if not want:
+        if figs:
+            from collections import Counter
+            n = Counter(f["what"] or f["kind"] for f in figs)
+            problems.append("an empty shot has " + ", ".join(f"{c} {w}" for w, c in n.most_common(4)) + " in it")
+        return problems
+    # a cast robot (or creature) the picture shows as a person: one fault, not also "an extra person"
+    misdrawn = sum(1 for k in ("robot", "creature")
+                   if any(w["kind"] == k for w in want) and not any(f["kind"] == k for f in figs)) if not part_shot else 0
+    # only a person more than the cast's people can be the misdrawn robot (the keeper is not the storm)
+    misdrawn = min(misdrawn, max(0, sum(f["kind"] == "person" for f in figs) - sum(w["kind"] == "person" for w in want)))
+    for kind in _FIGURE_KINDS:
+        seen = [f for f in figs if f["kind"] == kind]
+        need = [w for w in want if w["kind"] == kind]
+        if kind == "person" and misdrawn:
+            seen = seen[misdrawn:]
+        if kind == "animal":
+            # one cast animal against a flock of crows in the sky is fine; count only those of the cast's species
+            species = {n for w in need for n in w["nouns"]}
+            seen_same = [f for f in seen if set(re.findall(r"[a-z]+", f["what"])) & species]
+            if need and not seen_same and seen and not part_shot:
+                problems.append(f"{need[0]['name']} is drawn as a {seen[0]['what'] or 'different animal'}")
+            elif need and not seen and not part_shot:
+                problems.append(f"{need[0]['name']} is not in the picture")
+            if len(seen_same) > len(need):
+                problems.append(f"{len(seen_same)} {need[0]['name'] if need else 'animals'} instead of {len(need)}")
+            for w in need:
+                for f in seen_same[:1]:
+                    col = {_SAME_COLOUR.get(c, c) for c in re.findall(r"[a-z]+", f["colour"]) if c in _COLOURS}
+                    if w["colours"] and col and not (col & w["colours"]):
+                        problems.append(f"{w['name']} is {f['colour']}, not {' '.join(sorted(w['colours']))}")
+            continue
+        if kind == "person" and len(need) == 1 and len(seen) == 1:
+            w, f = need[0], seen[0]
+            got_hair = _hair_colours(f["hair"])
+            if w["hair"] and got_hair and not (got_hair & w["hair"]):
+                problems.append(f"{w['name']} has {f['hair']} hair, not {' '.join(sorted(w['hair']))}")
+            want_child = bool(_CHILD.search(w["who"]))
+            got_child = bool(_CHILD.search(f["what"]))
+            got_adult = bool(_ADULT.search(f["what"]))
+            if want_child and got_adult and not got_child:
+                problems.append(f"{w['name']} is drawn as an adult ({f['what']}), not a child")
+            elif not want_child and got_child and not got_adult and _ADULT.search(w["who"]):
+                problems.append(f"{w['name']} is drawn as a child ({f['what']}), not an adult")
+        if len(seen) > len(need) and kind in ("person", "robot"):
+            extra = len(seen) - len(need)
+            problems.append(f"{extra} extra {'person' if kind == 'person' else kind}{'s' if extra > 1 and kind != 'person' else ''}"
+                            f"{' (people)' if extra > 1 and kind == 'person' else ''} in the picture")
+        if need and not seen and not part_shot:
+            if kind in ("robot", "creature") and misdrawn:
+                problems.append(f"{need[0]['name']} is drawn as a person, not a {kind}")
+            else:
+                problems.append(f"{need[0]['name']} is not in the picture")
+    return problems
+
+
+def _describe_sure(png: Path, want: list[dict[str, Any]]) -> dict[str, Any] | None:
+    """describe(), asked again at another size when it saw nobody in a shot that should have someone (it misses a
+    figure now and then; a second look is cheaper than a needless re-render)."""
+    d = describe(png)
+    if d is not None and not d["figures"] and want:
+        d2 = describe(png, px=1024)
+        if d2 is not None and d2["figures"]:
+            return d2
+    return d
+
+
+def check_picture(pd: Path, png: Path, names: list[str], *, part_shot: bool = False) -> dict[str, Any]:
+    """{"ran", "passed", "problems", "figures", "model"} for one keyframe."""
+    want = expected(pd, names)
+    d = _describe_sure(png, want)
+    if d is None:
+        return {"ran": False, "passed": True, "problems": [], "figures": [], "model": ""}
+    probs = compare(d, want, part_shot=part_shot)
+    return {"ran": True, "passed": not probs, "problems": probs, "figures": d["figures"], "model": d["model"]}
+
+
+def _frames(mp4: Path, out_dir: Path, count: int = 3) -> list[Path]:
+    """`count` frames spread over the clip (after the start, which is the keyframe itself)."""
+    try:
+        import post_tools
+        import shutil
+        ffmpeg = post_tools._ffmpeg_bin()
+        # ffprobe beside ffmpeg ("…/bin/ffmpeg.exe" -> "…/bin/ffprobe.exe"), else on PATH; only the file name changes
+        fp = Path(ffmpeg)
+        beside = fp.with_name(fp.name.replace("ffmpeg", "ffprobe"))
+        ffprobe = str(beside) if beside.is_file() else (shutil.which("ffprobe") or "ffprobe")
+        dur = float(subprocess.run([ffprobe, "-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0",
+                                    str(mp4)], capture_output=True, text=True, timeout=60,
+                                   stdin=subprocess.DEVNULL).stdout.strip() or 0)
+    except Exception:  # noqa: BLE001
+        return []
+    shots = []
+    for i in range(count):
+        t = dur * (i + 1) / (count + 0.5)
+        out = out_dir / f"f{i}.png"
+        subprocess.run([ffmpeg, "-v", "error", "-y", "-ss", f"{t:.2f}", "-i", str(mp4), "-frames:v", "1", str(out)],
+                       capture_output=True, timeout=60, stdin=subprocess.DEVNULL)
+        if out.is_file():
+            shots.append(out)
+    return shots
+
+
+def check_clip(pd: Path, mp4: Path, names: list[str], *, part_shot: bool = False) -> dict[str, Any]:
+    """The picture check on frames across the clip, and whether the cast stays the same from frame to frame (a
+    character that changes species or colour mid-clip, or a second one that appears)."""
+    want = expected(pd, names)
+    with tempfile.TemporaryDirectory(prefix="studio-castcheck-") as tmp:
+        frames = _frames(mp4, Path(tmp))
+        seen = [d for d in (_describe_sure(f, want) for f in frames) if d is not None]
+    if not seen:
+        return {"ran": False, "passed": True, "problems": [], "frames": [], "model": ""}
+    problems: list[str] = []
+    for i, d in enumerate(seen):
+        for p in compare(d, want, part_shot=part_shot):
+            tag = f"{p} (at {['the start', 'the middle', 'the end'][min(i, 2)]})"
+            if p not in " ".join(problems):
+                problems.append(tag)
+    # only the cast's own kinds are followed through the clip: the crows and the sunflower of a robot film are props
+    # ("animal", "creature") that fly in and out as the story says; counting them flagged 17 of 28 clips (2-minute film)
+    cast_kinds = {w["kind"] for w in want}
+    kinds = [sorted(f["kind"] for f in d["figures"] if not cast_kinds or f["kind"] in cast_kinds) for d in seen]
+    wanted_n = {k: sum(1 for w in want if w["kind"] == k) for k in cast_kinds}
+    if len({tuple(k) for k in kinds}) > 1 and any(k.count(kd) > n for k in kinds for kd, n in wanted_n.items()):
+        problems.append("the cast changes during the clip: " + " → ".join(", ".join(k) or "nobody" for k in kinds))
+    return {"ran": True, "passed": not problems, "problems": problems, "frames": [d["figures"] for d in seen],
+            "model": seen[0]["model"]}

@@ -109,7 +109,9 @@ TOKEN_MAX_WORDS = 40
 HAIR = re.compile(r"\b(?:hair|bald|shaved\s+head|braids?|ponytail|bun|curls|fur|mane|crest|feathers?|scales?)\b", re.I)
 EYES = re.compile(r"\beyes?\b|\bgoggles\b|\bglasses\b", re.IGNORECASE)
 AGE = re.compile(r"\b(?:\d{1,3}[- ]?(?:year[- ]old|yo|s)\b|teen\w*|child|kid|toddler|baby|young|elderly|old|aged|"
-                 r"middle[- ]aged|adult|boy|girl|man|woman|puppy|kitten|cub|senior|in\s+(?:his|her|their)\s+\w+ies)",
+                 r"middle[- ]aged|adult|boy|girl|man|woman|puppy|kitten|cub|senior|in\s+(?:his|her|their)\s+\w+ies|"
+                 # "THE KEEPER, mid-fifties": an age, so no second one is added (lighthouse: "in his thirties … mid-fifties")
+                 r"(?:(?:early|mid|late)[- ]?)?(?:twenties|thirties|forties|fifties|sixties|seventies|eighties|nineties)\b)",
                  re.IGNORECASE)
 WARDROBE = re.compile(r"\b(?:wears?|wearing|dressed|coat|jacket|shirt|t-shirt|dress|suit|trousers|pants|jeans|skirt|"
                       r"boots|shoes|sneakers|hat|cap|uniform|robe|cloak|sweater|hoodie|vest|scarf|apron|gown|armou?r|"

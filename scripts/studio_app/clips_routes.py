@@ -21,7 +21,7 @@ from .common import PlanError
 from .config import GPUS, I2V_MODELS
 from .gpus import check_models, gpu_blocker
 from .jobs import JOB
-from .steps import engine_args, make_runner
+from .steps import engine_args, make_runner, requested_engine
 
 
 def _book(slug) -> Path:
@@ -50,7 +50,7 @@ def _view(d: Path, sid: str) -> dict:
 @route("POST", "/api/clips_motion")
 def _motion(r: Request):
     d = _book(r.body.get("project"))
-    engine = str(r.body.get("engine") or "claude")
+    engine = requested_engine(r.body)
     argv = ["python3", "clips.py", d.name] + (["--engine", "fake"] if engine == "fake" else engine_args(r.body))
     ahead = JOB.start([{"label": "Write the motion prompts", "argv": argv, "env": {}}], r.body, queue=bool(r.body.get("queue")))
     return {"started": ahead == 0, "ahead": ahead}

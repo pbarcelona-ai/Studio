@@ -1,6 +1,6 @@
 /* Universal "Save As…" button for every image and video across Pistachio's Studio
  * (props, characters, turnarounds, 3-panel sheets, static sets, keyframes, video clips,
- * Single Prompts outputs, Blender guides, and Premiere/Gallery media).
+ * Create Anything outputs, Blender guides, and Premiere/Gallery media).
  *
  * Inside a pipeline step it saves into that step's own folder, <project>/steps/<NN>_<id>/pictures or videos
  * (step_files.js); Shift+click, or media outside the steps, uses the native OS Save As dialog
@@ -50,7 +50,8 @@
   function isEligibleMedia(el) {
     if (!el || (el.tagName !== "IMG" && el.tagName !== "VIDEO")) return false;
     if (el.dataset && el.dataset.noSaveAs === "1") return false;
-    if (el.closest && el.closest(".studio-save-as-btn, #studioMenuBar")) return false;
+    // not on the Prompt Library's tiles: they are reduced samples of a prompt, not results to keep
+    if (el.closest && el.closest(".studio-save-as-btn, #studioMenuBar, #panel-library .pz-tile")) return false;
     const url = getMediaUrl(el).trim();
     if (!url || url === window.location.href) return false;
     if (url.startsWith("data:image/svg+xml")) return false;
@@ -308,7 +309,7 @@
   function attachSaveAs(el) {
     if (!el || (el.tagName !== "IMG" && el.tagName !== "VIDEO")) return;
     if (el.dataset && el.dataset.noSaveAs === "1") return;
-    if (el.closest && el.closest(".studio-save-as-btn, #studioMenuBar")) return;
+    if (el.closest && el.closest(".studio-save-as-btn, #studioMenuBar, #panel-library .pz-tile")) return;
 
     const existingId = el.dataset.saveAsAttached;
     if (existingId) {

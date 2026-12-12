@@ -1,7 +1,14 @@
-"""Prompt library for the Studio's Library tab: ready-made prompts to copy into Single Prompts.
+"""Prompt library for the Studio's Library tab: ready-made prompts to copy into Create Anything.
 
 Each entry: id, title, category, kind ("video" or "image"), prompt. The Studio shows a sample picture or clip next to a template when one of your
-own regression or Single Prompts results was made from exactly the same prompt text. To add a template, add a line here.
+own regression or Create Anything results was made from exactly the same prompt text. To add a template, add a line here.
+
+Categories "Text to Image", "Text to Video" and "Image to Video" are each shown in their own frame on the Library tab, under
+their "group" headings; "Use this" puts the prompt into the Create Anything frame of the same name (Image to Video: its motion
+prompt; the picture is still chosen there) with the template's "aspect" (Text to
+Image: the --ar of the prompt it came from; Text to Video: the shape the prompt asks for) and, for a video, "duration" (seconds,
+the length the prompt asks for). "source" names where the prompt was published. Midjourney flags (--ar, --v) are not in the
+prompt text: the Studio's models would read them as words.
 """
 
 TEMPLATES = [
@@ -85,4 +92,85 @@ TEMPLATES = [
      "prompt": "commercial studio product photography of a matte ceramic coffee brewer on a seamless warm cream pedestal, soft diffused key light, crisp edge highlight, gentle natural drop shadow, 50mm lens, clean e-commerce hero shot"},
     {"id": "mountain_cabin", "category": "Products and places", "kind": "video", "title": "Mountain cabin at dawn",
      "prompt": "a small wooden cabin by a lake in the mountains at dawn, smoke rising from the chimney, mist over the water, slow aerial drift, peaceful, ultra detailed"},
+    # ---- Text to Image (its own frame on the Library tab, by group)
+    {"id": "t2i_sunset_beach", "category": "Text to Image", "group": "Scenic & Lifestyle", "kind": "image", "title": "Sunset Beach",
+     "aspect": "16:9", "source": "www.visionprompt.org",
+     "prompt": "A breathtaking wide-angle photograph of a deserted tropical beach at golden hour, warm orange and pink light reflecting on calm crystal-clear water, silhouettes of palm trees, cinematic atmosphere"},
+    {"id": "t2i_coffee_shop", "category": "Text to Image", "group": "Scenic & Lifestyle", "kind": "image", "title": "Cozy Coffee Shop",
+     "source": "www.visionprompt.org",
+     "prompt": "Interior photography of a warm, intimate coffee shop in autumn afternoon light, exposed brick walls, steam rising from ceramic mugs, shallow depth of field bokeh, film grain aesthetic, 35mm"},
+    {"id": "t2i_futuristic_city", "category": "Text to Image", "group": "Scenic & Lifestyle", "kind": "image", "title": "Futuristic City",
+     "aspect": "21:9", "source": "www.visionprompt.org",
+     "prompt": "A vast cyberpunk megacity at night, neon-lit skyscrapers extending into rain clouds, aerial perspective, flying vehicles, holographic advertisements, hyperrealistic rendering, epic scale"},
+    {"id": "t2i_perfume_bottle", "category": "Text to Image", "group": "Product & Commercial", "kind": "image", "title": "Luxury Perfume Bottle",
+     "source": "prompts.pixpix.com",
+     "prompt": "Studio shot of a luxury perfume bottle, glass and gold accents, soft studio lighting, shallow depth of field, product commercial style, high detail"},
+    {"id": "t2i_smartphone_smoke", "category": "Text to Image", "group": "Product & Commercial", "kind": "image", "title": "Smartphone Floating in Smoke",
+     "source": "prompts.pixpix.com",
+     "prompt": "Product commercial of a sleek smartphone floating in swirling smoke, dramatic lighting, cinematic depth, hyperrealistic render"},
+    {"id": "t2i_vintage_camera", "category": "Text to Image", "group": "Product & Commercial", "kind": "image", "title": "Vintage Camera",
+     "source": "prompts.pixpix.com",
+     "prompt": "Macro studio shot of a vintage camera floating in mid-air, soft focus background, warm lighting, product commercial style"},
+    {"id": "t2i_90s_fashion", "category": "Text to Image", "group": "Creative & Themed", "kind": "image", "title": "90s Fashion Magazine Portrait",
+     "source": "www.seaart.ai",
+     "prompt": "Vintage 90s fashion magazine portrait, soft pastel tones, film grain, high-contrast lighting, editorial style"},
+    {"id": "t2i_lofi_dusk", "category": "Text to Image", "group": "Creative & Themed", "kind": "image", "title": "Lofi Dusk Filter",
+     "source": "www.seaart.ai",
+     "prompt": "A cozy room at dusk with lofi aesthetic, warm lamp light, rain on window, soft focus, dreamy atmosphere"},
+    {"id": "t2i_anime_cafe", "category": "Text to Image", "group": "Creative & Themed", "kind": "image", "title": "Anime Café at Night",
+     "source": "www.seaart.ai",
+     "prompt": "Cinematic portrait of an anime café at night, neon signs, steam from coffee cups, rain-slicked streets, cinematic lighting"},
+    # ---- Text to Video (its own frame on the Library tab, by group)
+    {"id": "t2v_neon_city", "category": "Text to Video", "group": "Animation Examples", "kind": "video", "title": "Cinematic Animation: Neon City", "source": "queststudio.io",
+     "prompt": "A low-angle tracking shot of a futuristic cityscape at night, neon signs reflecting on wet streets. The camera moves forward at walking speed. Over time, rain streaks blur the lenses, and steam rises from vents. Style is cinematic realism with blue and magenta lighting. Audio includes distant traffic hum and light rain pattering."},
+    {"id": "t2v_fox_hoodie", "category": "Text to Video", "group": "Animation Examples", "kind": "video", "title": "2D Animated Character Scene",
+     "prompt": "A side-view 2D animated scene of a fox in a red hoodie sliding down a snowy hill. The camera pans to follow the fox's motion. Over time, the fox lands in a snowbank and rolls playfully. Style is hand-drawn anime with soft shading and warm sunset lighting. Audio includes wind chimes and playful barks."},
+    {"id": "t2v_bottle_stone", "category": "Text to Video", "group": "Animation Examples", "kind": "video", "title": "Product Animation: Water Bottle",
+     "prompt": "A close-up cinematic shot of a matte black water bottle on wet stone, condensation forming on its surface. The camera slowly pushes in. Steam rises gently from the bottle. Warm morning light, shallow depth of field, soft reflections, cozy café atmosphere."},
+    {"id": "t2v_skincare", "category": "Text to Video", "group": "Product Videos", "kind": "video", "title": "Skincare Product", "aspect": "9:16", "duration": 6,
+     "prompt": "Create a 6-second vertical product video of a matte white skincare bottle resting on dark wet stone. Small water droplets move down its surface as the camera makes a slow close-up push-in. Soft studio lighting, subtle background mist, natural reflections, and a clean premium beauty aesthetic. Keep the composition minimal and focused on the bottle."},
+    {"id": "t2v_coffee_cup", "category": "Text to Video", "group": "Product Videos", "kind": "video", "title": "Coffee Product", "duration": 8,
+     "prompt": "Create an 8-second realistic product video of a handmade ceramic coffee cup on a wooden café table beside a rain-covered window. Steam rises gently while the camera moves closer from a low angle. Use warm morning light, a softly blurred background, and a comfortable neighborhood café atmosphere."},
+    {"id": "t2v_fitness_bottle", "category": "Text to Video", "group": "Product Videos", "kind": "video", "title": "Fitness Water Bottle", "aspect": "9:16", "duration": 6,
+     "prompt": "Create a 6-second vertical 9:16 product shot of a matte black reusable water bottle standing on a gym bench. Condensation forms on the surface while the camera makes a subtle push-in. Clean overhead lighting, crisp shadows, an uncluttered background, and an athletic product-advertising style."},
+    {"id": "t2v_perfume", "category": "Text to Video", "group": "Product Videos", "kind": "video", "title": "Perfume Bottle", "duration": 7,
+     "prompt": "Create a 7-second luxury product video of a clear glass perfume bottle on a reflective black surface. The bottle turns slowly as faint mist moves through the background. Use dramatic side lighting, elegant highlights, controlled reflections, and a sophisticated fragrance campaign aesthetic. Keep the bottle centered and clearly visible."},
+    {"id": "t2v_earbuds", "category": "Text to Video", "group": "Product Videos", "kind": "video", "title": "Wireless Earbuds", "aspect": "16:9", "duration": 6,
+     "prompt": "Create a 6-second 16:9 product video of a wireless earbud charging case opening on a minimalist white desk. The camera moves into a macro close-up of the earbuds inside the case. Bright diffused daylight, smooth camera movement, subtle shadows, and a modern consumer-technology aesthetic."},
+    {"id": "t2v_gold_ring", "category": "Text to Video", "group": "Product Videos", "kind": "video", "title": "Gold Jewelry", "duration": 6,
+     "prompt": "Create a 6-second macro product video of a polished gold ring resting on soft cream fabric. The camera moves slowly around the ring while warm light catches its edges and surface details. Use shallow depth of field, delicate reflections, and an elegant editorial jewelry-photography style."},
+    # ---- Image to Video (its own frame on the Library tab, by group): motion prompts for a picture chosen in Create Anything
+    {"id": "i2v_soft_smile", "category": "Image to Video", "group": "Cinematic & Portrait", "kind": "video", "title": "Soft Smile Push-In", "source": "pxz.ai",
+     "prompt": "Slow push-in; subject blinks once and gives a soft smile; hair moves gently in the wind; subtle atmospheric particles; cinematic lighting; preserve face, clothing, and composition."},
+    {"id": "i2v_dolly_zoom_eyes", "category": "Image to Video", "group": "Cinematic & Portrait", "kind": "video", "title": "Dolly Zoom, Eyes Open", "source": "pxz.ai",
+     "prompt": "Dolly zoom toward the face; eyes open gradually; dramatic backlight with lens flare; gentle wind motion; 24fps film-quality look."},
+    {"id": "i2v_head_turn", "category": "Image to Video", "group": "Cinematic & Portrait", "kind": "video", "title": "Head Turn, Locked Camera", "source": "genimagepro.com",
+     "prompt": "The subject turns their head slightly toward the camera; camera remains locked; soft breeze moves hair; smooth, natural pacing; maintain proportions and colors."},
+    {"id": "i2v_product_orbit", "category": "Image to Video", "group": "Product", "kind": "video", "title": "Product Rotate and Orbit", "source": "magichour.ai",
+     "prompt": "Product rotates slowly 30 degrees; camera performs a subtle orbit; reflections shift realistically; soft studio lighting; preserve packaging shape and brand colors."},
+    {"id": "i2v_product_push", "category": "Image to Video", "group": "Product", "kind": "video", "title": "Product Push-In with Dust", "source": "genimagepro.com",
+     "prompt": "Slow push-in on the product; gentle floating dust particles; slight highlight roll across the surface; clean commercial style; keep geometry and texture unchanged."},
+    {"id": "i2v_model_breeze", "category": "Image to Video", "group": "Fashion & Editorial", "kind": "video", "title": "Model Turn in a Breeze", "source": "genimagepro.com",
+     "prompt": "Model turns slightly toward the camera; fabric moves naturally in a light breeze; camera tracks forward smoothly; cinematic editorial tone; preserve outfit details."},
+    {"id": "i2v_model_pan", "category": "Image to Video", "group": "Fashion & Editorial", "kind": "video", "title": "Luxury Pan Left", "source": "pxz.ai",
+     "prompt": "Camera pans left as the model shifts weight; subtle hair movement; soft diffused lighting; smooth luxury pacing."},
+    {"id": "i2v_food_steam", "category": "Image to Video", "group": "Food", "kind": "video", "title": "Steaming Dish", "source": "genimagepro.com",
+     "prompt": "Steam rises gently from the dish; camera performs a slow push-in; reflections on sauce shift subtly; warm natural lighting; maintain original colors and plating."},
+    {"id": "i2v_car_track", "category": "Image to Video", "group": "Cars & Vehicles", "kind": "video", "title": "Car Tracking Shot", "source": "genimagepro.com",
+     "prompt": "Car moves forward slightly; camera tracks alongside; reflections glide across the body; dust particles drift; cinematic automotive style; preserve paint color and proportions."},
+    {"id": "i2v_landscape_tilt", "category": "Image to Video", "group": "Landscape & Environment", "kind": "video", "title": "Swaying Leaves, Tilt Up", "source": "magichour.ai",
+     "prompt": "Leaves sway gently; water ripples subtly; camera tilts upward slowly; soft atmospheric haze; maintain geography and color palette."},
+    {"id": "i2v_sunset_orbit", "category": "Image to Video", "group": "Landscape & Environment", "kind": "video", "title": "Sunset Orbit", "source": "pxz.ai",
+     "prompt": "Slow orbit around the scene; clouds drift gradually; warm sunset lighting shifts; smooth pacing."},
+    {"id": "i2v_loop_blink", "category": "Image to Video", "group": "Loop & Illustration", "kind": "video", "title": "Illustration Blink Loop",
+     "prompt": "Character blinks and small hair strands move; camera locked; subtle ambient particles; smooth looping motion; preserve illustration style."},
+    # ---- Image to Image: "what to change" prompts for Create Anything's Image to Image frame (the picture is chosen there)
+    {"id": "i2i_car_premium_studio", "category": "Image to Image", "group": "Cars", "kind": "image", "title": "Premium Studio Car Photo",
+     "prompt": "Transform this car photo into a premium dark studio advertisement with controlled reflections, soft edge lighting, a clean floor, and cinematic composition. Keep the exact car model, body shape, paint color, wheels, lights, badges, and camera angle unchanged."},
+    {"id": "i2i_car_coastal_road", "category": "Image to Image", "group": "Cars", "kind": "image", "title": "Coastal Road Campaign",
+     "prompt": "Place this car on a scenic coastal road at golden hour with realistic sunlight, natural reflections, subtle motion atmosphere, and a polished commercial look. Preserve the vehicle model, body, color, wheels, windows, and proportions."},
+    {"id": "i2i_car_urban_night", "category": "Image to Image", "group": "Cars", "kind": "image", "title": "Urban Night Car Image",
+     "prompt": "Transform this vehicle photo into a modern city-night campaign with controlled neon reflections, wet pavement, cinematic lighting, and realistic depth. Keep the car fully accurate and unchanged."},
+    {"id": "i2i_car_marketplace", "category": "Image to Image", "group": "Cars", "kind": "image", "title": "Clean Marketplace Car Photo",
+     "prompt": "Create a clean vehicle listing image with a bright neutral outdoor background, even daylight, accurate paint color, realistic shadows, and clear full-car visibility. Keep the exact car, wheels, body panels, lights, and proportions unchanged."},
 ]

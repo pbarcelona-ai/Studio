@@ -1,4 +1,4 @@
-// studio/nav.js - the Advanced group of tabs (Models, Single Prompts, Library, Compare). The main flow is the four tabs before it.
+// studio/nav.js - the Advanced group of tabs (Models, Create Anything, Library, Compare). The main flow is the four tabs before it.
 // Classic script: loaded after shell.js, which switches tabs. The group opens by itself when one of its tabs is shown.
 (function () {
   const toggle = document.getElementById("advToggle"), group = document.getElementById("advTabs");
@@ -31,7 +31,7 @@ document.getElementById("adultToggle").addEventListener("change", async e => {
     $("vmodels").innerHTML = modelGroupsHtml("vmodel", ST.video_groups, ST.video_models);
     $("imodels").innerHTML = modelGroupsHtml("imodel", ST.image_groups, ST.image_models || []);
     if (typeof updatePromptModels === "function") updatePromptModels();
-    if (typeof fillPGenModels === "function") fillPGenModels();     // Single Prompts' pickers drop / show "(adult)" models now
+    if (typeof fillPGenModels === "function") fillPGenModels();     // Create Anything's pickers drop / show "(adult)" models now
     if (typeof applyConstraints === "function") applyConstraints();
   } catch (err) { t.checked = !t.checked; alert(err.message); }
 });

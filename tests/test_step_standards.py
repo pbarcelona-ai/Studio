@@ -120,7 +120,10 @@ def test_step8_token_and_voice_follow_the_story(tmp_path, monkeypatch):
     assert book["characters"][0]["voice"] == "male"
     assert "Core motivation" not in book["characters"][0]["token"]
     assert book["scene_log"][0]["location"] == "HOTEL ASTORIA" and book["scene_log"][0]["time"] == "MIDNIGHT"
-    assert rep["fixes"] == 3                                              # token, voice, scene log
+    # token notes out, age/build/hair added to a clothes-only look (as a man: the story's sex, not the wrong stored
+    # voice), voice, scene log
+    assert rep["fixes"] == 4
+    assert "a man" in book["characters"][0]["token"] and "woman" not in book["characters"][0]["token"]
     msgs = " | ".join(i["issue"] for i in rep["issues"])
     assert "landmark" in msgs                                              # a location locks 2-3 landmarks
 
@@ -321,3 +324,46 @@ def test_beats_sync_from_screenplay_keeps_the_overview(tmp_path, monkeypatch):
     assert adaptation.sync_beats_from_screenplay(pd)["synced"]
     d = json.loads((pd / "readin" / "beats.json").read_text(encoding="utf-8"))
     assert d["overview"] == {"theme": "truth costs", "want": "the killer"} and d["acts"]
+
+
+def test_negated_look_items_are_dropped():
+    """Lighthouse re-run: "no hat, no gloves, no accessories" in the keeper's look drew a hat."""
+    from studio_app.step_standards import drop_negated_items as d
+    assert d("THE KEEPER, mid-fifties, navy wool overcoat, black work boots, no hat, no gloves, no accessories.") == \
+        "THE KEEPER, mid-fifties, navy wool overcoat, black work boots."
+    assert d("Grey suit, no tie; black shoes.") == "Grey suit; black shoes."
+    assert d("A tall woman with no makeup and red hair.") == "A tall woman with no makeup and red hair."
+
+
+def test_step8_dresses_an_undressed_person_and_names_a_creature(tmp_path, monkeypatch):
+    """Fox short run 3: the girl's look gave no clothes (a blue top, then a brown dress), and the fox's look ("Its
+    white fur carries a soft warm amber glow") never said fox (one shot drew a red fox)."""
+    import bookkit
+    pd = _project(tmp_path, monkeypatch)
+    _w(bookkit.continuity_file(pd), {"characters": [
+        {"name": "The Girl", "voice": "child", "token": "THE GIRL, seven, waist-high to an adult; short chestnut-brown hair"},
+        {"name": "The White Fox", "voice": "female", "token": "Its white fur carries a soft warm amber glow."}],
+        "locations": [{"name": "FOREST", "token": "FOREST, NIGHT"}]})
+    ss.audit(pd, "anime", 8)
+    book = json.loads(bookkit.continuity_file(pd).read_text(encoding="utf-8"))
+    girl, fox = book["characters"]
+    assert "solid" in girl["token"] and "chestnut-brown hair" in girl["token"]
+    assert fox["token"].startswith("White Fox: Its white fur") and "solid" not in fox["token"]
+
+
+def test_step8_moments_out_and_boots_are_no_outfit(tmp_path, monkeypatch):
+    import re
+    """Fox short run 4: the girl's look was "Snow sprays from her white boots in small puffs. THE GIRL, ten or eleven.
+    Her boots crunch; …; short chestnut-brown hair" — a moment and a sound, and boots read as an outfit, so she wore a
+    t-shirt and shorts in the snow."""
+    import bookkit
+    pd = _project(tmp_path, monkeypatch)
+    _w(bookkit.continuity_file(pd), {"characters": [
+        {"name": "The Girl", "voice": "child", "token": "Snow sprays from her white boots in small puffs. THE GIRL, ten "
+                                                         "or eleven. Her boots crunch; waist-high to an adult; short "
+                                                         "chestnut-brown hair"}],
+        "locations": [{"name": "FOREST", "token": "FOREST, NIGHT"}]})
+    ss.audit(pd, "anime", 8)
+    tok = json.loads(bookkit.continuity_file(pd).read_text(encoding="utf-8"))["characters"][0]["token"]
+    assert "sprays" not in tok and "crunch" not in tok and "chestnut-brown hair" in tok
+    assert re.search(r"\b(?:coat|jacket|sweater|sweatshirt|shirt)\b", tok), tok

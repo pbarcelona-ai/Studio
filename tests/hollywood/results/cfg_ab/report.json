@@ -1,0 +1,29 @@
+{
+ "seed": 1177308737,
+ "prompt": "Animate the uploaded keyframe into a 4.0-second Pixar-Disney Storybook 3D. Use the uploaded image as the exact opening frame. Preserve GUS and Rosa, wardrobe, lighting, EXT. JUNIPER STATION PLATFORM - NIGHT, preserving Lantern. One continuous take with smooth, controlled move: push in. 0.0–0.9 seconds — ANTICIPATION & SETUP\nGUS and Rosa hold the opening composition, settle weight naturally, and begin the clear anticipation cue before main movement. 0.9–2.2 seconds — PRIMARY ACTION\nGus shuffles forward, lantern bobbing. He stops, looks down. Delivers his line with flat, unhurried finality. A small, tired half-shrug on the last word. Keep hands, feet, and solid props physically grounded. 2.2–3.2 seconds — FOLLOW-THROUGH & REACTION\nComplete the motion cleanly. Expression: Resigned, matter-of-fact. Eyes half-closed, brows level. The look of a man who has said this a hundred times and the words have worn smooth. Secondary motion (hair, fabric, props) settles naturally under gravity. 3.2–4.0 seconds — FINAL HOLD\nHold the clean, readable ending pose so the cut lands cleanly on the beat. STYLE & CONSISTENCY RULES: fluid 24-fps feature animation with graceful theatrical acting, soft magical lighting continuity, and painterly surface stability.\nSCENE LOCK: One continuous take from the start picture. Only GUS and Rosa appear, each exactly once.\nPHYSICS: Walking: each foot plants and takes the weight before the other lifts, hips and shoulders sway in opposition, and feet never slide on the ground. Real physics: gravity, weight and momentum; contact before movement; solid things never pass through each other; every object keeps its size, shape, colour and count; bodies keep their anatomy (two arms, two legs, five fingers); shadows follow what casts them; nothing morphs, appears or vanishes. Prop continuity: the lantern stays the same Lantern (accurate everyday materials with a clear surface finish, clear shape and color details, realistic physical scale with natural wear.",
+ "negative": "tiny intricate details), unchanged in shape and design for the whole clip, morphing, deformed fingers, extra limbs, gibberish text, watermark, glitch streaks",
+ "runs": {
+  "2": {
+   "secs": 129.8,
+   "clip": "C:\\Users\\Paul\\dev\\Neon\\tests\\hollywood\\results\\cfg_ab\\S001-02_cfg2.mp4",
+   "ok": true,
+   "runner": {
+    "ok": "True",
+    "model_id": "wan2gp:wan22-i2v-lightning",
+    "output_path": "C:\\Users\\Paul\\dev\\Neon\\tests\\hollywood\\results\\cfg_ab\\cfg2\\2026-12-10-02h02m02s_seed1177308737_Animate the uploaded keyframe into a 4.0-second Pi.mp4",
+    "outputs": "['C:\\\\Users\\\\Paul\\\\dev\\\\Neon\\\\tests\\\\hollywood\\\\results\\\\cfg_ab\\\\cfg2\\\\2026-12-10-02h02m02s_seed1177308737_Animate the uploaded keyframe into a 4.0-second Pi.mp4']"
+   }
+  },
+  "1": {
+   "secs": 103.4,
+   "clip": "C:\\Users\\Paul\\dev\\Neon\\tests\\hollywood\\results\\cfg_ab\\S001-02_cfg1.mp4",
+   "ok": true,
+   "runner": {
+    "ok": "True",
+    "model_id": "wan2gp:wan22-i2v-lightning",
+    "output_path": "C:\\Users\\Paul\\dev\\Neon\\tests\\hollywood\\results\\cfg_ab\\cfg1\\2026-12-10-02h03m46s_seed1177308737_Animate the uploaded keyframe into a 4.0-second Pi.mp4",
+    "outputs": "['C:\\\\Users\\\\Paul\\\\dev\\\\Neon\\\\tests\\\\hollywood\\\\results\\\\cfg_ab\\\\cfg1\\\\2026-12-10-02h03m46s_seed1177308737_Animate the uploaded keyframe into a 4.0-second Pi.mp4']"
+   }
+  }
+ }
+}

@@ -1,0 +1,3667 @@
+{
+ "case": "B_bee_short",
+ "mode": "auto",
+ "input": "small_beekeeper.fdx",
+ "minutes": 1,
+ "look": "pixar_3d",
+ "mood": "drama",
+ "kf_limit": 6,
+ "voice": "kokoro",
+ "calls": [
+  {
+   "label": "upload",
+   "ok": true,
+   "secs": 0.0,
+   "result": {
+    "filename": "hwB_bee_short.fdx",
+    "project": "hwb_bee_short",
+    "bytes": 3465
+   }
+  },
+  {
+   "label": "Step 01 ingest (v2_ingest_book)",
+   "path": "/api/v2_ingest_book",
+   "ok": true,
+   "secs": 0.0,
+   "result": {
+    "status": "ok",
+    "slug": "hwb_bee_short",
+    "kind": "script",
+    "imported": 4,
+    "scenes": 4,
+    "chapters": 1,
+    "characters": [
+     "NORA",
+     "WALTER",
+     "MR. PIKE"
+    ],
+    "locations": [
+     "HILLSIDE APIARY",
+     "FARMHOUSE KITCHEN",
+     "COUNTY FAIR"
+    ],
+    "beat_sync": {
+     "synced": true,
+     "scenes_synced": 4,
+     "beats_synced": 4
+    },
+    "backflow_steps": [
+     1,
+     2,
+     3,
+     4,
+     5,
+     6
+    ],
+    "errors": [],
+    "source": "hwB_bee_short.fdx"
+   }
+  },
+  {
+   "label": "Step 02 chapters",
+   "path": "/api/chapters",
+   "ok": true,
+   "secs": 0.0,
+   "result": {
+    "chapters": [
+     {
+      "n": 1,
+      "title": "Hwb Bee Short (Imported Script)",
+      "words": 264,
+      "preview": "EXT. HILLSIDE APIARY - DAY\nRows of white wooden beehives on a sunny lavender hillside. NORA (16, freckles, long blond braid, white beekeeping veil pushed back, "
+     }
+    ],
+    "method": null,
+    "format": null,
+    "ocr_pages": 0,
+    "edited": false,
+    "front_words": 0,
+    "downstream": {
+     "scripts": 0,
+     "built": false
+    }
+   }
+  },
+  {
+   "label": "Step 06 screenplay (check)",
+   "path": "/api/screenplay",
+   "ok": true,
+   "secs": 0.0,
+   "result": "{\"scenes\": [{\"id\": \"S001\", \"title\": \"Hillside Apiary\", \"seconds\": 24.0, \"summary\": \"Rows of white wooden beehives on a sunny lavender hillside. NORA (16, freckles, long blond braid, white beekeeping veil pushed back, green overalls) lifts a honeycomb frame dripping gold. Her father WALTER (50s, broad, grey stubble, white beekeeping suit) coughs heavily and leans on a hive.\", \"act\": \"Act I\", \"screenplay\": {\"scene\": \"S001\", \"heading\": \"EXT. HILLSIDE APIARY - DAY\", \"elements\": [{\"type\": \"action\", \"text\": \"Rows of white wooden beehives on a sunny lavender hillside. NORA (16, freckles, long blond braid, white beekeeping veil pushed back, green overalls) lifts a honeycomb frame dripping gold.\"}, {\"type\": \"action\", \"text\": \"Her father WALTER (50s, broad, grey stubble, white beekeeping suit) coughs heavily and leans on a hive.\"}, {\"type\": \"dialogue\", \"character\": \"NORA\", \"text\": \"Dad, sit down. I can finish the harvest.\"}, {\"type\": \"dialogue\", \"character\": \"WALTER\", \"text\": \"The bees know my hands, Nora. Not yours. Not yet.\"}], \"edited\": true}, \"dialogue_words\": 18}, {\"id\": \"S002\", \"title\": \"Farmhouse Kitchen\", \"seconds\": 20.0, \"summary\": \"A warm kitchen with copper pots and jars of amber honey on every shelf. A letter from the bank lies open on the table. Nora reads it under an oil lamp.\", \"act\": \"Act II\", \"screenplay\": {\"scene\": \"S002\", \"heading\": \"INT. FARMHOUSE KITCHEN - NIGHT\", \"elements\": [{\"type\": \"action\", \"text\": \"A warm kitchen with copper pots and jars of amber honey on every shelf. A letter from the bank lies open on the table. Nora reads it under an oil lamp.\"}, {\"type\": \"dialogue\", \"character\": \"NORA\", \"text\": \"They'll take the farm in thirty days.\"}, {\"type\": \"dialogue\", \"character\": \"WALTER\", \"text\": \"Then we sell the honey at the county fair. All of it.\"}], \"edited\": true}, \"dialogue_words\": 19}, {\"id\": \"S003\", \"title\": \"County Fair\", \"seconds\": 28.0, \"summary\": \"A bustling county fair with striped tents, a Ferris wheel and crowds. Nora stands at a small honey stall alone. A rival seller, MR. PIKE (40s, slick black hair, checkered suit), sneers from a giant stall across the way. A swarm of bees appears over the fair, circles once, and settles calmly on Nora's stall sign. The crowd gasps and gathers.\", \"act\": \"Act II\", \"screenplay\": {\"scene\": \"S003\", \"heading\": \"EXT. COUNTY FAIR - DAY\", \"elements\": [{\"type\": \"action\", \"text\": \"A bustling county fair with striped tents, a Ferris wheel and crowds. Nora stands at a small honey stall alone. A rival seller, MR. PIKE (40s, slick black hair, checkered suit), sneers from a giant stall across the way.\"}, {\"type\": \"dialogue\", \"character\": \"MR. PIKE\", \"text\": \"Nobody buys honey from a child, girl.\"}, {\"type\": \"action\", \"text\": \"A swarm of bees appears over the fair, circles once, and settles calmly on Nora's stall sign. The crowd gasps and gathers.\"}, {\"type\": \"dialogue\", \"character\": \"NORA\", \"text\": \"They know my hands now.\"}], \"edited\": true}, \"dialogue_words\": 12}, {\"id\": \"S004\", \"title\": \"Hillside Apiary\", \"seconds\": 16.0, \"summary\": \"Golden sunset. Nora and Walter sit between the hives, an empty cash box and a paid bank receipt between them. Bees drift lazily in the light. They laugh as the sun sinks behind the hill.\", \"act\": \"Act III\", \"screenplay\": {\"scene\": \"S004\", \"heading\": \"EXT. HILLSIDE APIARY - SUNSET\", \"elements\": [{\"type\": \"action\", \"text\": \"Golden sunset. Nora and Walter sit between the hives, an empty cash box and a paid bank receipt between them. Bees drift lazily in the light.\"}, {\"type\": \"dialogue\", \"character\": \"WALTER\", \"text\": \"Your mother would be proud.\"}, {\"type\": \"dialogue\", \"character\": \"NORA\", \"text\": \"She'd say the bees did all the work.\"}, {\"type\": \"action\", \"text\": \"They laugh as the sun sinks behind the hill.\"}], \"edited\": true}, \"dialogue_words\": 13}], \"status\": {\"exists\": true, \"total\": 4, \"written\": 4, \"missing\": [], \"approved\": false, \"approved_at\": null, \"changed\": [], \"reordered\": false}, \"text\": \"EXT. HILLSIDE APIARY - DAY   [S001, about 24…"
+  },
+  {
+   "label": "Step 07 style + runtime (global_params)",
+   "path": "/api/global_params",
+   "ok": true,
+   "secs": 0.0,
+   "result": {
+    "saved": true
+   }
+  },
+  {
+   "label": "Step 08 continuity (check)",
+   "path": "/api/continuity_book",
+   "ok": true,
+   "secs": 0.0,
+   "result": {
+    "book": null,
+    "gate": {
+     "approved": false,
+     "approved_at": "",
+     "changed_since": false
+    }
+   }
+  },
+  {
+   "label": "Step 08 continuity bootstrap",
+   "path": "/api/continuity_bootstrap",
+   "ok": true,
+   "secs": 0.1,
+   "result": {
+    "book": {
+     "title": "Hwb Bee Short",
+     "setting": "story world",
+     "music_theme": "cinematic score",
+     "visual_style": "",
+     "world_rules": {
+      "era": "",
+      "time_of_day": "",
+      "positive_rules": "",
+      "negative_rules": ""
+     },
+     "characters": [
+      {
+       "name": "Nora",
+       "token": "NORA (16, freckles, long blond braid, white beekeeping veil pushed back, green overalls) lifts a honeycomb frame dripping gold.",
+       "voice": "female",
+       "personality": {
+        "temperament": "Cast",
+        "motivation": "follows the story arc",
+        "speech": "natural dialogue",
+        "mannerisms": "characteristic posture and gestures",
+        "movement": "clear, purposeful movement"
+       }
+      },
+      {
+       "name": "Walter",
+       "token": "Her father WALTER (50s, broad, grey stubble, white beekeeping suit) coughs heavily and leans on a hive.",
+       "voice": "male",
+       "personality": {
+        "temperament": "Cast",
+        "motivation": "follows the story arc",
+        "speech": "natural dialogue",
+        "mannerisms": "characteristic posture and gestures",
+        "movement": "clear, purposeful movement"
+       }
+      },
+      {
+       "name": "Mr. Pike",
+       "token": "A normal mr. pike",
+       "voice": "male",
+       "personality": {
+        "temperament": "Cast",
+        "motivation": "follows the story arc",
+        "speech": "natural dialogue",
+        "mannerisms": "characteristic posture and gestures",
+        "movement": "clear, purposeful movement"
+       }
+      }
+     ],
+     "locations": [
+      {
+       "name": "HILLSIDE APIARY",
+       "token": "HILLSIDE APIARY, DAY"
+      },
+      {
+       "name": "FARMHOUSE KITCHEN",
+       "token": "FARMHOUSE KITCHEN, NIGHT"
+      },
+      {
+       "name": "COUNTY FAIR",
+       "token": "COUNTY FAIR, DAY"
+      }
+     ],
+     "props": [],
+     "style_neutral": true,
+     "scene_log": [
+      {
+       "scene": "S001",
+       "heading": "EXT. HILLSIDE APIARY - DAY",
+       "location": "HILLSIDE APIARY",
+       "time": "DAY",
+       "characters": [
+        "Walter",
+        "Nora"
+       ],
+       "props": [],
+       "seconds": 0
+      },
+      {
+       "scene": "S002",
+       "heading": "INT. FARMHOUSE KITCHEN - NIGHT",
+       "location": "FARMHOUSE KITCHEN",
+       "time": "NIGHT",
+       "characters": [
+        "Walter",
+        "Nora"
+       ],
+       "props": [],
+       "seconds": 0
+      },
+      {
+       "scene": "S003",
+       "heading": "EXT. COUNTY FAIR - DAY",
+       "location": "COUNTY FAIR",
+       "time": "DAY",
+       "characters": [
+        "Mr. Pike",
+        "Nora"
+       ],
+       "props": [],
+       "seconds": 0
+      },
+      {
+       "scene": "S004",
+       "heading": "EXT. HILLSIDE APIARY - SUNSET",
+       "location": "HILLSIDE APIARY",
+       "time": "SUNSET",
+       "characters": [
+        "Walter",
+        "Nora"
+       ],
+       "props": [],
+       "seconds": 0
+      }
+     ]
+    },
+    "gate": {
+     "approved": false,
+     "approved_at": "",
+     "changed_since": false
+    }
+   }
+  },
+  {
+   "label": "Step 08 continuity approve",
+   "path": "/api/continuity_approve",
+   "ok": true,
+   "secs": 0.1,
+   "result": {
+    "book": {
+     "title": "Hwb Bee Short",
+     "setting": "story world",
+     "music_theme": "cinematic score",
+     "visual_style": "",
+     "world_rules": {
+      "era": "",
+      "time_of_day": "",
+      "positive_rules": "",
+      "negative_rules": ""
+     },
+     "characters": [
+      {
+       "name": "Nora",
+       "token": "NORA (16, freckles, long blond braid, white beekeeping veil pushed back, green overalls) lifts a honeycomb frame dripping gold.",
+       "voice": "female",
+       "personality": {
+        "temperament": "Cast",
+        "motivation": "follows the story arc",
+        "speech": "natural dialogue",
+        "mannerisms": "characteristic posture and gestures",
+        "movement": "clear, purposeful movement"
+       }
+      },
+      {
+       "name": "Walter",
+       "token": "Her father WALTER (50s, broad, grey stubble, white beekeeping suit) coughs heavily and leans on a hive.",
+       "voice": "male",
+       "personality": {
+        "temperament": "Cast",
+        "motivation": "follows the story arc",
+        "speech": "natural dialogue",
+        "mannerisms": "characteristic posture and gestures",
+        "movement": "clear, purposeful movement"
+       }
+      },
+      {
+       "name": "Mr. Pike",
+       "token": "A normal mr. pike",
+       "voice": "male",
+       "personality": {
+        "temperament": "Cast",
+        "motivation": "follows the story arc",
+        "speech": "natural dialogue",
+        "mannerisms": "characteristic posture and gestures",
+        "movement": "clear, purposeful movement"
+       }
+      }
+     ],
+     "locations": [
+      {
+       "name": "HILLSIDE APIARY",
+       "token": "HILLSIDE APIARY, DAY"
+      },
+      {
+       "name": "FARMHOUSE KITCHEN",
+       "token": "FARMHOUSE KITCHEN, NIGHT"
+      },
+      {
+       "name": "COUNTY FAIR",
+       "token": "COUNTY FAIR, DAY"
+      }
+     ],
+     "props": [],
+     "style_neutral": true,
+     "scene_log": [
+      {
+       "scene": "S001",
+       "heading": "EXT. HILLSIDE APIARY - DAY",
+       "location": "HILLSIDE APIARY",
+       "time": "DAY",
+       "characters": [
+        "Walter",
+        "Nora"
+       ],
+       "props": [],
+       "seconds": 0
+      },
+      {
+       "scene": "S002",
+       "heading": "INT. FARMHOUSE KITCHEN - NIGHT",
+       "location": "FARMHOUSE KITCHEN",
+       "time": "NIGHT",
+       "characters": [
+        "Walter",
+        "Nora"
+       ],
+       "props": [],
+       "seconds": 0
+      },
+      {
+       "scene": "S003",
+       "heading": "EXT. COUNTY FAIR - DAY",
+       "location": "COUNTY FAIR",
+       "time": "DAY",
+       "characters": [
+        "Mr. Pike",
+        "Nora"
+       ],
+       "props": [],
+       "seconds": 0
+      },
+      {
+       "scene": "S004",
+       "heading": "EXT. HILLSIDE APIARY - SUNSET",
+       "location": "HILLSIDE APIARY",
+       "time": "SUNSET",
+       "characters": [
+        "Walter",
+        "Nora"
+       ],
+       "props": [],
+       "seconds": 0
+      }
+     ]
+    },
+    "gate": {
+     "approved": true,
+     "approved_at": "2026-12-10T00:33:16-0500",
+     "changed_since": false
+    }
+   }
+  },
+  {
+   "label": "Step 10 cast sync",
+   "path": "/api/characters",
+   "ok": true,
+   "secs": 0.0,
+   "result": {
+    "series": [
+     "_sfx_library",
+     "_voice_library",
+     "hollywood_test4_guided_painted3d",
+     "hollywood_test7_feature_90min",
+     "test_project1",
+     "tommy_and_judah_visit_saturns_moons_enha"
+    ],
+    "characters": [],
+    "removed": []
+   }
+  },
+  {
+   "label": "Step 11 turnarounds (list)",
+   "path": "/api/v2_turnarounds",
+   "ok": true,
+   "secs": 0.0,
+   "result": {
+    "characters": [
+     {
+      "name": "Nora",
+      "aliases": [],
+      "slug": "nora",
+      "desc": "NORA (16, freckles, long blond braid, white beekeeping veil pushed back, green overalls) lifts a honeycomb frame dripping gold.",
+      "archetype": "",
+      "style_override": "",
+      "outfits": [
+       {
+        "id": "default",
+        "scenes": "All Scenes",
+        "location": "",
+        "wardrobe": "NORA (16, freckles, long blond braid, white beekeeping veil pushed back, green overalls) lifts a honeycomb frame dripping gold.",
+        "views": {
+         "front": {
+          "has_image": false,
+          "image_url": ""
+         },
+         "three_quarter": {
+          "has_image": false,
+          "image_url": ""
+         },
+         "profile": {
+          "has_image": false,
+          "image_url": ""
+         }
+        },
+        "sheet": {
+         "has_image": false,
+         "image_url": ""
+        }
+       }
+      ],
+      "views": {
+       "front": {
+        "has_image": false,
+        "image_url": ""
+       },
+       "three_quarter": {
+        "has_image": false,
+        "image_url": ""
+       },
+       "profile": {
+        "has_image": false,
+        "image_url": ""
+       }
+      },
+      "identity": {
+       "canonical_id": "nora",
+       "canonical_label": "NORA",
+       "linked_variants": [],
+       "has_canonical_ref": false,
+       "ref_source_name": "",
+       "is_twin": false,
+       "twin_with": [],
+       "override": "",
+       "ref_source_url": ""
+      }
+     },
+     {
+      "name": "Walter",
+      "aliases": [],
+      "slug": "walter",
+      "desc": "Her father WALTER (50s, broad, grey stubble, white beekeeping suit) coughs heavily and leans on a hive.",
+      "archetype": "",
+      "style_override": "",
+      "outfits": [
+       {
+        "id": "default",
+        "scenes": "All Scenes",
+        "location": "",
+        "wardrobe": "Her father WALTER (50s, broad, grey stubble, white beekeeping suit) coughs heavily and leans on a hive.",
+        "views": {
+         "front": {
+          "has_image": false,
+          "image_url": ""
+         },
+         "three_quarter": {
+          "has_image": false,
+          "image_url": ""
+         },
+         "profile": {
+          "has_image": false,
+          "image_url": ""
+         }
+        },
+        "sheet": {
+         "has_image": false,
+         "image_url": ""
+        }
+       }
+      ],
+      "views": {
+       "front": {
+        "has_image": false,
+        "image_url": ""
+       },
+       "three_quarter": {
+        "has_image": false,
+        "image_url": ""
+       },
+       "profile": {
+        "has_image": false,
+        "image_url": ""
+       }
+      },
+      "identity": {
+       "canonical_id": "walter",
+       "canonical_label": "WALTER",
+       "linked_variants": [],
+       "has_canonical_ref": false,
+       "ref_source_name": "",
+       "is_twin": false,
+       "twin_with": [],
+       "override": "",
+       "ref_source_url": ""
+      }
+     },
+     {
+      "name": "Mr. Pike",
+      "aliases": [],
+      "slug": "mr__pike",
+      "desc": "A normal mr. pike",
+      "archetype": "",
+      "style_override": "",
+      "outfits": [
+       {
+        "id": "default",
+        "scenes": "All Scenes",
+        "location": "",
+        "wardrobe": "A normal mr. pike",
+        "views": {
+         "front": {
+          "has_image": false,
+          "image_url": ""
+         },
+         "three_quarter": {
+          "has_image": false,
+          "image_url": ""
+         },
+         "profile": {
+          "has_image": false,
+          "image_url": ""
+         }
+        },
+        "sheet": {
+         "has_image": false,
+         "image_url": ""
+        }
+       }
+      ],
+      "views": {
+       "front": {
+        "has_image": false,
+        "image_url": ""
+       },
+       "three_quarter": {
+        "has_image": false,
+        "image_url": ""
+       },
+       "profile": {
+        "has_image": false,
+        "image_url": ""
+       }
+      },
+      "identity": {
+       "canonical_id": "mr_pike",
+       "canonical_label": "MR PIKE",
+       "linked_variants": [],
+       "has_canonical_ref": false,
+       "ref_source_name": "",
+       "is_twin": false,
+       "twin_with": [],
+       "override": "",
+       "ref_source_url": ""
+      }
+     }
+    ],
+    "look": "pixar_3d",
+    "hybrid_mode": {}
+   }
+  },
+  {
+   "label": "Step 11 turnaround Nora",
+   "path": "/api/v2_turnaround_render",
+   "ok": true,
+   "secs": 34.1,
+   "result": {
+    "status": "ok",
+    "character": "Nora",
+    "outfit_id": "default",
+    "view": "front",
+    "image_url": "/file/hwb_bee_short/assets/turnarounds/nora_front.png",
+    "model": "comfyui:flux2-klein-4b",
+    "refs_used": 0,
+    "character_control": {
+     "canonical_id": "nora",
+     "canonical_label": "NORA",
+     "reference_source": "",
+     "reference_reason": "new_distinct_character",
+     "twin_allowed_with": [],
+     "distinctness": {}
+    }
+   }
+  },
+  {
+   "label": "Step 11 turnaround Walter",
+   "path": "/api/v2_turnaround_render",
+   "ok": true,
+   "secs": 5.4,
+   "result": {
+    "status": "ok",
+    "character": "Walter",
+    "outfit_id": "default",
+    "view": "front",
+    "image_url": "/file/hwb_bee_short/assets/turnarounds/walter_front.png",
+    "model": "comfyui:flux2-klein-4b",
+    "refs_used": 0,
+    "character_control": {
+     "canonical_id": "walter",
+     "canonical_label": "WALTER",
+     "reference_source": "",
+     "reference_reason": "new_distinct_character",
+     "twin_allowed_with": [],
+     "distinctness": {
+      "distinct": true,
+      "max_similarity": 0.5361,
+      "closest_character": "Nora",
+      "threshold": 0.86
+     }
+    }
+   }
+  },
+  {
+   "label": "Step 11 turnaround Mr. Pike",
+   "path": "/api/v2_turnaround_render",
+   "ok": true,
+   "secs": 5.6,
+   "result": {
+    "status": "ok",
+    "character": "Mr. Pike",
+    "outfit_id": "default",
+    "view": "front",
+    "image_url": "/file/hwb_bee_short/assets/turnarounds/mr__pike_front.png",
+    "model": "comfyui:flux2-klein-4b",
+    "refs_used": 0,
+    "character_control": {
+     "canonical_id": "mr_pike",
+     "canonical_label": "MR PIKE",
+     "reference_source": "",
+     "reference_reason": "new_distinct_character",
+     "twin_allowed_with": [],
+     "distinctness": {
+      "distinct": true,
+      "max_similarity": 0.2173,
+      "closest_character": "Walter",
+      "threshold": 0.86
+     }
+    }
+   }
+  },
+  {
+   "label": "Step 12 continuity (locations)",
+   "path": "/api/continuity_book",
+   "ok": true,
+   "secs": 0.0,
+   "result": {
+    "book": {
+     "title": "Hwb Bee Short",
+     "setting": "story world",
+     "music_theme": "cinematic score",
+     "visual_style": "",
+     "world_rules": {
+      "era": "",
+      "time_of_day": "",
+      "positive_rules": "",
+      "negative_rules": ""
+     },
+     "characters": [
+      {
+       "name": "Nora",
+       "token": "NORA (16, freckles, long blond braid, white beekeeping veil pushed back, green overalls) lifts a honeycomb frame dripping gold.",
+       "voice": "female",
+       "personality": {
+        "temperament": "Cast",
+        "motivation": "follows the story arc",
+        "speech": "natural dialogue",
+        "mannerisms": "characteristic posture and gestures",
+        "movement": "clear, purposeful movement"
+       }
+      },
+      {
+       "name": "Walter",
+       "token": "Her father WALTER (50s, broad, grey stubble, white beekeeping suit) coughs heavily and leans on a hive.",
+       "voice": "male",
+       "personality": {
+        "temperament": "Cast",
+        "motivation": "follows the story arc",
+        "speech": "natural dialogue",
+        "mannerisms": "characteristic posture and gestures",
+        "movement": "clear, purposeful movement"
+       }
+      },
+      {
+       "name": "Mr. Pike",
+       "token": "A normal mr. pike",
+       "voice": "male",
+       "personality": {
+        "temperament": "Cast",
+        "motivation": "follows the story arc",
+        "speech": "natural dialogue",
+        "mannerisms": "characteristic posture and gestures",
+        "movement": "clear, purposeful movement"
+       }
+      }
+     ],
+     "locations": [
+      {
+       "name": "HILLSIDE APIARY",
+       "token": "HILLSIDE APIARY, DAY"
+      },
+      {
+       "name": "FARMHOUSE KITCHEN",
+       "token": "FARMHOUSE KITCHEN, NIGHT"
+      },
+      {
+       "name": "COUNTY FAIR",
+       "token": "COUNTY FAIR, DAY"
+      }
+     ],
+     "props": [],
+     "style_neutral": true,
+     "scene_log": [
+      {
+       "scene": "S001",
+       "heading": "EXT. HILLSIDE APIARY - DAY",
+       "location": "HILLSIDE APIARY",
+       "time": "DAY",
+       "characters": [
+        "Walter",
+        "Nora"
+       ],
+       "props": [],
+       "seconds": 0
+      },
+      {
+       "scene": "S002",
+       "heading": "INT. FARMHOUSE KITCHEN - NIGHT",
+       "location": "FARMHOUSE KITCHEN",
+       "time": "NIGHT",
+       "characters": [
+        "Walter",
+        "Nora"
+       ],
+       "props": [],
+       "seconds": 0
+      },
+      {
+       "scene": "S003",
+       "heading": "EXT. COUNTY FAIR - DAY",
+       "location": "COUNTY FAIR",
+       "time": "DAY",
+       "characters": [
+        "Mr. Pike",
+        "Nora"
+       ],
+       "props": [],
+       "seconds": 0
+      },
+      {
+       "scene": "S004",
+       "heading": "EXT. HILLSIDE APIARY - SUNSET",
+       "location": "HILLSIDE APIARY",
+       "time": "SUNSET",
+       "characters": [
+        "Walter",
+        "Nora"
+       ],
+       "props": [],
+       "seconds": 0
+      }
+     ]
+    },
+    "gate": {
+     "approved": true,
+     "approved_at": "2026-12-10T00:33:16-0500",
+     "changed_since": false
+    }
+   }
+  },
+  {
+   "label": "Step 12 sets hidden",
+   "path": "/api/v2_sets_hidden",
+   "ok": true,
+   "secs": 0.0,
+   "result": {
+    "deleted": [],
+    "order": [],
+    "custom": [],
+    "set_images": {},
+    "set_views": {},
+    "film_style_label": "3D Animation (Pixar-Grade)"
+   }
+  },
+  {
+   "label": "Step 12 set plate HILLSIDE APIARY",
+   "path": "/api/v2_set_render",
+   "ok": true,
+   "secs": 5.7,
+   "result": {
+    "status": "ok",
+    "name": "HILLSIDE APIARY",
+    "view_id": "main",
+    "view_label": "Establishing View",
+    "image_url": "/file/hwb_bee_short/assets/sets/hillside_apiary.png",
+    "converted_url": "/file/hwb_bee_short/assets/sets/hillside_apiary.png",
+    "ref_url": "",
+    "used_ref_photo": false,
+    "used_baseline": false,
+    "baseline_view_id": "",
+    "rel_path": "projects/books/hwb_bee_short/assets/sets/hillside_apiary.png",
+    "model": "comfyui:flux2-klein-4b",
+    "reserve_2d_gaps": false
+   }
+  },
+  {
+   "label": "Step 12 set plate FARMHOUSE KITCHEN",
+   "path": "/api/v2_set_render",
+   "ok": true,
+   "secs": 5.5,
+   "result": {
+    "status": "ok",
+    "name": "FARMHOUSE KITCHEN",
+    "view_id": "main",
+    "view_label": "Establishing View",
+    "image_url": "/file/hwb_bee_short/assets/sets/farmhouse_kitchen.png",
+    "converted_url": "/file/hwb_bee_short/assets/sets/farmhouse_kitchen.png",
+    "ref_url": "",
+    "used_ref_photo": false,
+    "used_baseline": false,
+    "baseline_view_id": "",
+    "rel_path": "projects/books/hwb_bee_short/assets/sets/farmhouse_kitchen.png",
+    "model": "comfyui:flux2-klein-4b",
+    "reserve_2d_gaps": false
+   }
+  },
+  {
+   "label": "Step 12 set plate COUNTY FAIR",
+   "path": "/api/v2_set_render",
+   "ok": true,
+   "secs": 5.3,
+   "result": {
+    "status": "ok",
+    "name": "COUNTY FAIR",
+    "view_id": "main",
+    "view_label": "Establishing View",
+    "image_url": "/file/hwb_bee_short/assets/sets/county_fair.png",
+    "converted_url": "/file/hwb_bee_short/assets/sets/county_fair.png",
+    "ref_url": "",
+    "used_ref_photo": false,
+    "used_baseline": false,
+    "baseline_view_id": "",
+    "rel_path": "projects/books/hwb_bee_short/assets/sets/county_fair.png",
+    "model": "comfyui:flux2-klein-4b",
+    "reserve_2d_gaps": false
+   }
+  },
+  {
+   "label": "Step 13 shot list (check)",
+   "path": "/api/shot_list",
+   "ok": true,
+   "secs": 0.0,
+   "result": {
+    "list": null,
+    "gate": {
+     "approved": false,
+     "approved_at": "",
+     "changed_since": false
+    }
+   }
+  },
+  {
+   "label": "Step 13 shot list write",
+   "path": "/api/shot_list",
+   "job_tail": [
+    "    | \n===== [1/1] Write the director's breakdown and the shot list\n$ python3 scripts/shot_list.py hwb_bee_short --engine local",
+    "    | Your director and cinematographer are breaking down scene 1 of 4",
+    "    | Your director and cinematographer are breaking down scene 2 of 4",
+    "    | Your director and cinematographer are breaking down scene 3 of 4",
+    "    | Your director and cinematographer are breaking down scene 4 of 4",
+    "    | Your script supervisor is checking continuity",
+    "    | Your editor is checking the pacing",
+    "    | Done: 13 shots in 4 scenes, 1.0 minutes.",
+    "    | \n===== job finished"
+   ],
+   "job_status": {
+    "status": "finished",
+    "exit_code": 0,
+    "current": ""
+   },
+   "ok": true,
+   "secs": 477.7,
+   "result": {
+    "started": true,
+    "ahead": 0
+   }
+  },
+  {
+   "label": "Step 13 shot list approve",
+   "path": "/api/shot_list_approve",
+   "ok": true,
+   "secs": 0.1,
+   "result": "{\"list\": {\"scenes\": [{\"id\": \"S001\", \"heading\": \"EXT. HILLSIDE APIARY - DAY\", \"breakdown\": {\"intent\": \"Establish the hillside apiary as a living, sun-drenched world and plant the central father-daughter tension: Nora's eagerness to take over versus Walter's fear of losing his purpose. The scene must feel grounded, warm, and quietly aching—two people who love each other but cannot yet bridge the gap between pride and worry.\", \"emotional_beat\": \"Warmth → determination → tenderness → quiet grief. Nora arrives full of purpose; Walter's cough undercuts his stubbornness; the beat resolves in a held, wordless moment of mutual understanding without resolution.\", \"blocking\": \"Nora works at the front hive (left of frame from camera), lifting frames. Walter stands half a metre behind and to her right, leaning his weight on the adjacent hive, one hand on the lid, the other bracing his cough. They never cross; the two metres between them is the emotional distance. Nora steps forward to reach for his arm in the final two-shot; Walter does not move but holds up one open palm.\", \"performance\": \"Nora: purposeful, quick hands, braid swinging as she moves; her line is delivered matter-of-factly, no pleading—she states a fact. Walter: the cough is uncontrolled, physical, slightly embarrassing; his line is low, almost apologetic, with a long pause before 'Not yet,' as if the words cost him something. His hand on the hive lid grips tighter when he speaks.\"}, \"shots\": [{\"n\": 1, \"type\": \"ELS\", \"lens_mm\": 24, \"height\": \"eye\", \"angle\": \"straight\", \"movement\": \"static\", \"composition\": \"Rule of thirds: horizon at upper third; rows of white wooden beehives recede diagonally from lower-left to mid-right across a lavender hillside. Nora and Walter are small figures centre-frame, roughly 5% of frame height, distinguishable by her green overalls and his white suit. Lavender fills the lower foreground; soft blue sky upper third.\", \"lighting\": \"Midday sun, high and slightly left, creating short warm shadows under each hive. Key light natural and hard; fill from lavender reflection; slight rim on their shoulders from backlight. Contrast ratio moderate, 3:1.\", \"blocking\": \"Nora at the front hive (left), knees bent, reaching up. Walter half a metre behind-right, leaning his shoulder on the adjacent hive lid. Both stationary in the wide frame.\", \"action\": \"Nora lifts a frame upward from the hive; Walter shifts his weight and grips the hive lid.\", \"expression\": \"Not readable at this distance; body language only—Nora's posture is engaged, Walter's is hunched.\", \"dialogue\": \"\", \"sound\": \"Ambient: soft wind through lavender, distant low drone of bees, a single heavy cough from off-camera (Walter). Birds, faint.\", \"seconds\": 4.0, \"transition\": \"cut\", \"priority\": 1, \"characters\": [\"NORA\", \"WALTER\"], \"props\": [\"white wooden beehives (rows)\", \"lavender field\"], \"source\": \"ai\"}, {\"n\": 2, \"type\": \"MS\", \"lens_mm\": 50, \"height\": \"eye\", \"angle\": \"straight\", \"movement\": \"push in\", \"composition\": \"Nora centred, waist-up, against the blurred white hive behind her. Her long blond braid falls over her right shoulder; white beekeeping veil pushed back on her head; green overalls visible from the chest down. The honeycomb frame she holds is at mid-torso height, dripping a slow golden thread. Rule of thirds: her face on the upper-left intersection.\", \"lighting\": \"Same high-left sun as establishing; warm key on her left cheek and freckles, soft fill on the right. Gold honey catches the light and glows. Slight back-rim from the sun behind the hive row.\", \"blocking\": \"Nora faces camera, slightly angled left. Her left hand grips the top bar of the frame; her right hand supports the bottom. She looks off-screen right toward Walter while speaking.\", \"action\": \"Nora lifts the frame fully out, lets a strand of honey drip, then steadies it and speaks. Slow push-in tightens from MS to near-MCU over the shot's duration.\", \"expression\": \"Focused, a little proud. No smile—concentrated determination.…"
+  },
+  {
+   "label": "Steps 15-16 voices (redo_audio dialogue)",
+   "path": "/api/redo_audio",
+   "ok": true,
+   "secs": 0.0,
+   "result": {
+    "status": "ok",
+    "result": {
+     "mode": "dialogue",
+     "dialect": "american",
+     "cast": {},
+     "csv_updated": false,
+     "note": "Voice cast & dialect saved to voice_cast.json (will apply automatically when audio shots are generated)."
+    }
+   }
+  },
+  {
+   "label": "Step 18 keyframes (scope)",
+   "path": "/api/v2_keyframes",
+   "ok": true,
+   "secs": 0.0,
+   "result": "{\"scenes\": [{\"id\": \"S001\", \"heading\": \"EXT. HILLSIDE APIARY - DAY\", \"timeline_start\": 0.0, \"timeline_end\": 16.0, \"timeline_range\": \"00:00.0 – 00:16.0\", \"timeline_seconds\": 16.0, \"scene_seed\": 1510941187, \"anchor_shot_id\": \"\", \"has_set_plate\": true, \"set_plate_url\": \"/file/hwb_bee_short/steps/12_locations/sets/hillside_apiary.png\", \"shots\": [{\"id\": \"S001-01\", \"scene\": \"S001\", \"n\": 1, \"type\": \"ELS\", \"lens_mm\": 24, \"movement\": \"static\", \"seconds\": 4.0, \"timeline_start\": 0.0, \"timeline_end\": 4.0, \"timeline_range\": \"00:00.0 – 00:04.0\", \"action\": \"Nora lifts a frame upward from the hive; Walter shifts his weight and grips the hive lid.\", \"expression\": \"Not readable at this distance; body language only—Nora's posture is engaged, Walter's is hunched.\", \"characters\": [\"NORA\", \"WALTER\"], \"char_refs\": [{\"name\": \"NORA\", \"has_ref\": true, \"ref_url\": \"/file/hwb_bee_short/steps/11_lookdev/turnarounds/nora_front.png\", \"ref_path\": \"C:\\\\Users\\\\Paul\\\\dev\\\\Neon\\\\projects\\\\hwb_bee_short\\\\steps\\\\11_lookdev\\\\turnarounds\\\\nora_front.png\", \"ref_source\": \"turnaround\", \"has_profile\": true}, {\"name\": \"WALTER\", \"has_ref\": true, \"ref_url\": \"/file/hwb_bee_short/steps/11_lookdev/turnarounds/walter_front.png\", \"ref_path\": \"C:\\\\Users\\\\Paul\\\\dev\\\\Neon\\\\projects\\\\hwb_bee_short\\\\steps\\\\11_lookdev\\\\turnarounds\\\\walter_front.png\", \"ref_source\": \"turnaround\", \"has_profile\": true}], \"matched_locations\": [\"HILLSIDE APIARY\"], \"set_ref_url\": \"/file/hwb_bee_short/steps/12_locations/sets/hillside_apiary.png\", \"default_prompt\": \"polished theatrical 3D CGI animated film still, stylized appealing 3D forms, subsurface-scattered skin, groomed hair strands, woven fabric shaders, warm global illumination, rich saturated color, soft cinematic bokeh, ELS shot, 24mm lens, 16:9 frame. Characters: NORA: NORA (16, freckles, long blond braid, white beekeeping veil pushed back, green overalls) lifts a honeycomb frame dripping gold; WALTER: Her father WALTER (50s, broad, grey stubble, white beekeeping suit) coughs heavily and leans on a hive. A single frozen moment: each character appears exactly once. No comic speed lines, motion lines or impact bursts. Rule of thirds: horizon at upper third; rows of white wooden beehives recede diagonally from lower-left to mid-right across a lavender hillside. Nora and Walter are small figures centre-frame, roughly 5% of frame height, distinguishable by her green overalls and his white suit. Lavender fills the lower foreground; soft blue sky upper third. Nora lifts a frame upward from the hive; Walter shifts his weight and grips the hive lid. Expression: Not readable at this distance; body language only—Nora's posture is engaged, Walter's is hunched. Nora at the front hive (left), knees bent, reaching up. Walter half a metre behind-right, leaning his shoulder on the adjacent hive lid. Both stationary in the wide frame. Set: HILLSIDE APIARY (match attached reference). Lighting: Midday sun, high and slightly left, creating short warm shadows under each hive. Key light natural and hard; fill from lavender reflection; slight rim on their shoulders from backlight. Contrast ratio moderate, 3:1\", \"prompt\": \"polished theatrical 3D CGI animated film still, stylized appealing 3D forms, subsurface-scattered skin, groomed hair strands, woven fabric shaders, warm global illumination, rich saturated color, soft cinematic bokeh, ELS shot, 24mm lens, 16:9 frame. Characters: NORA: NORA (16, freckles, long blond braid, white beekeeping veil pushed back, green overalls) lifts a honeycomb frame dripping gold; WALTER: Her father WALTER (50s, broad, grey stubble, white beekeeping suit) coughs heavily and leans on a hive. A single frozen moment: each character appears exactly once. No comic speed lines, motion lines or impact bursts. Rule of thirds: horizon at upper third; rows of white wooden beehives recede diagonally from lower-left to mid-right across a lavender hillside. Nora and Walter are small figures centre-frame, roughly 5% of frame height, distinguishable by her g…"
+  },
+  {
+   "label": "Step 16 dialogue (list)",
+   "path": "/api/v2_dialogue",
+   "ok": true,
+   "secs": 0.0,
+   "result": {
+    "lines": [
+     {
+      "id": "S001-01",
+      "scene": "S001",
+      "heading": "EXT. HILLSIDE APIARY - DAY",
+      "character": "NORA",
+      "text": "Dad, sit down. I can finish the harvest.",
+      "note": "",
+      "voice": "af_bella",
+      "gemini_voice": "",
+      "kokoro_voice": "af_bella",
+      "kokoro_blend": "",
+      "macos_voice": "",
+      "persona": "",
+      "emotion": "natural",
+      "speed": 1.0,
+      "has_audio": false,
+      "audio_url": ""
+     },
+     {
+      "id": "S001-02",
+      "scene": "S001",
+      "heading": "EXT. HILLSIDE APIARY - DAY",
+      "character": "WALTER",
+      "text": "The bees know my hands, Nora. Not yours. Not yet.",
+      "note": "",
+      "voice": "am_puck",
+      "gemini_voice": "",
+      "kokoro_voice": "am_puck",
+      "kokoro_blend": "",
+      "macos_voice": "",
+      "persona": "",
+      "emotion": "natural",
+      "speed": 1.0,
+      "has_audio": false,
+      "audio_url": ""
+     },
+     {
+      "id": "S002-01",
+      "scene": "S002",
+      "heading": "INT. FARMHOUSE KITCHEN - NIGHT",
+      "character": "NORA",
+      "text": "They'll take the farm in thirty days.",
+      "note": "",
+      "voice": "af_bella",
+      "gemini_voice": "",
+      "kokoro_voice": "af_bella",
+      "kokoro_blend": "",
+      "macos_voice": "",
+      "persona": "",
+      "emotion": "natural",
+      "speed": 1.0,
+      "has_audio": false,
+      "audio_url": ""
+     },
+     {
+      "id": "S002-02",
+      "scene": "S002",
+      "heading": "INT. FARMHOUSE KITCHEN - NIGHT",
+      "character": "WALTER",
+      "text": "Then we sell the honey at the county fair. All of it.",
+      "note": "",
+      "voice": "am_puck",
+      "gemini_voice": "",
+      "kokoro_voice": "am_puck",
+      "kokoro_blend": "",
+      "macos_voice": "",
+      "persona": "",
+      "emotion": "natural",
+      "speed": 1.0,
+      "has_audio": false,
+      "audio_url": ""
+     },
+     {
+      "id": "S003-01",
+      "scene": "S003",
+      "heading": "EXT. COUNTY FAIR - DAY",
+      "character": "MR. PIKE",
+      "text": "Nobody buys honey from a child, girl.",
+      "note": "",
+      "voice": "am_puck",
+      "gemini_voice": "",
+      "kokoro_voice": "am_puck",
+      "kokoro_blend": "",
+      "macos_voice": "",
+      "persona": "",
+      "emotion": "natural",
+      "speed": 1.0,
+      "has_audio": false,
+      "audio_url": ""
+     },
+     {
+      "id": "S003-02",
+      "scene": "S003",
+      "heading": "EXT. COUNTY FAIR - DAY",
+      "character": "NORA",
+      "text": "They know my hands now.",
+      "note": "",
+      "voice": "af_bella",
+      "gemini_voice": "",
+      "kokoro_voice": "af_bella",
+      "kokoro_blend": "",
+      "macos_voice": "",
+      "persona": "",
+      "emotion": "natural",
+      "speed": 1.0,
+      "has_audio": false,
+      "audio_url": ""
+     },
+     {
+      "id": "S004-01",
+      "scene": "S004",
+      "heading": "EXT. HILLSIDE APIARY - SUNSET",
+      "character": "WALTER",
+      "text": "Your mother would be proud.",
+      "note": "",
+      "voice": "am_puck",
+      "gemini_voice": "",
+      "kokoro_voice": "am_puck",
+      "kokoro_blend": "",
+      "macos_voice": "",
+      "persona": "",
+      "emotion": "natural",
+      "speed": 1.0,
+      "has_audio": false,
+      "audio_url": ""
+     },
+     {
+      "id": "S004-02",
+      "scene": "S004",
+      "heading": "EXT. HILLSIDE APIARY - SUNSET",
+      "character": "NORA",
+      "text": "She'd say the bees did all the work.",
+      "note": "",
+      "voice": "af_bella",
+      "gemini_voice": "",
+      "kokoro_voice": "af_bella",
+      "kokoro_blend": "",
+      "macos_voice": "",
+      "persona": "",
+      "emotion": "natural",
+      "speed": 1.0,
+      "has_audio": false,
+      "audio_url": ""
+     }
+    ],
+    "scenes": [
+     "S001",
+     "S002",
+     "S003",
+     "S004"
+    ],
+    "dialect": "american",
+    "cast": {},
+    "profiles": {},
+    "baselines": {},
+    "engine": "kokoro",
+    "macos_voices": [],
+    "engines": {
+     "gemini_tts": true,
+     "kokoro": true,
+     "macos_say": false,
+     "indextts2": true
+    }
+   }
+  },
+  {
+   "label": "Step 16 render lines 1-4",
+   "path": "/api/v2_dialogue_render",
+   "ok": true,
+   "secs": 30.1,
+   "result": {
+    "status": "ok",
+    "engine": "kokoro",
+    "rendered": [
+     {
+      "id": "S001-01",
+      "audio_url": "/file/hwb_bee_short/audio/dialogue/S001-01.wav",
+      "voice_used": "af_bella"
+     },
+     {
+      "id": "S001-02",
+      "audio_url": "/file/hwb_bee_short/audio/dialogue/S001-02.wav",
+      "voice_used": "am_puck"
+     },
+     {
+      "id": "S002-01",
+      "audio_url": "/file/hwb_bee_short/audio/dialogue/S002-01.wav",
+      "voice_used": "af_bella"
+     },
+     {
+      "id": "S002-02",
+      "audio_url": "/file/hwb_bee_short/audio/dialogue/S002-02.wav",
+      "voice_used": "am_puck"
+     }
+    ]
+   }
+  },
+  {
+   "label": "Step 17 foley (silent preset)",
+   "path": "/api/v2_sound_design_render",
+   "ok": true,
+   "secs": 0.0,
+   "result": {
+    "status": "ok",
+    "kind": "foley",
+    "scene": "",
+    "audio_url": "/file/hwb_bee_short/audio/foley/foley_master.wav",
+    "duration": 60.0,
+    "layers": [
+     "silent"
+    ]
+   }
+  },
+  {
+   "label": "Step 17 score",
+   "path": "/api/v2_sound_design_render",
+   "ok": true,
+   "secs": 3.2,
+   "result": {
+    "status": "ok",
+    "kind": "score",
+    "scene": "",
+    "audio_url": "/file/hwb_bee_short/audio/score/score_master.wav",
+    "duration": 60.0,
+    "layers": []
+   }
+  },
+  {
+   "label": "Step 18 keyframes (list)",
+   "path": "/api/v2_keyframes",
+   "ok": true,
+   "secs": 0.1,
+   "result": "{\"scenes\": [{\"id\": \"S001\", \"heading\": \"EXT. HILLSIDE APIARY - DAY\", \"timeline_start\": 0.0, \"timeline_end\": 16.0, \"timeline_range\": \"00:00.0 – 00:16.0\", \"timeline_seconds\": 16.0, \"scene_seed\": 1510941187, \"anchor_shot_id\": \"\", \"has_set_plate\": true, \"set_plate_url\": \"/file/hwb_bee_short/steps/12_locations/sets/hillside_apiary.png\", \"shots\": [{\"id\": \"S001-01\", \"scene\": \"S001\", \"n\": 1, \"type\": \"ELS\", \"lens_mm\": 24, \"movement\": \"static\", \"seconds\": 4.0, \"timeline_start\": 0.0, \"timeline_end\": 4.0, \"timeline_range\": \"00:00.0 – 00:04.0\", \"action\": \"Nora lifts a frame upward from the hive; Walter shifts his weight and grips the hive lid.\", \"expression\": \"Not readable at this distance; body language only—Nora's posture is engaged, Walter's is hunched.\", \"characters\": [\"NORA\", \"WALTER\"], \"char_refs\": [{\"name\": \"NORA\", \"has_ref\": true, \"ref_url\": \"/file/hwb_bee_short/steps/11_lookdev/turnarounds/nora_front.png\", \"ref_path\": \"C:\\\\Users\\\\Paul\\\\dev\\\\Neon\\\\projects\\\\hwb_bee_short\\\\steps\\\\11_lookdev\\\\turnarounds\\\\nora_front.png\", \"ref_source\": \"turnaround\", \"has_profile\": true}, {\"name\": \"WALTER\", \"has_ref\": true, \"ref_url\": \"/file/hwb_bee_short/steps/11_lookdev/turnarounds/walter_front.png\", \"ref_path\": \"C:\\\\Users\\\\Paul\\\\dev\\\\Neon\\\\projects\\\\hwb_bee_short\\\\steps\\\\11_lookdev\\\\turnarounds\\\\walter_front.png\", \"ref_source\": \"turnaround\", \"has_profile\": true}], \"matched_locations\": [\"HILLSIDE APIARY\"], \"set_ref_url\": \"/file/hwb_bee_short/steps/12_locations/sets/hillside_apiary.png\", \"default_prompt\": \"polished theatrical 3D CGI animated film still, stylized appealing 3D forms, subsurface-scattered skin, groomed hair strands, woven fabric shaders, warm global illumination, rich saturated color, soft cinematic bokeh, ELS shot, 24mm lens, 16:9 frame. Characters: NORA: NORA (16, freckles, long blond braid, white beekeeping veil pushed back, green overalls) lifts a honeycomb frame dripping gold; WALTER: Her father WALTER (50s, broad, grey stubble, white beekeeping suit) coughs heavily and leans on a hive. A single frozen moment: each character appears exactly once. No comic speed lines, motion lines or impact bursts. Rule of thirds: horizon at upper third; rows of white wooden beehives recede diagonally from lower-left to mid-right across a lavender hillside. Nora and Walter are small figures centre-frame, roughly 5% of frame height, distinguishable by her green overalls and his white suit. Lavender fills the lower foreground; soft blue sky upper third. Nora lifts a frame upward from the hive; Walter shifts his weight and grips the hive lid. Expression: Not readable at this distance; body language only—Nora's posture is engaged, Walter's is hunched. Nora at the front hive (left), knees bent, reaching up. Walter half a metre behind-right, leaning his shoulder on the adjacent hive lid. Both stationary in the wide frame. Set: HILLSIDE APIARY (match attached reference). Lighting: Midday sun, high and slightly left, creating short warm shadows under each hive. Key light natural and hard; fill from lavender reflection; slight rim on their shoulders from backlight. Contrast ratio moderate, 3:1\", \"prompt\": \"polished theatrical 3D CGI animated film still, stylized appealing 3D forms, subsurface-scattered skin, groomed hair strands, woven fabric shaders, warm global illumination, rich saturated color, soft cinematic bokeh, ELS shot, 24mm lens, 16:9 frame. Characters: NORA: NORA (16, freckles, long blond braid, white beekeeping veil pushed back, green overalls) lifts a honeycomb frame dripping gold; WALTER: Her father WALTER (50s, broad, grey stubble, white beekeeping suit) coughs heavily and leans on a hive. A single frozen moment: each character appears exactly once. No comic speed lines, motion lines or impact bursts. Rule of thirds: horizon at upper third; rows of white wooden beehives recede diagonally from lower-left to mid-right across a lavender hillside. Nora and Walter are small figures centre-frame, roughly 5% of frame height, distinguishable by her g…"
+  },
+  {
+   "label": "Step 18 keyframe S001-01 (1/6)",
+   "path": "/api/v2_keyframe_render",
+   "ok": true,
+   "secs": 44.5,
+   "result": {
+    "status": "ok",
+    "id": "S001-01",
+    "image_url": "/file/hwb_bee_short/keyframes/S001-01.png",
+    "model": "sd_cli:flux2-klein-4b",
+    "prompt": "polished theatrical 3D CGI animated film still, stylized appealing 3D forms, subsurface-scattered skin, groomed hair strands, woven fabric shaders, warm global illumination, rich saturated color, soft cinematic bokeh, ELS shot, 24mm lens, 16:9 frame. Characters: NORA: NORA (16, freckles, long blond braid, white beekeeping veil pushed back, green overalls) lifts a honeycomb frame dripping gold; WALTER: Her father WALTER (50s, broad, grey stubble, white beekeeping suit) coughs heavily and leans on a hive. A single frozen moment: each character appears exactly once. No comic speed lines, motion lines or impact bursts. Rule of thirds: horizon at upper third; rows of white wooden beehives recede diagonally from lower-left to mid-right across a lavender hillside. Nora and Walter are small figures centre-frame, roughly 5% of frame height, distinguishable by her green overalls and his white suit. Lavender fills the lower foreground; soft blue sky upper third. Nora lifts a frame upward from the hive; Walter shifts his weight and grips the hive lid. Expression: Not readable at this distance; body language only—Nora's posture is engaged, Walter's is hunched. Nora at the front hive (left), knees bent, reaching up. Walter half a metre behind-right, leaning his shoulder on the adjacent hive lid. Both stationary in the wide frame. Set: HILLSIDE APIARY (match attached reference). Lighting: Midday sun, high and slightly left, creating short warm shadows under each hive. Key light natural and hard; fill from lavender reflection; slight rim on their shoulders from backlight. Contrast ratio moderate, 3:1",
+    "refs_used": 3,
+    "char_refs_used": [
+     {
+      "name": "NORA",
+      "url": "/file/hwb_bee_short/steps/11_lookdev/turnarounds/nora_front.png",
+      "source": "turnaround"
+     },
+     {
+      "name": "WALTER",
+      "url": "/file/hwb_bee_short/steps/11_lookdev/turnarounds/walter_front.png",
+      "source": "turnaround"
+     }
+    ],
+    "set_ref_used": {
+     "name": "HILLSIDE APIARY",
+     "url": "/file/hwb_bee_short/steps/12_locations/sets/hillside_apiary.png",
+     "file": "hillside_apiary.png"
+    },
+    "resolved_characters": [
+     "NORA",
+     "WALTER"
+    ],
+    "prev_shot_ref": "",
+    "anchor_shot_ref": "",
+    "primary_ref_id": "",
+    "seed_used": 1510941187,
+    "init_strength_used": null,
+    "continuity_mode": "none",
+    "qa_engine": "ollama:qwen2.5vl:7b",
+    "physics_passed": true,
+    "physics_repaired": false,
+    "physics_issues": [],
+    "continuity_issues": []
+   }
+  },
+  {
+   "label": "Step 18 keyframe S001-02 (2/6)",
+   "path": "/api/v2_keyframe_render",
+   "ok": true,
+   "secs": 30.7,
+   "result": {
+    "status": "ok",
+    "id": "S001-02",
+    "image_url": "/file/hwb_bee_short/keyframes/S001-02.png",
+    "model": "sd_cli:flux2-klein-4b",
+    "prompt": "polished theatrical 3D CGI animated film still, stylized appealing 3D forms, subsurface-scattered skin, groomed hair strands, woven fabric shaders, warm global illumination, rich saturated color, soft cinematic bokeh, MS shot, 50mm lens, 16:9 frame. Characters: NORA: NORA (16, freckles, long blond braid, white beekeeping veil pushed back, green overalls) lifts a honeycomb frame dripping gold; Walter: Her father WALTER (50s, broad, grey stubble, white beekeeping suit) coughs heavily and leans on a hive. A single frozen moment: each character appears exactly once. No comic speed lines, motion lines or impact bursts. Nora centred, waist-up, against the blurred white hive behind her. Her long blond braid, caught falling over her right shoulder, white beekeeping veil pushed back on her head, green overalls visible from the chest down. The honeycomb frame she holds is at mid-torso height, dripping a slow golden thread. Rule of thirds: her face on the upper-left intersection. Nora lifts the frame fully out, lets a strand of honey drip. Slow push-in tightens from MS to near-MCU over the shot's duration. Expression: Focused, a little proud. No smile—concentrated determination. Her eyes are steady on Walter. Nora faces camera, slightly angled left. Her left hand grips the top bar of the frame; her right hand supports the bottom. She looks off-screen right toward Walter while speaking. Set: HILLSIDE APIARY (match attached reference). Lighting: Same high-left sun as establishing; warm key on her left cheek and freckles, soft fill on the right. Gold honey catches the light and glows. Slight back-rim from the sun behind the hive row",
+    "refs_used": 4,
+    "char_refs_used": [
+     {
+      "name": "NORA",
+      "url": "/file/hwb_bee_short/steps/11_lookdev/turnarounds/nora_front.png",
+      "source": "turnaround"
+     },
+     {
+      "name": "Walter",
+      "url": "/file/hwb_bee_short/steps/11_lookdev/turnarounds/walter_front.png",
+      "source": "turnaround"
+     }
+    ],
+    "set_ref_used": {
+     "name": "HILLSIDE APIARY",
+     "url": "/file/hwb_bee_short/steps/12_locations/sets/hillside_apiary.png",
+     "file": "hillside_apiary.png"
+    },
+    "resolved_characters": [
+     "NORA",
+     "Walter"
+    ],
+    "prev_shot_ref": "S001-01",
+    "anchor_shot_ref": "",
+    "primary_ref_id": "S001-01",
+    "seed_used": 1510941187,
+    "init_strength_used": null,
+    "continuity_mode": "scene_cut",
+    "qa_engine": "ollama:qwen2.5vl:7b",
+    "physics_passed": true,
+    "physics_repaired": false,
+    "physics_issues": [],
+    "continuity_issues": []
+   }
+  },
+  {
+   "label": "Step 18 keyframe S001-03 (3/6)",
+   "path": "/api/v2_keyframe_render",
+   "ok": true,
+   "secs": 52.3,
+   "result": {
+    "status": "ok",
+    "id": "S001-03",
+    "image_url": "/file/hwb_bee_short/keyframes/S001-03.png",
+    "model": "sd_cli:flux2-klein-4b",
+    "prompt": "polished theatrical 3D CGI animated film still, stylized appealing 3D forms, subsurface-scattered skin, groomed hair strands, woven fabric shaders, warm global illumination, rich saturated color, soft cinematic bokeh, MCU shot, 85mm lens, 16:9 frame, slightly low. Characters: WALTER: Her father WALTER (50s, broad, grey stubble, white beekeeping suit) coughs heavily and leans on a hive; Nora: NORA (16, freckles, long blond braid, white beekeeping veil pushed back, green overalls) lifts a honeycomb frame dripping gold. A single frozen moment: each character appears exactly once. No comic speed lines, motion lines or impact bursts. Walter framed chest-up, right of centre, leaning his right shoulder and forearm on the white hive lid. Grey stubble on his jaw, broad shoulders in the white beekeeping suit. His left hand grips the hive edge. Shallow depth of field blurs the lavender and second hive row behind him. His face occupies the upper-right third. Walter's shoulders hitch, caught aing he coughs twice, heavily, turning his head away briefly. He resets, grips the lid tighter, and speaks in a low, rough voice. His jaw works once. Expression: Pain and pride tangled. Eyes half-closed during the cough; open and direct when he speaks. A flicker of apology behind the stubbornness on 'Not yet.'. His right forearm is planted on the hive lid; his left hand braces the side. He is stationary except for the cough. Set: HILLSIDE APIARY (match attached reference). Lighting: High-left sun rakes across his stubble, catching grey hairs. Soft shadow under his jaw. The white suit reflects a gentle fill onto his right side. Slight warm rim from the sun behind the hive",
+    "refs_used": 4,
+    "char_refs_used": [
+     {
+      "name": "WALTER",
+      "url": "/file/hwb_bee_short/steps/11_lookdev/turnarounds/walter_face_crop.png",
+      "source": "turnaround (face close-up crop)"
+     },
+     {
+      "name": "Nora",
+      "url": "/file/hwb_bee_short/steps/11_lookdev/turnarounds/nora_face_crop.png",
+      "source": "turnaround (face close-up crop)"
+     }
+    ],
+    "set_ref_used": {
+     "name": "HILLSIDE APIARY",
+     "url": "/file/hwb_bee_short/steps/12_locations/sets/hillside_apiary.png",
+     "file": "hillside_apiary.png"
+    },
+    "resolved_characters": [
+     "WALTER",
+     "Nora"
+    ],
+    "prev_shot_ref": "S001-02",
+    "anchor_shot_ref": "",
+    "primary_ref_id": "S001-01",
+    "seed_used": 1510941187,
+    "init_strength_used": null,
+    "continuity_mode": "scene_cut",
+    "qa_engine": "ollama:qwen2.5vl:7b",
+    "physics_passed": true,
+    "physics_repaired": true,
+    "physics_issues": [],
+    "continuity_issues": []
+   }
+  },
+  {
+   "label": "Step 18 keyframe S001-04 (4/6)",
+   "path": "/api/v2_keyframe_render",
+   "ok": true,
+   "secs": 30.8,
+   "result": {
+    "status": "ok",
+    "id": "S001-04",
+    "image_url": "/file/hwb_bee_short/keyframes/S001-04.png",
+    "model": "sd_cli:flux2-klein-4b",
+    "prompt": "polished theatrical 3D CGI animated film still, stylized appealing 3D forms, subsurface-scattered skin, groomed hair strands, woven fabric shaders, warm global illumination, rich saturated color, soft cinematic bokeh, TWO SHOT shot, 35mm lens, 16:9 frame. Characters: NORA: NORA (16, freckles, long blond braid, white beekeeping veil pushed back, green overalls) lifts a honeycomb frame dripping gold; WALTER: Her father WALTER (50s, broad, grey stubble, white beekeeping suit) coughs heavily and leans on a hive. A single frozen moment: each character appears exactly once. No comic speed lines, motion lines or impact bursts. Both figures in frame, waist-up, side by side. Nora on the left, Walter on the right, separated by roughly one metre of hive row between them. Lavender and a second hive row in the soft-focus background. Both faces readable. Rule of thirds: each face on its own vertical third line. Symmetrical but not mirrored—Nora's green overalls and braid contrast Walter's white suit and grey stubble. Nora reaches for his arm; Walter raises an open palm. A beat of silence. Nora's hand hovers. Walter's grip on the hive loosens slightly. They both look at the hive row between them. Expression: Nora: soft disappointment, not anger, eyes glistening but no tears. Walter: tender, weary, a small almost-smile that is really a flinch. Mutual recognition without resolution. Nora takes a small step right, shifts the honeycomb frame to her right hand (left hand releases the top bar). Neither pulls away; they hold the gesture. Set: HILLSIDE APIARY (match attached reference). Lighting: Same high-left sun; warm key on both faces, consistent with prior shots. Slight cross-fill from the lavender below. The gold honey still visible on Nora's frame catches a glint",
+    "refs_used": 4,
+    "char_refs_used": [
+     {
+      "name": "NORA",
+      "url": "/file/hwb_bee_short/steps/11_lookdev/turnarounds/nora_front.png",
+      "source": "turnaround"
+     },
+     {
+      "name": "WALTER",
+      "url": "/file/hwb_bee_short/steps/11_lookdev/turnarounds/walter_front.png",
+      "source": "turnaround"
+     }
+    ],
+    "set_ref_used": {
+     "name": "HILLSIDE APIARY",
+     "url": "/file/hwb_bee_short/steps/12_locations/sets/hillside_apiary.png",
+     "file": "hillside_apiary.png"
+    },
+    "resolved_characters": [
+     "NORA",
+     "WALTER"
+    ],
+    "prev_shot_ref": "S001-03",
+    "anchor_shot_ref": "",
+    "primary_ref_id": "S001-01",
+    "seed_used": 1510941187,
+    "init_strength_used": null,
+    "continuity_mode": "scene_cut",
+    "qa_engine": "ollama:qwen2.5vl:7b",
+    "physics_passed": true,
+    "physics_repaired": false,
+    "physics_issues": [],
+    "continuity_issues": []
+   }
+  },
+  {
+   "label": "Step 18 keyframe S002-01 (5/6)",
+   "path": "/api/v2_keyframe_render",
+   "ok": true,
+   "secs": 47.5,
+   "result": {
+    "status": "ok",
+    "id": "S002-01",
+    "image_url": "/file/hwb_bee_short/keyframes/S002-01.png",
+    "model": "sd_cli:flux2-klein-4b",
+    "prompt": "polished theatrical 3D CGI animated film still, stylized appealing 3D forms, subsurface-scattered skin, groomed hair strands, woven fabric shaders, warm global illumination, rich saturated color, soft cinematic bokeh, LS shot, 24mm lens, 16:9 frame. Characters: Nora: NORA (16, freckles, long blond braid, white beekeeping veil pushed back, green overalls) lifts a honeycomb frame dripping gold; Walter: Her father WALTER (50s, broad, grey stubble, white beekeeping suit) coughs heavily and leans on a hive. A single frozen moment: each character appears exactly once. No comic speed lines, motion lines or impact bursts. The bank letter remains in focus on the table in the lower-left corner. Walter's right hand remains gripping the table edge throughout the shot. Expression: Nora: controlled shock, eyes wide but dry, lips pressed. Walter: steady, reading her expression, a brief flicker of worry in his eyes. Walter stands in the same position as Shot 1 — behind the table, forearms on the edge. Only his head and mouth. His right hand grips the table edge, knuckles pale. Set: FARMHOUSE KITCHEN (match attached reference). Lighting: Key: single oil-lamp flame on the table, warm 2200 K, casting a soft pool of amber light on both faces and the tabletop. Fill: faint cool moonlight (~5600 K, 10 % intensity) from an off-screen window left, giving subtle rim separation on Walter's white suit. Back light: none — the kitchen is enclosed. Contrast ratio moderate (~4:1); shadows are soft, not hard",
+    "refs_used": 3,
+    "char_refs_used": [
+     {
+      "name": "Nora",
+      "url": "/file/hwb_bee_short/steps/11_lookdev/turnarounds/nora_front.png",
+      "source": "turnaround"
+     },
+     {
+      "name": "Walter",
+      "url": "/file/hwb_bee_short/steps/11_lookdev/turnarounds/walter_front.png",
+      "source": "turnaround"
+     }
+    ],
+    "set_ref_used": {
+     "name": "FARMHOUSE KITCHEN",
+     "url": "/file/hwb_bee_short/steps/12_locations/sets/farmhouse_kitchen.png",
+     "file": "farmhouse_kitchen.png"
+    },
+    "resolved_characters": [
+     "Nora",
+     "Walter"
+    ],
+    "prev_shot_ref": "",
+    "anchor_shot_ref": "",
+    "primary_ref_id": "",
+    "seed_used": 278188526,
+    "init_strength_used": null,
+    "continuity_mode": "none",
+    "qa_engine": "ollama:qwen2.5vl:7b",
+    "physics_passed": false,
+    "physics_repaired": true,
+    "physics_issues": [
+     "The honeycomb frame is not visible in the image, which contradicts the shot description.",
+     "The room layout and furniture appear consistent with the reference frame, but the absence of the honeycomb frame suggests a continuity issue."
+    ],
+    "continuity_issues": [
+     "The room layout and furniture appear consistent with the reference frame, but the absence of the honeycomb frame suggests a continuity issue."
+    ]
+   }
+  },
+  {
+   "label": "Step 18 keyframe S002-02 (6/6)",
+   "path": "/api/v2_keyframe_render",
+   "ok": true,
+   "secs": 52.9,
+   "result": {
+    "status": "ok",
+    "id": "S002-02",
+    "image_url": "/file/hwb_bee_short/keyframes/S002-02.png",
+    "model": "sd_cli:flux2-klein-4b",
+    "prompt": "polished theatrical 3D CGI animated film still, stylized appealing 3D forms, subsurface-scattered skin, groomed hair strands, woven fabric shaders, warm global illumination, rich saturated color, soft cinematic bokeh, MCU shot, 50mm lens, 16:9 frame, slight low (5 degrees). Characters: Nora: NORA (16, freckles, long blond braid, white beekeeping veil pushed back, green overalls) lifts a honeycomb frame dripping gold; Walter: Her father WALTER (50s, broad, grey stubble, white beekeeping suit) coughs heavily and leans on a hive. A single frozen moment: each character appears exactly once. No comic speed lines, motion lines or impact bursts. Nora centred, chest-up. Her long blond braid, caught falling over her right shoulder, freckles visible across her cheeks, white beekeeping veil pushed back on her head, green overalls at the shoulders. The oil lamp is just below and to her left, throwing warm up-light on her chin and under her eyes. Background is soft-focus honey jars and a copper pot. 16:9. She speaks, eyes locked on Walter's. Her hands rest flat on the table, fingers spread. After the line she blinks, once, holds his gaze. Expression: Flat, matter-of-fact delivery masking real fear. Slight quiver in the lower lip on the last word. No tears. Nora is still seated, same position as end of Shot 1. She looks directly at Walter (just off-frame right). No other character in frame. Set: FARMHOUSE KITCHEN (match attached reference). Lighting: Key: oil lamp (2200 K) from lower-left, creating a warm under-chin glow and soft shadow on the right side of her face. Fill: very subtle, 8 % cool from the right (implied window). Rim: thin warm edge on her braid from the lamp. Contrast ratio ~3:1; skin tones read warm and natural",
+    "refs_used": 4,
+    "char_refs_used": [
+     {
+      "name": "Nora",
+      "url": "/file/hwb_bee_short/steps/11_lookdev/turnarounds/nora_face_crop.png",
+      "source": "turnaround (face close-up crop)"
+     },
+     {
+      "name": "Walter",
+      "url": "/file/hwb_bee_short/steps/11_lookdev/turnarounds/walter_face_crop.png",
+      "source": "turnaround (face close-up crop)"
+     }
+    ],
+    "set_ref_used": {
+     "name": "FARMHOUSE KITCHEN",
+     "url": "/file/hwb_bee_short/steps/12_locations/sets/farmhouse_kitchen.png",
+     "file": "farmhouse_kitchen.png"
+    },
+    "resolved_characters": [
+     "Nora",
+     "Walter"
+    ],
+    "prev_shot_ref": "S002-01",
+    "anchor_shot_ref": "",
+    "primary_ref_id": "S002-01",
+    "seed_used": 278188526,
+    "init_strength_used": null,
+    "continuity_mode": "scene_cut",
+    "qa_engine": "ollama:qwen2.5vl:7b",
+    "physics_passed": false,
+    "physics_repaired": true,
+    "physics_issues": [
+     "The honeycomb frame appears to be floating above the table, which is not consistent with the shot description of it being held by Nora.",
+     "The lighting and shadows in the room appear slightly different, possibly indicating a change in the time of day or lighting setup."
+    ],
+    "continuity_issues": [
+     "The lighting and shadows in the room appear slightly different, possibly indicating a change in the time of day or lighting setup."
+    ]
+   }
+  },
+  {
+   "label": "Step 19 clips (list)",
+   "path": "/api/v2_keyframes",
+   "ok": true,
+   "secs": 0.1,
+   "result": "{\"scenes\": [{\"id\": \"S001\", \"heading\": \"EXT. HILLSIDE APIARY - DAY\", \"timeline_start\": 0.0, \"timeline_end\": 16.0, \"timeline_range\": \"00:00.0 – 00:16.0\", \"timeline_seconds\": 16.0, \"scene_seed\": 1510941187, \"anchor_shot_id\": \"\", \"has_set_plate\": true, \"set_plate_url\": \"/file/hwb_bee_short/steps/12_locations/sets/hillside_apiary.png\", \"shots\": [{\"id\": \"S001-01\", \"scene\": \"S001\", \"n\": 1, \"type\": \"ELS\", \"lens_mm\": 24, \"movement\": \"static\", \"seconds\": 4.0, \"timeline_start\": 0.0, \"timeline_end\": 4.0, \"timeline_range\": \"00:00.0 – 00:04.0\", \"action\": \"Nora lifts a frame upward from the hive; Walter shifts his weight and grips the hive lid.\", \"expression\": \"Not readable at this distance; body language only—Nora's posture is engaged, Walter's is hunched.\", \"characters\": [\"NORA\", \"WALTER\"], \"char_refs\": [{\"name\": \"NORA\", \"has_ref\": true, \"ref_url\": \"/file/hwb_bee_short/steps/11_lookdev/turnarounds/nora_front.png\", \"ref_path\": \"C:\\\\Users\\\\Paul\\\\dev\\\\Neon\\\\projects\\\\hwb_bee_short\\\\steps\\\\11_lookdev\\\\turnarounds\\\\nora_front.png\", \"ref_source\": \"turnaround\", \"has_profile\": true}, {\"name\": \"WALTER\", \"has_ref\": true, \"ref_url\": \"/file/hwb_bee_short/steps/11_lookdev/turnarounds/walter_front.png\", \"ref_path\": \"C:\\\\Users\\\\Paul\\\\dev\\\\Neon\\\\projects\\\\hwb_bee_short\\\\steps\\\\11_lookdev\\\\turnarounds\\\\walter_front.png\", \"ref_source\": \"turnaround\", \"has_profile\": true}], \"matched_locations\": [\"HILLSIDE APIARY\"], \"set_ref_url\": \"/file/hwb_bee_short/steps/12_locations/sets/hillside_apiary.png\", \"default_prompt\": \"polished theatrical 3D CGI animated film still, stylized appealing 3D forms, subsurface-scattered skin, groomed hair strands, woven fabric shaders, warm global illumination, rich saturated color, soft cinematic bokeh, ELS shot, 24mm lens, 16:9 frame. Characters: NORA: NORA (16, freckles, long blond braid, white beekeeping veil pushed back, green overalls) lifts a honeycomb frame dripping gold; WALTER: Her father WALTER (50s, broad, grey stubble, white beekeeping suit) coughs heavily and leans on a hive. A single frozen moment: each character appears exactly once. No comic speed lines, motion lines or impact bursts. Rule of thirds: horizon at upper third; rows of white wooden beehives recede diagonally from lower-left to mid-right across a lavender hillside. Nora and Walter are small figures centre-frame, roughly 5% of frame height, distinguishable by her green overalls and his white suit. Lavender fills the lower foreground; soft blue sky upper third. Nora lifts a frame upward from the hive; Walter shifts his weight and grips the hive lid. Expression: Not readable at this distance; body language only—Nora's posture is engaged, Walter's is hunched. Nora at the front hive (left), knees bent, reaching up. Walter half a metre behind-right, leaning his shoulder on the adjacent hive lid. Both stationary in the wide frame. Set: HILLSIDE APIARY (match attached reference). Lighting: Midday sun, high and slightly left, creating short warm shadows under each hive. Key light natural and hard; fill from lavender reflection; slight rim on their shoulders from backlight. Contrast ratio moderate, 3:1\", \"prompt\": \"polished theatrical 3D CGI animated film still, stylized appealing 3D forms, subsurface-scattered skin, groomed hair strands, woven fabric shaders, warm global illumination, rich saturated color, soft cinematic bokeh, ELS shot, 24mm lens, 16:9 frame. Characters: NORA: NORA (16, freckles, long blond braid, white beekeeping veil pushed back, green overalls) lifts a honeycomb frame dripping gold; WALTER: Her father WALTER (50s, broad, grey stubble, white beekeeping suit) coughs heavily and leans on a hive. A single frozen moment: each character appears exactly once. No comic speed lines, motion lines or impact bursts. Rule of thirds: horizon at upper third; rows of white wooden beehives recede diagonally from lower-left to mid-right across a lavender hillside. Nora and Walter are small figures centre-frame, roughly 5% of frame height, distinguishable by her g…"
+  },
+  {
+   "label": "Step 19 video S001-01 (1/6)",
+   "path": "/api/v2_video_render",
+   "ok": true,
+   "secs": 120.7,
+   "result": "{\"status\": \"ok\", \"id\": \"S001-01\", \"video_url\": \"/file/hwb_bee_short/videos/S001-01.mp4\", \"negative_prompt_note\": \"\", \"negative_terms_removed\": [], \"hero_props_locked\": [], \"motion_cfg\": null, \"engine\": \"wan2gp\", \"engine_selection_reason\": \"High-VRAM GPU (NVIDIA GeForce RTX 5090 Laptop GPU, 24 GB) → ComfyUI (ComfyUI fallback → Wan2GP)\", \"hardware_tier\": \"standard_gpu\", \"duration\": 4.0, \"seed_used\": 1273177152, \"motion_prompt_used\": \"Animate the uploaded keyframe into a 4.0-second 3D Animation (Pixar-Grade) . Use the uploaded image as the exact opening frame. Preserve NORA and WALTER, wardrobe, lighting, EXT. HILLSIDE APIARY - DAY, preserving white wooden beehives (rows), lavender field. One continuous locked- , tilt, or zoom. 0.0–0.9 seconds — ANTICIPATION & SETUP\\nNORA and WALTER hold the opening composition, settle weight naturally, and begin the clear anticipation cue before main movement. 0.9–2.2 seconds — PRIMARY ACTION\\nNora lifts a frame upward from the hive; Walter shifts his weight and grips the hive lid. Keep hands, feet, and solid props physically grounded , clipping, or shape drift. 2.2–3.2 seconds — FOLLOW-THROUGH & REACTION\\nComplete the motion cleanly. Expression: Not readable at this distance; body language only—Nora's posture is engaged, Walter's is hunched. Secondary motion (hair, fabric, props) settles naturally under gravity. 3.2–4.0 seconds — FINAL HOLD\\nHold the clean, readable ending pose so the cut lands cleanly on the beat. STYLE & CONSISTENCY RULES: silky-smooth 24-fps feature-animation motion with natural weight transfer, subtle cinematic motion blur, overlapping follow-through, and rich PBR lighting.\\nSCENE LOCK: One continuous from the start picture. Only NORA and WALTER appear, each exactly once; animals or objects enter, appear or vanish. , signs or watermarks.\\nPHYSICS: What is held stays in the same hand, moves with it, keeps its shape and never passes through the fingers. Real physics: gravity, weight and momentum; contact before movement; solid things never pass through each other; every object keeps its size, shape, colour and count; bodies keep their anatomy (two arms, two legs, five fingers); shadows follow what casts them; nothing morphs, appears or vanishes.\", \"negative_motion_prompt_used\": \"unintended pan, sliding, cuts, other people, text, morphing, deformed fingers, extra limbs, gibberish text, watermark, glitch streaks\", \"fallback_reason\": \"\", \"prompt\": \"Animate the uploaded keyframe (S001-01) into a 4.0-second 3D Animation (Pixar-Grade) shot. Use the uploaded image as the exact opening frame. Preserve NORA and WALTER, wardrobe, lighting, EXT. HILLSIDE APIARY - DAY, preserving white wooden beehives (rows), lavender field. One continuous locked-camera shot with zero unintended pan, tilt, or zoom.\\n\\n0.0–0.9 seconds — ANTICIPATION & SETUP\\nNORA and WALTER hold the opening composition, settle weight naturally, and begin the clear anticipation cue before main movement.\\n\\n0.9–2.2 seconds — PRIMARY ACTION\\nNora lifts a frame upward from the hive; Walter shifts his weight and grips the hive lid. Keep hands, feet, and solid props physically grounded with zero sliding, clipping, or shape drift.\\n\\n2.2–3.2 seconds — FOLLOW-THROUGH & REACTION\\nComplete the motion cleanly. Expression: Not readable at this distance; body language only—Nora's posture is engaged, Walter's is hunched. Secondary motion (hair, fabric, props) settles naturally under gravity.\\n\\n3.2–4.0 seconds — FINAL HOLD\\nHold the clean, readable ending pose so the cut lands cleanly on the beat.\\n\\nSTYLE & CONSISTENCY RULES: silky-smooth 24-fps feature-animation motion with natural weight transfer, subtle cinematic motion blur, overlapping follow-through, and rich PBR lighting.\\nSCENE LOCK: One continuous shot from the start picture, no cuts. Only NORA and WALTER appear, each exactly once; no other people, animals or objects enter, appear or vanish. No text, signs or watermarks.\\nPHYSICS: What is held stays in the same hand, moves wi…"
+  },
+  {
+   "label": "Step 19 video S001-02 (2/6)",
+   "path": "/api/v2_video_render",
+   "ok": true,
+   "secs": 120.6,
+   "result": "{\"status\": \"ok\", \"id\": \"S001-02\", \"video_url\": \"/file/hwb_bee_short/videos/S001-02.mp4\", \"negative_prompt_note\": \"\", \"negative_terms_removed\": [], \"hero_props_locked\": [], \"motion_cfg\": null, \"engine\": \"wan2gp\", \"engine_selection_reason\": \"High-VRAM GPU (NVIDIA GeForce RTX 5090 Laptop GPU, 24 GB) → ComfyUI (ComfyUI fallback → Wan2GP)\", \"hardware_tier\": \"standard_gpu\", \"duration\": 4.0, \"seed_used\": 491651317, \"motion_prompt_used\": \"Animate the uploaded keyframe into a 4.0-second 3D Animation (Pixar-Grade) . Use the uploaded image as the exact opening frame. Preserve NORA and Walter, wardrobe, lighting, EXT. HILLSIDE APIARY - DAY, preserving honeycomb frame (wooden, ~40 cm, dripping gold honey). One continuous with smooth, controlled move: push in. . 0.0–0.9 seconds — ANTICIPATION & SETUP\\nNORA and Walter hold the opening composition, settle weight naturally, and begin the clear anticipation cue before main movement. 0.9–2.2 seconds — PRIMARY ACTION\\nNora lifts the frame fully out, lets a strand of honey drip, then steadies it and speaks. Slow push-in tightens from to near- over the 's duration. Keep hands, feet, and solid props physically grounded , clipping, or shape drift. 2.2–3.2 seconds — FOLLOW-THROUGH & REACTION\\nComplete the motion cleanly. Expression: Focused, a little proud. No smile—concentrated determination. Her eyes are steady on Walter. Secondary motion (hair, fabric, props) settles naturally under gravity. 3.2–4.0 seconds — FINAL HOLD\\nHold the clean, readable ending pose so the cut lands cleanly on the beat. STYLE & CONSISTENCY RULES: silky-smooth 24-fps feature-animation motion with natural weight transfer, subtle cinematic motion blur, overlapping follow-through, and rich PBR lighting.\\nSCENE LOCK: One continuous from the start picture. Only NORA and Walter appear, each exactly once; animals or objects enter, appear or vanish. , signs or watermarks.\\nPHYSICS: What is held stays in the same hand, moves with it, keeps its shape and never passes through the fingers. Liquid moves only where the action moves it, falls under gravity and keeps its amount. Real physics: gravity, weight and momentum; contact before movement; solid things never pass through each other; every object keeps its size, shape, colour and count; bodies keep their anatomy (two arms, two legs, five fingers); shadows follow what casts them; nothing morphs, appears or vanishes.\", \"negative_motion_prompt_used\": \"jump cuts, sliding, cuts, other people, text, morphing, deformed fingers, extra limbs, gibberish text, watermark, glitch streaks\", \"fallback_reason\": \"\", \"prompt\": \"Animate the uploaded keyframe (S001-02) into a 4.0-second 3D Animation (Pixar-Grade) shot. Use the uploaded image as the exact opening frame. Preserve NORA and Walter, wardrobe, lighting, EXT. HILLSIDE APIARY - DAY, preserving honeycomb frame (wooden, ~40 cm, dripping gold honey). One continuous shot with smooth, controlled camera move: push in. No jump cuts.\\n\\n0.0–0.9 seconds — ANTICIPATION & SETUP\\nNORA and Walter hold the opening composition, settle weight naturally, and begin the clear anticipation cue before main movement.\\n\\n0.9–2.2 seconds — PRIMARY ACTION\\nNora lifts the frame fully out, lets a strand of honey drip, then steadies it and speaks. Slow push-in tightens from MS to near-MCU over the shot's duration. Keep hands, feet, and solid props physically grounded with zero sliding, clipping, or shape drift.\\n\\n2.2–3.2 seconds — FOLLOW-THROUGH & REACTION\\nComplete the motion cleanly. Expression: Focused, a little proud. No smile—concentrated determination. Her eyes are steady on Walter. Secondary motion (hair, fabric, props) settles naturally under gravity.\\n\\n3.2–4.0 seconds — FINAL HOLD\\nHold the clean, readable ending pose so the cut lands cleanly on the beat.\\n\\nSTYLE & CONSISTENCY RULES: silky-smooth 24-fps feature-animation motion with natural weight transfer, subtle cinematic motion blur, overlapping follow-through, and rich PBR lighting.\\nSCENE LOCK: One continu…"
+  },
+  {
+   "label": "Step 19 video S001-03 (3/6)",
+   "path": "/api/v2_video_render",
+   "ok": true,
+   "secs": 123.7,
+   "result": "{\"status\": \"ok\", \"id\": \"S001-03\", \"video_url\": \"/file/hwb_bee_short/videos/S001-03.mp4\", \"negative_prompt_note\": \"\", \"negative_terms_removed\": [], \"hero_props_locked\": [], \"motion_cfg\": null, \"engine\": \"wan2gp\", \"engine_selection_reason\": \"High-VRAM GPU (NVIDIA GeForce RTX 5090 Laptop GPU, 24 GB) → ComfyUI (ComfyUI fallback → Wan2GP)\", \"hardware_tier\": \"standard_gpu\", \"duration\": 4.0, \"seed_used\": 214213301, \"motion_prompt_used\": \"Animate the uploaded keyframe into a 4.0-second 3D Animation (Pixar-Grade) . Use the uploaded image as the exact opening frame. Preserve WALTER and Nora, wardrobe, lighting, EXT. HILLSIDE APIARY - DAY, preserving white wooden hive (lid and upper box, ~60 cm wide). One continuous locked- , tilt, or zoom. 0.0–0.9 seconds — ANTICIPATION & SETUP\\nWALTER and Nora hold the opening composition, settle weight naturally, and begin the clear anticipation cue before main movement. 0.9–2.2 seconds — PRIMARY ACTION\\nWalter's shoulders hitch as he coughs twice, heavily, turning his head away briefly. He resets, grips the lid tighter, and speaks in a low, rough voice. His jaw works once before the final words. Keep hands, feet, and solid props physically grounded , clipping, or shape drift. 2.2–3.2 seconds — FOLLOW-THROUGH & REACTION\\nComplete the motion cleanly. Expression: Pain and pride tangled. Eyes half-closed during the cough; open and direct when he speaks. A flicker of apology behind the stubbornness on 'Not yet.'. Secondary motion (hair, fabric, props) settles naturally under gravity. 3.2–4.0 seconds — FINAL HOLD\\nHold the clean, readable ending pose so the cut lands cleanly on the beat. STYLE & CONSISTENCY RULES: silky-smooth 24-fps feature-animation motion with natural weight transfer, subtle cinematic motion blur, overlapping follow-through, and rich PBR lighting.\\nSCENE LOCK: One continuous from the start picture. Only WALTER and Nora appear, each exactly once; animals or objects enter, appear or vanish. , signs or watermarks.\\nPHYSICS: What is held stays in the same hand, moves with it, keeps its shape and never passes through the fingers. Real physics: gravity, weight and momentum; contact before movement; solid things never pass through each other; every object keeps its size, shape, colour and count; bodies keep their anatomy (two arms, two legs, five fingers); shadows follow what casts them; nothing morphs, appears or vanishes.\", \"negative_motion_prompt_used\": \"unintended pan, sliding, cuts, other people, text, man emerging from clock, person coming out of object, morphing object into person, unexpected figure appearing, morphing, deformed fingers, extra limbs, gibberish text, watermark, glitch streaks\", \"fallback_reason\": \"\", \"prompt\": \"Animate the uploaded keyframe (S001-03) into a 4.0-second 3D Animation (Pixar-Grade) shot. Use the uploaded image as the exact opening frame. Preserve WALTER and Nora, wardrobe, lighting, EXT. HILLSIDE APIARY - DAY, preserving white wooden hive (lid and upper box, ~60 cm wide). One continuous locked-camera shot with zero unintended pan, tilt, or zoom.\\n\\n0.0–0.9 seconds — ANTICIPATION & SETUP\\nWALTER and Nora hold the opening composition, settle weight naturally, and begin the clear anticipation cue before main movement.\\n\\n0.9–2.2 seconds — PRIMARY ACTION\\nWalter's shoulders hitch as he coughs twice, heavily, turning his head away briefly. He resets, grips the lid tighter, and speaks in a low, rough voice. His jaw works once before the final words. Keep hands, feet, and solid props physically grounded with zero sliding, clipping, or shape drift.\\n\\n2.2–3.2 seconds — FOLLOW-THROUGH & REACTION\\nComplete the motion cleanly. Expression: Pain and pride tangled. Eyes half-closed during the cough; open and direct when he speaks. A flicker of apology behind the stubbornness on 'Not yet.'. Secondary motion (hair, fabric, props) settles naturally under gravity.\\n\\n3.2–4.0 seconds — FINAL HOLD\\nHold the clean, readable ending pose so the cut lands cleanly on the beat.\\n\\nST…"
+  },
+  {
+   "label": "Step 19 video S001-04 (4/6)",
+   "path": "/api/v2_video_render",
+   "ok": true,
+   "secs": 120.7,
+   "result": "{\"status\": \"ok\", \"id\": \"S001-04\", \"video_url\": \"/file/hwb_bee_short/videos/S001-04.mp4\", \"negative_prompt_note\": \"\", \"negative_terms_removed\": [], \"hero_props_locked\": [], \"motion_cfg\": null, \"engine\": \"wan2gp\", \"engine_selection_reason\": \"High-VRAM GPU (NVIDIA GeForce RTX 5090 Laptop GPU, 24 GB) → ComfyUI (ComfyUI fallback → Wan2GP)\", \"hardware_tier\": \"standard_gpu\", \"duration\": 4.0, \"seed_used\": 7891687, \"motion_prompt_used\": \"Animate the uploaded keyframe into a 4.0-second 3D Animation (Pixar-Grade) . Use the uploaded image as the exact opening frame. Preserve NORA and WALTER, wardrobe, lighting, EXT. HILLSIDE APIARY - DAY, preserving honeycomb frame (Nora's, still dripping), white wooden hive (Walter leaning on it). One continuous locked- , tilt, or zoom. 0.0–0.9 seconds — ANTICIPATION & SETUP\\nNORA and WALTER hold the opening composition, settle weight naturally, and begin the clear anticipation cue before main movement. 0.9–2.2 seconds — PRIMARY ACTION\\nNora reaches for his arm; Walter raises an open palm. A beat of silence. Nora's hand hovers, then slowly drops back to her side. Walter's grip on the hive loosens slightly. They both look at the hive row between them. 2.2–3.2 seconds — FOLLOW-THROUGH & REACTION\\nComplete the motion cleanly. Expression: Nora: soft disappointment, not anger, eyes glistening but . Walter: tender, weary, a small almost-smile that is really a flinch. Mutual recognition . 3.2–4.0 seconds — FINAL HOLD\\nHold the clean, readable ending pose so the cut lands cleanly on the beat. STYLE & CONSISTENCY RULES: silky-smooth 24-fps feature-animation motion with natural weight transfer, subtle cinematic motion blur, overlapping follow-through, and rich PBR lighting.\\nSCENE LOCK: One continuous from the start picture. Only NORA and WALTER appear, each exactly once; animals or objects enter, appear or vanish. , signs or watermarks.\\nPHYSICS: Falling things accelerate downward under gravity, hit the ground, and stop or bounce once, smaller each time; nothing floats or hangs in the air. What is held stays in the same hand, moves with it, keeps its shape and never passes through the fingers. Real physics: gravity, weight and momentum; contact before movement; solid things never pass through each other; every object keeps its size, shape, colour and count; bodies keep their anatomy (two arms, two legs, five fingers); shadows follow what casts them; nothing morphs, appears or vanishes.\", \"negative_motion_prompt_used\": \"unintended pan, tears, resolution, cuts, other people, text, morphing, deformed fingers, extra limbs, gibberish text, watermark, glitch streaks\", \"fallback_reason\": \"\", \"prompt\": \"Animate the uploaded keyframe (S001-04) into a 4.0-second 3D Animation (Pixar-Grade) shot. Use the uploaded image as the exact opening frame. Preserve NORA and WALTER, wardrobe, lighting, EXT. HILLSIDE APIARY - DAY, preserving honeycomb frame (Nora's, still dripping), white wooden hive (Walter leaning on it). One continuous locked-camera shot with zero unintended pan, tilt, or zoom.\\n\\n0.0–0.9 seconds — ANTICIPATION & SETUP\\nNORA and WALTER hold the opening composition, settle weight naturally, and begin the clear anticipation cue before main movement.\\n\\n0.9–2.2 seconds — PRIMARY ACTION\\nNora reaches for his arm; Walter raises an open palm. A beat of silence. Nora's hand hovers, then slowly drops back to her side. Walter's grip on the hive loosens slightly. They both look at the hive row between them.\\n\\n2.2–3.2 seconds — FOLLOW-THROUGH & REACTION\\nComplete the motion cleanly. Expression: Nora: soft disappointment, not anger, eyes glistening but no tears. Walter: tender, weary, a small almost-smile that is really a flinch. Mutual recognition without resolution.\\n\\n3.2–4.0 seconds — FINAL HOLD\\nHold the clean, readable ending pose so the cut lands cleanly on the beat.\\n\\nSTYLE & CONSISTENCY RULES: silky-smooth 24-fps feature-animation motion with natural weight transfer, subtle cinematic motion blur, overlapping follow-th…"
+  },
+  {
+   "label": "Step 19 video S002-01 (5/6)",
+   "path": "/api/v2_video_render",
+   "ok": true,
+   "secs": 123.7,
+   "result": "{\"status\": \"ok\", \"id\": \"S002-01\", \"video_url\": \"/file/hwb_bee_short/videos/S002-01.mp4\", \"negative_prompt_note\": \"\", \"negative_terms_removed\": [], \"hero_props_locked\": [], \"motion_cfg\": null, \"engine\": \"wan2gp\", \"engine_selection_reason\": \"High-VRAM GPU (NVIDIA GeForce RTX 5090 Laptop GPU, 24 GB) → ComfyUI (ComfyUI fallback → Wan2GP)\", \"hardware_tier\": \"standard_gpu\", \"duration\": 5.0, \"seed_used\": 739896256, \"motion_prompt_used\": \"Animate the uploaded keyframe into a 5.0-second 3D Animation (Pixar-Grade) . Use the uploaded image as the exact opening frame. Preserve Nora and Walter, wardrobe, lighting, INT. FARMHOUSE KITCHEN - NIGHT, preserving open bank letter on table. One continuous with smooth, controlled move: in. . 0.0–1.1 seconds — ANTICIPATION & SETUP\\nNora and Walter hold the opening composition, settle weight naturally, and begin the clear anticipation cue before main movement. 1.1–2.8 seconds — PRIMARY ACTION\\nWalter's right hand remains gripping the table edge throughout the . Keep hands, feet, and solid props physically grounded , clipping, or shape drift. 2.8–4.0 seconds — FOLLOW-THROUGH & REACTION\\nComplete the motion cleanly. Expression: Nora: controlled shock, eyes wide but dry, lips pressed. Walter: steady, reading her expression, a brief flicker of worry in his eyes before he sets his jaw. Secondary motion (hair, fabric, props) settles naturally under gravity. 4.0–5.0 seconds — FINAL HOLD\\nHold the clean, readable ending pose so the cut lands cleanly on the beat. STYLE & CONSISTENCY RULES: silky-smooth 24-fps feature-animation motion with natural weight transfer, subtle cinematic motion blur, overlapping follow-through, and rich PBR lighting.\\nSCENE LOCK: One continuous from the start picture. Only Nora and Walter appear, each exactly once; animals or objects enter, appear or vanish. , signs or watermarks.\\nPHYSICS: What is held stays in the same hand, moves with it, keeps its shape and never passes through the fingers. Real physics: gravity, weight and momentum; contact before movement; solid things never pass through each other; every object keeps its size, shape, colour and count; bodies keep their anatomy (two arms, two legs, five fingers); shadows follow what casts them; nothing morphs, appears or vanishes.\", \"negative_motion_prompt_used\": \"jump cuts, sliding, cuts, other people, text, morphing, deformed fingers, extra limbs, gibberish text, watermark, glitch streaks\", \"fallback_reason\": \"\", \"prompt\": \"Animate the uploaded keyframe (S002-01) into a 5.0-second 3D Animation (Pixar-Grade) shot. Use the uploaded image as the exact opening frame. Preserve Nora and Walter, wardrobe, lighting, INT. FARMHOUSE KITCHEN - NIGHT, preserving open bank letter on table. One continuous shot with smooth, controlled camera move: dolly in. No jump cuts.\\n\\n0.0–1.1 seconds — ANTICIPATION & SETUP\\nNora and Walter hold the opening composition, settle weight naturally, and begin the clear anticipation cue before main movement.\\n\\n1.1–2.8 seconds — PRIMARY ACTION\\nWalter's right hand remains gripping the table edge throughout the shot. Keep hands, feet, and solid props physically grounded with zero sliding, clipping, or shape drift.\\n\\n2.8–4.0 seconds — FOLLOW-THROUGH & REACTION\\nComplete the motion cleanly. Expression: Nora: controlled shock, eyes wide but dry, lips pressed. Walter: steady, reading her expression, a brief flicker of worry in his eyes before he sets his jaw. Secondary motion (hair, fabric, props) settles naturally under gravity.\\n\\n4.0–5.0 seconds — FINAL HOLD\\nHold the clean, readable ending pose so the cut lands cleanly on the beat.\\n\\nSTYLE & CONSISTENCY RULES: silky-smooth 24-fps feature-animation motion with natural weight transfer, subtle cinematic motion blur, overlapping follow-through, and rich PBR lighting.\\nSCENE LOCK: One continuous shot from the start picture, no cuts. Only Nora and Walter appear, each exactly once; no other people, animals or objects enter, appear or vanish. No text, signs or wate…"
+  },
+  {
+   "label": "Step 19 video S002-02 (6/6)",
+   "path": "/api/v2_video_render",
+   "ok": true,
+   "secs": 108.7,
+   "result": "{\"status\": \"ok\", \"id\": \"S002-02\", \"video_url\": \"/file/hwb_bee_short/videos/S002-02.mp4\", \"negative_prompt_note\": \"\", \"negative_terms_removed\": [], \"hero_props_locked\": [], \"motion_cfg\": null, \"engine\": \"wan2gp\", \"engine_selection_reason\": \"High-VRAM GPU (NVIDIA GeForce RTX 5090 Laptop GPU, 24 GB) → ComfyUI (ComfyUI fallback → Wan2GP)\", \"hardware_tier\": \"standard_gpu\", \"duration\": 4.0, \"seed_used\": 1025489659, \"motion_prompt_used\": \"Animate the uploaded keyframe into a 4.0-second 3D Animation (Pixar-Grade) . Use the uploaded image as the exact opening frame. Preserve Nora and Walter, wardrobe, lighting, INT. FARMHOUSE KITCHEN - NIGHT, preserving oil lamp (lower-left edge of frame). One continuous locked- , tilt, or zoom. 0.0–0.9 seconds — ANTICIPATION & SETUP\\nNora and Walter hold the opening composition, settle weight naturally, and begin the clear anticipation cue before main movement. 0.9–2.2 seconds — PRIMARY ACTION\\nShe speaks, eyes locked on Walter's. Her hands rest flat on the table, fingers spread. After the line she blinks slowly, once, and holds his gaze. 2.2–3.2 seconds — FOLLOW-THROUGH & REACTION\\nComplete the motion cleanly. Expression: Flat, matter-of-fact delivery masking real fear. Slight quiver in the lower lip on the last word. . 3.2–4.0 seconds — FINAL HOLD\\nHold the clean, readable ending pose so the cut lands cleanly on the beat. STYLE & CONSISTENCY RULES: silky-smooth 24-fps feature-animation motion with natural weight transfer, subtle cinematic motion blur, overlapping follow-through, and rich PBR lighting.\\nSCENE LOCK: One continuous from the start picture. Only Nora and Walter appear, each exactly once; animals or objects enter, appear or vanish. , signs or watermarks.\\nPHYSICS: What is held stays in the same hand, moves with it, keeps its shape and never passes through the fingers. Sitting, kneeling and standing up shift the weight through the hands, knees and feet; the chair or ground takes the weight and nothing hovers above it. Real physics: gravity, weight and momentum; contact before movement; solid things never pass through each other; every object keeps its size, shape, colour and count; bodies keep their anatomy (two arms, two legs, five fingers); shadows follow what casts them; nothing morphs, appears or vanishes.\", \"negative_motion_prompt_used\": \"unintended pan, tears, cuts, other people, text, man emerging from clock, person coming out of object, morphing object into person, unexpected figure appearing, morphing, deformed fingers, extra limbs, gibberish text, watermark, glitch streaks\", \"fallback_reason\": \"\", \"prompt\": \"Animate the uploaded keyframe (S002-02) into a 4.0-second 3D Animation (Pixar-Grade) shot. Use the uploaded image as the exact opening frame. Preserve Nora and Walter, wardrobe, lighting, INT. FARMHOUSE KITCHEN - NIGHT, preserving oil lamp (lower-left edge of frame). One continuous locked-camera shot with zero unintended pan, tilt, or zoom.\\n\\n0.0–0.9 seconds — ANTICIPATION & SETUP\\nNora and Walter hold the opening composition, settle weight naturally, and begin the clear anticipation cue before main movement.\\n\\n0.9–2.2 seconds — PRIMARY ACTION\\nShe speaks, eyes locked on Walter's. Her hands rest flat on the table, fingers spread. After the line she blinks slowly, once, and holds his gaze.\\n\\n2.2–3.2 seconds — FOLLOW-THROUGH & REACTION\\nComplete the motion cleanly. Expression: Flat, matter-of-fact delivery masking real fear. Slight quiver in the lower lip on the last word. No tears.\\n\\n3.2–4.0 seconds — FINAL HOLD\\nHold the clean, readable ending pose so the cut lands cleanly on the beat.\\n\\nSTYLE & CONSISTENCY RULES: silky-smooth 24-fps feature-animation motion with natural weight transfer, subtle cinematic motion blur, overlapping follow-through, and rich PBR lighting.\\nSCENE LOCK: One continuous shot from the start picture, no cuts. Only Nora and Walter appear, each exactly once; no other people, animals or objects enter, appear or vanish. No text, signs or watermarks.\\nP…"
+  },
+  {
+   "label": "Step 20 lip-sync (auto router)",
+   "path": "/api/v2_lipsync_run",
+   "ok": true,
+   "secs": 352.9,
+   "result": {
+    "status": "ok",
+    "mode": "auto",
+    "look": "pixar_3d",
+    "synced": [
+     "S001-02",
+     "S001-03",
+     "S002-02"
+    ],
+    "failed": [],
+    "skipped": [],
+    "prompt_driven": [],
+    "total_speaking_shots": 3
+   }
+  },
+  {
+   "label": "Step 22 audio mix",
+   "path": "/api/v2_audio_mix_render",
+   "ok": true,
+   "secs": 1.2,
+   "result": {
+    "status": "ok",
+    "audio_url": "/file/hwb_bee_short/audio/mix/master_mix.wav",
+    "duration_sec": 25.0,
+    "sample_rate": 48000,
+    "channels": 2,
+    "stems": {
+     "dialogue_files": 3,
+     "foley": true,
+     "scene_foley": false,
+     "score": true
+    },
+    "lufs_master": {}
+   }
+  },
+  {
+   "label": "Step 23 master MP4",
+   "path": "/api/v2_export_make",
+   "ok": true,
+   "secs": 4.4,
+   "result": {
+    "status": "ok",
+    "target": "master_mp4",
+    "captions_burned": 0,
+    "caption_style": "",
+    "fillers_removed": 0,
+    "video_url": "/file/hwb_bee_short/films/master_cut.mp4",
+    "download_url": "/download/hwb_bee_short/films/master_cut.mp4"
+   }
+  },
+  {
+   "label": "audit step 01",
+   "path": "/api/v2_early_prompt_audit",
+   "ok": true,
+   "secs": 0.0,
+   "result": {
+    "status": "ok",
+    "ok": true,
+    "step": 1,
+    "issues": [],
+    "summary": "Step 01: prompt review",
+    "standards": {
+     "step": 1,
+     "issues": 0,
+     "fixes": 0
+    },
+    "prompt_review": {
+     "step": 1,
+     "prompts": 0,
+     "issues": 0
+    },
+    "audited_at": 1796882705.38
+   }
+  },
+  {
+   "label": "audit step 02",
+   "path": "/api/v2_early_prompt_audit",
+   "ok": true,
+   "secs": 0.0,
+   "result": {
+    "status": "ok",
+    "ok": true,
+    "step": 2,
+    "issues": [],
+    "summary": "Step 02: prompt review",
+    "standards": {
+     "step": 2,
+     "issues": 0,
+     "fixes": 0
+    },
+    "prompt_review": {
+     "step": 2,
+     "prompts": 0,
+     "issues": 0
+    },
+    "audited_at": 1796882705.39
+   }
+  },
+  {
+   "label": "audit step 03",
+   "path": "/api/v2_early_prompt_audit",
+   "ok": true,
+   "secs": 41.8,
+   "result": "{\"status\": \"ok\", \"ok\": true, \"step\": 3, \"label\": \"Step 03: Coverage & Logline\", \"engine\": \"deterministic\", \"issues_count\": 9, \"fixes_applied\": 0, \"ambiguous_count\": 3, \"scorecard\": [{\"criterion\": \"Character Identity & Scale\", \"rating\": \"Fail\", \"reason\": \"3 critical/ambiguous item(s) need attention.\"}, {\"criterion\": \"Premise & Event Flow\", \"rating\": \"Pass\", \"reason\": \"Logline and key events flow without contradictions.\"}], \"blind_spots\": [\"Character 'NORA' lacks explicit age/species/height in Step 03 coverage.\", \"Character 'WALTER' lacks explicit age/species/height in Step 03 coverage.\", \"Character 'MR. PIKE' lacks explicit age/species/height in Step 03 coverage.\", \"Offline deterministic check only — AI semantic review did not run.\"], \"issues\": [{\"target\": \"MR. PIKE\", \"field\": \"description\", \"severity\": \"major\", \"risk\": \"Steps 06, 08, 11, and 18 may invent inconsistent age, species, or height.\", \"issue\": \"Character 'MR. PIKE' has an overly brief coverage description — downstream prompts may guess wrong age/species/scale.\", \"fixed\": false, \"ambiguous\": true, \"needs_user_decision\": true, \"character\": \"MR. PIKE\", \"current_text\": \"MR. PIKE (no description)\", \"highlight\": \"MR. PIKE\", \"options\": [{\"label\": \"Specify adult human scale & look for MR. PIKE\", \"summary\": \"Locks species, approximate age, adult height (~5'6\\\"-5'10\\\"), and key visual traits.\", \"replacement_text\": \"MR. PIKE — adult human (~5'7\\\" tall), everyday attire, distinctive facial features and hair\"}, {\"label\": \"Specify young child scale & look for MR. PIKE\", \"summary\": \"Locks child age and waist-high height (~3'6\\\") so downstream shots keep accurate proportions.\", \"replacement_text\": \"MR. PIKE — young child (~3'6\\\" tall, waist-high to adults), expressive face, solid-color casual outfit\"}, {\"label\": \"Specify animal / pet scale & breed for MR. PIKE\", \"summary\": \"Locks species, breed/coloring, and knee-high (~2 ft at shoulder) relative scale.\", \"replacement_text\": \"MR. PIKE — friendly pet (~2 ft tall at shoulder, knee-high to adults), distinct coat color\"}]}, {\"target\": \"NORA\", \"field\": \"description\", \"severity\": \"major\", \"risk\": \"Steps 06, 08, 11, and 18 may invent inconsistent age, species, or height.\", \"issue\": \"Character 'NORA' has an overly brief coverage description — downstream prompts may guess wrong age/species/scale.\", \"fixed\": false, \"ambiguous\": true, \"needs_user_decision\": true, \"character\": \"NORA\", \"current_text\": \"NORA (no description)\", \"highlight\": \"NORA\", \"options\": [{\"label\": \"Specify adult human scale & look for NORA\", \"summary\": \"Locks species, approximate age, adult height (~5'6\\\"-5'10\\\"), and key visual traits.\", \"replacement_text\": \"NORA — adult human (~5'7\\\" tall), everyday attire, distinctive facial features and hair\"}, {\"label\": \"Specify young child scale & look for NORA\", \"summary\": \"Locks child age and waist-high height (~3'6\\\") so downstream shots keep accurate proportions.\", \"replacement_text\": \"NORA — young child (~3'6\\\" tall, waist-high to adults), expressive face, solid-color casual outfit\"}, {\"label\": \"Specify animal / pet scale & breed for NORA\", \"summary\": \"Locks species, breed/coloring, and knee-high (~2 ft at shoulder) relative scale.\", \"replacement_text\": \"NORA — friendly pet (~2 ft tall at shoulder, knee-high to adults), distinct coat color\"}]}, {\"target\": \"WALTER\", \"field\": \"description\", \"severity\": \"major\", \"risk\": \"Steps 06, 08, 11, and 18 may invent inconsistent age, species, or height.\", \"issue\": \"Character 'WALTER' has an overly brief coverage description — downstream prompts may guess wrong age/species/scale.\", \"fixed\": false, \"ambiguous\": true, \"needs_user_decision\": true, \"character\": \"WALTER\", \"current_text\": \"WALTER (no description)\", \"highlight\": \"WALTER\", \"options\": [{\"label\": \"Specify adult human scale & look for WALTER\", \"summary\": \"Locks species, approximate age, adult height (~5'6\\\"-5'10\\\"), and key visual traits.\", \"replacement_text\": \"WALTER — adult human (~5'7\\\" tall), everyday attire, distinctive facial featur…"
+  },
+  {
+   "label": "audit step 04",
+   "path": "/api/v2_early_prompt_audit",
+   "ok": true,
+   "secs": 29.0,
+   "result": "{\"status\": \"ok\", \"ok\": true, \"step\": 4, \"label\": \"Step 04: Format & Runtime Scope\", \"engine\": \"ollama:qwen2.5vl:7b\", \"issues_count\": 5, \"fixes_applied\": 0, \"ambiguous_count\": 1, \"scorecard\": [{\"criterion\": \"Runtime & Pacing Fit\", \"rating\": \"Fail\", \"reason\": \"2 critical/ambiguous item(s) need attention.\"}, {\"criterion\": \"Format & Rating Alignment\", \"rating\": \"Needs Work\", \"reason\": \"2 unresolved item(s) flagged.\"}], \"blind_spots\": [\"The story genre and tone are not explicitly defined in the book coverage.\", \"The story format is not explicitly defined in the book coverage.\"], \"issues\": [{\"target\": \"target_minutes\", \"field\": \"target_minutes\", \"severity\": \"major\", \"risk\": \"Compressing too many chapters into too few minutes causes teleporting locations and rushed transitions.\", \"issue\": \"Target runtime (1 min) is tight for 1 chapters (264 words); scenes may become overcrowded and cause abrupt prop/location jumps.\", \"fixed\": false, \"ambiguous\": true, \"needs_user_decision\": true, \"current_text\": \"target_minutes: 1 (across 1 chapters / 264 words)\", \"highlight\": \"1\", \"options\": [{\"label\": \"Expand target runtime to 2 min (Recommended)\", \"summary\": \"Gives each chapter enough breathing room for smooth transitions and grounded sets.\", \"replacement_text\": \"2\"}, {\"label\": \"Moderate condensed runtime (1.5 min)\", \"summary\": \"Balances tighter pacing while avoiding abrupt room-to-room cuts.\", \"replacement_text\": \"1.5\"}, {\"label\": \"Keep short highlight cut (1 min)\", \"summary\": \"Intentionally trims minor chapters to stay within your tight target duration.\", \"replacement_text\": \"1\"}]}, {\"target\": \"target_minutes\", \"field\": \"target_minutes\", \"severity\": \"critical\", \"risk\": \"Downstream beats, screenplay, and shots will be cramped or padded with inconsistent scenes, leading to a poor viewing experience.\", \"issue\": \"The target_minutes is set to 1.0, which is extremely short for a drama story with a cinematic tone.\", \"fixed\": false, \"ambiguous\": false, \"needs_user_decision\": false, \"current_text\": \"target_minutes: 1.0\", \"highlight\": \"1.0\", \"options\": [{\"label\": \"10\", \"summary\": \"A more typical runtime for a drama short film.\", \"replacement_text\": \"10\"}, {\"label\": \"15\", \"summary\": \"A longer runtime that allows for more development and pacing.\", \"replacement_text\": \"15\"}]}, {\"target\": \"faithfulness\", \"field\": \"faithfulness\", \"severity\": \"major\", \"risk\": \"The film may not be true to the source material, leading to a lack of authenticity and potentially confusing the audience.\", \"issue\": \"The faithfulness is set to 'balanced', which is not specific enough for a drama story with a cinematic tone.\", \"fixed\": false, \"ambiguous\": false, \"needs_user_decision\": false, \"current_text\": \"faithfulness: balanced\", \"highlight\": \"balanced\", \"options\": [{\"label\": \"high\", \"summary\": \"The film will closely follow the source material.\", \"replacement_text\": \"high\"}, {\"label\": \"low\", \"summary\": \"The film will deviate significantly from the source material.\", \"replacement_text\": \"low\"}]}, {\"target\": \"rating\", \"field\": \"rating\", \"severity\": \"major\", \"risk\": \"The film may be incorrectly categorized, leading to potential distribution and marketing issues.\", \"issue\": \"The rating is set to 13, which is not a standard rating for films.\", \"fixed\": false, \"ambiguous\": false, \"needs_user_decision\": false, \"current_text\": \"rating: 13\", \"highlight\": \"13\", \"options\": [{\"label\": \"PG\", \"summary\": \"A standard rating for family-friendly films.\", \"replacement_text\": \"PG\"}, {\"label\": \"PG-13\", \"summary\": \"A standard rating for films with some mature content.\", \"replacement_text\": \"PG-13\"}]}, {\"target\": \"Step 04 Format & Runtime Scope\", \"field\": \"locations\", \"severity\": \"minor\", \"risk\": \"\", \"issue\": \"3 locations for a micro-short of 1 min: a tight scope keeps to 2 primary settings (merge or cut locations).\", \"fixed\": false, \"ambiguous\": false, \"needs_user_decision\": false}], \"message\": \"Step 04 Scope audited (ollama:qwen2.5vl:7b): 4 advisory note(s).\", \"standards\": {\"step\": 4, \"issues\": 1, \"fixes…"
+  },
+  {
+   "label": "audit step 05",
+   "path": "/api/v2_early_prompt_audit",
+   "ok": true,
+   "secs": 19.6,
+   "result": "{\"status\": \"ok\", \"ok\": true, \"step\": 5, \"label\": \"Step 05: Story Structure & Beats\", \"engine\": \"ollama:qwen2.5vl:7b\", \"issues_count\": 21, \"fixes_applied\": 0, \"ambiguous_count\": 0, \"scorecard\": [{\"criterion\": \"Location Continuity\", \"rating\": \"Needs Work\", \"reason\": \"4 unresolved item(s) flagged.\"}, {\"criterion\": \"Time-of-Day Flow\", \"rating\": \"Pass\", \"reason\": \"Time-of-day progresses cleanly across scenes.\"}, {\"criterion\": \"Cast & Beat Momentum\", \"rating\": \"Fail\", \"reason\": \"4 critical/ambiguous item(s) need attention.\"}], \"blind_spots\": [], \"issues\": [{\"target\": \"S001\", \"field\": \"summary\", \"severity\": \"critical\", \"risk\": \"The audience may not understand Nora's motivation or the conflict she is dealing with.\", \"issue\": \"The summary is incomplete and does not provide a clear goal or conflict. It should be revised to include Nora's goal and the conflict she faces.\", \"fixed\": false, \"ambiguous\": false, \"needs_user_decision\": false, \"scene_id\": \"S001\", \"current_text\": \"Rows of white wooden beehives on a sunny lavender hillside. NORA (16, freckles, long blond braid, white beekeeping veil pushed back, green overalls) lifts a honeycomb frame dripping gold. Her father WALTER (50s, broad, grey stubble, white beekeeping suit) coughs heavily and leans on a hive.\", \"highlight\": \"Rows of white wooden beehives on a sunny lavender hillside.\", \"options\": [{\"label\": \"Option A\", \"summary\": \"Nora and her father, Walter, are inspecting the beehives on a sunny lavender hillside. Nora's goal is to collect honey, but she is struggling with the weight of the honeycomb frame. Walter's goal is to ensure the hives are healthy and producing honey. The conflict is that Nora is tired and wants to rest, but Walter insists they continue the inspection.\", \"replacement_text\": \"Nora and her father, Walter, are inspecting the beehives on a sunny lavender hillside. Nora's goal is to collect honey, but she is struggling with the weight of the honeycomb frame. Walter's goal is to ensure the hives are healthy and producing honey. The conflict is that Nora is tired and wants to rest, but Walter insists they continue the inspection.\"}]}, {\"target\": \"S002\", \"field\": \"summary\", \"severity\": \"critical\", \"risk\": \"The audience may not understand Nora's motivation or the conflict she is dealing with.\", \"issue\": \"The summary is incomplete and does not provide a clear goal or conflict. It should be revised to include Nora's goal and the conflict she faces.\", \"fixed\": false, \"ambiguous\": false, \"needs_user_decision\": false, \"scene_id\": \"S002\", \"current_text\": \"A warm kitchen with copper pots and jars of amber honey on every shelf. A letter from the bank lies open on the table. Nora reads it under an oil lamp.\", \"highlight\": \"A warm kitchen with copper pots and jars of amber honey on every shelf.\", \"options\": [{\"label\": \"Option A\", \"summary\": \"Nora is reading a letter from the bank in the farmhouse kitchen. Her goal is to understand the contents of the letter, but she is distracted by the smell of honey. The conflict is that Nora is trying to focus on the letter, but the honey smell is overwhelming.\", \"replacement_text\": \"Nora is reading a letter from the bank in the farmhouse kitchen. Her goal is to understand the contents of the letter, but she is distracted by the smell of honey. The conflict is that Nora is trying to focus on the letter, but the honey smell is overwhelming.\"}]}, {\"target\": \"S003\", \"field\": \"summary\", \"severity\": \"critical\", \"risk\": \"The audience may not understand Nora's motivation or the conflict she is dealing with.\", \"issue\": \"The summary is incomplete and does not provide a clear goal or conflict. It should be revised to include Nora's goal and the conflict she faces.\", \"fixed\": false, \"ambiguous\": false, \"needs_user_decision\": false, \"scene_id\": \"S003\", \"current_text\": \"A bustling county fair with striped tents, a Ferris wheel and crowds. Nora stands at a small honey stall alone. A rival seller, MR. PIKE (40s, slick black hair, checkered suit), sneers fro…"
+  },
+  {
+   "label": "audit step 06",
+   "path": "/api/v2_early_prompt_audit",
+   "ok": true,
+   "secs": 5.2,
+   "result": {
+    "status": "ok",
+    "ok": true,
+    "step": 6,
+    "label": "Step 06: Screenplay",
+    "engine": "ollama:qwen2.5vl:7b",
+    "scenes_audited": 4,
+    "issues_count": 2,
+    "fixes_applied": 0,
+    "ambiguous_count": 0,
+    "touched_scenes": [],
+    "scorecard": [
+     {
+      "criterion": "Prop & Object Continuity",
+      "rating": "Needs Work",
+      "reason": "1 unresolved item(s) flagged."
+     },
+     {
+      "criterion": "Room & Surface Grounding",
+      "rating": "Pass",
+      "reason": "Props and action respect room boundaries and furniture."
+     },
+     {
+      "criterion": "Scale & Visual Clarity",
+      "rating": "Pass",
+      "reason": "Action phrasing supports true-to-life proportions and natural dialogue."
+     }
+    ],
+    "blind_spots": [
+     "The exact nature of the bank receipt and its relation to the cash box is not specified."
+    ],
+    "issues": [
+     {
+      "target": "S004 line 1",
+      "field": "action",
+      "severity": "major",
+      "risk": "The audience might be confused about the state of the cash box, leading to a lack of clarity.",
+      "issue": "The cash box is described as 'empty' but later, a paid bank receipt is mentioned, which contradicts the initial description.",
+      "fixed": false,
+      "ambiguous": false,
+      "needs_user_decision": false,
+      "scene_id": "S004",
+      "line_index": 0,
+      "element_type": "action",
+      "current_text": "Golden sunset. Nora and Walter sit between the hives, an empty cash box and a paid bank receipt between them. Bees drift lazily in the light.",
+      "highlight": "an empty cash box",
+      "options": [
+       {
+        "label": "Option A",
+        "summary": "Keep the cash box empty and remove the bank receipt.",
+        "replacement_text": "Golden sunset. Nora and Walter sit between the hives, an empty cash box between them. Bees drift lazily in the light."
+       },
+       {
+        "label": "Option B",
+        "summary": "Keep the bank receipt and remove the description of the cash box as empty.",
+        "replacement_text": "Golden sunset. Nora and Walter sit between the hives, a paid bank receipt between them. Bees drift lazily in the light."
+       }
+      ]
+     },
+     {
+      "target": "Step 06 Screenplay Editor",
+      "field": "S001 line 1",
+      "severity": "minor",
+      "risk": "",
+      "issue": "S001 line 1: action is written in the past tense: screenplay action is strictly present tense.",
+      "fixed": false,
+      "ambiguous": false,
+      "needs_user_decision": false,
+      "scene_id": "S001",
+      "line_index": 0,
+      "element_type": "action",
+      "current_text": "Rows of white wooden beehives on a sunny lavender hillside. NORA (16, freckles, long blond braid, white beekeeping veil pushed back, green overalls) lifts a honeycomb frame dripping gold."
+     }
+    ],
+    "message": "Step 06 Screenplay audited (ollama:qwen2.5vl:7b, 4 scene(s)): 1 issue(s), 0 auto-fixed.",
+    "standards": {
+     "step": 6,
+     "issues": 1,
+     "fixes": 0
+    },
+    "summary": "Standards & story: 1 finding(s), 0 fixed.",
+    "prompt_review": {
+     "step": 6,
+     "prompts": 0,
+     "issues": 0
+    },
+    "audited_at": 1796882800.97
+   }
+  },
+  {
+   "label": "audit step 07",
+   "path": "/api/v2_early_prompt_audit",
+   "ok": true,
+   "secs": 0.0,
+   "result": {
+    "status": "ok",
+    "ok": true,
+    "step": 7,
+    "issues": [
+     {
+      "target": "Step 07 Art Direction & Style Recipe",
+      "field": "negatives",
+      "severity": "minor",
+      "risk": "",
+      "issue": "The negatives do not suppress the common AI video artifacts: morphing objects, extra fingers, warping background lines, sudden lighting shifts, floating props",
+      "fixed": false,
+      "ambiguous": false,
+      "needs_user_decision": false
+     }
+    ],
+    "summary": "Step 07: prompt review. Standards & story: 1 finding(s), 0 fixed.",
+    "standards": {
+     "step": 7,
+     "issues": 1,
+     "fixes": 0
+    },
+    "issues_count": 1,
+    "fixes_applied": 0,
+    "ambiguous_count": 0,
+    "prompt_review": {
+     "step": 7,
+     "prompts": 1,
+     "issues": 0
+    },
+    "audited_at": 1796882800.99
+   }
+  },
+  {
+   "label": "audit step 08",
+   "path": "/api/v2_early_prompt_audit",
+   "ok": true,
+   "secs": 41.4,
+   "result": "{\"status\": \"ok\", \"ok\": true, \"step\": 8, \"label\": \"Step 08: Continuity Book\", \"engine\": \"deterministic\", \"issues_count\": 10, \"fixes_applied\": 0, \"ambiguous_count\": 0, \"scorecard\": [{\"criterion\": \"Style Neutrality\", \"rating\": \"Pass\", \"reason\": \"All tokens are style-neutral.\"}, {\"criterion\": \"Wardrobe & Scale Lock\", \"rating\": \"Pass\", \"reason\": \"Characters specify solid wardrobe and relative scale.\"}, {\"criterion\": \"Locations & Props\", \"rating\": \"Pass\", \"reason\": \"Locations and props state concrete surfaces, sizes, and rooms.\"}], \"blind_spots\": [\"Offline deterministic check only — AI token semantic review did not run.\"], \"issues\": [{\"target\": \"Step 08 Continuity & World Rules\", \"field\": \"Mr. Pike token\", \"severity\": \"major\", \"risk\": \"\", \"issue\": \"Mr. Pike: the token \\\"A normal mr. pike\\\" does not say what they look like (age, build, hair, clothes): every picture of them is guessed.\", \"fixed\": false, \"ambiguous\": false, \"needs_user_decision\": false, \"character\": \"Mr. Pike\", \"current_text\": \"A normal mr. pike\"}, {\"target\": \"Step 08 Continuity & World Rules\", \"field\": \"Nora token\", \"severity\": \"minor\", \"risk\": \"\", \"issue\": \"Nora: the look token does not lock age, eyes: continuity locks age, hair, eyes and wardrobe so they never shift.\", \"fixed\": false, \"ambiguous\": false, \"needs_user_decision\": false, \"character\": \"Nora\", \"current_text\": \"NORA (16, freckles, long blond braid, white beekeeping veil pushed back, green overalls) lifts a honeycomb frame dripping gold.\"}, {\"target\": \"Step 08 Continuity & World Rules\", \"field\": \"Walter token\", \"severity\": \"minor\", \"risk\": \"\", \"issue\": \"Walter: the look token does not lock hair, eyes: continuity locks age, hair, eyes and wardrobe so they never shift.\", \"fixed\": false, \"ambiguous\": false, \"needs_user_decision\": false, \"character\": \"Walter\", \"current_text\": \"Her father WALTER (50s, broad, grey stubble, white beekeeping suit) coughs heavily and leans on a hive.\"}, {\"target\": \"Step 08 Continuity & World Rules\", \"field\": \"HILLSIDE APIARY location\", \"severity\": \"minor\", \"risk\": \"\", \"issue\": \"HILLSIDE APIARY: the location token names 0 landmark(s): lock 2-3 persistent landmarks so every angle shows the same place.\", \"fixed\": false, \"ambiguous\": false, \"needs_user_decision\": false, \"current_text\": \"HILLSIDE APIARY, DAY\"}, {\"target\": \"Step 08 Continuity & World Rules\", \"field\": \"HILLSIDE APIARY location\", \"severity\": \"minor\", \"risk\": \"\", \"issue\": \"HILLSIDE APIARY: the location token has no light source: lock its direction and colour temperature so the shadows match across cuts.\", \"fixed\": false, \"ambiguous\": false, \"needs_user_decision\": false, \"current_text\": \"HILLSIDE APIARY, DAY\"}, {\"target\": \"Step 08 Continuity & World Rules\", \"field\": \"FARMHOUSE KITCHEN location\", \"severity\": \"minor\", \"risk\": \"\", \"issue\": \"FARMHOUSE KITCHEN: the location token names 0 landmark(s): lock 2-3 persistent landmarks so every angle shows the same place.\", \"fixed\": false, \"ambiguous\": false, \"needs_user_decision\": false, \"current_text\": \"FARMHOUSE KITCHEN, NIGHT\"}, {\"target\": \"Step 08 Continuity & World Rules\", \"field\": \"FARMHOUSE KITCHEN location\", \"severity\": \"minor\", \"risk\": \"\", \"issue\": \"FARMHOUSE KITCHEN: the location token has no light source: lock its direction and colour temperature so the shadows match across cuts.\", \"fixed\": false, \"ambiguous\": false, \"needs_user_decision\": false, \"current_text\": \"FARMHOUSE KITCHEN, NIGHT\"}, {\"target\": \"Step 08 Continuity & World Rules\", \"field\": \"COUNTY FAIR location\", \"severity\": \"minor\", \"risk\": \"\", \"issue\": \"COUNTY FAIR: the location token names 0 landmark(s): lock 2-3 persistent landmarks so every angle shows the same place.\", \"fixed\": false, \"ambiguous\": false, \"needs_user_decision\": false, \"current_text\": \"COUNTY FAIR, DAY\"}, {\"target\": \"Step 08 Continuity & World Rules\", \"field\": \"COUNTY FAIR location\", \"severity\": \"minor\", \"risk\": \"\", \"issue\": \"COUNTY FAIR: the location token has no light source: lock its direction and colour temperature so the shadows match across c…"
+  },
+  {
+   "label": "audit step 09",
+   "path": "/api/v2_early_prompt_audit",
+   "ok": true,
+   "secs": 0.0,
+   "result": {
+    "status": "ok",
+    "ok": true,
+    "step": 9,
+    "issues": [],
+    "summary": "Step 09: prompt review",
+    "standards": {
+     "step": 9,
+     "issues": 0,
+     "fixes": 0
+    },
+    "prompt_review": {
+     "step": 9,
+     "prompts": 0,
+     "issues": 0
+    },
+    "audited_at": 1796882842.45
+   }
+  },
+  {
+   "label": "audit step 10",
+   "path": "/api/v2_early_prompt_audit",
+   "ok": true,
+   "secs": 0.0,
+   "result": {
+    "status": "ok",
+    "ok": true,
+    "step": 10,
+    "issues": [
+     {
+      "target": "Step 10 Cast & Characters",
+      "field": "Mr. Pike token",
+      "severity": "minor",
+      "risk": "",
+      "issue": "Mr. Pike: the character token is 4 words: the standard is a fixed 15-25 word physical + wardrobe description reused verbatim in every shot.",
+      "fixed": false,
+      "ambiguous": false,
+      "needs_user_decision": false,
+      "character": "Mr. Pike",
+      "current_text": "A normal mr. pike"
+     }
+    ],
+    "summary": "Step 10: prompt review. Standards & story: 1 finding(s), 0 fixed.",
+    "standards": {
+     "step": 10,
+     "issues": 1,
+     "fixes": 0
+    },
+    "issues_count": 1,
+    "fixes_applied": 0,
+    "ambiguous_count": 0,
+    "prompt_review": {
+     "step": 10,
+     "prompts": 0,
+     "issues": 0
+    },
+    "audited_at": 1796882842.48
+   }
+  },
+  {
+   "label": "audit step 11",
+   "path": "/api/v2_early_prompt_audit",
+   "ok": true,
+   "secs": 0.1,
+   "result": "{\"status\": \"ok\", \"ok\": true, \"step\": 11, \"label\": \"Step 11: Character Appearance Audit\", \"issues\": [{\"target\": \"Step 11 Look Development & Turnarounds\", \"field\": \"Mr. Pike front - turnaround render prompt.txt\", \"severity\": \"minor\", \"risk\": \"\", \"issue\": \"Mr. Pike front - turnaround render prompt: turnaround standard added (neutral A-pose, plain background)\", \"fixed\": false, \"ambiguous\": true, \"needs_user_decision\": true, \"current_text\": \"A solo full-body studio portrait of one single character (Mr. Pike), straight-on front view facing the camera. A normal mr. Distinctive individual features: square jaw with broader cheekbones, bright narrow-set eyes under straight angled eyebrows, long straight narrow nose, tightly coiled voluminous curly hair. Wearing: A normal mr. pike. solo figure standing straight upright in a clean neutral A-pose facing directly forward, anatomically accurate with two arms relaxed slightly away from sides, two empty open hands with five fingers each, two straight legs and two feet planted cleanly on a bare seamless neutral light-gray studio floor, centered full body head to toe, empty solid neutral light-gray studio backdrop. Style: polished theatrical 3D CGI animated film still, stylized appealing 3D forms, subsurface-scattered skin, groomed hair strands, woven fabric shaders, warm global illumination, rich saturated color, soft cinematic bokeh. Soft even studio lighting.\\n\\nNegative: twin, identical face, clone, duplicate character, lookalike, photorealistic human skin, clay texture, flat 2D drawing, uncanny valley, harsh flat lighting, extra limbs, extra arms, extra legs, extra hands, extra fingers, six fingers, three arms, three legs, missing arm, missing leg, missing hand, missing foot, amputated, fused limbs, deformed hands, mutated anatomy, holding object, held prop, weapon, gun, rifle, sword, stick, tool, toy, bowl, cheese, book, chair, sofa, rug, tv, console, table, furniture, room background, second person, giant hand holding figure, duplicate character, text, labels, watermark, cropped head, cropped feet, mismatched outfit\\n\", \"options\": [{\"label\": \"Use the corrected prompt\", \"summary\": \"turnaround standard added (neutral A-pose, plain background)\", \"replacement_text\": \"A solo full-body studio portrait of one single character (Mr. Pike), straight-on front view facing the camera. A normal mr. Distinctive individual features: square jaw with broader cheekbones, bright narrow-set eyes under straight angled eyebrows, long straight narrow nose, tightly coiled voluminous curly hair. Wearing: A normal mr. pike. solo figure standing straight upright in a clean neutral A-pose facing directly forward, anatomically accurate with two arms relaxed slightly away from sides, two empty open hands with five fingers each, two straight legs and two feet planted cleanly on a bare seamless neutral light-gray studio floor, centered full body head to toe, empty solid neutral light-gray studio backdrop. Style: polished theatrical 3D CGI animated film still, stylized appealing 3D forms, subsurface-scattered skin, groomed hair strands, woven fabric shaders, warm global illumination, rich saturated color, soft cinematic bokeh. Soft even studio lighting. Negative: twin, identical face, clone, duplicate character, lookalike, photorealistic human skin, clay texture, flat 2D drawing, uncanny valley, harsh flat lighting, extra limbs, extra arms, extra legs, extra hands, extra fingers, six fingers, three arms, three legs, missing arm, missing leg, missing hand, missing foot, amputated, fused limbs, deformed hands, mutated anatomy, holding object, held prop, weapon, gun, rifle, sword, stick, tool, toy, bowl, cheese, book, chair, sofa, rug, tv, console, table, furniture, room background, second person, giant hand holding figure, duplicate character, text, labels, watermark, cropped head, cropped feet, mismatched outfit. on a plain white background, even flat lighting.\"}]}, {\"target\": \"Step 11 Look Development & Turnarounds\", \"fie…"
+  },
+  {
+   "label": "audit step 12",
+   "path": "/api/v2_early_prompt_audit",
+   "ok": true,
+   "secs": 0.0,
+   "result": {
+    "status": "ok",
+    "ok": true,
+    "step": 12,
+    "issues": [],
+    "summary": "Step 12: prompt review",
+    "standards": {
+     "step": 12,
+     "issues": 0,
+     "fixes": 0
+    },
+    "prompt_review": {
+     "step": 12,
+     "prompts": 0,
+     "issues": 0
+    },
+    "audited_at": 1796882842.57
+   }
+  },
+  {
+   "label": "audit step 13",
+   "path": "/api/v2_early_prompt_audit",
+   "ok": true,
+   "secs": 2.0,
+   "result": {
+    "status": "ok",
+    "ok": true,
+    "step": 13,
+    "label": "Step 13: Shot List",
+    "engine": "ollama:qwen2.5vl:7b",
+    "issues_count": 1,
+    "fixes_applied": 0,
+    "ambiguous_count": 0,
+    "keyframes_synced": 0,
+    "touched_scenes": [],
+    "scorecard": [
+     {
+      "criterion": "Prop Persistence",
+      "rating": "Pass",
+      "reason": "Props persist cleanly without contradictions."
+     },
+     {
+      "criterion": "Room & Surface Grounding",
+      "rating": "Pass",
+      "reason": "Props rest on real furniture matching the set."
+     },
+     {
+      "criterion": "Character & Prop Scale",
+      "rating": "Pass",
+      "reason": "Character & prop proportions match real-world scale."
+     },
+     {
+      "criterion": "Shot-to-Shot Continuity",
+      "rating": "Pass",
+      "reason": "Shot-to-shot flow and framing stay consistent."
+     }
+    ],
+    "blind_spots": [],
+    "issues": [
+     {
+      "target": "Step 13 Shot List & Cinematography",
+      "field": "S003 props",
+      "severity": "minor",
+      "risk": "",
+      "issue": "S003: more than 2 interactive props in S003-03 (3): keep 1-2 or the model morphs them into one another.",
+      "fixed": false,
+      "ambiguous": false,
+      "needs_user_decision": false,
+      "scene_id": "S003"
+     }
+    ],
+    "message": "Step 13 Shot List: 1 craft/story finding(s) to review, 0 fixed.",
+    "standards": {
+     "step": 13,
+     "issues": 1,
+     "fixes": 0
+    },
+    "summary": "Standards & story: 1 finding(s), 0 fixed.",
+    "prompt_review": {
+     "step": 13,
+     "prompts": 0,
+     "issues": 0
+    },
+    "audited_at": 1796882844.56
+   }
+  },
+  {
+   "label": "audit step 14",
+   "path": "/api/v2_early_prompt_audit",
+   "ok": true,
+   "secs": 0.0,
+   "result": {
+    "status": "ok",
+    "ok": true,
+    "step": 14,
+    "issues": [],
+    "summary": "Step 14: prompt review",
+    "standards": {
+     "step": 14,
+     "issues": 0,
+     "fixes": 0
+    },
+    "prompt_review": {
+     "step": 14,
+     "prompts": 0,
+     "issues": 0
+    },
+    "audited_at": 1796882844.58
+   }
+  },
+  {
+   "label": "audit step 15",
+   "path": "/api/v2_early_prompt_audit",
+   "ok": true,
+   "secs": 0.0,
+   "result": {
+    "status": "ok",
+    "ok": true,
+    "step": 15,
+    "issues": [
+     {
+      "target": "Step 15 Voice Casting & Dialects",
+      "field": "MR. PIKE",
+      "severity": "major",
+      "risk": "",
+      "issue": "MR. PIKE speaks but has no voice: their lines cannot be recorded.",
+      "fixed": false,
+      "ambiguous": false,
+      "needs_user_decision": false,
+      "character": "MR. PIKE"
+     },
+     {
+      "target": "Step 15 Voice Casting & Dialects",
+      "field": "NORA",
+      "severity": "major",
+      "risk": "",
+      "issue": "NORA speaks but has no voice: their lines cannot be recorded.",
+      "fixed": false,
+      "ambiguous": false,
+      "needs_user_decision": false,
+      "character": "NORA"
+     },
+     {
+      "target": "Step 15 Voice Casting & Dialects",
+      "field": "WALTER",
+      "severity": "major",
+      "risk": "",
+      "issue": "WALTER speaks but has no voice: their lines cannot be recorded.",
+      "fixed": false,
+      "ambiguous": false,
+      "needs_user_decision": false,
+      "character": "WALTER"
+     }
+    ],
+    "summary": "Step 15: prompt review. Standards & story: 3 finding(s), 0 fixed.",
+    "standards": {
+     "step": 15,
+     "issues": 3,
+     "fixes": 0
+    },
+    "issues_count": 3,
+    "fixes_applied": 0,
+    "ambiguous_count": 0,
+    "prompt_review": {
+     "step": 15,
+     "prompts": 0,
+     "issues": 0
+    },
+    "audited_at": 1796882844.62
+   }
+  },
+  {
+   "label": "audit step 16",
+   "path": "/api/v2_early_prompt_audit",
+   "ok": true,
+   "secs": 0.0,
+   "result": {
+    "status": "ok",
+    "ok": true,
+    "step": 16,
+    "issues": [
+     {
+      "target": "Step 16 Spoken Dialogue Delivery",
+      "field": "S001-03",
+      "severity": "minor",
+      "risk": "",
+      "issue": "S001-03: the line is not recorded yet.",
+      "fixed": false,
+      "ambiguous": false,
+      "needs_user_decision": false,
+      "scene_id": "S001"
+     },
+     {
+      "target": "Step 16 Spoken Dialogue Delivery",
+      "field": "S002-03",
+      "severity": "minor",
+      "risk": "",
+      "issue": "S002-03: the line is not recorded yet.",
+      "fixed": false,
+      "ambiguous": false,
+      "needs_user_decision": false,
+      "scene_id": "S002"
+     },
+     {
+      "target": "Step 16 Spoken Dialogue Delivery",
+      "field": "S003-02",
+      "severity": "minor",
+      "risk": "",
+      "issue": "S003-02: the line is not recorded yet.",
+      "fixed": false,
+      "ambiguous": false,
+      "needs_user_decision": false,
+      "scene_id": "S003"
+     },
+     {
+      "target": "Step 16 Spoken Dialogue Delivery",
+      "field": "S003-04",
+      "severity": "minor",
+      "risk": "",
+      "issue": "S003-04: the line is not recorded yet.",
+      "fixed": false,
+      "ambiguous": false,
+      "needs_user_decision": false,
+      "scene_id": "S003"
+     },
+     {
+      "target": "Step 16 Spoken Dialogue Delivery",
+      "field": "S004-01",
+      "severity": "minor",
+      "risk": "",
+      "issue": "S004-01: the line is not recorded yet.",
+      "fixed": false,
+      "ambiguous": false,
+      "needs_user_decision": false,
+      "scene_id": "S004"
+     },
+     {
+      "target": "Step 16 Spoken Dialogue Delivery",
+      "field": "S004-02",
+      "severity": "minor",
+      "risk": "",
+      "issue": "S004-02: 19 words need about 7.6 s to say; the shot is 5 s.",
+      "fixed": false,
+      "ambiguous": false,
+      "needs_user_decision": false,
+      "scene_id": "S004"
+     },
+     {
+      "target": "Step 16 Spoken Dialogue Delivery",
+      "field": "S004-02",
+      "severity": "minor",
+      "risk": "",
+      "issue": "S004-02: the line is not recorded yet.",
+      "fixed": false,
+      "ambiguous": false,
+      "needs_user_decision": false,
+      "scene_id": "S004"
+     }
+    ],
+    "summary": "Step 16: prompt review. Standards & story: 7 finding(s), 0 fixed.",
+    "standards": {
+     "step": 16,
+     "issues": 7,
+     "fixes": 0
+    },
+    "issues_count": 7,
+    "fixes_applied": 0,
+    "ambiguous_count": 0,
+    "prompt_review": {
+     "step": 16,
+     "prompts": 0,
+     "issues": 0
+    },
+    "audited_at": 1796882844.66
+   }
+  },
+  {
+   "label": "audit step 17",
+   "path": "/api/v2_early_prompt_audit",
+   "ok": true,
+   "secs": 0.0,
+   "result": {
+    "status": "ok",
+    "ok": true,
+    "step": 17,
+    "issues": [
+     {
+      "target": "Step 17 Score & Foley Sound Design",
+      "field": "foley",
+      "severity": "major",
+      "risk": "",
+      "issue": "Foley is silent, but 13 shots have sound cues: the film plays without its sounds.",
+      "fixed": false,
+      "ambiguous": false,
+      "needs_user_decision": false
+     }
+    ],
+    "summary": "Step 17: prompt review. Standards & story: 1 finding(s), 0 fixed.",
+    "standards": {
+     "step": 17,
+     "issues": 1,
+     "fixes": 0
+    },
+    "issues_count": 1,
+    "fixes_applied": 0,
+    "ambiguous_count": 0,
+    "prompt_review": {
+     "step": 17,
+     "prompts": 0,
+     "issues": 0
+    },
+    "audited_at": 1796882844.7
+   }
+  },
+  {
+   "label": "audit step 18",
+   "path": "/api/v2_early_prompt_audit",
+   "ok": true,
+   "secs": 34.4,
+   "result": "{\"status\": \"ok\", \"ok\": true, \"step\": 18, \"issues\": [{\"target\": \"Step 18 Keyframes\", \"field\": \"S002-01 - keyframe, LS The bank letter remains in focus on the….txt\", \"severity\": \"major\", \"risk\": \"\", \"issue\": \"S002-01 (scene S001 -> S002): The second prompt describes a different scene and does not match the continuity of the first shot.\", \"fixed\": false, \"ambiguous\": true, \"needs_user_decision\": true, \"scene_id\": \"S002\", \"current_text\": \"polished theatrical 3D CGI animated film still, stylized appealing 3D forms, subsurface-scattered skin, groomed hair strands, woven fabric shaders, warm global illumination, rich saturated color, soft cinematic bokeh, LS shot, 24mm lens, 16:9 frame. Characters: Nora: NORA (16, freckles, long blond braid, white beekeeping veil pushed back, green overalls) lifts a honeycomb frame dripping gold; Walter: Her father WALTER (50s, broad, grey stubble, white beekeeping suit) coughs heavily and leans on a hive. A single frozen moment: each character appears exactly once. No comic speed lines, motion lines or impact bursts. The bank letter remains in focus on the table in the lower-left corner. Walter's right hand remains gripping the table edge throughout the shot. Expression: Nora: controlled shock, eyes wide but dry, lips pressed. Walter: steady, reading her expression, a brief flicker of worry in his eyes. Walter stands in the same position as Shot 1 — behind the table, forearms on the edge. Only his head and mouth. His right hand grips the table edge, knuckles pale. Set: FARMHOUSE KITCHEN (match attached reference). Lighting: Key: single oil-lamp flame on the table, warm 2200 K, casting a soft pool of amber light on both faces and the tabletop. Fill: faint cool moonlight (~5600 K, 10 % intensity) from an off-screen window left, giving subtle rim separation on Walter's white suit. Back light: none — the kitchen is enclosed. Contrast ratio moderate (~4:1); shadows are soft, not hard\\n\", \"options\": [{\"label\": \"Use this rewrite\", \"summary\": \"AI suggestion\", \"replacement_text\": \"Polished theatrical 3D CGI animated film still, stylized appealing 3D forms, subsurface-scattered skin, groomed hair strands, woven fabric shaders, warm global illumination, rich saturated color, soft cinematic bokeh, LS shot, 24mm lens, 16:9 frame. Characters: NORA (16, freckles, long blond braid, white beekeeping veil pushed back, green overalls) lifts a honeycomb frame dripping gold; WALTER (50s, broad, grey stubble, white beekeeping suit) leans on a hive, coughing heavily. A single frozen moment: each character appears exactly once. No comic speed lines, motion lines or impact bursts. Walter's right hand remains gripping the table edge throughout the shot. Expression: Nora: controlled shock, eyes wide but dry, lips pressed. Walter: steady, reading her expression, a brief flicker of worry in his eyes. Set: FARMHOUSE KITCHEN (match attached reference). Lighting: Key: single oil-lamp flame on the table, warm 2200 K, casting a soft pool of amber light on both faces and the tabletop. Fill: faint cool moonlight (~5600 K, 10 % intensity) from an off-screen window left, giving subtle rim separation on Walter's white suit. Back light: none — the kitchen is enclosed. Contrast ratio moderate (~4:1); shadows are soft, not hard\"}]}, {\"target\": \"Step 18 Storyboard Keyframes\", \"field\": \"S001-01 - keyframe, ELS Rule of thirds horizon at upper third; rows….txt\", \"severity\": \"major\", \"risk\": \"\", \"issue\": \"S001-01 - keyframe, ELS Rule of thirds horizon at upper third; rows…: The prompt describes multiple instants and actions, not a single still picture with each character appearing exactly once.\", \"fixed\": false, \"ambiguous\": true, \"needs_user_decision\": true, \"scene_id\": \"S001\", \"current_text\": \"polished theatrical 3D CGI animated film still, stylized appealing 3D forms, subsurface-scattered skin, groomed hair strands, woven fabric shaders, warm global illumination, rich saturated color, soft cinematic bokeh, ELS shot, 24mm lens, 16:9 frame. Cha…"
+  },
+  {
+   "label": "audit step 19",
+   "path": "/api/v2_early_prompt_audit",
+   "ok": true,
+   "secs": 0.1,
+   "result": {
+    "status": "ok",
+    "ok": true,
+    "step": 19,
+    "issues": [
+     {
+      "target": "Step 19 Motion & Video Synthesis",
+      "field": "S002-03",
+      "severity": "minor",
+      "risk": "",
+      "issue": "S002-03 has no clip yet.",
+      "fixed": false,
+      "ambiguous": false,
+      "needs_user_decision": false,
+      "scene_id": "S002"
+     },
+     {
+      "target": "Step 19 Motion & Video Synthesis",
+      "field": "S003-01",
+      "severity": "minor",
+      "risk": "",
+      "issue": "S003-01 has no clip yet.",
+      "fixed": false,
+      "ambiguous": false,
+      "needs_user_decision": false,
+      "scene_id": "S003"
+     },
+     {
+      "target": "Step 19 Motion & Video Synthesis",
+      "field": "S003-02",
+      "severity": "minor",
+      "risk": "",
+      "issue": "S003-02 has no clip yet.",
+      "fixed": false,
+      "ambiguous": false,
+      "needs_user_decision": false,
+      "scene_id": "S003"
+     },
+     {
+      "target": "Step 19 Motion & Video Synthesis",
+      "field": "S003-03",
+      "severity": "minor",
+      "risk": "",
+      "issue": "S003-03 has no clip yet.",
+      "fixed": false,
+      "ambiguous": false,
+      "needs_user_decision": false,
+      "scene_id": "S003"
+     },
+     {
+      "target": "Step 19 Motion & Video Synthesis",
+      "field": "S003-04",
+      "severity": "minor",
+      "risk": "",
+      "issue": "S003-04 has no clip yet.",
+      "fixed": false,
+      "ambiguous": false,
+      "needs_user_decision": false,
+      "scene_id": "S003"
+     },
+     {
+      "target": "Step 19 Motion & Video Synthesis",
+      "field": "S004-01",
+      "severity": "minor",
+      "risk": "",
+      "issue": "S004-01 has no clip yet.",
+      "fixed": false,
+      "ambiguous": false,
+      "needs_user_decision": false,
+      "scene_id": "S004"
+     },
+     {
+      "target": "Step 19 Motion & Video Synthesis",
+      "field": "S004-02",
+      "severity": "minor",
+      "risk": "",
+      "issue": "S004-02 has no clip yet.",
+      "fixed": false,
+      "ambiguous": false,
+      "needs_user_decision": false,
+      "scene_id": "S004"
+     }
+    ],
+    "summary": "Step 19: prompt review. Standards & story: 7 finding(s), 0 fixed.",
+    "standards": {
+     "step": 19,
+     "issues": 7,
+     "fixes": 0
+    },
+    "issues_count": 7,
+    "fixes_applied": 0,
+    "ambiguous_count": 0,
+    "prompt_review": {
+     "step": 19,
+     "prompts": 6,
+     "issues": 0
+    },
+    "audited_at": 1796882879.13
+   }
+  },
+  {
+   "label": "audit step 20",
+   "path": "/api/v2_early_prompt_audit",
+   "ok": true,
+   "secs": 0.0,
+   "result": {
+    "status": "ok",
+    "ok": true,
+    "step": 20,
+    "issues": [
+     {
+      "target": "Step 20 Lip-Sync & Polish",
+      "field": "S001-02",
+      "severity": "minor",
+      "risk": "",
+      "issue": "S001-02: two-shot with no speaker side: one speaker per pass (choose the side or a face box).",
+      "fixed": false,
+      "ambiguous": false,
+      "needs_user_decision": false,
+      "scene_id": "S001"
+     },
+     {
+      "target": "Step 20 Lip-Sync & Polish",
+      "field": "S001-03",
+      "severity": "minor",
+      "risk": "",
+      "issue": "S001-03: two-shot with no speaker side: one speaker per pass (choose the side or a face box).",
+      "fixed": false,
+      "ambiguous": false,
+      "needs_user_decision": false,
+      "scene_id": "S001"
+     },
+     {
+      "target": "Step 20 Lip-Sync & Polish",
+      "field": "S002-02",
+      "severity": "minor",
+      "risk": "",
+      "issue": "S002-02: two-shot with no speaker side: one speaker per pass (choose the side or a face box).",
+      "fixed": false,
+      "ambiguous": false,
+      "needs_user_decision": false,
+      "scene_id": "S002"
+     }
+    ],
+    "summary": "Step 20: prompt review. Standards & story: 3 finding(s), 0 fixed.",
+    "standards": {
+     "step": 20,
+     "issues": 3,
+     "fixes": 0
+    },
+    "issues_count": 3,
+    "fixes_applied": 0,
+    "ambiguous_count": 0,
+    "prompt_review": {
+     "step": 20,
+     "prompts": 0,
+     "issues": 0
+    },
+    "audited_at": 1796882879.17
+   }
+  },
+  {
+   "label": "audit step 21",
+   "path": "/api/v2_early_prompt_audit",
+   "ok": true,
+   "secs": 0.0,
+   "result": {
+    "status": "ok",
+    "ok": true,
+    "step": 21,
+    "issues": [],
+    "summary": "Step 21: prompt review",
+    "standards": {
+     "step": 21,
+     "issues": 0,
+     "fixes": 0
+    },
+    "prompt_review": {
+     "step": 21,
+     "prompts": 0,
+     "issues": 0
+    },
+    "audited_at": 1796882879.2
+   }
+  },
+  {
+   "label": "audit step 22",
+   "path": "/api/v2_early_prompt_audit",
+   "ok": true,
+   "secs": 0.0,
+   "result": {
+    "status": "ok",
+    "ok": true,
+    "step": 22,
+    "issues": [],
+    "summary": "Step 22: prompt review",
+    "standards": {
+     "step": 22,
+     "issues": 0,
+     "fixes": 0
+    },
+    "prompt_review": {
+     "step": 22,
+     "prompts": 0,
+     "issues": 0
+    },
+    "audited_at": 1796882879.23
+   }
+  },
+  {
+   "label": "audit step 23",
+   "path": "/api/v2_early_prompt_audit",
+   "ok": true,
+   "secs": 0.1,
+   "result": {
+    "status": "ok",
+    "ok": true,
+    "step": 23,
+    "issues": [],
+    "summary": "Step 23: prompt review",
+    "standards": {
+     "step": 23,
+     "issues": 0,
+     "fixes": 0
+    },
+    "prompt_review": {
+     "step": 23,
+     "prompts": 0,
+     "issues": 0
+    },
+    "audited_at": 1796882879.3
+   }
+  }
+ ],
+ "audits": {
+  "1": {
+   "engine": null,
+   "issues_count": null,
+   "fixes_applied": null,
+   "ambiguous_count": null,
+   "message": null,
+   "blind_spots": null,
+   "scorecard": null,
+   "issues": []
+  },
+  "2": {
+   "engine": null,
+   "issues_count": null,
+   "fixes_applied": null,
+   "ambiguous_count": null,
+   "message": null,
+   "blind_spots": null,
+   "scorecard": null,
+   "issues": []
+  },
+  "3": {
+   "engine": "deterministic",
+   "issues_count": 9,
+   "fixes_applied": 0,
+   "ambiguous_count": 3,
+   "message": "Step 03 Coverage audited (deterministic): 3 issue(s), 0 auto-fixed, 3 need decision.",
+   "blind_spots": [
+    "Character 'NORA' lacks explicit age/species/height in Step 03 coverage.",
+    "Character 'WALTER' lacks explicit age/species/height in Step 03 coverage.",
+    "Character 'MR. PIKE' lacks explicit age/species/height in Step 03 coverage.",
+    "Offline deterministic check only — AI semantic review did not run."
+   ],
+   "scorecard": [
+    {
+     "criterion": "Character Identity & Scale",
+     "rating": "Fail",
+     "reason": "3 critical/ambiguous item(s) need attention."
+    },
+    {
+     "criterion": "Premise & Event Flow",
+     "rating": "Pass",
+     "reason": "Logline and key events flow without contradictions."
+    }
+   ],
+   "issues": [
+    {
+     "severity": "major",
+     "target": "MR. PIKE",
+     "field": "description",
+     "issue": "Character 'MR. PIKE' has an overly brief coverage description — downstream prompts may guess wrong age/species/scale.",
+     "fixed": false,
+     "ambiguous": true
+    },
+    {
+     "severity": "major",
+     "target": "NORA",
+     "field": "description",
+     "issue": "Character 'NORA' has an overly brief coverage description — downstream prompts may guess wrong age/species/scale.",
+     "fixed": false,
+     "ambiguous": true
+    },
+    {
+     "severity": "major",
+     "target": "WALTER",
+     "field": "description",
+     "issue": "Character 'WALTER' has an overly brief coverage description — downstream prompts may guess wrong age/species/scale.",
+     "fixed": false,
+     "ambiguous": true
+    },
+    {
+     "severity": "major",
+     "target": "Step 03 Coverage & Logline",
+     "field": "key_events",
+     "issue": "Coverage lists no key events: the outline and screenplay follow them.",
+     "fixed": false,
+     "ambiguous": false
+    },
+    {
+     "severity": "minor",
+     "target": "Step 03 Coverage & Logline",
+     "field": "logline",
+     "issue": "The logline is 5 words: too thin to carry protagonist, goal, obstacle and stakes.",
+     "fixed": false,
+     "ambiguous": false
+    },
+    {
+     "severity": "minor",
+     "target": "Step 03 Coverage & Logline",
+     "field": "logline",
+     "issue": "The logline has no concrete goal (\"must …\"): When [inciting incident] happens, a [specific protagonist] must [concrete goal] despite [central obstacle], or else [stakes].",
+     "fixed": false,
+     "ambiguous": false
+    },
+    {
+     "severity": "minor",
+     "target": "Step 03 Coverage & Logline",
+     "field": "logline",
+     "issue": "The logline does not say what is at stake (\"or else …\"): When [inciting incident] happens, a [specific protagonist] must [concrete goal] despite [central obstacle], or else [stakes].",
+     "fixed": false,
+     "ambiguous": false
+    },
+    {
+     "severity": "minor",
+     "target": "Step 03 Coverage & Logline",
+     "field": "writer_verdict",
+     "issue": "Coverage has no verdict for the writer (Pass, Consider or Recommend): the standard grades both script and writer.",
+     "fixed": false,
+     "ambiguous": false
+    },
+    {
+     "severity": "minor",
+     "target": "Step 03 Coverage & Logline",
+     "field": "coverage_notes",
+     "issue": "The comments do not cover plot & pacing, commercial (the standard evaluates premise, plot & pacing, characters, dialogue, structure and commercial viability: budget, audience, comparable titles).",
+     "fixed": false,
+     "ambiguous": false
+    }
+   ]
+  },
+  "4": {
+   "engine": "ollama:qwen2.5vl:7b",
+   "issues_count": 5,
+   "fixes_applied": 0,
+   "ambiguous_count": 1,
+   "message": "Step 04 Scope audited (ollama:qwen2.5vl:7b): 4 advisory note(s).",
+   "blind_spots": [
+    "The story genre and tone are not explicitly defined in the book coverage.",
+    "The story format is not explicitly defined in the book coverage."
+   ],
+   "scorecard": [
+    {
+     "criterion": "Runtime & Pacing Fit",
+     "rating": "Fail",
+     "reason": "2 critical/ambiguous item(s) need attention."
+    },
+    {
+     "criterion": "Format & Rating Alignment",
+     "rating": "Needs Work",
+     "reason": "2 unresolved item(s) flagged."
+    }
+   ],
+   "issues": [
+    {
+     "severity": "major",
+     "target": "target_minutes",
+     "field": "target_minutes",
+     "issue": "Target runtime (1 min) is tight for 1 chapters (264 words); scenes may become overcrowded and cause abrupt prop/location jumps.",
+     "fixed": false,
+     "ambiguous": true
+    },
+    {
+     "severity": "critical",
+     "target": "target_minutes",
+     "field": "target_minutes",
+     "issue": "The target_minutes is set to 1.0, which is extremely short for a drama story with a cinematic tone.",
+     "fixed": false,
+     "ambiguous": false
+    },
+    {
+     "severity": "major",
+     "target": "faithfulness",
+     "field": "faithfulness",
+     "issue": "The faithfulness is set to 'balanced', which is not specific enough for a drama story with a cinematic tone.",
+     "fixed": false,
+     "ambiguous": false
+    },
+    {
+     "severity": "major",
+     "target": "rating",
+     "field": "rating",
+     "issue": "The rating is set to 13, which is not a standard rating for films.",
+     "fixed": false,
+     "ambiguous": false
+    },
+    {
+     "severity": "minor",
+     "target": "Step 04 Format & Runtime Scope",
+     "field": "locations",
+     "issue": "3 locations for a micro-short of 1 min: a tight scope keeps to 2 primary settings (merge or cut locations).",
+     "fixed": false,
+     "ambiguous": false
+    }
+   ]
+  },
+  "5": {
+   "engine": "ollama:qwen2.5vl:7b",
+   "issues_count": 21,
+   "fixes_applied": 0,
+   "ambiguous_count": 0,
+   "message": "Step 05 Beats audited (ollama:qwen2.5vl:7b): 19 issue(s), 0 auto-fixed.",
+   "blind_spots": [],
+   "scorecard": [
+    {
+     "criterion": "Location Continuity",
+     "rating": "Needs Work",
+     "reason": "4 unresolved item(s) flagged."
+    },
+    {
+     "criterion": "Time-of-Day Flow",
+     "rating": "Pass",
+     "reason": "Time-of-day progresses cleanly across scenes."
+    },
+    {
+     "criterion": "Cast & Beat Momentum",
+     "rating": "Fail",
+     "reason": "4 critical/ambiguous item(s) need attention."
+    }
+   ],
+   "issues": [
+    {
+     "severity": "critical",
+     "target": "S001",
+     "field": "summary",
+     "issue": "The summary is incomplete and does not provide a clear goal or conflict. It should be revised to include Nora's goal and the conflict she faces.",
+     "fixed": false,
+     "ambiguous": false
+    },
+    {
+     "severity": "critical",
+     "target": "S002",
+     "field": "summary",
+     "issue": "The summary is incomplete and does not provide a clear goal or conflict. It should be revised to include Nora's goal and the conflict she faces.",
+     "fixed": false,
+     "ambiguous": false
+    },
+    {
+     "severity": "critical",
+     "target": "S003",
+     "field": "summary",
+     "issue": "The summary is incomplete and does not provide a clear goal or conflict. It should be revised to include Nora's goal and the conflict she faces.",
+     "fixed": false,
+     "ambiguous": false
+    },
+    {
+     "severity": "critical",
+     "target": "S004",
+     "field": "summary",
+     "issue": "The summary is incomplete and does not provide a clear goal or conflict. It should be revised to include Nora's goal and the conflict she faces.",
+     "fixed": false,
+     "ambiguous": false
+    },
+    {
+     "severity": "minor",
+     "target": "S001",
+     "field": "story_beats",
+     "issue": "Shortcoming in S001: missing purpose, goal, conflict, turning_point, outcome. ADD explicit Purpose, Goal, Conflict, Turning Point/Change, Outcome/Reaction, and multi-word Story Beats to conform to Scene Breakdown & Story Beat definitions.",
+     "fixed": false,
+     "ambiguous": false
+    },
+    {
+     "severity": "minor",
+     "target": "S001",
+     "field": "sequence",
+     "issue": "Shortcoming in S001: missing sequence grouping. ADD a sequence label grouping related scenes by theme, location, or plot thread.",
+     "fixed": false,
+     "ambiguous": false
+    },
+    {
+     "severity": "minor",
+     "target": "S002",
+     "field": "story_beats",
+     "issue": "Shortcoming in S002: missing purpose, goal, conflict, turning_point, outcome. ADD explicit Purpose, Goal, Conflict, Turning Point/Change, Outcome/Reaction, and multi-word Story Beats to conform to Scene Breakdown & Story Beat definitions.",
+     "fixed": false,
+     "ambiguous": false
+    },
+    {
+     "severity": "minor",
+     "target": "S002",
+     "field": "sequence",
+     "issue": "Shortcoming in S002: missing sequence grouping. ADD a sequence label grouping related scenes by theme, location, or plot thread.",
+     "fixed": false,
+     "ambiguous": false
+    },
+    {
+     "severity": "minor",
+     "target": "S003",
+     "field": "story_beats",
+     "issue": "Shortcoming in S003: missing purpose, goal, conflict, turning_point, outcome. ADD explicit Purpose, Goal, Conflict, Turning Point/Change, Outcome/Reaction, and multi-word Story Beats to conform to Scene Breakdown & Story Beat definitions.",
+     "fixed": false,
+     "ambiguous": false
+    },
+    {
+     "severity": "minor",
+     "target": "S003",
+     "field": "sequence",
+     "issue": "Shortcoming in S003: missing sequence grouping. ADD a sequence label grouping related scenes by theme, location, or plot thread.",
+     "fixed": false,
+     "ambiguous": false
+    },
+    {
+     "severity": "minor",
+     "target": "S004",
+     "field": "story_beats",
+     "issue": "Shortcoming in S004: missing purpose, goal, conflict, turning_point, outcome. ADD explicit Purpose, Goal, Conflict, Turning Point/Change, Outcome/Reaction, and multi-word Story Beats to conform to Scene Breakdown & Story Beat definitions.",
+     "fixed": false,
+     "ambiguous": false
+    },
+    {
+     "severity": "minor",
+     "target": "S004",
+     "field": "sequence",
+     "issue": "Shortcoming in S004: missing sequence grouping. ADD a sequence label grouping related scenes by theme, location, or plot thread.",
+     "fixed": false,
+     "ambiguous": false
+    },
+    {
+     "severity": "minor",
+     "target": "Step 05 Story Outline & Beat Sheet",
+     "field": "beats",
+     "issue": "The outline does not show these beats of the three-act template: Opening Image / Hook, Inciting Incident, Debate / Refusal, Plot Point 1, Rising Action / Fun & Games, Midpoint, Bad Guys Close In, All Is Lost / Dark Night, Break into Three, Climax, Resolution.",
+     "fixed": false,
+     "ambiguous": false
+    },
+    {
+     "severity": "minor",
+     "target": "Step 05 Story Outline & Beat Sheet",
+     "field": "overview",
+     "issue": "The story overview has no theme, want, need, antagonist (theme, the protagonist's want vs need, the antagonist or primary obstacle).",
+     "fixed": false,
+     "ambiguous": false
+    },
+    {
+     "severity": "minor",
+     "target": "beat:S001 — Hillside Apiary",
+     "field": "beats",
+     "issue": "Shortcoming in Act I / 'S001 — Hillside Apiary': missing viewer_expectation. ADD the concrete payoff or information the viewer expects here.",
+     "fixed": false,
+     "ambiguous": false
+    },
+    {
+     "severity": "minor",
+     "target": "beat:S001 — Hillside Apiary",
+     "field": "beats",
+     "issue": "Shortcoming in Act I / 'S001 — Hillside Apiary': non-final beat is missing open_loop. ADD the dramatic question or tension pulling into the next beat.",
+     "fixed": false,
+     "ambiguous": false
+    },
+    {
+     "severity": "minor",
+     "target": "beat:S002 — Farmhouse Kitchen",
+     "field": "beats",
+     "issue": "Shortcoming in Act II / 'S002 — Farmhouse Kitchen': missing viewer_expectation. ADD the concrete payoff or information the viewer expects here.",
+     "fixed": false,
+     "ambiguous": false
+    },
+    {
+     "severity": "minor",
+     "target": "beat:S002 — Farmhouse Kitchen",
+     "field": "beats",
+     "issue": "Shortcoming in Act II / 'S002 — Farmhouse Kitchen': non-final beat is missing open_loop. ADD the dramatic question or tension pulling into the next beat.",
+     "fixed": false,
+     "ambiguous": false
+    },
+    {
+     "severity": "minor",
+     "target": "beat:S003 — County Fair",
+     "field": "beats",
+     "issue": "Shortcoming in Act II / 'S003 — County Fair': missing viewer_expectation. ADD the concrete payoff or information the viewer expects here.",
+     "fixed": false,
+     "ambiguous": false
+    },
+    {
+     "severity": "minor",
+     "target": "beat:S003 — County Fair",
+     "field": "beats",
+     "issue": "Shortcoming in Act II / 'S003 — County Fair': non-final beat is missing open_loop. ADD the dramatic question or tension pulling into the next beat.",
+     "fixed": false,
+     "ambiguous": false
+    },
+    {
+     "severity": "minor",
+     "target": "beat:S004 — Hillside Apiary",
+     "field": "beats",
+     "issue": "Shortcoming in Act III / 'S004 — Hillside Apiary': missing viewer_expectation. ADD the concrete payoff or information the viewer expects here.",
+     "fixed": false,
+     "ambiguous": false
+    }
+   ]
+  },
+  "6": {
+   "engine": "ollama:qwen2.5vl:7b",
+   "issues_count": 2,
+   "fixes_applied": 0,
+   "ambiguous_count": 0,
+   "message": "Step 06 Screenplay audited (ollama:qwen2.5vl:7b, 4 scene(s)): 1 issue(s), 0 auto-fixed.",
+   "blind_spots": [
+    "The exact nature of the bank receipt and its relation to the cash box is not specified."
+   ],
+   "scorecard": [
+    {
+     "criterion": "Prop & Object Continuity",
+     "rating": "Needs Work",
+     "reason": "1 unresolved item(s) flagged."
+    },
+    {
+     "criterion": "Room & Surface Grounding",
+     "rating": "Pass",
+     "reason": "Props and action respect room boundaries and furniture."
+    },
+    {
+     "criterion": "Scale & Visual Clarity",
+     "rating": "Pass",
+     "reason": "Action phrasing supports true-to-life proportions and natural dialogue."
+    }
+   ],
+   "issues": [
+    {
+     "severity": "major",
+     "target": "S004 line 1",
+     "field": "action",
+     "issue": "The cash box is described as 'empty' but later, a paid bank receipt is mentioned, which contradicts the initial description.",
+     "fixed": false,
+     "ambiguous": false
+    },
+    {
+     "severity": "minor",
+     "target": "Step 06 Screenplay Editor",
+     "field": "S001 line 1",
+     "issue": "S001 line 1: action is written in the past tense: screenplay action is strictly present tense.",
+     "fixed": false,
+     "ambiguous": false
+    }
+   ]
+  },
+  "7": {
+   "engine": null,
+   "issues_count": 1,
+   "fixes_applied": 0,
+   "ambiguous_count": 0,
+   "message": null,
+   "blind_spots": null,
+   "scorecard": null,
+   "issues": [
+    {
+     "severity": "minor",
+     "target": "Step 07 Art Direction & Style Recipe",
+     "field": "negatives",
+     "issue": "The negatives do not suppress the common AI video artifacts: morphing objects, extra fingers, warping background lines, sudden lighting shifts, floating props",
+     "fixed": false,
+     "ambiguous": false
+    }
+   ]
+  },
+  "8": {
+   "engine": "deterministic",
+   "issues_count": 10,
+   "fixes_applied": 0,
+   "ambiguous_count": 0,
+   "message": "Step 08 Continuity Book: 10 craft/story finding(s) to review, 0 fixed.",
+   "blind_spots": [
+    "Offline deterministic check only — AI token semantic review did not run."
+   ],
+   "scorecard": [
+    {
+     "criterion": "Style Neutrality",
+     "rating": "Pass",
+     "reason": "All tokens are style-neutral."
+    },
+    {
+     "criterion": "Wardrobe & Scale Lock",
+     "rating": "Pass",
+     "reason": "Characters specify solid wardrobe and relative scale."
+    },
+    {
+     "criterion": "Locations & Props",
+     "rating": "Pass",
+     "reason": "Locations and props state concrete surfaces, sizes, and rooms."
+    }
+   ],
+   "issues": [
+    {
+     "severity": "major",
+     "target": "Step 08 Continuity & World Rules",
+     "field": "Mr. Pike token",
+     "issue": "Mr. Pike: the token \"A normal mr. pike\" does not say what they look like (age, build, hair, clothes): every picture of them is guessed.",
+     "fixed": false,
+     "ambiguous": false
+    },
+    {
+     "severity": "minor",
+     "target": "Step 08 Continuity & World Rules",
+     "field": "Nora token",
+     "issue": "Nora: the look token does not lock age, eyes: continuity locks age, hair, eyes and wardrobe so they never shift.",
+     "fixed": false,
+     "ambiguous": false
+    },
+    {
+     "severity": "minor",
+     "target": "Step 08 Continuity & World Rules",
+     "field": "Walter token",
+     "issue": "Walter: the look token does not lock hair, eyes: continuity locks age, hair, eyes and wardrobe so they never shift.",
+     "fixed": false,
+     "ambiguous": false
+    },
+    {
+     "severity": "minor",
+     "target": "Step 08 Continuity & World Rules",
+     "field": "HILLSIDE APIARY location",
+     "issue": "HILLSIDE APIARY: the location token names 0 landmark(s): lock 2-3 persistent landmarks so every angle shows the same place.",
+     "fixed": false,
+     "ambiguous": false
+    },
+    {
+     "severity": "minor",
+     "target": "Step 08 Continuity & World Rules",
+     "field": "HILLSIDE APIARY location",
+     "issue": "HILLSIDE APIARY: the location token has no light source: lock its direction and colour temperature so the shadows match across cuts.",
+     "fixed": false,
+     "ambiguous": false
+    },
+    {
+     "severity": "minor",
+     "target": "Step 08 Continuity & World Rules",
+     "field": "FARMHOUSE KITCHEN location",
+     "issue": "FARMHOUSE KITCHEN: the location token names 0 landmark(s): lock 2-3 persistent landmarks so every angle shows the same place.",
+     "fixed": false,
+     "ambiguous": false
+    },
+    {
+     "severity": "minor",
+     "target": "Step 08 Continuity & World Rules",
+     "field": "FARMHOUSE KITCHEN location",
+     "issue": "FARMHOUSE KITCHEN: the location token has no light source: lock its direction and colour temperature so the shadows match across cuts.",
+     "fixed": false,
+     "ambiguous": false
+    },
+    {
+     "severity": "minor",
+     "target": "Step 08 Continuity & World Rules",
+     "field": "COUNTY FAIR location",
+     "issue": "COUNTY FAIR: the location token names 0 landmark(s): lock 2-3 persistent landmarks so every angle shows the same place.",
+     "fixed": false,
+     "ambiguous": false
+    },
+    {
+     "severity": "minor",
+     "target": "Step 08 Continuity & World Rules",
+     "field": "COUNTY FAIR location",
+     "issue": "COUNTY FAIR: the location token has no light source: lock its direction and colour temperature so the shadows match across cuts.",
+     "fixed": false,
+     "ambiguous": false
+    },
+    {
+     "severity": "minor",
+     "target": "Step 08 Continuity & World Rules",
+     "field": "scene_log",
+     "issue": "The continuity book has no up-to-date scene-by-scene log.",
+     "fixed": false,
+     "ambiguous": false
+    }
+   ]
+  },
+  "9": {
+   "engine": null,
+   "issues_count": null,
+   "fixes_applied": null,
+   "ambiguous_count": null,
+   "message": null,
+   "blind_spots": null,
+   "scorecard": null,
+   "issues": []
+  },
+  "10": {
+   "engine": null,
+   "issues_count": 1,
+   "fixes_applied": 0,
+   "ambiguous_count": 0,
+   "message": null,
+   "blind_spots": null,
+   "scorecard": null,
+   "issues": [
+    {
+     "severity": "minor",
+     "target": "Step 10 Cast & Characters",
+     "field": "Mr. Pike token",
+     "issue": "Mr. Pike: the character token is 4 words: the standard is a fixed 15-25 word physical + wardrobe description reused verbatim in every shot.",
+     "fixed": false,
+     "ambiguous": false
+    }
+   ]
+  },
+  "11": {
+   "engine": null,
+   "issues_count": 6,
+   "fixes_applied": 0,
+   "ambiguous_count": 3,
+   "message": "Step 11 appearance audit: all 3 character(s) match across Steps 06–10.",
+   "blind_spots": null,
+   "scorecard": [
+    {
+     "criterion": "Cross-Step Character Appearance Sync (Steps 06→08→10→11)",
+     "rating": "Pass",
+     "notes": "3/3 character(s) consistent across preceding steps; 0 discrepancy(ies) need decision."
+    }
+   ],
+   "issues": [
+    {
+     "severity": "minor",
+     "target": "Step 11 Look Development & Turnarounds",
+     "field": "Mr. Pike front - turnaround render prompt.txt",
+     "issue": "Mr. Pike front - turnaround render prompt: turnaround standard added (neutral A-pose, plain background)",
+     "fixed": false,
+     "ambiguous": true
+    },
+    {
+     "severity": "minor",
+     "target": "Step 11 Look Development & Turnarounds",
+     "field": "Nora front - turnaround render prompt.txt",
+     "issue": "Nora front - turnaround render prompt: turnaround standard added (neutral A-pose, plain background)",
+     "fixed": false,
+     "ambiguous": true
+    },
+    {
+     "severity": "minor",
+     "target": "Step 11 Look Development & Turnarounds",
+     "field": "Walter front - turnaround render prompt.txt",
+     "issue": "Walter front - turnaround render prompt: turnaround standard added (neutral A-pose, plain background)",
+     "fixed": false,
+     "ambiguous": true
+    },
+    {
+     "severity": "minor",
+     "target": "Step 11 Look Development & Turnarounds",
+     "field": "Nora",
+     "issue": "Nora: the turnaround has no 3/4, side, back view: front, 3/4, side and back keep every angle on model (generate the missing views, or the sheet for the back; the 4-view ComfyUI graph is docs/workflows/turnaround_to_video_master.json).",
+     "fixed": false,
+     "ambiguous": false
+    },
+    {
+     "severity": "minor",
+     "target": "Step 11 Look Development & Turnarounds",
+     "field": "Walter",
+     "issue": "Walter: the turnaround has no 3/4, side, back view: front, 3/4, side and back keep every angle on model (generate the missing views, or the sheet for the back; the 4-view ComfyUI graph is docs/workflows/turnaround_to_video_master.json).",
+     "fixed": false,
+     "ambiguous": false
+    },
+    {
+     "severity": "minor",
+     "target": "Step 11 Look Development & Turnarounds",
+     "field": "Mr. Pike",
+     "issue": "Mr. Pike: the turnaround has no 3/4, side, back view: front, 3/4, side and back keep every angle on model (generate the missing views, or the sheet for the back; the 4-view ComfyUI graph is docs/workflows/turnaround_to_video_master.json).",
+     "fixed": false,
+     "ambiguous": false
+    }
+   ]
+  },
+  "12": {
+   "engine": null,
+   "issues_count": null,
+   "fixes_applied": null,
+   "ambiguous_count": null,
+   "message": null,
+   "blind_spots": null,
+   "scorecard": null,
+   "issues": []
+  },
+  "13": {
+   "engine": "ollama:qwen2.5vl:7b",
+   "issues_count": 1,
+   "fixes_applied": 0,
+   "ambiguous_count": 0,
+   "message": "Step 13 Shot List: 1 craft/story finding(s) to review, 0 fixed.",
+   "blind_spots": [],
+   "scorecard": [
+    {
+     "criterion": "Prop Persistence",
+     "rating": "Pass",
+     "reason": "Props persist cleanly without contradictions."
+    },
+    {
+     "criterion": "Room & Surface Grounding",
+     "rating": "Pass",
+     "reason": "Props rest on real furniture matching the set."
+    },
+    {
+     "criterion": "Character & Prop Scale",
+     "rating": "Pass",
+     "reason": "Character & prop proportions match real-world scale."
+    },
+    {
+     "criterion": "Shot-to-Shot Continuity",
+     "rating": "Pass",
+     "reason": "Shot-to-shot flow and framing stay consistent."
+    }
+   ],
+   "issues": [
+    {
+     "severity": "minor",
+     "target": "Step 13 Shot List & Cinematography",
+     "field": "S003 props",
+     "issue": "S003: more than 2 interactive props in S003-03 (3): keep 1-2 or the model morphs them into one another.",
+     "fixed": false,
+     "ambiguous": false
+    }
+   ]
+  },
+  "14": {
+   "engine": null,
+   "issues_count": null,
+   "fixes_applied": null,
+   "ambiguous_count": null,
+   "message": null,
+   "blind_spots": null,
+   "scorecard": null,
+   "issues": []
+  },
+  "15": {
+   "engine": null,
+   "issues_count": 3,
+   "fixes_applied": 0,
+   "ambiguous_count": 0,
+   "message": null,
+   "blind_spots": null,
+   "scorecard": null,
+   "issues": [
+    {
+     "severity": "major",
+     "target": "Step 15 Voice Casting & Dialects",
+     "field": "MR. PIKE",
+     "issue": "MR. PIKE speaks but has no voice: their lines cannot be recorded.",
+     "fixed": false,
+     "ambiguous": false
+    },
+    {
+     "severity": "major",
+     "target": "Step 15 Voice Casting & Dialects",
+     "field": "NORA",
+     "issue": "NORA speaks but has no voice: their lines cannot be recorded.",
+     "fixed": false,
+     "ambiguous": false
+    },
+    {
+     "severity": "major",
+     "target": "Step 15 Voice Casting & Dialects",
+     "field": "WALTER",
+     "issue": "WALTER speaks but has no voice: their lines cannot be recorded.",
+     "fixed": false,
+     "ambiguous": false
+    }
+   ]
+  },
+  "16": {
+   "engine": null,
+   "issues_count": 7,
+   "fixes_applied": 0,
+   "ambiguous_count": 0,
+   "message": null,
+   "blind_spots": null,
+   "scorecard": null,
+   "issues": [
+    {
+     "severity": "minor",
+     "target": "Step 16 Spoken Dialogue Delivery",
+     "field": "S001-03",
+     "issue": "S001-03: the line is not recorded yet.",
+     "fixed": false,
+     "ambiguous": false
+    },
+    {
+     "severity": "minor",
+     "target": "Step 16 Spoken Dialogue Delivery",
+     "field": "S002-03",
+     "issue": "S002-03: the line is not recorded yet.",
+     "fixed": false,
+     "ambiguous": false
+    },
+    {
+     "severity": "minor",
+     "target": "Step 16 Spoken Dialogue Delivery",
+     "field": "S003-02",
+     "issue": "S003-02: the line is not recorded yet.",
+     "fixed": false,
+     "ambiguous": false
+    },
+    {
+     "severity": "minor",
+     "target": "Step 16 Spoken Dialogue Delivery",
+     "field": "S003-04",
+     "issue": "S003-04: the line is not recorded yet.",
+     "fixed": false,
+     "ambiguous": false
+    },
+    {
+     "severity": "minor",
+     "target": "Step 16 Spoken Dialogue Delivery",
+     "field": "S004-01",
+     "issue": "S004-01: the line is not recorded yet.",
+     "fixed": false,
+     "ambiguous": false
+    },
+    {
+     "severity": "minor",
+     "target": "Step 16 Spoken Dialogue Delivery",
+     "field": "S004-02",
+     "issue": "S004-02: 19 words need about 7.6 s to say; the shot is 5 s.",
+     "fixed": false,
+     "ambiguous": false
+    },
+    {
+     "severity": "minor",
+     "target": "Step 16 Spoken Dialogue Delivery",
+     "field": "S004-02",
+     "issue": "S004-02: the line is not recorded yet.",
+     "fixed": false,
+     "ambiguous": false
+    }
+   ]
+  },
+  "17": {
+   "engine": null,
+   "issues_count": 1,
+   "fixes_applied": 0,
+   "ambiguous_count": 0,
+   "message": null,
+   "blind_spots": null,
+   "scorecard": null,
+   "issues": [
+    {
+     "severity": "major",
+     "target": "Step 17 Score & Foley Sound Design",
+     "field": "foley",
+     "issue": "Foley is silent, but 13 shots have sound cues: the film plays without its sounds.",
+     "fixed": false,
+     "ambiguous": false
+    }
+   ]
+  },
+  "18": {
+   "engine": null,
+   "issues_count": null,
+   "fixes_applied": null,
+   "ambiguous_count": null,
+   "message": null,
+   "blind_spots": null,
+   "scorecard": null,
+   "issues": [
+    {
+     "severity": "major",
+     "target": "Step 18 Keyframes",
+     "field": "S002-01 - keyframe, LS The bank letter remains in focus on the….txt",
+     "issue": "S002-01 (scene S001 -> S002): The second prompt describes a different scene and does not match the continuity of the first shot.",
+     "fixed": false,
+     "ambiguous": true
+    },
+    {
+     "severity": "major",
+     "target": "Step 18 Storyboard Keyframes",
+     "field": "S001-01 - keyframe, ELS Rule of thirds horizon at upper third; rows….txt",
+     "issue": "S001-01 - keyframe, ELS Rule of thirds horizon at upper third; rows…: The prompt describes multiple instants and actions, not a single still picture with each character appearing exactly once.",
+     "fixed": false,
+     "ambiguous": true
+    },
+    {
+     "severity": "major",
+     "target": "Step 18 Storyboard Keyframes",
+     "field": "S001-02 - keyframe, MS Nora centred, waist-up, against the blurred white hive….txt",
+     "issue": "S001-02 - keyframe, MS Nora centred, waist-up, against the blurred white hive…: The prompt describes multiple instants and actions, such as Nora lifting the frame and Walter coughing, which are not captured in a single still image.",
+     "fixed": false,
+     "ambiguous": true
+    },
+    {
+     "severity": "major",
+     "target": "Step 18 Storyboard Keyframes",
+     "field": "S001-03 - keyframe, MCU Walter framed chest-up, right of centre, leaning his….txt",
+     "issue": "S001-03 - keyframe, MCU Walter framed chest-up, right of centre, leaning his…: The prompt describes multiple instants and actions, not a single still picture with each character appearing exactly once.",
+     "fixed": false,
+     "ambiguous": true
+    },
+    {
+     "severity": "major",
+     "target": "Step 18 Storyboard Keyframes",
+     "field": "S001-04 - keyframe, TWO SHOT Both figures in frame, waist-up, side by side….txt",
+     "issue": "S001-04 - keyframe, TWO SHOT Both figures in frame, waist-up, side by side…: The prompt describes more than one instant (Nora's hand reaching for Walter's arm and Walter's grip loosening slightly), the same character twice (Nora's hand and Walter's grip), and something that is not in the picture (the gold honey still visible on Nora's frame catching a glint).",
+     "fixed": false,
+     "ambiguous": true
+    },
+    {
+     "severity": "major",
+     "target": "Step 18 Storyboard Keyframes",
+     "field": "S002-01 - keyframe, LS The bank letter remains in focus on the….txt",
+     "issue": "S002-01 - keyframe, LS The bank letter remains in focus on the…: The prompt describes multiple instants and character positions, not a single still picture.",
+     "fixed": false,
+     "ambiguous": true
+    },
+    {
+     "severity": "major",
+     "target": "Step 18 Storyboard Keyframes",
+     "field": "S002-02 - keyframe, MCU Nora centred, chest-up. Her long blond braid falls….txt",
+     "issue": "S002-02 - keyframe, MCU Nora centred, chest-up. Her long blond braid falls…: The prompt describes more than one instant (a character in two places, two stages of an action).",
+     "fixed": false,
+     "ambiguous": true
+    }
+   ]
+  },
+  "19": {
+   "engine": null,
+   "issues_count": 7,
+   "fixes_applied": 0,
+   "ambiguous_count": 0,
+   "message": null,
+   "blind_spots": null,
+   "scorecard": null,
+   "issues": [
+    {
+     "severity": "minor",
+     "target": "Step 19 Motion & Video Synthesis",
+     "field": "S002-03",
+     "issue": "S002-03 has no clip yet.",
+     "fixed": false,
+     "ambiguous": false
+    },
+    {
+     "severity": "minor",
+     "target": "Step 19 Motion & Video Synthesis",
+     "field": "S003-01",
+     "issue": "S003-01 has no clip yet.",
+     "fixed": false,
+     "ambiguous": false
+    },
+    {
+     "severity": "minor",
+     "target": "Step 19 Motion & Video Synthesis",
+     "field": "S003-02",
+     "issue": "S003-02 has no clip yet.",
+     "fixed": false,
+     "ambiguous": false
+    },
+    {
+     "severity": "minor",
+     "target": "Step 19 Motion & Video Synthesis",
+     "field": "S003-03",
+     "issue": "S003-03 has no clip yet.",
+     "fixed": false,
+     "ambiguous": false
+    },
+    {
+     "severity": "minor",
+     "target": "Step 19 Motion & Video Synthesis",
+     "field": "S003-04",
+     "issue": "S003-04 has no clip yet.",
+     "fixed": false,
+     "ambiguous": false
+    },
+    {
+     "severity": "minor",
+     "target": "Step 19 Motion & Video Synthesis",
+     "field": "S004-01",
+     "issue": "S004-01 has no clip yet.",
+     "fixed": false,
+     "ambiguous": false
+    },
+    {
+     "severity": "minor",
+     "target": "Step 19 Motion & Video Synthesis",
+     "field": "S004-02",
+     "issue": "S004-02 has no clip yet.",
+     "fixed": false,
+     "ambiguous": false
+    }
+   ]
+  },
+  "20": {
+   "engine": null,
+   "issues_count": 3,
+   "fixes_applied": 0,
+   "ambiguous_count": 0,
+   "message": null,
+   "blind_spots": null,
+   "scorecard": null,
+   "issues": [
+    {
+     "severity": "minor",
+     "target": "Step 20 Lip-Sync & Polish",
+     "field": "S001-02",
+     "issue": "S001-02: two-shot with no speaker side: one speaker per pass (choose the side or a face box).",
+     "fixed": false,
+     "ambiguous": false
+    },
+    {
+     "severity": "minor",
+     "target": "Step 20 Lip-Sync & Polish",
+     "field": "S001-03",
+     "issue": "S001-03: two-shot with no speaker side: one speaker per pass (choose the side or a face box).",
+     "fixed": false,
+     "ambiguous": false
+    },
+    {
+     "severity": "minor",
+     "target": "Step 20 Lip-Sync & Polish",
+     "field": "S002-02",
+     "issue": "S002-02: two-shot with no speaker side: one speaker per pass (choose the side or a face box).",
+     "fixed": false,
+     "ambiguous": false
+    }
+   ]
+  },
+  "21": {
+   "engine": null,
+   "issues_count": null,
+   "fixes_applied": null,
+   "ambiguous_count": null,
+   "message": null,
+   "blind_spots": null,
+   "scorecard": null,
+   "issues": []
+  },
+  "22": {
+   "engine": null,
+   "issues_count": null,
+   "fixes_applied": null,
+   "ambiguous_count": null,
+   "message": null,
+   "blind_spots": null,
+   "scorecard": null,
+   "issues": []
+  },
+  "23": {
+   "engine": null,
+   "issues_count": null,
+   "fixes_applied": null,
+   "ambiguous_count": null,
+   "message": null,
+   "blind_spots": null,
+   "scorecard": null,
+   "issues": []
+  }
+ },
+ "approvals": {},
+ "errors": [],
+ "started": "2026-12-10 00:33:16",
+ "slug": "hwb_bee_short",
+ "ingest": {
+  "status": "ok",
+  "slug": "hwb_bee_short",
+  "kind": "script",
+  "imported": 4,
+  "scenes": 4,
+  "chapters": 1,
+  "characters": [
+   "NORA",
+   "WALTER",
+   "MR. PIKE"
+  ],
+  "locations": [
+   "HILLSIDE APIARY",
+   "FARMHOUSE KITCHEN",
+   "COUNTY FAIR"
+  ],
+  "beat_sync": {
+   "synced": true,
+   "scenes_synced": 4,
+   "beats_synced": 4
+  },
+  "backflow_steps": [
+   1,
+   2,
+   3,
+   4,
+   5,
+   6
+  ],
+  "errors": [],
+  "source": "hwB_bee_short.fdx"
+ },
+ "screenplay_from_import": 4,
+ "dialogue_lines_total": 8,
+ "dialogue_lines_scoped": 4,
+ "shots_total": 13,
+ "video_models": [
+  {
+   "id": "S001-01",
+   "model": "wan2gp",
+   "secs": 120.7
+  },
+  {
+   "id": "S001-02",
+   "model": "wan2gp",
+   "secs": 120.6
+  },
+  {
+   "id": "S001-03",
+   "model": "wan2gp",
+   "secs": 123.7
+  },
+  {
+   "id": "S001-04",
+   "model": "wan2gp",
+   "secs": 120.7
+  },
+  {
+   "id": "S002-01",
+   "model": "wan2gp",
+   "secs": 123.7
+  },
+  {
+   "id": "S002-02",
+   "model": "wan2gp",
+   "secs": 108.7
+  }
+ ],
+ "video_fallbacks": [],
+ "lipsync": {
+  "synced": [
+   "S001-02",
+   "S001-03",
+   "S002-02"
+  ],
+  "failed": [],
+  "skipped": [],
+  "prompt_driven": []
+ },
+ "secs_total": 2082.8,
+ "finished": "2026-12-10 01:07:59",
+ "artifacts": {
+  "dir": "C:\\Users\\Paul\\dev\\Neon\\projects\\hwb_bee_short",
+  "01_ingest": {
+   "files": 2,
+   "png": 0,
+   "mp4": 0,
+   "wav": 0
+  },
+  "02_chapters": {
+   "files": 2,
+   "png": 0,
+   "mp4": 0,
+   "wav": 0
+  },
+  "03_coverage": {
+   "files": 1,
+   "png": 0,
+   "mp4": 0,
+   "wav": 0
+  },
+  "04_format": {
+   "files": 1,
+   "png": 0,
+   "mp4": 0,
+   "wav": 0
+  },
+  "05_structure": {
+   "files": 3,
+   "png": 0,
+   "mp4": 0,
+   "wav": 0
+  },
+  "06_screenplay": {
+   "files": 5,
+   "png": 0,
+   "mp4": 0,
+   "wav": 0
+  },
+  "07_look": {
+   "files": 2,
+   "png": 0,
+   "mp4": 0,
+   "wav": 0
+  },
+  "08_continuity": {
+   "files": 1,
+   "png": 0,
+   "mp4": 0,
+   "wav": 0
+  },
+  "09_props": {
+   "files": 0,
+   "png": 0,
+   "mp4": 0,
+   "wav": 0
+  },
+  "10_cast": {
+   "files": 0,
+   "png": 0,
+   "mp4": 0,
+   "wav": 0
+  },
+  "11_lookdev": {
+   "files": 8,
+   "png": 5,
+   "mp4": 0,
+   "wav": 0
+  },
+  "12_locations": {
+   "files": 4,
+   "png": 3,
+   "mp4": 0,
+   "wav": 0
+  },
+  "13_shots": {
+   "files": 5,
+   "png": 0,
+   "mp4": 0,
+   "wav": 0
+  },
+  "14_hardware": {
+   "files": 0,
+   "png": 0,
+   "mp4": 0,
+   "wav": 0
+  },
+  "15_voices": {
+   "files": 1,
+   "png": 0,
+   "mp4": 0,
+   "wav": 0
+  },
+  "16_dialogue": {
+   "files": 5,
+   "png": 0,
+   "mp4": 0,
+   "wav": 4
+  },
+  "17_score": {
+   "files": 3,
+   "png": 0,
+   "mp4": 0,
+   "wav": 2
+  },
+  "18_keyframes": {
+   "files": 19,
+   "png": 6,
+   "mp4": 0,
+   "wav": 0
+  },
+  "19_video": {
+   "files": 15,
+   "png": 0,
+   "mp4": 9,
+   "wav": 0
+  },
+  "20_polish": {
+   "files": 3,
+   "png": 0,
+   "mp4": 0,
+   "wav": 0
+  },
+  "21_timeline": {
+   "files": 0,
+   "png": 0,
+   "mp4": 0,
+   "wav": 0
+  },
+  "22_mix": {
+   "files": 1,
+   "png": 0,
+   "mp4": 0,
+   "wav": 1
+  },
+  "23_premiere": {
+   "files": 1,
+   "png": 0,
+   "mp4": 1,
+   "wav": 0
+  },
+  "master": "C:\\Users\\Paul\\dev\\Neon\\projects\\hwb_bee_short\\steps\\23_premiere\\films\\master_cut.mp4",
+  "master_secs": 25.0
+ }
+}

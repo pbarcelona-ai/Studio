@@ -801,15 +801,95 @@ def _step7(pd: Path, slug: str, run: _Run) -> None:
                  severity="major")
 
 
-def _pronoun_voice(desc: str) -> str:
-    low = f" {str(desc or '').lower()} "
-    he = len(re.findall(r"\b(?:he|him|his|himself)\b", low))
-    she = len(re.findall(r"\b(?:she|her|hers|herself)\b", low))
-    if he >= 2 and she == 0:
-        return "male"
-    if she >= 2 and he == 0:
-        return "female"
-    return ""
+# a garment on the body (boots alone are not an outfit: the fox short's girl wore a t-shirt and shorts in the snow)
+_BODY_GARMENT = re.compile(r"(?i)\b(?:coat|overcoat|jacket|parka|anorak|sweater|jumper|cardigan|hoodie|sweatshirt|shirt|"
+                           r"t-shirt|blouse|top|tunic|dress|gown|robe|kimono|uniform|suit|overalls|dungarees|vest|"
+                           r"waistcoat|cloak|cape|poncho|turtleneck|henley|smock|apron|armou?r|onesie|pyjamas|pajamas)\b")
+_MOMENT_VERB = re.compile(r"(?i)\b(?:spray|sprays|sprayed|crunch\w*|kick\w*|swirl\w*|splash\w*|drips?|drift\w*|blows?|"
+                          r"flies|flutters?|settles?|appears?|fades?|vanish\w*|leads?|scans?|runs?|walks?|turns?|"
+                          r"stops?|looks?|reaches?|steps?|falls?)\b")
+
+
+def drop_moments(tok: str, name: str = "") -> str:
+    """A look without its sentences that are sounds or moments of action ("Her boots crunch", "Snow sprays from her
+    white boots"). A sentence that is the character's own introduction ("THE GIRL, ten or eleven") stays."""
+    import continuity_book
+    parts = re.split(r"(?<=[.!?])\s+", str(tok or "").strip())
+    bare = re.sub(r"^the\s+", "", str(name or ""), flags=re.I).lower()
+    def moment(x: str) -> bool:
+        return bool(continuity_book._SOUND_LOOK_RE.search(x) or
+                    (_MOMENT_VERB.search(x) and not (bare and bare in x.lower()[:len(bare) + 8])))
+
+    kept: list[str] = []
+    for sent in parts:
+        clauses = [c.strip() for c in sent.split(";")]            # "Her boots crunch; ~3'6\" tall; short hair"
+        good = [c for c in clauses if c and not moment(c)]
+        if good:
+            joined = "; ".join(good)
+            kept.append(joined if re.search(r"[.!?]$", joined) else f"{joined}.")
+    out = " ".join(kept).strip()
+    return out if out else str(tok or "").strip()
+
+
+_NEGATED_ITEM = re.compile(r"(?i)(?:[,;]\s*|^\s*)(?:no|without|never)\s+(?:visible\s+)?[a-z][a-z -]{0,30}?(?=\s*(?:[,;.]|$))")
+
+
+def drop_negated_items(tok: str) -> str:
+    """A look without its "no hat, no gloves, without a scarf" items (what is not worn is simply not named)."""
+    out = _NEGATED_ITEM.sub("", str(tok or ""))
+    out = re.sub(r"\s*,\s*(?=[.;]|$)", "", re.sub(r"(?:\s*,){2,}", ",", out))
+    return re.sub(r"\s{2,}", " ", out).strip(" ,;")
+
+
+def _step8_record(c: dict, chars: list[dict], design_voice: str, run: "_Run") -> bool:
+    """A character with a cast record: its required fields are filled (the script's own words, else plain defaults),
+    its sex agrees with the story's, and its look text is the one built from the fields. True when it changed."""
+    import cast_records
+    name = str(c.get("name") or "")
+    rec = dict(c["record"])
+    changed = False
+    gaps = cast_records.missing(rec)
+    if gaps:
+        others = " ".join(str(o.get("token") or "") for o in chars if o is not c)
+        base = cast_records.fallback_character(name, str(c.get("token") or ""), design_voice, "", others)
+        for g in gaps:
+            if base.get(g):
+                rec[g] = base[g]
+        if run.auto:
+            run.fixed(f"{name} record", f"{name}: the record had no {', '.join(gaps)}; filled so every picture shows the "
+                      "same one.", severity="major", character=name)
+            changed = True
+        else:
+            run.flag(f"{name} record", f"{name}: the record has no {', '.join(gaps)}.", severity="major", character=name)
+    who = str(rec.get("who") or "")
+    if rec.get("kind", "person") == "person" and design_voice in ("male", "female"):
+        swap = {"male": (r"\b(woman|girl)\b", {"woman": "man", "girl": "boy"}),
+                "female": (r"\b(man|boy)\b", {"man": "woman", "boy": "girl"})}[design_voice]
+        fixed = re.sub(swap[0], lambda m: swap[1][m.group(1).lower()], who, flags=re.I)
+        fixed = re.sub(r"\b(his|her)\b", "his" if design_voice == "male" else "her", fixed) if fixed != who else fixed
+        if fixed != who and run.auto:
+            rec["who"] = fixed
+            changed = True
+            run.fixed(f"{name} record", f"{name}: the record said \"{who}\" but the story calls them "
+                      f"{'he' if design_voice == 'male' else 'she'}.", severity="major", character=name)
+    tok = cast_records.compile_token(rec)
+    if not run.auto:                                      # a check only reports; the book is not changed
+        return False
+    if changed or tok != c.get("token"):
+        c["record"] = rec
+        if tok:
+            c["token"] = tok
+        return True
+    return False
+
+
+def _not_a_person(name: str, tok: str) -> bool:
+    """An animal, a creature or a machine (the glowing fox of the fox short has a voice, but no hairstyle)."""
+    try:
+        from studio_app import turnaround_sheet
+        return turnaround_sheet.is_non_humanoid(name, tok)
+    except Exception:  # noqa: BLE001  a person is the safe guess: it only adds a hairstyle
+        return False
 
 
 def _step8(pd: Path, slug: str, run: _Run) -> None:
@@ -826,36 +906,147 @@ def _step8(pd: Path, slug: str, run: _Run) -> None:
     for c in chars:
         name = str(c.get("name") or "").strip()
         tok = str(c.get("token") or "").strip()
-        vis = visual_only(tok)
-        if vis != tok:
-            if run.auto and vis:
-                c["token"] = vis
+        # the story's sex first: a look designed from a wrong stored voice ("a woman" for Jack, whose voice was
+        # then corrected to male) would contradict the voice
+        import continuity_book as _cbk0
+        _d0 = " ".join([str(x.get("description") or "") for x in cov_chars if _same(str(x.get("name") or ""), name)])
+        _n0 = _cbk0._lines_about(name, list(_screenplay(pd).values()), [str(o.get("name") or "") for o in chars if o is not c])
+        _w0 = _cbk0._voice_from_text(tok, f"{_d0} {_n0}", name) if (_d0 or _n0) else ""
+        design_voice = _w0 if _w0 in ("male", "female", "child") and str(c.get("voice") or "") in ("male", "female") \
+            else str(c.get("voice") or "")
+        rec_mode = isinstance(c.get("record"), dict) and not c.get("manual")
+        if rec_mode:
+            # a cast record (cast_records): the look is built from its fields, never patched by the word rules below
+            if _step8_record(c, chars, design_voice, run):
                 changed = True
-                run.fixed(f"{name} token", f"{name}: motivation, flaw, speech and arc notes taken out of the look "
-                          "token: a picture can only show what is seen (they stay in the coverage).", severity="major",
+            tok = str(c.get("token") or "")
+        if not rec_mode:
+            vis = visual_only(tok)
+            if vis != tok:
+                if run.auto and vis:
+                    c["token"] = vis
+                    changed = True
+                    run.fixed(f"{name} token", f"{name}: motivation, flaw, speech and arc notes taken out of the look "
+                              "token: a picture can only show what is seen (they stay in the coverage).", severity="major",
+                              character=name)
+                else:
+                    run.flag(f"{name} token", f"{name}: the look token holds notes no picture can show (motivation, "
+                             "speech, arc).", severity="major", character=name, current_text=tok)
+                tok = vis or tok
+            still = drop_moments(tok, name)
+            if still != tok and run.auto and still:
+                # "Snow sprays from her white boots in small puffs. THE GIRL, ten or eleven. Her boots crunch": a moment and a
+                # sound are no look (fox short run 4)
+                c["token"] = tok = still
+                changed = True
+                run.fixed(f"{name} token", f"{name}: sounds and moments of action taken out of the look.", severity="major",
                           character=name)
-            else:
-                run.flag(f"{name} token", f"{name}: the look token holds notes no picture can show (motivation, "
-                         "speech, arc).", severity="major", character=name, current_text=tok)
-            tok = vis or tok
-        words = re.findall(r"[A-Za-z]+", tok)
-        if len(words) < 6 or re.match(r"^\s*an?\s+normal\b", tok, re.IGNORECASE):
-            run.flag(f"{name} token", f"{name}: the token \"{tok}\" does not say what they look like (age, build, "
-                     "hair, clothes): every picture of them is guessed.", severity="major", character=name,
-                     current_text=tok)
-        lacks = [k for k, rx in (("age", std.AGE), ("hair", std.HAIR), ("eyes", std.EYES), ("wardrobe", std.WARDROBE))
-                 if not rx.search(tok)]
-        if tok and len(words) >= 6 and lacks:
-            run.flag(f"{name} token", f"{name}: the look token does not lock {', '.join(lacks)}: continuity locks age, "
-                     "hair, eyes and wardrobe so they never shift.", character=name, current_text=tok)
-        md = std.MICRO_DETAIL.search(tok)
-        if md:
-            run.flag(f"{name} token", f"{name}: \"{md.group(0)}\" is a micro-detail that flickers in video: use a solid, "
-                     "simple anchor instead.", character=name, current_text=tok, highlight=md.group(0))
-        desc = " ".join([str(x.get("description") or "") for x in cov_chars if _same(str(x.get("name") or ""), name)])
-        # The story's own pronouns near the name: the screenplay lines that name them.
-        near = " ".join(s for s in sentences(story_text) if name and _named(name, s))
-        want = _pronoun_voice(f"{desc} {near}")
+            neg = drop_negated_items(tok)
+            if neg != tok and run.auto and neg:
+                # "no hat, no gloves, no accessories": the picture model draws each noun it reads (the lighthouse
+                # keeper got a hat)
+                c["token"] = tok = neg
+                changed = True
+                run.fixed(f"{name} token", f"{name}: \"no …\" items taken out of the look: the picture model draws every "
+                          "thing it reads, so \"no hat\" drew a hat.", severity="major", character=name)
+            words = re.findall(r"[A-Za-z]+", tok)
+            # a look says something a picture shows: "The meticulous one. No backstory beyond the rivalry." does not
+            locks = [rx for rx in (std.AGE, std.HAIR, std.EYES, std.WARDROBE) if rx.search(tok)]
+            bare = len(words) < 6 or re.match(r"^\s*an?\s+normal\b", tok, re.IGNORECASE) or not locks
+            if (vis != tok and not vis) or bare:
+                # Nothing a picture can show (a point-of-view hero the script never describes: "Thief A" was "protagonist",
+                # drawn as a copy of the other thief). Autopilot designs a plain look, distinct from the rest of the cast,
+                # that the Step 08 page can change; a person only (a voice marked narrator/creature is left alone).
+                import continuity_book
+                others = " ".join(str(o.get("token") or "") for o in chars if o is not c)
+                looks = continuity_book.default_look(name, design_voice,
+                                                     " ".join([tok, story_text[:4000]]), others)
+                if run.auto and looks:
+                    c["token"] = looks
+                    tok = looks
+                    changed = True
+                    run.fixed(f"{name} token", f"{name}: the story never says what they look like; a plain, distinct look "
+                              f"was designed so every picture shows the same person: \"{looks}\". Change it here to "
+                              "your own.", severity="major", character=name)
+                    words = re.findall(r"[A-Za-z]+", tok)
+                    bare = False
+            elif run.auto and len(locks) == 1 and std.WARDROBE in locks and not std.AGE.search(tok):
+                # the script names only clothes ("Thief A's black low-cut boots strike in sharp beats"): who wears them
+                # (sex, age, build, hair) is designed; the script's own clothes stay
+                import continuity_book
+                others = " ".join(str(o.get("token") or "") for o in chars if o is not c)
+                who = continuity_book.default_look(name, design_voice, " ".join([tok, story_text[:4000]]),
+                                                   others, outfit=False)
+                if who:
+                    c["token"] = f"{who.rstrip('.')}; {tok}"
+                    tok = c["token"]
+                    changed = True
+                    words = re.findall(r"[A-Za-z]+", tok)
+                    run.fixed(f"{name} token", f"{name}: the story names only their clothes; age, build and hair were "
+                              f"added so every picture shows the same person: \"{tok}\".", severity="major",
+                              character=name)
+            elif (run.auto and str(c.get("voice") or "").lower() in ("male", "female", "child") and not std.HAIR.search(tok)
+                  and not _not_a_person(name, tok)
+                  and not re.search(r"(?i)\b(?:bald|shaved head|hood(?:ed)?|helmet|hat|cap|beanie|hijab|turban|veil|fedora|beret|"
+                                    r"bowler|stetson|trilby|bonnet|headscarf|balaclava|wig|top hat|sombrero)\b", tok)):
+                # a person with no hairstyle: each shot gave the fox short's girl a different one (ponytail, headband,
+                # white hair). A fixed one is added, distinct from the cast's.
+                import continuity_book
+                others = " ".join(str(o.get("token") or "") for o in chars if o is not c)
+                older = bool(re.search(r"(?i)\b(?:old|elderly|grand\w+|sixties|seventies|eighties)\b", f"{name} {tok}"))
+                hair = continuity_book.default_hair(name, others, older=older)
+                c["token"] = f"{tok.rstrip('. ')}; {hair}"
+                tok = c["token"]
+                changed = True
+                words = re.findall(r"[A-Za-z]+", tok)
+                run.fixed(f"{name} token", f"{name}: the story never gives their hair; \"{hair}\" was added so it stays the "
+                          "same in every shot.", severity="major", character=name)
+            if (run.auto and tok and str(c.get("voice") or "").lower() in ("male", "female", "child")
+                    and not _BODY_GARMENT.search(tok) and not _not_a_person(name, tok)):
+                # a person with no clothes in their look: the fox short's girl wore a blue top, a brown dress, a coat
+                import continuity_book
+                others = " ".join(str(o.get("token") or "") for o in chars if o is not c)
+                outfit = continuity_book.default_outfit(name, others)
+                c["token"] = tok = f"{tok.rstrip('. ')}; {outfit}"
+                changed = True
+                words = re.findall(r"[A-Za-z]+", tok)
+                run.fixed(f"{name} token", f"{name}: the story never says what they wear; \"{outfit}\" was added so it "
+                          "stays the same in every shot.", severity="major", character=name)
+            head = (re.findall(r"[a-z]+", re.sub(r"\s*\([^)]*\)", "", name).lower()) or [""])[-1]
+            if run.auto and tok and head and _not_a_person(name, f"{name} {tok}") and not re.search(rf"(?i)\b{re.escape(head)}", tok):
+                # "Its white fur carries a soft warm amber glow" (The White Fox) never says fox: one shot drew a red fox
+                shown = re.sub(r"^(?i:the)\s+", "", name)
+                c["token"] = tok = f"{shown}: {tok}"
+                changed = True
+                words = re.findall(r"[A-Za-z]+", tok)
+                run.fixed(f"{name} token", f"{name}: the look never says what they are; the name was put in front.",
+                          severity="major", character=name)
+            if bare:
+                run.flag(f"{name} token", f"{name}: the token \"{tok}\" does not say what they look like (age, build, "
+                         "hair, clothes): every picture of them is guessed.", severity="major", character=name,
+                         current_text=tok)
+            lacks = [k for k, rx in (("age", std.AGE), ("hair", std.HAIR), ("eyes", std.EYES), ("wardrobe", std.WARDROBE))
+                     if not rx.search(tok)]
+            if tok and len(words) >= 6 and lacks:
+                run.flag(f"{name} token", f"{name}: the look token does not lock {', '.join(lacks)}: continuity locks age, "
+                         "hair, eyes and wardrobe so they never shift.", character=name, current_text=tok)
+            md = std.MICRO_DETAIL.search(tok)
+            if md:
+                run.flag(f"{name} token", f"{name}: \"{md.group(0)}\" is a micro-detail that flickers in video: use a solid, "
+                         "simple anchor instead.", character=name, current_text=tok, highlight=md.group(0))
+        import continuity_book as _cbk
+        # the coverage entry, also when it names them "The Meticulous Thief (Thief A)"
+        desc = " ".join([str(x.get("description") or "") for x in cov_chars
+                         if _same(str(x.get("name") or ""), name)
+                         or _same(_cbk._cast_name(re.sub(r"^.*\(([^()]+)\)\s*$", r"\1", str(x.get("name") or ""))), name)])
+        # The story's own pronouns about them: the same lines the book reads (from their name to the next cast
+        # member's). Every sentence naming them made Thief A male from "A yanks it from B's grip. His fingers…"
+        near = _cbk._lines_about(name, list(_screenplay(pd).values()),
+                                 [str(o.get("name") or "") for o in chars if o is not c])
+        # the same reading as the book's own (continuity_book._voice_from_text): counting every pronoun near the
+        # name made June (a waitress) male from "June refills his coffee" (Sal's) and "steps in front of him"
+        want = _cbk._voice_from_text(tok, f"{desc} {near}", name)
+        want = want if want in ("male", "female") else ""
         voice = str(c.get("voice") or "").strip().lower()
         if want and voice in ("male", "female") and voice != want:
             if run.auto:

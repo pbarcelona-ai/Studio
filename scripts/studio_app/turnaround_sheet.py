@@ -65,9 +65,65 @@ def is_insect(char_name: str, desc: str = "", archetype: str = "") -> bool:
     return bool(_INSECT_RE.search(blob))
 
 
+_BIRD_RE = re.compile(
+    r"(?i)\b(bird|birds|crow|crows|raven|ravens|rook|magpie|jay|owl|owls|eagle|hawk|falcon|sparrow|robin|finch|"
+    r"pigeon|dove|gull|seagull|parrot|duck|goose|swan|heron|stork|penguin|chicken|hen|rooster|wren|starling|blackbird)\b"
+)
+# a machine character: the human template gave "The Rusty Garden Robot" a woman's face (Hollywood test, robot short)
+_MACHINE_RE = re.compile(r"(?i)\b(robot|robots|android|droid|automaton|mech|mecha|machine|servo\w*|clockwork)\b")
+
+
+def is_bird(char_name: str, desc: str = "", archetype: str = "") -> bool:
+    """A bird (crow, owl, duck...): wings, beak and two thin legs, never human anatomy."""
+    blob = f"{char_name} {desc} {archetype}"
+    if _BIPED_OVERRIDE_RE.search(blob):
+        return False
+    if _BIRD_RE.search(f"{char_name} {archetype}"):
+        return True
+    # what the description says the character IS ("A large black crow with..."), not a bird it mentions ("a woman
+    # feeding the pigeons")
+    return bool(re.match(r"(?i)\s*(?:[\w'-]+:\s*)?(?:an?|the)\s+(?:[\w'-]+,?\s+){0,4}" + _BIRD_RE.pattern[4:],
+                         str(desc or "")))
+
+
+def is_machine(char_name: str, desc: str = "", archetype: str = "") -> bool:
+    """A robot or machine: metal parts and a machine head, never a human face, skin or hair. Judged by the name and
+    archetype first: a person "working the machine" is not one."""
+    if _MACHINE_RE.search(f"{char_name} {archetype}"):
+        return True
+    # what the description says the character IS, at its start ("A small, worn garden-maintenance unit with...")
+    return bool(re.match(r"(?i)\s*(?:[\w'-]+:\s*)?(?:an?|the)\s+(?:[\w'-]+,?\s+){0,4}"
+                         r"(?:robot|android|droid|automaton|mech|machine|unit)\b", str(desc or "")))
+
+
+def _machine_eyes(desc: str) -> str:
+    """The robot's eyes as the story gives them: "a dimming sensor light" / "the single sensor eye" is ONE eye (the
+    robot short's turnaround had two lenses, and the close-up lit one, then both)."""
+    d = str(desc or "").lower()
+    if re.search(r"\b(?:eyes|lenses|sensors|optics|lights)\b", d):
+        return "lens or sensor eyes"
+    if re.search(r"\b(?:single|one|lone|a|an|its)\s+(?:[\w-]+\s+){0,2}(?:sensor|lens|optic|eye|camera[- ]eye|visor)"
+                 r"(?:\s+(?:light|eye|lens))?\b", d):
+        return "one single round sensor eye in the middle of its face"
+    return "lens or sensor eyes"
+
+
+_PEOPLE_SURFACE_RE = re.compile(r"(?i)\b(?:skin|hair|fabric|pores|freckles|makeup|wardrobe|clothing)\b")
+
+
+def style_without_people(style: str) -> str:
+    """A style line for a picture with no person in it: its clauses about skin, hair and fabric go ("natural
+    unretouched skin and woven fabric textures" put a woman into a robot-and-crows rooftop shot; the model draws
+    every noun). Other clauses are kept word for word."""
+    parts = [x.strip() for x in str(style or "").split(",")]
+    return ", ".join(x for x in parts if x and not _PEOPLE_SURFACE_RE.search(x))
+
+
 def is_non_humanoid(char_name: str, desc: str = "", archetype: str = "") -> bool:
-    """Return True for quadruped animals and insects/arthropods that must not receive human anatomy/hair."""
-    return is_quadruped(char_name, desc, archetype) or is_insect(char_name, desc, archetype)
+    """Return True for animals, insects, birds and machines: they must not receive an invented human face, hair or
+    human anatomy."""
+    return (is_quadruped(char_name, desc, archetype) or is_insect(char_name, desc, archetype)
+            or is_bird(char_name, desc, archetype) or is_machine(char_name, desc, archetype))
 
 
 _LOWER_BODY_WORDS_RE = re.compile(
@@ -210,6 +266,35 @@ def anatomy_clauses(char_name: str, desc: str = "", archetype: str = "") -> tupl
             "clothing, shirt, pants, shoes, furniture, room background, second creature, "
             "text, labels, watermark, cropped body"
         )
+        return pos_front, pos_back, neg
+
+    if is_machine(char_name, desc, archetype):
+        # only what is there (CFG-1 models draw every noun, "no human face" draws one): metal, joints, a machine head
+        pos_front = (
+            "solo machine figure standing upright on its own mechanical legs or base, full body built of metal plates, "
+            f"bolts, joints and visible mechanical parts, a mechanical head with {_machine_eyes(desc)}, "
+            "centered full body, empty solid neutral light-gray studio backdrop"
+        )
+        pos_back = (
+            "solo machine figure viewed strictly from directly behind facing away from the camera, showing the back "
+            "panels, joints and mechanical parts, centered full body, empty solid neutral light-gray studio backdrop"
+        )
+        neg = ("human face, human skin, human hair, person, man, woman, clothing, shirt, trousers, second figure, "
+               "held object, furniture, room background, text, labels, watermark, cropped body")
+        return pos_front, pos_back, neg
+
+    if is_bird(char_name, desc, archetype):
+        pos_front = (
+            "solo bird standing on two thin legs on a bare seamless neutral light-gray studio floor, wings folded "
+            "along the body, one head, one beak, feathers, tail feathers, centered full body head to tail, "
+            "empty solid neutral light-gray studio backdrop"
+        )
+        pos_back = (
+            "solo bird viewed strictly from directly behind facing away from the camera, folded wings, back "
+            "feathers and tail feathers, two thin legs, centered full body, empty solid neutral light-gray studio backdrop"
+        )
+        neg = ("humanoid, person, human face, human arms, human hands, clothing, second bird, flock, extra wings, "
+               "extra legs, furniture, room background, text, labels, watermark, cropped body")
         return pos_front, pos_back, neg
 
     if is_quadruped(char_name, desc, archetype):
@@ -487,3 +572,104 @@ def compose_3panel_sheet(panel_paths: list[Path], out_png: Path, *, width: int =
         for im in loaded:
             im.close()
     return out_png
+
+
+# ------------------------------------------------------------------------------ one-canvas turnaround (Step 11)
+VIEW_ORDER = ("front", "three_quarter", "profile", "back")
+
+
+def one_canvas_prompt(name: str, kind: str = "character", views: tuple[str, ...] = VIEW_ORDER) -> str:
+    """The turnaround drawn in one picture, from the approved front view (image 1): the model draws every view in one
+    pass, so the views share the same details, as a model sheet does. Tested 2026-12-10 on the robot short: 5 of 6
+    canvases came out as four separate views of the same robot (same head, eye, body, arms and legs)."""
+    what = {"machine": "the machine", "creature": "the creature", "animal": "the animal"}.get(kind, "the character")
+    words = {"front": "facing the camera", "three_quarter": "turned three-quarters to the right",
+             "profile": "in side profile facing right", "back": "seen from behind"}
+    seq = ", ".join(words[v] for v in views if v in words)
+    return (f"Model sheet: {name}, {what} from image 1, drawn {len(views)} times in one row, left to right: {seq}. "
+            f"Every view keeps exactly the head, face, body, limbs, colours and clothes of image 1. Same height, same "
+            f"ground line, wide gaps between the views, plain light grey background, even studio light.")
+
+
+def expression_sheet_prompt(name: str, kind: str = "character") -> str:
+    """Step 10 expression & pose sheet in one picture from the front view (image 1). A machine has no face to act
+    with: asked for "happy" and "sad", the one-eyed robot short's robot got two eyes, a smiling mouth and hair
+    (2026-12-10), so everything but a person gets three full-body poses (four do not fit one canvas), each keeping exactly the parts of image 1; a person
+    gets four expressions of the same head."""
+    if kind != "person":
+        # an animal, creature or machine: poses (a "happy" robot or fox gets a human face, the same test)
+        return (f"Pose sheet: {name} from image 1, full body, drawn three times in one row, left to right: standing "
+                f"still, crouching low and reaching forward, mid-step. Every pose keeps exactly the "
+                f"head, eyes, body, limbs and colours of image 1; only the pose changes. Same size, wide gaps "
+                f"between the poses, plain light grey background, even studio light.")
+    return (f"Expression sheet: the head and shoulders of {name} from image 1, drawn four times in one row, left to "
+            f"right: neutral, happy, sad, afraid. Every head keeps exactly the face, eyes, hair, colours and clothes "
+            f"of image 1; only the expression changes. Same size, facing the camera, wide gaps between the heads, "
+            f"plain light grey background, even studio light.")
+
+
+def lineup_prompt(names: list[str], heights: list[str]) -> str:
+    """Step 10 scale lineup: the cast side by side on one ground line, so every shot keeps their relative size."""
+    who = "; ".join(f"{n} from image {i}" + (f" ({h})" if h else "") for i, (n, h) in enumerate(zip(names, heights), 1))
+    return (f"Height line-up: {who}, standing side by side in one row on the same floor line, full body, facing the "
+            f"camera, each exactly as in its image and at its true size next to the others. Plain light grey "
+            f"background with faint horizontal height lines, even studio light.")
+
+
+def split_views(png: Path, n: int = 4, *, min_gap_frac: float = 0.012) -> list[tuple[int, int]]:
+    """The left and right edge of each figure on a plain-background canvas: columns that differ from the background
+    colour (taken from the border) are figure, runs of background columns separate the figures. Returns up to the
+    `n` widest figures, left to right; fewer means the model drew fewer views."""
+    from PIL import Image, ImageChops, ImageStat
+
+    im = Image.open(png).convert("RGB")
+    w, h = im.size
+    border = [im.getpixel((x, y)) for x in (0, w - 1) for y in range(0, h, max(1, h // 20))]
+    bg = tuple(sorted(c[i] for c in border)[len(border) // 2] for i in range(3))
+    diff = ImageChops.difference(im, Image.new("RGB", (w, h), bg)).convert("L").point(lambda v: 255 if v > 28 else 0)
+    # the upper 80% only: floor shadows under neighbouring figures join them into one (the robot's side and
+    # three-quarter views read as one figure, 2026-12-10)
+    top = int(h * 0.8)
+    cols = [ImageStat.Stat(diff.crop((x, 0, x + 1, top))).mean[0] / 255.0 for x in range(w)]
+    is_fig = [c > 0.015 for c in cols]
+    runs: list[list[int]] = []
+    x = 0
+    while x < w:
+        if is_fig[x]:
+            x0 = x
+            while x < w and is_fig[x]:
+                x += 1
+            runs.append([x0, x])
+        else:
+            x += 1
+    # join runs split by a thin gap (an arm held away from the body)
+    gap = max(2, int(w * min_gap_frac))
+    merged: list[list[int]] = []
+    for r in runs:
+        if merged and r[0] - merged[-1][1] < gap:
+            merged[-1][1] = r[1]
+        else:
+            merged.append(r)
+    merged = [r for r in merged if r[1] - r[0] >= w * 0.03]          # specks are not figures
+    best = sorted(sorted(merged, key=lambda r: r[1] - r[0], reverse=True)[:n])
+    return [(a, b) for a, b in best]
+
+
+def crop_views(png: Path, spans: list[tuple[int, int]], pad_frac: float = 0.05) -> list[Any]:
+    """Each figure cut out with a margin, at the canvas's full height (the shared ground line stays)."""
+    from PIL import Image
+
+    im = Image.open(png).convert("RGB")
+    w, h = im.size
+    pad = int(w * pad_frac)
+    out = []
+    for i, (a, b) in enumerate(spans):
+        left = max(0, a - pad) if i == 0 else max((spans[i - 1][1] + a) // 2, a - pad)
+        right = min(w, b + pad) if i == len(spans) - 1 else min((b + spans[i + 1][0]) // 2, b + pad)
+        out.append(im.crop((left, 0, right, h)))
+    return out
+
+
+def expression_sheet_count(kind: str) -> int:
+    """How many figures the Step 10 sheet holds: 4 heads for a person, 3 full-body poses for anything else."""
+    return 4 if kind == "person" else 3

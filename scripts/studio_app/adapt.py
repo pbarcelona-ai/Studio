@@ -13,7 +13,7 @@ from layout import project_dir as pdir     # a name -> its folder (books/, chara
 
 from .common import PlanError
 from .config import LEGACY, MODEL_RE
-from .steps import ENGINES
+from .steps import ENGINES, requested_engine
 
 
 def _book(slug) -> Path:
@@ -251,7 +251,7 @@ def screenplay_edit(b: dict) -> dict:
             if not instructions:
                 raise PlanError("instructions required for rewrite")
             # Rewrite the scene with the writer chosen in "Choose the AI to Write Prompts" (Claude when none is sent)
-            engine = str(b.get("engine") or "claude")
+            engine = requested_engine(b)
             if engine not in ENGINES:
                 raise PlanError("engine must be one of " + ", ".join(ENGINES))
             model = str(b.get("claude_model") or "").strip()

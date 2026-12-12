@@ -25,7 +25,7 @@ from .common import PlanError
 from .config import GPUS, IMAGE_MODELS
 from .gpus import check_models, gpu_blocker
 from .jobs import JOB
-from .steps import engine_args, make_runner
+from .steps import engine_args, make_runner, requested_engine
 
 
 def _book(slug) -> Path:
@@ -63,7 +63,7 @@ def _write(r: Request):
     sid = str(r.body.get("style") or "")
     if sid:
         _wrap(lambda: styles.style_of(d, sid))
-    engine = str(r.body.get("engine") or "claude")
+    engine = requested_engine(r.body)
     argv = ["python3", "styles.py", d.name] + (["--style", sid] if sid else []) + (["--engine", "fake"] if engine == "fake" else engine_args(r.body))
     ahead = JOB.start([{"label": "Write the style cards and translations", "argv": argv, "env": {}}], r.body, queue=bool(r.body.get("queue")))
     return {"started": ahead == 0, "ahead": ahead}

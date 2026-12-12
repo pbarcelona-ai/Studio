@@ -1,0 +1,6 @@
+{
+  "prompt": "Interior photography of a warm, intimate coffee shop in autumn afternoon light, exposed brick walls, steam rising from ceramic mugs, shallow depth of field bokeh, film grain aesthetic, 35mm",
+  "model": "comfyui:flux2-klein-4b",
+  "from": "projects/prompts/single_refs/images/single_20261211_165306_6a0f52.png",
+  "snapshot_of_video": false
+}

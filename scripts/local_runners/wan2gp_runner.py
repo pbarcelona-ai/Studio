@@ -256,6 +256,12 @@ class Wan2GPRunner(LocalRunner):
             payload["video_length"] = 4 * ((frames - 1 + 3) // 4) + 1
         if img_start:
             payload["image_start"] = str(img_start)
+            # Start and end frames (Wan 2.2 image-to-video takes both, image_prompt_type "SE"): the clip has to arrive
+            # at the end picture, so the subject cannot drift into the model's own idea of it on the way.
+            img_end = spec.get("image_end")
+            if img_end and Path(str(img_end)).is_file():
+                payload["image_end"] = str(img_end)
+                payload["image_prompt_type"] = "SE"
         return payload
 
     def cancel(self) -> None:

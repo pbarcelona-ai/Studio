@@ -1,0 +1,3082 @@
+{
+ "case": "B_ol_heist_short",
+ "mode": "auto",
+ "input": "ol_heist.txt",
+ "minutes": 1,
+ "look": "claymation",
+ "mood": "thriller",
+ "kf_limit": 6,
+ "voice": "kokoro",
+ "calls": [
+  {
+   "label": "upload",
+   "ok": true,
+   "secs": 0.0,
+   "result": {
+    "filename": "hwB_ol_heist_short.txt",
+    "project": "hwb_ol_heist_short",
+    "bytes": 108
+   }
+  },
+  {
+   "label": "Step 01 ingest (v2_ingest_book)",
+   "path": "/api/v2_ingest_book",
+   "ok": true,
+   "secs": 0.2,
+   "result": {
+    "status": "ok",
+    "slug": "hwb_ol_heist_short",
+    "chapters": 1,
+    "read": true,
+    "source": "hwB_ol_heist_short.txt"
+   }
+  },
+  {
+   "label": "Step 02 chapters",
+   "path": "/api/chapters",
+   "ok": true,
+   "secs": 0.0,
+   "result": {
+    "chapters": [
+     {
+      "n": 1,
+      "title": "Section 1",
+      "words": 19,
+      "preview": "Two rival thieves crack the same museum vault at midnight and must escape together when the alarms go off."
+     }
+    ],
+    "method": "sections",
+    "format": "text",
+    "ocr_pages": 0,
+    "edited": false,
+    "front_words": 0,
+    "downstream": {
+     "scripts": 0,
+     "built": false
+    }
+   }
+  },
+  {
+   "label": "Step 06 screenplay (check)",
+   "path": "/api/screenplay",
+   "ok": true,
+   "secs": 0.0,
+   "result": "not there yet: HTTP 400 /api/screenplay?project=hwb_ol_heist_short: this book has no film plan yet"
+  },
+  {
+   "label": "Steps 03-06 read it in (coverage, beats, screenplay)",
+   "path": "/api/read_it_in",
+   "job_tail": [
+    "    | \n===== [1/1] Read it in: from the sources to a shooting script\n$ python3 scripts/read_it_in.py hwb_ol_heist_short --engine local --minutes 1.0",
+    "    | [1/9] Your producer is gathering the sources",
+    "    | [2/9] Your story analyst is writing the coverage",
+    "    | [3/9] Your development executive is growing the story",
+    "    | [4/9] Your screenwriter is planning the adaptation",
+    "    | [5/9] Your screenwriter is writing the beat sheet",
+    "    | [6/9] Your screenwriter is writing the treatment",
+    "    | [7/9] Your screenwriter is writing act 1 of 1",
+    "    | [8/9] Your script doctor is reading draft 1",
+    "    | [8/9] Your director is reading draft 1",
+    "    | [8/9] Your screenwriter is revising act 1 of 1 (round 1)",
+    "    | [8/9] Your script doctor is reading draft 2",
+    "    | [8/9] Your director is reading draft 2",
+    "    | [8/9] Your screenwriter is revising act 1 of 1 (round 2)",
+    "    | [9/9] Your producer is putting the script on your desk",
+    "    | Done: 2 scenes, about 1.0 minutes, 2 critique round(s).",
+    "    | \n===== job finished"
+   ],
+   "job_status": {
+    "status": "finished",
+    "exit_code": 0,
+    "current": ""
+   },
+   "ok": true,
+   "secs": 791.3,
+   "result": {
+    "started": true,
+    "ahead": 0
+   }
+  },
+  {
+   "label": "Step 07 style + runtime (global_params)",
+   "path": "/api/global_params",
+   "ok": true,
+   "secs": 0.0,
+   "result": {
+    "saved": true
+   }
+  },
+  {
+   "label": "Step 08 continuity (check)",
+   "path": "/api/continuity_book",
+   "ok": true,
+   "secs": 0.0,
+   "result": {
+    "book": null,
+    "gate": {
+     "approved": false,
+     "approved_at": "",
+     "changed_since": false
+    }
+   }
+  },
+  {
+   "label": "Step 08 continuity bootstrap",
+   "path": "/api/continuity_bootstrap",
+   "ok": true,
+   "secs": 0.1,
+   "result": {
+    "book": {
+     "title": "Hwb Ol Heist Short",
+     "setting": "Heist / Action-Comedy, strict midnight night lighting",
+     "music_theme": "Taut, witty, kinetic; two-horse race energy with escalating siren pressure",
+     "visual_style": "",
+     "world_rules": {
+      "era": "",
+      "time_of_day": "strict midnight night lighting",
+      "positive_rules": "strict midnight night lighting, pitch-black night sky outside windows, deep noir shadows, low-key practical desk lamp or streetlights only",
+      "negative_rules": "daylight, bright daylight, overcast daylight, sunlit window, blue daytime sky, afternoon sunlight, morning sun, bright daytime lighting"
+     },
+     "characters": [
+      {
+       "name": "Vex",
+       "token": "VEX (30s, solid black bomber jacket zipped to the throat, solid charcoal grey crew-neck t-shirt, solid black slim trousers, solid black low-top sneakers, silver bolt cutter clipped on a belt loop at his right hip)",
+       "voice": "male",
+       "personality": {
+        "temperament": "protagonist",
+        "motivation": "follows the story arc",
+        "speech": "natural dialogue",
+        "mannerisms": "characteristic posture and gestures",
+        "movement": "clear, purposeful movement"
+       }
+      },
+      {
+       "name": "Koan",
+       "token": "KOAN (30s, solid white henley shirt with sleeves rolled to mid-forearm, solid dark olive chinos, solid brown leather work boots)",
+       "voice": "male",
+       "personality": {
+        "temperament": "antagonist",
+        "motivation": "follows the story arc",
+        "speech": "natural dialogue",
+        "mannerisms": "characteristic posture and gestures",
+        "movement": "clear, purposeful movement"
+       }
+      }
+     ],
+     "locations": [
+      {
+       "lighting": "strict night lighting, dark night sky outside windows, low-key shadows, practical lamps only",
+       "description": "Brushed-steel walls. A single dim overhead glow. At the centre of the room, a glass display case holds a tight cluster of ten raw emeralds, their facets throwing tiny green sparks across the steel floor.",
+       "name": "MUSEUM VAULT",
+       "token": "MUSEUM VAULT, NIGHT"
+      },
+      {
+       "lighting": "strict night lighting, dark night sky outside windows, low-key shadows, practical lamps only",
+       "description": "surgically corrected element text (empty if ambiguous)",
+       "name": "ALLEY",
+       "token": "ALLEY, NIGHT"
+      }
+     ],
+     "props": [],
+     "style_neutral": true,
+     "scene_log": [
+      {
+       "scene": "S001",
+       "heading": "INT. MUSEUM VAULT - NIGHT",
+       "location": "MUSEUM VAULT",
+       "time": "NIGHT",
+       "characters": [
+        "Koan",
+        "Vex"
+       ],
+       "props": [],
+       "seconds": 0
+      },
+      {
+       "scene": "S002",
+       "heading": "EXT. ALLEY - NIGHT",
+       "location": "ALLEY",
+       "time": "NIGHT",
+       "characters": [
+        "Koan",
+        "Vex"
+       ],
+       "props": [],
+       "seconds": 0
+      }
+     ]
+    },
+    "gate": {
+     "approved": false,
+     "approved_at": "",
+     "changed_since": false
+    }
+   }
+  },
+  {
+   "label": "Step 08 continuity approve",
+   "path": "/api/continuity_approve",
+   "ok": true,
+   "secs": 0.1,
+   "result": {
+    "book": {
+     "title": "Hwb Ol Heist Short",
+     "setting": "Heist / Action-Comedy, strict midnight night lighting",
+     "music_theme": "Taut, witty, kinetic; two-horse race energy with escalating siren pressure",
+     "visual_style": "",
+     "world_rules": {
+      "era": "",
+      "time_of_day": "strict midnight night lighting",
+      "positive_rules": "strict midnight night lighting, pitch-black night sky outside windows, deep noir shadows, low-key practical desk lamp or streetlights only",
+      "negative_rules": "daylight, bright daylight, overcast daylight, sunlit window, blue daytime sky, afternoon sunlight, morning sun, bright daytime lighting"
+     },
+     "characters": [
+      {
+       "name": "Vex",
+       "token": "VEX (30s, solid black bomber jacket zipped to the throat, solid charcoal grey crew-neck t-shirt, solid black slim trousers, solid black low-top sneakers, silver bolt cutter clipped on a belt loop at his right hip)",
+       "voice": "male",
+       "personality": {
+        "temperament": "protagonist",
+        "motivation": "follows the story arc",
+        "speech": "natural dialogue",
+        "mannerisms": "characteristic posture and gestures",
+        "movement": "clear, purposeful movement"
+       }
+      },
+      {
+       "name": "Koan",
+       "token": "KOAN (30s, solid white henley shirt with sleeves rolled to mid-forearm, solid dark olive chinos, solid brown leather work boots)",
+       "voice": "male",
+       "personality": {
+        "temperament": "antagonist",
+        "motivation": "follows the story arc",
+        "speech": "natural dialogue",
+        "mannerisms": "characteristic posture and gestures",
+        "movement": "clear, purposeful movement"
+       }
+      }
+     ],
+     "locations": [
+      {
+       "lighting": "strict night lighting, dark night sky outside windows, low-key shadows, practical lamps only",
+       "description": "Brushed-steel walls. A single dim overhead glow. At the centre of the room, a glass display case holds a tight cluster of ten raw emeralds, their facets throwing tiny green sparks across the steel floor.",
+       "name": "MUSEUM VAULT",
+       "token": "MUSEUM VAULT, NIGHT"
+      },
+      {
+       "lighting": "strict night lighting, dark night sky outside windows, low-key shadows, practical lamps only",
+       "description": "surgically corrected element text (empty if ambiguous)",
+       "name": "ALLEY",
+       "token": "ALLEY, NIGHT"
+      }
+     ],
+     "props": [],
+     "style_neutral": true,
+     "scene_log": [
+      {
+       "scene": "S001",
+       "heading": "INT. MUSEUM VAULT - NIGHT",
+       "location": "MUSEUM VAULT",
+       "time": "NIGHT",
+       "characters": [
+        "Koan",
+        "Vex"
+       ],
+       "props": [],
+       "seconds": 0
+      },
+      {
+       "scene": "S002",
+       "heading": "EXT. ALLEY - NIGHT",
+       "location": "ALLEY",
+       "time": "NIGHT",
+       "characters": [
+        "Koan",
+        "Vex"
+       ],
+       "props": [],
+       "seconds": 0
+      }
+     ]
+    },
+    "gate": {
+     "approved": true,
+     "approved_at": "2026-12-10T08:04:36-0500",
+     "changed_since": false
+    }
+   }
+  },
+  {
+   "label": "Step 10 cast sync",
+   "path": "/api/characters",
+   "ok": true,
+   "secs": 0.0,
+   "result": {
+    "series": [
+     "_sfx_library",
+     "_voice_library",
+     "hollywood_test4_guided_painted3d",
+     "hollywood_test7_feature_90min",
+     "test_project1",
+     "tommy_and_judah_visit_saturns_moons_enha"
+    ],
+    "characters": [],
+    "removed": []
+   }
+  },
+  {
+   "label": "Step 11 turnarounds (list)",
+   "path": "/api/v2_turnarounds",
+   "ok": true,
+   "secs": 0.0,
+   "result": {
+    "characters": [
+     {
+      "name": "Vex",
+      "aliases": [],
+      "slug": "vex",
+      "desc": "VEX (30s, solid black bomber jacket zipped to the throat, solid charcoal grey crew-neck t-shirt, solid black slim trousers, solid black low-top sneakers, silver bolt cutter clipped on a belt loop at his right hip)",
+      "archetype": "",
+      "style_override": "",
+      "outfits": [
+       {
+        "id": "default",
+        "scenes": "All Scenes",
+        "location": "",
+        "wardrobe": "VEX (30s, solid black bomber jacket zipped to the throat, solid charcoal grey crew-neck t-shirt, solid black slim trousers, solid black low-top sneakers, silver bolt cutter clipped on a belt loop at his right hip)",
+        "views": {
+         "front": {
+          "has_image": false,
+          "image_url": ""
+         },
+         "three_quarter": {
+          "has_image": false,
+          "image_url": ""
+         },
+         "profile": {
+          "has_image": false,
+          "image_url": ""
+         }
+        },
+        "sheet": {
+         "has_image": false,
+         "image_url": ""
+        }
+       }
+      ],
+      "views": {
+       "front": {
+        "has_image": false,
+        "image_url": ""
+       },
+       "three_quarter": {
+        "has_image": false,
+        "image_url": ""
+       },
+       "profile": {
+        "has_image": false,
+        "image_url": ""
+       }
+      },
+      "identity": {
+       "canonical_id": "vex",
+       "canonical_label": "VEX",
+       "linked_variants": [],
+       "has_canonical_ref": false,
+       "ref_source_name": "",
+       "is_twin": false,
+       "twin_with": [],
+       "override": "",
+       "ref_source_url": ""
+      }
+     },
+     {
+      "name": "Koan",
+      "aliases": [],
+      "slug": "koan",
+      "desc": "KOAN (30s, solid white henley shirt with sleeves rolled to mid-forearm, solid dark olive chinos, solid brown leather work boots)",
+      "archetype": "",
+      "style_override": "",
+      "outfits": [
+       {
+        "id": "default",
+        "scenes": "All Scenes",
+        "location": "",
+        "wardrobe": "KOAN (30s, solid white henley shirt with sleeves rolled to mid-forearm, solid dark olive chinos, solid brown leather work boots)",
+        "views": {
+         "front": {
+          "has_image": false,
+          "image_url": ""
+         },
+         "three_quarter": {
+          "has_image": false,
+          "image_url": ""
+         },
+         "profile": {
+          "has_image": false,
+          "image_url": ""
+         }
+        },
+        "sheet": {
+         "has_image": false,
+         "image_url": ""
+        }
+       }
+      ],
+      "views": {
+       "front": {
+        "has_image": false,
+        "image_url": ""
+       },
+       "three_quarter": {
+        "has_image": false,
+        "image_url": ""
+       },
+       "profile": {
+        "has_image": false,
+        "image_url": ""
+       }
+      },
+      "identity": {
+       "canonical_id": "koan",
+       "canonical_label": "KOAN",
+       "linked_variants": [],
+       "has_canonical_ref": false,
+       "ref_source_name": "",
+       "is_twin": false,
+       "twin_with": [],
+       "override": "",
+       "ref_source_url": ""
+      }
+     }
+    ],
+    "look": "claymation",
+    "hybrid_mode": {}
+   }
+  },
+  {
+   "label": "Step 11 turnaround Vex",
+   "path": "/api/v2_turnaround_render",
+   "ok": true,
+   "secs": 34.0,
+   "result": {
+    "status": "ok",
+    "character": "Vex",
+    "outfit_id": "default",
+    "view": "front",
+    "image_url": "/file/hwb_ol_heist_short/assets/turnarounds/vex_front.png",
+    "model": "comfyui:flux2-klein-4b",
+    "refs_used": 0,
+    "character_control": {
+     "canonical_id": "vex",
+     "canonical_label": "VEX",
+     "reference_source": "",
+     "reference_reason": "new_distinct_character",
+     "twin_allowed_with": [],
+     "distinctness": {}
+    }
+   }
+  },
+  {
+   "label": "Step 11 turnaround Koan",
+   "path": "/api/v2_turnaround_render",
+   "ok": true,
+   "secs": 5.5,
+   "result": {
+    "status": "ok",
+    "character": "Koan",
+    "outfit_id": "default",
+    "view": "front",
+    "image_url": "/file/hwb_ol_heist_short/assets/turnarounds/koan_front.png",
+    "model": "comfyui:flux2-klein-4b",
+    "refs_used": 0,
+    "character_control": {
+     "canonical_id": "koan",
+     "canonical_label": "KOAN",
+     "reference_source": "",
+     "reference_reason": "new_distinct_character",
+     "twin_allowed_with": [],
+     "distinctness": {
+      "distinct": true,
+      "max_similarity": 0.2959,
+      "closest_character": "Vex",
+      "threshold": 0.86
+     }
+    }
+   }
+  },
+  {
+   "label": "Step 12 continuity (locations)",
+   "path": "/api/continuity_book",
+   "ok": true,
+   "secs": 0.0,
+   "result": {
+    "book": {
+     "title": "Hwb Ol Heist Short",
+     "setting": "Heist / Action-Comedy, strict midnight night lighting",
+     "music_theme": "Taut, witty, kinetic; two-horse race energy with escalating siren pressure",
+     "visual_style": "",
+     "world_rules": {
+      "era": "",
+      "time_of_day": "strict midnight night lighting",
+      "positive_rules": "strict midnight night lighting, pitch-black night sky outside windows, deep noir shadows, low-key practical desk lamp or streetlights only",
+      "negative_rules": "daylight, bright daylight, overcast daylight, sunlit window, blue daytime sky, afternoon sunlight, morning sun, bright daytime lighting"
+     },
+     "characters": [
+      {
+       "name": "Vex",
+       "token": "VEX (30s, solid black bomber jacket zipped to the throat, solid charcoal grey crew-neck t-shirt, solid black slim trousers, solid black low-top sneakers, silver bolt cutter clipped on a belt loop at his right hip)",
+       "voice": "male",
+       "personality": {
+        "temperament": "protagonist",
+        "motivation": "follows the story arc",
+        "speech": "natural dialogue",
+        "mannerisms": "characteristic posture and gestures",
+        "movement": "clear, purposeful movement"
+       }
+      },
+      {
+       "name": "Koan",
+       "token": "KOAN (30s, solid white henley shirt with sleeves rolled to mid-forearm, solid dark olive chinos, solid brown leather work boots)",
+       "voice": "male",
+       "personality": {
+        "temperament": "antagonist",
+        "motivation": "follows the story arc",
+        "speech": "natural dialogue",
+        "mannerisms": "characteristic posture and gestures",
+        "movement": "clear, purposeful movement"
+       }
+      }
+     ],
+     "locations": [
+      {
+       "lighting": "strict night lighting, dark night sky outside windows, low-key shadows, practical lamps only",
+       "description": "Brushed-steel walls. A single dim overhead glow. At the centre of the room, a glass display case holds a tight cluster of ten raw emeralds, their facets throwing tiny green sparks across the steel floor.",
+       "name": "MUSEUM VAULT",
+       "token": "MUSEUM VAULT, NIGHT"
+      },
+      {
+       "lighting": "strict night lighting, dark night sky outside windows, low-key shadows, practical lamps only",
+       "description": "surgically corrected element text (empty if ambiguous)",
+       "name": "ALLEY",
+       "token": "ALLEY, NIGHT"
+      }
+     ],
+     "props": [],
+     "style_neutral": true,
+     "scene_log": [
+      {
+       "scene": "S001",
+       "heading": "INT. MUSEUM VAULT - NIGHT",
+       "location": "MUSEUM VAULT",
+       "time": "NIGHT",
+       "characters": [
+        "Koan",
+        "Vex"
+       ],
+       "props": [],
+       "seconds": 0
+      },
+      {
+       "scene": "S002",
+       "heading": "EXT. ALLEY - NIGHT",
+       "location": "ALLEY",
+       "time": "NIGHT",
+       "characters": [
+        "Koan",
+        "Vex"
+       ],
+       "props": [],
+       "seconds": 0
+      }
+     ]
+    },
+    "gate": {
+     "approved": true,
+     "approved_at": "2026-12-10T08:04:36-0500",
+     "changed_since": false
+    }
+   }
+  },
+  {
+   "label": "Step 12 sets hidden",
+   "path": "/api/v2_sets_hidden",
+   "ok": true,
+   "secs": 0.0,
+   "result": {
+    "deleted": [],
+    "order": [],
+    "custom": [],
+    "set_images": {},
+    "set_views": {},
+    "film_style_label": "Claymation"
+   }
+  },
+  {
+   "label": "Step 12 set plate MUSEUM VAULT",
+   "path": "/api/v2_set_render",
+   "ok": true,
+   "secs": 5.8,
+   "result": {
+    "status": "ok",
+    "name": "MUSEUM VAULT",
+    "view_id": "main",
+    "view_label": "Establishing View",
+    "image_url": "/file/hwb_ol_heist_short/assets/sets/museum_vault.png",
+    "converted_url": "/file/hwb_ol_heist_short/assets/sets/museum_vault.png",
+    "ref_url": "",
+    "used_ref_photo": false,
+    "used_baseline": false,
+    "baseline_view_id": "",
+    "rel_path": "projects/books/hwb_ol_heist_short/assets/sets/museum_vault.png",
+    "model": "comfyui:flux2-klein-4b",
+    "reserve_2d_gaps": false
+   }
+  },
+  {
+   "label": "Step 12 set plate ALLEY",
+   "path": "/api/v2_set_render",
+   "ok": true,
+   "secs": 6.5,
+   "result": {
+    "status": "ok",
+    "name": "ALLEY",
+    "view_id": "main",
+    "view_label": "Establishing View",
+    "image_url": "/file/hwb_ol_heist_short/assets/sets/alley.png",
+    "converted_url": "/file/hwb_ol_heist_short/assets/sets/alley.png",
+    "ref_url": "",
+    "used_ref_photo": false,
+    "used_baseline": false,
+    "baseline_view_id": "",
+    "rel_path": "projects/books/hwb_ol_heist_short/assets/sets/alley.png",
+    "model": "comfyui:flux2-klein-4b",
+    "reserve_2d_gaps": false
+   }
+  },
+  {
+   "label": "Step 13 shot list (check)",
+   "path": "/api/shot_list",
+   "ok": true,
+   "secs": 0.0,
+   "result": {
+    "list": null,
+    "gate": {
+     "approved": false,
+     "approved_at": "",
+     "changed_since": false
+    }
+   }
+  },
+  {
+   "label": "Step 13 shot list write",
+   "path": "/api/shot_list",
+   "job_tail": [
+    "    | \n===== [1/1] Write the director's breakdown and the shot list\n$ python3 scripts/shot_list.py hwb_ol_heist_short --engine local",
+    "    | Your director and cinematographer are breaking down scene 1 of 2",
+    "    | Your director and cinematographer are breaking down scene 2 of 2",
+    "    | Your script supervisor is checking continuity",
+    "    | Your editor is checking the pacing",
+    "    | Done: 13 shots in 2 scenes, 1.0 minutes.",
+    "    | \n===== job finished"
+   ],
+   "job_status": {
+    "status": "finished",
+    "exit_code": 0,
+    "current": ""
+   },
+   "ok": true,
+   "secs": 468.5,
+   "result": {
+    "started": true,
+    "ahead": 0
+   }
+  },
+  {
+   "label": "Step 13 shot list approve",
+   "path": "/api/shot_list_approve",
+   "ok": true,
+   "secs": 0.1,
+   "result": "{\"list\": {\"scenes\": [{\"id\": \"S001\", \"heading\": \"INT. MUSEUM VAULT - NIGHT\", \"breakdown\": {\"intent\": \"Establish the heist's climax inside the vault: two rival thieves converge on the same emerald case from opposite sides, freeze at the moment of contact, then are forced into a hostile alliance by the alarm. The scene escalates from quiet tension to violent coordination, ending with Vex betraying Koan at the vault door—Koan physically blocks the exit, and Vex smashes through. The emotional through-line is controlled menace cracking open into raw, animal conflict.\", \"emotional_beat\": \"Tension → frozen recognition → alarm shock → grim cooperation → betrayal → physical impasse → explosive release into the rain. The beat moves from stillness to motion, from silence to klaxon, from partnership to violence.\", \"blocking\": \"Vex works the rear keypad at the 180° position; Koan works the front lock at 0°. The glass case (approx. 24 in wide, 18 in deep, 14 in tall) sits centre-frame on a low brushed-steel plinth. Their hands converge on the case's top rim (eye-height ≈ 54 in). After the alarm, Vex slides the bolt cutter along the rim from rear to front (≈ 24 in travel). They grip the case between them and drag it roughly 6 ft toward the rear vault door. At the door, Vex wrenches the handle, pivots, and shuts the door on Koan. Koan wedges his forearm in the 2-in gap. Vex BANGS the door open. Both pour through into the corridor rain. Vex stays roughly on the left side of frame; Koan on the right, maintaining their spatial relationship until the door confrontation flips it.\", \"performance\": \"Vex: controlled, surgical precision on the keypad; a single sharp inhale when the knuckles meet; jaw tightens under the red pulse; the shove at Koan is casual, almost dismissive—open palm, no anger, pure utility; the BANG is a full-body commit, not a rage swing. Koan: deliberate, unhurried strokes with the pick set; a half-second delay before his fingers splay on contact; does not blink during the alarm; the forearm wedge is calm, architectural—he is building a wall, not fighting; the set jaw says the argument is over and the physics have begun. Neither breaks eye contact until the door action forces it. Their physical coordination during the case-drag is wordless, muscle-memory partnership that makes the final betrayal hit harder.\"}, \"shots\": [{\"n\": 1, \"type\": \"WS\", \"lens_mm\": 24, \"height\": \"eye\", \"angle\": \"straight\", \"movement\": \"static\", \"composition\": \"The emerald case is placed on a solid surface in all shots.\", \"lighting\": \"Single dim overhead practical (≈ 2700 K, low output) creates a hard pool of light on the case and the upper torso area of both men. Brushed-steel walls reflect a faint green rim from the emeralds onto the floor. Deep shadows in the corners. Key-to-fill ratio ≈ 4:1. No backlight. The mood is cold, subterranean, museum-grade sterility.\", \"blocking\": \"The emerald case is placed on a solid surface in all shots.\", \"action\": \"The emerald case is placed on a solid surface in all shots.\", \"expression\": \"Both faces are in profile/three-quarter, expressionless, focused. Eyes locked on their respective tasks. No communication.\", \"dialogue\": \"\", \"sound\": \"Soft mechanical clicks of the keypad. The whisper of steel pick against lock pins. A low, sub-bass hum of the vault's ventilation. Silence otherwise.\", \"seconds\": 5.0, \"transition\": \"cut\", \"priority\": 1, \"characters\": [\"Vex\", \"Koan\"], \"props\": [\"glass emerald display case\", \"four-digit rear keypad\", \"overhead red beacon\", \"silver bolt cutter\", \"front latch\", \"heavy steel vault door\", \"matte-black sedan\"], \"source\": \"ai\"}, {\"n\": 2, \"type\": \"MCU\", \"lens_mm\": 50, \"height\": \"eye\", \"angle\": \"straight\", \"movement\": \"push in\", \"composition\": \"Centre-weighted. The case's top steel rim runs horizontally across the lower third of frame. Vex's left hand enters from the upper-left, Koan's right hand enters from the upper-right. Their knuckles meet dead-centre on the cold steel edge. Forearms angle inwa…"
+  },
+  {
+   "label": "Steps 15-16 voices (redo_audio dialogue)",
+   "path": "/api/redo_audio",
+   "ok": true,
+   "secs": 0.0,
+   "result": {
+    "status": "ok",
+    "result": {
+     "mode": "dialogue",
+     "dialect": "american",
+     "cast": {},
+     "csv_updated": false,
+     "note": "Voice cast & dialect saved to voice_cast.json (will apply automatically when audio shots are generated)."
+    }
+   }
+  },
+  {
+   "label": "Step 18 keyframes (scope)",
+   "path": "/api/v2_keyframes",
+   "ok": true,
+   "secs": 0.1,
+   "result": "{\"scenes\": [{\"id\": \"S001\", \"heading\": \"INT. MUSEUM VAULT - NIGHT\", \"timeline_start\": 0.0, \"timeline_end\": 36.0, \"timeline_range\": \"00:00.0 – 00:36.0\", \"timeline_seconds\": 36.0, \"scene_seed\": 197470507, \"anchor_shot_id\": \"\", \"has_set_plate\": true, \"set_plate_url\": \"/file/hwb_ol_heist_short/steps/12_locations/sets/museum_vault.png\", \"shots\": [{\"id\": \"S001-01\", \"scene\": \"S001\", \"n\": 1, \"type\": \"WS\", \"lens_mm\": 24, \"movement\": \"static\", \"seconds\": 5.0, \"timeline_start\": 0.0, \"timeline_end\": 5.0, \"timeline_range\": \"00:00.0 – 00:05.0\", \"action\": \"The emerald case is placed on a solid surface in all shots.\", \"expression\": \"Both faces are in profile/three-quarter, expressionless, focused. Eyes locked on their respective tasks. No communication.\", \"characters\": [\"Vex\", \"Koan\"], \"char_refs\": [{\"name\": \"Vex\", \"has_ref\": true, \"ref_url\": \"/file/hwb_ol_heist_short/steps/11_lookdev/turnarounds/vex_front.png\", \"ref_path\": \"C:\\\\Users\\\\Paul\\\\dev\\\\Neon\\\\projects\\\\hwb_ol_heist_short\\\\steps\\\\11_lookdev\\\\turnarounds\\\\vex_front.png\", \"ref_source\": \"turnaround\", \"has_profile\": true}, {\"name\": \"Koan\", \"has_ref\": true, \"ref_url\": \"/file/hwb_ol_heist_short/steps/11_lookdev/turnarounds/koan_front.png\", \"ref_path\": \"C:\\\\Users\\\\Paul\\\\dev\\\\Neon\\\\projects\\\\hwb_ol_heist_short\\\\steps\\\\11_lookdev\\\\turnarounds\\\\koan_front.png\", \"ref_source\": \"turnaround\", \"has_profile\": true}], \"matched_locations\": [\"MUSEUM VAULT\"], \"set_ref_url\": \"/file/hwb_ol_heist_short/steps/12_locations/sets/museum_vault.png\", \"default_prompt\": \"stop-motion miniature film still photographed on a physical tabletop stage, hand-sculpted plasticine clay, matte-waxy clay skin with subtle sculptor fingerprint ridges and pressed seam lines, 55mm macro cinema lens, warm 4000K tabletop studio light, grounded contact shadows, WS shot, 24mm lens, 16:9 frame. Characters: Vex: VEX (30s, solid black bomber jacket zipped to the throat, solid charcoal grey crew-neck t-shirt, solid black slim trousers, solid black low-top sneakers, silver bolt cutter clipped on a belt loop at his right hip); Koan: KOAN (30s, solid white henley shirt with sleeves rolled to mid-forearm, solid dark olive chinos, solid brown leather work boots). A single frozen moment: each character appears exactly once. No comic speed lines, motion lines or impact bursts. The emerald case is placed on a solid surface in all shots. Expression: Both faces are in profile/three-quarter, expressionless, focused. Eyes locked on their respective tasks. No communication. Set: museum vault (match attached reference). Lighting: Single dim overhead practical (≈ 2700 K, low output) creates a hard pool of light on the case and the upper torso area of both men. Brushed-steel walls reflect a faint green rim from the emeralds onto the floor. Deep shadows in the corners. Key-to-fill ratio ≈ 4:1. No backlight. The mood is cold, subterranean, museum-grade sterility\", \"prompt\": \"stop-motion miniature film still photographed on a physical tabletop stage, hand-sculpted plasticine clay, matte-waxy clay skin with subtle sculptor fingerprint ridges and pressed seam lines, 55mm macro cinema lens, warm 4000K tabletop studio light, grounded contact shadows, WS shot, 24mm lens, 16:9 frame. Characters: Vex: VEX (30s, solid black bomber jacket zipped to the throat, solid charcoal grey crew-neck t-shirt, solid black slim trousers, solid black low-top sneakers, silver bolt cutter clipped on a belt loop at his right hip); Koan: KOAN (30s, solid white henley shirt with sleeves rolled to mid-forearm, solid dark olive chinos, solid brown leather work boots). A single frozen moment: each character appears exactly once. No comic speed lines, motion lines or impact bursts. The emerald case is placed on a solid surface in all shots. Expression: Both faces are in profile/three-quarter, expressionless, focused. Eyes locked on their respective tasks. No communication. Set: museum vault (match attached reference). Lighting: Single dim overhead practical (≈ 2700 K, low output) creates a…"
+  },
+  {
+   "label": "Step 16 dialogue (list)",
+   "path": "/api/v2_dialogue",
+   "ok": true,
+   "secs": 0.0,
+   "result": {
+    "lines": [],
+    "scenes": [],
+    "dialect": "american",
+    "cast": {},
+    "profiles": {},
+    "baselines": {},
+    "engine": "kokoro",
+    "macos_voices": [],
+    "engines": {
+     "gemini_tts": true,
+     "kokoro": true,
+     "macos_say": false,
+     "indextts2": true
+    }
+   }
+  },
+  {
+   "label": "Step 17 foley (silent preset)",
+   "path": "/api/v2_sound_design_render",
+   "ok": true,
+   "secs": 0.0,
+   "result": {
+    "status": "ok",
+    "kind": "foley",
+    "scene": "",
+    "audio_url": "/file/hwb_ol_heist_short/audio/foley/foley_master.wav",
+    "duration": 60.0,
+    "layers": [
+     "silent"
+    ]
+   }
+  },
+  {
+   "label": "Step 17 score",
+   "path": "/api/v2_sound_design_render",
+   "ok": true,
+   "secs": 3.0,
+   "result": {
+    "status": "ok",
+    "kind": "score",
+    "scene": "",
+    "audio_url": "/file/hwb_ol_heist_short/audio/score/score_master.wav",
+    "duration": 60.0,
+    "layers": []
+   }
+  },
+  {
+   "label": "Step 18 keyframes (list)",
+   "path": "/api/v2_keyframes",
+   "ok": true,
+   "secs": 0.1,
+   "result": "{\"scenes\": [{\"id\": \"S001\", \"heading\": \"INT. MUSEUM VAULT - NIGHT\", \"timeline_start\": 0.0, \"timeline_end\": 36.0, \"timeline_range\": \"00:00.0 – 00:36.0\", \"timeline_seconds\": 36.0, \"scene_seed\": 197470507, \"anchor_shot_id\": \"\", \"has_set_plate\": true, \"set_plate_url\": \"/file/hwb_ol_heist_short/steps/12_locations/sets/museum_vault.png\", \"shots\": [{\"id\": \"S001-01\", \"scene\": \"S001\", \"n\": 1, \"type\": \"WS\", \"lens_mm\": 24, \"movement\": \"static\", \"seconds\": 5.0, \"timeline_start\": 0.0, \"timeline_end\": 5.0, \"timeline_range\": \"00:00.0 – 00:05.0\", \"action\": \"The emerald case is placed on a solid surface in all shots.\", \"expression\": \"Both faces are in profile/three-quarter, expressionless, focused. Eyes locked on their respective tasks. No communication.\", \"characters\": [\"Vex\", \"Koan\"], \"char_refs\": [{\"name\": \"Vex\", \"has_ref\": true, \"ref_url\": \"/file/hwb_ol_heist_short/steps/11_lookdev/turnarounds/vex_front.png\", \"ref_path\": \"C:\\\\Users\\\\Paul\\\\dev\\\\Neon\\\\projects\\\\hwb_ol_heist_short\\\\steps\\\\11_lookdev\\\\turnarounds\\\\vex_front.png\", \"ref_source\": \"turnaround\", \"has_profile\": true}, {\"name\": \"Koan\", \"has_ref\": true, \"ref_url\": \"/file/hwb_ol_heist_short/steps/11_lookdev/turnarounds/koan_front.png\", \"ref_path\": \"C:\\\\Users\\\\Paul\\\\dev\\\\Neon\\\\projects\\\\hwb_ol_heist_short\\\\steps\\\\11_lookdev\\\\turnarounds\\\\koan_front.png\", \"ref_source\": \"turnaround\", \"has_profile\": true}], \"matched_locations\": [\"MUSEUM VAULT\"], \"set_ref_url\": \"/file/hwb_ol_heist_short/steps/12_locations/sets/museum_vault.png\", \"default_prompt\": \"stop-motion miniature film still photographed on a physical tabletop stage, hand-sculpted plasticine clay, matte-waxy clay skin with subtle sculptor fingerprint ridges and pressed seam lines, 55mm macro cinema lens, warm 4000K tabletop studio light, grounded contact shadows, WS shot, 24mm lens, 16:9 frame. Characters: Vex: VEX (30s, solid black bomber jacket zipped to the throat, solid charcoal grey crew-neck t-shirt, solid black slim trousers, solid black low-top sneakers, silver bolt cutter clipped on a belt loop at his right hip); Koan: KOAN (30s, solid white henley shirt with sleeves rolled to mid-forearm, solid dark olive chinos, solid brown leather work boots). A single frozen moment: each character appears exactly once. No comic speed lines, motion lines or impact bursts. The emerald case is placed on a solid surface in all shots. Expression: Both faces are in profile/three-quarter, expressionless, focused. Eyes locked on their respective tasks. No communication. Set: museum vault (match attached reference). Lighting: Single dim overhead practical (≈ 2700 K, low output) creates a hard pool of light on the case and the upper torso area of both men. Brushed-steel walls reflect a faint green rim from the emeralds onto the floor. Deep shadows in the corners. Key-to-fill ratio ≈ 4:1. No backlight. The mood is cold, subterranean, museum-grade sterility\", \"prompt\": \"stop-motion miniature film still photographed on a physical tabletop stage, hand-sculpted plasticine clay, matte-waxy clay skin with subtle sculptor fingerprint ridges and pressed seam lines, 55mm macro cinema lens, warm 4000K tabletop studio light, grounded contact shadows, WS shot, 24mm lens, 16:9 frame. Characters: Vex: VEX (30s, solid black bomber jacket zipped to the throat, solid charcoal grey crew-neck t-shirt, solid black slim trousers, solid black low-top sneakers, silver bolt cutter clipped on a belt loop at his right hip); Koan: KOAN (30s, solid white henley shirt with sleeves rolled to mid-forearm, solid dark olive chinos, solid brown leather work boots). A single frozen moment: each character appears exactly once. No comic speed lines, motion lines or impact bursts. The emerald case is placed on a solid surface in all shots. Expression: Both faces are in profile/three-quarter, expressionless, focused. Eyes locked on their respective tasks. No communication. Set: museum vault (match attached reference). Lighting: Single dim overhead practical (≈ 2700 K, low output) creates a…"
+  },
+  {
+   "label": "Step 18 keyframe S001-01 (1/6)",
+   "path": "/api/v2_keyframe_render",
+   "ok": true,
+   "secs": 46.5,
+   "result": {
+    "status": "ok",
+    "id": "S001-01",
+    "image_url": "/file/hwb_ol_heist_short/keyframes/S001-01.png",
+    "model": "sd_cli:flux2-klein-4b",
+    "prompt": "9 frame. Characters, Vex (30s, solid black bomber jacket zipped to the throat, solid charcoal grey crew-neck t-shirt, solid black slim trousers, solid black low-top sneakers, silver bolt cutter clipped on a belt loop at his right hip), Koan. A single frozen moment: each character appears exactly once. No comic speed lines, motion lines or impact bursts. The emerald case is placed on a solid surface in all shots. Expression: Both faces are in profile/three-quarter, expressionless, focused. Eyes locked on their respective tasks. No communication. Set: museum vault (match attached reference). Lighting: Single dim overhead practical (≈ 2700 K, low output) creates a hard pool of light on the case and the upper torso area of both men. Brushed-steel walls reflect a faint green rim from the emeralds onto the floor. Deep shadows in the corners. Key-to-fill ratio ≈ 4:1. No backlight. The mood is cold, subterranean, museum-grade sterility",
+    "refs_used": 3,
+    "char_refs_used": [
+     {
+      "name": "Vex",
+      "url": "/file/hwb_ol_heist_short/steps/11_lookdev/turnarounds/vex_front.png",
+      "source": "turnaround"
+     },
+     {
+      "name": "Koan",
+      "url": "/file/hwb_ol_heist_short/steps/11_lookdev/turnarounds/koan_front.png",
+      "source": "turnaround"
+     }
+    ],
+    "set_ref_used": {
+     "name": "MUSEUM VAULT",
+     "url": "/file/hwb_ol_heist_short/steps/12_locations/sets/museum_vault.png",
+     "file": "museum_vault.png"
+    },
+    "resolved_characters": [
+     "Vex",
+     "Koan"
+    ],
+    "prev_shot_ref": "",
+    "anchor_shot_ref": "",
+    "primary_ref_id": "",
+    "seed_used": 197470507,
+    "init_strength_used": null,
+    "continuity_mode": "none",
+    "qa_engine": "ollama:qwen2.5vl:7b",
+    "physics_passed": true,
+    "physics_repaired": false,
+    "physics_issues": [],
+    "continuity_issues": []
+   }
+  },
+  {
+   "label": "Step 18 keyframe S001-02 (2/6)",
+   "path": "/api/v2_keyframe_render",
+   "ok": true,
+   "secs": 53.1,
+   "result": {
+    "status": "ok",
+    "id": "S001-02",
+    "image_url": "/file/hwb_ol_heist_short/keyframes/S001-02.png",
+    "model": "sd_cli:flux2-klein-4b",
+    "prompt": "9 frame. Characters, Vex (30s, solid black bomber jacket zipped to the throat, solid charcoal grey crew-neck t-shirt, solid black slim trousers, solid black low-top sneakers, silver bolt cutter clipped on a belt loop at his right hip), Koan. A single frozen moment: each character appears exactly once. No comic speed lines, motion lines or impact bursts. Centre-weighted. The case's top steel rim, caught running horizontally across the lower third of frame. Vex's left hand, caught entering from the upper-left, Koan's right hand. Their knuckles meet dead-centre on the cold steel edge. Forearms angle inward. Shallow depth of field (T-stop ≈ 2.8) blurs the emeralds and steel walls behind. The green spark of the emeralds is a soft bokeh in the background. Koan's right hand rises. Knuckles meet. A half-second of contact. Fingers splay outward on the steel. Both men freeze. Expression: Not visible in this frame (hands only), but the stillness of the fingers communicates the freeze. The splayed position is involuntary, a flinch frozen into stillness. Vex's left hand reaches over the case's top rim from the rear. Koan's right hand rises from the front. They converge. Fingers splay on contact. Both freeze. Forearms lock in a tense V-shape above the rim. Set: museum vault (match attached reference). Lighting: Overhead glow catches the top of the steel rim, creating a thin bright line. Hands are lit from above, knuckles highlighted, shadows beneath the fingers. The green emerald sparkle provides a faint cool fill on the undersides of the hands. Contrast ratio ≈ 3:1",
+    "refs_used": 4,
+    "char_refs_used": [
+     {
+      "name": "Vex",
+      "url": "/file/hwb_ol_heist_short/steps/11_lookdev/turnarounds/vex_face_crop.png",
+      "source": "turnaround (face close-up crop)"
+     },
+     {
+      "name": "Koan",
+      "url": "/file/hwb_ol_heist_short/steps/11_lookdev/turnarounds/koan_face_crop.png",
+      "source": "turnaround (face close-up crop)"
+     }
+    ],
+    "set_ref_used": {
+     "name": "MUSEUM VAULT",
+     "url": "/file/hwb_ol_heist_short/steps/12_locations/sets/museum_vault.png",
+     "file": "museum_vault.png"
+    },
+    "resolved_characters": [
+     "Vex",
+     "Koan"
+    ],
+    "prev_shot_ref": "S001-01",
+    "anchor_shot_ref": "",
+    "primary_ref_id": "S001-01",
+    "seed_used": 197470507,
+    "init_strength_used": null,
+    "continuity_mode": "scene_cut",
+    "qa_engine": "ollama:qwen2.5vl:7b",
+    "physics_passed": false,
+    "physics_repaired": true,
+    "physics_issues": [
+     "Character hands are not in the correct position, suggesting a continuity error.",
+     "Character clothing and room layout appear consistent with the shot description."
+    ],
+    "continuity_issues": [
+     "Character clothing and room layout appear consistent with the shot description."
+    ]
+   }
+  },
+  {
+   "label": "Step 18 keyframe S001-03 (3/6)",
+   "path": "/api/v2_keyframe_render",
+   "ok": true,
+   "secs": 31.2,
+   "result": {
+    "status": "ok",
+    "id": "S001-03",
+    "image_url": "/file/hwb_ol_heist_short/keyframes/S001-03.png",
+    "model": "sd_cli:flux2-klein-4b",
+    "prompt": "9 frame. Characters, Vex (30s, solid black bomber jacket zipped to the throat, solid charcoal grey crew-neck t-shirt, solid black slim trousers, solid black low-top sneakers, silver bolt cutter clipped on a belt loop at his right hip), Koan. A single frozen moment: each character appears exactly once. No comic speed lines, motion lines or impact bursts. Two-shot, slightly low. Vex left, Koan right, the emerald case between them at waist height. The overhead beacon is visible at the top of frame, now strobing red. Their faces alternate between crimson wash and deep shadow with each 2-second pulse. The glass case reflects the red pulses as flickering green-red highlights on the emeralds. Brushed-steel walls ripple with the red light. Slight handheld micro-shake adds physical unease. The beacon snaps on—red floods the vault. Off. On. Off. Each pulse slashes their faces and the case. They stare at each other over the emeralds. The klaxon builds from a low moan to a full scream. The emeralds vibrate faintly in the glass from the sound pressure. Expression: Vex: jaw clenched, eyes flat, reading Koan for a threat assessment. Koan: unblinking, still, his expression unreadable—neither fear nor aggression, just a held calculation. Neither flinches at the klaxon. Both men are frozen in their positions from shot 2, still on opposite sides of the case. They look at each other over the glass. Neither blinks. Set: museum vault (match attached reference). Lighting: The overhead beacon STROBES red at 2-second intervals. During the 'on' phase, both faces are saturated crimson, the emeralds glow hot green-red, the steel walls flash. During the 'off' phase, the frame drops to near-black with only faint green emerald sparkle. The alternating cycle is the primary lighting event. No other practicals active",
+    "refs_used": 4,
+    "char_refs_used": [
+     {
+      "name": "Vex",
+      "url": "/file/hwb_ol_heist_short/steps/11_lookdev/turnarounds/vex_front.png",
+      "source": "turnaround"
+     },
+     {
+      "name": "Koan",
+      "url": "/file/hwb_ol_heist_short/steps/11_lookdev/turnarounds/koan_front.png",
+      "source": "turnaround"
+     }
+    ],
+    "set_ref_used": {
+     "name": "MUSEUM VAULT",
+     "url": "/file/hwb_ol_heist_short/steps/12_locations/sets/museum_vault.png",
+     "file": "museum_vault.png"
+    },
+    "resolved_characters": [
+     "Vex",
+     "Koan"
+    ],
+    "prev_shot_ref": "S001-02",
+    "anchor_shot_ref": "",
+    "primary_ref_id": "S001-01",
+    "seed_used": 197470507,
+    "init_strength_used": null,
+    "continuity_mode": "scene_cut",
+    "qa_engine": "ollama:qwen2.5vl:7b",
+    "physics_passed": true,
+    "physics_repaired": false,
+    "physics_issues": [],
+    "continuity_issues": []
+   }
+  },
+  {
+   "label": "Step 18 keyframe S001-04 (4/6)",
+   "path": "/api/v2_keyframe_render",
+   "ok": true,
+   "secs": 53.2,
+   "result": {
+    "status": "ok",
+    "id": "S001-04",
+    "image_url": "/file/hwb_ol_heist_short/keyframes/S001-04.png",
+    "model": "sd_cli:flux2-klein-4b",
+    "prompt": "9 frame, low angle. Characters, Vex (30s, solid black bomber jacket zipped to the throat, solid charcoal grey crew-neck t-shirt, solid black slim trousers, solid black low-top sneakers, silver bolt cutter clipped on a belt loop at his right hip), Koan. A single frozen moment: each character appears exactly once. No comic speed lines, motion lines or impact bursts. Low angle, looking up at the case's top rim and the hands. Vex's right hand (off-screen left) unclips the silver bolt cutter from his belt loop. Koan's right hand (right of frame) catches the cutter's handle. The camera tracks laterally left-to-right, following the bolt cutter's travel along the rim. Shallow DOF keeps the cutter and hands sharp, the emeralds and background soft. The red beacon pulses from above, catching the silver metal of the cutter. Vex unclips the bolt cutter. Koan catches it. Without looking down, Koan slots the jaws under the front latch. A sharp squeeze. The latch SNAPS open with a loud metallic pop. Vex's rear keypad (off-screen) glows green. The glass case, caught sliding free from its plinth with a low grinding sound. Expression: Koan's eyes (top of frame, slightly out of focus) remain locked on Vex. His jaw is set. The catch and snap are done with the mechanical ease of a man who has done this a hundred times. Vex's jaw works once, watching the latch pop. Prepend to the blocking: 'Koan's right hand detaches from Vex's left hand on the rim (fingers uncurl, a half-beat of separation).'.'. Set: museum vault (match attached reference). Lighting: Red beacon pulses from above, casting crimson highlights across the steel rim and the bolt cutter's silver surface. The bolt cutter catches the red light and throws a thin crimson streak across the emeralds. During the 'off' phase, the silver cutter is lit only by faint green emerald spill. Contrast ≈ 3:1 with the red adding a warm key",
+    "refs_used": 4,
+    "char_refs_used": [
+     {
+      "name": "Vex",
+      "url": "/file/hwb_ol_heist_short/steps/11_lookdev/turnarounds/vex_face_crop.png",
+      "source": "turnaround (face close-up crop)"
+     },
+     {
+      "name": "Koan",
+      "url": "/file/hwb_ol_heist_short/steps/11_lookdev/turnarounds/koan_face_crop.png",
+      "source": "turnaround (face close-up crop)"
+     }
+    ],
+    "set_ref_used": {
+     "name": "MUSEUM VAULT",
+     "url": "/file/hwb_ol_heist_short/steps/12_locations/sets/museum_vault.png",
+     "file": "museum_vault.png"
+    },
+    "resolved_characters": [
+     "Vex",
+     "Koan"
+    ],
+    "prev_shot_ref": "S001-03",
+    "anchor_shot_ref": "",
+    "primary_ref_id": "S001-01",
+    "seed_used": 197470507,
+    "init_strength_used": null,
+    "continuity_mode": "scene_cut",
+    "qa_engine": "ollama:qwen2.5vl:7b",
+    "physics_passed": false,
+    "physics_repaired": true,
+    "physics_issues": [
+     "Character Vex's right hand is not visible in the image, which contradicts the shot description.",
+     "No room or wardrobe drift detected."
+    ],
+    "continuity_issues": [
+     "No room or wardrobe drift detected."
+    ]
+   }
+  },
+  {
+   "label": "Step 18 keyframe S001-05 (5/6)",
+   "path": "/api/v2_keyframe_render",
+   "ok": true,
+   "secs": 52.9,
+   "result": {
+    "status": "ok",
+    "id": "S001-05",
+    "image_url": "/file/hwb_ol_heist_short/keyframes/S001-05.png",
+    "model": "sd_cli:flux2-klein-4b",
+    "prompt": "9 frame, low angle. Characters, Vex (30s, solid black bomber jacket zipped to the throat, solid charcoal grey crew-neck t-shirt, solid black slim trousers, solid black low-top sneakers, silver bolt cutter clipped on a belt loop at his right hip), Koan. A single frozen moment: each character appears exactly once. No comic speed lines, motion lines or impact bursts. Low, wide. The camera is near floor level, tracking laterally as the two men drag the glass case across the brushed-steel floor toward the heavy rear vault door (right side of frame). The case is at their waist height, they lean into it. The emeralds shift and clink inside the glass, throwing scattered green light across the steel floor. Their boots skid. The vault door is a massive dark rectangle on the right. The red beacon pulses from above, strobing the whole frame. Rule of thirds: case on the left vertical, vault door on the right vertical, the men spanning the centre. They heave the case forward. Boots skid. The emeralds shift and clink inside. Shoulders press together. They lurch forward in two or three heavy drags. The case grinds across the steel. They reach the vault door. The case bumps against the door's threshold. Expression: Gritted teeth, strained. Vex's jaw is tight. Koan's face is set, focused. They are communicating through the physical effort—no words, just the shared weight. Vex is on the left side of the case, Koan on the right, both leaning forward, shoulders pressing together under the weight. They drag the case approximately 6 ft toward the rear vault door. Boots skid on the steel. Their shoulders bump with each step. The case's glass rattles. Set: museum vault (match attached reference). Lighting: Red beacon pulses overhead, strobing the entire vault. The emeralds inside the glass case throw green speckles across the steel floor as the case is dragged. The men's silhouettes are partially rimmed in red, partially in shadow. The steel floor reflects both red and green in streaks. The vault door is dark, almost black, with a thin red highlight on its edge",
+    "refs_used": 4,
+    "char_refs_used": [
+     {
+      "name": "Vex",
+      "url": "/file/hwb_ol_heist_short/steps/11_lookdev/turnarounds/vex_front.png",
+      "source": "turnaround"
+     },
+     {
+      "name": "Koan",
+      "url": "/file/hwb_ol_heist_short/steps/11_lookdev/turnarounds/koan_front.png",
+      "source": "turnaround"
+     }
+    ],
+    "set_ref_used": {
+     "name": "MUSEUM VAULT",
+     "url": "/file/hwb_ol_heist_short/steps/12_locations/sets/museum_vault.png",
+     "file": "museum_vault.png"
+    },
+    "resolved_characters": [
+     "Vex",
+     "Koan"
+    ],
+    "prev_shot_ref": "S001-04",
+    "anchor_shot_ref": "",
+    "primary_ref_id": "S001-01",
+    "seed_used": 197470507,
+    "init_strength_used": null,
+    "continuity_mode": "scene_cut",
+    "qa_engine": "ollama:qwen2.5vl:7b",
+    "physics_passed": false,
+    "physics_repaired": true,
+    "physics_issues": [
+     "Characters appear in two different frames, indicating a continuity issue",
+     "Room layout and character clothing appear consistent with the reference frame"
+    ],
+    "continuity_issues": [
+     "Room layout and character clothing appear consistent with the reference frame"
+    ]
+   }
+  },
+  {
+   "label": "Step 18 keyframe S001-06 (6/6)",
+   "path": "/api/v2_keyframe_render",
+   "ok": true,
+   "secs": 30.8,
+   "result": {
+    "status": "ok",
+    "id": "S001-06",
+    "image_url": "/file/hwb_ol_heist_short/keyframes/S001-06.png",
+    "model": "sd_cli:flux2-klein-4b",
+    "prompt": "9 frame. Characters, Vex (30s, solid black bomber jacket zipped to the throat, solid charcoal grey crew-neck t-shirt, solid black slim trousers, solid black low-top sneakers, silver bolt cutter clipped on a belt loop at his right hip), Koan. A single frozen moment: each character appears exactly once. No comic speed lines, motion lines or impact bursts. Medium two-shot at the vault door. Vex is on the left, Koan on the right, both facing the camera at the door. Vex wrenches the heavy handle down and swings the door ajar. Beyond the door, the corridor is visible: a matte-black sedan idles, engine ticking, its headlights off. Vex shoves Koan's shoulder back with one open palm. He turns. Drops the handle. His back is to Koan. The door swings shut. A thin crack of red light (from the corridor's alarm) shows in the gap. The sedan is a dark shape in the upper-left of the door opening, visible only during the 2 seconds the door is open. Vex wrenches the handle. The door swings open. The sedan is visible, idling. Vex shoves Koan's shoulder back with one open palm—quick, no malice, just clearing the path. He turns. Drops the handle. His back is to Koan. The heavy door swings shut with a deep metallic thud. A crack of red light remains in the gap. Expression: Vex: the shove is casual, almost bored. His expression is flat, transactional. Koan, the shove catches him but he doesn't react—his eyes track Vex, the door closing. His jaw sets. He does not reach for the door. He is still, reading the situation. Vex (left) wrenches the vault door handle, swings it open 90°. Koan (right) is behind the case, ready to exit. Vex shoves Koan's shoulder with an open palm—casual, dismissive. Vex turns, his back to Koan. He drops the handle. The door swings shut on its own weight. Koan is on the wrong side. The door is now between them. Set: museum vault (match attached reference). Lighting: Replace 'A thin crack of red light (from the corridor's alarm) shows in the gap' with 'A thin crack of red light (from the vault's overhead beacon) shows in the gap, the same strobing source that lit the interior in shots 3–5.' In the light field, change 'The corridor beyond the door is darker, lit by the red alarm pulse' to 'The corridor beyond the door is darker, lit only by faint ambient; the red pulse visible in the gap originates from the vault's overhead beacon behind the camera.'",
+    "refs_used": 4,
+    "char_refs_used": [
+     {
+      "name": "Vex",
+      "url": "/file/hwb_ol_heist_short/steps/11_lookdev/turnarounds/vex_front.png",
+      "source": "turnaround"
+     },
+     {
+      "name": "Koan",
+      "url": "/file/hwb_ol_heist_short/steps/11_lookdev/turnarounds/koan_front.png",
+      "source": "turnaround"
+     }
+    ],
+    "set_ref_used": {
+     "name": "MUSEUM VAULT",
+     "url": "/file/hwb_ol_heist_short/steps/12_locations/sets/museum_vault.png",
+     "file": "museum_vault.png"
+    },
+    "resolved_characters": [
+     "Vex",
+     "Koan"
+    ],
+    "prev_shot_ref": "S001-05",
+    "anchor_shot_ref": "",
+    "primary_ref_id": "S001-01",
+    "seed_used": 197470507,
+    "init_strength_used": null,
+    "continuity_mode": "scene_cut",
+    "qa_engine": "ollama:qwen2.5vl:7b",
+    "physics_passed": true,
+    "physics_repaired": false,
+    "physics_issues": [],
+    "continuity_issues": []
+   }
+  },
+  {
+   "label": "Step 19 clips (list)",
+   "path": "/api/v2_keyframes",
+   "ok": true,
+   "secs": 0.1,
+   "result": "{\"scenes\": [{\"id\": \"S001\", \"heading\": \"INT. MUSEUM VAULT - NIGHT\", \"timeline_start\": 0.0, \"timeline_end\": 36.0, \"timeline_range\": \"00:00.0 – 00:36.0\", \"timeline_seconds\": 36.0, \"scene_seed\": 197470507, \"anchor_shot_id\": \"\", \"has_set_plate\": true, \"set_plate_url\": \"/file/hwb_ol_heist_short/steps/12_locations/sets/museum_vault.png\", \"shots\": [{\"id\": \"S001-01\", \"scene\": \"S001\", \"n\": 1, \"type\": \"WS\", \"lens_mm\": 24, \"movement\": \"static\", \"seconds\": 5.0, \"timeline_start\": 0.0, \"timeline_end\": 5.0, \"timeline_range\": \"00:00.0 – 00:05.0\", \"action\": \"The emerald case is placed on a solid surface in all shots.\", \"expression\": \"Both faces are in profile/three-quarter, expressionless, focused. Eyes locked on their respective tasks. No communication.\", \"characters\": [\"Vex\", \"Koan\"], \"char_refs\": [{\"name\": \"Vex\", \"has_ref\": true, \"ref_url\": \"/file/hwb_ol_heist_short/steps/11_lookdev/turnarounds/vex_front.png\", \"ref_path\": \"C:\\\\Users\\\\Paul\\\\dev\\\\Neon\\\\projects\\\\hwb_ol_heist_short\\\\steps\\\\11_lookdev\\\\turnarounds\\\\vex_front.png\", \"ref_source\": \"turnaround\", \"has_profile\": true}, {\"name\": \"Koan\", \"has_ref\": true, \"ref_url\": \"/file/hwb_ol_heist_short/steps/11_lookdev/turnarounds/koan_front.png\", \"ref_path\": \"C:\\\\Users\\\\Paul\\\\dev\\\\Neon\\\\projects\\\\hwb_ol_heist_short\\\\steps\\\\11_lookdev\\\\turnarounds\\\\koan_front.png\", \"ref_source\": \"turnaround\", \"has_profile\": true}], \"matched_locations\": [\"MUSEUM VAULT\"], \"set_ref_url\": \"/file/hwb_ol_heist_short/steps/12_locations/sets/museum_vault.png\", \"default_prompt\": \"stop-motion miniature film still photographed on a physical tabletop stage, hand-sculpted plasticine clay, matte-waxy clay skin with subtle sculptor fingerprint ridges and pressed seam lines, 55mm macro cinema lens, warm 4000K tabletop studio light, grounded contact shadows, WS shot, 24mm lens, 16:9 frame. Characters: Vex: VEX (30s, solid black bomber jacket zipped to the throat, solid charcoal grey crew-neck t-shirt, solid black slim trousers, solid black low-top sneakers, silver bolt cutter clipped on a belt loop at his right hip); Koan: KOAN (30s, solid white henley shirt with sleeves rolled to mid-forearm, solid dark olive chinos, solid brown leather work boots). A single frozen moment: each character appears exactly once. No comic speed lines, motion lines or impact bursts. The emerald case is placed on a solid surface in all shots. Expression: Both faces are in profile/three-quarter, expressionless, focused. Eyes locked on their respective tasks. No communication. Set: museum vault (match attached reference). Lighting: Single dim overhead practical (≈ 2700 K, low output) creates a hard pool of light on the case and the upper torso area of both men. Brushed-steel walls reflect a faint green rim from the emeralds onto the floor. Deep shadows in the corners. Key-to-fill ratio ≈ 4:1. No backlight. The mood is cold, subterranean, museum-grade sterility\", \"prompt\": \"9 frame. Characters, Vex (30s, solid black bomber jacket zipped to the throat, solid charcoal grey crew-neck t-shirt, solid black slim trousers, solid black low-top sneakers, silver bolt cutter clipped on a belt loop at his right hip), Koan. A single frozen moment: each character appears exactly once. No comic speed lines, motion lines or impact bursts. The emerald case is placed on a solid surface in all shots. Expression: Both faces are in profile/three-quarter, expressionless, focused. Eyes locked on their respective tasks. No communication. Set: museum vault (match attached reference). Lighting: Single dim overhead practical (≈ 2700 K, low output) creates a hard pool of light on the case and the upper torso area of both men. Brushed-steel walls reflect a faint green rim from the emeralds onto the floor. Deep shadows in the corners. Key-to-fill ratio ≈ 4:1. No backlight. The mood is cold, subterranean, museum-grade sterility\", \"prompt_outdated\": true, \"auto_upgraded\": false, \"prompt_broken\": false, \"user_edited\": true, \"camera_match_mode\": \"none\", \"recommended_strength\": null, \"prev_…"
+  },
+  {
+   "label": "Step 19 video S001-01 (1/6)",
+   "path": "/api/v2_video_render",
+   "ok": true,
+   "secs": 120.7,
+   "result": "{\"status\": \"ok\", \"id\": \"S001-01\", \"video_url\": \"/file/hwb_ol_heist_short/videos/S001-01.mp4\", \"negative_prompt_note\": \"\", \"negative_terms_removed\": [], \"hero_props_locked\": [], \"motion_cfg\": 1.0, \"engine\": \"wan2gp\", \"engine_selection_reason\": \"High-VRAM GPU (NVIDIA GeForce RTX 5090 Laptop GPU, 24 GB) → ComfyUI (ComfyUI fallback → Wan2GP)\", \"hardware_tier\": \"standard_gpu\", \"duration\": 5.0, \"seed_used\": 1270927683, \"motion_prompt_used\": \"Animate the uploaded keyframe into a 5.0-second Claymation clip. Use the uploaded image as the exact opening frame. Preserve Vex and Koan, wardrobe, lighting, interior museum vault, night, preserving glass emerald display case, four-digit rear keypad, overhead red beacon, silver bolt cutter, front latch, heavy steel vault door, matte-black sedan. One continuous take with steady locked framing. 0.0–1.1 seconds — ANTICIPATION & SETUP\\nVex and Koan hold the opening composition, settle weight naturally, and begin the clear anticipation cue before main movement. 1.1–2.8 seconds — PRIMARY ACTION\\nThe emerald case is placed on a solid surface in all clips. Keep hands, feet, and solid props physically grounded. 2.8–4.0 seconds — FOLLOW-THROUGH & REACTION\\nComplete the motion cleanly. Expression: Both faces are in profile/three-quarter, expressionless, focused. Eyes locked on their respective tasks. Secondary motion (hair, fabric, props) settles naturally under gravity. 4.0–5.0 seconds — FINAL HOLD\\nHold the clean, readable ending pose so the cut lands cleanly on the beat. STYLE & CONSISTENCY RULES: stepped 12-fps stop-motion cadence ('on twos').\\nSCENE LOCK: One continuous take from the start picture. Only Vex and Koan appear, each exactly once.\\nPHYSICS: Real physics: gravity, weight and momentum; contact before movement; solid things never pass through each other; every object keeps its size, shape, colour and count; bodies keep their anatomy (two arms, two legs, five fingers); shadows follow what casts them; nothing morphs, appears or vanishes.\", \"negative_motion_prompt_used\": \"unintended pan, tilt, or zoom, sliding, clipping, or shape drift, communication, motion blur, rigid sculpted clay volumes, tiny crisp clay micro-movement, firm grounded foot contact with zero sliding or melting, cuts, other people, animals or objects enter, appear or vanish, text, signs or watermarks, morphing, deformed fingers, extra limbs, gibberish text, watermark, glitch streaks\", \"fallback_reason\": \"\", \"prompt\": \"Animate the uploaded keyframe (S001-01) into a 5.0-second Claymation shot. Use the uploaded image as the exact opening frame. Preserve Vex and Koan, wardrobe, lighting, interior museum vault, night, preserving glass emerald display case, four-digit rear keypad, overhead red beacon, silver bolt cutter, front latch, heavy steel vault door, matte-black sedan. One continuous locked-camera shot with zero unintended pan, tilt, or zoom.\\n\\n0.0–1.1 seconds — ANTICIPATION & SETUP\\nVex and Koan hold the opening composition, settle weight naturally, and begin the clear anticipation cue before main movement.\\n\\n1.1–2.8 seconds — PRIMARY ACTION\\nThe emerald case is placed on a solid surface in all shots. Keep hands, feet, and solid props physically grounded with zero sliding, clipping, or shape drift.\\n\\n2.8–4.0 seconds — FOLLOW-THROUGH & REACTION\\nComplete the motion cleanly. Expression: Both faces are in profile/three-quarter, expressionless, focused. Eyes locked on their respective tasks. No communication. Secondary motion (hair, fabric, props) settles naturally under gravity.\\n\\n4.0–5.0 seconds — FINAL HOLD\\nHold the clean, readable ending pose so the cut lands cleanly on the beat.\\n\\nSTYLE & CONSISTENCY RULES: stepped 12-fps stop-motion cadence ('on twos') with zero motion blur, rigid sculpted clay volumes, tiny crisp clay micro-movement, firm grounded foot contact with zero sliding or melting.\\nSCENE LOCK: One continuous shot from the start picture, no cuts. Only Vex and Koan appear, each exactly once; no other people, …"
+  },
+  {
+   "label": "Step 19 video S001-02 (2/6)",
+   "path": "/api/v2_video_render",
+   "ok": true,
+   "secs": 114.6,
+   "result": "{\"status\": \"ok\", \"id\": \"S001-02\", \"video_url\": \"/file/hwb_ol_heist_short/videos/S001-02.mp4\", \"negative_prompt_note\": \"\", \"negative_terms_removed\": [], \"hero_props_locked\": [], \"motion_cfg\": 1.0, \"engine\": \"wan2gp\", \"engine_selection_reason\": \"High-VRAM GPU (NVIDIA GeForce RTX 5090 Laptop GPU, 24 GB) → ComfyUI (ComfyUI fallback → Wan2GP)\", \"hardware_tier\": \"standard_gpu\", \"duration\": 5.0, \"seed_used\": 1490402474, \"motion_prompt_used\": \"Animate the uploaded keyframe into a 5.0-second Claymation clip. Use the uploaded image as the exact opening frame. Preserve Vex and Koan, wardrobe, lighting, interior museum vault, night, preserving glass emerald display case (top rim). One continuous take with smooth, controlled move: push in. 0.0–1.1 seconds — ANTICIPATION & SETUP\\nVex and Koan hold the opening composition, settle weight naturally, and begin the clear anticipation cue before main movement. 1.1–2.8 seconds — PRIMARY ACTION\\nVex's left hand slides over the rim. Koan's right hand rises. Knuckles meet. A half-second of contact. Fingers splay outward on the steel. Both men freeze. The slowly moving closer slowly (≈ 2 in over the clip) to tighten on the interlocked hands. 2.8–4.0 seconds — FOLLOW-THROUGH & REACTION\\nComplete the motion cleanly. Expression: Not visible in this frame (hands only), but the stillness of the fingers communicates the freeze. The splayed position is involuntary, a flinch frozen into stillness. 4.0–5.0 seconds — FINAL HOLD\\nHold the clean, readable ending pose so the cut lands cleanly on the beat. STYLE & CONSISTENCY RULES: stepped 12-fps stop-motion cadence ('on twos').\\nSCENE LOCK: One continuous take from the start picture. Only Vex and Koan appear, each exactly once.\\nPHYSICS: What is held stays in the same hand, moves with it, keeps its shape and never passes through the fingers. Sitting, kneeling and standing up shift the weight through the hands, knees and feet; the chair or ground takes the weight and nothing hovers above it. Real physics: gravity, weight and momentum; contact before movement; solid things never pass through each other; every object keeps its size, shape, colour and count; bodies keep their anatomy (two arms, two legs, five fingers); shadows follow what casts them; nothing morphs, appears or vanishes.\", \"negative_motion_prompt_used\": \"jump cuts, motion blur, rigid sculpted clay volumes, tiny crisp clay micro-movement, firm grounded foot contact with zero sliding or melting, cuts, other people, animals or objects enter, appear or vanish, text, signs or watermarks, morphing, deformed fingers, extra limbs, gibberish text, watermark, glitch streaks\", \"fallback_reason\": \"\", \"prompt\": \"Animate the uploaded keyframe (S001-02) into a 5.0-second Claymation shot. Use the uploaded image as the exact opening frame. Preserve Vex and Koan, wardrobe, lighting, interior museum vault, night, preserving glass emerald display case (top rim). One continuous shot with smooth, controlled camera move: push in. No jump cuts.\\n\\n0.0–1.1 seconds — ANTICIPATION & SETUP\\nVex and Koan hold the opening composition, settle weight naturally, and begin the clear anticipation cue before main movement.\\n\\n1.1–2.8 seconds — PRIMARY ACTION\\nVex's left hand slides over the rim. Koan's right hand rises. Knuckles meet. A half-second of contact. Fingers splay outward on the steel. Both men freeze. The camera pushes in slowly (≈ 2 in over the shot) to tighten on the interlocked hands.\\n\\n2.8–4.0 seconds — FOLLOW-THROUGH & REACTION\\nComplete the motion cleanly. Expression: Not visible in this frame (hands only), but the stillness of the fingers communicates the freeze. The splayed position is involuntary, a flinch frozen into stillness.\\n\\n4.0–5.0 seconds — FINAL HOLD\\nHold the clean, readable ending pose so the cut lands cleanly on the beat.\\n\\nSTYLE & CONSISTENCY RULES: stepped 12-fps stop-motion cadence ('on twos') with zero motion blur, rigid sculpted clay volumes, tiny crisp clay micro-movement, firm grounded foot cont…"
+  },
+  {
+   "label": "Step 19 video S001-03 (3/6)",
+   "path": "/api/v2_video_render",
+   "ok": true,
+   "secs": 102.6,
+   "result": "{\"status\": \"ok\", \"id\": \"S001-03\", \"video_url\": \"/file/hwb_ol_heist_short/videos/S001-03.mp4\", \"negative_prompt_note\": \"\", \"negative_terms_removed\": [], \"hero_props_locked\": [], \"motion_cfg\": 1.0, \"engine\": \"wan2gp\", \"engine_selection_reason\": \"High-VRAM GPU (NVIDIA GeForce RTX 5090 Laptop GPU, 24 GB) → ComfyUI (ComfyUI fallback → Wan2GP)\", \"hardware_tier\": \"standard_gpu\", \"duration\": 4.0, \"seed_used\": 951846485, \"motion_prompt_used\": \"Animate the uploaded keyframe into a 4.0-second Claymation clip. Use the uploaded image as the exact opening frame. Preserve Vex and Koan, wardrobe, lighting, interior museum vault, night, preserving glass emerald display case, overhead red beacon. One continuous take with smooth, controlled move: handheld. 0.0–0.9 seconds — ANTICIPATION & SETUP\\nVex and Koan hold the opening composition, settle weight naturally, and begin the clear anticipation cue before main movement. 0.9–2.2 seconds — PRIMARY ACTION\\nThe beacon snaps on—red floods the vault. Off. On. Off. Each pulse slashes their faces and the case. They stare at each other over the emeralds. The klaxon builds from a low moan to a full scream. The emeralds vibrate faintly in the glass from the sound pressure. 2.2–3.2 seconds — FOLLOW-THROUGH & REACTION\\nComplete the motion cleanly. Expression: Vex: jaw clenched, eyes flat, reading Koan for a threat assessment. Koan: unblinking, still, his expression unreadable—neither fear nor aggression, just a held calculation. Neither flinches at the klaxon. 3.2–4.0 seconds — FINAL HOLD\\nHold the clean, readable ending pose so the cut lands cleanly on the beat. STYLE & CONSISTENCY RULES: stepped 12-fps stop-motion cadence ('on twos').\\nSCENE LOCK: One continuous take from the start picture. Only Vex and Koan appear, each exactly once. handheld.\\nPHYSICS: A jump loads first (knees bend, body crouches), pushes off the ground, follows one smooth arc under gravity, and the knees bend again to absorb the landing. Real physics: gravity, weight and momentum; contact before movement; solid things never pass through each other; every object keeps its size, shape, colour and count; bodies keep their anatomy (two arms, two legs, five fingers); shadows follow what casts them; nothing morphs, appears or vanishes.\", \"negative_motion_prompt_used\": \"jump cuts, motion blur, rigid sculpted clay volumes, tiny crisp clay micro-movement, firm grounded foot contact with zero sliding or melting, cuts, other people, animals or objects enter, appear or vanish, text, signs or watermarks, morphing, deformed fingers, extra limbs, gibberish text, watermark, glitch streaks\", \"fallback_reason\": \"\", \"prompt\": \"Animate the uploaded keyframe (S001-03) into a 4.0-second Claymation shot. Use the uploaded image as the exact opening frame. Preserve Vex and Koan, wardrobe, lighting, interior museum vault, night, preserving glass emerald display case, overhead red beacon. One continuous shot with smooth, controlled camera move: handheld. No jump cuts.\\n\\n0.0–0.9 seconds — ANTICIPATION & SETUP\\nVex and Koan hold the opening composition, settle weight naturally, and begin the clear anticipation cue before main movement.\\n\\n0.9–2.2 seconds — PRIMARY ACTION\\nThe beacon snaps on—red floods the vault. Off. On. Off. Each pulse slashes their faces and the case. They stare at each other over the emeralds. The klaxon builds from a low moan to a full scream. The emeralds vibrate faintly in the glass from the sound pressure.\\n\\n2.2–3.2 seconds — FOLLOW-THROUGH & REACTION\\nComplete the motion cleanly. Expression: Vex: jaw clenched, eyes flat, reading Koan for a threat assessment. Koan: unblinking, still, his expression unreadable—neither fear nor aggression, just a held calculation. Neither flinches at the klaxon.\\n\\n3.2–4.0 seconds — FINAL HOLD\\nHold the clean, readable ending pose so the cut lands cleanly on the beat.\\n\\nSTYLE & CONSISTENCY RULES: stepped 12-fps stop-motion cadence ('on twos') with zero motion blur, rigid sculpted clay volumes, tiny crisp …"
+  },
+  {
+   "label": "Step 19 video S001-04 (4/6)",
+   "path": "/api/v2_video_render",
+   "ok": true,
+   "secs": 114.7,
+   "result": "{\"status\": \"ok\", \"id\": \"S001-04\", \"video_url\": \"/file/hwb_ol_heist_short/videos/S001-04.mp4\", \"negative_prompt_note\": \"\", \"negative_terms_removed\": [], \"hero_props_locked\": [], \"motion_cfg\": 1.0, \"engine\": \"wan2gp\", \"engine_selection_reason\": \"High-VRAM GPU (NVIDIA GeForce RTX 5090 Laptop GPU, 24 GB) → ComfyUI (ComfyUI fallback → Wan2GP)\", \"hardware_tier\": \"standard_gpu\", \"duration\": 5.0, \"seed_used\": 232027028, \"motion_prompt_used\": \"Animate the uploaded keyframe into a 5.0-second Claymation clip. Use the uploaded image as the exact opening frame. Preserve Vex and Koan, wardrobe, lighting, interior museum vault, night, preserving silver bolt cutter, front latch. One continuous take with smooth, controlled move: tracking. 0.0–1.1 seconds — ANTICIPATION & SETUP\\nVex and Koan hold the opening composition, settle weight naturally, and begin the clear anticipation cue before main movement. 1.1–2.8 seconds — PRIMARY ACTION\\nVex unclips the bolt cutter. Slides it flat along the rim, a smooth 24-in travel. Koan catches it. Koan slots the jaws under the front latch. A sharp squeeze. The latch SNAPS open with a loud metallic pop. Vex's rear keypad (off-screen) glows green. The glass case slides free from its plinth with a low grinding sound. 2.8–4.0 seconds — FOLLOW-THROUGH & REACTION\\nComplete the motion cleanly. Expression: Koan's eyes (top of frame, slightly out of focus) remain locked on Vex. His jaw is set. The catch and snap are done with the mechanical ease of a man who has done this a hundred times. Vex's jaw works once as he watches the latch pop. 4.0–5.0 seconds — FINAL HOLD\\nHold the clean, readable ending pose so the cut lands cleanly on the beat. STYLE & CONSISTENCY RULES: stepped 12-fps stop-motion cadence ('on twos').\\nSCENE LOCK: One continuous take from the start picture. Only Vex and Koan appear, each exactly once. tracking.\\nPHYSICS: A thrown or kicked object leaves the hand or foot only after contact, travels one smooth arc, keeps its size and shape, and spins at a steady rate. Real physics: gravity, weight and momentum; contact before movement; solid things never pass through each other; every object keeps its size, shape, colour and count; bodies keep their anatomy (two arms, two legs, five fingers); shadows follow what casts them; nothing morphs, appears or vanishes.\", \"negative_motion_prompt_used\": \"jump cuts, looking down, motion blur, rigid sculpted clay volumes, tiny crisp clay micro-movement, firm grounded foot contact with zero sliding or melting, cuts, other people, animals or objects enter, appear or vanish, text, signs or watermarks, morphing, deformed fingers, extra limbs, gibberish text, watermark, glitch streaks\", \"fallback_reason\": \"\", \"prompt\": \"Animate the uploaded keyframe (S001-04) into a 5.0-second Claymation shot. Use the uploaded image as the exact opening frame. Preserve Vex and Koan, wardrobe, lighting, interior museum vault, night, preserving silver bolt cutter, front latch. One continuous shot with smooth, controlled camera move: tracking. No jump cuts.\\n\\n0.0–1.1 seconds — ANTICIPATION & SETUP\\nVex and Koan hold the opening composition, settle weight naturally, and begin the clear anticipation cue before main movement.\\n\\n1.1–2.8 seconds — PRIMARY ACTION\\nVex unclips the bolt cutter. Slides it flat along the rim, a smooth 24-in travel. Koan catches it. Without looking down, Koan slots the jaws under the front latch. A sharp squeeze. The latch SNAPS open with a loud metallic pop. Vex's rear keypad (off-screen) glows green. The glass case slides free from its plinth with a low grinding sound.\\n\\n2.8–4.0 seconds — FOLLOW-THROUGH & REACTION\\nComplete the motion cleanly. Expression: Koan's eyes (top of frame, slightly out of focus) remain locked on Vex. His jaw is set. The catch and snap are done with the mechanical ease of a man who has done this a hundred times. Vex's jaw works once as he watches the latch pop.\\n\\n4.0–5.0 seconds — FINAL HOLD\\nHold the clean, readable ending pose so the cut …"
+  },
+  {
+   "label": "Step 19 video S001-05 (5/6)",
+   "path": "/api/v2_video_render",
+   "ok": true,
+   "secs": 87.5,
+   "result": "{\"status\": \"ok\", \"id\": \"S001-05\", \"video_url\": \"/file/hwb_ol_heist_short/videos/S001-05.mp4\", \"negative_prompt_note\": \"\", \"negative_terms_removed\": [], \"hero_props_locked\": [], \"motion_cfg\": 1.0, \"engine\": \"wan2gp\", \"engine_selection_reason\": \"High-VRAM GPU (NVIDIA GeForce RTX 5090 Laptop GPU, 24 GB) → ComfyUI (ComfyUI fallback → Wan2GP)\", \"hardware_tier\": \"standard_gpu\", \"duration\": 4.0, \"seed_used\": 823956661, \"motion_prompt_used\": \"Animate the uploaded keyframe into a 4.0-second Claymation clip. Use the uploaded image as the exact opening frame. Preserve Vex and Koan, wardrobe, lighting, interior museum vault, night, preserving glass emerald display case, heavy steel vault door. One continuous take with smooth, controlled move: tracking. 0.0–0.9 seconds — ANTICIPATION & SETUP\\nVex and Koan hold the opening composition, settle weight naturally, and begin the clear anticipation cue before main movement. 0.9–2.2 seconds — PRIMARY ACTION\\nThey heave the case forward. Boots skid. The emeralds shift and clink inside. Shoulders press together. They lurch forward in two or three heavy drags. The case grinds across the steel. They reach the vault door. The case bumps against the door's threshold. 2.2–3.2 seconds — FOLLOW-THROUGH & REACTION\\nComplete the motion cleanly. Expression: Gritted teeth, strained. Vex's jaw is tight. Koan's face is set, focused. They are communicating through the physical effort—, just the shared weight. 3.2–4.0 seconds — FINAL HOLD\\nHold the clean, readable ending pose so the cut lands cleanly on the beat. STYLE & CONSISTENCY RULES: stepped 12-fps stop-motion cadence ('on twos').\\nSCENE LOCK: One continuous take from the start picture. Only Vex and Koan appear, each exactly once. tracking.\\nPHYSICS: A jump loads first (knees bend, body crouches), pushes off the ground, follows one smooth arc under gravity, and the knees bend again to absorb the landing. What is held stays in the same hand, moves with it, keeps its shape and never passes through the fingers. Real physics: gravity, weight and momentum; contact before movement; solid things never pass through each other; every object keeps its size, shape, colour and count; bodies keep their anatomy (two arms, two legs, five fingers); shadows follow what casts them; nothing morphs, appears or vanishes.\", \"negative_motion_prompt_used\": \"jump cuts, words, motion blur, rigid sculpted clay volumes, tiny crisp clay micro-movement, firm grounded foot contact with zero sliding or melting, cuts, other people, animals or objects enter, appear or vanish, text, signs or watermarks, morphing, deformed fingers, extra limbs, gibberish text, watermark, glitch streaks\", \"fallback_reason\": \"\", \"prompt\": \"Animate the uploaded keyframe (S001-05) into a 4.0-second Claymation shot. Use the uploaded image as the exact opening frame. Preserve Vex and Koan, wardrobe, lighting, interior museum vault, night, preserving glass emerald display case, heavy steel vault door. One continuous shot with smooth, controlled camera move: tracking. No jump cuts.\\n\\n0.0–0.9 seconds — ANTICIPATION & SETUP\\nVex and Koan hold the opening composition, settle weight naturally, and begin the clear anticipation cue before main movement.\\n\\n0.9–2.2 seconds — PRIMARY ACTION\\nThey heave the case forward. Boots skid. The emeralds shift and clink inside. Shoulders press together. They lurch forward in two or three heavy drags. The case grinds across the steel. They reach the vault door. The case bumps against the door's threshold.\\n\\n2.2–3.2 seconds — FOLLOW-THROUGH & REACTION\\nComplete the motion cleanly. Expression: Gritted teeth, strained. Vex's jaw is tight. Koan's face is set, focused. They are communicating through the physical effort—no words, just the shared weight.\\n\\n3.2–4.0 seconds — FINAL HOLD\\nHold the clean, readable ending pose so the cut lands cleanly on the beat.\\n\\nSTYLE & CONSISTENCY RULES: stepped 12-fps stop-motion cadence ('on twos') with zero motion blur, rigid sculpted clay volumes, tiny…"
+  },
+  {
+   "label": "Step 19 video S001-06 (6/6)",
+   "path": "/api/v2_video_render",
+   "ok": true,
+   "secs": 99.6,
+   "result": "{\"status\": \"ok\", \"id\": \"S001-06\", \"video_url\": \"/file/hwb_ol_heist_short/videos/S001-06.mp4\", \"negative_prompt_note\": \"\", \"negative_terms_removed\": [], \"hero_props_locked\": [], \"motion_cfg\": 1.0, \"engine\": \"wan2gp\", \"engine_selection_reason\": \"High-VRAM GPU (NVIDIA GeForce RTX 5090 Laptop GPU, 24 GB) → ComfyUI (ComfyUI fallback → Wan2GP)\", \"hardware_tier\": \"standard_gpu\", \"duration\": 5.0, \"seed_used\": 1049308006, \"motion_prompt_used\": \"Animate the uploaded keyframe into a 5.0-second Claymation clip. Use the uploaded image as the exact opening frame. Preserve Vex and Koan, wardrobe, lighting, interior museum vault, night, preserving heavy steel vault door, matte-black sedan (visible through door). One continuous take with steady locked framing. 0.0–1.1 seconds — ANTICIPATION & SETUP\\nVex and Koan hold the opening composition, settle weight naturally, and begin the clear anticipation cue before main movement. 1.1–2.8 seconds — PRIMARY ACTION\\nVex wrenches the handle. The door swings open. The sedan is visible, idling. Vex shoves Koan's shoulder back with one open palm—quick, just clearing the path. He turns. Drops the handle. His back is to Koan. The heavy door swings shut with a deep metallic thud. A crack of red light remains in the gap. 2.8–4.0 seconds — FOLLOW-THROUGH & REACTION\\nComplete the motion cleanly. Expression: Vex: the shove is casual, almost bored. His expression is flat, transactional. Koan: the shove catches him but he doesn't react—his eyes track Vex turning away, the door closing. His jaw sets. He does not reach for the door. He is still, reading the situation. 4.0–5.0 seconds — FINAL HOLD\\nHold the clean, readable ending pose so the cut lands cleanly on the beat. STYLE & CONSISTENCY RULES: stepped 12-fps stop-motion cadence ('on twos').\\nSCENE LOCK: One continuous take from the start picture. Only Vex and Koan appear, each exactly once.\\nPHYSICS: Falling things accelerate downward under gravity, hit the ground, and stop or bounce once, smaller each time; nothing floats or hangs in the air. A door, lid or hatch swings smoothly on its hinge and stops at its frame. Real physics: gravity, weight and momentum; contact before movement; solid things never pass through each other; every object keeps its size, shape, colour and count; bodies keep their anatomy (two arms, two legs, five fingers); shadows follow what casts them; nothing morphs, appears or vanishes.\", \"negative_motion_prompt_used\": \"unintended pan, tilt, or zoom, malice, motion blur, rigid sculpted clay volumes, tiny crisp clay micro-movement, firm grounded foot contact with zero sliding or melting, cuts, other people, animals or objects enter, appear or vanish, text, signs or watermarks, morphing, deformed fingers, extra limbs, gibberish text, watermark, glitch streaks\", \"fallback_reason\": \"\", \"prompt\": \"Animate the uploaded keyframe (S001-06) into a 5.0-second Claymation shot. Use the uploaded image as the exact opening frame. Preserve Vex and Koan, wardrobe, lighting, interior museum vault, night, preserving heavy steel vault door, matte-black sedan (visible through door). One continuous locked-camera shot with zero unintended pan, tilt, or zoom.\\n\\n0.0–1.1 seconds — ANTICIPATION & SETUP\\nVex and Koan hold the opening composition, settle weight naturally, and begin the clear anticipation cue before main movement.\\n\\n1.1–2.8 seconds — PRIMARY ACTION\\nVex wrenches the handle. The door swings open. The sedan is visible, idling. Vex shoves Koan's shoulder back with one open palm—quick, no malice, just clearing the path. He turns. Drops the handle. His back is to Koan. The heavy door swings shut with a deep metallic thud. A crack of red light remains in the gap.\\n\\n2.8–4.0 seconds — FOLLOW-THROUGH & REACTION\\nComplete the motion cleanly. Expression: Vex: the shove is casual, almost bored. His expression is flat, transactional. Koan: the shove catches him but he doesn't react—his eyes track Vex turning away, the door closing. His jaw sets. He does not reach…"
+  },
+  {
+   "label": "Step 20 lip-sync (auto router)",
+   "path": "/api/v2_lipsync_run",
+   "ok": true,
+   "secs": 3.0,
+   "result": {
+    "status": "ok",
+    "mode": "auto",
+    "synced": [],
+    "failed": [],
+    "skipped": 0,
+    "total_speaking_shots": 0,
+    "message": "No rendered shot has a dialogue line, so there is nothing to lip-sync. Lines in shots not rendered yet are synced when those shots are rendered."
+   }
+  },
+  {
+   "label": "Step 22 audio mix",
+   "path": "/api/v2_audio_mix_render",
+   "ok": true,
+   "secs": 1.2,
+   "result": {
+    "status": "ok",
+    "audio_url": "/file/hwb_ol_heist_short/audio/mix/master_mix.wav",
+    "duration_sec": 28.0,
+    "sample_rate": 48000,
+    "channels": 2,
+    "stems": {
+     "dialogue_files": 0,
+     "foley": true,
+     "scene_foley": false,
+     "score": true
+    },
+    "lufs_master": {}
+   }
+  },
+  {
+   "label": "Step 23 master MP4",
+   "path": "/api/v2_export_make",
+   "ok": true,
+   "secs": 4.7,
+   "result": {
+    "status": "ok",
+    "target": "master_mp4",
+    "captions_burned": 0,
+    "caption_style": "",
+    "fillers_removed": 0,
+    "video_url": "/file/hwb_ol_heist_short/films/master_cut.mp4",
+    "download_url": "/download/hwb_ol_heist_short/films/master_cut.mp4"
+   }
+  },
+  {
+   "label": "audit step 01",
+   "path": "/api/v2_early_prompt_audit",
+   "ok": true,
+   "secs": 0.0,
+   "result": {
+    "status": "ok",
+    "ok": true,
+    "step": 1,
+    "issues": [
+     {
+      "target": "Step 01 Story Ingest & Source",
+      "field": "source_text.txt",
+      "severity": "major",
+      "risk": "",
+      "issue": "The source has 19 words: a story needs a beginning, a middle and an end before it can be adapted (at least 50 words).",
+      "fixed": false,
+      "ambiguous": false,
+      "needs_user_decision": false
+     }
+    ],
+    "summary": "Step 01: prompt review. Standards & story: 1 finding(s), 0 fixed.",
+    "standards": {
+     "step": 1,
+     "issues": 1,
+     "fixes": 0
+    },
+    "issues_count": 1,
+    "fixes_applied": 0,
+    "ambiguous_count": 0,
+    "prompt_review": {
+     "step": 1,
+     "prompts": 0,
+     "issues": 0
+    },
+    "audited_at": 1796909316.59
+   }
+  },
+  {
+   "label": "audit step 02",
+   "path": "/api/v2_early_prompt_audit",
+   "ok": true,
+   "secs": 0.0,
+   "result": {
+    "status": "ok",
+    "ok": true,
+    "step": 2,
+    "issues": [],
+    "summary": "Step 02: prompt review",
+    "standards": {
+     "step": 2,
+     "issues": 0,
+     "fixes": 0
+    },
+    "prompt_review": {
+     "step": 2,
+     "prompts": 0,
+     "issues": 0
+    },
+    "audited_at": 1796909316.61
+   }
+  },
+  {
+   "label": "audit step 03",
+   "path": "/api/v2_early_prompt_audit",
+   "ok": true,
+   "secs": 42.4,
+   "result": {
+    "status": "ok",
+    "ok": true,
+    "step": 3,
+    "label": "Step 03: Coverage & Logline",
+    "engine": "deterministic",
+    "issues_count": 1,
+    "fixes_applied": 0,
+    "ambiguous_count": 0,
+    "scorecard": [
+     {
+      "criterion": "Character Identity & Scale",
+      "rating": "Pass",
+      "reason": "Characters have clear visual identity and relative scale."
+     },
+     {
+      "criterion": "Premise & Event Flow",
+      "rating": "Pass",
+      "reason": "Logline and key events flow without contradictions."
+     }
+    ],
+    "blind_spots": [
+     "Offline deterministic check only — AI semantic review did not run."
+    ],
+    "issues": [
+     {
+      "target": "Step 03 Coverage & Logline",
+      "field": "logline",
+      "severity": "minor",
+      "risk": "",
+      "issue": "The logline does not say what is at stake (\"or else …\"): When [inciting incident] happens, a [specific protagonist] must [concrete goal] despite [central obstacle], or else [stakes].",
+      "fixed": false,
+      "ambiguous": false,
+      "needs_user_decision": false,
+      "current_text": "When the alarms trigger inside a museum vault, a cocky safecracker must escape with his rival thief despite their mutual contempt, or both walk away empty-handed behind bars."
+     }
+    ],
+    "message": "Step 03 Coverage: 1 craft/story finding(s) to review, 0 fixed.",
+    "standards": {
+     "step": 3,
+     "issues": 1,
+     "fixes": 0
+    },
+    "summary": "Standards & story: 1 finding(s), 0 fixed.",
+    "prompt_review": {
+     "step": 3,
+     "prompts": 0,
+     "issues": 0
+    },
+    "audited_at": 1796909358.99
+   }
+  },
+  {
+   "label": "audit step 04",
+   "path": "/api/v2_early_prompt_audit",
+   "ok": true,
+   "secs": 14.0,
+   "result": {
+    "status": "ok",
+    "ok": true,
+    "step": 4,
+    "label": "Step 04: Format & Runtime Scope",
+    "engine": "ollama:qwen2.5vl:7b",
+    "issues_count": 3,
+    "fixes_applied": 0,
+    "ambiguous_count": 1,
+    "scorecard": [
+     {
+      "criterion": "Runtime & Pacing Fit",
+      "rating": "Fail",
+      "reason": "2 critical/ambiguous item(s) need attention."
+     },
+     {
+      "criterion": "Format & Rating Alignment",
+      "rating": "Fail",
+      "reason": "1 critical/ambiguous item(s) need attention."
+     }
+    ],
+    "blind_spots": [
+     "The exact runtime of the book is not provided, which could affect the target_minutes recommendation.",
+     "The specific tone of the book is not detailed, which could impact the faithfulness recommendation."
+    ],
+    "issues": [
+     {
+      "target": "target_minutes",
+      "field": "target_minutes",
+      "severity": "major",
+      "risk": "Compressing too many chapters into too few minutes causes teleporting locations and rushed transitions.",
+      "issue": "Target runtime (1 min) is tight for 1 chapters (19 words); scenes may become overcrowded and cause abrupt prop/location jumps.",
+      "fixed": false,
+      "ambiguous": true,
+      "needs_user_decision": true,
+      "current_text": "target_minutes: 1 (across 1 chapters / 19 words)",
+      "highlight": "1",
+      "options": [
+       {
+        "label": "Expand target runtime to 2 min (Recommended)",
+        "summary": "Gives each chapter enough breathing room for smooth transitions and grounded sets.",
+        "replacement_text": "2"
+       },
+       {
+        "label": "Moderate condensed runtime (1.5 min)",
+        "summary": "Balances tighter pacing while avoiding abrupt room-to-room cuts.",
+        "replacement_text": "1.5"
+       },
+       {
+        "label": "Keep short highlight cut (1 min)",
+        "summary": "Intentionally trims minor chapters to stay within your tight target duration.",
+        "replacement_text": "1"
+       }
+      ]
+     },
+     {
+      "target": "target_minutes|rating|aspect|faithfulness",
+      "field": "target_minutes|rating|aspect|faithfulness",
+      "severity": "critical",
+      "risk": "Downstream beats, screenplay, and shots may be cramped or padded with inconsistent scenes, leading to a disjointed narrative.",
+      "issue": "The target_minutes (1.0) is too short for a heist action-comedy genre, which typically requires more time to develop characters and plot. This could lead to downstream beats being cramped or padded with inconsistent scenes.",
+      "fixed": false,
+      "ambiguous": false,
+      "needs_user_decision": false,
+      "highlight": "1.0",
+      "options": [
+       {
+        "label": "10",
+        "summary": "A more appropriate duration for a heist action-comedy genre.",
+        "replacement_text": "10"
+       },
+       {
+        "label": "15",
+        "summary": "A longer duration to accommodate the genre's requirements.",
+        "replacement_text": "15"
+       }
+      ]
+     },
+     {
+      "target": "rating|aspect|faithfulness",
+      "field": "rating|aspect|faithfulness",
+      "severity": "major",
+      "risk": "Misleading audiences and affecting the film's marketing.",
+      "issue": "The rating (13) is too high for a heist action-comedy genre, which is typically rated lower. This could mislead audiences and affect the film's marketing.",
+      "fixed": false,
+      "ambiguous": false,
+      "needs_user_decision": false,
+      "highlight": "13",
+      "options": [
+       {
+        "label": "12",
+        "summary": "A more appropriate rating for the genre.",
+        "replacement_text": "12"
+       },
+       {
+        "label": "10",
+        "summary": "A lower rating to match the genre's typical rating.",
+        "replacement_text": "10"
+       }
+      ]
+     }
+    ],
+    "message": "Step 04 Scope audited (ollama:qwen2.5vl:7b): 3 advisory note(s).",
+    "standards": {
+     "step": 4,
+     "issues": 0,
+     "fixes": 0
+    },
+    "prompt_review": {
+     "step": 4,
+     "prompts": 0,
+     "issues": 0
+    },
+    "audited_at": 1796909373.02
+   }
+  },
+  {
+   "label": "audit step 05",
+   "path": "/api/v2_early_prompt_audit",
+   "ok": true,
+   "secs": 11.4,
+   "result": "{\"status\": \"ok\", \"ok\": true, \"step\": 5, \"label\": \"Step 05: Story Structure & Beats\", \"engine\": \"ollama:qwen2.5vl:7b\", \"issues_count\": 6, \"fixes_applied\": 0, \"ambiguous_count\": 0, \"scorecard\": [{\"criterion\": \"Location Continuity\", \"rating\": \"Pass\", \"reason\": \"Scene locations are named consistently.\"}, {\"criterion\": \"Time-of-Day Flow\", \"rating\": \"Pass\", \"reason\": \"Time-of-day progresses cleanly across scenes.\"}, {\"criterion\": \"Cast & Beat Momentum\", \"rating\": \"Needs Work\", \"reason\": \"6 unresolved item(s) flagged.\"}], \"blind_spots\": [\"ambiguous: true\"], \"issues\": [{\"target\": \"S001\", \"field\": \"summary\", \"severity\": \"major\", \"risk\": \"Incomplete or camera-only scene summaries break narrative continuity and downstream screenplay/shot generation.\", \"issue\": \"Shortcoming in S001: DELETE mid-sentence truncation and ADD the complete ending showing what happens and changes.\", \"fixed\": false, \"ambiguous\": false, \"needs_user_decision\": false, \"scene_id\": \"S001\", \"current_text\": \"corrected text or list of story_beats (empty if ambiguous)\"}, {\"target\": \"S001\", \"field\": \"summary\", \"severity\": \"major\", \"risk\": \"Risk of missing key beats in the scene\", \"issue\": \"Incomplete summary\", \"fixed\": false, \"ambiguous\": false, \"needs_user_decision\": false, \"scene_id\": \"S001\", \"current_text\": \"corrected text or list of story_beats (empty if ambiguous)\", \"highlight\": \"corrected text or list of story_beats (empty if ambiguous)\", \"options\": [{\"label\": \"Option A\", \"summary\": \"Corrected summary: Vex and Koan work together to open the vault door, facing a timer and a sealed case. They freeze when the alarm sounds, then Vex slides a bolt cutter across the case top and Koan snaps the front latch. They heave the case to the door, boots skidding, shoulders pressed under the weight. Vex shoves Koan's shoulder back and turns his back to the door, while Koan wedges his forearm into the door gap, elbow locked, immovable. Two red pulses against the klaxon, neither moves. Vex drops his arm and bangs the door open, they pour through together into the rain; the cooperation holds, barely, but the debt is recorded.\", \"replacement_text\": \"Vex and Koan work together to open the vault door, facing a timer and a sealed case. They freeze when the alarm sounds, then Vex slides a bolt cutter across the case top and Koan snaps the front latch. They heave the case to the door, boots skidding, shoulders pressed under the weight. Vex shoves Koan's shoulder back and turns his back to the door, while Koan wedges his forearm into the door gap, elbow locked, immovable. Two red pulses against the klaxon, neither moves. Vex drops his arm and bangs the door open, they pour through together into the rain; the cooperation holds, barely, but the debt is recorded.\"}]}, {\"target\": \"S001\", \"field\": \"story_beats\", \"severity\": \"major\", \"risk\": \"Risk of missing key beats in the scene\", \"issue\": \"Inconsistent story beats\", \"fixed\": false, \"ambiguous\": false, \"needs_user_decision\": false, \"scene_id\": \"S001\", \"current_text\": \"['hands meet on the case rim and both freeze in place', 'red beacon strobes and klaxon screams, stakes shift from theft to survival', 'Vex slides the bolt cutter across the case top and Koan snaps the front latch', 'they heave the case to the door, boots skidding, shoulders pressed under the weight', \\\"Vex shoves Koan's shoulder back and turns his back to the door\\\", 'Koan wedges his forearm into the door gap, elbow locked, immovable', 'two red pulses against the klaxon, neither moves', 'Vex drops his arm and bangs the door open, they pour through']\", \"highlight\": \"corrected text or list of story_beats (empty if ambiguous)\", \"options\": [{\"label\": \"Option A\", \"summary\": \"Corrected story beats: hands meet on the case rim and both freeze in place, red beacon strobes and klaxon screams, stakes shift from theft to survival, Vex slides the bolt cutter across the case top and Koan snaps the front latch, they heave the case to the door, boots skidding, shoulders pressed under the weight, Ve…"
+  },
+  {
+   "label": "audit step 06",
+   "path": "/api/v2_early_prompt_audit",
+   "ok": true,
+   "secs": 0.7,
+   "result": {
+    "status": "ok",
+    "ok": true,
+    "step": 6,
+    "label": "Step 06: Screenplay",
+    "engine": "ollama:qwen2.5vl:7b",
+    "scenes_audited": 2,
+    "issues_count": 3,
+    "fixes_applied": 0,
+    "ambiguous_count": 0,
+    "touched_scenes": [],
+    "scorecard": [
+     {
+      "criterion": "Prop & Object Continuity",
+      "rating": "Pass",
+      "reason": "Props stay consistent across consecutive action lines."
+     },
+     {
+      "criterion": "Room & Surface Grounding",
+      "rating": "Pass",
+      "reason": "Props and action respect room boundaries and furniture."
+     },
+     {
+      "criterion": "Scale & Visual Clarity",
+      "rating": "Pass",
+      "reason": "Action phrasing supports true-to-life proportions and natural dialogue."
+     }
+    ],
+    "blind_spots": [],
+    "issues": [
+     {
+      "target": "Step 06 Screenplay Editor",
+      "field": "S001 line 2",
+      "severity": "minor",
+      "risk": "",
+      "issue": "S001 line 2: an action paragraph of 85 words: keep action to 4 lines (about 60 words) a paragraph.",
+      "fixed": false,
+      "ambiguous": false,
+      "needs_user_decision": false,
+      "scene_id": "S001",
+      "line_index": 1,
+      "element_type": "action",
+      "current_text": "VEX (30s, solid black bomber jacket zipped to the throat, solid charcoal grey crew-neck t-shirt, solid black slim trousers, solid black low-top sneakers, silver bolt cutter clipped on a belt loop at his right hip) presses a four-digit sequence into the rear keypad. On the opposite side, KOAN (30s, solid white henley shirt with sleeves rolled to mid-forearm, solid dark olive chinos, solid brown leather work boots) works the front lock with a thin steel pick set fanned in his left hand. Slow, deliberate strokes."
+     },
+     {
+      "target": "Step 06 Screenplay Editor",
+      "field": "S001 line 2",
+      "severity": "minor",
+      "risk": "",
+      "issue": "S001 line 2: action is written in the past tense: screenplay action is strictly present tense.",
+      "fixed": false,
+      "ambiguous": false,
+      "needs_user_decision": false,
+      "scene_id": "S001",
+      "line_index": 1,
+      "element_type": "action",
+      "current_text": "VEX (30s, solid black bomber jacket zipped to the throat, solid charcoal grey crew-neck t-shirt, solid black slim trousers, solid black low-top sneakers, silver bolt cutter clipped on a belt loop at his right hip) presses a four-digit sequence into the rear keypad. On the opposite side, KOAN (30s, solid white henley shirt with sleeves rolled to mid-forearm, solid dark olive chinos, solid brown leather work boots) works the front lock with a thin steel pick set fanned in his left hand. Slow, deliberate strokes."
+     },
+     {
+      "target": "Step 06 Screenplay Editor",
+      "field": "S001 line 3",
+      "severity": "minor",
+      "risk": "",
+      "issue": "S001 line 3: action is written in the past tense: screenplay action is strictly present tense.",
+      "fixed": false,
+      "ambiguous": false,
+      "needs_user_decision": false,
+      "scene_id": "S001",
+      "line_index": 2,
+      "element_type": "action",
+      "current_text": "Vex's left hand reaches over the case's top rim. Koan's right hand rises from the front. Their knuckles meet on the cold steel edge. Both freeze. Fingers splay. They look at each other over the glass. Neither blinks."
+     }
+    ],
+    "message": "Step 06 Screenplay: 3 craft/story finding(s) to review, 0 fixed.",
+    "standards": {
+     "step": 6,
+     "issues": 3,
+     "fixes": 0
+    },
+    "summary": "Standards & story: 3 finding(s), 0 fixed.",
+    "prompt_review": {
+     "step": 6,
+     "prompts": 0,
+     "issues": 0
+    },
+    "audited_at": 1796909385.16
+   }
+  },
+  {
+   "label": "audit step 07",
+   "path": "/api/v2_early_prompt_audit",
+   "ok": true,
+   "secs": 0.0,
+   "result": {
+    "status": "ok",
+    "ok": true,
+    "step": 7,
+    "issues": [
+     {
+      "target": "Step 07 Art Direction & Style Recipe",
+      "field": "negatives",
+      "severity": "minor",
+      "risk": "",
+      "issue": "The negatives do not suppress the common AI video artifacts: morphing objects, extra fingers, warping background lines, sudden lighting shifts, floating props",
+      "fixed": false,
+      "ambiguous": false,
+      "needs_user_decision": false
+     }
+    ],
+    "summary": "Step 07: prompt review. Standards & story: 1 finding(s), 0 fixed.",
+    "standards": {
+     "step": 7,
+     "issues": 1,
+     "fixes": 0
+    },
+    "issues_count": 1,
+    "fixes_applied": 0,
+    "ambiguous_count": 0,
+    "prompt_review": {
+     "step": 7,
+     "prompts": 1,
+     "issues": 0
+    },
+    "audited_at": 1796909385.2
+   }
+  },
+  {
+   "label": "audit step 08",
+   "path": "/api/v2_early_prompt_audit",
+   "ok": true,
+   "secs": 10.9,
+   "result": "{\"status\": \"ok\", \"ok\": true, \"step\": 8, \"label\": \"Step 08: Continuity Book\", \"engine\": \"ollama:qwen2.5vl:7b\", \"issues_count\": 11, \"fixes_applied\": 0, \"ambiguous_count\": 4, \"scorecard\": [{\"criterion\": \"Style Neutrality\", \"rating\": \"Pass\", \"reason\": \"All tokens are style-neutral.\"}, {\"criterion\": \"Wardrobe & Scale Lock\", \"rating\": \"Fail\", \"reason\": \"2 critical/ambiguous item(s) need attention.\"}, {\"criterion\": \"Locations & Props\", \"rating\": \"Fail\", \"reason\": \"2 critical/ambiguous item(s) need attention.\"}], \"blind_spots\": [\"The token does not specify the species or relative size of Vex and Koan, architectural features or real furniture surfaces of the museum vault and alley.\"], \"issues\": [{\"target\": \"character:Koan\", \"field\": \"token\", \"severity\": \"major\", \"risk\": \"Risk of incorrect casting or wardrobe selection.\", \"issue\": \"The token does not specify the species or relative size of Koan.\", \"fixed\": false, \"ambiguous\": true, \"needs_user_decision\": true, \"character\": \"Koan\", \"current_text\": \"KOAN (30s, solid white henley shirt with sleeves rolled to mid-forearm, solid dark olive chinos, solid brown leather work boots)\", \"highlight\": \"solid white henley shirt with sleeves rolled to mid-forearm\", \"options\": [{\"label\": \"Option A\", \"summary\": \"Assume Koan is a human adult.\", \"replacement_text\": \"KOAN (30s, solid white henley shirt with sleeves rolled to mid-forearm, solid dark olive chinos, solid brown leather work boots, human adult)\"}, {\"label\": \"Option B\", \"summary\": \"Assume Koan is a child.\", \"replacement_text\": \"KOAN (30s, solid white henley shirt with sleeves rolled to mid-forearm, solid dark olive chinos, solid brown leather work boots, child)\"}]}, {\"target\": \"character:Vex\", \"field\": \"token\", \"severity\": \"major\", \"risk\": \"Risk of incorrect casting or wardrobe selection.\", \"issue\": \"The token does not specify the species or relative size of Vex.\", \"fixed\": false, \"ambiguous\": true, \"needs_user_decision\": true, \"character\": \"Vex\", \"current_text\": \"VEX (30s, solid black bomber jacket zipped to the throat, solid charcoal grey crew-neck t-shirt, solid black slim trousers, solid black low-top sneakers, silver bolt cutter clipped on a belt loop at his right hip)\", \"highlight\": \"solid black bomber jacket zipped to the throat\", \"options\": [{\"label\": \"Option A\", \"summary\": \"Assume Vex is a human adult.\", \"replacement_text\": \"VEX (30s, solid black bomber jacket zipped to the throat, solid charcoal grey crew-neck t-shirt, solid black slim trousers, solid black low-top sneakers, silver bolt cutter clipped on a belt loop at his right hip, human adult)\"}, {\"label\": \"Option B\", \"summary\": \"Assume Vex is a child.\", \"replacement_text\": \"VEX (30s, solid black bomber jacket zipped to the throat, solid charcoal grey crew-neck t-shirt, solid black slim trousers, solid black low-top sneakers, silver bolt cutter clipped on a belt loop at his right hip, child)\"}]}, {\"target\": \"location:ALLEY\", \"field\": \"token\", \"severity\": \"major\", \"risk\": \"Risk of incorrect set design or location design.\", \"issue\": \"The token does not specify the architectural features or real furniture surfaces.\", \"fixed\": false, \"ambiguous\": true, \"needs_user_decision\": true, \"current_text\": \"ALLEY, NIGHT\", \"highlight\": \"surgically corrected element text (empty if ambiguous)\", \"options\": [{\"label\": \"Option A\", \"summary\": \"Assume the alley has brick walls.\", \"replacement_text\": \"ALLEY, NIGHT (Brick walls. A single dim overhead glow. At the centre of the room, a glass display case holds a tight cluster of ten raw emeralds, their facets throwing tiny green sparks across the steel floor. Wooden shelves line the walls.)\"}, {\"label\": \"Option B\", \"summary\": \"Assume the alley has concrete walls.\", \"replacement_text\": \"ALLEY, NIGHT (Concrete walls. A single dim overhead glow. At the centre of the room, a glass display case holds a tight cluster of ten raw emeralds, their facets throwing tiny green sparks across the steel floor. Wooden shelves line the walls.)\"}]}, {\"target\": \"location:MUSEU…"
+  },
+  {
+   "label": "audit step 09",
+   "path": "/api/v2_early_prompt_audit",
+   "ok": true,
+   "secs": 0.0,
+   "result": {
+    "status": "ok",
+    "ok": true,
+    "step": 9,
+    "issues": [],
+    "summary": "Step 09: prompt review",
+    "standards": {
+     "step": 9,
+     "issues": 0,
+     "fixes": 0
+    },
+    "prompt_review": {
+     "step": 9,
+     "prompts": 0,
+     "issues": 0
+    },
+    "audited_at": 1796909396.1
+   }
+  },
+  {
+   "label": "audit step 10",
+   "path": "/api/v2_early_prompt_audit",
+   "ok": true,
+   "secs": 0.0,
+   "result": {
+    "status": "ok",
+    "ok": true,
+    "step": 10,
+    "issues": [],
+    "summary": "Step 10: prompt review",
+    "standards": {
+     "step": 10,
+     "issues": 0,
+     "fixes": 0
+    },
+    "prompt_review": {
+     "step": 10,
+     "prompts": 0,
+     "issues": 0
+    },
+    "audited_at": 1796909396.12
+   }
+  },
+  {
+   "label": "audit step 11",
+   "path": "/api/v2_early_prompt_audit",
+   "ok": true,
+   "secs": 0.0,
+   "result": "{\"status\": \"ok\", \"ok\": true, \"step\": 11, \"label\": \"Step 11: Character Appearance Audit\", \"issues\": [{\"target\": \"Step 11 Look Development & Turnarounds\", \"field\": \"Koan front - turnaround render prompt.txt\", \"severity\": \"minor\", \"risk\": \"\", \"issue\": \"Koan front - turnaround render prompt: turnaround standard added (neutral A-pose, plain background)\", \"fixed\": false, \"ambiguous\": true, \"needs_user_decision\": true, \"current_text\": \"A solo full-body studio portrait of one single character (Koan), straight-on front view facing the camera. KOAN (30s, solid white henley shirt with sleeves rolled to mid-forearm, solid dark olive chinos, solid brown leather work boots). Distinctive individual features: oval face with gentle jawline, bright narrow-set eyes under straight angled eyebrows, long straight narrow nose, straight sleek hair with clean bangs. solo figure standing straight upright in a clean neutral A-pose facing directly forward, anatomically accurate with two arms relaxed slightly away from sides, two empty open hands with five fingers each, two straight legs and two feet planted cleanly on a bare seamless neutral light-gray studio floor, centered full body head to toe, empty solid neutral light-gray studio backdrop. Style: stop-motion miniature film still photographed on a physical tabletop stage, hand-sculpted plasticine clay, matte-waxy clay skin with subtle sculptor fingerprint ridges and pressed seam lines, 55mm macro cinema lens, warm 4000K tabletop studio light, grounded contact shadows. Soft even studio lighting.\\n\\nNegative: twin, identical face, clone, duplicate character, lookalike, skin smoothing, glossy CGI 3D render, smooth vinyl shine, photorealistic human pores, real hair strands, overall blur, morphing, melting, extra limbs, extra arms, extra legs, extra hands, extra fingers, six fingers, three arms, three legs, missing arm, missing leg, missing hand, missing foot, amputated, fused limbs, deformed hands, mutated anatomy, holding object, held prop, weapon, gun, rifle, sword, stick, tool, toy, bowl, cheese, book, chair, sofa, rug, tv, console, table, furniture, room background, second person, giant hand holding figure, duplicate character, text, labels, watermark, cropped head, cropped feet, mismatched outfit\\n\", \"options\": [{\"label\": \"Use the corrected prompt\", \"summary\": \"turnaround standard added (neutral A-pose, plain background)\", \"replacement_text\": \"A solo full-body studio portrait of one single character (Koan), straight-on front view facing the camera. KOAN (30s, solid white henley shirt with sleeves rolled to mid-forearm, solid dark olive chinos, solid brown leather work boots). Distinctive individual features: oval face with gentle jawline, bright narrow-set eyes under straight angled eyebrows, long straight narrow nose, straight sleek hair with clean bangs. solo figure standing straight upright in a clean neutral A-pose facing directly forward, anatomically accurate with two arms relaxed slightly away from sides, two empty open hands with five fingers each, two straight legs and two feet planted cleanly on a bare seamless neutral light-gray studio floor, centered full body head to toe, empty solid neutral light-gray studio backdrop. Style: stop-motion miniature film still photographed on a physical tabletop stage, hand-sculpted plasticine clay, matte-waxy clay skin with subtle sculptor fingerprint ridges and pressed seam lines, 55mm macro cinema lens, warm 4000K tabletop studio light, grounded contact shadows. Soft even studio lighting. Negative: twin, identical face, clone, duplicate character, lookalike, skin smoothing, glossy CGI 3D render, smooth vinyl shine, photorealistic human pores, real hair strands, overall blur, morphing, melting, extra limbs, extra arms, extra legs, extra hands, extra fingers, six fingers, three arms, three legs, missing arm, missing leg, missing hand, missing foot, amputated, fused limbs, deformed hands, mutated anatomy, holding object, held prop, weapon, gun, rifle, swo…"
+  },
+  {
+   "label": "audit step 12",
+   "path": "/api/v2_early_prompt_audit",
+   "ok": true,
+   "secs": 0.0,
+   "result": {
+    "status": "ok",
+    "ok": true,
+    "step": 12,
+    "issues": [],
+    "summary": "Step 12: prompt review",
+    "standards": {
+     "step": 12,
+     "issues": 0,
+     "fixes": 0
+    },
+    "prompt_review": {
+     "step": 12,
+     "prompts": 0,
+     "issues": 0
+    },
+    "audited_at": 1796909396.18
+   }
+  },
+  {
+   "label": "audit step 13",
+   "path": "/api/v2_early_prompt_audit",
+   "ok": true,
+   "secs": 20.7,
+   "result": {
+    "status": "ok",
+    "ok": true,
+    "step": 13,
+    "label": "Step 13: Shot List",
+    "engine": "ollama:qwen2.5vl:7b",
+    "issues_count": 9,
+    "fixes_applied": 9,
+    "ambiguous_count": 0,
+    "keyframes_synced": 0,
+    "touched_scenes": [
+     "S001",
+     "S002"
+    ],
+    "scorecard": [
+     {
+      "criterion": "Prop Persistence",
+      "rating": "Pass",
+      "reason": "Props persist cleanly without contradictions."
+     },
+     {
+      "criterion": "Room & Surface Grounding",
+      "rating": "Needs Work",
+      "reason": "8 issue(s) detected and auto-repaired."
+     },
+     {
+      "criterion": "Character & Prop Scale",
+      "rating": "Pass",
+      "reason": "Character & prop proportions match real-world scale."
+     },
+     {
+      "criterion": "Shot-to-Shot Continuity",
+      "rating": "Pass",
+      "reason": "Shot-to-shot flow and framing stay consistent."
+     }
+    ],
+    "blind_spots": [
+     "The specific surface the emerald case is placed on is not mentioned in the composition or blocking fields."
+    ],
+    "issues": [
+     {
+      "target": "S001-01",
+      "field": "composition,blocking,action",
+      "severity": "major",
+      "risk": "visual impact",
+      "issue": "The emerald case is placed on a solid surface in all shots, but the specific surface is not mentioned in the composition or blocking fields.",
+      "fixed": true,
+      "ambiguous": false,
+      "needs_user_decision": false
+     },
+     {
+      "target": "S001-02",
+      "field": "composition,blocking,action",
+      "severity": "major",
+      "risk": "visual impact",
+      "issue": "The emerald case is placed on a solid surface in all shots, but the specific surface is not mentioned in the composition or blocking fields.",
+      "fixed": true,
+      "ambiguous": false,
+      "needs_user_decision": false
+     },
+     {
+      "target": "S001-03",
+      "field": "composition,blocking,action",
+      "severity": "major",
+      "risk": "visual impact",
+      "issue": "The emerald case is placed on a solid surface in all shots, but the specific surface is not mentioned in the composition or blocking fields.",
+      "fixed": true,
+      "ambiguous": false,
+      "needs_user_decision": false
+     },
+     {
+      "target": "S001-04",
+      "field": "composition,blocking,action",
+      "severity": "major",
+      "risk": "visual impact",
+      "issue": "The emerald case is placed on a solid surface in all shots, but the specific surface is not mentioned in the composition or blocking fields.",
+      "fixed": true,
+      "ambiguous": false,
+      "needs_user_decision": false
+     },
+     {
+      "target": "S001-05",
+      "field": "composition,blocking,action",
+      "severity": "major",
+      "risk": "visual impact",
+      "issue": "The emerald case is placed on a solid surface in all shots, but the specific surface is not mentioned in the composition or blocking fields.",
+      "fixed": true,
+      "ambiguous": false,
+      "needs_user_decision": false
+     },
+     {
+      "target": "S001-06",
+      "field": "composition,blocking,action",
+      "severity": "major",
+      "risk": "visual impact",
+      "issue": "The emerald case is placed on a solid surface in all shots, but the specific surface is not mentioned in the composition or blocking fields.",
+      "fixed": true,
+      "ambiguous": false,
+      "needs_user_decision": false
+     },
+     {
+      "target": "S001-07",
+      "field": "composition,blocking,action",
+      "severity": "major",
+      "risk": "visual impact",
+      "issue": "The emerald case is placed on a solid surface in all shots, but the specific surface is not mentioned in the composition or blocking fields.",
+      "fixed": true,
+      "ambiguous": false,
+      "needs_user_decision": false
+     },
+     {
+      "target": "S001-08",
+      "field": "composition,blocking,action",
+      "severity": "major",
+      "risk": "visual impact",
+      "issue": "The emerald case is placed on a solid surface in all shots, but the specific surface is not mentioned in the composition or blocking fields.",
+      "fixed": true,
+      "ambiguous": false,
+      "needs_user_decision": false
+     },
+     {
+      "target": "S002-03",
+      "field": "composition,blocking",
+      "severity": "major",
+      "risk": "visual continuity",
+      "issue": "The belt loop at Vex's right hip is empty, and the silver bolt cutter is not present in the scene.",
+      "fixed": true,
+      "ambiguous": false,
+      "needs_user_decision": false
+     }
+    ],
+    "message": "Step 13 Shot List audited (ollama:qwen2.5vl:7b): 9 issue(s), 9 auto-fixed.",
+    "standards": {
+     "step": 13,
+     "issues": 0,
+     "fixes": 0
+    },
+    "prompt_review": {
+     "step": 13,
+     "prompts": 0,
+     "issues": 0
+    },
+    "audited_at": 1796909416.86
+   }
+  },
+  {
+   "label": "audit step 14",
+   "path": "/api/v2_early_prompt_audit",
+   "ok": true,
+   "secs": 0.0,
+   "result": {
+    "status": "ok",
+    "ok": true,
+    "step": 14,
+    "issues": [],
+    "summary": "Step 14: prompt review",
+    "standards": {
+     "step": 14,
+     "issues": 0,
+     "fixes": 0
+    },
+    "prompt_review": {
+     "step": 14,
+     "prompts": 0,
+     "issues": 0
+    },
+    "audited_at": 1796909416.89
+   }
+  },
+  {
+   "label": "audit step 15",
+   "path": "/api/v2_early_prompt_audit",
+   "ok": true,
+   "secs": 0.0,
+   "result": {
+    "status": "ok",
+    "ok": true,
+    "step": 15,
+    "issues": [],
+    "summary": "Step 15: prompt review",
+    "standards": {
+     "step": 15,
+     "issues": 0,
+     "fixes": 0
+    },
+    "prompt_review": {
+     "step": 15,
+     "prompts": 0,
+     "issues": 0
+    },
+    "audited_at": 1796909416.9
+   }
+  },
+  {
+   "label": "audit step 16",
+   "path": "/api/v2_early_prompt_audit",
+   "ok": true,
+   "secs": 0.0,
+   "result": {
+    "status": "ok",
+    "ok": true,
+    "step": 16,
+    "issues": [],
+    "summary": "Step 16: prompt review",
+    "standards": {
+     "step": 16,
+     "issues": 0,
+     "fixes": 0
+    },
+    "prompt_review": {
+     "step": 16,
+     "prompts": 0,
+     "issues": 0
+    },
+    "audited_at": 1796909416.92
+   }
+  },
+  {
+   "label": "audit step 17",
+   "path": "/api/v2_early_prompt_audit",
+   "ok": true,
+   "secs": 0.0,
+   "result": {
+    "status": "ok",
+    "ok": true,
+    "step": 17,
+    "issues": [
+     {
+      "target": "Step 17 Score & Foley Sound Design",
+      "field": "foley",
+      "severity": "major",
+      "risk": "",
+      "issue": "Foley is silent, but 13 shots have sound cues: the film plays without its sounds.",
+      "fixed": false,
+      "ambiguous": false,
+      "needs_user_decision": false
+     }
+    ],
+    "summary": "Step 17: prompt review. Standards & story: 1 finding(s), 0 fixed.",
+    "standards": {
+     "step": 17,
+     "issues": 1,
+     "fixes": 0
+    },
+    "issues_count": 1,
+    "fixes_applied": 0,
+    "ambiguous_count": 0,
+    "prompt_review": {
+     "step": 17,
+     "prompts": 0,
+     "issues": 0
+    },
+    "audited_at": 1796909416.93
+   }
+  },
+  {
+   "label": "audit step 18",
+   "path": "/api/v2_early_prompt_audit",
+   "ok": true,
+   "secs": 16.6,
+   "result": "{\"status\": \"ok\", \"ok\": true, \"step\": 18, \"issues\": [{\"target\": \"Step 18 Storyboard Keyframes\", \"field\": \"S001-01.txt\", \"severity\": \"major\", \"risk\": \"\", \"issue\": \"S001-01 (your prompt, left as it is): shot size WS stated.\", \"fixed\": false, \"ambiguous\": true, \"needs_user_decision\": true, \"scene_id\": \"S001\", \"current_text\": \"9 frame. Characters, Vex (30s, solid black bomber jacket zipped to the throat, solid charcoal grey crew-neck t-shirt, solid black slim trousers, solid black low-top sneakers, silver bolt cutter clipped on a belt loop at his right hip), Koan. A single frozen moment: each character appears exactly once. No comic speed lines, motion lines or impact bursts. The emerald case is placed on a solid surface in all shots. Expression: Both faces are in profile/three-quarter, expressionless, focused. Eyes locked on their respective tasks. No communication. Set: museum vault (match attached reference). Lighting: Single dim overhead practical (≈ 2700 K, low output) creates a hard pool of light on the case and the upper torso area of both men. Brushed-steel walls reflect a faint green rim from the emeralds onto the floor. Deep shadows in the corners. Key-to-fill ratio ≈ 4:1. No backlight. The mood is cold, subterranean, museum-grade sterility\", \"options\": [{\"label\": \"Use the corrected prompt\", \"summary\": \"shot size WS stated\", \"replacement_text\": \"9 frame. Characters, Vex (30s, solid black bomber jacket zipped to the throat, solid charcoal grey crew-neck t-shirt, solid black slim trousers, solid black low-top sneakers, silver bolt cutter clipped on a belt loop at his right hip), Koan. A single frozen moment: each character appears exactly once. No comic speed lines, motion lines or impact bursts. The emerald case is placed on a solid surface in all shots. Expression: Both faces are in profile/three-quarter, expressionless, focused. Eyes locked on their respective tasks. No communication. Set: museum vault (match attached reference). Lighting: Single dim overhead practical (≈ 2700 K, low output) creates a hard pool of light on the case and the upper torso area of both men. Brushed-steel walls reflect a faint green rim from the emeralds onto the floor. Deep shadows in the corners. Key-to-fill ratio ≈ 4:1. No backlight. The mood is cold, subterranean, museum-grade sterility. Framing: WS shot.\"}]}, {\"target\": \"Step 18 Storyboard Keyframes\", \"field\": \"S001-02.txt\", \"severity\": \"major\", \"risk\": \"\", \"issue\": \"S001-02 (your prompt, left as it is): shot size MCU stated.\", \"fixed\": false, \"ambiguous\": true, \"needs_user_decision\": true, \"scene_id\": \"S001\", \"current_text\": \"9 frame. Characters, Vex (30s, solid black bomber jacket zipped to the throat, solid charcoal grey crew-neck t-shirt, solid black slim trousers, solid black low-top sneakers, silver bolt cutter clipped on a belt loop at his right hip), Koan. A single frozen moment: each character appears exactly once. No comic speed lines, motion lines or impact bursts. Centre-weighted. The case's top steel rim, caught running horizontally across the lower third of frame. Vex's left hand, caught entering from the upper-left, Koan's right hand. Their knuckles meet dead-centre on the cold steel edge. Forearms angle inward. Shallow depth of field (T-stop ≈ 2.8) blurs the emeralds and steel walls behind. The green spark of the emeralds is a soft bokeh in the background. Koan's right hand rises. Knuckles meet. A half-second of contact. Fingers splay outward on the steel. Both men freeze. Expression: Not visible in this frame (hands only), but the stillness of the fingers communicates the freeze. The splayed position is involuntary, a flinch frozen into stillness. Vex's left hand reaches over the case's top rim from the rear. Koan's right hand rises from the front. They converge. Fingers splay on contact. Both freeze. Forearms lock in a tense V-shape above the rim. Set: museum vault (match attached reference). Lighting: Overhead glow catches the top of the steel rim, creating a thin brigh…"
+  },
+  {
+   "label": "audit step 19",
+   "path": "/api/v2_early_prompt_audit",
+   "ok": true,
+   "secs": 0.0,
+   "result": {
+    "status": "ok",
+    "ok": true,
+    "step": 19,
+    "issues": [
+     {
+      "target": "Step 19 Motion & Video Synthesis",
+      "field": "S001-07",
+      "severity": "minor",
+      "risk": "",
+      "issue": "S001-07 has no clip yet.",
+      "fixed": false,
+      "ambiguous": false,
+      "needs_user_decision": false,
+      "scene_id": "S001"
+     },
+     {
+      "target": "Step 19 Motion & Video Synthesis",
+      "field": "S001-08",
+      "severity": "minor",
+      "risk": "",
+      "issue": "S001-08 has no clip yet.",
+      "fixed": false,
+      "ambiguous": false,
+      "needs_user_decision": false,
+      "scene_id": "S001"
+     },
+     {
+      "target": "Step 19 Motion & Video Synthesis",
+      "field": "S002-01",
+      "severity": "minor",
+      "risk": "",
+      "issue": "S002-01 has no clip yet.",
+      "fixed": false,
+      "ambiguous": false,
+      "needs_user_decision": false,
+      "scene_id": "S002"
+     },
+     {
+      "target": "Step 19 Motion & Video Synthesis",
+      "field": "S002-02",
+      "severity": "minor",
+      "risk": "",
+      "issue": "S002-02 has no clip yet.",
+      "fixed": false,
+      "ambiguous": false,
+      "needs_user_decision": false,
+      "scene_id": "S002"
+     },
+     {
+      "target": "Step 19 Motion & Video Synthesis",
+      "field": "S002-03",
+      "severity": "minor",
+      "risk": "",
+      "issue": "S002-03 has no clip yet.",
+      "fixed": false,
+      "ambiguous": false,
+      "needs_user_decision": false,
+      "scene_id": "S002"
+     },
+     {
+      "target": "Step 19 Motion & Video Synthesis",
+      "field": "S002-04",
+      "severity": "minor",
+      "risk": "",
+      "issue": "S002-04 has no clip yet.",
+      "fixed": false,
+      "ambiguous": false,
+      "needs_user_decision": false,
+      "scene_id": "S002"
+     },
+     {
+      "target": "Step 19 Motion & Video Synthesis",
+      "field": "S002-05",
+      "severity": "minor",
+      "risk": "",
+      "issue": "S002-05 has no clip yet.",
+      "fixed": false,
+      "ambiguous": false,
+      "needs_user_decision": false,
+      "scene_id": "S002"
+     }
+    ],
+    "summary": "Step 19: prompt review. Standards & story: 7 finding(s), 0 fixed.",
+    "standards": {
+     "step": 19,
+     "issues": 7,
+     "fixes": 0
+    },
+    "issues_count": 7,
+    "fixes_applied": 0,
+    "ambiguous_count": 0,
+    "prompt_review": {
+     "step": 19,
+     "prompts": 6,
+     "issues": 0
+    },
+    "audited_at": 1796909433.6
+   }
+  },
+  {
+   "label": "audit step 20",
+   "path": "/api/v2_early_prompt_audit",
+   "ok": true,
+   "secs": 0.0,
+   "result": {
+    "status": "ok",
+    "ok": true,
+    "step": 20,
+    "issues": [],
+    "summary": "Step 20: prompt review",
+    "standards": {
+     "step": 20,
+     "issues": 0,
+     "fixes": 0
+    },
+    "prompt_review": {
+     "step": 20,
+     "prompts": 0,
+     "issues": 0
+    },
+    "audited_at": 1796909433.63
+   }
+  },
+  {
+   "label": "audit step 21",
+   "path": "/api/v2_early_prompt_audit",
+   "ok": true,
+   "secs": 0.0,
+   "result": {
+    "status": "ok",
+    "ok": true,
+    "step": 21,
+    "issues": [],
+    "summary": "Step 21: prompt review",
+    "standards": {
+     "step": 21,
+     "issues": 0,
+     "fixes": 0
+    },
+    "prompt_review": {
+     "step": 21,
+     "prompts": 0,
+     "issues": 0
+    },
+    "audited_at": 1796909433.66
+   }
+  },
+  {
+   "label": "audit step 22",
+   "path": "/api/v2_early_prompt_audit",
+   "ok": true,
+   "secs": 0.0,
+   "result": {
+    "status": "ok",
+    "ok": true,
+    "step": 22,
+    "issues": [],
+    "summary": "Step 22: prompt review",
+    "standards": {
+     "step": 22,
+     "issues": 0,
+     "fixes": 0
+    },
+    "prompt_review": {
+     "step": 22,
+     "prompts": 0,
+     "issues": 0
+    },
+    "audited_at": 1796909433.68
+   }
+  },
+  {
+   "label": "audit step 23",
+   "path": "/api/v2_early_prompt_audit",
+   "ok": true,
+   "secs": 0.1,
+   "result": {
+    "status": "ok",
+    "ok": true,
+    "step": 23,
+    "issues": [],
+    "summary": "Step 23: prompt review",
+    "standards": {
+     "step": 23,
+     "issues": 0,
+     "fixes": 0
+    },
+    "prompt_review": {
+     "step": 23,
+     "prompts": 0,
+     "issues": 0
+    },
+    "audited_at": 1796909433.74
+   }
+  }
+ ],
+ "audits": {
+  "1": {
+   "engine": null,
+   "issues_count": 1,
+   "fixes_applied": 0,
+   "ambiguous_count": 0,
+   "message": null,
+   "blind_spots": null,
+   "scorecard": null,
+   "issues": [
+    {
+     "severity": "major",
+     "target": "Step 01 Story Ingest & Source",
+     "field": "source_text.txt",
+     "issue": "The source has 19 words: a story needs a beginning, a middle and an end before it can be adapted (at least 50 words).",
+     "fixed": false,
+     "ambiguous": false
+    }
+   ]
+  },
+  "2": {
+   "engine": null,
+   "issues_count": null,
+   "fixes_applied": null,
+   "ambiguous_count": null,
+   "message": null,
+   "blind_spots": null,
+   "scorecard": null,
+   "issues": []
+  },
+  "3": {
+   "engine": "deterministic",
+   "issues_count": 1,
+   "fixes_applied": 0,
+   "ambiguous_count": 0,
+   "message": "Step 03 Coverage: 1 craft/story finding(s) to review, 0 fixed.",
+   "blind_spots": [
+    "Offline deterministic check only — AI semantic review did not run."
+   ],
+   "scorecard": [
+    {
+     "criterion": "Character Identity & Scale",
+     "rating": "Pass",
+     "reason": "Characters have clear visual identity and relative scale."
+    },
+    {
+     "criterion": "Premise & Event Flow",
+     "rating": "Pass",
+     "reason": "Logline and key events flow without contradictions."
+    }
+   ],
+   "issues": [
+    {
+     "severity": "minor",
+     "target": "Step 03 Coverage & Logline",
+     "field": "logline",
+     "issue": "The logline does not say what is at stake (\"or else …\"): When [inciting incident] happens, a [specific protagonist] must [concrete goal] despite [central obstacle], or else [stakes].",
+     "fixed": false,
+     "ambiguous": false
+    }
+   ]
+  },
+  "4": {
+   "engine": "ollama:qwen2.5vl:7b",
+   "issues_count": 3,
+   "fixes_applied": 0,
+   "ambiguous_count": 1,
+   "message": "Step 04 Scope audited (ollama:qwen2.5vl:7b): 3 advisory note(s).",
+   "blind_spots": [
+    "The exact runtime of the book is not provided, which could affect the target_minutes recommendation.",
+    "The specific tone of the book is not detailed, which could impact the faithfulness recommendation."
+   ],
+   "scorecard": [
+    {
+     "criterion": "Runtime & Pacing Fit",
+     "rating": "Fail",
+     "reason": "2 critical/ambiguous item(s) need attention."
+    },
+    {
+     "criterion": "Format & Rating Alignment",
+     "rating": "Fail",
+     "reason": "1 critical/ambiguous item(s) need attention."
+    }
+   ],
+   "issues": [
+    {
+     "severity": "major",
+     "target": "target_minutes",
+     "field": "target_minutes",
+     "issue": "Target runtime (1 min) is tight for 1 chapters (19 words); scenes may become overcrowded and cause abrupt prop/location jumps.",
+     "fixed": false,
+     "ambiguous": true
+    },
+    {
+     "severity": "critical",
+     "target": "target_minutes|rating|aspect|faithfulness",
+     "field": "target_minutes|rating|aspect|faithfulness",
+     "issue": "The target_minutes (1.0) is too short for a heist action-comedy genre, which typically requires more time to develop characters and plot. This could lead to downstream beats being cramped or padded with inconsistent scenes.",
+     "fixed": false,
+     "ambiguous": false
+    },
+    {
+     "severity": "major",
+     "target": "rating|aspect|faithfulness",
+     "field": "rating|aspect|faithfulness",
+     "issue": "The rating (13) is too high for a heist action-comedy genre, which is typically rated lower. This could mislead audiences and affect the film's marketing.",
+     "fixed": false,
+     "ambiguous": false
+    }
+   ]
+  },
+  "5": {
+   "engine": "ollama:qwen2.5vl:7b",
+   "issues_count": 6,
+   "fixes_applied": 0,
+   "ambiguous_count": 0,
+   "message": "Step 05 Beats audited (ollama:qwen2.5vl:7b): 6 issue(s), 0 auto-fixed.",
+   "blind_spots": [
+    "ambiguous: true"
+   ],
+   "scorecard": [
+    {
+     "criterion": "Location Continuity",
+     "rating": "Pass",
+     "reason": "Scene locations are named consistently."
+    },
+    {
+     "criterion": "Time-of-Day Flow",
+     "rating": "Pass",
+     "reason": "Time-of-day progresses cleanly across scenes."
+    },
+    {
+     "criterion": "Cast & Beat Momentum",
+     "rating": "Needs Work",
+     "reason": "6 unresolved item(s) flagged."
+    }
+   ],
+   "issues": [
+    {
+     "severity": "major",
+     "target": "S001",
+     "field": "summary",
+     "issue": "Shortcoming in S001: DELETE mid-sentence truncation and ADD the complete ending showing what happens and changes.",
+     "fixed": false,
+     "ambiguous": false
+    },
+    {
+     "severity": "major",
+     "target": "S001",
+     "field": "summary",
+     "issue": "Incomplete summary",
+     "fixed": false,
+     "ambiguous": false
+    },
+    {
+     "severity": "major",
+     "target": "S001",
+     "field": "story_beats",
+     "issue": "Inconsistent story beats",
+     "fixed": false,
+     "ambiguous": false
+    },
+    {
+     "severity": "major",
+     "target": "S002",
+     "field": "summary",
+     "issue": "Shortcoming in S002: DELETE mid-sentence truncation and ADD the complete ending showing what happens and changes.",
+     "fixed": false,
+     "ambiguous": false
+    },
+    {
+     "severity": "major",
+     "target": "S002",
+     "field": "summary",
+     "issue": "Incomplete summary",
+     "fixed": false,
+     "ambiguous": false
+    },
+    {
+     "severity": "major",
+     "target": "S002",
+     "field": "story_beats",
+     "issue": "Inconsistent story beats",
+     "fixed": false,
+     "ambiguous": false
+    }
+   ]
+  },
+  "6": {
+   "engine": "ollama:qwen2.5vl:7b",
+   "issues_count": 3,
+   "fixes_applied": 0,
+   "ambiguous_count": 0,
+   "message": "Step 06 Screenplay: 3 craft/story finding(s) to review, 0 fixed.",
+   "blind_spots": [],
+   "scorecard": [
+    {
+     "criterion": "Prop & Object Continuity",
+     "rating": "Pass",
+     "reason": "Props stay consistent across consecutive action lines."
+    },
+    {
+     "criterion": "Room & Surface Grounding",
+     "rating": "Pass",
+     "reason": "Props and action respect room boundaries and furniture."
+    },
+    {
+     "criterion": "Scale & Visual Clarity",
+     "rating": "Pass",
+     "reason": "Action phrasing supports true-to-life proportions and natural dialogue."
+    }
+   ],
+   "issues": [
+    {
+     "severity": "minor",
+     "target": "Step 06 Screenplay Editor",
+     "field": "S001 line 2",
+     "issue": "S001 line 2: an action paragraph of 85 words: keep action to 4 lines (about 60 words) a paragraph.",
+     "fixed": false,
+     "ambiguous": false
+    },
+    {
+     "severity": "minor",
+     "target": "Step 06 Screenplay Editor",
+     "field": "S001 line 2",
+     "issue": "S001 line 2: action is written in the past tense: screenplay action is strictly present tense.",
+     "fixed": false,
+     "ambiguous": false
+    },
+    {
+     "severity": "minor",
+     "target": "Step 06 Screenplay Editor",
+     "field": "S001 line 3",
+     "issue": "S001 line 3: action is written in the past tense: screenplay action is strictly present tense.",
+     "fixed": false,
+     "ambiguous": false
+    }
+   ]
+  },
+  "7": {
+   "engine": null,
+   "issues_count": 1,
+   "fixes_applied": 0,
+   "ambiguous_count": 0,
+   "message": null,
+   "blind_spots": null,
+   "scorecard": null,
+   "issues": [
+    {
+     "severity": "minor",
+     "target": "Step 07 Art Direction & Style Recipe",
+     "field": "negatives",
+     "issue": "The negatives do not suppress the common AI video artifacts: morphing objects, extra fingers, warping background lines, sudden lighting shifts, floating props",
+     "fixed": false,
+     "ambiguous": false
+    }
+   ]
+  },
+  "8": {
+   "engine": "ollama:qwen2.5vl:7b",
+   "issues_count": 11,
+   "fixes_applied": 0,
+   "ambiguous_count": 4,
+   "message": "Step 08 Continuity Book audited (ollama:qwen2.5vl:7b): 4 issue(s), 0 auto-fixed, 4 need decision.",
+   "blind_spots": [
+    "The token does not specify the species or relative size of Vex and Koan, architectural features or real furniture surfaces of the museum vault and alley."
+   ],
+   "scorecard": [
+    {
+     "criterion": "Style Neutrality",
+     "rating": "Pass",
+     "reason": "All tokens are style-neutral."
+    },
+    {
+     "criterion": "Wardrobe & Scale Lock",
+     "rating": "Fail",
+     "reason": "2 critical/ambiguous item(s) need attention."
+    },
+    {
+     "criterion": "Locations & Props",
+     "rating": "Fail",
+     "reason": "2 critical/ambiguous item(s) need attention."
+    }
+   ],
+   "issues": [
+    {
+     "severity": "major",
+     "target": "character:Koan",
+     "field": "token",
+     "issue": "The token does not specify the species or relative size of Koan.",
+     "fixed": false,
+     "ambiguous": true
+    },
+    {
+     "severity": "major",
+     "target": "character:Vex",
+     "field": "token",
+     "issue": "The token does not specify the species or relative size of Vex.",
+     "fixed": false,
+     "ambiguous": true
+    },
+    {
+     "severity": "major",
+     "target": "location:ALLEY",
+     "field": "token",
+     "issue": "The token does not specify the architectural features or real furniture surfaces.",
+     "fixed": false,
+     "ambiguous": true
+    },
+    {
+     "severity": "major",
+     "target": "location:MUSEUM VAULT",
+     "field": "token",
+     "issue": "The token does not specify the architectural features or real furniture surfaces.",
+     "fixed": false,
+     "ambiguous": true
+    },
+    {
+     "severity": "minor",
+     "target": "Step 08 Continuity & World Rules",
+     "field": "Vex token",
+     "issue": "Vex: the look token does not lock hair, eyes: continuity locks age, hair, eyes and wardrobe so they never shift.",
+     "fixed": false,
+     "ambiguous": false
+    },
+    {
+     "severity": "minor",
+     "target": "Step 08 Continuity & World Rules",
+     "field": "Koan token",
+     "issue": "Koan: the look token does not lock hair, eyes: continuity locks age, hair, eyes and wardrobe so they never shift.",
+     "fixed": false,
+     "ambiguous": false
+    },
+    {
+     "severity": "minor",
+     "target": "Step 08 Continuity & World Rules",
+     "field": "MUSEUM VAULT location",
+     "issue": "MUSEUM VAULT: the location token names 0 landmark(s): lock 2-3 persistent landmarks so every angle shows the same place.",
+     "fixed": false,
+     "ambiguous": false
+    },
+    {
+     "severity": "minor",
+     "target": "Step 08 Continuity & World Rules",
+     "field": "MUSEUM VAULT location",
+     "issue": "MUSEUM VAULT: the location token has no light source: lock its direction and colour temperature so the shadows match across cuts.",
+     "fixed": false,
+     "ambiguous": false
+    },
+    {
+     "severity": "minor",
+     "target": "Step 08 Continuity & World Rules",
+     "field": "ALLEY location",
+     "issue": "ALLEY: the location token names 0 landmark(s): lock 2-3 persistent landmarks so every angle shows the same place.",
+     "fixed": false,
+     "ambiguous": false
+    },
+    {
+     "severity": "minor",
+     "target": "Step 08 Continuity & World Rules",
+     "field": "ALLEY location",
+     "issue": "ALLEY: the location token has no light source: lock its direction and colour temperature so the shadows match across cuts.",
+     "fixed": false,
+     "ambiguous": false
+    },
+    {
+     "severity": "minor",
+     "target": "Step 08 Continuity & World Rules",
+     "field": "scene_log",
+     "issue": "The continuity book has no up-to-date scene-by-scene log.",
+     "fixed": false,
+     "ambiguous": false
+    }
+   ]
+  },
+  "9": {
+   "engine": null,
+   "issues_count": null,
+   "fixes_applied": null,
+   "ambiguous_count": null,
+   "message": null,
+   "blind_spots": null,
+   "scorecard": null,
+   "issues": []
+  },
+  "10": {
+   "engine": null,
+   "issues_count": null,
+   "fixes_applied": null,
+   "ambiguous_count": null,
+   "message": null,
+   "blind_spots": null,
+   "scorecard": null,
+   "issues": []
+  },
+  "11": {
+   "engine": null,
+   "issues_count": 4,
+   "fixes_applied": 0,
+   "ambiguous_count": 2,
+   "message": "Step 11 appearance audit: all 2 character(s) match across Steps 06–10.",
+   "blind_spots": null,
+   "scorecard": [
+    {
+     "criterion": "Cross-Step Character Appearance Sync (Steps 06→08→10→11)",
+     "rating": "Pass",
+     "notes": "2/2 character(s) consistent across preceding steps; 0 discrepancy(ies) need decision."
+    }
+   ],
+   "issues": [
+    {
+     "severity": "minor",
+     "target": "Step 11 Look Development & Turnarounds",
+     "field": "Koan front - turnaround render prompt.txt",
+     "issue": "Koan front - turnaround render prompt: turnaround standard added (neutral A-pose, plain background)",
+     "fixed": false,
+     "ambiguous": true
+    },
+    {
+     "severity": "minor",
+     "target": "Step 11 Look Development & Turnarounds",
+     "field": "Vex front - turnaround render prompt.txt",
+     "issue": "Vex front - turnaround render prompt: turnaround standard added (neutral A-pose, plain background)",
+     "fixed": false,
+     "ambiguous": true
+    },
+    {
+     "severity": "minor",
+     "target": "Step 11 Look Development & Turnarounds",
+     "field": "Vex",
+     "issue": "Vex: the turnaround has no 3/4, side, back view: front, 3/4, side and back keep every angle on model (generate the missing views, or the sheet for the back; the 4-view ComfyUI graph is docs/workflows/turnaround_to_video_master.json).",
+     "fixed": false,
+     "ambiguous": false
+    },
+    {
+     "severity": "minor",
+     "target": "Step 11 Look Development & Turnarounds",
+     "field": "Koan",
+     "issue": "Koan: the turnaround has no 3/4, side, back view: front, 3/4, side and back keep every angle on model (generate the missing views, or the sheet for the back; the 4-view ComfyUI graph is docs/workflows/turnaround_to_video_master.json).",
+     "fixed": false,
+     "ambiguous": false
+    }
+   ]
+  },
+  "12": {
+   "engine": null,
+   "issues_count": null,
+   "fixes_applied": null,
+   "ambiguous_count": null,
+   "message": null,
+   "blind_spots": null,
+   "scorecard": null,
+   "issues": []
+  },
+  "13": {
+   "engine": "ollama:qwen2.5vl:7b",
+   "issues_count": 9,
+   "fixes_applied": 9,
+   "ambiguous_count": 0,
+   "message": "Step 13 Shot List audited (ollama:qwen2.5vl:7b): 9 issue(s), 9 auto-fixed.",
+   "blind_spots": [
+    "The specific surface the emerald case is placed on is not mentioned in the composition or blocking fields."
+   ],
+   "scorecard": [
+    {
+     "criterion": "Prop Persistence",
+     "rating": "Pass",
+     "reason": "Props persist cleanly without contradictions."
+    },
+    {
+     "criterion": "Room & Surface Grounding",
+     "rating": "Needs Work",
+     "reason": "8 issue(s) detected and auto-repaired."
+    },
+    {
+     "criterion": "Character & Prop Scale",
+     "rating": "Pass",
+     "reason": "Character & prop proportions match real-world scale."
+    },
+    {
+     "criterion": "Shot-to-Shot Continuity",
+     "rating": "Pass",
+     "reason": "Shot-to-shot flow and framing stay consistent."
+    }
+   ],
+   "issues": [
+    {
+     "severity": "major",
+     "target": "S001-01",
+     "field": "composition,blocking,action",
+     "issue": "The emerald case is placed on a solid surface in all shots, but the specific surface is not mentioned in the composition or blocking fields.",
+     "fixed": true,
+     "ambiguous": false
+    },
+    {
+     "severity": "major",
+     "target": "S001-02",
+     "field": "composition,blocking,action",
+     "issue": "The emerald case is placed on a solid surface in all shots, but the specific surface is not mentioned in the composition or blocking fields.",
+     "fixed": true,
+     "ambiguous": false
+    },
+    {
+     "severity": "major",
+     "target": "S001-03",
+     "field": "composition,blocking,action",
+     "issue": "The emerald case is placed on a solid surface in all shots, but the specific surface is not mentioned in the composition or blocking fields.",
+     "fixed": true,
+     "ambiguous": false
+    },
+    {
+     "severity": "major",
+     "target": "S001-04",
+     "field": "composition,blocking,action",
+     "issue": "The emerald case is placed on a solid surface in all shots, but the specific surface is not mentioned in the composition or blocking fields.",
+     "fixed": true,
+     "ambiguous": false
+    },
+    {
+     "severity": "major",
+     "target": "S001-05",
+     "field": "composition,blocking,action",
+     "issue": "The emerald case is placed on a solid surface in all shots, but the specific surface is not mentioned in the composition or blocking fields.",
+     "fixed": true,
+     "ambiguous": false
+    },
+    {
+     "severity": "major",
+     "target": "S001-06",
+     "field": "composition,blocking,action",
+     "issue": "The emerald case is placed on a solid surface in all shots, but the specific surface is not mentioned in the composition or blocking fields.",
+     "fixed": true,
+     "ambiguous": false
+    },
+    {
+     "severity": "major",
+     "target": "S001-07",
+     "field": "composition,blocking,action",
+     "issue": "The emerald case is placed on a solid surface in all shots, but the specific surface is not mentioned in the composition or blocking fields.",
+     "fixed": true,
+     "ambiguous": false
+    },
+    {
+     "severity": "major",
+     "target": "S001-08",
+     "field": "composition,blocking,action",
+     "issue": "The emerald case is placed on a solid surface in all shots, but the specific surface is not mentioned in the composition or blocking fields.",
+     "fixed": true,
+     "ambiguous": false
+    },
+    {
+     "severity": "major",
+     "target": "S002-03",
+     "field": "composition,blocking",
+     "issue": "The belt loop at Vex's right hip is empty, and the silver bolt cutter is not present in the scene.",
+     "fixed": true,
+     "ambiguous": false
+    }
+   ]
+  },
+  "14": {
+   "engine": null,
+   "issues_count": null,
+   "fixes_applied": null,
+   "ambiguous_count": null,
+   "message": null,
+   "blind_spots": null,
+   "scorecard": null,
+   "issues": []
+  },
+  "15": {
+   "engine": null,
+   "issues_count": null,
+   "fixes_applied": null,
+   "ambiguous_count": null,
+   "message": null,
+   "blind_spots": null,
+   "scorecard": null,
+   "issues": []
+  },
+  "16": {
+   "engine": null,
+   "issues_count": null,
+   "fixes_applied": null,
+   "ambiguous_count": null,
+   "message": null,
+   "blind_spots": null,
+   "scorecard": null,
+   "issues": []
+  },
+  "17": {
+   "engine": null,
+   "issues_count": 1,
+   "fixes_applied": 0,
+   "ambiguous_count": 0,
+   "message": null,
+   "blind_spots": null,
+   "scorecard": null,
+   "issues": [
+    {
+     "severity": "major",
+     "target": "Step 17 Score & Foley Sound Design",
+     "field": "foley",
+     "issue": "Foley is silent, but 13 shots have sound cues: the film plays without its sounds.",
+     "fixed": false,
+     "ambiguous": false
+    }
+   ]
+  },
+  "18": {
+   "engine": null,
+   "issues_count": 6,
+   "fixes_applied": 0,
+   "ambiguous_count": 6,
+   "message": null,
+   "blind_spots": null,
+   "scorecard": null,
+   "issues": [
+    {
+     "severity": "major",
+     "target": "Step 18 Storyboard Keyframes",
+     "field": "S001-01.txt",
+     "issue": "S001-01 (your prompt, left as it is): shot size WS stated.",
+     "fixed": false,
+     "ambiguous": true
+    },
+    {
+     "severity": "major",
+     "target": "Step 18 Storyboard Keyframes",
+     "field": "S001-02.txt",
+     "issue": "S001-02 (your prompt, left as it is): shot size MCU stated.",
+     "fixed": false,
+     "ambiguous": true
+    },
+    {
+     "severity": "major",
+     "target": "Step 18 Storyboard Keyframes",
+     "field": "S001-03.txt",
+     "issue": "S001-03 (your prompt, left as it is): aspect ratio 16:9 locked.",
+     "fixed": false,
+     "ambiguous": true
+    },
+    {
+     "severity": "major",
+     "target": "Step 18 Storyboard Keyframes",
+     "field": "S001-04.txt",
+     "issue": "S001-04 (your prompt, left as it is): shot size MCU stated.",
+     "fixed": false,
+     "ambiguous": true
+    },
+    {
+     "severity": "major",
+     "target": "Step 18 Storyboard Keyframes",
+     "field": "S001-05.txt",
+     "issue": "S001-05 (your prompt, left as it is): shot size LS stated; aspect ratio 16:9 locked.",
+     "fixed": false,
+     "ambiguous": true
+    },
+    {
+     "severity": "major",
+     "target": "Step 18 Storyboard Keyframes",
+     "field": "S001-06.txt",
+     "issue": "S001-06 (your prompt, left as it is): aspect ratio 16:9 locked.",
+     "fixed": false,
+     "ambiguous": true
+    }
+   ]
+  },
+  "19": {
+   "engine": null,
+   "issues_count": 7,
+   "fixes_applied": 0,
+   "ambiguous_count": 0,
+   "message": null,
+   "blind_spots": null,
+   "scorecard": null,
+   "issues": [
+    {
+     "severity": "minor",
+     "target": "Step 19 Motion & Video Synthesis",
+     "field": "S001-07",
+     "issue": "S001-07 has no clip yet.",
+     "fixed": false,
+     "ambiguous": false
+    },
+    {
+     "severity": "minor",
+     "target": "Step 19 Motion & Video Synthesis",
+     "field": "S001-08",
+     "issue": "S001-08 has no clip yet.",
+     "fixed": false,
+     "ambiguous": false
+    },
+    {
+     "severity": "minor",
+     "target": "Step 19 Motion & Video Synthesis",
+     "field": "S002-01",
+     "issue": "S002-01 has no clip yet.",
+     "fixed": false,
+     "ambiguous": false
+    },
+    {
+     "severity": "minor",
+     "target": "Step 19 Motion & Video Synthesis",
+     "field": "S002-02",
+     "issue": "S002-02 has no clip yet.",
+     "fixed": false,
+     "ambiguous": false
+    },
+    {
+     "severity": "minor",
+     "target": "Step 19 Motion & Video Synthesis",
+     "field": "S002-03",
+     "issue": "S002-03 has no clip yet.",
+     "fixed": false,
+     "ambiguous": false
+    },
+    {
+     "severity": "minor",
+     "target": "Step 19 Motion & Video Synthesis",
+     "field": "S002-04",
+     "issue": "S002-04 has no clip yet.",
+     "fixed": false,
+     "ambiguous": false
+    },
+    {
+     "severity": "minor",
+     "target": "Step 19 Motion & Video Synthesis",
+     "field": "S002-05",
+     "issue": "S002-05 has no clip yet.",
+     "fixed": false,
+     "ambiguous": false
+    }
+   ]
+  },
+  "20": {
+   "engine": null,
+   "issues_count": null,
+   "fixes_applied": null,
+   "ambiguous_count": null,
+   "message": null,
+   "blind_spots": null,
+   "scorecard": null,
+   "issues": []
+  },
+  "21": {
+   "engine": null,
+   "issues_count": null,
+   "fixes_applied": null,
+   "ambiguous_count": null,
+   "message": null,
+   "blind_spots": null,
+   "scorecard": null,
+   "issues": []
+  },
+  "22": {
+   "engine": null,
+   "issues_count": null,
+   "fixes_applied": null,
+   "ambiguous_count": null,
+   "message": null,
+   "blind_spots": null,
+   "scorecard": null,
+   "issues": []
+  },
+  "23": {
+   "engine": null,
+   "issues_count": null,
+   "fixes_applied": null,
+   "ambiguous_count": null,
+   "message": null,
+   "blind_spots": null,
+   "scorecard": null,
+   "issues": []
+  }
+ },
+ "approvals": {},
+ "errors": [],
+ "started": "2026-12-10 07:51:24",
+ "slug": "hwb_ol_heist_short",
+ "ingest": {
+  "status": "ok",
+  "slug": "hwb_ol_heist_short",
+  "chapters": 1,
+  "read": true,
+  "source": "hwB_ol_heist_short.txt"
+ },
+ "dialogue_lines_total": 0,
+ "dialogue_lines_scoped": 0,
+ "shots_total": 13,
+ "rendered_speaking_shots": [],
+ "video_models": [
+  {
+   "id": "S001-01",
+   "model": "wan2gp",
+   "secs": 120.7
+  },
+  {
+   "id": "S001-02",
+   "model": "wan2gp",
+   "secs": 114.6
+  },
+  {
+   "id": "S001-03",
+   "model": "wan2gp",
+   "secs": 102.6
+  },
+  {
+   "id": "S001-04",
+   "model": "wan2gp",
+   "secs": 114.7
+  },
+  {
+   "id": "S001-05",
+   "model": "wan2gp",
+   "secs": 87.5
+  },
+  {
+   "id": "S001-06",
+   "model": "wan2gp",
+   "secs": 99.6
+  }
+ ],
+ "video_fallbacks": [],
+ "lipsync": {
+  "synced": [],
+  "failed": [],
+  "skipped": 0,
+  "prompt_driven": null
+ },
+ "secs_total": 2349.2,
+ "finished": "2026-12-10 08:30:33",
+ "artifacts": {
+  "dir": "C:\\Users\\Paul\\dev\\Neon\\projects\\hwb_ol_heist_short",
+  "01_ingest": {
+   "files": 2,
+   "png": 0,
+   "mp4": 0,
+   "wav": 0
+  },
+  "02_chapters": {
+   "files": 2,
+   "png": 0,
+   "mp4": 0,
+   "wav": 0
+  },
+  "03_coverage": {
+   "files": 2,
+   "png": 0,
+   "mp4": 0,
+   "wav": 0
+  },
+  "04_format": {
+   "files": 2,
+   "png": 0,
+   "mp4": 0,
+   "wav": 0
+  },
+  "05_structure": {
+   "files": 3,
+   "png": 0,
+   "mp4": 0,
+   "wav": 0
+  },
+  "06_screenplay": {
+   "files": 3,
+   "png": 0,
+   "mp4": 0,
+   "wav": 0
+  },
+  "07_look": {
+   "files": 2,
+   "png": 0,
+   "mp4": 0,
+   "wav": 0
+  },
+  "08_continuity": {
+   "files": 1,
+   "png": 0,
+   "mp4": 0,
+   "wav": 0
+  },
+  "09_props": {
+   "files": 0,
+   "png": 0,
+   "mp4": 0,
+   "wav": 0
+  },
+  "10_cast": {
+   "files": 0,
+   "png": 0,
+   "mp4": 0,
+   "wav": 0
+  },
+  "11_lookdev": {
+   "files": 6,
+   "png": 4,
+   "mp4": 0,
+   "wav": 0
+  },
+  "12_locations": {
+   "files": 3,
+   "png": 2,
+   "mp4": 0,
+   "wav": 0
+  },
+  "13_shots": {
+   "files": 3,
+   "png": 0,
+   "mp4": 0,
+   "wav": 0
+  },
+  "14_hardware": {
+   "files": 0,
+   "png": 0,
+   "mp4": 0,
+   "wav": 0
+  },
+  "15_voices": {
+   "files": 1,
+   "png": 0,
+   "mp4": 0,
+   "wav": 0
+  },
+  "16_dialogue": {
+   "files": 0,
+   "png": 0,
+   "mp4": 0,
+   "wav": 0
+  },
+  "17_score": {
+   "files": 3,
+   "png": 0,
+   "mp4": 0,
+   "wav": 2
+  },
+  "18_keyframes": {
+   "files": 19,
+   "png": 6,
+   "mp4": 0,
+   "wav": 0
+  },
+  "19_video": {
+   "files": 12,
+   "png": 0,
+   "mp4": 6,
+   "wav": 0
+  },
+  "20_polish": {
+   "files": 1,
+   "png": 0,
+   "mp4": 0,
+   "wav": 0
+  },
+  "21_timeline": {
+   "files": 0,
+   "png": 0,
+   "mp4": 0,
+   "wav": 0
+  },
+  "22_mix": {
+   "files": 1,
+   "png": 0,
+   "mp4": 0,
+   "wav": 1
+  },
+  "23_premiere": {
+   "files": 1,
+   "png": 0,
+   "mp4": 1,
+   "wav": 0
+  },
+  "master": "C:\\Users\\Paul\\dev\\Neon\\projects\\hwb_ol_heist_short\\steps\\23_premiere\\films\\master_cut.mp4",
+  "master_secs": 28.0
+ }
+}

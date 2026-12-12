@@ -53,6 +53,19 @@ _VALID_RATINGS = ("Pass", "Needs Work", "Fail")
 
 _DOG_WORDS = ("dog", "labrador", "puppy", "hound", "retriever", "terrier", "poodle", "beagle", "canine")
 _CHILD_WORDS = ("boy", "girl", "child", "kid", "toddler", "5-year-old", "4-year-old", "3-year-old", "waist-high")
+def _is_kind(name: str, low_token: str, words: tuple[str, ...]) -> bool:
+    """The character IS one (a child, a dog): its name says so ("The Girl"), or its description opens with it ("a
+    young girl of eight", "a scruffy terrier"). Any mention was enough before: "leads the girl through the forest"
+    (the fox) and "the girl's missing grandfather" each got a child's height (Hollywood fox short)."""
+    nm = str(name or "").lower()
+    alt = "|".join(re.escape(w) for w in words if w != "waist-high")
+    if re.search(rf"\b(?:{alt})\b", nm):
+        return True
+    lead = re.sub(r"^[^,;:]{0,40}?\b(?:is|was)\s+", "", low_token.split(".")[0])     # "Tommy is a 5-year-old boy"
+    return bool(re.match(rf"^(?:{re.escape(nm)}\s*,?\s*)?(?:an?|the)?\s*(?:(?!(?:the|a|an|his|her|their)\b)[\w-]+[ ,]+){{0,4}}?"
+                         rf"(?:{alt})\b(?!'s)", lead.strip()))
+
+
 _TOY_WORDS = ("action figure", "rag doll", "stuffed", "plush", "toy", "foot-tall", "doll")
 _VAGUE_PATTERN_RE = re.compile(r"\b(striped|plaid|checkered|patterned|polka[- ]dot|multicolou?red)\b", re.IGNORECASE)
 _STYLE_BUZZ_RE = re.compile(
@@ -272,7 +285,26 @@ def _call_ai_json(prompt: str, *, use_llm: bool = True, timeout: float = 40.0) -
     from studio_app import set_vision_sync
 
     t0 = time.time()
-    say("Asking the local AI (Ollama)…")
+    with contextlib.suppress(Exception):
+        import bookkit
+        bookkit.free_gpu_for_writer()             # ComfyUI's models beside the 17 GB writer made each audit ~15x slower
+    # The text is audited by the local writer (the model that wrote it, Qwen 27B), not by the small vision model: with
+    # no picture, qwen2.5vl:7b audited Step 08 and auto-applied person rules to a robot ("not a singular solid colour":
+    # its flaked paint and cable taken out) after the book was approved (2026-12-10). The vision model is the fallback.
+    say("Asking the local writer (Ollama)…")
+    with contextlib.suppress(Exception):
+        import bookkit
+        model = bookkit.default_local_model()
+        if model:
+            msgs = [{"role": "system", "content": "You reply with one JSON object and nothing else."},
+                    {"role": "user", "content": prompt}]
+            parsed = bookkit.hf_json(msgs, model, None, retries=1,
+                                     chat=lambda m, md: bookkit.local_chat(m, md, temperature=0.2,
+                                                                           timeout=max(120, int(timeout * 6))))
+            if isinstance(parsed, dict) and parsed:
+                say(f"The writer answered in {time.time() - t0:.0f}s ({model}).")
+                return parsed, f"ollama:{model}"
+    say("No answer from the local writer; asking the local vision model…")
     parsed, eng = set_vision_sync._call_ollama_vision_json(prompt, None, timeout=timeout)
     if parsed:
         say(f"The AI answered in {time.time() - t0:.0f}s ({eng}).")
@@ -1409,6 +1441,16 @@ def _audit_step6(
                     el_type = str(cur_el.get("type") or "action")
                     el_char = str(cur_el.get("character") or "")
                     fixed = False
+                    if new_txt and re.search(r"\[[^\]]{3,}", new_txt) and not re.search(r"\[[^\]]{3,}", cur_txt):
+                        # the writer put its question into the "fixed" line ("[... NEEDS HUMAN DECISION ...]"): that
+                        # went into the robot's clip prompt and drew treads. Never saved; asked instead.
+                        is_amb = True
+                        import cast_records
+                        fx = {**fx, "highlight": fx.get("highlight") or cur_txt[:80],
+                              "options": (fx.get("options") if isinstance(fx.get("options"), list) else []) or [
+                                  {"label": "Keep the line as written", "summary": "no change", "replacement_text": cur_txt},
+                                  {"label": "Apply the rewrite without its note", "summary": cast_records.strip_notes(new_txt)[:120],
+                                   "replacement_text": cast_records.strip_notes(new_txt)}]}
                     added_garments = _added_garments(cur_txt, new_txt) if new_txt else []
                     if added_garments and not is_amb:
                         # A "fix" that dresses a character in clothes the line did not mention is how Clara's grey skirt
@@ -1639,7 +1681,7 @@ def _audit_step8(pd: Path, slug: str, *, use_llm: bool, auto_apply: bool, record
                     )
 
                 low = tok.lower()
-                if any(w in low for w in _DOG_WORDS) and not any(h in low for h in ("knee-high", "2 ft", "shoulder", "medium-sized", "medium sized")):
+                if _is_kind(name, low, _DOG_WORDS) and not any(h in low for h in ("knee-high", "2 ft", "shoulder", "medium-sized", "medium sized")):
                     fixed = False
                     if auto_apply and len(tok) + 42 <= 255:
                         item["token"] = f"{tok.rstrip('. ')}; ~2 ft at shoulder, knee-high to an adult"
@@ -1657,7 +1699,7 @@ def _audit_step8(pd: Path, slug: str, *, use_llm: bool, auto_apply: bool, record
                             fixed=fixed,
                         )
                     )
-                elif any(w in low for w in _CHILD_WORDS) and not any(h in low for h in ("waist-high", "3'", "3 ft", "short child", "young child")):
+                elif _is_kind(name, low, _CHILD_WORDS) and not any(h in low for h in ("waist-high", "3'", "3 ft", "short child", "young child")):
                     fixed = False
                     if auto_apply and len(tok) + 34 <= 255:
                         item["token"] = f"{tok.rstrip('. ')}; ~3'6\" tall, waist-high to an adult"
@@ -1682,7 +1724,7 @@ def _audit_step8(pd: Path, slug: str, *, use_llm: bool, auto_apply: bool, record
     prompt = (
         "You are a Continuity Script Supervisor & Production Designer auditing Step 08 (Continuity Book) BEFORE cast portraits, sets, and Step 13 shots are built.\n"
         "Audit every character, location, and prop token:\n"
-        "1. CHARACTERS: must be described using ONLY text about the character (species, age, relative size vs adults [~5'4\"-5'10\" adult, ~3'6\" waist-high child, ~2 ft knee-high dog, ~12-in toy], face, hair, eyes, skin/fur, and SINGULAR SOLID-COLOR worn wardrobe) — NO held props, NO distances or camera framing, NO furniture/room backgrounds, NO vague stripes/patterns, NO rendering style words like 3D/Pixar/photorealistic.\n"
+        "1. CHARACTERS: must be described using ONLY text about the character (species, age, relative size vs adults [~5'4\"-5'10\" adult, ~3'6\" waist-high child, ~2 ft knee-high dog, ~12-in toy], face, hair, eyes, skin/fur, and SINGULAR SOLID-COLOR worn wardrobe) — NO held props, NO distances or camera framing, NO furniture/room backgrounds, NO vague stripes/patterns, NO rendering style words like 3D/Pixar/photorealistic. These wardrobe rules are for PEOPLE: a machine, creature or animal (record kind machine/creature/animal) keeps its materials, wear, markings and parts (\"flaked paint\", \"a cable at its neck\"), which are its look, not clothes.\n"
         "2. LOCATIONS: must state concrete architectural features & real furniture surfaces .\n"
         "3. PROPS: must state realistic physical size (e.g., ~4-inch mug, ~8-inch dog bowl) and home room so props never teleport rooms or change size.\n"
         "Every replacement token MUST be style-neutral and under 220 characters.\n"
@@ -2325,6 +2367,10 @@ def add_standards_review(pd: Path, slug: str, step: int, rep: dict[str, Any], *,
     say(f"Standards and story: {len(found)} finding(s), {std.get('fixes') or 0} fixed.")
     rep["summary"] = (str(rep.get("summary") or "").rstrip(". ") + f". Standards & story: {len(found)} finding(s), "
                       f"{std.get('fixes') or 0} fixed.").lstrip(". ")
+    msg = str(rep.get("message") or "")
+    if re.search(r"\bclean\b", msg):                 # "Screenplay clean" was written before these findings joined
+        rep["message"] = re.sub(r"\s*\bclean\b.*$", "", msg).rstrip(" —-:") + (
+            f": {len(found)} craft/story finding(s) to review, {std.get('fixes') or 0} fixed.")
 
 
 def _prompt_key(field: Any) -> str:

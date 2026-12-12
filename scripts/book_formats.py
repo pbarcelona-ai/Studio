@@ -523,8 +523,14 @@ def _pil_open(data: bytes):
 
 # ---------------------------------------------------------------------------------------------- PDF
 def looks_scanned(pages: list[str]) -> bool:
-    chars = sum(len(p) for p in pages)
-    return chars < 200 * max(len(pages), 1) * 0.2 or chars < 2000
+    """True when the PDF's pages carry almost no text layer (a scan to OCR). Judged per page: a short story of two full
+    text pages (1,800 characters) used to count as scanned through an absolute 2,000-character floor, and was then refused
+    because its pages hold no pictures to OCR."""
+    if not pages:
+        return True
+    chars = sum(len(p.strip()) for p in pages)
+    textless = sum(1 for p in pages if len(p.strip()) < MIN_PAGE_CHARS)
+    return chars < 40 * len(pages) or textless * 2 > len(pages)
 
 
 def ocr_packages(path: Path) -> list[str]:

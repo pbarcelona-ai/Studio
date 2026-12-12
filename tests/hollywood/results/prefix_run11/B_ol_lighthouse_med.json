@@ -1,0 +1,79 @@
+{
+ "case": "B_ol_lighthouse_med",
+ "mode": "auto",
+ "input": "ol_lighthouse.txt",
+ "minutes": 5,
+ "look": "noir",
+ "mood": "drama",
+ "kf_limit": 8,
+ "voice": "kokoro",
+ "calls": [
+  {
+   "label": "upload",
+   "ok": true,
+   "secs": 0.0,
+   "result": {
+    "filename": "hwB_ol_lighthouse_med.txt",
+    "project": "hwb_ol_lighthouse_med",
+    "bytes": 124
+   }
+  },
+  {
+   "label": "Step 01 ingest (v2_ingest_book)",
+   "path": "/api/v2_ingest_book",
+   "ok": true,
+   "secs": 0.2,
+   "result": {
+    "status": "ok",
+    "slug": "hwb_ol_lighthouse_med",
+    "chapters": 1,
+    "read": true,
+    "source": "hwB_ol_lighthouse_med.txt"
+   }
+  },
+  {
+   "label": "Step 02 chapters",
+   "path": "/api/chapters",
+   "ok": true,
+   "secs": 0.0,
+   "result": {
+    "chapters": [
+     {
+      "n": 1,
+      "title": "Section 1",
+      "words": 23,
+      "preview": "A lonely lighthouse keeper races up the spiral stairs in a storm to relight the lamp before a fishing boat hits the rocks."
+     }
+    ],
+    "method": "sections",
+    "format": "text",
+    "ocr_pages": 0,
+    "edited": false,
+    "front_words": 0,
+    "downstream": {
+     "scripts": 0,
+     "built": false
+    }
+   }
+  },
+  {
+   "label": "Step 06 screenplay (check)",
+   "path": "/api/screenplay",
+   "ok": true,
+   "secs": 0.0,
+   "result": "not there yet: HTTP 400 /api/screenplay?project=hwb_ol_lighthouse_med: this book has no film plan yet"
+  }
+ ],
+ "audits": {},
+ "approvals": {},
+ "errors": [],
+ "started": "2026-12-10 16:31:24",
+ "slug": "hwb_ol_lighthouse_med",
+ "ingest": {
+  "status": "ok",
+  "slug": "hwb_ol_lighthouse_med",
+  "chapters": 1,
+  "read": true,
+  "source": "hwB_ol_lighthouse_med.txt"
+ }
+}

@@ -21,7 +21,7 @@ from layout import project_dir
 from .api import Request, route
 from .common import PlanError
 from .jobs import JOB
-from .steps import engine_args
+from .steps import engine_args, requested_engine
 
 
 def _book(slug) -> Path:
@@ -35,7 +35,7 @@ def _book(slug) -> Path:
 
 
 def _ask(d: Path, body: dict):
-    engine = str(body.get("engine") or "claude")
+    engine = requested_engine(body)
     if engine == "fake":
         return ms.fake_ask()
     import bookkit
@@ -76,7 +76,7 @@ def _understand(r: Request):
     d = _book(r.body.get("project"))
     sid = str(r.body.get("id", ""))
     _wrap(lambda: ms._source(d, sid))
-    engine = str(r.body.get("engine") or "claude")
+    engine = requested_engine(r.body)
     argv = ["uv", "run", "--quiet", "--with", "imageio-ffmpeg", "--with", "pillow", "--with", "faster-whisper", "python", "media_sources.py", d.name, sid] + \
         (["--engine", "fake"] if engine == "fake" else engine_args(r.body))
     ahead = JOB.start([{"label": f"Watch and listen to {sid}", "argv": argv, "env": {}}], r.body, queue=bool(r.body.get("queue")))

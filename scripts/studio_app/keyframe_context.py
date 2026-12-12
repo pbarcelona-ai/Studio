@@ -31,6 +31,23 @@ _NON_ALNUM_RE = re.compile(r"[^a-z0-9]+")
 _SPACE_BRIDGE_RE = re.compile(r"\b(?:starship\s+bridge|bridge|space|moon|mars|asteroid|saturn|titan|enceladus|mimas|earth\s+orbit|re-?entry|launch|homeward)\b", re.IGNORECASE)
 
 
+def _plain_place(label: str) -> str:
+    """A place for the picture prompt as plain scenery words: "HILLSIDE APIARY" -> "hillside apiary",
+    "INT. FARMHOUSE KITCHEN - NIGHT" -> "interior farmhouse kitchen, night". A name in capitals is painted as a sign
+    (Hollywood test: "HLSIDE APIARY" lettered on every beehive)."""
+    t = str(label or "").strip()
+    if not t:
+        return ""
+    t = re.sub(r"^(?:INT\.?/EXT\.?|EXT\.?/INT\.?|I/E\.?)\s+", "interior and exterior ", t, flags=re.I)
+    t = re.sub(r"^INT\.?\s+", "interior ", t, flags=re.I)
+    t = re.sub(r"^EXT\.?\s+", "exterior ", t, flags=re.I)
+    t = re.sub(r"\s+-\s+", ", ", t)
+    letters = [c for c in t if c.isalpha()]
+    if letters and sum(c.isupper() for c in letters) > 0.6 * len(letters):
+        t = t.lower()
+    return t
+
+
 def _norm_key(text: str) -> str:
     """Normalize a location or prop name for fuzzy matching (strips leading articles & punctuation)."""
     s = str(text or "").strip().lower()
@@ -112,6 +129,28 @@ def _find_cast_ref_photo(pd: Path, full_ch: dict[str, Any]) -> Path | None:
     return None
 
 
+def nickname_of(cast_key: str) -> str:
+    """The first name a shot may use alone ("arthur" for "Arthur Penn"), or "". Titles and articles count only at the
+    start: "Thief A" lost its "A", so "Thief" became Thief B's nickname and every "the thief" in a shot attached Thief
+    B's face (heist short: a stranger in the vault). A one-letter or one-digit label ("Thief A") is the name itself."""
+    toks = re.findall(r"[a-z0-9]+", str(cast_key or "").lower())
+    while toks and toks[0] in ("the", "a", "an", "mr", "mrs", "ms", "miss", "dr", "agent", "captain", "officer", "sir"):
+        toks = toks[1:]
+    # a describing word is no first name: "The White Fox" gave "white", and "white snow" in a shot added a third
+    # character (fox short: a red-haired girl next to the fox)
+    if not toks or toks[0] in _DESCRIBING_WORDS:
+        return ""
+    return toks[0] if len(toks) >= 2 and len(toks[-1]) > 1 else ""
+
+
+_DESCRIBING_WORDS = {
+    "white", "black", "red", "grey", "gray", "silver", "golden", "gold", "brown", "blue", "green", "orange", "yellow",
+    "pink", "purple", "rusty", "rusted", "old", "young", "little", "big", "small", "tiny", "tall", "short", "giant",
+    "great", "glowing", "dark", "pale", "wild", "lone", "lonely", "last", "first", "second", "third", "mysterious",
+    "meticulous", "angry", "kind", "brave", "wise", "garden", "wandering", "silent", "masked", "hooded", "lost",
+}
+
+
 def load_keyframe_project_context(slug: str, pd: Path) -> dict[str, Any]:
     """Load all upstream Steps 07–13 context for Step 18 keyframe prompts & rendering."""
     import character_identity
@@ -183,12 +222,21 @@ def load_keyframe_project_context(slug: str, pd: Path) -> dict[str, Any]:
         for x in (_read_json_dict(step_home.data_file(pd, "cast_removed.json")).get("removed") or [])
         if str(x or "").strip()
     }
+    import continuity_book as _cbk
+    removed_chars |= _cbk.story_element_names(cb)          # a flock / a flower is not cast (see story_element_kind)
 
+    # a cast record (cast_records): its look is built from its fields and nothing later replaces it (a Step 10
+    # dossier rewrote the look of every keyframe); the script's other names for it ("GARDEN ROBOT") point at it
+    record_keys: set[str] = set()
     for c in cb.get("characters") or []:
         if isinstance(c, dict) and c.get("name"):
             if str(c["name"]).strip().lower() in removed_chars:
                 continue
             _upsert_char(str(c["name"]), str(c.get("token") or c.get("description") or ""))
+            if isinstance(c.get("record"), dict) and not c.get("manual"):
+                record_keys.add(str(c["name"]).strip().lower())
+                cast_profiles[str(c["name"]).strip().lower()]["record"] = c["record"]
+                cast_profiles[str(c["name"]).strip().lower()]["id"] = str(c.get("id") or "")
 
     # Scene-specific cast locks (cast_lock.json)
     cast_lock_scenes: dict[str, dict[str, str]] = {}
@@ -214,16 +262,24 @@ def load_keyframe_project_context(slug: str, pd: Path) -> dict[str, Any]:
                 continue
             full_ch = character_tokens.load_character(slug, cname) or ch
             merged_desc = _merge_character_dossier_text(cname, full_ch)
+            locked = cname.lower() in record_keys
             _upsert_char(
                 cname,
-                merged_desc,
-                prefer=True,
+                "" if locked else merged_desc,
+                prefer=not locked,
                 archetype=str(full_ch.get("archetype") or ""),
                 style_override=str(full_ch.get("style_override") or ""),
                 ref_photo=_find_cast_ref_photo(pd, full_ch),
             )
     except Exception as e:
         log.debug("character_tokens read failed in keyframe_context: %s", e)
+
+    for c in cb.get("characters") or []:
+        if isinstance(c, dict) and str(c.get("name") or "").strip().lower() in record_keys:
+            for alias in c.get("aliases") or []:
+                ak = re.sub(r"\s*\([^)]*\)", "", str(alias)).strip().lower()
+                if ak and ak not in cast_profiles:
+                    cast_profiles[ak] = cast_profiles[str(c["name"]).strip().lower()]
 
     # Step 08 wardrobe states per scene/location
     wardrobe_states: dict[str, list[dict[str, Any]]] = {}
@@ -240,9 +296,12 @@ def load_keyframe_project_context(slug: str, pd: Path) -> dict[str, Any]:
     # turnarounds and cast profiles whether the shot lists the full name or first name only.
     first_word_map: dict[str, list[str]] = {}
     for k_cp, rec_cp in list(cast_profiles.items()):
-        toks = re.findall(r"[a-z0-9]+", k_cp)
-        if len(toks) >= 2:
-            first_word_map.setdefault(toks[0], []).append(k_cp)
+        # an article or title is no first name: "The Rusty Garden Robot" registered "the" as a cast alias
+        # only at the start: "Thief A" lost its "A", so "Thief" became Thief B's nickname and every "the thief"
+        # in a Thief A shot attached Thief B's face (heist short: a stranger in the vault)
+        first = nickname_of(k_cp)
+        if first:
+            first_word_map.setdefault(first, []).append(k_cp)
     for first_tok, full_keys in first_word_map.items():
         if len(full_keys) == 1:
             full_k = full_keys[0]
@@ -723,7 +782,7 @@ def match_props_tokens(ctx: dict[str, Any], shot_props: list[str]) -> list[str]:
                     break
         if best_k and best_k not in seen_keys:
             seen_keys.add(best_k)
-            cleaned = clean_prop_token(props_map[best_k]["token"], ctx)
+            cleaned = named_prop_token(str(props_map[best_k].get("name") or raw_p), clean_prop_token(props_map[best_k]["token"], ctx))
             if cleaned:
                 matched.append(cleaned)
         if len(matched) >= 3:
@@ -740,6 +799,19 @@ _PROP_SHEET_CLAUSE_RE = re.compile(
     r"\bproduct shot\b|\bcentered composition\b|^clear$|^natural$|^tense$|\bground only\b",
     re.IGNORECASE,
 )
+
+
+def named_prop_token(name: str, token: str) -> str:
+    """The prop's look with its name in it: "The last living flower on the rooftop" (the Sunflower) was drawn as a pink
+    daisy in the robot short's close-ups. The token is kept; the name leads when the token does not say it."""
+    tok = str(token or "").strip()
+    nm = re.sub(r"^(?:the|a|an)\s+", "", re.sub(r"\s*\([^)]*\)", "", str(name or "")).strip(), flags=re.I)
+    if not tok or not nm:
+        return tok
+    head = (re.findall(r"[a-z]+", nm.lower()) or [""])[-1]
+    if head and re.search(rf"(?i)\b{re.escape(head)}", tok):
+        return tok
+    return f"{nm[0].upper()}{nm[1:]}: {tok}"
 
 
 def clean_prop_token(token: str, ctx: dict[str, Any]) -> str:
@@ -814,6 +886,19 @@ def offscreen_shot_characters(sh: dict[str, Any] | None) -> list[tuple[str, str]
     return out
 
 
+# What hands are made of in a stylised look: said positively whenever a shot shows hands, or a close-up draws
+# photographic human hands into a clay or felt film (Hollywood heist short).
+_HAND_MATERIAL = {
+    "claymation": "Every hand and finger is sculpted from the same plasticine clay as the figures: smooth, simplified, "
+                  "slightly chunky clay fingers with soft sculpted creases",
+    "felt": "Every hand and finger is needle-felted wool like the figures: soft, rounded, simplified felt fingers",
+    "pixar_3d": "Every hand and finger is a stylized 3D animated hand like the figures: smooth, simplified, appealing shapes",
+    "anime": "Every hand and finger is drawn in the same 2D cel-shaded anime line art as the figures",
+    "midcentury_2d": "Every hand and finger is drawn in the same flat 2D cartoon style as the figures, simple shapes",
+    "lego": "Every hand is a C-shaped plastic minifigure hand like the figures",
+}
+
+
 def resolve_shot_characters(
     sh: dict[str, Any],
     sc_id: str,
@@ -832,8 +917,10 @@ def resolve_shot_characters(
 
     # Only characters seen on screen: a "(shadow only)" / "(O.S.)" entry got its full turnaround and description, and
     # the model drew it in full (S007-01 fused the panther onto the fox).
+    # "THE GIRL (hand only)" / "WHITE FOX (distant glow)": a framing note, not a name (the fox short made a new face
+    # crop for "the girl (hand only)" and gave the distant fox no reference picture)
     raw_chars = [
-        str(c).strip() for c in (sh.get("characters") or [])
+        re.sub(r"\s*\([^)]*\)", "", str(c)).strip() or str(c).strip() for c in (sh.get("characters") or [])
         if str(c).strip() and not _NOT_ON_SCREEN_RE.match(str(c).strip())
     ]
     if not raw_chars:
@@ -860,6 +947,15 @@ def resolve_shot_characters(
     raw_lowers = {c.lower() for c in raw_chars}
 
     for c in raw_chars:
+        if c.lower() not in cast_profiles:
+            # "ROBOT" in the shot list for "The Rusty Garden Robot" in the cast: the one cast name holding all its
+            # words. Unmatched, the robot had no look token and no reference in any keyframe and was redesigned in
+            # every shot (Hollywood test, robot short).
+            want = set(re.findall(r"[a-z0-9']+", c.lower())) - {"the", "a", "an"}
+            cands = {rec["name"] for rec in cast_profiles.values()       # a set: aliases share one record
+                     if want and want <= set(re.findall(r"[a-z0-9']+", str(rec.get("name") or "").lower()))}
+            if len(cands) == 1:
+                c = next(iter(cands))
         chosen = c
         ck = character_identity.canonical_character_key(c, known_names=known_names, overrides=overrides)
         variants = canon_variants.get(ck) or []
@@ -915,7 +1011,30 @@ def resolve_shot_characters(
             seen_lower.add(chosen.lower())
             resolved.append(chosen)
 
-    return resolved
+    # a character the shot keeps out of frame gets no reference picture: the fox short's opening said "Girl not yet
+    # visible; her red coat hem is just visible at the bottom edge", and the attached girl was drawn anyway
+    return [c for c in resolved if not offscreen_in_shot(sh, c)]
+
+
+_OFF_FRAME = r"(?:not\s+(?:yet\s+)?(?:visible|seen|in\s+(?:the\s+)?frame)|(?:mostly\s+|fully\s+)?off[- ]?(?:frame|screen)|out\s+of\s+(?:the\s+)?frame|unseen)"
+
+
+def offscreen_in_shot(sh: dict[str, Any] | None, name: str) -> bool:
+    """The shot's own words keep this character out of the picture ("Girl not yet visible", "the off-frame girl",
+    "Thief B is off-screen"), and its action never brings them in."""
+    sh = sh or {}
+    text = " ".join(str(sh.get(k) or "") for k in ("composition", "blocking", "action")).lower()
+    words = [w for w in re.findall(r"[a-z0-9']+", str(name or "").lower()) if w not in ("the", "a", "an")]
+    if not text or not words:
+        return False
+    ref = "|".join(re.escape(w) for w in {words[-1], " ".join(words)})
+    pron = r"(?:she|he|they)"
+    hit = re.search(rf"\b(?:{ref})\b[^.;]{{0,30}}?\b{_OFF_FRAME}|\b{_OFF_FRAME}\s+(?:the\s+)?(?:{ref})\b", text)
+    if not hit:
+        return False
+    # comes into the shot later ("enters frame", "steps into view")
+    return not re.search(rf"\b(?:{ref}|{pron})\s+(?:then\s+|finally\s+|slowly\s+)?(?:enters?|steps?\s+into|comes?\s+into|"
+                         rf"appears?|walks?\s+into)\b", text)
 
 
 # Step 11 character-sheet framing that the Step 10 token carries but a scene keyframe must not inherit
@@ -1088,6 +1207,7 @@ def build_shot_keyframe_info(
     toks: list[str] = []
     attention_notes: list[str] = []
     char_refs: list[dict[str, Any]] = []
+    looks: dict[str, str] = {}
 
     for c in resolved_chars:
         rec = cast_profiles.get(c.lower()) or {}
@@ -1106,6 +1226,12 @@ def build_shot_keyframe_info(
                 style_ov_tag = f" [CHARACTER STYLE: {ov_st['positives']}]"
 
         sc_wardrobe, prefer_outfit = match_wardrobe_state(ctx, c, sc_id, heading)
+        if sc_wardrobe and isinstance(rec.get("record"), dict):
+            # a record: its look with this scene's outfit in place of the first one (both outfits in one prompt
+            # drew a mix of the two)
+            import cast_records
+            base_tok = cast_records.compile_token({**rec["record"], "outfit": re.sub(r"\s*\(in [^)]*\)$", "", sc_wardrobe)})
+            sc_wardrobe = ""
         if sc_wardrobe and base_tok:
             toks.append(f"{c}: {base_tok}{style_ov_tag} | SCENE WARDROBE: {sc_wardrobe}")
         elif sc_wardrobe:
@@ -1118,6 +1244,8 @@ def build_shot_keyframe_info(
             attention_notes.append(f"{c} has no visual/wardrobe description in Step 08")
 
         ref_path, ref_url, ref_source = find_character_visual_ref(ctx, c, prefer_outfit=prefer_outfit)
+        looks[c] = (f"{base_tok}, {sc_wardrobe}" if sc_wardrobe and base_tok else sc_wardrobe or
+                    (base_tok if base_tok.lower() != c.lower() else ""))
         char_refs.append({
             "name": c,
             "has_ref": bool(ref_path),
@@ -1163,12 +1291,8 @@ def build_shot_keyframe_info(
         for t in toks
     )
     if not has_human_tokens:
-        style_hdr = re.sub(
-            r",?\s*\b(?:subsurface-scattered skin|groomed hair strands|woven fabric shaders)\b",
-            "",
-            style_hdr,
-            flags=re.IGNORECASE,
-        ).strip(" ,")
+        from studio_app.turnaround_sheet import style_without_people
+        style_hdr = style_without_people(style_hdr)
 
     bits: list[str] = [f"{style_hdr}, {', '.join(cam_specs)}" if style_hdr else ", ".join(cam_specs)]
     offscreen = offscreen_shot_characters(sh)
@@ -1183,6 +1307,15 @@ def build_shot_keyframe_info(
         # Shot actions often run over time ("thrashes on its side, then heaves upright"); a still shows one moment.
         # Without this the model drew both states as two animals (S005-04). The guidance count rule is often cut.
         bits.append("A single frozen moment: each character appears exactly once")
+        framing = sh.get("framing") if isinstance(sh.get("framing"), dict) else {}
+        for fname, note in list(framing.items())[:3]:
+            # the shot list's framing note ("THE GIRL": "hand only") said once, beside the name, not in it
+            bits.append(f"{fname}: {note} in frame")
+        hands = _HAND_MATERIAL.get(str(ctx.get("look") or ""))
+        if hands and re.search(r"(?i)\b(?:hands?|fingers?|fists?|palms?|knuckles?|thumbs?|wrists?|gloved?)\b",
+                               " ".join((comp, act, blocking, expr))):
+            # a close-up of hands in a stylised film drew realistic wrinkled human hands (heist short, claymation)
+            bits.append(hands)
     if not wants_effects:
         # The comic style ("dynamic graphic-novel framing") and the set plate added speed lines and bursts to calm
         # shots. Only shots that ask for them (an attack, an impact) get them.
@@ -1210,7 +1343,7 @@ def build_shot_keyframe_info(
         if blk_static and (movement.lower() == "static" or not blk_static.lower().startswith("empty room")):
             bits.append(blk_static)
 
-    loc_label = matched_loc_names[0] if matched_loc_names else heading
+    loc_label = _plain_place(matched_loc_names[0] if matched_loc_names else heading)
     if set_img_path and set_img_path.is_file():
         if loc_label:
             bits.append(f"Set: {loc_label} (match attached reference)")
@@ -1219,11 +1352,12 @@ def build_shot_keyframe_info(
         short_loc = " ".join(loc_sents[:2])[:220].strip()
         bits.append(f"Set ({loc_label}): {short_loc}" if loc_label else f"Set: {short_loc}")
     elif heading:
-        bits.append(f"Set: {heading}")
+        bits.append(f"Set: {_plain_place(heading)}")
 
     if light:
         bits.append(f"Lighting: {light}")
-    default_prompt = ". ".join(b.rstrip(". ") for b in bits if b)
+    import cast_records
+    default_prompt = cast_records.strip_notes(". ".join(b.rstrip(". ") for b in bits if b))   # crew [notes] never drawn
 
     set_ref_url = ""
     if set_img_path and set_img_path.is_file():
@@ -1233,15 +1367,35 @@ def build_shot_keyframe_info(
         except ValueError:
             set_ref_url = ""
 
+    # the cast as this builder resolved it, for the compiled prompt (shot_compiler.plan_for)
+    compiled_cast = [{"name": r["name"], "ref_path": r["ref_path"], "look": looks.get(r["name"], "")} for r in char_refs]
     return {
         "characters": resolved_chars,
         "char_refs": char_refs,
         "matched_locations": matched_loc_names,
         "set_ref_path": str(set_img_path) if set_img_path else "",
         "set_ref_url": set_ref_url,
-        "default_prompt": default_prompt,
+        "default_prompt": _compiled_or(default_prompt, sh, sc_id, heading, ctx, compiled_cast),
+        "compiled_cast": compiled_cast,
+        "legacy_prompt": default_prompt,
         "attention_notes": attention_notes,
     }
+
+
+def _compiled_or(legacy: str, sh: dict[str, Any], sc_id: str, heading: str, ctx: dict[str, Any],
+                 resolved: list[dict[str, Any]] | None = None) -> str:
+    """The shot's keyframe prompt from shot_compiler (reference pictures by role, no re-description); the old
+    builder's text only when the compiler cannot run (no project folder in the context)."""
+    pd = ctx.get("pd")
+    if not isinstance(pd, Path):
+        return legacy
+    try:
+        from studio_app import shot_compiler
+        return shot_compiler.plan_for(pd, str(ctx.get("slug") or ""), {"id": sc_id, "heading": heading}, sh,
+                                      ctx=ctx, resolved=resolved)["prompt"] or legacy
+    except Exception as e:  # noqa: BLE001  a broken record must not take the keyframe page down
+        log.warning("compiled keyframe prompt failed for %s: %s", sc_id, e)
+        return legacy
 
 
 def default_prompt_for(slug: str, pd: Path, shot_id: str, ctx: dict[str, Any] | None = None) -> str | None:
