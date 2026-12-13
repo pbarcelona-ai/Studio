@@ -3886,6 +3886,7 @@ def _render_keyframe_local_or_gemini(
     fresh_seed: bool = False,
     extra_negative: str = "",
     max_prompt_chars: int = 950,
+    formula: str = "",
 ) -> str:
     """Route Step 11/18 image generation through Local-GPU runners first (ComfyUI -> sd-cli), then Gemini API, never caching placeholders."""
     import hashlib
@@ -3896,6 +3897,13 @@ def _render_keyframe_local_or_gemini(
     # no sentences dropped as repeats, no camera words removed
     prompt = (_succinct_image_prompt(prompt, max_chars=max_prompt_chars) if max_prompt_chars > 0
               else re.sub(r"\s+", " ", str(prompt or "")).strip())
+    # Every picture prompt is held to its Prompt Library formula here, as it is sent: an edit of a picture to Image to
+    # Image, everything else to Text to Image (`formula` says so when the arguments do not). Recorded, not changed.
+    from studio_app import prompt_formulas
+    is_edit = bool(prefer_edit or init_image or mask_image or angle_move)
+    follows = prompt_formulas.report(prompt, formula or ("i2i" if is_edit else "t2i"), negative=extra_negative)
+    if follows["message"]:
+        log.info("prompt of %s: %s", out_png.name, follows["message"])
     eng = str(engine or "auto").strip().lower()
     ref_fingerprints: list[str] = []
     ref_digests: list[str] = []
@@ -3973,6 +3981,7 @@ def _render_keyframe_local_or_gemini(
     _record_media_debug(
         {
             "prompt": prompt,
+            "prompt_formula": follows,
             "extra_negative": extra_negative,
             "aspect_ratio": aspect_ratio,
             "engine": eng,
@@ -4475,6 +4484,14 @@ def _v2_keyframe_render(r: Request):
     if found and bool(r.body.get("fix_findings", False)):
         prompt = prompt_review.fix_prompt(prompt, names) or prompt
         found = prompt_review.problems(prompt, names)
+    follows: dict[str, Any] = {}
+    if is_render:
+        # the Text to Image formula: a gap is reported, never fixed here (Step 18's audit adds what the project knows;
+        # a prompt changed here would count as yours and be left out of later rebuilds), and never stops the render
+        from studio_app import prompt_formulas
+        shot = _shot_entry(pd, shot_id) or {}
+        skip = () if shot.get("characters") or not shot else ("action",)
+        follows = prompt_formulas.report(prompt, "t2i", skip=skip)
     if prompt:
         keyframe_store.set_prompt(pd, meta, shot_id, prompt,
                                   default=keyframe_context.default_prompt_for(slug, pd, shot_id))
@@ -4517,7 +4534,7 @@ def _v2_keyframe_render(r: Request):
     if str(r.body.get("prompt_mode") or "compiled").strip().lower() != "legacy":
         compiled = _render_compiled_keyframe(r, slug, pd, shot_id, prompt, out_png, rel_url, found)
         if compiled is not None:
-            return compiled
+            return {**compiled, "prompt_formula": follows}
 
     # Collect Step 11 character turnarounds, Step 10 cast photos, Step 12 set plate,
     # pinned Scene Anchor, and same-scene previous keyframe continuity using the shared Step 18 context builder.
@@ -4639,6 +4656,7 @@ def _v2_keyframe_render(r: Request):
         fresh_seed=fresh_seed,
         extra_negative=style_negatives,
         max_prompt_chars=KEYFRAME_PROMPT_CHARS,
+        formula="t2i",               # a keyframe, also when it starts from the shot before it
     )
 
     # Free-First Visual QA (local sanity -> free local Ollama Vision QA -> Gemini ONLY if engine=="gemini")
@@ -4685,7 +4703,7 @@ def _v2_keyframe_render(r: Request):
             final_prompt, out_png, aspect_ratio=str(r.body.get("aspect_ratio") or "16:9"), ref_images=ref_imgs,
             engine=req_engine, angle_move=suggested_angle_move, seed=-1, init_strength=init_strength,
             init_image=init_image, prefer_edit=use_edit_model, bypass_cache=True, fresh_seed=True,
-            extra_negative=style_negatives, max_prompt_chars=KEYFRAME_PROMPT_CHARS),
+            extra_negative=style_negatives, max_prompt_chars=KEYFRAME_PROMPT_CHARS, formula="t2i"),
         tries=0 if r.body.get("cast_retry") is False else 2)
 
     keyframe_store.record_render(pd, shot_id, {     # keyframes/<shot>.render.json: what made this picture
@@ -4711,6 +4729,7 @@ def _v2_keyframe_render(r: Request):
         "id": shot_id,
         "image_url": rel_url,
         "model": model_used,
+        "prompt_formula": follows,
         "prompt": prompt,                   # the prompt saved and used (fixed first when fix_findings was asked)
         "refs_used": len(ref_imgs),
         "char_refs_used": char_refs_used,
@@ -10471,6 +10490,9 @@ def _v2_single_prompt_render(r: Request):
     img_url = f"/file/{set_name}/images/{out_img.name}"
 
     if mode == "image":
+        from studio_app import prompt_formulas
+        # the prompt goes to the model as typed; what its formula misses is said beside the picture
+        follows = prompt_formulas.report(img_prompt, "i2i" if ref_pngs else "t2i", negative=full_neg)
         model_used = _render_keyframe_local_or_gemini(
             img_prompt,
             out_img,
@@ -10483,6 +10505,7 @@ def _v2_single_prompt_render(r: Request):
             bypass_cache=True,
             extra_negative=full_neg,
             max_prompt_chars=0,                 # Single Prompts: never cut or shorten what was typed
+            formula="i2i" if ref_pngs else "t2i",
         )
         rel_img_path = f"projects/prompts/{set_name}/images/{out_img.name}"
         prov_path = out_img.with_name(out_img.name + ".render.json")
@@ -10519,6 +10542,10 @@ def _v2_single_prompt_render(r: Request):
             "style_id": style_id,
             "used_reference": bool(ref_pngs),
             "reference_count": len(ref_pngs),
+            # the start picture of a Text to Video clip: the clip's own audit says it, with that formula
+            "warnings": ([f"Prompt auditor: {follows['message']}"]
+                         if follows["message"] and r.body.get("prompt_formula") != "t2v" else []),
+            "prompt_formula": follows,
         }
 
     # Mode == "video": build or reuse opening frame from reference image(s) + prompt, then animate
@@ -10558,7 +10585,10 @@ def _v2_single_prompt_render(r: Request):
     # Pika makes the sound too and reads long prompts, so its sound cues stay and nothing is shortened.
     vid_audit = video_prompt_audit.audit_video_prompt(
         vid_prompt, duration=float(duration), silent=pika_runner is None, motion_text=prompt_raw,
-        token_budget=None if pika_runner else video_prompt_audit.TOKEN_BUDGET)
+        token_budget=None if pika_runner else video_prompt_audit.TOKEN_BUDGET,
+        # Image to Video animates your picture; Text to Video makes its start picture first (also when another engine
+        # made it, and the page says so)
+        formula="t2v" if not use_ref_directly or r.body.get("prompt_formula") == "t2v" else "i2v", look=style_pos)
     vid_prompt = vid_audit["prompt"]
     # Wan's umT5 text encoder reads 512 tokens: a longer prompt is not cut here, but the model ignores its end, so say so
     from .single_prompts import approx_tokens
@@ -12224,7 +12254,8 @@ def _render_prop_or_backdrop_plate(
 
 @route("POST", "/api/v2_generate_asset_prompt")
 def _v2_generate_asset_prompt(r: Request):
-    """Generate a detailed, local-GPU-ready visual prompt for a background, prop, wardrobe/cast, set, or shot (Ollama/local LLM first)."""
+    """Generate a detailed, local-GPU-ready visual prompt for a background, prop, wardrobe/cast or set (Ollama/local LLM
+    first). A keyframe's prompt (`shot`) is not written by an AI: it is built from Steps 07-13."""
     import contextlib
 
     import bookkit
@@ -12237,6 +12268,17 @@ def _v2_generate_asset_prompt(r: Request):
     req_engine = str(r.body.get("engine") or "local").strip().lower()
     if not name and not current_prompt:
         raise PlanError("name or current_prompt is required")
+    if kind == "keyframe":
+        # A keyframe's prompt is what Steps 07-13 say about its shot, put together by the prompt builder: no AI. The AI
+        # writer knew every character of the film but not who is in the shot, and wrote them all into it.
+        from studio_app import keyframe_context
+        shot_id = "".join(ch for ch in str(r.body.get("shot") or "").strip() if ch.isalnum() or ch in "-_")
+        if not slug or not shot_id:
+            raise PlanError("project and shot are required to write a keyframe prompt")
+        built = keyframe_context.default_prompt_for(slug, pdir(slug, "book"), shot_id)
+        if not built:
+            raise PlanError(f"{shot_id} is not in the Step 13 shot list: generate or fix the shot list first.")
+        return {"status": "ok", "prompt": built, "engine": "Steps 07-13", "shot": shot_id}
 
     style_lbl, style_pos, _style_neg, is_photo = ("", "", "", False)
     continuity_desc = ""

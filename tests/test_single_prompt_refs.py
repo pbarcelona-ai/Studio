@@ -170,7 +170,7 @@ def test_a_prompt_longer_than_the_video_model_reads_is_named_in_the_plan(fake_ro
         steps = build_plan(body)
     except PlanError as e:                                      # this test computer's GPU may not allow the model
         pytest.skip(str(e))
-    warn = steps[0].get("warnings") or []
+    warn = [w for w in steps[0].get("warnings") or [] if "reads only" in w]     # formula warnings have their own test
     assert len(warn) == 1 and "row 2" in warn[0] and "reads only 226" in warn[0]
     assert single_prompts.window_warnings("sdxl_turbo", [{"prompt": LONG}], 1) == []     # read in pieces: nothing lost
 

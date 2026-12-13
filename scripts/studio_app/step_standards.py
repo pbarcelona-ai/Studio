@@ -71,7 +71,7 @@ from typing import Any
 import step_layout
 import story_standards as std
 
-from . import step_files, step_numbers
+from . import prompt_formulas, step_files, step_numbers
 
 log = logging.getLogger("studio.step_standards")
 
@@ -1160,6 +1160,7 @@ def _step9(pd: Path, slug: str, run: _Run) -> None:
                 why.append("plain neutral background added (prop plate standard)")
         if why:
             run.prompt_fix(pd, fname, text, new, "; ".join(why), severity="minor")
+        _plate_formula(run, fname, new or text, setting=backdrop)
     if isinstance(pb, dict):
         _prop_tiers(pd, pb, run)
         have = {str(i.get("name") or "").lower() for i in (pb.get("items") or []) if isinstance(i, dict)}
@@ -1175,6 +1176,22 @@ def _step9(pd: Path, slug: str, run: _Run) -> None:
             if n >= 3 and k not in deleted and not any(k == h or k in h or h in k for h in have if h):
                 run.flag(k, f"\"{k}\" is in {n} shots but has no Step 09 prop plate: its look will drift from shot to "
                          "shot.")
+
+
+def _formula_flag(run: _Run, fname: str, text: str, *, skip: tuple[str, ...] = (), **kw: Any) -> None:
+    """Flag a picture prompt that does not follow the Prompt Library's Text to Image formula."""
+    lacks = prompt_formulas.missing(text, "t2i", skip=skip)
+    if lacks:
+        run.flag(fname, f"{fname.removesuffix('.txt')}: {prompt_formulas.message(lacks, 't2i')}", current_text=text, **kw)
+
+
+def _plate_formula(run: _Run, fname: str, text: str, *, setting: bool) -> None:
+    """Steps 09 and 12 save what the plate shows; Render adds the style, light and framing (and a prop's plain
+    background) around it, and checks the whole prompt then. So here it must name its subject, and a set or backdrop
+    its place. An empty plate has no action. Step 10 is not held to the formula: it saves a character's look, which is
+    the [Subject] of other prompts, and style words in it are a fault."""
+    skip = ("action", "style", "lighting", "technical")
+    _formula_flag(run, fname, text, skip=skip if setting else (*skip, "setting"))
 
 
 def _prop_tiers(pd: Path, pb: dict[str, Any], run: _Run) -> None:
@@ -1272,6 +1289,8 @@ def _step11(pd: Path, slug: str, run: _Run) -> None:
             why.append("turnaround standard added (neutral A-pose, plain background)")
         if why:
             run.prompt_fix(pd, fname, text, new, "; ".join(why), severity="minor")
+        # a sheet drawn "from image 1" takes its style from that picture
+        _formula_flag(run, fname, new or text, skip=("style",) if re.search(r"\bimage 1\b", text, re.I) else ())
     t_dir = _p(pd, "assets", "turnarounds")
     for c in [c for c in (_book(pd).get("characters") or []) if isinstance(c, dict)] if t_dir.is_dir() else []:
         who = str(c.get("name") or "").strip()
@@ -1329,6 +1348,7 @@ def _step12(pd: Path, slug: str, run: _Run) -> None:
         if why:
             run.prompt_fix(pd, fname, text, new, "a static set is an empty plate the characters are placed in: "
                            + "; ".join(why))
+        _plate_formula(run, fname, text, setting=True)
     sets = _set_names(pd)
     if sets:
         for sc in _scenes(pd):
@@ -1585,6 +1605,8 @@ def _step18(pd: Path, slug: str, run: _Run) -> None:
             new, why = keyframe_fix(text, names=names, cast=cast, scene_people=people,
                                     place=(set_name.upper() if set_name else place), set_token=set_token,
                                     size=shot_size(sh), aspect=aspect, lighting=str(sh.get("lighting") or ""))
+            # the Text to Image formula is checked, not written in here: the prompt builder writes the prompt
+            _formula_flag(run, shot_id, text, skip=() if cast else ("action",), scene_id=sid)   # an empty set: nobody acts
             norm = re.sub(r"\W+", " ", text).strip().lower()
             if prev_norm and norm == prev_norm:
                 run.flag(shot_id, f"{shot_id} repeats the keyframe before it word for word: a keyframe marks a change "
@@ -1621,12 +1643,15 @@ def _step19(pd: Path, slug: str, run: _Run) -> None:
     vp = _read_json(_p(pd, "video_prompts.json"))
     vp = vp if isinstance(vp, dict) else {}
     for sc in _scenes(pd):
+        lacking: dict[str, list[str]] = {}                  # formula finding -> the built prompts that have it
         for shot_id, sh in _shots(sc):
             if not _p(pd, "videos", f"{shot_id}.mp4").is_file():
                 run.flag(shot_id, f"{shot_id} has no clip yet.", scene_id=_sid(sc))
             rec = vp.get(shot_id)
             text = str(rec.get("prompt") if isinstance(rec, dict) else rec or "").strip()
-            if not text:
+            if not text:                                   # no prompt of yours: the clip is made from the one Studio builds
+                for msg in _built_clip_formula(pd, shot_id, sh):
+                    lacking.setdefault(msg, []).append(shot_id)
                 continue
             cast = [str(c) for c in (sh.get("characters") or []) if str(c).strip()]
             extra = [n for n in names if _named(n, text) and not any(_named(n, c) or _named(c, n) for c in cast)]
@@ -1650,6 +1675,19 @@ def _step19(pd: Path, slug: str, run: _Run) -> None:
             for f in res.get("findings") or []:
                 if not f.get("fixed"):
                     run.flag(shot_id, f"{shot_id}: {f.get('message')}", scene_id=_sid(sc), highlight=str(f.get("words") or ""))
+        for msg, ids in lacking.items():
+            run.flag(f"{_sid(sc)} motion prompts", f"{', '.join(ids)}: {msg}. Say it in the shot's action (Step 13) or "
+                     "in its motion prompt.", scene_id=_sid(sc))
+
+
+def _built_clip_formula(pd: Path, shot_id: str, sh: dict[str, Any]) -> list[str]:
+    """What the motion prompt Studio builds for a shot lacks of the Image to Video formula."""
+    from . import video_prompt_audit
+    from .routes_post import _beat_motion_prompt
+    beat = _beat_motion_prompt(step_layout.project_path(pd), shot_id, _seconds(sh) or 4.0)
+    res = video_prompt_audit.audit_video_prompt(beat["prompt"], characters=beat["characters"], camera=beat["camera"],
+                                                duration=_seconds(sh) or 4.0, motion_text=beat["action"])
+    return [str(f["message"]) for f in res["findings"] if f["kind"] == "formula"]
 
 
 _MOUTH_MOTION = re.compile(r"\b(?:mouth|jaw|beak|lips?|snout|muzzle)\b[^.]{0,60}\b(?:open\w*|clos\w*|flap\w*|"

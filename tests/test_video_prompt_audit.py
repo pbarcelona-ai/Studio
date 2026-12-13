@@ -16,7 +16,8 @@ def test_it_removes_what_makes_the_model_invent_and_adds_the_lock():
     p = a["prompt"]
     assert "Cut to the garden" not in p and "masterpiece" not in p and "birdsong" not in p
     kinds = {f["kind"]: f["fixed"] for f in a["findings"]}
-    assert kinds == {"sound": True, "filler": True, "cut": True, "extra_people": False, "camera": True}
+    assert kinds == {"sound": True, "filler": True, "cut": True, "extra_people": False, "camera": True,
+                     "pace": True, "formula": False}
     assert "SCENE LOCK:" in p and "Only Mia and Gran appear, each exactly once" in p and "Camera: locked" in p
     assert "Liquid moves only where the action moves it" in p and "PHYSICS:" in p                       # pouring tea: the liquid rule
     assert va.audit_video_prompt(p, characters=["Mia", "Gran"], duration=4)["prompt"] == p   # idempotent

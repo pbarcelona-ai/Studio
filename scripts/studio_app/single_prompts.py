@@ -48,6 +48,14 @@ def window_warnings(model, rows, first_row):
     return out
 
 
+def formula_warnings(kind, rows, first_row):
+    """One line per prompt that does not follow its Prompt Library formula (Text to Video / Text to Image)."""
+    from . import prompt_formulas
+    key, skip = ("t2v", ("audio",)) if kind == "video" else ("t2i", ())          # these video models make no sound
+    reports = [prompt_formulas.report(r.get("prompt") or "", key, negative=r.get("negative") or "", skip=skip) for r in rows]
+    return [f"⚠ row {first_row + i}: {rep['message']}" for i, rep in enumerate(reports) if rep["message"]]
+
+
 # ---------------------------------------------------------------- single prompts (text to video / text to image)
 
 
@@ -319,7 +327,7 @@ def prompt_plan(opt, commit):
     runner = make_runner(service, gpu, user, slug)
     runner_model = model if kind == "video" else f"image_{model}"
     steps = []
-    warn = window_warnings(model, rows, first)
+    warn = window_warnings(model, rows, first) + formula_warnings(kind, rows, first)
     for s_, e_ in chunks(first, last, batch):
         argv, env = runner(runner_model, s_, e_, csv_name)
         steps.append({"label": f"{kind} {model}: rows {s_}-{e_}", "argv": argv, "env": env})

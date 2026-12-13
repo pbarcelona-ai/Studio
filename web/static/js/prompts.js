@@ -884,6 +884,7 @@ async function runPRefGenerate(mode, promptLine, countTag = "", ui = {}) {
       aspect_ratio: aspect,
       duration: durationSec,
     };
+    if (ui.formula) payload.prompt_formula = ui.formula;       // "t2v": the words of a Text to Video clip, also when its start picture is made first
     if (ui.engine) payload.engine = ui.engine;                 // a Create Anything frame's model pick (Image to Video)
     const seedBox = String("seed" in ui ? ui.seed : ($("pseed")?.value || "")).trim();   // blank: a new seed each click
     if (/^\d+$/.test(seedBox)) payload.seed = parseInt(seedBox, 10);

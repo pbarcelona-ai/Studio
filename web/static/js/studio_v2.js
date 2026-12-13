@@ -5106,7 +5106,7 @@
     });
   }
 
-  function attachPromptGenAndImportTools({ container, textarea, getProject, kind, getName, getContext, setStatus, compact }) {
+  function attachPromptGenAndImportTools({ container, textarea, getProject, kind, getName, getContext, getShot, setStatus, compact }) {
     if (!container || !textarea) return;
     const pad = compact ? "padding:4px 8px;font-size:11px;" : "padding:5px 10px;font-size:var(--text-xs);";
 
@@ -5115,13 +5115,16 @@
     btnGenPrompt.className = "btn btn--secondary";
     btnGenPrompt.style.cssText = pad;
     btnGenPrompt.textContent = "✨ Generate Prompt";
-    btnGenPrompt.title = "Generate a detailed local-GPU prompt (uses Ollama/local LLM first) into the editable box";
+    const fromSteps = typeof getShot === "function";          // a keyframe: written from its shot in Steps 07-13, no AI
+    btnGenPrompt.title = fromSteps
+      ? "Write this shot's prompt from Steps 07–13: its cast, set, props, action, light and the film style"
+      : "Generate a detailed local-GPU prompt (uses Ollama/local LLM first) into the editable box";
     btnGenPrompt.addEventListener("click", async () => {
       const slug = typeof getProject === "function" ? getProject() : "";
       const name = typeof getName === "function" ? getName() : "";
       const ctx = typeof getContext === "function" ? getContext() : "";
       btnGenPrompt.disabled = true;
-      if (setStatus) setStatus("Generating detailed prompt (Ollama/local)…", false);
+      if (setStatus) setStatus(fromSteps ? "Writing the prompt from Steps 07–13…" : "Generating detailed prompt (Ollama/local)…", false);
       try {
         const res = await callApi("/api/v2_generate_asset_prompt", {
           project: slug || "",
@@ -5129,12 +5132,14 @@
           name: name || "",
           current_prompt: name ? "" : textarea.value.trim(),
           context: ctx || "",
+          shot: fromSteps ? getShot() : "",
           engine: "local",
         });
         if (res && res.prompt) {
           textarea.value = res.prompt;
           textarea.dispatchEvent(new Event("input", { bubbles: true }));
-          if (setStatus) setStatus(`✓ Detailed prompt loaded (${res.engine || "local"}) — edit or Save Prompt.`, false);
+          if (setStatus) setStatus(fromSteps ? `✓ ${getShot()}'s prompt written from Steps 07–13. Edit it or click Save Prompt.`
+            : `✓ Detailed prompt loaded (${res.engine || "local"}) — edit or Save Prompt.`, false);
         }
       } catch (err) {
         if (setStatus) setStatus("Generate prompt failed: " + (err.message || err), true);
@@ -12380,7 +12385,9 @@
       const lockTag = res.init_strength_used
         ? ` · Lock ${Number(res.init_strength_used).toFixed(2)} (${res.primary_ref_id || res.continuity_mode})`
         : (res.anchor_shot_ref ? ` · Anchor ${res.anchor_shot_ref}` : "");
-      setV2KfStatus(`✓ Rendered keyframe ${shot.id} (${res.model || "image"}${refTag}${lockTag})${physTag}`, res.physics_passed === false);
+      const missing = (res.prompt_formula && res.prompt_formula.missing) || [];
+      const formulaTag = missing.length ? ` · ⚠️ Prompt misses the ${res.prompt_formula.formula} formula's ${missing.join(", ")}` : "";
+      setV2KfStatus(`✓ Rendered keyframe ${shot.id} (${res.model || "image"}${refTag}${lockTag})${physTag}${formulaTag}`, res.physics_passed === false);
     } catch (err) {
       setV2KfStatus(`Keyframe ${shot.id} failed: ` + (err.message || err), true);
     } finally {
@@ -12887,7 +12894,7 @@
         getProject: () => v2KfState.project,
         kind: "keyframe",
         getName: () => `${shot.id} (${sc.heading || ""})`,
-        getContext: () => shot.action || "",
+        getShot: () => shot.id,
         setStatus: (t, isErr) => setV2KfStatus(t, !!isErr),
         compact: true,
       });

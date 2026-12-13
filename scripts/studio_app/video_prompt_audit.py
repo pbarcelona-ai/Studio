@@ -11,6 +11,9 @@ sign with gibberish text, a second copy of the hero, a cup that melts into the h
   4. Adds PHYSICS detail for each kind of motion it finds (walking, running, jumping, throwing, holding, liquids, fire,
      cloth and hair, flight, vehicles, sitting, doors, four-legged animals), plus general rules (gravity, contact,
      constant size, shape and count, no morphing).
+  5. Holds the prompt to the Prompt Library's formula (prompt_formulas.py): Image to Video for a clip that starts from a
+     picture, Text to Video for one made from words. Camera, pace and protection list are added when missing; the
+     subject's action and what moves around it are only flagged, never invented.
 
 audit_video_prompt() is deterministic (no AI call) and idempotent: auditing an audited prompt changes nothing.
 """
@@ -18,6 +21,8 @@ from __future__ import annotations
 
 import re
 from typing import Any
+
+from . import prompt_formulas
 
 LOCK_TAG = "SCENE LOCK:"
 PHYSICS_TAG = "PHYSICS:"
@@ -213,6 +218,11 @@ _BIRD = re.compile(r"(?i)\b(?:birds?|crows?|ravens?|gulls?|seagulls?|pigeons?|do
 _FLIES = re.compile(r"(?i)\b(?:fl(?:y|ies|ying|ew)|soar\w*|glid\w*|hover\w*|flutter\w*|flap\w*|swoop\w*|wings?)\b")
 
 
+# not the shot's own words: the beat template's frame and the style's cadence
+_NOT_OWN = re.compile(r"(?i)Animate the uploaded keyframe[^.]*\.(?:\d[^.]*\.)?|Use the uploaded image[^.]*\.|Preserve [^.]*\.|"
+                      r"One continuous [^.]*\.|\d[\d.]*\s*[–-]\s*[\d.]+ seconds\s*—[^\n]*|Motion cadence:.*")
+
+
 def _find(kind: str, message: str, words: str = "", fixed: bool = False) -> dict[str, Any]:
     return {"kind": kind, "message": message, "words": words.strip()[:120], "fixed": fixed}
 
@@ -336,7 +346,8 @@ def audit_video_prompt(prompt: str, *, characters: list[str] | None = None, dura
                        camera: str = "", silent: bool = True, max_physics: int = 3,
                        motion_text: str | None = None, token_budget: int | None = TOKEN_BUDGET,
                        identities: dict[str, str] | None = None, speaking: bool | None = None,
-                       motion_kinds: list[str] | None = None) -> dict[str, Any]:
+                       motion_kinds: list[str] | None = None, formula: str = "i2v",
+                       look: str = "") -> dict[str, Any]:
     """Audit and fix a video prompt. Returns {"prompt", "original", "findings", "changed", "physics"}.
 
     characters: the shot's characters (who may be in the clip); empty = whoever is in the start picture.
@@ -348,6 +359,8 @@ def audit_video_prompt(prompt: str, *, characters: list[str] | None = None, dura
     identities: name -> what each character is (cast_identities()): said in the lock, so a girl and a fox in one
         shot stay a girl and a white fox (the fox short: the girl grew a fox's tail, the white fox turned red).
     speaking: False = nobody speaks in the shot: mouths stay closed (the fox short's silent fox moved its mouth).
+    formula: the Prompt Library formula it is held to, "i2v" or "t2v"; "" = none.
+    look: style words that reach the clip another way (its start picture's Visual Style), counted for the formula.
     """
     original = str(prompt or "").strip()
     import cast_records
@@ -456,11 +469,15 @@ def audit_video_prompt(prompt: str, *, characters: list[str] | None = None, dura
         cam = (f" Camera: {camera}." if camera and camera.lower() not in ("locked", "static", "locked camera")
                else " Camera: locked, no pan, tilt or zoom.")
         findings.append(_find("camera", "No camera direction: the model picks its own moves. Added.", "", True))
+    pace = ""
+    if formula and any(p[0] == "pace" for p in prompt_formulas.missing(described, "i2v")):
+        pace = f" Pace: smooth and steady over {duration:g} seconds."
+        findings.append(_find("pace", "No speed or timing: the model picks its own pace. Added.", "", True))
     ident = " ".join(f"{n} is {d.rstrip('. ')}." for n, d in (identities or {}).items() if d)
     mouths = " Mouths stay closed: nobody speaks." if speaking is False and (chars or identities) else ""
     lock = (f"{LOCK_TAG} One continuous shot from the start picture, no cuts. {who}; no other people, animals or "
             f"objects enter, appear or vanish.{(' ' + ident) if ident else ''}{mouths} No text, signs or "
-            f"watermarks.{cam}")
+            f"watermarks.{cam}{pace}")
 
     motion = _STOCK_LINES.sub(" ", motion_text if motion_text else described)
     for rx, rep in _SUBTLE:                      # the physics of what the prompt now says, not what it said
@@ -526,6 +543,16 @@ def audit_video_prompt(prompt: str, *, characters: list[str] | None = None, dura
         findings.append(_find("too_long", f"Prompt is about {tokens} tokens with the lock and physics; the model reads "
                                           f"{WAN_TOKENS}, so it may ignore the end. Shorten the shot's action."))
     final = f"{text}\n{lock}\n{physics_line()}".strip()
+    if formula:
+        # what the clip is about is judged on the shot's own words: the template, the lock and the physics also say
+        # "settles", "falls" and "stays", in every prompt
+        own = _STOCK_LINES.sub(" ", _NOT_OWN.sub(" ", motion_text or described))
+        added = ("camera", "pace", "protect", "constraints")                  # the lock says these
+        lacks = prompt_formulas.missing(f"{own}\n{look}", formula, skip=(*added, *(("audio",) if silent else ())))
+        left = {p[0] for p in prompt_formulas.missing(final, formula)} & set(added)
+        lacks += [p for p in prompt_formulas.FORMULAS[formula][2] if p[0] in left]
+        if lacks:
+            findings.append(_find("formula", prompt_formulas.message(lacks, formula)))
     return {
         "prompt": final,
         "original": original,

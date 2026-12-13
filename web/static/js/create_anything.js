@@ -192,6 +192,7 @@
       await runPRefGenerate("video", prompt, "", { ...ui, refs: { b64: [], rel: [] }, onResult });
       return;
     }
+    ui = { ...ui, formula: "t2v" };                           // the auditor holds the prompt to the Text to Video formula
     const { progress, ...picUi } = ui;                       // the progress bar is the clip's
     let picture = null;
     if (imgModel) {
