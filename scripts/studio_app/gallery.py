@@ -386,13 +386,18 @@ def _sync_library_media(templates_list) -> int:
     FFmpeg, a broken file) is skipped, never copied full size. Returns how many files were saved."""
     # a video prompt also without its sound sentence: "Use this" puts that in the frame's own Sound effects box
     split = _templates().split_audio
-    ids = {_prompt_key(text): t["id"] for t in templates_list for text in (split(t)["video_prompt"], t["prompt"]) if re.fullmatch(r"[a-z0-9_]{1,80}", str(t.get("id") or ""))}
+    ids: dict = {}                                    # prompt -> {kind: template id}: a picture and a video prompt may share their text
+    for t in templates_list:
+        if re.fullmatch(r"[a-z0-9_]{1,80}", str(t.get("id") or "")):
+            for text in (split(t)["video_prompt"], t["prompt"]):
+                ids.setdefault(_prompt_key(text), {})[t.get("kind")] = t["id"]
     saved = 0
     for key, items in prompt_set_results().items():
-        tid = ids.get(key)
-        if not tid:
+        tids = ids.get(key)
+        if not tids:
             continue
         for it in items:
+            tid = tids.get(it["kind"]) or next(reversed(tids.values()))
             set_name, rel = it["file"].split("/", 1)
             src = PROMPT_SETS / set_name / rel
             if src.suffix.lower() not in LIBRARY_TYPES:

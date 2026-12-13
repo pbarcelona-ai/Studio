@@ -1,0 +1,6 @@
+{
+  "prompt": "A hyper-realistic, cinematic portrait of a wise, androgynous shaman of indeterminate age. Their weathered skin is etched with intricate, bioluminescent circuit-like tattoos that pulse with a soft, cyan light. They are draped in ceremonial robes woven from dark moss and shimmering, metallic fiber-optic threads. In one hand, they hold a gnarled wooden staff entwined with glowing energy conduits and topped with a floating, crystalline artifact. Perched on their shoulder is a small, mechanical owl with holographic wings and camera-lens eyes that blink with a soft, red light. Their expression is serene and ancient, eyes holding a deep, knowing look",
+  "model": "comfyui:flux2-klein-4b",
+  "from": "projects/prompts/single_refs/images/single_20261213_101746_01d680.png",
+  "snapshot_of_video": false
+}

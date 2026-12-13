@@ -164,3 +164,20 @@ def test_file_route_serves_the_library_folder_only(dirs, monkeypatch):
     assert handler.safe_project_file("/file/", "/file/prompt_library/t2i_sunset_beach/a.png", allowed) == (lib / "t2i_sunset_beach" / "a.png").resolve()
     assert handler.safe_project_file("/file/", "/file/prompt_library/../secret.png", allowed) is None
     assert handler.safe_project_file("/file/", "/file/prompt_library/t2i_sunset_beach/a.json", allowed) is None
+
+
+@pytest.mark.skipif(not shutil.which("ffmpeg"), reason="needs ffmpeg")
+def test_a_picture_and_its_clip_with_the_same_prompt_go_to_their_own_tiles(dirs):
+    """t2i_circuit_shaman and i2v_circuit_shaman share their text: each gets the result of its own kind."""
+    pytest.importorskip("cv2")
+    sets, lib = dirs
+    t = _tpl("t2i_circuit_shaman")
+    assert t["prompt"] == _tpl("i2v_circuit_shaman")["prompt"]
+    img, clip = sets / "s" / "images" / "single_1.png", sets / "s" / "videos" / "single_2.mp4"
+    _big_png(img)
+    _clip(clip)
+    for f in (img, clip):
+        f.with_name(f.name + ".render.json").write_text(json.dumps({"prompt": t["prompt"], "model": "m"}), encoding="utf-8")
+    assert _sample("t2i_circuit_shaman")["kind"] == "image" and _sample("i2v_circuit_shaman")["kind"] == "video"
+    assert [f.name for f in (lib / "t2i_circuit_shaman").glob("*.*g")] == ["s__images__single_1.jpg"]
+    assert not list((lib / "i2v_circuit_shaman").glob("*.jpg"))
