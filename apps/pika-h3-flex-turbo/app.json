@@ -1,0 +1,156 @@
+{
+  "$schema": "../../schema/app.schema.json",
+  "id": "pika-h3-flex-turbo",
+  "name": "Pika H3 Flex Turbo: Photo to Video",
+  "section": "video",
+  "summary": "The faster Pika H3 Flex: a 5-15 s clip with sound from a photo, in four steps.",
+  "higgsfield_feature": "Create Video",
+  "pack": "video-pika-h3",
+  "status": "ready",
+  "workflow": "workflow.api.json",
+  "source": {
+    "template": "video_pika_h3_flex_fl2va.json",
+    "comfyui": "0.47.0",
+    "notes": "As pika-h3-flex, with the 4-step FL2VA file of Pika-H3-Flex-Turbo-LoRA (Flex and LightX2V's turbo in one LoRA) and its model card's settings: 4 steps, simple schedule, video shift 6, audio shift 3. The photo, scaled to 0.381 MP in steps of 32, sets the clip's size (832x480 for 16:9)."
+  },
+  "inputs": [
+    {
+      "id": "image",
+      "type": "image",
+      "label": "Photo",
+      "required": true,
+      "limits": {
+        "max_mb": 20
+      },
+      "bind": [
+        {
+          "node": "114",
+          "field": "image"
+        }
+      ]
+    },
+    {
+      "id": "prompt",
+      "type": "textarea",
+      "label": "What happens",
+      "required": true,
+      "default": "The person smiles, waves at the camera and says: \"Hey, good to see you.\"",
+      "help": "Put spoken words in quotes; describe sounds and music too.",
+      "bind": [
+        {
+          "node": "105:104",
+          "field": "prompt"
+        }
+      ]
+    },
+    {
+      "id": "duration",
+      "type": "slider",
+      "label": "Duration (s)",
+      "min": 5,
+      "max": 15,
+      "step": 1,
+      "default": 5,
+      "bind": [
+        {
+          "node": "105:111",
+          "field": "value"
+        }
+      ],
+      "help": "Pika H3 Flex makes 5 to 15 second clips."
+    },
+    {
+      "id": "megapixels",
+      "type": "slider",
+      "label": "Size (megapixels)",
+      "min": 0.3,
+      "max": 1.0,
+      "step": 0.001,
+      "default": 0.381,
+      "help": "0.381 is 832x480 for a 16:9 picture; 1.0 is about 1344x768 and needs far more memory and time.",
+      "bind": [
+        {
+          "node": "119",
+          "field": "megapixels"
+        }
+      ]
+    },
+    {
+      "id": "seed",
+      "type": "seed",
+      "label": "Seed",
+      "default": -1,
+      "help": "-1 picks a random seed",
+      "bind": [
+        {
+          "node": "105:15",
+          "field": "noise_seed"
+        }
+      ]
+    }
+  ],
+  "outputs": [
+    {
+      "node": "92",
+      "type": "video",
+      "label": "Video"
+    }
+  ],
+  "models": [
+    {
+      "repo": "Comfy-Org/MiniMax-H3",
+      "file": "diffusion_models/minimax_h3_fl2va_pruned_int8_convrot.safetensors",
+      "dir": "diffusion_models",
+      "gb": 20.97,
+      "phase": "denoise",
+      "license": "MiniMax H3 Community License"
+    },
+    {
+      "repo": "Pika-Labs/Pika-H3-Flex-Turbo-LoRA",
+      "file": "pika_h3_flex_turbo_4step_fl2va.safetensors",
+      "dir": "loras",
+      "gb": 3.91,
+      "phase": "denoise",
+      "license": "MiniMax H3 Community License"
+    },
+    {
+      "repo": "Comfy-Org/MiniMax-H3",
+      "file": "text_encoders/qwen3vl_32b_minimax_h3_nvfp4_awq.safetensors",
+      "dir": "text_encoders",
+      "gb": 15.69,
+      "phase": "encode",
+      "license": "MiniMax H3 Community License"
+    },
+    {
+      "repo": "Comfy-Org/MiniMax-H3",
+      "file": "vae/minimax_h3_video_vae_int8_convrot.safetensors",
+      "dir": "vae",
+      "gb": 2.81,
+      "phase": "decode",
+      "license": "MiniMax H3 Community License"
+    },
+    {
+      "repo": "Comfy-Org/MiniMax-H3",
+      "file": "vae/minimax_h3_audio_vae_fp32.safetensors",
+      "dir": "vae",
+      "gb": 0.61,
+      "phase": "decode",
+      "license": "MiniMax H3 Community License"
+    }
+  ],
+  "credits": [
+    "MiniMax H3 (MiniMax H3 Community License)",
+    "Pika H3 Flex by Pika / Mellis, Inc. (MiniMax H3 Community License)",
+    "Minimax-h3-Turbo by LightX2V"
+  ],
+  "test": {
+    "image": "test/portrait.png",
+    "prompt": "she smiles",
+    "duration": 5
+  },
+  "min_vram_gb": 20.97,
+  "platforms": [
+    "win_cuda",
+    "linux_cuda"
+  ]
+}

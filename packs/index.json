@@ -213,6 +213,16 @@
     "gated": {},
     "default": false
   },
+  "video-pika-h3": {
+    "apps": [
+      "pika-h3-flex",
+      "pika-h3-flex-turbo"
+    ],
+    "download_gb": 45.95,
+    "needs_hf_token": false,
+    "gated": {},
+    "default": false
+  },
   "video-scail": {
     "apps": [
       "recast"

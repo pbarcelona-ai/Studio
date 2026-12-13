@@ -639,9 +639,9 @@ def _active_project_model_refs() -> set[str]:
 
 def _builtin_engine_files() -> set[str]:
     """Lower-case names of the model files the built-in image engines load by name: ComfyUI's GGUF workflows (FLUX.2 klein,
-    Z-Image) and sd-cli. No model pack lists them, so "Delete All Unused" used to delete them (it took models/sd_cli,
+    Z-Image), sd-cli and Pika H3 Flex. No model pack lists them, so "Delete All Unused" used to delete them (it took models/sd_cli,
     and Single Prompts lost FLUX.2 klein)."""
-    from local_runners import comfyui_gguf_workflows, sd_cli_runner
+    from local_runners import comfyui_gguf_workflows, pika_flex, sd_cli_runner
     names: set[str] = set()
 
     def walk(v: Any) -> None:
@@ -656,6 +656,7 @@ def _builtin_engine_files() -> set[str]:
                 walk(x)
     walk(comfyui_gguf_workflows.GGUF_MODEL_SPECS)
     walk(sd_cli_runner.MODEL_CATALOG)
+    walk(pika_flex.model_files())                   # Create Anything's Pika H3 Flex video engines
     return names
 
 
@@ -703,7 +704,7 @@ def _scan_models_disk() -> dict[str, Any]:
         unused = False
         reason = "In pack & compatible with current GPU"
         if p.name.lower() in builtin:
-            reason = "Used by the built-in image engine (ComfyUI FLUX.2 klein / Z-Image, sd-cli)"
+            reason = "Used by a built-in engine (ComfyUI FLUX.2 klein / Z-Image / Pika H3 Flex, sd-cli)"
         elif not matched_packs:
             unused = True
             reason = "Not referenced by any model pack"

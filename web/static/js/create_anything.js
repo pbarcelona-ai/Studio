@@ -15,7 +15,8 @@
   const PICTURE_TYPES = ["image/png", "image/jpeg", "image/webp"];
   const DEFAULT_MOTION = "natural motion, subtle camera movement";
   // Image to Video's model picker -> the engine of /api/v2_single_prompt_render's animating step: "" = "local" (Wan 2.2 in
-  // diffusers, then Wan2GP, whichever is installed), "wan_diffusers" / "wan2gp" = only that one, "still" = no AI model: the
+  // diffusers, then Wan2GP, whichever is installed), "wan_diffusers" / "wan2gp" / "pika_h3_flex" /
+  // "pika_h3_flex_turbo" (PIKA: on ComfyUI, with sound) = only that one, "still" = no AI model: the
   // server's FFmpeg push-in over the picture. (The Models tab's …_i2v models animate a book's keyframes, not a chosen picture.)
   const I2V_MODEL_KEY = "studio.ca.i2v";
 
@@ -96,13 +97,16 @@
 
   // Text to Video: the video models that animate a picture (the engines of /api/v2_single_prompt_render). Any other pick
   // makes the clip from the prompt alone, so the image model is not used: its pull-down is off and the note says so.
-  const ANIMATORS = ["", "wan_diffusers", "wan2gp", "still"];
+  const PIKA = ["pika_h3_flex", "pika_h3_flex_turbo"];
+  const PIKA_NOTE = "Makes its own sound: describe it in the prompt, with spoken words in quotes. At least 5 seconds. Needs the video-pika-h3 " +
+    "model pack (46 GB). Its MiniMax H3 licence does not cover use in the USA, EU, UK or South Korea without MiniMax's permission.";
+  const ANIMATORS = ["", "wan_diffusers", "wan2gp", ...PIKA, "still"];
   function syncT2vModels() {
     const img = el("caT2vImgModel"), vid = el("caT2vModel"), note = el("caT2vModelNote");
     if (!img || !vid) return;
     const direct = !ANIMATORS.includes(vid.value);
     img.disabled = direct;
-    if (note) note.textContent = !direct ? "" : "This video model works straight from the prompt, so no image model is used." +
+    if (note) note.textContent = !direct ? (PIKA.includes(vid.value) ? PIKA_NOTE : "") : "This video model works straight from the prompt, so no image model is used." +
       (vid.value.startsWith("cogvideox") ? " It always makes 6 seconds: a shorter Length cuts the clip, a longer one slows it down." : "");
   }
 
@@ -358,7 +362,11 @@
         const saved = localStorage.getItem(I2V_MODEL_KEY) || "";
         if ([...i2vModel.options].some((o) => o.value === saved)) i2vModel.value = saved;
       } catch (e) { /* private window */ }
+      const i2vNote = el("caI2vModelNote");
+      const sayNote = () => { if (i2vNote) i2vNote.textContent = PIKA.includes(i2vModel.value) ? PIKA_NOTE : ""; };
+      sayNote();
       i2vModel.addEventListener("change", () => {
+        sayNote();
         try { localStorage.setItem(I2V_MODEL_KEY, i2vModel.value); } catch (e) { /* private window */ }
       });
     }

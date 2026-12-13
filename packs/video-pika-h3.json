@@ -1,0 +1,88 @@
+{
+  "pack": "video-pika-h3",
+  "apps": [
+    "pika-h3-flex",
+    "pika-h3-flex-turbo"
+  ],
+  "download_gb": 45.95,
+  "needs_hf_token": false,
+  "custom_nodes": [],
+  "models": [
+    {
+      "repo": "Comfy-Org/MiniMax-H3",
+      "file": "diffusion_models/minimax_h3_fl2va_pruned_int8_convrot.safetensors",
+      "dir": "diffusion_models",
+      "gb": 20.97,
+      "name": "minimax_h3_fl2va_pruned_int8_convrot.safetensors",
+      "gated": false,
+      "license": "MiniMax H3 Community License",
+      "used_by": [
+        "pika-h3-flex",
+        "pika-h3-flex-turbo"
+      ]
+    },
+    {
+      "repo": "Pika-Labs/Pika-H3-Flex",
+      "file": "comfy/loras/pika_h3_flex_fl2va_comfy_bf16.safetensors",
+      "dir": "loras",
+      "gb": 1.96,
+      "name": "pika_h3_flex_fl2va_comfy_bf16.safetensors",
+      "gated": false,
+      "license": "MiniMax H3 Community License",
+      "used_by": [
+        "pika-h3-flex"
+      ]
+    },
+    {
+      "repo": "Pika-Labs/Pika-H3-Flex-Turbo-LoRA",
+      "file": "pika_h3_flex_turbo_4step_fl2va.safetensors",
+      "dir": "loras",
+      "gb": 3.91,
+      "name": "pika_h3_flex_turbo_4step_fl2va.safetensors",
+      "gated": false,
+      "license": "MiniMax H3 Community License",
+      "used_by": [
+        "pika-h3-flex-turbo"
+      ]
+    },
+    {
+      "repo": "Comfy-Org/MiniMax-H3",
+      "file": "text_encoders/qwen3vl_32b_minimax_h3_nvfp4_awq.safetensors",
+      "dir": "text_encoders",
+      "gb": 15.69,
+      "name": "qwen3vl_32b_minimax_h3_nvfp4_awq.safetensors",
+      "gated": false,
+      "license": "MiniMax H3 Community License",
+      "used_by": [
+        "pika-h3-flex",
+        "pika-h3-flex-turbo"
+      ]
+    },
+    {
+      "repo": "Comfy-Org/MiniMax-H3",
+      "file": "vae/minimax_h3_audio_vae_fp32.safetensors",
+      "dir": "vae",
+      "gb": 0.61,
+      "name": "minimax_h3_audio_vae_fp32.safetensors",
+      "gated": false,
+      "license": "MiniMax H3 Community License",
+      "used_by": [
+        "pika-h3-flex",
+        "pika-h3-flex-turbo"
+      ]
+    },
+    {
+      "repo": "Comfy-Org/MiniMax-H3",
+      "file": "vae/minimax_h3_video_vae_int8_convrot.safetensors",
+      "dir": "vae",
+      "gb": 2.81,
+      "name": "minimax_h3_video_vae_int8_convrot.safetensors",
+      "gated": false,
+      "license": "MiniMax H3 Community License",
+      "used_by": [
+        "pika-h3-flex",
+        "pika-h3-flex-turbo"
+      ]
+    }
+  ]
+}

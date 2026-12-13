@@ -10377,6 +10377,15 @@ def _v2_single_prompt_render(r: Request):
     # "local" by default: this computer only. With "auto" a failed local render went to Gemini without a word whenever a
     # Gemini key was saved (it did, after the FLUX.2 klein files were deleted). Now the local error is shown instead.
     req_engine = str(r.body.get("engine") or "local").strip().lower()
+    from local_runners import pika_flex
+    pika_runner: ComfyUIRunner | None = None
+    if mode == "video" and req_engine in pika_flex.ENGINES:       # say what is missing now, not after the start picture is made
+        if gpu_profile().get("backend", "cuda") != "cuda":
+            raise PlanError("Pika H3 Flex needs an NVIDIA graphics card.")
+        pika_runner = ComfyUIRunner(timeout=pika_flex.RUN_TIMEOUT_S)
+        why = pika_flex.problem(req_engine, pika_runner)
+        if why:
+            raise PlanError(why)
 
     set_dir = ROOT / "projects" / "prompts" / set_name
     set_dir.mkdir(parents=True, exist_ok=True)
@@ -10546,8 +10555,10 @@ def _v2_single_prompt_render(r: Request):
     # Automatic prompt audit (video_prompt_audit): no cuts, sound cues or filler; a scene lock (only what is in the
     # start picture, nothing new appears) and physics detail for the motion the typed prompt describes.
     from studio_app import video_prompt_audit
-    vid_audit = video_prompt_audit.audit_video_prompt(vid_prompt, duration=float(duration), silent=True,
-                                                      motion_text=prompt_raw)
+    # Pika makes the sound too and reads long prompts, so its sound cues stay and nothing is shortened.
+    vid_audit = video_prompt_audit.audit_video_prompt(
+        vid_prompt, duration=float(duration), silent=pika_runner is None, motion_text=prompt_raw,
+        token_budget=None if pika_runner else video_prompt_audit.TOKEN_BUDGET)
     vid_prompt = vid_audit["prompt"]
     # Wan's umT5 text encoder reads 512 tokens: a longer prompt is not cut here, but the model ignores its end, so say so
     from .single_prompts import approx_tokens
@@ -10562,7 +10573,27 @@ def _v2_single_prompt_render(r: Request):
     runner_used = ""
     wan_failures: list[str] = []
 
-    if prof.get("tier") != "mac_8g_lite":
+    if pika_runner is not None:
+        # Picked by name: a failure is shown as one, never replaced by the zoom over the still picture
+        vid_warnings = []
+        made_s = pika_flex.clip_seconds(duration)
+        if made_s != duration:
+            vid_warnings.append(f"⚠ Pika H3 Flex makes clips of {pika_flex.MIN_SECONDS} to {pika_flex.MAX_SECONDS} seconds: this one is {made_s} s, not {duration} s.")
+        if full_neg:
+            vid_warnings.append("⚠ Pika H3 Flex has no negative prompt: the negative words were not used.")
+        duration = made_s
+        try:
+            render_jobs.set_canceller(pika_runner.cancel)
+            pika_flex.make_clip(req_engine, pika_runner, picture=start_frame, prompt=vid_prompt, seconds=duration, seed=vid_seed,
+                                out_mp4=out_mp4, profile=prof, on_progress=render_jobs.report)
+            runner_used = req_engine
+        except Exception as e:
+            render_jobs.check_cancelled()
+            log.warning("single prompt %s failed: %s", req_engine, e)
+            raise PlanError(f"Pika H3 Flex could not make the clip: {str(e)[-600:]}") from e
+        finally:
+            render_jobs.set_canceller(None)
+    elif prof.get("tier") != "mac_8g_lite":
         if req_engine in ("auto", "wan_diffusers", "local"):
             try:
                 w_runner = WanDiffusersRunner()
@@ -10668,7 +10699,7 @@ def _v2_single_prompt_render(r: Request):
         "model": runner_used,
         "style_id": style_id,
         "duration": duration,
-        "warnings": (vid_warnings if runner_used in ("wan_diffusers", "wan2gp") else
+        "warnings": (vid_warnings if runner_used in ("wan_diffusers", "wan2gp", *pika_flex.ENGINES) else
                      # the animatic is a slow zoom over the start picture: say why Wan did not make the clip (a crash
                      # such as Wan2GP's half-update went unnoticed, as the render still "succeeded")
                      [f"⚠ Wan did not make this clip, so it is a slow zoom over the start picture. {f}"

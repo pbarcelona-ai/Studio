@@ -3758,6 +3758,8 @@
                       <option value="">Best installed (Wan 2.2, then Wan2GP)</option>
                       <option value="wan_diffusers">Wan 2.2 image-to-video (diffusers)</option>
                       <option value="wan2gp">Wan2GP image-to-video</option>
+                      <option value="pika_h3_flex">Pika H3 Flex: 5-12 s with sound, 6 steps</option>
+                      <option value="pika_h3_flex_turbo">Pika H3 Flex Turbo: 5-12 s with sound, 4 steps (faster)</option>
                       <option value="still">Animated still: slow push-in, no AI model (fastest)</option>
                     </optgroup>
                     <optgroup label="Straight from the prompt (no image model)" id="caT2vDirect"></optgroup>
@@ -3866,12 +3868,15 @@
                 </div>
                 <div class="ca-slot ca-slot--model">
                   <label class="f" for="caI2vModel">Video model</label>
-                  <select id="caI2vModel">
+                  <select id="caI2vModel" aria-describedby="caI2vModelNote">
                     <option value="">Best installed (Wan 2.2, then Wan2GP)</option>
                     <option value="wan_diffusers">Wan 2.2 image-to-video (diffusers)</option>
                     <option value="wan2gp">Wan2GP image-to-video</option>
+                    <option value="pika_h3_flex">Pika H3 Flex: 5-12 s with sound, 6 steps</option>
+                    <option value="pika_h3_flex_turbo">Pika H3 Flex Turbo: 5-12 s with sound, 4 steps (faster)</option>
                     <option value="still">Animated still: slow push-in, no AI model (fastest)</option>
                   </select>
+                  <small id="caI2vModelNote" class="ca-frame__note" aria-live="polite"></small>
                 </div>
                 <div class="ca-slot ca-slot--model2" aria-hidden="true"></div>
                 <div class="ca-slot ca-slot--shape">
