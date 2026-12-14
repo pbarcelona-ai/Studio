@@ -22,7 +22,7 @@ from typing import Any
 
 from layout import project_dir
 
-from . import cast_check, engines, pipeline_engines, prompt_formulas, render_jobs, shot_compiler, single_prompts, step_files, step_numbers
+from . import cast_check, clip_sound, engines, pipeline_engines, prompt_formulas, render_jobs, shot_compiler, single_prompts, step_files, step_numbers
 from .api import Request, route
 from .common import PlanError
 from .config import I2V_MODELS, MODEL_DEFAULTS, ROOT, VIDEO_MODELS
@@ -151,6 +151,7 @@ def render_text(r: Request, slug: str, pd: Path, shot: str) -> dict[str, Any]:
     step_files.save_titled_prompt(pd, step_numbers.VIDEO, shot, step_files.video_prompt_title(pd, shot), prompt)
     out = pd / "videos" / f"{shot}.mp4"
     make_text_clip(model, prompt, out, seconds=seconds, seed=seed, negative=negative)
+    clip_sound.drop(pd, shot)
     if routes_post._is_monochrome_project(pd=pd):
         routes_post._enforce_monochrome_mp4(out)
     notes = []
@@ -171,9 +172,10 @@ def render_text(r: Request, slug: str, pd: Path, shot: str) -> dict[str, Any]:
             "cast_check": {k: qa.get(k) for k in ("ran", "passed", "problems")}}
 
 
-def pika_clip(engine: str, picture: Path, prompt: str, out: Path, *, seconds: float, seed: int, profile: dict[str, Any] | None) -> None:
+def pika_clip(engine: str, picture: Path, prompt: str, out: Path, *, seconds: float, seed: int, profile: dict[str, Any] | None,
+              sound_for: tuple[Path, str] | None = None) -> str:
     """Pika H3 Flex for a shot: it makes at least 5 s with its own sound, so the clip is cut to the shot's length and its sound is left
-    out (Steps 16 and 17 make the film's)."""
+    out (Steps 16 and 17 make the film's). sound_for (project, shot): keep it as that shot's effects (clip_sound). Returns what to say about it."""
     from local_runners import pika_flex
     from local_runners.comfyui_runner import ComfyUIRunner
     if not picture.is_file():
@@ -192,6 +194,7 @@ def pika_clip(engine: str, picture: Path, prompt: str, out: Path, *, seconds: fl
         pipeline_engines.ffmpeg(["-i", str(raw), "-t", f"{seconds:.3f}", "-an", "-c:v", "libx264", "-crf", "16", "-pix_fmt", "yuv420p",
                                  "-movflags", "+faststart", str(part)])
         os.replace(part, out)
+        return clip_sound.take(*sound_for, raw, seconds) if sound_for else ""
     finally:
         render_jobs.set_canceller(None)
         raw.unlink(missing_ok=True)

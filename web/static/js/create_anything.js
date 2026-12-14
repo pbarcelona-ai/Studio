@@ -101,7 +101,7 @@
   // makes the clip from the prompt alone, so the image model is not used: its pull-down is off and the note says so.
   const PIKA = ["pika_h3_flex", "pika_h3_flex_turbo"];
   const PIKA_NOTE = "Makes its own sound: describe it in the prompt, with spoken words in quotes. At least 5 seconds. Needs the video-pika-h3 " +
-    "model pack (46 GB). Its MiniMax H3 licence does not cover use in the USA, EU, UK or South Korea without MiniMax's permission.";
+    "model pack (46 GB).";
   const ANIMATORS = ["", "wan_diffusers", "wan2gp", ...PIKA, "still"];
   function syncT2vModels() {
     const img = el("caT2vImgModel"), vid = el("caT2vModel"), note = el("caT2vModelNote");

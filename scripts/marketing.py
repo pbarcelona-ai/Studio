@@ -10,6 +10,7 @@ shared by every style). render() cuts them from that style's film clips with the
 looks like the film:
   exports/marketing_<style>/trailer_16x9.mp4, trailer_9x16.mp4, teaser_1.mp4 .. teaser_3.mp4 (9:16, captions burned in),
   poster.png (2:3), thumbnail.png (16:9), captions.txt (logline, tagline, posts)
+The words chosen in Step 23's Marketing hooks (marketing/hooks.json, studio_app/marketing_hooks.py) take the place of the plan's.
 The kit needs the film (the trailer is cut from its clips): the style's clips must be approved.
 """
 from __future__ import annotations
@@ -46,6 +47,42 @@ def load(pdir: Path) -> dict:
         return json.loads(plan_path(pdir).read_text(encoding="utf-8"))
     except (OSError, ValueError):
         return {}
+
+
+def hooks_path(pdir: Path) -> Path:
+    return pdir / "marketing" / "hooks.json"
+
+
+def load_hooks(pdir: Path) -> dict:
+    """The lines of Step 23's Marketing hooks: {"options": {kind: [{text, ...}]}, "chosen": {kind: [text]}, "model"}."""
+    try:
+        d = json.loads(hooks_path(pdir).read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        d = {}
+    d = d if isinstance(d, dict) else {}
+    options, chosen = (x if isinstance(x, dict) else {} for x in (d.get("options"), d.get("chosen")))
+    return {"options": {k: [x for x in v if isinstance(x, dict) and x.get("text")] for k, v in options.items() if isinstance(v, list)},
+            "chosen": {k: [str(t) for t in v if t] for k, v in chosen.items() if isinstance(v, list)}, "model": str(d.get("model") or "")}
+
+
+def with_hooks(pdir: Path, plan: dict) -> dict:
+    """The plan with the lines the user chose in Step 23 in place of the Trailer Editor's. The saved plan stays as it is."""
+    mine = load_hooks(pdir)["chosen"]
+    if not plan or not any(mine.values()):
+        return plan
+    out = {**plan, "teasers": [dict(t) for t in plan.get("teasers") or []], "posts": list(plan.get("posts") or [])}
+    if mine.get("tagline"):
+        out["tagline"] = mine["tagline"][0]
+    if mine.get("youtube_title"):
+        out["youtube_title"] = mine["youtube_title"][0]
+    for key in ("poster", "thumbnail"):
+        if mine.get(key) and isinstance(plan.get(key), dict):
+            out[key] = {**plan[key], "text": mine[key][0]}
+    for teaser, text in zip(out["teasers"], mine.get("teaser", []), strict=False):
+        teaser["caption"] = text
+    posts = mine.get("post", [])
+    out["posts"][:len(posts)] = posts
+    return out
 
 
 def _picks(x, rows: int, max_total: float, what: str) -> None:
@@ -162,6 +199,7 @@ def render(pdir: Path, sid: str, sizes: dict | None = None) -> dict:
     p = load(pdir)
     if not p:
         raise MarketingError("Write the marketing plan first.")
+    p = with_hooks(pdir, p)
     if not gates.approved(pdir, clips.gate_step(pdir, sid), clips.gate_data(pdir, sid)):
         raise MarketingError(f"Approve the {sid} clips first: the kit is cut from the film's clips.")
     sz = {"wide": (1920, 1080), "tall": (1080, 1920), "poster": (1200, 1800), "thumb": (1280, 720), **(sizes or {})}
@@ -188,7 +226,8 @@ def render(pdir: Path, sid: str, sizes: dict | None = None) -> dict:
             raise MarketingError(f"the {key}'s shot has no picture in this style")
         _poster(setdir / s["image"], out / fname, size, p["title"], p[key].get("text", ""))
         made.append(fname)
-    (out / "captions.txt").write_text("\n\n".join([f"TITLE: {p['title']}", f"LOGLINE: {p['logline']}", f"TAGLINE: {p['tagline']}"]
+    (out / "captions.txt").write_text("\n\n".join([f"TITLE: {p['title']}"] + ([f"YOUTUBE TITLE: {p['youtube_title']}"] if p.get("youtube_title") else [])
+                                                  + [f"LOGLINE: {p['logline']}", f"TAGLINE: {p['tagline']}"]
                                                   + [f"TEASER {i}: {t['caption']}" for i, t in enumerate(p["teasers"], 1)]
                                                   + [f"POST {i}: {x}" for i, x in enumerate(p.get("posts", []), 1)]) + "\n", encoding="utf-8")
     made.append("captions.txt")

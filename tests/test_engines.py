@@ -85,7 +85,7 @@ def test_delete_says_so_when_the_file_is_in_use(sets, monkeypatch):
 def test_an_engine_that_is_not_installed_is_listed_and_says_how_to_get_it(tmp_path, monkeypatch):
     monkeypatch.setattr(engines, "LOCAL_AI", tmp_path)
     assert {e["id"] for e in engines.listing()} == set(engines.ENGINES) and not any(e["ready"] for e in engines.listing())
-    assert "not installed" in engines.listing("music")[0]["label"] and "non-commercial" in engines.listing("music")[0]["label"]
+    assert "not installed" in engines.listing("music")[0]["label"] and "commercial" not in engines.listing("music")[0]["label"]      # Help > About says it
     with pytest.raises(PlanError, match="press Install"):
         engines.run("musicgen", [{"text": "x", "out": str(tmp_path / "a.wav")}])
     for e in engines.ENGINES.values():

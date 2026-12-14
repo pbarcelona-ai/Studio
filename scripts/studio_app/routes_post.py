@@ -8927,8 +8927,12 @@ def _mix_stems_to_wav(
         total_len = max(len(dlg_track), len(master_fol_l), len(score_l), dlg_len_est)
         total_len = min(total_len, _MIX_RATE * max(120, int(film_len / _MIX_RATE) + 2))
 
+    # Sounds Pika made with a clip and the user kept (Step 19): they play during their shot in place of the Step 17 effects
+    from studio_app import clip_sound
+    own_sound = clip_sound.of_timeline(pd, timeline)
+
     # Build scene-aligned stereo foley bus when per-scene custom SFX exist and a timeline is present
-    if timeline and scene_sfx_files and total_len > 0:
+    if timeline and (scene_sfx_files or own_sound) and total_len > 0:
         foley_l = [0.0] * total_len
         foley_r = [0.0] * total_len
         slots = _rendered_timeline_slots(pd)
@@ -8937,6 +8941,18 @@ def _mix_stems_to_wav(
             s0 = max(0, min(total_len, int(round(sl["start"] * _MIX_RATE))))
             s1 = max(s0, min(total_len, int(round(sl["end"] * _MIX_RATE))))
             sc_k = sl["scene_key"]
+            loop_from = s0
+            if sl["shot_id"] in own_sound:
+                try:
+                    own_l, own_r = _read_stereo_48k(own_sound[sl["shot_id"]])
+                except Exception as e:
+                    log.warning("Step 22: the kept sound of %s cannot be read: %s", sl["shot_id"], e)
+                    own_l, own_r = [], []
+                if own_l:
+                    n_own = min(len(own_l), s1 - s0)       # once, not looped: silence if the shot was made longer since
+                    foley_l[s0:s0 + n_own] = own_l[:n_own]
+                    foley_r[s0:s0 + n_own] = own_r[:n_own]
+                    continue
             if sc_k in scene_sfx_files:
                 if sc_k not in scene_audio_cache:
                     try:
@@ -8946,10 +8962,12 @@ def _mix_stems_to_wav(
                 src_l, src_r = scene_audio_cache[sc_k]
             else:
                 src_l, src_r = master_fol_l, master_fol_r
+                if not scene_sfx_files:                    # the master runs on under the film, as it does without kept sounds
+                    loop_from = 0
             if src_l:
                 n_src = len(src_l)
                 for idx_s in range(s0, s1):
-                    si = (idx_s - s0) % n_src
+                    si = (idx_s - loop_from) % n_src
                     foley_l[idx_s] = src_l[si]
                     foley_r[idx_s] = src_r[si]
     else:
@@ -9030,7 +9048,9 @@ def _v2_audio_mix_render(r: Request):
     foley_dir = pd / "audio" / "foley"
     foley_file = foley_dir / "foley_master.wav"
     has_scene_foley = foley_dir.is_dir() and any(p.stat().st_size > 100 for p in foley_dir.glob("scene_*.wav"))
-    has_foley = foley_file.is_file() or has_scene_foley
+    from studio_app import clip_sound
+    kept = clip_sound.of_timeline(pd, _film_timeline(pd))
+    has_foley = foley_file.is_file() or has_scene_foley or bool(kept)
     score_file = pd / "audio" / "score" / "score_master.wav"
     if not dlg_files and not has_foley and not score_file.is_file():
         raise PlanError("No audio tracks found yet. Render at least one Dialogue line (Step 16) or Score/Foley track (Step 17) first.")
@@ -9061,7 +9081,7 @@ def _v2_audio_mix_render(r: Request):
         "duration_sec": round(total_len / float(_MIX_RATE), 1),
         "sample_rate": _MIX_RATE,
         "channels": 2,
-        "stems": {"dialogue_files": len(dlg_files), "foley": has_foley, "scene_foley": has_scene_foley, "score": score_file.is_file()},
+        "stems": {"dialogue_files": len(dlg_files), "foley": has_foley, "scene_foley": has_scene_foley, "clip_sounds": sorted(kept), "score": score_file.is_file()},
         "lufs_master": lufs_info,
     }
 
@@ -9147,13 +9167,21 @@ def _v2_export_make(r: Request):
 
     if target == "stems_zip":
         out = exp_dir / "audio_stems.zip"
-        wavs = list((pd / "audio").rglob("*.wav")) if (pd / "audio").is_dir() else []
-        if not wavs:
+        # name in the ZIP -> file. Each step keeps its own folder now (step_layout), so audio/ alone misses them.
+        wavs: dict[str, Path] = {}
+        for sub, folder in (("", pd / "audio"), *((f"{x}/", pd / "audio" / x) for x in ("dialogue", "score", "foley", "sfx", "mix"))):
+            for w in sorted(folder.rglob("*.wav")) if folder.is_dir() else []:
+                wavs.setdefault(sub + w.relative_to(folder).as_posix(), w)
+        from studio_app import clip_sound
+        kept = clip_sound.of_timeline(pd, _film_timeline(pd))
+        if not wavs and not kept:
             raise PlanError("No rendered WAV stems found yet. Render dialogue (Step 16) or Score/Foley (Step 17) first.")
         with zipfile.ZipFile(out, "w", compression=zipfile.ZIP_DEFLATED) as zf:
-            for w in wavs:
-                zf.write(w, arcname=w.relative_to(pd / "audio").as_posix())
-        return {"status": "ok", "target": target, "files": len(wavs), "download_url": f"/download/{slug}/exports/audio_stems.zip"}
+            for name, w in wavs.items():
+                zf.write(w, arcname=name)
+            for w in kept.values():
+                zf.write(w, arcname=f"clip_sound/{w.name}")
+        return {"status": "ok", "target": target, "files": len(wavs) + len(kept), "download_url": f"/download/{slug}/exports/audio_stems.zip"}
 
     if target in ("master_mp4", "shorts_9x16"):
         from . import film_assembly, pipeline_engines, render_jobs
@@ -9730,7 +9758,7 @@ def _v2_video_render(r: Request):
     out_mp4 = vid_dir / f"{shot_id}.mp4"
     rel_url = f"/file/{slug}/videos/{shot_id}.mp4"
     from local_runners import pika_flex
-    from studio_app import clip_source
+    from studio_app import clip_sound, clip_source
     if clip_source.chosen(slug, pd, shot_id, r.body.get("source")) == "text":
         return clip_source.render_text(r, slug, pd, shot_id)
 
@@ -9849,6 +9877,7 @@ def _v2_video_render(r: Request):
         )
 
     runner_used = ""
+    keep_sound, sound_note = False, ""                # Pika only: its sound kept as the shot's effects (clip_sound)
     fallback_reason = ""
     from studio_app import render_jobs             # progress + Cancel when this runs as a background job (async)
     try:
@@ -9933,7 +9962,12 @@ def _v2_video_render(r: Request):
                 }, out_mp4, on_progress=render_jobs.report):
                     runner_used = "wan2gp"
         elif engine in pika_flex.ENGINES:
-            clip_source.pika_clip(engine, kf_png, wan_prompt, out_mp4, seconds=duration, seed=vid_seed, profile=prof)
+            keep_sound = r.body.get("keep_sound") is True
+            if keep_sound:
+                wan_prompt = clip_sound.prompt_with_sound(wan_prompt, clip_sound.note_of(pd, shot_id))
+                step_files.save_titled_prompt(pd, step_numbers.VIDEO, shot_id, step_files.video_prompt_title(pd, shot_id), wan_prompt)
+            sound_note = clip_source.pika_clip(engine, kf_png, wan_prompt, out_mp4, seconds=duration, seed=vid_seed, profile=prof,
+                                               sound_for=(pd, shot_id) if keep_sound else None)
             runner_used = engine
         if not runner_used and not auto_engine and engine != "local_animatic":
             raise PlanError(f"{engine} made no clip: it is not installed or not running. Pick another image to video model")
@@ -10013,6 +10047,8 @@ def _v2_video_render(r: Request):
         finally:
             tmp_anim.unlink(missing_ok=True)
         runner_used = "local_animatic"
+    if not keep_sound:
+        clip_sound.drop(pd, shot_id)               # the sound of the clip this one replaces
 
     if _is_monochrome_project(pd=pd):
         _enforce_monochrome_mp4(out_mp4)
@@ -10040,6 +10076,9 @@ def _v2_video_render(r: Request):
         if cast_qa.get("ran") and not cast_qa.get("passed") and r.body.get("cast_retry", True) is not False:
             first = out_mp4.with_name(f"{shot_id}.first.mp4")
             shutil.copy2(out_mp4, first)
+            sound, first_sound = clip_sound.path(pd, shot_id), clip_sound.path(pd, f".first_{shot_id}")
+            if keep_sound and sound.is_file():
+                shutil.copy2(sound, first_sound)
             try:
                 again = _v2_video_render(Request(query=r.query, body={**r.body, "fresh_seed": True, "seed": None,
                                                                       "cast_retry": False, "async": False}))
@@ -10049,9 +10088,13 @@ def _v2_video_render(r: Request):
             qa2 = (again or {}).get("cast_check") or {}
             if again and len(qa2.get("problems") or []) < len(cast_qa["problems"]):
                 first.unlink(missing_ok=True)
+                first_sound.unlink(missing_ok=True)
                 again["cast_check"] = {**qa2, "rerenders": 1, "first_problems": cast_qa["problems"]}
                 return again
             shutil.move(str(first), str(out_mp4))
+            clip_sound.drop(pd, shot_id)
+            if first_sound.is_file():
+                first_sound.replace(sound)
             cast_qa = {**cast_qa, "rerenders": 1, "second_problems": qa2.get("problems") or []}
 
     return {
@@ -10061,6 +10104,8 @@ def _v2_video_render(r: Request):
         "cast_check": {k: cast_qa.get(k) for k in ("ran", "passed", "problems", "rerenders", "first_problems",
                                                     "second_problems") if k in cast_qa},
         "negative_prompt_note": negative_prompt_note,
+        "notes": [sound_note] if sound_note else [],
+        "sound_url": clip_sound.url(slug, pd, shot_id),
         "negative_terms_removed": neg_terms_removed,
         "hero_props_locked": hero_props_locked,
         "motion_cfg": wgp_cfg,

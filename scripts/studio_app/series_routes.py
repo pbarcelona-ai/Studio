@@ -160,7 +160,7 @@ def _mk_get(r: Request):
         if f.is_dir():
             kits[s["id"]] = [{"name": x.name, "url": f"/file/{d.name}/exports/marketing_{s['id']}/{x.name}"} for x in sorted(f.iterdir())
                              if x.suffix in (".mp4", ".png")] + ([{"name": "captions.txt", "text": (f / "captions.txt").read_text(encoding="utf-8")}] if (f / "captions.txt").is_file() else [])
-    return {"plan": marketing.load(d) or None, "kits": kits}
+    return {"plan": marketing.with_hooks(d, marketing.load(d)) or None, "kits": kits}
 
 
 @route("POST", "/api/marketing_render")

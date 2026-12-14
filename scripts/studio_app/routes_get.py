@@ -1249,7 +1249,7 @@ def _v2_keyframes(r: Request):
             saved_vid_prompts = json.loads(vp_path.read_text(encoding="utf-8")) or {}
         except (OSError, ValueError):
             saved_vid_prompts = {}
-    from . import clip_source
+    from . import clip_sound, clip_source
     clip_sources = clip_source.load(pd)
     raw_scenes: list[Any] = []
     if sl_path.is_file():
@@ -1380,6 +1380,7 @@ def _v2_keyframes(r: Request):
                 "is_anchor": bool(anchor_shot_id and anchor_shot_id == sid),
                 "has_image": has_img,
                 "has_video": bool((pd / "videos" / f"{sid}.mp4").is_file() and (pd / "videos" / f"{sid}.mp4").stat().st_size > 100),
+                "sound_url": clip_sound.url(slug, pd, sid),
                 "motion_prompt": str((saved_vid_prompts.get(sid).get("prompt") if isinstance(saved_vid_prompts.get(sid), dict) else saved_vid_prompts.get(sid)) or sh.get("action") or "").strip(),
                 "negative_motion_prompt": str((saved_vid_prompts.get(sid).get("negative_prompt") if isinstance(saved_vid_prompts.get(sid), dict) else "") or "").strip(),
                 "clip_source": "text" if by_text else "keyframe",
@@ -1812,7 +1813,8 @@ def _v2_postprod(r: Request):
     mix_cfg = saved.get("mix") or {}
     tl_cfg = saved.get("timeline") or {}
 
-    from .routes_post import _detect_local_lipsync_engines
+    from . import clip_sound
+    from .routes_post import _detect_local_lipsync_engines, _film_timeline
 
     ls_engines = _detect_local_lipsync_engines()
     default_lip = "latentsync" if ls_engines.get("latentsync") else ("liveportrait" if ls_engines.get("liveportrait") else "latentsync")
@@ -1826,6 +1828,7 @@ def _v2_postprod(r: Request):
             "dialogue_wavs": len(dlg_files),
             "has_foley": foley_master.is_file() or bool(scene_foley),
             "scene_foley": [f.stem[len("scene_"):] for f in scene_foley],
+            "clip_sounds": sorted(clip_sound.of_timeline(pd, _film_timeline(pd))),
             "has_score": score_master.is_file(),
             "total_shots": total_shots,
             "total_seconds": round(total_sec, 1),

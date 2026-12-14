@@ -12357,6 +12357,7 @@
     if (prompt) body.prompt = prompt;
     if (negative || (text && card)) body.negative_prompt = negative;
     if (text) body.text_model = $("v2TextVideoModel")?.value || "";
+    else if (body.engine.startsWith("pika_") && $("v2KeepPikaSound")?.checked) body.keep_sound = true;
     return body;
   }
   const _v2ClipModel = body => (body.source === "text" ? (body.text_model || "the text to video model") : body.engine);
@@ -12370,6 +12371,42 @@
       + (res.notes || []).map(n => `\n⚠ ${n}`).join("")
       + (res.prompt_audit && res.prompt_audit.summary ? `\n${res.prompt_audit.summary}` : "")
       + ((res.prompt_audit?.findings || []).filter(f => !f.fixed).map(f => `\n⚠ ${f.message}${f.words ? ` (“${f.words}”)` : ""}`).join(""));
+  }
+
+  // The sound kept from a Pika clip, to hear it and to stop using it. The clip above it is silent.
+  function _v2ClipSoundRow(s, slug) {
+    const row = document.createElement("div");
+    row.className = "v2-clip-sound";
+    row.style.cssText = "display:flex;gap:6px;align-items:center;flex-wrap:wrap;margin-top:4px;font-size:10.5px;color:#94a3b8";
+    const name = document.createElement("span");
+    name.style.flexBasis = "100%";
+    name.textContent = "🔊 Pika's sound, used in Step 22 in place of the Step 17 effects";
+    const audio = document.createElement("audio");
+    audio.controls = true;
+    audio.preload = "none";
+    audio.src = s.sound_url;
+    audio.style.cssText = "flex:1;min-width:140px;height:30px";
+    audio.setAttribute("aria-label", `Sound of ${s.id}`);
+    const off = document.createElement("button");
+    off.type = "button";
+    off.className = "btn btn--ghost";
+    off.style.cssText = "padding:3px 8px;font-size:10.5px";
+    off.textContent = "Remove sound";
+    off.setAttribute("aria-label", `Remove the sound of ${s.id}`);
+    off.addEventListener("click", async () => {
+      off.disabled = true;
+      try {
+        await callApi("/api/clip_sound_remove", { project: slug, shot: s.id });
+        s.sound_url = "";
+        row.remove();
+        _v2ClipSay(`✓ ${s.id}: its sound is removed. Step 22 uses the Step 17 effects for it: mix again if you already mixed.`);
+      } catch (err) {
+        off.disabled = false;
+        _v2ClipSay(`Could not remove ${s.id}'s sound: ` + (err.message || err), true);
+      }
+    });
+    row.append(name, audio, off);
+    return row;
   }
 
   // The "Clip from" choice. Only a shot with nobody in it has one: text to video would invent a new look for a character.
@@ -12455,6 +12492,7 @@
     if (s.image_url && !byText) video.poster = s.image_url;
     video.parentElement.after(title);
     if (s.text_ok) title.after(_v2ClipSourceRow(s, slug));
+    if (s.sound_url) title.after(_v2ClipSoundRow(s, slug));
     card.querySelector(".v2-vid-prompt-name").textContent = byText ? "Text to video prompt (describe everything: the model sees no picture)"
       : "Motion Prompt (describe only what SHOULD move)";
     const ta = card.querySelector(".v2-vid-motion-prompt"), neg = card.querySelector(".v2-vid-neg-motion-prompt"), btn = card.querySelector(".v2-redo-clip-btn");
@@ -12499,14 +12537,27 @@
   }
 
   // The image to video models that cannot run on this computer now say so in the list.
-  const V2_PIKA_NOTE = "The clip is cut to the shot's length and its sound is left out (the film's sound comes from Steps 16 and 17). Runs on ComfyUI. " +
-    "Its MiniMax H3 licence does not cover use in the USA, EU, UK or South Korea without MiniMax's permission.";
+  const V2_PIKA_NOTE = "Runs on ComfyUI. The clip is cut to the shot's length. ";
+  const V2_PIKA_SILENT = "Its sound is left out: the film's sound comes from Steps 16 and 17.";
+  const V2_PIKA_SOUND = "Its sound is kept for the shot: Step 22 plays it in place of the Step 17 effects.";
   async function _v2MarkClipModels() {
     const sel = $("v2LocalVideoEngine"), note = $("v2LocalVideoEngineNote");
     if (!sel) return;
-    const sayNote = () => { if (note) note.textContent = sel.value.startsWith("pika_") ? V2_PIKA_NOTE : ""; };
+    const keep = $("v2KeepPikaSound"), keepRow = $("v2KeepSoundRow");
+    const sayNote = () => {
+      const pika = sel.value.startsWith("pika_");
+      if (keepRow) keepRow.style.display = pika ? "flex" : "none";
+      if (note) note.textContent = pika ? V2_PIKA_NOTE + (keep?.checked ? V2_PIKA_SOUND : V2_PIKA_SILENT) : "";
+    };
     if (!sel.dataset.noted) {
       sel.dataset.noted = "1";
+      if (keep) {
+        try { keep.checked = localStorage.getItem("studio.step19.keepSound") === "1"; } catch (e) { /* private window */ }
+        keep.addEventListener("change", () => {
+          try { localStorage.setItem("studio.step19.keepSound", keep.checked ? "1" : "0"); } catch (e) { /* private window */ }
+          sayNote();
+        });
+      }
       sel.addEventListener("change", sayNote);
     }
     sayNote();
@@ -15200,6 +15251,7 @@
     const slug = ($("proj")?.value || "").trim();
     if (!slug) return;
     loadV2LipsyncTargets(slug);
+    if (window.loadMarketingHooks) window.loadMarketingHooks(slug);      // Step 23
     try {
       const data = await callApi(`/api/v2_postprod?project=${encodeURIComponent(slug)}`);
       v2PostState = data;
@@ -15280,6 +15332,7 @@
         $("v2MixFolDesc").textContent = c.has_foley
           ? (scFol.length ? `✓ Foley ready: per-scene SFX for ${scFol.join(", ")} (mixed under those scenes' shots)` : "✓ Foley master WAV ready.")
           : "Not rendered yet (Step 17).";
+        if ((c.clip_sounds || []).length) $("v2MixFolDesc").textContent += ` Pika's own sound is used for ${c.clip_sounds.join(", ")}.`;
       }
       if ($("v2MixScoDesc")) $("v2MixScoDesc").textContent = c.has_score ? "✓ Score master WAV ready." : "Not rendered yet (Step 17).";
       if ($("v2MixDlgRange")) { $("v2MixDlgRange").value = String(mx.dialogue_db ?? 0); if ($("v2MixDlgLbl")) $("v2MixDlgLbl").textContent = `Volume: ${mx.dialogue_db ?? 0} dB`; }

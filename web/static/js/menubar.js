@@ -852,6 +852,16 @@
     renderManual(manualMarkdownCache, $("mbManualSearch")?.value || "");
   }
 
+  // The licences of the AI models: only here, not beside the model pickers.
+  function _licencesHtml(rows) {
+    if (!rows || !rows.length) return "";
+    return `<details style="font-size:12.5px"><summary style="cursor:pointer;font-weight:700;color:#cbd5e1">AI model licences</summary>` +
+      `<p style="margin:6px 0;color:#94a3b8">Check the licence of each model you used before you publish or sell a film.</p>` +
+      rows.map(x => `<div style="margin:0 0 8px;overflow-wrap:anywhere"><strong>${escHtml(x.licence)}</strong>` +
+        (x.note ? `<div style="color:#fbbf24">${escHtml(x.note)}</div>` : "") +
+        `<div style="color:#94a3b8">${escHtml(x.models.join(", "))}</div></div>`).join("") + `</details>`;
+  }
+
   async function openAboutDialog() {
     openModal("mbAboutModal");
     const body = $("mbAboutBody");
@@ -868,6 +878,7 @@
         `<div><strong>License:</strong> ${escHtml(info.license || "MIT")}</div>` +
         `<div><strong>Active Project:</strong> ${escHtml((activeProjectMeta && activeProjectMeta.name) || currentSlug() || "(none)")}</div>` +
         `</div>` +
+        _licencesHtml(info.model_licences) +
         `<div style="font-size:12px;color:#94a3b8">Runs 100% locally on your computer with optional cloud GPU &amp; API support. Press <code>F1</code> anytime for the full User Manual.</div>`;
     } catch (err) {
       body.textContent = "Could not load About info: " + err.message;

@@ -52,7 +52,7 @@ AUDIO_MODELS = {
     "qwen3_tts": ("narration", "Qwen3-TTS 1.7B", "newer, more natural voices (Jan 2026)"),
     "chatterbox_turbo": ("narration", "Chatterbox-Turbo", "natural voice, understands tags like [chuckle]"),
     "mmaudio": ("sfx", "MMAudio", "experimental"),
-    "audioldm2": ("sfx", "AudioLDM 2", "sound effects and ambience; non-commercial licence; run once on a CPU, not on a GPU"),
+    "audioldm2": ("sfx", "AudioLDM 2", "sound effects and ambience; run once on a CPU, not on a GPU"),
     "musicgen": ("music", "MusicGen", "15 s background score"),
 }
 AUDIO_KINDS = list(AUDIO_MODELS)

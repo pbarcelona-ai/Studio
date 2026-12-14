@@ -95,10 +95,11 @@ def _loaded(model: str) -> bool:
     return any(m.get("name") == model for m in _get(local_vision_qa.ollama_base_url() + "/api/ps").get("models") or [] if isinstance(m, dict))
 
 
-def _chat(model: dict[str, Any], messages: list[dict[str, str]]) -> dict[str, str]:
-    """One answer, read as it is written so that Stop ends it."""
-    body: dict[str, Any] = {"model": model["id"], "stream": True, "format": _ANSWER, "keep_alive": "5m", "messages": messages,
-                            "options": {"temperature": 0.2, "num_ctx": 8192, "num_predict": 2000}}
+def answer(model: dict[str, Any], messages: list[dict[str, str]], schema: dict[str, Any], *, temperature: float = 0.2,
+           num_predict: int = 2000) -> dict[str, Any]:
+    """One answer in the form of `schema` ({} when it is not JSON), read as it is written so that Stop ends it."""
+    body: dict[str, Any] = {"model": model["id"], "stream": True, "format": schema, "keep_alive": "5m", "messages": messages,
+                            "options": {"temperature": temperature, "num_ctx": 8192, "num_predict": num_predict}}
     if model.get("thinks") and not model["id"].startswith("gpt-oss"):       # gpt-oss always thinks and refuses this setting
         body["think"] = False
     req = urllib.request.Request(local_vision_qa.ollama_base_url() + "/api/chat", data=json.dumps(body).encode("utf-8"),
@@ -120,7 +121,11 @@ def _chat(model: dict[str, Any], messages: list[dict[str, str]]) -> dict[str, st
         data = json.loads("".join(out))
     except ValueError:
         data = {}
-    data = data if isinstance(data, dict) else {}
+    return data if isinstance(data, dict) else {}
+
+
+def _chat(model: dict[str, Any], messages: list[dict[str, str]]) -> dict[str, str]:
+    data = answer(model, messages, _ANSWER)
     return {"prompt": " ".join(str(data.get("prompt") or "").split()), "changed": " ".join(str(data.get("changed") or "").split())[:300]}
 
 

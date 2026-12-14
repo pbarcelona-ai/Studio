@@ -228,7 +228,8 @@ def _manual(r: Request):
 
 @route("GET", "/api/studio/about")
 def _about(r: Request):
-    return {"status": "ok", **project_manager.about_info()}
+    from . import model_licences
+    return {"status": "ok", **project_manager.about_info(), "model_licences": model_licences.listing()}
 
 
 @route("POST", "/api/studio/shutdown")

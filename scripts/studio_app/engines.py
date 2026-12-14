@@ -110,13 +110,14 @@ def ready(engine: str) -> bool:
 
 
 def listing(kind: str = "") -> list[dict[str, Any]]:
-    """The engines (of one kind) for a pull-down. The label says what to expect: the licence, and the install if it is not here yet."""
+    """The engines (of one kind) for a pull-down. The label says if it still has to be installed; the licences are in Help > About
+    (model_licences)."""
     out = []
     for k, e in ENGINES.items():
         if kind and e["kind"] != kind:
             continue
         here = ready(k)
-        label = e["label"] + (f" ({NC})" if NC in e["licence"] else "") + ("" if here else f" - not installed, about {e['gb']:g} GB")
+        label = e["label"] + ("" if here else f" - not installed, about {e['gb']:g} GB")
         out.append({"id": k, "kind": e["kind"], "label": label, "ready": here, "licence": e["licence"], "gb": e["gb"], "note": e.get("note", "")})
     return out
 

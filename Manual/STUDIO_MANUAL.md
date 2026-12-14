@@ -87,7 +87,7 @@ The desktop-style **Menu Bar** sits at the very top of Studio and gives you sing
 
 ### Help Menu
 - **Manual (`F1`):** Opens this searchable, moveable **Studio Manual** dialog (with an **Open in New Tab** option). The text comes from `Manual/STUDIO_MANUAL.md`.
-- **About Pistachio's Studio:** Shows Studio version, installed open-source tool count, and project info.
+- **About Pistachio's Studio:** Shows Studio version, installed open-source tool count, project info, and the licences of the AI models (**AI model licences**). Check those before you publish or sell a film.
 
 ### Keyboard Shortcuts Reference
 
@@ -145,7 +145,7 @@ Many steps have an **Open in** row of app buttons under the title (see section 5
 | 20 Polish | `postprod_v2.json` |
 | 21 Timeline | `edit/` |
 | 22 Audio Mix | `mix/` |
-| 23 Premiere | `films/`, `exports/` |
+| 23 Premiere | `films/`, `exports/`, `marketing/` |
 
 A project made before this is moved into its step folders when the Studio starts; `steps/_moved.json` lists every move. To put a project back the old way, run `python scripts/step_layout.py <project> --undo`. Links to the old places keep working.
 
@@ -276,7 +276,7 @@ Inside each step's folder:
     - Open in: **Krita**, **Blender**, **ComfyUI ↗**, **Stable UI ↗**, **llama.cpp chat ↗**.
 19. **Step 19 — Motion & Video Synthesis:**
     - Animate keyframes into video clips using **Wan 2.2 Diffusers**, **Wan2GP**, **ComfyUI**, **Gemini API**, or motion animatics. Long renders run as background jobs.
-    - **Pick a model for each way of working**, as in Create Anything: **Image to video model** (Wan 2.2, Wan2GP, Pika H3 Flex, ComfyUI or an animated still; the ones that cannot run now say why) and **Text to video model** (Wan 2.2 Lightning first). A model you picked that cannot run is an error, not a still picture; **Best installed** may fall back to an animated still and says so. A Pika clip is cut to the shot's length and its own sound is left out.
+    - **Pick a model for each way of working**, as in Create Anything: **Image to video model** (Wan 2.2, Wan2GP, Pika H3 Flex, ComfyUI or an animated still; the ones that cannot run now say why) and **Text to video model** (Wan 2.2 Lightning first). A model you picked that cannot run is an error, not a still picture; **Best installed** may fall back to an animated still and says so. A Pika clip is cut to the shot's length and its own sound is left out, unless you tick **🔊 Keep Pika's sound** (shown when a Pika model is picked). Pika is then asked for the sound Step 13 lists for the shot, without music or voices. The card gets a player for it and **Remove sound**; Step 22 plays it during that shot in place of the Step 17 effects, at the Foley level. A new clip of the shot drops the old sound.
     - **Clip from:** each shot is animated from its keyframe. A shot with nobody in it (a landscape, weather, an object) can be set to **From text** instead: it needs no keyframe, and the steps, the batch and the autopilot no longer wait for one. Shots with characters do not have this choice, because text to video would invent a new look for them. The approved pictures of the set and props are not used either, and the card says so.
     - **✏️ Rewrite prompt** under each prompt has `qwen3.8:27b` write or change it: a motion prompt for a keyframe, a full description (checked against the Text to Video formula) for text. Rendering keeps the prompt. An empty text prompt is written for you when you render.
     - The clip grid lists every shot of the film in order. A shot without a keyframe says so ("No keyframe yet: make it in Step 18"), and a summary line names the missing ones.
@@ -295,6 +295,7 @@ Inside each step's folder:
     - **Caption look:** seven burned-in caption styles: Safe-Zone (plain), Pop (word by word), Karaoke (colour sweep), Bold Impact, Box Highlight, Neon, and Minimal. Captions stay in sync after silence and filler cuts.
     - **🧹 Remove filler words & retakes:** cuts hesitation sounds and the first take of a phrase that is repeated straight away (recorded speech; uses local Whisper).
     - **Dub the dialogue into another language:** translates every Step 16 line with the writer, voices it again (Kokoro locally, or Gemini TTS), fits each line to the original's length, and mixes it with your Step 22 levels as an extra language-tagged audio track. Mouths are not re-synced; run Step 20 lip-sync on the dubbed lines if they must match.
+    - **🪝 Marketing hooks:** **Write hooks** has `qwen3.8:27b` write three options each for the tagline, poster, thumbnail, YouTube title, teaser captions and social posts (Ollama must be running). It reads only the first part of the screenplay, so it cannot give the ending away. Each line is checked for length, worn openers, hype and claims the story does not make, and weak ones are rewritten; a yellow **Check** note says what is still doubtful. They are drafts: edit a line in its box, click **Use** to keep it, or **↻ 3 new** for other ideas. The marketing kit (Episodes, queue and marketing) puts the lines in use on its poster, thumbnail, teasers and `captions.txt` the next time you cut it.
     - Open the **Pro Studio NLE, Open-Source Tools & Stems Console** to export **Kdenlive (`.kdenlive`)**, **OpenTimelineIO (`.otio`)**, **CMX 3600 EDL**, and uncompressed **WAV Stems ZIP**, or launch installed open-source tools directly.
 
 ---

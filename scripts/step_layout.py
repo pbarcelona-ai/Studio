@@ -62,7 +62,7 @@ OWNED: tuple[tuple[str, int, str], ...] = (
     ("postprod_v2.json", 20, "{name}"), ("lipsync", 20, "{name}"),
     ("edit", 21, "{name}"),
     ("audio/mix", 22, "mix"),
-    ("films", 23, "{name}"), ("exports", 23, "{name}"),
+    ("films", 23, "{name}"), ("exports", 23, "{name}"), ("marketing", 23, "{name}"),
 )
 # places an earlier version of OWNED used inside the step folders -> where they go now (migrate_project moves them)
 FORMER: tuple[tuple[str, str], ...] = (

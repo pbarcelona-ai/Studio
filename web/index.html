@@ -2236,6 +2236,9 @@
                   <option value="local_animatic">Animated still: slow push-in, no AI model (fastest)</option>
                 </select>
                 <small id="v2LocalVideoEngineNote" class="ca-frame__note" aria-live="polite"></small>
+                <label id="v2KeepSoundRow" style="display:none;margin-top:6px;align-items:center;gap:6px;font-size:var(--text-xs);color:#cbd5e1;cursor:pointer">
+                  <input type="checkbox" id="v2KeepPikaSound" aria-describedby="v2LocalVideoEngineNote"> 🔊 Keep Pika's sound
+                </label>
               </div>
               <div>
                 <label class="f" for="v2TextVideoModel">Text to video model</label>
@@ -2644,6 +2647,7 @@
             <li><span>Toggle optional post-processing (<strong>Silence Cutter</strong>, <strong>Face-Tracked Auto-Reframe</strong>, or <strong>Burn Safe-Zone Captions</strong>).</span></li>
             <li><span><em>(Optional)</em> Build and proofread <strong>Frame-Snapped Captions (.srt)</strong> for 9:16 Reels / Shorts.</span></li>
             <li><span>Click <strong>Build &amp; Download MP4</strong> to watch in the theater, plus export <strong>9:16 Shorts</strong>, <strong>Master Audio</strong>, <strong>Fountain</strong>, <strong>Pitch Deck</strong>, <strong>Breakdown</strong>, or <strong>NLE Stems</strong>.</span></li>
+            <li><span><em>(Optional)</em> Click <strong>Write hooks</strong> for the tagline, titles, captions and posts that go with the film.</span></li>
             <li><span>Click <strong>Film Master Approved</strong> when ready.</span></li>
           </ol>
         </div>
@@ -2739,6 +2743,20 @@
             <div id="v2CaptionsPreview" style="display:none;margin-top:6px;max-height:140px;overflow-y:auto;background:#0a0d14;border:1px solid #1e293b;border-radius:6px;padding:8px;font-family:var(--font-mono);font-size:11px;color:#cbd5e1"></div>
           </div>
 
+          <!-- 2C. MARKETING HOOKS (marketing_hooks.js) -->
+          <div class="direct-story-card" id="v2HooksCard" style="margin-top:var(--space-3);border-color:rgba(251,191,36,0.35)">
+            <div class="card-head" style="gap:8px;margin-bottom:8px">
+              <h3 class="card-head__title" style="margin:0;font-size:var(--text-base);color:#fcd34d">🪝 Marketing hooks</h3>
+              <div class="card-head__actions" style="gap:8px">
+                <button type="button" class="btn btn--ghost" id="bV2HooksStop" style="display:none;padding:5px 12px;font-size:var(--text-xs)" hidden>Stop</button>
+                <button type="button" class="btn btn--secondary" id="bV2Hooks" style="padding:5px 12px;font-size:var(--text-xs)">✨ Write hooks</button>
+              </div>
+            </div>
+            <p style="margin:0 0 6px;font-size:var(--text-xs);color:#94a3b8">Three options each for the tagline, poster, thumbnail, YouTube title, teaser captions and posts, written from the first part of your screenplay so the ending stays secret. Uses qwen3.8:27b on this computer. The marketing kit takes the lines you mark with <strong>Use</strong>.</p>
+            <div id="v2HooksStatus" role="status" aria-live="polite" style="font-size:var(--text-xs);color:#34d399"></div>
+            <div id="v2HooksList"></div>
+          </div>
+
           <!-- 3. PRO TECHNICAL & NLE CONSOLE -->
           <details style="margin-top:var(--space-4);background:#0f172a;border:1px solid #1e293b;border-radius:8px;padding:12px">
             <summary style="cursor:pointer;font-weight:700;color:#cbd5e1;font-size:var(--text-sm)">
@@ -2826,7 +2844,7 @@
             </div>
             <div class="card__body">
                 <p class="warn" style="margin-bottom:8px">Uses the book chosen or pasted in Read book below, the look chosen above, and Where to run on the Models tab. "Only chapters" in Write shots limits it to part of the book.</p>
-                <label class="opt"><input type="checkbox" id="filmSpace" checked><span>Shots with people on Pika's public Hugging Face Space<small>The cleanest faces so far, about 3 or 4 clips a day on the free quota; the rest use LTX-Video on your GPU. Uploads those keyframes to the Space. MiniMax's H3 licence applies: read it before publishing or selling.</small></span></label>
+                <label class="opt"><input type="checkbox" id="filmSpace" checked><span>Shots with people on Pika's public Hugging Face Space<small>The cleanest faces so far, about 3 or 4 clips a day on the free quota; the rest use LTX-Video on your GPU. Uploads those keyframes to the Space.</small></span></label>
                 <label class="opt"><input type="checkbox" id="filmLocalAudio" checked><span>Narration and music on this computer<small>No GPU hours. Narration takes seconds a line; each chapter's music takes several minutes on an older computer.</small></span></label>
                 <div class="row" style="margin-top:8px;align-items:center;gap:8px">
                     <button id="bFilm" class="primary" type="button">Make my film</button>
@@ -5298,6 +5316,7 @@ projects/characters/main/references/adam/ref_02.png" autocomplete="off"></textar
 <script src="/static/js/progress.js" defer></script>
 <script src="/static/js/setup.js" defer></script>
 <script src="/static/js/audit_log.js" defer></script>
+<script src="/static/js/marketing_hooks.js" defer></script>
 <script src="/static/js/studio_v2.js" defer></script>
 <script src="/static/js/paint.js" defer></script>
 <script src="/static/js/compare.js" defer></script>
