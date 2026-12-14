@@ -537,7 +537,30 @@ def _sync_book_characters_downstream(pdir: Path, old_book: dict, new_book: dict)
                 )
 
 
-def write(pdir: Path, ask: Ask, *, run_ai_audit: bool = False) -> dict:
+def _close_kobold(was_open: bool) -> None:
+    """Close the KoboldCpp this step opened, so the next model has the graphics card to itself. One that was open before
+    stays: its writing page may be in use."""
+    import contextlib
+    with contextlib.suppress(Exception):
+        from local_runners import koboldcpp
+        if not was_open and koboldcpp.is_running():
+            koboldcpp.stop()
+
+
+def _unload_models(kobold_was_open: bool) -> None:
+    """Step 08 is done: no model stays in memory. Ollama itself keeps running; a model it is using leaves after its reply."""
+    import contextlib
+    _close_kobold(kobold_was_open)
+    with contextlib.suppress(Exception):
+        from local_runners.gpu_lease import get_default_manager
+        mgr = get_default_manager()
+        names, _gb, _warning = mgr.ollama_ps()
+        if names:
+            mgr.evict_ollama(names)
+
+
+def write(pdir: Path, ask: Ask, *, run_ai_audit: bool = False, written: Callable[[], None] | None = None) -> dict:
+    """written: called when the chosen model has written the book, before the local writer fills in the cast records."""
     voices = ", ".join(sorted(VOICE_MAP))
     mat = material(pdir)
     roles = ["script_supervisor", "casting_director", "production_designer"]
@@ -555,6 +578,8 @@ def write(pdir: Path, ask: Ask, *, run_ai_audit: bool = False) -> dict:
             "props": d_lp.get("props", []),
         }
         check(d)
+    if written is not None:
+        written()
     f = continuity_file(pdir)
     old: dict = {}
     if f.is_file():
@@ -1600,12 +1625,18 @@ def main(argv: list[str] | None = None) -> int:
 
         def ask(prompt, roles, step, validate):
             return bookkit.llm_json(prompt, crew.system(roles, pdir, step), model=a.model, engine=a.engine, validate=validate)
+    from local_runners import koboldcpp
+    kobold_was_open = a.engine != "fake" and koboldcpp.is_running()
     try:
         print("Your script supervisor, casting director and production designer are writing the continuity book", flush=True)
-        book = write(pdir, ask, run_ai_audit=(a.engine != "fake"))
+        book = write(pdir, ask, run_ai_audit=(a.engine != "fake"),
+                     written=None if a.engine == "fake" else lambda: _close_kobold(kobold_was_open))
     except (ContinuityError, RuntimeError) as e:
         print(f"The continuity book was not written: {e}", flush=True)
         return 1
+    finally:
+        if a.engine != "fake":
+            _unload_models(kobold_was_open)
     print(f"Done: {len(book['characters'])} characters, {len(book['locations'])} locations, {len(book['props'])} props.", flush=True)
     return 0
 
