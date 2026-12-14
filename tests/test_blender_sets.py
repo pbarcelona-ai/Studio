@@ -92,6 +92,32 @@ def test_a_set_is_found_by_name_however_it_is_spelled(tmp_path, monkeypatch):
     assert routes_post._set_text(tmp_path, "Living Room") == ("", "")
 
 
+@pytest.mark.parametrize("name,token,kind,height", [
+    ("GRASSHOPPER", "", "insect", 0.12), ("Hopper", "small green grasshopper, long hind legs", "insect", 0.12),
+    ("BLACK PANTHER", "Adult black panther, far bigger and longer than the red fox, amber eyes", "quadruped", 1.05),
+    ("RED FOX", "Lone adult red fox, much smaller than the panther, white chest", "dog", 0.62),
+    ("MOM", "woman in her thirties, swats flies", "adult", 1.68), ("Mia", "girl, seven, bee on her shirt", "child", 1.07),
+    ("Ted", "a stuffed bear", "toy", 0.30), ("ANTHONY", "tall man", "adult", 1.68),
+])
+def test_previs_draws_each_character_as_what_it_is(name, token, kind, height):
+    spec = blender_runner._classify_character_spec(name, token)
+    assert (spec["kind"], spec["height_m"]) == (kind, height)
+
+
+def test_step_18_lays_out_an_insect_low_without_a_record():
+    from studio_app import shot_layout
+
+    assert shot_layout.figure_height({}, "GRASSHOPPER. ") == (0.12, "quadruped")
+    assert shot_layout.figure_height({"kind": "person", "who": "a tall man"}, "") == (1.85, "biped")
+
+
+def test_previs_tints_an_animal_by_its_main_colour():
+    tint = {n: blender_runner._classify_character_spec(n, t)["color"] for n, t in (
+        ("RED FOX", "red fox, white chest"), ("BLACK PANTHER", "black panther, bigger than the red fox"), ("GRASSHOPPER", ""))}
+    assert tint["RED FOX"][0] > 0.7 > tint["RED FOX"][1] and max(tint["BLACK PANTHER"]) < 0.2
+    assert tint["GRASSHOPPER"][1] == max(tint["GRASSHOPPER"])
+
+
 @pytest.mark.skipif(blender_runner.find_blender_executable() is None, reason="Portable Blender not installed")
 def test_blender_draws_a_field_and_a_burrow_differently(tmp_path):
     from PIL import Image, ImageChops, ImageStat

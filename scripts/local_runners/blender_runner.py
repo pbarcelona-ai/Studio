@@ -48,6 +48,11 @@ _BIRD_WORDS = (
     "duck", "goose", "swan", "chicken", "rooster", "hen", "parrot", "macaw",
     "robin", "sparrow", "penguin", "flamingo", "crane", "heron", "pelican", "seagull", "gull",
 )
+_INSECT_WORDS = (
+    "insect", "bug", "grasshopper", "locust", "cricket", "katydid", "mantis", "ant", "termite", "bee", "honeybee",
+    "bumblebee", "wasp", "hornet", "fly", "housefly", "mosquito", "beetle", "ladybug", "firefly", "cockroach", "dragonfly",
+    "butterfly", "butterflie", "moth", "caterpillar", "cicada", "spider", "tarantula", "scorpion",
+)
 _GENERIC_ANIMAL_WORDS = ("animal", "creature", "beast", "critter", "quadruped", "pet")
 _CHILD_WORDS = ("boy", "girl", "child", "kid", "toddler", "5-year-old", "4-year-old", "3-year-old", "waist-high")
 _TOY_WORDS = ("action figure", "rag doll", "stuffed", "plush", "toy", "foot-tall", "doll")
@@ -112,52 +117,62 @@ def _safe_slug(name: str, fallback: str = "item") -> str:
     return s[:64] or fallback
 
 
-def _classify_character_spec(name: str, token: str) -> dict[str, Any]:
-    """Map Continuity Book token to realistic metric height, silhouette kind, and wardrobe tint."""
-    low = f"{name} {token}".lower()
+def _kind_of(low: str) -> tuple[str, float] | None:
+    """(silhouette, height in metres) of the first kind of character named in the text, or None."""
     if _has_word(low, _TOY_WORDS):
-        kind, height_m = "toy", 0.30
-    elif _has_word(low, _DOG_WORDS):
-        kind, height_m = "dog", 0.62
-    elif _has_word(low, _BIRD_WORDS):
-        kind, height_m = "bird", 0.40
-    elif _has_word(low, _CAT_WORDS):
+        return "toy", 0.30
+    if _has_word(low, _DOG_WORDS):
+        return "dog", 0.62
+    if _has_word(low, _BIRD_WORDS):
+        return "bird", 0.40
+    if _has_word(low, _CAT_WORDS):
         big_cat = _has_word(low, ("tiger", "lion", "panther", "leopard", "cheetah", "jaguar", "cougar", "puma"))
-        kind, height_m = "quadruped", (1.05 if big_cat else 0.32)
-    elif _has_word(low, _LARGE_QUADRUPED_WORDS):
+        return "quadruped", (1.05 if big_cat else 0.32)
+    if _has_word(low, _LARGE_QUADRUPED_WORDS):
         if _has_word(low, ("elephant", "giraffe")):
-            height_m = 2.40
-        elif _has_word(low, ("horse", "mare", "stallion", "moose", "camel", "elk", "bison", "buffalo")):
-            height_m = 1.55
-        elif _has_word(low, ("bear", "grizzly", "deer", "stag", "cow", "bull", "zebra", "donkey", "mule", "llama")):
-            height_m = 1.20
-        else:
-            height_m = 0.78
-        kind = "quadruped"
-    elif _has_word(low, _SMALL_ANIMAL_WORDS):
-        kind, height_m = "quadruped", 0.30
-    elif _has_word(low, _GENERIC_ANIMAL_WORDS):
-        kind, height_m = "quadruped", 0.65
-    elif _has_word(low, _CHILD_WORDS):
-        kind, height_m = "child", 1.07
-    else:
-        kind, height_m = "adult", 1.68
+            return "quadruped", 2.40
+        if _has_word(low, ("horse", "mare", "stallion", "moose", "camel", "elk", "bison", "buffalo")):
+            return "quadruped", 1.55
+        if _has_word(low, ("bear", "grizzly", "deer", "stag", "cow", "bull", "zebra", "donkey", "mule", "llama")):
+            return "quadruped", 1.20
+        return "quadruped", 0.78
+    if _has_word(low, _SMALL_ANIMAL_WORDS):
+        return "quadruped", 0.30
+    return None
+
+
+def _classify_character_spec(name: str, token: str) -> dict[str, Any]:
+    """Map Continuity Book token to realistic metric height, silhouette kind, and wardrobe tint. The name decides
+    first, then the opening words of the token, then the rest: a panther "far bigger than the red fox" is no fox."""
+    low = f"{name} {token}".lower()
+    who = str(name).lower()
+    opening = re.split(r"[,;.]", str(token).lower(), maxsplit=1)[0]
+    found = ("toy", 0.30) if _has_word(low, _TOY_WORDS) else None
+    for text in (who, opening):
+        if found is None:
+            found = _kind_of(text)
+        if found is None and _has_word(text, _INSECT_WORDS) and not _has_word(text, _CHILD_WORDS):
+            found = ("insect", 0.12)                     # larger than life, or it could not be seen in the shot
+    if found is None:
+        found = _kind_of(low)
+    if found is None:
+        found = (("quadruped", 0.65) if _has_word(low, _GENERIC_ANIMAL_WORDS)
+                 else ("child", 1.07) if _has_word(low, _CHILD_WORDS) else ("adult", 1.68))
+    kind, height_m = found
 
     # Pick a clean readable wardrobe/coat tint for the blocking figure
     color = (0.35, 0.50, 0.72)
-    if kind in ("dog", "quadruped", "bird"):
-        if any(w in low for w in ("yellow", "golden", "cream", "tan", "blonde", "sand")):
-            color = (0.84, 0.70, 0.42)
-        elif any(w in low for w in ("white", "snow", "ivory", "polar")):
-            color = (0.88, 0.88, 0.86)
-        elif any(w in low for w in ("black", "raven", "crow", "panther", "dark")):
-            color = (0.14, 0.14, 0.16)
-        elif any(w in low for w in ("grey", "gray", "silver", "wolf", "elephant")):
-            color = (0.48, 0.50, 0.54)
-        elif any(w in low for w in ("orange", "ginger", "fox", "tiger", "red")):
-            color = (0.78, 0.42, 0.18)
-        else:
-            color = (0.48, 0.34, 0.22)
+    if kind in ("dog", "quadruped", "bird", "insect"):
+        tints = (
+            (("yellow", "golden", "cream", "tan", "blonde", "sand"), (0.84, 0.70, 0.42)),
+            (("white", "snow", "ivory", "polar"), (0.88, 0.88, 0.86)),
+            (("black", "raven", "crow", "panther", "dark"), (0.14, 0.14, 0.16)),
+            (("grey", "gray", "silver", "wolf", "elephant"), (0.48, 0.50, 0.54)),
+            (("orange", "ginger", "fox", "tiger", "red"), (0.78, 0.42, 0.18)),
+            (("green", "grasshopper", "mantis", "katydid"), (0.30, 0.52, 0.16)),
+        )
+        # the name, the opening words, then the rest: a red fox with a white chest is red
+        color = next((rgb for text in (who, opening, low) for words, rgb in tints if _has_word(text, words)), (0.48, 0.34, 0.22))
     elif "red" in low or "crimson" in low:
         color = (0.78, 0.20, 0.18)
     elif "blue" in low or "navy" in low or "denim" in low:
@@ -477,12 +492,14 @@ def _build_room(features):
     if features.get("has_box"):
         _add_box("Prop_Cardboard_Box", (-0.15, 0.35, 0.24), (0.55, 0.45, 0.48), _make_mat("Cardboard", (0.64, 0.49, 0.31), roughness=0.9))
 
+_HEADS = {}      # name -> where the face of each figure is, for close shots
+
 def _build_character(spec, loc_xy, out_objs=None):
     name = spec["name"]
     kind = spec["kind"]
     h = float(spec["height_m"])
     col = spec["color"]
-    is_animal = kind in ("dog", "quadruped", "bird")
+    is_animal = kind in ("dog", "quadruped", "bird", "insect")
     m_body = _make_mat(f"Mat_{name}", col, roughness=0.6)
     m_skin = _make_mat(f"Skin_{name}", col if is_animal else (0.86, 0.72, 0.60), roughness=0.6)
     x, y = float(loc_xy[0]), float(loc_xy[1])
@@ -499,12 +516,37 @@ def _build_character(spec, loc_xy, out_objs=None):
         created.append(_add_box(f"{name}_Torso", (x, y, h * 0.62), (body_w, body_l, body_h), m_body))
         created.append(_add_sphere(f"{name}_Head", (x, y - body_l * 0.56, h * 0.88), head_r, m_body))
         created.append(_add_box(f"{name}_Tail", (x, y + body_l * 0.58, h * 0.72), (leg_r * 1.4, body_l * 0.32, leg_r * 1.4), m_body))
+        _HEADS[name.lower()] = Vector((x, y - body_l * 0.56 - head_r, h * 0.86))
         dx, dy = body_w * 0.34, body_l * 0.34
         for idx_l, (lx, ly) in enumerate(((-dx, -dy), (dx, -dy), (-dx, dy), (dx, dy))):
             created.append(_add_cyl(f"{name}_Leg{idx_l}", (x + lx, y + ly, leg_h * 0.5), leg_r, leg_h, m_body))
         if out_objs is not None:
             out_objs.extend(created)
         return Vector((x, y, h * 0.70))
+
+    if kind == "insect":
+        # long low body, head and feelers at the front (-y), six legs; the hind pair stands up in a knee above the back
+        body = _add_sphere(f"{name}_Body", (x, y, h * 0.55), h * 0.5, m_body)
+        body.scale = (0.5, 2.1, 0.5)
+        created.append(body)
+        created.append(_add_sphere(f"{name}_Head", (x, y - h * 1.0, h * 0.68), h * 0.24, m_body))
+
+        def rod(tag, p, q, radius):
+            p, q = Vector(p), Vector(q)
+            o = _add_cyl(f"{name}_{tag}", (p + q) / 2, radius, (q - p).length, m_body)
+            o.rotation_euler = (q - p).to_track_quat("Z", "Y").to_euler()
+            created.append(o)
+
+        for side in (-1, 1):
+            rod(f"Feeler{side}", (x + side * h * 0.08, y - h * 1.15, h * 0.85), (x + side * h * 0.35, y - h * 1.75, h * 1.25), h * 0.02)
+            for k, oy in enumerate((-0.6, -0.15)):
+                rod(f"Leg{side}_{k}", (x + side * h * 0.2, y + oy * h, h * 0.5), (x + side * h * 0.6, y + (oy - 0.15) * h, 0.0), h * 0.04)
+            knee = (x + side * h * 0.45, y + h * 0.85, h * 1.15)
+            rod(f"Thigh{side}", (x + side * h * 0.2, y + h * 0.2, h * 0.5), knee, h * 0.08)
+            rod(f"Shin{side}", knee, (x + side * h * 0.55, y + h * 1.3, 0.0), h * 0.035)
+        if out_objs is not None:
+            out_objs.extend(created)
+        return Vector((x, y, h * 0.6))
 
     if kind == "bird":
         # Bird silhouette scaled proportionally to height h
@@ -654,6 +696,7 @@ def render_scene_previs(
             "lens_mm": int(s.get("lens_mm") or 35),
             "height_m": _camera_height_m(str(s.get("height") or "eye")),
             "dist_m": _camera_dist_m(str(s.get("type") or "MS")),
+            "close": str(s.get("type") or "").strip().upper() in ("ECU", "CU", "MCU", "INSERT"),
             "movement": str(s.get("movement") or "static").lower(),
             "seconds": max(1.5, min(6.0, float(s.get("seconds") or 3.0))),
             "characters": [str(c).strip() for c in (s.get("characters") or []) if str(c).strip()],
@@ -678,12 +721,13 @@ _configure_render(scene, {int(width)}, {int(height)}, samples=12)
 _build_room(FEATURES)
 _setup_lighting(is_space=bool(FEATURES.get("is_space")), features=FEATURES)
 
+CAM_BACK = -14.0 if FEATURES.get("kind") == "outdoor" else -3.1      # a room's camera stays inside its walls
 char_targets = {{}}
 char_objects = {{}}
 n_chars = len(CHAR_SPECS)
 for idx, spec in enumerate(CHAR_SPECS):
     x_pos = (idx - (n_chars - 1) / 2.0) * 1.15
-    y_pos = 0.05 if spec["kind"] in ("dog", "quadruped", "bird") else 0.55
+    y_pos = 0.05 if spec["kind"] in ("dog", "quadruped", "bird", "insect") else 0.55
     objs = []
     char_targets[spec["name"].lower()] = _build_character(spec, (x_pos, y_pos), out_objs=objs)
     char_objects[spec["name"].lower()] = objs
@@ -715,13 +759,19 @@ for idx, sh in enumerate(SHOT_SPECS):
             obj.hide_render = hide
             obj.hide_viewport = hide
     if names:
-        tgt = sum((char_targets[c] for c in names), Vector((0.0, 0.0, 0.0))) / float(len(names))
+        if sh["close"]:              # a close shot is of the first one named, not of the gap between two
+            tgt = _HEADS.get(names[0], char_targets[names[0]])
+        else:
+            tgt = sum((char_targets[c] for c in names), Vector((0.0, 0.0, 0.0))) / float(len(names))
     else:
         tgt = Vector((0.0, 0.5, 1.05))
     angle_rad = ((idx % 5) - 2) * 0.24
     dist = float(sh["dist_m"])
+    if len(names) > 1 and not sh["close"]:          # far enough back for everyone in the shot
+        xs = [char_targets[c].x for c in names]
+        dist = max(dist, ((max(xs) - min(xs)) / 2.0 + 0.5) * sh["lens_mm"] / 18.0)
     cam_x = tgt.x + math.sin(angle_rad) * dist
-    cam_y = max(-3.1, tgt.y - math.cos(angle_rad) * dist)
+    cam_y = max(CAM_BACK, tgt.y - math.cos(angle_rad) * dist)
     cam_z = min(2.55, max(0.28, float(sh["height_m"])))
     _aim_camera(cam, (cam_x, cam_y, cam_z), tgt, lens_mm=sh["lens_mm"])
     scene.render.filepath = sh["out_png"]
@@ -752,7 +802,7 @@ for idx, sh in enumerate(SHOT_SPECS):
                 dz = 0.55 * t
             _aim_camera(
                 cam,
-                (cam_x + dx, max(-3.1, cam_y + dy), min(2.6, max(0.25, cam_z + dz))),
+                (cam_x + dx, max(CAM_BACK, cam_y + dy), min(2.6, max(0.25, cam_z + dz))),
                 (tgt.x + tx_off, tgt.y, tgt.z + tz_off),
                 lens_mm=sh["lens_mm"],
             )
@@ -881,7 +931,7 @@ targets = []
 n_chars = len(CHAR_SPECS)
 for idx, spec in enumerate(CHAR_SPECS):
     x_pos = (idx - (n_chars - 1) / 2.0) * 1.15
-    y_pos = 0.05 if spec["kind"] in ("dog", "quadruped", "bird") else 0.55   # as in the scene previs
+    y_pos = 0.05 if spec["kind"] in ("dog", "quadruped", "bird", "insect") else 0.55   # as in the scene previs
     targets.append(_build_character(spec, (x_pos, y_pos)))
 
 tgt = sum(targets, Vector((0.0, 0.0, 0.0))) / float(len(targets)) if targets else Vector((0.0, 0.5, 1.05))
@@ -1333,7 +1383,7 @@ WIDTH = {int(width)}
 HEIGHT = {int(height)}
 
 def _add_arm_silhouette(spec, loc_xy):
-    if spec["kind"] in ("dog", "quadruped", "bird"):
+    if spec["kind"] in ("dog", "quadruped", "bird", "insect"):
         return
     h = float(spec["height_m"])
     x, y = float(loc_xy[0]), float(loc_xy[1])

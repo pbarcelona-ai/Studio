@@ -145,15 +145,15 @@ def figure_height(rec: dict[str, Any], words: str) -> tuple[float, str]:
         v, u = float(m.group(1)), m.group(2)
         h = v / 100 if u.startswith("c") else (v * 0.3048 if u.startswith("f") else v)
         if 0.05 <= h <= 8:
-            shape = "bird" if spec["kind"] == "bird" else ("quadruped" if spec["kind"] in ("dog", "quadruped") else "biped")
+            shape = "bird" if spec["kind"] == "bird" else ("quadruped" if spec["kind"] in ("dog", "quadruped", "insect") else "biped")
             return round(h, 2), shape
     if kind == "machine":
         h = 0.3 if re.search(r"\b(?:tiny|toy|palm-sized)\b", low) else (
             0.9 if re.search(r"\b(?:small|little|squat|short|compact|child-sized|knee-high|waist-high)\b", low) else (
                 2.4 if re.search(r"\b(?:giant|huge|towering|massive)\b", low) else 1.7))
         return h, "biped"
-    if kind in ("animal", "creature") or spec["kind"] in ("dog", "quadruped", "bird"):
-        shape = "bird" if spec["kind"] == "bird" else ("quadruped" if spec["kind"] in ("dog", "quadruped") else "biped")
+    if kind in ("animal", "creature") or spec["kind"] in ("dog", "quadruped", "bird", "insect"):
+        shape = "bird" if spec["kind"] == "bird" else ("quadruped" if spec["kind"] in ("dog", "quadruped", "insect") else "biped")
         return float(spec["height_m"]), shape
     if re.search(r"\b(?:tall|towering)\b", low):
         return 1.85, "biped"
@@ -235,7 +235,8 @@ def layout_spec(pd: Path, plan: dict[str, Any]) -> dict[str, Any]:
     for name in names:
         ent = cast_records.find(cast, name) or {"name": name}
         rec = ent.get("record") if isinstance(ent.get("record"), dict) else {}
-        h, shape = figure_height(rec, str(ent.get("token") or ""))
+        # without a Step 08 record only the name says what it is ("GRASSHOPPER")
+        h, shape = figure_height(rec, str(ent.get("token") or "") if rec else f"{name}. {ent.get('token') or ''}")
         p = place(name)
         role = roles.get(("character", name.lower())) or {}
         items.append({"name": name, "role": "character", "shape": shape, "height_m": h, "count": 1,
