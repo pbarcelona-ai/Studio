@@ -1638,8 +1638,10 @@ def _step18(pd: Path, slug: str, run: _Run) -> None:
 
 # ------------------------------------------------------------------------------------------- 19-23: the film itself
 def _step19(pd: Path, slug: str, run: _Run) -> None:
-    from . import video_prompt_audit
+    from . import clip_source, prompt_formulas, video_prompt_audit
     names = _names(pd, slug)
+    home = step_layout.project_path(pd)
+    by_text = {k: v for k, v in clip_source.load(home).items() if v.get("source") == "text"}
     vp = _read_json(_p(pd, "video_prompts.json"))
     vp = vp if isinstance(vp, dict) else {}
     for sc in _scenes(pd):
@@ -1647,6 +1649,13 @@ def _step19(pd: Path, slug: str, run: _Run) -> None:
         for shot_id, sh in _shots(sc):
             if not _p(pd, "videos", f"{shot_id}.mp4").is_file():
                 run.flag(shot_id, f"{shot_id} has no clip yet.", scene_id=_sid(sc))
+            if shot_id in by_text and clip_source.chosen(slug, home, shot_id) == "text":                             # made from words alone: the Text to Video formula holds
+                words = str(by_text[shot_id].get("prompt") or "").strip()
+                gaps = prompt_formulas.missing(words, "t2v", negative=str(by_text[shot_id].get("negative_prompt") or ""),
+                                               skip=("audio",)) if words else []
+                if gaps:
+                    run.flag(shot_id, f"{shot_id}: {prompt_formulas.message(gaps, 't2v')}", scene_id=_sid(sc), current_text=words)
+                continue
             rec = vp.get(shot_id)
             text = str(rec.get("prompt") if isinstance(rec, dict) else rec or "").strip()
             if not text:                                   # no prompt of yours: the clip is made from the one Studio builds

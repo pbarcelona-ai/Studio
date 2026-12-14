@@ -2335,8 +2335,8 @@
         try {
           const kfScope = await autoApi(`/api/v2_keyframes?project=${encodeURIComponent(slug)}`);
           const scShots = (kfScope.scenes || []).flatMap(sc => (sc.shots || []).map(sh => ({ ...sh, _scene: sc.id || sc.scene || "" })));
-          const existingShots = scShots.filter(s => s.has_image || s.locked);
-          const plannedNew = scShots.filter(s => !s.has_image && !s.locked).slice(0, cfg.kfLimit);
+          const existingShots = scShots.filter(s => _v2ClipReady(s) || s.locked);
+          const plannedNew = scShots.filter(s => !_v2ClipReady(s) && !s.locked).slice(0, cfg.kfLimit);
           const normSc = (x) => { const m = String(x || "").match(/(\d+)/); return m ? String(parseInt(m[1], 10)) : String(x || "").toLowerCase(); };
           allowedSceneKeys = new Set([...existingShots, ...plannedNew].map(s => normSc(s._scene || (s.id || "").split("-")[0])));
         } catch (_) {}
@@ -2378,7 +2378,7 @@
       setStage(80, `Step 18: Rendering storyboard keyframes (up to ${cfg.kfLimit === 9999 ? "all" : cfg.kfLimit} shots)…`);
       const kf = await autoApi(`/api/v2_keyframes?project=${encodeURIComponent(slug)}`);
       const allShots = (kf.scenes || []).flatMap(sc => sc.shots || []);
-      const todoShots = allShots.filter(s => !s.has_image && !s.locked).slice(0, cfg.kfLimit);
+      const todoShots = allShots.filter(s => !s.has_image && !s.locked && s.clip_source !== "text").slice(0, cfg.kfLimit);
       let kfFailed = 0;
       for (let i = 0; i < todoShots.length; i++) {
         checkCancelled();
@@ -2402,10 +2402,10 @@
       log(`  ✓ Keyframes ready` + (kfFailed ? ` (${kfFailed} failed — re-run to resume).` : `.`));
       checkCancelled();
 
-      // 8b. Step 19 motion clips for every keyframed shot (resumable: skips already-rendered clips, per-shot error recovery).
-      setStage(85, "Step 19: Animating keyframes into video clips…");
+      // 8b. Step 19 clips for every shot with a keyframe or set to "From text" (resumable: skips already-rendered clips, per-shot error recovery).
+      setStage(85, "Step 19: Making the video clips…");
       const kfVid = await autoApi(`/api/v2_keyframes?project=${encodeURIComponent(slug)}`);
-      const allVidShots = (kfVid.scenes || []).flatMap(sc => sc.shots || []).filter(s => s.has_image);
+      const allVidShots = (kfVid.scenes || []).flatMap(sc => sc.shots || []).filter(_v2ClipReady);
       const vidShots = allVidShots.filter(s => !s.has_video);
       if (allVidShots.length > vidShots.length) {
         log(`  ↻ Resuming: skipping ${allVidShots.length - vidShots.length} already-rendered video clip(s).`);
@@ -2416,7 +2416,7 @@
         const sh = vidShots[i];
         log(`  Animating ${sh.id} (${i + 1}/${vidShots.length})…`);
         try {
-          const vr = await autoJob("/api/v2_video_render", { project: slug, id: sh.id, engine: "auto" });
+          const vr = await autoJob("/api/v2_video_render", { project: slug, id: sh.id, engine: "auto", text_model: $("v2TextVideoModel")?.value || "" });
           if (vr && vr.fallback_reason) log(`    ↳ ${sh.id}: used animatic (${vr.fallback_reason})`);
         } catch (vErr) {
           if (cancelled || vErr?.name === "AbortError" || vErr?.name === "AutopilotCancelled") throw makeCancelErr();
@@ -5115,16 +5115,22 @@
     btnGenPrompt.className = "btn btn--secondary";
     btnGenPrompt.style.cssText = pad;
     btnGenPrompt.textContent = "✨ Generate Prompt";
-    const fromSteps = typeof getShot === "function";          // a keyframe: written from its shot in Steps 07-13, no AI
+    const fromSteps = typeof getShot === "function";          // a keyframe: written from its shot in Steps 07-13
     btnGenPrompt.title = fromSteps
-      ? "Write this shot's prompt from Steps 07–13: its cast, set, props, action, light and the film style"
+      ? "Write this shot's prompt from Steps 07–13: its cast, set, props, action, light and the film style. The local AI (Ollama) words it; without it Studio builds it itself"
       : "Generate a detailed local-GPU prompt (uses Ollama/local LLM first) into the editable box";
     btnGenPrompt.addEventListener("click", async () => {
       const slug = typeof getProject === "function" ? getProject() : "";
       const name = typeof getName === "function" ? getName() : "";
       const ctx = typeof getContext === "function" ? getContext() : "";
       btnGenPrompt.disabled = true;
-      if (setStatus) setStatus(fromSteps ? "Writing the prompt from Steps 07–13…" : "Generating detailed prompt (Ollama/local)…", false);
+      if (fromSteps) {
+        try { await _v2KfWritePrompt(slug, getShot(), textarea); }
+        catch (err) { if (setStatus) setStatus("Generate prompt failed: " + (err.message || err), true); }
+        finally { btnGenPrompt.disabled = false; }
+        return;
+      }
+      if (setStatus) setStatus("Generating detailed prompt (Ollama/local)…", false);
       try {
         const res = await callApi("/api/v2_generate_asset_prompt", {
           project: slug || "",
@@ -5132,14 +5138,12 @@
           name: name || "",
           current_prompt: name ? "" : textarea.value.trim(),
           context: ctx || "",
-          shot: fromSteps ? getShot() : "",
           engine: "local",
         });
         if (res && res.prompt) {
           textarea.value = res.prompt;
           textarea.dispatchEvent(new Event("input", { bubbles: true }));
-          if (setStatus) setStatus(fromSteps ? `✓ ${getShot()}'s prompt written from Steps 07–13. Edit it or click Save Prompt.`
-            : `✓ Detailed prompt loaded (${res.engine || "local"}) — edit or Save Prompt.`, false);
+          if (setStatus) setStatus(`✓ Detailed prompt loaded (${res.engine || "local"}) — edit or Save Prompt.`, false);
         }
       } catch (err) {
         if (setStatus) setStatus("Generate prompt failed: " + (err.message || err), true);
@@ -6155,26 +6159,22 @@
         const slug = ($("proj")?.value || activeProject || "").trim();
         if (!slug) return;
         const shotId = $("v2LocalVideoShotSelect")?.value || "S001-01";
-        const eng = $("v2LocalVideoEngine")?.value || "auto";
         const dur = parseInt($("v2LocalVideoDuration")?.value || "4", 10) || 4;
-        const cardTa = document.querySelector(`#v2VideoClipsGrid .deliverable-card[data-shot-id="${shotId}"] .v2-vid-motion-prompt`);
-        const cardNegTa = document.querySelector(`#v2VideoClipsGrid .deliverable-card[data-shot-id="${shotId}"] .v2-vid-neg-motion-prompt`);
-        const motionPrompt = cardTa ? cardTa.value.trim() : "";
-        const negMotionPrompt = cardNegTa ? cardNegTa.value.trim() : "";
         const st = $("v2LocalVideoStatus");
+        const shot = v2ClipShots.find(s => s.id === shotId);
+        if (shot && !_v2ClipReady(shot)) {
+          _v2ClipSay(`${shotId} has no keyframe yet: make it in Step 18${shot.text_ok ? `, or choose "From text" on its card below` : ""}.`, true);
+          return;
+        }
+        const payload = _v2ClipBody(slug, shotId, dur);
         const stopBusy = startBusyFeedback(btnLocalVid, $("v2LocalVideoCard"), `Synthesizing ${shotId} video locally…`);
-        if (st) { st.style.color = "#34d399"; st.textContent = `Synthesizing ${shotId} (${dur}s) via ${eng}…`; }
+        _v2ClipSay(`Synthesizing ${shotId} (${dur}s) via ${_v2ClipModel(payload)}…`);
         try {
-          const payload = { project: slug, id: shotId, engine: eng, duration: dur };
-          if (motionPrompt) payload.prompt = motionPrompt;
-          if (negMotionPrompt) payload.negative_prompt = negMotionPrompt;
           const cfgVal = parseFloat($("v2LocalVideoCfg")?.value || "");
           if (Number.isFinite(cfgVal)) payload.motion_cfg = cfgVal;
           const res = await runV2ClipWithProgress(payload, st, shotId);
-          if (st) st.textContent = `✓ Rendered ${shotId} (${res.engine}) -> ${res.video_url}`
-            + (res.negative_prompt_note ? `\n⚠ ${res.negative_prompt_note}` : "")
-            + (res.prompt_audit && res.prompt_audit.summary ? `\n${res.prompt_audit.summary}` : "")
-            + ((res.prompt_audit?.findings || []).filter(f => !f.fixed).map(f => `\n⚠ ${f.message}${f.words ? ` (“${f.words}”)` : ""}`).join(""));
+          _v2ClipRendered(slug, payload);
+          _v2ClipSay(_v2ClipDone(shotId, res));
           await loadV2VideoClips();
         } catch (err) {
           if (err && err.name === "RenderCancelled") { if (st) { st.style.color = "#fbbf24"; st.textContent = `⏹ Cancelled ${shotId}; its earlier clip (if any) is kept.`; } return; }
@@ -6197,15 +6197,14 @@
       btnLocalVidBatch.addEventListener("click", async () => {
         const slug = ($("proj")?.value || activeProject || "").trim();
         if (!slug) return;
-        const eng = $("v2LocalVideoEngine")?.value || "auto";
         const dur = parseInt($("v2LocalVideoDuration")?.value || "4", 10) || 4;
         const st = $("v2LocalVideoStatus");
-        const stopBusy = startBusyFeedback(btnLocalVidBatch, $("v2LocalVideoCard"), "Synthesizing remaining keyframed shots…");
+        const stopBusy = startBusyFeedback(btnLocalVidBatch, $("v2LocalVideoCard"), "Synthesizing the remaining shots…");
         try {
           const kf = await callApi(`/api/v2_keyframes?project=${encodeURIComponent(slug)}`);
-          const allKf = (kf.scenes || []).flatMap(sc => sc.shots || []).filter(s => s.has_image);
+          const allKf = (kf.scenes || []).flatMap(sc => sc.shots || []).filter(_v2ClipReady);
           if (!allKf.length) {
-            if (st) { st.style.color = "#f87171"; st.textContent = "No rendered keyframes found yet. Generate keyframes in Step 18 first."; }
+            if (st) { st.style.color = "#f87171"; st.textContent = "No shot is ready yet. Generate keyframes in Step 18, or choose From text on a shot with nobody in it."; }
             return;
           }
           // Feature-length queue: limit to a scene/chapter range, skip shots that already have a clip (resume),
@@ -6220,7 +6219,7 @@
           const pending = inRange.filter(s => !s.has_video);
           const skipped = inRange.length - pending.length;
           if (!pending.length) {
-            if (st) { st.style.color = "#34d399"; st.textContent = `✓ All ${inRange.length} keyframed shot(s)${sceneSpec ? ` in scenes ${sceneSpec}` : ""} already have rendered video clips (nothing to resume).`; }
+            if (st) { st.style.color = "#34d399"; st.textContent = `✓ All ${inRange.length} ready shot(s)${sceneSpec ? ` in scenes ${sceneSpec}` : ""} already have rendered video clips (nothing to resume).`; }
             callApi("/api/v2_video_queue", { project: slug, action: "clear" }).catch(() => {});
             return;
           }
@@ -6233,24 +6232,19 @@
           let doneCount = 0;
           for (let i = 0; i < pending.length; i++) {
             const s = pending[i];
-            const cardTa = document.querySelector(`#v2VideoClipsGrid .deliverable-card[data-shot-id="${s.id}"] .v2-vid-motion-prompt`);
-            const cardNegTa = document.querySelector(`#v2VideoClipsGrid .deliverable-card[data-shot-id="${s.id}"] .v2-vid-neg-motion-prompt`);
-            const motionPrompt = cardTa ? cardTa.value.trim() : "";
-            const negMotionPrompt = cardNegTa ? cardNegTa.value.trim() : "";
             const shotDur = Number(s.seconds) || dur;
             if (st) {
               st.style.color = "#34d399";
               st.textContent = `Synthesizing ${s.id} (${i + 1}/${pending.length}` + (skipped ? `, ${skipped} already done` : "") + ")…";
             }
-            const payload = { project: slug, id: s.id, engine: eng, duration: shotDur };
-            if (motionPrompt) payload.prompt = motionPrompt;
-            if (negMotionPrompt) payload.negative_prompt = negMotionPrompt;
+            const payload = _v2ClipBody(slug, s.id, shotDur);
             const batchCfg = parseFloat($("v2LocalVideoCfg")?.value || "");
             if (Number.isFinite(batchCfg)) payload.motion_cfg = batchCfg;
             let lastErr = null;
             for (let attempt = 1; attempt <= 2; attempt++) {
               try {
                 await runV2ClipWithProgress(payload, st, `${s.id} (${i + 1}/${pending.length})` + (attempt > 1 ? " — retry" : ""));
+                _v2ClipRendered(slug, payload);
                 lastErr = null;
                 break;
               } catch (shotErr) {
@@ -12175,7 +12169,136 @@
     v2KfState.rendered_shots = v2KfState.total_shots ? Math.min(n, v2KfState.total_shots) : n;
     return v2KfState.rendered_shots;
   }
+  // Shots set to "From text" in Step 19 need no keyframe: they are left out of the count and named here.
+  const _v2KfTextShots = () => (v2KfState.scenes || []).flatMap(sc => sc.shots || []).filter(s => s.clip_source === "text" && !s.has_image).map(s => s.id);
+  function _v2KfByText() {
+    const ids = _v2KfTextShots();
+    return ids.length ? ` · made from text in Step 19, no keyframe needed: ${ids.join(", ")}` : "";
+  }
+  // A picture was made for `shot`: show it. The shots are loaded anew while a picture renders (a tab change, a Sync), and
+  // then `shot` is no longer the one on the page: the one that is gets the picture too.
+  function _v2KfPictureMade(shot, url) {
+    const base = String(url || "").split("?")[0];
+    if (!base) return;
+    const fresh = `${base}?t=${Date.now()}`;
+    const here = base.startsWith(`/file/${v2KfState.project}/`);       // not another project's shot of the same name
+    const live = here ? (v2KfState.scenes || []).flatMap(sc => sc.shots || []).find(s => s.id === shot.id) : null;
+    [shot, live].forEach(s => { if (s) { s.has_image = true; s.image_url = fresh; } });
+    if (live && live !== shot && shot.prompt) live.prompt = shot.prompt;
+    v2KfState.pictureMadeAt = Date.now();
+    _v2KfRecount();
+  }
   const v2KfFreshSeedSet = new Set();
+  const v2KfUndo = new Map();                                // "project:shot" -> the prompt before the last rewrite
+
+  // Put a prompt that took a while into the shot's box. The grid may have been drawn anew, or another scene or project opened,
+  // meanwhile: the box on the page gets it, else it waits as the shot's unsaved draft.
+  function _v2KfPutPrompt(project, shotId, text) {
+    const box = v2KfState.project === project
+      ? [...document.querySelectorAll(".v2-kf-prompt")].find(t => t.dataset.shot === shotId) : null;
+    if (!box) { v2KfSetDraft(project, shotId, text); return; }
+    box.value = text;
+    box.dispatchEvent(new Event("input", { bubbles: true }));
+  }
+
+  // ✨ Generate Prompt on a keyframe: the local AI words the shot's facts; when it cannot, Studio's own builder does.
+  async function _v2KfWritePrompt(project, shotId, ta) {
+    const say = t => setV2KfStatus(`${shotId}: ${t}`);
+    say("writing the prompt from Steps 07–13…");
+    ta.readOnly = true;
+    let res, why = "";
+    try {
+      try {
+        res = await window.runRenderJob("/api/keyframe_write", { project, shot: shotId }, { onProgress: p => say(window.renderProgressText(p)) });
+        if (res.fallback) why = `${res.model}'s text did not pass the checks (${(res.notes || []).join("; ")})`;
+      } catch (err) {
+        why = err.message || String(err);
+        res = await callApi("/api/v2_generate_asset_prompt", { project, kind: "keyframe", shot: shotId, name: shotId, engine: "local" });
+      }
+    } finally {
+      ta.readOnly = false;
+    }
+    _v2KfPutPrompt(project, shotId, res.prompt);
+    setV2KfStatus(why ? `✓ ${shotId}'s prompt was built by Studio from Steps 07–13, without the local AI: ${why}. Edit it or click Save Prompt.`
+      : `✓ ${shotId}'s prompt written by ${res.model} from Steps 07–13. Edit it or click Save Prompt.`);
+  }
+
+  // "✏️ Rewrite prompt" under a prompt box (Steps 18 and 19): the local AI rewrites the prompt for the change written beside the
+  // button, or words the whole prompt anew when nothing is written there. o: { id, key, ta, locked, example, scratch: the steps a new
+  // prompt is written from, keep: how to keep it, say(text, isErr), run(before, change, onProgress) -> result, put(text) }.
+  function _v2RewriteRow(o) {
+    const row = document.createElement("form");
+    row.className = "v2-kf-change";
+    row.style.cssText = "display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin-top:4px";
+    const inp = document.createElement("input");
+    inp.type = "text";
+    inp.maxLength = 500;
+    inp.autocomplete = "off";
+    inp.className = "v2-kf-change__text";
+    inp.placeholder = o.example;
+    inp.setAttribute("aria-label", `What to change in the prompt of ${o.id}`);
+    inp.style.cssText = "flex:1;min-width:150px;padding:5px 8px;background:#0a0d14;color:#e2e8f0;border:1px solid #334155;border-radius:4px;font-size:11px";
+    const go = document.createElement("button");
+    go.type = "submit";
+    go.className = "btn btn--secondary v2-rewrite-btn";
+    go.style.cssText = "padding:4px 8px;font-size:var(--text-xs)";
+    go.textContent = "✏️ Rewrite prompt";
+    go.title = `qwen3.8:27b, on this computer, rewrites the prompt above. ${o.keep}`;
+    const undo = document.createElement("button");
+    undo.type = "button";
+    undo.className = "btn btn--ghost";
+    undo.style.cssText = go.style.cssText;
+    undo.textContent = "↩ Undo";
+    undo.title = "Put back the prompt from before the last rewrite";
+    const note = document.createElement("small");
+    note.style.cssText = "flex-basis:100%;color:#94a3b8;font-size:10.5px";
+    note.textContent = `Uses qwen3.8:27b on this computer. Box empty: a new prompt from ${o.scratch}.`;
+    const showUndo = () => { undo.style.display = v2KfUndo.has(o.key) ? "" : "none"; };      // .btn's display beats [hidden]
+    showUndo();
+    inp.disabled = go.disabled = undo.disabled = Boolean(o.locked);
+    undo.addEventListener("click", () => {
+      o.put(v2KfUndo.get(o.key));
+      v2KfUndo.delete(o.key);
+      showUndo();
+      o.say(`✓ ${o.id}'s prompt is as it was before the rewrite.`);
+    });
+    row.addEventListener("submit", async (e) => {
+      e.preventDefault();
+      if (go.disabled) return;
+      const change = inp.value.trim(), before = o.ta.value.trim();
+      go.disabled = o.ta.readOnly = true;
+      go.textContent = "⏳ Rewriting…";
+      o.say(`${o.id}: rewriting the prompt with qwen3.8:27b…`);
+      try {
+        const res = await o.run(before, change, p => o.say(`${o.id}: ${window.renderProgressText(p)}`));
+        v2KfUndo.set(o.key, before);
+        showUndo();
+        inp.value = "";
+        o.put(res.prompt);
+        const notes = (res.notes || []).filter(Boolean).join("; ");
+        const did = res.fallback ? "Studio built the prompt itself, without the local AI." : `${(res.changed || "the prompt was written anew").replace(/\.$/, "")} (${res.model}).`;
+        o.say(`✓ ${o.id}: ${did} ${o.keep}${notes ? ` Note: ${notes}.` : ""}`);
+      } catch (err) {
+        o.say(`Could not rewrite ${o.id}'s prompt: ` + (err.message || err), true);
+      } finally {
+        go.disabled = o.ta.readOnly = false;
+        go.textContent = "✏️ Rewrite prompt";
+      }
+    });
+    row.append(inp, go, undo, note);
+    return row;
+  }
+
+  function _v2KfChangeRow(shot, ta) {
+    const project = v2KfState.project;
+    return _v2RewriteRow({
+      id: shot.id, key: `${project}:${shot.id}`, ta, locked: shot.locked, example: "e.g. move the stone to the back", scratch: "Steps 07–13",
+      keep: "Save the prompt or render to keep it.", say: setV2KfStatus, put: text => _v2KfPutPrompt(project, shot.id, text),
+      run: (before, change, onProgress) => (change
+        ? window.runRenderJob("/api/keyframe_revise", { project, shot: shot.id, prompt: before, change }, { onProgress })
+        : window.runRenderJob("/api/keyframe_write", { project, shot: shot.id }, { onProgress })),
+    });
+  }
 
   function setV2KfStatus(msg, isErr) {
     const el = $("v2KfStatus");
@@ -12212,6 +12335,190 @@
     return v2SelectedHardware === "computer" ? "local" : v2SelectedHardware;
   }
 
+  // ---- Step 19's shots: each clip is made from its keyframe (image to video) or, when nobody is in the shot, from text alone
+  const v2ClipDrafts = new Map();                            // "project:shot:source" -> a prompt typed or rewritten, not rendered yet
+  const _v2ClipKey = (slug, id, source) => `${slug}:${id}:${source}`;
+  const _v2ClipReady = s => Boolean(s.has_image || s.clip_source === "text");
+  const _v2ClipCard = id => [...document.querySelectorAll("#v2VideoClipsGrid .deliverable-card")].find(c => c.dataset.shotId === id);
+  let v2ClipShots = [];
+
+  function _v2ClipSay(text, isErr) {
+    const st = $("v2LocalVideoStatus");
+    if (st) { st.style.color = isErr ? "#f87171" : "#34d399"; st.textContent = text; }
+  }
+
+  // What /api/v2_video_render gets for a shot: its card's source and prompts, and the model picked for that source.
+  function _v2ClipBody(slug, id, duration) {
+    const card = _v2ClipCard(id);
+    const text = (card ? card.dataset.source : v2ClipShots.find(s => s.id === id)?.clip_source) === "text";
+    const prompt = (card?.querySelector(".v2-vid-motion-prompt")?.value || "").trim();
+    const negative = (card?.querySelector(".v2-vid-neg-motion-prompt")?.value || "").trim();
+    const body = { project: slug, id, engine: $("v2LocalVideoEngine")?.value || "auto", duration, source: text ? "text" : "keyframe" };
+    if (prompt) body.prompt = prompt;
+    if (negative || (text && card)) body.negative_prompt = negative;
+    if (text) body.text_model = $("v2TextVideoModel")?.value || "";
+    return body;
+  }
+  const _v2ClipModel = body => (body.source === "text" ? (body.text_model || "the text to video model") : body.engine);
+  const _v2ClipRendered = (slug, body) => v2ClipDrafts.delete(_v2ClipKey(slug, body.id, body.source));
+
+  // What a finished clip says: the model, why a still took its place, and what its prompt misses.
+  function _v2ClipDone(id, res) {
+    return `✓ Rendered ${id} (${res.engine}) -> ${res.video_url}`
+      + (res.fallback_reason ? `\n⚠ An animated still was made instead: ${res.fallback_reason}` : "")
+      + (res.negative_prompt_note ? `\n⚠ ${res.negative_prompt_note}` : "")
+      + (res.notes || []).map(n => `\n⚠ ${n}`).join("")
+      + (res.prompt_audit && res.prompt_audit.summary ? `\n${res.prompt_audit.summary}` : "")
+      + ((res.prompt_audit?.findings || []).filter(f => !f.fixed).map(f => `\n⚠ ${f.message}${f.words ? ` (“${f.words}”)` : ""}`).join(""));
+  }
+
+  // The "Clip from" choice. Only a shot with nobody in it has one: text to video would invent a new look for a character.
+  function _v2ClipSourceRow(s, slug) {
+    const row = document.createElement("div");
+    row.style.cssText = "margin-top:4px;font-size:10.5px;color:#94a3b8";
+    const sel = document.createElement("select");
+    sel.className = "v2-clip-source";
+    sel.setAttribute("aria-label", `What ${s.id}'s clip is made from`);
+    sel.style.cssText = "width:100%;margin-top:2px;padding:5px 6px;background:#0a0d14;color:#f8fafc;border:1px solid #334155;border-radius:6px;font-size:11.5px";
+    sel.append(new Option("From keyframe (image to video)", "keyframe"), new Option("From text (text to video, no keyframe)", "text"));
+    sel.value = s.clip_source;
+    sel.addEventListener("change", async () => {
+      const want = sel.value;
+      sel.disabled = true;
+      try {
+        await callApi("/api/clip_source", { project: slug, shot: s.id, source: want });
+        s.clip_source = want;
+        const card = _v2ClipCard(s.id);
+        if (card && ($("proj")?.value || activeProject || "").trim() === slug) {
+          const fresh = _v2BuildClipCard(s, slug);
+          card.replaceWith(fresh);
+          _v2ClipSummary();
+          fresh.querySelector(".v2-clip-source")?.focus();
+        }
+      } catch (err) {
+        sel.value = s.clip_source;
+        sel.disabled = false;
+        _v2ClipSay(`Could not change ${s.id}: ` + (err.message || err), true);
+      }
+    });
+    row.append("Clip from", sel);
+    if (s.clip_source === "text" && (s.text_refs || []).length) {
+      const warn = document.createElement("div");
+      warn.className = "v2-clip-warn";
+      warn.style.cssText = "margin-top:3px;color:#fbbf24";
+      warn.textContent = `⚠ The approved pictures of ${s.text_refs.join(", ")} are not used: the model draws its own version, so it may not match the other shots.`;
+      row.append(warn);
+    }
+    return row;
+  }
+
+  function _v2ClipSummary() {
+    const summary = document.querySelector("#v2VideoClipsGrid > .v2-clip-summary");
+    if (!summary) return;
+    const shots = v2ClipShots, missing = shots.filter(s => !_v2ClipReady(s)).map(s => s.id);
+    const words = shots.filter(s => s.clip_source === "text").length;
+    summary.style.color = missing.length ? "#fbbf24" : "#94a3b8";
+    summary.textContent = `${shots.filter(s => s.has_image).length} of ${shots.length} shots have a keyframe.` +
+      (words ? ` ${words} ${words === 1 ? "is" : "are"} made from text.` : "") +
+      (missing.length ? ` Still to make in Step 18: ${missing.join(", ")}.` : " Every shot can be rendered.");
+  }
+
+  function _v2BuildClipCard(s, slug) {
+    const byText = s.clip_source === "text", source = byText ? "text" : "keyframe";
+    const card = document.createElement("div");
+    card.className = "deliverable-card";
+    card.dataset.shotId = s.id;
+    card.dataset.source = source;
+    const title = document.createElement("strong");
+    title.style.cssText = "color:#f59e0b;margin-top:6px";
+    title.textContent = `${s.id} · ${s.type || "Shot"} (${s.seconds || 4}s)${s.has_video && _v2ClipReady(s) ? " ✓" : ""}`;
+    if (!_v2ClipReady(s)) {
+      const box = document.createElement("div");
+      box.style.cssText = "background:#0a0d14;aspect-ratio:16/9;border-radius:6px;border:1px dashed #475569;display:flex;align-items:center;justify-content:center;color:#94a3b8;font-size:var(--text-xs);text-align:center;padding:8px";
+      box.textContent = "No keyframe yet: make it in Step 18" + (s.text_ok ? ", or choose From text below" : "");
+      card.append(box, title);
+      if (s.text_ok) card.append(_v2ClipSourceRow(s, slug));
+      return card;
+    }
+    card.innerHTML = `
+      <div style="background:#000;aspect-ratio:16/9;border-radius:6px;overflow:hidden;display:flex;align-items:center;justify-content:center;color:#38bdf8;position:relative">
+        <video controls preload="metadata" style="width:100%;height:100%;object-fit:cover"></video>
+      </div>
+      <label style="display:block;font-size:10.5px;color:#94a3b8;margin-top:4px"><span class="v2-vid-prompt-name"></span>
+        <textarea class="v2-vid-motion-prompt" style="width:100%;margin-top:2px;padding:6px;background:#0a0d14;color:#f8fafc;border:1px solid #334155;border-radius:6px;font-size:11.5px;resize:vertical"></textarea></label>
+      <label style="display:block;font-size:10.5px;color:#fca5a5;margin-top:4px">Negative prompt (avoid, e.g. wings, jumping train, man emerging from clock)
+        <textarea class="v2-vid-neg-motion-prompt" rows="1" placeholder="wings, jumping train, morphing, extra people…" style="width:100%;margin-top:2px;padding:5px 6px;background:#0a0d14;color:#fecaca;border:1px solid #475569;border-radius:6px;font-size:11px;resize:vertical"></textarea></label>
+      <button type="button" class="btn btn--secondary v2-redo-clip-btn" style="margin-top:4px;font-size:var(--text-xs)">🎬 Synthesize / Redo Clip</button>
+    `;
+    const video = card.querySelector("video");
+    if (s.has_video) video.src = `/file/${slug}/videos/${s.id}.mp4?t=${Date.now()}`;
+    if (s.image_url && !byText) video.poster = s.image_url;
+    video.parentElement.after(title);
+    if (s.text_ok) title.after(_v2ClipSourceRow(s, slug));
+    card.querySelector(".v2-vid-prompt-name").textContent = byText ? "Text to video prompt (describe everything: the model sees no picture)"
+      : "Motion Prompt (describe only what SHOULD move)";
+    const ta = card.querySelector(".v2-vid-motion-prompt"), neg = card.querySelector(".v2-vid-neg-motion-prompt"), btn = card.querySelector(".v2-redo-clip-btn");
+    ta.rows = byText ? 6 : 2;
+    ta.placeholder = byText ? "Leave empty and qwen3.8:27b writes it from the shot list when you render, or click Rewrite prompt"
+      : "Describe subtle subject motion (e.g. rain falls softly, train glides forward smoothly)…";
+    const key = _v2ClipKey(slug, s.id, source);
+    ta.value = v2ClipDrafts.has(key) ? v2ClipDrafts.get(key) : String(byText ? s.text_prompt || "" : s.motion_prompt || s.action || "").trim();
+    ta.addEventListener("input", () => v2ClipDrafts.set(key, ta.value));
+    neg.value = String((byText ? s.text_negative_prompt : s.negative_motion_prompt) || "").trim();
+    ta.closest("label").after(_v2RewriteRow({
+      id: s.id, key: `clip:${key}`, ta, example: byText ? "e.g. make it a stormy night" : "e.g. the camera slowly pushes in", scratch: "the shot list (Step 13)",
+      keep: "Render the clip to keep it.", say: _v2ClipSay,
+      put: text => {
+        v2ClipDrafts.set(key, text);
+        const now = _v2ClipCard(s.id);                       // the grid may have been drawn anew, or another project opened, meanwhile
+        if (now && now.dataset.source === source && ($("proj")?.value || activeProject || "").trim() === slug) now.querySelector(".v2-vid-motion-prompt").value = text;
+      },
+      run: (before, change, onProgress) => window.runRenderJob("/api/clip_prompt", { project: slug, shot: s.id, source, prompt: before, change }, { onProgress }),
+    }));
+    btn.dataset.shotId = s.id;
+    btn.addEventListener("click", async () => {
+      const selShot = $("v2LocalVideoShotSelect"), st = $("v2LocalVideoStatus");
+      if (selShot) selShot.value = s.id;
+      const dur = Number(s.seconds) || parseInt($("v2LocalVideoDuration")?.value || "4", 10) || 4;
+      const body = _v2ClipBody(slug, s.id, dur);
+      const stopBusy = startBusyFeedback(btn, card, `Synthesizing ${s.id} video…`);
+      _v2ClipSay(`Synthesizing ${s.id} (${dur}s) via ${_v2ClipModel(body)}…`);
+      try {
+        const res = await runV2ClipWithProgress(body, st, s.id);
+        _v2ClipRendered(slug, body);
+        _v2ClipSay(_v2ClipDone(s.id, res));
+        await loadV2VideoClips();
+      } catch (err) {
+        if (err && err.name === "RenderCancelled") { if (st) { st.style.color = "#fbbf24"; st.textContent = `⏹ Cancelled ${s.id}; its earlier clip (if any) is kept.`; } return; }
+        _v2ClipSay(`Clip ${s.id} failed: ` + (err.message || err), true);
+      } finally {
+        stopBusy();
+      }
+    });
+    return card;
+  }
+
+  // The image to video models that cannot run on this computer now say so in the list.
+  const V2_PIKA_NOTE = "The clip is cut to the shot's length and its sound is left out (the film's sound comes from Steps 16 and 17). Runs on ComfyUI. " +
+    "Its MiniMax H3 licence does not cover use in the USA, EU, UK or South Korea without MiniMax's permission.";
+  async function _v2MarkClipModels() {
+    const sel = $("v2LocalVideoEngine"), note = $("v2LocalVideoEngineNote");
+    if (!sel) return;
+    const sayNote = () => { if (note) note.textContent = sel.value.startsWith("pika_") ? V2_PIKA_NOTE : ""; };
+    if (!sel.dataset.noted) {
+      sel.dataset.noted = "1";
+      sel.addEventListener("change", sayNote);
+    }
+    sayNote();
+    try {
+      const { missing } = await callApi("/api/clip_models");
+      [...sel.options].forEach(o => {
+        o.dataset.name = o.dataset.name || o.textContent;
+        o.textContent = o.dataset.name + (missing[o.value] ? ` (${missing[o.value]})` : "");
+      });
+    } catch (e) { /* the plain names stay */ }
+  }
+
   async function loadV2VideoClips() {
     const slug = ($("proj")?.value || activeProject || "").trim();
     const grid = $("v2VideoClipsGrid");
@@ -12227,15 +12534,16 @@
         shots.forEach(s => {
           const o = document.createElement("option");
           o.value = s.id;
-          o.textContent = `${s.id} · ${s.type || "Shot"} (${Math.round((Number(s.seconds) || 4) * 10) / 10}s)${s.has_image ? " ✓KF" : ""}`;
+          o.textContent = `${s.id} · ${s.type || "Shot"} (${Math.round((Number(s.seconds) || 4) * 10) / 10}s)${s.has_image ? " ✓KF" : ""}${s.clip_source === "text" ? " · from text" : ""}`;
           selShot.appendChild(o);
         });
         if (shots.some(s => s.id === prev)) selShot.value = prev;
       }
       grid.innerHTML = "";
       // Every shot of the film, in order: the film is cut from all of them, so none may be left out of view.
-      const withKf = shots.filter(s => s.has_image);
-      if (!withKf.length) {
+      v2ClipShots = shots;
+      _v2MarkClipModels();
+      if (!shots.some(s => _v2ClipReady(s) || s.text_ok)) {
         const empty = document.createElement("div");
         empty.className = "direct-story-card";
         empty.style.cssText = "grid-column:1/-1;color:#94a3b8;font-size:var(--text-sm)";
@@ -12243,76 +12551,13 @@
         grid.appendChild(empty);
         return;
       }
-      const missing = shots.filter(s => !s.has_image).map(s => s.id);
       const summary = document.createElement("div");
-      summary.style.cssText = "grid-column:1/-1;font-size:var(--text-sm);color:" + (missing.length ? "#fbbf24" : "#94a3b8");
+      summary.className = "v2-clip-summary";
+      summary.style.cssText = "grid-column:1/-1;font-size:var(--text-sm)";
       summary.setAttribute("role", "status");
-      summary.textContent = `${withKf.length} of ${shots.length} shots have a keyframe.` +
-        (missing.length ? ` Still to make in Step 18: ${missing.join(", ")}.` : " Every shot can be animated.");
       grid.appendChild(summary);
-      shots.forEach(s => {
-        if (!s.has_image) {
-          const card = document.createElement("div");
-          card.className = "deliverable-card";
-          const box = document.createElement("div");
-          box.style.cssText = "background:#0a0d14;aspect-ratio:16/9;border-radius:6px;border:1px dashed #475569;display:flex;align-items:center;justify-content:center;color:#94a3b8;font-size:var(--text-xs);text-align:center;padding:8px";
-          box.textContent = "No keyframe yet: make it in Step 18";
-          const title = document.createElement("strong");
-          title.style.cssText = "color:#f59e0b;margin-top:6px";
-          title.textContent = `${s.id} · ${s.type || "Shot"} (${s.seconds || 4}s)`;
-          card.append(box, title);
-          grid.appendChild(card);
-          return;
-        }
-        const card = document.createElement("div");
-        card.className = "deliverable-card";
-        card.dataset.shotId = s.id;
-        const vidUrl = `/file/${slug}/videos/${s.id}.mp4` + (s.has_video ? `?t=${Date.now()}` : "");
-        const defaultMotion = String(s.motion_prompt || s.action || "").trim();
-        const defaultNegMotion = String(s.negative_motion_prompt || "").trim();
-        card.innerHTML = `
-          <div style="background:#000;aspect-ratio:16/9;border-radius:6px;overflow:hidden;display:flex;align-items:center;justify-content:center;color:#38bdf8;position:relative">
-            <video src="${s.has_video ? vidUrl : ""}" poster="${s.image_url || ""}" controls preload="metadata" style="width:100%;height:100%;object-fit:cover"></video>
-          </div>
-          <strong style="color:#f59e0b;margin-top:6px">${s.id} &middot; ${s.type || "Shot"} (${s.seconds || 4}s)${s.has_video ? " ✓" : ""}</strong>
-          <label style="display:block;font-size:10.5px;color:#94a3b8;margin-top:4px">Motion Prompt (describe only what SHOULD move)</label>
-          <textarea class="v2-vid-motion-prompt" rows="2" placeholder="Describe subtle subject motion (e.g. rain falls softly, train glides forward smoothly)…" style="width:100%;margin-top:2px;padding:6px;background:#0a0d14;color:#f8fafc;border:1px solid #334155;border-radius:6px;font-size:11.5px;resize:vertical"></textarea>
-          <label style="display:block;font-size:10.5px;color:#fca5a5;margin-top:4px">Negative Motion Prompt (avoid — e.g. wings, jumping train, man emerging from clock)</label>
-          <textarea class="v2-vid-neg-motion-prompt" rows="1" placeholder="wings, jumping train, morphing, extra people…" style="width:100%;margin-top:2px;padding:5px 6px;background:#0a0d14;color:#fecaca;border:1px solid #475569;border-radius:6px;font-size:11px;resize:vertical"></textarea>
-          <button type="button" class="btn btn--secondary v2-redo-clip-btn" data-shot-id="${s.id}" style="margin-top:4px;font-size:var(--text-xs)">🎬 Synthesize / Redo Clip</button>
-        `;
-        const motionTa = card.querySelector(".v2-vid-motion-prompt");
-        if (motionTa) motionTa.value = defaultMotion;
-        const negMotionTa = card.querySelector(".v2-vid-neg-motion-prompt");
-        if (negMotionTa) negMotionTa.value = defaultNegMotion;
-        const btn = card.querySelector(".v2-redo-clip-btn");
-        if (btn) {
-          btn.addEventListener("click", async () => {
-            if (selShot) selShot.value = s.id;
-            const eng = $("v2LocalVideoEngine")?.value || "auto";
-            const dur = Number(s.seconds) || parseInt($("v2LocalVideoDuration")?.value || "4", 10) || 4;
-            const st = $("v2LocalVideoStatus");
-            const motionTxt = motionTa ? motionTa.value.trim() : "";
-            const negMotionTxt = negMotionTa ? negMotionTa.value.trim() : "";
-            const stopBusy = startBusyFeedback(btn, card, `Synthesizing ${s.id} video…`);
-            if (st) { st.style.color = "#34d399"; st.textContent = `Synthesizing ${s.id} (${dur}s) via ${eng}…`; }
-            try {
-              const payload = { project: slug, id: s.id, engine: eng, duration: dur };
-              if (motionTxt) payload.prompt = motionTxt;
-              if (negMotionTxt) payload.negative_prompt = negMotionTxt;
-              const res = await runV2ClipWithProgress(payload, st, s.id);
-              if (st) st.textContent = `✓ Rendered ${s.id} (${res.engine}) -> ${res.video_url}`;
-              await loadV2VideoClips();
-            } catch (err) {
-              if (err && err.name === "RenderCancelled") { if (st) { st.style.color = "#fbbf24"; st.textContent = `⏹ Cancelled ${s.id}; its earlier clip (if any) is kept.`; } return; }
-              if (st) { st.style.color = "#f87171"; st.textContent = `Clip ${s.id} failed: ` + (err.message || err); }
-            } finally {
-              stopBusy();
-            }
-          });
-        }
-        grid.appendChild(card);
-      });
+      _v2ClipSummary();
+      shots.forEach(s => grid.appendChild(_v2BuildClipCard(s, slug)));
     } catch (e) {
       grid.textContent = "";                         // never leave another project's clips on screen
       const err = document.createElement("div");
@@ -12362,8 +12607,7 @@
       shot.prompt = res.prompt || promptText;
       const cardTa = cardEl && cardEl.querySelector ? cardEl.querySelector(".v2-kf-prompt") : null;
       if (cardTa && res.prompt) cardTa.value = res.prompt;
-            shot.has_image = true; _v2KfRecount();
-      shot.image_url = res.image_url + "?t=" + Date.now();
+      _v2KfPictureMade(shot, res.image_url);
       if (res.physics_passed === false && res.physics_issues && res.physics_issues.length) {
         shot.needs_attention = true;
         shot.attention_reason = "Physics QA flagged: " + res.physics_issues.join("; ");
@@ -12409,6 +12653,7 @@
     targetShot.has_image = true;
     _v2KfRecount();
     targetShot.image_url = bustedUrl;
+    v2KfState.pictureMadeAt = Date.now();
     renderV2KfScenesBar();
     const summaryEl = $("v2KfSummary");
     const badgeEl = $("v2KfBadge");
@@ -12468,7 +12713,7 @@
         : 0;
       const scSpan = (sc && sc.timeline_range) ? ` (${sc.timeline_range})` : "";
       summary.textContent = v2KfState.total_shots
-        ? `${v2KfState.scenes.length} scenes · ${v2KfState.total_shots} shots · ${v2KfState.rendered_shots} rendered · Total ${totalTc || 0}s` + (sc ? ` · Viewing ${sc.id}: ${sc.heading}${scSpan}` : "")
+        ? `${v2KfState.scenes.length} scenes · ${v2KfState.total_shots + _v2KfTextShots().length} shots · ${v2KfState.rendered_shots} rendered · Total ${totalTc || 0}s` + _v2KfByText() + (sc ? ` · Viewing ${sc.id}: ${sc.heading}${scSpan}` : "")
         : "No shots found yet. Generate your Shot List in Step 13 first.";
     }
     if (badge) {
@@ -12667,6 +12912,7 @@
       // Editable visual prompt
       const ta = document.createElement("textarea");
       ta.className = "v2-kf-prompt";
+      ta.dataset.shot = shot.id;
       ta.rows = 4;
       ta.value = shot.prompt || "";
       const kfDraft = v2KfDrafts(v2KfState.project)[shot.id];
@@ -12675,6 +12921,7 @@
       ta.setAttribute("aria-label", `Prompt for keyframe ${shot.id}`);
       ta.style.cssText = "width:100%;padding:6px 8px;background:#0a0d14;color:#e2e8f0;border:1px solid #334155;border-radius:4px;font-size:11px;resize:vertical;margin-top:4px";
       card.appendChild(ta);
+      card.appendChild(_v2KfChangeRow(shot, ta));
 
       // Same-Angle Camera Lock, Similarity Slider & Scene Seed controls (#1)
       let selectedStrength = "auto";
@@ -12776,8 +13023,7 @@
               prompt: ta.value.trim(),
               image_base64: reader.result,
             });
-                        shot.has_image = true; _v2KfRecount();
-            shot.image_url = res.image_url + "?t=" + Date.now();
+            _v2KfPictureMade(shot, res.image_url);
             renderV2KfScenesBar();
             renderV2KfGrid();
             if (res.reference_prompt && window.studioRefPrompt) window.studioRefPrompt.show(res.reference_prompt);
@@ -12946,8 +13192,7 @@
               strength: 0.38,
               engine: _currentV2VisualEngine(),
             });
-                        shot.has_image = true; _v2KfRecount();
-            shot.image_url = res.image_url + "?t=" + Date.now();
+            _v2KfPictureMade(shot, res.image_url);
             renderV2KfScenesBar();
             renderV2KfGrid();
             setV2KfStatus(`✓ Cloned ${res.source_id} & applied locked-camera edit for ${shot.id} (strength ${res.strength_used}).`);
@@ -12971,8 +13216,7 @@
               source_id: cloneSourceId,
               apply_edit: false,
             });
-                        shot.has_image = true; _v2KfRecount();
-            shot.image_url = res.image_url + "?t=" + Date.now();
+            _v2KfPictureMade(shot, res.image_url);
             renderV2KfScenesBar();
             renderV2KfGrid();
             setV2KfStatus(`✓ Copied ${res.source_id} into ${shot.id} — click 🎨 Mask Inpaint to edit only the changing region!`);
@@ -13047,8 +13291,7 @@
               details: ta.value.trim(),
               engine: _currentV2VisualEngine(),
             });
-                        shot.has_image = true; _v2KfRecount();
-            shot.image_url = res.image_url + "?t=" + Date.now();
+            _v2KfPictureMade(shot, res.image_url);
             renderV2KfScenesBar();
             renderV2KfGrid();
             setV2KfStatus(`✓ Rendered ${res.move_label} for ${shot.id} from ${res.source} (${res.model}).`);
@@ -13292,7 +13535,7 @@
               prompt: ta.value.trim(),
               engine: _currentV2VisualEngine(),
             });
-            shot.image_url = res.image_url + "?t=" + Date.now();
+            _v2KfPictureMade(shot, res.image_url);
             shot.pending_edits = res.pending_edits || edits;
             if (res.physics_passed === false && res.physics_issues && res.physics_issues.length) {
               shot.needs_attention = true;
@@ -13404,8 +13647,7 @@
               cartoon_refs: pickedSheets,
               engine: _currentV2VisualEngine(),
             });
-                        shot.has_image = true; _v2KfRecount();
-            shot.image_url = res.image_url + "?t=" + Date.now();
+            _v2KfPictureMade(shot, res.image_url);
             renderV2KfScenesBar();
             renderV2KfGrid();
             setV2KfStatus(`✓ Pass 2 Hybrid composite rendered for ${shot.id} (${res.model || "local"}) — use 👁️ toggle for Before/After reveal!`);
@@ -13501,7 +13743,11 @@
     }
     if (summary) summary.textContent = "Loading scenes & shots…";
     try {
-      const data = await callApi(`/api/v2_keyframes?project=${encodeURIComponent(slug)}`);
+      const asked = Date.now();
+      let data = await callApi(`/api/v2_keyframes?project=${encodeURIComponent(slug)}`);
+      if ((v2KfState.pictureMadeAt || 0) >= asked) {                    // a picture was finished meanwhile: this list is too old
+        data = await callApi(`/api/v2_keyframes?project=${encodeURIComponent(slug)}`);
+      }
       v2KfState.project = slug;
       v2KfState.scenes = data.scenes || [];
       v2KfState.look = data.look || "";
@@ -14100,9 +14346,9 @@
         const sc = (v2KfState.scenes || []).find(s => s.id === v2KfState.activeSceneId);
         if (!sc || !(sc.shots || []).length) return;
         const skipDone = Boolean($("v2KfSkipRendered")?.checked);
-        const targets = sc.shots.filter(s => !s.locked && (!skipDone || !s.has_image));
+        const targets = sc.shots.filter(s => !s.locked && (!skipDone || !_v2ClipReady(s)));
         if (!targets.length) {
-          setV2KfStatus(`All ${sc.shots.length} shots in ${sc.id} already have keyframes! Uncheck "Skip already rendered" or click ↺ Re-roll on a specific shot.`);
+          setV2KfStatus(`No shot in ${sc.id} still needs a keyframe! Uncheck "Skip already rendered" or click ↺ Re-roll on a specific shot.`);
           return;
         }
         const cards = targets

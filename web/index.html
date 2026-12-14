@@ -2206,9 +2206,9 @@
         <div class="step-flow-guide" role="note" aria-label="Step 19 workflow order">
           <span class="step-flow-guide__label">Workflow Order</span>
           <ol class="step-flow-guide__list">
-            <li><span>Choose your video runner (<strong>Local GPU Video Engine</strong> — Auto, Wan 2.2, Wan2GP, ComfyUI, or Animatic — or <strong>Gemini Omni 1.2 Flash</strong>).</span></li>
-            <li><span>Pick a target shot and duration (or build a <strong>Beat-by-Beat Prompt</strong> / <strong>Two-Pass Hybrid Prompts</strong> if needed).</span></li>
-            <li><span>Click <strong>Synthesize Shot Video Locally</strong> or <strong>Render All Keyframed Shots</strong> (or <strong>Generate / Edit with Gemini Omni</strong>).</span></li>
+            <li><span>Choose your models (<strong>Local GPU Video Engine</strong>: one for image to video, one for text to video) or <strong>Gemini Omni 1.2 Flash</strong>.</span></li>
+            <li><span>On each shot, animate its keyframe, or choose <strong>From text</strong> when nobody is in the shot. <strong>Rewrite prompt</strong> has qwen3.8:27b word the prompt (or build a <strong>Beat-by-Beat Prompt</strong> / <strong>Two-Pass Hybrid Prompts</strong> if needed).</span></li>
+            <li><span>Click <strong>Synthesize Shot Video Locally</strong> or <strong>Render All Ready Shots</strong> (or <strong>Generate / Edit with Gemini Omni</strong>).</span></li>
             <li><span>Review the rendered video clips below, then click <strong>Approve &amp; Next: Lip-Sync &amp; Polish</strong>.</span></li>
           </ol>
         </div>
@@ -2224,15 +2224,25 @@
             </div>
             <div style="display:grid;grid-template-columns:repeat(auto-fit, minmax(170px, 1fr));gap:8px;margin-bottom:8px">
               <div>
-                <label class="f" for="v2LocalVideoEngine">Local Video Runner</label>
-                <select id="v2LocalVideoEngine" style="width:100%;padding:6px 8px;background:#0a0d14;color:#f8fafc;border:1px solid #334155;border-radius:6px">
-                  <option value="auto" selected>Auto (Best for Detected GPU)</option>
+                <label class="f" for="v2LocalVideoEngine">Image to video model</label>
+                <select id="v2LocalVideoEngine" aria-describedby="v2LocalVideoEngineNote" style="width:100%;padding:6px 8px;background:#0a0d14;color:#f8fafc;border:1px solid #334155;border-radius:6px">
+                  <option value="auto" selected>Best installed (for this GPU)</option>
                   <option value="wan_diffusers">Wan 2.2 Multi-Segment Diffusers (16GB+ VRAM)</option>
                   <option value="wan2gp">Wan2GP Local CLI / MCP (Lightning, 4 steps, fast)</option>
                   <option value="wan2gp_standard">Wan2GP Standard (30 steps, about 7× slower)</option>
+                  <option value="pika_h3_flex">Pika H3 Flex (6 steps)</option>
+                  <option value="pika_h3_flex_turbo">Pika H3 Flex Turbo (4 steps, faster)</option>
                   <option value="comfyui">ComfyUI Declarative Video Workflow</option>
-                  <option value="local_animatic">Local FFmpeg Motion Animatic (All Hardware / 8GB Mac)</option>
+                  <option value="local_animatic">Animated still: slow push-in, no AI model (fastest)</option>
                 </select>
+                <small id="v2LocalVideoEngineNote" class="ca-frame__note" aria-live="polite"></small>
+              </div>
+              <div>
+                <label class="f" for="v2TextVideoModel">Text to video model</label>
+                <select id="v2TextVideoModel" aria-describedby="v2TextVideoModelNote" style="width:100%;padding:6px 8px;background:#0a0d14;color:#f8fafc;border:1px solid #334155;border-radius:6px">
+                  <optgroup label="Straight from the prompt (no keyframe)" id="v2TextVideoModels"></optgroup>
+                </select>
+                <small id="v2TextVideoModelNote" class="ca-frame__note">For shots set to “From text”.</small>
               </div>
               <div>
                 <label class="f" for="v2LocalVideoShotSelect">Target Shot</label>
@@ -2251,7 +2261,7 @@
             </div>
             <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
               <button type="button" class="btn btn--primary" id="bV2RunLocalVideo">🎬 Synthesize Shot Video Locally</button>
-              <button type="button" class="btn btn--secondary" id="bV2RunLocalVideoBatch">⚡ Render All Keyframed Shots</button>
+              <button type="button" class="btn btn--secondary" id="bV2RunLocalVideoBatch">⚡ Render All Ready Shots</button>
               <label for="v2LocalVideoBatchScenes" style="font-size:var(--text-xs);color:#cbd5e1">Scenes</label>
               <input type="text" id="v2LocalVideoBatchScenes" placeholder="all (e.g. 3-5)" style="width:110px" title="Queue only these scenes/chapters, e.g. 3-5 or 1,4,7-8. Empty = every scene. The queue is checkpointed: a reload or restart resumes where it stopped, and each failed shot is retried once.">
               <button type="button" class="btn btn--ghost" id="bV2ClearVideoQueue" title="Forget the saved batch checkpoint">✕ Clear Queue</button>

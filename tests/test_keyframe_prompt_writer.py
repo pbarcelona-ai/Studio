@@ -1,4 +1,4 @@
-"""Step 18's Generate Prompt writes a shot's prompt from the earlier steps, without an AI."""
+"""The prompt Studio builds itself for a keyframe (Generate Prompt without the local AI) comes from the earlier steps."""
 import json
 import sys
 from pathlib import Path
@@ -68,4 +68,4 @@ def test_a_shot_that_is_not_in_the_shot_list_is_named(pd):
 
 def test_the_page_sends_the_shot():
     js = (ROOT / "web/static/js/studio_v2.js").read_text(encoding="utf-8")
-    assert "getShot: () => shot.id" in js and 'shot: fromSteps ? getShot() : ""' in js
+    assert "getShot: () => shot.id" in js and 'kind: "keyframe", shot: shotId' in js

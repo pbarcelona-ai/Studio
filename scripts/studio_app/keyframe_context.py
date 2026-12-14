@@ -1369,33 +1369,36 @@ def build_shot_keyframe_info(
 
     # the cast as this builder resolved it, for the compiled prompt (shot_compiler.plan_for)
     compiled_cast = [{"name": r["name"], "ref_path": r["ref_path"], "look": looks.get(r["name"], "")} for r in char_refs]
+    plan = _compiled(sh, sc_id, heading, ctx, compiled_cast) or {}
     return {
         "characters": resolved_chars,
         "char_refs": char_refs,
         "matched_locations": matched_loc_names,
         "set_ref_path": str(set_img_path) if set_img_path else "",
         "set_ref_url": set_ref_url,
-        "default_prompt": _compiled_or(default_prompt, sh, sc_id, heading, ctx, compiled_cast),
+        # shot_compiler's prompt (reference pictures by role, no re-description), else the one built here
+        "default_prompt": plan.get("prompt") or default_prompt,
+        "plan_cast": plan.get("cast"),                    # who is in frame; None when the plan could not be made
+        "plan_refs": [str(x["name"]) for x in plan.get("roles") or []],
         "compiled_cast": compiled_cast,
         "legacy_prompt": default_prompt,
         "attention_notes": attention_notes,
     }
 
 
-def _compiled_or(legacy: str, sh: dict[str, Any], sc_id: str, heading: str, ctx: dict[str, Any],
-                 resolved: list[dict[str, Any]] | None = None) -> str:
-    """The shot's keyframe prompt from shot_compiler (reference pictures by role, no re-description); the old
-    builder's text only when the compiler cannot run (no project folder in the context)."""
+def _compiled(sh: dict[str, Any], sc_id: str, heading: str, ctx: dict[str, Any],
+              resolved: list[dict[str, Any]] | None = None) -> dict[str, Any] | None:
+    """The shot's plan from shot_compiler; None when it cannot run (no project folder in the context)."""
     pd = ctx.get("pd")
     if not isinstance(pd, Path):
-        return legacy
+        return None
     try:
         from studio_app import shot_compiler
         return shot_compiler.plan_for(pd, str(ctx.get("slug") or ""), {"id": sc_id, "heading": heading}, sh,
-                                      ctx=ctx, resolved=resolved)["prompt"] or legacy
+                                      ctx=ctx, resolved=resolved)
     except Exception as e:  # noqa: BLE001  a broken record must not take the keyframe page down
         log.warning("compiled keyframe prompt failed for %s: %s", sc_id, e)
-        return legacy
+        return None
 
 
 def default_prompt_for(slug: str, pd: Path, shot_id: str, ctx: dict[str, Any] | None = None) -> str | None:

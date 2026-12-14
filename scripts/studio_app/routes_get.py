@@ -1249,6 +1249,8 @@ def _v2_keyframes(r: Request):
             saved_vid_prompts = json.loads(vp_path.read_text(encoding="utf-8")) or {}
         except (OSError, ValueError):
             saved_vid_prompts = {}
+    from . import clip_source
+    clip_sources = clip_source.load(pd)
     raw_scenes: list[Any] = []
     if sl_path.is_file():
         try:
@@ -1340,7 +1342,11 @@ def _v2_keyframes(r: Request):
             p1_rel = f"keyframes/{sid}_pass1.png"
             p1_path = pd / p1_rel
             has_p1 = p1_path.is_file() and p1_path.stat().st_size > 200
-            total_shots += 1
+            from_text = clip_sources.get(sid) or {}
+            text_ok = info["plan_cast"] == []                 # Step 19 can make it from words alone: nobody is in the shot
+            by_text = text_ok and from_text.get("source") == "text"
+            if has_img or not by_text:                         # a shot made from text needs no keyframe
+                total_shots += 1
             if has_img:
                 rendered_shots += 1
 
@@ -1376,11 +1382,16 @@ def _v2_keyframes(r: Request):
                 "has_video": bool((pd / "videos" / f"{sid}.mp4").is_file() and (pd / "videos" / f"{sid}.mp4").stat().st_size > 100),
                 "motion_prompt": str((saved_vid_prompts.get(sid).get("prompt") if isinstance(saved_vid_prompts.get(sid), dict) else saved_vid_prompts.get(sid)) or sh.get("action") or "").strip(),
                 "negative_motion_prompt": str((saved_vid_prompts.get(sid).get("negative_prompt") if isinstance(saved_vid_prompts.get(sid), dict) else "") or "").strip(),
+                "clip_source": "text" if by_text else "keyframe",
+                "text_ok": text_ok,
+                "text_prompt": str(from_text.get("prompt") or ""),
+                "text_negative_prompt": str(from_text.get("negative_prompt") or ""),
+                "text_refs": info["plan_refs"] if text_ok else [],      # approved pictures text to video does not get
                 "has_pass1": has_p1,
-                "pass1_url": f"/file/{slug}/{p1_rel}" if has_p1 else "",
+                "pass1_url": _picture_url(slug, pd, p1_rel) if has_p1 else "",
                 "locked": is_locked,
                 "pending_edits": list(pending_edits_map.get(sid) or []),
-                "image_url": f"/file/{slug}/{png_rel}" if has_img else "",
+                "image_url": _picture_url(slug, pd, png_rel) if has_img else "",
                 "needs_attention": bool(attention_notes) and not has_img,
                 "attention_reason": "; ".join(attention_notes),
             })
@@ -1474,13 +1485,23 @@ def _merge_cast_spellings(pd: Path, chars: dict[str, dict[str, Any]], removed: s
     return out
 
 
+def _picture_url(slug: str, pd: Path, rel: str) -> str:
+    """The address of a project picture with the file's time in it. A picture made again keeps its file name, and a
+    page that showed the old one under the same address shows it again from memory without asking (keyframes went
+    back to the picture before the last render when the list was loaded again)."""
+    try:
+        return f"/file/{slug}/{rel}?v={(pd / rel).stat().st_mtime_ns}"
+    except OSError:
+        return f"/file/{slug}/{rel}"
+
+
 def _one_canvas_sheets(pd: Path, slug: str, safe: str, tag: str) -> dict[str, Any]:
     """The one-canvas sheets of a character (Step 11 all views, Step 10 expressions) for the turnaround page."""
     out: dict[str, Any] = {}
     for key, stem in (("canvas", "views"), ("expressions", "expressions")):
         rel = f"assets/turnarounds/{safe}{tag}_{stem}.png"
         ok = (pd / rel).is_file() and (pd / rel).stat().st_size > 100
-        out[key] = {"has_image": ok, "image_url": f"/file/{slug}/{rel}" if ok else ""}
+        out[key] = {"has_image": ok, "image_url": _picture_url(slug, pd, rel) if ok else ""}
     return out
 
 
@@ -1631,7 +1652,7 @@ def _v2_turnarounds(r: Request):
                         if (pd / leg).is_file() and (pd / leg).stat().st_size > 100:
                             rel, p = leg, pd / leg
                     ok = p.is_file() and p.stat().st_size > 100
-                    views[v] = {"has_image": ok, "image_url": f"/file/{slug}/{rel}" if ok else ""}
+                    views[v] = {"has_image": ok, "image_url": _picture_url(slug, pd, rel) if ok else ""}
                 sh_rel = f"assets/turnarounds/{safe}_{oid}_sheet.png"
                 sh_p = pd / sh_rel
                 if not (sh_p.is_file() and sh_p.stat().st_size > 100) and idx == 1:
@@ -1645,7 +1666,7 @@ def _v2_turnarounds(r: Request):
                     "location": loc_lbl,
                     "wardrobe": w_txt,
                     "views": views,
-                    "sheet": {"has_image": sh_ok, "image_url": f"/file/{slug}/{sh_rel}" if sh_ok else ""},
+                    "sheet": {"has_image": sh_ok, "image_url": _picture_url(slug, pd, sh_rel) if sh_ok else ""},
                     **_one_canvas_sheets(pd, slug, safe, "" if idx == 1 else f"_{oid}"),
                 })
         else:
@@ -1654,7 +1675,7 @@ def _v2_turnarounds(r: Request):
                 rel = f"assets/turnarounds/{safe}_{v}.png"
                 p = pd / rel
                 ok = p.is_file() and p.stat().st_size > 100
-                views[v] = {"has_image": ok, "image_url": f"/file/{slug}/{rel}" if ok else ""}
+                views[v] = {"has_image": ok, "image_url": _picture_url(slug, pd, rel) if ok else ""}
             sh_rel = f"assets/turnarounds/{safe}_sheet.png"
             sh_p = pd / sh_rel
             sh_ok = sh_p.is_file() and sh_p.stat().st_size > 100
@@ -1664,7 +1685,7 @@ def _v2_turnarounds(r: Request):
                 "location": "",
                 "wardrobe": item["desc"],
                 "views": views,
-                "sheet": {"has_image": sh_ok, "image_url": f"/file/{slug}/{sh_rel}" if sh_ok else ""},
+                "sheet": {"has_image": sh_ok, "image_url": _picture_url(slug, pd, sh_rel) if sh_ok else ""},
                 **_one_canvas_sheets(pd, slug, safe, ""),
             })
 

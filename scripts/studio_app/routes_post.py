@@ -9729,8 +9729,14 @@ def _v2_video_render(r: Request):
     vid_dir.mkdir(parents=True, exist_ok=True)
     out_mp4 = vid_dir / f"{shot_id}.mp4"
     rel_url = f"/file/{slug}/videos/{shot_id}.mp4"
+    from local_runners import pika_flex
+    from studio_app import clip_source
+    if clip_source.chosen(slug, pd, shot_id, r.body.get("source")) == "text":
+        return clip_source.render_text(r, slug, pd, shot_id)
 
     kf_png = pd / "keyframes" / f"{shot_id}.png"
+    if not kf_png.is_file():       # it used to make up a clip with a small text model, and a stand-in keyframe beside it
+        raise PlanError(f"{shot_id} has no keyframe yet: make it in Step 18, or set it to From text in Step 19 when nobody is in the shot")
     # The shot's end keyframe (Step 18, `<shot>.end.png`): Wan 2.2 then animates from the start picture to the end
     # picture instead of inventing where the shot goes. use_end_frame=false animates from the start picture only.
     kf_end_png = pd / "keyframes" / f"{shot_id}.end.png"
@@ -9926,6 +9932,11 @@ def _v2_video_render(r: Request):
                     "guidance_scale": wgp_cfg,
                 }, out_mp4, on_progress=render_jobs.report):
                     runner_used = "wan2gp"
+        elif engine in pika_flex.ENGINES:
+            clip_source.pika_clip(engine, kf_png, wan_prompt, out_mp4, seconds=duration, seed=vid_seed, profile=prof)
+            runner_used = engine
+        if not runner_used and not auto_engine and engine != "local_animatic":
+            raise PlanError(f"{engine} made no clip: it is not installed or not running. Pick another image to video model")
     except Exception as e:
         render_jobs.check_cancelled()              # stopped from the page: no animatic in its place
         if not auto_engine:
