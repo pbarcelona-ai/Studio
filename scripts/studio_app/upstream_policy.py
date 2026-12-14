@@ -21,6 +21,7 @@ from __future__ import annotations
 import contextlib
 import contextvars
 import functools
+import importlib
 import inspect
 import json
 import logging
@@ -79,6 +80,15 @@ _APPROVING: contextvars.ContextVar[int] = contextvars.ContextVar("studio_approvi
 PENDING_FILE = "forward_pending.json"
 MAX_PENDING = 300
 _DEFERRABLE: dict[str, Callable[..., Any]] = {}
+# the modules whose functions are marked @forward_on_approve: after a restart they may not be loaded yet when a step is approved
+_SYNC_MODULES = ("continuity_sync", "studio_app.props_backdrops")
+
+
+def _deferrable(name: str) -> Callable[..., Any] | None:
+    """The sync function kept under `name`, loading its module when needed."""
+    if name not in _DEFERRABLE and name.rpartition(".")[0] in _SYNC_MODULES:
+        importlib.import_module(name.rpartition(".")[0])
+    return _DEFERRABLE.get(name)
 
 
 @contextlib.contextmanager
@@ -192,7 +202,7 @@ def apply_approved(pd: Path, slug: str, step: object) -> dict[str, Any]:
     now, keep = [e for e in items if 0 < int(e.get("source") or 0) <= n], [e for e in items if not 0 < int(e.get("source") or 0) <= n]
     out: dict[str, Any] = {"updated_steps": [], "preserved": [], "held_back": [], "applied": 0}
     for e in now:
-        fn = _DEFERRABLE.get(str(e.get("fn") or ""))
+        fn = _deferrable(str(e.get("fn") or ""))
         if fn is None:
             log.warning("waiting change %s is no longer known; dropped", e.get("fn"))
             continue

@@ -35,13 +35,18 @@
     return j;
   }
 
+  // one character, set or prop whatever its capitals: the book says "Panther", an older import "PANTHER"
+  const keyOf = (project, step, name) => `${project}|${step}|${String(name).toLowerCase()}`;
+
   function load(project, step) {
     const k = `${project}|${step}`;
     if (!cache.has(k)) {
       const p = call(`/api/reference_prompts?project=${encodeURIComponent(project)}&step=${step}`)
         .then((res) => {
           const items = (res && res.items) || [];
-          items.forEach((it) => latest.set(`${project}|${step}|${it.name}`, it));
+          // oldest first, so the newest of two spellings ("PANTHER (back)", "Panther (back)") is the one shown
+          [...items].sort((a, b) => String(a.updated || "").localeCompare(String(b.updated || "")))
+            .forEach((it) => latest.set(keyOf(project, step, it.name), it));
           return items;
         })
         .finally(() => setTimeout(() => cache.delete(k), 0));   // one request per render burst, fresh data next time
@@ -104,7 +109,8 @@
 
   function build(project, step, name, onUse) {
     const box = el("section", "ref-prompt-window");
-    box.dataset.key = `${project}|${step}|${name}`;
+    box.dataset.key = keyOf(project, step, name);
+    const savedName = () => (latest.get(box.dataset.key) || {}).name || name;
     box.hidden = true;
     const head = el("div", "ref-prompt-window__head");
     head.append(el("strong", "ref-prompt-window__title", "🖼 Reference image prompt"), el("span", "ref-prompt-window__meta"));
@@ -122,7 +128,7 @@
     bRegen.title = "Look at the imported reference again and write a new prompt";
     bRegen.addEventListener("click", async () => {
       try {
-        const res = await call("/api/reference_prompt_regen", { project, step, name });
+        const res = await call("/api/reference_prompt_regen", { project, step, name: savedName() });
         show(res.item);
       } catch (err) { msg.textContent = "Regenerate failed: " + (err.message || err); }
     });
@@ -131,7 +137,7 @@
     bSave.title = "Keep your edit of this prompt (also saved in the step's prompts folder)";
     bSave.addEventListener("click", async () => {
       try {
-        const res = await call("/api/reference_prompt_save", { project, step, name, prompt: ta.value });
+        const res = await call("/api/reference_prompt_save", { project, step, name: savedName(), prompt: ta.value });
         show(res.item);
         msg.textContent = "✓ Saved";
       } catch (err) { msg.textContent = "Save failed: " + (err.message || err); }
@@ -175,7 +181,7 @@
   /** Show an import's or regeneration's answer in its windows straight away. */
   function show(rec) {
     if (!rec || !rec.name || !rec.step) return;
-    const key = `${slug()}|${rec.step}|${rec.name}`;
+    const key = keyOf(slug(), rec.step, rec.name);
     latest.set(key, rec);
     renderAllFor(key);
   }

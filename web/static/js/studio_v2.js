@@ -5237,6 +5237,51 @@
     renderAt();
   }
 
+  // Pull from Script also finds what the user deleted here before: say so, and offer to list it again.
+  function _v2PropsHidden(slug, names) {
+    const box = $("v2PropsHidden");
+    if (!box) return;
+    box.textContent = "";
+    box.style.display = names.length ? "flex" : "none";
+    if (!names.length) return;
+    const btn = (label, aria, back) => {
+      const b = document.createElement("button");
+      b.type = "button";
+      b.className = "btn btn--secondary";
+      b.style.cssText = "padding:3px 8px;font-size:var(--text-xs)";
+      b.textContent = label;
+      b.setAttribute("aria-label", aria);
+      b.addEventListener("click", () => _v2PropsPull(slug, back));
+      return b;
+    };
+    const say = document.createElement("span");
+    say.textContent = "Also in the story, but you deleted them here. Bring back:";
+    box.append(say, ...names.map(n => btn(`↩ ${n}`, `Bring back ${n}`, [n])));
+    if (names.length > 1) box.append(btn("↩ All", "Bring back all of them", names));
+  }
+
+  async function _v2PropsPull(slug, bringBack) {
+    const btns = [$("bV2PropsExtract"), ...document.querySelectorAll("#v2PropsHidden button")].filter(Boolean);
+    const sumEl = $("v2PropsSummary");
+    btns.forEach(b => { b.disabled = true; });
+    if (sumEl) sumEl.textContent = `Scanning "${slug}" script, beats & continuity book for props & backdrops…`;
+    try {
+      const data = await callApi("/api/v2_props_backdrops_extract", { project: slug, merge_existing: true, bring_back: bringBack || [] });
+      if (($("proj")?.value || activeProject || "") !== slug) return;          // another project was opened meanwhile
+      v2PropsItems = (data && Array.isArray(data.items)) ? data.items : [];
+      renderV2PropsBackdrops(slug);
+      _v2PropsHidden(slug, (data && data.hidden) || []);
+      if (!v2PropsItems.length && data?.hidden?.length) {
+        if (sumEl) sumEl.textContent = "Everything the story has here is something you deleted.";
+        $("v2PropsEmpty")?.classList.add("hidden");
+      }
+    } catch (err) {
+      if (sumEl) sumEl.textContent = "Pull failed: " + (err.message || err);
+    } finally {
+      btns.forEach(b => { b.disabled = false; });
+    }
+  }
+
   function renderV2PropsBackdrops(slug) {
     const grid = $("v2PropsGrid");
     const sumEl = $("v2PropsSummary");
@@ -5621,6 +5666,7 @@
     const badgeEl = $("v2PropsBadge");
     const grid = $("v2PropsGrid");
     if (!grid) return;
+    _v2PropsHidden(slug, []);
     if (!slug) {
       v2PropsItems = [];
       grid.textContent = "";
@@ -5656,18 +5702,7 @@
         const selProj = $("proj");
         const slug = (selProj && selProj.value) || activeProject || "";
         if (!slug) { alert("Pick or save a book in Step 01 first."); return; }
-        btnExtract.disabled = true;
-        const sumEl = $("v2PropsSummary");
-        if (sumEl) sumEl.textContent = `Scanning "${slug}" script, beats & continuity book for props & backdrops…`;
-        try {
-          const data = await callApi("/api/v2_props_backdrops_extract", { project: slug, merge_existing: true });
-          v2PropsItems = (data && Array.isArray(data.items)) ? data.items : [];
-          renderV2PropsBackdrops(slug);
-        } catch (err) {
-          if (sumEl) sumEl.textContent = "Pull failed: " + (err.message || err);
-        } finally {
-          btnExtract.disabled = false;
-        }
+        _v2PropsPull(slug);
       });
     }
 
@@ -8289,6 +8324,7 @@
       lightInput.value = loc.lighting || "";
       lightInput.placeholder = "e.g. Warm golden hour, foggy twilight, soft interior glow…";
       lightInput.style.cssText = "width:100%;padding:6px 8px;background:#0a0d14;color:#f59e0b;border:1px solid #334155;border-radius:6px;font-size:var(--text-xs);";
+      lightInput.dataset.setLight = "1";
       card.appendChild(lightLabel);
       card.appendChild(lightInput);
 
@@ -8298,6 +8334,7 @@
       const descTa = document.createElement("textarea");
       descTa.rows = 3;
       descTa.value = loc.description || "";
+      descTa.dataset.setDesc = "1";
       descTa.placeholder = "Describe terrain, architecture, key props, and colors to keep consistent…";
       descTa.setAttribute("aria-label", `Description of ${loc.name}`);
       descTa.style.cssText = "width:100%;padding:8px;background:#0a0d14;color:#f8fafc;border:1px solid #334155;border-radius:6px;font:inherit;font-size:var(--text-xs);";
@@ -9414,23 +9451,39 @@
         const slug = _slug();
         if (!slug) { alert("Pick a book in Step 01 first."); return; }
         const selSet = $("v2LocImportSet");
-        const defaultName = (selSet && selSet.value) || "Living Room";
-        const setName = prompt("Which Set / Location should Blender render 5 consistent 3D angles for?", defaultName);
-        if (!setName || !setName.trim()) return;
         const out = $("v2LocBlenderOut");
+        const say = (text, bad) => { if (out) { out.classList.remove("hidden"); out.style.color = bad ? "#f87171" : ""; out.textContent = text; } };
+        if (!v2LocCurrentList.length) { say("This project has no sets yet. Add one with ➕ Add Set first.", true); return; }
+        const listed = v2LocCurrentList.map((l, i) => `${i + 1}. ${l.name}`).join("\n");
+        const defaultName = (selSet && selSet.value) || v2LocCurrentList[0].name;
+        const typed = prompt(`Which set should Blender build and render from 5 angles? Type its name or number.\n\n${listed}`, defaultName);
+        if (!typed || !typed.trim()) return;
+        // the set's own card decides what is built: its description and light, as they are in the boxes now
+        const want = typed.trim().toLowerCase();
+        const plain = (n) => String(n).toLowerCase().replace(/^(the|a|an)\s+/, "").trim();
+        const set = v2LocCurrentList.find(l => l.key === want) || v2LocCurrentList[Number(want) - 1]
+          || v2LocCurrentList.find(l => plain(l.name) === plain(want));
+        if (!set) { say(`There is no set called "${typed.trim()}" in this project. The sets are: ${v2LocCurrentList.map(l => l.name).join(", ")}.`, true); return; }
+        const setName = set.name;
+        const card = [...document.querySelectorAll("[data-loc-key]")].find(c => c.dataset.locKey === set.key);
+        const boxText = (sel) => { const e = card && card.querySelector(sel); return e ? e.value.trim() : ""; };
         const orig = bSetAng.textContent;
         bSetAng.disabled = true;
         bSetAng.textContent = "⏳ Rendering 5 Angles…";
-        if (out) { out.classList.remove("hidden"); out.textContent = `Rendering Wide, Reverse, Corner, OTS & Top-Down 3D plates for "${setName}"…`; }
+        say(`Rendering Wide, Reverse, Corner, OTS & Top-Down 3D plates for "${setName}"…`);
         try {
-          const res = await callApi("/api/v2_blender_set_angles", { project: slug, set_name: setName.trim() });
+          const res = await callApi("/api/v2_blender_set_angles", { project: slug, set_name: setName, description: boxText("[data-set-desc]"), lighting: boxText("[data-set-light]") });
           if (out) {
             out.textContent = "";
             const hdr = document.createElement("div");
             hdr.style.cssText = "font-weight:700;color:#34d399;margin-bottom:6px;display:flex;gap:10px;flex-wrap:wrap";
-            hdr.textContent = `✓ Rendered ${res.views_rendered || 0} consistent 3D set angles for "${res.set_name}" (registered in Step 12 views)`;
+            hdr.textContent = `✓ Rendered ${res.views_rendered || 0} consistent 3D set angles for "${res.set_name}" (on its card below, as views)`;
+            const builtEl = document.createElement("div");
+            builtEl.style.cssText = "margin-bottom:6px;color:#cbd5e1";
+            builtEl.textContent = `Built from its description: ${res.built || ""}. To change it, edit the set's description or lighting and render again.`;
             if (res.glb_url) { const a = document.createElement("a"); a.href = res.glb_url; a.download = ""; a.textContent = "⬇ Download 3D Set .glb"; a.style.color = "#38bdf8"; hdr.appendChild(a); }
             out.appendChild(hdr);
+            out.appendChild(builtEl);
             const grid = document.createElement("div");
             grid.style.cssText = "display:grid;grid-template-columns:repeat(auto-fill, minmax(160px, 1fr));gap:8px";
             (res.views || []).forEach(v => {
@@ -14470,6 +14523,90 @@
     el.style.color = isErr ? "#f87171" : "#34d399";
   }
 
+  // The prompt of every Step 11 picture: what it was drawn with, and what the button would send now (turnaround_prompts.py)
+  let _v2TurnPrompts = { project: "", characters: {} };
+  let _v2TurnPromptsRun = 0;
+
+  function mountV2TurnPrompt(container, charName, outfitId, key, label) {
+    const box = document.createElement("section");
+    box.className = "ref-prompt-window v2-turn-prompt";
+    box.dataset.turnPrompt = JSON.stringify([charName, outfitId, key]);
+    box.setAttribute("aria-label", `Prompt of ${charName}, ${label}`);
+    const part = (cls, title) => {
+      const wrap = document.createElement("div");
+      wrap.className = cls;
+      const head = document.createElement("div");
+      head.className = "ref-prompt-window__head";
+      const t = document.createElement("strong");
+      t.className = "ref-prompt-window__title";
+      t.textContent = title;
+      const meta = document.createElement("span");
+      meta.className = "ref-prompt-window__meta";
+      head.append(t, meta);
+      const ta = document.createElement("textarea");
+      ta.readOnly = true;
+      ta.rows = 5;
+      ta.setAttribute("data-no-field-memory", "");
+      ta.setAttribute("aria-label", `${title}: ${charName}, ${label}`);
+      const acts = document.createElement("div");
+      acts.className = "ref-prompt-window__actions";
+      const copy = document.createElement("button");
+      copy.type = "button";
+      copy.className = "btn btn--ghost";
+      copy.textContent = "📋 Copy";
+      copy.addEventListener("click", async () => {
+        try { await navigator.clipboard.writeText(ta.value); copy.textContent = "✓ Copied"; }
+        catch (_) { ta.focus(); ta.select(); copy.textContent = "Press Ctrl+C"; }
+        setTimeout(() => { copy.textContent = "📋 Copy"; }, 2000);
+      });
+      acts.appendChild(copy);
+      wrap.append(head, ta, acts);
+      return wrap;
+    };
+    const note = document.createElement("div");
+    note.className = "ref-prompt-window__msg";
+    box.append(part("v2-turn-prompt__used", "📝 Drawn with this prompt"), part("v2-turn-prompt__next", "📝 Prompt"), note);
+    container.appendChild(box);
+    fillV2TurnPrompt(box);
+  }
+
+  function fillV2TurnPrompt(box) {
+    const [name, outfit, key] = JSON.parse(box.dataset.turnPrompt);
+    const used = box.querySelector(".v2-turn-prompt__used");
+    const next = box.querySelector(".v2-turn-prompt__next");
+    const note = box.querySelector(".ref-prompt-window__msg");
+    const mine = _v2TurnPrompts.project === v2TurnState.project;
+    const row = mine ? ((_v2TurnPrompts.characters[name] || {})[outfit] || {})[key] : null;
+    used.hidden = !(row && row.used);
+    next.hidden = !(row && row.next) || Boolean(row.used && row.used.text === row.next.text);
+    note.textContent = row ? (row.note || "") : (mine && _v2TurnPrompts.error ? _v2TurnPrompts.error : "Loading the prompt…");
+    if (!used.hidden) {
+      used.querySelector("textarea").value = row.used.text;
+      used.querySelector(".ref-prompt-window__title").textContent = row.used.saved_file ? "📝 Saved prompt of this picture" : "📝 Drawn with this prompt";
+      used.querySelector(".ref-prompt-window__meta").textContent = [row.used.model, row.used.when].filter(Boolean).join(" · ");
+    }
+    if (!next.hidden) {
+      next.querySelector("textarea").value = row.next.text;
+      next.querySelector(".ref-prompt-window__title").textContent = row.used ? "📝 Next time it will use" : "📝 Prompt it will use";
+    }
+  }
+
+  async function loadV2TurnPrompts() {
+    const slug = v2TurnState.project;
+    if (!slug) return;
+    const run = ++_v2TurnPromptsRun;
+    let got;
+    try {
+      const res = await rawCallApi(`/api/v2_turnaround_prompts?project=${encodeURIComponent(slug)}&engine=${encodeURIComponent(_currentV2VisualEngine())}`);
+      got = { project: slug, characters: (res && res.characters) || {} };
+    } catch (e) {
+      got = { project: slug, characters: {}, error: "Could not load the prompt: " + (e.message || e) };
+    }
+    if (run !== _v2TurnPromptsRun) return;                 // a newer load is on its way
+    _v2TurnPrompts = got;
+    document.querySelectorAll("#v2TurnList .v2-turn-prompt").forEach(fillV2TurnPrompt);
+  }
+
   function renderV2Turnarounds() {
     const list = $("v2TurnList");
     const summary = $("v2TurnSummary");
@@ -14809,6 +14946,7 @@
           }
           row.appendChild(upIn);
           box.appendChild(row);
+          mountV2TurnPrompt(box, c.name, of.id || "default", vk, vlabel);
           mountRefPrompt(box, 11, `${c.name} (${vk.replace(/_/g, " ")}${of.id && of.id !== "default" ? ", " + of.id : ""})`, null);
 
           // One-Click Restyle Front View into any of the 30+ visual styles (FLUX.2-klein-4B -r ref)
@@ -14916,6 +15054,18 @@
           });
           canvasBar.appendChild(b);
         });
+        const canvasPrompts = document.createElement("div");
+        canvasPrompts.className = "v2-turn-prompt-row";
+        [["canvas", "All views (one canvas)"], ["expressions", "Expression sheet"]].forEach(([key, lbl]) => {
+          const col = document.createElement("div");
+          const cap = document.createElement("strong");
+          cap.className = "v2-turn-prompt-row__label";
+          cap.textContent = lbl;
+          col.appendChild(cap);
+          mountV2TurnPrompt(col, c.name, of.id || "default", key, lbl);
+          canvasPrompts.appendChild(col);
+        });
+        canvasBar.appendChild(canvasPrompts);
         sec.appendChild(canvasBar);
 
         // 3-Panel Pro Character Sheet (Front Close-Up Portrait | Full Body Front | Full Body Back) from 2D_Realism_Tutorial.pdf
@@ -15018,6 +15168,7 @@
           shCtrls.appendChild(btnDelSheet);
         }
         shMeta.appendChild(shCtrls);
+        mountV2TurnPrompt(shMeta, c.name, of.id || "default", "sheet", "3-Panel Pro Sheet");
         sheetBar.appendChild(shMeta);
         sec.appendChild(sheetBar);
 
@@ -15027,6 +15178,7 @@
       list.appendChild(card);
     });
 
+    loadV2TurnPrompts();
     window.scrollTo({ top: savedY, behavior: "instant" });
     requestAnimationFrame(() => {
       window.scrollTo({ top: savedY, behavior: "instant" });

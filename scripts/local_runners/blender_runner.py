@@ -25,6 +25,8 @@ from typing import Any
 
 log = logging.getLogger("studio.blender_runner")
 
+from local_runners import blender_sets
+
 REPO_ROOT = Path(__file__).resolve().parents[2]
 STANDALONE_BLENDER_DIR = REPO_ROOT / ".local_ai" / "blender"
 
@@ -173,14 +175,21 @@ def _classify_character_spec(name: str, token: str) -> dict[str, Any]:
     return {"name": name, "kind": kind, "height_m": height_m, "color": color}
 
 
-def _infer_room_features(heading: str, set_description: str, props: list[str]) -> dict[str, Any]:
+def _infer_room_features(heading: str, set_description: str, props: list[str], *, plate: bool = False) -> dict[str, Any]:
+    """What the set is built from. `plate` False (previs, blocking and depth guides, where the cast stands in the set):
+    the grass stays short enough to see a fox, the ground is level under the cast (a flush stone, no dip), and a tunnel
+    is wide enough for the cameras."""
     blob = f"{heading} {set_description} {' '.join(props)}".lower()
     has_coffee_table = ("coffee table" in blob) and not bool(
         re.search(r"\b(?:no|without|missing|absent)\s+(?:a\s+)?coffee\s+table\b", blob)
     )
+    built = blender_sets.set_features(heading, set_description)
+    if built and not plate:
+        built.update({"grass_h": min(0.12, built["grass_h"]), "dip": False, "flush": True} if built["kind"] == "outdoor" else {"narrow": False})
     return {
+        **(built or blender_sets.room_features(f"{heading} {set_description}")),
         "is_exterior": heading.strip().upper().startswith("EXT."),
-        "is_space": any(w in blob for w in ("saturn", "titan", "moon", "space", "cockpit", "spaceship", "rocket", "orbit")),
+        "is_space": blender_sets.is_space(blob, bool(built)),
         "has_sofa": any(w in blob for w in ("sofa", "couch", "living room")),
         "has_dining_table": any(w in blob for w in ("dining table", "round wooden table", "round table", "kitchen table", "table")) and not has_coffee_table,
         "has_coffee_table": has_coffee_table,
@@ -390,8 +399,10 @@ def _add_sphere(name, loc, radius, mat):
 
 def _build_room(features):
     m_floor = _make_mat("Floor", (0.42, 0.31, 0.21), roughness=0.75)
+    if features.get("floor_rgb"):
+        m_floor = _make_mat("Floor", features["floor_rgb"], roughness=0.75)
     m_rug = _make_mat("Rug", (0.58, 0.54, 0.48), roughness=0.92)
-    m_wall = _make_mat("Wall", (0.76, 0.72, 0.65), roughness=0.85)
+    m_wall = _make_mat("Wall", features.get("wall_rgb") or (0.76, 0.72, 0.65), roughness=0.85)
     m_wood = _make_mat("Wood", (0.36, 0.23, 0.14), roughness=0.55)
     m_sofa = _make_mat("Sofa", (0.28, 0.19, 0.14), roughness=0.88)
     m_tv = _make_mat("TV", (0.04, 0.05, 0.07), roughness=0.25)
@@ -410,10 +421,16 @@ def _build_room(features):
         _assign_mat(ring, _make_mat("RingMat", (0.88, 0.80, 0.64), roughness=0.4, emission=0.2))
         return
 
+    if features.get("kind") == "outdoor":
+        return _build_outdoor(features)
+    if features.get("kind") == "tunnel":
+        return _build_tunnel(features)
+
     # Standard interior room: 7m wide x 6m deep x 2.75m ceiling
     _add_box("Room_Floor", (0.0, 0.0, -0.05), (7.6, 6.8, 0.10), m_floor)
     if not features.get("is_exterior"):
-        _add_box("Room_Rug", (0.0, 0.2, 0.01), (3.4, 2.5, 0.02), m_rug)
+        if features.get("has_rug"):
+            _add_box("Room_Rug", (0.0, 0.2, 0.01), (3.4, 2.5, 0.02), m_rug)
         _add_box("Back_Wall", (0.0, 3.3, 1.4), (7.6, 0.15, 2.8), m_wall)
         _add_box("Left_Wall", (-3.7, 0.0, 1.4), (0.15, 6.8, 2.8), m_wall)
         _add_box("Right_Wall", (3.7, 0.0, 1.4), (0.15, 6.8, 2.8), m_wall)
@@ -434,6 +451,22 @@ def _build_room(features):
         _add_cyl("Dining_Table_Pedestal", (2.05, -0.75, 0.37), 0.11, 0.74, m_wood)
     if features.get("has_coffee_table"):
         _add_box("Coffee_Table", (-1.0, 0.85, 0.22), (1.1, 0.60, 0.44), m_wood)
+    if features.get("has_desk"):
+        _add_box("Desk_Top", (1.6, 2.5, 0.74), (1.7, 0.8, 0.06), m_wood)
+        for dx in (-0.78, 0.78):
+            _add_box("Desk_Side", (1.6 + dx, 2.5, 0.36), (0.06, 0.74, 0.72), m_wood)
+    if features.get("has_counter"):
+        _add_box("Counter", (3.2, 0.3, 0.45), (0.75, 3.4, 0.90), m_wood)
+        _add_box("Counter_Top", (3.18, 0.3, 0.92), (0.85, 3.5, 0.05), _make_mat("CounterTop", (0.62, 0.61, 0.58), roughness=0.3))
+    if features.get("has_shelves"):
+        for k in range(5):
+            _add_box("Shelf", (-2.5, 3.02, 0.35 + k * 0.48), (1.9, 0.34, 0.04), m_wood)
+            for q in range(9):
+                _add_box("Shelf_Item", (-3.3 + q * 0.19, 3.02, 0.52 + k * 0.48), (0.10, 0.22, 0.24 + 0.05 * ((q * 7 + k) % 3)),
+                         _make_mat("Item", (0.25 + 0.08 * (q % 4), 0.20 + 0.06 * (k % 4), 0.22 + 0.05 * ((q + k) % 5))))
+    if features.get("has_fireplace"):
+        _add_box("Fireplace", (0.3, 3.08, 0.65), (1.6, 0.40, 1.3), _make_mat("Hearth", (0.40, 0.30, 0.26), roughness=0.95))
+        _add_box("Fire_Opening", (0.3, 2.86, 0.42), (0.9, 0.04, 0.7), _make_mat("Fire", (0.9, 0.35, 0.08), emission=1.2))
     if features.get("has_bed"):
         _add_box("Bed_Frame", (-1.2, 1.6, 0.28), (1.9, 2.1, 0.56), _make_mat("Bed", (0.45, 0.52, 0.68)))
     if features.get("has_mug"):
@@ -505,7 +538,9 @@ def _build_character(spec, loc_xy, out_objs=None):
         out_objs.extend(created)
     return Vector((x, y, leg_h + torso_h * 0.8))
 
-def _setup_lighting(is_space=False):
+def _setup_lighting(is_space=False, features=None):
+    if features and features.get("kind") and not is_space:
+        return _light_set(features)
     world = bpy.context.scene.world
     if world is None:
         world = bpy.data.worlds.new("World")
@@ -536,7 +571,7 @@ def _aim_camera(cam, cam_pos, target_pos, lens_mm=35.0):
     direction = Vector(target_pos) - Vector(cam_pos)
     rot_quat = direction.to_track_quat("-Z", "Y")
     cam.rotation_euler = rot_quat.to_euler()
-'''
+''' + blender_sets.BPY_SET_BUILDERS
 
 
 def _camera_height_m(height_str: str) -> float:
@@ -641,7 +676,7 @@ bpy.ops.wm.read_factory_settings(use_empty=True)
 scene = bpy.context.scene
 _configure_render(scene, {int(width)}, {int(height)}, samples=12)
 _build_room(FEATURES)
-_setup_lighting(is_space=bool(FEATURES.get("is_space")))
+_setup_lighting(is_space=bool(FEATURES.get("is_space")), features=FEATURES)
 
 char_targets = {{}}
 char_objects = {{}}
@@ -840,7 +875,7 @@ bpy.ops.wm.read_factory_settings(use_empty=True)
 scene = bpy.context.scene
 _configure_render(scene, {int(width)}, {int(height)}, samples=16)
 _build_room(FEATURES)
-_setup_lighting(is_space=bool(FEATURES.get("is_space")))
+_setup_lighting(is_space=bool(FEATURES.get("is_space")), features=FEATURES)
 
 targets = []
 n_chars = len(CHAR_SPECS)
@@ -912,6 +947,35 @@ SET_ANGLES: dict[str, tuple[tuple[float, float, float], tuple[float, float, floa
 }
 
 
+def _register_set_views(pd: Path, set_name: str, rendered_views: list[dict[str, Any]]) -> None:
+    """List the plates as views of the set's Step 12 card (sets_views.json, under "sets"). Each is the view's reference
+    picture: "Convert to Film Style" draws the finished plate from it. A plate already converted is kept."""
+    sv_path = pd / "sets_views.json"
+    sv_doc: dict[str, Any] = {}
+    if sv_path.is_file():
+        raw = json.loads(sv_path.read_text(encoding="utf-8"))    # unreadable: stop here, the file holds the other sets
+        if isinstance(raw, dict):
+            sv_doc = raw
+    key = set_name.strip().lower()
+    stray = sv_doc.get(key)                      # until 2026-12-14 the views were written beside "sets", where nothing reads them
+    if key != "sets" and isinstance(stray, dict) and "views" in stray:
+        del sv_doc[key]
+    if not isinstance(sv_doc.get("sets"), dict):
+        sv_doc["sets"] = {}
+    entry = sv_doc["sets"].setdefault(key, {"name": set_name.strip(), "baseline_view_id": "", "baseline_snapshot": "", "views": []})
+    views_list: list[Any] = entry.setdefault("views", [])
+    if not any(isinstance(v, dict) and v.get("id") == "main" for v in views_list):
+        views_list.insert(0, {"id": "main", "label": "Establishing View", "notes": "", "ref_image": "", "converted_image": ""})
+    for rv in rendered_views:
+        vid = f"blender_{rv['angle']}"
+        view = next((v for v in views_list if isinstance(v, dict) and v.get("id") == vid), None)
+        if view is None:
+            view = {"id": vid, "notes": "", "converted_image": ""}
+            views_list.append(view)
+        view.update({"label": f"3D {rv['label']}", "ref_image": rv["rel"], "source": "blender_3d"})
+    sv_path.write_text(json.dumps(sv_doc, indent=2, ensure_ascii=False), encoding="utf-8")
+
+
 def render_set_multi_angle(
     pd: Path,
     slug: str,
@@ -930,13 +994,14 @@ def render_set_multi_angle(
     out_dir.mkdir(parents=True, exist_ok=True)
     exports_dir.mkdir(parents=True, exist_ok=True)
 
-    features = _infer_room_features(set_name, f"{description} {lighting}", [])
+    features = _infer_room_features(set_name, f"{description} {lighting}", [], plate=True)
+    set_angles = blender_sets.angles_for({} if features["is_space"] else features, SET_ANGLES)
     angle_jobs: list[dict[str, Any]] = []
     for ang in angles:
         key = str(ang).strip().lower()
         if key not in SET_ANGLES:
             continue
-        pos, tgt, lens, label = SET_ANGLES[key]
+        pos, tgt, lens, label = set_angles[key]
         out_png = out_dir / f"{safe_set}_{key}.png"
         angle_jobs.append({
             "key": key,
@@ -964,7 +1029,7 @@ bpy.ops.wm.read_factory_settings(use_empty=True)
 scene = bpy.context.scene
 _configure_render(scene, {int(width)}, {int(height)}, samples=16)
 _build_room(FEATURES)
-_setup_lighting(is_space=bool(FEATURES.get("is_space")))
+_setup_lighting(is_space=bool(FEATURES.get("is_space")), features=FEATURES)
 
 bpy.ops.object.camera_add(location=(0.0, -3.0, 1.45))
 cam = bpy.context.active_object
@@ -979,6 +1044,9 @@ except Exception as _ge:
 
 for job in ANGLE_JOBS:
     _aim_camera(cam, job["pos"], job["tgt"], lens_mm=job["lens"])
+    for ob in scene.objects:
+        if ob.get("cutaway"):                    # a tunnel's roof, off for the plan seen from above
+            ob.hide_render = job["key"] == "top_down"
     scene.render.filepath = job["out_png"]
     bpy.ops.render.render(write_still=True)
 """
@@ -998,43 +1066,14 @@ for job in ANGLE_JOBS:
                 "image_url": f"/file/{slug}/assets/sets/blender_3d/{p.name}",
             })
 
-    # Register rendered views into sets_views.json cleanly so Step 12 shows them immediately
-    sv_path = pd / "sets_views.json"
-    sv_doc: dict[str, Any] = {}
-    if sv_path.is_file():
-        with contextlib.suppress(OSError, ValueError):
-            raw = json.loads(sv_path.read_text(encoding="utf-8"))
-            if isinstance(raw, dict):
-                sv_doc = raw
-    set_key = set_name.strip().lower()
-    raw_entry = sv_doc.get(set_key)
-    entry: dict[str, Any] = dict(raw_entry) if isinstance(raw_entry, dict) else {"name": set_name, "views": []}
-    raw_vl = entry.get("views")
-    views_list: list[Any] = list(raw_vl) if isinstance(raw_vl, list) else []
-    for rv in rendered_views:
-        vid = f"blender_{rv['angle']}"
-        existing = next((v for v in views_list if isinstance(v, dict) and v.get("id") == vid), None)
-        rec = {
-            "id": vid,
-            "label": f"3D {rv['label']}",
-            "notes": f"True-scale Blender 3D angle ({rv['angle']}) — ready to restyle or use as geometry guide",
-            "ref_rel": rv["rel"],
-            "generated_rel": rv["rel"],
-            "source": "blender_3d",
-        }
-        if existing is not None:
-            existing.update(rec)
-        else:
-            views_list.append(rec)
-    entry["views"] = views_list
-    sv_doc[set_key] = entry
-    sv_path.write_text(json.dumps(sv_doc, indent=2, ensure_ascii=False), encoding="utf-8")
+    _register_set_views(pd, set_name, rendered_views)
 
     return {
         "ok": True,
         "set_name": set_name,
         "views_rendered": len(rendered_views),
         "views": rendered_views,
+        "built": blender_sets.describe(features),
         "glb_url": f"/download/{slug}/exports/{glb_path.name}" if glb_path.is_file() else "",
         "blend_url": f"/download/{slug}/exports/{blend_path.name}" if blend_path.is_file() else "",
     }

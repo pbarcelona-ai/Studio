@@ -10,6 +10,7 @@
 from __future__ import annotations
 
 import json
+import sys
 from pathlib import Path
 
 import pytest
@@ -269,3 +270,20 @@ def test_routes_and_page(server):
     assert "⏳ Later steps update when you click Approve & Next" in js
     assert 'callApi("/api/v2_shot_continuity_audit", { project: slug, scene: curSc, record_bidirectional: true, source_step: 18,' in js
     assert js.count("Step 11 turnarounds follow when you click Approve & Next") == 2   # a Step 10 save does not redraw Step 11
+
+
+def test_waiting_changes_are_found_after_a_restart():
+    """A fresh Studio has not loaded the sync modules yet: an approval then dropped the waiting changes."""
+    import subprocess
+    code = ("import sys; sys.path.insert(0, 'scripts'); from studio_app import upstream_policy as u; assert not u._DEFERRABLE; "
+            "names = ('continuity_sync.sync_character_profile', 'studio_app.props_backdrops.sync_item_prompt_to_continuity_and_keyframes'); "
+            "assert all(u._deferrable(n) for n in names); assert u._deferrable('os.system') is None")
+    res = subprocess.run([sys.executable, "-X", "utf8", "-c", code], cwd=Path(__file__).resolve().parents[1], capture_output=True, text=True, timeout=120)
+    assert res.returncode == 0, res.stderr[-800:]
+
+
+def test_every_waiting_function_is_in_a_module_the_approval_loads():
+    scripts = Path(__file__).resolve().parents[1] / "scripts"
+    marked = {".".join(f.relative_to(scripts).with_suffix("").parts) for f in [*scripts.glob("*.py"), *scripts.glob("studio_app/*.py")]
+              if "\n@forward_on_approve(" in f.read_text(encoding="utf-8")}
+    assert marked == set(upstream_policy._SYNC_MODULES)

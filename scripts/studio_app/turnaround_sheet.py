@@ -236,11 +236,14 @@ def make_portrait_reference_crop(src_png: Path, out_png: Path) -> Path:
     return out_png
 
 
-def extract_back_subject(subject: str) -> str:
-    """Remove front-chest emblem/badge details so the back view keeps a clean solid back."""
+def extract_back_subject(subject: str, *, clothed: bool = True) -> str:
+    """Remove front-chest emblem/badge details so the back view keeps a clean solid back. `clothed` False (an animal,
+    insect, bird or machine): nothing is said of a shirt, which the image model would draw."""
     s = _FRONT_EMBLEM_RE.sub("", str(subject or ""))
     s = re.sub(r"\s*,\s*,+", ", ", s)
     s = re.sub(r"\s{2,}", " ", s).strip(" ,;:-.")
+    if not clothed:
+        return s
     return f"{s}, plain solid back of shirt with no emblem or lettering" if s else "plain solid back of outfit"
 
 
@@ -339,6 +342,43 @@ def anatomy_clauses(char_name: str, desc: str = "", archetype: str = "") -> tupl
         "duplicate character, text, labels, watermark, cropped head, cropped feet, mismatched outfit"
     )
     return pos_front, pos_back, neg
+
+
+_FRONT_ONLY_RE = re.compile(r"(?i)\b(?:chest|belly|throat|muzzle|snout|nose|eyes?|face|mouth|lips?|beard|chin|brows?|"
+                            r"eyebrows?|moustache|mustache|bib)\b")
+
+
+def seen_from_behind(*fields: str) -> str:
+    """The parts of a cast record's fields that show from behind ("solid red-orange fur, black lower legs"): a comma
+    part that names the chest, face or eyes is left out, or the model draws it on the back."""
+    parts = [x.strip() for f in fields for x in re.split(r"[,;]", str(f or ""))]
+    return ", ".join(x for x in parts if x and not _FRONT_ONLY_RE.search(x))
+
+
+def back_view_prompt(char_name: str, desc: str = "", archetype: str = "", *, style: str = "", details: str = "") -> str:
+    """The full-body back view drawn from a reference picture of the same character, for the Step 11 Back button and
+    the back panel of the 3-panel sheet. `desc` only tells the species apart. `style` empty: the art style of the
+    reference picture. `details` (optional) is what the reference does not show, such as another outfit."""
+    look = f"{style} style" if style else "art style, linework and shading"
+    tail = f" Subject details: {details}." if details else ""
+    if is_insect(char_name, desc, archetype):
+        return (
+            f"Keep the exact same insect ({char_name}) from the reference image — preserve the exact same shell colors, markings, halftone shading, black ink linework, and {look} — "
+            "eye-level studio camera directly behind the insect standing on a flat neutral light-gray studio floor, facing away from the camera, "
+            "looking from behind its tapered tail and folded wings toward the back of its head, flanked by its two huge bent hind jumping legs folded up in an inverted V on either side while its four smaller front walking legs rest forward under the body, "
+            f"soft ground shadow on the studio floor, empty plain neutral light-gray backdrop, soft even studio lighting.{tail}"
+        )
+    _front, pos_back, _neg = anatomy_clauses(char_name, desc, archetype)
+    if is_non_humanoid(char_name, desc, archetype):
+        who, same = "animal/creature", "coat/fur/body colors and pattern, natural anatomy"
+        if is_machine(char_name, desc, archetype):
+            who, same = "machine", "body, parts, colors, markings"
+    else:
+        who, same = "character", "hair, body proportions, clothing colors, footwear"
+    return (
+        f"Keep the exact same {who} ({char_name}) from the reference image — identical {same}, and {look} — "
+        f"rotated 180 degrees to show {pos_back}.{tail} Soft even studio lighting."
+    )
 
 
 def check_panel_anatomy_ollama(

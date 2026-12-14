@@ -142,7 +142,7 @@ _SCRIPT_BACKDROP_PATTERNS: list[tuple[str, str, str]] = [
     ),
     (
         "Re-Entry Sky",
-        r"\b(?:re-?entry|atmospheric\s+entry|descending\s+through\s+clouds|golden\s+sky)\b",
+        r"\b(?:re-?entry|atmospheric\s+entry|descending\s+through\s+clouds)\b",
         "Wide cinematic atmospheric sky backdrop during glowing warm-amber re-entry descending above billowing sunlit white clouds and soft blue sky horizon below, no people, no foreground characters",
     ),
 ]
@@ -392,8 +392,12 @@ def extract_props_and_backdrops_from_script(
     slug: str,
     *,
     merge_existing: bool = True,
+    bring_back: list[str] | None = None,
 ) -> dict[str, Any]:
-    """Extract Props and Dynamic Backdrops from script, beats, shot list, and Continuity Book, pre-populating prompts."""
+    """Extract Props and Dynamic Backdrops from script, beats, shot list, and Continuity Book, pre-populating prompts.
+
+    What the user deleted stays away; the answer's "hidden" names the ones the story still has, and bring_back (names)
+    lists those again."""
     existing_doc = _read_json_dict(props_backdrops_path(pd)) if merge_existing else {}
     existing_items_raw = existing_doc.get("items")
     existing_items_list: list[Any] = existing_items_raw if isinstance(existing_items_raw, list) else []
@@ -402,6 +406,9 @@ def extract_props_and_backdrops_from_script(
         for x in (existing_doc.get("deleted") or [])
         if str(x).strip()
     }
+    back = [norm_item_key(str(x)) for x in bring_back or []]
+    deleted_keys = {k for k in deleted_keys if not any(k == b or _same_object(k, b) for b in back)}
+    hidden: dict[str, str] = {}                  # found in the story, but deleted by the user: key -> name
 
     by_key: dict[str, dict[str, Any]] = {}
     order: list[str] = []
@@ -435,8 +442,12 @@ def extract_props_and_backdrops_from_script(
             return
         k = norm_item_key(clean_name) or safe_item_slug(clean_name)
         if k in deleted_keys:
+            if not any(_same_object(k, h) for h in hidden):
+                hidden.setdefault(k, clean_name)
             return
         resolved_kind = classify_kind(clean_name, kind)
+        if k not in by_key and resolved_kind == "prop":
+            k = next((o for o, rec in by_key.items() if rec.get("kind") == "prop" and _same_object(k, o)), k)
         clean_prompt = _clean_prompt_text(prompt)
         if k not in by_key:
             by_key[k] = {
@@ -625,7 +636,14 @@ def extract_props_and_backdrops_from_script(
     }
     pd.mkdir(parents=True, exist_ok=True)
     props_backdrops_path(pd).write_text(json.dumps(doc, indent=2, ensure_ascii=False), encoding="utf-8")
-    return _build_response(slug, items_out)
+    return {**_build_response(slug, items_out), "hidden": sorted(hidden.values(), key=str.lower)}
+
+
+def _same_object(a: str, b: str) -> bool:
+    """One key is a longer name of the other ("flat gray stone", "gray stone"). Both need two words: "stone" alone could
+    be another stone."""
+    x, y = a.split(), b.split()
+    return min(len(x), len(y)) >= 2 and x[-1] == y[-1] and (set(x) <= set(y) or set(y) <= set(x))
 
 
 def _build_response(slug: str, items: list[dict[str, Any]]) -> dict[str, Any]:

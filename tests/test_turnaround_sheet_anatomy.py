@@ -297,3 +297,104 @@ def test_set_plate_names_nobody(tmp_path, monkeypatch):
                                            req_engine="local", reserve_2d_gaps=gaps)
         assert not re.search(r"(?i)\b(?:characters?|people|persons?|figures?|crowd)\b", seen["p"]), seen["p"]
         assert "deserted" in seen["p"]
+
+
+# ------------------------------------------------------------------------------ the Step 11 Back button
+def _back_render(tmp_path, monkeypatch, name, record=None, desc="", wardrobe="", view="back", outfit_id="default", files=()):
+    """Run the single-view route without an image model; returns (prompt, reference picture names)."""
+    t_dir = tmp_path / "assets" / "turnarounds"
+    t_dir.mkdir(parents=True)
+    for f in files:
+        Image.new("RGB", (64, 64), (120, 90, 60)).save(t_dir / f, format="PNG")
+        (t_dir / f).write_bytes((t_dir / f).read_bytes() + b"\0" * 200)
+    seen: dict = {}
+
+    def fake(prompt, out_png, **kw):
+        seen.update(prompt=prompt, refs=[p.name for p in kw.get("ref_images") or []])
+        Image.new("RGB", (64, 64)).save(out_png)
+        return "fake"
+
+    monkeypatch.setattr(routes_post, "pdir", lambda *a, **k: tmp_path)
+    monkeypatch.setattr(routes_post, "_render_keyframe_local_or_gemini", fake)
+    monkeypatch.setattr(routes_post, "_record_of", lambda pd, n: (record or {}, str((record or {}).get("kind") or "person")))
+    routes_post._v2_turnaround_render(Request(query={}, body={
+        "project": "t", "character": name, "view": view, "outfit_id": outfit_id, "desc": desc, "wardrobe": wardrobe,
+        "look": "pixar_3d", "engine": "local"}))
+    return seen["prompt"], seen["refs"]
+
+
+PANTHER = {"kind": "animal", "who": "a large black panther", "build": "muscular build", "hair": "solid black coat, white chest",
+           "face": "amber eyes", "outfit": ""}
+
+
+def test_back_view_of_an_animal_is_seen_from_behind_on_four_legs_and_undressed(tmp_path, monkeypatch):
+    prompt, refs = _back_render(tmp_path, monkeypatch, "Panther", PANTHER, desc="a black panther",
+                                wardrobe="a dark-grey wool suit jacket, black tie", files=("panther_front.png",))
+    low = prompt.lower()
+    assert "directly behind" in low and "four straight extended legs" in low and "solid black coat" in low
+    for wrong in ("upright", "suit", "shirt", "chest", "amber eyes", "3d cgi"):
+        assert wrong not in low, wrong
+    assert refs == ["panther_front.png"]
+
+
+def test_other_views_of_an_animal_with_a_record_keep_its_four_leg_pose(tmp_path, monkeypatch):
+    prompt, _ = _back_render(tmp_path, monkeypatch, "Panther", PANTHER, desc="a black panther", wardrobe="a wool suit",
+                             view="profile", files=("panther_front.png",))
+    assert "all four" in prompt and "standing upright" not in prompt and "suit" not in prompt
+
+
+def test_back_view_of_an_insect_uses_its_side_view(tmp_path, monkeypatch):
+    prompt, refs = _back_render(tmp_path, monkeypatch, "Grasshopper", desc="a small grasshopper",
+                                files=("grasshopper_front.png", "grasshopper_profile.png"))
+    assert refs == ["grasshopper_profile.png"] and "behind the insect" in prompt
+
+
+def test_back_view_of_a_person_names_another_outfit_only_without_its_front_view(tmp_path, monkeypatch):
+    prompt, _ = _back_render(tmp_path / "a", monkeypatch, "Mara", desc="a tall woman", wardrobe="a red raincoat",
+                             outfit_id="outfit2", files=("mara_front.png",))
+    assert "red raincoat" in prompt and "back of the head" in prompt and "facing directly forward" not in prompt
+    prompt, _ = _back_render(tmp_path / "b", monkeypatch, "Mara", desc="a tall woman", wardrobe="a red raincoat",
+                             outfit_id="outfit2", files=("mara_front.png", "mara_outfit2_front.png"))
+    assert "red raincoat" not in prompt
+
+
+def test_a_colour_in_a_name_is_not_a_first_name():
+    from studio_app import step_standards as ss
+
+    assert not ss._named("BLACK PANTHER", "a small red fox, black lower legs")
+    assert ss._named("BLACK PANTHER", "the panther waits") and ss._named("JACK MARLOWE", "Jack waits")
+
+
+# ------------------------------------------------------------------------------ the prompt under every Step 11 picture
+def test_every_step11_picture_has_a_prompt_and_the_one_sent_is_the_one_shown(tmp_path, monkeypatch):
+    from studio_app import routes_get, turnaround_prompts
+
+    _prompt, _ = _back_render(tmp_path, monkeypatch, "Panther", PANTHER, desc="a black panther", files=("panther_front.png",))
+    pic = {"has_image": True, "image_url": "/file/t/assets/turnarounds/panther_front.png?v=1"}
+    back = {"has_image": True, "image_url": "/file/t/assets/turnarounds/panther_back.png"}
+    none = {"has_image": False, "image_url": ""}
+    monkeypatch.setattr(routes_get, "_v2_turnarounds", lambda r: {"look": "pixar_3d", "characters": [
+        {"name": "Panther", "desc": "a black panther", "outfits": [{
+            "id": "default", "wardrobe": "", "views": {"front": pic, "three_quarter": none, "profile": none, "back": back},
+            "canvas": none, "expressions": none, "sheet": none}]},
+        {"name": "Crow", "desc": "a crow", "outfits": [{"id": "default", "wardrobe": "", "views": {}}]}]})
+    got = turnaround_prompts._v2_turnaround_prompts(Request(query={"project": ["t"], "engine": ["local"]}, body={}))["characters"]
+    rows = got["Panther"]["default"]
+    assert set(rows) == {"front", "three_quarter", "profile", "back", "canvas", "expressions", "sheet"}
+    assert all(r["next"]["text"] for r in rows.values())
+    assert rows["back"]["used"]["text"] == rows["back"]["next"]["text"] and rows["back"]["used"]["model"] == "fake"
+    assert rows["front"]["used"] is None                              # nothing was kept for that picture
+    for label in ("Close-Up Portrait:", "Full Body Front:", "Full Body Back:"):
+        assert label in rows["sheet"]["next"]["text"]
+    crow = got["Crow"]["default"]
+    assert crow["front"]["next"]["text"] and crow["back"]["next"] is None and "Front View" in crow["back"]["note"]
+    assert not (tmp_path / "assets/turnarounds/panther_sheet.png").exists()      # looking draws nothing
+
+
+def test_a_deleted_back_view_forgets_its_prompt(tmp_path, monkeypatch):
+    from studio_app import turnaround_prompts
+
+    _back_render(tmp_path, monkeypatch, "Panther", PANTHER, desc="a black panther", files=("panther_front.png",))
+    assert "panther_back.png" in turnaround_prompts._load(tmp_path)
+    res = routes_post._v2_turnaround_delete(Request(query={}, body={"project": "t", "character": "Panther", "view": "back"}))
+    assert res["removed"] == 1 and "panther_back.png" not in turnaround_prompts._load(tmp_path)

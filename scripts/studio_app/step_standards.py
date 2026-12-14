@@ -85,7 +85,7 @@ PEOPLE = re.compile(r"\b(?:person|people|man|men|woman|women|boy|girl|child|chil
                     r"someone|anyone|pedestrians?|passers?-?by|characters?)\b", re.IGNORECASE)
 NO_PEOPLE = re.compile(r"\b(?:no|without|empty\s+of|free\s+of|devoid\s+of)\b[^.]{0,30}\b(?:people|person|one|characters?|"
                        r"figures?|humans?)\b|\bempty\b|\bunoccupied\b|\bdeserted\b", re.IGNORECASE)
-BACKGROUND = re.compile(r"\b(?:plain|neutral|seamless|white|grey|gray|isolated|studio)\b[^.]{0,30}\bbackground\b"
+BACKGROUND = re.compile(r"\b(?:plain|neutral|seamless|white|grey|gray|isolated|studio)\b[^.]{0,30}\b(?:background|backdrop)\b"
                         r"|\bisolated\b", re.IGNORECASE)
 POSE = re.compile(r"\b(?:a[- ]pose|t[- ]pose|neutral\s+(?:standing\s+)?pose|neutral\s+stance)\b", re.IGNORECASE)
 SHOT_SIZES = ("EWS", "ELS", "XLS", "WS", "LS", "VWS", "EST", "FS", "MLS", "MWS", "MS", "MCU", "CU", "BCU", "ECU",
@@ -159,7 +159,10 @@ def _names(pd: Path, slug: str) -> list[str]:
 
 
 _TITLES = {"captain", "first", "officer", "mr", "mrs", "ms", "miss", "dr", "doctor", "sir", "lady", "lord", "the",
-           "detective", "agent", "uncle", "aunt", "little", "old", "young", "big", "mister", "madam", "king", "queen"}
+           "detective", "agent", "uncle", "aunt", "little", "old", "young", "big", "mister", "madam", "king", "queen",
+           # a colour or size is no first name: "black lower legs" in the fox's prompt is not BLACK PANTHER
+           "black", "white", "red", "green", "blue", "grey", "gray", "brown", "yellow", "orange", "golden",
+           "small", "large", "giant", "tiny"}
 
 
 def _named(name: str, text: str) -> bool:
@@ -1266,6 +1269,8 @@ def _step10(pd: Path, slug: str, run: _Run) -> None:
 
 
 def _step11(pd: Path, slug: str, run: _Run) -> None:
+    from . import turnaround_sheet               # an animal, insect, bird or machine has no arms for an A-pose
+
     names = _names(pd, slug)
     views: dict[str, set[str]] = {}
     for fname, text in _prompt_files(pd, slug, step_numbers.TURNAROUNDS):
@@ -1280,7 +1285,7 @@ def _step11(pd: Path, slug: str, run: _Run) -> None:
         if new != " ".join(sentences(text)):
             why.append("other characters and dossier notes taken out")
         add = []
-        if not POSE.search(new or text):
+        if not POSE.search(new or text) and not turnaround_sheet.is_non_humanoid(who, (new or text).split("Negative:")[0]):
             add.append("Neutral A-pose, arms slightly away from the body, full body in frame")
         if not BACKGROUND.search(new or text):
             add.append("on a plain white background, even flat lighting")

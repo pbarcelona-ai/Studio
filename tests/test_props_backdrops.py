@@ -322,3 +322,32 @@ def test_keyframe_attaches_both_static_set_and_backdrop_or_prop(tmp_path: Path) 
     assert "saturn_rings.png" in ref_names
     assert any(pr["name"] == "Saturn & Rings" and pr["kind"] == "backdrop" for pr in refs["prop_refs_used"])
     assert "LOCKED STEP 09 BACKDROP (Saturn & Rings)" in refs["ref_legend"]
+
+
+def _fox_project(tmp_path: Path, deleted: list[str]) -> Path:
+    pd = step_layout.project_path(tmp_path / "fox")
+    (pd / "screenplay").mkdir(parents=True)
+    (pd / "shots").mkdir(parents=True)
+    (pd / "screenplay" / "scene-S001.json").write_text(json.dumps({"scene": "S001", "heading": "EXT. FIELD - DAY", "elements": [
+        {"type": "action", "text": "Golden sky over a lone, flat gray stone. The fox finds a brass key."}]}), encoding="utf-8")
+    (pd / "shots" / "shotlist.json").write_text(json.dumps({"scenes": [{"id": "S001", "heading": "EXT. FIELD - DAY", "shots": [
+        {"n": 1, "props": ["gray stone", "the flat gray stone", "the dry stalk"]}]}]}), encoding="utf-8")
+    if deleted:
+        props_backdrops.props_backdrops_path(pd).write_text(json.dumps({"extracted": True, "deleted": deleted, "items": []}), encoding="utf-8")
+    return pd
+
+
+def test_pull_lists_one_stone_and_no_space_sky(tmp_path):
+    out = props_backdrops.extract_props_and_backdrops_from_script(_fox_project(tmp_path, []), "fox")
+    assert sorted(i["name"] for i in out["items"]) == ["Brass Key", "gray stone", "the dry stalk"] and out["hidden"] == []
+
+
+def test_pull_says_what_was_deleted_and_brings_it_back(tmp_path):
+    pd = _fox_project(tmp_path, ["gray stone", "flat gray stone", "dry stalk", "brass key", "earth orbit"])
+    pull = props_backdrops.extract_props_and_backdrops_from_script
+    out = pull(pd, "fox")
+    assert out["items"] == [] and out["hidden"] == ["Brass Key", "gray stone", "the dry stalk"]       # not "earth orbit"
+    out = pull(pd, "fox", bring_back=["gray stone"])
+    assert [i["name"] for i in out["items"]] == ["gray stone"] and out["hidden"] == ["Brass Key", "the dry stalk"]
+    assert [i["name"] for i in pull(pd, "fox")["items"]] == ["gray stone"]                             # and it stays
+    assert len(pull(pd, "fox", bring_back=["Brass Key", "the dry stalk"])["items"]) == 3

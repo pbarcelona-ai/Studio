@@ -126,7 +126,7 @@ def _handle_tool_call(name: str, args: dict[str, Any]) -> dict[str, Any]:
         out_dir = blender_runner.REPO_ROOT / "logs" / "blender_mcp_scenes"
         out_dir.mkdir(parents=True, exist_ok=True)
         still = out_dir / "mcp_scene.png"
-        feats = blender_runner._infer_room_features("INT. SCENE - DAY", prompt, [])
+        feats = blender_runner._infer_room_features("", prompt, [])
         src = (
             blender_runner._BPY_COMMON_HELPERS
             + f"""
@@ -134,7 +134,7 @@ bpy.ops.wm.read_factory_settings(use_empty=True)
 scene = bpy.context.scene
 _configure_render(scene, 960, 540, samples=12)
 _build_room({repr(feats)})
-_setup_lighting(is_space={repr(bool(feats.get("is_space")))})
+_setup_lighting(is_space={repr(bool(feats.get("is_space")))}, features={repr(feats)})
 bpy.ops.object.camera_add(location=(0.0, -3.4, 1.45))
 cam = bpy.context.active_object
 scene.camera = cam

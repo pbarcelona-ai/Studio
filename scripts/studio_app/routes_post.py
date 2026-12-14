@@ -20,7 +20,7 @@ from layout import project_dir as pdir     # a name -> its folder (books/, chara
 
 from .api import HttpError, Request, route
 from .log import get_logger
-from . import audit_log, reference_prompts, step_files, step_numbers, upstream_policy
+from . import audit_log, reference_prompts, step_files, step_numbers, turnaround_prompts, upstream_policy
 
 log = get_logger("routes_post")
 from .adapt import adaptation_edit, budget_data, cast_lock_edit, grading_edit, screenplay_edit
@@ -6136,6 +6136,7 @@ def _v2_turnaround_render(r: Request):
 
         raw, _img_ext = upload_validation.decode_verified_base64(b64, kind="image", min_bytes=64)
         out_png.write_bytes(raw)
+        turnaround_prompts.forget(pd, out_png)
         ref_name = f"{char_name} ({view.replace('_', ' ')}{'' if outfit_id == 'default' else ', ' + outfit_id})"
         ref = reference_prompts.generate_in_background(pd, step_numbers.TURNAROUNDS, ref_name, out_png,
                                                        subject=char_name, purpose=f"the {view.replace('_', ' ')} view of a character turnaround")
@@ -6308,16 +6309,33 @@ def _v2_turnaround_render(r: Request):
 
     clean_desc = turnaround_sheet.sanitize_turnaround_subject(desc, wardrobe)
     archetype_str = str((saved_ch or {}).get("archetype") or "") if isinstance(saved_ch, dict) else ""
+    if view == "back" and front_ref is not None and turnaround_sheet.is_insect(char_name, clean_desc or desc, archetype_str):
+        # an insect's front view holds the model to the eyes and head: its side view shows the wings and hind legs
+        side = next((p for v in ("profile", "three_quarter")
+                     if (p := front_ref.with_name(front_ref.name.replace("_front.png", f"_{v}.png"))).is_file()
+                     and p.stat().st_size > 100), None)
+        if side is not None:
+            ref_imgs, ref_source = [side], f"{char_name} (Side View)"
     is_non_human = turnaround_sheet.is_non_humanoid(char_name, clean_desc or desc, archetype_str)
     if is_non_human:
         look_desc = turnaround_sheet.style_without_people(look_desc) or look_desc
-    _anat_front, _anat_back, anat_neg = turnaround_sheet.anatomy_clauses(char_name, clean_desc or desc, archetype_str)
+    species_desc = clean_desc or desc
+    _anat_front, _anat_back, anat_neg = turnaround_sheet.anatomy_clauses(char_name, species_desc, archetype_str)
     # A character with a cast record is drawn from its fields alone (head, face, limbs, how it moves): the generic
     # species clause contradicted them ("a mechanical head with lens or sensor eyes" for a one-lens robot drew two eyes)
     rec_look = _record_look(pd, char_name) if outfit_id == "default" else ""   # a scene outfit keeps its wardrobe
     if rec_look:
         clean_desc = rec_look
-        _anat_front = "full body standing upright, neutral pose, centered, plain light grey studio backdrop"
+        rec, rec_kind = _record_of(pd, char_name)
+        if rec_kind not in ("animal", "creature"):
+            _anat_front = "full body standing upright, neutral pose, centered, plain light grey studio backdrop"
+        else:
+            # "standing upright" drew a panther as a man. An animal keeps the pose of its species, and is dressed only
+            # when its record has an outfit (the fox came out in a suit its record and front view do not have)
+            if not (is_non_human and not turnaround_sheet.is_machine(char_name, species_desc, archetype_str)):
+                _anat_front = "full body, natural standing pose of its kind, centered, plain light grey studio backdrop"
+            if not str(rec.get("outfit") or "").strip():
+                wardrobe = ""
     wardrobe_clause = f" Wearing: {wardrobe}." if (wardrobe and wardrobe.lower() not in (clean_desc or "").lower()) else ""
     req_engine = str(r.body.get("engine") or "auto").strip().lower()
     distinct_cues, distinct_neg = (
@@ -6330,6 +6348,16 @@ def _v2_turnaround_render(r: Request):
     def _build_turnaround_prompt(extra_distinct: str) -> str:
         distinct_clause = f" Distinctive individual features: {extra_distinct}." if extra_distinct else ""
         subj_desc = clean_desc or desc
+        if view == "back":
+            # The front view says what the character looks like; the words say only what is seen from behind. The
+            # front view of another outfit is the reference when this one has none: then the outfit is named too.
+            other_outfit = outfit_id != "default" and front_ref is not None and front_ref.name != f"{safe}_{outfit_id}_front.png"
+            details = turnaround_sheet.extract_back_subject(wardrobe, clothed=not is_non_human) if other_outfit and wardrobe else ""
+            if rec_look and not details:
+                rec, kind = _record_of(pd, char_name)
+                if kind in ("animal", "creature"):      # "solid black coat": the front view alone drew a spotted panther
+                    details = turnaround_sheet.seen_from_behind(rec.get("hair") or "", rec.get("features") or "")
+            return turnaround_sheet.back_view_prompt(char_name, species_desc, archetype_str, details=details)
         if req_engine in ("gemini", "cloud"):
             if ref_imgs and view in ("three_quarter", "profile", "back"):
                 ref_note = f" Using the attached Front View reference image of {char_name}, keep the EXACT SAME face, hair, body, and clothing, rendered as ONE single figure from a {view_desc}."
@@ -6361,10 +6389,9 @@ def _v2_turnaround_render(r: Request):
 
         # Keep local positive prompts concise and free of "turnaround sheet / grid / duplicate" words (CFG=1 models ignore "NO"!)
         if ref_imgs and view in ("three_quarter", "profile", "back"):
-            dir_cue = "" if view == "back" else " facing left"
             insect_cue = " Strictly 6 jointed legs planted on the floor, 2 antennae, horizontal insect body." if turnaround_sheet.is_insect(char_name, subj_desc, archetype_str) else ""
             return (
-                f"Same character ({char_name}) from reference, rotated to solo full-body {view_desc}{dir_cue}: {subj_desc}.{wardrobe_clause}{insect_cue} {_anat_front}. {look_desc}, soft even studio lighting."
+                f"Same character ({char_name}) from reference, rotated to solo full-body {view_desc} facing left: {subj_desc}.{wardrobe_clause}{insect_cue} {_anat_front}. {look_desc}, soft even studio lighting."
             )
         if ref_imgs and ref_reason == "uploaded_cast_photo_restyle":
             restyle_hint = str(style_obj.get("restyle_prompt") or f"Complete style transformation into {look_desc}")
@@ -6414,6 +6441,9 @@ def _v2_turnaround_render(r: Request):
 
     prompt = _build_turnaround_prompt(distinct_cues)
     combined_neg = ", ".join(x for x in (distinct_neg, style_neg, anat_neg) if x)
+    if r.body.get("prompt_only"):                # Step 11 shows it under the picture (turnaround_prompts.py)
+        return {"prompts": [{"prompt": _succinct_image_prompt(prompt), "negative": combined_neg}]}
+    used_prompt = prompt
     try:          # steps/11_lookdev/prompts/<character> <view> - turnaround render prompt.txt (the prompt actually drawn)
         view_words = view.replace("_", " ") + ("" if outfit_id == "default" else f" {outfit_id}")
         step_files.save_titled_prompt(pd, step_numbers.TURNAROUNDS, f"{char_name} {view_words}", "turnaround render prompt",
@@ -6465,6 +6495,7 @@ def _v2_turnaround_render(r: Request):
                         if float(retry_check.get("max_similarity", 1.0)) < first_sim:
                             out_png.write_bytes(retry_png.read_bytes())
                             model_used = retry_model
+                            used_prompt, combined_neg = retry_prompt, retry_neg
                             distinctness = {**retry_check, "diversified_retry": True}
                         else:
                             out_png.write_bytes(first_bytes)
@@ -6476,6 +6507,7 @@ def _v2_turnaround_render(r: Request):
     if is_mono_turn:
         _enforce_monochrome_png(out_png)
         _enforce_monochrome_dir(t_dir)            # older colour turnarounds from before the B&W lock
+    turnaround_prompts.keep(pd, out_png, [{"prompt": _succinct_image_prompt(used_prompt), "negative": combined_neg}], model_used)
 
     return {
         "status": "ok",
@@ -7829,7 +7861,7 @@ def _v2_turnaround_delete(r: Request):
     char_name = str(r.body.get("character") or "").strip()
     view = str(r.body.get("view") or "").strip().lower()
     outfit_id = "".join(c for c in str(r.body.get("outfit_id") or "default").strip().lower() if c.isalnum() or c in "_-") or "default"
-    if not slug or not char_name or view not in ("front", "three_quarter", "profile", "sheet"):
+    if not slug or not char_name or view not in ("front", "three_quarter", "profile", "back", "sheet"):
         raise PlanError("project, character, and valid view are required")
 
     pd = pdir(slug, "book")
@@ -7842,6 +7874,7 @@ def _v2_turnaround_delete(r: Request):
     for p in targets:
         if p.is_file():
             p.unlink(missing_ok=True)
+            turnaround_prompts.forget(pd, p)
             removed += 1
     return {"status": "ok", "character": char_name, "outfit_id": outfit_id, "view": view, "removed": removed}
 
@@ -10396,6 +10429,8 @@ def _v2_turnaround_restyle(r: Request):
         )
     if _is_monochrome_project(str(st.get("id") or ""), str(st.get("positives") or ""), pd):
         _enforce_monochrome_png(target_png)
+    turnaround_prompts.keep(pd, target_png, [{"label": f"Restyle to {st['name']}", "prompt": _succinct_image_prompt(prompt),
+                                              "negative": str(st.get("negatives") or "")}], model_used)
     return {
         "status": "ok",
         "character": char_name,
@@ -10869,6 +10904,8 @@ def _v2_turnaround_views(r: Request):
     _rec, kind = _record_of(pd, name)
     sheet = t_dir / f"{safe}{tag}_views.png"
     prompt = turnaround_sheet.one_canvas_prompt(name, kind)
+    if r.body.get("prompt_only"):
+        return {"prompts": [{"prompt": prompt}]}
     model, spans, used = _one_canvas(prompt, [front], sheet, engine=str(r.body.get("engine") or "auto").lower(),
                                      seed_key=f"{slug}:{safe}{tag}:views", want=4)
     saved: dict[str, str] = {}
@@ -10878,7 +10915,9 @@ def _v2_turnaround_views(r: Request):
                 continue                          # the approved front view stays the identity
             dest = t_dir / f"{safe}{tag}_{view}.png"
             img.save(dest)
+            turnaround_prompts.keep(pd, dest, [{"label": "Cut from the one canvas, drawn with", "prompt": prompt}], model)
             saved[view] = f"/file/{slug}/assets/turnarounds/{dest.name}"
+    turnaround_prompts.keep(pd, sheet, [{"prompt": prompt}], model)
     try:
         step_files.save_titled_prompt(pd, step_numbers.TURNAROUNDS, f"{name} views", "one-canvas turnaround prompt", prompt)
     except (OSError, ValueError) as e:
@@ -10904,9 +10943,12 @@ def _v2_expression_sheet(r: Request):
     _rec, kind = _record_of(pd, name)
     out = front.parent / f"{safe}{tag}_expressions.png"
     prompt = turnaround_sheet.expression_sheet_prompt(name, kind)
+    if r.body.get("prompt_only"):
+        return {"prompts": [{"prompt": prompt}]}
     want = turnaround_sheet.expression_sheet_count(kind)
     model, spans, used = _one_canvas(prompt, [front], out, engine=str(r.body.get("engine") or "auto").lower(),
                                      seed_key=f"{slug}:{safe}{tag}:expressions", want=want)
+    turnaround_prompts.keep(pd, out, [{"prompt": prompt}], model)
     return {"status": "ok" if len(spans) >= want else "incomplete", "character": name, "kind": kind,
             "sheet": "expressions" if kind == "person" else "poses", "model": model, "tries": used,
             "figures": len(spans), "image_url": f"/file/{slug}/assets/turnarounds/{out.name}"}
@@ -11024,12 +11066,15 @@ def _v2_turnaround_sheet(r: Request):
     subject = f"{char_name} ({clean_subject})" if clean_subject else char_name
     quad = turnaround_sheet.is_quadruped(char_name, clean_subject or desc, archetype_str)
     insect = turnaround_sheet.is_insect(char_name, clean_subject or desc, archetype_str)
-    pos_front_anat, pos_back_anat, anat_neg = turnaround_sheet.anatomy_clauses(char_name, clean_subject or desc, archetype_str)
+    pos_front_anat, _pos_back_anat, anat_neg = turnaround_sheet.anatomy_clauses(char_name, clean_subject or desc, archetype_str)
     insect_extra_neg = "8 legs, 4 pairs of legs, spider legs, extra legs, 4 antennae, extra antennae" if insect else ""
     panel_neg = ", ".join(x for x in (style_neg, anat_neg, insect_extra_neg) if x)
 
     fresh_seed = bool(r.body.get("fresh_seed", False))
     canon_key = character_identity.canonical_character_key(char_name, overrides=character_identity.load_identity_overrides(pd))
+
+    prompt_only = bool(r.body.get("prompt_only"))
+    panel_prompts: list[dict[str, str]] = []
 
     # Render each panel cleanly as a single isolated 1:1 subject (triggers single_subject=True across all runners,
     # eliminating multi-panel negative-prompt conflicts, limb bleeding across panels, and stray screenplay props).
@@ -11044,6 +11089,10 @@ def _v2_turnaround_sheet(r: Request):
         check_qa: bool,
         panel_aspect: str = "9:16",
     ) -> tuple[str, str]:
+        shown = {"label": panel_label, "prompt": _succinct_image_prompt(panel_prompt), "negative": panel_neg}
+        panel_prompts.append(shown)
+        if prompt_only:
+            return "", ""
         panel_seed = (
             -1
             if fresh_seed
@@ -11072,6 +11121,7 @@ def _v2_turnaround_sheet(r: Request):
             if not ok:
                 qa_note = f"{panel_label} re-rolled ({issue})"
                 retry_prompt = f"{panel_prompt} Strictly centered single isolated subject with exact natural limb count and bare studio floor."
+                shown["prompt"] = _succinct_image_prompt(retry_prompt)
                 retry_seed = ((panel_seed + 7919) % 2_000_000_000) + 1 if panel_seed > 0 else -1
                 used = _render_keyframe_local_or_gemini(
                     retry_prompt,
@@ -11099,6 +11149,7 @@ def _v2_turnaround_sheet(r: Request):
         if front_view_path is not None and sheet_mode == "auto" and not r.body.get("style_id"):
             shutil.copy2(front_view_path, p_front)
             models_used.append("reused_front_view")
+            panel_prompts.append({"label": "Full Body Front", "prompt": "(the Front View above, used as it is)"})
         else:
             front_ref_clause = (
                 f"Keep the exact same character ({char_name}) from the reference image — identical face, hair, body proportions, and outfit — "
@@ -11173,26 +11224,11 @@ def _v2_turnaround_sheet(r: Request):
                 if _alt_p.is_file():
                     back_ref = [_alt_p]
                     break
-        back_subj = turnaround_sheet.extract_back_subject(subject)
-        if insect:
-            prompt_back = (
-                f"Keep the exact same insect ({char_name}) from the reference image — preserve the exact same shell colors, markings, halftone shading, black ink linework, and {style_pos} style — "
-                "eye-level studio camera directly behind the insect standing on a flat neutral light-gray studio floor, facing away from the camera, "
-                "looking from behind its tapered tail and folded wings toward the back of its head, flanked by its two huge bent hind jumping legs folded up in an inverted V on either side while its four smaller front walking legs rest forward under the body, "
-                f"soft ground shadow on the studio floor, empty plain neutral light-gray backdrop, soft even studio lighting. Subject details: {back_subj}."
-            )
-        elif turnaround_sheet.is_non_humanoid(char_name, subject, ""):
-            prompt_back = (
-                f"Keep the exact same animal/creature ({char_name}) from the reference image — identical coat/fur/body colors, markings, natural anatomy, and {style_pos} style — "
-                f"rotated 180 degrees to show {pos_back_anat}. "
-                f"Subject details: {back_subj}. Soft even studio lighting."
-            )
-        else:
-            prompt_back = (
-                f"Keep the exact same character ({char_name}) from the reference image — identical hair, body proportions, clothing colors, footwear, and {style_pos} style — "
-                f"rotated 180 degrees to show {pos_back_anat}. "
-                f"Subject details: {back_subj}. Soft even studio lighting."
-            )
+        prompt_back = turnaround_sheet.back_view_prompt(
+            char_name, clean_subject or desc, archetype_str, style=style_pos,
+            details=turnaround_sheet.extract_back_subject(
+                subject, clothed=not turnaround_sheet.is_non_humanoid(char_name, clean_subject or desc, archetype_str)),
+        )
         m_back, q_back = _render_panel_with_qa(
             prompt_back,
             p_back,
@@ -11207,11 +11243,14 @@ def _v2_turnaround_sheet(r: Request):
         if q_back:
             qa_notes.append(q_back)
 
+        if prompt_only:
+            return {"prompts": panel_prompts}
         turnaround_sheet.compose_3panel_sheet([p_portrait, p_front, p_back], out_png)
         if _is_monochrome_project(str(look or ""), "", pd):
             _enforce_monochrome_png(out_png)
 
     model_used = next((m for m in models_used if m and m != "reused_front_view"), models_used[0] if models_used else "local")
+    turnaround_prompts.keep(pd, out_png, panel_prompts, model_used)
     return {
         "status": "ok",
         "character": char_name,
@@ -12025,6 +12064,31 @@ def _v2_shot_layouts(r: Request):
             "skipped": [sid for sid in ids if sid not in done]}
 
 
+def _set_text(pd: Path, name: str) -> tuple[str, str]:
+    """(description, light) of a Step 12 set, for a request that gives only its name. The exact name
+    first, then the same place spelled another way ("the open field", "OPEN FIELD"); the user's own text in Step 12
+    before the Step 08 book."""
+    import continuity_book
+
+    rows: list[tuple[str, str, str]] = []
+    try:
+        own = json.loads((pd / "sets_custom.json").read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        own = {}
+    for key, rec in (own.items() if isinstance(own, dict) else ()):
+        if isinstance(rec, dict):
+            rows.append((str(rec.get("name") or key), str(rec.get("description") or ""), str(rec.get("lighting") or "")))
+    for loc in (continuity_book.load(pd) or {}).get("locations") or []:
+        if isinstance(loc, dict) and loc.get("name"):
+            rows.append((str(loc["name"]), str(loc.get("token") or loc.get("description") or ""), ""))
+    norm = continuity_book._normalize_location_key
+    for same in (lambda n: n.strip().lower() == name.strip().lower(), lambda n: norm(n) == norm(name)):
+        hit = next((r for r in rows if same(r[0]) and r[1]), None)
+        if hit:
+            return hit[1], hit[2]
+    return "", ""
+
+
 @route("POST", "/api/v2_blender_set_angles")
 def _v2_blender_set_angles(r: Request):
     """Step 12: Render multi-angle consistent 3D set plates (Wide, Reverse, Corner, OTS, Top-Down) from one 3D room."""
@@ -12037,15 +12101,9 @@ def _v2_blender_set_angles(r: Request):
     pd = pdir(slug, "book")
     desc = str(r.body.get("description") or "").strip()
     lighting = str(r.body.get("lighting") or "").strip()
-    if not desc and (pd / "sets_custom.json").is_file():
-        try:
-            sc = json.loads((pd / "sets_custom.json").read_text(encoding="utf-8")) or {}
-            rec = sc.get(set_name.lower()) if isinstance(sc, dict) else None
-            if isinstance(rec, dict):
-                desc = str(rec.get("description") or "")
-                lighting = lighting or str(rec.get("lighting") or "")
-        except (OSError, ValueError):
-            pass
+    if not desc:
+        desc, saved_light = _set_text(pd, set_name)
+        lighting = lighting or saved_light
     try:
         res = blender_runner.render_set_multi_angle(pd, slug, set_name, description=desc, lighting=lighting)
     except (RuntimeError, ValueError) as e:
@@ -12618,11 +12676,15 @@ def _v2_props_backdrops_extract(r: Request):
     slug = str(r.body.get("project") or "").strip()
     if not slug:
         raise PlanError("project is required")
+    bring_back = r.body.get("bring_back") or []        # names the user deleted and wants listed again
+    if not isinstance(bring_back, list):
+        raise PlanError("bring_back must be a list of names")
     pd = pdir(slug, "book")
     return props_backdrops.extract_props_and_backdrops_from_script(
         pd,
         slug,
         merge_existing=bool(r.body.get("merge_existing", True)),
+        bring_back=[str(x) for x in bring_back],
     )
 
 

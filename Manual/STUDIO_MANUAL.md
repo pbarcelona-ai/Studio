@@ -231,7 +231,7 @@ Inside each step's folder:
    - Build the Continuity Book from the Step 06 screenplay (**Write with AI** or **Quick-Build**). Character descriptions are kept in full and flow on to Steps 10, 13 and 18.
    - The headings in this step carry no numbers, and the buttons of each header row stay on the right when you press them.
 9. **Step 09 — Visual Props & Dynamic Backdrops:**
-   - **Pull from Script** lists the hand props, vehicles and changing sky/viewscreen backdrops the screenplay mentions, each with a ready prompt. **Add Prop / Backdrop** adds one it misses; the **Props** and **Backdrops** buttons filter the list.
+   - **Pull from Script** lists the hand props, vehicles and changing sky/viewscreen backdrops the screenplay mentions, each with a ready prompt. What you deleted here stays off the list; when the story still has it, the pull names it with a **↩** button that brings it back. **Add Prop / Backdrop** adds one it misses; the **Props** and **Backdrops** buttons filter the list.
    - Make or import a reference picture for the items that come back in several shots. An imported photo is converted as it is, its prompt is updated from the picture, and the change syncs both ways from the scene where the item first appears.
    - Open in: **Krita**, **Stable UI ↗**.
 10. **Step 10 — Cast & Characters:**
@@ -243,10 +243,13 @@ Inside each step's folder:
    - Open in: **Krita**, **Stable UI ↗**.
 11. **Step 11 — Look Development & Turnarounds:**
     - Generate 4-angle character turnaround sheets (Front, 3/4, Profile, Back) and seamless **3-Panel Pro Sheets**, and lock each character's canonical face/identity. Animals and insects get correct non-human anatomy.
+    - Every picture shows its prompt: **Drawn with this prompt** (what made the picture) and, when it differs, **Next time it will use**. A picture not drawn yet shows the prompt its button would send. The one-canvas, expression and 3-panel sheets show theirs too.
+    - **Back** is drawn from the character's Front View (an insect's from its side view): same colours, clothes and drawing style, seen from directly behind. An animal stands on its own legs and wears clothes only when its Step 08 record has an outfit.
     - **Sync Descriptions** pulls the latest descriptions from Steps 06–10. **Audit Appearance** checks each character's look and clothing across those steps, and **Resolve Decisions** walks you through any conflicts one at a time. **Delete Sheet** removes a 3-panel sheet.
     - Use **3D Turnaround Guides (Blender)** or **Launch Blender Live** for true-scale 3D sculpting/blocking.
 12. **Step 12 — Static Sets:**
     - Lock every permanent room and environment (duplicate sets are merged). Render consistent **5-angle 3D Set Plates** (Wide, Reverse, Corner, Over-the-Shoulder, Top-Down) from one Blender 3D room so backgrounds stay coherent across cuts. Empty-room establishing shots are locked to these plates.
+    - **Render 3D Multi-Angle Set** builds the set you name from its own card: outdoors (grass, sand, snow, road or dirt, with trees, hills, water, buildings, a stone), underground (a burrow, cave or tunnel) or a room with the furniture its description names. It says what it built; the five plates appear on the set's card as views, ready for **Convert to Film Style**.
     - Open in: **Blender**, **Krita**, **Stable UI ↗**.
 
 ### Phase 3: Camera & Compute (Steps 13–14)
