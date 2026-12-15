@@ -2152,8 +2152,11 @@
               </div>
             </div>
             <div style="max-width:460px;margin-bottom:8px">
+              <label for="v2KfModel" style="display:block;font-size:var(--text-xs);color:#cbd5e1;margin-top:6px"><strong>Keyframe model</strong> (every keyframe of this project)</label>
+              <select id="v2KfModel" aria-describedby="v2KfModelNote" style="width:100%;padding:6px;background:#0f172a;color:#f8fafc;border:1px solid #334155;border-radius:4px;font-size:var(--text-xs);margin-top:4px"><option value="auto">Auto</option></select>
+              <small id="v2KfModelNote" style="display:block;color:#94a3b8;font-size:var(--text-xs)" aria-live="polite"></small>
               <label for="v2KfPictureEngine" style="display:block;font-size:var(--text-xs);color:#cbd5e1;margin-top:6px">When you press Generate or Re-roll on one shot</label>
-              <select id="v2KfPictureEngine" style="width:100%;padding:6px;background:#0f172a;color:#f8fafc;border:1px solid #334155;border-radius:4px;font-size:var(--text-xs);margin-top:4px"><option value="">Draw it with this step's usual engine</option></select>
+              <select id="v2KfPictureEngine" style="width:100%;padding:6px;background:#0f172a;color:#f8fafc;border:1px solid #334155;border-radius:4px;font-size:var(--text-xs);margin-top:4px"><option value="">Draw it with the keyframe model above</option></select>
               <small id="v2KfPictureNote" style="color:#94a3b8;font-size:var(--text-xs)" aria-live="polite"></small>
             </div>
             <div id="v2KfLocalModelsBox" class="v2-kf-local-panel" style="display:none"></div>

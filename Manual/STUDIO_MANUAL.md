@@ -250,6 +250,7 @@ Inside each step's folder:
 12. **Step 12 — Static Sets:**
     - Lock every permanent room and environment (duplicate sets are merged). Render consistent **5-angle 3D Set Plates** (Wide, Reverse, Corner, Over-the-Shoulder, Top-Down) from one Blender 3D room so backgrounds stay coherent across cuts. Empty-room establishing shots are locked to these plates.
     - **Render 3D Multi-Angle Set** builds the set you name from its own card: outdoors (grass, sand, snow, road or dirt, with trees, hills, water, buildings, a stone), underground (a burrow, cave or tunnel) or a room with the furniture its description names. It says what it built; the five plates appear on the set's card as views, ready for **Convert to Film Style**.
+    - **Delete Reference Photo** on a view removes only its reference photo; **Delete Image** removes only the converted picture; **Remove View** removes the whole view.
     - Open in: **Blender**, **Krita**, **Stable UI ↗**.
 
 ### Phase 3: Camera & Compute (Steps 13–14)
@@ -273,6 +274,7 @@ Inside each step's folder:
 
 ### Phase 5: Visuals & Motion (Steps 18–20)
 18. **Step 18 — Storyboard Keyframes:**
+    - **Keyframe model** picks the model that draws every keyframe of the project (the small list in the step's header is the same pick). **Auto** uses the best installed one. Only models that can follow your character and set pictures are listed; install the missing ones under **Free Local Engines**. **Google Gemini** sends the prompt and pictures to Google. This pick wins over the backend chosen in Step 14.
     - Generate locked keyframes per shot using character turnarounds, set plates, and optional **Blender 3D Scale & Depth Guides**. Each shot shows its place in the film (cumulative timecodes), and its duration can be edited in place, which updates Steps 13, 19 and 21.
     - Use **Free Local Engines** (`FLUX.2 Klein`, `FLUX.1 Kontext Dev`, **Ollama Vision QA**, **ComfyUI Angles**) and **Mask Inpaint** (in Canvas Studio) for pixel-identical background edits.
     - **llama.cpp chat ↗** opens a chat that knows the film, for writing keyframe prompts with the local model. Paste its reply into **Paste the chat's reply (keyframe prompts)** (see below).

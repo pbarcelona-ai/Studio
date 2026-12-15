@@ -194,6 +194,14 @@ def film(book):
 
 
 @pytest.fixture(autouse=True)
+def own_step_model_defaults(tmp_path_factory, monkeypatch):
+    """The model defaults of every project (.studio_step_overrides.json) are the user's: tests get a file of their own."""
+    from studio_app import routes_get
+
+    monkeypatch.setattr(routes_get, "_GLOBAL_STEP_MODELS_FILE", tmp_path_factory.mktemp("defaults") / ".studio_step_overrides.json")
+
+
+@pytest.fixture(autouse=True)
 def bidir_helper_setting(tmp_path_factory, monkeypatch, request):
     """Every test has its own BiDir Helper setting, off (the page's default), never the real projects/bidir_helper.json.
     A test marked @pytest.mark.bidir_on runs with the helper on (later steps may then change earlier ones)."""

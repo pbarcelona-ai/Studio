@@ -948,6 +948,17 @@ def build_step_hardware_plan(slug: str = "") -> dict[str, Any]:
         {"id": "local", "label": "Local GPU (Auto)", "ready": comfy_ok or sd_ok},
         {"id": "gemini", "label": "Google Gemini (Cloud)", "ready": True},
     ]
+    # Step 18 names the models themselves: the ones that can follow the character and set pictures
+    kf_models = [
+        {"id": m["id"], "label": re.sub(r"\s*\((?:GGUF|Installed|12B GGUF)\)", "", str(m["label"])), "ready": bool(sd_ok and m["ready"]),
+         "missing_gb": m["missing_gb"], "note": m["summary"]}
+        for m in sorted(SdCliRunner().describe_consistency_models(), key=lambda m: not m["ready"])
+    ]
+    kf_opts = [*kf_models, *({**o, "label": "FLUX.2 Klein through ComfyUI"} if o["id"] == "comfyui" else o
+                             for o in img_opts if o["id"] in ("comfyui", "gemini"))]
+    # the order the render itself goes by when nothing is picked
+    kf_first = next(iter(SdCliRunner().ready_models(require_ref_support=True)), "") if sd_ok else ""
+    kf_auto = (kf_first, f"{gpu_name}: the installed model that follows your character and set pictures") if kf_first else img_auto
 
     # 3. Voice / Dialogue steps (15-16)
     idx_ok = _indextts2_ready()
@@ -1021,14 +1032,16 @@ def build_step_hardware_plan(slug: str = "") -> dict[str, Any]:
             "override": ov,
             "effective": eff,
             "effective_label": eff_lbl,
-            "options": opts,
+            "options": opts if not ov or any(o["id"] == ov for o in opts) else [*opts, {"id": ov, "label": ov, "ready": True}],
         }
 
     steps_plan: dict[str, Any] = {}
     for s in range(1, 24):
         if s in (1, 2, 3, 4, 5, 6, 7, 8, 13, 14):
             steps_plan[str(s)] = _entry(s, "llm", llm_auto, llm_opts)
-        elif s in (9, 10, 11, 12, 18):
+        elif s == 18:
+            steps_plan[str(s)] = _entry(s, "image", kf_auto, kf_opts)
+        elif s in (9, 10, 11, 12):
             steps_plan[str(s)] = _entry(s, "image", img_auto, img_opts)
         elif s in (15, 16):
             steps_plan[str(s)] = _entry(s, "voice", tts_auto, tts_opts)

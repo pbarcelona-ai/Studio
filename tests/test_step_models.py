@@ -99,3 +99,75 @@ def test_render_keyframe_respects_comfyui_step_default_with_prefer_angles(tmp_pa
 
     assert res == "comfyui:angles"
     assert calls and calls[0].get("prefer_angles") is True
+
+
+def _draw(monkeypatch, pd: Path, engine: str = "local", **kw) -> tuple[str, list[str]]:
+    """A Step 18 picture with every real engine replaced: (the model it was drawn with, what was tried)."""
+    tried: list[str] = []
+    out = pd / "keyframes" / "S001-01.png"
+    out.parent.mkdir(parents=True, exist_ok=True)
+
+    def engine_of(name):
+        def run(*_a, **_k):
+            tried.append(name)
+            out.write_bytes(name.encode() * 200)
+            return name
+        return run
+
+    monkeypatch.setattr(routes_post, "_try_sd_cli_image", engine_of("sd_cli"))
+    monkeypatch.setattr(routes_post, "_try_comfyui_image", engine_of("comfyui"))
+    monkeypatch.setattr(routes_post, "_render_keyframe_gemini", engine_of("gemini"))
+    ref = pd / "ref.png"
+    ref.write_bytes(b"r" * 200)
+    return routes_post._render_keyframe_local_or_gemini("a fox in a field", out, engine=engine, ref_images=[ref], **kw), tried
+
+
+def test_the_keyframe_model_picked_in_step_18_decides_who_draws(tmp_path: Path, monkeypatch) -> None:
+    monkeypatch.setenv("STUDIO_ASSET_CACHE", "0")
+
+    def pick(model: str) -> None:
+        (tmp_path / "step_models.json").write_text(json.dumps({"18": model} if model else {}), encoding="utf-8")
+
+    for model, engine, drawn in (("", "local", "sd_cli"), ("flux2-klein-4b", "local", "sd_cli"), ("comfyui", "local", "comfyui"),
+                                 ("gemini", "local", "gemini"), ("", "gemini", "gemini"), ("flux2-klein-4b", "gemini", "sd_cli")):
+        pick(model)
+        assert _draw(monkeypatch, tmp_path, engine, bypass_cache=True) == (drawn, [drawn]), (model, engine)
+
+
+def test_a_default_for_every_project_is_used_when_the_project_has_no_pick(tmp_path: Path) -> None:
+    routes_get._GLOBAL_STEP_MODELS_FILE.write_text(json.dumps({"18": "comfyui", "19": "wan2gp"}), encoding="utf-8")
+    shot = tmp_path / "keyframes" / "S001-01.png"
+    assert routes_post._infer_step_default_model(shot) == "comfyui"
+    (tmp_path / "step_models.json").write_text(json.dumps({"18": "flux2-klein-4b"}), encoding="utf-8")
+    assert routes_post._infer_step_default_model(shot) == "flux2-klein-4b"
+    assert routes_post._infer_step_default_model(tmp_path / "videos" / "S001-01.mp4") == ""
+
+
+def test_another_model_never_gets_the_saved_picture_of_the_model_before(tmp_path: Path, monkeypatch) -> None:
+    from local_runners import asset_cache
+
+    seen: list[dict] = []
+    monkeypatch.setattr(asset_cache, "asset_cache_enabled", lambda: True)
+    monkeypatch.setattr(asset_cache, "compute_cache_key", lambda _t, _v, inputs, **_k: seen.append(dict(inputs)) or "k")
+
+    class NoCache:
+        def try_restore(self, *_a, **_k):
+            return None
+
+        def store(self, *_a, **_k):
+            return None
+
+    monkeypatch.setattr(asset_cache, "get_default_asset_cache", NoCache)
+    _draw(monkeypatch, tmp_path)
+    (tmp_path / "step_models.json").write_text(json.dumps({"18": "comfyui"}), encoding="utf-8")
+    _draw(monkeypatch, tmp_path)
+    assert seen[0] != seen[-1] and seen[-1]["model_pick"] == "comfyui"
+
+
+def test_step_18_lists_models_by_name(tmp_path: Path, monkeypatch) -> None:
+    monkeypatch.setattr(routes_get, "pdir", lambda slug, kind="book": tmp_path)
+    (tmp_path / "step_models.json").write_text(json.dumps({"18": "an-older-model"}), encoding="utf-8")
+    step = routes_get.build_step_hardware_plan("demo")["steps"]["18"]
+    ids = [o["id"] for o in step["options"]]
+    assert {"flux2-klein-4b", "flux2-klein-9b", "flux1-kontext-dev", "comfyui", "gemini", "an-older-model"} == set(ids)
+    assert step["override"] == "an-older-model"                      # a pick that is no longer listed still shows

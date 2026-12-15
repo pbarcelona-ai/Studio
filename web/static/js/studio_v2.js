@@ -2758,6 +2758,33 @@
     }
   }
 
+  // Step 18's "Keyframe model" list: the same pick as the small list in the step's header, next to the Generate button.
+  function fillV2KfModel(info) {
+    const sel = $("v2KfModel"), note = $("v2KfModelNote");
+    if (!sel) return;
+    const opts = info.options || [];
+    sel.replaceChildren(new Option(`Auto (${info.auto_label})`, "auto"), ...opts.map((o) => {
+      const opt = new Option(o.ready === false ? `${o.label} (not installed${o.missing_gb ? `, ${o.missing_gb} GB` : ""})` : o.label, o.id);
+      opt.disabled = o.ready === false && o.id !== info.override;
+      return opt;
+    }));
+    sel.value = info.override || "auto";
+    const now = opts.find(o => o.id === info.effective) || {};
+    const cloud = info.effective === "gemini" ? "Sends the prompt and your character and set pictures to Google, and may cost money. " : "";
+    const gone = info.override && now.ready === false ? "This model is not installed, so another installed one draws the keyframes. " : "";
+    const more = opts.some(o => o.ready === false) ? "Install the others with the Free Local Engines button above." : "";
+    if (note) note.textContent = `${gone}${cloud}${!gone && !cloud && now.note ? now.note + " " : ""}${more}`.trim();
+    if (!sel.dataset.wired) {
+      sel.dataset.wired = "1";
+      sel.addEventListener("change", () => {
+        const head = document.querySelector('.step-panel[data-step="18"] .v2-step-hw-select');
+        if (!head) return;
+        head.value = sel.value;
+        head.dispatchEvent(new Event("change"));          // it saves the pick
+      });
+    }
+  }
+
   async function refreshV2StepHardwareBar(stepNum, force = false) {
     const step = Number(stepNum || currentStep || 1);
     const panel = document.querySelector(`.step-panel[data-step="${step}"]`);
@@ -2842,6 +2869,7 @@
       });
       sel.value = isOverride ? info.override : "auto";
     }
+    if (step === 18) fillV2KfModel(info);
     if (isOverride) {
       _syncNativeStepEngineControl(step, info.override);
     }
@@ -8717,14 +8745,17 @@
           const btnRmRef = document.createElement("button");
           btnRmRef.type = "button";
           btnRmRef.className = "btn btn--ghost";
-          btnRmRef.style.color = "#fca5a5";
-          btnRmRef.textContent = "✕ Remove Photo";
+          btnRmRef.style.color = "#f87171";
+          btnRmRef.textContent = "🗑️ Delete Reference Photo";
+          btnRmRef.title = `Delete ONLY the reference photo of "${vw.label}" (keeps the view and its converted image)`;
           btnRmRef.addEventListener("click", async () => {
+            btnRmRef.disabled = true;
             try {
               await callApi("/api/v2_set_ref_delete", { project: slug, name: loc.name, view_id: vw.id });
               await loadV2Locations();
             } catch (err) {
-              msg.textContent = "Remove photo failed: " + (err.message || err);
+              msg.textContent = "Delete reference photo failed: " + (err.message || err);
+              btnRmRef.disabled = false;
             }
           });
           vAct.appendChild(btnRmRef);
@@ -13925,6 +13956,7 @@
               $("v2LocalVideoEngine").value = modelId;
             }
             await loadV2LocalConsistencyPanel(step, box, showAll);
+            refreshV2StepHardwareBar(step, true);
           } catch (err) {
             alert("Could not save step model default: " + (err.message || err));
             btn.disabled = false;

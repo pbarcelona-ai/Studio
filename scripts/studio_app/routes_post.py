@@ -3904,7 +3904,7 @@ def _render_keyframe_local_or_gemini(
     follows = prompt_formulas.report(prompt, formula or ("i2i" if is_edit else "t2i"), negative=extra_negative)
     if follows["message"]:
         log.info("prompt of %s: %s", out_png.name, follows["message"])
-    eng = str(engine or "auto").strip().lower()
+    eng = _keyframe_engine(out_png, str(engine or "auto").strip().lower())
     ref_fingerprints: list[str] = []
     ref_digests: list[str] = []
     for rp in (ref_images or []):
@@ -3968,6 +3968,9 @@ def _render_keyframe_local_or_gemini(
         "extra_negative": extra_negative,
         "refs": ref_digests or ref_fingerprints,
     }
+    picked = _infer_step_default_model(out_png)
+    if picked:                          # another model draws another picture: never the saved one of the model before
+        cache_inputs["model_pick"] = picked
     if asset_cache_enabled() and not bypass_cache:
         cache = get_default_asset_cache()
         ckey = compute_cache_key("v2_image_render", "1.0", cache_inputs, output_path=str(out_png))
@@ -4336,7 +4339,7 @@ def _render_compiled_keyframe(r: Request, slug: str, pd: Path, shot_id: str, pro
     if use_layout is None:      # on unless turned off for this render or for the Studio (STUDIO_SHOT_LAYOUTS=0)
         use_layout = os.environ.get("STUDIO_SHOT_LAYOUTS", "1").strip().lower() not in ("0", "false", "no", "off")
     # the ComfyUI graph takes 4 pictures: there the layout goes in only when the plan leaves room
-    room = len(refs) < 4 or str(r.body.get("engine") or "auto").strip().lower() != "comfyui"
+    room = len(refs) < 4 or "comfyui" not in (str(r.body.get("engine") or "auto").strip().lower(), _infer_step_default_model(out_png))
     layout = _shot_layout_picture(pd, shot_id, plan) if (bool(use_layout) and room) else None
     if layout is not None:
         n_lay = len(refs) + 1
@@ -5304,24 +5307,35 @@ def _infer_step_default_model(out_path: Path) -> str:
             break
     if not step_num:
         return ""
+    doc: Any = {}
     for parent in list(out_path.parents)[:4]:
         sm_path = parent / "step_models.json"
         if sm_path.is_file():
             try:
-                doc = json.loads(sm_path.read_text(encoding="utf-8")) or {}
-                if isinstance(doc, dict):
-                    val = str(doc.get(step_num) or (doc.get(str(step_numbers.CAST)) if step_num == str(step_numbers.TURNAROUNDS) else "")
-                              or "").strip()                       # turnarounds fall back to the cast's model
-                    pack_aliases = {
-                        "pack:image-z-image-turbo": "z-image-turbo",
-                        "pack:image-flux2-klein": "flux2-klein-4b",
-                        "pack:image-qwen-edit": "comfyui",
-                        "pack:video-wan2": "wan2gp",
-                    }
-                    return pack_aliases.get(val, val)
+                doc = json.loads(sm_path.read_text(encoding="utf-8"))
             except (OSError, ValueError):
                 return ""
-    return ""
+            break
+    picks = [doc if isinstance(doc, dict) else {}]
+    if step_num != str(step_numbers.VIDEO):                   # the default for every project, which the page shows as picked
+        from . import routes_get
+        picks.append(routes_get._read_global_step_models())
+    steps = [step_num] + ([str(step_numbers.CAST)] if step_num == str(step_numbers.TURNAROUNDS) else [])      # turnarounds fall back to the cast's model
+    val = next((v for d in picks for k in steps if (v := str(d.get(k) or "").strip())), "")
+    return {
+        "pack:image-z-image-turbo": "z-image-turbo",
+        "pack:image-flux2-klein": "flux2-klein-4b",
+        "pack:image-qwen-edit": "comfyui",
+        "pack:video-wan2": "wan2gp",
+    }.get(val, val)
+
+
+def _keyframe_engine(out_png: Path, engine: str) -> str:
+    """The engine of a Step 18 picture: the model picked in Step 18 wins over the backend picked in Step 14."""
+    pick = _infer_step_default_model(out_png) if "/keyframes/" in out_png.as_posix().lower() else ""
+    if pick == "gemini" and engine in ("auto", "local", "computer"):
+        return "gemini"
+    return "local" if pick and pick != "gemini" and engine in ("gemini", "cloud") else engine
 
 
 @route("POST", "/api/v2_step_models")
@@ -5350,7 +5364,9 @@ def _v2_step_models_save(r: Request):
         path.write_text(json.dumps(doc, indent=2), encoding="utf-8")
         return doc
 
-    global_doc = _update_json_map(ROOT / ".studio_step_overrides.json")
+    from . import routes_get
+
+    global_doc = _update_json_map(routes_get._GLOBAL_STEP_MODELS_FILE)
     if slug:
         pd = pdir(slug, "book")
         proj_doc = _update_json_map(pd / "step_models.json")
@@ -7519,7 +7535,6 @@ def _v2_set_ref_upload(r: Request):
     return out
 
 
-@route("POST", "/api/v2_set_ref_delete")
 def set_reference_name(name: str, view_id: str, view_label: str = "") -> str:
     """The reference prompt name of a set view: the set's name for its main view, else 'Kitchen (window side)'."""
     if view_id in ("", "main"):
@@ -7527,6 +7542,7 @@ def set_reference_name(name: str, view_id: str, view_label: str = "") -> str:
     return f"{name} ({view_label or view_id.replace('_', ' ')})"
 
 
+@route("POST", "/api/v2_set_ref_delete")
 def _v2_set_ref_delete(r: Request):
     """Remove the imported reference photo from a Step 12 location view without deleting the view."""
     slug = str(r.body.get("project") or "").strip()

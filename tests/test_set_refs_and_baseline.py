@@ -430,3 +430,40 @@ def test_sets_baseline_image_to_text_syncs_downstream_steps(
     assert "right-wall window" in kf_after["prompts"]["S001-01"]
     assert kf_after["prompts"]["S001-02"] == "LOCKED PROMPT MUST NOT CHANGE"
 
+
+def test_every_route_calls_a_function_that_takes_the_request() -> None:
+    """A helper written between @route and its function took the route over: Step 12's photo delete failed every time."""
+    import inspect
+
+    from studio_app import api, handler  # noqa: F401  handler registers the routes
+
+    wrong = []
+    fns = [(m, p, fn) for m, table in api.ROUTES.items() for p, fn in table.items()]
+    fns += [(m, p, fn) for m, rows in api.PATTERN_ROUTES.items() for p, _rx, fn in rows]
+    for method, path, fn in fns:
+        need = [a for a in inspect.signature(fn).parameters.values()
+                if a.default is a.empty and a.kind in (a.POSITIONAL_ONLY, a.POSITIONAL_OR_KEYWORD, a.KEYWORD_ONLY)]
+        if len(need) != 1:
+            wrong.append(f"{method} {path} -> {fn.__name__}")
+    assert fns and not wrong, wrong
+
+
+def test_delete_reference_photo_keeps_the_view_and_its_converted_image(tmp_path, monkeypatch) -> None:
+    import json
+
+    from studio_app import api, routes_post
+    from studio_app.api import Request
+
+    monkeypatch.setattr(routes_post, "pdir", lambda slug, kind="book": tmp_path)
+    refs = tmp_path / "assets" / "sets" / "refs"
+    refs.mkdir(parents=True)
+    (refs / "den_ref.png").write_bytes(b"x" * 200)
+    (tmp_path / "assets" / "sets" / "den.png").write_bytes(b"y" * 200)
+    (tmp_path / "sets_views.json").write_text(json.dumps({"sets": {"den": {"name": "den", "views": [
+        {"id": "main", "label": "Establishing View", "ref_image": "assets/sets/refs/den_ref.png",
+         "converted_image": "assets/sets/den.png"}]}}}), encoding="utf-8")
+    fn, _params = api.resolve("POST", "/api/v2_set_ref_delete")
+    assert fn is not None and fn(Request(body={"project": "t", "name": "den", "view_id": "main"}))["status"] == "ok"
+    view = json.loads((tmp_path / "sets_views.json").read_text(encoding="utf-8"))["sets"]["den"]["views"][0]
+    assert view["ref_image"] == "" and view["converted_image"] == "assets/sets/den.png"
+    assert not (refs / "den_ref.png").exists() and (tmp_path / "assets" / "sets" / "den.png").is_file()
