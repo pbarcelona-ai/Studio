@@ -56,6 +56,43 @@ def report(event: dict[str, Any] | None = None, **fields: Any) -> None:
         rec["progress"] = prog
 
 
+_MAX_LOG = 2000
+
+
+def log_line(text: str) -> None:
+    """Add a line to the current job's log (a run of many steps tells the page what it did). No-op outside a job."""
+    jid = _CURRENT.get()
+    if not jid:
+        return
+    with _LOCK:
+        rec = _JOBS.get(jid)
+        if rec is not None:
+            rec.setdefault("log", []).append(str(text))
+            del rec["log"][:-_MAX_LOG]
+
+
+def set_stage(pct: int, text: str) -> None:
+    """The step the current job is on, for the page's bar: {pct (0-100, or -1 when it stopped), text}. No-op outside a job."""
+    jid = _CURRENT.get()
+    if not jid:
+        return
+    with _LOCK:
+        rec = _JOBS.get(jid)
+        if rec is not None:
+            rec["stage"] = {"pct": int(pct), "text": str(text)}
+
+
+def set_label(label: str) -> None:
+    """Rename the current job (a run of many clips names the clip it is on). No-op outside a job."""
+    jid = _CURRENT.get()
+    if not jid:
+        return
+    with _LOCK:
+        rec = _JOBS.get(jid)
+        if rec is not None:
+            rec["label"] = str(label or rec["label"])
+
+
 def set_canceller(fn: Callable[[], None] | None) -> None:
     """What stops the work running now (a runner's cancel), or None. Called at once when Cancel already came."""
     jid = _CURRENT.get()
@@ -176,7 +213,12 @@ def get_render_job(job_id: str) -> dict[str, Any] | None:
         return None
     with _LOCK:
         rec = _JOBS.get(jid)
-        return dict(rec) if rec is not None else None
+        if rec is None:
+            return None
+        out = dict(rec)
+        if "log" in out:
+            out["log"] = list(out["log"])                     # a copy: the job goes on adding to its own
+        return out
 
 
 def list_render_jobs(limit: int = 30) -> list[dict[str, Any]]:

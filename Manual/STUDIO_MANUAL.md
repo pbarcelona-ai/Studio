@@ -201,6 +201,7 @@ Inside each step's folder:
    - Scanned books and image-only PDFs are read with **Tesseract OCR** (RapidOCR if Tesseract is not installed).
    - **✨ Story Prompt Builder:** builds a story prompt for you from a few choices, when you start from an idea instead of a book.
    - Optional: Use **Firecrawl MCP Research** for comparable films or script structure notes, or press **Make Full Film** (1-Click Autopilot, for every film type) to run the entire pipeline automatically.
+   - **Make Full Film runs in Studio itself:** every step, from reading the book to the finished film, is made by Studio, not by the page, so it keeps going when you switch to another tab or window or the screen turns off. The Autopilot window shows the step it is on (for example *Step 19: clip 3 of 42 (S005-07)*) and catches up on its log when you come back. Reloading the page and pressing **Make Full Film** again shows the run that is going instead of starting a second one. **Stop** ends the run safely; pressing **Make Full Film** again carries on from what is missing.
 2. **Step 02 — Check & Split Chapters:**
    - Inspect how your source book was divided into chapters. Rename chapters, drop front/back matter (cover, contents, acknowledgments), merge sections, or click inside text and press **Split** to adjust chapter boundaries.
 3. **Step 03 — Coverage & Logline:**

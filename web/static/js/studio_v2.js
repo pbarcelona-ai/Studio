@@ -1970,45 +1970,6 @@
     });
   }
 
-  async function waitForStudioJob(isCancelled, onLine, signal) {
-    let since = 0;
-    let idleStreak = 0;
-    let reason = "";                    // the job's own "... stopped: <why>" line, for the error below
-    while (!isCancelled()) {
-      await _sleepAbortable(1200, signal);
-      if (isCancelled()) return false;
-      let lg = null;
-      try {
-        lg = await rawCallApi(`/api/log?since=${since}`, undefined, signal);
-      } catch (e) {
-        if (isCancelled() || (e && e.name === "AbortError")) return false;
-        continue;
-      }
-      since = lg.next || since;
-      (lg.lines || []).forEach((ln) => {
-        const t = String(ln || "");
-        if (/stopped|could not|was not made|failed/i.test(t) && !/^\s*Stopped\. Fix the problem/i.test(t)) reason = t.trim();
-      });
-      if (lg.lines && lg.lines.length && onLine) {
-        onLine(String(lg.lines[lg.lines.length - 1] || "").slice(0, 120));
-      }
-      if (!lg.running && !(lg.queued > 0)) {
-        idleStreak++;
-        if (idleStreak >= 2) {          // confirm job is truly idle before starting next stage
-          // A step that failed (exit code not 0) must stop Autopilot here: before, a failed Read it in or shot list
-          // looked finished, and the film went on to fail much later with "No video clips ... to assemble".
-          if (typeof lg.exit_code === "number" && lg.exit_code !== 0) {
-            throw new Error(reason || `${lg.current || "the background job"} failed (exit code ${lg.exit_code})`);
-          }
-          return true;
-        }
-      } else {
-        idleStreak = 0;
-      }
-    }
-    return false;
-  }
-
   let _v2AutopilotRunning = false;
 
   async function launchV2AutopilotFilm() {
@@ -2026,8 +1987,10 @@
       return;
     }
 
-    const cfg = await showAutopilotFilmModal(slug);
-    if (!cfg) return;
+    // A run of this project going on already (the page was reloaded, or Make Full Film pressed again): show it, ask nothing.
+    const going = await rawCallApi(`/api/v2_autopilot_run?project=${encodeURIComponent(slug)}`).catch(() => ({}));
+    const cfg = going && going.running ? null : await showAutopilotFilmModal(slug);
+    if (!cfg && !(going && going.running)) return;
 
     _v2AutopilotRunning = true;
 
@@ -2048,30 +2011,7 @@
       checkCancelled();
       return res;
     };
-    // Long renders (local video models take minutes per clip) run as server jobs and are polled here,
-    // so no single request stays open long enough for the browser to time it out.
-    let autoJobId = "";                    // the render job running now: Stop cancels it on the server too
-    const autoJob = async (url, body) => {
-      const job = await autoApi(url, { ...body, async: true });
-      if (!job || !job.poll_url) return job;
-      autoJobId = job.job_id || "";
-      try {
-        for (;;) {
-          await new Promise(r => setTimeout(r, 3000));
-          const st = await autoApi(job.poll_url);
-          const rec = (st && st.job) || {};
-          if (rec.progress && rec.progress.phase && stageEl && typeof window.renderProgressText === "function") {
-            stageEl.textContent = `${rec.label || "Render"}: ${window.renderProgressText(rec.progress)}`;
-          }
-          if (rec.status === "done") return rec.result;
-          if (rec.status === "cancelled") throw makeCancelErr();
-          if (rec.status === "error") throw new Error(rec.error || "render job failed");
-        }
-      } finally {
-        autoJobId = "";
-      }
-    };
-
+    let autoJobId = "";                    // the Studio's run: Stop cancels it
     const overlay = document.createElement("div");
     overlay.id = "v2AutopilotProgressOverlay";
     overlay.style.cssText = "position:fixed;inset:0;background:rgba(2,6,23,0.86);backdrop-filter:blur(6px);display:flex;align-items:center;justify-content:center;z-index:9999;padding:16px;";
@@ -2095,11 +2035,6 @@
     const btnStop = overlay.querySelector("#bV2AutoStop");
     const log = (msg) => {
       if (logEl) { logEl.textContent += msg + "\n"; logEl.scrollTop = logEl.scrollHeight; }
-    };
-    const setStage = (pct, msg) => {
-      if (stageEl) stageEl.textContent = msg;
-      if (barEl) barEl.style.width = `${pct}%`;
-      log("▸ " + msg);
     };
 
     let canDismiss = false;
@@ -2136,345 +2071,76 @@
       rawCallApi("/api/stop", {}).catch(() => {});
       // and the clip render running now (a background render job: /api/stop does not reach it)
       if (autoJobId) rawCallApi("/api/v2_render_job_cancel", { id: autoJobId }).catch(() => {});
-      // Abort any in-flight autopilot HTTP request immediately
-      try { ac.abort(); } catch (e) {}
+      // The run ends at its next check and says so in its log; abort the start request if it is still on its way.
+      if (!autoJobId) { try { ac.abort(); } catch (e) {} }
     };
 
     try {
-      // 1. Ensure book is read & chapters split
-      setStage(8, "Step 02: Reading book & splitting chapters…");
-      let autoChapters = [];
-      try {
-        const ch = await autoApi(`/api/chapters?project=${encodeURIComponent(slug)}`);
-        if (!ch || !(ch.chapters || []).length) throw new Error("not read");
-        autoChapters = ch.chapters || [];
-        log(`  ✓ ${autoChapters.length} chapter(s) already ready.`);
-      } catch (e) {
-        if (cancelled || e?.name === "AbortError" || e?.name === "AutopilotCancelled") throw makeCancelErr();
-        const ing = await autoApi("/api/v2_ingest_book", { project: slug });
-        log(`  ✓ Book read & split into ${ing.chapters || 1} chapter(s).`);
-        try {
-          const ch2 = await autoApi(`/api/chapters?project=${encodeURIComponent(slug)}`);
-          if (ch2 && Array.isArray(ch2.chapters)) autoChapters = ch2.chapters;
-        } catch (_) {}
-      }
-      checkCancelled();
-
-      // Resolve effective target runtime: when Auto (0), respect the book's actual word-count estimate
-      // instead of falling back to production.defaults()'s 10.0 min.
-      let effectiveMin = cfg.lengthMin > 0 ? cfg.lengthMin : 0;
-      if (effectiveMin <= 0) {
-        const totalWords = autoChapters.reduce((acc, c) => acc + (Number(c.words) || 0), 0);
-        if (totalWords > 0) {
-          const readMin = roundHalf(totalWords / 145);
-          effectiveMin = Math.min(180, roundHalf(readMin * 0.7));
-          log(`  ✓ Auto length matched book (${totalWords.toLocaleString()} words → ~${effectiveMin} min).`);
-        }
-      }
-
-      // 2. Save chosen film style & target runtime
-      const lenLbl = effectiveMin > 0 ? `${effectiveMin} min` : "auto";
-      setStage(16, `Step 07: Locking visual style (${cfg.look}) & target length (${lenLbl})…`);
-      const lookRecipe = V2_STYLE_RECIPES[cfg.look] || {};
-      await autoApi("/api/global_params", {
-        project: slug,
-        look: cfg.look,
-        ...(lookRecipe.positives ? { positives: lookRecipe.positives } : {}),
-        ...(lookRecipe.negatives ? { negatives: lookRecipe.negatives } : {}),
-        ...(lookRecipe.motion_cadence ? { motion_cadence: lookRecipe.motion_cadence } : {}),
-        ...(effectiveMin > 0 ? { target_minutes: effectiveMin } : {}),
-      });
-      checkCancelled();
-
-      // 3. Ensure Coverage & Screenplay exist
-      // The writer picked under "Choose the AI to Write Prompts" (none: the server's default, the local writer when ready).
-      const autoWo = typeof window.options === "function" ? (window.options() || {}) : {};
-      const autoWriter = autoWo.engine ? { engine: autoWo.engine, ...(autoWo.claude_model ? { claude_model: autoWo.claude_model } : {}) } : {};
-      setStage(26, "Steps 03–06: Checking coverage, beats & screenplay…");
-      let sp = null;
-      try { sp = await autoApi(`/api/screenplay?project=${encodeURIComponent(slug)}`); } catch (e) {
-        if (cancelled || e?.name === "AbortError" || e?.name === "AutopilotCancelled") throw makeCancelErr();
-      }
-      if (!sp || !(sp.scenes || []).length) {
-        log(`  Writing coverage, beats & screenplay (target: ${lenLbl})…`);
-        await autoApi("/api/read_it_in", {
-          project: slug,
-          ...autoWriter,
-          ...(effectiveMin > 0 ? { minutes: effectiveMin } : {}),
-        });
-        const ok = await waitForStudioJob(() => cancelled, (ln) => log("  " + ln), ac.signal);
-        if (!ok) throw makeCancelErr();
+      // The Studio makes the film (autopilot_run.py): every step from 02 to 23 runs as one background job of its own, so it
+      // goes on when this tab is in the background and Edge slows it down or puts it to sleep. This page only shows the job:
+      // its stage, its log and the progress of the picture or clip being made now.
+      let job = going && going.running ? going : null;
+      if (job) {
+        log("↻ Make Full Film is already running for this project: showing it.");
       } else {
-        log(`  ✓ Screenplay ready (${sp.scenes.length} scenes).`);
+        const autoWo = typeof window.options === "function" ? (window.options() || {}) : {};
+        job = await autoApi("/api/v2_autopilot_run", {
+          project: slug,
+          cfg,
+          look_recipe: V2_STYLE_RECIPES[cfg.look] || {},
+          writer: autoWo.engine ? { engine: autoWo.engine, ...(autoWo.claude_model ? { claude_model: autoWo.claude_model } : {}) } : {},
+          text_model: $("v2TextVideoModel")?.value || "",
+        });
+        if (job && job.already_running) log("↻ Make Full Film is already running for this project: showing it.");
       }
-      checkCancelled();
-
-      // 4. Continuity Book + Approve
-      setStage(38, "Step 07: Building & approving continuity book…");
-      let cb = null;
-      try { cb = await autoApi(`/api/continuity_book?project=${encodeURIComponent(slug)}`); } catch (e) {
-        if (cancelled || e?.name === "AbortError" || e?.name === "AutopilotCancelled") throw makeCancelErr();
-      }
-      if (!cb || !cb.book || !(cb.book.characters || []).length) {
-        await autoApi("/api/continuity_bootstrap", { project: slug });
-      }
-      try { await autoApi("/api/continuity_approve", { project: slug }); } catch (e) {
-        if (cancelled || e?.name === "AbortError" || e?.name === "AutopilotCancelled") throw makeCancelErr();
-      }
-      log("  ✓ Continuity book locked & approved.");
-      checkCancelled();
-
-      // 4b. Step 10 Cast, Step 11 Character Turnarounds & Step 12 Static Set Plates
-      setStage(42, "Step 08: Syncing cast dossiers…");
-      try {
-        await autoApi(`/api/characters?project=${encodeURIComponent(slug)}`);
-      } catch (e) {
-        if (cancelled || e?.name === "AbortError" || e?.name === "AutopilotCancelled") throw makeCancelErr();
-      }
-      checkCancelled();
-
-      setStage(44, "Step 11: Generating character front turnarounds…");
-      try {
-        const turnData = await autoApi(`/api/v2_turnarounds?project=${encodeURIComponent(slug)}`);
-        const tChars = (turnData && Array.isArray(turnData.characters)) ? turnData.characters : [];
-        for (const tc of tChars) {
-          checkCancelled();
-          const outfits = Array.isArray(tc.outfits) ? tc.outfits : [];
-          const defOf = outfits[0] || {};
-          const frontView = (defOf.views && defOf.views.front) || {};
-          if (!frontView.has_image && tc.name) {
-            log(`  Rendering Step 11 front turnaround for ${tc.name}…`);
-            await autoApi("/api/v2_turnaround_render", {
-              project: slug,
-              character: tc.name,
-              outfit_id: defOf.id || "default",
-              view: "front",
-              desc: tc.desc || tc.description || "",
-              wardrobe: defOf.wardrobe || "",
-              look: cfg.look,
-              engine: cfg.visualEngine || "local",
-            });
-          }
-        }
-      } catch (e) {
-        if (cancelled || e?.name === "AbortError" || e?.name === "AutopilotCancelled") throw makeCancelErr();
-        log(`  ⚠ Step 11 turnaround step note: ${e.message || e}`);
-      }
-      checkCancelled();
-
-      setStage(46, "Step 12: Generating static set plates…");
-      try {
-        const cbNow = await autoApi(`/api/continuity_book?project=${encodeURIComponent(slug)}`);
-        const hidNow = await autoApi(`/api/v2_sets_hidden?project=${encodeURIComponent(slug)}`).catch(() => ({}));
-        const existingSetImgs = (hidNow && hidNow.set_images) || {};
-        const deletedSetSet = new Set(((hidNow && hidNow.deleted) || []).map(x => String(x || "").toLowerCase()));
-        const locs = (cbNow && cbNow.book && Array.isArray(cbNow.book.locations)) ? cbNow.book.locations : [];
-        const seenLocNorm = new Set();
-        let setsRendered = 0;
-        for (const loc of locs) {
-          checkCancelled();
-          if (setsRendered >= 6) break;
-          const lname = typeof loc === "string" ? loc : String(loc.name || "");
-          const lclean = lname.trim();
-          const llow = lclean.toLowerCase();
-          if (!lclean || deletedSetSet.has(llow) || seenLocNorm.has(llow)) continue;
-          seenLocNorm.add(llow);
-          const safeStem = llow.replace(/[^a-z0-9]+/g, "_").replace(/^_+|_+$/g, "");
-          if (existingSetImgs[llow] || existingSetImgs[safeStem]) continue;
-          const ldesc = typeof loc === "object" ? String(loc.description || loc.token || "") : "";
-          const llight = typeof loc === "object" ? String(loc.lighting || "") : "";
-          log(`  Rendering Step 12 set plate for ${lclean}…`);
-          await autoApi("/api/v2_set_render", {
-            project: slug,
-            name: lclean,
-            view_id: "main",
-            view_label: "Establishing View",
-            description: ldesc,
-            lighting: llight,
-            engine: cfg.visualEngine || "local",
-          });
-          setsRendered++;
-        }
-      } catch (e) {
-        if (cancelled || e?.name === "AbortError" || e?.name === "AutopilotCancelled") throw makeCancelErr();
-        log(`  ⚠ Step 12 set plate step note: ${e.message || e}`);
-      }
-      checkCancelled();
-
-      // 5. Shot List + Approve
-      setStage(48, "Step 13: Checking & approving shot list…");
-      let sl = null;
-      try { sl = await autoApi(`/api/shot_list?project=${encodeURIComponent(slug)}`); } catch (e) {
-        if (cancelled || e?.name === "AbortError" || e?.name === "AutopilotCancelled") throw makeCancelErr();
-      }
-      if (!sl || !sl.list || !(sl.list.scenes || []).length) {
-        // Ensure any earlier background job has completely finished before starting shot_list
-        const curJob = await autoApi("/api/log?since=0").catch(() => ({}));
-        if (curJob && (curJob.running || curJob.queued > 0)) {
-          log("  Waiting for active background job to finish before starting shot list…");
-          const ok = await waitForStudioJob(() => cancelled, (ln) => log("  " + ln), ac.signal);
-          if (!ok) throw makeCancelErr();
-        }
-        checkCancelled();
-        log("  Generating shot list…");
-        await autoApi("/api/shot_list", { project: slug, queue: true, ...autoWriter });
-        const ok = await waitForStudioJob(() => cancelled, (ln) => log("  " + ln), ac.signal);
-        if (!ok) throw makeCancelErr();
-      }
-      try { await autoApi("/api/shot_list_approve", { project: slug }); } catch (e) {
-        if (cancelled || e?.name === "AbortError" || e?.name === "AutopilotCancelled") throw makeCancelErr();
-      }
-      log("  ✓ Shot list ready & approved.");
-      checkCancelled();
-
-      // 6. Voice Casting & Spoken Dialogue (scoped to scenes covered by kfLimit shots)
-      setStage(58, `Steps 15–16: Casting voices (${cfg.dialect}) & rendering dialogue via ${cfg.voiceEngine}…`);
-      await autoApi("/api/redo_audio", { project: slug, mode: "dialogue", dialect: cfg.dialect });
-      let allowedSceneKeys = null;
-      if (cfg.kfLimit < 9999) {
+      autoJobId = job.job_id || "";
+      let shown = 0;
+      let rec = {};
+      for (;;) {
+        await _sleepAbortable(3000);
         try {
-          const kfScope = await autoApi(`/api/v2_keyframes?project=${encodeURIComponent(slug)}`);
-          const scShots = (kfScope.scenes || []).flatMap(sc => (sc.shots || []).map(sh => ({ ...sh, _scene: sc.id || sc.scene || "" })));
-          const existingShots = scShots.filter(s => _v2ClipReady(s) || s.locked);
-          const plannedNew = scShots.filter(s => !_v2ClipReady(s) && !s.locked).slice(0, cfg.kfLimit);
-          const normSc = (x) => { const m = String(x || "").match(/(\d+)/); return m ? String(parseInt(m[1], 10)) : String(x || "").toLowerCase(); };
-          allowedSceneKeys = new Set([...existingShots, ...plannedNew].map(s => normSc(s._scene || (s.id || "").split("-")[0])));
-        } catch (_) {}
-      }
-      const dlg = await autoApi(`/api/v2_dialogue?project=${encodeURIComponent(slug)}`);
-      const normScKey = (x) => { const m = String(x || "").match(/(\d+)/); return m ? String(parseInt(m[1], 10)) : String(x || "").toLowerCase(); };
-      const scopedDlg = allowedSceneKeys
-        ? (dlg.lines || []).filter(l => allowedSceneKeys.has(normScKey(l.scene || (l.id || "").split("-")[0])))
-        : (dlg.lines || []);
-      const unrenderedDlg = scopedDlg.filter(l => !l.has_audio);
-      if (unrenderedDlg.length) {
-        // IndexTTS loads a large model once per request, so it gets bigger batches than the other engines.
-        const per = cfg.voiceEngine === "indextts2" ? 20 : 4;
-        for (let i = 0; i < unrenderedDlg.length; i += per) {
-          checkCancelled();
-          const batch = unrenderedDlg.slice(i, i + per);
-          log(`  Rendering dialogue lines ${i + 1}–${Math.min(i + per, unrenderedDlg.length)} of ${unrenderedDlg.length}…`);
-          const dres = await autoApi("/api/v2_dialogue_render", {
-            project: slug,
-            dialect: cfg.dialect,
-            engine: cfg.voiceEngine,
-            lines: batch,
-          });
-          (dres && dres.failed || []).forEach(f => log(`  ⚠ ${f.id} was not rendered: ${f.error}`));
+          rec = ((await rawCallApi(job.poll_url)) || {}).job || {};
+        } catch (e) {
+          continue;                                 // the Studio is busy or restarting: ask again
         }
-      }
-      log(`  ✓ Spoken dialogue ready (${scopedDlg.length} line(s) scoped to rendered shots).`);
-      checkCancelled();
-
-      // 7. Score & Foley (SFX silent by default unless user customizes Step 17)
-      setStage(70, `Step 17: Generating Cinematic Score (${cfg.scoreMood}) & Silent SFX track…`);
-      // No duration: the server renders whole-film stems at the planned Step 13 runtime (no audible loop seams).
-      await autoApi("/api/v2_sound_design_render", { project: slug, kind: "foley", preset: "silent" });
-      await autoApi("/api/v2_sound_design_render", { project: slug, kind: "score", mood: cfg.scoreMood });
-      log("  ✓ Score & Silent SFX tracks rendered.");
-      checkCancelled();
-
-      // 8. Storyboard Keyframes (resumable, per-shot error recovery, skipping already rendered/locked)
-      setStage(80, `Step 18: Rendering storyboard keyframes (up to ${cfg.kfLimit === 9999 ? "all" : cfg.kfLimit} shots)…`);
-      const kf = await autoApi(`/api/v2_keyframes?project=${encodeURIComponent(slug)}`);
-      const allShots = (kf.scenes || []).flatMap(sc => sc.shots || []);
-      const todoShots = allShots.filter(s => !s.has_image && !s.locked && s.clip_source !== "text").slice(0, cfg.kfLimit);
-      let kfFailed = 0;
-      for (let i = 0; i < todoShots.length; i++) {
-        checkCancelled();
-        const sh = todoShots[i];
-        log(`  Rendering keyframe ${sh.id} (${i + 1}/${todoShots.length}) via ${cfg.visualEngine || "local"}…`);
-        try {
-          await autoApi("/api/v2_keyframe_render", {
-            project: slug,
-            id: sh.id,
-            prompt: sh.prompt,
-            aspect_ratio: "16:9",
-            engine: cfg.visualEngine || "local",
-            fix_findings: true,             // a character twice or movement: fixed before it is drawn
-          });
-        } catch (kfErr) {
-          if (cancelled || kfErr?.name === "AbortError" || kfErr?.name === "AutopilotCancelled") throw makeCancelErr();
-          kfFailed++;
-          log(`  ⚠ Keyframe ${sh.id} failed (${kfErr.message || kfErr}) — continuing queue.`);
+        const lines = rec.log || [];
+        for (; shown < lines.length; shown++) {
+          if (logEl) logEl.textContent += lines[shown] + "\n";
         }
-      }
-      log(`  ✓ Keyframes ready` + (kfFailed ? ` (${kfFailed} failed — re-run to resume).` : `.`));
-      checkCancelled();
-
-      // 8b. Step 19 clips for every shot with a keyframe or set to "From text" (resumable: skips already-rendered clips, per-shot error recovery).
-      setStage(85, "Step 19: Making the video clips…");
-      const kfVid = await autoApi(`/api/v2_keyframes?project=${encodeURIComponent(slug)}`);
-      const allVidShots = (kfVid.scenes || []).flatMap(sc => sc.shots || []).filter(_v2ClipReady);
-      const vidShots = allVidShots.filter(s => !s.has_video);
-      if (allVidShots.length > vidShots.length) {
-        log(`  ↻ Resuming: skipping ${allVidShots.length - vidShots.length} already-rendered video clip(s).`);
-      }
-      let vidFailed = 0;
-      for (let i = 0; i < vidShots.length; i++) {
-        checkCancelled();
-        const sh = vidShots[i];
-        log(`  Animating ${sh.id} (${i + 1}/${vidShots.length})…`);
-        try {
-          const vr = await autoJob("/api/v2_video_render", { project: slug, id: sh.id, engine: "auto", text_model: $("v2TextVideoModel")?.value || "" });
-          if (vr && vr.fallback_reason) log(`    ↳ ${sh.id}: used animatic (${vr.fallback_reason})`);
-        } catch (vErr) {
-          if (cancelled || vErr?.name === "AbortError" || vErr?.name === "AutopilotCancelled") throw makeCancelErr();
-          vidFailed++;
-          log(`  ⚠ Video clip ${sh.id} failed (${vErr.message || vErr}) — continuing queue.`);
+        if (logEl) logEl.scrollTop = logEl.scrollHeight;
+        const st = rec.stage || {};
+        if (barEl && st.pct >= 0) barEl.style.width = `${st.pct}%`;
+        if (stageEl && st.text) {
+          const p = rec.progress || {};
+          const now = p.phase && p.phase !== "clip" && typeof window.renderProgressText === "function" ? ` · ${window.renderProgressText(p)}` : "";
+          stageEl.textContent = st.text + now;
         }
+        if (["done", "error", "cancelled"].includes(rec.status)) break;
       }
-      log(`  ✓ Video clips ready` + (vidFailed ? ` (${vidFailed} failed — re-run to resume).` : `.`));
-      checkCancelled();
-
-      // 8c. Step 20 lip-sync, routed by the film's style (engine, parameters, finisher), on the speaking shots.
-      // Not fatal: with no local lip-sync engine installed the film keeps its raw motion and Autopilot carries on.
-      setStage(88, "Step 20: Lip-syncing speaking shots (engine chosen by style)…");
-      try {
-        const ls = await autoJob("/api/v2_lipsync_run", { project: slug, mode: "auto" });
-        const nOk = (ls && ls.synced || []).length;
-        (ls && ls.failed || []).forEach(f => log(`  ⚠ ${f.shot_id} was not lip-synced: ${f.error}`));
-        (ls && ls.prompt_driven || []).forEach(f => log(`  ↳ ${f.shot_id}: mouth driven by the motion prompt (${f.reason})`));
-        log(`  ✓ Lip-sync: ${nOk} shot(s) synced` + ((ls && ls.skipped || []).length ? `, ${ls.skipped.length} skipped (wide or unsuited shots).` : "."));
-      } catch (lsErr) {
-        if (cancelled || lsErr?.name === "AbortError" || lsErr?.name === "AutopilotCancelled") throw makeCancelErr();
-        log(`  ⚠ Lip-sync skipped: ${lsErr.message || lsErr}`);
-      }
-      checkCancelled();
-
-      // 9. Mix Master Audio
-      setStage(90, "Step 22: Mixing Dialogue, Foley & Score stems…");
-      await autoApi("/api/v2_audio_mix_render", { project: slug, dialogue_db: 0, foley_db: -3, score_db: -6, ducking: true });
-      log("  ✓ Master audio mixed.");
-      checkCancelled();
-
-      // 10. Assemble Master MP4 & jump to Step 23 Premiere
-      setStage(96, "Step 23: Assembling 16:9 Master Cinema MP4…");
-      await autoApi("/api/v2_export_make", { project: slug, target: "master_mp4" });
-      setStage(100, "🎉 Full Film Complete! Opening Cinema Premiere (Step 23)…");
-      await new Promise(r => setTimeout(r, 900));
-      document.removeEventListener("keydown", handleKeyDown);
-      overlay.remove();
-      activateStep(23);
-    } catch (err) {
-      if (cancelled || err?.name === "AutopilotCancelled" || err?.name === "AbortError") {
-        // Wait briefly for any backend job to finish winding down cleanly so Studio is immediately ready
-        for (let k = 0; k < 8; k++) {
-          try {
-            const st = await rawCallApi("/api/log?since=0");
-            if (!st || (!st.running && !(st.queued > 0))) break;
-          } catch (e) { break; }
-          await new Promise(r => setTimeout(r, 500));
-        }
-        log("✓ Stopped cleanly. All completed steps were saved — you can edit or resume from any step.");
-        if (stageEl) stageEl.textContent = "⏹ Autopilot stopped cleanly — completed work saved";
-        enableCloseButton();
+      autoJobId = "";
+      if (rec.status === "done") {
+        await new Promise(r => setTimeout(r, 900));
+        document.removeEventListener("keydown", handleKeyDown);
+        overlay.remove();
+        activateStep(23);
         return;
       }
-      log("❌ Autopilot paused on error: " + (err.message || err));
-      if (stageEl) stageEl.textContent = "⚠️ Autopilot paused — see log below";
+      if (rec.status === "cancelled" || cancelled) {
+        if (stageEl) stageEl.textContent = "⏹ Autopilot stopped cleanly — completed work saved";
+      } else {
+        if (!(rec.log || []).some(l => l.startsWith("❌"))) log("❌ Autopilot paused on error: " + (rec.error || "unknown error"));
+        if (stageEl) stageEl.textContent = "⚠️ Autopilot paused — see log below";
+      }
       enableCloseButton();
-      return;
+    } catch (err) {
+      if (cancelled || err?.name === "AutopilotCancelled" || err?.name === "AbortError") {
+        log("✓ Stopped cleanly. All completed steps were saved — you can edit or resume from any step.");
+        if (stageEl) stageEl.textContent = "⏹ Autopilot stopped cleanly — completed work saved";
+      } else {
+        log("❌ Autopilot could not start: " + (err.message || err));
+        if (stageEl) stageEl.textContent = "⚠️ Autopilot paused — see log below";
+      }
+      enableCloseButton();
     } finally {
       _v2AutopilotRunning = false;
     }
