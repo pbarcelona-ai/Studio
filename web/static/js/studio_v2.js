@@ -64,17 +64,17 @@
 
       const backdrop = document.createElement("div");
       backdrop.id = "v2InstallApprovalBackdrop";
-      backdrop.style.cssText = "position:fixed;inset:0;background:rgba(2,6,23,0.78);backdrop-filter:blur(4px);display:flex;align-items:center;justify-content:center;z-index:9999;padding:16px;";
+      backdrop.style.cssText = "position:fixed;inset:0;background:color-mix(in srgb, var(--c-sunk) 78%, transparent);backdrop-filter:blur(4px);display:flex;align-items:center;justify-content:center;z-index:9999;padding:16px;";
 
       const box = document.createElement("div");
-      box.style.cssText = "background:#0f172a;border:1px solid #334155;border-radius:12px;max-width:460px;width:100%;padding:20px;box-shadow:0 20px 50px rgba(0,0,0,0.6);color:#f8fafc;";
+      box.style.cssText = "background:var(--c-field);border:1px solid var(--c-line);border-radius:12px;max-width:460px;width:100%;padding:20px;box-shadow:0 20px 50px rgba(0,0,0,0.6);color:var(--c-strong);";
 
       const h = document.createElement("h3");
-      h.style.cssText = "margin:0 0 8px;font-size:16px;color:#f59e0b;";
+      h.style.cssText = "margin:0 0 8px;font-size:16px;color:var(--c-tungsten);";
       h.textContent = title;
 
       const p = document.createElement("p");
-      p.style.cssText = "margin:0 0 18px;font-size:13px;line-height:1.5;color:#cbd5e1;white-space:pre-line;";
+      p.style.cssText = "margin:0 0 18px;font-size:13px;line-height:1.5;color:var(--c-text);white-space:pre-line;";
       p.textContent = message;
 
       const row = document.createElement("div");
@@ -301,7 +301,7 @@
           <span class="v2-job-dot"></span>
           <span class="v2-job-title"></span>
           <span class="v2-job-meta">⏱ 00:00 · 10%</span>
-          <button type="button" class="btn btn--ghost v2-job-stop" style="padding:2px 8px;font-size:11px;color:#f87171">⏹ Stop</button>
+          <button type="button" class="btn btn--ghost v2-job-stop" style="padding:2px 8px;font-size:11px;color:var(--c-red)">⏹ Stop</button>
           <button type="button" class="btn btn--ghost v2-job-toggle" style="padding:2px 8px;font-size:11px">Hide Log</button>
           <button type="button" class="btn btn--ghost v2-job-close hidden" style="padding:2px 7px;font-size:11px" title="Dismiss">✕</button>
         </div>
@@ -788,7 +788,7 @@
       const btnJumpApprove = document.createElement("button");
       btnJumpApprove.type = "button";
       btnJumpApprove.className = "btn btn--primary";
-      btnJumpApprove.style.cssText = "padding:6px 13px;font-size:12px;font-weight:700;background:#10b981;border-color:#34d399;color:#022c22;";
+      btnJumpApprove.style.cssText = "padding:6px 13px;font-size:12px;font-weight:700;background:var(--c-ok);border-color:var(--c-ok);color:var(--c-ok-bg);";
       btnJumpApprove.textContent = "⬇ Jump to Approval Button";
       btnJumpApprove.addEventListener("click", () => {
         if (nextBtn) {
@@ -802,7 +802,7 @@
     const btnDismiss = document.createElement("button");
     btnDismiss.type = "button";
     btnDismiss.className = "btn btn--ghost";
-    btnDismiss.style.cssText = "padding:5px 10px;font-size:12px;color:#cbd5e1;";
+    btnDismiss.style.cssText = "padding:5px 10px;font-size:12px;color:var(--c-text);";
     btnDismiss.textContent = "✕ Dismiss";
     btnDismiss.title = "Dismiss helper window (flashing steps remain; re-enable from View → Enable BiDir Helper)";
     btnDismiss.addEventListener("click", () => {
@@ -1141,24 +1141,24 @@
     if (!el) {
       el = document.createElement("div");
       el.id = "v2RealTimeSyncToast";
-      el.style.cssText = "position:fixed;right:18px;bottom:18px;z-index:9999;max-width:440px;padding:10px 14px;border-radius:10px;background:#0f172a;border:1px solid rgba(16,185,129,0.55);box-shadow:0 10px 28px rgba(0,0,0,0.45);color:#e2e8f0;font-size:12px;line-height:1.45;transition:opacity 0.25s ease;";
+      el.style.cssText = "position:fixed;right:18px;bottom:18px;z-index:9999;max-width:440px;padding:10px 14px;border-radius:10px;background:var(--c-field);border:1px solid color-mix(in srgb, var(--c-ok) 55%, transparent);box-shadow:0 10px 28px rgba(0,0,0,0.45);color:var(--c-text);font-size:12px;line-height:1.45;transition:opacity 0.25s ease;";
       document.body.appendChild(el);
     }
     const parts = [];
-    if (steps.length) parts.push(`<strong style="color:#34d399">🔄 Synced real-time:</strong> ${steps.join(" · ")}`);
-    if (preserved.length) parts.push(`<span style="color:#94a3b8;font-size:11px">🔒 Preserved untouched: ${preserved.slice(0, 3).join(", ")}${preserved.length > 3 ? ` (+${preserved.length - 3} more)` : ""}</span>`);
+    if (steps.length) parts.push(`<strong style="color:var(--c-ok)">🔄 Synced real-time:</strong> ${steps.join(" · ")}`);
+    if (preserved.length) parts.push(`<span style="color:var(--c-muted);font-size:11px">🔒 Preserved untouched: ${preserved.slice(0, 3).join(", ")}${preserved.length > 3 ? ` (+${preserved.length - 3} more)` : ""}</span>`);
     el.innerHTML = parts.join("<br>");
     if (held.length) {                       // text only: the notes name characters, sets and props
       if (parts.length) el.appendChild(document.createElement("br"));
       const h = document.createElement("span");
-      h.style.cssText = "color:#fbbf24;font-size:11px";
+      h.style.cssText = "color:var(--c-tungsten);font-size:11px";
       h.textContent = `⏸ Earlier steps left as they were (BiDir Helper off): ${held.slice(0, 3).join(" · ")}${held.length > 3 ? ` (+${held.length - 3} more)` : ""}`;
       el.appendChild(h);
     }
     if (waiting.length) {                    // text only, like the notes above
       if (el.childNodes.length) el.appendChild(document.createElement("br"));
       const w = document.createElement("span");
-      w.style.cssText = "color:#93c5fd;font-size:11px";
+      w.style.cssText = "color:var(--c-blue);font-size:11px";
       w.textContent = `⏳ Later steps update when you click Approve & Next: ${waiting.slice(0, 3).join(" · ")}${waiting.length > 3 ? ` (+${waiting.length - 3} more)` : ""}`;
       el.appendChild(w);
     }
@@ -1195,17 +1195,17 @@
     pane.className = "v2-inline-debug-pane";
     pane.innerHTML = `
       <div style="display:flex;justify-content:space-between;align-items:center;gap:6px">
-        <strong style="font-size:11px;color:#38bdf8">🐛 Debug Payload</strong>
+        <strong style="font-size:11px;color:var(--c-blue)">🐛 Debug Payload</strong>
         <span class="v2-dbg-st status-badge" style="font-size:10px">Ready</span>
       </div>
-      <div class="v2-dbg-ep" style="font-size:10px;color:#94a3b8;font-family:monospace;word-break:break-all"></div>
-      <textarea class="v2-dbg-ta" rows="8" spellcheck="false" data-no-field-memory aria-label="Exact generation payload JSON" style="width:100%;padding:6px;background:#0b0f19;color:#e2e8f0;border:1px solid #334155;border-radius:5px;font-family:monospace;font-size:10.5px;line-height:1.35"></textarea>
+      <div class="v2-dbg-ep" style="font-size:10px;color:var(--c-muted);font-family:monospace;word-break:break-all"></div>
+      <textarea class="v2-dbg-ta" rows="8" spellcheck="false" data-no-field-memory aria-label="Exact generation payload JSON" style="width:100%;padding:6px;background:var(--c-sunk);color:var(--c-text);border:1px solid var(--c-line);border-radius:5px;font-family:monospace;font-size:10.5px;line-height:1.35"></textarea>
       <div style="display:flex;gap:5px;flex-wrap:wrap">
         <button type="button" class="btn btn--primary v2-dbg-run" style="padding:3px 8px;font-size:10.5px">▶ Re-Generate from Edit</button>
         <button type="button" class="btn btn--secondary v2-dbg-srv" style="padding:3px 8px;font-size:10.5px" title="Show exact server-resolved prompt/negative/seed">🔄 Server Dispatch</button>
         <button type="button" class="btn btn--ghost v2-dbg-copy" style="padding:3px 8px;font-size:10.5px">📋</button>
       </div>
-      <pre class="v2-dbg-srvbox" style="display:none;margin:0;padding:6px;background:#0b0f19;border:1px solid #1e293b;border-radius:5px;font-size:10px;color:#94a3b8;max-height:140px;overflow:auto;white-space:pre-wrap"></pre>
+      <pre class="v2-dbg-srvbox" style="display:none;margin:0;padding:6px;background:var(--c-sunk);border:1px solid var(--c-line-soft);border-radius:5px;font-size:10px;color:var(--c-muted);max-height:140px;overflow:auto;white-space:pre-wrap"></pre>
     `;
 
     const epEl = pane.querySelector(".v2-dbg-ep");
@@ -1793,23 +1793,23 @@
       // Firecrawl returns different formats depending on the tool
       if (result.data && Array.isArray(result.data)) {
         return result.data.map(item => `
-          <div style="margin-bottom:12px;padding:10px;background:#0a0d14;border:1px solid #1e293b;border-radius:6px">
-            <div style="font-weight:600;color:#f59e0b;margin-bottom:4px">${escapeHtml(item.title || item.url || "Result")}</div>
-            <div style="font-size:var(--text-xs);color:#94a3b8;margin-bottom:4px">${escapeHtml(item.url || "")}</div>
-            <div style="color:#cbd5e1;font-size:var(--text-sm)">${escapeHtml(item.description || item.content || item.markdown || JSON.stringify(item)).slice(0, 500)}</div>
+          <div style="margin-bottom:12px;padding:10px;background:var(--c-sunk);border:1px solid var(--c-line-soft);border-radius:6px">
+            <div style="font-weight:600;color:var(--c-tungsten);margin-bottom:4px">${escapeHtml(item.title || item.url || "Result")}</div>
+            <div style="font-size:var(--text-xs);color:var(--c-muted);margin-bottom:4px">${escapeHtml(item.url || "")}</div>
+            <div style="color:var(--c-text);font-size:var(--text-sm)">${escapeHtml(item.description || item.content || item.markdown || JSON.stringify(item)).slice(0, 500)}</div>
           </div>
         `).join("");
       }
       if (result.results && Array.isArray(result.results)) {
         return result.results.map(item => `
-          <div style="margin-bottom:12px;padding:10px;background:#0a0d14;border:1px solid #1e293b;border-radius:6px">
-            <div style="font-weight:600;color:#f59e0b;margin-bottom:4px">${escapeHtml(item.title || item.url || "Result")}</div>
-            <div style="font-size:var(--text-xs);color:#94a3b8;margin-bottom:4px">${escapeHtml(item.url || "")}</div>
-            <div style="color:#cbd5e1;font-size:var(--text-sm)">${escapeHtml(item.description || item.content || item.snippet || JSON.stringify(item)).slice(0, 500)}</div>
+          <div style="margin-bottom:12px;padding:10px;background:var(--c-sunk);border:1px solid var(--c-line-soft);border-radius:6px">
+            <div style="font-weight:600;color:var(--c-tungsten);margin-bottom:4px">${escapeHtml(item.title || item.url || "Result")}</div>
+            <div style="font-size:var(--text-xs);color:var(--c-muted);margin-bottom:4px">${escapeHtml(item.url || "")}</div>
+            <div style="color:var(--c-text);font-size:var(--text-sm)">${escapeHtml(item.description || item.content || item.snippet || JSON.stringify(item)).slice(0, 500)}</div>
           </div>
         `).join("");
       }
-      return `<pre style="color:#cbd5e1;font-size:var(--text-xs);white-space:pre-wrap">${escapeHtml(JSON.stringify(result, null, 2))}</pre>`;
+      return `<pre style="color:var(--c-text);font-size:var(--text-xs);white-space:pre-wrap">${escapeHtml(JSON.stringify(result, null, 2))}</pre>`;
     }
 
     function escapeHtml(text) {
@@ -1827,20 +1827,20 @@
 
       const backdrop = document.createElement("div");
       backdrop.id = "v2AutopilotModalBackdrop";
-      backdrop.style.cssText = "position:fixed;inset:0;background:rgba(2,6,23,0.82);backdrop-filter:blur(5px);display:flex;align-items:center;justify-content:center;z-index:9999;padding:16px;";
+      backdrop.style.cssText = "position:fixed;inset:0;background:color-mix(in srgb, var(--c-sunk) 82%, transparent);backdrop-filter:blur(5px);display:flex;align-items:center;justify-content:center;z-index:9999;padding:16px;";
 
       const box = document.createElement("div");
-      box.style.cssText = "background:#0f172a;border:1px solid #f59e0b;border-radius:14px;max-width:520px;width:100%;padding:22px;box-shadow:0 24px 60px rgba(0,0,0,0.7);color:#f8fafc;";
+      box.style.cssText = "background:var(--c-field);border:1px solid var(--c-tungsten);border-radius:14px;max-width:520px;width:100%;padding:22px;box-shadow:0 24px 60px rgba(0,0,0,0.7);color:var(--c-strong);";
       box.innerHTML = `
-        <h3 style="margin:0 0 6px;font-size:18px;color:#f59e0b">🚀 One-Click Full Film Autopilot</h3>
-        <p style="margin:0 0 14px;font-size:13px;color:#cbd5e1;line-height:1.45">
+        <h3 style="margin:0 0 6px;font-size:18px;color:var(--c-tungsten)">🚀 One-Click Full Film Autopilot</h3>
+        <p style="margin:0 0 14px;font-size:13px;color:var(--c-text);line-height:1.45">
           Automatically runs <strong>${bookSlug}</strong> from book ingest through chapters, screenplay, continuity, shot list, spoken dialogue, score &amp; foley, keyframes, audio mix, and final MP4 premiere.
         </p>
         <div style="display:flex;flex-direction:column;gap:10px;margin-bottom:18px">
           <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px">
             <div>
               <label class="f" for="v2AutoLook">Film Visual Style / Type</label>
-              <select id="v2AutoLook" style="width:100%;padding:8px;background:#0a0d14;color:#f8fafc;border:1px solid #334155;border-radius:6px;font-size:13px">
+              <select id="v2AutoLook" style="width:100%;padding:8px;background:var(--c-sunk);color:var(--c-strong);border:1px solid var(--c-line);border-radius:6px;font-size:13px">
                 <option value="pixar_3d" selected>Pixar 3D Animated Feature</option>
                 <option value="pixar_disney">Classic 3D Storybook Feature</option>
                 <option value="live_action">Cinematic Live Action (35mm)</option>
@@ -1851,7 +1851,7 @@
             </div>
             <div>
               <label class="f" for="v2AutoLength">Target Film Length</label>
-              <select id="v2AutoLength" style="width:100%;padding:8px;background:#0a0d14;color:#f8fafc;border:1px solid #334155;border-radius:6px;font-size:13px">
+              <select id="v2AutoLength" style="width:100%;padding:8px;background:var(--c-sunk);color:var(--c-strong);border:1px solid var(--c-line);border-radius:6px;font-size:13px">
                 <option value="0" selected>Auto (Match Book Length)</option>
                 <option value="0.5">30 sec (0.5 min) — Micro-Short</option>
                 <option value="1">1 min — Flash Short / Teaser</option>
@@ -1868,7 +1868,7 @@
           <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px">
             <div>
               <label class="f" for="v2AutoVoiceEng">Voice Engine</label>
-              <select id="v2AutoVoiceEng" style="width:100%;padding:8px;background:#0a0d14;color:#f8fafc;border:1px solid #334155;border-radius:6px;font-size:13px">
+              <select id="v2AutoVoiceEng" style="width:100%;padding:8px;background:var(--c-sunk);color:var(--c-strong);border:1px solid var(--c-line);border-radius:6px;font-size:13px">
                 <option value="kokoro" selected>🎙️ Kokoro-82M Local Neural (Default)</option>
                 <option value="gemini-tts">✨ Gemini Neural TTS (Cloud)</option>
                 <option value="macos-say">⚡ Fast Scratch Preview (macOS)</option>
@@ -1876,7 +1876,7 @@
             </div>
             <div>
               <label class="f" for="v2AutoVisualEng">Visual &amp; Keyframe Engine</label>
-              <select id="v2AutoVisualEng" style="width:100%;padding:8px;background:#0a0d14;color:#f8fafc;border:1px solid #334155;border-radius:6px;font-size:13px">
+              <select id="v2AutoVisualEng" style="width:100%;padding:8px;background:var(--c-sunk);color:var(--c-strong);border:1px solid var(--c-line);border-radius:6px;font-size:13px">
                 <option value="local" selected>💻 Local GPU (ComfyUI / sd-cli)</option>
                 <option value="gemini">✨ Google Gemini API</option>
               </select>
@@ -1885,14 +1885,14 @@
           <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px">
             <div>
               <label class="f" for="v2AutoDialect">Voice Dialect</label>
-              <select id="v2AutoDialect" style="width:100%;padding:8px;background:#0a0d14;color:#f8fafc;border:1px solid #334155;border-radius:6px;font-size:13px">
+              <select id="v2AutoDialect" style="width:100%;padding:8px;background:var(--c-sunk);color:var(--c-strong);border:1px solid var(--c-line);border-radius:6px;font-size:13px">
                 <option value="american" selected>🇺🇸 American English</option>
                 <option value="british">🇬🇧 British RP</option>
               </select>
             </div>
             <div>
               <label class="f" for="v2AutoScoreMood">Musical Score Mood</label>
-              <select id="v2AutoScoreMood" style="width:100%;padding:8px;background:#0a0d14;color:#f8fafc;border:1px solid #334155;border-radius:6px;font-size:13px">
+              <select id="v2AutoScoreMood" style="width:100%;padding:8px;background:var(--c-sunk);color:var(--c-strong);border:1px solid var(--c-line);border-radius:6px;font-size:13px">
                 <option value="drama" selected>Drama — Emotional Strings &amp; Piano</option>
                 <option value="noir">Noir — Smoky Jazz &amp; Muted Brass</option>
                 <option value="thriller">Thriller — Tense Pulse &amp; Suspense</option>
@@ -1911,7 +1911,7 @@
           </div>
           <div>
             <label class="f" for="v2AutoKfLimit">Keyframes to Generate</label>
-            <select id="v2AutoKfLimit" style="width:100%;padding:8px;background:#0a0d14;color:#f8fafc;border:1px solid #334155;border-radius:6px;font-size:13px">
+            <select id="v2AutoKfLimit" style="width:100%;padding:8px;background:var(--c-sunk);color:var(--c-strong);border:1px solid var(--c-line);border-radius:6px;font-size:13px">
               <option value="12" selected>First 12 Shots (Fast Film Cut)</option>
               <option value="30">First 30 Shots (Extended Cut)</option>
               <option value="9999">All Shots in Film</option>
@@ -2014,18 +2014,18 @@
     let autoJobId = "";                    // the Studio's run: Stop cancels it
     const overlay = document.createElement("div");
     overlay.id = "v2AutopilotProgressOverlay";
-    overlay.style.cssText = "position:fixed;inset:0;background:rgba(2,6,23,0.86);backdrop-filter:blur(6px);display:flex;align-items:center;justify-content:center;z-index:9999;padding:16px;";
+    overlay.style.cssText = "position:fixed;inset:0;background:color-mix(in srgb, var(--c-sunk) 86%, transparent);backdrop-filter:blur(6px);display:flex;align-items:center;justify-content:center;z-index:9999;padding:16px;";
     overlay.innerHTML = `
-      <div style="background:#0f172a;border:1px solid #f59e0b;border-radius:14px;max-width:560px;width:100%;padding:22px;color:#f8fafc;box-shadow:0 24px 60px rgba(0,0,0,0.75)">
+      <div style="background:var(--c-field);border:1px solid var(--c-tungsten);border-radius:14px;max-width:560px;width:100%;padding:22px;color:var(--c-strong);box-shadow:0 24px 60px rgba(0,0,0,0.75)">
         <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:10px">
-          <h3 style="margin:0;color:#f59e0b;font-size:17px">🎬 Making Full Film: ${slug}</h3>
-          <button type="button" class="btn btn--ghost" id="bV2AutoStop" style="color:#f87171;padding:4px 10px;font-size:12px">⏹ Stop</button>
+          <h3 style="margin:0;color:var(--c-tungsten);font-size:17px">🎬 Making Full Film: ${slug}</h3>
+          <button type="button" class="btn btn--ghost" id="bV2AutoStop" style="color:var(--c-red);padding:4px 10px;font-size:12px">⏹ Stop</button>
         </div>
-        <div id="v2AutoStageText" style="font-size:13px;color:#fde68a;font-weight:600;margin-bottom:8px">Starting Autopilot…</div>
-        <div style="background:#1e293b;height:8px;border-radius:999px;overflow:hidden;margin-bottom:12px">
-          <div id="v2AutoBar" style="height:100%;width:5%;background:linear-gradient(90deg,#f59e0b,#10b981);transition:width 0.35s"></div>
+        <div id="v2AutoStageText" style="font-size:13px;color:var(--c-tungsten-soft);font-weight:600;margin-bottom:8px">Starting Autopilot…</div>
+        <div style="background:var(--c-line-soft);height:8px;border-radius:999px;overflow:hidden;margin-bottom:12px">
+          <div id="v2AutoBar" style="height:100%;width:5%;background:linear-gradient(90deg,var(--c-tungsten),var(--c-ok));transition:width 0.35s"></div>
         </div>
-        <pre id="v2AutoLog" style="background:#0a0d14;border:1px solid #1e293b;border-radius:8px;padding:10px;max-height:220px;overflow:auto;font-size:11px;color:#cbd5e1;white-space:pre-wrap;margin:0"></pre>
+        <pre id="v2AutoLog" style="background:var(--c-sunk);border:1px solid var(--c-line-soft);border-radius:8px;padding:10px;max-height:220px;overflow:auto;font-size:11px;color:var(--c-text);white-space:pre-wrap;margin:0"></pre>
       </div>
     `;
     document.body.appendChild(overlay);
@@ -2055,7 +2055,7 @@
       canDismiss = true;
       btnStop.disabled = false;
       btnStop.textContent = "Close";
-      btnStop.style.color = "#e2e8f0";
+      btnStop.style.color = "var(--c-text)";
       btnStop.onclick = closeOverlay;
     };
 
@@ -2065,7 +2065,7 @@
       btnStop.disabled = true;
       btnStop.textContent = "Stopping safely…";
       if (stageEl) stageEl.textContent = "⏹ Stopping safely — halting active job…";
-      if (barEl) barEl.style.background = "#64748b";
+      if (barEl) barEl.style.background = "var(--c-faint)";
       log("⏹ Stop requested — halting current task safely…");
       // Tell backend to gracefully stop any running job and clear queued steps
       rawCallApi("/api/stop", {}).catch(() => {});
@@ -2477,14 +2477,14 @@
     if (!wrap) {
       wrap = document.createElement("div");
       wrap.className = "v2-step-hw-picker";
-      wrap.style.cssText = "display:inline-flex;align-items:center;gap:6px;background:#0a0d14;border:1px solid #334155;border-radius:8px;padding:3px 8px;font-size:11.5px;flex-shrink:0";
+      wrap.style.cssText = "display:inline-flex;align-items:center;gap:6px;background:var(--c-sunk);border:1px solid var(--c-line);border-radius:8px;padding:3px 8px;font-size:11.5px;flex-shrink:0";
       const badge = document.createElement("span");
       badge.className = "v2-step-hw-badge";
       badge.style.cssText = "font-weight:700;font-size:10.5px;white-space:nowrap";
       const sel = document.createElement("select");
       sel.className = "v2-step-hw-select";
       sel.setAttribute("aria-label", `Step ${step} hardware engine override`);
-      sel.style.cssText = "background:#0f172a;color:#f8fafc;border:1px solid #334155;border-radius:5px;padding:2px 6px;font-size:11px;cursor:pointer;max-width:210px";
+      sel.style.cssText = "background:var(--c-field);color:var(--c-strong);border:1px solid var(--c-line);border-radius:5px;padding:2px 6px;font-size:11px;cursor:pointer;max-width:210px";
       sel.addEventListener("change", async () => {
         const chosen = sel.value || "auto";
         const curSlug = ($("proj")?.value || activeProject || "").trim();
@@ -2513,9 +2513,9 @@
     const isOverride = Boolean(info.override);
     if (badge) {
       badge.textContent = isOverride ? "📌 Sticky" : "⚡ Auto";
-      badge.style.color = isOverride ? "#fbbf24" : "#34d399";
+      badge.style.color = isOverride ? "var(--c-tungsten)" : "var(--c-ok)";
     }
-    wrap.style.borderColor = isOverride ? "#f59e0b" : "#334155";
+    wrap.style.borderColor = isOverride ? "var(--c-tungsten)" : "var(--c-line)";
     const hw = plan.hardware || {};
     wrap.title = isOverride
       ? `Sticky override active for Step ${step}: ${info.effective_label} (Hardware auto: ${info.reason})`
@@ -2675,19 +2675,19 @@
         if (cov.coverage_notes && typeof cov.coverage_notes === "object") {
           const cn = cov.coverage_notes;
           ["premise", "structure", "characters", "dialogue"].forEach(k => {
-            if (cn[k]) extras.push(`<div><strong style="color:#f59e0b">${k.charAt(0).toUpperCase() + k.slice(1)} Notes:</strong> ${cn[k]}</div>`);
+            if (cn[k]) extras.push(`<div><strong style="color:var(--c-tungsten)">${k.charAt(0).toUpperCase() + k.slice(1)} Notes:</strong> ${cn[k]}</div>`);
           });
         } else if (cov.notes) {
-          extras.push(`<div><strong style="color:#f59e0b">Coverage Notes:</strong> ${cov.notes}</div>`);
+          extras.push(`<div><strong style="color:var(--c-tungsten)">Coverage Notes:</strong> ${cov.notes}</div>`);
         }
         if (Array.isArray(cov.themes) && cov.themes.length) {
-          extras.push(`<div><strong style="color:#f59e0b">Themes:</strong> ${cov.themes.join(", ")}</div>`);
+          extras.push(`<div><strong style="color:var(--c-tungsten)">Themes:</strong> ${cov.themes.join(", ")}</div>`);
         }
         if (Array.isArray(cov.characters) && cov.characters.length) {
-          extras.push(`<div><strong style="color:#f59e0b">Key Characters:</strong> ${cov.characters.map(c => `${c.name}${c.role ? ` (${c.role})` : ""}`).join(", ")}</div>`);
+          extras.push(`<div><strong style="color:var(--c-tungsten)">Key Characters:</strong> ${cov.characters.map(c => `${c.name}${c.role ? ` (${c.role})` : ""}`).join(", ")}</div>`);
         }
         if (cov.filmable) {
-          extras.push(`<div><strong style="color:#f59e0b">Filmability Notes:</strong> ${cov.filmable}</div>`);
+          extras.push(`<div><strong style="color:var(--c-tungsten)">Filmability Notes:</strong> ${cov.filmable}</div>`);
         }
         if (extras.length) {
           extraEl.innerHTML = extras.join("");
@@ -2992,7 +2992,7 @@
     if (statsEl) {
       if (totalWords > 0) {
         const readMin = roundHalf(totalWords / 145);
-        statsEl.innerHTML = `<strong style="color:#f59e0b">${slug}</strong> · <strong>${chaps.length}</strong> chapter(s) · <strong>${totalWords.toLocaleString()}</strong> words · ~<strong>${readMin} min</strong> unabridged spoken reading time`;
+        statsEl.innerHTML = `<strong style="color:var(--c-tungsten)">${slug}</strong> · <strong>${chaps.length}</strong> chapter(s) · <strong>${totalWords.toLocaleString()}</strong> words · ~<strong>${readMin} min</strong> unabridged spoken reading time`;
       } else {
         statsEl.textContent = `Book "${slug}" has not been split into chapters yet — showing standard film formats. Run Read Book in Step 01/02 to unlock word-count-based options.`;
       }
@@ -3046,7 +3046,7 @@
       const q = r && r.queue;
       if (!q || (!(q.pending || []).length && !(q.failed || []).length)) return;
       if ($("v2LocalVideoBatchScenes") && q.scenes && !$("v2LocalVideoBatchScenes").value) $("v2LocalVideoBatchScenes").value = q.scenes;
-      st.style.color = "#fbbf24";
+      st.style.color = "var(--c-tungsten)";
       st.textContent = `⏸ Unfinished batch from ${q.updated || "earlier"}${q.scenes ? ` (scenes ${q.scenes})` : ""}: ` +
         `${(q.done || []).length} done, ${(q.pending || []).length} pending, ${(q.failed || []).length} failed` +
         ((q.failed || []).length ? ` (${q.failed.map(f => f.id).join(", ")})` : "") + ". Click ⚡ Render All to resume.";
@@ -3205,18 +3205,18 @@
         }
 
         const ol = document.createElement("ol");
-        ol.style.cssText = "margin:0;padding-left:18px;font-size:var(--text-xs);color:#cbd5e1;display:flex;flex-direction:column;gap:6px;";
+        ol.style.cssText = "margin:0;padding-left:18px;font-size:var(--text-xs);color:var(--c-text);display:flex;flex-direction:column;gap:6px;";
         (act.beats || []).forEach((b, bIdx) => {
           const li = document.createElement("li");
           const titleEl = document.createElement("strong");
-          titleEl.style.color = "#f59e0b";
+          titleEl.style.color = "var(--c-tungsten)";
           titleEl.textContent = b.name || b.beat || `Beat ${b.n ?? (bIdx + 1)}`;
           li.appendChild(titleEl);
           const descText = b.description || b.summary || "";
           if (descText) li.appendChild(document.createTextNode(`: ${descText}`));
           if (b.viewer_expectation || b.open_loop) {
             const meta = document.createElement("div");
-            meta.style.cssText = "margin-top:3px;padding-left:8px;border-left:2px solid #334155;color:#94a3b8;font-size:11px;display:flex;flex-direction:column;gap:2px";
+            meta.style.cssText = "margin-top:3px;padding-left:8px;border-left:2px solid var(--c-line);color:var(--c-muted);font-size:11px;display:flex;flex-direction:column;gap:2px";
             if (b.viewer_expectation) {
               const ex = document.createElement("span");
               ex.textContent = `👁 Expects: ${b.viewer_expectation}`;
@@ -3224,7 +3224,7 @@
             }
             if (b.open_loop) {
               const lp = document.createElement("span");
-              lp.style.color = "#38bdf8";
+              lp.style.color = "var(--c-blue)";
               lp.textContent = `🪝 Open loop: ${b.open_loop}`;
               meta.appendChild(lp);
             }
@@ -3253,10 +3253,10 @@
         card.appendChild(h);
 
         const ol = document.createElement("ol");
-        ol.style.cssText = "margin:6px 0 0;padding-left:18px;font-size:var(--text-xs);color:#cbd5e1;display:flex;flex-direction:column;gap:6px;";
+        ol.style.cssText = "margin:6px 0 0;padding-left:18px;font-size:var(--text-xs);color:var(--c-text);display:flex;flex-direction:column;gap:6px;";
         actScenes.forEach(s => {
           const li = document.createElement("li");
-          li.innerHTML = `<strong style="color:#f59e0b">${s.id} ${s.title || ""}</strong>: ${s.summary || ""}`;
+          li.innerHTML = `<strong style="color:var(--c-tungsten)">${s.id} ${s.title || ""}</strong>: ${s.summary || ""}`;
           ol.appendChild(li);
         });
         card.appendChild(ol);
@@ -3264,7 +3264,7 @@
       });
     } else {
       const p = document.createElement("p");
-      p.style.cssText = "color:#94a3b8;font-size:var(--text-sm);margin:0;";
+      p.style.cssText = "color:var(--c-muted);font-size:var(--text-sm);margin:0;";
       p.textContent = "No act/beat sheet generated yet. Click '✨ Generate / Rebuild Beats' above to analyze the book into acts and beats.";
       gridEl.appendChild(p);
     }
@@ -3276,10 +3276,10 @@
       const rt = adapt.runtime || {};
       const totalBeats = beatsActs.reduce((acc, a) => acc + (a.beats ? a.beats.length : 0), 0);
       if (summaryEl) {
-        summaryEl.innerHTML = `<strong style="color:#f59e0b">${scenes.length} scenes</strong>` +
+        summaryEl.innerHTML = `<strong style="color:var(--c-tungsten)">${scenes.length} scenes</strong>` +
           (totalBeats ? ` · <strong>${totalBeats} story beats</strong>` : "") +
           ` · ${adapt.active_clips || 0} clips · ${rt.minutes || "?"} min planned` +
-          (plan.logline ? `<div style="margin-top:4px;color:#94a3b8;font-size:var(--text-xs)">${plan.logline}</div>` : "");
+          (plan.logline ? `<div style="margin-top:4px;color:var(--c-muted);font-size:var(--text-xs)">${plan.logline}</div>` : "");
       }
       if (badgeEl) {
         badgeEl.textContent = plan.stale ? "⚠️ Chapters Changed — Rebuild Recommended" : `✓ ${scenes.length} Scenes Planned`;
@@ -3290,10 +3290,10 @@
       scenes.forEach((s, i) => {
         const tr = document.createElement("tr");
         tr.dataset.sceneId = s.id;
-        tr.style.borderBottom = "1px solid #1e293b";
+        tr.style.borderBottom = "1px solid var(--c-line-soft)";
 
         const tdId = document.createElement("td");
-        tdId.style.cssText = "padding:8px;font-weight:700;color:#f59e0b;white-space:nowrap;";
+        tdId.style.cssText = "padding:8px;font-weight:700;color:var(--c-tungsten);white-space:nowrap;";
         tdId.textContent = s.id;
 
         const tdAct = document.createElement("td");
@@ -3308,12 +3308,12 @@
         inpTitle.maxLength = 100;
         inpTitle.dataset.beatField = "title";
         inpTitle.setAttribute("aria-label", `Scene ${s.id} title`);
-        inpTitle.style.cssText = "width:100%;min-width:140px;padding:4px 6px;background:#0a0d14;color:#f8fafc;border:1px solid #334155;border-radius:4px;";
+        inpTitle.style.cssText = "width:100%;min-width:140px;padding:4px 6px;background:var(--c-sunk);color:var(--c-strong);border:1px solid var(--c-line);border-radius:4px;";
         inpTitle.addEventListener("change", () => v2AdaptEdit({ action: "rename", id: s.id, title: inpTitle.value }));
         tdTitle.appendChild(inpTitle);
 
         const tdCh = document.createElement("td");
-        tdCh.style.cssText = "padding:8px;white-space:nowrap;color:#94a3b8;";
+        tdCh.style.cssText = "padding:8px;white-space:nowrap;color:var(--c-muted);";
         tdCh.textContent = Array.isArray(s.chapters) ? s.chapters.join(", ") : "";
 
         const tdClips = document.createElement("td");
@@ -3325,22 +3325,22 @@
         inpClips.value = s.clips || 1;
         inpClips.dataset.beatField = "clips";
         inpClips.setAttribute("aria-label", `Scene ${s.id} clips`);
-        inpClips.style.cssText = "width:58px;padding:4px;background:#0a0d14;color:#f8fafc;border:1px solid #334155;border-radius:4px;";
+        inpClips.style.cssText = "width:58px;padding:4px;background:var(--c-sunk);color:var(--c-strong);border:1px solid var(--c-line);border-radius:4px;";
         inpClips.addEventListener("change", () => v2AdaptEdit({ action: "set_clips", id: s.id, clips: Number(inpClips.value) }));
         tdClips.appendChild(inpClips);
 
         const tdSec = document.createElement("td");
-        tdSec.style.cssText = "padding:8px;white-space:nowrap;color:#94a3b8;";
+        tdSec.style.cssText = "padding:8px;white-space:nowrap;color:var(--c-muted);";
         tdSec.textContent = `${s.seconds || 0}s`;
 
         const tdSum = document.createElement("td");
-        tdSum.style.cssText = "padding:8px;color:#e2e8f0;min-width:280px;";
+        tdSum.style.cssText = "padding:8px;color:var(--c-text);min-width:280px;";
         const inpSum = document.createElement("textarea");
         inpSum.rows = 3;
         inpSum.value = s.summary || "";
         inpSum.dataset.beatField = "summary";
         inpSum.setAttribute("aria-label", `Scene ${s.id} scene breakdown summary`);
-        inpSum.style.cssText = "width:100%;min-width:260px;box-sizing:border-box;padding:5px 7px;background:#0a0d14;color:#e2e8f0;border:1px solid #334155;border-radius:4px;font-family:inherit;font-size:var(--text-xs);line-height:1.45;resize:vertical;";
+        inpSum.style.cssText = "width:100%;min-width:260px;box-sizing:border-box;padding:5px 7px;background:var(--c-sunk);color:var(--c-text);border:1px solid var(--c-line);border-radius:4px;font-family:inherit;font-size:var(--text-xs);line-height:1.45;resize:vertical;";
         inpSum.addEventListener("change", () => v2AdaptEdit({ action: "save_rows", rows: [{ id: s.id, summary: inpSum.value }] }));
         tdSum.appendChild(inpSum);
 
@@ -3354,25 +3354,25 @@
         ].filter(([, val]) => Boolean(val));
         if (hasTags || arcEntries.length) {
           const metaBox = document.createElement("div");
-          metaBox.style.cssText = "margin-top:5px;display:flex;flex-direction:column;gap:4px;font-size:11px;color:#94a3b8;line-height:1.35;";
+          metaBox.style.cssText = "margin-top:5px;display:flex;flex-direction:column;gap:4px;font-size:11px;color:var(--c-muted);line-height:1.35;";
           if (hasTags) {
             const tagsRow = document.createElement("div");
             tagsRow.style.cssText = "display:flex;flex-wrap:wrap;gap:4px;";
             if (s.scene_type) {
               const st = document.createElement("span");
-              st.style.cssText = "background:rgba(59,130,246,0.16);color:#93c5fd;border:1px solid rgba(59,130,246,0.35);padding:1px 6px;border-radius:999px;font-size:10.5px;font-weight:700";
+              st.style.cssText = "background:color-mix(in srgb, var(--c-blue) 16%, transparent);color:var(--c-blue);border:1px solid color-mix(in srgb, var(--c-blue) 35%, transparent);padding:1px 6px;border-radius:999px;font-size:10.5px;font-weight:700";
               st.textContent = s.scene_type;
               tagsRow.appendChild(st);
             }
             if (s.sequence) {
               const sq = document.createElement("span");
-              sq.style.cssText = "background:rgba(16,185,129,0.14);color:#6ee7b7;border:1px solid rgba(16,185,129,0.35);padding:1px 6px;border-radius:999px;font-size:10.5px";
+              sq.style.cssText = "background:color-mix(in srgb, var(--c-ok) 14%, transparent);color:var(--c-ok);border:1px solid color-mix(in srgb, var(--c-ok) 35%, transparent);padding:1px 6px;border-radius:999px;font-size:10.5px";
               sq.textContent = `Seq: ${s.sequence}`;
               tagsRow.appendChild(sq);
             }
             (Array.isArray(s.story_beats) ? s.story_beats : []).forEach(sb => {
               const b = document.createElement("span");
-              b.style.cssText = "background:rgba(245,158,11,0.14);color:#fde68a;border:1px solid rgba(245,158,11,0.35);padding:1px 6px;border-radius:999px;font-size:10.5px";
+              b.style.cssText = "background:color-mix(in srgb, var(--c-tungsten) 14%, transparent);color:var(--c-tungsten-soft);border:1px solid color-mix(in srgb, var(--c-tungsten) 35%, transparent);padding:1px 6px;border-radius:999px;font-size:10.5px";
               b.textContent = `⚡ ${sb}`;
               tagsRow.appendChild(b);
             });
@@ -3432,15 +3432,15 @@
       if (countEl) countEl.textContent = `${chaps.chapters.length} chapters`;
       chaps.chapters.forEach(c => {
         const tr = document.createElement("tr");
-        tr.style.borderBottom = "1px solid #1e293b";
-        tr.innerHTML = `<td style="padding:8px;font-weight:700;color:#f59e0b">CH${String(c.n).padStart(2, "0")}</td>` +
+        tr.style.borderBottom = "1px solid var(--c-line-soft)";
+        tr.innerHTML = `<td style="padding:8px;font-weight:700;color:var(--c-tungsten)">CH${String(c.n).padStart(2, "0")}</td>` +
           `<td style="padding:8px">-</td>` +
-          `<td style="padding:8px;color:#f8fafc">${c.title || `Chapter ${c.n}`}</td>` +
+          `<td style="padding:8px;color:var(--c-strong)">${c.title || `Chapter ${c.n}`}</td>` +
           `<td style="padding:8px">${c.n}</td>` +
           `<td style="padding:8px">-</td>` +
           `<td style="padding:8px">-</td>` +
-          `<td style="padding:8px;color:#94a3b8">${c.starts_with || ""} (${c.words || 0} words)</td>` +
-          `<td style="padding:8px;color:#64748b">Pending plan</td>`;
+          `<td style="padding:8px;color:var(--c-muted)">${c.starts_with || ""} (${c.words || 0} words)</td>` +
+          `<td style="padding:8px;color:var(--c-faint)">Pending plan</td>`;
         tbody.appendChild(tr);
       });
     } else {
@@ -3683,7 +3683,7 @@
       if (meta) {
         const dur = s.seconds ? ` · ${s.seconds}s` : "";
         const summary = s.summary ? ` — ${s.summary}` : "";
-        meta.innerHTML = `<strong style="color:#f59e0b">${s.id}</strong>: <strong style="color:#f8fafc">${s.title || ""}</strong>${dur}${summary}`;
+        meta.innerHTML = `<strong style="color:var(--c-tungsten)">${s.id}</strong>: <strong style="color:var(--c-strong)">${s.title || ""}</strong>${dur}${summary}`;
       }
       if (heading) {
         heading.value = draft ? draft.heading : ((s.screenplay && s.screenplay.heading) || s.heading || "");
@@ -3708,11 +3708,11 @@
           const draft = spDraftEdits[s.id];
           const card = document.createElement("div");
           card.dataset.spSceneId = s.id;
-          card.style.cssText = "background:#0a0d14;border:1px solid #232d3f;border-radius:8px;padding:12px;";
+          card.style.cssText = "background:var(--c-sunk);border:1px solid var(--c-line-soft);border-radius:8px;padding:12px;";
           const headRow = document.createElement("div");
           headRow.style.cssText = "display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:6px;";
           const title = document.createElement("strong");
-          title.style.color = "#f59e0b";
+          title.style.color = "var(--c-tungsten)";
           title.textContent = `${s.id}: ${s.title || "Untitled"}${s.seconds ? ` (${s.seconds}s)` : ""}`;
           const editBtn = document.createElement("button");
           editBtn.type = "button";
@@ -3738,13 +3738,13 @@
             hInp.type = "text";
             hInp.value = curHeading;
             hInp.setAttribute("aria-label", `${s.id} scene heading`);
-            hInp.style.cssText = "width:100%;box-sizing:border-box;padding:5px 8px;margin-bottom:6px;background:#020617;color:#38bdf8;font-family:var(--font-mono);font-size:var(--text-xs);font-weight:700;border:1px solid #334155;border-radius:4px;";
+            hInp.style.cssText = "width:100%;box-sizing:border-box;padding:5px 8px;margin-bottom:6px;background:var(--c-sunk);color:var(--c-blue);font-family:var(--font-mono);font-size:var(--text-xs);font-weight:700;border:1px solid var(--c-line);border-radius:4px;";
             const bArea = document.createElement("textarea");
             bArea.rows = 6;
             bArea.value = curBody;
             bArea.spellcheck = false;
             bArea.setAttribute("aria-label", `${s.id} scene script`);
-            bArea.style.cssText = "width:100%;box-sizing:border-box;padding:8px;background:#020617;color:#e2e8f0;font-family:var(--font-mono);font-size:var(--text-xs);line-height:1.5;border:1px solid #334155;border-radius:4px;resize:vertical;";
+            bArea.style.cssText = "width:100%;box-sizing:border-box;padding:8px;background:var(--c-sunk);color:var(--c-text);font-family:var(--font-mono);font-size:var(--text-xs);line-height:1.5;border:1px solid var(--c-line);border-radius:4px;resize:vertical;";
             const syncAllDraft = () => {
               const origEls = (s.screenplay && Array.isArray(s.screenplay.elements)) ? s.screenplay.elements : [];
               spDraftEdits[s.id] = {
@@ -3758,12 +3758,12 @@
             card.appendChild(bArea);
           } else {
             const slugLine = document.createElement("div");
-            slugLine.style.cssText = "font-family:var(--font-mono);font-size:var(--text-xs);color:#38bdf8;margin-bottom:6px;";
+            slugLine.style.cssText = "font-family:var(--font-mono);font-size:var(--text-xs);color:var(--c-blue);margin-bottom:6px;";
             slugLine.textContent = curHeading || "(No heading yet)";
             card.appendChild(slugLine);
 
             const pre = document.createElement("pre");
-            pre.style.cssText = "margin:0;white-space:pre-wrap;font-family:var(--font-mono);font-size:var(--text-xs);color:#e2e8f0;line-height:1.5;max-height:180px;overflow:auto;";
+            pre.style.cssText = "margin:0;white-space:pre-wrap;font-family:var(--font-mono);font-size:var(--text-xs);color:var(--c-text);line-height:1.5;max-height:180px;overflow:auto;";
             pre.textContent = curBody || "(Not written yet)";
             card.appendChild(pre);
           }
@@ -3976,11 +3976,11 @@
           return;
         }
         const backdrop = document.createElement("div");
-        backdrop.style.cssText = "position:fixed;inset:0;background:rgba(2,6,23,0.82);backdrop-filter:blur(5px);display:flex;align-items:center;justify-content:center;z-index:9999;padding:16px";
+        backdrop.style.cssText = "position:fixed;inset:0;background:color-mix(in srgb, var(--c-sunk) 82%, transparent);backdrop-filter:blur(5px);display:flex;align-items:center;justify-content:center;z-index:9999;padding:16px";
         const box = document.createElement("div");
-        box.style.cssText = "background:#0f172a;border:1px solid #f59e0b;border-radius:12px;max-width:480px;width:100%;padding:18px;color:#f8fafc;box-shadow:0 20px 50px rgba(0,0,0,0.75)";
-        box.innerHTML = `<h3 style="margin:0 0 8px;font-size:16px;color:#f59e0b">📥 Import Screenplay (.fdx / .fountain)</h3>
-          <p style="margin:0 0 12px;font-size:12.5px;color:#cbd5e1">Pick a screenplay file from <code>steps/06_screenplay/</code> or <code>books/</code>, or browse your computer:</p>
+        box.style.cssText = "background:var(--c-field);border:1px solid var(--c-tungsten);border-radius:12px;max-width:480px;width:100%;padding:18px;color:var(--c-strong);box-shadow:0 20px 50px rgba(0,0,0,0.75)";
+        box.innerHTML = `<h3 style="margin:0 0 8px;font-size:16px;color:var(--c-tungsten)">📥 Import Screenplay (.fdx / .fountain)</h3>
+          <p style="margin:0 0 12px;font-size:12.5px;color:var(--c-text)">Pick a screenplay file from <code>steps/06_screenplay/</code> or <code>books/</code>, or browse your computer:</p>
           <div class="v2-import-list" style="display:flex;flex-direction:column;gap:6px;max-height:240px;overflow:auto;margin-bottom:14px"></div>
           <div style="display:flex;justify-content:space-between;gap:8px">
             <button type="button" class="btn btn--secondary v2-imp-browse">📂 Browse Computer…</button>
@@ -3991,8 +3991,8 @@
           const rowBtn = document.createElement("button");
           rowBtn.type = "button";
           rowBtn.className = "btn btn--ghost";
-          rowBtn.style.cssText = "justify-content:space-between;text-align:left;padding:8px 10px;border:1px solid #334155;border-radius:6px;font-size:12.5px";
-          rowBtn.innerHTML = `<span><strong>${f.name}</strong> <span style="color:#94a3b8;font-size:11px">(${f.location})</span></span><span style="color:#f59e0b;font-size:11px">Import →</span>`;
+          rowBtn.style.cssText = "justify-content:space-between;text-align:left;padding:8px 10px;border:1px solid var(--c-line);border-radius:6px;font-size:12.5px";
+          rowBtn.innerHTML = `<span><strong>${f.name}</strong> <span style="color:var(--c-muted);font-size:11px">(${f.location})</span></span><span style="color:var(--c-tungsten);font-size:11px">Import →</span>`;
           rowBtn.addEventListener("click", async () => {
             backdrop.remove();
             if (!confirm(`Import "${f.name}"? This will replace the current screenplay.`)) return;
@@ -4067,7 +4067,7 @@
     // MCP Integration helper: render status message + clickable download/open links
     function setSpMcpResult(msg, links = [], isErr = false) {
       if (!mcpStatus) return;
-      mcpStatus.style.color = isErr ? "#f87171" : "#34d399";
+      mcpStatus.style.color = isErr ? "var(--c-red)" : "var(--c-ok)";
       mcpStatus.textContent = "";
       const span = document.createElement("span");
       span.textContent = msg;
@@ -4077,7 +4077,7 @@
         const a = document.createElement("a");
         a.href = href;
         a.textContent = label;
-        a.style.cssText = "margin-left:8px;color:#38bdf8;text-decoration:underline;font-weight:600";
+        a.style.cssText = "margin-left:8px;color:var(--c-blue);text-decoration:underline;font-weight:600";
         if (external) {
           a.target = "_blank";
           a.rel = "noopener noreferrer";
@@ -4255,7 +4255,7 @@
         saveAllSpButtons.forEach((b) => { b.disabled = true; });
         btnAllSave.textContent = "⏳ Saving All…";
         if (msg) {
-          msg.style.color = "#fbbf24";
+          msg.style.color = "var(--c-tungsten)";
           msg.textContent = `Saving all ${scenesPayload.length} scene script(s)…`;
         }
         try {
@@ -4269,12 +4269,12 @@
           await checkStepStorylineDrift();
           const savedN = (res && res.saved_count) || scenesPayload.length;
           if (msg) {
-            msg.style.color = "#34d399";
+            msg.style.color = "var(--c-ok)";
             msg.textContent = `✓ Saved all ${savedN} scene script(s) & updated storyline sync.`;
           }
         } catch (err) {
           if (msg) {
-            msg.style.color = "#f87171";
+            msg.style.color = "var(--c-red)";
             msg.textContent = "Error saving all scenes: " + (err.message || err);
           }
         } finally {
@@ -4362,7 +4362,7 @@
 
     const activeCast = cast || collectV2VoiceCast();
     if (statusEl) {
-      statusEl.style.color = "#94a3b8";
+      statusEl.style.color = "var(--c-muted)";
       statusEl.textContent = `Updating voices (${dialect || "custom"})…`;
     }
 
@@ -4377,13 +4377,13 @@
       });
       const r = res.result || {};
       if (statusEl) {
-        statusEl.style.color = "#34d399";
+        statusEl.style.color = "var(--c-ok)";
         statusEl.textContent = `✓ Saved (${r.dialect || dialect || "custom"} · ${r.mode || "dialogue"} mode)${r.note ? " — " + r.note : ""}`;
       }
       if (currentStep === 15) await loadV2VoiceCast();
     } catch (err) {
       if (statusEl) {
-        statusEl.style.color = "#f87171";
+        statusEl.style.color = "var(--c-red)";
         statusEl.textContent = "Error updating audio: " + err.message;
       } else {
         alert("Error updating audio: " + err.message);
@@ -4477,8 +4477,8 @@
           cbStatusEl.textContent = `No continuity book written yet for "${slug}". Click ✨ Write Continuity Book to extract characters, locations, and props.`;
         } else {
           const nc = (book.characters || []).length, nl = (book.locations || []).length, np = (book.props || []).length;
-          cbStatusEl.innerHTML = `<strong style="color:#f8fafc">${nc} characters, ${nl} locations, ${np} props</strong> · ` +
-            (gate.approved ? `<span style="color:#34d399">✓ Approved ${gate.approved_at ? gate.approved_at.slice(0, 16).replace("T", " ") : ""}</span>` : `<span style="color:#fbbf24">Not approved yet — click ✓ Approve Continuity Book to unlock Shot List.</span>`);
+          cbStatusEl.innerHTML = `<strong style="color:var(--c-strong)">${nc} characters, ${nl} locations, ${np} props</strong> · ` +
+            (gate.approved ? `<span style="color:var(--c-ok)">✓ Approved ${gate.approved_at ? gate.approved_at.slice(0, 16).replace("T", " ") : ""}</span>` : `<span style="color:var(--c-tungsten)">Not approved yet — click ✓ Approve Continuity Book to unlock Shot List.</span>`);
         }
       }
       if (cbViewEl) {
@@ -4489,23 +4489,23 @@
             if (!items.length) return;
             const det = document.createElement("details");
             det.open = kind === "characters";
-            det.style.cssText = "background:#0a0d14;border:1px solid #1e293b;border-radius:6px;padding:8px 10px;";
+            det.style.cssText = "background:var(--c-sunk);border:1px solid var(--c-line-soft);border-radius:6px;padding:8px 10px;";
             const sum = document.createElement("summary");
-            sum.style.cssText = "cursor:pointer;font-weight:700;color:#f59e0b;font-size:var(--text-xs);";
+            sum.style.cssText = "cursor:pointer;font-weight:700;color:var(--c-tungsten);font-size:var(--text-xs);";
             sum.textContent = `${label} (${items.length})`;
             det.appendChild(sum);
             items.forEach(item => {
               const row = document.createElement("div");
               row.style.cssText = "display:flex;gap:8px;align-items:flex-start;margin-top:8px;flex-wrap:wrap;";
               const nm = document.createElement("strong");
-              nm.style.cssText = "min-width:120px;padding-top:6px;font-size:var(--text-xs);color:#f8fafc;";
+              nm.style.cssText = "min-width:120px;padding-top:6px;font-size:var(--text-xs);color:var(--c-strong);";
               nm.textContent = item.name || "";
               const val = item.token || item.description || "";
               const inp = document.createElement("textarea");
               inp.value = val;
               inp.setAttribute("aria-label", `Continuity book ${kind.replace(/s$/, "")} ${item.name || ""}`);
               inp.rows = Math.max(2, Math.min(6, Math.ceil(Math.max(val.length, 1) / 85)));
-              inp.style.cssText = "flex:1;min-width:240px;padding:6px 8px;background:#141b27;color:#e2e8f0;border:1px solid #334155;border-radius:4px;font:inherit;font-size:var(--text-xs);line-height:1.45;resize:vertical;white-space:pre-wrap;";
+              inp.style.cssText = "flex:1;min-width:240px;padding:6px 8px;background:var(--c-surface);color:var(--c-text);border:1px solid var(--c-line);border-radius:4px;font:inherit;font-size:var(--text-xs);line-height:1.45;resize:vertical;white-space:pre-wrap;";
               const sv = document.createElement("button");
               sv.type = "button";
               sv.className = "btn btn--ghost";
@@ -4577,7 +4577,7 @@
         const det = document.createElement("details");
         det.dataset.sceneId = s.id;
         det.open = wasOpen.has(s.id);
-        det.style.cssText = "background:#0a0d14;border:1px solid #1e293b;border-radius:8px;padding:8px 10px;";
+        det.style.cssText = "background:var(--c-sunk);border:1px solid var(--c-line-soft);border-radius:8px;padding:8px 10px;";
 
         const charsTxt = (s.characters || []).map(c => c.name).join(", ") || "No characters listed";
         const placeName = s.location || (s.place && s.place.name) || "Unspecified set";
@@ -4588,7 +4588,7 @@
         const sum = document.createElement("summary");
         sum.style.cssText = "cursor:pointer;display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;list-style:none;";
         const sumLeft = document.createElement("div");
-        sumLeft.innerHTML = `<strong style="color:#f59e0b">${s.id}</strong> <strong style="color:#f8fafc">${s.title || ""}</strong> &mdash; <span style="color:#cbd5e1">Cast: ${charsTxt}</span> · <span style="color:#94a3b8">Set: ${placeName}</span>`;
+        sumLeft.innerHTML = `<strong style="color:var(--c-tungsten)">${s.id}</strong> <strong style="color:var(--c-strong)">${s.title || ""}</strong> &mdash; <span style="color:var(--c-text)">Cast: ${charsTxt}</span> · <span style="color:var(--c-muted)">Set: ${placeName}</span>`;
         const sumBadge = document.createElement("span");
         sumBadge.className = "status-badge " + (anyLocked ? "status-badge--synced" : "");
         sumBadge.style.fontSize = "0.7rem";
@@ -4600,12 +4600,12 @@
         det.appendChild(sum);
 
         const body = document.createElement("div");
-        body.style.cssText = "margin-top:10px;padding-top:10px;border-top:1px solid #1e293b;display:flex;flex-direction:column;gap:10px;";
+        body.style.cssText = "margin-top:10px;padding-top:10px;border-top:1px solid var(--c-line-soft);display:flex;flex-direction:column;gap:10px;";
         const sceneMsg = document.createElement("div");
-        sceneMsg.style.cssText = "font-size:11px;color:#34d399;min-height:14px;";
+        sceneMsg.style.cssText = "font-size:11px;color:var(--c-ok);min-height:14px;";
 
         const sendLock = async (payload, okMsg) => {
-          sceneMsg.style.color = "#fbbf24";
+          sceneMsg.style.color = "var(--c-tungsten)";
           sceneMsg.textContent = "Saving lock…";
           try {
             const updated = await callApi("/api/cast_lock", { project: slug, scene: s.id, ...payload });
@@ -4614,10 +4614,10 @@
             if (reopened) {
               reopened.open = true;
               const m = reopened.querySelector(".v2-cont-lock-msg");
-              if (m) { m.style.color = "#34d399"; m.textContent = okMsg; }
+              if (m) { m.style.color = "var(--c-ok)"; m.textContent = okMsg; }
             }
           } catch (err) {
-            sceneMsg.style.color = "#f87171";
+            sceneMsg.style.color = "var(--c-red)";
             sceneMsg.textContent = "Could not save lock: " + (err.message || err);
           }
         };
@@ -4625,12 +4625,12 @@
         const addCharEditor = (c) => {
           const isLocked = Boolean(c.locked && (c.locked.token || c.locked.reference));
           const card = document.createElement("div");
-          card.style.cssText = "padding:8px 10px;background:#111827;border:1px solid " + (isLocked ? "rgba(16,185,129,0.45)" : "#263248") + ";border-radius:6px;display:flex;flex-direction:column;gap:6px;";
+          card.style.cssText = "padding:8px 10px;background:var(--c-field);border:1px solid " + (isLocked ? "rgba(16,185,129,0.45)" : "#263248") + ";border-radius:6px;display:flex;flex-direction:column;gap:6px;";
 
           const hdr = document.createElement("div");
           hdr.style.cssText = "display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;";
           const nm = document.createElement("strong");
-          nm.style.color = "#f8fafc";
+          nm.style.color = "var(--c-strong)";
           nm.textContent = c.name;
           const pill = document.createElement("span");
           pill.style.cssText = isLocked
@@ -4647,16 +4647,16 @@
           ta.value = (c.locked && c.locked.token) || c.current || "";
           ta.placeholder = `Scene-specific costume, prop, or appearance for ${c.name} in ${s.id} (max 400 chars)…`;
           ta.setAttribute("aria-label", `${c.name} in ${s.id} continuity`);
-          ta.style.cssText = "width:100%;padding:6px 8px;background:#070b12;color:#f8fafc;border:1px solid #334155;border-radius:5px;font:inherit;font-size:11px;";
+          ta.style.cssText = "width:100%;padding:6px 8px;background:var(--c-sunk);color:var(--c-strong);border:1px solid var(--c-line);border-radius:5px;font:inherit;font-size:11px;";
           card.appendChild(ta);
 
           const ctrlRow = document.createElement("div");
           ctrlRow.style.cssText = "display:flex;align-items:center;gap:8px;flex-wrap:wrap;";
 
           const thumb = document.createElement("img");
-          thumb.style.cssText = "width:34px;height:34px;border-radius:4px;object-fit:cover;border:1px solid #334155;display:none;";
+          thumb.style.cssText = "width:34px;height:34px;border-radius:4px;object-fit:cover;border:1px solid var(--c-line);display:none;";
           const sel = document.createElement("select");
-          sel.style.cssText = "flex:1;min-width:180px;background:#070b12;color:#e2e8f0;border:1px solid #334155;border-radius:5px;padding:4px 6px;font-size:11px;";
+          sel.style.cssText = "flex:1;min-width:180px;background:var(--c-sunk);color:var(--c-text);border:1px solid var(--c-line);border-radius:5px;padding:4px 6px;font-size:11px;";
           sel.appendChild(new Option("(Use default character picture)", ""));
           (c.references || []).forEach(ref => {
             sel.appendChild(new Option(ref.split("/").slice(-2).join("/"), ref));
@@ -4678,7 +4678,7 @@
             const rawTok = ta.value.trim();
             const tok = (rawTok === (c.current || "").trim() && !(c.locked && c.locked.token) && sel.value) ? "" : rawTok;
             if (!tok && !sel.value) {
-              sceneMsg.style.color = "#fbbf24";
+              sceneMsg.style.color = "var(--c-tungsten)";
               sceneMsg.textContent = `Edit ${c.name}'s costume description or pick a reference image to lock ${s.id}.`;
               return;
             }
@@ -4688,7 +4688,7 @@
           const btnUnlock = document.createElement("button");
           btnUnlock.type = "button";
           btnUnlock.className = "btn btn--ghost";
-          btnUnlock.style.cssText = "padding:4px 10px;font-size:11px;color:#f87171;";
+          btnUnlock.style.cssText = "padding:4px 10px;font-size:11px;color:var(--c-red);";
           btnUnlock.textContent = "🔓 Unlock";
           btnUnlock.disabled = !isLocked;
           btnUnlock.addEventListener("click", () => {
@@ -4707,7 +4707,7 @@
           s.characters.forEach(addCharEditor);
         } else {
           const noneMsg = document.createElement("div");
-          noneMsg.style.cssText = "color:#94a3b8;font-size:11px;";
+          noneMsg.style.cssText = "color:var(--c-muted);font-size:11px;";
           noneMsg.textContent = "No characters listed in this scene yet — use 'Add character lock' below to lock one.";
           body.appendChild(noneMsg);
         }
@@ -4719,7 +4719,7 @@
           const addRow = document.createElement("div");
           addRow.style.cssText = "display:flex;align-items:center;gap:6px;flex-wrap:wrap;";
           const addSel = document.createElement("select");
-          addSel.style.cssText = "background:#070b12;color:#cbd5e1;border:1px solid #334155;border-radius:5px;padding:3px 6px;font-size:11px;";
+          addSel.style.cssText = "background:var(--c-sunk);color:var(--c-text);border:1px solid var(--c-line);border-radius:5px;padding:3px 6px;font-size:11px;";
           addSel.appendChild(new Option("➕ Add character lock to this scene…", ""));
           extraChars.forEach(ec => addSel.appendChild(new Option(ec.name, ec.name)));
           addSel.addEventListener("change", () => {
@@ -4734,12 +4734,12 @@
 
         // Location / Set Reference Lock row
         const locCard = document.createElement("div");
-        locCard.style.cssText = "padding:8px 10px;background:#111827;border:1px solid " + (placeLocked ? "rgba(16,185,129,0.45)" : "#263248") + ";border-radius:6px;display:flex;align-items:center;gap:8px;flex-wrap:wrap;";
+        locCard.style.cssText = "padding:8px 10px;background:var(--c-field);border:1px solid " + (placeLocked ? "rgba(16,185,129,0.45)" : "#263248") + ";border-radius:6px;display:flex;align-items:center;gap:8px;flex-wrap:wrap;";
         const locLbl = document.createElement("strong");
-        locLbl.style.color = "#f59e0b";
+        locLbl.style.color = "var(--c-tungsten)";
         locLbl.textContent = `🏛️ Set: ${placeName}`;
         const locSel = document.createElement("select");
-        locSel.style.cssText = "flex:1;min-width:180px;background:#070b12;color:#e2e8f0;border:1px solid #334155;border-radius:5px;padding:4px 6px;font-size:11px;";
+        locSel.style.cssText = "flex:1;min-width:180px;background:var(--c-sunk);color:var(--c-text);border:1px solid var(--c-line);border-radius:5px;padding:4px 6px;font-size:11px;";
         locSel.appendChild(new Option("(Use default set look)", ""));
         ((s.place && s.place.references) || []).forEach(ref => {
           locSel.appendChild(new Option(ref.split("/").slice(-2).join("/"), ref));
@@ -4897,19 +4897,19 @@
       modal.id = "v2ImageViewerModal";
       modal.setAttribute("role", "dialog");
       modal.setAttribute("aria-modal", "true");
-      modal.style.cssText = "position:fixed;inset:0;z-index:9999;background:rgba(2,6,23,0.9);display:flex;flex-direction:column;align-items:center;justify-content:center;padding:20px;gap:12px;";
+      modal.style.cssText = "position:fixed;inset:0;z-index:9999;background:color-mix(in srgb, var(--c-sunk) 90%, transparent);display:flex;flex-direction:column;align-items:center;justify-content:center;padding:20px;gap:12px;";
       modal.innerHTML = `
-        <div style="display:flex;align-items:center;justify-content:space-between;width:min(1100px,95vw);gap:10px;color:#f8fafc;font-size:13px;">
+        <div style="display:flex;align-items:center;justify-content:space-between;width:min(1100px,95vw);gap:10px;color:var(--c-strong);font-size:13px;">
           <strong id="v2ImgViewerCap"></strong>
           <div style="display:flex;gap:8px;align-items:center;">
-            <span id="v2ImgViewerCount" style="color:#94a3b8;font-size:12px;"></span>
+            <span id="v2ImgViewerCount" style="color:var(--c-muted);font-size:12px;"></span>
             <button type="button" class="btn btn--ghost" id="v2ImgViewerPrev" style="padding:4px 10px">◀ Prev</button>
             <button type="button" class="btn btn--ghost" id="v2ImgViewerNext" style="padding:4px 10px">Next ▶</button>
             <a id="v2ImgViewerTab" href="#" target="_blank" rel="noopener" class="btn btn--secondary" style="padding:4px 10px;text-decoration:none">↗ Open Tab</a>
             <button type="button" class="btn btn--ghost" id="v2ImgViewerClose" style="padding:4px 10px">✕ Close</button>
           </div>
         </div>
-        <img id="v2ImgViewerImg" alt="" style="max-width:95vw;max-height:82vh;object-fit:contain;border-radius:8px;border:1px solid #334155;background:#070b12;">
+        <img id="v2ImgViewerImg" alt="" style="max-width:95vw;max-height:82vh;object-fit:contain;border-radius:8px;border:1px solid var(--c-line);background:var(--c-sunk);">
       `;
       document.body.appendChild(modal);
       modal.addEventListener("click", (e) => { if (e.target === modal) modal.style.display = "none"; });
@@ -4986,7 +4986,7 @@
     const imgCount = allItems.filter(it => it.image_url || it.ref_url).length;
     if (sumEl) {
       sumEl.innerHTML = allItems.length
-        ? `<strong style="color:#f8fafc">${allItems.length} item(s)</strong> (${propsCount} props · ${backdropsCount} backdrops · ${imgCount} with visuals)`
+        ? `<strong style="color:var(--c-strong)">${allItems.length} item(s)</strong> (${propsCount} props · ${backdropsCount} backdrops · ${imgCount} with visuals)`
         : `No props or backdrops pulled yet for "${slug}". Click ⚡ Pull from Script or ➕ Add Prop / Backdrop.`;
     }
 
@@ -5016,14 +5016,14 @@
     visible.forEach(it => {
       const isBackdrop = it.kind === "backdrop";
       const card = document.createElement("div");
-      card.style.cssText = "background:#0a0d14;border:1px solid " + (isBackdrop ? "rgba(139,92,246,0.4)" : "rgba(56,189,248,0.3)") + ";border-radius:8px;padding:10px;display:flex;flex-direction:column;gap:8px;";
+      card.style.cssText = "background:var(--c-sunk);border:1px solid " + (isBackdrop ? "rgba(139,92,246,0.4)" : "rgba(56,189,248,0.3)") + ";border-radius:8px;padding:10px;display:flex;flex-direction:column;gap:8px;";
 
       const hdr = document.createElement("div");
       hdr.style.cssText = "display:flex;align-items:center;justify-content:space-between;gap:6px;flex-wrap:wrap;";
       const titleWrap = document.createElement("div");
       titleWrap.style.cssText = "display:flex;align-items:center;gap:6px;flex-wrap:wrap;";
       const nm = document.createElement("strong");
-      nm.style.cssText = "color:#f8fafc;font-size:13px;";
+      nm.style.cssText = "color:var(--c-strong);font-size:13px;";
       nm.textContent = it.name || "";
       const kindPill = document.createElement("span");
       kindPill.style.cssText = isBackdrop
@@ -5034,7 +5034,7 @@
       titleWrap.appendChild(kindPill);
       if (it.record_id) {
         const idPill = document.createElement("code");
-        idPill.style.cssText = "padding:1px 6px;border-radius:4px;background:#111827;color:#a5b4fc;font-size:10px;";
+        idPill.style.cssText = "padding:1px 6px;border-radius:4px;background:var(--c-field);color:var(--c-violet);font-size:10px;";
         idPill.textContent = it.record_id;
         idPill.title = "Record ID: keyframes and the continuity book refer to this item by it";
         titleWrap.appendChild(idPill);
@@ -5042,7 +5042,7 @@
 
       if (it.state || it.home_room) {
         const stPill = document.createElement("span");
-        stPill.style.cssText = "padding:1px 6px;border-radius:4px;background:#1e293b;color:#cbd5e1;font-size:10px;";
+        stPill.style.cssText = "padding:1px 6px;border-radius:4px;background:var(--c-line-soft);color:var(--c-text);font-size:10px;";
         stPill.textContent = [it.state, it.home_room].filter(Boolean).join(" · ");
         titleWrap.appendChild(stPill);
       }
@@ -5050,7 +5050,7 @@
       const btnDel = document.createElement("button");
       btnDel.type = "button";
       btnDel.className = "btn btn--ghost";
-      btnDel.style.cssText = "padding:2px 6px;font-size:11px;color:#f87171;";
+      btnDel.style.cssText = "padding:2px 6px;font-size:11px;color:var(--c-red);";
       btnDel.textContent = "🗑️";
       btnDel.title = `Delete ${it.name}`;
       hdr.appendChild(titleWrap);
@@ -5059,7 +5059,7 @@
 
       if (Array.isArray(it.scenes) && it.scenes.length) {
         const scRow = document.createElement("div");
-        scRow.style.cssText = "font-size:10px;color:#94a3b8;";
+        scRow.style.cssText = "font-size:10px;color:var(--c-muted);";
         scRow.textContent = "Scenes: " + it.scenes.slice(0, 10).join(", ") + (it.scenes.length > 10 ? ` (+${it.scenes.length - 10})` : "");
         card.appendChild(scRow);
       }
@@ -5072,14 +5072,14 @@
           const refWrap = document.createElement("div");
           refWrap.style.cssText = "flex:1;min-width:0;display:flex;flex-direction:column;gap:2px;";
           const refLbl = document.createElement("div");
-          refLbl.style.cssText = "font-size:10px;color:#94a3b8;";
+          refLbl.style.cssText = "font-size:10px;color:var(--c-muted);";
           refLbl.textContent = "📷 Imported Ref";
           const refImg = document.createElement("img");
           const refFullUrl = it.ref_url + bust;
           refImg.src = refFullUrl;
           refImg.alt = `${it.name} reference photo`;
           refImg.title = "Click to view full-size image";
-          refImg.style.cssText = "width:100%;height:110px;object-fit:cover;border-radius:6px;border:1px solid #334155;background:#070b12;cursor:zoom-in;";
+          refImg.style.cssText = "width:100%;height:110px;object-fit:cover;border-radius:6px;border:1px solid var(--c-line);background:var(--c-sunk);cursor:zoom-in;";
           refImg.addEventListener("click", () => {
             const i = Math.max(0, propsGallery.findIndex(g => g.url === refFullUrl));
             openV2ImageViewer(propsGallery, i);
@@ -5092,14 +5092,14 @@
           const pltWrap = document.createElement("div");
           pltWrap.style.cssText = "flex:1;min-width:0;display:flex;flex-direction:column;gap:2px;";
           const pltLbl = document.createElement("div");
-          pltLbl.style.cssText = "font-size:10px;color:#34d399;font-weight:600;";
+          pltLbl.style.cssText = "font-size:10px;color:var(--c-ok);font-weight:600;";
           pltLbl.textContent = isBackdrop ? "🎨 Backdrop Image" : "🎨 Prop Image";
           const pltImg = document.createElement("img");
           const pltFullUrl = it.image_url + bust;
           pltImg.src = pltFullUrl;
           pltImg.alt = `${it.name} ${isBackdrop ? "backdrop" : "prop"} image`;
           pltImg.title = "Click to view full-size image";
-          pltImg.style.cssText = "width:100%;height:110px;object-fit:cover;border-radius:6px;border:1px solid rgba(52,211,153,0.45);background:#070b12;cursor:zoom-in;";
+          pltImg.style.cssText = "width:100%;height:110px;object-fit:cover;border-radius:6px;border:1px solid color-mix(in srgb, var(--c-ok) 45%, transparent);background:var(--c-sunk);cursor:zoom-in;";
           pltImg.addEventListener("click", () => {
             const i = Math.max(0, propsGallery.findIndex(g => g.url === pltFullUrl));
             openV2ImageViewer(propsGallery, i);
@@ -5110,7 +5110,7 @@
         }
       } else {
         const ph = document.createElement("div");
-        ph.style.cssText = "width:100%;height:74px;border-radius:6px;border:1px dashed #334155;background:#070b12;display:flex;align-items:center;justify-content:center;color:#64748b;font-size:11px;text-align:center;padding:8px;";
+        ph.style.cssText = "width:100%;height:74px;border-radius:6px;border:1px dashed var(--c-line);background:var(--c-sunk);display:flex;align-items:center;justify-content:center;color:var(--c-faint);font-size:11px;text-align:center;padding:8px;";
         ph.textContent = "Ready to generate from prompt or import a reference photo";
         mediaRow.appendChild(ph);
       }
@@ -5124,7 +5124,7 @@
       promptTa.value = it.prompt || "";
       promptTa.setAttribute("aria-label", `Visual prompt for ${it.name}`);
       promptTa.placeholder = `Visual generation prompt for ${it.name}…`;
-      promptTa.style.cssText = "width:100%;padding:6px 8px;background:#141b27;color:#f8fafc;border:1px solid #334155;border-radius:6px;font:inherit;font-size:11px;";
+      promptTa.style.cssText = "width:100%;padding:6px 8px;background:var(--c-surface);color:var(--c-strong);border:1px solid var(--c-line);border-radius:6px;font:inherit;font-size:11px;";
       card.appendChild(promptTa);
       mountRefPrompt(propRefSlot, 9, it.name, promptTa);
 
@@ -5147,7 +5147,7 @@
       const btnImportConv = document.createElement("button");
       btnImportConv.type = "button";
       btnImportConv.className = "btn btn--secondary";
-      btnImportConv.style.cssText = "padding:4px 8px;font-size:11px;border-color:rgba(56,189,248,0.5);color:#bae6fd;";
+      btnImportConv.style.cssText = "padding:4px 8px;font-size:11px;border-color:color-mix(in srgb, var(--c-blue) 50%, transparent);color:var(--c-blue);";
       btnImportConv.textContent = "📷 Import & Convert";
       btnImportConv.title = "Import a photo, convert it AS-IS to the Step 07 style, run image-to-text to update prompts, and trigger bi-directional sync";
 
@@ -5164,15 +5164,15 @@
       let pendingConvertNow = true;
 
       const msg = document.createElement("div");
-      msg.style.cssText = "font-size:11px;color:#94a3b8;min-height:14px;";
+      msg.style.cssText = "font-size:11px;color:var(--c-muted);min-height:14px;";
       if (it.vision_engine) {
         msg.textContent = `✓ Prompt synced from photo (${it.vision_engine})`;
-        msg.style.color = "#34d399";
+        msg.style.color = "var(--c-ok)";
       }
 
       btnSave.addEventListener("click", async () => {
         btnSave.disabled = true;
-        msg.style.color = "#fbbf24";
+        msg.style.color = "var(--c-tungsten)";
         msg.textContent = "Saving prompt & syncing…";
         try {
           const r = await callApi("/api/v2_prop_backdrop_save", {
@@ -5187,10 +5187,10 @@
           });
           if (r && Array.isArray(r.items)) v2PropsItems = r.items;
           const kfN = (r && r.sync && r.sync.keyframes_updated) || 0;
-          msg.style.color = "#34d399";
+          msg.style.color = "var(--c-ok)";
           msg.textContent = kfN ? `✓ Saved & updated ${kfN} Step 18 prompt(s).` : "✓ Saved to Step 09 & Continuity Book.";
         } catch (err) {
-          msg.style.color = "#f87171";
+          msg.style.color = "var(--c-red)";
           msg.textContent = "Save failed: " + (err.message || err);
         } finally {
           btnSave.disabled = false;
@@ -5199,7 +5199,7 @@
 
       btnGen.addEventListener("click", async () => {
         btnGen.disabled = true;
-        msg.style.color = "#fbbf24";
+        msg.style.color = "var(--c-tungsten)";
         msg.textContent = `Generating ${it.name} in film style…`;
         try {
           const r = await callApi("/api/v2_prop_backdrop_render", {
@@ -5211,11 +5211,11 @@
             use_ref: false,
             engine: _currentV2VisualEngine(),
           });
-          msg.style.color = "#34d399";
+          msg.style.color = "var(--c-ok)";
           msg.textContent = `✓ Generated via ${(r && r.model) || "local renderer"}.`;
           await loadV2PropsBackdrops(slug);
         } catch (err) {
-          msg.style.color = "#f87171";
+          msg.style.color = "var(--c-red)";
           msg.textContent = "Generate failed: " + (err.message || err);
           btnGen.disabled = false;
         }
@@ -5237,7 +5237,7 @@
         if (!f) return;
         btnImportConv.disabled = true;
         btnImportOnly.disabled = true;
-        msg.style.color = "#fbbf24";
+        msg.style.color = "var(--c-tungsten)";
         msg.textContent = pendingConvertNow
           ? "Importing photo, converting as-is, running image-to-text & bi-directional sync…"
           : "Importing photo, running image-to-text & bi-directional sync…";
@@ -5263,9 +5263,9 @@
             ? `✓ Imported, prompt updated via vision, bi-directional update queued from ${earliest}.`
             : `✓ Imported & bi-directional update queued from ${earliest}.`;
           const sEl = $("v2PropsSummary");
-          if (sEl) sEl.innerHTML += ` · <span style="color:#34d399">${statusNote}</span>`;
+          if (sEl) sEl.innerHTML += ` · <span style="color:var(--c-ok)">${statusNote}</span>`;
         } catch (err) {
-          msg.style.color = "#f87171";
+          msg.style.color = "var(--c-red)";
           msg.textContent = "Import failed: " + (err.message || err);
           btnImportConv.disabled = false;
           btnImportOnly.disabled = false;
@@ -5284,7 +5284,7 @@
           v2PropsItems = (r && Array.isArray(r.items)) ? r.items : [];
           renderV2PropsBackdrops(slug);
         } catch (err) {
-          msg.style.color = "#f87171";
+          msg.style.color = "var(--c-red)";
           msg.textContent = "Delete failed: " + (err.message || err);
           btnDel.disabled = false;
         }
@@ -5298,7 +5298,7 @@
         kind: it.kind || "prop",
         getName: () => it.name,
         getContext: () => [it.home_room ? `Home room: ${it.home_room}` : "", it.state ? `State: ${it.state}` : ""].filter(Boolean).join("; "),
-        setStatus: (t, isErr) => { msg.style.color = isErr ? "#f87171" : "#34d399"; msg.textContent = t; },
+        setStatus: (t, isErr) => { msg.style.color = isErr ? "var(--c-red)" : "var(--c-ok)"; msg.textContent = t; },
         compact: true,
       });
       actions.appendChild(btnGen);
@@ -5306,11 +5306,11 @@
         const btnReconv = document.createElement("button");
         btnReconv.type = "button";
         btnReconv.className = "btn btn--ghost";
-        btnReconv.style.cssText = "padding:4px 8px;font-size:11px;color:#34d399;";
+        btnReconv.style.cssText = "padding:4px 8px;font-size:11px;color:var(--c-ok);";
         btnReconv.textContent = "🎨 Re-convert Ref";
         btnReconv.addEventListener("click", async () => {
           btnReconv.disabled = true;
-          msg.style.color = "#fbbf24";
+          msg.style.color = "var(--c-tungsten)";
           msg.textContent = "Re-converting imported ref photo as-is…";
           try {
             await callApi("/api/v2_prop_backdrop_render", {
@@ -5322,7 +5322,7 @@
             });
             await loadV2PropsBackdrops(slug);
           } catch (err) {
-            msg.style.color = "#f87171";
+            msg.style.color = "var(--c-red)";
             msg.textContent = "Re-convert failed: " + (err.message || err);
             btnReconv.disabled = false;
           }
@@ -5660,9 +5660,9 @@
 
     document.querySelectorAll(".v2-hw-card").forEach(card => {
       const active = card.dataset.hw === key;
-      card.style.borderColor = active ? "#f59e0b" : "#232d3f";
-      card.style.background = active ? "rgba(245, 158, 11, 0.10)" : "#141b27";
-      card.style.boxShadow = active ? "0 0 14px rgba(245, 158, 11, 0.25)" : "none";
+      card.style.borderColor = active ? "var(--c-tungsten)" : "var(--c-line-soft)";
+      card.style.background = active ? "color-mix(in srgb, var(--c-tungsten) 10%, transparent)" : "var(--c-surface)";
+      card.style.boxShadow = active ? "0 0 14px color-mix(in srgb, var(--c-tungsten) 25%, transparent)" : "none";
       const btn = card.querySelector(".v2-hw-select");
       if (btn) {
         btn.className = "btn v2-hw-select " + (active ? "btn--primary" : "btn--secondary");
@@ -5681,7 +5681,7 @@
     if (badge) badge.textContent = `✓ Active: ${V2_HW_LABELS[key]}`;
     const status = $("v2HwStatus");
     if (status) {
-      status.innerHTML = `<strong style="color:#f59e0b">Active Backend:</strong> ${V2_HW_LABELS[key]} &mdash; Autopilot and video/image runners will target this backend.`;
+      status.innerHTML = `<strong style="color:var(--c-tungsten)">Active Backend:</strong> ${V2_HW_LABELS[key]} &mdash; Autopilot and video/image runners will target this backend.`;
     }
     try { localStorage.setItem("studio_v2_hardware", key); } catch (e) {}
     if (key === "computer") {
@@ -5858,6 +5858,7 @@
       selProjVid.addEventListener("change", () => {
         const grid = $("v2VideoClipsGrid");
         if (grid) grid.textContent = "";
+        if (window.StudioCentre) window.StudioCentre.filmStrip($("v2ClipStrip"), []);
         const st = $("v2LocalVideoStatus");
         if (st) st.textContent = "";
         const sel = $("v2LocalVideoShotSelect");
@@ -5906,8 +5907,8 @@
           _v2ClipSay(_v2ClipDone(shotId, res));
           await loadV2VideoClips();
         } catch (err) {
-          if (err && err.name === "RenderCancelled") { if (st) { st.style.color = "#fbbf24"; st.textContent = `⏹ Cancelled ${shotId}; its earlier clip (if any) is kept.`; } return; }
-          if (st) { st.style.color = "#f87171"; st.textContent = "Local video synthesis failed: " + (err.message || err); }
+          if (err && err.name === "RenderCancelled") { if (st) { st.style.color = "var(--c-tungsten)"; st.textContent = `⏹ Cancelled ${shotId}; its earlier clip (if any) is kept.`; } return; }
+          if (st) { st.style.color = "var(--c-red)"; st.textContent = "Local video synthesis failed: " + (err.message || err); }
         } finally {
           stopBusy();
         }
@@ -5919,7 +5920,7 @@
         if (!slug) return;
         await callApi("/api/v2_video_queue", { project: slug, action: "clear" }).catch(() => {});
         const st = $("v2LocalVideoStatus");
-        if (st) { st.style.color = "#94a3b8"; st.textContent = "Batch checkpoint cleared."; }
+        if (st) { st.style.color = "var(--c-muted)"; st.textContent = "Batch checkpoint cleared."; }
       });
     }
     if (btnLocalVidBatch) {
@@ -5933,7 +5934,7 @@
           const kf = await callApi(`/api/v2_keyframes?project=${encodeURIComponent(slug)}`);
           const allKf = (kf.scenes || []).flatMap(sc => sc.shots || []).filter(_v2ClipReady);
           if (!allKf.length) {
-            if (st) { st.style.color = "#f87171"; st.textContent = "No shot is ready yet. Generate keyframes in Step 18, or choose From text on a shot with nobody in it."; }
+            if (st) { st.style.color = "var(--c-red)"; st.textContent = "No shot is ready yet. Generate keyframes in Step 18, or choose From text on a shot with nobody in it."; }
             return;
           }
           // Feature-length queue: limit to a scene/chapter range, skip shots that already have a clip (resume),
@@ -5941,14 +5942,14 @@
           const sceneSpec = ($("v2LocalVideoBatchScenes")?.value || "").trim();
           const sceneSet = v2ParseSceneRange(sceneSpec);
           if (sceneSet === false) {
-            if (st) { st.style.color = "#f87171"; st.textContent = `Bad scene range "${sceneSpec}": use e.g. 3-5 or 1,4,7-8.`; }
+            if (st) { st.style.color = "var(--c-red)"; st.textContent = `Bad scene range "${sceneSpec}": use e.g. 3-5 or 1,4,7-8.`; }
             return;
           }
           const inRange = allKf.filter(s => !sceneSet || sceneSet.has(parseInt(String(s.id).slice(1, 4), 10)));
           const pending = inRange.filter(s => !s.has_video);
           const skipped = inRange.length - pending.length;
           if (!pending.length) {
-            if (st) { st.style.color = "#34d399"; st.textContent = `✓ All ${inRange.length} ready shot(s)${sceneSpec ? ` in scenes ${sceneSpec}` : ""} already have rendered video clips (nothing to resume).`; }
+            if (st) { st.style.color = "var(--c-ok)"; st.textContent = `✓ All ${inRange.length} ready shot(s)${sceneSpec ? ` in scenes ${sceneSpec}` : ""} already have rendered video clips (nothing to resume).`; }
             callApi("/api/v2_video_queue", { project: slug, action: "clear" }).catch(() => {});
             return;
           }
@@ -5963,7 +5964,7 @@
             const s = pending[i];
             const shotDur = Number(s.seconds) || dur;
             if (st) {
-              st.style.color = "#34d399";
+              st.style.color = "var(--c-ok)";
               st.textContent = `Synthesizing ${s.id} (${i + 1}/${pending.length}` + (skipped ? `, ${skipped} already done` : "") + ")…";
             }
             const payload = _v2ClipBody(slug, s.id, shotDur);
@@ -5979,12 +5980,12 @@
               } catch (shotErr) {
                 if (shotErr && shotErr.name === "RenderCancelled") throw shotErr;
                 lastErr = shotErr;
-                if (attempt < 2 && st) { st.style.color = "#fbbf24"; st.textContent = `⚠ ${s.id} failed (${shotErr?.message || shotErr}) — retrying once…`; }
+                if (attempt < 2 && st) { st.style.color = "var(--c-tungsten)"; st.textContent = `⚠ ${s.id} failed (${shotErr?.message || shotErr}) — retrying once…`; }
               }
             }
             if (lastErr) {
               failed.push({ id: s.id, error: String(lastErr?.message || lastErr), tries: 2 });
-              if (st) { st.style.color = "#fbbf24"; st.textContent = `⚠ ${s.id} failed twice (${lastErr?.message || lastErr}) — continuing queue…`; }
+              if (st) { st.style.color = "var(--c-tungsten)"; st.textContent = `⚠ ${s.id} failed twice (${lastErr?.message || lastErr}) — continuing queue…`; }
             } else {
               doneCount++;
               doneIds.push(s.id);
@@ -5993,7 +5994,7 @@
           }
           if (!failed.length) callApi("/api/v2_video_queue", { project: slug, action: "clear" }).catch(() => {});
           if (st) {
-            st.style.color = failed.length ? "#fbbf24" : "#34d399";
+            st.style.color = failed.length ? "var(--c-tungsten)" : "var(--c-ok)";
             st.textContent = `✓ Batch complete: ${doneCount} rendered` +
               (skipped ? `, ${skipped} skipped (already done)` : "") +
               (failed.length ? `, ${failed.length} failed (${failed.map(f => f.id).join(", ")}) — click Batch again to retry failed.` : "!");
@@ -6001,11 +6002,11 @@
           await loadV2VideoClips();
         } catch (err) {
           if (err && err.name === "RenderCancelled") {
-            if (st) { st.style.color = "#fbbf24"; st.textContent = "⏹ Cancelled: completed clips are saved; click Batch again to resume."; }
+            if (st) { st.style.color = "var(--c-tungsten)"; st.textContent = "⏹ Cancelled: completed clips are saved; click Batch again to resume."; }
             await loadV2VideoClips();
             return;
           }
-          if (st) { st.style.color = "#f87171"; st.textContent = "Batch video synthesis stopped: " + (err.message || err); }
+          if (st) { st.style.color = "var(--c-red)"; st.textContent = "Batch video synthesis stopped: " + (err.message || err); }
         } finally {
           stopBusy();
         }
@@ -6235,6 +6236,7 @@
 
     if (!slug) {
       grid.textContent = "";
+      if (window.StudioCentre) window.StudioCentre.lineup($("v2CastLineup"), []);
       if (summaryEl) summaryEl.textContent = "Pick or save a book in Step 01 first.";
       if (badgeEl) {
         badgeEl.textContent = "No Book Selected";
@@ -6433,7 +6435,7 @@
       String(a.name || "").localeCompare(String(b.name || ""), undefined, { sensitivity: "base" })
     );
     if (summaryEl) {
-      summaryEl.innerHTML = `<strong style="color:#f59e0b">${allChars.length} character(s)</strong> found for <strong>${slug}</strong>` +
+      summaryEl.innerHTML = `<strong style="color:var(--c-tungsten)">${allChars.length} character(s)</strong> found for <strong>${slug}</strong>` +
         (allChars.length ? " — upload reference pictures, pick character types or mixed-media styles, edit dossiers, or add characters." : " — click <strong>➕ Add Character</strong> or <strong>🔄 Sync from Book</strong> to populate your cast.");
     }
     if (badgeEl) {
@@ -6464,10 +6466,26 @@
       grid.style.minHeight = "";
     });
 
+    // The cast lineup above the cards: each character's film-style front view, or the photo until one is drawn
+    if (window.StudioCentre) {
+      const stamp = Date.now();
+      window.StudioCentre.lineup($("v2CastLineup"), allChars.map(c => {
+        const r = [c.name, ...(c.aliases || [])].map(findCharRefs).find(x => x.primary) || findCharRefs(c.name);
+        const pic = r.frontView || r.castPhoto;
+        const key = c.name.toLowerCase();
+        return {
+          name: c.name,
+          role: c.role || "",
+          url: pic && pic.url ? `${pic.url}?t=${stamp}` : "",
+          onPick: () => window.StudioCentre.openCard(grid.querySelector(`[data-cast-key="${CSS.escape(key)}"]`)),
+        };
+      }));
+    }
+
     if (!allChars.length) {
       const empty = document.createElement("div");
       empty.className = "direct-story-card";
-      empty.style.cssText = "grid-column:1/-1;color:#94a3b8;font-size:var(--text-sm);";
+      empty.style.cssText = "grid-column:1/-1;color:var(--c-muted);font-size:var(--text-sm);";
       empty.textContent = "No characters extracted yet for this book. Click '🔄 Sync from Book' if you have a continuity book, or click '➕ Add Character' to add your cast manually.";
       grid.appendChild(empty);
       return;
@@ -6476,19 +6494,20 @@
     allChars.forEach(c => {
       const card = document.createElement("div");
       card.className = "direct-story-card";
+      card.dataset.castKey = c.name.toLowerCase();
 
       const head = document.createElement("div");
       head.className = "card-head";
       const titleWrap = document.createElement("div");
       titleWrap.className = "card-head__title";
       const title = document.createElement("strong");
-      title.style.cssText = "font-size:var(--text-base);color:#f8fafc;";
+      title.style.cssText = "font-size:var(--text-base);color:var(--c-strong);";
       title.textContent = c.name + (c.role ? ` (${c.role})` : "");
       titleWrap.appendChild(title);
       if (c.aliases && c.aliases.length) {          // the other spellings merged into this one character
         const aka = document.createElement("div");
         aka.className = "v2-cast-aliases";
-        aka.style.cssText = "font-size:11px;color:#94a3b8;margin-top:2px;display:flex;flex-wrap:wrap;align-items:center;gap:4px;";
+        aka.style.cssText = "font-size:11px;color:var(--c-muted);margin-top:2px;display:flex;flex-wrap:wrap;align-items:center;gap:4px;";
         aka.appendChild(document.createTextNode("Also called: " + c.aliases.join(", ")));
         c.aliases.forEach(al => {                    // a different character after all: give it its own tile
           const split = document.createElement("button");
@@ -6496,7 +6515,7 @@
           split.className = "btn btn--ghost";
           split.style.cssText = "padding:1px 6px;font-size:10px;";
           split.textContent = `✂ ${al}`;
-          split.title = `${al} is a different character: give it its own tile (Identity: Keep Independent)`;
+          split.title = `${al} is a different character: give it its own tile (Identity: Keep as a separate character)`;
           split.setAttribute("aria-label", `Keep ${al} as a separate character`);
           split.addEventListener("click", async () => {
             split.disabled = true;
@@ -6523,12 +6542,12 @@
       // Reference Picture Upload / Preview (Original Photo -> Converted Film-Style Front View, mirroring Step 12 Sets)
       const refInfo = [c.name, ...(c.aliases || [])].map(findCharRefs).find(r => r.primary) || findCharRefs(c.name);
       const refBox = document.createElement("div");
-      refBox.style.cssText = "display:flex;align-items:center;gap:10px;margin:8px 0;padding:8px;background:#0a0d14;border:1px solid #232d3f;border-radius:6px;flex-wrap:wrap;";
+      refBox.style.cssText = "display:flex;align-items:center;gap:10px;margin:8px 0;padding:8px;background:var(--c-sunk);border:1px solid var(--c-line-soft);border-radius:6px;flex-wrap:wrap;";
       const thumbsWrap = document.createElement("div");
       thumbsWrap.style.cssText = "display:flex;align-items:center;gap:6px;flex-shrink:0;";
       const makeThumb = (url, labelTxt, borderCol) => {
         const box = document.createElement("div");
-        box.style.cssText = `position:relative;width:64px;height:64px;flex-shrink:0;border-radius:6px;overflow:hidden;background:#020617;border:1px solid ${borderCol};display:flex;align-items:center;justify-content:center;color:#64748b;font-size:10px;text-align:center;`;
+        box.style.cssText = `position:relative;width:64px;height:64px;flex-shrink:0;border-radius:6px;overflow:hidden;background:var(--c-sunk);border:1px solid ${borderCol};display:flex;align-items:center;justify-content:center;color:var(--c-faint);font-size:10px;text-align:center;`;
         if (url) {
           const im = document.createElement("img");
           im.src = url + "?t=" + Date.now();
@@ -6539,7 +6558,7 @@
           if (labelTxt) {
             const tag = document.createElement("span");
             tag.textContent = labelTxt;
-            tag.style.cssText = "position:absolute;bottom:0;left:0;right:0;background:rgba(2,6,23,.78);color:#e2e8f0;font-size:9px;text-align:center;padding:1px 2px;";
+            tag.style.cssText = "position:absolute;bottom:0;left:0;right:0;background:color-mix(in srgb, var(--c-sunk) 78%, transparent);color:var(--c-text);font-size:9px;text-align:center;padding:1px 2px;";
             box.appendChild(tag);
           }
         } else {
@@ -6551,7 +6570,7 @@
         thumbsWrap.appendChild(makeThumb(refInfo.castPhoto.url, "Photo", "#f59e0b"));
         const arr = document.createElement("span");
         arr.textContent = "→";
-        arr.style.cssText = "color:#94a3b8;font-weight:700;font-size:12px;";
+        arr.style.cssText = "color:var(--c-muted);font-weight:700;font-size:12px;";
         thumbsWrap.appendChild(arr);
         thumbsWrap.appendChild(makeThumb(refInfo.frontView.url, "Film Style", "#34d399"));
       } else if (refInfo.primary && refInfo.primary.url) {
@@ -6564,7 +6583,7 @@
       const refMeta = document.createElement("div");
       refMeta.style.cssText = "flex:1;min-width:160px;display:flex;flex-direction:column;gap:4px;";
       const refLbl = document.createElement("div");
-      refLbl.style.cssText = "font-size:11px;color:#e2e8f0;font-weight:600;";
+      refLbl.style.cssText = "font-size:11px;color:var(--c-text);font-weight:600;";
       refLbl.textContent = refInfo.castPhoto
         ? (refInfo.frontView ? "📷 Photo Imported & Styled (Step 10 → Step 11)" : "📷 Reference Photo Uploaded (ready to convert to film style)")
         : (refInfo.frontView ? "📷 Using Step 11 Front View (import a photo to override)" : "📷 Cast Reference Picture (optional)");
@@ -6670,7 +6689,7 @@
         const btnDelRef = document.createElement("button");
         btnDelRef.type = "button";
         btnDelRef.className = "btn btn--ghost";
-        btnDelRef.style.cssText = "padding:3px 8px;font-size:11px;color:#f87171;";
+        btnDelRef.style.cssText = "padding:3px 8px;font-size:11px;color:var(--c-red);";
         btnDelRef.textContent = "🗑️ Remove Ref";
         btnDelRef.addEventListener("click", async () => {
           if (!confirm(`Remove uploaded reference photo for ${c.name}?`)) return;
@@ -6700,7 +6719,7 @@
       archLbl.className = "f";
       archLbl.textContent = "Character Type";
       const archSel = document.createElement("select");
-      archSel.style.cssText = "width:100%;padding:5px 7px;background:#0a0d14;color:#f8fafc;border:1px solid #334155;border-radius:6px;font-size:11px;";
+      archSel.style.cssText = "width:100%;padding:5px 7px;background:var(--c-sunk);color:var(--c-strong);border:1px solid var(--c-line);border-radius:6px;font-size:11px;";
       const savedArch = (c.rawChar && c.rawChar.archetype) || "";
       populateArchetypeSelect(archSel, savedArch);
       archWrap.appendChild(archLbl);
@@ -6711,7 +6730,7 @@
       styleLbl.className = "f";
       styleLbl.textContent = "Style Override (Mixed-Media)";
       const styleSel = document.createElement("select");
-      styleSel.style.cssText = "width:100%;padding:5px 7px;background:#0a0d14;color:#bae6fd;border:1px solid #334155;border-radius:6px;font-size:11px;";
+      styleSel.style.cssText = "width:100%;padding:5px 7px;background:var(--c-sunk);color:var(--c-blue);border:1px solid var(--c-line);border-radius:6px;font-size:11px;";
       const savedStyleOv = (c.rawChar && c.rawChar.style_override) || "";
       populateStyleSelect(styleSel, savedStyleOv, "Book Default (Step 07)");
       styleWrap.appendChild(styleLbl);
@@ -6722,7 +6741,7 @@
       card.appendChild(typeRow);
 
       const archHint = document.createElement("div");
-      archHint.style.cssText = "font-size:10px;color:#94a3b8;margin-bottom:4px;min-height:13px;";
+      archHint.style.cssText = "font-size:10px;color:var(--c-muted);margin-bottom:4px;min-height:13px;";
       const updateArchHint = () => {
         const a = archById.get(archSel.value);
         archHint.textContent = a && a.hint ? `💡 ${a.hint}` : "";
@@ -6737,7 +6756,7 @@
       const tokInput = document.createElement("input");
       tokInput.type = "text";
       tokInput.value = c.visual_token || c.name.toLowerCase().replace(/[^a-z0-9]+/g, "_");
-      tokInput.style.cssText = "width:100%;padding:6px 8px;background:#0a0d14;color:#f59e0b;border:1px solid #334155;border-radius:6px;font-family:var(--font-mono);font-size:var(--text-xs);";
+      tokInput.style.cssText = "width:100%;padding:6px 8px;background:var(--c-sunk);color:var(--c-tungsten);border:1px solid var(--c-line);border-radius:6px;font-family:var(--font-mono);font-size:var(--text-xs);";
       card.appendChild(tokLabel);
       card.appendChild(tokInput);
 
@@ -6749,7 +6768,7 @@
       descTa.value = c.description || "";
       descTa.placeholder = "Describe age, face, hair, clothing, and key visual traits…";
       descTa.setAttribute("aria-label", `Description of ${c.name}`);
-      descTa.style.cssText = "width:100%;padding:8px;background:#0a0d14;color:#f8fafc;border:1px solid #334155;border-radius:6px;font:inherit;font-size:var(--text-xs);";
+      descTa.style.cssText = "width:100%;padding:8px;background:var(--c-sunk);color:var(--c-strong);border:1px solid var(--c-line);border-radius:6px;font:inherit;font-size:var(--text-xs);";
       card.appendChild(descLabel);
       card.appendChild(descTa);
       mountRefPrompt(castRefSlot, 10, c.name, descTa);
@@ -6768,11 +6787,11 @@
       }
 
       const wsBox = document.createElement("div");
-      wsBox.style.cssText = "margin-top:8px;padding:8px;background:#0a0d14;border:1px solid #232d3f;border-radius:6px;";
+      wsBox.style.cssText = "margin-top:8px;padding:8px;background:var(--c-sunk);border:1px solid var(--c-line-soft);border-radius:6px;";
       const wsHdr = document.createElement("div");
       wsHdr.style.cssText = "display:flex;justify-content:space-between;align-items:center;gap:6px;margin-bottom:6px;flex-wrap:wrap;";
       const wsLbl = document.createElement("span");
-      wsLbl.style.cssText = "font-size:11px;font-weight:700;color:#fde68a;";
+      wsLbl.style.cssText = "font-size:11px;font-weight:700;color:var(--c-tungsten-soft);";
       wsLbl.textContent = "👗 Wardrobe & Location Changes (by Scene)";
       const btnAddState = document.createElement("button");
       btnAddState.type = "button";
@@ -6788,25 +6807,25 @@
       const appendStateRow = (st = { scenes: "", location: "", wardrobe: "" }) => {
         const r = document.createElement("div");
         r.className = "v2-ws-row";
-        r.style.cssText = "display:flex;flex-direction:column;gap:5px;padding:6px;background:#0f172a;border:1px solid #1e293b;border-radius:6px;box-sizing:border-box;width:100%;min-width:0;";
+        r.style.cssText = "display:flex;flex-direction:column;gap:5px;padding:6px;background:var(--c-field);border:1px solid var(--c-line-soft);border-radius:6px;box-sizing:border-box;width:100%;min-width:0;";
 
         const topLine = document.createElement("div");
         topLine.style.cssText = "display:flex;gap:5px;align-items:center;width:100%;min-width:0;";
         const inSc = document.createElement("input");
         inSc.type = "text"; inSc.className = "v2-ws-scenes"; inSc.placeholder = "S001-S003"; inSc.value = st.scenes || "";
-        inSc.style.cssText = "width:96px;min-width:0;padding:5px 6px;background:#0a0d14;color:#f59e0b;border:1px solid #334155;border-radius:4px;font-size:11px;box-sizing:border-box;";
+        inSc.style.cssText = "width:96px;min-width:0;padding:5px 6px;background:var(--c-sunk);color:var(--c-tungsten);border:1px solid var(--c-line);border-radius:4px;font-size:11px;box-sizing:border-box;";
         const inLoc = document.createElement("input");
         inLoc.type = "text"; inLoc.className = "v2-ws-loc"; inLoc.placeholder = "Location (e.g. Living Room)"; inLoc.value = st.location || "";
-        inLoc.style.cssText = "flex:1;min-width:0;padding:5px 6px;background:#0a0d14;color:#cbd5e1;border:1px solid #334155;border-radius:4px;font-size:11px;box-sizing:border-box;";
+        inLoc.style.cssText = "flex:1;min-width:0;padding:5px 6px;background:var(--c-sunk);color:var(--c-text);border:1px solid var(--c-line);border-radius:4px;font-size:11px;box-sizing:border-box;";
         const bRm = document.createElement("button");
-        bRm.type = "button"; bRm.className = "btn btn--ghost"; bRm.style.cssText = "padding:3px 7px;font-size:11px;color:#f87171;flex-shrink:0;"; bRm.textContent = "✕";
+        bRm.type = "button"; bRm.className = "btn btn--ghost"; bRm.style.cssText = "padding:3px 7px;font-size:11px;color:var(--c-red);flex-shrink:0;"; bRm.textContent = "✕";
         bRm.title = "Remove this outfit state";
         bRm.addEventListener("click", () => r.remove());
         topLine.appendChild(inSc); topLine.appendChild(inLoc); topLine.appendChild(bRm);
 
         const inW = document.createElement("input");
         inW.type = "text"; inW.className = "v2-ws-wardrobe"; inW.placeholder = "Exact outfit (e.g. solid brown t-shirt, blue jeans, white socks)"; inW.value = st.wardrobe || "";
-        inW.style.cssText = "width:100%;min-width:0;padding:6px 8px;background:#0a0d14;color:#f8fafc;border:1px solid #334155;border-radius:4px;font-size:12px;box-sizing:border-box;";
+        inW.style.cssText = "width:100%;min-width:0;padding:6px 8px;background:var(--c-sunk);color:var(--c-strong);border:1px solid var(--c-line);border-radius:4px;font-size:12px;box-sizing:border-box;";
 
         r.appendChild(topLine);
         r.appendChild(inW);
@@ -6842,12 +6861,12 @@
           } else try {
             const n = await refreshCastTurnarounds(slug, c.name, {
               desc: (descTa.value || "").trim(),
-              onStatus: (t) => { msg.style.color = "#34d399"; msg.textContent = t; },
+              onStatus: (t) => { msg.style.color = "var(--c-ok)"; msg.textContent = t; },
             });
-            msg.style.color = "#34d399";
+            msg.style.color = "var(--c-ok)";
             msg.textContent = `✓ Saved ${states.length} wardrobe state(s) & updated ${n} turnaround image${n === 1 ? "" : "s"}`;
           } catch (terr) {
-            msg.style.color = "#f87171";
+            msg.style.color = "var(--c-red)";
             msg.textContent = `✓ Saved wardrobe, but turnaround update failed: ${terr.message || terr}`;
           }
           if (states.length && states[0].wardrobe) {
@@ -6873,7 +6892,7 @@
       const leftBtns = document.createElement("div");
       leftBtns.style.cssText = "display:flex;gap:6px;align-items:center;";
       const msg = document.createElement("span");
-      msg.style.cssText = "font-size:var(--text-xs);color:#94a3b8;";
+      msg.style.cssText = "font-size:var(--text-xs);color:var(--c-muted);";
 
       const btnSave = document.createElement("button");
       btnSave.type = "button";
@@ -6924,12 +6943,12 @@
             try {
               const n = await refreshCastTurnarounds(slug, c.name, {
                 desc: newDesc,
-                onStatus: (t) => { msg.style.color = "#34d399"; msg.textContent = t; },
+                onStatus: (t) => { msg.style.color = "var(--c-ok)"; msg.textContent = t; },
               });
-              msg.style.color = "#34d399";
+              msg.style.color = "var(--c-ok)";
               msg.textContent = `✓ Saved & updated ${n} turnaround image${n === 1 ? "" : "s"}`;
             } catch (terr) {
-              msg.style.color = "#f87171";
+              msg.style.color = "var(--c-red)";
               msg.textContent = "✓ Saved, but turnaround update failed: " + (terr.message || terr);
             }
           }
@@ -6948,13 +6967,13 @@
         kind: "cast",
         getName: () => c.name,
         getContext: () => tokInput ? tokInput.value.trim() : "",
-        setStatus: (t, isErr) => { msg.style.color = isErr ? "#f87171" : "#34d399"; msg.textContent = t; },
+        setStatus: (t, isErr) => { msg.style.color = isErr ? "var(--c-red)" : "var(--c-ok)"; msg.textContent = t; },
       });
 
       const btnDel = document.createElement("button");
       btnDel.type = "button";
       btnDel.className = "btn btn--ghost";
-      btnDel.style.cssText = "padding:5px 10px;font-size:var(--text-xs);color:#f87171;border:1px solid rgba(248,113,113,0.35);";
+      btnDel.style.cssText = "padding:5px 10px;font-size:var(--text-xs);color:var(--c-red);border:1px solid color-mix(in srgb, var(--c-red) 35%, transparent);";
       btnDel.textContent = "🗑️ Delete";
       btnDel.title = `Remove ${c.name} from Step 10 Cast`;
       btnDel.addEventListener("click", async () => {
@@ -7217,7 +7236,7 @@
           if (updated) parts.push(`updated ${updated}`);
           if (added) parts.push(`added ${added}`);
           const detail = parts.length ? parts.join(", ") : `checked ${Number(res?.total || 0)}`;
-          if (summaryEl) summaryEl.innerHTML += ` <span style="color:#34d399">(Synced from Step 07: ${detail})</span>`;
+          if (summaryEl) summaryEl.innerHTML += ` <span style="color:var(--c-ok)">(Synced from Step 07: ${detail})</span>`;
         } catch (err) {
           alert(err.message);
           await loadV2Cast();
@@ -7356,9 +7375,9 @@
     document.querySelectorAll(".v2-style-card").forEach(card => {
       const isSelected = card.dataset.look === key;
       card.setAttribute("aria-checked", String(isSelected));
-      card.style.borderColor = isSelected ? "#f59e0b" : "#232d3f";
-      card.style.background = isSelected ? "rgba(245, 158, 11, 0.12)" : "#141b27";
-      card.style.boxShadow = isSelected ? "0 0 14px rgba(245, 158, 11, 0.25)" : "none";
+      card.style.borderColor = isSelected ? "var(--c-tungsten)" : "var(--c-line-soft)";
+      card.style.background = isSelected ? "color-mix(in srgb, var(--c-tungsten) 12%, transparent)" : "var(--c-surface)";
+      card.style.boxShadow = isSelected ? "0 0 14px color-mix(in srgb, var(--c-tungsten) 25%, transparent)" : "none";
     });
 
     const badge = $("v2StyleBadge");
@@ -7629,6 +7648,7 @@
     if (!slug) {
       v2LocCurrentList = [];
       grid.textContent = "";
+      if (window.StudioCentre) window.StudioCentre.plates($("v2LocPlates"), []);
       if (summaryEl) summaryEl.textContent = "Pick or save a book in Step 01 first.";
       if (badgeEl) {
         badgeEl.textContent = "No Book Selected";
@@ -7840,7 +7860,7 @@
     updateV2LocInsertHint();
 
     if (summaryEl) {
-      summaryEl.innerHTML = `<strong style="color:#f59e0b">${allLocs.length} location(s) / set(s)</strong> found for <strong>${slug}</strong>` +
+      summaryEl.innerHTML = `<strong style="color:var(--c-tungsten)">${allLocs.length} location(s) / set(s)</strong> found for <strong>${slug}</strong>` +
         (allLocs.length ? " — drag cards to reorder, reassign set numbers, insert between sets, or delete (sets auto-renumber)." : " — click <strong>➕ Add Set</strong> or <strong>✨ Extract Sets from Script</strong> to populate your locations.");
     }
     if (badgeEl) {
@@ -7857,10 +7877,34 @@
       grid.style.minHeight = "";
     });
 
+    // The plate board above the cards: each set's baselined plate, else its first converted view, else the older plate
+    if (window.StudioCentre) {
+      const stamp = Date.now();
+      const plateOf = loc => {
+        const sv = diskSetViews[loc.name.toLowerCase()] || {};
+        const views = Array.isArray(sv.views) ? sv.views : [];
+        const pick = views.find(v => v.id === sv.baseline_view_id && v.converted_url)
+          || views.find(v => v.id === "main" && v.converted_url)
+          || views.find(v => v.converted_url);
+        const legacy = diskSetImages[loc.name.toLowerCase().replace(/[^a-z0-9]+/g, "_").replace(/^_+|_+$/g, "") || "set"] || "";
+        const url = (pick && pick.converted_url) || legacy;
+        return url ? `${url}?t=${stamp}` : "";
+      };
+      window.StudioCentre.plates($("v2LocPlates"), allLocs.map((loc, i) => {
+        const key = loc.name.toLowerCase();
+        return {
+          num: i + 1,
+          name: loc.name,
+          url: plateOf(loc),
+          onPick: () => window.StudioCentre.openCard(grid.querySelector(`[data-loc-key="${CSS.escape(key)}"]`)),
+        };
+      }));
+    }
+
     if (!allLocs.length) {
       const empty = document.createElement("div");
       empty.className = "direct-story-card";
-      empty.style.cssText = "grid-column:1/-1;color:#94a3b8;font-size:var(--text-sm);";
+      empty.style.cssText = "grid-column:1/-1;color:var(--c-muted);font-size:var(--text-sm);";
       empty.textContent = "No locations found yet for this book. Click '✨ Extract Sets from Script' to generate a continuity book, or click '➕ Add Set' to define sets manually.";
       grid.appendChild(empty);
       return;
@@ -7928,7 +7972,7 @@
         if (!card.classList.contains("v2-loc-drop-target")) {
           clearDropHighlights();
           card.classList.add("v2-loc-drop-target");
-          card.style.outline = "2px dashed #f59e0b";
+          card.style.outline = "2px dashed var(--c-tungsten)";
           card.style.outlineOffset = "2px";
         }
       });
@@ -7968,12 +8012,12 @@
       const dragHandle = document.createElement("span");
       dragHandle.textContent = "⋮⋮";
       dragHandle.title = `Drag to reorder Set ${setNum} ("${loc.name}") — sets auto-renumber`;
-      dragHandle.style.cssText = "cursor:grab;color:#64748b;font-weight:700;font-size:14px;letter-spacing:-1px;user-select:none;padding:0 2px;";
+      dragHandle.style.cssText = "cursor:grab;color:var(--c-faint);font-weight:700;font-size:14px;letter-spacing:-1px;user-select:none;padding:0 2px;";
       titleGroup.appendChild(dragHandle);
 
       const numSel = document.createElement("select");
       numSel.title = `Assign set number for "${loc.name}" (all other sets automatically renumber)`;
-      numSel.style.cssText = "background:#0f172a;color:#f59e0b;font-weight:700;border:1px solid #334155;border-radius:6px;padding:2px 6px;font-size:12px;";
+      numSel.style.cssText = "background:var(--c-field);color:var(--c-tungsten);font-weight:700;border:1px solid var(--c-line);border-radius:6px;padding:2px 6px;font-size:12px;";
       for (let n = 1; n <= allLocs.length; n++) {
         const opt = document.createElement("option");
         opt.value = String(n);
@@ -7997,7 +8041,7 @@
       });
 
       const title = document.createElement("strong");
-      title.style.cssText = "font-size:var(--text-base);color:#f8fafc;";
+      title.style.cssText = "font-size:var(--text-base);color:var(--c-strong);";
       title.textContent = loc.name;
       titleGroup.appendChild(numSel);
       titleGroup.appendChild(title);
@@ -8017,7 +8061,7 @@
       lightInput.type = "text";
       lightInput.value = loc.lighting || "";
       lightInput.placeholder = "e.g. Warm golden hour, foggy twilight, soft interior glow…";
-      lightInput.style.cssText = "width:100%;padding:6px 8px;background:#0a0d14;color:#f59e0b;border:1px solid #334155;border-radius:6px;font-size:var(--text-xs);";
+      lightInput.style.cssText = "width:100%;padding:6px 8px;background:var(--c-sunk);color:var(--c-tungsten);border:1px solid var(--c-line);border-radius:6px;font-size:var(--text-xs);";
       lightInput.dataset.setLight = "1";
       card.appendChild(lightLabel);
       card.appendChild(lightInput);
@@ -8031,7 +8075,7 @@
       descTa.dataset.setDesc = "1";
       descTa.placeholder = "Describe terrain, architecture, key props, and colors to keep consistent…";
       descTa.setAttribute("aria-label", `Description of ${loc.name}`);
-      descTa.style.cssText = "width:100%;padding:8px;background:#0a0d14;color:#f8fafc;border:1px solid #334155;border-radius:6px;font:inherit;font-size:var(--text-xs);";
+      descTa.style.cssText = "width:100%;padding:8px;background:var(--c-sunk);color:var(--c-strong);border:1px solid var(--c-line);border-radius:6px;font:inherit;font-size:var(--text-xs);";
       card.appendChild(descLabel);
       card.appendChild(descTa);
 
@@ -8060,9 +8104,9 @@
       });
 
       const setPlateWrap = document.createElement("div");
-      setPlateWrap.style.cssText = "margin-top:6px;padding:8px;background:#0a0d14;border:1px solid #232d3f;border-radius:6px;display:flex;flex-direction:column;gap:6px;";
+      setPlateWrap.style.cssText = "margin-top:6px;padding:8px;background:var(--c-sunk);border:1px solid var(--c-line-soft);border-radius:6px;display:flex;flex-direction:column;gap:6px;";
       const gapLbl = document.createElement("label");
-      gapLbl.style.cssText = "display:inline-flex;align-items:center;gap:6px;font-size:11px;color:#fde68a;font-weight:600;cursor:pointer;";
+      gapLbl.style.cssText = "display:inline-flex;align-items:center;gap:6px;font-size:11px;color:var(--c-tungsten-soft);font-weight:600;cursor:pointer;";
       const gapChk = document.createElement("input");
       gapChk.type = "checkbox";
       gapChk.checked = Boolean(loc.reserve_2d_gaps);
@@ -8074,7 +8118,7 @@
       gapInput.type = "text";
       gapInput.value = loc.gap_notes || "";
       gapInput.placeholder = "Where cartoons will live (e.g. empty chair on right, open tabletop foreground, open sky above)…";
-      gapInput.style.cssText = "width:100%;padding:5px 8px;background:#0f172a;color:#cbd5e1;border:1px solid #334155;border-radius:4px;font-size:11px;";
+      gapInput.style.cssText = "width:100%;padding:5px 8px;background:var(--c-field);color:var(--c-text);border:1px solid var(--c-line);border-radius:4px;font-size:11px;";
       setPlateWrap.appendChild(gapInput);
 
       // Show active Baseline banner if pinned on this location
@@ -8087,7 +8131,7 @@
         const bClr = document.createElement("button");
         bClr.type = "button";
         bClr.className = "btn btn--ghost";
-        bClr.style.cssText = "padding:2px 7px;font-size:10.5px;color:#fca5a5";
+        bClr.style.cssText = "padding:2px 7px;font-size:10.5px;color:var(--c-red)";
         bClr.textContent = "✕ Clear Baseline";
         bClr.addEventListener("click", async () => {
           try {
@@ -8106,27 +8150,27 @@
       const viewsHdr = document.createElement("div");
       viewsHdr.style.cssText = "display:flex;justify-content:space-between;align-items:center;gap:6px;flex-wrap:wrap;margin-top:2px;";
       const vCountLbl = document.createElement("span");
-      vCountLbl.style.cssText = "font-size:11px;font-weight:700;color:#93c5fd;";
+      vCountLbl.style.cssText = "font-size:11px;font-weight:700;color:var(--c-blue);";
       vCountLbl.textContent = `🏛 Set Views (${viewsList.length}) · Target Style: ${filmStyleLabel}`;
       const btnAddView = document.createElement("button");
       btnAddView.type = "button";
       btnAddView.className = "btn btn--ghost";
-      btnAddView.style.cssText = "padding:3px 8px;font-size:11px;color:#93c5fd;";
+      btnAddView.style.cssText = "padding:3px 8px;font-size:11px;color:var(--c-blue);";
       btnAddView.textContent = "➕ Add View";
       viewsHdr.appendChild(vCountLbl);
       viewsHdr.appendChild(btnAddView);
       setPlateWrap.appendChild(viewsHdr);
 
       const addViewForm = document.createElement("div");
-      addViewForm.style.cssText = "display:none;gap:6px;flex-wrap:wrap;padding:6px;background:#0f172a;border:1px solid #334155;border-radius:6px;";
+      addViewForm.style.cssText = "display:none;gap:6px;flex-wrap:wrap;padding:6px;background:var(--c-field);border:1px solid var(--c-line);border-radius:6px;";
       const avName = document.createElement("input");
       avName.type = "text";
       avName.placeholder = "View name (e.g. Kitchen Doorway, Window & Sofa)…";
-      avName.style.cssText = "flex:1;min-width:140px;padding:4px 7px;background:#020617;color:#f8fafc;border:1px solid #334155;border-radius:4px;font-size:11px;";
+      avName.style.cssText = "flex:1;min-width:140px;padding:4px 7px;background:var(--c-sunk);color:var(--c-strong);border:1px solid var(--c-line);border-radius:4px;font-size:11px;";
       const avNotes = document.createElement("input");
       avNotes.type = "text";
       avNotes.placeholder = "Camera angle / view details (optional)…";
-      avNotes.style.cssText = "flex:1;min-width:140px;padding:4px 7px;background:#020617;color:#cbd5e1;border:1px solid #334155;border-radius:4px;font-size:11px;";
+      avNotes.style.cssText = "flex:1;min-width:140px;padding:4px 7px;background:var(--c-sunk);color:var(--c-text);border:1px solid var(--c-line);border-radius:4px;font-size:11px;";
       const avSave = document.createElement("button");
       avSave.type = "button";
       avSave.className = "btn btn--primary";
@@ -8171,7 +8215,7 @@
         vTitle.className = "v2-set-view-title";
         vTitle.textContent = `${vw.is_baseline ? "📌 " : ""}${vw.label || vw.id}`;
         const vTag = document.createElement("span");
-        vTag.style.cssText = "font-size:10px;color:#94a3b8;";
+        vTag.style.cssText = "font-size:10px;color:var(--c-muted);";
         if (vw.has_ref && vw.has_converted) vTag.textContent = "📷 Ref Photo → 🎨 Converted";
         else if (vw.has_ref) vTag.textContent = "📷 Ref Photo Ready (Click Convert)";
         else if (vw.has_converted) vTag.textContent = "🎨 Generated Set Plate (No Ref Photo)";
@@ -8182,7 +8226,7 @@
 
         if (vw.notes) {
           const vNoteEl = document.createElement("div");
-          vNoteEl.style.cssText = "font-size:10.5px;color:#94a3b8;";
+          vNoteEl.style.cssText = "font-size:10.5px;color:var(--c-muted);";
           vNoteEl.textContent = vw.notes;
           vItem.appendChild(vNoteEl);
         }
@@ -8390,7 +8434,7 @@
           const btnDelImg = document.createElement("button");
           btnDelImg.type = "button";
           btnDelImg.className = "btn btn--ghost";
-          btnDelImg.style.color = "#f87171";
+          btnDelImg.style.color = "var(--c-red)";
           btnDelImg.textContent = "🗑️ Delete Image";
           btnDelImg.title = `Delete ONLY the generated image for "${vw.label}" (keeps the set, view, and any imported reference photo)`;
           btnDelImg.addEventListener("click", async () => {
@@ -8411,7 +8455,7 @@
           const btnRmRef = document.createElement("button");
           btnRmRef.type = "button";
           btnRmRef.className = "btn btn--ghost";
-          btnRmRef.style.color = "#f87171";
+          btnRmRef.style.color = "var(--c-red)";
           btnRmRef.textContent = "🗑️ Delete Reference Photo";
           btnRmRef.title = `Delete ONLY the reference photo of "${vw.label}" (keeps the view and its converted image)`;
           btnRmRef.addEventListener("click", async () => {
@@ -8431,7 +8475,7 @@
           const btnRmView = document.createElement("button");
           btnRmView.type = "button";
           btnRmView.className = "btn btn--ghost";
-          btnRmView.style.cssText = "color:#f87171;margin-left:auto;";
+          btnRmView.style.cssText = "color:var(--c-red);margin-left:auto;";
           btnRmView.textContent = "🗑️ Remove View";
           btnRmView.addEventListener("click", async () => {
             try {
@@ -8482,13 +8526,13 @@
       const btnInsertAfter = document.createElement("button");
       btnInsertAfter.type = "button";
       btnInsertAfter.className = "btn btn--ghost";
-      btnInsertAfter.style.cssText = "padding:5px 10px;font-size:var(--text-xs);color:#93c5fd;";
+      btnInsertAfter.style.cssText = "padding:5px 10px;font-size:var(--text-xs);color:var(--c-blue);";
       btnInsertAfter.textContent = `➕ Insert After Set ${setNum}`;
       btnInsertAfter.title = `Insert a new set as Set ${setNum + 1} right after "${loc.name}" (subsequent sets auto-renumber)`;
       btnInsertAfter.addEventListener("click", () => openV2LocAddFormAt(setNum + 1));
 
       const msg = document.createElement("span");
-      msg.style.cssText = "font-size:var(--text-xs);color:#94a3b8;";
+      msg.style.cssText = "font-size:var(--text-xs);color:var(--c-muted);";
 
       btnSave.addEventListener("click", async () => {
         btnSave.disabled = true;
@@ -8521,7 +8565,7 @@
       const btnDelete = document.createElement("button");
       btnDelete.type = "button";
       btnDelete.className = "btn btn--ghost";
-      btnDelete.style.cssText = "padding:5px 10px;font-size:var(--text-xs);color:#f87171;margin-left:auto;";
+      btnDelete.style.cssText = "padding:5px 10px;font-size:var(--text-xs);color:var(--c-red);margin-left:auto;";
       btnDelete.textContent = "🗑️ Delete Set";
       btnDelete.title = `Delete Set ${setNum} ("${loc.name}") and automatically renumber remaining sets`;
       btnDelete.addEventListener("click", async () => {
@@ -8552,7 +8596,7 @@
         kind: "set",
         getName: () => loc.name,
         getContext: () => lightInput ? `Lighting: ${lightInput.value.trim()}` : "",
-        setStatus: (t, isErr) => { msg.style.color = isErr ? "#f87171" : "#34d399"; msg.textContent = t; },
+        setStatus: (t, isErr) => { msg.style.color = isErr ? "var(--c-red)" : "var(--c-ok)"; msg.textContent = t; },
       });
       foot.appendChild(btnInsertAfter);
       foot.appendChild(msg);
@@ -8810,7 +8854,7 @@
     if (noteEl) {
       const bd = sc.breakdown || {};
       const bits = [];
-      if (sc.heading) bits.push(`<strong style="color:#f59e0b">${sc.id}</strong> ${sc.heading}`);
+      if (sc.heading) bits.push(`<strong style="color:var(--c-tungsten)">${sc.id}</strong> ${sc.heading}`);
       if (bd.intent) bits.push(`<strong>Intent:</strong> ${bd.intent}`);
       if (bd.emotional_beat) bits.push(`<strong>Beat:</strong> ${bd.emotional_beat}`);
       if (bd.blocking) bits.push(`<strong>Blocking:</strong> ${bd.blocking}`);
@@ -8821,10 +8865,10 @@
 
     shots.forEach((s, idx) => {
       const tr = document.createElement("tr");
-      tr.style.borderBottom = "1px solid #1e293b";
+      tr.style.borderBottom = "1px solid var(--c-line-soft)";
 
       const tdN = document.createElement("td");
-      tdN.style.cssText = "padding:8px;font-weight:700;color:#f59e0b;white-space:nowrap;vertical-align:top;";
+      tdN.style.cssText = "padding:8px;font-weight:700;color:var(--c-tungsten);white-space:nowrap;vertical-align:top;";
       tdN.textContent = `Shot ${s.n || idx + 1}`;
 
       const tdFrame = document.createElement("td");
@@ -8848,7 +8892,7 @@
         tdCam.appendChild(camTa);
       } else {
         tdCam.style.fontSize = "var(--text-xs)";
-        tdCam.style.color = "#94a3b8";
+        tdCam.style.color = "var(--c-muted)";
         tdCam.textContent = camText;
       }
 
@@ -8880,7 +8924,7 @@
         secInp.max = 60;
         secInp.step = 0.5;
         secInp.value = s.seconds || 5;
-        secInp.style.cssText = "width:60px;padding:4px;background:#0a0d14;color:#f8fafc;border:1px solid #334155;border-radius:4px;";
+        secInp.style.cssText = "width:60px;padding:4px;background:var(--c-sunk);color:var(--c-strong);border:1px solid var(--c-line);border-radius:4px;";
         secInp.addEventListener("change", () => v2ShotEdit(sc.id, s.n, { action: "edit", fields: { seconds: Number(secInp.value) } }));
         tdSec.appendChild(secInp);
       } else {
@@ -8907,7 +8951,7 @@
         btnWrap.appendChild(mk("+", () => v2ShotEdit(sc.id, s.n, { action: "add" })));
         btnWrap.appendChild(mk("×", () => { if (confirm(`Delete shot ${s.n}?`)) v2ShotEdit(sc.id, s.n, { action: "delete" }); }, shots.length <= 1));
       } else {
-        btnWrap.innerHTML = `<span style="font-size:var(--text-xs);color:#64748b">CSV shot</span>`;
+        btnWrap.innerHTML = `<span style="font-size:var(--text-xs);color:var(--c-faint)">CSV shot</span>`;
       }
       tdBtns.appendChild(btnWrap);
 
@@ -8945,7 +8989,7 @@
         v2ShotSourceKind = "shot_list";
         const totalShots = L.scenes.reduce((a, sc) => a + (sc.shots ? sc.shots.length : 0), 0);
         const mins = s => `${Math.floor((s || 0) / 60)}:${String(Math.round((s || 0) % 60)).padStart(2, "0")}`;
-        summaryEl.innerHTML = `<strong style="color:#f59e0b">${totalShots} shot(s)</strong> across <strong>${L.scenes.length} scene(s)</strong> · Runtime ${mins(L.runtime_seconds)} / ${mins(L.target_seconds)}`;
+        summaryEl.innerHTML = `<strong style="color:var(--c-tungsten)">${totalShots} shot(s)</strong> across <strong>${L.scenes.length} scene(s)</strong> · Runtime ${mins(L.runtime_seconds)} / ${mins(L.target_seconds)}`;
         // Wan 2.2 4-step Lightning (the local default) drifts past ~6 s: finger deformation, ping-pong loops, new objects.
         // On local hardware, name the long shots so they can be split or shortened to 4-6 s here, before Step 19.
         if (v2SelectedHardware === "computer") {
@@ -8956,7 +9000,7 @@
           }));
           if (longShots.length) {
             const warn = document.createElement("div");
-            warn.style.cssText = "margin-top:4px;color:#fbbf24;font-size:var(--text-xs)";
+            warn.style.cssText = "margin-top:4px;color:var(--c-tungsten);font-size:var(--text-xs)";
             warn.textContent = `⚠ ${longShots.length} shot(s) run over 6 s: ${longShots.slice(0, 8).join(", ")}${longShots.length > 8 ? "…" : ""}. ` +
               "Local Wan 2.2 Lightning (4-step) clips drift past about 6 s (hand deformation, ping-pong motion, hallucinated objects): keep shots at 4-6 s, or split long ones.";
             summaryEl.appendChild(warn);
@@ -8992,7 +9036,7 @@
         });
         v2ShotScenes = [...byCh.entries()].map(([id, list]) => ({ id, heading: id, shots: list }));
         v2ShotSourceKind = "storyboard";
-        summaryEl.innerHTML = `<strong style="color:#f59e0b">${shots.length} shot(s)</strong> loaded from project storyboard for <strong>${slug}</strong>.`;
+        summaryEl.innerHTML = `<strong style="color:var(--c-tungsten)">${shots.length} shot(s)</strong> loaded from project storyboard for <strong>${slug}</strong>.`;
         if (badgeEl) { badgeEl.textContent = `✓ ${shots.length} Shots`; badgeEl.className = "status-badge status-badge--synced"; }
         if (btnApprove) btnApprove.disabled = true;
         renderV2ShotList();
@@ -9097,30 +9141,30 @@
         if (out) {
           out.textContent = "";
           const hdr = document.createElement("div");
-          hdr.style.cssText = "font-weight:700;color:#34d399;margin-bottom:6px;display:flex;flex-wrap:wrap;gap:10px;align-items:center";
+          hdr.style.cssText = "font-weight:700;color:var(--c-ok);margin-bottom:6px;display:flex;flex-wrap:wrap;gap:10px;align-items:center";
           hdr.textContent = `✓ Blender rendered ${res.shots_rendered || 0} 3D previs frame(s) for ${sid}`;
-          if (res.blend_url) { const a = document.createElement("a"); a.href = res.blend_url; a.download = ""; a.textContent = "⬇ .blend"; a.style.color = "#38bdf8"; hdr.appendChild(a); }
-          if (res.glb_url) { const a = document.createElement("a"); a.href = res.glb_url; a.download = ""; a.textContent = "⬇ .glb"; a.style.color = "#38bdf8"; hdr.appendChild(a); }
-          if (res.animatic_url) { const a = document.createElement("a"); a.href = res.animatic_url; a.download = ""; a.textContent = "⬇ Animatic MP4"; a.style.color = "#f59e0b"; hdr.appendChild(a); }
+          if (res.blend_url) { const a = document.createElement("a"); a.href = res.blend_url; a.download = ""; a.textContent = "⬇ .blend"; a.style.color = "var(--c-blue)"; hdr.appendChild(a); }
+          if (res.glb_url) { const a = document.createElement("a"); a.href = res.glb_url; a.download = ""; a.textContent = "⬇ .glb"; a.style.color = "var(--c-blue)"; hdr.appendChild(a); }
+          if (res.animatic_url) { const a = document.createElement("a"); a.href = res.animatic_url; a.download = ""; a.textContent = "⬇ Animatic MP4"; a.style.color = "var(--c-tungsten)"; hdr.appendChild(a); }
           out.appendChild(hdr);
           if (res.animatic_file_url) {
             const vid = document.createElement("video");
             vid.controls = true;
             vid.src = res.animatic_file_url + "?t=" + Date.now();
-            vid.style.cssText = "width:100%;max-width:560px;border-radius:6px;border:1px solid #334155;margin-bottom:6px;display:block";
+            vid.style.cssText = "width:100%;max-width:560px;border-radius:6px;border:1px solid var(--c-line);margin-bottom:6px;display:block";
             out.appendChild(vid);
           }
           const strip = document.createElement("div");
           strip.style.cssText = "display:grid;grid-template-columns:repeat(auto-fill, minmax(160px, 1fr));gap:8px";
           (res.shots || []).forEach(sh => {
             const box = document.createElement("div");
-            box.style.cssText = "background:#020617;border:1px solid #1e293b;border-radius:6px;padding:4px";
+            box.style.cssText = "background:var(--c-sunk);border:1px solid var(--c-line-soft);border-radius:6px;padding:4px";
             const img = document.createElement("img");
             img.src = sh.image_url + "?t=" + Date.now();
             img.alt = sh.shot_id || "Previs";
             img.style.cssText = "width:100%;aspect-ratio:16/9;object-fit:cover;border-radius:4px;display:block";
             const cap = document.createElement("div");
-            cap.style.cssText = "font-size:10px;color:#94a3b8;margin-top:3px;text-align:center";
+            cap.style.cssText = "font-size:10px;color:var(--c-muted);margin-top:3px;text-align:center";
             cap.textContent = sh.shot_id || `Shot ${sh.n}`;
             box.appendChild(img);
             box.appendChild(cap);
@@ -9129,7 +9173,7 @@
           out.appendChild(strip);
         }
       } catch (err) {
-        if (out) { out.classList.remove("hidden"); out.style.color = "#f87171"; out.textContent = `Blender previs failed: ${err.message || err}`; }
+        if (out) { out.classList.remove("hidden"); out.style.color = "var(--c-red)"; out.textContent = `Blender previs failed: ${err.message || err}`; }
       } finally {
         btn.disabled = false;
         btn.textContent = orig;
@@ -9149,7 +9193,7 @@
         if (!slug) { alert("Pick a book in Step 01 first."); return; }
         const selSet = $("v2LocImportSet");
         const out = $("v2LocBlenderOut");
-        const say = (text, bad) => { if (out) { out.classList.remove("hidden"); out.style.color = bad ? "#f87171" : ""; out.textContent = text; } };
+        const say = (text, bad) => { if (out) { out.classList.remove("hidden"); out.style.color = bad ? "var(--c-red)" : ""; out.textContent = text; } };
         if (!v2LocCurrentList.length) { say("This project has no sets yet. Add one with ➕ Add Set first.", true); return; }
         const listed = v2LocCurrentList.map((l, i) => `${i + 1}. ${l.name}`).join("\n");
         const defaultName = (selSet && selSet.value) || v2LocCurrentList[0].name;
@@ -9173,25 +9217,25 @@
           if (out) {
             out.textContent = "";
             const hdr = document.createElement("div");
-            hdr.style.cssText = "font-weight:700;color:#34d399;margin-bottom:6px;display:flex;gap:10px;flex-wrap:wrap";
+            hdr.style.cssText = "font-weight:700;color:var(--c-ok);margin-bottom:6px;display:flex;gap:10px;flex-wrap:wrap";
             hdr.textContent = `✓ Rendered ${res.views_rendered || 0} consistent 3D set angles for "${res.set_name}" (on its card below, as views)`;
             const builtEl = document.createElement("div");
-            builtEl.style.cssText = "margin-bottom:6px;color:#cbd5e1";
+            builtEl.style.cssText = "margin-bottom:6px;color:var(--c-text)";
             builtEl.textContent = `Built from its description: ${res.built || ""}. To change it, edit the set's description or lighting and render again.`;
-            if (res.glb_url) { const a = document.createElement("a"); a.href = res.glb_url; a.download = ""; a.textContent = "⬇ Download 3D Set .glb"; a.style.color = "#38bdf8"; hdr.appendChild(a); }
+            if (res.glb_url) { const a = document.createElement("a"); a.href = res.glb_url; a.download = ""; a.textContent = "⬇ Download 3D Set .glb"; a.style.color = "var(--c-blue)"; hdr.appendChild(a); }
             out.appendChild(hdr);
             out.appendChild(builtEl);
             const grid = document.createElement("div");
             grid.style.cssText = "display:grid;grid-template-columns:repeat(auto-fill, minmax(160px, 1fr));gap:8px";
             (res.views || []).forEach(v => {
               const box = document.createElement("div");
-              box.style.cssText = "background:#020617;border:1px solid #1e293b;border-radius:6px;padding:4px";
+              box.style.cssText = "background:var(--c-sunk);border:1px solid var(--c-line-soft);border-radius:6px;padding:4px";
               const img = document.createElement("img");
               img.src = v.image_url + "?t=" + Date.now();
               img.alt = v.label || v.angle;
               img.style.cssText = "width:100%;aspect-ratio:16/9;object-fit:cover;border-radius:4px;display:block";
               const cap = document.createElement("div");
-              cap.style.cssText = "font-size:10px;color:#94a3b8;margin-top:3px;text-align:center";
+              cap.style.cssText = "font-size:10px;color:var(--c-muted);margin-top:3px;text-align:center";
               cap.textContent = v.label || v.angle;
               box.appendChild(img);
               box.appendChild(cap);
@@ -9201,7 +9245,7 @@
           }
           if (typeof loadV2Locations === "function") await loadV2Locations();
         } catch (err) {
-          if (out) { out.classList.remove("hidden"); out.style.color = "#f87171"; out.textContent = `3D set render failed: ${err.message || err}`; }
+          if (out) { out.classList.remove("hidden"); out.style.color = "var(--c-red)"; out.textContent = `3D set render failed: ${err.message || err}`; }
         } finally {
           bSetAng.disabled = false;
           bSetAng.textContent = orig;
@@ -9260,13 +9304,13 @@
               const v = document.createElement("video");
               v.controls = true;
               v.src = res.video_url + "?t=" + Date.now();
-              v.style.cssText = "width:100%;max-width:560px;border-radius:6px;border:1px solid #334155";
+              v.style.cssText = "width:100%;max-width:560px;border-radius:6px;border:1px solid var(--c-line)";
               prevEl.appendChild(v);
             } else if (res.still_url) {
               const img = document.createElement("img");
               img.src = res.still_url + "?t=" + Date.now();
               img.alt = title;
-              img.style.cssText = "width:100%;max-width:560px;border-radius:6px;border:1px solid #334155";
+              img.style.cssText = "width:100%;max-width:560px;border-radius:6px;border:1px solid var(--c-line)";
               prevEl.appendChild(img);
             }
           }
@@ -9288,7 +9332,7 @@
       btn.textContent = includeTurnarounds ? "⏳ Rendering Turnarounds…" : "⏳ Rendering Lineup…";
       if (outEl) {
         outEl.classList.remove("hidden");
-        outEl.style.color = "#cbd5e1";
+        outEl.style.color = "var(--c-text)";
         outEl.textContent = includeTurnarounds
           ? "Rendering true-scale Cast Height Lineup + 4-angle (Front, 3/4, Profile, Back) 3D Turnaround guides in standalone Blender 5.4…"
           : "Rendering true-scale 3D Cast Height Lineup (adult vs child vs dog vs toy) in standalone Blender 5.4…";
@@ -9298,7 +9342,7 @@
         if (outEl) {
           outEl.textContent = "";
           const hdr = document.createElement("div");
-          hdr.style.cssText = "font-weight:700;color:#34d399;margin-bottom:8px;display:flex;gap:12px;flex-wrap:wrap;align-items:center";
+          hdr.style.cssText = "font-weight:700;color:var(--c-ok);margin-bottom:8px;display:flex;gap:12px;flex-wrap:wrap;align-items:center";
           const charCount = res.characters_count || 0;
           const turnCount = Array.isArray(res.turnarounds) ? res.turnarounds.length : 0;
           hdr.textContent = includeTurnarounds
@@ -9309,7 +9353,7 @@
             a.href = res.blend_url;
             a.download = "";
             a.textContent = "⬇ .blend";
-            a.style.color = "#38bdf8";
+            a.style.color = "var(--c-blue)";
             hdr.appendChild(a);
           }
           if (res.glb_url) {
@@ -9317,7 +9361,7 @@
             a.href = res.glb_url;
             a.download = "";
             a.textContent = "⬇ .glb";
-            a.style.color = "#38bdf8";
+            a.style.color = "var(--c-blue)";
             hdr.appendChild(a);
           }
           outEl.appendChild(hdr);
@@ -9325,7 +9369,7 @@
             const img = document.createElement("img");
             img.src = res.lineup_url + "?t=" + Date.now();
             img.alt = "True-scale 3D Cast Height Lineup";
-            img.style.cssText = "width:100%;max-width:720px;border-radius:6px;border:1px solid #334155;display:block;margin-bottom:8px";
+            img.style.cssText = "width:100%;max-width:720px;border-radius:6px;border:1px solid var(--c-line);display:block;margin-bottom:8px";
             outEl.appendChild(img);
           }
           if (Array.isArray(res.turnarounds) && res.turnarounds.length) {
@@ -9333,9 +9377,9 @@
             grid.style.cssText = "display:flex;flex-direction:column;gap:8px";
             res.turnarounds.forEach((t) => {
               const card = document.createElement("div");
-              card.style.cssText = "background:#020617;border:1px solid #1e293b;border-radius:6px;padding:6px";
+              card.style.cssText = "background:var(--c-sunk);border:1px solid var(--c-line-soft);border-radius:6px;padding:6px";
               const cap = document.createElement("div");
-              cap.style.cssText = "font-size:11px;font-weight:700;color:#fde68a;margin-bottom:4px";
+              cap.style.cssText = "font-size:11px;font-weight:700;color:var(--c-tungsten-soft);margin-bottom:4px";
               cap.textContent = `${t.name} (${t.kind} · ~${t.height_ft} ft / ${t.height_m}m) — Front · 3/4 · Profile · Back`;
               const im = document.createElement("img");
               im.src = t.image_url + "?t=" + Date.now();
@@ -9351,7 +9395,7 @@
       } catch (err) {
         if (outEl) {
           outEl.classList.remove("hidden");
-          outEl.style.color = "#f87171";
+          outEl.style.color = "var(--c-red)";
           outEl.textContent = `3D Cast guide render failed: ${err.message || err}`;
         }
       } finally {
@@ -9392,7 +9436,7 @@
           else if (ctxKind === "keyframe" && $("v2KfStatus")) $("v2KfStatus").textContent = msg;
           else if ($("v2LocBlenderOut")) {
             $("v2LocBlenderOut").classList.remove("hidden");
-            $("v2LocBlenderOut").style.color = "#34d399";
+            $("v2LocBlenderOut").style.color = "var(--c-ok)";
             $("v2LocBlenderOut").textContent = msg;
           }
         } catch (err) {
@@ -9433,12 +9477,12 @@
       document.querySelectorAll(`.v2-resolve-decisions-btn[data-resolve-step="${st}"]`).forEach((btn) => {
         if (pending > 0) {
           btn.textContent = `⚖️ Resolve Decisions (${pending})`;
-          btn.style.borderColor = "#f59e0b";
-          btn.style.color = "#fcd34d";
+          btn.style.borderColor = "var(--c-tungsten)";
+          btn.style.color = "var(--c-tungsten-soft)";
         } else {
           btn.textContent = "⚖️ Resolve Decisions";
-          btn.style.borderColor = "#f59e0b";
-          btn.style.color = "#fde68a";
+          btn.style.borderColor = "var(--c-tungsten)";
+          btn.style.color = "var(--c-tungsten-soft)";
         }
       });
     });
@@ -9454,7 +9498,7 @@
     const hl = String(highlight || "").trim();
     if (!txt) {
       const empty = document.createElement("span");
-      empty.style.cssText = "color:#94a3b8;font-style:italic;";
+      empty.style.cssText = "color:var(--c-muted);font-style:italic;";
       empty.textContent = "(Original line text unavailable — review the finding description above and edit below.)";
       container.appendChild(empty);
       return;
@@ -9472,7 +9516,7 @@
       container.appendChild(document.createTextNode(txt.slice(0, idx)));
     }
     const mark = document.createElement("mark");
-    mark.style.cssText = "background:rgba(245,158,11,0.34);color:#fef08a;border-bottom:2px solid #f59e0b;padding:1px 4px;border-radius:4px;font-weight:600;";
+    mark.style.cssText = "background:color-mix(in srgb, var(--c-tungsten) 34%, transparent);color:var(--c-tungsten-soft);border-bottom:2px solid var(--c-tungsten);padding:1px 4px;border-radius:4px;font-weight:600;";
     mark.textContent = txt.slice(idx, idx + hl.length);
     container.appendChild(mark);
     if (idx + hl.length < txt.length) {
@@ -9520,7 +9564,7 @@
       if (optsEl) optsEl.textContent = "";
       if (customEl) customEl.value = "";
       if (statusEl) {
-        statusEl.style.color = "#22c55e";
+        statusEl.style.color = "var(--c-ok)";
         statusEl.textContent = "✓ Screenplay and continuity audit report updated.";
       }
       if (prevBtn) prevBtn.disabled = true;
@@ -9600,12 +9644,12 @@
         Array.from(optsEl.children).forEach((card, idx) => {
           const isSel = idx === optIdx;
           card.setAttribute("aria-checked", isSel ? "true" : "false");
-          card.style.borderColor = isSel ? "#38bdf8" : "rgba(148,163,184,0.28)";
-          card.style.background = isSel ? "rgba(56,189,248,0.12)" : "rgba(15,23,42,0.45)";
+          card.style.borderColor = isSel ? "var(--c-blue)" : "color-mix(in srgb, var(--c-muted) 28%, transparent)";
+          card.style.background = isSel ? "color-mix(in srgb, var(--c-blue) 12%, transparent)" : "color-mix(in srgb, var(--c-sunk) 45%, transparent)";
           const dot = card.querySelector(".v2-opt-dot");
           if (dot) {
-            dot.style.borderColor = isSel ? "#38bdf8" : "#64748b";
-            dot.style.background = isSel ? "#38bdf8" : "transparent";
+            dot.style.borderColor = isSel ? "var(--c-blue)" : "var(--c-faint)";
+            dot.style.background = isSel ? "var(--c-blue)" : "transparent";
           }
         });
       };
@@ -9615,29 +9659,29 @@
         card.type = "button";
         card.setAttribute("role", "radio");
         card.setAttribute("aria-checked", idx === 0 ? "true" : "false");
-        card.style.cssText = "width:100%;text-align:left;padding:10px 12px;border-radius:8px;border:1px solid rgba(148,163,184,0.28);background:rgba(15,23,42,0.45);color:#f8fafc;cursor:pointer;display:flex;align-items:flex-start;gap:10px;transition:border-color 0.15s,background 0.15s;";
+        card.style.cssText = "width:100%;text-align:left;padding:10px 12px;border-radius:8px;border:1px solid color-mix(in srgb, var(--c-muted) 28%, transparent);background:color-mix(in srgb, var(--c-sunk) 45%, transparent);color:var(--c-strong);cursor:pointer;display:flex;align-items:flex-start;gap:10px;transition:border-color 0.15s,background 0.15s;";
 
         const dot = document.createElement("span");
         dot.className = "v2-opt-dot";
-        dot.style.cssText = "width:14px;height:14px;min-width:14px;border-radius:999px;border:2px solid #64748b;margin-top:3px;box-sizing:border-box;";
+        dot.style.cssText = "width:14px;height:14px;min-width:14px;border-radius:999px;border:2px solid var(--c-faint);margin-top:3px;box-sizing:border-box;";
 
         const body = document.createElement("div");
         body.style.cssText = "flex:1;min-width:0;";
 
         const lbl = document.createElement("div");
-        lbl.style.cssText = "font-size:13px;font-weight:700;color:#f8fafc;";
+        lbl.style.cssText = "font-size:13px;font-weight:700;color:var(--c-strong);";
         lbl.textContent = String(opt.label || `Option ${idx + 1}`);
         body.appendChild(lbl);
 
         if (opt.summary) {
           const sum = document.createElement("div");
-          sum.style.cssText = "font-size:12px;color:#cbd5e1;margin-top:2px;line-height:1.4;";
+          sum.style.cssText = "font-size:12px;color:var(--c-text);margin-top:2px;line-height:1.4;";
           sum.textContent = String(opt.summary);
           body.appendChild(sum);
         }
         if (opt.replacement_text) {
           const prev = document.createElement("div");
-          prev.style.cssText = "font-size:11.5px;color:#93c5fd;margin-top:5px;padding:5px 8px;border-radius:5px;background:rgba(15,23,42,0.65);font-family:var(--font-mono, ui-monospace, Consolas, monospace);white-space:pre-wrap;word-break:break-word;";
+          prev.style.cssText = "font-size:11.5px;color:var(--c-blue);margin-top:5px;padding:5px 8px;border-radius:5px;background:color-mix(in srgb, var(--c-sunk) 65%, transparent);font-family:var(--font-mono, ui-monospace, Consolas, monospace);white-space:pre-wrap;word-break:break-word;";
           prev.textContent = String(opt.replacement_text);
           body.appendChild(prev);
         }
@@ -9669,7 +9713,7 @@
 
     if (!keepOriginal && !replacementText) {
       if (statusEl) {
-        statusEl.style.color = "#ef4444";
+        statusEl.style.color = "var(--c-red)";
         statusEl.textContent = "Please select an option or enter the replacement line (or click Keep Current Line).";
       }
       return;
@@ -9678,7 +9722,7 @@
     if (applyBtn) applyBtn.disabled = true;
     if (keepBtn) keepBtn.disabled = true;
     if (statusEl) {
-      statusEl.style.color = "#fbbf24";
+      statusEl.style.color = "var(--c-tungsten)";
       statusEl.textContent = keepOriginal ? "Dismissing finding…" : "Saving resolution to screenplay & syncing…";
     }
 
@@ -9737,7 +9781,7 @@
       }
     } catch (err) {
       if (statusEl) {
-        statusEl.style.color = "#ef4444";
+        statusEl.style.color = "var(--c-red)";
         statusEl.textContent = `Could not apply resolution: ${err.message || err}`;
       }
       if (applyBtn) applyBtn.disabled = false;
@@ -9814,7 +9858,7 @@
     const blindSpots = Array.isArray(res.blind_spots) ? res.blind_spots : [];
     const pendingDecisions = _v2GetPendingDecisions(res);
     const ambCount = pendingDecisions.length;
-    outEl.style.borderColor = ambCount > 0 ? "#f59e0b" : (issues.length ? "#38bdf8" : "#22c55e");
+    outEl.style.borderColor = ambCount > 0 ? "var(--c-tungsten)" : (issues.length ? "var(--c-blue)" : "var(--c-ok)");
     outEl.textContent = "";
 
     const headRow = document.createElement("div");
@@ -9843,7 +9887,7 @@
         const rating = String(sc.rating || "Pass");
         const col = rating === "Fail" ? "#ef4444" : (rating === "Needs Work" ? "#f59e0b" : "#22c55e");
         const icon = rating === "Fail" ? "✗" : (rating === "Needs Work" ? "⚠" : "✓");
-        pill.style.cssText = `font-size:11px;padding:2px 8px;border-radius:999px;border:1px solid ${col};color:${col};background:rgba(15,23,42,0.45);`;
+        pill.style.cssText = `font-size:11px;padding:2px 8px;border-radius:999px;border:1px solid ${col};color:${col};background:color-mix(in srgb, var(--c-sunk) 45%, transparent);`;
         pill.title = sc.notes || "";
         pill.textContent = `${icon} ${sc.criterion}: ${rating}`;
         bar.appendChild(pill);
@@ -9866,9 +9910,9 @@
         const riskTxt = it.risk ? ` — Risk: ${it.risk}` : "";
         const span = document.createElement("span");
         span.textContent = `[${sev}] ${tag} ${it.target ? it.target + ": " : ""}${it.issue || ""}${riskTxt}`;
-        if (sev === "CRITICAL" && !it.fixed) span.style.color = "#f87171";
-        else if (isAmb) span.style.color = "#fbbf24";
-        else if (it.resolved_by === "user") span.style.color = "#4ade80";
+        if (sev === "CRITICAL" && !it.fixed) span.style.color = "var(--c-red)";
+        else if (isAmb) span.style.color = "var(--c-tungsten)";
+        else if (it.resolved_by === "user") span.style.color = "var(--c-ok)";
         li.appendChild(span);
 
         if (isAmb) {
@@ -9876,7 +9920,7 @@
           const pickBtn = document.createElement("button");
           pickBtn.type = "button";
           pickBtn.className = "btn btn--ghost";
-          pickBtn.style.cssText = "font-size:11px;padding:1px 7px;margin-left:8px;border:1px solid rgba(245,158,11,0.5);color:#fcd34d;";
+          pickBtn.style.cssText = "font-size:11px;padding:1px 7px;margin-left:8px;border:1px solid color-mix(in srgb, var(--c-tungsten) 50%, transparent);color:var(--c-tungsten-soft);";
           pickBtn.textContent = "Resolve →";
           pickBtn.addEventListener("click", () => openV2AuditDecisionModal(stepNum, res, pIdx >= 0 ? pIdx : 0));
           li.appendChild(pickBtn);
@@ -9888,7 +9932,7 @@
 
     if (blindSpots.length) {
       const bsBox = document.createElement("div");
-      bsBox.style.cssText = "margin-top:6px;padding-top:6px;border-top:1px dashed rgba(148,163,184,0.35);font-size:11.5px;color:#94a3b8;";
+      bsBox.style.cssText = "margin-top:6px;padding-top:6px;border-top:1px dashed color-mix(in srgb, var(--c-muted) 35%, transparent);font-size:11.5px;color:var(--c-muted);";
       bsBox.textContent = `Audit Blind Spots (not verified): ${blindSpots.slice(0, 3).join(" · ")}`;
       outEl.appendChild(bsBox);
     }
@@ -9921,7 +9965,7 @@
         rb.type = "button";
         rb.className = "btn btn--secondary v2-resolve-decisions-btn";
         rb.setAttribute("data-resolve-step", String(n));
-        rb.style.cssText = "padding:5px 12px;font-size:var(--text-xs);border-color:#f59e0b;color:#fde68a";
+        rb.style.cssText = "padding:5px 12px;font-size:var(--text-xs);border-color:var(--c-tungsten);color:var(--c-tungsten-soft)";
         rb.title = `Open the Step ${nn} audit findings and decide the ones that need you`;
         rb.textContent = "⚖️ Resolve Decisions";
         bar.appendChild(rb);
@@ -9932,7 +9976,7 @@
         out.id = `v2EarlyAuditOut${n}`;
         out.className = "hidden";
         out.setAttribute("aria-live", "polite");
-        out.style.cssText = "margin-bottom:8px;padding:8px 10px;background:#0a0d14;border:1px solid #334155;"
+        out.style.cssText = "margin-bottom:8px;padding:8px 10px;background:var(--c-sunk);border:1px solid var(--c-line);"
           + "border-radius:6px;font-size:var(--text-xs);color:#cbd5e1";
         bar.insertAdjacentElement("afterend", out);
       }
@@ -9975,7 +10019,7 @@
           } catch (err) {
             if (outEl) {
               outEl.classList.remove("hidden");
-              outEl.style.borderColor = "#ef4444";
+              outEl.style.borderColor = "var(--c-red)";
               outEl.textContent = `Could not load audit results: ${err.message || err}`;
             }
             resolveBtn.disabled = false;
@@ -9989,7 +10033,7 @@
         if (!rep) {
           if (outEl) {
             outEl.classList.remove("hidden");
-            outEl.style.borderColor = "#38bdf8";
+            outEl.style.borderColor = "var(--c-blue)";
             outEl.textContent = `No Step ${String(uiStep).padStart(2, "0")} audit results found yet — run the Audit button first.`;
           }
           return;
@@ -9998,7 +10042,7 @@
         if (!opened && outEl) {
           renderV2EarlyAuditPanel(uiStep, outEl, rep);
           const note = document.createElement("div");
-          note.style.cssText = "margin-top:6px;color:#22c55e;font-weight:600;";
+          note.style.cssText = "margin-top:6px;color:var(--c-ok);font-weight:600;";
           note.textContent = `✓ No [Needs Decision] findings remain in Step ${String(uiStep).padStart(2, "0")}.`;
           outEl.appendChild(note);
         }
@@ -10022,7 +10066,7 @@
         btn.textContent = "⏳ Auditing…";
         if (outEl) {
           outEl.classList.remove("hidden");
-          outEl.style.borderColor = "#f59e0b";
+          outEl.style.borderColor = "var(--c-tungsten)";
           outEl.textContent = `Running AI prompt continuity audit for Step ${String(stepNum).padStart(2, "0")}…`;
         }
         try {
@@ -10075,7 +10119,7 @@
         } catch (err) {
           if (outEl) {
             outEl.classList.remove("hidden");
-            outEl.style.borderColor = "#ef4444";
+            outEl.style.borderColor = "var(--c-red)";
             outEl.textContent = `Audit failed: ${err.message || err}`;
           }
         } finally {
@@ -10275,7 +10319,7 @@
       String(a.name || "").localeCompare(String(b.name || ""), undefined, { sensitivity: "base" })
     );
     if (summaryEl) {
-      summaryEl.innerHTML = `<strong style="color:#f59e0b">${list.length} character(s)</strong> · Active dialect: <strong style="color:#f8fafc">${savedDialect}</strong> (${savedMode} mode)`;
+      summaryEl.innerHTML = `<strong style="color:var(--c-tungsten)">${list.length} character(s)</strong> · Active dialect: <strong style="color:var(--c-strong)">${savedDialect}</strong> (${savedMode} mode)`;
     }
     if (badgeEl) {
       badgeEl.textContent = `✓ ${list.length} Voices · ${savedDialect === "british" ? "British RP" : "American"}`;
@@ -10293,7 +10337,7 @@
     if (!list.length) {
       const empty = document.createElement("div");
       empty.className = "direct-story-card";
-      empty.style.cssText = "grid-column:1/-1;color:#94a3b8;font-size:var(--text-sm);";
+      empty.style.cssText = "grid-column:1/-1;color:var(--c-muted);font-size:var(--text-sm);";
       empty.textContent = "No characters found yet. Run Step 08 (Continuity Book) or Step 10 (Cast) first.";
       grid.appendChild(empty);
       return;
@@ -10332,7 +10376,7 @@
       const sel = document.createElement("select");
       sel.className = "v2-voice-select";
       sel.dataset.speaker = c.name;
-      sel.style.cssText = "padding:6px;background:#0f172a;color:#f8fafc;border:1px solid #334155;border-radius:4px;flex:1;font-size:var(--text-xs);";
+      sel.style.cssText = "padding:6px;background:var(--c-field);color:var(--c-strong);border:1px solid var(--c-line);border-radius:4px;flex:1;font-size:var(--text-xs);";
       KOKORO_VOICES.forEach(([vid, vlabel]) => {
         const opt = document.createElement("option");
         opt.value = vid;
@@ -10416,7 +10460,7 @@
     if (!chars.length) return;
 
     const lbl = document.createElement("span");
-    lbl.style.cssText = "font-size:var(--text-xs);color:#94a3b8;font-weight:600";
+    lbl.style.cssText = "font-size:var(--text-xs);color:var(--c-muted);font-weight:600";
     lbl.textContent = "🎯 Character Voice Baselines:";
     bar.appendChild(lbl);
 
@@ -10426,7 +10470,7 @@
       pill.style.cssText = "display:inline-flex;align-items:center;gap:6px;padding:4px 8px;border-radius:6px;font-size:var(--text-xs);border:1px solid " + (base ? "#f59e0b" : "#334155") + ";background:" + (base ? "rgba(245,158,11,0.12)" : "#0f172a");
 
       const nameEl = document.createElement("span");
-      nameEl.style.color = base ? "#fde68a" : "#cbd5e1";
+      nameEl.style.color = base ? "var(--c-tungsten-soft)" : "var(--c-text)";
       const libTag = (base && base.saved_to_library) ? " · 📚 Saved for Future Films" : "";
       nameEl.textContent = base ? `${ch.toUpperCase()} (${base.source}${libTag})` : `${ch.toUpperCase()}: none`;
       pill.appendChild(nameEl);
@@ -10447,7 +10491,7 @@
         const clearBtn = document.createElement("button");
         clearBtn.type = "button";
         clearBtn.className = "btn btn--ghost";
-        clearBtn.style.cssText = "padding:1px 5px;font-size:11px;color:#f87171";
+        clearBtn.style.cssText = "padding:1px 5px;font-size:11px;color:var(--c-red)";
         clearBtn.textContent = "✕";
         clearBtn.title = "Clear baseline for " + ch;
         clearBtn.addEventListener("click", async () => {
@@ -10544,9 +10588,9 @@
     document.querySelectorAll("#v2DialogueEngineBar .v2-dlg-engine-card").forEach(card => {
       const isSel = card.dataset.engine === active;
       card.setAttribute("aria-pressed", isSel ? "true" : "false");
-      card.style.borderColor = isSel ? "#f59e0b" : "";
-      card.style.boxShadow = isSel ? "0 0 0 1px rgba(245,158,11,0.5)" : "";
-      card.style.background = isSel ? "rgba(245,158,11,0.08)" : "";
+      card.style.borderColor = isSel ? "var(--c-tungsten)" : "";
+      card.style.boxShadow = isSel ? "0 0 0 1px color-mix(in srgb, var(--c-tungsten) 50%, transparent)" : "";
+      card.style.background = isSel ? "color-mix(in srgb, var(--c-tungsten) 8%, transparent)" : "";
     });
   }
 
@@ -10574,7 +10618,7 @@
     const st = $("v2DialogueStatus");
     if (!st) return;
     st.textContent = msg || "";
-    st.style.color = isErr ? "#f87171" : "#34d399";
+    st.style.color = isErr ? "var(--c-red)" : "var(--c-ok)";
   }
 
   function defaultGeminiForKokoro(kVoice) {
@@ -10744,7 +10788,7 @@
     if (!filtered.length) {
       const empty = document.createElement("div");
       empty.className = "direct-story-card";
-      empty.style.cssText = "color:#94a3b8;grid-column:1 / -1";
+      empty.style.cssText = "color:var(--c-muted);grid-column:1 / -1";
       empty.textContent = "No dialogue lines in this selection.";
       list.appendChild(empty);
       return;
@@ -10766,19 +10810,19 @@
       const left = document.createElement("div");
       left.style.cssText = "display:flex;align-items:center;flex-wrap:wrap;gap:6px";
       const strong = document.createElement("strong");
-      strong.style.color = "#f59e0b";
+      strong.style.color = "var(--c-tungsten)";
       strong.textContent = `${line.id} · ${line.character.toUpperCase()}`;
       left.appendChild(strong);
       if (line.heading) {
         const sub = document.createElement("span");
-        sub.style.cssText = "color:#94a3b8;font-size:var(--text-xs)";
+        sub.style.cssText = "color:var(--c-muted);font-size:var(--text-xs)";
         sub.textContent = line.heading;
         left.appendChild(sub);
       }
       const charBase = getCharacterBaseline(line.character);
       if (charBase && charBase.audio_url) {
         const baseWrap = document.createElement("span");
-        baseWrap.style.cssText = "display:inline-flex;align-items:center;gap:5px;padding:2px 8px;border-radius:999px;background:rgba(245,158,11,0.14);border:1px solid rgba(245,158,11,0.55);color:#fde68a;font-size:11px;font-weight:600";
+        baseWrap.style.cssText = "display:inline-flex;align-items:center;gap:5px;padding:2px 8px;border-radius:999px;background:color-mix(in srgb, var(--c-tungsten) 14%, transparent);border:1px solid color-mix(in srgb, var(--c-tungsten) 55%, transparent);color:var(--c-tungsten-soft);font-size:11px;font-weight:600";
         const baseTxt = document.createElement("span");
         baseTxt.textContent = `🎯 Baseline: ${charBase.source}${charBase.saved_to_library ? " · 📚 Library" : ""}`;
         baseWrap.appendChild(baseTxt);
@@ -10786,7 +10830,7 @@
         const btnPlayBase = document.createElement("button");
         btnPlayBase.type = "button";
         btnPlayBase.className = "btn btn--ghost";
-        btnPlayBase.style.cssText = "padding:1px 6px;font-size:11px;color:#fde68a;border-color:rgba(245,158,11,0.4)";
+        btnPlayBase.style.cssText = "padding:1px 6px;font-size:11px;color:var(--c-tungsten-soft);border-color:color-mix(in srgb, var(--c-tungsten) 40%, transparent)";
         btnPlayBase.textContent = "▶ Play Baseline";
         btnPlayBase.title = `Play ${line.character}'s locked voice baseline (${charBase.source})`;
         btnPlayBase.addEventListener("click", () => {
@@ -10949,7 +10993,7 @@
       ta.rows = 3;
       ta.value = line.text || "";
       ta.setAttribute("aria-label", `Spoken dialogue text for ${line.id}`);
-      ta.style.cssText = "width:100%;padding:8px 10px;background:#0a0d14;color:#f8fafc;border:1px solid #334155;border-radius:6px;font-size:var(--text-sm);resize:vertical;box-sizing:border-box;";
+      ta.style.cssText = "width:100%;padding:8px 10px;background:var(--c-sunk);color:var(--c-strong);border:1px solid var(--c-line);border-radius:6px;font-size:var(--text-sm);resize:vertical;box-sizing:border-box;";
       card.appendChild(ta);
 
       // Row 1: Engine-specific Voice selector (+ Kokoro Blend selector) + Character Voice Persona
@@ -10959,7 +11003,7 @@
       const selVoice = document.createElement("select");
       selVoice.className = "v2-dlg-voice";
       selVoice.setAttribute("aria-label", `Voice for ${line.id}`);
-      selVoice.style.cssText = "flex:1 1 160px;min-width:0;max-width:100%;padding:5px 8px;background:#0f172a;color:#f8fafc;border:1px solid #334155;border-radius:4px;font-size:var(--text-xs)";
+      selVoice.style.cssText = "flex:1 1 160px;min-width:0;max-width:100%;padding:5px 8px;background:var(--c-field);color:var(--c-strong);border:1px solid var(--c-line);border-radius:4px;font-size:var(--text-xs)";
       let voiceOpts = GEMINI_VOICES;
       let activeVal = line.gemini_voice || defaultGeminiForKokoro(line.voice);
       if (eng === "kokoro") {
@@ -10991,7 +11035,7 @@
         const selBlend = document.createElement("select");
         selBlend.className = "v2-dlg-blend";
         selBlend.setAttribute("aria-label", `Blend voice for ${line.id}`);
-        selBlend.style.cssText = "flex:1 1 150px;min-width:0;max-width:100%;padding:5px 8px;background:#0f172a;color:#cbd5e1;border:1px solid #334155;border-radius:4px;font-size:var(--text-xs)";
+        selBlend.style.cssText = "flex:1 1 150px;min-width:0;max-width:100%;padding:5px 8px;background:var(--c-field);color:var(--c-text);border:1px solid var(--c-line);border-radius:4px;font-size:var(--text-xs)";
         const noneOpt = document.createElement("option");
         noneOpt.value = "";
         noneOpt.textContent = "Blend: None (single voice)";
@@ -11012,7 +11056,7 @@
       personaIn.setAttribute("aria-label", `Voice persona for ${line.id}`);
       personaIn.placeholder = "Voice Persona (e.g. energetic 5-year-old boy, warm gentle mother)…";
       personaIn.value = line.persona || "";
-      personaIn.style.cssText = "flex:1 1 180px;min-width:0;padding:5px 8px;background:#0f172a;color:#fde68a;border:1px solid #475569;border-radius:4px;font-size:var(--text-xs)";
+      personaIn.style.cssText = "flex:1 1 180px;min-width:0;padding:5px 8px;background:var(--c-field);color:var(--c-tungsten-soft);border:1px solid var(--c-faint);border-radius:4px;font-size:var(--text-xs)";
       voiceRow.appendChild(personaIn);
       card.appendChild(voiceRow);
 
@@ -11023,7 +11067,7 @@
       const selEmo = document.createElement("select");
       selEmo.className = "v2-dlg-emotion";
       selEmo.setAttribute("aria-label", `Scene tone for ${line.id}`);
-      selEmo.style.cssText = "flex:1 1 120px;min-width:0;padding:5px 8px;background:#0f172a;color:#f8fafc;border:1px solid #334155;border-radius:4px;font-size:var(--text-xs)";
+      selEmo.style.cssText = "flex:1 1 120px;min-width:0;padding:5px 8px;background:var(--c-field);color:var(--c-strong);border:1px solid var(--c-line);border-radius:4px;font-size:var(--text-xs)";
       ["natural", "excited", "warm", "whisper", "dramatic", "sad", "curious", "playful", "urgent", "sleepy", "amazed"].forEach(em => {
         const opt = document.createElement("option");
         opt.value = em;
@@ -11036,7 +11080,7 @@
       const selSpd = document.createElement("select");
       selSpd.className = "v2-dlg-speed";
       selSpd.setAttribute("aria-label", `Speech speed for ${line.id}`);
-      selSpd.style.cssText = "flex:0 1 105px;min-width:0;padding:5px 8px;background:#0f172a;color:#f8fafc;border:1px solid #334155;border-radius:4px;font-size:var(--text-xs)";
+      selSpd.style.cssText = "flex:0 1 105px;min-width:0;padding:5px 8px;background:var(--c-field);color:var(--c-strong);border:1px solid var(--c-line);border-radius:4px;font-size:var(--text-xs)";
       [0.8, 0.9, 1.0, 1.1, 1.2, 1.3].forEach(sp => {
         const opt = document.createElement("option");
         opt.value = String(sp);
@@ -11052,13 +11096,13 @@
       noteIn.setAttribute("aria-label", `Delivery direction note for ${line.id}`);
       noteIn.placeholder = "Scene delivery direction (e.g. waving, soft whisper)…";
       noteIn.value = line.note || "";
-      noteIn.style.cssText = "flex:1 1 150px;min-width:0;padding:5px 8px;background:#0f172a;color:#cbd5e1;border:1px solid #334155;border-radius:4px;font-size:var(--text-xs)";
+      noteIn.style.cssText = "flex:1 1 150px;min-width:0;padding:5px 8px;background:var(--c-field);color:var(--c-text);border:1px solid var(--c-line);border-radius:4px;font-size:var(--text-xs)";
       ctrl.appendChild(noteIn);
       card.appendChild(ctrl);
 
       // Audio player bar (pinned to bottom of each tile for aligned grid rows)
       const playerWrap = document.createElement("div");
-      playerWrap.style.cssText = "margin-top:auto;display:flex;align-items:center;gap:8px;background:#0a0d14;padding:6px 8px;border-radius:6px";
+      playerWrap.style.cssText = "margin-top:auto;display:flex;align-items:center;gap:8px;background:var(--c-sunk);padding:6px 8px;border-radius:6px";
       if (line.has_audio && line.audio_url) {
         const aud = document.createElement("audio");
         aud.controls = true;
@@ -11068,7 +11112,7 @@
         playerWrap.appendChild(aud);
       } else {
         const ph = document.createElement("span");
-        ph.style.cssText = "flex:1;color:#64748b;font-size:var(--text-xs)";
+        ph.style.cssText = "flex:1;color:var(--c-faint);font-size:var(--text-xs)";
         ph.textContent = "Not rendered yet — click ▶ Render & Play, 🎙️ Render Scene Audio, or ⬆ Upload Take";
         playerWrap.appendChild(ph);
       }
@@ -11232,9 +11276,9 @@
     const active = v2SoundState.sfx_mode || "hybrid";
     document.querySelectorAll("#v2SoundModeBar .v2-sound-mode-card").forEach(card => {
       const isSel = card.dataset.mode === active;
-      card.style.borderColor = isSel ? "#f59e0b" : "";
-      card.style.boxShadow = isSel ? "0 0 0 1px rgba(245,158,11,0.55)" : "";
-      card.style.background = isSel ? "rgba(245,158,11,0.08)" : "";
+      card.style.borderColor = isSel ? "var(--c-tungsten)" : "";
+      card.style.boxShadow = isSel ? "0 0 0 1px color-mix(in srgb, var(--c-tungsten) 55%, transparent)" : "";
+      card.style.background = isSel ? "color-mix(in srgb, var(--c-tungsten) 8%, transparent)" : "";
     });
   }
 
@@ -11592,7 +11636,7 @@
     const el = $("v2SoundStatus");
     if (!el) return;
     el.textContent = msg || "";
-    el.style.color = isErr ? "#f87171" : "#34d399";
+    el.style.color = isErr ? "var(--c-red)" : "var(--c-ok)";
   }
 
   async function loadV2SoundDesign() {
@@ -11987,7 +12031,7 @@
     inp.className = "v2-kf-change__text";
     inp.placeholder = o.example;
     inp.setAttribute("aria-label", `What to change in the prompt of ${o.id}`);
-    inp.style.cssText = "flex:1;min-width:150px;padding:5px 8px;background:#0a0d14;color:#e2e8f0;border:1px solid #334155;border-radius:4px;font-size:11px";
+    inp.style.cssText = "flex:1;min-width:150px;padding:5px 8px;background:var(--c-sunk);color:var(--c-text);border:1px solid var(--c-line);border-radius:4px;font-size:11px";
     const go = document.createElement("button");
     go.type = "submit";
     go.className = "btn btn--secondary v2-rewrite-btn";
@@ -12001,7 +12045,7 @@
     undo.textContent = "↩ Undo";
     undo.title = "Put back the prompt from before the last rewrite";
     const note = document.createElement("small");
-    note.style.cssText = "flex-basis:100%;color:#94a3b8;font-size:10.5px";
+    note.style.cssText = "flex-basis:100%;color:var(--c-muted);font-size:10.5px";
     note.textContent = `Uses qwen3.8:27b on this computer. Box empty: a new prompt from ${o.scratch}.`;
     const showUndo = () => { undo.style.display = v2KfUndo.has(o.key) ? "" : "none"; };      // .btn's display beats [hidden]
     showUndo();
@@ -12054,7 +12098,7 @@
     const el = $("v2KfStatus");
     if (!el) return;
     el.textContent = msg || "";
-    el.style.color = isErr ? "#f87171" : "#34d399";
+    el.style.color = isErr ? "var(--c-red)" : "var(--c-ok)";
   }
 
   function renderV2KfScenesBar() {
@@ -12079,6 +12123,30 @@
         bar.appendChild(btn);
       });
     });
+    _v2KfContactSheet();
+  }
+
+  // The contact sheet above the scene bar: every keyframe of the film, one row per scene. A frame opens its shot's card.
+  function _v2KfContactSheet() {
+    if (!window.StudioCentre) return;
+    const openShot = (sceneId, shotId) => {
+      if (v2KfState.activeSceneId !== sceneId) {
+        v2KfState.activeSceneId = sceneId;
+        renderV2KfScenesBar();
+        renderV2KfGrid();
+      }
+      window.StudioCentre.openCard(document.querySelector(`#v2KfGrid .v2-kf-card[data-shot-id="${CSS.escape(shotId)}"]`));
+    };
+    window.StudioCentre.contactSheet($("v2KfContact"), (v2KfState.scenes || []).map(sc => ({
+      id: sc.id,
+      heading: sc.heading || "",
+      shots: (sc.shots || []).map(s => ({
+        id: s.id,
+        url: s.has_image && s.image_url ? s.image_url : "",
+        attention: Boolean(s.needs_attention),
+        onPick: () => openShot(sc.id, s.id),
+      })),
+    })), v2KfState.activeSceneId);
   }
 
   function _currentV2VisualEngine() {
@@ -12094,7 +12162,7 @@
 
   function _v2ClipSay(text, isErr) {
     const st = $("v2LocalVideoStatus");
-    if (st) { st.style.color = isErr ? "#f87171" : "#34d399"; st.textContent = text; }
+    if (st) { st.style.color = isErr ? "var(--c-red)" : "var(--c-ok)"; st.textContent = text; }
   }
 
   // What /api/v2_video_render gets for a shot: its card's source and prompts, and the model picked for that source.
@@ -12127,7 +12195,7 @@
   function _v2ClipSoundRow(s, slug) {
     const row = document.createElement("div");
     row.className = "v2-clip-sound";
-    row.style.cssText = "display:flex;gap:6px;align-items:center;flex-wrap:wrap;margin-top:4px;font-size:10.5px;color:#94a3b8";
+    row.style.cssText = "display:flex;gap:6px;align-items:center;flex-wrap:wrap;margin-top:4px;font-size:10.5px;color:var(--c-muted)";
     const name = document.createElement("span");
     name.style.flexBasis = "100%";
     name.textContent = "🔊 Pika's sound, used in Step 22 in place of the Step 17 effects";
@@ -12162,11 +12230,11 @@
   // The "Clip from" choice. Only a shot with nobody in it has one: text to video would invent a new look for a character.
   function _v2ClipSourceRow(s, slug) {
     const row = document.createElement("div");
-    row.style.cssText = "margin-top:4px;font-size:10.5px;color:#94a3b8";
+    row.style.cssText = "margin-top:4px;font-size:10.5px;color:var(--c-muted)";
     const sel = document.createElement("select");
     sel.className = "v2-clip-source";
     sel.setAttribute("aria-label", `What ${s.id}'s clip is made from`);
-    sel.style.cssText = "width:100%;margin-top:2px;padding:5px 6px;background:#0a0d14;color:#f8fafc;border:1px solid #334155;border-radius:6px;font-size:11.5px";
+    sel.style.cssText = "width:100%;margin-top:2px;padding:5px 6px;background:var(--c-sunk);color:var(--c-strong);border:1px solid var(--c-line);border-radius:6px;font-size:11.5px";
     sel.append(new Option("From keyframe (image to video)", "keyframe"), new Option("From text (text to video, no keyframe)", "text"));
     sel.value = s.clip_source;
     sel.addEventListener("change", async () => {
@@ -12192,7 +12260,7 @@
     if (s.clip_source === "text" && (s.text_refs || []).length) {
       const warn = document.createElement("div");
       warn.className = "v2-clip-warn";
-      warn.style.cssText = "margin-top:3px;color:#fbbf24";
+      warn.style.cssText = "margin-top:3px;color:var(--c-tungsten)";
       warn.textContent = `⚠ The approved pictures of ${s.text_refs.join(", ")} are not used: the model draws its own version, so it may not match the other shots.`;
       row.append(warn);
     }
@@ -12204,10 +12272,22 @@
     if (!summary) return;
     const shots = v2ClipShots, missing = shots.filter(s => !_v2ClipReady(s)).map(s => s.id);
     const words = shots.filter(s => s.clip_source === "text").length;
-    summary.style.color = missing.length ? "#fbbf24" : "#94a3b8";
+    summary.style.color = missing.length ? "var(--c-tungsten)" : "var(--c-muted)";
     summary.textContent = `${shots.filter(s => s.has_image).length} of ${shots.length} shots have a keyframe.` +
       (words ? ` ${words} ${words === 1 ? "is" : "are"} made from text.` : "") +
       (missing.length ? ` Still to make in Step 18: ${missing.join(", ")}.` : " Every shot can be rendered.");
+  }
+
+  // The film strip above the clips: every shot in cutting order, each frame as wide as its clip is long.
+  function _v2ClipFilmStrip(shots) {
+    if (!window.StudioCentre) return;
+    window.StudioCentre.filmStrip($("v2ClipStrip"), shots.map(s => ({
+      id: s.id,
+      seconds: Number(s.seconds) || 4,
+      url: s.image_url || "",
+      filmed: Boolean(s.has_video && _v2ClipReady(s)),
+      onPick: () => window.StudioCentre.openCard(_v2ClipCard(s.id)),
+    })));
   }
 
   function _v2BuildClipCard(s, slug) {
@@ -12217,24 +12297,24 @@
     card.dataset.shotId = s.id;
     card.dataset.source = source;
     const title = document.createElement("strong");
-    title.style.cssText = "color:#f59e0b;margin-top:6px";
+    title.style.cssText = "color:var(--c-tungsten);margin-top:6px";
     title.textContent = `${s.id} · ${s.type || "Shot"} (${s.seconds || 4}s)${s.has_video && _v2ClipReady(s) ? " ✓" : ""}`;
     if (!_v2ClipReady(s)) {
       const box = document.createElement("div");
-      box.style.cssText = "background:#0a0d14;aspect-ratio:16/9;border-radius:6px;border:1px dashed #475569;display:flex;align-items:center;justify-content:center;color:#94a3b8;font-size:var(--text-xs);text-align:center;padding:8px";
+      box.style.cssText = "background:var(--c-sunk);aspect-ratio:16/9;border-radius:6px;border:1px dashed var(--c-faint);display:flex;align-items:center;justify-content:center;color:var(--c-muted);font-size:var(--text-xs);text-align:center;padding:8px";
       box.textContent = "No keyframe yet: make it in Step 18" + (s.text_ok ? ", or choose From text below" : "");
       card.append(box, title);
       if (s.text_ok) card.append(_v2ClipSourceRow(s, slug));
       return card;
     }
     card.innerHTML = `
-      <div style="background:#000;aspect-ratio:16/9;border-radius:6px;overflow:hidden;display:flex;align-items:center;justify-content:center;color:#38bdf8;position:relative">
+      <div style="background:#000;aspect-ratio:16/9;border-radius:6px;overflow:hidden;display:flex;align-items:center;justify-content:center;color:var(--c-blue);position:relative">
         <video controls preload="metadata" style="width:100%;height:100%;object-fit:cover"></video>
       </div>
-      <label style="display:block;font-size:10.5px;color:#94a3b8;margin-top:4px"><span class="v2-vid-prompt-name"></span>
-        <textarea class="v2-vid-motion-prompt" style="width:100%;margin-top:2px;padding:6px;background:#0a0d14;color:#f8fafc;border:1px solid #334155;border-radius:6px;font-size:11.5px;resize:vertical"></textarea></label>
-      <label style="display:block;font-size:10.5px;color:#fca5a5;margin-top:4px">Negative prompt (avoid, e.g. wings, jumping train, man emerging from clock)
-        <textarea class="v2-vid-neg-motion-prompt" rows="1" placeholder="wings, jumping train, morphing, extra people…" style="width:100%;margin-top:2px;padding:5px 6px;background:#0a0d14;color:#fecaca;border:1px solid #475569;border-radius:6px;font-size:11px;resize:vertical"></textarea></label>
+      <label style="display:block;font-size:10.5px;color:var(--c-muted);margin-top:4px"><span class="v2-vid-prompt-name"></span>
+        <textarea class="v2-vid-motion-prompt" style="width:100%;margin-top:2px;padding:6px;background:var(--c-sunk);color:var(--c-strong);border:1px solid var(--c-line);border-radius:6px;font-size:11.5px;resize:vertical"></textarea></label>
+      <label style="display:block;font-size:10.5px;color:var(--c-red);margin-top:4px">Negative prompt (avoid, e.g. wings, jumping train, man emerging from clock)
+        <textarea class="v2-vid-neg-motion-prompt" rows="1" placeholder="wings, jumping train, morphing, extra people…" style="width:100%;margin-top:2px;padding:5px 6px;background:var(--c-sunk);color:var(--c-red);border:1px solid var(--c-faint);border-radius:6px;font-size:11px;resize:vertical"></textarea></label>
       <button type="button" class="btn btn--secondary v2-redo-clip-btn" style="margin-top:4px;font-size:var(--text-xs)">🎬 Synthesize / Redo Clip</button>
     `;
     const video = card.querySelector("video");
@@ -12277,7 +12357,7 @@
         _v2ClipSay(_v2ClipDone(s.id, res));
         await loadV2VideoClips();
       } catch (err) {
-        if (err && err.name === "RenderCancelled") { if (st) { st.style.color = "#fbbf24"; st.textContent = `⏹ Cancelled ${s.id}; its earlier clip (if any) is kept.`; } return; }
+        if (err && err.name === "RenderCancelled") { if (st) { st.style.color = "var(--c-tungsten)"; st.textContent = `⏹ Cancelled ${s.id}; its earlier clip (if any) is kept.`; } return; }
         _v2ClipSay(`Clip ${s.id} failed: ` + (err.message || err), true);
       } finally {
         stopBusy();
@@ -12347,9 +12427,10 @@
       if (!shots.some(s => _v2ClipReady(s) || s.text_ok)) {
         const empty = document.createElement("div");
         empty.className = "direct-story-card";
-        empty.style.cssText = "grid-column:1/-1;color:#94a3b8;font-size:var(--text-sm)";
+        empty.style.cssText = "grid-column:1/-1;color:var(--c-muted);font-size:var(--text-sm)";
         empty.textContent = "Render keyframes in Step 18 or select a shot above and click 🎬 Synthesize Shot Video Locally.";
         grid.appendChild(empty);
+        _v2ClipFilmStrip([]);
         return;
       }
       const summary = document.createElement("div");
@@ -12359,11 +12440,13 @@
       grid.appendChild(summary);
       _v2ClipSummary();
       shots.forEach(s => grid.appendChild(_v2BuildClipCard(s, slug)));
+      _v2ClipFilmStrip(shots);
     } catch (e) {
       grid.textContent = "";                         // never leave another project's clips on screen
+      _v2ClipFilmStrip([]);
       const err = document.createElement("div");
       err.className = "direct-story-card";
-      err.style.cssText = "grid-column:1/-1;color:#f87171;font-size:var(--text-sm)";
+      err.style.cssText = "grid-column:1/-1;color:var(--c-red);font-size:var(--text-sm)";
       err.textContent = "Could not load this project's shots: " + (e && e.message ? e.message : e);
       grid.appendChild(err);
     }
@@ -12480,13 +12563,13 @@
         preview.appendChild(img);
         if (targetShot.is_anchor) {
           const ab = document.createElement("span");
-          ab.style.cssText = "position:absolute;top:6px;left:6px;padding:2px 8px;border-radius:999px;background:rgba(56,189,248,0.92);color:#082f49;font-size:10.5px;font-weight:700;";
+          ab.style.cssText = "position:absolute;top:6px;left:6px;padding:2px 8px;border-radius:999px;background:color-mix(in srgb, var(--c-blue) 92%, transparent);color:var(--c-blue-bg);font-size:10.5px;font-weight:700;";
           ab.textContent = "📍 Scene Anchor";
           preview.appendChild(ab);
         }
         if (targetShot.locked) {
           const lbadge = document.createElement("span");
-          lbadge.style.cssText = "position:absolute;top:6px;right:6px;padding:2px 8px;border-radius:999px;background:rgba(16,185,129,0.92);color:#022c22;font-size:11px;font-weight:700;";
+          lbadge.style.cssText = "position:absolute;top:6px;right:6px;padding:2px 8px;border-radius:999px;background:color-mix(in srgb, var(--c-ok) 92%, transparent);color:var(--c-ok-bg);font-size:11px;font-weight:700;";
           lbadge.textContent = "🔒 Locked";
           preview.appendChild(lbadge);
         }
@@ -12526,7 +12609,7 @@
     if (!sc || !(sc.shots || []).length) {
       const empty = document.createElement("div");
       empty.className = "direct-story-card";
-      empty.style.cssText = "grid-column:1/-1;color:#94a3b8";
+      empty.style.cssText = "grid-column:1/-1;color:var(--c-muted)";
       empty.textContent = "No shots in this scene yet.";
       grid.appendChild(empty);
       grid.style.minHeight = "";
@@ -12543,7 +12626,7 @@
 
       // 16:9 Preview Box
       const preview = document.createElement("div");
-      preview.style.cssText = "background:#000;aspect-ratio:16/9;border-radius:6px;overflow:hidden;display:flex;align-items:center;justify-content:center;color:#64748b;position:relative;border:1px solid #1e293b";
+      preview.style.cssText = "background:#000;aspect-ratio:16/9;border-radius:6px;overflow:hidden;display:flex;align-items:center;justify-content:center;color:var(--c-faint);position:relative;border:1px solid var(--c-line-soft)";
       preview.classList.add("v2-kf-preview");
       if (shot.has_image && shot.image_url) {
         const img = document.createElement("img");
@@ -12558,7 +12641,7 @@
           const btnReveal = document.createElement("button");
           btnReveal.type = "button";
           btnReveal.className = "btn btn--secondary";
-          btnReveal.style.cssText = "position:absolute;bottom:6px;left:6px;padding:2px 8px;font-size:10px;background:rgba(15,23,42,0.88);border:1px solid #f59e0b;color:#fde68a;";
+          btnReveal.style.cssText = "position:absolute;bottom:6px;left:6px;padding:2px 8px;font-size:10px;background:color-mix(in srgb, var(--c-sunk) 88%, transparent);border:1px solid var(--c-tungsten);color:var(--c-tungsten-soft);";
           btnReveal.textContent = "👁️ Show Pass 1 (Before 2D)";
           btnReveal.addEventListener("click", (ev) => {
             ev.stopPropagation();
@@ -12570,16 +12653,16 @@
         }
         if (shot.is_anchor) {
           const ab = document.createElement("span");
-          ab.style.cssText = "position:absolute;top:6px;left:6px;padding:2px 8px;border-radius:999px;background:rgba(56,189,248,0.92);color:#082f49;font-size:10.5px;font-weight:700;";
+          ab.style.cssText = "position:absolute;top:6px;left:6px;padding:2px 8px;border-radius:999px;background:color-mix(in srgb, var(--c-blue) 92%, transparent);color:var(--c-blue-bg);font-size:10.5px;font-weight:700;";
           ab.textContent = "📍 Scene Anchor";
           preview.appendChild(ab);
         }
         if (shot.locked) {
           const lbadge = document.createElement("span");
-          lbadge.style.cssText = "position:absolute;top:6px;right:6px;padding:2px 8px;border-radius:999px;background:rgba(16,185,129,0.92);color:#022c22;font-size:11px;font-weight:700;";
+          lbadge.style.cssText = "position:absolute;top:6px;right:6px;padding:2px 8px;border-radius:999px;background:color-mix(in srgb, var(--c-ok) 92%, transparent);color:var(--c-ok-bg);font-size:11px;font-weight:700;";
           lbadge.textContent = "🔒 Locked";
           preview.appendChild(lbadge);
-          card.style.borderColor = "#10b981";
+          card.style.borderColor = "var(--c-ok)";
         }
       } else if (shot.has_pass1 && shot.pass1_url) {
         const img = document.createElement("img");
@@ -12589,7 +12672,7 @@
         img.addEventListener("click", () => window.open(shot.pass1_url, "_blank"));
         preview.appendChild(img);
         const p1Badge = document.createElement("span");
-        p1Badge.style.cssText = "position:absolute;top:6px;left:6px;padding:2px 8px;border-radius:999px;background:rgba(245,158,11,0.9);color:#0f172a;font-size:10px;font-weight:700;";
+        p1Badge.style.cssText = "position:absolute;top:6px;left:6px;padding:2px 8px;border-radius:999px;background:color-mix(in srgb, var(--c-tungsten) 90%, transparent);color:var(--c-field);font-size:10px;font-weight:700;";
         p1Badge.textContent = "1️⃣ Pass 1 Ready · Run Pass 2 for 2D Cast";
         preview.appendChild(p1Badge);
       } else {
@@ -12602,18 +12685,18 @@
 
       // Title + Shot specs + Movie Timeline alignment row
       const title = document.createElement("strong");
-      title.style.cssText = "color:#f59e0b;margin-top:6px;font-size:var(--text-sm)";
+      title.style.cssText = "color:var(--c-tungsten);margin-top:6px;font-size:var(--text-sm)";
       title.textContent = `${shot.id} · ${shot.type} · ${shot.lens_mm}mm · ${shot.movement} (${shot.seconds}s)`;
       card.appendChild(title);
 
       const tcRow = document.createElement("div");
-      tcRow.style.cssText = "display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;font-size:11px;color:#94a3b8;margin-top:2px";
+      tcRow.style.cssText = "display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;font-size:11px;color:var(--c-muted);margin-top:2px";
       const tcBadge = document.createElement("span");
-      tcBadge.style.cssText = "padding:2px 8px;border-radius:999px;background:rgba(56,189,248,0.12);border:1px solid rgba(56,189,248,0.35);color:#bae6fd;font-family:var(--font-mono)";
+      tcBadge.style.cssText = "padding:2px 8px;border-radius:999px;background:color-mix(in srgb, var(--c-blue) 12%, transparent);border:1px solid color-mix(in srgb, var(--c-blue) 35%, transparent);color:var(--c-blue);font-family:var(--font-mono)";
       tcBadge.title = "Cumulative movie timeline position (synced with Step 13 Shot List & Step 21 Timeline)";
       tcBadge.textContent = `⏱ ${shot.timeline_range || `${shot.seconds}s`}`;
       const durWrap = document.createElement("label");
-      durWrap.style.cssText = "display:inline-flex;align-items:center;gap:4px;font-size:11px;color:#cbd5e1";
+      durWrap.style.cssText = "display:inline-flex;align-items:center;gap:4px;font-size:11px;color:var(--c-text)";
       durWrap.textContent = "Duration:";
       const durIn = document.createElement("input");
       durIn.type = "number";
@@ -12622,7 +12705,7 @@
       durIn.step = "0.5";
       durIn.value = String(Math.round((Number(shot.seconds) || 4) * 10) / 10);   // 5.199999809265137 -> 5.2
       durIn.ariaLabel = `Duration seconds for ${shot.id}`;
-      durIn.style.cssText = "width:58px;padding:2px 5px;background:#0a0d14;color:#f8fafc;border:1px solid #334155;border-radius:4px;font-size:11px";
+      durIn.style.cssText = "width:58px;padding:2px 5px;background:var(--c-sunk);color:var(--c-strong);border:1px solid var(--c-line);border-radius:4px;font-size:11px";
       durIn.addEventListener("change", async () => {
         const slug = v2KfState.project || ($("proj")?.value || "").trim();
         const nextSec = Math.round(Math.max(1.5, Math.min(12, parseFloat(durIn.value) || 4)) * 10) / 10;
@@ -12720,7 +12803,7 @@
       if (typeof kfDraft === "string" && kfDraft.trim() !== String(shot.prompt || "").trim()) ta.value = kfDraft;
       else if (typeof kfDraft === "string") v2KfSetDraft(v2KfState.project, shot.id, null);
       ta.setAttribute("aria-label", `Prompt for keyframe ${shot.id}`);
-      ta.style.cssText = "width:100%;padding:6px 8px;background:#0a0d14;color:#e2e8f0;border:1px solid #334155;border-radius:4px;font-size:11px;resize:vertical;margin-top:4px";
+      ta.style.cssText = "width:100%;padding:6px 8px;background:var(--c-sunk);color:var(--c-text);border:1px solid var(--c-line);border-radius:4px;font-size:11px;resize:vertical;margin-top:4px";
       card.appendChild(ta);
       card.appendChild(_v2KfChangeRow(shot, ta));
 
@@ -12749,7 +12832,7 @@
 
       const seedKey = `${v2KfState.project || ""}:${shot.id}`;
       const seedLbl = document.createElement("label");
-      seedLbl.style.cssText = "display:inline-flex;align-items:center;gap:4px;font-size:10.5px;color:#94a3b8;cursor:pointer";
+      seedLbl.style.cssText = "display:inline-flex;align-items:center;gap:4px;font-size:10.5px;color:var(--c-muted);cursor:pointer";
       const freshSeedChk = document.createElement("input");
       freshSeedChk.type = "checkbox";
       freshSeedChk.className = "v2-kf-fresh-seed";
@@ -12768,7 +12851,7 @@
         const sliderRow = document.createElement("div");
         sliderRow.className = "v2-kf-camlock__row";
         const sLbl = document.createElement("span");
-        sLbl.style.cssText = "font-size:10.5px;color:#94a3b8;white-space:nowrap";
+        sLbl.style.cssText = "font-size:10.5px;color:var(--c-muted);white-space:nowrap";
         sLbl.textContent = "Change:";
         const sRange = document.createElement("input");
         sRange.type = "range";
@@ -12778,7 +12861,7 @@
         sRange.value = String(shot.recommended_strength != null ? shot.recommended_strength : 1.0);
         sRange.title = "Lower (0.30-0.45) = lock background & only shift character pose/expression; 1.00 = fresh camera angle using references only";
         const sVal = document.createElement("span");
-        sVal.style.cssText = "font-size:10.5px;color:#fde68a;min-width:68px;text-align:right;font-weight:600";
+        sVal.style.cssText = "font-size:10.5px;color:var(--c-tungsten-soft);min-width:68px;text-align:right;font-weight:600";
         sVal.textContent = shot.recommended_strength != null ? `Auto (${Number(shot.recommended_strength).toFixed(2)})` : "Auto (Fresh)";
         sRange.addEventListener("input", () => {
           const v = parseFloat(sRange.value);
@@ -12847,8 +12930,8 @@
       const markPromptDirty = () => {
         const isDirty = ta.value.trim() !== String(shot.prompt || "").trim();
         btnSavePrompt.textContent = isDirty ? "💾 Save Prompt •" : "💾 Save Prompt";
-        btnSavePrompt.style.borderColor = isDirty ? "#f59e0b" : "";
-        btnSavePrompt.style.color = isDirty ? "#fcd34d" : "";
+        btnSavePrompt.style.borderColor = isDirty ? "var(--c-tungsten)" : "";
+        btnSavePrompt.style.color = isDirty ? "var(--c-tungsten-soft)" : "";
       };
       ta.addEventListener("input", () => {
         markPromptDirty();
@@ -12869,8 +12952,8 @@
           shot.prompt = newPrompt;
           shot.prompt_outdated = false;
           v2KfSetDraft(v2KfState.project, shot.id, null);
-          btnSavePrompt.style.borderColor = "#22c55e";
-          btnSavePrompt.style.color = "#4ade80";
+          btnSavePrompt.style.borderColor = "var(--c-ok)";
+          btnSavePrompt.style.color = "var(--c-ok)";
           btnSavePrompt.textContent = "✓ Saved";
           setV2KfStatus(`✓ Saved prompt for ${shot.id} (no image re-rendered).`);
           proposeUpstreamSync({
@@ -12954,7 +13037,7 @@
         const btnClone = document.createElement("button");
         btnClone.type = "button";
         btnClone.className = "btn btn--ghost";
-        btnClone.style.cssText = "padding:4px 8px;font-size:var(--text-xs);color:#7dd3fc";
+        btnClone.style.cssText = "padding:4px 8px;font-size:var(--text-xs);color:var(--c-blue)";
         btnClone.textContent = "📋 Clone Prev";
         btnClone.title = `Clone ${cloneSourceId} directly into ${shot.id} and apply a tight locked-camera edit (or copy frame for Canvas mask inpainting)`;
         btnClone.addEventListener("click", () => {
@@ -12966,13 +13049,13 @@
         clonePanel.className = "v2-kf-clone-panel";
         clonePanel.style.display = "none";
         const cHdr = document.createElement("div");
-        cHdr.style.cssText = "font-size:11px;font-weight:700;color:#7dd3fc";
+        cHdr.style.cssText = "font-size:11px;font-weight:700;color:var(--c-blue)";
         cHdr.textContent = `📋 Clone ${cloneSourceId} → ${shot.id} (Locked-Camera Background)`;
         const cIn = document.createElement("input");
         cIn.type = "text";
         cIn.value = [shot.action, shot.expression].filter(Boolean).join(". ");
         cIn.placeholder = "Describe ONLY what changes (e.g. Judah flops down beside Tommy)…";
-        cIn.style.cssText = "width:100%;padding:5px 8px;background:#0f172a;color:#f8fafc;border:1px solid #334155;border-radius:4px;font-size:11px";
+        cIn.style.cssText = "width:100%;padding:5px 8px;background:var(--c-field);color:var(--c-strong);border:1px solid var(--c-line);border-radius:4px;font-size:11px";
         const cBtns = document.createElement("div");
         cBtns.style.cssText = "display:flex;gap:6px;flex-wrap:wrap";
         const btnCloneApply = document.createElement("button");
@@ -13041,7 +13124,7 @@
         const btnAngle = document.createElement("button");
         btnAngle.type = "button";
         btnAngle.className = "btn btn--ghost";
-        btnAngle.style.cssText = "padding:4px 8px;font-size:var(--text-xs);color:#d8b4fe";
+        btnAngle.style.cssText = "padding:4px 8px;font-size:var(--text-xs);color:var(--c-violet)";
         btnAngle.textContent = "🎥 New Angle";
         btnAngle.title = "Generate a new camera angle of this scene's Anchor / Set Plate using ComfyUI Angles (Qwen-Image-Edit) or free local Kontext/FLUX.2";
         btnAngle.addEventListener("click", () => {
@@ -13053,12 +13136,12 @@
         anglePanel.className = "v2-kf-angle-panel";
         anglePanel.style.display = "none";
         const aHdr = document.createElement("div");
-        aHdr.style.cssText = "font-size:11px;font-weight:700;color:#d8b4fe";
+        aHdr.style.cssText = "font-size:11px;font-weight:700;color:var(--c-violet)";
         aHdr.textContent = `🎥 Shift Camera Angle from ${cloneSourceId || "Step 12 Set Plate"}`;
         const aRow = document.createElement("div");
         aRow.style.cssText = "display:flex;gap:6px;flex-wrap:wrap;align-items:center";
         const aSel = document.createElement("select");
-        aSel.style.cssText = "flex:1;min-width:140px;padding:4px 7px;background:#0f172a;color:#f8fafc;border:1px solid #334155;border-radius:4px;font-size:11px";
+        aSel.style.cssText = "flex:1;min-width:140px;padding:4px 7px;background:var(--c-field);color:var(--c-strong);border:1px solid var(--c-line);border-radius:4px;font-size:11px";
         [
           ["rotate_left_45", "↺ Rotate 45° Left"],
           ["rotate_right_45", "↻ Rotate 45° Right"],
@@ -13140,7 +13223,7 @@
         const btnCanvas = document.createElement("button");
         btnCanvas.type = "button";
         btnCanvas.className = "btn btn--ghost";
-        btnCanvas.style.cssText = "padding:4px 8px;font-size:var(--text-xs);color:#38bdf8";
+        btnCanvas.style.cssText = "padding:4px 8px;font-size:var(--text-xs);color:var(--c-blue)";
         btnCanvas.textContent = "🎨 Mask Inpaint";
         btnCanvas.title = `Open ${shot.id} in Canvas Studio to paint a mask over ONLY the changing region (100% pixel-identical background)`;
         btnCanvas.addEventListener("click", () => {
@@ -13216,7 +13299,7 @@
           const btnDel = document.createElement("button");
           btnDel.type = "button";
           btnDel.className = "btn btn--ghost";
-          btnDel.style.cssText = "padding:4px 8px;font-size:var(--text-xs);color:#f87171";
+          btnDel.style.cssText = "padding:4px 8px;font-size:var(--text-xs);color:var(--c-red)";
           btnDel.textContent = "🗑️";
           btnDel.title = `Delete keyframe ${shot.id} so it cannot be used as a reference`;
           btnDel.addEventListener("click", async () => {
@@ -13250,12 +13333,12 @@
       // Separate Cascading Modification Boxes (clears automatically when 🔒 Lock is pushed)
       if (shot.has_image && !shot.locked) {
         const modBox = document.createElement("div");
-        modBox.style.cssText = "margin-top:8px;padding:8px;background:#0a0d14;border:1px solid #232d3f;border-radius:6px;display:flex;flex-direction:column;gap:6px;";
+        modBox.style.cssText = "margin-top:8px;padding:8px;background:var(--c-sunk);border:1px solid var(--c-line-soft);border-radius:6px;display:flex;flex-direction:column;gap:6px;";
 
         const modHdr = document.createElement("div");
         modHdr.style.cssText = "display:flex;justify-content:space-between;align-items:center;gap:6px;";
         const modTitle = document.createElement("span");
-        modTitle.style.cssText = "font-size:11px;font-weight:700;color:#fde68a;";
+        modTitle.style.cssText = "font-size:11px;font-weight:700;color:var(--c-tungsten-soft);";
         modTitle.textContent = "✏️ Modification Cascade (clears on Lock)";
         const btnAddMod = document.createElement("button");
         btnAddMod.type = "button";
@@ -13277,19 +13360,19 @@
           const r = document.createElement("div");
           r.style.cssText = "display:flex;gap:5px;align-items:center;";
           const idxTag = document.createElement("span");
-          idxTag.style.cssText = "font-size:10px;color:#94a3b8;min-width:16px;";
+          idxTag.style.cssText = "font-size:10px;color:var(--c-muted);min-width:16px;";
           idxTag.textContent = `${modList.children.length + 1}.`;
           const inp = document.createElement("input");
           inp.type = "text";
           inp.className = "v2-kf-mod-input";
           inp.value = val;
           inp.placeholder = "Describe one tweak (e.g. move tail onto rug, warm light)…";
-          inp.style.cssText = "flex:1;min-width:0;padding:5px 7px;background:#0f172a;color:#fde68a;border:1px solid #475569;border-radius:4px;font-size:11px;box-sizing:border-box;";
+          inp.style.cssText = "flex:1;min-width:0;padding:5px 7px;background:var(--c-field);color:var(--c-tungsten-soft);border:1px solid var(--c-faint);border-radius:4px;font-size:11px;box-sizing:border-box;";
           inp.addEventListener("input", syncLocalEdits);
           const bRm = document.createElement("button");
           bRm.type = "button";
           bRm.className = "btn btn--ghost";
-          bRm.style.cssText = "padding:2px 6px;font-size:11px;color:#f87171;";
+          bRm.style.cssText = "padding:2px 6px;font-size:11px;color:var(--c-red);";
           bRm.textContent = "✕";
           bRm.addEventListener("click", () => {
             r.remove();
@@ -13361,12 +13444,12 @@
       // Two-Pass "2D Meets Realism" Hybrid Controls (Pass 1 Live Plate w/ Gaps -> Pass 2 Bring 2D Cast In)
       if (!shot.locked) {
         const hybDet = document.createElement("details");
-        hybDet.style.cssText = "margin-top:8px;padding:6px 8px;background:#0a0d14;border:1px solid rgba(245,158,11,0.32);border-radius:6px;";
+        hybDet.style.cssText = "margin-top:8px;padding:6px 8px;background:var(--c-sunk);border:1px solid color-mix(in srgb, var(--c-tungsten) 32%, transparent);border-radius:6px;";
         if ((v2KfState.hybrid_mode && v2KfState.hybrid_mode.enabled) || shot.has_pass1) {
           hybDet.open = true;
         }
         const hybSum = document.createElement("summary");
-        hybSum.style.cssText = "cursor:pointer;font-size:11px;font-weight:700;color:#fde68a;";
+        hybSum.style.cssText = "cursor:pointer;font-size:11px;font-weight:700;color:var(--c-tungsten-soft);";
         hybSum.textContent = shot.has_pass1
           ? "🎭 Two-Pass Hybrid (✓ Pass 1 Ready → Bring 2D Cast In)"
           : "🎭 Two-Pass 2D-Meets-Realism (Pass 1 Gaps → Pass 2 2D Cast)";
@@ -13375,7 +13458,7 @@
         const gapIn = document.createElement("input");
         gapIn.type = "text";
         gapIn.placeholder = "Empty space / 2D placement (e.g. Bear in empty chair on right, Otter on table foreground)";
-        gapIn.style.cssText = "width:100%;margin-top:6px;padding:5px 7px;background:#0f172a;color:#e2e8f0;border:1px solid #334155;border-radius:4px;font-size:11px;";
+        gapIn.style.cssText = "width:100%;margin-top:6px;padding:5px 7px;background:var(--c-field);color:var(--c-text);border:1px solid var(--c-line);border-radius:4px;font-size:11px;";
         hybDet.appendChild(gapIn);
 
         const sheetChecks = [];
@@ -13384,7 +13467,7 @@
           csWrap.style.cssText = "display:flex;flex-wrap:wrap;gap:6px;margin-top:6px;";
           v2KfState.cast_sheets.forEach(cs => {
             const lb = document.createElement("label");
-            lb.style.cssText = "display:inline-flex;align-items:center;gap:4px;font-size:10px;color:#bae6fd;background:#0f172a;border:1px solid #334155;border-radius:4px;padding:2px 6px;cursor:pointer;";
+            lb.style.cssText = "display:inline-flex;align-items:center;gap:4px;font-size:10px;color:var(--c-blue);background:var(--c-field);border:1px solid var(--c-line);border-radius:4px;padding:2px 6px;cursor:pointer;";
             const ck = document.createElement("input");
             ck.type = "checkbox";
             ck.value = cs.rel_book;
@@ -13540,6 +13623,7 @@
     if (!slug) {
       if (summary) summary.textContent = "Select a book in Step 01 first.";
       grid.innerHTML = "";
+      if (window.StudioCentre) window.StudioCentre.contactSheet($("v2KfContact"), []);
       return;
     }
     if (summary) summary.textContent = "Loading scenes & shots…";
@@ -13585,7 +13669,7 @@
       const hdr = document.createElement("div");
       hdr.style.cssText = "display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap";
       const hTitle = document.createElement("strong");
-      hTitle.style.cssText = "font-size:12.5px;color:#34d399";
+      hTitle.style.cssText = "font-size:12.5px;color:var(--c-ok)";
       hTitle.textContent = `🆓 Free Local Engines — Step ${String(step).padStart(2, "0")} Default: ${activeModel}`;
       const hdrBtns = document.createElement("div");
       hdrBtns.style.cssText = "display:flex;gap:6px;align-items:center;flex-wrap:wrap";
@@ -13636,10 +13720,10 @@
         ac.className = "v2-kf-local-card" + (activeModel === "auto" ? " is-ready" : "");
         ac.innerHTML = `
           <div style="display:flex;justify-content:space-between;align-items:center;gap:6px">
-            <strong style="color:#f8fafc">✨ Auto (Smart Default)</strong>
-            <span style="font-size:10px;font-weight:700;padding:2px 6px;border-radius:999px;background:rgba(16,185,129,0.2);color:#6ee7b7">✓ Ready</span>
+            <strong style="color:var(--c-strong)">✨ Auto (Smart Default)</strong>
+            <span style="font-size:10px;font-weight:700;padding:2px 6px;border-radius:999px;background:color-mix(in srgb, var(--c-ok) 20%, transparent);color:var(--c-ok)">✓ Ready</span>
           </div>
-          <div style="font-size:10.5px;color:#94a3b8;line-height:1.35">Automatically picks the best installed local engine for this step.</div>`;
+          <div style="font-size:10.5px;color:var(--c-muted);line-height:1.35">Automatically picks the best installed local engine for this step.</div>`;
         ac.appendChild(makeSelectBtn("auto", true));
         return ac;
       };
@@ -13649,10 +13733,10 @@
         pc.className = "v2-kf-local-card" + (pk.ready && activeModel === pk.id ? " is-ready" : "");
         pc.innerHTML = `
           <div style="display:flex;justify-content:space-between;align-items:center;gap:6px">
-            <strong style="color:#f8fafc">${escapeHtml(pk.label || pk.pack_id)}</strong>
+            <strong style="color:var(--c-strong)">${escapeHtml(pk.label || pk.pack_id)}</strong>
             <span style="font-size:10px;font-weight:700;padding:2px 6px;border-radius:999px;${pk.ready ? "background:rgba(16,185,129,0.2);color:#6ee7b7" : "background:rgba(245,158,11,0.18);color:#fde68a"}">${pk.ready ? "✓ Ready" : `${pk.missing_gb} GB`}</span>
           </div>
-          <div style="font-size:10.5px;color:#94a3b8;line-height:1.35">${escapeHtml(pk.summary || "")}</div>`;
+          <div style="font-size:10.5px;color:var(--c-muted);line-height:1.35">${escapeHtml(pk.summary || "")}</div>`;
         if (!pk.ready) {
           const pBtn = document.createElement("button");
           pBtn.type = "button";
@@ -13695,10 +13779,10 @@
           vc.className = "v2-kf-local-card" + (activeModel === vm.id ? " is-ready" : "");
           vc.innerHTML = `
             <div style="display:flex;justify-content:space-between;align-items:center;gap:6px">
-              <strong style="color:#f8fafc">${escapeHtml(vm.label || vm.id)}</strong>
+              <strong style="color:var(--c-strong)">${escapeHtml(vm.label || vm.id)}</strong>
               <span style="font-size:10px;font-weight:700;padding:2px 6px;border-radius:999px;${vm.ready ? "background:rgba(16,185,129,0.2);color:#6ee7b7" : "background:rgba(245,158,11,0.18);color:#fde68a"}">${vm.ready ? "✓ Ready" : "Not installed"}</span>
             </div>
-            <div style="font-size:10.5px;color:#94a3b8;line-height:1.35">${escapeHtml(vm.summary || "")}</div>`;
+            <div style="font-size:10.5px;color:var(--c-muted);line-height:1.35">${escapeHtml(vm.summary || "")}</div>`;
           vc.appendChild(makeSelectBtn(vm.id, Boolean(vm.ready)));
           allCards.push(vc);
         });
@@ -13711,7 +13795,7 @@
           const top = document.createElement("div");
           top.style.cssText = "display:flex;justify-content:space-between;align-items:center;gap:6px";
           const nm = document.createElement("strong");
-          nm.style.color = "#f8fafc";
+          nm.style.color = "var(--c-strong)";
           nm.textContent = m.label;
           const bdg = document.createElement("span");
           bdg.style.cssText = "font-size:10px;font-weight:700;padding:2px 6px;border-radius:999px;" +
@@ -13720,7 +13804,7 @@
           top.appendChild(nm);
           top.appendChild(bdg);
           const sm = document.createElement("div");
-          sm.style.cssText = "font-size:10.5px;color:#94a3b8;line-height:1.35";
+          sm.style.cssText = "font-size:10.5px;color:var(--c-muted);line-height:1.35";
           sm.textContent = m.summary;
           c.appendChild(top);
           c.appendChild(sm);
@@ -13730,7 +13814,7 @@
             if (job && job.state === "downloading") {
               anyDownloading = true;
               const prog = document.createElement("div");
-              prog.style.cssText = "font-size:10.5px;color:#38bdf8;margin-top:4px";
+              prog.style.cssText = "font-size:10.5px;color:var(--c-blue);margin-top:4px";
               prog.textContent = `⬇ Downloading ${job.current_file} (${job.pct || 0}%)…`;
               c.appendChild(prog);
             } else {
@@ -13753,7 +13837,7 @@
               c.appendChild(dlBtn);
               if (job && job.state === "error" && job.error) {
                 const er = document.createElement("div");
-                er.style.cssText = "font-size:10px;color:#f87171";
+                er.style.cssText = "font-size:10px;color:var(--c-red)";
                 er.textContent = job.error;
                 c.appendChild(er);
               }
@@ -13770,10 +13854,10 @@
         cfCard.className = "v2-kf-local-card" + (cf.angles_ready ? " is-ready" : "");
         cfCard.innerHTML = `
           <div style="display:flex;justify-content:space-between;align-items:center;gap:6px">
-            <strong style="color:#f8fafc">🎥 ComfyUI Angles (Qwen-Edit)</strong>
+            <strong style="color:var(--c-strong)">🎥 ComfyUI Angles (Qwen-Edit)</strong>
             <span style="font-size:10px;font-weight:700;padding:2px 6px;border-radius:999px;${cf.angles_ready ? "background:rgba(16,185,129,0.2);color:#6ee7b7" : "background:rgba(168,85,247,0.2);color:#e9d5ff"}">${cf.angles_ready ? "✓ Ready" : (cf.angles_missing_gb ? cf.angles_missing_gb + " GB pack" : "Not installed")}</span>
           </div>
-          <div style="font-size:10.5px;color:#94a3b8;line-height:1.35">
+          <div style="font-size:10.5px;color:var(--c-muted);line-height:1.35">
             ${cf.angles_ready ? "Active! New camera angles rotate your Set Plate / Anchor automatically." : "Install the free <code>image-qwen-edit</code> pack for native 3D camera rotation."}
           </div>`;
         if (!cf.angles_ready) {
@@ -13814,10 +13898,10 @@
         olCard.className = "v2-kf-local-card" + (olReady ? " is-ready" : "");
         olCard.innerHTML = `
           <div style="display:flex;justify-content:space-between;align-items:center;gap:6px">
-            <strong style="color:#f8fafc">👁️ Ollama Vision QA (Free)</strong>
+            <strong style="color:var(--c-strong)">👁️ Ollama Vision QA (Free)</strong>
             <span style="font-size:10px;font-weight:700;padding:2px 6px;border-radius:999px;${olReady ? "background:rgba(16,185,129,0.2);color:#6ee7b7" : "background:rgba(148,163,184,0.2);color:#cbd5e1"}">${olReady ? "✓ " + ol.best_model : (ol.running ? "No VL model" : "Offline")}</span>
           </div>
-          <div style="font-size:10.5px;color:#94a3b8;line-height:1.35">
+          <div style="font-size:10.5px;color:var(--c-muted);line-height:1.35">
             ${olReady ? "Automatically checks physics &amp; room continuity locally at $0 cost." : "Install Ollama &amp; run <code>ollama pull qwen2.5vl:7b</code> (or <code>gemma3:12b</code>) for free local Vision QA."}
           </div>`;
         allCards.push(olCard);
@@ -13957,7 +14041,7 @@
         const slug = v2KfState.project || ($("proj")?.value || "").trim();
         if (!slug) { setV2KfStatus("Select a book in Step 01 first.", true); return; }
         plateAuditBox.style.display = "block";
-        plateAuditBox.innerHTML = `<div style="font-size:12px;color:#94a3b8">🧩 Building per-plate consistency contact sheets (Step 11 characters &amp; Step 12 sets vs Step 18 keyframes)…</div>`;
+        plateAuditBox.innerHTML = `<div style="font-size:12px;color:var(--c-muted)">🧩 Building per-plate consistency contact sheets (Step 11 characters &amp; Step 12 sets vs Step 18 keyframes)…</div>`;
         try {
           const res = await _v2AuditWithLog(plateAuditBox, "Plate consistency audit",
             (runId) => callApi("/api/v2_plate_audit", { project: slug, audit_run: runId }));
@@ -13969,14 +14053,14 @@
             <button type="button" class="btn btn--ghost" id="bV2KfPlateAuditClose" style="padding:2px 8px;font-size:11px">✕ Close</button>
           </div>`;
           if (warns.length) {
-            html += `<div style="font-size:11px;color:#fbbf24;margin-bottom:8px">${warns.map(w => `• ${esc(w)}`).join("<br>")}</div>`;
+            html += `<div style="font-size:11px;color:var(--c-tungsten);margin-bottom:8px">${warns.map(w => `• ${esc(w)}`).join("<br>")}</div>`;
           }
           if (!sheets.length) {
-            html += `<div style="font-size:12px;color:#94a3b8">No plate sheets built yet — render Step 11 character turnarounds / Step 12 set plates and Step 18 keyframes first.</div>`;
+            html += `<div style="font-size:12px;color:var(--c-muted)">No plate sheets built yet — render Step 11 character turnarounds / Step 12 set plates and Step 18 keyframes first.</div>`;
           } else {
             html += `<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:10px">` +
-              sheets.map(s => `<div style="background:#0a0d14;border:1px solid #334155;border-radius:8px;padding:8px">
-                <div style="font-size:12px;font-weight:700;color:#e2e8f0;margin-bottom:4px">${s.kind === "character" ? "👤" : "🏛️"} ${esc(s.label)} <span style="color:#94a3b8;font-weight:400">(${s.still_count} shot${s.still_count === 1 ? "" : "s"})</span></div>
+              sheets.map(s => `<div style="background:var(--c-sunk);border:1px solid var(--c-line);border-radius:8px;padding:8px">
+                <div style="font-size:12px;font-weight:700;color:var(--c-text);margin-bottom:4px">${s.kind === "character" ? "👤" : "🏛️"} ${esc(s.label)} <span style="color:var(--c-muted);font-weight:400">(${s.still_count} shot${s.still_count === 1 ? "" : "s"})</span></div>
                 <a href="${esc(s.sheet_url)}?t=${ts}" target="_blank" rel="noopener"><img src="${esc(s.sheet_url)}?t=${ts}" alt="${esc(s.label)} plate sheet" style="width:100%;border-radius:6px;display:block"></a>
               </div>`).join("") + `</div>`;
           }
@@ -13984,7 +14068,7 @@
           const btnClose = $("bV2KfPlateAuditClose");
           if (btnClose) btnClose.addEventListener("click", () => { plateAuditBox.style.display = "none"; });
         } catch (err) {
-          plateAuditBox.innerHTML = `<div style="font-size:12px;color:#f87171">Plate audit failed: ${esc(err.message || err)}</div>`;
+          plateAuditBox.innerHTML = `<div style="font-size:12px;color:var(--c-red)">Plate audit failed: ${esc(err.message || err)}</div>`;
         }
       });
     }
@@ -14218,7 +14302,7 @@
     const el = $("v2TurnStatus");
     if (!el) return;
     el.textContent = msg || "";
-    el.style.color = isErr ? "#f87171" : "#34d399";
+    el.classList.toggle("is-error", Boolean(isErr));
   }
 
   // The prompt of every Step 11 picture: what it was drawn with, and what the button would send now (turnaround_prompts.py)
@@ -14305,6 +14389,57 @@
     document.querySelectorAll("#v2TurnList .v2-turn-prompt").forEach(fillV2TurnPrompt);
   }
 
+  // Step 11 reads as a model sheet: each outfit's four views stand on one studio backdrop (the strip), each view's
+  // buttons and prompts in the column under it, then the sheets drawn from the views. Styles: static/css/step11.css.
+  const T11_VIEWS = [
+    ["front", "Front", "front view"],
+    ["three_quarter", "3/4", "3/4 view"],
+    ["profile", "Profile", "profile"],
+    ["back", "Back", "back view"],
+  ];
+
+  function t11El(tag, cls, text) {
+    const el = document.createElement(tag);
+    if (cls) el.className = cls;
+    if (text != null) el.textContent = text;
+    return el;
+  }
+
+  function t11Button(label, cls, title) {
+    const b = t11El("button", "btn " + cls, label);
+    b.type = "button";
+    if (title) b.title = title;
+    return b;
+  }
+
+  // "JUDAH" / "judah" -> "Judah"; a name already in mixed case stays as written
+  function t11Name(name) {
+    const s = String(name || "");
+    if (s !== s.toUpperCase() && s !== s.toLowerCase()) return s;
+    return s.toLowerCase().replace(/(^|[\s\-'])(\p{L})/gu, (m, a, b) => a + b.toUpperCase());
+  }
+
+  // "S001-S002,S011-S9999" -> "Scenes S001–S002 and S011 onward"
+  function t11Scenes(scenes) {
+    const raw = String(scenes || "").trim();
+    if (!raw || /^all scenes$/i.test(raw)) return "Every scene";
+    const parts = raw.split(/\s*,\s*/).filter(Boolean).map(p => {
+      const [a, b] = p.split(/\s*-\s*/);
+      if (!b || a === b) return a;
+      return /^S?9{3,}$/i.test(b) ? `${a} onward` : `${a}–${b}`;
+    });
+    const joined = parts.length > 1 ? parts.slice(0, -1).join(", ") + " and " + parts[parts.length - 1] : parts[0];
+    return "Scenes " + joined;
+  }
+
+  function t11Zoomable(img, url) {
+    img.tabIndex = 0;
+    img.setAttribute("role", "link");
+    const open = () => window.open(url, "_blank", "noopener");
+    img.addEventListener("click", open);
+    img.addEventListener("keydown", (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); open(); } });
+  }
+
   function renderV2Turnarounds() {
     const list = $("v2TurnList");
     const summary = $("v2TurnSummary");
@@ -14318,98 +14453,53 @@
     const chars = [...(v2TurnState.characters || [])].sort((a, b) =>
       String(a.name || "").localeCompare(String(b.name || ""), undefined, { sensitivity: "base" })
     );
-    let totalViews = 0, doneViews = 0;
+    const outfitsOf = (c) => (c.outfits && c.outfits.length)
+      ? c.outfits
+      : [{ id: "default", scenes: "All Scenes", location: "", wardrobe: c.desc || "", views: c.views || {} }];
+    let totalViews = 0, doneViews = 0, totalOutfits = 0;
     chars.forEach(c => {
-      const outfits = (c.outfits && c.outfits.length) ? c.outfits : [{ id: "default", scenes: "All Scenes", location: "", wardrobe: c.desc || "", views: c.views || {} }];
-      outfits.forEach(of => {
+      outfitsOf(c).forEach(of => {
+        totalOutfits++;
         totalViews += 4;
-        doneViews += ["front", "three_quarter", "profile", "back"].filter(v => of.views && of.views[v] && of.views[v].has_image).length;
+        doneViews += T11_VIEWS.filter(([v]) => of.views && of.views[v] && of.views[v].has_image).length;
       });
     });
     if (summary) {
       summary.textContent = chars.length
-        ? `${chars.length} character(s) synced from Step 08 · ${doneViews}/${totalViews} turnaround views locked · Style: ${v2TurnState.look}`
-        : "No characters found yet. Run Step 08 (Continuity) or Step 10 (Cast) first.";
+        ? `${chars.length} ${chars.length === 1 ? "character" : "characters"}, ${totalOutfits} ${totalOutfits === 1 ? "outfit" : "outfits"}. `
+          + `${doneViews} of ${totalViews} views drawn. Style: ${v2TurnState.look}.`
+        : "No characters yet. Run Step 08 (Continuity) or Step 10 (Cast) first, then press Sync descriptions.";
     }
-    if (badge) badge.textContent = doneViews > 0 ? `✓ ${doneViews}/${totalViews} Views` : `${chars.length} Characters`;
-
-    const VIEWS = [
-      ["front", "Front View"],
-      ["three_quarter", "3/4 Angle"],
-      ["profile", "Side Profile"],
-      ["back", "Back View"],
-    ];
+    if (badge) badge.textContent = doneViews > 0 ? `${doneViews}/${totalViews} views` : `${chars.length} characters`;
 
     chars.forEach(c => {
-      const card = document.createElement("div");
-      card.className = "direct-story-card v2-turn-card";
-      const outfits = (c.outfits && c.outfits.length) ? c.outfits : [{ id: "default", scenes: "All Scenes", location: "", wardrobe: c.desc || "", views: c.views || {} }];
+      const outfits = outfitsOf(c);
+      const display = t11Name(c.name);
+      const card = t11El("article", "t11-character");
+      card.setAttribute("aria-label", display);
 
-      const hdr = document.createElement("div");
-      hdr.style.cssText = "display:flex;flex-direction:column;gap:6px;margin-bottom:10px";
-      const titleRow = document.createElement("div");
-      titleRow.style.cssText = "display:flex;align-items:center;flex-wrap:wrap;gap:8px";
-      const title = document.createElement("strong");
-      title.style.color = "#f59e0b";
-      title.textContent = c.name.toUpperCase() + (outfits.length > 1 ? ` · ${outfits.length} Wardrobe Changes` : "");
-      titleRow.appendChild(title);
-      if (Array.isArray(c.aliases) && c.aliases.length) {   // spellings merged into this one character (as on Step 10)
-        const aka = document.createElement("span");
-        aka.className = "v2-cast-aliases";
-        aka.style.cssText = "font-size:11px;color:#94a3b8";
-        aka.textContent = "Also called: " + c.aliases.join(", ");
-        titleRow.appendChild(aka);
-      }
+      // Who this is: name, identity control, facts in one sentence line, the description
+      const head = t11El("header", "t11-head");
+      head.appendChild(t11El("h3", "t11-name", display));
 
       const ident = c.identity || {};
-      const badge = document.createElement("span");
-      if (ident.linked_variants && ident.linked_variants.length) {
-        if (ident.has_canonical_ref && ident.ref_source_name) {
-          badge.style.cssText = "padding:2px 8px;border-radius:999px;background:rgba(16,185,129,0.14);border:1px solid rgba(16,185,129,0.45);color:#a7f3d0;font-size:11px;font-weight:600";
-          badge.textContent = `🔗 Same character (${ident.canonical_label}) · Ref: ${ident.ref_source_name}`;
-          badge.title = `Costume & scene changes for ${c.name} automatically use ${ident.ref_source_name}'s generated picture as visual reference.`;
-        } else {
-          badge.style.cssText = "padding:2px 8px;border-radius:999px;background:rgba(56,189,248,0.14);border:1px solid rgba(56,189,248,0.45);color:#bae6fd;font-size:11px;font-weight:600";
-          badge.textContent = `🔗 Shared identity: ${ident.canonical_label} (${ident.linked_variants.join(", ")})`;
-          badge.title = `First Front View generated for ${ident.canonical_label} will automatically be used as the visual reference for all linked costumes/variants.`;
-        }
-      } else if (ident.is_twin) {
-        badge.style.cssText = "padding:2px 8px;border-radius:999px;background:rgba(168,85,247,0.16);border:1px solid rgba(168,85,247,0.45);color:#e9d5ff;font-size:11px;font-weight:600";
-        badge.textContent = `👯 Explicit Twin (${(ident.twin_with || []).join(", ")})`;
-      } else {
-        badge.style.cssText = "padding:2px 8px;border-radius:999px;background:rgba(148,163,184,0.12);border:1px solid rgba(148,163,184,0.32);color:#cbd5e1;font-size:11px";
-        badge.textContent = "🎭 Distinct Character (non-twin)";
-        badge.title = "Enforced as visually distinct from other cast members unless explicitly described as twins.";
-      }
-      titleRow.appendChild(badge);
-
-      if (c.style_override) {
-        const ovPill = document.createElement("span");
-        ovPill.style.cssText = "padding:2px 8px;border-radius:999px;background:rgba(14,165,233,0.16);border:1px solid rgba(56,189,248,0.45);color:#bae6fd;font-size:11px;font-weight:600";
-        const stObj = V2_STYLE_RECIPES[c.style_override];
-        ovPill.textContent = `🎨 Style Override: ${stObj ? stObj.label : c.style_override}`;
-        titleRow.appendChild(ovPill);
-      }
-
+      const idWrap = t11El("label", "t11-identity");
       const idSel = document.createElement("select");
-      idSel.style.cssText = "margin-left:auto;background:#0f172a;color:#cbd5e1;border:1px solid #334155;border-radius:6px;padding:2px 6px;font-size:11px;max-width:240px";
-      idSel.title = "Character identity control: link costume/scene variants so they share the same face & reference image, or keep independent.";
-      const optAuto = document.createElement("option");
+      idSel.title = "Link costume or scene variants so they share one face and reference picture, or keep this character separate.";
+      const optAuto = t11El("option", "", `Identity: automatic (${t11Name(ident.canonical_label || c.name)})`);
       optAuto.value = "";
-      optAuto.textContent = `Identity: Auto (${ident.canonical_label || c.name.toUpperCase()})`;
       idSel.appendChild(optAuto);
-      const optSelf = document.createElement("option");
+      const optSelf = t11El("option", "", "Keep as a separate character");
       optSelf.value = "__self__";
-      optSelf.textContent = "Keep Independent (distinct character)";
       idSel.appendChild(optSelf);
       chars.forEach(other => {
         if (!other.name || other.name.toLowerCase() === c.name.toLowerCase()) return;
-        const opt = document.createElement("option");
+        const opt = t11El("option", "", `Same character as ${t11Name(other.name)}`);
         opt.value = other.name;
-        opt.textContent = `Same character as ${other.name}`;
         idSel.appendChild(opt);
       });
       idSel.value = ident.override || "";
+      idSel.setAttribute("aria-label", `Identity of ${display}`);
       idSel.addEventListener("change", async () => {
         try {
           await callApi("/api/v2_character_identity_link", {
@@ -14418,58 +14508,59 @@
             target_base: idSel.value,
           });
           await loadV2Turnarounds();
-          setV2TurnStatus(`✓ Updated character identity control for ${c.name}.`);
+          setV2TurnStatus(`Identity of ${display} updated.`);
         } catch (err) {
-          setV2TurnStatus("Could not update character identity: " + (err.message || err), true);
+          setV2TurnStatus(`Could not update the identity of ${display}: ` + (err.message || err), true);
         }
       });
-      titleRow.appendChild(idSel);
-      hdr.appendChild(titleRow);
+      idWrap.appendChild(idSel);
+      head.appendChild(idWrap);
 
-      if (c.desc) {
-        const desc = document.createElement("div");
-        desc.style.cssText = "color:#cbd5e1;font-size:var(--text-xs);line-height:1.45;white-space:normal;word-break:break-word";
-        desc.textContent = c.desc;
-        hdr.appendChild(desc);
+      const facts = [];
+      if (ident.linked_variants && ident.linked_variants.length) {
+        if (ident.has_canonical_ref && ident.ref_source_name) {
+          facts.push(`Same character as ${t11Name(ident.canonical_label)}; costume changes are drawn from ${t11Name(ident.ref_source_name)}'s picture.`);
+        } else {
+          facts.push(`Same character as ${ident.linked_variants.map(t11Name).join(", ")}; the first front view drawn becomes the reference for all of them.`);
+        }
+      } else if (ident.is_twin) {
+        facts.push(`Twin of ${(ident.twin_with || []).map(t11Name).join(", ")}.`);
+      } else {
+        facts.push("Drawn to look different from the rest of the cast.");
       }
-      card.appendChild(hdr);
+      if (c.style_override) {
+        const stObj = V2_STYLE_RECIPES[c.style_override];
+        facts.push(`Own style: ${stObj ? stObj.label : c.style_override}.`);
+      }
+      if (Array.isArray(c.aliases) && c.aliases.length) facts.push(`Also called ${c.aliases.join(", ")}.`);
+      head.appendChild(t11El("p", "t11-facts", facts.join(" ")));
+      if (c.desc) head.appendChild(t11El("p", "t11-desc", c.desc));
+      card.appendChild(head);
 
       outfits.forEach((of, ofIdx) => {
-        const sec = document.createElement("div");
-        if (ofIdx > 0) sec.style.cssText = "margin-top:12px;padding-top:12px;border-top:1px solid #232d3f;";
+        const outfitId = of.id || "default";
+        const ofName = outfits.length > 1 ? `Outfit ${ofIdx + 1}` : "Outfit";
+        const where = t11Scenes(of.scenes) + (of.location ? `, ${of.location}` : "");
+        const sec = t11El("section", "t11-outfit");
+        sec.setAttribute("aria-label", `${display}, ${ofName}`);
 
-        const ofHdr = document.createElement("div");
-        ofHdr.style.cssText = "display:flex;align-items:flex-start;flex-wrap:wrap;gap:6px;margin-bottom:8px;font-size:12px;";
-        const pill = document.createElement("span");
-        pill.style.cssText = "padding:2px 8px;border-radius:999px;background:rgba(245,158,11,0.14);border:1px solid rgba(245,158,11,0.45);color:#fde68a;font-weight:600;font-size:11px;";
-        pill.textContent = `👗 ${of.scenes || "All Scenes"}` + (of.location ? ` · ${of.location}` : "");
-        ofHdr.appendChild(pill);
+        const ofHead = t11El("div", "t11-outfit-head");
+        ofHead.appendChild(t11El("h4", "t11-outfit-title", `${ofName}: ${where}`));
         if (of.wardrobe && of.wardrobe !== c.desc) {
-          const wTxt = document.createElement("span");
-          wTxt.style.cssText = "color:#e2e8f0;font-size:11px;line-height:1.45;flex:1;min-width:200px;white-space:normal;word-break:break-word;";
-          wTxt.textContent = of.wardrobe;
-          ofHdr.appendChild(wTxt);
+          ofHead.appendChild(t11El("span", "t11-outfit-wardrobe", of.wardrobe));
         } else if (!of.wardrobe && !c.desc) {
-          const wTxt = document.createElement("span");
-          wTxt.style.cssText = "color:#94a3b8;font-size:11px;flex:1;";
-          wTxt.textContent = "No specific wardrobe set in Step 08 yet";
-          ofHdr.appendChild(wTxt);
+          ofHead.appendChild(t11El("span", "t11-outfit-wardrobe", "No wardrobe set in Step 08 yet."));
         }
-
         if (of.id && of.id !== "default") {
-          const btnDelOf = document.createElement("button");
-          btnDelOf.type = "button";
-          btnDelOf.className = "btn btn--ghost";
-          btnDelOf.style.cssText = "padding:2px 8px;font-size:11px;color:#f87171;margin-left:auto;";
-          btnDelOf.textContent = "🗑️ Delete Outfit";
-          btnDelOf.title = `Delete this wardrobe change for ${c.name} (also removes it from Step 08)`;
+          const btnDelOf = t11Button("Delete outfit", "btn--ghost t11-danger",
+            `Delete this outfit of ${display} (also removes it from Steps 08 and 10)`);
           btnDelOf.addEventListener("click", async () => {
             const ok = await showInstallApprovalModal(
-              `Delete "${of.scenes || "Outfit"}" for ${c.name}?`,
-              `This will remove this wardrobe change ("${(of.wardrobe || "").slice(0, 80)}") from Step 11 AND Step 10 (Cast & Characters), and delete its generated turnaround images.\n\nClick OK to delete, or Cancel to keep it.`
+              `Delete ${ofName.toLowerCase()} of ${display}?`,
+              `This removes the outfit "${(of.wardrobe || "").slice(0, 80)}" from Step 11 and Step 10 (Cast), and deletes its turnaround pictures.\n\nClick OK to delete, or Cancel to keep it.`
             );
             if (!ok) return;
-            setV2TurnStatus(`Deleting outfit ${of.scenes} for ${c.name}…`);
+            setV2TurnStatus(`Deleting ${ofName.toLowerCase()} of ${display}…`);
             try {
               await callApi("/api/v2_wardrobe_state_delete", {
                 project: v2TurnState.project,
@@ -14477,70 +14568,68 @@
                 outfit_index: ofIdx,
               });
               await loadV2Turnarounds();
-              setV2TurnStatus(`✓ Deleted outfit "${of.scenes}" for ${c.name} (synced back to Step 08).`);
+              setV2TurnStatus(`Deleted ${ofName.toLowerCase()} of ${display} (Step 08 updated too).`);
             } catch (err) {
-              setV2TurnStatus("Could not delete outfit: " + (err.message || err), true);
+              setV2TurnStatus(`Could not delete ${ofName.toLowerCase()} of ${display}: ` + (err.message || err), true);
             }
           });
-          ofHdr.appendChild(btnDelOf);
+          ofHead.appendChild(btnDelOf);
         }
-        sec.appendChild(ofHdr);
+        sec.appendChild(ofHead);
 
-        const grid = document.createElement("div");
-        grid.style.cssText = "display:grid;grid-template-columns:repeat(auto-fit, minmax(200px, 1fr));gap:10px";
-
+        // The strip: backdrop, then picture and controls of each view in turn
+        const sheet = t11El("div", "t11-sheet");
+        sheet.appendChild(t11El("div", "t11-backdrop"));
         const hasOutfitFront = Boolean(of.views && of.views.front && of.views.front.has_image);
         const hasBaseFront = Boolean(outfits[0] && outfits[0].views && outfits[0].views.front && outfits[0].views.front.has_image);
         const hasFrontRef = hasOutfitFront || hasBaseFront;
 
-        VIEWS.forEach(([vk, vlabel]) => {
+        T11_VIEWS.forEach(([vk, vlabel, vname], col) => {
           const vinfo = (of.views && of.views[vk]) || {};
           const needsFront = vk !== "front" && !hasFrontRef;
-          const box = document.createElement("div");
-          box.style.cssText = "background:#0a0d14;border:1px solid #232d3f;border-radius:8px;padding:8px;display:flex;flex-direction:column;gap:6px";
+          const what = `the ${vname} of ${display} (${ofName.toLowerCase()})`;
 
-          const imgBox = document.createElement("div");
-          imgBox.style.cssText = "aspect-ratio:1/1;background:#020617;border-radius:6px;overflow:hidden;display:flex;align-items:center;justify-content:center;color:#64748b;font-size:11px;text-align:center;padding:6px";
+          const frame = t11El("figure", "t11-frame");
+          frame.style.gridColumn = String(col + 1);
           if (vinfo.has_image && vinfo.image_url) {
             const img = document.createElement("img");
             img.src = vinfo.image_url;
-            img.alt = `${c.name} ${of.scenes} ${vlabel}`;
-            img.style.cssText = "width:100%;height:100%;object-fit:cover;cursor:zoom-in";
-            img.addEventListener("click", () => window.open(vinfo.image_url, "_blank"));
-            imgBox.appendChild(img);
+            img.alt = `${display}, ${ofName.toLowerCase()}, ${vname}`;
+            img.loading = "lazy";
+            t11Zoomable(img, vinfo.image_url);
+            frame.appendChild(img);
           } else {
-            imgBox.textContent = needsFront
-              ? `${vlabel} · Generate Front View first (used as reference)`
-              : `${c.name} · ${of.scenes} · ${vlabel}`;
+            frame.classList.add("t11-frame--empty");
+            frame.appendChild(t11El("span", "", needsFront ? "Draw the front first. This view is drawn from it." : "Not drawn yet"));
           }
-          box.appendChild(imgBox);
+          sheet.appendChild(frame);
 
-          const row = document.createElement("div");
-          row.style.cssText = "display:flex;gap:6px";
-          const btnGen = document.createElement("button");
-          btnGen.type = "button";
-          btnGen.className = "btn " + (vinfo.has_image ? "btn--secondary" : "btn--primary");
-          btnGen.style.cssText = "flex:1;padding:4px 8px;font-size:11px";
-          btnGen.textContent = vinfo.has_image
-            ? `↺ Re-roll`
-            : (needsFront ? `🔒 Front View First` : `✨ Generate ${vlabel}`);
+          const box = t11El("div", "t11-view");
+          box.style.gridColumn = String(col + 1);
+          box.appendChild(t11El("span", "t11-caption", vlabel));
+
+          const row = t11El("div", "t11-actions");
+          const btnGen = t11Button(
+            vinfo.has_image ? "Draw again" : (needsFront ? "Draw the front first" : "Draw"),
+            (vinfo.has_image ? "btn--secondary" : "btn--primary") + " t11-draw"
+          );
           if (needsFront) {
             btnGen.disabled = true;
-            btnGen.title = `Generate or upload the Front View of ${c.name} first — ${vlabel} uses the Front View as its visual reference.`;
+            btnGen.title = `The ${vname} is drawn from the front view. Draw or upload the front of ${display} first.`;
           } else if (vk !== "front") {
-            btnGen.title = `Uses ${c.name}'s Front View as the visual reference to preserve face, clothing, and proportions.`;
+            btnGen.title = `Drawn from the front view of ${display}, so face, clothing and proportions match.`;
           }
           btnGen.addEventListener("click", async () => {
-            const stopBusy = startBusyFeedback(btnGen, box, `Generating ${c.name} (${of.scenes} · ${vlabel})…`);
+            const stopBusy = startBusyFeedback(btnGen, [box, frame], `Drawing ${what}…`);
             const refHint = vk !== "front"
-              ? " using Front View reference"
-              : (ident.has_canonical_ref && ident.ref_source_name ? ` using ${ident.ref_source_name} reference` : "");
-            setV2TurnStatus(`Generating ${vlabel} for ${c.name} (${of.scenes})${refHint}…`);
+              ? " from the front view"
+              : (ident.has_canonical_ref && ident.ref_source_name ? ` from ${t11Name(ident.ref_source_name)}'s picture` : "");
+            setV2TurnStatus(`Drawing ${what}${refHint}…`);
             try {
               const res = await callApi("/api/v2_turnaround_render", {
                 project: v2TurnState.project,
                 character: c.name,
-                outfit_id: of.id || "default",
+                outfit_id: outfitId,
                 view: vk,
                 desc: c.desc,
                 wardrobe: of.wardrobe || "",
@@ -14555,19 +14644,20 @@
                 renderV2Turnarounds();
               }
               const cc = res.character_control || {};
-              let refTag = res.model ? ` (${res.model})` : "";
+              const model = res.model || "local";
+              let refTag = res.model ? ` with ${res.model}` : "";
               if (cc.reference_reason === "same_character_costume_change" && cc.reference_source) {
-                refTag = ` using ${cc.reference_source} as character reference (${res.model || "local"})`;
+                refTag = `, drawn from ${t11Name(cc.reference_source)}'s picture with ${model}`;
               } else if (cc.reference_reason === "front_view_angle_rotation") {
-                refTag = ` using Front View reference (${res.model || "local"})`;
+                refTag = `, drawn from the front view with ${model}`;
               } else if (cc.reference_reason === "explicit_twin" && cc.reference_source) {
-                refTag = ` using explicit twin reference ${cc.reference_source} (${res.model || "local"})`;
+                refTag = `, drawn from twin ${t11Name(cc.reference_source)} with ${model}`;
               } else if (cc.distinctness && cc.distinctness.diversified_retry) {
-                refTag = ` (distinct non-twin, auto-diversified via ${res.model || "local"})`;
+                refTag = `, redrawn with ${model} to look different from the rest of the cast`;
               }
-              setV2TurnStatus(`✓ Generated ${vlabel} for ${c.name} (${of.scenes})${refTag}!`);
+              setV2TurnStatus(`Drew ${what}${refTag}.`);
             } catch (err) {
-              setV2TurnStatus("Turnaround failed: " + (err.message || err), true);
+              setV2TurnStatus(`Could not draw ${what}: ` + (err.message || err), true);
             } finally {
               stopBusy();
             }
@@ -14576,126 +14666,110 @@
           const upIn = document.createElement("input");
           upIn.type = "file";
           upIn.accept = "image/*";
-          upIn.style.display = "none";
+          upIn.hidden = true;
+          const btnUp = t11Button("Upload", "btn--ghost", `Use your own picture as ${what}`);
+          btnUp.addEventListener("click", () => upIn.click());
           upIn.addEventListener("change", () => {
             const f = upIn.files && upIn.files[0];
             if (!f) return;
             const reader = new FileReader();
             reader.onload = async () => {
-              const stopBusy = startBusyFeedback(btnUp, box, `Uploading ${f.name}…`);
+              const stopBusy = startBusyFeedback(btnUp, [box, frame], `Uploading ${f.name}…`);
               try {
                 const res = await callApi("/api/v2_turnaround_render", {
                   project: v2TurnState.project,
                   character: c.name,
-                  outfit_id: of.id || "default",
+                  outfit_id: outfitId,
                   view: vk,
                   image_base64: reader.result,
                 });
                 of.views[vk] = { has_image: true, image_url: res.image_url + "?t=" + Date.now() };
                 renderV2Turnarounds();
                 if (res.reference_prompt && window.studioRefPrompt) window.studioRefPrompt.show(res.reference_prompt);
-                setV2TurnStatus(`✓ Uploaded ${vlabel} reference for ${c.name} (${of.scenes}) — writing its prompt from the picture.`);
+                setV2TurnStatus(`Uploaded ${what}. Writing its prompt from the picture.`);
               } catch (err) {
-                setV2TurnStatus("Upload failed: " + (err.message || err), true);
+                setV2TurnStatus(`Could not upload ${what}: ` + (err.message || err), true);
               } finally {
                 stopBusy();
               }
             };
             reader.readAsDataURL(f);
           });
-          const btnUp = document.createElement("button");
-          btnUp.type = "button";
-          btnUp.className = "btn btn--ghost";
-          btnUp.style.cssText = "padding:4px 8px;font-size:11px";
-          btnUp.textContent = "📷";
-          btnUp.title = `Upload custom ${vlabel} reference photo for ${of.scenes}`;
-          btnUp.addEventListener("click", () => upIn.click());
+          row.append(btnGen, btnUp);
 
-          row.appendChild(btnGen);
-          row.appendChild(btnUp);
           if (vinfo.has_image) {
-            const btnDelPic = document.createElement("button");
-            btnDelPic.type = "button";
-            btnDelPic.className = "btn btn--ghost";
-            btnDelPic.style.cssText = "padding:4px 8px;font-size:11px;color:#f87171";
-            btnDelPic.textContent = "🗑️";
-            btnDelPic.title = `Delete this ${vlabel} picture so it will not be used as a reference`;
+            const btnDelPic = t11Button("Delete", "btn--ghost t11-danger",
+              `Delete ${what} so it is not used as a reference`);
             btnDelPic.addEventListener("click", async () => {
               const ok = await showInstallApprovalModal(
-                `Delete ${c.name}'s ${vlabel} picture?`,
-                `This removes the ${vlabel} image for ${of.scenes || "this outfit"} so it will NOT be used as a visual reference for future turnarounds or keyframes.\n\nClick OK to delete, or Cancel to keep it.`
+                `Delete ${what}?`,
+                `The picture will no longer be used as a reference for turnarounds or keyframes.\n\nClick OK to delete, or Cancel to keep it.`
               );
               if (!ok) return;
               try {
                 await callApi("/api/v2_turnaround_delete", {
                   project: v2TurnState.project,
                   character: c.name,
-                  outfit_id: of.id || "default",
+                  outfit_id: outfitId,
                   view: vk,
                 });
                 of.views[vk] = { has_image: false, image_url: "" };
                 renderV2Turnarounds();
-                setV2TurnStatus(`✓ Deleted ${vlabel} image for ${c.name} (${of.scenes}).`);
+                setV2TurnStatus(`Deleted ${what}.`);
               } catch (err) {
-                setV2TurnStatus("Could not delete image: " + (err.message || err), true);
+                setV2TurnStatus(`Could not delete ${what}: ` + (err.message || err), true);
               }
             });
             row.appendChild(btnDelPic);
           }
           row.appendChild(upIn);
           box.appendChild(row);
-          mountV2TurnPrompt(box, c.name, of.id || "default", vk, vlabel);
-          mountRefPrompt(box, 11, `${c.name} (${vk.replace(/_/g, " ")}${of.id && of.id !== "default" ? ", " + of.id : ""})`, null);
 
-          // One-Click Restyle Front View into any of the 30+ visual styles (FLUX.2-klein-4B -r ref)
+          // Restyle the front view into another look (FLUX.2-klein-4B with the front as reference)
           if (vk === "front" && vinfo.has_image) {
-            const restyleRow = document.createElement("div");
-            restyleRow.style.cssText = "display:flex;gap:4px;align-items:center;margin-top:2px;";
+            const restyleRow = t11El("div", "t11-restyle");
             const restyleSel = document.createElement("select");
-            restyleSel.style.cssText = "flex:1;min-width:0;padding:3px 6px;background:#0f172a;color:#bae6fd;border:1px solid #334155;border-radius:4px;font-size:11px;";
+            restyleSel.setAttribute("aria-label", `Style to restyle the front of ${display} into`);
             populateStyleSelect(restyleSel, c.style_override || v2TurnState.look || "claymation", null);
-            const btnRestyle = document.createElement("button");
-            btnRestyle.type = "button";
-            btnRestyle.className = "btn btn--secondary";
-            btnRestyle.style.cssText = "padding:3px 8px;font-size:11px;flex-shrink:0;";
-            btnRestyle.textContent = "🎨 Restyle";
-            btnRestyle.title = "Transform this Front View into the selected visual style while preserving character identity & pose.";
+            const btnRestyle = t11Button("Restyle", "btn--secondary",
+              "Redraw this front view in the chosen style, keeping the character and pose.");
             btnRestyle.addEventListener("click", async () => {
               const targetStyle = restyleSel.value;
               if (!targetStyle) return;
               const styleLbl = (V2_STYLE_RECIPES[targetStyle] || {}).label || targetStyle;
-              const stopBusy = startBusyFeedback(btnRestyle, box, `Restyling ${c.name} into ${styleLbl}…`);
-              setV2TurnStatus(`Restyling ${c.name} (${of.scenes}) into ${styleLbl} using Front View reference…`);
+              const stopBusy = startBusyFeedback(btnRestyle, [box, frame], `Restyling ${display} as ${styleLbl}…`);
+              setV2TurnStatus(`Restyling the front of ${display} (${ofName.toLowerCase()}) as ${styleLbl}…`);
               try {
                 const res = await callApi("/api/v2_turnaround_restyle", {
                   project: v2TurnState.project,
                   character: c.name,
-                  outfit_id: of.id || "default",
+                  outfit_id: outfitId,
                   style_id: targetStyle,
                   desc: c.desc,
                   wardrobe: of.wardrobe || "",
                 });
                 of.views[vk] = { has_image: true, image_url: res.image_url + "?t=" + Date.now() };
                 await loadV2Turnarounds();
-                setV2TurnStatus(`✓ Restyled ${c.name} into ${res.style_name || styleLbl} (${res.model || "local"})!`);
+                setV2TurnStatus(`Restyled ${display} as ${res.style_name || styleLbl} with ${res.model || "local"}.`);
               } catch (err) {
-                setV2TurnStatus("Restyle failed: " + (err.message || err), true);
+                setV2TurnStatus(`Could not restyle ${display}: ` + (err.message || err), true);
               } finally {
                 stopBusy();
               }
             });
-            restyleRow.appendChild(restyleSel);
-            restyleRow.appendChild(btnRestyle);
+            restyleRow.append(restyleSel, btnRestyle);
             box.appendChild(restyleRow);
           }
 
+          mountV2TurnPrompt(box, c.name, outfitId, vk, vlabel);
+          mountRefPrompt(box, 11, `${c.name} (${vk.replace(/_/g, " ")}${of.id && of.id !== "default" ? ", " + of.id : ""})`, null);
           attachInlineDebugPane({
             card: box,
             mediaUrl: "/api/v2_turnaround_render",
             getBody: () => ({
               project: v2TurnState.project,
               character: c.name,
-              outfit_id: of.id || "default",
+              outfit_id: outfitId,
               view: vk,
               desc: c.desc,
               wardrobe: of.wardrobe || "",
@@ -14705,112 +14779,86 @@
             }),
             onReload: () => loadV2Turnarounds(),
           });
-          grid.appendChild(box);
+          sheet.appendChild(box);
         });
+        sec.appendChild(sheet);
 
-        sec.appendChild(grid);
-
-        // One canvas: the 3/4, side and back views drawn together from the front view (shared details), and the
-        // Step 10 expression sheet. Both need the front view.
-        const canvasBar = document.createElement("div");
-        canvasBar.style.cssText = "margin-top:10px;padding:8px;background:#0a0d14;border:1px solid rgba(167,139,250,0.4);border-radius:8px;display:flex;flex-wrap:wrap;align-items:center;gap:10px;";
-        [["canvas", "All views (one canvas)"], ["expressions", "Expression sheet"]].forEach(([key, lbl]) => {
+        // Sheets drawn from the views
+        const sheets = t11El("div", "t11-sheets");
+        const frontOk = hasOutfitFront;
+        [["canvas", "/api/v2_turnaround_views", "All views in one picture", "the views", "The 3/4, profile and back drawn together from the front view."],
+         ["expressions", "/api/v2_expression_sheet", "Expression sheet", "the expression sheet", "Faces from Step 10, drawn from the front view."]
+        ].forEach(([key, api, title, what, note]) => {
+          const item = t11El("div", "t11-sheet-item");
+          item.appendChild(t11El("h5", "", title));
+          item.appendChild(t11El("p", "", note));
           const info = of[key] || {};
-          if (!(info.has_image && info.image_url)) return;
-          const im = document.createElement("img");
-          im.src = info.image_url + "?t=" + Date.now();
-          im.alt = `${c.name} ${lbl}`;
-          im.width = 210;
-          im.height = 90;
-          im.style.cssText = "width:210px;height:90px;object-fit:contain;background:#111827;border-radius:6px;border:1px solid #a78bfa;cursor:zoom-in;";
-          im.addEventListener("click", () => window.open(info.image_url, "_blank"));
-          canvasBar.appendChild(im);
-        });
-        const frontOk = !!(of.views && of.views.front && of.views.front.has_image);
-        [["/api/v2_turnaround_views", "🧩 Draw all views in one canvas", "views"],
-         ["/api/v2_expression_sheet", "🙂 Expression sheet", "expression sheet"]].forEach(([api, label, what]) => {
-          const b = document.createElement("button");
-          b.type = "button";
-          b.className = "btn btn--secondary";
-          b.style.cssText = "padding:4px 10px;font-size:11px;";
-          b.textContent = label;
+          if (info.has_image && info.image_url) {
+            const im = document.createElement("img");
+            im.src = info.image_url + "?t=" + Date.now();
+            im.alt = `${display}, ${ofName.toLowerCase()}, ${title.toLowerCase()}`;
+            im.loading = "lazy";
+            t11Zoomable(im, info.image_url);
+            item.appendChild(im);
+          }
+          const ctrls = t11El("div", "t11-sheet-ctrls");
+          const b = t11Button(info.has_image ? "Draw again" : "Draw", "btn--secondary",
+            frontOk ? `Draw ${what} of ${display} in one picture from the front view` : "Draw the front view first");
           b.disabled = !frontOk;
-          b.title = frontOk ? `Draw the ${what} of ${c.name} in one picture from the front view` : "Render the front view first";
           b.addEventListener("click", async () => {
-            const stopBusy = startBusyFeedback(b, canvasBar, `Drawing the ${what} of ${c.name}…`);
+            const stopBusy = startBusyFeedback(b, item, `Drawing ${what} of ${display}…`);
             try {
-              const res = await callApi(api, { project: v2TurnState.project, character: c.name, outfit_id: of.id || "default",
+              const res = await callApi(api, { project: v2TurnState.project, character: c.name, outfit_id: outfitId,
                                                engine: _currentV2VisualEngine() });
-              setV2TurnStatus(res.status === "ok" ? `✓ ${c.name}: ${what} drawn (${res.figures} figures).`
-                                                  : `${c.name}: ${res.message || what + " incomplete"}`, res.status !== "ok");
+              setV2TurnStatus(res.status === "ok" ? `Drew ${what} of ${display} (${res.figures} figures).`
+                                                  : `${display}: ${res.message || what + " not finished"}`, res.status !== "ok");
               await loadV2Turnarounds();
             } catch (err) {
-              setV2TurnStatus(`${what} failed: ` + (err.message || err), true);
+              setV2TurnStatus(`Could not draw ${what} of ${display}: ` + (err.message || err), true);
             } finally {
               stopBusy();
             }
           });
-          canvasBar.appendChild(b);
+          ctrls.appendChild(b);
+          item.appendChild(ctrls);
+          mountV2TurnPrompt(item, c.name, outfitId, key, title);
+          sheets.appendChild(item);
         });
-        const canvasPrompts = document.createElement("div");
-        canvasPrompts.className = "v2-turn-prompt-row";
-        [["canvas", "All views (one canvas)"], ["expressions", "Expression sheet"]].forEach(([key, lbl]) => {
-          const col = document.createElement("div");
-          const cap = document.createElement("strong");
-          cap.className = "v2-turn-prompt-row__label";
-          cap.textContent = lbl;
-          col.appendChild(cap);
-          mountV2TurnPrompt(col, c.name, of.id || "default", key, lbl);
-          canvasPrompts.appendChild(col);
-        });
-        canvasBar.appendChild(canvasPrompts);
-        sec.appendChild(canvasBar);
 
-        // 3-Panel Pro Character Sheet (Front Close-Up Portrait | Full Body Front | Full Body Back) from 2D_Realism_Tutorial.pdf
-        const sheetBar = document.createElement("div");
-        sheetBar.style.cssText = "margin-top:10px;padding:8px;background:#0a0d14;border:1px solid rgba(56,189,248,0.35);border-radius:8px;display:flex;flex-wrap:wrap;align-items:center;gap:10px;";
+        // 3-panel sheet: close-up portrait, full body front, full body back (4:3)
+        const shItem = t11El("div", "t11-sheet-item");
+        shItem.appendChild(t11El("h5", "", "3-panel sheet"));
+        shItem.appendChild(t11El("p", "", "Close-up portrait, full body front and full body back, 4:3."));
         const shInfo = of.sheet || {};
         if (shInfo.has_image && shInfo.image_url) {
           const shImg = document.createElement("img");
           shImg.src = shInfo.image_url + "?t=" + Date.now();
-          shImg.alt = `${c.name} 3-Panel Pro Sheet`;
-          shImg.style.cssText = "width:140px;aspect-ratio:4/3;object-fit:cover;border-radius:6px;border:1px solid #38bdf8;cursor:zoom-in;";
-          shImg.addEventListener("click", () => window.open(shInfo.image_url, "_blank"));
-          sheetBar.appendChild(shImg);
+          shImg.alt = `${display}, ${ofName.toLowerCase()}, 3-panel sheet`;
+          shImg.loading = "lazy";
+          t11Zoomable(shImg, shInfo.image_url);
+          shItem.appendChild(shImg);
         }
-        const shMeta = document.createElement("div");
-        shMeta.style.cssText = "flex:1;min-width:200px;display:flex;flex-direction:column;gap:4px;";
-        const shTitle = document.createElement("strong");
-        shTitle.style.cssText = "font-size:11px;color:#bae6fd;";
-        shTitle.textContent = "📋 3-Panel Pro Sheet (Close-Up Portrait | Full Body Front | Full Body Back — 4:3)";
-        shMeta.appendChild(shTitle);
-        const shCtrls = document.createElement("div");
-        shCtrls.style.cssText = "display:flex;gap:6px;flex-wrap:wrap;align-items:center;";
+        const shCtrls = t11El("div", "t11-sheet-ctrls");
         const shModeSel = document.createElement("select");
-        shModeSel.style.cssText = "padding:3px 7px;background:#0f172a;color:#f8fafc;border:1px solid #334155;border-radius:4px;font-size:11px;";
+        shModeSel.setAttribute("aria-label", `Style of the 3-panel sheet of ${display}`);
         [
-          ["auto", "Style: Auto (Character / Book Style)"],
-          ["realistic", "Style: Realistic Photo Sheet (Human Actor)"],
-          ["2d", "Style: Shared 2D Cartoon Sheet (1940s Cel)"],
+          ["auto", "Style: the character's or the book's"],
+          ["realistic", "Style: realistic photo (human actor)"],
+          ["2d", "Style: 2D cartoon (1940s cel)"],
         ].forEach(([mv, ml]) => {
-          const o = document.createElement("option");
+          const o = t11El("option", "", ml);
           o.value = mv;
-          o.textContent = ml;
           shModeSel.appendChild(o);
         });
-        const btnSheet = document.createElement("button");
-        btnSheet.type = "button";
-        btnSheet.className = "btn btn--primary";
-        btnSheet.style.cssText = "padding:4px 10px;font-size:11px;";
-        btnSheet.textContent = shInfo.has_image ? "↺ Regenerate 3-Panel Sheet" : "📋 Generate 3-Panel Pro Sheet";
+        const btnSheet = t11Button(shInfo.has_image ? "Draw again" : "Draw", "btn--primary");
         btnSheet.addEventListener("click", async () => {
-          const stopBusy = startBusyFeedback(btnSheet, sheetBar, `Generating 3-Panel Pro Sheet for ${c.name}…`);
-          setV2TurnStatus(`Generating 4:3 3-Panel Pro Sheet (Portrait | Front | Back) for ${c.name}…`);
+          const stopBusy = startBusyFeedback(btnSheet, shItem, `Drawing the 3-panel sheet of ${display}…`);
+          setV2TurnStatus(`Drawing the 3-panel sheet of ${display} (portrait, front, back)…`);
           try {
             const res = await callApi("/api/v2_turnaround_sheet", {
               project: v2TurnState.project,
               character: c.name,
-              outfit_id: of.id || "default",
+              outfit_id: outfitId,
               sheet_mode: shModeSel.value,
               desc: c.desc,
               wardrobe: of.wardrobe || "",
@@ -14820,55 +14868,46 @@
             of.sheet = { has_image: true, image_url: res.sheet_url + "?t=" + Date.now() };
             if (window.loadPCastRefs) window.loadPCastRefs();
             renderV2Turnarounds();
-            setV2TurnStatus(`✓ Generated 3-Panel Pro Sheet for ${c.name} (${res.style_id}, ${res.model || "local"})!`);
+            setV2TurnStatus(`Drew the 3-panel sheet of ${display} (${res.style_id}, ${res.model || "local"}).`);
           } catch (err) {
-            setV2TurnStatus("3-Panel Sheet failed: " + (err.message || err), true);
+            setV2TurnStatus(`Could not draw the 3-panel sheet of ${display}: ` + (err.message || err), true);
           } finally {
             stopBusy();
           }
         });
-        shCtrls.appendChild(shModeSel);
-        shCtrls.appendChild(btnSheet);
+        shCtrls.append(shModeSel, btnSheet);
         if (shInfo.has_image && shInfo.image_url) {
-          const dlLink = document.createElement("a");
+          const dlLink = t11El("a", "btn btn--ghost", "Download");
           dlLink.href = shInfo.image_url;
           dlLink.download = `${c.slug || "character"}_sheet.png`;
-          dlLink.className = "btn btn--ghost";
-          dlLink.style.cssText = "padding:4px 8px;font-size:11px;text-decoration:none;color:#fde68a;";
-          dlLink.textContent = "⬇ Export Sheet";
           shCtrls.appendChild(dlLink);
 
-          const btnDelSheet = document.createElement("button");
-          btnDelSheet.type = "button";
-          btnDelSheet.className = "btn btn--ghost";
-          btnDelSheet.style.cssText = "padding:4px 8px;font-size:11px;color:#f87171;border:1px solid rgba(248,113,113,0.35);";
-          btnDelSheet.textContent = "🗑️ Delete Sheet";
-          btnDelSheet.title = `Delete 3-Panel Pro Sheet for ${c.name}`;
+          const btnDelSheet = t11Button("Delete", "btn--ghost t11-danger", `Delete the 3-panel sheet of ${display}`);
           btnDelSheet.addEventListener("click", async () => {
-            if (!confirm(`Delete the 3-Panel Pro Sheet for ${c.name} (${of.scenes || "All Scenes"})?`)) return;
+            if (!confirm(`Delete the 3-panel sheet of ${display} (${ofName.toLowerCase()})?`)) return;
             btnDelSheet.disabled = true;
             try {
               await callApi("/api/v2_turnaround_delete", {
                 project: v2TurnState.project,
                 character: c.name,
-                outfit_id: of.id || "default",
+                outfit_id: outfitId,
                 view: "sheet",
               });
               of.sheet = { has_image: false, image_url: "" };
               if (window.loadPCastRefs) window.loadPCastRefs();
               renderV2Turnarounds();
-              setV2TurnStatus(`🗑️ Deleted 3-Panel Pro Sheet for ${c.name}.`);
+              setV2TurnStatus(`Deleted the 3-panel sheet of ${display}.`);
             } catch (err) {
-              setV2TurnStatus("Could not delete 3-Panel Sheet: " + (err.message || err), true);
+              setV2TurnStatus(`Could not delete the 3-panel sheet of ${display}: ` + (err.message || err), true);
               btnDelSheet.disabled = false;
             }
           });
           shCtrls.appendChild(btnDelSheet);
         }
-        shMeta.appendChild(shCtrls);
-        mountV2TurnPrompt(shMeta, c.name, of.id || "default", "sheet", "3-Panel Pro Sheet");
-        sheetBar.appendChild(shMeta);
-        sec.appendChild(sheetBar);
+        shItem.appendChild(shCtrls);
+        mountV2TurnPrompt(shItem, c.name, outfitId, "sheet", "3-panel sheet");
+        sheets.appendChild(shItem);
+        sec.appendChild(sheets);
 
         card.appendChild(sec);
       });
@@ -15069,7 +15108,7 @@
       lbl.textContent = `${sh.shot_id} · ${sh.speaker || "?"}` + (sh.is_two_shot ? " (two-shot)" : "");
       const sel = document.createElement("select");
       sel.setAttribute("aria-label", `Speaker position for ${sh.shot_id}`);
-      sel.style.cssText = "padding:3px 6px;background:#0a0d14;color:#f8fafc;border:1px solid #334155;border-radius:4px;font-size:11px";
+      sel.style.cssText = "padding:3px 6px;background:var(--c-sunk);color:var(--c-strong);border:1px solid var(--c-line);border-radius:4px;font-size:11px";
       sides.forEach(([v, t]) => {
         const o = document.createElement("option");
         o.value = v;
@@ -15078,15 +15117,15 @@
       });
       sel.value = sh.box ? "auto" : (sh.side || "auto");
       const note = document.createElement("span");
-      note.style.cssText = "color:#64748b";
+      note.style.cssText = "color:var(--c-faint)";
       if (sh.box) note.textContent = "custom face box saved";
       sel.addEventListener("change", async () => {
         try {
           await callApi("/api/v2_lipsync_targets", { project: slug, shot_id: sh.shot_id, side: sel.value });
-          note.style.color = "#34d399";
+          note.style.color = "var(--c-ok)";
           note.textContent = "✓ saved";
         } catch (err) {
-          note.style.color = "#f87171";
+          note.style.color = "var(--c-red)";
           note.textContent = "Could not save: " + (err.message || err);
         }
       });
@@ -15148,12 +15187,12 @@
         tracksEl.innerHTML = "";
         const makeTrack = (label, color, items) => {
           const r = document.createElement("div");
-          r.style.cssText = "background:#0f172a;padding:8px 12px;border-radius:4px;display:flex;align-items:center;gap:12px";
+          r.style.cssText = "background:var(--c-field);padding:8px 12px;border-radius:4px;display:flex;align-items:center;gap:12px";
           const l = document.createElement("span");
           l.style.cssText = `font-weight:700;color:${color};min-width:110px;font-size:11px`;
           l.textContent = label;
           const bar = document.createElement("div");
-          bar.style.cssText = "flex:1;background:#1e293b;min-height:26px;border-radius:4px;display:flex;gap:2px;overflow-x:auto;padding:2px";
+          bar.style.cssText = "flex:1;background:var(--c-line-soft);min-height:26px;border-radius:4px;display:flex;gap:2px;overflow-x:auto;padding:2px";
           items.forEach(([txt, bg, flex]) => {
             const seg = document.createElement("div");
             seg.style.cssText = `flex:${flex};min-width:54px;background:${bg};padding:4px 6px;font-size:10px;color:#fff;border-radius:3px;white-space:normal;word-break:break-word;line-height:1.25`;
@@ -15205,10 +15244,10 @@
           th.appendChild(vid);
         } else {
           const p = document.createElement("p");
-          p.style.cssText = "color:#e2e8f0;font-weight:600;margin:0;font-size:1.1rem";
+          p.style.cssText = "color:var(--c-text);font-weight:600;margin:0;font-size:1.1rem";
           p.textContent = `${data.title} (Director's Cut)`;
           const sm = document.createElement("small");
-          sm.style.cssText = "color:#94a3b8;margin-top:6px";
+          sm.style.cssText = "color:var(--c-muted);margin-top:6px";
           sm.textContent = `${c.videos || 0} video clip(s), ${c.keyframes || 0} keyframe(s), ${c.dialogue_wavs || 0} dialogue line(s) — click "🎬 Build & Download MP4" below to assemble your preview.`;
           th.appendChild(p);
           th.appendChild(sm);
@@ -15231,7 +15270,7 @@
         const mode = $("v2PolishLipMode")?.value || "auto";
         const st = $("v2PolishStatus");
         const stopBusy = startBusyFeedback(btnRunLip, btnRunLip.closest(".deliverable-card"), `Running ${mode} lip-sync…`);
-        if (st) { st.style.color = "#34d399"; st.textContent = `Running ${mode} lip-sync on speaking shots…`; }
+        if (st) { st.style.color = "var(--c-ok)"; st.textContent = `Running ${mode} lip-sync on speaking shots…`; }
         try {
           const res = typeof window.runRenderJob === "function"
             ? await window.runRenderJob("/api/v2_lipsync_run", { project: slug, mode }, {
@@ -15246,23 +15285,23 @@
           const firstErr = failedArr.length ? String(failedArr[0].error || failedArr[0].shot_id || "unknown error") : "";
           if (st) {
             if (nOk === 0 && nFail > 0) {
-              st.style.color = "#f87171";
+              st.style.color = "var(--c-red)";
               st.textContent = `❌ Lip-sync failed (0 synced, ${nFail} failed): ${firstErr}`;
             } else if (nFail > 0) {
-              st.style.color = "#fbbf24";
+              st.style.color = "var(--c-tungsten)";
               st.textContent = `⚠ Lip-sync partial (${res.mode || mode}): ${nOk} synced, ${nFail} failed — ${firstErr}`;
             } else {
-              st.style.color = "#34d399";
+              st.style.color = "var(--c-ok)";
               st.textContent = `✓ Lip-sync complete (${res.mode || mode}): ${nOk} speaking shot(s) synced.`;
             }
           }
           await loadV2PostProd();
         } catch (err) {
           if (err && err.name === "RenderCancelled") {
-            if (st) { st.style.color = "#fbbf24"; st.textContent = "⏹ Lip-sync cancelled."; }
+            if (st) { st.style.color = "var(--c-tungsten)"; st.textContent = "⏹ Lip-sync cancelled."; }
             return;
           }
-          if (st) { st.style.color = "#f87171"; st.textContent = "Lip-sync error: " + (err.message || err); }
+          if (st) { st.style.color = "var(--c-red)"; st.textContent = "Lip-sync error: " + (err.message || err); }
         } finally {
           stopBusy();
         }
@@ -15310,9 +15349,9 @@
               deflicker: Boolean($("v2PolishDeflicker")?.checked),
             },
           });
-          if (st) { st.style.color = "#34d399"; st.textContent = "✓ Saved Step 20 Lip-Sync & Upscaling settings."; }
+          if (st) { st.style.color = "var(--c-ok)"; st.textContent = "✓ Saved Step 20 Lip-Sync & Upscaling settings."; }
         } catch (err) {
-          if (st) { st.style.color = "#f87171"; st.textContent = "Error: " + (err.message || err); }
+          if (st) { st.style.color = "var(--c-red)"; st.textContent = "Error: " + (err.message || err); }
         }
       });
     }
@@ -15334,7 +15373,7 @@
         if (!slug) return;
         const st = $("v2MixStatus");
         const stopBusy = startBusyFeedback(btnMix, $("v2MixCard"), "Mixing Dialogue, Foley & Score stems…");
-        if (st) { st.style.color = "#34d399"; st.textContent = "Mixing stems into master_mix.wav…"; }
+        if (st) { st.style.color = "var(--c-ok)"; st.textContent = "Mixing stems into master_mix.wav…"; }
         try {
           const res = await callApi("/api/v2_audio_mix_render", {
             project: slug,
@@ -15353,7 +15392,7 @@
           if (st) st.textContent = `✓ Mixed master audio (${res.duration_sec || 0}s${lufsTag})!`;
           if (aud) aud.play().catch(() => {});
         } catch (err) {
-          if (st) { st.style.color = "#f87171"; st.textContent = "Mix failed: " + (err.message || err); }
+          if (st) { st.style.color = "var(--c-red)"; st.textContent = "Mix failed: " + (err.message || err); }
         } finally {
           stopBusy();
         }
@@ -15367,7 +15406,7 @@
         if (!slug) return;
         const st = $("v2MixStatus");
         btnLufsNorm.disabled = true;
-        if (st) { st.style.color = "#34d399"; st.textContent = "Measuring loudness & normalizing master_mix.wav to -14 LUFS (48 kHz)…"; }
+        if (st) { st.style.color = "var(--c-ok)"; st.textContent = "Measuring loudness & normalizing master_mix.wav to -14 LUFS (48 kHz)…"; }
         try {
           const res = await callApi("/api/v2_lufs_normalize", { project: slug, target_lufs: -14.0 });
           _renderV2SoundPlayer("v2MixPlayerWrap", res.audio_url, "");
@@ -15375,7 +15414,7 @@
           const aL = res.after_lufs != null ? Number(res.after_lufs).toFixed(1) : "-14.0";
           if (st) st.textContent = `✓ Normalized master audio: ${bL} LUFS ➔ ${aL} LUFS (48 kHz peak-limited).`;
         } catch (err) {
-          if (st) { st.style.color = "#f87171"; st.textContent = "LUFS normalize failed: " + (err.message || err); }
+          if (st) { st.style.color = "var(--c-red)"; st.textContent = "LUFS normalize failed: " + (err.message || err); }
         } finally {
           btnLufsNorm.disabled = false;
         }
@@ -15394,7 +15433,7 @@
       const fillerCut = Boolean($("v2ExpFillerCut")?.checked);
       const captionStyle = $("v2ExpCaptionStyle")?.value || "safe";
       const stopBusy = startBusyFeedback(btn, null, `Building ${target} (${runtime})…`);
-      if (st) { st.style.color = "#34d399"; st.textContent = `Building ${target} for "${slug}" (runtime: ${runtime})…`; }
+      if (st) { st.style.color = "var(--c-ok)"; st.textContent = `Building ${target} for "${slug}" (runtime: ${runtime})…`; }
       try {
         const body = {
           project: slug,
@@ -15417,8 +15456,8 @@
         if (res.video_url) await loadV2PostProd();
         if (res.download_url) window.open(res.download_url, "_blank");
       } catch (err) {
-        if (err && err.name === "RenderCancelled") { if (st) { st.style.color = "#fbbf24"; st.textContent = "⏹ Stopped. The film made before is still there."; } return; }
-        if (st) { st.style.color = "#f87171"; st.textContent = "Export failed: " + (err.message || err); }
+        if (err && err.name === "RenderCancelled") { if (st) { st.style.color = "var(--c-tungsten)"; st.textContent = "⏹ Stopped. The film made before is still there."; } return; }
+        if (st) { st.style.color = "var(--c-red)"; st.textContent = "Export failed: " + (err.message || err); }
       } finally {
         stopBusy();
       }
@@ -15431,7 +15470,7 @@
         const st = $("v2TlStatus");
         if (!slug) return;
         const runtime = $("v2TlRuntime")?.value || "ffmpeg";
-        if (st) { st.style.color = "#34d399"; st.textContent = `Running Pre-Render QA Check (runtime: ${runtime})…`; }
+        if (st) { st.style.color = "var(--c-ok)"; st.textContent = `Running Pre-Render QA Check (runtime: ${runtime})…`; }
         try {
           const tlScenes = (v2PostState && v2PostState.timeline && v2PostState.timeline.scenes) || [];
           const scenesPayload = tlScenes.length
@@ -15446,11 +15485,11 @@
           const verdict = (qa.verdict || "pass").toUpperCase();
           const avg = qa.average !== undefined ? ` (avg score: ${qa.average}/5)` : "";
           if (st) {
-            st.style.color = verdict === "FAIL" ? "#f87171" : "#34d399";
+            st.style.color = verdict === "FAIL" ? "var(--c-red)" : "var(--c-ok)";
             st.textContent = `🛡️ Pre-Render QA Verdict: ${verdict}${avg} · Runtime: ${runtime}`;
           }
         } catch (err) {
-          if (st) { st.style.color = "#f87171"; st.textContent = "Pre-Render QA failed: " + (err.message || err); }
+          if (st) { st.style.color = "var(--c-red)"; st.textContent = "Pre-Render QA failed: " + (err.message || err); }
         }
       });
     }
@@ -15488,13 +15527,13 @@
             const btn = document.createElement("button");
             btn.type = "button";
             btn.textContent = "Open";
-            btn.style.cssText = "margin-left:2px;padding:1px 6px;font-size:10px;border-radius:4px;border:1px solid #10b981;background:#022c22;color:#6ee7b7;cursor:pointer";
+            btn.style.cssText = "margin-left:2px;padding:1px 6px;font-size:10px;border-radius:4px;border:1px solid var(--c-ok);background:var(--c-ok-bg);color:var(--c-ok);cursor:pointer";
             btn.addEventListener("click", async () => {
               try {
                 await callApi("/api/external_tools/launch", { tool: t.id, project: _activeBookSlug() });
               } catch (err) {
                 const st = $("v2ExpStatus");
-                if (st) { st.style.color = "#f87171"; st.textContent = `Could not launch ${t.name}: ${err.message || err}`; }
+                if (st) { st.style.color = "var(--c-red)"; st.textContent = `Could not launch ${t.name}: ${err.message || err}`; }
               }
             });
             chip.appendChild(btn);
@@ -15535,13 +15574,13 @@
       try {
         await callApi("/api/github_updates/prefs", { notifications_enabled: Boolean(enabled) });
         if (ghInlineSt) {
-          ghInlineSt.style.color = "#94a3b8";
+          ghInlineSt.style.color = "var(--c-muted)";
           ghInlineSt.textContent = enabled
             ? "🔔 GitHub update notifications turned ON."
             : "🔕 GitHub update notifications turned OFF (you can still click Check GitHub Updates anytime).";
         }
       } catch (err) {
-        if (ghInlineSt) { ghInlineSt.style.color = "#f87171"; ghInlineSt.textContent = "Failed to save notification setting: " + (err.message || err); }
+        if (ghInlineSt) { ghInlineSt.style.color = "var(--c-red)"; ghInlineSt.textContent = "Failed to save notification setting: " + (err.message || err); }
       }
     };
     window.isV2UpdateNotificationsEnabled = () => ghNotifEnabled;
@@ -15559,7 +15598,7 @@
 
       if (!updates.length) {
         const empty = document.createElement("div");
-        empty.style.cssText = "padding:10px;border-radius:8px;background:#0f172a;border:1px solid #1e293b;font-size:12.5px;color:#34d399";
+        empty.style.cssText = "padding:10px;border-radius:8px;background:var(--c-field);border:1px solid var(--c-line-soft);font-size:12.5px;color:var(--c-ok)";
         empty.textContent = "✓ All tracked GitHub repositories and tools are up to date.";
         ghList.appendChild(empty);
         return;
@@ -15569,7 +15608,7 @@
         const remaining = ghList.querySelectorAll(".v2-gh-update-row").length;
         if (ghBadge) ghBadge.textContent = `${remaining} update${remaining === 1 ? "" : "s"}`;
         if (ghInlineSt && statusText) {
-          ghInlineSt.style.color = "#34d399";
+          ghInlineSt.style.color = "var(--c-ok)";
           ghInlineSt.textContent = statusText;
         }
         if (remaining === 0) {
@@ -15581,15 +15620,15 @@
         const row = document.createElement("div");
         row.className = "v2-gh-update-row";
         row.dataset.ghItemId = it.id;
-        row.style.cssText = "display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;padding:10px 12px;border-radius:8px;background:#0f172a;border:1px solid #334155";
+        row.style.cssText = "display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;padding:10px 12px;border-radius:8px;background:var(--c-field);border:1px solid var(--c-line)";
 
         const info = document.createElement("div");
         info.style.cssText = "display:flex;flex-direction:column;gap:3px;min-width:220px;flex:1";
         const title = document.createElement("div");
-        title.style.cssText = "font-size:13px;font-weight:700;color:#f8fafc";
+        title.style.cssText = "font-size:13px;font-weight:700;color:var(--c-strong)";
         title.textContent = `There is an update for ${it.name}`;
         const meta = document.createElement("div");
-        meta.style.cssText = "font-size:11.5px;color:#94a3b8";
+        meta.style.cssText = "font-size:11.5px;color:var(--c-muted)";
         meta.textContent = `${it.repo} · Installed: ${it.installed_version || "unknown"} → Latest: ${it.latest_version || "new"}`;
         info.appendChild(title);
         info.appendChild(meta);
@@ -15616,12 +15655,12 @@
           }
           btnUpd.disabled = true;
           btnUpd.textContent = "⏳ Updating…";
-          if (ghMsg) { ghMsg.style.color = "#38bdf8"; ghMsg.textContent = `Updating ${it.name}…`; }
+          if (ghMsg) { ghMsg.style.color = "var(--c-blue)"; ghMsg.textContent = `Updating ${it.name}…`; }
           try {
             const res = await callApi("/api/github_updates/apply", { id: it.id });
             if (res.ok) {
               const doneMsg = res.message || `Updated ${it.name}.`;
-              if (ghMsg) { ghMsg.style.color = "#34d399"; ghMsg.textContent = doneMsg; }
+              if (ghMsg) { ghMsg.style.color = "var(--c-ok)"; ghMsg.textContent = doneMsg; }
               row.remove();
               loadExtTools();
               refreshRemainingModal(`✓ ${doneMsg}`);
@@ -15629,12 +15668,12 @@
               btnUpd.disabled = false;
               btnUpd.textContent = "Retry";
               if (res.release_url && res.manual) window.open(res.release_url, "_blank", "noopener");
-              if (ghMsg) { ghMsg.style.color = "#fbbf24"; ghMsg.textContent = res.error || res.message || `Update for ${it.name} requires manual download.`; }
+              if (ghMsg) { ghMsg.style.color = "var(--c-tungsten)"; ghMsg.textContent = res.error || res.message || `Update for ${it.name} requires manual download.`; }
             }
           } catch (err) {
             btnUpd.disabled = false;
             btnUpd.textContent = "Retry";
-            if (ghMsg) { ghMsg.style.color = "#f87171"; ghMsg.textContent = `Update failed for ${it.name}: ${err.message || err}`; }
+            if (ghMsg) { ghMsg.style.color = "var(--c-red)"; ghMsg.textContent = `Update failed for ${it.name}: ${err.message || err}`; }
           }
         });
 
@@ -15651,11 +15690,11 @@
             }
             row.remove();
             const skipMsg = `Skipped update for ${it.name} (${it.latest_version || "latest"}).`;
-            if (ghMsg) { ghMsg.style.color = "#94a3b8"; ghMsg.textContent = skipMsg; }
+            if (ghMsg) { ghMsg.style.color = "var(--c-muted)"; ghMsg.textContent = skipMsg; }
             refreshRemainingModal(skipMsg);
           } catch (err) {
             btnSkip.disabled = false;
-            if (ghMsg) { ghMsg.style.color = "#f87171"; ghMsg.textContent = "Could not dismiss: " + (err.message || err); }
+            if (ghMsg) { ghMsg.style.color = "var(--c-red)"; ghMsg.textContent = "Could not dismiss: " + (err.message || err); }
           }
         });
 
@@ -15669,7 +15708,7 @@
 
     const checkGhUpdates = async ({ force = false, showEvenIfUpToDate = false } = {}) => {
       if (ghInlineSt && force) {
-        ghInlineSt.style.color = "#38bdf8";
+        ghInlineSt.style.color = "var(--c-blue)";
         ghInlineSt.textContent = "Checking installed GitHub repositories & tools for updates…";
       }
       try {
@@ -15679,7 +15718,7 @@
         const available = ghLastItems.filter((it) => it.update_available);
         const toNotify = ghLastItems.filter((it) => it.notify);
         if (ghInlineSt) {
-          ghInlineSt.style.color = available.length ? "#fbbf24" : "#34d399";
+          ghInlineSt.style.color = available.length ? "var(--c-tungsten)" : "var(--c-ok)";
           ghInlineSt.textContent = available.length
             ? `🔄 ${available.length} GitHub update(s) available across ${ghLastItems.length} tracked item(s).`
             : `✓ Checked ${ghLastItems.length} GitHub item(s) — everything is up to date.`;
@@ -15691,7 +15730,7 @@
         }
       } catch (err) {
         if (ghInlineSt && force) {
-          ghInlineSt.style.color = "#f87171";
+          ghInlineSt.style.color = "var(--c-red)";
           ghInlineSt.textContent = "GitHub update check failed: " + (err.message || err);
         }
       }
@@ -15711,14 +15750,14 @@
         const btnAll = $("bV2GhUpdateAll");
         const targets = ghLastItems.filter((it) => it.update_available && it.can_auto_update);
         if (!targets.length) {
-          if (ghMsg) { ghMsg.style.color = "#94a3b8"; ghMsg.textContent = "No auto-updatable items pending."; }
+          if (ghMsg) { ghMsg.style.color = "var(--c-muted)"; ghMsg.textContent = "No auto-updatable items pending."; }
           return;
         }
         btnAll.disabled = true;
         btnAll.textContent = "⏳ Updating All…";
         let okCount = 0;
         for (const it of targets) {
-          if (ghMsg) { ghMsg.style.color = "#38bdf8"; ghMsg.textContent = `Updating ${it.name}…`; }
+          if (ghMsg) { ghMsg.style.color = "var(--c-blue)"; ghMsg.textContent = `Updating ${it.name}…`; }
           try {
             const r = await callApi("/api/github_updates/apply", { id: it.id });
             if (r.ok) {
@@ -15733,8 +15772,8 @@
         const left = ghList ? ghList.querySelectorAll(".v2-gh-update-row").length : 0;
         if (ghBadge) ghBadge.textContent = `${left} update${left === 1 ? "" : "s"}`;
         const summaryMsg = `✓ Updated ${okCount} of ${targets.length} item(s).`;
-        if (ghMsg) { ghMsg.style.color = "#34d399"; ghMsg.textContent = summaryMsg; }
-        if (ghInlineSt) { ghInlineSt.style.color = "#34d399"; ghInlineSt.textContent = summaryMsg; }
+        if (ghMsg) { ghMsg.style.color = "var(--c-ok)"; ghMsg.textContent = summaryMsg; }
+        if (ghInlineSt) { ghInlineSt.style.color = "var(--c-ok)"; ghInlineSt.textContent = summaryMsg; }
         loadExtTools();
         if (left === 0) closeGhModal();
       });
@@ -15754,7 +15793,7 @@
           window.open(url, "_blank");
         } else {
           const st = $("v2ExpStatus");
-          if (st) { st.style.color = "#f87171"; st.textContent = "Mix your master audio in Step 22 first."; }
+          if (st) { st.style.color = "var(--c-red)"; st.textContent = "Mix your master audio in Step 22 first."; }
         }
       });
     }
@@ -15763,8 +15802,8 @@
       const st = $("v2CaptionsStatus");
       const box = $("v2CaptionsPreview");
       if (st) {
-        st.style.color = "#34d399";
-        st.innerHTML = `${esc(infoLine)} ${srtUrl ? `· <a href="${esc(srtUrl)}" target="_blank" rel="noopener" style="color:#c4b5fd;text-decoration:underline">⬇ Download safe_captions.srt</a>` : ""}`;
+        st.style.color = "var(--c-ok)";
+        st.innerHTML = `${esc(infoLine)} ${srtUrl ? `· <a href="${esc(srtUrl)}" target="_blank" rel="noopener" style="color:var(--c-violet);text-decoration:underline">⬇ Download safe_captions.srt</a>` : ""}`;
       }
       if (box) {
         box.style.display = "block";
@@ -15781,7 +15820,7 @@
         if (!slug) return;
         const st = $("v2CaptionsStatus");
         btnBuildCaps.disabled = true;
-        if (st) { st.style.color = "#cbd5e1"; st.textContent = "Building Audio-First Clock & frame-snapped Reels safe-zone captions…"; }
+        if (st) { st.style.color = "var(--c-text)"; st.textContent = "Building Audio-First Clock & frame-snapped Reels safe-zone captions…"; }
         try {
           const res = await callApi("/api/v2_audio_first_clock", { project: slug, fps: 24, use_whisper: true });
           renderCapPreview(
@@ -15790,7 +15829,7 @@
             `✓ Built ${res.cue_count || 0} safe-zone caption cue(s) via ${res.engine || "clock"} (drift: ${res.sync_drift_ms ?? 0} ms · min ${res.min_caption_px || 56} px)`
           );
         } catch (err) {
-          if (st) { st.style.color = "#f87171"; st.textContent = "Caption build failed: " + (err.message || err); }
+          if (st) { st.style.color = "var(--c-red)"; st.textContent = "Caption build failed: " + (err.message || err); }
         } finally {
           btnBuildCaps.disabled = false;
         }
@@ -15805,7 +15844,7 @@
         const repW = ($("v2CapReplace")?.value || "").trim();
         const st = $("v2CaptionsStatus");
         if (!slug || !findW) {
-          if (st) { st.style.color = "#fbbf24"; st.textContent = "Enter a word to find (e.g. Cloud) and its replacement (e.g. Claude)."; }
+          if (st) { st.style.color = "var(--c-tungsten)"; st.textContent = "Enter a word to find (e.g. Cloud) and its replacement (e.g. Claude)."; }
           return;
         }
         btnCapFix.disabled = true;
@@ -15817,7 +15856,7 @@
             `✓ Proofread applied: replaced "${findW}" ➔ "${repW}" in ${res.changed_cues || 0} cue(s) & updated safe_captions.srt`
           );
         } catch (err) {
-          if (st) { st.style.color = "#f87171"; st.textContent = "Proofread failed: " + (err.message || err); }
+          if (st) { st.style.color = "var(--c-red)"; st.textContent = "Proofread failed: " + (err.message || err); }
         } finally {
           btnCapFix.disabled = false;
         }
@@ -15832,7 +15871,7 @@
         const f = refFileIn.files && refFileIn.files[0];
         if (!f) return;
         const st = $("v2RefVidStatus");
-        if (st) { st.style.color = "#cbd5e1"; st.textContent = `Loaded reference file: ${f.name} (${(f.size / 1048576).toFixed(1)} MB) — click Analyze.`; }
+        if (st) { st.style.color = "var(--c-text)"; st.textContent = `Loaded reference file: ${f.name} (${(f.size / 1048576).toFixed(1)} MB) — click Analyze.`; }
         const rd = new FileReader();
         rd.onload = () => { pendingRefVidData = { base64: String(rd.result || ""), filename: f.name }; };
         rd.readAsDataURL(f);
@@ -15847,7 +15886,7 @@
         const guideEl = $("v2RefVidGuide");
         const swEl = $("v2RefVidSwatches");
         btnRefAnalyze.disabled = true;
-        if (st) { st.style.color = "#cbd5e1"; st.textContent = "Analyzing reference video cut rhythm, color palette & pacing…"; }
+        if (st) { st.style.color = "var(--c-text)"; st.textContent = "Analyzing reference video cut rhythm, color palette & pacing…"; }
         try {
           const res = await callApi("/api/v2_editing_style_analyze", {
             project: slug,
@@ -15861,12 +15900,12 @@
             $("v2TlCrossfade").value = String(res.recommended_crossfade);
           }
           if (st) {
-            st.style.color = "#34d399";
-            st.innerHTML = `✓ ${esc(res.pacing_label || "Style Guide Ready")} · Avg shot: ${res.avg_shot_seconds}s · Recommended crossfade: ${res.recommended_crossfade}s · <a href="${esc(res.guide_url || "#")}" target="_blank" rel="noopener" style="color:#7dd3fc;text-decoration:underline">Open Editing Style Guide.md</a>`;
+            st.style.color = "var(--c-ok)";
+            st.innerHTML = `✓ ${esc(res.pacing_label || "Style Guide Ready")} · Avg shot: ${res.avg_shot_seconds}s · Recommended crossfade: ${res.recommended_crossfade}s · <a href="${esc(res.guide_url || "#")}" target="_blank" rel="noopener" style="color:var(--c-blue);text-decoration:underline">Open Editing Style Guide.md</a>`;
           }
           if (swEl) {
             swEl.innerHTML = (res.palette || []).map(hx =>
-              `<span style="display:inline-flex;align-items:center;gap:4px;padding:2px 6px;border-radius:4px;background:#0a0d14;border:1px solid #334155;font-size:10px;color:#cbd5e1"><span style="width:12px;height:12px;border-radius:2px;background:${esc(hx)};display:inline-block"></span>${esc(hx)}</span>`
+              `<span style="display:inline-flex;align-items:center;gap:4px;padding:2px 6px;border-radius:4px;background:var(--c-sunk);border:1px solid var(--c-line);font-size:10px;color:var(--c-text)"><span style="width:12px;height:12px;border-radius:2px;background:${esc(hx)};display:inline-block"></span>${esc(hx)}</span>`
             ).join("");
           }
           if (guideEl && res.guide_markdown) {
@@ -15874,7 +15913,7 @@
             guideEl.textContent = res.guide_markdown;
           }
         } catch (err) {
-          if (st) { st.style.color = "#f87171"; st.textContent = "Reference analysis failed: " + (err.message || err); }
+          if (st) { st.style.color = "var(--c-red)"; st.textContent = "Reference analysis failed: " + (err.message || err); }
         } finally {
           btnRefAnalyze.disabled = false;
         }
@@ -15886,18 +15925,18 @@
       const slug = getSlug();
       if (!slug) return;
       btn.disabled = true;
-      if (statusEl) { statusEl.style.color = "#cbd5e1"; statusEl.textContent = "Humanizing AI clichés & smoothing spoken cadence…"; }
+      if (statusEl) { statusEl.style.color = "var(--c-text)"; statusEl.textContent = "Humanizing AI clichés & smoothing spoken cadence…"; }
       try {
         const res = await callApi("/api/v2_humanize_script", { project: slug, apply: true, dialogue_only: dialogueOnly });
         if (statusEl) {
-          statusEl.style.color = "#34d399";
+          statusEl.style.color = "var(--c-ok)";
           statusEl.textContent = res.lines_changed
             ? `✓ Humanized ${res.lines_changed} line(s) across ${res.scenes_scanned} scene(s).`
             : `✓ Scanned ${res.lines_scanned} line(s) — already sounded natural & human!`;
         }
         if (res.lines_changed && typeof reloadFn === "function") reloadFn();
       } catch (err) {
-        if (statusEl) { statusEl.style.color = "#f87171"; statusEl.textContent = "Humanizer failed: " + (err.message || err); }
+        if (statusEl) { statusEl.style.color = "var(--c-red)"; statusEl.textContent = "Humanizer failed: " + (err.message || err); }
       } finally {
         btn.disabled = false;
       }
@@ -15916,7 +15955,7 @@
         const st = $("v2CdStatus");
         const prev = $("v2CdPreview");
         btnCdRender.disabled = true;
-        if (st) { st.style.color = "#cbd5e1"; st.textContent = "Rendering deterministic code-drawn MP4…"; }
+        if (st) { st.style.color = "var(--c-text)"; st.textContent = "Rendering deterministic code-drawn MP4…"; }
         try {
           const rawB = ($("v2CdBullets")?.value || "").trim();
           const bullets = rawB ? rawB.split("|").map(s => s.trim()).filter(Boolean) : [];
@@ -15931,14 +15970,14 @@
             fps: 30,
           });
           if (st) {
-            st.style.color = "#34d399";
-            st.innerHTML = `✓ Rendered ${esc(res.template_id)} (${res.aspect}, ${res.fps} fps) · <a href="${esc(res.download_url)}" target="_blank" rel="noopener" style="color:#fde68a;text-decoration:underline">⬇ Download MP4</a>`;
+            st.style.color = "var(--c-ok)";
+            st.innerHTML = `✓ Rendered ${esc(res.template_id)} (${res.aspect}, ${res.fps} fps) · <a href="${esc(res.download_url)}" target="_blank" rel="noopener" style="color:var(--c-tungsten-soft);text-decoration:underline">⬇ Download MP4</a>`;
           }
           if (prev && res.video_url) {
-            prev.innerHTML = `<video controls playsinline src="${esc(res.video_url)}?t=${Date.now()}" style="max-width:420px;width:100%;border-radius:8px;border:1px solid #334155"></video>`;
+            prev.innerHTML = `<video controls playsinline src="${esc(res.video_url)}?t=${Date.now()}" style="max-width:420px;width:100%;border-radius:8px;border:1px solid var(--c-line)"></video>`;
           }
         } catch (err) {
-          if (st) { st.style.color = "#f87171"; st.textContent = "Render failed: " + (err.message || err); }
+          if (st) { st.style.color = "var(--c-red)"; st.textContent = "Render failed: " + (err.message || err); }
         } finally {
           btnCdRender.disabled = false;
         }

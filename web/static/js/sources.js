@@ -37,7 +37,7 @@
       <div class="row" style="gap:8px;margin-top:10px;flex-wrap:wrap"><button type="button" class="btn btn--primary" id="srcChapters"${S.sources.length ? "" : " disabled"}>Use these sources as the chapters</button></div>
       <p class="warn" id="srcMsg" role="status" aria-live="polite"></p>`;
   }
-  const say = (t, bad) => { const m = $("srcMsg"); if (m) { m.textContent = t; m.style.color = bad ? "#d6455d" : ""; } };
+  const say = (t, bad) => { const m = $("srcMsg"); if (m) { m.textContent = t; m.style.color = bad ? "var(--c-red)" : ""; } };
   const project = () => ($("srcProject") ? $("srcProject").value.trim() : slug);
   const rights = () => { const r = $("srcRights"); if (!r || !r.checked) { say("Tick the rights box first.", true); return false; } return true; };
 
@@ -125,7 +125,7 @@
   }
   async function saveProduction(extra) {
     try { P = await api("/api/production", { ...gather(), ...(extra || {}) }); drawProduction(); }
-    catch (e) { const n = $("prodNotes"); if (n) { n.textContent = e.message; n.style.color = "#d6455d"; } }
+    catch (e) { const n = $("prodNotes"); if (n) { n.textContent = e.message; n.style.color = "var(--c-red)"; } }
   }
   function drawProduction() {
     prod.innerHTML = prodHtml(P);

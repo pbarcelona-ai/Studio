@@ -8,7 +8,7 @@
   const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
   const CARD = ["prefix", "medium", "materials", "rendering", "lighting_language", "palette", "grade", "suffix", "negative"];
   let slug = "", timer = null;
-  const note = (t, bad) => { $("ldNote").textContent = t; $("ldNote").style.color = bad ? "#d6455d" : ""; };
+  const note = (t, bad) => { $("ldNote").textContent = t; $("ldNote").style.color = bad ? "var(--c-red)" : ""; };
 
   async function watch() {
     clearTimeout(timer);

@@ -7,7 +7,7 @@
   if (!list || !go || !stop || !status) return;
   let slug = "", data = null, busy = false, cancel = null;
 
-  const say = (text, isErr) => { status.textContent = text; status.style.color = isErr ? "#f87171" : "#34d399"; };
+  const say = (text, isErr) => { status.textContent = text; status.style.color = isErr ? "var(--c-red)" : "var(--c-ok)"; };
   function el(tag, css, text) {
     const e = document.createElement(tag);
     if (css) e.style.cssText = css;

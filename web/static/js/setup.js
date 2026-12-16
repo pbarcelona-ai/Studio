@@ -71,7 +71,7 @@
       <div class="row"><button type="button" id="setupSave">Save</button><button type="button" id="setupTest">Test Kaggle login</button><button type="button" id="setupClose">Close</button></div>
       <p class="msg" id="setupMsg" role="status" aria-live="polite">${esc(msg || "")}</p>`;
     wireParts();
-    const say = (t, bad) => { const m = document.getElementById("setupMsg"); m.textContent = t; m.style.color = bad ? "#d6455d" : ""; };
+    const say = (t, bad) => { const m = document.getElementById("setupMsg"); m.textContent = t; m.style.color = bad ? "var(--c-red)" : ""; };
     document.getElementById("setupClose").onclick = () => dlg.close();
     document.getElementById("setupSave").onclick = async () => {
       const g = id => document.getElementById(id).value.trim();

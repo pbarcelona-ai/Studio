@@ -7,7 +7,7 @@
   if (!body) return;
   const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
   let slug = "";
-  const note = (t, bad) => { $("libNote").textContent = t; $("libNote").style.color = bad ? "#d6455d" : ""; };
+  const note = (t, bad) => { $("libNote").textContent = t; $("libNote").style.color = bad ? "var(--c-red)" : ""; };
 
   async function loadAttempts() {
     if (!slug) return;

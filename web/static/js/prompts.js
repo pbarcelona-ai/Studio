@@ -271,7 +271,7 @@ function renderPRefStack() {
     stackEl.textContent = "";
     pRefStackItems.forEach((item, idx) => {
       const chip = document.createElement("div");
-      chip.style.cssText = "display:inline-flex;align-items:center;gap:6px;padding:3px 7px;background:#0a0d14;border:1px solid #f59e0b;border-radius:6px;font-size:11px;color:#fde68a;";
+      chip.style.cssText = "display:inline-flex;align-items:center;gap:6px;padding:3px 7px;background:var(--c-sunk);border:1px solid var(--c-tungsten);border-radius:6px;font-size:11px;color:var(--c-tungsten-soft);";
       if (item.url) {
         const th = document.createElement("img");
         th.src = item.url;
@@ -286,7 +286,7 @@ function renderPRefStack() {
       const rm = document.createElement("button");
       rm.type = "button";
       rm.textContent = "✕";
-      rm.style.cssText = "padding:1px 5px;font-size:10px;color:#f87171;";
+      rm.style.cssText = "padding:1px 5px;font-size:10px;color:var(--c-red);";
       rm.onclick = () => {
         pRefStackItems.splice(idx, 1);
         renderPRefStack();
@@ -500,7 +500,7 @@ function renderPStyleGallery() {
 
   if (!filtered.length) {
     const empty = document.createElement("div");
-    empty.style.cssText = "grid-column:1/-1;color:#94a3b8;font-size:12px;padding:10px;";
+    empty.style.cssText = "grid-column:1/-1;color:var(--c-muted);font-size:12px;padding:10px;";
     empty.textContent = "No visual styles match that filter.";
     gridEl.appendChild(empty);
     return;
@@ -699,23 +699,23 @@ function pAddTickedCard(mode, url, model, prompt, resultBox) {
   if (!resultEl) return;
   const card = document.createElement("div");
   card.className = "p-result-card";
-  card.style.cssText = "display:flex;flex-wrap:wrap;gap:12px;align-items:flex-start;padding:10px;background:#0a0d14;border:1px solid #334155;border-radius:8px;margin-bottom:8px;";
+  card.style.cssText = "display:flex;flex-wrap:wrap;gap:12px;align-items:flex-start;padding:10px;background:var(--c-sunk);border:1px solid var(--c-line);border-radius:8px;margin-bottom:8px;";
   const media = document.createElement(mode === "video" ? "video" : "img");
   media.src = url + "?t=" + Date.now();
   if (mode === "video") { media.controls = true; media.loop = true; media.playsInline = true; }
   else media.alt = `Picture made by ${model}`;
-  media.style.cssText = "max-width:420px;width:100%;border-radius:6px;border:1px solid #475569;";
+  media.style.cssText = "max-width:420px;width:100%;border-radius:6px;border:1px solid var(--c-faint);";
   media.addEventListener("error", () => card.remove());           // a row the model did not make (it failed): no empty card
   card.appendChild(media);
   const meta = document.createElement("div");
-  meta.style.cssText = "flex:1;min-width:180px;font-size:var(--text-xs);color:#cbd5e1;display:flex;flex-direction:column;gap:6px;";
+  meta.style.cssText = "flex:1;min-width:180px;font-size:var(--text-xs);color:var(--c-text);display:flex;flex-direction:column;gap:6px;";
   const link = document.createElement("a");
-  link.href = url; link.target = "_blank"; link.rel = "noopener noreferrer"; link.textContent = `↗ Open full ${mode}`; link.style.color = "#f59e0b";
+  link.href = url; link.target = "_blank"; link.rel = "noopener noreferrer"; link.textContent = `↗ Open full ${mode}`; link.style.color = "var(--c-tungsten)";
   const info = document.createElement("div");
   info.textContent = `Model: ${model} (this computer)`;
   const said = document.createElement("div");
   said.textContent = prompt ? `Prompt: ${prompt}` : "";
-  said.style.color = "#94a3b8";
+  said.style.color = "var(--c-muted)";
   meta.append(link, info, said, pDeleteButton(url));
   card.appendChild(meta);
   resultEl.prepend(card);
@@ -923,7 +923,7 @@ async function runPRefGenerate(mode, promptLine, countTag = "", ui = {}) {
       // newest first; earlier results of this session stay below (up to 12)
       const card = document.createElement("div");
       card.className = "p-result-card";
-      card.style.cssText = "display:flex;flex-wrap:wrap;gap:12px;align-items:flex-start;padding:10px;background:#0a0d14;border:1px solid #334155;border-radius:8px;";
+      card.style.cssText = "display:flex;flex-wrap:wrap;gap:12px;align-items:flex-start;padding:10px;background:var(--c-sunk);border:1px solid var(--c-line);border-radius:8px;";
       if (mode === "video" && mediaUrl) {
         const vid = document.createElement("video");
         vid.src = mediaUrl + "?t=" + Date.now();
@@ -931,14 +931,14 @@ async function runPRefGenerate(mode, promptLine, countTag = "", ui = {}) {
         vid.autoplay = true;
         vid.loop = true;
         vid.playsInline = true;
-        vid.style.cssText = "max-width:420px;width:100%;border-radius:6px;border:1px solid #475569;";
+        vid.style.cssText = "max-width:420px;width:100%;border-radius:6px;border:1px solid var(--c-faint);";
         card.appendChild(vid);
         if (res.start_frame_url) {
           const sf = document.createElement("img");
           sf.src = res.start_frame_url + "?t=" + Date.now();
           sf.alt = "Start frame";
           sf.title = "Generated start frame (click to open)";
-          sf.style.cssText = "width:140px;border-radius:6px;border:1px solid #334155;cursor:zoom-in;";
+          sf.style.cssText = "width:140px;border-radius:6px;border:1px solid var(--c-line);cursor:zoom-in;";
           sf.onclick = () => window.open(res.start_frame_url, "_blank");
           card.appendChild(sf);
         }
@@ -946,24 +946,24 @@ async function runPRefGenerate(mode, promptLine, countTag = "", ui = {}) {
         const img = document.createElement("img");
         img.src = mediaUrl + "?t=" + Date.now();
         img.alt = "Generated image";
-        img.style.cssText = "max-width:420px;width:100%;border-radius:6px;border:1px solid #475569;cursor:zoom-in;";
+        img.style.cssText = "max-width:420px;width:100%;border-radius:6px;border:1px solid var(--c-faint);cursor:zoom-in;";
         img.onclick = () => window.open(mediaUrl, "_blank");
         card.appendChild(img);
       }
       const meta = document.createElement("div");
-      meta.style.cssText = "flex:1;min-width:180px;font-size:var(--text-xs);color:#cbd5e1;display:flex;flex-direction:column;gap:6px;";
+      meta.style.cssText = "flex:1;min-width:180px;font-size:var(--text-xs);color:var(--c-text);display:flex;flex-direction:column;gap:6px;";
       const link = document.createElement("a");
       link.href = mediaUrl;
       link.target = "_blank";
       link.textContent = `↗ Open full ${modeLbl}`;
-      link.style.color = "#f59e0b";
+      link.style.color = "var(--c-tungsten)";
       meta.appendChild(link);
       const info = document.createElement("div");
       info.textContent = `Engine: ${engineInfo}` + (res.style_id ? ` · Style: ${res.style_id}` : "") + (res.used_reference ? " · Reference: Active" : "");
       meta.appendChild(info);
       const said = document.createElement("div");
       said.textContent = `Prompt: ${prompt}`;
-      said.style.color = "#94a3b8";
+      said.style.color = "var(--c-muted)";
       meta.appendChild(said);
       if (mode === "image" && mediaUrl) {
         const relPath = res.rel_path || `projects/prompts/${setFolder}/images/${mediaUrl.split("/").pop().split("?")[0]}`;

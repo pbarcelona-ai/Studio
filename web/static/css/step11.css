@@ -1,0 +1,124 @@
+/* Step 11 (Look Development & Turnarounds): a character model sheet.
+   Each outfit's four views stand on one studio backdrop, edge to edge, like a turnaround strip;
+   everything around the strip stays quiet. Colours: the studio grey the pictures are drawn on,
+   non-photo blue (the animator's construction pencil) for views not drawn yet, red pencil only for delete. */
+#panel-step-11 {
+  --t11-cyc: var(--c-cyc);
+  --t11-cyc-floor: #c9c8ce;
+  --t11-blue: #6fa3d8;
+  --t11-red: var(--c-red);
+  --t11-ink: var(--c-strong);
+  --t11-muted: var(--c-muted);
+  --t11-rule: var(--c-line-soft);
+}
+
+/* Toolbar above the list */
+#panel-step-11 .t11-toolbar .btn { padding: 5px 12px; font-size: var(--text-xs); }
+#panel-step-11 .t11-summary { font-size: var(--text-sm); color: var(--c-text); }
+#panel-step-11 .t11-status { font-size: var(--text-xs); margin-top: 4px; color: var(--color-success); }
+#panel-step-11 .t11-status.is-error { color: var(--t11-red); }
+#panel-step-11 .t11-out {
+  margin-top: 8px; padding: 8px 10px; font-size: var(--text-xs); color: var(--t11-ink);
+  border: 1px solid var(--t11-rule); border-radius: var(--radius-sm);
+}
+
+/* The cast list */
+#panel-step-11 .t11-list { min-width: 0; display: flex; flex-direction: column; gap: var(--space-10); }
+#panel-step-11 .t11-character { padding-top: var(--space-6); border-top: 2px solid var(--c-line); }
+
+#panel-step-11 .t11-head {
+  display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 4px var(--space-4); align-items: baseline;
+  margin-bottom: var(--space-4);
+}
+#panel-step-11 .t11-name {
+  margin: 0; font-family: var(--font-ui); font-size: clamp(1.75rem, 3.2vw, 2.5rem); font-weight: 700;
+  line-height: 1.05; letter-spacing: -0.02em; color: var(--t11-ink);
+}
+#panel-step-11 .t11-identity { font-size: var(--text-xs); color: var(--t11-ink); }
+#panel-step-11 .t11-identity select {
+  max-width: min(260px, 100%); padding: 3px 6px; font-size: var(--text-xs); color: var(--t11-ink);
+  background: var(--bg-elevated); border: 1px solid var(--t11-rule); border-radius: var(--radius-sm);
+}
+#panel-step-11 .t11-facts { grid-column: 1 / -1; margin: 0; font-size: var(--text-xs); color: var(--t11-muted); }
+#panel-step-11 .t11-desc {
+  grid-column: 1 / -1; max-width: 75ch; margin: 4px 0 0; font-size: var(--text-sm); line-height: 1.5;
+  color: var(--t11-ink); overflow-wrap: anywhere;
+}
+
+/* One outfit */
+/* studio.css boxes every <section> (border, padding, hover shadow); an outfit is part of the sheet, not a box */
+#panel-step-11 section.t11-outfit,
+#panel-step-11 section.t11-outfit:hover,
+#panel-step-11 section.t11-outfit:focus-within { margin: 0; padding: 0; border: 0; background: none; box-shadow: none; }
+#panel-step-11 section.t11-outfit + section.t11-outfit { margin-top: var(--space-10); }
+#panel-step-11 .t11-outfit-head {
+  display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px var(--space-3); margin-bottom: var(--space-2);
+}
+#panel-step-11 .t11-outfit-title { margin: 0; font-size: var(--text-base); font-weight: 600; color: var(--t11-ink); }
+#panel-step-11 .t11-outfit-wardrobe { flex: 1 1 240px; max-width: 75ch; font-size: var(--text-sm); color: var(--t11-muted); overflow-wrap: anywhere; }
+#panel-step-11 .t11-outfit-head .t11-danger { margin-left: auto; }
+
+/* The turnaround strip: four views on one backdrop (row 1), each view's controls in the column below it (row 2).
+   The page order is picture, controls, picture, controls…, so a narrow screen keeps each view beside its buttons. */
+#panel-step-11 .t11-sheet { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); column-gap: 0; }
+#panel-step-11 .t11-backdrop {
+  grid-row: 1; grid-column: 1 / -1; border-radius: var(--radius-sm);
+  background: linear-gradient(to bottom, var(--t11-cyc) 0 78%, var(--t11-cyc-floor) 100%);
+}
+#panel-step-11 .t11-frame { grid-row: 1; position: relative; margin: 0; aspect-ratio: 1 / 1; overflow: hidden; }
+#panel-step-11 .t11-frame:nth-child(2) { border-radius: var(--radius-sm) 0 0 var(--radius-sm); }
+#panel-step-11 .t11-frame img { display: block; width: 100%; height: 100%; object-fit: cover; cursor: zoom-in; }
+#panel-step-11 .t11-frame--empty {
+  display: flex; align-items: center; justify-content: center; padding: var(--space-4);
+  text-align: center; font-size: var(--text-xs); line-height: 1.4; color: #2c4a6e;
+}
+#panel-step-11 .t11-frame--empty::before {
+  content: ""; position: absolute; inset: 14% 30% 10%; border: 1.5px dashed var(--t11-blue);
+  border-radius: 40% 40% 6px 6px / 22% 22% 6px 6px;
+}
+#panel-step-11 .t11-frame--empty span { position: relative; max-width: 16ch; background: var(--t11-cyc); padding: 2px 4px; }
+#panel-step-11 .t11-view { grid-row: 2; padding: var(--space-2) var(--space-2) 0; }
+#panel-step-11 .t11-view:last-child { padding-right: 0; }
+#panel-step-11 .t11-view:nth-child(3) { padding-left: 0; }
+
+#panel-step-11 .t11-view { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+#panel-step-11 .t11-caption { font-size: var(--text-sm); font-weight: 600; color: var(--t11-ink); }
+#panel-step-11 .t11-actions { display: flex; flex-wrap: wrap; gap: 6px; }
+#panel-step-11 .t11-actions .btn,
+#panel-step-11 .t11-sheets .btn,
+#panel-step-11 .t11-restyle .btn { padding: 4px 9px; font-size: var(--text-xs); }
+#panel-step-11 .t11-actions .t11-draw { flex: 1 1 auto; }
+#panel-step-11 .t11-restyle { display: flex; gap: 4px; align-items: center; }
+#panel-step-11 .t11-restyle select,
+#panel-step-11 .t11-sheets select {
+  min-width: 0; padding: 3px 6px; font-size: var(--text-xs); color: var(--t11-ink);
+  background: var(--bg-elevated); border: 1px solid var(--t11-rule); border-radius: var(--radius-sm);
+}
+#panel-step-11 .t11-restyle select { flex: 1; }
+#panel-step-11 .t11-danger { color: var(--t11-red); }
+#panel-step-11 .t11-danger:hover:not(:disabled) { color: var(--t11-red); text-decoration: underline; }
+
+/* Sheets drawn from the views: one canvas, expressions, the 3-panel sheet */
+#panel-step-11 .t11-sheets {
+  display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: var(--space-4);
+  margin-top: var(--space-5); padding-top: var(--space-4); border-top: 1px solid var(--t11-rule);
+}
+#panel-step-11 .t11-sheet-item { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+#panel-step-11 .t11-sheet-item h5 { margin: 0; font-size: var(--text-sm); font-weight: 600; color: var(--t11-ink); }
+#panel-step-11 .t11-sheet-item p { margin: 0; font-size: var(--text-xs); color: var(--t11-muted); }
+#panel-step-11 .t11-sheet-item img {
+  width: 100%; max-height: 180px; object-fit: contain; background: var(--t11-cyc); border-radius: var(--radius-sm); cursor: zoom-in;
+}
+#panel-step-11 .t11-sheet-ctrls { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+
+#panel-step-11 .t11-frame img:focus-visible,
+#panel-step-11 .t11-sheet-item img:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 2px; }
+
+/* Narrow screens: each view beside its controls, two columns */
+@media (max-width: 760px) {
+  #panel-step-11 .t11-sheet { grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr); row-gap: var(--space-4); }
+  #panel-step-11 .t11-backdrop { display: none; }
+  #panel-step-11 .t11-frame, #panel-step-11 .t11-view { grid-row: auto; grid-column: auto !important; }
+  #panel-step-11 .t11-frame { background: var(--t11-cyc); border-radius: var(--radius-sm); }
+  #panel-step-11 .t11-view, #panel-step-11 .t11-view:nth-child(3) { padding: 0 0 0 var(--space-3); }
+}

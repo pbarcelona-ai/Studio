@@ -8,13 +8,13 @@
   if (!tracks) return;
   const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
   let slug = "", E = null, timer = null;
-  const note = (t, bad) => { $("edNote").textContent = t; $("edNote").style.color = bad ? "#d6455d" : ""; };
+  const note = (t, bad) => { $("edNote").textContent = t; $("edNote").style.color = bad ? "var(--c-red)" : ""; };
   const PX = 14;                                                  // pixels per second
   const mmss = s => `${Math.floor(s / 60)}:${String(Math.round(s % 60)).padStart(2, "0")}`;
 
   async function edit(body) { try { E = await api("/api/edl_edit", { project: slug, ...body }); draw(); } catch (e) { note(e.message, true); } }
   function block(x, label, extra, cls) {
-    return `<div class="ed-item ${cls || ""}" style="position:absolute;left:${x.start * PX}px;width:${Math.max(18, (x.end - x.start) * PX - 2)}px;top:0;bottom:0;border-radius:5px;padding:2px 4px;overflow:hidden;font-size:11px;background:var(--bg-elevated, #2a2550);border:1px solid var(--border)" title="${esc(label)}">${esc(label)}${extra || ""}</div>`;
+    return `<div class="ed-item ${cls || ""}" style="position:absolute;left:${x.start * PX}px;width:${Math.max(18, (x.end - x.start) * PX - 2)}px;top:0;bottom:0;border-radius:5px;padding:2px 4px;overflow:hidden;font-size:11px;background:var(--bg-elevated, var(--c-surface));border:1px solid var(--border)" title="${esc(label)}">${esc(label)}${extra || ""}</div>`;
   }
   function draw() {
     if (!E.cut) { tracks.innerHTML = ""; note("Approve the shot list (and write the sound) to start the edit."); return; }

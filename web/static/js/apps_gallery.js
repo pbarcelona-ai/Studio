@@ -74,7 +74,7 @@
     const packs = [...new Set(allApps.map(a => String(a.pack || "core")).filter(Boolean))].sort();
     const packSel = doc.createElement("select");
     packSel.id = "appsPackFilter";
-    packSel.style.cssText = "padding:7px 10px;background:#0a0d14;color:#f8fafc;border:1px solid #334155;border-radius:8px;font-size:12px;";
+    packSel.style.cssText = "padding:7px 10px;background:var(--c-sunk);color:var(--c-strong);border:1px solid var(--c-line);border-radius:8px;font-size:12px;";
     const optAllPack = doc.createElement("option");
     optAllPack.value = "all";
     optAllPack.textContent = `All Packs (${packs.length})`;
@@ -92,7 +92,7 @@
     row1.appendChild(packSel);
 
     const compatLbl = doc.createElement("label");
-    compatLbl.style.cssText = "display:inline-flex;align-items:center;gap:6px;font-size:12px;color:#cbd5e1;cursor:pointer;user-select:none;";
+    compatLbl.style.cssText = "display:inline-flex;align-items:center;gap:6px;font-size:12px;color:var(--c-text);cursor:pointer;user-select:none;";
     const compatChk = doc.createElement("input");
     compatChk.type = "checkbox";
     compatChk.checked = compatibleOnly;
@@ -230,7 +230,7 @@
         const foot = doc.createElement("div");
         foot.className = "app-card__foot";
         const vramTag = doc.createElement("span");
-        vramTag.style.cssText = "font-size:11px;color:#94a3b8;";
+        vramTag.style.cssText = "font-size:11px;color:var(--c-muted);";
         vramTag.textContent = app.min_vram_gb ? `${app.min_vram_gb} GB VRAM` : "Local GPU";
 
         const openBtn = doc.createElement("button");
@@ -343,13 +343,13 @@
     hdrLeft.appendChild(h);
 
     const sub = doc.createElement("div");
-    sub.style.cssText = "font-size:12px;color:#94a3b8;margin-top:4px;";
+    sub.style.cssText = "font-size:12px;color:var(--c-muted);margin-top:4px;";
     sub.textContent = `${appId} · ${sec.toUpperCase()} · pack: ${app.pack || "core"} · ${app.min_vram_gb || 0} GB VRAM · ${app.compatible ? "✓ Compatible with your GPU" : "⚠ Exceeds detected VRAM"}`;
     hdrLeft.appendChild(sub);
 
     if (app.summary || app.description) {
       const descP = doc.createElement("p");
-      descP.style.cssText = "margin:6px 0 0;font-size:13px;color:#cbd5e1;line-height:1.45;";
+      descP.style.cssText = "margin:6px 0 0;font-size:13px;color:var(--c-text);line-height:1.45;";
       descP.textContent = String(app.summary || app.description);
       hdrLeft.appendChild(descP);
     }
@@ -454,7 +454,7 @@
         inputGetters.push(() => [iid, Number(numIn.value)]);
       } else if (itype === "toggle") {
         const wrap = doc.createElement("label");
-        wrap.style.cssText = "display:inline-flex;align-items:center;gap:8px;font-size:12px;color:#e2e8f0;cursor:pointer;";
+        wrap.style.cssText = "display:inline-flex;align-items:center;gap:8px;font-size:12px;color:var(--c-text);cursor:pointer;";
         const chk = doc.createElement("input");
         chk.type = "checkbox";
         chk.checked = Boolean(inp.default);
@@ -506,11 +506,11 @@
         row.appendChild(pathIn);
 
         const preview = doc.createElement("img");
-        preview.style.cssText = "display:none;width:54px;height:54px;object-fit:cover;border-radius:6px;border:1px solid #f59e0b;";
+        preview.style.cssText = "display:none;width:54px;height:54px;object-fit:cover;border-radius:6px;border:1px solid var(--c-tungsten);";
         row.appendChild(preview);
 
         const fileNote = doc.createElement("span");
-        fileNote.style.cssText = "font-size:11px;color:#94a3b8;";
+        fileNote.style.cssText = "font-size:11px;color:var(--c-muted);";
         row.appendChild(fileNote);
 
         fileIn.addEventListener("change", () => {
@@ -556,7 +556,7 @@
 
       if (inp.help && itype !== "toggle") {
         const hlp = doc.createElement("small");
-        hlp.style.cssText = "font-size:10px;color:#64748b;";
+        hlp.style.cssText = "font-size:10px;color:var(--c-faint);";
         hlp.textContent = String(inp.help);
         field.appendChild(hlp);
       }
@@ -569,7 +569,7 @@
 
     // Actions row
     const actions = doc.createElement("div");
-    actions.style.cssText = "display:flex;flex-wrap:wrap;align-items:center;gap:8px;padding-top:8px;border-top:1px solid #232d3f;";
+    actions.style.cssText = "display:flex;flex-wrap:wrap;align-items:center;gap:8px;padding-top:8px;border-top:1px solid var(--c-line-soft);";
 
     const runBtn = doc.createElement("button");
     runBtn.type = "button";
@@ -586,7 +586,7 @@
     sendShotIn.min = "1";
     sendShotIn.value = "1";
     sendShotIn.title = "Target Shot #";
-    sendShotIn.style.cssText = "width:64px;padding:5px 7px;background:#0a0d14;color:#f8fafc;border:1px solid #334155;border-radius:6px;font-size:12px;";
+    sendShotIn.style.cssText = "width:64px;padding:5px 7px;background:var(--c-sunk);color:var(--c-strong);border:1px solid var(--c-line);border-radius:6px;font-size:12px;";
 
     const sendBtn = doc.createElement("button");
     sendBtn.type = "button";
@@ -594,7 +594,7 @@
     sendBtn.textContent = "📤 Send to Shot #";
 
     const statusSpan = doc.createElement("span");
-    statusSpan.style.cssText = "font-size:12px;color:#94a3b8;margin-left:auto;";
+    statusSpan.style.cssText = "font-size:12px;color:var(--c-muted);margin-left:auto;";
     statusSpan.setAttribute("aria-live", "polite");
 
     actions.appendChild(runBtn);

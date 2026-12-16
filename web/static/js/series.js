@@ -8,7 +8,7 @@
   const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
   let slug = "";
   const o = () => (typeof options === "function" ? options() : {});
-  const note = (t, bad) => { $("srNote").textContent = t; $("srNote").style.color = bad ? "#d6455d" : ""; };
+  const note = (t, bad) => { $("srNote").textContent = t; $("srNote").style.color = bad ? "var(--c-red)" : ""; };
   const startLog = () => { if (typeof poll === "function") { since = 0; $("log").textContent = ""; poll(); } };
   async function load() {
     if (!slug) { list.innerHTML = ""; return; }

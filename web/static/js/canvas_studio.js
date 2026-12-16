@@ -113,7 +113,7 @@
     inpaintBar.style.display = "none";
 
     const inpaintTitle = d.createElement("strong");
-    inpaintTitle.style.color = "#7dd3fc";
+    inpaintTitle.style.color = "var(--c-blue)";
     inpaintTitle.textContent = "🖌️ Mask Inpaint";
 
     const inpaintPrompt = d.createElement("input");
@@ -121,7 +121,7 @@
     inpaintPrompt.placeholder = "Draw a Box or Lasso over the area to change, then describe ONLY what should appear inside it…";
 
     const inpaintStrength = d.createElement("select");
-    inpaintStrength.style.cssText = "padding:5px 7px;background:#020617;color:#f8fafc;border:1px solid #334155;border-radius:6px;font-size:11.5px";
+    inpaintStrength.style.cssText = "padding:5px 7px;background:var(--c-sunk);color:var(--c-strong);border:1px solid var(--c-line);border-radius:6px;font-size:11.5px";
     [
       ["0.55", "Subtle (0.55)"],
       ["0.72", "Standard (0.72)"],
@@ -153,7 +153,7 @@
     btnBackStep18.style.cssText = "padding:5px 9px;font-size:11.5px";
 
     const inpaintMsg = d.createElement("span");
-    inpaintMsg.style.cssText = "font-size:11.5px;color:#34d399;width:100%";
+    inpaintMsg.style.cssText = "font-size:11.5px;color:var(--c-ok);width:100%";
 
     inpaintBar.appendChild(inpaintTitle);
     inpaintBar.appendChild(inpaintPrompt);
@@ -741,7 +741,7 @@
       baseImg.src = activeKfMeta.imageUrl + (activeKfMeta.imageUrl.includes("?") ? "&" : "?") + "t=" + Date.now();
       inpaintTitle.textContent = `🖌️ Mask Inpaint: ${activeKfMeta.shotId}`;
       inpaintPrompt.value = String(meta.prompt || "");
-      inpaintMsg.style.color = "#94a3b8";
+      inpaintMsg.style.color = "var(--c-muted)";
       inpaintMsg.textContent = "Step 1: Draw a Box or Lasso over ONLY the region to change. Everything outside stays 100% pixel-identical.";
       inpaintBar.style.display = "flex";
       setActiveTool("box");
@@ -749,7 +749,7 @@
 
     btnClearMask.addEventListener("click", () => {
       clearRegions();
-      inpaintMsg.style.color = "#94a3b8";
+      inpaintMsg.style.color = "var(--c-muted)";
       inpaintMsg.textContent = "Mask cleared — draw a new Box or Lasso region.";
     });
 
@@ -785,20 +785,20 @@
       }).filter(Boolean);
 
       if (!normRegions.length) {
-        inpaintMsg.style.color = "#f87171";
+        inpaintMsg.style.color = "var(--c-red)";
         inpaintMsg.textContent = "Draw a Box or Lasso region on the image first!";
         return;
       }
       const pTxt = inpaintPrompt.value.trim();
       if (!pTxt) {
-        inpaintMsg.style.color = "#f87171";
+        inpaintMsg.style.color = "var(--c-red)";
         inpaintMsg.textContent = "Enter what should change inside the masked region.";
         inpaintPrompt.focus();
         return;
       }
 
       btnRunInpaint.disabled = true;
-      inpaintMsg.style.color = "#fbbf24";
+      inpaintMsg.style.color = "var(--c-tungsten)";
       inpaintMsg.textContent = `⏳ Inpainting masked region of ${activeKfMeta.shotId} (keeping background pixel-identical)…`;
       try {
         const resp = await fetch("/api/v2_keyframe_mask_inpaint", {
@@ -818,10 +818,10 @@
         activeKfMeta.imageUrl = data.image_url;
         baseImg.src = data.image_url + "?t=" + Date.now();
         clearRegions();
-        inpaintMsg.style.color = "#34d399";
+        inpaintMsg.style.color = "var(--c-ok)";
         inpaintMsg.textContent = `✓ Saved pixel-locked masked inpaint for ${activeKfMeta.shotId} (${data.model})! Click ⬅ Back to Step 18 to inspect.`;
       } catch (err) {
-        inpaintMsg.style.color = "#f87171";
+        inpaintMsg.style.color = "var(--c-red)";
         inpaintMsg.textContent = "✗ Masked inpaint failed: " + (err.message || err);
       } finally {
         btnRunInpaint.disabled = false;

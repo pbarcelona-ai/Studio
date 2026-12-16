@@ -8,7 +8,7 @@
   if (!grid) return;
   const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
   let slug = "", P = null, swapFrom = 0, timer = null;
-  const note = (t, bad) => { $("pxNote").textContent = t; $("pxNote").style.color = bad ? "#d6455d" : ""; };
+  const note = (t, bad) => { $("pxNote").textContent = t; $("pxNote").style.color = bad ? "var(--c-red)" : ""; };
   const gpu = () => { const o = typeof options === "function" ? options() : {}; return { service: o.service, gpu: o.gpu, kaggle_user: o.kaggle_user, image_model: o.keyframe_model }; };
   const startLog = () => { if (typeof poll === "function") { since = 0; $("log").textContent = ""; poll(); } };
 

@@ -65,7 +65,7 @@
   function flashStatus(msg, isError) {
     const el = $("mbStatusMsg");
     if (!el) return;
-    el.style.color = isError ? "#f87171" : "#34d399";
+    el.style.color = isError ? "var(--c-red)" : "var(--c-ok)";
     el.textContent = msg;
     if (statusTimer) clearTimeout(statusTimer);
     statusTimer = setTimeout(() => {
@@ -364,7 +364,7 @@
     );
     if (!filtered.length) {
       const empty = document.createElement("div");
-      empty.style.cssText = "padding:14px;text-align:center;color:#94a3b8;font-size:13px";
+      empty.style.cssText = "padding:14px;text-align:center;color:var(--c-muted);font-size:13px";
       empty.textContent = "No matching projects found. Use File → New Project (Ctrl+N) to create one.";
       list.appendChild(empty);
       return;
@@ -373,20 +373,20 @@
       const row = document.createElement("button");
       row.type = "button";
       row.style.cssText =
-        "display:flex;align-items:center;justify-content:space-between;gap:10px;width:100%;padding:9px 12px;border-radius:8px;border:1px solid var(--border,#334155);background:rgba(15,23,42,0.65);color:var(--fg,#f8fafc);cursor:pointer;text-align:left;";
+        "display:flex;align-items:center;justify-content:space-between;gap:10px;width:100%;padding:9px 12px;border-radius:8px;border:1px solid var(--border,var(--c-line));background:color-mix(in srgb, var(--c-sunk) 65%, transparent);color:var(--fg,var(--c-strong));cursor:pointer;text-align:left;";
       const left = document.createElement("div");
       left.style.cssText = "display:flex;flex-direction:column;gap:2px;min-width:0;";
       const title = document.createElement("strong");
-      title.style.cssText = "font-size:13px;color:#f8fafc;";
+      title.style.cssText = "font-size:13px;color:var(--c-strong);";
       title.textContent = p.name || p.slug;
       const meta = document.createElement("small");
-      meta.style.cssText = "font-size:11.5px;color:#94a3b8;";
+      meta.style.cssText = "font-size:11.5px;color:var(--c-muted);";
       meta.textContent = `Book: ${p.book_source || "(unassigned)"} · Step ${p.last_step || 1}${p.history_count ? ` · ${p.history_count} snapshot(s)` : ""}`;
       left.appendChild(title);
       left.appendChild(meta);
 
       const tag = document.createElement("span");
-      tag.style.cssText = "font-size:11px;padding:2px 8px;border-radius:999px;background:rgba(34,211,238,0.12);color:#67e8f9;white-space:nowrap;";
+      tag.style.cssText = "font-size:11px;padding:2px 8px;border-radius:999px;background:color-mix(in srgb, var(--c-blue) 12%, transparent);color:var(--c-blue);white-space:nowrap;";
       tag.textContent = p.slug === currentSlug() ? "Active" : "Open";
 
       row.appendChild(left);
@@ -401,7 +401,7 @@
           flashStatus(`✓ Opened "${res.project.name}"${res.book_source ? ` (Book: ${res.book_source})` : ""}`, false);
         } catch (err) {
           if (msg) {
-            msg.style.color = "#f87171";
+            msg.style.color = "var(--c-red)";
             msg.textContent = err.message || String(err);
           }
         }
@@ -413,7 +413,7 @@
   async function openOpenProjectDialog() {
     const msg = $("mbOpenMsg");
     if (msg) {
-      msg.style.color = "#94a3b8";
+      msg.style.color = "var(--c-muted)";
       msg.textContent = "Loading projects…";
     }
     if ($("mbOpenFilter")) $("mbOpenFilter").value = "";
@@ -426,7 +426,7 @@
       if ($("mbOpenFilter")) $("mbOpenFilter").focus();
     } catch (err) {
       if (msg) {
-        msg.style.color = "#f87171";
+        msg.style.color = "var(--c-red)";
         msg.textContent = "Could not list projects: " + err.message;
       }
     }
@@ -554,9 +554,9 @@
       /* server may already be closing */
     }
     document.body.innerHTML =
-      '<div style="min-height:100vh;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;background:#0a0d14;color:#f8fafc;font-family:system-ui,sans-serif;padding:24px;text-align:center;">' +
-      '<h1 style="margin:0;color:#22d3ee;">Pistachio\'s Studio Closed</h1>' +
-      '<p style="margin:0;color:#94a3b8;max-width:440px;">The local Studio server and managed background processes have shut down cleanly. You may safely close this browser tab.</p>' +
+      '<div style="min-height:100vh;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;background:var(--c-sunk);color:var(--c-strong);font-family:system-ui,sans-serif;padding:24px;text-align:center;">' +
+      '<h1 style="margin:0;color:var(--c-blue);">Pistachio\'s Studio Closed</h1>' +
+      '<p style="margin:0;color:var(--c-muted);max-width:440px;">The local Studio server and managed background processes have shut down cleanly. You may safely close this browser tab.</p>' +
       "</div>";
     try {
       window.close();
@@ -692,11 +692,11 @@
       const btn = document.createElement("button");
       btn.type = "button";
       btn.style.cssText =
-        "display:flex;align-items:center;justify-content:space-between;gap:10px;width:100%;padding:8px 11px;border-radius:7px;border:1px solid var(--border,#334155);background:rgba(15,23,42,0.65);color:var(--fg,#f8fafc);cursor:pointer;text-align:left;font-size:13px;";
+        "display:flex;align-items:center;justify-content:space-between;gap:10px;width:100%;padding:8px 11px;border-radius:7px;border:1px solid var(--border,var(--c-line));background:color-mix(in srgb, var(--c-sunk) 65%, transparent);color:var(--fg,var(--c-strong));cursor:pointer;text-align:left;font-size:13px;";
       const lbl = document.createElement("span");
       lbl.textContent = s.name;
       const ph = document.createElement("small");
-      ph.style.cssText = "color:#94a3b8;font-size:11px;";
+      ph.style.cssText = "color:var(--c-muted);font-size:11px;";
       ph.textContent = s.phase;
       btn.appendChild(lbl);
       btn.appendChild(ph);
@@ -815,7 +815,7 @@
     if (q) {
       const safeQ = q.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
       const re = new RegExp(`(${safeQ})(?![^<]*>)`, "gi");
-      rendered = rendered.replace(re, '<mark style="background:#f59e0b;color:#0b0e14;padding:0 2px;border-radius:2px">$1</mark>');
+      rendered = rendered.replace(re, '<mark style="background:var(--c-tungsten);color:var(--c-sunk);padding:0 2px;border-radius:2px">$1</mark>');
     }
     content.innerHTML = rendered;
 
@@ -855,11 +855,11 @@
   // The licences of the AI models: only here, not beside the model pickers.
   function _licencesHtml(rows) {
     if (!rows || !rows.length) return "";
-    return `<details style="font-size:12.5px"><summary style="cursor:pointer;font-weight:700;color:#cbd5e1">AI model licences</summary>` +
-      `<p style="margin:6px 0;color:#94a3b8">Check the licence of each model you used before you publish or sell a film.</p>` +
+    return `<details style="font-size:12.5px"><summary style="cursor:pointer;font-weight:700;color:var(--c-text)">AI model licences</summary>` +
+      `<p style="margin:6px 0;color:var(--c-muted)">Check the licence of each model you used before you publish or sell a film.</p>` +
       rows.map(x => `<div style="margin:0 0 8px;overflow-wrap:anywhere"><strong>${escHtml(x.licence)}</strong>` +
-        (x.note ? `<div style="color:#fbbf24">${escHtml(x.note)}</div>` : "") +
-        `<div style="color:#94a3b8">${escHtml(x.models.join(", "))}</div></div>`).join("") + `</details>`;
+        (x.note ? `<div style="color:var(--c-tungsten)">${escHtml(x.note)}</div>` : "") +
+        `<div style="color:var(--c-muted)">${escHtml(x.models.join(", "))}</div></div>`).join("") + `</details>`;
   }
 
   async function openAboutDialog() {
@@ -870,16 +870,16 @@
     try {
       const info = await api("/api/studio/about");
       body.innerHTML =
-        `<div style="font-size:18px;font-weight:700;color:#22d3ee">${escHtml(info.name || "Pistachio's Studio")}</div>` +
-        `<div style="color:#cbd5e1">${escHtml(info.tagline || "Local-First AI Book-to-Film Production Studio")}</div>` +
-        `<div style="padding:10px 12px;border-radius:8px;background:rgba(15,23,42,0.7);border:1px solid var(--border,#334155);font-size:12.5px;display:flex;flex-direction:column;gap:4px;">` +
+        `<div style="font-size:18px;font-weight:700;color:var(--c-blue)">${escHtml(info.name || "Pistachio's Studio")}</div>` +
+        `<div style="color:var(--c-text)">${escHtml(info.tagline || "Local-First AI Book-to-Film Production Studio")}</div>` +
+        `<div style="padding:10px 12px;border-radius:8px;background:color-mix(in srgb, var(--c-sunk) 70%, transparent);border:1px solid var(--border,var(--c-line));font-size:12.5px;display:flex;flex-direction:column;gap:4px;">` +
         `<div><strong>Version:</strong> ${escHtml(info.version || "2.0")}</div>` +
         `<div><strong>Open-Source Tools Detected:</strong> ${Number(info.tools_installed || 0)} / ${Number(info.tools_total || 0)}</div>` +
         `<div><strong>License:</strong> ${escHtml(info.license || "MIT")}</div>` +
         `<div><strong>Active Project:</strong> ${escHtml((activeProjectMeta && activeProjectMeta.name) || currentSlug() || "(none)")}</div>` +
         `</div>` +
         _licencesHtml(info.model_licences) +
-        `<div style="font-size:12px;color:#94a3b8">Runs 100% locally on your computer with optional cloud GPU &amp; API support. Press <code>F1</code> anytime for the full User Manual.</div>`;
+        `<div style="font-size:12px;color:var(--c-muted)">Runs 100% locally on your computer with optional cloud GPU &amp; API support. Press <code>F1</code> anytime for the full User Manual.</div>`;
     } catch (err) {
       body.textContent = "Could not load About info: " + err.message;
     }

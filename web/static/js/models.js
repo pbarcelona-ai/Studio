@@ -27,23 +27,23 @@ function showTopModelsForStylePopup(styleId, suggResp) {
   const meta = lookOf(styleId) || { label: styleId };
   const backdrop = document.createElement("div");
   backdrop.id = "lookTopModelsBackdrop";
-  backdrop.style.cssText = "position:fixed;inset:0;background:rgba(2,6,23,0.78);backdrop-filter:blur(4px);display:flex;align-items:center;justify-content:center;z-index:9999;padding:16px;";
+  backdrop.style.cssText = "position:fixed;inset:0;background:color-mix(in srgb, var(--c-sunk) 78%, transparent);backdrop-filter:blur(4px);display:flex;align-items:center;justify-content:center;z-index:9999;padding:16px;";
   const box = document.createElement("div");
-  box.style.cssText = "background:#0f172a;border:1px solid #f59e0b;border-radius:14px;max-width:540px;width:100%;padding:20px;box-shadow:0 24px 60px rgba(0,0,0,0.7);color:#f8fafc;";
+  box.style.cssText = "background:var(--c-field);border:1px solid var(--c-tungsten);border-radius:14px;max-width:540px;width:100%;padding:20px;box-shadow:0 24px 60px rgba(0,0,0,0.7);color:var(--c-strong);";
   const stepNames = { image: "Picture / Turnaround", keyframe: "Keyframe", video_i2v: "Video (I2V)", video_t2v: "Video (T2V)" };
   const rowsHtml = top.map((it, i) => {
     const label = escapeHtml(modelLabel(it.model));
     const role = escapeHtml(stepNames[it.step] || it.step);
     const why = escapeHtml(it.why || "");
-    const blk = it.blocked ? `<div style="color:#f87171;font-size:11px;margin-top:2px">Blocked: ${escapeHtml(it.blocked)}</div>` : "";
-    const badge = i === 0 ? `<span style="background:#f59e0b;color:#0b0e14;font-size:10px;font-weight:800;padding:1px 7px;border-radius:999px;margin-left:6px">#1 BEST</span>` : `<span style="color:#94a3b8;font-size:11px;margin-left:6px">#${i + 1}</span>`;
+    const blk = it.blocked ? `<div style="color:var(--c-red);font-size:11px;margin-top:2px">Blocked: ${escapeHtml(it.blocked)}</div>` : "";
+    const badge = i === 0 ? `<span style="background:var(--c-tungsten);color:var(--c-sunk);font-size:10px;font-weight:800;padding:1px 7px;border-radius:999px;margin-left:6px">#1 BEST</span>` : `<span style="color:var(--c-muted);font-size:11px;margin-left:6px">#${i + 1}</span>`;
     return `<label style="display:flex;align-items:flex-start;gap:10px;padding:10px 12px;border-radius:8px;border:1px solid ${i === 0 ? "#f59e0b" : "#1e293b"};background:${i === 0 ? "rgba(245,158,11,0.12)" : "#141b27"};cursor:pointer">` +
       `<input type="radio" name="lookTopModelPick" value="${escapeHtml(it.model)}" data-step="${escapeHtml(it.step)}" ${i === 0 ? "checked" : ""} style="margin-top:3px">` +
-      `<span style="flex:1;min-width:0"><strong style="font-size:13px;color:#f8fafc">${label}</strong>${badge} <small style="color:#94a3b8;font-size:11px">(${role})</small>` +
-      `<div style="font-size:12px;color:#cbd5e1;margin-top:3px;line-height:1.4">${why}</div>${blk}</span></label>`;
+      `<span style="flex:1;min-width:0"><strong style="font-size:13px;color:var(--c-strong)">${label}</strong>${badge} <small style="color:var(--c-muted);font-size:11px">(${role})</small>` +
+      `<div style="font-size:12px;color:var(--c-text);margin-top:3px;line-height:1.4">${why}</div>${blk}</span></label>`;
   }).join("");
-  box.innerHTML = `<h3 style="margin:0 0 4px;font-size:16px;color:#f59e0b">✨ Best Models for ${escapeHtml(meta.label || styleId)}</h3>` +
-    `<p style="margin:0 0 12px;font-size:12.5px;color:#94a3b8">Ranked from best to worst for your current hardware. The top match is pre-selected:</p>` +
+  box.innerHTML = `<h3 style="margin:0 0 4px;font-size:16px;color:var(--c-tungsten)">✨ Best Models for ${escapeHtml(meta.label || styleId)}</h3>` +
+    `<p style="margin:0 0 12px;font-size:12.5px;color:var(--c-muted)">Ranked from best to worst for your current hardware. The top match is pre-selected:</p>` +
     `<div style="display:flex;flex-direction:column;gap:8px;max-height:55vh;overflow-y:auto;margin-bottom:14px">${rowsHtml}</div>` +
     `<div style="display:flex;justify-content:flex-end;gap:8px">` +
     `<button type="button" class="btn btn--ghost" id="bLookTopClose">Close</button>` +

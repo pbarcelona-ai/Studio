@@ -35,7 +35,8 @@ def test_page_panels_and_pills_match():
     for n, _id, short, title, _ph in sn.STEPS:
         body = panels[n]
         assert f'data-step="{n}" aria-labelledby="step{n}Title"' in body
-        h2 = re.search(rf'<h2 id="step{n}Title">Step (\d\d): ', body)
+        # the number is the heading's large element; "Step " and ":" stay in its text for screen readers
+        h2 = re.search(rf'<h2 id="step{n}Title"><span class="step-no"><span class="sr-only">Step </span>(\d\d)<span class="sr-only">:</span></span> ', body)
         assert h2 and int(h2.group(1)) == n, n
         flow = re.search(r'aria-label="Step (\d\d) workflow order"', body)
         assert flow is None or int(flow.group(1)) == n, n

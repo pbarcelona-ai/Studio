@@ -8,7 +8,7 @@
   const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
   let slug = "";
   const o = () => (typeof options === "function" ? options() : {});
-  const note = (t, bad) => { $("mdNote").textContent = t; $("mdNote").style.color = bad ? "#d6455d" : ""; };
+  const note = (t, bad) => { $("mdNote").textContent = t; $("mdNote").style.color = bad ? "var(--c-red)" : ""; };
   const post = async (path, body, msg) => { try { const j = await api(path, { project: slug, engine: o().engine, claude_model: o().claude_model, ...body }); draw(j); if (msg) note(msg(j)); } catch (e) { note(e.message, true); } };
   function draw(M) {
     list.innerHTML = !M.media.length ? '<p class="warn">No video or sound sources yet: add one in Add your sources.</p>' : M.media.map(m => `<details${m.understood ? "" : " open"}>

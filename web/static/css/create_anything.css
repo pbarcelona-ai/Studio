@@ -4,10 +4,10 @@
 /* Visual Style picker above the frames (the batch section uses it too) */
 .ca-style {
   padding: 12px 14px; margin-bottom: 12px;
-  border: 1px solid #334155; border-radius: 10px; background: #0b1220;
+  border: 1px solid var(--c-line); border-radius: 10px; background: var(--c-sunk);
 }
-.ca-style__title { margin: 0; font-size: 1rem; font-weight: 700; color: #f8fafc; }
-.ca-style__sub { margin: 2px 0 8px; color: #94a3b8; font-size: var(--text-xs, 0.8rem); }
+.ca-style__title { margin: 0; font-size: 1rem; font-weight: 700; color: var(--c-strong); }
+.ca-style__sub { margin: 2px 0 8px; color: var(--c-muted); font-size: var(--text-xs, 0.8rem); }
 .ca-style select, .ca-style button { min-height: 44px; }
 
 /* Each frame's own settings: aspect ratio or short video format, length, seed */
@@ -30,20 +30,20 @@
 .ca-frame {
   display: flex; flex-direction: column; gap: 8px; min-width: 0;   /* without subgrid: one column per frame */
   padding: 16px;
-  border: 1px solid #334155; border-radius: 14px;
-  background: linear-gradient(180deg, #111827 0%, #0b1220 100%);
+  border: 1px solid var(--c-line); border-radius: 14px;
+  background: linear-gradient(180deg, var(--c-field) 0%, var(--c-sunk) 100%);
 }
-.ca-frame:focus-within { border-color: #f59e0b; }
+.ca-frame:focus-within { border-color: var(--c-tungsten); }
 @supports (grid-template-rows: subgrid) {
   .ca-frame { display: grid; grid-row: span 11; grid-template-rows: subgrid; row-gap: 8px; margin-bottom: 16px; }
 }
 .ca-slot { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
 .ca-slot--go { justify-content: flex-end; }
 .ca-slot--picture:empty { min-height: 0; }
-.ca-frame__note { color: #94a3b8; font-size: var(--text-xs, 0.8rem); }
+.ca-frame__note { color: var(--c-muted); font-size: var(--text-xs, 0.8rem); }
 .ca-frame select:disabled { opacity: 0.55; }
-.ca-frame__title { margin: 0; font-size: 1.05rem; font-weight: 700; color: #f8fafc; }
-.ca-frame__sub { margin: 0 0 4px; color: #94a3b8; font-size: var(--text-xs, 0.8rem); }
+.ca-frame__title { margin: 0; font-size: 1.05rem; font-weight: 700; color: var(--c-strong); }
+.ca-frame__sub { margin: 0 0 4px; color: var(--c-muted); font-size: var(--text-xs, 0.8rem); }
 .ca-frame .f { margin: 4px 0 0; }
 .ca-frame__prompt {
   width: 100%; resize: vertical; min-height: 96px;
@@ -60,8 +60,8 @@
 
 /* Sound for the clip (clip_audio.js): dialogue, sound effects and the mix, each its own box */
 .ca-slot--audio { gap: 10px; }
-.ca-audio__box { margin: 0; padding: 10px 12px 12px; border: 1px solid #334155; border-radius: 10px; min-width: 0; display: flex; flex-direction: column; gap: 6px; }
-.ca-audio__box legend { padding: 0 6px; font-weight: 700; color: #f8fafc; }
+.ca-audio__box { margin: 0; padding: 10px 12px 12px; border: 1px solid var(--c-line); border-radius: 10px; min-width: 0; display: flex; flex-direction: column; gap: 6px; }
+.ca-audio__box legend { padding: 0 6px; font-weight: 700; color: var(--c-strong); }
 .ca-audio__box textarea { width: 100%; resize: vertical; padding: 8px; border-radius: 8px; background: var(--bg); color: var(--fg); border: 1px solid var(--border); font: inherit; }
 .ca-audio__box audio, .ca-audio__box video { width: 100%; }
 .ca-audio__box video { border-radius: 8px; }
@@ -82,10 +82,10 @@
 .ca-drop {
   display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px;
   min-height: 150px; padding: 12px;
-  border: 2px dashed #475569; border-radius: 10px;
-  color: #94a3b8; text-align: center; font-size: var(--text-xs, 0.8rem);
+  border: 2px dashed var(--c-faint); border-radius: 10px;
+  color: var(--c-muted); text-align: center; font-size: var(--text-xs, 0.8rem);
 }
-.ca-drop.is-over { border-color: #f59e0b; background: rgba(245, 158, 11, 0.08); color: #fde68a; }
+.ca-drop.is-over { border-color: var(--c-tungsten); background: color-mix(in srgb, var(--c-tungsten) 8%, transparent); color: var(--c-tungsten-soft); }
 .ca-drop img, .ca-drop video { max-width: 100%; max-height: 160px; border-radius: 8px; object-fit: contain; }
 .ca-drop__btns { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; }
 .ca-drop__btns button { min-height: 44px; }

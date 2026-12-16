@@ -153,7 +153,8 @@ def test_static_sets_labeled_across_ui_and_workflow() -> None:
     js = (ROOT / "web" / "static" / "js" / "studio_v2.js").read_text(encoding="utf-8")
 
     assert 'data-step="12" title="Step 12: Static Sets">12 Static Sets</button>' in html
-    assert '<h2 id="step12Title">Step 12: Static Sets</h2>' in html
+    assert ('<h2 id="step12Title"><span class="step-no"><span class="sr-only">Step </span>12'
+            '<span class="sr-only">:</span></span> Static Sets</h2>') in html
     assert "Approve & Next: Static Sets" in html
     assert 'id="v2PropsGrid"' in html
     assert 'id="bV2PropsExtract"' in html

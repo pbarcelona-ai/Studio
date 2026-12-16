@@ -7,7 +7,7 @@
   if (!grid) return;
   const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
   let slug = "", C = null, timer = null;
-  const note = (t, bad) => { $("clNote").textContent = t; $("clNote").style.color = bad ? "#d6455d" : ""; };
+  const note = (t, bad) => { $("clNote").textContent = t; $("clNote").style.color = bad ? "var(--c-red)" : ""; };
   const opts = () => (typeof options === "function" ? options() : {});
   const startLog = () => { if (typeof poll === "function") { since = 0; $("log").textContent = ""; poll(); } };
   async function watch() {
