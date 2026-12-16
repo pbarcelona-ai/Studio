@@ -30,9 +30,11 @@ What each step is held to (story_flow_requirements.md, kept as data in scripts/s
   09 Props        a prop picture shows the prop alone on a plain background (fixed), names its material, has no
                   micro-detail; a backdrop is an empty plate with depth planes (fixed) and lighting; every prop has
                   a tier: hero, supporting or background (fixed).
-  10 Cast         a character picture shows that character only, by what can be seen (fixed); a 15-25 word token;
-                  no micro-detail; no two characters with the same palette.
-  11 Turnarounds  neutral pose on a plain background (fixed); front, 3/4, side and back views.
+  10 Cast         a character picture shows that character only, by what can be seen (fixed); no action and nothing
+                  behind them, in the cast dossier and the picture prompt (fixed); a 15-25 word token; no
+                  micro-detail; no two characters with the same palette.
+  11 Turnarounds  neutral pose on a plain background (fixed); no action and nothing behind the character, in the
+                  outfit and the prompt (fixed); front, 3/4, side and back views.
   12 Static Sets  an empty plate (fixed), a 35mm master view (fixed), depth planes (fixed), a fixed light source with
                   a direction, 2-3 landmarks, restrained detail; every scene location has a set.
   13 Shots        a size and an action on every shot; a scene opens on an establishing size; conversations get a
@@ -952,6 +954,18 @@ def _step8(pd: Path, slug: str, run: _Run) -> None:
                 changed = True
                 run.fixed(f"{name} token", f"{name}: \"no …\" items taken out of the look: the picture model draws every "
                           "thing it reads, so \"no hat\" drew a hat.", severity="major", character=name)
+            still, still_why = _still_clean(tok)
+            if still_why and run.auto and still.strip():
+                # "wiping her hands on a solid blue towel", "the viewscreen filling with red canyons, paws on the console":
+                # every cast picture and turnaround drawn from the look showed them (test_project2)
+                c["token"] = tok = still
+                changed = True
+                run.fixed(f"{name} token", f"{name}: {still_why} — the look is the character standing still with nothing "
+                          "behind them.", severity="major", character=name)
+            elif still_why:
+                run.flag(f"{name} token", f"{name}: the look shows an action or something behind the character: {still_why}.",
+                         severity="major", character=name, current_text=tok,
+                         options=[{"label": "Take them out", "summary": still_why, "replacement_text": still}] if still.strip() else None)
             words = re.findall(r"[A-Za-z]+", tok)
             # a look says something a picture shows: "The meticulous one. No backstory beyond the rivalry." does not
             locks = [rx for rx in (std.AGE, std.HAIR, std.EYES, std.WARDROBE) if rx.search(tok)]
@@ -1238,14 +1252,70 @@ def _colours(text: str) -> set[str]:
                                          r"rust|maroon|cream|ivory|blond(?:e)?|auburn|ginger|chestnut)\b", text, re.I)}
 
 
+def _still_clean(text: str) -> tuple[str, str]:
+    """A cast text without its action and scenery clauses (continuity_book.cast_clutter), and why: ('', '') when it has
+    none. A cast picture shows the character standing still with nothing behind them."""
+    import continuity_book
+    found = continuity_book.cast_clutter(text)
+    if not found:
+        return "", ""
+    acts = [c for c, k in found if k == "action"]
+    scen = [c for c, k in found if k == "scenery"]
+    why = "; ".join(x for x in (f"action taken out ({', '.join(acts)})" if acts else "",
+                                f"what is behind them taken out ({', '.join(scen)})" if scen else "") if x)
+    return continuity_book.strip_cast_clutter(text), why
+
+
+_DOSSIER_LOOK_FIELDS = ("visual_token", "token", "description", "clothing", "consistency_notes")
+
+
+def _step10_dossiers(slug: str, run: _Run) -> None:
+    """Each cast dossier's look (the text its pictures and Step 11 are drawn from): no action, nothing behind them."""
+    try:
+        import character_tokens
+        listed = character_tokens.list_characters(slug) or []
+    except Exception as e:  # noqa: BLE001  no cast yet
+        log.debug("cast dossiers of %s: %s", slug, e)
+        return
+    for ch in [c for c in listed if isinstance(c, dict) and c.get("name")]:
+        name = str(ch["name"])
+        full = character_tokens.load_character(slug, name) or dict(ch)
+        fixes: list[str] = []
+        for fld in _DOSSIER_LOOK_FIELDS:
+            text = str(full.get(fld) or "")
+            new, why = _still_clean(text)
+            if not why:
+                continue
+            if run.auto and new.strip():
+                full[fld] = new
+                fixes.append(why)
+            else:
+                run.flag(f"{name} {fld}", f"{name}: the cast {fld.replace('_', ' ')} shows the character doing something or "
+                         f"puts something behind them: {why}. A cast picture shows the character standing still with "
+                         "nothing behind them.", severity="major", character=name, current_text=text,
+                         options=[{"label": "Take them out", "summary": why, "replacement_text": new}] if new.strip() else None)
+        if fixes:
+            full.setdefault("series", slug)
+            character_tokens.save_character(full)
+            run.fixed(f"{name} dossier", f"{name}: {'; '.join(dict.fromkeys(fixes))} — a cast picture shows the character "
+                      "standing still with nothing behind them (fixed in the cast dossier).", severity="major", character=name)
+
+
 def _step10(pd: Path, slug: str, run: _Run) -> None:
     names = _names(pd, slug)
+    _step10_dossiers(slug, run)
     for fname, text in _prompt_files(pd, slug, step_numbers.CAST):
         own = re.sub(r"\s*\([^)]*\)", "", fname[:-4].split(" - ", 1)[0]).strip()
         new = _drop(text, lambda s, own=own: bool(NON_VISUAL.match(s)) or bool(_others_in(s, names, own)))
+        why = []
         if new != " ".join(sentences(text)):
-            run.prompt_fix(pd, fname, text, new, f"only {own}, as seen: other characters and dossier notes taken out "
-                           "(a character picture shows one character)")
+            why.append("other characters and dossier notes taken out (a character picture shows one character)")
+        still, still_why = _still_clean(new or text)
+        if still_why and still.strip():
+            new = still
+            why.append(still_why)
+        if why:
+            run.prompt_fix(pd, fname, text, new, f"only {own}, standing still with nothing behind them: " + "; ".join(why))
         md = std.MICRO_DETAIL.search(text)
         if md:
             run.flag(fname, f"{own}: \"{md.group(0)}\" is a micro-detail (pattern, small text, intricate jewellery) that "
@@ -1284,6 +1354,10 @@ def _step11(pd: Path, slug: str, run: _Run) -> None:
         why = []
         if new != " ".join(sentences(text)):
             why.append("other characters and dossier notes taken out")
+        still, still_why = _still_clean(new or text)
+        if still_why and still.strip():
+            new = still
+            why.append(still_why)
         add = []
         if not POSE.search(new or text) and not turnaround_sheet.is_non_humanoid(who, (new or text).split("Negative:")[0]):
             add.append("Neutral A-pose, arms slightly away from the body, full body in frame")
@@ -1296,6 +1370,7 @@ def _step11(pd: Path, slug: str, run: _Run) -> None:
             run.prompt_fix(pd, fname, text, new, "; ".join(why), severity="minor")
         # a sheet drawn "from image 1" takes its style from that picture
         _formula_flag(run, fname, new or text, skip=("style",) if re.search(r"\bimage 1\b", text, re.I) else ())
+    _step11_outfits(pd, run)
     t_dir = _p(pd, "assets", "turnarounds")
     for c in [c for c in (_book(pd).get("characters") or []) if isinstance(c, dict)] if t_dir.is_dir() else []:
         who = str(c.get("name") or "").strip()
@@ -1315,6 +1390,33 @@ def _step11(pd: Path, slug: str, run: _Run) -> None:
             run.flag(who, f"{who}: the turnaround has no {', '.join(miss)} view: front, 3/4, side and back keep every "
                      "angle on model (generate the missing views, or the sheet for the back; the 4-view ComfyUI graph "
                      f"is {std.TURNAROUND_WORKFLOW}).", character=who)
+
+
+def _step11_outfits(pd: Path, run: _Run) -> None:
+    """Each outfit a turnaround is drawn in (wardrobe_states.json): what is worn, not an action or a place."""
+    from . import step_home
+    path = step_home.data_file(pd, "wardrobe_states.json")
+    data = _read_json(path)
+    if not isinstance(data, dict):
+        return
+    changed = False
+    for who, states in data.items():
+        for i, st in enumerate(states if isinstance(states, list) else [], start=1):
+            text = str(st.get("wardrobe") or "") if isinstance(st, dict) else ""
+            new, why = _still_clean(text)
+            if not why:
+                continue
+            if run.auto and new.strip():
+                st["wardrobe"] = new
+                changed = True
+                run.fixed(f"{who} outfit {i}", f"{who} (outfit {i}): {why} — a turnaround shows what is worn, standing "
+                          "still with nothing behind them.", severity="major", character=str(who))
+            else:
+                run.flag(f"{who} outfit {i}", f"{who} (outfit {i}): the outfit holds an action or a place: {why}.",
+                         severity="major", character=str(who), current_text=text,
+                         options=[{"label": "Take them out", "summary": why, "replacement_text": new}] if new.strip() else None)
+    if changed:
+        _write_json(path, data)
 
 
 def _step12(pd: Path, slug: str, run: _Run) -> None:

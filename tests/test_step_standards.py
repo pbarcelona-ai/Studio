@@ -367,3 +367,53 @@ def test_step8_moments_out_and_boots_are_no_outfit(tmp_path, monkeypatch):
     tok = json.loads(bookkit.continuity_file(pd).read_text(encoding="utf-8"))["characters"][0]["token"]
     assert "sprays" not in tok and "crunch" not in tok and "chestnut-brown hair" in tok
     assert re.search(r"\b(?:coat|jacket|sweater|sweatshirt|shirt)\b", tok), tok
+
+
+JUDAH = ("a large black dog, large, sturdy, shiny black fur, dark eyes, black nose, solid blue bandana, the viewscreen "
+         "filling with rusty red canyons and dust, paws on the console")
+MOM = ("a woman in her thirties, dark, tied back hair, dark eyes, wearing solid beige cardigan, solid white blouse, "
+       "solid gray trousers, solid black flats, wiping her hands on a solid blue towel")
+
+
+def test_a_cast_look_has_no_action_and_nothing_behind_the_character():
+    import continuity_book as cb
+    assert cb.cast_clutter(JUDAH) == [("the viewscreen filling with rusty red canyons and dust", "scenery"),
+                                      ("paws on the console", "action")]
+    assert cb.strip_cast_clutter(JUDAH) == ("a large black dog, large, sturdy, shiny black fur, dark eyes, black nose, "
+                                            "solid blue bandana")
+    assert cb.strip_cast_clutter(MOM).endswith("solid gray trousers, solid black flats")
+    # a garment named after an activity or a place, colours named after scenery, and the prompt's own staging stay
+    kept = ("A runner in solid red running shoes and grey house slippers, sky-blue shirt, forest green cap. Neutral A-pose, "
+            "arms slightly away from the body, on a plain white background, two feet planted on a seamless studio floor. "
+            "no background clutter, no held props. Negative: room, furniture, holding props")
+    assert cb.cast_clutter(kept) == [] and cb.strip_cast_clutter(kept) == kept
+    # the old stage rule no longer takes a face or shoulder pads (and all that followed) for an action
+    doll = "a floppy rag doll, simple stitched face, solid red yarn, solid blue sailor hat"
+    assert cb.sanitize_character_token(doll) == doll
+    assert cb.sanitize_character_token("a goalie in black shoulder pads, solid red jersey").endswith("solid red jersey")
+    assert cb.sanitize_character_token(JUDAH).endswith("solid blue bandana")
+
+
+def test_step8_takes_actions_and_scenery_out_of_the_look(tmp_path, monkeypatch):
+    import bookkit
+    pd = _project(tmp_path, monkeypatch)
+    _w(bookkit.continuity_file(pd), {"characters": [{"name": "Judah", "voice": "male", "token": JUDAH}]})
+    rep = ss.audit(pd, "noir", 8)
+    tok = json.loads(bookkit.continuity_file(pd).read_text(encoding="utf-8"))["characters"][0]["token"]
+    assert "viewscreen" not in tok and "console" not in tok and "solid blue bandana" in tok
+    assert any("action taken out (paws on the console)" in i["issue"] and i["fixed"] for i in rep["issues"])
+
+
+def test_step11_outfits_and_turnaround_prompts_are_still_and_on_nothing(tmp_path, monkeypatch):
+    from studio_app import step_home, turnaround_sheet
+    pd = _project(tmp_path, monkeypatch)
+    ws = step_home.data_file(pd, "wardrobe_states.json")
+    _w(ws, {"Mom": [{"scenes": "S001", "wardrobe": "solid beige cardigan, wiping her hands on a towel, in the kitchen"}]})
+    rep = ss.audit(pd, "noir", 11)
+    assert json.loads(ws.read_text(encoding="utf-8"))["Mom"][0]["wardrobe"] == "solid beige cardigan"
+    assert any(i["fixed"] and "Mom (outfit 1)" in i["issue"] for i in rep["issues"])
+    # the turnaround is drawn from a still look, whatever the description says
+    assert "towel" not in turnaround_sheet.sanitize_turnaround_subject(MOM)
+    assert "console" not in turnaround_sheet.sanitize_turnaround_subject(JUDAH)
+    rep = ss.audit(pd, "noir", 11, auto_apply=False)                      # nothing left to fix
+    assert not any("outfit" in i["issue"] for i in rep["issues"])

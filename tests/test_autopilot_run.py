@@ -60,11 +60,13 @@ class Studio:
 
 
 @pytest.fixture
-def studio(monkeypatch):
+def studio(monkeypatch, tmp_path):
     s = Studio()
     monkeypatch.setattr(autopilot_run, "dispatch", s)
     monkeypatch.setattr(autopilot_run.time, "sleep", lambda _s: None)
     monkeypatch.setattr(autopilot_run, "_free_gpu", lambda: s.calls.append(("GPU", "free", {})))
+    monkeypatch.setattr(autopilot_run, "_project", lambda slug: Path(str(tmp_path / slug)))   # never a real project
+    monkeypatch.setattr(autopilot_run, "_audit_code_changed", lambda: 0.0)
     clips: list[str] = []
     monkeypatch.setattr(clip_batch, "render_all", lambda slug, text_model="", stage=None: clips.append(text_model) or
                         {"done": ["S001-01"], "failed": [], "fallbacks": [], "skipped": 0, "total": 1})
@@ -185,6 +187,46 @@ def test_nothing_waits_for_the_user_every_finding_gets_its_recommended_fix(studi
     assert "  ⚠ Shot continuity audit not run: no writer" in log
     assert not any("Resolve Decisions" in ln or "waiting" in ln for ln in log)
     assert "/api/v2_keyframe_render" in studio.paths()
+
+
+def test_a_step_audited_since_its_last_change_is_not_audited_again(studio, tmp_path) -> None:
+    import os
+
+    import step_layout
+    from studio_app import early_prompt_audit
+    pd = tmp_path / "demo"
+    for n in range(1, 24):
+        (pd / "steps" / step_layout.step_folder(n)).mkdir(parents=True)
+    (pd / "steps" / step_layout.step_folder(3) / "coverage.json").write_text("{}", encoding="utf-8")
+    old = time.time() - 600
+    os.utime(pd / "steps" / step_layout.step_folder(3) / "coverage.json", (old, old))
+    for st in (3, 4, 5):
+        early_prompt_audit.save_step_report(pd, st, {"ok": True, "issues": [], "audited_at": old + 60})
+    # Step 05 was audited before a change of Step 05: it is audited again; 03 and 04 are not
+    (pd / "steps" / step_layout.step_folder(5) / "beats.json").write_text("{}", encoding="utf-8")
+    autopilot_run._audit("demo", 3, 4, 5)
+    assert [b["step"] for b in studio.bodies("/api/v2_early_prompt_audit")] == [5]
+    # the audit of 05 is dated after its fixes: the next run audits none of them
+    studio.calls = []
+    autopilot_run._audit("demo", 3, 4, 5)
+    assert studio.bodies("/api/v2_early_prompt_audit") == []
+    # a change in Step 03 is a change for every step after it (each is checked against the steps before it)
+    time.sleep(0.05)
+    (pd / "steps" / step_layout.step_folder(3) / "coverage.json").write_text('{"x": 1}', encoding="utf-8")
+    autopilot_run._audit("demo", 3, 4, 5)
+    assert [b["step"] for b in studio.bodies("/api/v2_early_prompt_audit")] == [3, 4, 5]
+    # a finding an earlier audit left waiting still gets its recommended fix, without a new audit
+    studio.calls = []
+    early_prompt_audit.save_step_report(pd, 4, {"ok": True, "audited_at": time.time() + 5, "issues": [
+        {"issue": "pick one", "target": "rating", "needs_user_decision": True, "options": [{"label": "PG", "replacement_text": "PG"}]}]})
+    autopilot_run._audit("demo", 4)
+    assert studio.bodies("/api/v2_early_prompt_audit") == []
+    assert [b["replacement_text"] for b in studio.bodies("/api/v2_early_audit_resolve")] == ["PG"]
+    # a change of the checks themselves counts too: the new checks look at every step again
+    studio.calls = []
+    autopilot_run._audit_code_changed = lambda: time.time() + 60
+    autopilot_run._audit("demo", 3)
+    assert [b["step"] for b in studio.bodies("/api/v2_early_prompt_audit")] == [3]
 
 
 def test_a_studio_job_that_failed_stops_the_run(studio) -> None:

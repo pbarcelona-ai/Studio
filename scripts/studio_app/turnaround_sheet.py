@@ -179,6 +179,8 @@ def sanitize_turnaround_subject(desc: str, wardrobe: str = "") -> str:
 
     out = ". ".join(cleaned_sents)
     out = re.sub(r"\s{2,}", " ", out).strip(" ,;:-")
+    import continuity_book                      # no action, nothing behind them ("wiping her hands on a towel")
+    out = continuity_book.strip_cast_clutter(out).strip(" ,;:-") or out
     return out or raw
 
 

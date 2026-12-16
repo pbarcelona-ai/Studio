@@ -17,6 +17,9 @@ finding the audit did not fix itself gets its recommended fix, the first option,
 (a decision with no option keeps its text, as that window's first choice does). A step's text is audited once it is written and before anything is drawn
 from it (Steps 11, 12, 18 and 19 are audited before their pictures and clips are made, so the fixes reach them). An audit
 that fails is noted and the run goes on. After the audits the local writer is unloaded, so the renders have the GPU.
+A step is not audited again when its saved audit is newer than every text file of that step and of the steps before it
+(the audit checks a step against them) and than the audit code: its findings were already found and fixed. Pictures and
+clips do not count.
 
 cfg: {look, lengthMin, voiceEngine, visualEngine, dialect, scoreMood, kfLimit} from the Make Full Film window.
 look_recipe: {positives, negatives, motion_cadence} of the look (V2_STYLE_RECIPES in the page). writer: {engine, claude_model}.
@@ -24,9 +27,11 @@ look_recipe: {positives, negatives, motion_cadence} of the look (V2_STYLE_RECIPE
 from __future__ import annotations
 
 import logging
+import os
 import re
 import threading
 import time
+from pathlib import Path
 from typing import Any
 from urllib.parse import parse_qs, urlsplit
 
@@ -167,10 +172,87 @@ def _free_gpu() -> None:
         log.debug("could not unload the Ollama models: %s", e)
 
 
-def _audit(slug: str, *steps: int) -> None:
-    """The 🔍 Audit of each step, with its fixes applied; one that fails is noted and the run goes on (Stop still stops)."""
+_TEXT_FILES = (".json", ".txt", ".md", ".fountain")
+_SHARED_FILES = ("readin", "production.json")        # read by the audits, kept outside the step folders
+
+
+def _project(slug: str) -> Any:
+    from layout import project_dir
+    return project_dir(slug, "book")
+
+
+def _newest_text(slug: str, upto: int) -> float:
+    """When a text file of Steps 01..upto (or one the audits share) last changed. Pictures and clips do not count."""
+    import step_layout
+    root = os.fspath(_project(slug))
+    tops = [os.path.join(root, "steps", step_layout.step_folder(n)) for n in range(1, upto + 1)]
+    tops += [os.path.join(root, f) for f in _SHARED_FILES]
+    newest = 0.0
+    for top in tops:
+        if os.path.isfile(top):
+            newest = max(newest, Path(top).stat().st_mtime)
+            continue
+        for folder, _dirs, files in os.walk(top):
+            for f in files:
+                if f.endswith(_TEXT_FILES):
+                    try:
+                        newest = max(newest, (Path(folder) / f).stat().st_mtime)
+                    except OSError:
+                        pass
+    return newest
+
+
+def _saved_report(slug: str, step: int) -> dict[str, Any]:
+    from . import early_prompt_audit
+    rep = (early_prompt_audit.load_reports(_project(slug)).get("steps") or {}).get(str(step))
+    return rep if isinstance(rep, dict) else {}
+
+
+# the checks themselves: an audit made before they changed (a new cast check) has not looked for what they look for now
+_AUDIT_CODE = ("studio_app/early_prompt_audit.py", "studio_app/step_standards.py", "studio_app/prompt_review.py",
+               "studio_app/shot_continuity_audit.py", "studio_app/turnaround_sheet.py", "continuity_book.py",
+               "story_standards.py")
+
+
+def _audit_code_changed() -> float:
+    scripts = Path(__file__).resolve().parents[1]
+    return max([(scripts / f).stat().st_mtime for f in _AUDIT_CODE if (scripts / f).is_file()] or [0.0])
+
+
+def _fresh_report(slug: str, step: int) -> dict[str, Any] | None:
+    """The step's saved audit when nothing it checks, and none of the checks, changed since it ran, else None."""
+    rep = _saved_report(slug, step)
+    at = rep.get("audited_at")
+    if not isinstance(at, (int, float)) or at <= 0:
+        return None
+    return rep if at >= max(_newest_text(slug, step), _audit_code_changed()) else None
+
+
+def _stamp(slug: str, step: int) -> None:
+    """The step's audit and its fixes are done now: the files its fixes wrote are not a change for the next run."""
+    from . import early_prompt_audit
+    rep = _saved_report(slug, step)
+    if rep:
+        rep["audited_at"] = round(time.time(), 2)
+        early_prompt_audit.save_step_report(_project(slug), step, rep)
+
+
+def _audit(slug: str, *steps: int) -> bool:
+    """The 🔍 Audit of each step, with its fixes applied; one that fails is noted and the run goes on (Stop still stops).
+    A step whose saved audit is still current is not audited again. True when an audit ran."""
+    ran = False
     for step in steps:
+        saved = _fresh_report(slug, step)
+        if saved is not None:
+            applied, _failed = _apply_recommended(slug, step, saved)    # one left waiting by an earlier audit
+            if applied:
+                _stamp(slug, step)
+            when = time.strftime("%H:%M", time.localtime(float(saved["audited_at"])))
+            _say(f"  ✓ Step {step:02d}: audited at {when} and nothing changed since: not audited again"
+                 + (f" ({applied} recommended fix(es) applied)." if applied else "."))
+            continue
         _say(f"  🔍 Auditing Step {step:02d}…")
+        ran = True
         try:
             rep = _call("POST", "/api/v2_early_prompt_audit", {"project": slug, "step": step, "use_llm": True, "auto_apply": True,
                                                                "record_bidirectional": True}) or {}
@@ -178,7 +260,10 @@ def _audit(slug: str, *steps: int) -> None:
             _say(f"  ⚠ Step {step:02d} audit not run: {e}")
             continue
         _say("  " + _audit_summary(f"Step {step:02d} audit", rep, _apply_recommended(slug, step, rep)))
-    _free_gpu()
+        _stamp(slug, step)
+    if ran:
+        _free_gpu()
+    return ran
 
 
 def _pending(it: dict[str, Any]) -> bool:
@@ -220,20 +305,38 @@ def _audit_summary(title: str, rep: dict[str, Any], resolved: tuple[int, int] = 
 
 
 def _keyframe_audits(slug: str) -> None:
-    """Before the keyframes: Step 18's own audit and the shot continuity audit (props that stay, surfaces, scale)."""
-    _audit(slug, 18)
+    """Before the keyframes: Step 18's own audit and the shot continuity audit (props that stay, surfaces, scale). When
+    Step 18 is still current, so is the continuity audit: nothing it reads has changed."""
+    if not _audit(slug, 18):
+        _say("  ✓ Shot continuity: nothing changed since its audit: not audited again.")
+        return
     _say("  🔍 Auditing shot continuity & scale (all scenes)…")
     try:
         rep = _call("POST", "/api/v2_shot_continuity_audit", {"project": slug, "use_llm": True, "record_bidirectional": True,
                                                               "source_step": 18}) or {}
         _say("  " + _audit_summary("Shot continuity audit", rep, _apply_recommended(slug, 13, rep)))
+        for st in (13, 18):                      # its report is saved as Step 13's; its fixes (Step 13 shots, Step 18
+            _stamp(slug, st)                     # prompts) are part of this audit, not a change for the next run
     except StepFailed as e:
         _say(f"  ⚠ Shot continuity audit not run: {e}")
     _free_gpu()
 
 
 def _plate_audit(slug: str) -> None:
-    """After the keyframes: the plate consistency audit (Step 11 characters and Step 12 sets against the keyframes)."""
+    """After the keyframes: the plate consistency audit (Step 11 characters and Step 12 sets against the keyframes). Not
+    run again while its last report is newer than every file of Steps 11, 12 and 18 (pictures included)."""
+    import step_layout
+    last = _project(slug) / "qa" / "plate_audit.json"
+    if last.is_file():
+        at = last.stat().st_mtime
+        root = os.fspath(_project(slug))
+        newest = max([(Path(d) / f).stat().st_mtime for n in (11, 12, 18)
+                      for d, _sub, files in os.walk(os.path.join(root, "steps", step_layout.step_folder(n))) for f in files
+                      if (Path(d) / f) != Path(os.fspath(last))] or [0.0])
+        if at >= newest:
+            _say("  ✓ Plate consistency: audited at " + time.strftime("%H:%M", time.localtime(at))
+                 + " and no character, set or keyframe changed since: not audited again.")
+            return
     _say("  🔍 Auditing plate consistency (characters & sets against the keyframes)…")
     try:
         rep = _call("POST", "/api/v2_plate_audit", {"project": slug}) or {}

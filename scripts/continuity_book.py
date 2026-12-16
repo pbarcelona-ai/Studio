@@ -752,9 +752,88 @@ _CHAR_DISTANCE_CLAUSE_PATTERNS: tuple[re.Pattern[str], ...] = (
 )
 
 _CHAR_STAGE_CLAUSE_PATTERNS: tuple[re.Pattern[str], ...] = (
-    re.compile(r"(?i),?\s*\b(?:sits?|sitting|sat|stands?|standing|walks?|walking|pads?|lunges?|follows?|turns?\s+around|looks?\s+at|stares?\s+at|faces?|facing|points?\s+at|reaches?\s+for|sniffs?|bounces?|spins?|straightens?|straightening|snaps?\s+to\s+attention|rolls?\s+(?:his|her|their)\s+shoulders|pats?\s+(?:his|her|their)\s+\w+|gasps?|giggles?|barks?|chases?|flops?\s+down|leans?\s+over|presses?\s+both\s+hands)\b[^.;]*"),
+    re.compile(r"(?i),?\s*\b(?:sits?|sitting|sat|stands?|standing|walks?|walking|pads?\s+(?:across|over|into|toward|towards|along|down|up|after|in|out)|lunges?|follows?|turns?\s+around|looks?\s+at|stares?\s+at|faces?\s+(?:the|a|an|his|her|their|toward|towards|away|forward|left|right|front)|facing|points?\s+at|reaches?\s+for|sniffs?|bounces?|spins?|straightens?|straightening|snaps?\s+to\s+attention|rolls?\s+(?:his|her|their)\s+shoulders|pats?\s+(?:his|her|their)\s+\w+|gasps?|giggles?|barks?|chases?|flops?\s+down|leans?\s+over|presses?\s+both\s+hands)\b[^.;]*"),
     re.compile(r"(?i),?\s*\b(?:cross-?legged|chin\s+in\s+(?:his|her|their)\s+hands|on\s+the\s+rug|facing\s+the\s+(?:dark\s+)?tv|at\s+(?:his|her|their)\s+console|in\s+the\s+(?:captain'?s\s+)?chair|from\s+the\s+kitchen|into\s+the\s+kitchen|to\s+(?:his|her|their)\s+(?:freshly\s+placed\s+)?bowl|showing\s+the\s+front\s+of)\b[^.;]*"),
 )
+
+
+# A cast picture (Step 10 cast, Step 11 turnarounds) shows the character standing still with nothing behind them: a clause
+# of a description that has the character doing something ("wiping her hands on a towel", "paws on the console") or that
+# puts something behind them ("the viewscreen filling with red canyons", "in the kitchen") is not the character's look.
+_CAST_ACTION_RE = re.compile(
+    r"(?i)\b(?:wiping|holding|carrying|clutching|gripping|grabbing|grasping|hugging|cradling|running|walking|jogging|"
+    r"jumping|leaping|hopping|sitting|seated|kneeling|crouching|squatting|lying|sleeping|eating|drinking|chewing|reading|"
+    r"writing|waving|pointing|reaching|throwing|tossing|catching|chasing|playing|dancing|climbing|fighting|punching|kicking|"
+    r"driving|steering|piloting|flying|swimming|riding|staring|gazing|peering|watching|looking\s+(?:at|up|down|out|around)|"
+    r"laughing|crying|talking|speaking|shouting|yelling|singing|whispering|pushing|pulling|dragging|typing|cooking|"
+    r"washing|cleaning|stirring|pouring|leaning|resting\s+(?:on|against)|spinning|tumbling|falling|hiding|sniffing|"
+    r"barking|growling|wagging|panting|licking|bouncing|crawling|stretching|yawning|scratching|opening|closing|"
+    r"picking\s+up|putting\s+down|pressing|tapping|banging|knocking)\b"
+    r"|\b(?:hands?|paws?|hooves|claws?|fingers?|arms?|feet|foot|chin|elbows?|nose|snout|muzzle)\s+"
+    r"(?:on|at|around|over|against|in|into|inside|under|pressed\s+(?:on|to|against)|resting\s+on)\s+"
+    r"(?:the|a|an|his|her|its|their|both)\b")
+_CAST_SCENERY_RE = re.compile(
+    r"(?i)(?<![-\w])(?:view\s?screens?|screens?|monitors?|windows?|windowpanes?|rooms?|kitchen|living\s+room|bedroom|"
+    r"bathroom|hallway|corridor|console|cockpit|dashboard|spaceship|spacecraft|starship|couch|sofa|table|desk|chairs?|"
+    r"beds?|doors?|doorway|street|road|sidewalk|alley|trees?|canyons?|mountains?|hills?|cliffs?|city|cityscape|skyline|"
+    r"town|village|houses?|garden|yard|park|beach|river|lake|meadow|landscape|scenery|horizon|planets?|galaxy|nebula|"
+    r"stars|clouds|rain|furniture|shelf|shelves|bookcase|counter|countertop|stove|sink|fireplace|rug|carpet|curtains|"
+    r"wallpaper|crowd|toybox|playground|classroom|office|shop|store)(?![-\w])"
+    r"|\b(?:in\s+the\s+background|behind\s+(?:him|her|them|it)|in\s+front\s+of|surrounded\s+by|against\s+(?:a|the)\s+"
+    r"(?!plain|neutral|white|grey|gray|seamless|solid)\w+)\b")
+# a garment or kit named after an activity or a place is a look, not an action or scenery: running shoes, house slippers
+_CAST_GARMENT_RE = re.compile(
+    r"(?i)\b(?:running|walking|riding|swimming|climbing|dancing|sleeping|hiking|fighting|flying|house|beach|street|"
+    r"office|park|garden)\s+(?:shoes?|sneakers?|boots?|slippers?|shorts|suit|gear|tights|top|jacket|cap|hat|helmet|"
+    r"costume|mask|pants|trousers|gloves|goggles|dress|coat|uniform|apron|robe|wear)\b")
+# the prompt's own staging: a plain backdrop, a studio floor, a neutral stance
+_CAST_STAGING_RE = re.compile(
+    r"(?i)\b(?:studio|seamless|plain|neutral|isolated|white\s+background|grey\s+background|gray\s+background|"
+    r"reference\s+(?:image|sheet|picture)|turnaround|character\s+sheet|a-?pose|t-?pose)\b")
+_CAST_NEGATED_RE = re.compile(r"(?i)^\s*(?:no|without|never|not|nothing)\b|\bno\s+(?:\w+\s+){0,2}\w+$")
+
+
+def cast_clutter(text: str) -> list[tuple[str, str]]:
+    """The clauses of a cast description that show an action or put something behind the character, each with
+    "action" or "scenery". Negated clauses ("no background clutter") and the prompt's own staging are not counted."""
+    found: list[tuple[str, str]] = []
+    for clause in re.split(r"\s*[,;]\s*|(?<=[.!?])\s+|\s+[—–]\s+", str(text or "").partition("Negative:")[0]):
+        c = clause.strip(" .")
+        if not c or _CAST_NEGATED_RE.search(c) or _CAST_STAGING_RE.search(c):
+            continue
+        bare = _CAST_GARMENT_RE.sub("", c)
+        if _CAST_ACTION_RE.search(bare):
+            found.append((c, "action"))
+        elif _CAST_SCENERY_RE.search(bare):
+            found.append((c, "scenery"))
+    return found
+
+
+def strip_cast_clutter(text: str) -> str:
+    """`text` without the clauses cast_clutter finds; everything else, and its punctuation, is kept word for word. The
+    negative prompt ("Negative: …") is left as it is."""
+    raw = str(text or "")
+    head, sep, neg = raw.partition("Negative:")
+    bad = {c for c, _ in cast_clutter(head)}
+    if not bad:
+        return raw
+    out_sents: list[str] = []
+    for sent in re.split(r"(?<=[.!?])\s+", head.strip()):
+        stop = sent[-1] if sent and sent[-1] in ".!?" else ""
+        parts = re.split(r"(\s*[,;]\s*|\s+[—–]\s+)", sent.rstrip(".!?"))
+        kept: list[str] = []
+        for i in range(0, len(parts), 2):
+            clause = parts[i]
+            if clause.strip(" .") in bad:
+                continue
+            if kept:
+                kept.append(parts[i - 1] if i > 0 else ", ")
+            kept.append(clause)
+        joined = "".join(kept).strip(" ,;—–")
+        if joined:
+            out_sents.append(joined + stop)
+    cleaned = " ".join(out_sents).strip()
+    return f"{cleaned} {sep}{neg}".strip() if sep else cleaned
 
 
 def detect_character_token_clutter(text: str) -> list[str]:
@@ -767,12 +846,14 @@ def detect_character_token_clutter(text: str) -> list[str]:
         found.append("distance")
     if any(p.search(raw) for p in _CHAR_STAGE_CLAUSE_PATTERNS):
         found.append("stage")
+    kinds = {k for _c, k in cast_clutter(raw)}
+    found += [k for k in ("action", "scenery") if k in kinds]
     return found
 
 
 def sanitize_character_token(text: str, fallback: str = "", max_len: int = 1000) -> str:
     """Keep ONLY pure text describing the character (identity, physical traits, worn wardrobe); strip props, distances, and stage/room clauses."""
-    raw = str(text or "").strip()
+    raw = strip_cast_clutter(str(text or "").strip()).strip()
     if not raw:
         return _clean_token("", fallback, max_len=max_len)
 
