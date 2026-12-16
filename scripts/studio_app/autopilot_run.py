@@ -12,6 +12,12 @@ The steps and their rules are those of the page before (studio_v2.js launchV2Aut
 same route with the same request, and what was not fatal there is not fatal here. Stop (the job's cancel) ends it between
 steps and stops what runs now.
 
+Each step is audited as its 🔍 Audit button does, with its fixes applied (auto_apply). Nothing waits for the user: every
+finding the audit did not fix itself gets its recommended fix, the first option, the one ⚖️ Resolve Decisions selects
+(a decision with no option keeps its text, as that window's first choice does). A step's text is audited once it is written and before anything is drawn
+from it (Steps 11, 12, 18 and 19 are audited before their pictures and clips are made, so the fixes reach them). An audit
+that fails is noted and the run goes on. After the audits the local writer is unloaded, so the renders have the GPU.
+
 cfg: {look, lengthMin, voiceEngine, visualEngine, dialect, scoreMood, kfLimit} from the Make Full Film window.
 look_recipe: {positives, negatives, motion_cadence} of the look (V2_STYLE_RECIPES in the page). writer: {engine, claude_model}.
 """
@@ -111,6 +117,136 @@ def _round_half(n: float) -> float:
     return max(0.5, round(n * 2) / 2)
 
 
+TURN_VIEWS = (("front", "Front View"), ("three_quarter", "3/4 Angle"), ("profile", "Profile"), ("back", "Back View"))
+
+
+def _turnarounds_of(slug: str, tc: dict[str, Any], look: str, visual: str) -> None:
+    """Step 11 for one character: the missing views of each outfit, then its missing 3-Panel Pro Sheet (as the buttons do)."""
+    name = str(tc["name"])
+    desc = str(tc.get("desc") or tc.get("description") or "")
+    outfits = [o for o in tc.get("outfits") or [] if isinstance(o, dict)] or [{}]
+    for of in outfits:
+        oid = str(of.get("id") or "default")
+        label = f"{name} ({of.get('scenes')})" if len(outfits) > 1 and of.get("scenes") else name
+        views = of.get("views") if isinstance(of.get("views"), dict) else {}
+        has_front = bool((views.get("front") or {}).get("has_image"))
+        for vk, vlabel in TURN_VIEWS:
+            if (views.get(vk) or {}).get("has_image"):
+                continue
+            if vk != "front" and not has_front:
+                break                                   # the other views are drawn from the front view
+            _say(f"  Rendering Step 11 {vlabel} for {label}…")
+            try:
+                _call("POST", "/api/v2_turnaround_render", {"project": slug, "character": name, "outfit_id": oid, "view": vk,
+                                                            "desc": desc, "wardrobe": of.get("wardrobe") or "", "look": look,
+                                                            "engine": visual})
+                has_front = has_front or vk == "front"
+            except StepFailed as e:
+                _say(f"  ⚠ {vlabel} of {label} not made: {e}")
+        if not has_front or (of.get("sheet") or {}).get("has_image"):
+            continue
+        _say(f"  Rendering Step 11 3-Panel Pro Sheet for {label}…")
+        try:
+            _call("POST", "/api/v2_turnaround_sheet", {"project": slug, "character": name, "outfit_id": oid, "sheet_mode": "auto",
+                                                       "desc": desc, "wardrobe": of.get("wardrobe") or "", "look": look,
+                                                       "engine": visual})
+        except StepFailed as e:
+            _say(f"  ⚠ 3-Panel Pro Sheet of {label} not made: {e}")
+
+
+# ---------------------------------------------------------------- the audits of each step
+def _free_gpu() -> None:
+    """The audits leave the local writer (about 17 GB) in Ollama: unload it, so the next render has the graphics card."""
+    try:
+        from local_runners.gpu_lease import get_default_manager
+        mgr = get_default_manager()
+        names, _gb, _warning = mgr.ollama_ps()
+        if names:
+            mgr.evict_ollama(names)
+    except Exception as e:                       # Ollama not running: nothing to unload
+        log.debug("could not unload the Ollama models: %s", e)
+
+
+def _audit(slug: str, *steps: int) -> None:
+    """The 🔍 Audit of each step, with its fixes applied; one that fails is noted and the run goes on (Stop still stops)."""
+    for step in steps:
+        _say(f"  🔍 Auditing Step {step:02d}…")
+        try:
+            rep = _call("POST", "/api/v2_early_prompt_audit", {"project": slug, "step": step, "use_llm": True, "auto_apply": True,
+                                                               "record_bidirectional": True}) or {}
+        except StepFailed as e:
+            _say(f"  ⚠ Step {step:02d} audit not run: {e}")
+            continue
+        _say("  " + _audit_summary(f"Step {step:02d} audit", rep, _apply_recommended(slug, step, rep)))
+    _free_gpu()
+
+
+def _pending(it: dict[str, Any]) -> bool:
+    """A finding the audit did not fix that has a fix to choose: a decision, or a finding with options."""
+    return not it.get("fixed") and bool(it.get("ambiguous") or it.get("needs_user_decision") or it.get("options"))
+
+
+def _apply_recommended(slug: str, step: int, rep: dict[str, Any]) -> tuple[int, int]:
+    """Each pending finding resolved with its recommended fix, through the route ⚖️ Resolve Decisions uses. A finding
+    whose fix cannot be applied is noted. Returns (applied, failed)."""
+    applied = failed = 0
+    for it in [i for i in rep.get("issues") or [] if isinstance(i, dict) and _pending(i)]:
+        opts = [o for o in it.get("options") or [] if isinstance(o, dict)]
+        best = opts[0] if opts else {}
+        text = str(best.get("replacement_text") or "").strip()
+        body = {"project": slug, "step": step, "target": it.get("target") or "", "scene_id": it.get("scene_id") or "",
+                "line_index": it["line_index"] if isinstance(it.get("line_index"), int) else -1,
+                "field": it.get("field") or it.get("element_type") or "", "issue": it.get("issue") or "",
+                "replacement_text": text, "option_label": str(best.get("label") or "Kept as written (no fix offered)"),
+                "keep_original": not text, "record_bidirectional": True}
+        try:
+            _call("POST", "/api/v2_early_audit_resolve", body)
+            applied += 1
+        except StepFailed as e:
+            failed += 1
+            _say(f"    ⚠ Step {step:02d}: fix for \"{str(it.get('issue') or '')[:80]}\" not applied: {e}")
+    return applied, failed
+
+
+def _audit_summary(title: str, rep: dict[str, Any], resolved: tuple[int, int] = (0, 0)) -> str:
+    issues = [i for i in rep.get("issues") or [] if isinstance(i, dict)]
+    if not issues:
+        return f"✓ {title}: no findings."
+    fixed = int(rep.get("fixes_applied") or 0)
+    applied, failed = resolved
+    notes = len(issues) - fixed - applied - failed
+    return (f"✓ {title}: {len(issues)} finding(s), {fixed} fixed by the audit, {applied} recommended fix(es) applied"
+            + (f", {failed} could not be applied" if failed else "") + (f", {notes} note(s) with no fix" if notes > 0 else "") + ".")
+
+
+def _keyframe_audits(slug: str) -> None:
+    """Before the keyframes: Step 18's own audit and the shot continuity audit (props that stay, surfaces, scale)."""
+    _audit(slug, 18)
+    _say("  🔍 Auditing shot continuity & scale (all scenes)…")
+    try:
+        rep = _call("POST", "/api/v2_shot_continuity_audit", {"project": slug, "use_llm": True, "record_bidirectional": True,
+                                                              "source_step": 18}) or {}
+        _say("  " + _audit_summary("Shot continuity audit", rep, _apply_recommended(slug, 13, rep)))
+    except StepFailed as e:
+        _say(f"  ⚠ Shot continuity audit not run: {e}")
+    _free_gpu()
+
+
+def _plate_audit(slug: str) -> None:
+    """After the keyframes: the plate consistency audit (Step 11 characters and Step 12 sets against the keyframes)."""
+    _say("  🔍 Auditing plate consistency (characters & sets against the keyframes)…")
+    try:
+        rep = _call("POST", "/api/v2_plate_audit", {"project": slug}) or {}
+        warns = [w for w in rep.get("warnings") or [] if w]
+        _say(f"  ✓ Plate consistency audit: {len(rep.get('sheets') or [])} contact sheet(s)"
+             + (f", {len(warns)} warning(s)." if warns else ", no warnings."))
+        for w in warns[:10]:
+            _say(f"    ↳ {w if isinstance(w, str) else w.get('message') or w}")
+    except StepFailed as e:
+        _say(f"  ⚠ Plate consistency audit not run: {e}")
+    _free_gpu()
+
+
 # ---------------------------------------------------------------- the steps
 def run(slug: str, cfg: dict[str, Any], look_recipe: dict[str, Any] | None = None, writer: dict[str, Any] | None = None,
         text_model: str = "") -> dict[str, Any]:
@@ -135,6 +271,7 @@ def run(slug: str, cfg: dict[str, Any], look_recipe: dict[str, Any] | None = Non
         ch2 = _quiet("GET", f"/api/chapters?{q}")
         if ch2 and isinstance(ch2.get("chapters"), list):
             chapters = ch2["chapters"]
+    _audit(slug, 2)
 
     minutes = float(cfg.get("lengthMin") or 0)
     if minutes <= 0:
@@ -150,6 +287,7 @@ def run(slug: str, cfg: dict[str, Any], look_recipe: dict[str, Any] | None = Non
     _call("POST", "/api/global_params", {"project": slug, "look": look,
                                          **{k: recipe[k] for k in ("positives", "negatives", "motion_cadence") if recipe.get(k)},
                                          **({"target_minutes": minutes} if minutes > 0 else {})})
+    _audit(slug, 7)
 
     # 3. Steps 03-06
     _stage(26, "Steps 03–06: Checking coverage, beats & screenplay…")
@@ -160,36 +298,35 @@ def run(slug: str, cfg: dict[str, Any], look_recipe: dict[str, Any] | None = Non
         _wait_for_studio_job()
     else:
         _say(f"  ✓ Screenplay ready ({len(sp['scenes'])} scenes).")
+    _audit(slug, 3, 4, 5, 6)
 
     # 4. Step 07/08: continuity book
     _stage(38, "Step 07: Building & approving continuity book…")
     cb = _quiet("GET", f"/api/continuity_book?{q}")
     if not cb or not (cb.get("book") or {}).get("characters"):
         _call("POST", "/api/continuity_bootstrap", {"project": slug})
+    _audit(slug, 8)
     _quiet("POST", "/api/continuity_approve", {"project": slug})
     _say("  ✓ Continuity book locked & approved.")
 
     _stage(42, "Step 08: Syncing cast dossiers…")
     _quiet("GET", f"/api/characters?{q}")
+    _audit(slug, 9, 10, 11)
 
-    # Step 11: the front view of each character's first outfit
-    _stage(44, "Step 11: Generating character front turnarounds…")
+    # Step 11: every outfit of every character: its four views (the front first: the others are drawn from it), then its
+    # 3-Panel Pro Sheet (close-up | front | back). Pictures that exist are kept. One that fails is noted and the run goes on.
+    _stage(44, "Step 11: Generating character turnarounds & 3-Panel Pro Sheets…")
     try:
         turn = _call("GET", f"/api/v2_turnarounds?{q}") or {}
         for tc in turn.get("characters") or []:
-            outfits = tc.get("outfits") if isinstance(tc.get("outfits"), list) else []
-            first = outfits[0] if outfits else {}
-            front = (first.get("views") or {}).get("front") or {}
-            if not front.get("has_image") and tc.get("name"):
-                _say(f"  Rendering Step 11 front turnaround for {tc['name']}…")
-                _call("POST", "/api/v2_turnaround_render", {"project": slug, "character": tc["name"], "outfit_id": first.get("id") or "default",
-                                                            "view": "front", "desc": tc.get("desc") or tc.get("description") or "",
-                                                            "wardrobe": first.get("wardrobe") or "", "look": look, "engine": visual})
+            if tc.get("name"):
+                _turnarounds_of(slug, tc, look, visual)
     except StepFailed as e:
         _say(f"  ⚠ Step 11 turnaround step note: {e}")
 
     # Step 12: a plate for each place (at most MAX_SETS a run)
     _stage(46, "Step 12: Generating static set plates…")
+    _audit(slug, 12)
     try:
         book = (_call("GET", f"/api/continuity_book?{q}") or {}).get("book") or {}
         hidden = _quiet("GET", f"/api/v2_sets_hidden?{q}") or {}
@@ -228,6 +365,7 @@ def run(slug: str, cfg: dict[str, Any], look_recipe: dict[str, Any] | None = Non
         _say("  Generating shot list…")
         _call("POST", "/api/shot_list", {"project": slug, "queue": True, **w})
         _wait_for_studio_job()
+    _audit(slug, 13, 14)
     _quiet("POST", "/api/shot_list_approve", {"project": slug})
     _say("  ✓ Shot list ready & approved.")
 
@@ -252,15 +390,18 @@ def run(slug: str, cfg: dict[str, Any], look_recipe: dict[str, Any] | None = Non
         for f in res.get("failed") or []:
             _say(f"  ⚠ {f.get('id')} was not rendered: {f.get('error')}")
     _say(f"  ✓ Spoken dialogue ready ({len(lines)} line(s) scoped to rendered shots).")
+    _audit(slug, 15, 16)
 
     # 7. Step 17: score and a silent effects track
     _stage(70, f"Step 17: Generating Cinematic Score ({mood}) & Silent SFX track…")
     _call("POST", "/api/v2_sound_design_render", {"project": slug, "kind": "foley", "preset": "silent"})
     _call("POST", "/api/v2_sound_design_render", {"project": slug, "kind": "score", "mood": mood})
     _say("  ✓ Score & Silent SFX tracks rendered.")
+    _audit(slug, 17)
 
     # 8. Step 18: keyframes (skipping drawn, locked and From text shots)
     _stage(80, f"Step 18: Rendering storyboard keyframes (up to {'all' if kf_limit == 9999 else kf_limit} shots)…")
+    _keyframe_audits(slug)                       # before the keyframes are asked for: their prompts carry the fixes
     kf = _call("GET", f"/api/v2_keyframes?{q}") or {}
     shots = [sh for sc in kf.get("scenes") or [] for sh in sc.get("shots") or []]
     todo_kf = [s for s in shots if not s.get("has_image") and not s.get("locked") and s.get("clip_source") != "text"][:kf_limit]
@@ -275,9 +416,11 @@ def run(slug: str, cfg: dict[str, Any], look_recipe: dict[str, Any] | None = Non
             kf_failed += 1
             _say(f"  ⚠ Keyframe {sh.get('id')} failed ({e}) — continuing queue.")
     _say("  ✓ Keyframes ready" + (f" ({kf_failed} failed — re-run to resume)." if kf_failed else "."))
+    _plate_audit(slug)
 
     # 8b. Step 19: the clips
     _stage(85, "Step 19: Making the video clips…")
+    _audit(slug, 19)
     vids = clip_batch.render_all(slug, text_model, stage=(85, 88))
     if vids.get("skipped"):
         _say(f"  ↻ Resuming: skipping {vids['skipped']} already-rendered video clip(s).")
@@ -300,15 +443,18 @@ def run(slug: str, cfg: dict[str, Any], look_recipe: dict[str, Any] | None = Non
         _say(f"  ✓ Lip-sync: {len(ls.get('synced') or [])} shot(s) synced" + (f", {skipped} skipped (wide or unsuited shots)." if skipped else "."))
     except StepFailed as e:
         _say(f"  ⚠ Lip-sync skipped: {e}")
+    _audit(slug, 20, 21)
 
     # 9. Step 22: the mix
     _stage(90, "Step 22: Mixing Dialogue, Foley & Score stems…")
     _call("POST", "/api/v2_audio_mix_render", {"project": slug, "dialogue_db": 0, "foley_db": -3, "score_db": -6, "ducking": True})
     _say("  ✓ Master audio mixed.")
+    _audit(slug, 22)
 
     # 10. Step 23: the film
     _stage(96, "Step 23: Assembling 16:9 Master Cinema MP4…")
     _call("POST", "/api/v2_export_make", {"project": slug, "target": "master_mp4"})
+    _audit(slug, 23)
     _stage(100, "🎉 Full Film Complete! Opening Cinema Premiere (Step 23)…")
     return {"status": "ok", "project": slug, "keyframes_failed": kf_failed, "clips_failed": nf}
 

@@ -64,6 +64,7 @@ def studio(monkeypatch):
     s = Studio()
     monkeypatch.setattr(autopilot_run, "dispatch", s)
     monkeypatch.setattr(autopilot_run.time, "sleep", lambda _s: None)
+    monkeypatch.setattr(autopilot_run, "_free_gpu", lambda: s.calls.append(("GPU", "free", {})))
     clips: list[str] = []
     monkeypatch.setattr(clip_batch, "render_all", lambda slug, text_model="", stage=None: clips.append(text_model) or
                         {"done": ["S001-01"], "failed": [], "fallbacks": [], "skipped": 0, "total": 1})
@@ -82,9 +83,14 @@ def test_every_step_runs_in_order_with_the_requests_of_the_page(studio) -> None:
     # Step 07: 29,000 words read in about 200 minutes, filmed at 70%: 140 minutes, and the look's recipe
     assert studio.bodies("/api/global_params") == [{"project": "demo", "look": "pixar3d", "positives": "soft light", "target_minutes": 140.0}]
     assert studio.bodies("/api/read_it_in") == [{"project": "demo", "engine": "local", "claude_model": "qwen", "minutes": 140.0}]
-    # Step 11: only the character without a front view, with its first outfit
-    assert studio.bodies("/api/v2_turnaround_render") == [{"project": "demo", "character": "Tommy", "outfit_id": "pj", "view": "front",
-                                                           "desc": "a boy", "wardrobe": "pyjamas", "look": "pixar3d", "engine": "local"}]
+    # Step 11: every missing view of every outfit, the front first, then each outfit's 3-Panel Pro Sheet
+    assert studio.bodies("/api/v2_turnaround_render")[0] == {"project": "demo", "character": "Tommy", "outfit_id": "pj", "view": "front",
+                                                             "desc": "a boy", "wardrobe": "pyjamas", "look": "pixar3d", "engine": "local"}
+    assert [(b["character"], b["outfit_id"], b["view"]) for b in studio.bodies("/api/v2_turnaround_render")] == [
+        ("Tommy", "pj", "front"), ("Tommy", "pj", "three_quarter"), ("Tommy", "pj", "profile"), ("Tommy", "pj", "back"),
+        ("Judah", "default", "three_quarter"), ("Judah", "default", "profile"), ("Judah", "default", "back")]
+    assert [(b["character"], b["outfit_id"], b["sheet_mode"]) for b in studio.bodies("/api/v2_turnaround_sheet")] == [
+        ("Tommy", "pj", "auto"), ("Judah", "default", "auto")]
     # Step 12: not the kitchen (it has a plate), not the bridge (deleted), the living room once
     assert [b["name"] for b in studio.bodies("/api/v2_set_render")] == ["Living Room"]
     # Steps 15-16: only the scenes of the shots drawn now (kfLimit 2: S001-02 and S002-01, with S001-01 and S002-02 ready)
@@ -99,12 +105,86 @@ def test_a_failure_the_page_ignored_is_noted_and_one_it_stopped_on_stops_the_run
     with _job():
         autopilot_run.run("demo", CFG)
         log = render_jobs.get_render_job(render_jobs.current_job_id())["log"]
-    assert any("Step 11 turnaround step note: no GPU" in ln for ln in log)
+    # Tommy has no front view: his other views and his sheet wait for it; Judah's views are each noted, his sheet still made
+    assert "  ⚠ Front View of Tommy not made: no GPU" in log and "  ⚠ Back View of Judah not made: no GPU" in log
+    assert not any("3/4 Angle for Tommy" in ln for ln in log)
+    assert [b["character"] for b in studio.bodies("/api/v2_turnaround_sheet")] == ["Judah"]
     assert sum("failed (bad prompt) — continuing queue" in ln for ln in log) == 2
     studio.fail, studio.calls = {"/api/v2_audio_mix_render": "ffmpeg is missing"}, []
     with pytest.raises(autopilot_run.StepFailed, match="ffmpeg is missing"):
         autopilot_run.run("demo", CFG)
     assert "/api/v2_export_make" not in studio.paths()
+
+
+def test_every_step_is_audited_with_its_fixes_applied_before_anything_is_drawn_from_it(studio) -> None:
+    autopilot_run.run("demo", CFG)
+    audited = [b["step"] for b in studio.bodies("/api/v2_early_prompt_audit")]
+    assert audited == [2, 7, 3, 4, 5, 6, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23]
+    assert all(b["auto_apply"] and b["use_llm"] and b["record_bidirectional"] for b in studio.bodies("/api/v2_early_prompt_audit"))
+    seq = [(p, b.get("step")) for _, p, b in studio.calls]
+    def at(path, step=None):
+        return seq.index((path, step))
+    # the book is audited before it is approved, the shot list too; pictures and clips after their step's audit
+    assert at("/api/v2_early_prompt_audit", 8) < at("/api/continuity_approve")
+    assert at("/api/v2_early_prompt_audit", 13) < at("/api/shot_list_approve")
+    assert at("/api/v2_early_prompt_audit", 11) < at("/api/v2_turnaround_render")
+    assert at("/api/v2_early_prompt_audit", 12) < at("/api/v2_set_render")
+    assert at("/api/v2_early_prompt_audit", 18) < at("/api/v2_shot_continuity_audit") < at("/api/v2_keyframe_render")
+    assert seq.index(("/api/v2_keyframe_render", None)) < at("/api/v2_plate_audit")
+    assert at("/api/v2_early_prompt_audit", 22) < at("/api/v2_export_make") < at("/api/v2_early_prompt_audit", 23)
+    # the keyframes are listed after their audit, so they carry its fixes; the writer is unloaded before each render step
+    assert at("/api/v2_shot_continuity_audit") < seq.index(("/api/v2_keyframes", None), at("/api/v2_shot_continuity_audit"))
+    for render in ("/api/v2_turnaround_render", "/api/v2_set_render", "/api/v2_keyframe_render"):
+        before = [p for p, _ in seq[:seq.index((render, None))]]
+        last_audit = max(i for i, p in enumerate(before) if "audit" in p)
+        assert "free" in before[last_audit + 1:], render
+
+
+def test_nothing_waits_for_the_user_every_finding_gets_its_recommended_fix(studio) -> None:
+    real = studio.__call__
+    report = {"ok": True, "fixes_applied": 1, "issues": [
+        {"issue": "fixed already", "fixed": True},
+        {"issue": "two names", "target": "S001 line 3", "scene_id": "S001", "line_index": 2, "field": "dialogue", "ambiguous": True,
+         "needs_user_decision": True, "options": [{"label": "Use Tommy", "replacement_text": "TOMMY"}, {"label": "Use Tom", "replacement_text": "TOM"}]},
+        {"issue": "no option", "target": "Kitchen", "needs_user_decision": True},
+        {"issue": "two moments", "target": "Step 06 Screenplay Editor", "field": "S001-02.txt",
+         "options": [{"label": "Fix this prompt", "replacement_text": "one still moment"}]},
+        {"issue": "cannot fix", "target": "Bridge", "options": [{"label": "A", "replacement_text": "x"}]},
+        {"issue": "just a note", "target": "Hall"}]}
+
+    def answer(method, path, req):
+        if path == "/api/v2_early_prompt_audit" and req.body["step"] == 6:
+            studio.calls.append((method, path, dict(req.body)))
+            return 200, report
+        if path == "/api/v2_early_audit_resolve" and req.body["issue"] == "cannot fix":
+            studio.calls.append((method, path, dict(req.body)))
+            return 400, {"error": "Character 'Bridge' not found"}
+        return real(method, path, req)
+    studio.fail = {"/api/v2_shot_continuity_audit": "no writer"}
+    import studio_app.autopilot_run as ar
+    ar.dispatch = answer
+    try:
+        with _job():
+            res = autopilot_run.run("demo", CFG)
+            log = render_jobs.get_render_job(render_jobs.current_job_id())["log"]
+    finally:
+        ar.dispatch = studio
+    assert res["status"] == "ok"
+    picked = {b["issue"]: (b["step"], b["replacement_text"], b["option_label"], b["keep_original"])
+              for b in studio.bodies("/api/v2_early_audit_resolve")}
+    assert picked == {"two names": (6, "TOMMY", "Use Tommy", False),                       # the first option: the recommended one
+                      "no option": (6, "", "Kept as written (no fix offered)", True),
+                      "two moments": (6, "one still moment", "Fix this prompt", False),
+                      "cannot fix": (6, "x", "A", False)}
+    two = next(b for b in studio.bodies("/api/v2_early_audit_resolve") if b["issue"] == "two names")
+    assert (two["scene_id"], two["line_index"], two["field"], two["target"]) == ("S001", 2, "dialogue", "S001 line 3")
+    assert ("  ✓ Step 06 audit: 6 finding(s), 1 fixed by the audit, 3 recommended fix(es) applied, 1 could not be applied, "
+            "1 note(s) with no fix.") in log
+    assert any('fix for "cannot fix" not applied: Character \'Bridge\' not found' in ln for ln in log)
+    assert "  ✓ Step 07 audit: no findings." in log
+    assert "  ⚠ Shot continuity audit not run: no writer" in log
+    assert not any("Resolve Decisions" in ln or "waiting" in ln for ln in log)
+    assert "/api/v2_keyframe_render" in studio.paths()
 
 
 def test_a_studio_job_that_failed_stops_the_run(studio) -> None:
