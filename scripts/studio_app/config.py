@@ -30,7 +30,7 @@ VIDEO_MODELS = ["ltx_video", "wan", "wan22_ti2v_5b", "wan22_t2v_a14b", "hunyuan_
                 "wan22_t2v_a14b_lora", "wan22_t2v_a14b_lightning", "hunyuan_video_lora", "hunyuan_video_15", "tpu_wan",     # tpu_wan = Kaggle TPU experiment
                 "ltx_video_i2v", "ltx_video_fast_i2v", "wan22_ti2v_5b_i2v", "wan21_i2v_14b", "pika_h3_flex_i2v", "wan22_i2v_a14b_uc"]          # image-to-video: animate each shot's keyframe
 I2V_MODELS = {"ltx_video_i2v", "ltx_video_fast_i2v", "wan22_ti2v_5b_i2v", "wan21_i2v_14b", "pika_h3_flex_i2v", "wan22_i2v_a14b_uc"}     # a model joins these lists once it has really run: skyreels_v2_i2v, svd_i2v, svd_xt_i2v and ltx25_i2v are in make_video.py, untested
-SPACE_ONLY_MODELS = {"pika_h3_flex_i2v"}     # too big for any GPU here: only a Hugging Face Space runs them
+SPACE_ONLY_MODELS = {"pika_h3_flex_i2v"}     # no Kaggle notebook: its Hugging Face Space, or this computer's ComfyUI (run_local_model.LOCAL_APP_I2V)
 UPSCALE_SUFFIXES = tuple("_" + m.removeprefix("upscale_") for m in UPSCALE_MODELS)      # videos/<source>_x2, _flashvsr, ...: already upscaled
 REF_IMAGE_MODELS = {
     "flux2_klein_4b", "flux1_dev", "flux1_schnell",  # FLUX family - uses refs column for character references

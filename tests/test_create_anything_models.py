@@ -21,6 +21,14 @@ def test_text_to_video_picks_image_and_video_model_separately(server):
     print(json.dumps(out, indent=1))
     assert len(out["imageModels"]) > 1 and out["imageModels"][0] == "" and out["directModels"] and "wan" in out["directModels"]
     assert len(set(out["slots"])) == 1 and out["slots"][0].count(",") == 10       # the same 11 slots: the rows line up
+    # the picture models on this computer: a group of their own, run by name through the single render (never the movie runner)
+    assert out["localT2i"] == out["localT2vImg"] == ["local:flux2-klein-9b", "local:flux3-image-klein"]
+    (pic,) = out["localPicture"]["calls"]
+    assert pic["mode"] == "image" and pic["model"] == "flux2-klein-9b"
+    lt = out["runs"]["localThenWan2gp"]["calls"]
+    assert [c.get("model") for c in lt] == ["flux3-image-klein", None] and lt[1]["engine"] == "wan2gp" and lt[1]["start"]
+    # LTX-2.5 uncensored: listed in the three video lists only while adult models are on
+    assert out["adultShown"] == [out["adultOn"]] * 3 and out["adultShownWhenOff"] == [False] * 3
     assert out["firstVideoModel"] == "wan22_t2v_a14b_lightning" and out["imageOffAtStart"]   # the default
     assert out["pickAfterReload"] == ""                                           # the user's own pick is kept
     assert out["librarySaves"] >= len(out["runs"])                                # each run's result goes to the library at once

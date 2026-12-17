@@ -2244,6 +2244,7 @@
                   <option value="wan2gp_standard">Wan2GP Standard (30 steps, about 7× slower)</option>
                   <option value="pika_h3_flex">Pika H3 Flex (6 steps)</option>
                   <option value="pika_h3_flex_turbo">Pika H3 Flex Turbo (4 steps, faster)</option>
+                  <option value="ltx25_uncensored" data-adult hidden disabled>LTX-2.5 uncensored (adult, 2-10 s, with sound)</option>
                   <option value="comfyui">ComfyUI Declarative Video Workflow</option>
                   <option value="local_animatic">Animated still: slow push-in, no AI model (fastest)</option>
                 </select>
@@ -3490,6 +3491,19 @@
             </div>
         </div>
 
+        <div class="card" id="dlModelsCard">
+            <div class="card__header card__header--split">
+                <div>
+                    <h2 class="card__title">Downloaded models</h2>
+                    <p class="card__subtitle" id="dlModelsFor">What is on this computer, sorted by what it makes. The first six columns are Create Anything's frames, in its order.</p>
+                </div>
+                <button type="button" id="dlModelsRefresh" class="btn btn--ghost">Check again</button>
+            </div>
+            <div class="card__body">
+                <div id="dlModelsHost" class="dl-cols" aria-live="polite"></div>
+            </div>
+        </div>
+
         <div class="card">
             <div class="card__header">
                 <h2 class="card__title">Local Model Packs &amp; Hardware VRAM Map</h2>
@@ -3801,6 +3815,7 @@
                       <option value="wan2gp">Wan2GP image-to-video</option>
                       <option value="pika_h3_flex">Pika H3 Flex: 5-12 s with sound, 6 steps</option>
                       <option value="pika_h3_flex_turbo">Pika H3 Flex Turbo: 5-12 s with sound, 4 steps (faster)</option>
+                      <option value="ltx25_uncensored" data-adult hidden disabled>LTX-2.5 uncensored (adult): 2-10 s with sound</option>
                       <option value="still">Animated still: slow push-in, no AI model (fastest)</option>
                     </optgroup>
                     <optgroup label="Straight from the prompt (no image model)" id="caT2vDirect"></optgroup>
@@ -3915,6 +3930,7 @@
                     <option value="wan2gp">Wan2GP image-to-video</option>
                     <option value="pika_h3_flex">Pika H3 Flex: 5-12 s with sound, 6 steps</option>
                     <option value="pika_h3_flex_turbo">Pika H3 Flex Turbo: 5-12 s with sound, 4 steps (faster)</option>
+                    <option value="ltx25_uncensored" data-adult hidden disabled>LTX-2.5 uncensored (adult): 2-10 s with sound</option>
                     <option value="still">Animated still: slow push-in, no AI model (fastest)</option>
                   </select>
                   <small id="caI2vModelNote" class="ca-frame__note" aria-live="polite"></small>
@@ -5337,6 +5353,7 @@ projects/characters/main/references/adam/ref_02.png" autocomplete="off"></textar
 <script src="/static/js/composer_card.js" defer></script>
 <script src="/static/js/apps_gallery.js" defer></script>
 <script src="/static/js/packs_vram.js" defer></script>
+<script src="/static/js/models_downloaded.js" defer></script>
 <script src="/static/js/canvas_studio.js" defer></script>
 <script src="/static/js/draggable_popups.js" defer></script>
 <script src="/static/js/menubar.js" defer></script>

@@ -18,7 +18,7 @@ GGUF_MODEL_SPECS: dict[str, dict[str, Any]] = {
             "flux-2-klein-9b-Q5_K_M.gguf",
             "flux-2-klein-9b-Q4_K_M.gguf",
         ),
-        "clip": "Qwen3-4B-Instruct-2507-UD-Q4_K_XL.gguf",
+        "clip": "Qwen3-8B-UD-Q4_K_XL.gguf",          # klein 9B reads Qwen3-8B's text features (12288 wide); the 4B's Qwen3-4B gives 7680
         "clip_type": "flux2",
         "vae": "flux2_ae.safetensors",
         "steps": 4,

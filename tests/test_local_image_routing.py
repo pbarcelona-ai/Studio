@@ -206,3 +206,70 @@ def test_cache_invalidates_when_front_reference_image_changes(tmp_path, monkeypa
     front.write_bytes(b"\x89PNG\r\n\x1a\n" + b"version-B" * 40)
     m3 = rp._render_keyframe_local_or_gemini("rotate bits", out, "1:1", ref_images=[front], require_ref=True)
     assert m3 == "sd_cli:flux2-klein-4b" and calls["n"] == 2
+
+
+class _FakeComfy:
+    """ComfyUIRunner stand-in: answers, has every node, and 'makes' a picture for each run."""
+    runs: list[dict] = []
+
+    def __init__(self, *a, **k):
+        self.base_url = "http://127.0.0.1:8188"
+
+    def is_installed(self):
+        return True
+
+    def has_node(self, _name):
+        return True
+
+    def run(self, spec, on_progress=None):
+        _FakeComfy.runs.append(spec)
+        out = Path(spec["output_dir"]) / "made.png"
+        out.write_bytes(b"\x89PNG" + b"0" * 200)
+        return {"output_path": str(out)}
+
+
+def _fake_root(tmp_path, monkeypatch, with_flux3: bool):
+    import json
+    import shutil as _sh
+    import local_runners.comfyui_runner as cr
+    root = tmp_path / "root"
+    (root / "models").mkdir(parents=True)
+    _FakeComfy.runs = []
+    monkeypatch.setattr(cr, "ComfyUIRunner", _FakeComfy)
+    monkeypatch.setattr(rp, "ROOT", root)
+    for app in ("create-image", "z-image"):
+        src = Path(rp.__file__).resolve().parents[2] / "apps" / app
+        if src.is_dir():
+            _sh.copytree(src, root / "apps" / app)
+    if with_flux3:
+        for m in json.loads((root / "apps" / "create-image" / "app.json").read_text(encoding="utf-8"))["models"]:
+            f = root / "models" / m["dir"] / Path(m["file"]).name
+            f.parent.mkdir(parents=True, exist_ok=True)
+            f.write_bytes(b"stub")
+    return root
+
+
+def test_flux3_by_name_runs_the_create_image_app_with_the_prompt_as_typed(tmp_path, monkeypatch):
+    _fake_root(tmp_path, monkeypatch, with_flux3=True)
+    out = tmp_path / "out.png"
+    assert rp._try_comfyui_image("a fox", out, "9:16", seed=7, model="flux3-image-klein") == "comfyui:flux3-image-klein"
+    assert out.is_file()
+    (spec,) = _FakeComfy.runs
+    assert spec["app_dir"].endswith("create-image")
+    assert spec["values"] == {"prompt": "a fox", "expand": False, "aspect": "2:3", "resolution": 1, "seed": 7}
+
+
+def test_flux3_not_downloaded_makes_nothing(tmp_path, monkeypatch):
+    _fake_root(tmp_path, monkeypatch, with_flux3=False)
+    assert rp._try_comfyui_image("a fox", tmp_path / "out.png", "1:1", model="flux3-image-klein") == ""
+    assert _FakeComfy.runs == []
+
+
+def test_a_named_sd_cli_model_is_never_replaced_by_z_image(tmp_path, monkeypatch):
+    _fake_root(tmp_path, monkeypatch, with_flux3=False)
+    assert rp._try_comfyui_image("a fox", tmp_path / "out.png", "1:1", model="flux1-dev") == ""     # sd-cli makes it
+    assert _FakeComfy.runs == []
+
+
+def test_flux3_aspect_is_the_nearest_the_app_has():
+    assert [rp.flux3_aspect(a) for a in ("16:9", "9:16", "1:1", "4:5", "21:9", "bad")] == ["16:9", "2:3", "1:1", "4:5", "16:9", "1:1"]

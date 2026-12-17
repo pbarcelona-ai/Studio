@@ -193,10 +193,26 @@ def suggestions(look, service, gpu):
 TPU_ONLY = {"tpu_wan", "tpu_mage_flow", "tpu_flux_jax"}      # JAX models that run only on Kaggle's TPU v5e-8
 
 
+def _app_vram_gb(name: str) -> float:
+    """The GPU memory a LOCAL_APP_I2V model's app needs (its app.json min_vram_gb), 0 when unknown."""
+    try:
+        from local_runners import pika_flex
+        return float(pika_flex.manifest(run_local_model.LOCAL_APP_I2V[name]).get("min_vram_gb") or 0)
+    except Exception:                     # noqa: BLE001
+        return 0.0
+
+
 def model_blocker(name, service, gpu):
     """Why this video/image/audio model cannot run with this service and GPU, or None if it can (it may still be untested)."""
     if name in ADULT_MODELS and not adult_enabled():
         return "adult-content models are switched off: tick \"Show adult-content models\" in the Models tab (Advanced) to use them"
+    if name in run_local_model.LOCAL_APP_I2V and service == "computer":
+        # Pika H3 Flex: the movie runner runs its ComfyUI app (run_local_model.app_clips) when this GPU has the memory
+        need = _app_vram_gb(name)
+        have = gpu_memory("computer", "local")[0]
+        if need and have and have < need:
+            return f"needs about {need:g} GB of GPU memory; this computer's GPU has {have:g} GB. It runs on its public Hugging Face Space (Where to run: Hugging Face)"
+        return run_local_model.app_problem(name) or None
     if name in SPACE_ONLY_MODELS and service != "huggingface":
         return "far too big for this GPU: it runs on its public Hugging Face Space (Models tab, Where to run: Hugging Face). Make the keyframes on Kaggle first"
     if service == "huggingface" and (name not in I2V_MODELS or name in hf_spaces.SPACES):

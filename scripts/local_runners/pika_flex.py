@@ -1,6 +1,7 @@
-"""Pika H3 Flex image-to-video for Create Anything: the apps/pika-h3-flex* workflows run on the local ComfyUI.
+"""Image-to-video engines that run an app of apps/ on the local ComfyUI, for Create Anything and Step 19.
 
-Both models are LoRAs on MiniMax H3 and make a clip with its own sound. Their files are the "video-pika-h3" model pack.
+Pika H3 Flex and Pika H3 Flex Turbo (LoRAs on MiniMax H3, model pack "video-pika-h3") and LTX-2.5 uncensored (model pack
+"video-ltx25-uncensored", shown and run only when adult models are switched on). Each makes a clip with its own sound.
 """
 from __future__ import annotations
 
@@ -16,9 +17,14 @@ from .model_packs import _default_models_dir
 
 APPS_DIR = Path(__file__).resolve().parents[2] / "apps"
 PACK = "video-pika-h3"
-# engine name (the Create Anything pickers' value) -> its app folder
-ENGINES = {"pika_h3_flex": "pika-h3-flex", "pika_h3_flex_turbo": "pika-h3-flex-turbo"}
-MIN_SECONDS, MAX_SECONDS = 5, 15          # what the model was released for
+# engine name (the pickers' value) -> its app folder
+ENGINES = {"pika_h3_flex": "pika-h3-flex", "pika_h3_flex_turbo": "pika-h3-flex-turbo", "ltx25_uncensored": "video-uncensored"}
+ADULT_ENGINES = {"ltx25_uncensored"}
+MIN_SECONDS, MAX_SECONDS = 5, 15          # what Pika was released for
+# engine -> (shortest, longest clip in seconds, the ComfyUI node its workflow needs)
+_SPEC = {"pika_h3_flex": (MIN_SECONDS, MAX_SECONDS, "MiniMaxH3ImageToVideo"),
+         "pika_h3_flex_turbo": (MIN_SECONDS, MAX_SECONDS, "MiniMaxH3ImageToVideo"),
+         "ltx25_uncensored": (2, 10, "LTXVImgToVideoInplace")}
 RUN_TIMEOUT_S = 3600.0                    # the first clip also reads about 40 GB of weights from the disk
 
 
@@ -39,29 +45,54 @@ def missing_files(engine: str) -> list[dict[str, Any]]:
     return [m for m in manifest(engine)["models"] if not (root / str(m["dir"]) / Path(str(m["file"])).name).is_file()]
 
 
+def name(engine: str) -> str:
+    """The engine's name for messages ("Pika H3 Flex")."""
+    return "LTX-2.5 uncensored" if engine == "ltx25_uncensored" else str(manifest(engine)["name"]).split(":")[0]
+
+
+def seconds_range(engine: str) -> tuple[int, int]:
+    """The shortest and longest clip the engine makes."""
+    lo, hi, _node = _SPEC.get(engine, (MIN_SECONDS, MAX_SECONDS, ""))
+    return lo, hi
+
+
+def _adult_enabled() -> bool:
+    try:
+        from studio_app.config import adult_enabled
+        return bool(adult_enabled())
+    except Exception:          # noqa: BLE001        no Studio config (a test or a tool): adult engines stay off
+        return False
+
+
 def problem(engine: str, runner: ComfyUIRunner) -> str:
     """Why the engine cannot make a clip now, or ""."""
-    name = manifest(engine)["name"].split(":")[0]
+    label = name(engine)
+    if engine in ADULT_ENGINES and not _adult_enabled():
+        return f"{label} is an adult model: switch adult models on first (Models tab, Advanced)."
     missing = missing_files(engine)
     if missing:
         gb = sum(float(m["gb"]) for m in missing)
-        return f"{name} is not downloaded yet ({len(missing)} files, {gb:.1f} GB): download the model pack {PACK!r} first."
+        pack = str(manifest(engine).get("pack") or PACK)
+        return f"{label} is not downloaded yet ({len(missing)} files, {gb:.1f} GB): download the model pack {pack!r} first."
     if not runner.is_installed():
-        return f"{name} runs on ComfyUI, which is not answering at {runner.base_url}. Start it (run_comfyui.bat) or restart the Studio."
-    if not runner.has_node("MiniMaxH3ImageToVideo"):
-        return f"{name} needs a newer ComfyUI (no MiniMaxH3ImageToVideo node): update it."
+        return f"{label} runs on ComfyUI, which is not answering at {runner.base_url}. Start it (run_comfyui.bat) or restart the Studio."
+    node = _SPEC.get(engine, (0, 0, ""))[2]
+    if node and not runner.has_node(node):
+        return f"{label} needs a newer ComfyUI (no {node} node): update it."
     return ""
 
 
-def clip_seconds(wanted: float) -> int:
-    """The length the model makes for a wanted length."""
-    return max(MIN_SECONDS, min(MAX_SECONDS, round(wanted)))
+def clip_seconds(wanted: float, engine: str = "pika_h3_flex") -> int:
+    """The length the engine makes for a wanted length."""
+    lo, hi = seconds_range(engine)
+    return max(lo, min(hi, round(wanted)))
 
 
 # ComfyUI node -> (phase shown on the page, how far the whole clip is when it starts). Sampling fills 15% to 85%.
 _STAGES = {"CLIPLoader": ("loading", 0.02), "UNETLoader": ("loading", 0.1), "MiniMaxH3ImageToVideo": ("encoding", 0.05),
-           "SamplerCustomAdvanced": ("generating", 0.15), "VAEDecode": ("decoding", 0.85), "VAEDecodeAudio": ("decoding", 0.93),
-           "SaveVideo": ("saving", 0.97)}
+           "TextGenerateLTX2Prompt": ("encoding", 0.04), "LTXVImgToVideoInplace": ("encoding", 0.05),
+           "SamplerCustomAdvanced": ("generating", 0.15), "VAEDecode": ("decoding", 0.85), "VAEDecodeTiled": ("decoding", 0.85),
+           "VAEDecodeAudio": ("decoding", 0.93), "LTXVAudioVAEDecode": ("decoding", 0.93), "SaveVideo": ("saving", 0.97)}
 
 
 def page_progress(report: ProgressCallback) -> ProgressCallback:
@@ -87,10 +118,10 @@ def page_progress(report: ProgressCallback) -> ProgressCallback:
 def make_clip(engine: str, runner: ComfyUIRunner, *, picture: Path, prompt: str, seconds: float, seed: int, out_mp4: Path,
               profile: dict[str, Any] | None = None, on_progress: ProgressCallback | None = None) -> None:
     """Animate `picture` into `out_mp4`. Raises RuntimeError when ComfyUI fails or is cancelled."""
-    with tempfile.TemporaryDirectory(prefix="studio-pika-") as tmp:
+    with tempfile.TemporaryDirectory(prefix="studio-i2v-app-") as tmp:
         res = runner.run({
             "app_dir": str(APPS_DIR / ENGINES[engine]),
-            "values": {"image": str(picture), "prompt": prompt, "duration": clip_seconds(seconds), "seed": seed},
+            "values": {"image": str(picture), "prompt": prompt, "duration": clip_seconds(seconds, engine), "seed": seed},
             "output_dir": tmp,
             "profile": profile,
         }, on_progress=page_progress(on_progress) if on_progress else None)

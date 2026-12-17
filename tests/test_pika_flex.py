@@ -71,10 +71,13 @@ def test_the_workflow_loads_exactly_the_files_of_the_pack(engine):
     wf = apply_inputs(man, wf, resolve_values(man, {"image": "x.png", "prompt": "hello", "duration": 7, "seed": 5}), uploaded_names={"image": "x.png"})
     for node in wf.values():                                        # every link points at a node that exists
         assert all(v[0] in wf for v in node["inputs"].values() if isinstance(v, list))
-    loaded = {v for n in wf.values() for k, v in n["inputs"].items() if k in ("unet_name", "lora_name", "clip_name", "vae_name")}
+    loaded = {v for n in wf.values() for k, v in n["inputs"].items() if k in ("unet_name", "lora_name", "clip_name", "vae_name", "model_name")}
     assert loaded == {Path(m["file"]).name for m in man["models"]}
-    pack = json.loads((ROOT / "packs" / f"{pika_flex.PACK}.json").read_text(encoding="utf-8"))
+    pack = json.loads((ROOT / "packs" / f"{man['pack']}.json").read_text(encoding="utf-8"))
     assert loaded <= {m["name"] for m in pack["models"]}
+    if engine == "ltx25_uncensored":                                # LTX-2.5 (apps/video's workflow with the uncensored files)
+        assert wf["398:376"]["inputs"]["value"] == "hello" and wf["398:362"]["inputs"]["value"] == 7
+        return
     assert wf["105:104"]["inputs"]["prompt"] == "hello" and wf["105:111"]["inputs"]["value"] == 7 and wf["105:15"]["inputs"]["noise_seed"] == 5
     sampled = wf[wf["105:16"]["inputs"]["model"][0]]                # the LoRA is in the sampled model, not left beside it
     assert "LoraLoaderModelOnly" in (sampled["class_type"], wf[sampled["inputs"]["model"][0]]["class_type"])
@@ -148,7 +151,9 @@ def test_both_pickers_offer_them():
     for sel in ("caT2vModel", "caI2vModel"):
         box = re.search(rf'<select id="{sel}".*?</select>', html, re.S).group(0)
         assert all(f'value="{e}"' in box for e in pika_flex.ENGINES), sel
-    assert all(f'"{e}"' in re.search(r"const PIKA = .*", js).group(0) for e in pika_flex.ENGINES)
+    named = re.search(r"const PIKA = .*", js).group(0) + re.search(r"const LTX_UC = .*", js).group(0)
+    assert all(f'"{e}"' in named for e in pika_flex.ENGINES)
+    assert all(re.search(rf'<option value="{e}" data-adult hidden disabled>', html) for e in pika_flex.ADULT_ENGINES)
 
 
 def test_the_progress_bar_follows_the_steps_and_never_goes_back():
@@ -159,3 +164,47 @@ def test_the_progress_bar_follows_the_steps_and_never_goes_back():
         on(ev)
     assert seen[2] == {"phase": "generating", "step": 3, "total": 6, "progress": 0.5}
     assert [s["progress"] for s in seen] == [0.02, 0.15, 0.5, 0.5, 0.85]
+
+
+# ---- LTX-2.5 uncensored: the same engine table, for adults only
+def test_ltx25_uncensored_is_refused_while_adult_models_are_off(monkeypatch):
+    monkeypatch.setattr(pika_flex, "_adult_enabled", lambda: False)
+    assert "adult" in pika_flex.problem("ltx25_uncensored", FakeComfy())
+    monkeypatch.setattr(pika_flex, "_adult_enabled", lambda: True)
+    monkeypatch.setattr(pika_flex, "missing_files", lambda e: [])
+    assert pika_flex.problem("ltx25_uncensored", FakeComfy()) == ""
+    assert pika_flex.clip_seconds(1, "ltx25_uncensored") == 2 and pika_flex.clip_seconds(30, "ltx25_uncensored") == 10
+    assert pika_flex.clip_seconds(1) == pika_flex.MIN_SECONDS                     # Pika's own range is unchanged
+
+
+# ---- the movie runner: the Models tab's "pika_h3_flex_i2v" tick runs the app on this computer
+def test_the_movie_runner_animates_each_keyframe_with_the_app(tmp_path, monkeypatch):
+    import run_local_model as rlm
+    monkeypatch.setattr(comfyui_runner, "ComfyUIRunner", FakeComfy)
+    monkeypatch.setattr(pika_flex, "missing_files", lambda e: [])
+    FakeComfy.specs, FakeComfy.fail = [], ""
+    csv_path = tmp_path / "all_shots.csv"
+    csv_path.write_text("chapter,shot,prompt,negative,width,height,frames,steps,guidance,seed\n"
+                        "a,1,a fox runs,,832,480,121,,,5\na,2,a fox sleeps,,832,480,240,,,6\n", encoding="utf-8")
+    kf = tmp_path / "kf"
+    kf.mkdir()
+    for n in (1, 2):
+        (kf / f"image-{n:04d}.png").write_bytes(PNG)
+    out = tmp_path / "videos"
+    assert rlm.app_clips("pika_h3_flex_i2v", csv_path, range(1, 3), kf, out) == 0
+    assert sorted(p.name for p in out.iterdir()) == ["shot-0001.mp4", "shot-0002.mp4"]
+    assert [(s["values"]["prompt"], s["values"]["duration"], s["values"]["seed"]) for s in FakeComfy.specs] == \
+        [("a fox runs", 5, 5), ("a fox sleeps", 10, 6)]                           # 121 and 240 frames at 24 fps
+
+
+def test_pika_on_this_computer_needs_its_files_and_the_memory(monkeypatch):
+    from studio_app import gpus
+    import run_local_model as rlm
+    monkeypatch.setattr(gpus, "gpu_memory", lambda s, g: (24, True))
+    monkeypatch.setattr(rlm, "app_problem", lambda m: "Pika H3 Flex is not downloaded yet")
+    assert "not downloaded" in gpus.model_blocker("pika_h3_flex_i2v", "computer", "local")
+    monkeypatch.setattr(rlm, "app_problem", lambda m: "")
+    assert gpus.model_blocker("pika_h3_flex_i2v", "computer", "local") is None
+    monkeypatch.setattr(gpus, "gpu_memory", lambda s, g: (16, True))
+    assert "GPU memory" in gpus.model_blocker("pika_h3_flex_i2v", "computer", "local")
+    assert "Hugging Face Space" in gpus.model_blocker("pika_h3_flex_i2v", "kaggle", "NvidiaTeslaT4")     # no Kaggle notebook

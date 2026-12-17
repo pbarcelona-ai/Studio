@@ -267,7 +267,8 @@ def test_the_page_offers_both_model_lists_and_the_rewrite_button():
     html = (ROOT / "web/index.html").read_text(encoding="utf-8")
     js = (ROOT / "web/static/js/studio_v2.js").read_text(encoding="utf-8")
     engines = re.search(r'<select id="v2LocalVideoEngine".*?</select>', html, re.S).group(0)
-    assert {"auto", "wan_diffusers", "wan2gp", "wan2gp_standard", "pika_h3_flex", "pika_h3_flex_turbo", "comfyui", "local_animatic"} == \
+    assert {"auto", "wan_diffusers", "wan2gp", "wan2gp_standard", "pika_h3_flex", "pika_h3_flex_turbo", "ltx25_uncensored", "comfyui",
+            "local_animatic"} == \
         set(re.findall(r'value="([^"]+)"', engines))
     assert 'id="v2TextVideoModel"' in html and 'mine: "v2TextVideoModel"' in (ROOT / "web/static/js/create_anything.js").read_text(encoding="utf-8")
     assert js.count('go.textContent = "✏️ Rewrite prompt"') == 2 and "qwen3.8:27b" in js and kw.PREFERRED[0] == "qwen3.8"

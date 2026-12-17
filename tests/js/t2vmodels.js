@@ -21,7 +21,8 @@ JSDOM.fromURL(url, { beforeParse(w) { w.Response = Response; const N = class { o
     await wait(4000);                                   // the page has loaded its status and scripts
     const pageFetch = w.fetch;
     const reply = (doc) => new Response(JSON.stringify(doc), { status: 200, headers: { "Content-Type": "application/json" } });
-    const rendered = (b) => ({ mode: b.mode, refs: b.ref_paths || [], start: !!b.use_ref_as_start_frame, engine: b.engine || "", seconds: b.duration, seed: b.seed });
+    const rendered = (b) => ({ mode: b.mode, refs: b.ref_paths || [], start: !!b.use_ref_as_start_frame, engine: b.engine || "", seconds: b.duration, seed: b.seed,
+      ...(b.model ? { model: b.model } : {}) });
     w.fetch = async (u, o) => {                         // no POST reaches the server: nothing renders, the asks are recorded
       const path = String(u).split("?")[0];
       if (path === "/api/library") { out.librarySaves = (out.librarySaves || 0) + 1; return reply({ templates: [] }); }
@@ -62,6 +63,27 @@ JSDOM.fromURL(url, { beforeParse(w) { w.Response = Response; const N = class { o
     await go("otherThenBest", other, "");
     await go("otherFails", other, "wan2gp", true);
     await go("direct", other, direct);
+    // the picture models on this computer (the inventory's "run"): their own group in both picture pull-downs, run by name
+    d.dispatchEvent(new w.CustomEvent("studio:models-inventory", { detail: { columns: [{ id: "t2i", models: [
+      { id: "sd_cli:flux2-klein-9b", label: "FLUX.2 Klein 9B", run: "flux2-klein-9b", state: "ready", note: "" },
+      { id: "pack:image-flux3", label: "FLUX 3 Image Klein", run: "flux3-image-klein", state: "ready", note: "" },
+      { id: "sdxl", label: "SDXL", run: "", state: "ready" }] }] } }));
+    await wait(100);
+    const t2i = $("caT2iModel");
+    out.localT2i = [...t2i.options].filter((o) => o.value.startsWith("local:")).map((o) => o.value);
+    out.localT2vImg = [...img.options].filter((o) => o.value.startsWith("local:")).map((o) => o.value);
+    calls = [];
+    pick(t2i, "local:flux2-klein-9b"); $("caT2iPrompt").value = "a red kite"; $("bCaT2iGo").click();
+    await wait(500);
+    out.localPicture = { calls };
+    await go("localThenWan2gp", "local:flux3-image-klein", "wan2gp");
+    const ltx = (id) => $(id).querySelector('option[value="ltx25_uncensored"]');
+    const shown = () => ["caT2vModel", "caI2vModel", "v2LocalVideoEngine"].map((id) => !!ltx(id) && !ltx(id).hidden && !ltx(id).disabled);
+    const tgl = $("adultToggle");
+    out.adultOn = Boolean(w.eval("typeof ST !== 'undefined' && ST && ST.adult_models && ST.adult_models.enabled")) && (!tgl || tgl.checked);
+    out.adultShown = shown();
+    if (tgl) { tgl.checked = false; tgl.dispatchEvent(new w.Event("change")); await wait(200); }   // its POST is caught above
+    out.adultShownWhenOff = shown();
     // sound: "Use this" splits the prompt, the new clip is the one to mix into, and each step asks only for its own part
     w.studioCreateAnything.useTextToVideo("a fox slides", "16:9", 6, { sfx: "wind chimes", dialogue: "Wheee!", prompt: "a fox slides" });
     await wait(300);

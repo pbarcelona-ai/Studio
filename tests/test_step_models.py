@@ -169,5 +169,6 @@ def test_step_18_lists_models_by_name(tmp_path: Path, monkeypatch) -> None:
     (tmp_path / "step_models.json").write_text(json.dumps({"18": "an-older-model"}), encoding="utf-8")
     step = routes_get.build_step_hardware_plan("demo")["steps"]["18"]
     ids = [o["id"] for o in step["options"]]
-    assert {"flux2-klein-4b", "flux2-klein-9b", "flux1-kontext-dev", "comfyui", "gemini", "an-older-model"} == set(ids)
+    assert {"flux2-klein-4b", "flux2-klein-9b", "flux1-kontext-dev", "flux1-schnell", "flux1-dev", "comfyui", "gemini",
+            "an-older-model"} == set(ids)
     assert step["override"] == "an-older-model"                      # a pick that is no longer listed still shows

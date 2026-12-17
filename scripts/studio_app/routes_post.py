@@ -3514,6 +3514,22 @@ def _inspect_keyframe_free_first(
     return {**sanity, "engine": "local_sanity"}
 
 
+# Create Anything's names for FLUX 3 Image Klein (the inventory's "run" for the image-flux3 pack)
+FLUX3_MODEL_NAMES = {"flux3-image-klein", "pack:image-flux3"}
+_FLUX3_ASPECTS = ("1:1", "4:3", "3:4", "3:2", "2:3", "5:4", "4:5", "16:9")
+
+
+def flux3_aspect(aspect_ratio: str) -> str:
+    """The Create Image app's aspect nearest to a wanted one (it has no 9:16: 2:3 is nearest)."""
+    try:
+        w, h = (float(x) for x in str(aspect_ratio).split(":", 1))
+        want = w / h
+    except (ValueError, ZeroDivisionError):
+        return "1:1"
+    import math
+    return min(_FLUX3_ASPECTS, key=lambda a: abs(math.log((float(a.split(":")[0]) / float(a.split(":")[1])) / want)))
+
+
 def _try_comfyui_image(
     prompt: str,
     out_png: Path,
@@ -3529,6 +3545,7 @@ def _try_comfyui_image(
     extra_negative: str = "",
     single_subject: bool | None = None,
     prefer_angles: bool = False,
+    model: str = "",  # Explicit model override
 ) -> str:
     """Run ComfyUI locally: `apps/angles` for angle shifts, GGUF FLUX.2 Klein (multi-ref) / Z-Image Turbo, or `apps/z-image`."""
     import shutil
@@ -3590,6 +3607,30 @@ def _try_comfyui_image(
 
     # 2. Local GGUF workflows (FLUX.2 Klein multi-ref OR Z-Image Turbo text-to-image) via ComfyUI-GGUF
     gguf_ready = ready_gguf_models(models_root=models_root, require_ref_support=bool(valid_refs))
+    if model:
+        # Filter by explicit model if provided
+        gguf_ready = [m for m in gguf_ready if model.lower() in m.lower() or m.lower() in model.lower()]
+        if model.strip().lower() in FLUX3_MODEL_NAMES:
+            # FLUX 3 Image Klein (model pack image-flux3): its Create Image app, the prompt as typed (no upsampler)
+            ready_f3 = _app_ready("create-image")
+            if ready_f3 is None:
+                return ""
+            ad, _ = ready_f3
+            with tempfile.TemporaryDirectory(prefix="studio-comfy-flux3-") as tmp_:
+                res = runner.run({
+                    "app_dir": str(ad),
+                    "values": {"prompt": prompt, "expand": False, "aspect": flux3_aspect(aspect_ratio), "resolution": 1, "seed": seed},
+                    "output_dir": tmp_,
+                })
+                produced = Path(str(res.get("output_path") or ""))
+                if produced.is_file() and produced.stat().st_size > 100:
+                    out_png.parent.mkdir(parents=True, exist_ok=True)
+                    shutil.copy2(produced, out_png)
+                    return "comfyui:flux3-image-klein"
+            return ""
+        if not gguf_ready:
+            # a model ComfyUI has no GGUF workflow for (FLUX.1 Dev / Schnell / Kontext): sd-cli makes it, never Z-Image in its place
+            return ""
     if gguf_ready and runner.has_node("UnetLoaderGGUF") and runner.has_node("CLIPLoaderGGUF"):
         for chosen in gguf_ready:
             files = resolve_gguf_model_files(chosen, models_root=models_root)
@@ -3684,6 +3725,8 @@ def _try_comfyui_image(
                         return f"comfyui:{chosen}"
             except Exception as exc:
                 log.warning("ComfyUI GGUF model %s failed (%s); trying next GGUF model", chosen, exc)
+        if model:
+            return ""                                # a model picked by name failed: say so, never Z-Image in its place
 
     if require_ref and valid_refs:
         # Never fall through to text-only z-image when reference images are required
@@ -3887,6 +3930,7 @@ def _render_keyframe_local_or_gemini(
     extra_negative: str = "",
     max_prompt_chars: int = 950,
     formula: str = "",
+    model: str = "",  # Explicit model override (e.g., "flux2_klein_4b", "sdxl", "qwen_image_21", etc.)
 ) -> str:
     """Route Step 11/18 image generation through Local-GPU runners first (ComfyUI -> sd-cli), then Gemini API, never caching placeholders."""
     import hashlib
@@ -4020,6 +4064,7 @@ def _render_keyframe_local_or_gemini(
                     extra_negative=extra_negative,
                     single_subject=(aspect_ratio == "1:1"),
                     prefer_angles=wants_comfy_pref,
+                    model=model,  # Pass explicit model
                 )
             except TypeError:
                 return _try_comfyui_image(
@@ -4029,6 +4074,7 @@ def _render_keyframe_local_or_gemini(
                     ref_images=ref_images,
                     view=view,
                     angle_move=angle_move,
+                    model=model,  # Pass explicit model
                 )
 
         def _run_sd() -> str:
@@ -4036,6 +4082,7 @@ def _render_keyframe_local_or_gemini(
                 prompt,
                 out_png,
                 aspect_ratio,
+                model_id=model,  # Pass explicit model if provided
                 ref_images=ref_images,
                 seed=effective_seed,
                 init_strength=init_strength,
@@ -10503,11 +10550,12 @@ def _v2_single_prompt_render(r: Request):
     # "local" by default: this computer only. With "auto" a failed local render went to Gemini without a word whenever a
     # Gemini key was saved (it did, after the FLUX.2 klein files were deleted). Now the local error is shown instead.
     req_engine = str(r.body.get("engine") or "local").strip().lower()
+    model_id = str(r.body.get("model") or "").strip()  # Explicit model override
     from local_runners import pika_flex
     pika_runner: ComfyUIRunner | None = None
     if mode == "video" and req_engine in pika_flex.ENGINES:       # say what is missing now, not after the start picture is made
         if gpu_profile().get("backend", "cuda") != "cuda":
-            raise PlanError("Pika H3 Flex needs an NVIDIA graphics card.")
+            raise PlanError(f"{pika_flex.name(req_engine)} needs an NVIDIA graphics card.")
         pika_runner = ComfyUIRunner(timeout=pika_flex.RUN_TIMEOUT_S)
         why = pika_flex.problem(req_engine, pika_runner)
         if why:
@@ -10576,6 +10624,9 @@ def _v2_single_prompt_render(r: Request):
     motion_cadence = str(st.get("motion_cadence") or "") if st else ""
 
     full_neg = ", ".join(x for x in (neg_raw, style_neg) if x)
+    # Apply anatomical constraints based on prompt content
+    from . import anatomical_constraints as anat
+    full_neg = anat.build_anatomical_negatives(prompt_raw, full_neg)
     if len(ref_pngs) > 1:
         img_prompt = (
             f"Combine all {len(ref_pngs)} attached reference sheets/images seamlessly, preserving every character's exact face, outfit, proportions, and visual style (keeping real actors photorealistic and 2D cartoon characters hand-drawn where applicable). "
@@ -10613,6 +10664,7 @@ def _v2_single_prompt_render(r: Request):
             extra_negative=full_neg,
             max_prompt_chars=0,                 # Single Prompts: never cut or shorten what was typed
             formula="i2i" if ref_pngs else "t2i",
+            model=model_id,  # Pass explicit model from request
         )
         rel_img_path = f"projects/prompts/{set_name}/images/{out_img.name}"
         prov_path = out_img.with_name(out_img.name + ".render.json")
@@ -10713,11 +10765,13 @@ def _v2_single_prompt_render(r: Request):
     if pika_runner is not None:
         # Picked by name: a failure is shown as one, never replaced by the zoom over the still picture
         vid_warnings = []
-        made_s = pika_flex.clip_seconds(duration)
+        i2v_name = pika_flex.name(req_engine)
+        made_s = pika_flex.clip_seconds(duration, req_engine)
         if made_s != duration:
-            vid_warnings.append(f"⚠ Pika H3 Flex makes clips of {pika_flex.MIN_SECONDS} to {pika_flex.MAX_SECONDS} seconds: this one is {made_s} s, not {duration} s.")
+            lo_s, hi_s = pika_flex.seconds_range(req_engine)
+            vid_warnings.append(f"⚠ {i2v_name} makes clips of {lo_s} to {hi_s} seconds: this one is {made_s} s, not {duration} s.")
         if full_neg:
-            vid_warnings.append("⚠ Pika H3 Flex has no negative prompt: the negative words were not used.")
+            vid_warnings.append(f"⚠ {i2v_name} has no negative prompt: the negative words were not used.")
         duration = made_s
         try:
             render_jobs.set_canceller(pika_runner.cancel)
@@ -10727,7 +10781,7 @@ def _v2_single_prompt_render(r: Request):
         except Exception as e:
             render_jobs.check_cancelled()
             log.warning("single prompt %s failed: %s", req_engine, e)
-            raise PlanError(f"Pika H3 Flex could not make the clip: {str(e)[-600:]}") from e
+            raise PlanError(f"{i2v_name} could not make the clip: {str(e)[-600:]}") from e
         finally:
             render_jobs.set_canceller(None)
     elif prof.get("tier") != "mac_8g_lite":

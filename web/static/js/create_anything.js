@@ -16,7 +16,7 @@
   const DEFAULT_MOTION = "natural motion, subtle camera movement";
   // Image to Video's model picker -> the engine of /api/v2_single_prompt_render's animating step: "" = "local" (Wan 2.2 in
   // diffusers, then Wan2GP, whichever is installed), "wan_diffusers" / "wan2gp" / "pika_h3_flex" /
-  // "pika_h3_flex_turbo" (PIKA: on ComfyUI, with sound) = only that one, "still" = no AI model: the
+  // "pika_h3_flex_turbo" (PIKA: on ComfyUI, with sound), "ltx25_uncensored" (adult only) = only that one, "still" = no AI model: the
   // server's FFmpeg push-in over the picture. (The Models tab's …_i2v models animate a book's keyframes, not a chosen picture.)
   const I2V_MODEL_KEY = "studio.ca.i2v";
 
@@ -73,8 +73,8 @@
 
   // ---------- model pickers: the same models as the Generate card (filled by prompts.js fillPGenModels) ----------
   const PICKERS = [
-    { mine: "caT2iModel", from: "pGenImgModel", key: "studio.ca.t2i" },
-    { mine: "caT2vImgModel", from: "pGenImgModel", key: "studio.ca.t2vimg" },
+    { mine: "caT2iModel", from: "pGenImgModel", key: "studio.ca.t2i", local: true },
+    { mine: "caT2vImgModel", from: "pGenImgModel", key: "studio.ca.t2vimg", local: true },
     // Text to Video's video model: its first group (ANIMATORS) is in the page, the models that work from the prompt alone
     // go in the second group. first: the model picked until the user picks another
     { mine: "caT2vModel", from: "pGenVidModel", key: "studio.ca.t2v", group: "caT2vDirect", first: "wan22_t2v_a14b_lightning" },
@@ -93,6 +93,7 @@
     const into = p.group ? el(p.group) : mine;
     if (!into) return;
     into.replaceChildren(...opts);
+    if (p.local) addLocalPictures(mine);
     mine.value = [...mine.options].some((o) => o.value === want) ? want : "";
     if (p.group) syncT2vModels();
   }
@@ -102,13 +103,57 @@
   const PIKA = ["pika_h3_flex", "pika_h3_flex_turbo"];
   const PIKA_NOTE = "Makes its own sound: describe it in the prompt, with spoken words in quotes. At least 5 seconds. Needs the video-pika-h3 " +
     "model pack (46 GB).";
-  const ANIMATORS = ["", "wan_diffusers", "wan2gp", ...PIKA, "still"];
+  // LTX-2.5 uncensored (adult): a ComfyUI app like Pika, listed only while adult models are switched on
+  const LTX_UC = "ltx25_uncensored";
+  const LTX_UC_NOTE = "Adult, fictional subjects only. Makes its own sound: describe it in the prompt. 2 to 10 seconds. Needs the " +
+    "video-ltx25-uncensored model pack (40 GB).";
+  const ANIMATORS = ["", "wan_diffusers", "wan2gp", ...PIKA, LTX_UC, "still"];
+  const appNote = (v) => (PIKA.includes(v) ? PIKA_NOTE : v === LTX_UC ? LTX_UC_NOTE : "");
+
+  // The picture models on this computer that the server runs by name ("run" in /api/models/inventory, read by
+  // models_downloaded.js): FLUX.2 klein 9B, FLUX.1 Dev / Schnell / Kontext (models/sd_cli) and FLUX 3 Image Klein (its pack).
+  // Their value is "local:<name>"; the other values are the movie runner's models.
+  const LOCAL = "local:";
+  let localPictures = [];
+  function addLocalPictures(sel) {
+    const want = sel.value;
+    sel.querySelectorAll("optgroup[data-local]").forEach((g) => g.remove());
+    if (!localPictures.length) return;
+    const g = document.createElement("optgroup");
+    g.label = "On this computer (sd-cli / ComfyUI)";
+    g.dataset.local = "1";
+    localPictures.forEach((m) => g.appendChild(new Option(m.label + (m.note ? ` — ${m.note}` : ""), LOCAL + m.run)));
+    sel.appendChild(g);
+    let saved = null;
+    try { saved = localStorage.getItem(sel.id === "caT2iModel" ? "studio.ca.t2i" : "studio.ca.t2vimg"); } catch (e) { /* private window */ }
+    const pick = want || saved || "";
+    if (pick.startsWith(LOCAL) && [...sel.options].some((o) => o.value === pick)) sel.value = pick;
+  }
+  function takeInventory(inv) {
+    const col = ((inv && inv.columns) || []).find((c) => c.id === "t2i");
+    localPictures = col ? col.models.filter((m) => m.run && m.state === "ready") : [];
+    PICKERS.filter((p) => p.local).forEach((p) => { const s = el(p.mine); if (s) addLocalPictures(s); });
+  }
+  document.addEventListener("studio:models-inventory", (e) => takeInventory(e.detail));
+
+  // Options marked data-adult (LTX-2.5 uncensored) show only while adult models are on, as fillPGenModels does for its lists
+  function syncAdultOptions() {
+    const tgl = el("adultToggle");
+    const on = Boolean(typeof ST !== "undefined" && ST && ST.adult_models && ST.adult_models.enabled) && (!tgl || tgl.checked);
+    document.querySelectorAll("option[data-adult]").forEach((o) => {
+      o.hidden = !on;
+      o.disabled = !on;
+      const sel = o.closest("select");
+      if (!on && sel && sel.value === o.value) { sel.value = sel.options[0] ? sel.options[0].value : ""; sel.dispatchEvent(new Event("change")); }
+    });
+  }
+  window.studioSyncAdultOptions = syncAdultOptions;
   function syncT2vModels() {
     const img = el("caT2vImgModel"), vid = el("caT2vModel"), note = el("caT2vModelNote");
     if (!img || !vid) return;
     const direct = !ANIMATORS.includes(vid.value);
     img.disabled = direct;
-    if (note) note.textContent = !direct ? (PIKA.includes(vid.value) ? PIKA_NOTE : "") : "This video model works straight from the prompt, so no image model is used." +
+    if (note) note.textContent = !direct ? appNote(vid.value) : "This video model works straight from the prompt, so no image model is used." +
       (vid.value.startsWith("cogvideox") ? " It always makes 6 seconds: a shorter Length cuts the clip, a longer one slows it down." : "");
   }
 
@@ -197,10 +242,10 @@
     ui = { ...ui, formula: "t2v" };                           // the auditor holds the prompt to the Text to Video formula
     const { progress, ...picUi } = ui;                       // the progress bar is the clip's
     let picture = null;
-    if (imgModel) {
+    if (imgModel && !imgModel.startsWith(LOCAL)) {
       await runPTicked("image", [{ kind: "image", model: imgModel }], { ...picUi, lines: [prompt], onFile: (f) => { picture = picture || f; } });
     } else {
-      await runPRefGenerate("image", prompt, "", { ...picUi, refs: { b64: [], rel: [] },
+      await runPRefGenerate("image", prompt, "", { ...picUi, refs: { b64: [], rel: [] }, model: imgModel ? imgModel.slice(LOCAL.length) : "",
         onResult: (res) => { if (res && res.rel_path) picture = { rel: res.rel_path, url: res.image_url || res.url }; } });
     }
     if (!picture) return;                                    // the picture run already said why in the frame
@@ -227,6 +272,9 @@
         if (!prompt) { say(statusEl, "Type a prompt first.", "err"); promptEl.focus(); return; }
         const imgEl = el(`ca${key}ImgModel`);
         pictureThenVideo(prompt, imgEl ? imgEl.value.trim() : "", model, ui);
+      } else if (mode === "image" && model.startsWith(LOCAL)) {
+        if (!prompt) { say(statusEl, "Type a prompt first.", "err"); promptEl.focus(); return; }
+        runPRefGenerate("image", prompt, "", { ...ui, refs: { b64: [], rel: [] }, model: model.slice(LOCAL.length), onResult: rememberPicture });
       } else if (model) {
         runPTicked(mode, [{ kind: mode, model }], { ...ui, lines: prompt ? [prompt] : [],
           onFile: mode === "video" ? (f) => ui.onClip(f.url.replace(/^\/file\//, "")) : undefined });
@@ -358,6 +406,13 @@
   function init() {
     if (!el("caT2i")) return;
     initPickers();
+    syncAdultOptions();
+    const adultTgl = el("adultToggle");
+    if (adultTgl) adultTgl.addEventListener("change", () => setTimeout(syncAdultOptions, 0));
+    // ST (with adult_models) arrives after this script: the lists are filled again then (fillPGenModels)
+    const vidSrc = el("pGenVidModel");
+    if (vidSrc && "MutationObserver" in window) new MutationObserver(syncAdultOptions).observe(vidSrc, { childList: true });
+    if (window.studioDownloadedModels && window.studioDownloadedModels.get()) takeInventory(window.studioDownloadedModels.get());
     initFormats();
     const i2vModel = el("caI2vModel");
     if (i2vModel) {
@@ -366,7 +421,7 @@
         if ([...i2vModel.options].some((o) => o.value === saved)) i2vModel.value = saved;
       } catch (e) { /* private window */ }
       const i2vNote = el("caI2vModelNote");
-      const sayNote = () => { if (i2vNote) i2vNote.textContent = PIKA.includes(i2vModel.value) ? PIKA_NOTE : ""; };
+      const sayNote = () => { if (i2vNote) i2vNote.textContent = appNote(i2vModel.value); };
       sayNote();
       i2vModel.addEventListener("change", () => {
         sayNote();

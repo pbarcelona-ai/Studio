@@ -8,6 +8,7 @@ import character_tokens
 import prompt_guides
 import model_advisor
 from . import procs
+from . import anatomical_constraints as anat
 from layout import project_dir as pdir     # a name -> its folder (books/, characters/ or prompts/); see layout.py
 
 from schemas import IMAGE_COLS, VIDEO_COLS
@@ -123,8 +124,10 @@ def prompt_rows(opt, slug, kind, model, first_row):
         w = snap(w, 16, 256, 1536) if w else None; h = snap(h, 16, 256, 1536) if h else None
     rows, n = [], first_row
     for p in prompts:
+        # Inject anatomical constraints based on prompt subject
+        anat_neg = anat.build_anatomical_negatives(p, negative)
         for v in range(variations):
-            row = {"chapter": slug, "shot": n, "prompt": p, "negative": negative, "width": w or "", "height": h or "",
+            row = {"chapter": slug, "shot": n, "prompt": p, "negative": anat_neg, "width": w or "", "height": h or "",
                    "steps": steps or "", "guidance": "" if guidance is None else guidance,
                    "seed": "" if seed is None else seed + v}
             if kind == "video":
@@ -300,6 +303,9 @@ def prompt_plan(opt, commit):
                 r["prompt"] = f"{r['prompt'].rstrip(' ,.')}. Style: {pos}"
             if neg and neg_ok:
                 r["negative"] = ", ".join(x for x in (r["negative"], neg) if x)
+    # Re-apply anatomical constraints AFTER style application so they don't get overwritten
+    for r in rows:
+        r["negative"] = anat.build_anatomical_negatives(r["prompt"], r["negative"])
     gname = local_gpu_label() if service == "computer" else gpu      # the T4 limits below also apply to a T4 in this computer
     if model in WAN_HEADS:
         for r in rows:

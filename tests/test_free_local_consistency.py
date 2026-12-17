@@ -35,6 +35,7 @@ def test_sd_cli_kontext_and_klein_9b_ranking_and_mask_argv(tmp_path: Path, monke
         "flux-2-klein-4b-Q8_0.gguf",
         "flux-2-klein-9b-Q4_K_M.gguf",
         "Qwen3-4B-Instruct-2507-UD-Q4_K_XL.gguf",
+        "Qwen3-8B-UD-Q4_K_XL.gguf",                # klein 9B's text encoder
         "flux2_ae.safetensors",
         "flux1-kontext-dev-Q8_0.gguf",
         "clip_l.safetensors",
@@ -222,6 +223,7 @@ def test_angles_camera_mapping_and_angle_shift_route(tmp_path: Path, monkeypatch
         ref_images: list[Path] | None = None,
         view: str = "",
         angle_move: str = "",
+        **_kw: Any,                                  # seed, model, ... (the route passes the picked model too)
     ) -> str:
         captured["angle_move"] = angle_move
         captured["refs"] = [p.name for p in (ref_images or [])]

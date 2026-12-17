@@ -81,6 +81,112 @@ MODEL_CATALOG: dict[str, dict[str, Any]] = {
             },
         ],
     },
+    "flux1-schnell": {
+        "kind": "flux_schnell",
+        "file": "flux1-schnell-Q6_K.gguf",
+        "file_alternates": (
+            "flux1-schnell-Q8_0.gguf",
+            "flux1-schnell-Q6_K.gguf",
+            "flux1-schnell-Q5_K_M.gguf",
+            "flux1-schnell-Q4_K_M.gguf",
+        ),
+        "clip_l": "clip_l.safetensors",
+        "t5xxl": "t5xxl_fp8_e4m3fn.safetensors",
+        "t5xxl_alternates": (
+            "t5xxl_fp8_e4m3fn.safetensors",
+            "t5xxl_fp8_e4m3fn_scaled.safetensors",
+            "t5xxl_fp16.safetensors",
+            "t5-v1_1-xxl-encoder-Q5_K_M.gguf",
+            "t5-v1_1-xxl-encoder-Q8_0.gguf",
+        ),
+        "llm": "Qwen3-4B-Instruct-2507-UD-Q4_K_XL.gguf",
+        "vae": "ae.safetensors",
+        "base_size": 1024,
+        "steps": 4,
+        "cfg_scale": 1.0,
+        "guidance": 2.5,
+        "sampling_method": "euler",
+        "vram_gb": 15.5,
+        "supports_ref_images": True,
+        "supports_mask": True,
+        "label": "FLUX.1 Schnell (12B GGUF)",
+        "summary": "Fast 4-step FLUX.1 Schnell for rapid generation; same text encoders as Kontext.",
+        "downloads": [
+            {
+                "file": "flux1-schnell-Q6_K.gguf",
+                "url": "https://huggingface.co/QuantStack/FLUX.1-Schnell-GGUF/resolve/main/flux1-schnell-Q6_K.gguf",
+                "gb": 9.8,
+            },
+            {
+                "file": "clip_l.safetensors",
+                "url": "https://huggingface.co/comfyanonymous/flux_text_encoders/resolve/main/clip_l.safetensors",
+                "gb": 0.24,
+            },
+            {
+                "file": "t5xxl_fp8_e4m3fn.safetensors",
+                "url": "https://huggingface.co/comfyanonymous/flux_text_encoders/resolve/main/t5xxl_fp8_e4m3fn.safetensors",
+                "gb": 4.9,
+            },
+            {
+                "file": "ae.safetensors",
+                "url": "https://huggingface.co/black-forest-labs/FLUX.1-schnell/resolve/main/ae.safetensors",
+                "gb": 0.32,
+            },
+        ],
+    },
+    "flux1-dev": {
+        "kind": "flux_dev",
+        "file": "flux1-dev-Q6_K.gguf",
+        "file_alternates": (
+            "flux1-dev-Q8_0.gguf",
+            "flux1-dev-Q6_K.gguf",
+            "flux1-dev-Q5_K_M.gguf",
+            "flux1-dev-Q4_K_M.gguf",
+        ),
+        "clip_l": "clip_l.safetensors",
+        "t5xxl": "t5xxl_fp8_e4m3fn.safetensors",
+        "t5xxl_alternates": (
+            "t5xxl_fp8_e4m3fn.safetensors",
+            "t5xxl_fp8_e4m3fn_scaled.safetensors",
+            "t5xxl_fp16.safetensors",
+            "t5-v1_1-xxl-encoder-Q5_K_M.gguf",
+            "t5-v1_1-xxl-encoder-Q8_0.gguf",
+        ),
+        "llm": "Qwen3-4B-Instruct-2507-UD-Q4_K_XL.gguf",
+        "vae": "ae.safetensors",
+        "base_size": 1024,
+        "steps": 20,
+        "cfg_scale": 1.0,
+        "guidance": 2.5,
+        "sampling_method": "euler",
+        "vram_gb": 15.5,
+        "supports_ref_images": True,
+        "supports_mask": True,
+        "label": "FLUX.1 Dev (12B GGUF)",
+        "summary": "Full FLUX.1 Dev model for high-quality generation with all features.",
+        "downloads": [
+            {
+                "file": "flux1-dev-Q6_K.gguf",
+                "url": "https://huggingface.co/city96/FLUX.1-dev-gguf/resolve/main/flux1-dev-Q6_K.gguf",
+                "gb": 9.8,
+            },
+            {
+                "file": "clip_l.safetensors",
+                "url": "https://huggingface.co/comfyanonymous/flux_text_encoders/resolve/main/clip_l.safetensors",
+                "gb": 0.24,
+            },
+            {
+                "file": "t5xxl_fp8_e4m3fn.safetensors",
+                "url": "https://huggingface.co/comfyanonymous/flux_text_encoders/resolve/main/t5xxl_fp8_e4m3fn.safetensors",
+                "gb": 4.9,
+            },
+            {
+                "file": "ae.safetensors",
+                "url": "https://huggingface.co/black-forest-labs/FLUX.1-schnell/resolve/main/ae.safetensors",
+                "gb": 0.32,
+            },
+        ],
+    },
     "flux2-klein-9b": {
         "kind": "flux2",
         "file": "flux-2-klein-9b-Q8_0.gguf",
@@ -90,7 +196,7 @@ MODEL_CATALOG: dict[str, dict[str, Any]] = {
             "flux-2-klein-9b-Q5_K_M.gguf",
             "flux-2-klein-9b-Q4_K_M.gguf",
         ),
-        "llm": "Qwen3-4B-Instruct-2507-UD-Q4_K_XL.gguf",
+        "llm": "Qwen3-8B-UD-Q4_K_XL.gguf",          # klein 9B's text encoder is Qwen3-8B (not the 4B's Qwen3-4B)
         "vae": "flux2_ae.safetensors",
         "base_size": 1024,
         "steps": 4,
@@ -100,12 +206,17 @@ MODEL_CATALOG: dict[str, dict[str, Any]] = {
         "supports_ref_images": True,
         "supports_mask": True,
         "label": "FLUX.2 Klein 9B (GGUF)",
-        "summary": "Fast 4-step multi-reference upgrade over 4B Klein; reuses your existing Qwen3 LLM and FLUX.2 VAE.",
+        "summary": "Fast 4-step multi-reference upgrade over 4B Klein; uses Qwen3-8B as its text encoder and the FLUX.2 VAE.",
         "downloads": [
             {
                 "file": "flux-2-klein-9b-Q8_0.gguf",
                 "url": "https://huggingface.co/leejet/FLUX.2-klein-9B-GGUF/resolve/main/flux-2-klein-9b-Q8_0.gguf",
                 "gb": 9.4,
+            },
+            {
+                "file": "Qwen3-8B-UD-Q4_K_XL.gguf",
+                "url": "https://huggingface.co/unsloth/Qwen3-8B-GGUF/resolve/main/Qwen3-8B-UD-Q4_K_XL.gguf",
+                "gb": 5.1,
             },
         ],
     },
@@ -316,6 +427,8 @@ class SdCliRunner(LocalRunner):
             order = (
                 "z-image-turbo",
                 "flux1-kontext-dev",
+                "flux1-schnell",
+                "flux1-dev",
                 "flux2-klein-4b",
                 "flux2-klein-9b",
                 "z-image-base",
@@ -334,7 +447,7 @@ class SdCliRunner(LocalRunner):
             main_cands = entry.get("file_alternates") or entry["file"]
             if self._resolve_model_file(main_cands) is None:
                 continue
-            if entry["kind"] in ("z-image", "flux2"):
+            if entry["kind"] in ("z-image", "flux2", "flux_schnell", "flux_dev"):
                 if not (self.models_dir / entry["llm"]).is_file() or not (self.models_dir / entry["vae"]).is_file():
                     continue
             elif entry["kind"] == "flux_kontext":
@@ -352,7 +465,7 @@ class SdCliRunner(LocalRunner):
         """Return install status and missing weight info for free local consistency models."""
         out: list[dict[str, Any]] = []
         ready_set = set(self.ready_models(require_ref_support=True))
-        for mid in ("flux1-kontext-dev", "flux2-klein-9b", "flux2-klein-4b"):
+        for mid in ("flux1-kontext-dev", "flux1-schnell", "flux1-dev", "flux2-klein-9b", "flux2-klein-4b"):
             entry = MODEL_CATALOG[mid]
             missing: list[dict[str, Any]] = []
             for dl in entry.get("downloads") or []:
@@ -494,7 +607,7 @@ class SdCliRunner(LocalRunner):
                 argv.extend(["--sampling-method", str(entry["sampling_method"])])
             if entry["kind"] == "flux2":
                 argv.extend(["--flash-attn", "on"])
-        elif entry["kind"] == "flux_kontext":
+        elif entry["kind"] in ("flux_schnell", "flux_dev", "flux_kontext"):
             clip_file = self.models_dir / entry["clip_l"]
             t5_cands = entry.get("t5xxl_alternates") or entry["t5xxl"]
             t5_file = self._resolve_model_file(t5_cands)

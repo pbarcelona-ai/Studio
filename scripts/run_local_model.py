@@ -52,6 +52,10 @@ PY_VERSION = "3.11"                   # what Kaggle's notebooks run on; every ge
 BASE_PACKAGES = ["numpy", "pillow", "scipy", "pandas", "imageio", "imageio-ffmpeg", "soundfile", "tqdm", "einops", "requests",
                  "huggingface_hub", "safetensors", "transformers", "accelerate", "sentencepiece", "protobuf", "opencv-python-headless", "uv"]
 OUTPUT_GLOBS = ("shot-*.mp4", "*.wav", "image-*.png")
+# movie-runner models that run on this computer as a ComfyUI app (local_runners/pika_flex.py), not from a Kaggle notebook:
+# model -> the app engine. On Kaggle they have no notebook; elsewhere they run on their Hugging Face Space (hf_spaces.py).
+LOCAL_APP_I2V = {"pika_h3_flex_i2v": "pika_h3_flex"}
+APP_FPS = 24                                          # the frames column of a shot -> its seconds
 
 
 def die(msg: str) -> NoReturn:
@@ -548,6 +552,53 @@ def shlex_quote(p):
     return shlex.quote(str(p))
 
 
+def app_problem(model: str) -> str:
+    """Why a LOCAL_APP_I2V model cannot run here now (not downloaded, ComfyUI not answering, ...), or ""."""
+    from local_runners import pika_flex
+    from local_runners.comfyui_runner import ComfyUIRunner
+    return pika_flex.problem(LOCAL_APP_I2V[model], ComfyUIRunner(timeout=pika_flex.RUN_TIMEOUT_S))
+
+
+def app_clips(model: str, shots_csv: Path, rows: range, kfdir: Path, outdir: Path) -> int:
+    """Animate each row's keyframe with the model's ComfyUI app into outdir/shot-NNNN.mp4. The exit code (0: every clip made)."""
+    import random
+    from local_runners import pika_flex
+    from local_runners.comfyui_runner import ComfyUIRunner
+    engine = LOCAL_APP_I2V[model]
+    runner = ComfyUIRunner(timeout=pika_flex.RUN_TIMEOUT_S)
+    why = pika_flex.problem(engine, runner)
+    if why:
+        die(why)
+    with open(shots_csv, encoding="utf-8", newline="") as f:
+        table = list(csv.DictReader(f))
+    outdir.mkdir(parents=True, exist_ok=True)
+    made = 0
+    for n in rows:
+        row = table[n - 1]
+        try:
+            frames = int(float(row.get("frames") or 0))
+        except ValueError:
+            frames = 0
+        seconds = frames / APP_FPS if frames > 0 else pika_flex.seconds_range(engine)[0]
+        try:
+            seed = int(float(row.get("seed") or -1))
+        except ValueError:
+            seed = -1
+        seed = seed if seed >= 0 else random.randint(1, 2_000_000_000)
+        t = time.time()
+        print(f"== row {n}: {pika_flex.name(engine)} on ComfyUI, {pika_flex.clip_seconds(seconds, engine)} s", flush=True)
+        try:
+            pika_flex.make_clip(engine, runner, picture=kfdir / f"image-{n:04d}.png", prompt=str(row.get("prompt") or ""),
+                                seconds=seconds, seed=seed, out_mp4=outdir / f"shot-{n:04d}.mp4")
+            made += 1
+            print(f"== row {n}: done in {(time.time() - t) / 60:.1f} min", flush=True)
+        except Exception as e:                       # noqa: BLE001      one shot failing keeps the others
+            print(f"!! row {n}: {str(e)[-400:]}", flush=True)
+    ok = made == len(rows)
+    print(f"{'✅' if ok else '!!'} {made} file(s) now in {outdir}", flush=True)
+    return 0 if ok else 1
+
+
 def main(argv=None):
     signal.signal(signal.SIGTERM, lambda *_: sys.exit(143))     # the Studio's Stop button: still remove the run folder on the way out
     args = (argv if argv is not None else sys.argv[1:])
@@ -633,6 +684,8 @@ def main(argv=None):
             die(f"no keyframe in {kfdir} for row(s): {' '.join(map(str, missing))} - make keyframes for these rows first")
         copies += [(kfdir / f"image-{n:04d}.png", f"kf-{n:04d}.png") for n in rows]
         print(f"== keyframes from {kfdir}", flush=True)
+        if model in LOCAL_APP_I2V:                     # a ComfyUI app (Pika H3 Flex): no notebook, no Python environment
+            sys.exit(app_clips(model, pd / shots_csv, rows, kfdir, outdir))
     if model.startswith("upscale_"):                   # upscalers: the clips already made, as in-NNNN.mp4
         if shots_csv != "all_shots.csv":
             die(f"{model} works per shot (all_shots.csv), not with {shots_csv}")

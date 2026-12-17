@@ -174,14 +174,14 @@ def render_text(r: Request, slug: str, pd: Path, shot: str) -> dict[str, Any]:
 
 def pika_clip(engine: str, picture: Path, prompt: str, out: Path, *, seconds: float, seed: int, profile: dict[str, Any] | None,
               sound_for: tuple[Path, str] | None = None) -> str:
-    """Pika H3 Flex for a shot: it makes at least 5 s with its own sound, so the clip is cut to the shot's length and its sound is left
+    """Pika H3 Flex (or LTX-2.5 uncensored) for a shot: it makes a clip with its own sound, so the clip is cut to the shot's length and its sound is left
     out (Steps 16 and 17 make the film's). sound_for (project, shot): keep it as that shot's effects (clip_sound). Returns what to say about it."""
     from local_runners import pika_flex
     from local_runners.comfyui_runner import ComfyUIRunner
     if not picture.is_file():
         raise PlanError(f"{out.stem} has no keyframe to animate yet: make it in Step 18")
     if (profile or {}).get("backend", "cuda") != "cuda":
-        raise PlanError("Pika H3 Flex needs an NVIDIA graphics card.")
+        raise PlanError(f"{pika_flex.name(engine)} needs an NVIDIA graphics card.")
     runner = ComfyUIRunner(timeout=pika_flex.RUN_TIMEOUT_S)
     why = pika_flex.problem(engine, runner)
     if why:
@@ -216,7 +216,9 @@ def _clip_models(_r: Request) -> dict[str, Any]:
     if not ComfyUIRunner().is_installed():
         missing["comfyui"] = "ComfyUI is not answering yet"
     for e in pika_flex.ENGINES:
-        if pika_flex.missing_files(e):
+        if e in pika_flex.ADULT_ENGINES and not pika_flex._adult_enabled():
+            missing[e] = "adult models are switched off"
+        elif pika_flex.missing_files(e):
             missing[e] = "not downloaded yet"
     return {"missing": missing}
 

@@ -12375,7 +12375,7 @@
     if (!sel) return;
     const keep = $("v2KeepPikaSound"), keepRow = $("v2KeepSoundRow");
     const sayNote = () => {
-      const pika = sel.value.startsWith("pika_");
+      const pika = sel.value.startsWith("pika_") || sel.value === "ltx25_uncensored";   // the ComfyUI apps that make their own sound
       if (keepRow) keepRow.style.display = pika ? "flex" : "none";
       if (note) note.textContent = pika ? V2_PIKA_NOTE + (keep?.checked ? V2_PIKA_SOUND : V2_PIKA_SILENT) : "";
     };
