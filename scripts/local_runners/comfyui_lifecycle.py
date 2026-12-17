@@ -3,7 +3,9 @@ from __future__ import annotations
 
 import atexit
 import contextlib
+import json
 import os
+import re
 from pathlib import Path
 import subprocess
 import sys
@@ -84,6 +86,58 @@ def _build_comfyui_env(root: Path) -> dict[str, str]:
     if paths:
         env["PYTHONPATH"] = os.pathsep.join(paths)
     return env
+
+
+# Where ComfyUI finds the models Studio downloads (Neon/models/...). Written at every start, from the model packs' own
+# folder names, so a new pack's folder is never missed; .local_ai/ is not in git. ComfyUI's own extra_model_paths.yaml
+# (if the user has one) still loads too: a folder listed twice is read once.
+MODEL_PATHS_FILE = Path(".local_ai") / "ComfyUI" / "studio_model_paths.yaml"
+_SD_CLI_KINDS = ("clip", "clip_gguf", "text_encoders", "diffusion_models", "unet", "unet_gguf", "vae")
+_BASE_FOLDERS = {                       # ComfyUI folder kind -> Neon/models sub-folder(s)
+    "checkpoints": ["checkpoints"], "clip": ["text_encoders"], "clip_gguf": ["text_encoders"],
+    "text_encoders": ["text_encoders"], "clip_vision": ["clip_vision"], "configs": ["configs"],
+    "controlnet": ["controlnet"], "diffusion_models": ["diffusion_models"], "unet": ["diffusion_models"],
+    "unet_gguf": ["diffusion_models"], "embeddings": ["embeddings"], "loras": ["loras"],
+    "upscale_models": ["upscale_models"], "latent_upscale_models": ["latent_upscale_models"], "vae": ["vae"],
+}
+_SAFE_DIR = re.compile(r"^[a-z0-9_]{1,64}$")
+
+
+def model_folders(root: Path) -> dict[str, list[str]]:
+    """ComfyUI folder kind -> Neon/models sub-folders: the usual ones, models/sd_cli for the GGUF picture models,
+    and every folder a model pack downloads into (packs/*.json "models"[].dir)."""
+    folders = {k: list(v) for k, v in _BASE_FOLDERS.items()}
+    for kind in _SD_CLI_KINDS:
+        folders[kind].append("sd_cli")
+    for pack in sorted((root / "packs").glob("*.json")):
+        try:
+            data = json.loads(pack.read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            continue
+        for m in (data.get("models") or []) if isinstance(data, dict) else []:
+            d = str((m or {}).get("dir") or "") if isinstance(m, dict) else ""
+            if _SAFE_DIR.match(d) and d not in folders:       # only plain folder names reach the file
+                folders[d] = [d]
+    return folders
+
+
+def write_model_paths(root: Path | None = None) -> Path | None:
+    """Write MODEL_PATHS_FILE for `--extra-model-paths-config`; None when it cannot be written."""
+    proj_root = root or ROOT
+    out = proj_root / MODEL_PATHS_FILE
+    lines = ["# Written by Studio each time it starts ComfyUI (comfyui_lifecycle.write_model_paths): edits are replaced.",
+             "studio_models:", f"    base_path: {(proj_root / 'models').as_posix()}/", "    is_default: true"]
+    for kind, dirs in model_folders(proj_root).items():
+        lines.append(f"    {kind}: |")
+        lines.extend(f"        {d}/" for d in dirs)
+    text = "\n".join(lines) + "\n"
+    try:
+        if not (out.is_file() and out.read_text(encoding="utf-8") == text):
+            out.parent.mkdir(parents=True, exist_ok=True)
+            out.write_text(text, encoding="utf-8")
+    except OSError:
+        return None
+    return out
 
 
 def _parse_host_port(base_url: str) -> tuple[str, int]:
@@ -168,6 +222,9 @@ def ensure_comfyui_started(
                 _MANAGED_LOG_HANDLE = None
             env = _build_comfyui_env(proj_root)
             cmd = [str(py), "-X", "utf8", str(main_py), "--listen", host, "--port", str(port)]
+            paths_cfg = write_model_paths(proj_root)
+            if paths_cfg is not None:
+                cmd += ["--extra-model-paths-config", str(paths_cfg)]
             popen_kwargs: dict[str, Any] = {
                 "cwd": str(comfy_dir),
                 "env": env,
@@ -233,3 +290,9 @@ def ensure_comfyui_started(
         "ready": ready,
         "log_path": str(log_path),
     }
+
+
+if __name__ == "__main__":         # run_comfyui.bat: write the folder list and print its path
+    if sys.argv[1:] == ["--write-model-paths"]:
+        written = write_model_paths()
+        print(written or "")
