@@ -3530,6 +3530,24 @@ def flux3_aspect(aspect_ratio: str) -> str:
     return min(_FLUX3_ASPECTS, key=lambda a: abs(math.log((float(a.split(":")[0]) / float(a.split(":")[1])) / want)))
 
 
+# Create Anything's names for Z-Image-Turbo run through the Z-Image app (model pack "image"): about 14 s a picture on a 24 GB
+# card, against about 40 s through the movie runner's notebook (full test 01, projects/prompts/ft01_images/REPORT.md)
+ZIMAGE_MODEL_NAMES = {"z-image-turbo", "pack:image"}
+_ZIMAGE_SIDES = (768, 1024, 1280, 1536)
+
+
+def zimage_size(aspect_ratio: str) -> tuple[int, int]:
+    """The Z-Image app's width and height nearest to a wanted aspect, about a megapixel (16:9 -> 1280 x 768)."""
+    import math
+    try:
+        w, h = (float(x) for x in str(aspect_ratio).split(":", 1))
+        want = w / h
+    except (ValueError, ZeroDivisionError):
+        want = 1.0
+    pairs = [(a, b) for a in _ZIMAGE_SIDES for b in _ZIMAGE_SIDES]
+    return min(pairs, key=lambda p: (round(abs(math.log(p[0] / p[1] / want)), 3), abs(math.log(p[0] * p[1] / 1024 ** 2))))
+
+
 def _try_comfyui_image(
     prompt: str,
     out_png: Path,
@@ -3610,6 +3628,30 @@ def _try_comfyui_image(
     if model:
         # Filter by explicit model if provided
         gguf_ready = [m for m in gguf_ready if model.lower() in m.lower() or m.lower() in model.lower()]
+        if model.strip().lower() in FLUX3_MODEL_NAMES and valid_refs:
+            # FLUX 3 Image Klein with reference pictures: the Character 3 app (three pictures on ReferenceMultiLatent).
+            # Before, Create Image ran and the pictures were dropped without a word (full test 02a, 2026-12-17).
+            ready_c3 = _app_ready("character-3")
+            if ready_c3 is None:
+                return ""
+            if len(valid_refs) > 3:
+                log.warning("FLUX 3 Image Klein takes 3 reference pictures: %s left out",
+                            ", ".join(p.name for p in valid_refs[3:]))
+            three = (valid_refs[:3] * 3)[:3]                       # fewer than 3: the first ones again
+            ad, _ = ready_c3
+            with tempfile.TemporaryDirectory(prefix="studio-comfy-flux3-refs-") as tmp_:
+                res = runner.run({
+                    "app_dir": str(ad),
+                    "values": {"photo1": str(three[0]), "photo2": str(three[1]), "photo3": str(three[2]), "scene": prompt,
+                               "aspect": flux3_aspect(aspect_ratio), "resolution": 1, "steps": 16, "seed": seed},
+                    "output_dir": tmp_,
+                })
+                produced = Path(str(res.get("output_path") or ""))
+                if produced.is_file() and produced.stat().st_size > 100:
+                    out_png.parent.mkdir(parents=True, exist_ok=True)
+                    shutil.copy2(produced, out_png)
+                    return "comfyui:flux3-image-klein+refs"
+            return ""
         if model.strip().lower() in FLUX3_MODEL_NAMES:
             # FLUX 3 Image Klein (model pack image-flux3): its Create Image app, the prompt as typed (no upsampler)
             ready_f3 = _app_ready("create-image")
@@ -3627,6 +3669,25 @@ def _try_comfyui_image(
                     out_png.parent.mkdir(parents=True, exist_ok=True)
                     shutil.copy2(produced, out_png)
                     return "comfyui:flux3-image-klein"
+            return ""
+        if model.strip().lower() in ZIMAGE_MODEL_NAMES and not gguf_ready:
+            # Z-Image-Turbo: its GGUF workflow when downloaded (gguf_ready above), else the Z-Image app (model pack "image")
+            ready_zi = _app_ready("z-image")
+            if ready_zi is None:
+                return ""
+            ad, _ = ready_zi
+            zw, zh = zimage_size(aspect_ratio)
+            with tempfile.TemporaryDirectory(prefix="studio-comfy-zimage-") as tmp_:
+                res = runner.run({
+                    "app_dir": str(ad),
+                    "values": {"prompt": prompt, "width": zw, "height": zh, "steps": 8, "seed": seed},
+                    "output_dir": tmp_,
+                })
+                produced = Path(str(res.get("output_path") or ""))
+                if produced.is_file() and produced.stat().st_size > 100:
+                    out_png.parent.mkdir(parents=True, exist_ok=True)
+                    shutil.copy2(produced, out_png)
+                    return "comfyui:z-image-turbo"
             return ""
         if not gguf_ready:
             # a model ComfyUI has no GGUF workflow for (FLUX.1 Dev / Schnell / Kontext): sd-cli makes it, never Z-Image in its place
@@ -10519,6 +10580,16 @@ def _v2_render_job_cancel(r: Request):
 
 
 @route("POST", "/api/v2_single_prompt_render")
+def _ref_label(path: Path) -> str:
+    """The name a reference picture's file gives it ("Bix.png" -> "Bix", "tin_truck.png" -> "tin truck"), or "" for a
+    machine name (an upload's ref_<stamp>_<n>, a render's single_<stamp>, shot-0001, a hash)."""
+    stem = re.sub(r"[_-]+", " ", path.stem).strip()
+    if not stem or re.search(r"\d{3,}|[0-9a-f]{8,}", stem, re.I) \
+            or re.fullmatch(r"(ref|single|image|img|shot|keyframe|frame|picture|photo)( \d+)?", stem, re.I):
+        return ""
+    return stem
+
+
 def _v2_single_prompt_render(r: Request):
     """Direct reference-aware Single Prompt generator (Image or Video) using a cast reference photo or uploaded image."""
     import time as _time
@@ -10628,8 +10699,13 @@ def _v2_single_prompt_render(r: Request):
     from . import anatomical_constraints as anat
     full_neg = anat.build_anatomical_negatives(prompt_raw, full_neg)
     if len(ref_pngs) > 1:
+        # Say which picture is which (by its file name, e.g. "Bix.png"): unnamed, FLUX.2 klein guessed and drew two Bixes or
+        # gave the truck's look to the wrong subject (full test 02a, 2026-12-17)
+        named = [_ref_label(p) for p in ref_pngs]
+        which = ", ".join(f"image {i} is {n}" if n else f"image {i}" for i, n in enumerate(named, 1))
         img_prompt = (
-            f"Combine all {len(ref_pngs)} attached reference sheets/images seamlessly, preserving every character's exact face, outfit, proportions, and visual style (keeping real actors photorealistic and 2D cartoon characters hand-drawn where applicable). "
+            f"Use the {len(ref_pngs)} attached reference images ({which}). Keep each one's exact look, colours, outfit, "
+            f"proportions and details from its image, each appearing once. "
             f"{prompt_raw}"
         )
     elif ref_png is not None:

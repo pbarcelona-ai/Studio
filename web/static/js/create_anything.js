@@ -123,7 +123,8 @@
     g.label = "On this computer (sd-cli / ComfyUI)";
     g.dataset.local = "1";
     localPictures.forEach((m) => g.appendChild(new Option(m.label + (m.note ? ` — ${m.note}` : ""), LOCAL + m.run)));
-    sel.appendChild(g);
+    // right under the built-in pick (the first option), not under the long list of movie-runner models
+    sel.insertBefore(g, sel.children[1] || null);
     let saved = null;
     try { saved = localStorage.getItem(sel.id === "caT2iModel" ? "studio.ca.t2i" : "studio.ca.t2vimg"); } catch (e) { /* private window */ }
     const pick = want || saved || "";
@@ -135,6 +136,12 @@
     PICKERS.filter((p) => p.local).forEach((p) => { const s = el(p.mine); if (s) addLocalPictures(s); });
   }
   document.addEventListener("studio:models-inventory", (e) => takeInventory(e.detail));
+  // Movie-runner picks this computer makes faster by name (same model): Z-Image-Turbo through its ComfyUI app, ~3x faster
+  const FASTER_LOCAL = { z_image_turbo: "z-image-turbo" };
+  function fasterLocal(model) {
+    const run = FASTER_LOCAL[model];
+    return run && localPictures.some((m) => m.run === run) ? LOCAL + run : model;
+  }
 
   // Options marked data-adult (LTX-2.5 uncensored) show only while adult models are on, as fillPGenModels does for its lists
   function syncAdultOptions() {
@@ -242,6 +249,7 @@
     ui = { ...ui, formula: "t2v" };                           // the auditor holds the prompt to the Text to Video formula
     const { progress, ...picUi } = ui;                       // the progress bar is the clip's
     let picture = null;
+    imgModel = fasterLocal(imgModel);
     if (imgModel && !imgModel.startsWith(LOCAL)) {
       await runPTicked("image", [{ kind: "image", model: imgModel }], { ...picUi, lines: [prompt], onFile: (f) => { picture = picture || f; } });
     } else {
@@ -267,7 +275,7 @@
       if (!settings) return;
       const ui = { statusEl, resultEl, promptEl, ...settings };
       if (mode === "video") { ui.progress = progressUi(key); ui.onClip = (file) => newClip(key, file); }
-      const model = modelEl ? modelEl.value.trim() : "";
+      const model = mode === "image" ? fasterLocal(modelEl ? modelEl.value.trim() : "") : (modelEl ? modelEl.value.trim() : "");
       if (mode === "video" && ANIMATORS.includes(model)) {
         if (!prompt) { say(statusEl, "Type a prompt first.", "err"); promptEl.focus(); return; }
         const imgEl = el(`ca${key}ImgModel`);

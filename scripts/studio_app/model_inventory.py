@@ -296,9 +296,10 @@ def inventory() -> dict[str, Any]:
         if p["missing"] or not p["files"] or (p["id"] in ADULT_PACKS) or p["id"] == "video-pika-h3":
             continue                             # Pika and LTX-2.5 uncensored are listed above, as the engines they are
         for col in PACK_COLUMNS.get(p["id"], ()):
-            # FLUX 3 Image Klein: Text to Image runs its Create Image app by name
-            run = "flux3-image-klein" if p["id"] == "image-flux3" and col == "t2i" else ""
-            add(col, _entry(f"pack:{p['id']}", "FLUX 3 Image Klein" if run else p["title"], f"model pack {p['id']}", need_gb=p["need_gb"],
+            # Text to Image runs these by name: FLUX 3 Image Klein (its Create Image app), Z-Image-Turbo (the Z-Image app)
+            run = {"image-flux3": "flux3-image-klein", "image": "z-image-turbo"}.get(p["id"], "") if col == "t2i" else ""
+            title = {"image-flux3": "FLUX 3 Image Klein", "image": "Z-Image-Turbo"}.get(p["id"], p["title"]) if run else p["title"]
+            add(col, _entry(f"pack:{p['id']}", title, f"model pack {p['id']}", need_gb=p["need_gb"],
                             gb=round(p["gb"], 1) or None, run=run,
                             note=f"{len(p['apps'])} app(s)" if p["apps"] else ""))
 

@@ -4,7 +4,7 @@ GET  /api/clip_audio                                  the pull-downs: voice engi
 POST /api/clip_dialogue {set, text, engine, voice, voice2}     spoken lines -> projects/prompts/<set>/audio/dialogue_*.wav
 POST /api/clip_sfx      {set, text, engine, seconds}           sound effects -> projects/prompts/<set>/audio/sfx_*.wav
 POST /api/clip_music    {set, text, engine, seconds}           music -> projects/prompts/<set>/audio/music_*.wav
-POST /api/clip_mix      {clip, dialogue, sfx, music, balance, start, overflow, lipsync, dialogue_volume, sfx_volume, music_volume}
+POST /api/clip_mix      {clip, dialogue, narration, sfx, music, keep_sound, own_speech, balance, start, overflow, lipsync, dialogue_volume, sfx_volume, music_volume}
                                                       a new clip with sound beside the silent one, which is kept
 POST /api/clip_upscale  {clip, engine}                a new clip, twice as wide and high
 POST /api/clip_delete   {file}                        a result (picture, clip or sound) and its records go to ~/.Trash/
@@ -58,6 +58,7 @@ BALANCES: dict[str, tuple[str, float | None, float | None, bool]] = {
     "sfx_only": ("Sound effects only", None, -18.0, False),
 }
 MUSIC_LUFS = -26.0                                         # under everything else
+MUSIC_ALONE_LUFS = -16.0                                   # music with nothing over it (full test 02 version b was -25 LUFS)
 LIPSYNC = {"musetalk": "MuseTalk (natural, this computer)", "latentsync": "LatentSync (sharpest mouth, slower)",
            "liveportrait": "LivePortrait (sharp lips)", "wav2lip": "Wav2Lip (fastest)"}
 ASPECTS = {"16:9": (1344, 768), "9:16": (768, 1344), "1:1": (1024, 1024), "4:3": (1152, 896), "3:4": (896, 1152), "4:5": (896, 1120),
@@ -159,9 +160,12 @@ def _as_job(r: Request, label: str, fn) -> Any:
     return render_jobs.submit_render_job(label, lambda: fn(Request(query=r.query, body=body)))
 
 
-def _length(body: dict) -> float:
+MUSIC_LONGEST = 300.0          # music under a whole short film; make_sound loops the engine's piece with a crossfade
+
+
+def _length(body: dict, longest: float = 30.0) -> float:
     try:
-        return max(1.0, min(30.0, float(body.get("seconds") or 6)))
+        return max(1.0, min(longest, float(body.get("seconds") or 6)))
     except (TypeError, ValueError):
         raise PlanError("seconds must be a number") from None
 
@@ -185,6 +189,13 @@ def _seconds(f: Path) -> float:
     if not m:
         raise PlanError(f"{f.name} cannot be read: make it again")
     return int(m[1]) * 3600 + int(m[2]) * 60 + float(m[3])
+
+
+def _has_sound(f: Path) -> bool:
+    """Whether a clip has a sound track (FFmpeg's own report, as _seconds)."""
+    r = subprocess.run([post_tools._ffmpeg_bin(), "-hide_banner", "-i", str(f)], stdin=subprocess.DEVNULL, capture_output=True,
+                       text=True, encoding="utf-8", errors="replace", timeout=60)
+    return bool(re.search(r"Stream #\S+.*: Audio:", r.stderr or ""))
 
 
 def _pick(body: dict, key: str, options: dict, default: str) -> str:
@@ -353,7 +364,7 @@ def _make_music(r: Request) -> dict[str, Any]:
     engine = str(r.body.get("engine") or "musicgen")
     slug, d = _set_dir(r.body.get("set"))
     out = d / "audio" / f"music_{_stamp()}.wav"
-    pipeline_engines.make_sound(engine, text, out, _length(r.body), kind="music")
+    pipeline_engines.make_sound(engine, text, out, _length(r.body, MUSIC_LONGEST), kind="music")   # was 30 s: no score for a 2-min film (full test 02)
     render_jobs.check_cancelled()
     rel = out.relative_to(gallery.PROMPT_SETS).as_posix()
     return {"status": "ok", "file": rel, "url": f"/file/{rel}", "seconds": round(_seconds(out), 2), "engine": engine, "set": slug}
@@ -408,14 +419,25 @@ def _make_mix(r: Request) -> dict[str, Any]:
     start, overflow = _pick(b, "start", STARTS, "0"), _pick(b, "overflow", OVERFLOWS, "hold")
     _, dlg_lufs, sfx_lufs, duck = BALANCES[balance]
     dlg = _media(b["dialogue"], ".wav", "The dialogue") if b.get("dialogue") and dlg_lufs is not None else None
+    # narration: a voice over the shot, never lip-synced; the dialogue starts after it (full test 02, version f)
+    narr = _media(b["narration"], ".wav", "The narration") if b.get("narration") and dlg_lufs is not None else None
     sfx = _media(b["sfx"], ".wav", "The sound effects") if b.get("sfx") and sfx_lufs is not None else None
     music = _media(b["music"], ".wav", "The music") if b.get("music") and balance not in ("dialogue_only", "sfx_only") else None
+    # keep_sound: the clip's own sound stays under what is added (a joined film's effects or voices under its score;
+    # before, a mix always replaced it: full test 02, versions h and i)
     lips = str(b.get("lipsync") or "none")
+    own = bool(b.get("keep_sound")) and lips == "none" and _has_sound(clip)      # a lip-synced clip's sound is not the clip's
+    # own_speech: the clip says its own line (a video model that speaks, Pika H3 Flex): its sound is a voice, at the
+    # dialogue's loudness with the rest dipping under it, and a narration plays first over the held first picture so
+    # the two never talk over each other (full test 02, versions f and i: the narration buried the line)
+    speaks = own and bool(b.get("own_speech")) and dlg_lufs is not None
+    if speaks and dlg:
+        raise PlanError("The clip speaks its own line: leave the dialogue out, or switch off 'The clip speaks'.")
     if lips != "none" and lips not in LIPSYNC:
         raise PlanError("unknown lip sync engine")
     if lips != "none" and not dlg:
         raise PlanError("Lip sync needs dialogue: make the dialogue first, or set Lip sync to None.")
-    if not dlg and not sfx and not music:
+    if not dlg and not narr and not sfx and not music and not own:
         need = {"dialogue_only": "dialogue", "sfx_only": "sound effects"}.get(balance, "dialogue, sound effects or music")
         raise PlanError(f"Make the {need} first, then mix.")
     dlg_vol, sfx_vol, music_vol = _volume(b, "dialogue_volume"), _volume(b, "sfx_volume"), _volume(b, "music_volume")
@@ -425,10 +447,15 @@ def _make_mix(r: Request) -> dict[str, Any]:
     warnings: list[str] = []
     args, graph, hold, at, tempo = ["-i", str(clip)], [], 0.0, 0.0, 1.0
     fmt = "aresample=48000,aformat=sample_fmts=fltp:channel_layouts=stereo"
+    told = _seconds(narr) if narr else 0.0                 # the narration plays from the start; the dialogue follows it
+    end = told
+    lead = told + 0.3 if speaks and narr else 0.0          # the first picture held while the narration is told
     if dlg:
         said = _seconds(dlg)
         at = {"middle": max(0.0, (total - said) / 2), "end": max(0.0, total - said)}.get(start, 0.0) if start in ("middle", "end") else float(start)
         at = min(at, max(0.0, total - 0.5))
+        if narr:
+            at = max(at, told + 0.3)
         over = at + said - total
         if over > 0.05:
             if overflow == "hold":
@@ -439,29 +466,57 @@ def _make_mix(r: Request) -> dict[str, Any]:
                     warnings.append("The dialogue is too long for this clip even at 1.5x, so its end is cut. Use a longer clip or 'Hold the last picture'.")
             else:
                 warnings.append(f"The last {over:.1f} s of the dialogue are cut: the clip is too short.")
+        end = max(end, at + said / tempo)
+    if narr and not dlg and not lead and told > total + 0.05:
+        if overflow == "hold":
+            hold = told - total + 0.3
+        else:
+            warnings.append(f"The last {told - total:.1f} s of the narration are cut: the clip is too short.")
+    n = 1                                                  # the next input's number (0 is the clip)
+    if dlg:
         args += ["-i", str(dlg)]
-        graph.append(f"[1:a]loudnorm=I={dlg_lufs}:TP=-1.5,atempo={tempo:.4f},{fmt},volume={dlg_vol:.2f},adelay={int(at * 1000)}:all=1,apad[dlg]")
-    length = total + hold
+        graph.append(f"[{n}:a]loudnorm=I={dlg_lufs}:TP=-1.5,atempo={tempo:.4f},{fmt},volume={dlg_vol:.2f},adelay={int(at * 1000)}:all=1,apad[dlg]")
+        n += 1
+    if narr:
+        args += ["-i", str(narr)]
+        graph.append(f"[{n}:a]loudnorm=I={dlg_lufs}:TP=-1.5,{fmt},volume={dlg_vol:.2f},apad[narr]")
+        n += 1
+    length = lead + total + hold
     if sfx:
         args += ["-stream_loop", "-1", "-i", str(sfx)]     # shorter than the clip: it starts again
         fade = min(0.5, length / 4)
-        graph.append(f"[{2 if dlg else 1}:a]atrim=0:{length:.3f},loudnorm=I={sfx_lufs}:TP=-1.5,{fmt},volume={sfx_vol:.2f},"
+        graph.append(f"[{n}:a]atrim=0:{length:.3f},loudnorm=I={sfx_lufs}:TP=-1.5,{fmt},volume={sfx_vol:.2f},"
                      f"afade=t=in:d=0.1,afade=t=out:st={length - fade:.3f}:d={fade:.3f}[sfx]")
+        n += 1
     if music:
-        n_in = 1 + bool(dlg) + bool(sfx)
         args += ["-stream_loop", "-1", "-i", str(music)]
-        graph.append(f"[{n_in}:a]atrim=0:{length:.3f},loudnorm=I={MUSIC_LUFS}:TP=-2,{fmt},volume={music_vol:.2f},"
+        alone = not (dlg or narr or sfx or own)             # the only sound: a score at full level, not a bed at -26 LUFS
+        graph.append(f"[{n}:a]atrim=0:{length:.3f},loudnorm=I={MUSIC_ALONE_LUFS if alone else MUSIC_LUFS}:TP=-2,{fmt},volume={music_vol:.2f},"
                      f"afade=t=in:d=0.3,afade=t=out:st={max(0.0, length - 1):.3f}:d=1[music]")
+        n += 1
+    if own:
+        level = f"loudnorm=I={dlg_lufs}:TP=-1.5,{fmt},volume={dlg_vol:.2f}," if speaks else f"{fmt},"
+        # apad=whole_dur, not apad,atrim: after loudnorm, atrim drops adelay's silence (FFmpeg 7; the line played at 0 s)
+        graph.append(f"[0:a]{level}adelay={int(lead * 1000)}:all=1,apad=whole_dur={length:.3f}[own]")
+    voices = [v for v, there in (("dlg", dlg), ("narr", narr), ("own", speaks)) if there]
+    if len(voices) == 2:                                   # one voice bus: the voices never overlap
+        graph.append(f"[{voices[0]}][{voices[1]}]amix=inputs=2:normalize=0[voice]")
+        voices = ["voice"]
     under = [name for name, there in (("sfx", sfx), ("music", music)) if there]
-    if dlg and under and duck:                             # everything under the voice dips while someone speaks
-        graph.append(f"[dlg]asplit={len(under) + 1}[dlg]" + "".join(f"[key{n}]" for n in under))
-        graph += [f"[{n}][key{n}]sidechaincompress=threshold=0.02:ratio=8:attack=40:release=400[{n}2]" for n in under]
-        under = [n + "2" for n in under]
-    parts = (["dlg"] if dlg else []) + under
-    graph.append("".join(f"[{n}]" for n in parts) + (f"amix=inputs={len(parts)}:normalize=0," if len(parts) > 1 else "") + "alimiter=limit=0.95[a]")
+    if own and not voices:                                 # the clip's own sound leads: music dips under it
+        voices = ["own"]
+    elif own and not speaks:
+        under.append("own")
+    if voices and under and duck:                          # everything under the voice dips while someone speaks
+        v = voices[0]
+        graph.append(f"[{v}]asplit={len(under) + 1}[{v}]" + "".join(f"[key{u}]" for u in under))
+        graph += [f"[{u}][key{u}]sidechaincompress=threshold=0.02:ratio=8:attack=40:release=400[{u}2]" for u in under]
+        under = [u + "2" for u in under]
+    parts = voices + under
+    graph.append("".join(f"[{x}]" for x in parts) + (f"amix=inputs={len(parts)}:normalize=0," if len(parts) > 1 else "") + "alimiter=limit=0.95[a]")
     video = ["-c:v", "copy"]
-    if hold:
-        graph.append(f"[0:v]tpad=stop_mode=clone:stop_duration={hold:.3f}[v]")
+    if hold or lead:
+        graph.append(f"[0:v]tpad=start_mode=clone:start_duration={lead:.3f}:stop_mode=clone:stop_duration={hold:.3f}[v]")
         video = ["-c:v", "libx264", "-crf", "16", "-pix_fmt", "yuv420p"]
 
     set_dir = gallery.PROMPT_SETS / clip.relative_to(gallery.PROMPT_SETS.resolve()).parts[0]
@@ -475,7 +530,7 @@ def _make_mix(r: Request) -> dict[str, Any]:
             graph = [g for g in graph if not g.startswith("[0:v]")]
             hold, video = 0.0, ["-c:v", "libx264", "-crf", "16", "-pix_fmt", "yuv420p"]
             render_jobs.report(phase="mix", progress=0.9, label="Mixing")
-        _ffmpeg([*args, "-filter_complex", ";".join(graph), "-map", "[v]" if hold else "0:v:0", "-map", "[a]", *video,
+        _ffmpeg([*args, "-filter_complex", ";".join(graph), "-map", "[v]" if hold or lead else "0:v:0", "-map", "[a]", *video,
                  "-c:a", "aac", "-b:a", "192k", "-t", f"{length:.3f}", "-movflags", "+faststart", "-f", "mp4", str(part)])
         os.replace(part, out)
     finally:
@@ -485,7 +540,7 @@ def _make_mix(r: Request) -> dict[str, Any]:
     rel_clip, prompt, model = _made_from(clip)
     rel = out.relative_to(gallery.PROMPT_SETS).as_posix()
     out.with_name(out.name + ".render.json").write_text(json.dumps({
-        "mode": "video", "prompt": prompt, "model": f"{model} + sound".strip(" +"), "mixed_from": rel_clip, "dialogue": b.get("dialogue") if dlg else "",
+        "mode": "video", "prompt": prompt, "model": f"{model} + sound".strip(" +"), "mixed_from": rel_clip, "dialogue": b.get("dialogue") if dlg else "", "narration": b.get("narration") if narr else "", "own_speech": speaks,
         "sfx": b.get("sfx") if sfx else "", "music": b.get("music") if music else "", "lipsync": lips, "balance": balance, "start": start, "overflow": overflow, "dialogue_volume": dlg_vol, "sfx_volume": sfx_vol,
         "duration": round(length, 2), "timestamp": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())}, indent=2, ensure_ascii=False), encoding="utf-8")
     return {"status": "ok", "file": rel, "url": f"/file/{rel}", "seconds": round(length, 2), "warnings": warnings, "prompt": prompt}

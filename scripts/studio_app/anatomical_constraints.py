@@ -132,7 +132,8 @@ ANATOMICAL_REGISTRY: List[AnatomicalConstraints] = [
 
     # ─── Humans (person, man, woman, child, boy, girl, human) ───
     AnatomicalConstraints(
-        subject_keywords=["person", "man", "woman", "child", "boy", "girl", "human", "people", "figure", "character", "portrait", "face", "hand", "hands", "astronaut", "cosmonaut", "spacewalker", "space suit"],
+        # only words that name a person: "character", "figure", "portrait", "face" and "hands" are said of beetles and foxes too
+        subject_keywords=["person", "man", "woman", "child", "boy", "girl", "human", "people", "astronaut", "cosmonaut", "spacewalker", "space suit"],
         standard_anatomy={
             "head": 1,
             "face": 1,
@@ -323,9 +324,23 @@ ANATOMICAL_REGISTRY: List[AnatomicalConstraints] = [
         expected_subject_count=1,
     ),
 
+    # ─── Molluscs (snail, slug): without an entry a snail scene fell to the scenery rule, whose negatives ban faces and
+    # characters (full test 02a's Sheldon, 2026-12-17) ───
+    AnatomicalConstraints(
+        subject_keywords=["snail", "slug", "mollusc", "mollusk"],
+        standard_anatomy={"shell": 1, "eye stalks": 2},
+        negative_prompts=[
+            "two shells", "extra shell", "extra eye stalk", "three eye stalks",
+            "mutation", "deformity", "anatomical impossibility",
+        ],
+        forbidden_patterns=[],
+        expected_subject_count=1,
+    ),
+
     # ─── Insects (insect, beetle, butterfly, moth, bee, wasp, ant, fly, dragonfly, grasshopper, spider) ───
     AnatomicalConstraints(
-        subject_keywords=["insect", "beetle", "butterfly", "moth", "bee", "wasp", "ant", "fly", "dragonfly", "grasshopper", "mantis", "cricket", "spider", "arachnid", "scorpion"],
+        subject_keywords=["insect", "beetle", "butterfly", "moth", "bee", "wasp", "ant", "fly", "dragonfly", "grasshopper", "mantis", "cricket", "spider", "arachnid", "scorpion",
+                          "ladybug", "ladybird", "bumblebee"],
         standard_anatomy={
             "head": 1,
             "legs": 6,      # insects have 6, spiders have 8
@@ -403,13 +418,18 @@ ANATOMICAL_OPTOUT_KEYWORDS = [
     "deformed by design", "intentionally malformed",
 ]
 
+def _word_re(kw: str) -> re.Pattern[str]:
+    """A keyword as whole word(s), plural allowed: "ant" finds "ants" but not "giant" or "plant"; "man" not "many"."""
+    return re.compile(r"\b" + re.escape(kw.lower()) + r"(?:s|es)?\b")
+
+
+_OPTOUT_RES = [_word_re(kw) for kw in ANATOMICAL_OPTOUT_KEYWORDS]
+
+
 def _has_anatomical_optout(prompt: str) -> bool:
-    """Check if prompt explicitly opts out of standard anatomical constraints."""
+    """Check if prompt explicitly opts out of standard anatomical constraints (whole words only)."""
     prompt_lower = prompt.lower()
-    for kw in ANATOMICAL_OPTOUT_KEYWORDS:
-        if kw in prompt_lower:
-            return True
-    return False
+    return any(rx.search(prompt_lower) for rx in _OPTOUT_RES)
 
 
 # ─── Detection & Application Functions ──────────────────────────────────────
@@ -421,18 +441,26 @@ for constraints in ANATOMICAL_REGISTRY:
         _SUBJECT_KEYWORD_MAP[kw.lower()] = constraints
 
 
-def detect_subject_type(prompt: str) -> Optional[AnatomicalConstraints]:
-    """Detect the primary subject type from a prompt. Returns constraints or None."""
-    # First check for explicit opt-out
-    if _has_anatomical_optout(prompt):
-        return None  # Skip all anatomical constraints
-    
-    prompt_lower = prompt.lower()
-    # Check for explicit subject keywords
-    for keyword, constraints in _SUBJECT_KEYWORD_MAP.items():
-        if keyword in prompt_lower:
-            return constraints
-    return None
+_SUBJECT_KEYWORD_RES = [(_word_re(kw), c) for kw, c in _SUBJECT_KEYWORD_MAP.items()]
+
+
+def _first_named_subject(prompt_lower: str) -> Optional[AnatomicalConstraints]:
+    """The subject the prompt names first (whole words): a prompt leads with its subject, so "a beetle ... a snail ...
+    a character" is a beetle. Before, the registry's order decided and any substring counted ("giant" was an ant)."""
+    best: tuple[int, Optional[AnatomicalConstraints]] = (len(prompt_lower) + 1, None)
+    living: tuple[int, Optional[AnatomicalConstraints]] = (len(prompt_lower) + 1, None)
+    for rx, constraints in _SUBJECT_KEYWORD_RES:
+        m = rx.search(prompt_lower)
+        if m and m.start() < best[0]:
+            best = (m.start(), constraints)
+        if m and constraints.standard_anatomy and m.start() < living[0]:
+            living = (m.start(), constraints)
+    # A lifeless subject (vehicle, scenery: no anatomy, negatives that ban faces and creatures) leads only when nothing
+    # living is named anywhere: "a truck ... and Bix, a beetle" is a beetle scene, or its negatives remove the beetle
+    # (full test 02a, 2026-12-17)
+    if best[1] is not None and not best[1].standard_anatomy and living[1] is not None:
+        return living[1]
+    return best[1]
 
 
 def build_anatomical_negatives(prompt: str, existing_negative: str = "") -> str:
@@ -500,12 +528,7 @@ def detect_subject_type(prompt: str) -> Optional[AnatomicalConstraints]:
     if custom:
         return custom
     
-    prompt_lower = prompt.lower()
-    # Check for explicit subject keywords
-    for keyword, constraints in _SUBJECT_KEYWORD_MAP.items():
-        if keyword in prompt_lower:
-            return constraints
-    return None
+    return _first_named_subject(prompt.lower())
 
 
 # ─── Validation Helper ──────────────────────────────────────────────────────

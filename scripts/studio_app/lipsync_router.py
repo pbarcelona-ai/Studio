@@ -564,7 +564,10 @@ def run_liveportrait(root: Path, video: Path, wav: Path, out: Path, py: str) -> 
     tool = root / ".local_ai" / "LivePortrait"
     base = Path(tempfile.mkdtemp(prefix="lp_"))
     try:
-        run_wav2lip(root, video, wav, base / "d.mp4", py)
+        try:
+            run_wav2lip(root, video, wav, base / "d.mp4", py)
+        except RuntimeError as e:     # say which step failed: the error read "Wav2Lip failed" with LivePortrait picked
+            raise RuntimeError(f"LivePortrait needs Wav2Lip's driving clip first, and Wav2Lip could not make it: {e}") from e
         shutil.copyfile(video, base / "s.mp4")
         p = subprocess.run([_python_for(tool, py), str(tool / "inference.py"), "-s", str(base / "s.mp4"),
                             "-d", str(base / "d.mp4"), "-o", str(base / "o"), "--no-flag-relative-motion",

@@ -214,9 +214,10 @@ const onTpu = () => $("gpu").value.startsWith("Tpu");
 const MODEL_NOTES = {
   pika_h3_flex_i2v: "Runs on its public Hugging Face Space, within the free daily quota: 5 s clips at 832x480 from your keyframes. Choose Hugging Face under Where to run after making the keyframes on Kaggle.",
   cogvideox: "Size and length are fixed by the model (720x480, 6 s, choppy 8 fps).",
-                  qwen_image_21_uc: "Experimental, adult content, no filter. Base Qwen-Image-2.1 plus the abenzerps uncensored LoRA (the quantized GGUF files in that repo are ComfyUI-only and not used). Clearly adult, fictional subjects only. Kaggle recommended.",
+                  qwen_image_21_uc: "Experimental, adult content, no filter. Base Qwen-Image-2.1 plus the abenzerps uncensored LoRA (the quantized GGUF files in that repo are ComfyUI-only and not used). Clearly adult, fictional subjects only. Kaggle recommended. Slow on a 24 GB card (about 3 min a picture).",
                   moss_image_sft_lora: "Experimental, adult content, no filter. MOSS-Image-SFT plus the axiomofmind NSFW LoRA (scale 0.8, 30 steps). Trigger moss_xvstyle is added for you. Clearly adult, fictional subjects only. 25 GB: Kaggle only, realistically.",
-                  qwen_image_21: "Experimental. Qwen-Image-2.1 (7B): strong text and portraits; 40 steps, no negative prompt. Kaggle recommended.",
+                  qwen_image_21: "Experimental. Qwen-Image-2.1 (7B): strong text and portraits; 40 steps, no negative prompt. Kaggle recommended. Slow on a 24 GB card (about 2-3 min a picture): Qwen-Image-2.1-Turbo makes nearly the same picture in under a minute.",
+                  qwen_image_21_turbo: "Qwen-Image-2.1 in 8 steps: follows long prompts closely, nearly the same pictures as Qwen-Image-2.1, about 50 s a picture on a 24 GB card.",
                   sd35_medium: "Experimental and gated: needs a Hugging Face token.", sdxl_turbo: "Fastest. Good for trying ideas.",
                   moss_image_sft: "Experimental. 25 GB model, 50 steps: slow on a T4 and tight on RAM (Kaggle only, realistically).", moss_image_base: "Experimental. The base model; moss_image_sft is the everyday one.",
                   ltx_video: "Fastest video model.", wan: "Better motion, slower. On a T4 keep it small (512x288, 33 frames): bigger sizes run out of memory.",

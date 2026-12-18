@@ -63,7 +63,7 @@ IMAGE_MODELS = ["sdxl_turbo", "sdxl_lightning", "sdxl", "sd35_large", "sd35_larg
                 "z_image_turbo", "z_image", "ernie_image_turbo", "qwen_image_21_turbo",
                 "tpu_mage_flow", "tpu_flux_jax"]                          # the tpu_ ones run only on Kaggle's TPU
 IMAGE_GROUPS = [("Stable Diffusion", ["sdxl_turbo", "sdxl_lightning", "sdxl", "sd35_large", "sd35_large_turbo"]), ("FLUX", ["flux1_schnell", "flux1_dev", "flux2_klein_4b"]),
-                ("Qwen-Image", ["qwen_image_21", "qwen_image_21_turbo"]), ("Z-Image", ["z_image_turbo", "z_image"]), ("ERNIE-Image", ["ernie_image_turbo"]), ("MOSS-Image", ["moss_image_sft", "moss_image_base", "moss_sharpness_slider"]),
+                ("Qwen-Image", ["qwen_image_21_turbo", "qwen_image_21"]), ("Z-Image", ["z_image_turbo", "z_image"]), ("ERNIE-Image", ["ernie_image_turbo"]), ("MOSS-Image", ["moss_image_sft", "moss_image_base", "moss_sharpness_slider"]),
                 ("Uncensored (adult content)", ["qwen_image_21_uc", "qwen_image_21_lora", "moss_image_sft_lora", "chroma1_hd", "noobai_xl", "realvisxl_v5", "illustrious_xl"]),
                 ("TPU (Kaggle only)", ["tpu_mage_flow", "tpu_flux_jax"])]
 # The models of the "Uncensored (adult content)" groups are hidden and refused until the person switches them on (Models tab, Advanced), or starts the Studio with STUDIO_ADULT_MODELS=1.

@@ -22,9 +22,12 @@ def test_text_to_video_picks_image_and_video_model_separately(server):
     assert len(out["imageModels"]) > 1 and out["imageModels"][0] == "" and out["directModels"] and "wan" in out["directModels"]
     assert len(set(out["slots"])) == 1 and out["slots"][0].count(",") == 10       # the same 11 slots: the rows line up
     # the picture models on this computer: a group of their own, run by name through the single render (never the movie runner)
-    assert out["localT2i"] == out["localT2vImg"] == ["local:flux2-klein-9b", "local:flux3-image-klein"]
+    assert out["localT2i"] == out["localT2vImg"] == ["local:flux2-klein-9b", "local:flux3-image-klein", "local:z-image-turbo"]
     (pic,) = out["localPicture"]["calls"]
     assert pic["mode"] == "image" and pic["model"] == "flux2-klein-9b"
+    if out["zHasRunnerOption"]:                                                    # z_image_turbo goes to its app, not the runner
+        (zpic,) = out["zPicture"]["calls"]
+        assert zpic["mode"] == "image" and zpic["model"] == "z-image-turbo"
     lt = out["runs"]["localThenWan2gp"]["calls"]
     assert [c.get("model") for c in lt] == ["flux3-image-klein", None] and lt[1]["engine"] == "wan2gp" and lt[1]["start"]
     # LTX-2.5 uncensored: listed in the three video lists only while adult models are on
@@ -42,7 +45,7 @@ def test_text_to_video_picks_image_and_video_model_separately(server):
     assert clip["start"] and clip["refs"] == ["projects/prompts/x/images/single_1.png"]
 
     pic, clip = runs["otherThenBest"]["calls"]
-    model = out["imageModels"][1]
+    model = next(m for m in out["imageModels"] if m and not m.startswith("local:"))   # the first movie-runner model
     assert "run" in pic and pic["prompts"] == "a red kite"
     assert clip["start"] and clip["engine"] == "local" and clip["refs"] == [f"projects/prompts/xy/images/{model}/image-0003.png"]
 

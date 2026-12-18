@@ -137,3 +137,57 @@ def test_every_video_prompt_has_its_sound_apart():
         assert bool(p["sfx"]) == (t["kind"] == "video") and not re.search(r"\bAudio\b", p["video_prompt"]), t["id"]
     assert templates.split_audio({"id": "x", "kind": "video", "prompt": 'A man waves. Dialogue: "Hello there." Audio includes wind.'}) == {
         "video_prompt": "A man waves.", "sfx": "wind", "dialogue": "Hello there."}
+
+
+def test_narration_plays_first_and_the_line_follows_it(made):
+    # full test 02 version f: a narrator over the shot and a character's line, one mix (the line can be lip-synced, not the narration)
+    _tone(made / "s" / "audio" / "n.wav", 600, 1)
+    res = _mix(narration="s/audio/n.wav")
+    out = made / res["file"]
+    assert _level(out, 600, 0.1, 0.9) > 0.05 and _level(out, 1000, 0.1, 0.9) < 0.01          # the narration first
+    assert _level(out, 1000, 1.4, 2.2) > 0.05 and _level(out, 600, 1.4, 2.2) < 0.01          # then the line, after it
+    assert _level(out, 300, 0.3, 0.9) < 0.5 * _level(out, 300, 3, 3.8)                        # effects dip under the narration too
+    assert json.loads((out.with_name(out.name + ".render.json")).read_text(encoding="utf-8"))["narration"] == "s/audio/n.wav"
+    alone = made / ca._clip_mix(Request(body={"clip": "s/videos/single_1.mp4", "narration": "s/audio/n.wav", "balance": "dialogue_only"}))["file"]
+    assert _level(alone, 600, 0.1, 0.9) > 0.05 and ca._seconds(alone) == pytest.approx(4, abs=0.15)
+
+
+def test_music_can_cover_a_short_film():
+    assert ca._length({"seconds": 130}, ca.MUSIC_LONGEST) == 130 and ca._length({"seconds": 130}) == 30
+
+
+def test_keep_sound_lays_music_under_the_clips_own_sound(made):
+    # full test 02 versions h and i: the joined film's effects (or voices) stay, the score goes under them
+    with_fx = made / _mix(balance="sfx_only")["file"]                     # a clip whose own sound is the 300 Hz effects
+    _tone(made / "s" / "audio" / "m.wav", 150, 2)
+    rel = with_fx.relative_to(made).as_posix()
+    res = ca._clip_mix(Request(body={"clip": rel, "music": "s/audio/m.wav", "keep_sound": True}))
+    out = made / res["file"]
+    assert _level(out, 300, 1, 3) > 0.02 and _level(out, 150, 1, 3) > 0.002            # both: the effects stayed, the music is under
+    dropped = made / ca._clip_mix(Request(body={"clip": rel, "music": "s/audio/m.wav"}))["file"]
+    assert _level(dropped, 300, 1, 3) < 0.005                                          # without it the mix replaces the clip's sound
+    silent = made / ca._clip_mix(Request(body={"clip": "s/videos/single_1.mp4", "music": "s/audio/m.wav", "keep_sound": True}))["file"]
+    assert _level(silent, 150, 1, 3) > 0.002                                           # a clip without sound: nothing to keep, no error
+
+
+def test_a_clip_that_speaks_waits_for_the_narration(made):
+    # full test 02 versions f and i: Pika said its line from 0 s and the narration, also from 0 s, buried it
+    speaking = made / _mix(balance="dialogue_only")["file"]                 # a clip that says its own line (1000 Hz) at 0-1 s
+    _tone(made / "s" / "audio" / "n.wav", 600, 1)
+    rel = speaking.relative_to(made).as_posix()
+    out = made / ca._clip_mix(Request(body={"clip": rel, "narration": "s/audio/n.wav", "sfx": "s/audio/x.wav",
+                                            "keep_sound": True, "own_speech": True}))["file"]
+    assert _level(out, 600, 0.1, 0.9) > 0.05 and _level(out, 1000, 0.1, 0.9) < 0.01          # the narration first
+    assert _level(out, 1000, 1.4, 2.2) > 0.05 and _level(out, 600, 1.4, 2.2) < 0.01          # then the clip's own line
+    assert ca._seconds(out) == pytest.approx(4 + 1.3, abs=0.15)                              # over the held first picture
+    assert _level(out, 300, 1.4, 2.2) < 0.5 * _level(out, 300, 3.5, 4.5)                     # effects dip under the clip's line
+    with pytest.raises(ca.PlanError):
+        ca._clip_mix(Request(body={"clip": rel, "dialogue": "s/audio/d.wav", "keep_sound": True, "own_speech": True}))
+
+
+def test_music_alone_is_not_a_quiet_bed(made):
+    # full test 02 version b: a film with only its score came out at -25 LUFS beside -15 for the others
+    _tone(made / "s" / "audio" / "m.wav", 150, 4)
+    alone = made / ca._clip_mix(Request(body={"clip": "s/videos/single_1.mp4", "music": "s/audio/m.wav"}))["file"]
+    under = made / ca._clip_mix(Request(body={"clip": "s/videos/single_1.mp4", "music": "s/audio/m.wav", "sfx": "s/audio/x.wav"}))["file"]
+    assert _level(alone, 150, 1, 3) > 2.5 * _level(under, 150, 1, 3)

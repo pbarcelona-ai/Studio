@@ -113,6 +113,7 @@ def test_page_has_the_card_and_script():
 def test_picture_models_carry_the_name_create_anything_runs(quiet):
     quiet.setattr(mi, "_packs", lambda: [
         {"id": "image-flux3", "title": "image-flux3", "apps": ["create-image"], "need_gb": 11.6, "gb": 17.8, "files": 5, "missing": 0, "missing_gb": 0.0},
+        {"id": "image", "title": "image", "apps": ["z-image"], "need_gb": 6.2, "gb": 12.0, "files": 3, "missing": 0, "missing_gb": 0.0},
         {"id": "video-ltx25-uncensored", "title": "video-ltx25-uncensored", "apps": ["video-uncensored"], "need_gb": 20.0, "gb": 40.1,
          "files": 6, "missing": 0, "missing_gb": 0.0},
     ])
@@ -122,6 +123,7 @@ def test_picture_models_carry_the_name_create_anything_runs(quiet):
     assert t2i["sd_cli:flux2-klein-9b"]["run"] == "flux2-klein-9b" and t2i["sd_cli:flux1-dev"]["run"] == "flux1-dev"
     assert "sd_cli:flux2-klein-4b" not in t2i                                       # the built-in one is the frame's default
     assert t2i["pack:image-flux3"]["run"] == "flux3-image-klein"
+    assert t2i["pack:image"]["run"] == "z-image-turbo" and t2i["pack:image"]["label"] == "Z-Image-Turbo"   # its app: ~3x the runner
     assert col("i2i")["pack:image-flux3"]["run"] == ""                               # Image to Image runs its engines, not this
     listed = {m["id"] for c in inv["columns"] for m in c["models"]}
     assert "ltx25_uncensored" not in listed and "pack:video-ltx25-uncensored" not in listed     # adult models are off

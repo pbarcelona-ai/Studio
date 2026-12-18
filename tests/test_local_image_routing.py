@@ -273,3 +273,33 @@ def test_a_named_sd_cli_model_is_never_replaced_by_z_image(tmp_path, monkeypatch
 
 def test_flux3_aspect_is_the_nearest_the_app_has():
     assert [rp.flux3_aspect(a) for a in ("16:9", "9:16", "1:1", "4:5", "21:9", "bad")] == ["16:9", "2:3", "1:1", "4:5", "16:9", "1:1"]
+
+
+def _stub_app_models(root, app):
+    import json
+    for m in json.loads((root / "apps" / app / "app.json").read_text(encoding="utf-8"))["models"]:
+        f = root / "models" / m["dir"] / Path(m["file"]).name
+        f.parent.mkdir(parents=True, exist_ok=True)
+        f.write_bytes(b"stub")
+
+
+def test_z_image_turbo_by_name_runs_the_z_image_app(tmp_path, monkeypatch):
+    root = _fake_root(tmp_path, monkeypatch, with_flux3=False)
+    _stub_app_models(root, "z-image")
+    out = tmp_path / "out.png"
+    assert rp._try_comfyui_image("a fox", out, "16:9", seed=7, model="z-image-turbo") == "comfyui:z-image-turbo"
+    assert out.is_file()
+    (spec,) = _FakeComfy.runs
+    assert spec["app_dir"].endswith("z-image")
+    assert spec["values"] == {"prompt": "a fox", "width": 1280, "height": 768, "steps": 8, "seed": 7}
+
+
+def test_z_image_turbo_not_downloaded_makes_nothing(tmp_path, monkeypatch):
+    _fake_root(tmp_path, monkeypatch, with_flux3=False)
+    assert rp._try_comfyui_image("a fox", tmp_path / "out.png", "1:1", model="z-image-turbo") == ""
+    assert _FakeComfy.runs == []
+
+
+def test_zimage_size_is_the_nearest_the_app_has():
+    assert [rp.zimage_size(a) for a in ("16:9", "9:16", "1:1", "4:3", "bad")] == [
+        (1280, 768), (768, 1280), (1024, 1024), (1024, 768), (1024, 1024)]

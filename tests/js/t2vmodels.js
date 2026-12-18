@@ -57,7 +57,7 @@ JSDOM.fromURL(url, { beforeParse(w) { w.Response = Response; const N = class { o
       await wait(500);
       out.runs[name] = { calls, imageOff: img.disabled, note: $("caT2vModelNote").textContent, status: $("caT2vStatus").textContent };
     };
-    const other = out.imageModels.find(Boolean), direct = out.directModels[0];
+    const other = out.imageModels.find((v) => v && !v.startsWith("local:")), direct = out.directModels[0];
     await go("builtin", "", "");
     await go("kleinThenWan2gp", "", "wan2gp");
     await go("otherThenBest", other, "");
@@ -67,6 +67,7 @@ JSDOM.fromURL(url, { beforeParse(w) { w.Response = Response; const N = class { o
     d.dispatchEvent(new w.CustomEvent("studio:models-inventory", { detail: { columns: [{ id: "t2i", models: [
       { id: "sd_cli:flux2-klein-9b", label: "FLUX.2 Klein 9B", run: "flux2-klein-9b", state: "ready", note: "" },
       { id: "pack:image-flux3", label: "FLUX 3 Image Klein", run: "flux3-image-klein", state: "ready", note: "" },
+      { id: "pack:image", label: "Z-Image-Turbo", run: "z-image-turbo", state: "ready", note: "" },
       { id: "sdxl", label: "SDXL", run: "", state: "ready" }] }] } }));
     await wait(100);
     const t2i = $("caT2iModel");
@@ -76,6 +77,11 @@ JSDOM.fromURL(url, { beforeParse(w) { w.Response = Response; const N = class { o
     pick(t2i, "local:flux2-klein-9b"); $("caT2iPrompt").value = "a red kite"; $("bCaT2iGo").click();
     await wait(500);
     out.localPicture = { calls };
+    // the movie runner's Z-Image-Turbo pick: made by the same model's ComfyUI app by name (about 3x faster)
+    calls = [];
+    out.zHasRunnerOption = [...t2i.options].some((o) => o.value === "z_image_turbo");
+    if (out.zHasRunnerOption) { pick(t2i, "z_image_turbo"); $("bCaT2iGo").click(); await wait(500); }
+    out.zPicture = { calls };
     await go("localThenWan2gp", "local:flux3-image-klein", "wan2gp");
     const ltx = (id) => $(id).querySelector('option[value="ltx25_uncensored"]');
     const shown = () => ["caT2vModel", "caI2vModel", "v2LocalVideoEngine"].map((id) => !!ltx(id) && !ltx(id).hidden && !ltx(id).disabled);
