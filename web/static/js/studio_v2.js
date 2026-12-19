@@ -2178,6 +2178,8 @@
     if (currentStep > v2FurthestStep) v2FurthestStep = currentStep;
 
     // Ensure we are in pipeline mode so zero legacy cards render below the approve button
+    document.body.classList.remove("lora-open");      // a step pill closes the LoRA Learning panel (lora_studio.js)
+    document.querySelectorAll(".lora-branch.active").forEach(b => b.classList.remove("active"));
     document.body.classList.remove("mode-workbench");
     document.body.classList.add("mode-pipeline");
 
