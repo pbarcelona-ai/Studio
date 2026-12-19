@@ -788,3 +788,30 @@ def test_screenplay_save_all_scenes_and_all_resolve_buttons_present_in_html(tmp_
 
 
 
+
+
+def test_step05_cast_resolution_stays_a_list(tmp_path: Path):
+    """Resolving a Step 05 finding on a scene's cast saved the chosen text as-is: S010's cast became the text
+    '["TOMMY", "MOM", ...]' and the Continuity Locks listed it letter by letter. It is saved as a list now, and a plan
+    already saved that way is read back as a list."""
+    pd = _seed_project(tmp_path)
+    res = early_prompt_audit.resolve_audit_decision(
+        pd, "test_book", step_num=5, target="S002", scene_id="S002", field="characters",
+        issue_text="Mom appears in S002 but is not in its cast", replacement_text='["EVE", "MOM"]',
+        option_label="Option A", record_sync=False)
+    assert res["ok"] is True
+    raw = json.loads(adaptation.adapt_file(pd).read_text(encoding="utf-8"))
+    assert raw["scenes"][1]["characters"] == ["EVE", "MOM"]
+    res = early_prompt_audit.resolve_audit_decision(
+        pd, "test_book", step_num=5, target="S002", scene_id="S002", field="story_beats",
+        issue_text="beats", replacement_text="She opens the door; she sees the dog", record_sync=False)
+    assert res["ok"] is True
+    assert adaptation.load(pd)["scenes"][1]["story_beats"] == ["She opens the door", "she sees the dog"]
+
+    raw["scenes"][1]["characters"] = '["TOMMY", "MOM", "JUDAH"]'
+    raw["scenes"][0]["characters"] = "TOMMY, 'JUDAH'"
+    adaptation.adapt_file(pd).write_text(json.dumps(raw), encoding="utf-8")
+    plan = adaptation.load(pd)
+    assert plan["scenes"][1]["characters"] == ["TOMMY", "MOM", "JUDAH"]
+    assert plan["scenes"][0]["characters"] == ["TOMMY", "JUDAH"]
+    assert adaptation.as_list("") == [] and adaptation.as_list(None) == []

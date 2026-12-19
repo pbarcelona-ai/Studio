@@ -99,7 +99,7 @@ class TestLocalReplyRoom:
     def test_truncated_reply_is_retried_with_more_room(self, monkeypatch):
         seen = []
 
-        def fake_chat(url, headers, messages, model, max_tokens, temperature, timeout, who):
+        def fake_chat(url, headers, messages, model, max_tokens, temperature, timeout, who, extra=None):
             seen.append(max_tokens)
             if len(seen) == 1:
                 raise bk.ReplyTruncated("cut off")
@@ -113,3 +113,38 @@ class TestLocalReplyRoom:
         monkeypatch.setattr(bk, "default_local_model", lambda: "qwen3.8:27b")
         monkeypatch.setattr(bk, "_chat", lambda url, h, msgs, model, *a: sent.append(model) or "ok")
         assert bk.local_chat(MSG) == "ok" and sent == ["qwen3.8:27b"]
+
+
+class TestThinkingOff:
+    """Studio's Ollama calls ask for no hidden reasoning (reasoning_effort "none"), as its KoboldCpp already runs."""
+
+    def test_local_calls_turn_thinking_off(self, chat_server, monkeypatch):
+        monkeypatch.setattr(bk, "LOCAL_LLM_URL", chat_server["url"])
+        monkeypatch.setattr(bk, "free_gpu_for_writer", lambda: None)
+        assert bk.local_chat(MSG, model="qwen3.8:27b") == "Hello there"
+        assert chat_server["seen"][-1]["body"]["reasoning_effort"] == "none"
+        bk.local_chat(MSG, model="qwen3.8:27b", think=True)
+        assert "reasoning_effort" not in chat_server["seen"][-1]["body"]
+
+    def test_a_server_that_refuses_the_field_is_asked_again_without_it(self, chat_server, monkeypatch):
+        monkeypatch.setattr(bk, "LOCAL_LLM_URL", chat_server["url"])
+        monkeypatch.setattr(bk, "free_gpu_for_writer", lambda: None)
+        calls = {"n": 0}
+        real = bk._chat
+
+        def first_refuses(url, headers, messages, model, max_tokens, temperature, timeout, who, extra=None):
+            calls["n"] += 1
+            if extra:
+                chat_server["status"], chat_server["body"] = 400, {"error": "unknown field reasoning_effort"}
+            else:
+                chat_server["status"], chat_server["body"] = 200, {"choices": [{"message": {"content": "ok"}}]}
+            return real(url, headers, messages, model, max_tokens, temperature, timeout, who, extra)
+        monkeypatch.setattr(bk, "_chat", first_refuses)
+        assert bk.local_chat(MSG, model="other-server-model") == "ok"
+        assert [("reasoning_effort" in x["body"]) for x in chat_server["seen"]] == [True, False]
+
+    def test_hugging_face_calls_are_unchanged(self, chat_server, monkeypatch):
+        monkeypatch.setattr(bk, "HF_ROUTER_URL", chat_server["url"])
+        monkeypatch.setenv("HF_TOKEN", "t")
+        bk.hf_chat(MSG)
+        assert "reasoning_effort" not in chat_server["seen"][-1]["body"]

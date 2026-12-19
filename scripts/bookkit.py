@@ -153,11 +153,13 @@ HF_ROUTER_URL = os.environ.get("HF_ROUTER_URL", "https://router.huggingface.co/v
 HF_DEFAULT_MODEL = "Qwen/Qwen3.8-27B"
 
 
-def _chat(url, headers, messages, model, max_tokens, temperature, timeout, who):
-    """One OpenAI-style chat call. Returns the reply text with any <think>...</think> reasoning removed."""
+def _chat(url, headers, messages, model, max_tokens, temperature, timeout, who, extra=None):
+    """One OpenAI-style chat call. Returns the reply text with any <think>...</think> reasoning removed.
+    extra: more request fields (local_chat sends reasoning_effort "none" to Ollama); a server that refuses them with a
+    400 naming one of them is asked again without them."""
     import urllib.error
     import urllib.request
-    payload = {"model": model, "messages": messages, "max_tokens": max_tokens, "temperature": temperature}
+    payload = {"model": model, "messages": messages, "max_tokens": max_tokens, "temperature": temperature, **(extra or {})}
     if float(temperature) == 0.0:
         payload["seed"] = 42
     body = json.dumps(payload).encode()
@@ -167,6 +169,8 @@ def _chat(url, headers, messages, model, max_tokens, temperature, timeout, who):
             data = json.loads(r.read())
     except urllib.error.HTTPError as e:
         detail = e.read().decode("utf-8", "replace")[:300]
+        if extra and e.code == 400 and any(k in detail for k in extra):
+            return _chat(url, headers, messages, model, max_tokens, temperature, timeout, who)
         hint = {401: "the token was refused (check HF_TOKEN)", 402: "no Inference Providers credit left on this account",
                 403: "the token lacks the 'Make calls to Inference Providers' permission", 404: "that model is not served",
                 429: "rate limit: wait a moment and try again"}.get(e.code, "") if who == "Hugging Face" else ""
@@ -261,10 +265,14 @@ def free_gpu_for_writer() -> bool:
         return False                              # no ComfyUI running: nothing to free
 
 
-def local_chat(messages, model=None, max_tokens=4096, temperature=0.8, timeout=900):
+def local_chat(messages, model=None, max_tokens=4096, temperature=0.8, timeout=900, think=False):
     """One chat call to a model server running on THIS computer (any OpenAI-style endpoint, set with LOCAL_LLM_URL). No token, nothing leaves the machine.
     A model named koboldcpp/<name> goes to KoboldCpp instead, which is started with that model when it is not running
-    (local_runners/koboldcpp.py); it gets room for a thinking model's reasoning plus a whole scene or shot list."""
+    (local_runners/koboldcpp.py); it gets room for a thinking model's reasoning plus a whole scene or shot list.
+    think=False (the default) turns a thinking model's hidden reasoning off, as Studio's KoboldCpp already runs
+    (enable_thinking false): on Ollama, qwen3.8:27b spent 16,384 tokens thinking before one cast-record JSON reply and
+    was cut off, then 11,088 on the retry, 5.5 of Step 08's 9 minutes (2026-12-18). Ollama's OpenAI endpoint takes
+    reasoning_effort "none" for this; it ignores "think": false."""
     if not (model or "").strip():
         model = default_local_model()
     if not (model or "").strip():
@@ -279,11 +287,12 @@ def local_chat(messages, model=None, max_tokens=4096, temperature=0.8, timeout=9
         except ReplyTruncated:
             return _chat(url, {}, messages, koboldcpp.loaded_model() or model.strip(), room * 2, temperature, timeout, "KoboldCpp")
     room = max(max_tokens, LOCAL_REPLY_TOKENS)
+    extra = None if think else {"reasoning_effort": "none"}
     try:
-        return _chat(LOCAL_LLM_URL, {}, messages, model.strip(), room, temperature, timeout, "the local model server")
+        return _chat(LOCAL_LLM_URL, {}, messages, model.strip(), room, temperature, timeout, "the local model server", extra)
     except ReplyTruncated:
         # once more with twice the room: Read it in failed three times in a row at the same 4,096-token cap
-        return _chat(LOCAL_LLM_URL, {}, messages, model.strip(), room * 2, temperature, timeout, "the local model server")
+        return _chat(LOCAL_LLM_URL, {}, messages, model.strip(), room * 2, temperature, timeout, "the local model server", extra)
 
 
 def llm_json(prompt, system, model=None, engine="claude", validate=None, retries=2, image=None, temperature=None):

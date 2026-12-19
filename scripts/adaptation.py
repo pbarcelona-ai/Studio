@@ -9,6 +9,7 @@ Pure logic, no AI calls: book_adapt.py asks the model for the creative parts and
 A scene is {id, act, title, summary, chapters[], anchor, importance 1-5, keep full|condensed|montage, location, characters[], time_of_day,
 clips, seconds}. Time is always whole clips (clips * clip_seconds).
 """
+import contextlib
 import json
 import os
 import re
@@ -35,9 +36,37 @@ def adapt_file(pdir: Path) -> Path:
     return adapt_dir(pdir) / "adaptation.json"
 
 
+LIST_FIELDS = ("characters", "story_beats")       # scene fields that are lists of text
+
+
+def as_list(v, sep: str = ",") -> list[str]:
+    """A scene list field as a list. Text is read as a JSON list ('["TOMMY", "MOM"]') or split on `sep`: resolving a
+    Step 05 finding once saved S010's cast as the text '["TOMMY", "MOM", "JUDAH", "KIBBLE"]', and Step 08's
+    Scene-by-Scene Continuity Locks showed it letter by letter ("[", '"', "T", "O", ...) (2026-12-18)."""
+    if isinstance(v, list):
+        return [str(x).strip() for x in v if str(x or "").strip()]
+    t = str(v or "").strip()
+    if not t:
+        return []
+    if t.startswith("["):
+        with contextlib.suppress(ValueError):
+            got = json.loads(t)
+            if isinstance(got, list):
+                return [str(x).strip() for x in got if str(x or "").strip()]
+        t = t.strip("[]")
+    return [x.strip().strip("\"'").strip() for x in t.split(sep) if x.strip().strip("\"'").strip()]
+
+
 def load(pdir: Path) -> dict | None:
     d = read_json(adapt_file(pdir))
-    return d if isinstance(d, dict) and isinstance(d.get("scenes"), list) else None
+    if not (isinstance(d, dict) and isinstance(d.get("scenes"), list)):
+        return None
+    for sc in d["scenes"]:
+        if isinstance(sc, dict):
+            for k, sep in (("characters", ","), ("story_beats", ";")):
+                if k in sc and not isinstance(sc[k], list):
+                    sc[k] = as_list(sc[k], sep)
+    return d
 
 
 def save(pdir: Path, data: dict) -> None:

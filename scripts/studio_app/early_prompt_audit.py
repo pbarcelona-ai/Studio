@@ -2652,7 +2652,13 @@ def resolve_audit_decision(
             found_sc = next((s for s in plan["scenes"] if isinstance(s, dict) and str(s.get("id") or "").upper() == sid), None)
             if found_sc is None:
                 return {"ok": False, "error": f"Scene {sid} not found in adaptation plan."}
-            found_sc[fld] = new_txt[:500]
+            if fld in ad.LIST_FIELDS:              # a cast or beat list stays a list (the text was saved as-is before)
+                got = ad.as_list(new_txt, "," if fld == "characters" else ";")
+                if not got:
+                    return {"ok": False, "error": f"{fld} needs at least one entry."}
+                found_sc[fld] = got
+            else:
+                found_sc[fld] = new_txt[:500]
             try:
                 ad.save(pd, plan)
             except Exception:
