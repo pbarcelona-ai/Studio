@@ -1935,6 +1935,29 @@ _STEP10_TRAITS_RE = re.compile(
 _STEP10_LOCKS_FILE = "step10_appearance_locks.json"
 
 
+def _audit_cast_names(pd: Path, slug: str) -> list[str]:
+    """The names the Step 11 appearance audit reads the screenplay with (Step 08's cast and the Step 10 cast files,
+    removed cast left out). A character's screenplay description depends on this list (a sentence stops at another
+    cast name), so a resolution must read it with the same list, or its fingerprint never matches the audit's and the
+    decision comes back every time."""
+    import character_tokens
+    import continuity_book
+
+    removed = continuity_book._load_cast_removed(pd)
+    names: dict[str, str] = {}
+    for c in continuity_book.load(pd).get("characters") or []:
+        nm = str(c.get("name") or "").strip() if isinstance(c, dict) else ""
+        if nm and nm.lower() not in removed:
+            names[nm.lower()] = nm
+    for entry in character_tokens.list_characters(slug) or []:
+        nm = str(entry.get("name") if isinstance(entry, dict) else entry or "").strip()
+        if nm and nm.lower() not in removed:
+            full = character_tokens.load_character(slug, nm)
+            if isinstance(full, dict):
+                names[nm.lower()] = str(full.get("name") or nm).strip()
+    return sorted(names.values(), key=lambda s: s.lower())
+
+
 def _step10_fingerprint(parts: list[str]) -> str:
     import hashlib
 
@@ -2003,6 +2026,11 @@ def _audit_step11(
         if isinstance(full, dict):
             dossiers[nm.lower()] = full
 
+    # the outfits as Step 08 now makes them (a resolution changes them; read stale, the fingerprint differed next time
+    # and the resolved decision came back)
+    with contextlib.suppress(OSError, ValueError):
+        import continuity_book as _cbk
+        _cbk.write_scene_wardrobe(pd)
     raw_ws = _read_json(step_home.data_file(pd, "wardrobe_states.json"))
     ws_by_key: dict[str, list[dict[str, Any]]] = {}
     if isinstance(raw_ws, dict):
@@ -2780,7 +2808,7 @@ def resolve_audit_decision(
             id_overrides = character_identity.load_identity_overrides(pd)
             ckey = character_identity.canonical_character_key(item_name, overrides=id_overrides)
             scenes, _ = continuity_book._load_authoritative_scenes(pd)
-            s06_map = continuity_book._extract_script_descriptions(scenes, [item_name])
+            s06_map = continuity_book._extract_script_descriptions(scenes, _audit_cast_names(pd, slug) or [item_name])
             s06_txt = str(s06_map.get(key) or s06_map.get(ckey) or "").strip()
             cb_doc = continuity_book.load(pd)
             cb_entry = next(
@@ -2806,12 +2834,15 @@ def resolve_audit_decision(
                         for cn, cd in sdata["characters"].items():
                             if str(cn).strip().lower() == key and isinstance(cd, dict) and cd.get("token"):
                                 s07_locks.append(f"{sid_k}: {str(cd['token']).strip()}")
+            with contextlib.suppress(OSError, ValueError):   # the outfits after this resolution (see the audit)
+                continuity_book.write_scene_wardrobe(pd)
             raw_ws = _read_json(step_home.data_file(pd, "wardrobe_states.json"))
             s08_states: list[str] = []
             if isinstance(raw_ws, dict):
                 for wk, wv in raw_ws.items():
                     if str(wk).strip().lower() == key and isinstance(wv, list):
-                        s08_states = [str(st.get("wardrobe") or "").strip() for st in wv if isinstance(st, dict) and str(st.get("wardrobe") or "").strip()]
+                        s08_states = [str(st.get("wardrobe") or "") for st in wv     # as the audit reads them
+                                      if isinstance(st, dict) and str(st.get("wardrobe") or "").strip()]
             fp_now = _step10_fingerprint([s06_txt, s07_txt, s08_desc, s08_vt, s08_cloth, "; ".join(s07_locks), "; ".join(s08_states)])
             locks_path = step_home.data_file(pd, _STEP10_LOCKS_FILE)
             locks_doc = _read_json(locks_path)

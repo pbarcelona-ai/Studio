@@ -32,7 +32,7 @@ _ACTIONS: dict[int, str] = {   # what the sync banner asks the user to do in eac
     7: "Click '💾 Apply Style to Book' in Step 07",
     8: "Click '💾 Save Continuity' or 'Rebuild Continuity Book' in Step 08",
     9: "Click 'Pull from Script' or '💾 Save' on an edited prop or backdrop in Step 09",
-    10: "Click '🔄 Sync from Book', '📷 Import Photo', or '💾 Save' on a character in Step 10",
+    10: "Click '🔄 Sync from Continuity', '📷 Import Photo', or '💾 Save' on a character in Step 10",
     11: "Update affected Character Turnarounds in Step 11 by clicking '✨ Generate' / '↺ Re-roll', '🎨 Restyle', or '📷' upload on any character view",
     12: "Update affected Static Set Plates in Step 12 by clicking '🎨 Generate / Re-convert', '📷 Import Photo', or '📌 Set Baseline' on any set card",
     13: "Click 'Regenerate Shot List' or '💾 Save' on an edited shot in Step 13",

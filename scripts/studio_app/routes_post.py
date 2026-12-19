@@ -20,7 +20,7 @@ from layout import project_dir as pdir     # a name -> its folder (books/, chara
 
 from .api import HttpError, Request, route
 from .log import get_logger
-from . import audit_log, reference_prompts, step_files, step_numbers, turnaround_prompts, upstream_policy
+from . import audit_log, reference_prompts, step_files, step_numbers, turnaround_prompts, turnaround_sheet, upstream_policy
 
 log = get_logger("routes_post")
 from .adapt import adaptation_edit, budget_data, cast_lock_edit, grading_edit, screenplay_edit
@@ -798,14 +798,14 @@ def _ch_valid_values(b):
 
 
 def _ch_sync(b):
-    """Copy the characters of a project's continuity book file into the series chosen on the page. Adds only, unless overwrite is set (dry_run counts)."""
+    """Copy the cast of a project's Step 08 Continuity (steps/08_continuity/<book>.json) into the series chosen on the page. Adds only, unless overwrite is set (dry_run counts)."""
     project, series = _book_slug(b), str(b.get("series", "")).strip()
     if not series:
         raise PlanError("pick a series first")
     res = character_tokens.sync_from_book(project, series, overwrite=bool(b.get("overwrite")), dry_run=bool(b.get("dry_run")))
     if not res["continuity"]:
-        raise PlanError(f"{project} has no continuity book file ({project}.json), so there is nothing to sync. Sync reads the file that "
-                        f"\"Write the continuity book\" creates for a PDF or text book; imported books such as adam_eve do not have one.")
+        raise PlanError(f"{project} has no Step 08 Continuity cast yet ({project}.json), so there is nothing to sync: "
+                        f"run Step 08 Continuity first.")
     return {**res, "count": res["added"]}
 
 
@@ -4474,6 +4474,7 @@ def _render_compiled_keyframe(r: Request, slug: str, pd: Path, shot_id: str, pro
     cast_qa = _cast_checked_picture(
         pd, out_png, list(plan["cast"]), part_shot=_is_part_shot(shot_entry),
         again=lambda: draw(sent, out_png, refs, -1, True),
+        again_patched=lambda faults: draw(_patched_prompt(pd, sent, faults), out_png, refs, -1, True),
         tries=0 if r.body.get("cast_retry") is False else 2)
 
     # the end keyframe: where the shot arrives (Step 19 animates from the start picture to it)
@@ -4813,6 +4814,11 @@ def _v2_keyframe_render(r: Request):
         again=lambda: _render_keyframe_local_or_gemini(
             final_prompt, out_png, aspect_ratio=str(r.body.get("aspect_ratio") or "16:9"), ref_images=ref_imgs,
             engine=req_engine, angle_move=suggested_angle_move, seed=-1, init_strength=init_strength,
+            init_image=init_image, prefer_edit=use_edit_model, bypass_cache=True, fresh_seed=True,
+            extra_negative=style_negatives, max_prompt_chars=KEYFRAME_PROMPT_CHARS, formula="t2i"),
+        again_patched=lambda faults: _render_keyframe_local_or_gemini(
+            _patched_prompt(pd, final_prompt, faults), out_png, aspect_ratio=str(r.body.get("aspect_ratio") or "16:9"),
+            ref_images=ref_imgs, engine=req_engine, angle_move=suggested_angle_move, seed=-1, init_strength=init_strength,
             init_image=init_image, prefer_edit=use_edit_model, bypass_cache=True, fresh_seed=True,
             extra_negative=style_negatives, max_prompt_chars=KEYFRAME_PROMPT_CHARS, formula="t2i"),
         tries=0 if r.body.get("cast_retry") is False else 2)
@@ -5996,6 +6002,52 @@ def _v2_wardrobe_states_save(r: Request):
     return {"status": "ok", "character": key, "states": clean_states, "sync_report": sync_report}
 
 
+@route("POST", "/api/v2_turnaround_text_save")
+def _v2_turnaround_text_save(r: Request):
+    """Save a Step 11 description typed by the user. No outfit_index: the character's description (its Step 10 cast
+    file, which Step 11 shows). outfit_index: that outfit's look in wardrobe_states.json, kept as set by hand (Step
+    08's rebuild keeps a hand outfit for its scenes), then the outfits are regrouped (an outfit made the same as
+    another joins it, and its pictures move with it)."""
+    import continuity_book
+    slug = str(r.body.get("project") or "").strip()
+    character = str(r.body.get("character") or "").strip()
+    text = re.sub(r"\s+", " ", str(r.body.get("text") or "")).strip()[:1000]
+    raw_idx = r.body.get("outfit_index")
+    if not slug or not character or not text:
+        raise PlanError("project, character and text are required")
+    pd = pdir(slug, "book")
+    if raw_idx is None or raw_idx == "" or int(raw_idx) < 0:
+        ch = character_tokens.load_character(slug, character)
+        if not isinstance(ch, dict):
+            ch = character_tokens.create_character_from_description(slug, character, text, text)
+        ch["description"] = text
+        ch["visual_token"] = text
+        ch["clothing"] = ""
+        character_tokens.save_character(ch)
+        return {"status": "ok", "character": character, "desc": text}
+    idx = int(raw_idx)
+    ws_path = step_home.data_file(pd, "wardrobe_states.json")
+    cur: dict[str, Any] = {}
+    if ws_path.is_file():
+        try:
+            cur = json.loads(ws_path.read_text(encoding="utf-8")) or {}
+        except (OSError, ValueError):
+            cur = {}
+    key = next((k for k in cur if k.lower() == character.lower()), "")
+    rows = list(cur.get(key) or []) if key else []
+    if not 0 <= idx < len(rows) or not isinstance(rows[idx], dict):
+        raise PlanError("outfit index out of range")
+    row = rows[idx]
+    rows[idx] = {"scenes": str(row.get("scenes") or ""), "location": str(row.get("location") or ""), "wardrobe": text}
+    cur[key] = rows
+    ws_path.write_text(json.dumps(cur, indent=2, ensure_ascii=False), encoding="utf-8")
+    try:
+        continuity_book.write_scene_wardrobe(pd)
+    except (OSError, ValueError) as e:
+        log.warning("could not regroup the outfits of %s: %s", key, e)
+    return {"status": "ok", "character": key, "outfit_index": idx, "wardrobe": text}
+
+
 @route("POST", "/api/v2_wardrobe_state_delete")
 def _v2_wardrobe_state_delete(r: Request):
     """Delete a wardrobe change state for a character (syncs back to Step 10 wardrobe_states.json & removes its Step 11 turnaround PNGs)."""
@@ -6030,10 +6082,10 @@ def _v2_wardrobe_state_delete(r: Request):
     t_dir = pd / "assets" / "turnarounds"
     if t_dir.is_dir():
         del_num = idx + 1
-        for v in ("front", "three_quarter", "profile"):
+        for v in (*turnaround_sheet.RING_VIEWS, "sheet", "views", "expressions"):
             (t_dir / f"{safe}_outfit{del_num}_{v}.png").unlink(missing_ok=True)
         for old_num in range(del_num + 1, len(states) + 2):
-            for v in ("front", "three_quarter", "profile"):
+            for v in (*turnaround_sheet.RING_VIEWS, "sheet", "views", "expressions"):
                 src = t_dir / f"{safe}_outfit{old_num}_{v}.png"
                 dst = t_dir / f"{safe}_outfit{old_num - 1}_{v}.png"
                 if src.is_file():
@@ -6061,6 +6113,124 @@ def _v2_wardrobe_state_delete(r: Request):
 
 
 
+def _ring_picture(t_dir: Path, safe: str, outfit_id: str, view: str) -> Path | None:
+    """This outfit's own picture of a view (outfit1 also under the plain name); None when not drawn."""
+    names = [f"{safe}_{view}.png"] if outfit_id == "default" else [f"{safe}_{outfit_id}_{view}.png"]
+    if outfit_id in ("default", "outfit1"):
+        names += [f"{safe}_outfit1_{view}.png", f"{safe}_{view}.png"]
+    return next((t_dir / n for n in names if (t_dir / n).is_file() and (t_dir / n).stat().st_size > 100), None)
+
+
+def _turn_ring_view(pd: Path, t_dir: Path, safe: str, outfit_id: str, view: str, out_png: Path, char_name: str,
+                    *, fresh: bool = False, engine: str = "", plan_only: bool = False, desc: str = "",
+                    quadruped: bool = False, clothed: bool = False) -> str:
+    """Draw a view of the 360-degree turnaround by turning its neighbour 45 degrees with the Angles app
+    (turnaround_sheet.RING_SOURCE). The back is turned from the rear 3/4, or twice from the side view (the rear 3/4 is
+    kept) when the rear 3/4 is not drawn. The 3/4 and side views keep their own path (it reads the description too).
+    "" when this view is not turned this way (front, 3/4, side; no neighbour; an engine other than ComfyUI; no Angles
+    pack): the caller draws it as before. A new view with no neighbour raises, naming the view to draw first."""
+    import hashlib
+    import shutil
+    import tempfile
+    from local_runners.comfyui_runner import ComfyUIRunner
+    if view in ("front", "three_quarter", "profile") or engine.strip().lower() in ("sd_cli", "gemini", "cloud"):
+        return ""
+    # The left side is the right side mirrored when nothing on the character is written or worn on one side: the
+    # three turns from the front went too far on Judah (a dog's long body) and drifted in colour. With lettering
+    # (Mom's CHEF apron) a mirror would reverse it, so the left side is turned instead.
+    right_of = {"three_quarter_left": "three_quarter", "profile_left": "profile", "back_three_quarter_left": "back_three_quarter"}
+    # Only a four-legged animal: a person's or figure's clothes carry one-sided details the drawing model adds
+    # unasked (Kibble's front has a flag patch on one sleeve, a chevron on the other and a collar pin: mirrored, the
+    # 315 view lost the flag patch), so their left side is turned.
+    if view in right_of and quadruped and turnaround_sheet.mirror_safe(desc):
+        right = _ring_picture(t_dir, safe, outfit_id, right_of[view])
+        if right is not None:
+            if plan_only:
+                return f"The {turnaround_sheet.VIEW_WORDS[right_of[view]]} mirrored (left and right swapped); nothing is drawn."
+            from PIL import Image, ImageOps
+            with Image.open(right) as im:
+                ImageOps.mirror(im.convert("RGB")).save(out_png)
+            turnaround_prompts.forget(pd, out_png)
+            return f"mirrored from the {turnaround_sheet.VIEW_WORDS[right_of[view]]}"
+    # A four-legged animal: the Angles turns went too far or not far enough on Judah's long body, so its side and back
+    # views are drawn by Klein from the front view (the caller), and the rear 3/4 is the back turned 45 degrees
+    # towards the side (the left side is then mirrored).
+    # Dressed (Judah's blue vest), Klein drew the back without the vest: the rear views are then turned with Angles
+    # from the side view, which keeps the clothes; on a dog Angles turns short, so two turns make the rear 3/4 and a
+    # third the back.
+    if quadruped and view == "back" and not clothed:
+        return ""
+    steps: list[tuple[str, str]] = []                   # (direction, view saved after this turn; "" = not kept)
+    src_view, direction = (("back", "left") if quadruped and not clothed and view == "back_three_quarter"
+                           else turnaround_sheet.RING_SOURCE[view])
+    src = _ring_picture(t_dir, safe, outfit_id, src_view)
+    if quadruped and clothed and view in ("back_three_quarter", "back"):
+        rear = _ring_picture(t_dir, safe, outfit_id, "back_three_quarter") if view == "back" else None
+        if rear is not None:
+            src_view, src, steps = "back_three_quarter", rear, [("right", "back")]
+        else:
+            src_view, src = "profile", _ring_picture(t_dir, safe, outfit_id, "profile")
+            steps = [("right", ""), ("right", "back_three_quarter")] + ([("right", "back")] if view == "back" else [])
+            if src is None:
+                raise PlanError(f"Draw the {turnaround_sheet.VIEW_WORDS['profile']} of {char_name} first: the "
+                                f"{turnaround_sheet.VIEW_WORDS[view]} is that view turned.")
+    elif src is None and view == "back" and not quadruped:
+        src_view, src = "profile", _ring_picture(t_dir, safe, outfit_id, "profile")
+        steps = [("right", "back_three_quarter"), ("right", "back")]
+    elif src is not None:
+        steps = [(direction, view)]
+    if src is None:
+        if view == "back":
+            return ""                                   # no side view either: drawn from the front as before
+        raise PlanError(f"Draw the {turnaround_sheet.VIEW_WORDS[src_view]} of {char_name} first: the "
+                        f"{turnaround_sheet.VIEW_WORDS[view]} is that view turned 45 degrees.")
+    details = "Full body standing figure, the same character with the same clothes, plain light-gray studio backdrop."
+    if plan_only:                                       # the prompt shown under the picture; nothing is drawn
+        # shown in English: the app also gets the Chinese camera command its LoRA was trained on (TURN_MOVES)
+        froms = [src_view] + [v for _w, v in steps[:-1]]
+        return "\n".join(f"Turned from the {turnaround_sheet.VIEW_WORDS[v_from] if v_from else 'view before'} (Angles app): "
+                          f"Rotate the camera 45 degrees to the {way}. {details}"
+                          for (way, _v), v_from in zip(steps, froms))
+    ad = ROOT / "apps" / "angles"
+    try:
+        mf = json.loads((ad / "app.json").read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        mf = None
+    models_root = ROOT / "models"
+    if not mf or any(not (models_root / str(m.get("dir") or "") / Path(str(m.get("file") or "")).name).is_file()
+                     for m in mf.get("models") or []):
+        if view == "back":
+            return ""
+        raise PlanError(f"The {turnaround_sheet.VIEW_WORDS[view]} needs the Angles app (model pack image-qwen-edit): "
+                        "install it on the Models page.")
+    runner = ComfyUIRunner()
+    if not runner.is_installed():
+        from local_runners.comfyui_lifecycle import ensure_comfyui_started
+        ensure_comfyui_started(root=ROOT, base_url=getattr(runner, "base_url", None), wait_ready_s=45.0)
+    seed = -1 if fresh else (int.from_bytes(hashlib.sha256(src.read_bytes()).digest()[:4], "little") % 2_000_000_000) + 1
+    with tempfile.TemporaryDirectory(prefix="studio-ring-") as tmp_:
+        for i, (way, saved_view) in enumerate(steps):
+            res = runner.run({"app_dir": str(ad), "output_dir": str(Path(tmp_) / str(i)),
+                              "values": {"image": str(src), "move": turnaround_sheet.TURN_MOVES[way], "details": details, "seed": seed}})
+            src = Path(str(res.get("output_path") or ""))
+            if not (src.is_file() and src.stat().st_size > 100):
+                raise PlanError(f"The Angles app did not draw the {turnaround_sheet.VIEW_WORDS[saved_view]} of {char_name}.")
+            if not saved_view:                          # a turn on the way, not kept
+                continue
+            dst = out_png if saved_view == view else out_png.with_name(out_png.name[: -len(f"_{view}.png")] + f"_{saved_view}.png")
+            shutil.copy2(src, dst)
+            front = _ring_picture(t_dir, safe, outfit_id, "front")
+            # colours back to the front view's (each turn drifts a little), for an animal or machine only: its coat
+            # looks the same all round; a person's back is not its front (Mom's white blouse behind a black apron)
+            if front is not None and turnaround_sheet.is_non_humanoid(char_name, desc):
+                try:
+                    turnaround_sheet.match_figure_colours(dst, front)
+                except Exception as e:                  # an unreadable picture keeps the turn as drawn
+                    log.warning("could not match the colours of %s: %s", dst.name, e)
+            turnaround_prompts.forget(pd, dst)
+    return "comfyui:angles (turned 45 degrees" + {1: "", 2: " twice"}.get(len(steps), f" {len(steps)} times") + ")"
+
+
 @route("POST", "/api/v2_turnaround_render")
 def _v2_turnaround_render(r: Request):
     """Generate or upload a character turnaround view (front, three_quarter, profile) per outfit state in assets/turnarounds/."""
@@ -6069,8 +6239,8 @@ def _v2_turnaround_render(r: Request):
     char_name = str(r.body.get("character") or "").strip()
     view = str(r.body.get("view") or "front").strip().lower()
     outfit_id = "".join(c for c in str(r.body.get("outfit_id") or "default").strip().lower() if c.isalnum() or c in "_-") or "default"
-    if not slug or not char_name or view not in ("front", "three_quarter", "profile", "back"):
-        raise PlanError("project, character, and valid view (front, three_quarter, profile, back) are required")
+    if not slug or not char_name or view not in turnaround_sheet.RING_VIEWS:
+        raise PlanError(f"project, character, and a valid view ({', '.join(turnaround_sheet.RING_VIEWS)}) are required")
 
     pd = pdir(slug, "book")
     safe = "".join(c if c.isalnum() else "_" for c in char_name.lower()).strip("_") or "char"
@@ -6101,6 +6271,27 @@ def _v2_turnaround_render(r: Request):
             f"turnaround:{slug}:{char_name}:{view}",
             lambda: _v2_turnaround_render(Request(query=r.query, body=sync_body)),
         )
+
+    # an insect's back keeps its own path (drawn from its side view with its own words: the jumping legs)
+    insect_back = view == "back" and turnaround_sheet.is_insect(char_name, str(r.body.get("desc") or ""), "")
+    prompt_only_ring = bool(r.body.get("prompt_only", False))
+    turned = "" if insect_back else _turn_ring_view(pd, t_dir, safe, outfit_id, view, out_png, char_name,
+                                                    fresh=bool(r.body.get("fresh_seed", False)),
+                                                    engine=str(r.body.get("engine") or ""), plan_only=prompt_only_ring,
+                                                    desc=f"{r.body.get('desc') or ''}, {r.body.get('wardrobe') or ''}",
+                                                    quadruped=turnaround_sheet.is_quadruped(
+                                                        char_name, f"{r.body.get('desc') or ''}, {r.body.get('wardrobe') or ''}", ""),
+                                                    clothed=outfit_id != "default" and "covers the back" in
+                                                    turnaround_sheet.worn_from_behind(str(r.body.get("wardrobe") or "")))
+    if turned and prompt_only_ring:
+        return {"status": "ok", "prompt_only": True, "prompts": [{"prompt": turned, "negative": ""}]}
+    if turned:
+        return {"status": "ok", "character": char_name, "outfit_id": outfit_id, "view": view, "image_url": rel_url,
+                "model": turned, "refs_used": 1,
+                # the back turned twice from the side also saves the rear 3/4 on the way
+                "also_saved": ["back_three_quarter"] if view == "back" and ("twice" in turned or "times" in turned) else [],
+                "character_control": {"reference_source": f"{char_name} ({turnaround_sheet.VIEW_WORDS[turnaround_sheet.RING_SOURCE[view][0]]})",
+                                      "reference_reason": "ring_turn"}}
 
     desc = str(r.body.get("desc") or "").strip()
     wardrobe = str(r.body.get("wardrobe") or "").strip()
@@ -6174,10 +6365,22 @@ def _v2_turnaround_render(r: Request):
             if outfit_id != "default"
             else [t_dir / f"{safe}_three_quarter.png", t_dir / f"{safe}_outfit1_three_quarter.png"]
         )
-        tq_ref = next((p for p in tq_candidates if p.is_file() and p.stat().st_size > 100), None) if view == "profile" else None
+        # a four-legged animal's side view is drawn from the front view, not turned from the 3/4: the Angles turn went
+        # past 90 degrees on Judah's long body (his rump showed); a dog seen side-on is a common picture for Klein
+        side_from_3q = view == "profile" and not turnaround_sheet.is_quadruped(char_name, f"{desc}, {wardrobe}", "")
+        tq_ref = next((p for p in tq_candidates if p.is_file() and p.stat().st_size > 100), None) if side_from_3q else None
+        # a four-legged animal: the front view leads (the pose), the view beside it comes second so its clothes keep
+        # their cut (Judah's vest became a harness side-on when only the front was given)
+        quad_next = None
+        if not side_from_3q and view in ("profile", "back"):
+            near = ["three_quarter"] if view == "profile" else ["back_three_quarter", "profile", "three_quarter"]
+            quad_next = next((p for v in near if (p := _ring_picture(t_dir, safe, outfit_id, v)) is not None), None)
         if tq_ref is not None:
             ref_imgs = [tq_ref, front_ref]
             ref_source = f"{char_name} (3/4 View -> Profile)"
+        elif quad_next is not None:
+            ref_imgs = [front_ref, quad_next]
+            ref_source = f"{char_name} (Front View + {quad_next.stem.rsplit('_', 1)[-1]})"
         else:
             ref_imgs = [front_ref]
             ref_source = f"{char_name} (Front View)"
@@ -6255,8 +6458,9 @@ def _v2_turnaround_render(r: Request):
                 ref_source = f"{twin_ref_name} (explicit twin)"
                 ref_reason = "explicit_twin"
 
-    from studio_app import turnaround_sheet
 
+    if outfit_id != "default":          # an outfit that is a whole look is drawn alone (turnaround_sheet.outfit_subject)
+        desc, wardrobe = turnaround_sheet.outfit_subject(desc, wardrobe)
     clean_desc = turnaround_sheet.sanitize_turnaround_subject(desc, wardrobe)
     archetype_str = str((saved_ch or {}).get("archetype") or "") if isinstance(saved_ch, dict) else ""
     if view == "back" and front_ref is not None and turnaround_sheet.is_insect(char_name, clean_desc or desc, archetype_str):
@@ -6273,10 +6477,19 @@ def _v2_turnaround_render(r: Request):
     _anat_front, _anat_back, anat_neg = turnaround_sheet.anatomy_clauses(char_name, species_desc, archetype_str)
     # A character with a cast record is drawn from its fields alone (head, face, limbs, how it moves): the generic
     # species clause contradicted them ("a mechanical head with lens or sensor eyes" for a one-lens robot drew two eyes)
+    # The description on the page (Step 10 / Step 11, what the person sees and edits) is what is drawn. The record's text
+    # is used only when the page sent none: the record is written with the continuity book and goes stale when the
+    # description is edited later (the cast came out from the old prompts). Its kind still sets the pose.
     rec_look = _record_look(pd, char_name) if outfit_id == "default" else ""   # a scene outfit keeps its wardrobe
     if rec_look:
-        clean_desc = rec_look
         rec, rec_kind = _record_of(pd, char_name)
+        undressed = rec_kind in ("animal", "creature") and not str(rec.get("outfit") or "").strip()
+        if not desc:
+            clean_desc = rec_look
+        elif undressed and wardrobe:              # the sent wardrobe was joined onto the description: take it off again
+            clean_desc = turnaround_sheet.sanitize_turnaround_subject(desc, "")
+            species_desc = clean_desc or desc
+            _anat_front, _anat_back, anat_neg = turnaround_sheet.anatomy_clauses(char_name, species_desc, archetype_str)
         if rec_kind not in ("animal", "creature"):
             _anat_front = "full body standing upright, neutral pose, centered, plain light grey studio backdrop"
         else:
@@ -6284,7 +6497,7 @@ def _v2_turnaround_render(r: Request):
             # when its record has an outfit (the fox came out in a suit its record and front view do not have)
             if not (is_non_human and not turnaround_sheet.is_machine(char_name, species_desc, archetype_str)):
                 _anat_front = "full body, natural standing pose of its kind, centered, plain light grey studio backdrop"
-            if not str(rec.get("outfit") or "").strip():
+            if undressed:
                 wardrobe = ""
     wardrobe_clause = f" Wearing: {wardrobe}." if (wardrobe and wardrobe.lower() not in (clean_desc or "").lower()) else ""
     req_engine = str(r.body.get("engine") or "auto").strip().lower()
@@ -6307,6 +6520,12 @@ def _v2_turnaround_render(r: Request):
                 rec, kind = _record_of(pd, char_name)
                 if kind in ("animal", "creature"):      # "solid black coat": the front view alone drew a spotted panther
                     details = turnaround_sheet.seen_from_behind(rec.get("hair") or "", rec.get("features") or "")
+            if is_non_human and outfit_id != "default" and wardrobe:      # what the animal wears (Judah's vest)
+                worn = turnaround_sheet.worn_from_behind(wardrobe)
+                if worn and worn.lower() not in details.lower():
+                    details = f"{details}, {worn}" if details else worn
+            if not details and not is_non_human:       # an apron or front lettering drawn onto the back (Mom's CHEF apron)
+                details = turnaround_sheet.front_only_from_behind(subj_desc)
             return turnaround_sheet.back_view_prompt(char_name, species_desc, archetype_str, details=details)
         if req_engine in ("gemini", "cloud"):
             if ref_imgs and view in ("three_quarter", "profile", "back"):
@@ -6454,6 +6673,14 @@ def _v2_turnaround_render(r: Request):
                     log.debug("non-twin diversify retry failed: %s", e)
                     out_png.write_bytes(first_bytes)
 
+    # an animal's coat looks the same all round: a view drawn from the front view keeps its colours (Klein gave
+    # Judah's black coat a brown sheen side-on)
+    if (view != "front" and front_ref is not None and out_png.is_file()
+            and turnaround_sheet.is_non_humanoid(char_name, clean_desc or desc, archetype_str)):
+        try:
+            turnaround_sheet.match_figure_colours(out_png, front_ref)
+        except Exception as e:
+            log.warning("could not match the colours of %s: %s", out_png.name, e)
     if is_mono_turn:
         _enforce_monochrome_png(out_png)
         _enforce_monochrome_dir(t_dir)            # older colour turnarounds from before the B&W lock
@@ -7032,32 +7259,65 @@ def _is_part_shot(sh: dict[str, Any]) -> bool:
     return str(sh.get("type") or "").upper() in keyframe_context._PART_SHOTS or bool(sh.get("framing"))
 
 
-def _cast_checked_picture(pd: Path, png: Path, names: list[str], *, part_shot: bool, again, tries: int = 2
-                          ) -> dict[str, Any]:
-    """The cast check of a picture just rendered (studio_app.cast_check): when it finds a fault, `again()` renders it
-    anew (a fresh seed) up to `tries` times, and the picture with the fewest faults is kept. STUDIO_CAST_CHECK=0 turns
-    it off."""
+def _cast_checked_picture(pd: Path, png: Path, names: list[str], *, part_shot: bool, again, tries: int = 2,
+                          again_patched=None) -> dict[str, Any]:
+    """The cast check of a picture just rendered (studio_app.cast_check): when it finds a fault, the picture is made
+    anew up to `tries` times and the one with the fewest faults is kept. The first retry is `again()` (a fresh seed);
+    later ones are `again_patched(faults)` when given: the prompt with a line per fault (prompt_rules.patch): on film 2 a
+    new seed fixed one of three faulty shots (two Bixes) and left the others. Each fault and what fixed it goes to
+    prompt_library/_lessons.jsonl. STUDIO_CAST_CHECK=0 turns it off."""
     if os.environ.get("STUDIO_CAST_CHECK", "1").strip().lower() in ("0", "false", "no", "off"):
         return {"ran": False, "passed": True, "problems": [], "rerenders": 0}
     from studio_app import cast_check
     qa = cast_check.check_picture(pd, png, names, part_shot=part_shot)
-    best = (len(qa["problems"]), png.read_bytes() if png.is_file() else b"", qa)
+    first_faults = list(qa.get("problems") or [])
+    best = (len(qa["problems"]), png.read_bytes() if png.is_file() else b"", qa, "first")
+    seen: list[str] = list(first_faults)
     done = 0
     while qa.get("ran") and not qa.get("passed") and done < tries:
         done += 1
+        how = "prompt patch" if (done >= 2 and again_patched is not None) else "new seed"
         try:
-            again()
+            again_patched(list(dict.fromkeys(seen))) if how == "prompt patch" else again()
         except Exception as e:  # noqa: BLE001 - a failed re-render keeps the first picture
             log.debug("cast check re-render failed: %s", e)
             break
         qa = cast_check.check_picture(pd, png, names, part_shot=part_shot)
+        seen += list(qa.get("problems") or [])
         if len(qa["problems"]) < best[0]:
-            best = (len(qa["problems"]), png.read_bytes(), qa)
+            best = (len(qa["problems"]), png.read_bytes(), qa, how)
     if best[1] and png.is_file() and png.read_bytes() != best[1]:
         png.write_bytes(best[1])
+    if done:
+        _log_lesson(pd, png, first_faults, best[3] if not best[2].get("problems") else "",
+                    list(best[2].get("problems") or []), done)
     qa = dict(best[2])
     qa["rerenders"] = done
     return qa
+
+
+def _log_lesson(pd: Path, png: Path, faults: list[str], fixed_by: str, left: list[str], tries: int) -> None:
+    """A fault/fix pair for prompt_library/_lessons.jsonl: fixes that keep working become prompt rules."""
+    try:
+        dst = Path(__file__).resolve().parents[2] / "prompt_library" / "_lessons.jsonl"
+        dst.parent.mkdir(parents=True, exist_ok=True)
+        with dst.open("a", encoding="utf-8") as f:
+            f.write(json.dumps({"at": time.strftime("%Y-%m-%d %H:%M:%S"), "project": pd.name, "picture": png.name,
+                                "faults": faults, "fixed_by": fixed_by, "left": left, "tries": tries},
+                               ensure_ascii=False) + "\n")
+    except OSError as e:
+        log.debug("lesson not logged: %s", e)
+
+
+def _patched_prompt(pd: Path, prompt: str, faults: list[str]) -> str:
+    """The prompt with one line per fault the cast check found (prompt_rules.patch), from the project's cast."""
+    import prompt_rules
+    try:
+        import continuity_book
+        cast = [c for c in (continuity_book.load(pd) or {}).get("characters") or [] if isinstance(c, dict)]
+    except Exception:  # noqa: BLE001 - no book: patch lines without sizes
+        cast = []
+    return prompt_rules.patch(prompt, faults, prompt_rules.facts_from_book(cast))
 
 
 def _set_record_text(pd: Path, name: str, desc: str) -> str:
@@ -7803,7 +8063,7 @@ def _v2_turnaround_delete(r: Request):
     char_name = str(r.body.get("character") or "").strip()
     view = str(r.body.get("view") or "").strip().lower()
     outfit_id = "".join(c for c in str(r.body.get("outfit_id") or "default").strip().lower() if c.isalnum() or c in "_-") or "default"
-    if not slug or not char_name or view not in ("front", "three_quarter", "profile", "back", "sheet"):
+    if not slug or not char_name or view not in (*turnaround_sheet.RING_VIEWS, "sheet", "views", "expressions"):
         raise PlanError("project, character, and valid view are required")
 
     pd = pdir(slug, "book")
@@ -7813,6 +8073,8 @@ def _v2_turnaround_delete(r: Request):
     targets = [t_dir / (f"{safe}_{view}.png" if outfit_id == "default" else f"{safe}_{outfit_id}_{view}.png")]
     if outfit_id == "outfit1":
         targets.append(t_dir / f"{safe}_{view}.png")
+    elif outfit_id == "default":               # outfit 1's sheets are drawn as <safe>_outfit1_views.png
+        targets.append(t_dir / f"{safe}_outfit1_{view}.png")
     for p in targets:
         if p.is_file():
             p.unlink(missing_ok=True)
@@ -10317,7 +10579,6 @@ def _v2_turnaround_restyle(r: Request):
 
     # Copy original front view to temp ref so we can overwrite target_png cleanly
     import tempfile
-    from studio_app import turnaround_sheet
 
     req_engine = str(r.body.get("engine") or "auto").strip().lower()
     restyle_base = str(st.get("restyle_prompt") or f"Complete style transformation into {st['name']} style: {st['positives']}")
@@ -10797,7 +11058,6 @@ def _one_canvas(prompt: str, refs: list[Path], out_png: Path, *, engine: str, se
     holds `want` separate figures. Returns (model, figure spans, tries used)."""
     import hashlib
 
-    from studio_app import turnaround_sheet
 
     model, spans = "", []
     for i in range(tries):
@@ -10837,7 +11097,8 @@ def _front_view(pd: Path, name: str, outfit_id: str = "default") -> tuple[Path, 
     outfit_id = "".join(c for c in str(outfit_id or "").strip().lower() if c.isalnum() or c in "_-") or "default"
     tag = "" if outfit_id == "default" else f"_{outfit_id}"
     t_dir = pd / "assets" / "turnarounds"
-    front = t_dir / f"{safe}{tag}_front.png"
+    # outfit 1's front is often the plain <safe>_front.png (drawn before outfits were numbered): Mom's sheets stopped here
+    front = _ring_picture(t_dir, safe, outfit_id, "front") or t_dir / f"{safe}{tag}_front.png"
     if not (front.is_file() and front.stat().st_size > 100):
         raise PlanError(f"Render or upload the front view of {name} first: every other view is drawn from it.")
     return front, safe, tag
@@ -10847,8 +11108,8 @@ def _front_view(pd: Path, name: str, outfit_id: str = "default") -> tuple[Path, 
 def _v2_turnaround_views(r: Request):
     """Step 11: the three-quarter, side and back views drawn in ONE canvas from the approved front view, so every view
     shares the same details (the requirement's "generated in one canvas"), then cut apart into
-    `<char>_three_quarter.png`, `<char>_profile.png` and `<char>_back.png`; the canvas is `<char>_views.png`."""
-    from studio_app import turnaround_sheet
+    `<char>_three_quarter.png`, `<char>_profile.png` and `<char>_back.png` (only the views not drawn yet: a drawn view
+    is never replaced); the canvas is `<char>_views.png`."""
 
     slug = str(r.body.get("project") or "").strip()
     name = str(r.body.get("character") or "").strip()
@@ -10860,6 +11121,18 @@ def _v2_turnaround_views(r: Request):
     _rec, kind = _record_of(pd, name)
     sheet = t_dir / f"{safe}{tag}_views.png"
     prompt = turnaround_sheet.one_canvas_prompt(name, kind)
+    # every main view drawn: the picture is built from them (exact, no drawing); drawn in one pass, Judah got two
+    # tails, an extra ear and no side view
+    oid = tag.lstrip("_") or "default"
+    drawn = [(v, pth) for v in turnaround_sheet.RING_VIEWS if (pth := _ring_picture(t_dir, safe, oid, v)) is not None]
+    if all(v in dict(drawn) for v in turnaround_sheet.VIEW_ORDER):
+        if r.body.get("prompt_only"):
+            return {"prompts": [{"prompt": f"Built from the {len(drawn)} views already drawn, in turning order; nothing is drawn."}]}
+        turnaround_sheet.compose_ring_sheet([pth for _v, pth in drawn], sheet)
+        turnaround_prompts.forget(pd, sheet)
+        return {"status": "ok", "character": name, "model": "built from the drawn views", "tries": 0,
+                "figures": len(drawn), "views": {}, "sheet_url": f"/file/{slug}/assets/turnarounds/{sheet.name}",
+                "message": ""}
     if r.body.get("prompt_only"):
         return {"prompts": [{"prompt": prompt}]}
     model, spans, used = _one_canvas(prompt, [front], sheet, engine=str(r.body.get("engine") or "auto").lower(),
@@ -10869,13 +11142,16 @@ def _v2_turnaround_views(r: Request):
         for view, img in zip(turnaround_sheet.VIEW_ORDER, turnaround_sheet.crop_views(sheet, spans)):
             if view == "front":
                 continue                          # the approved front view stays the identity
+            if _ring_picture(t_dir, safe, tag.lstrip("_") or "default", view) is not None:
+                continue                          # a view already drawn is kept: the canvas wrote over Bits's views
             dest = t_dir / f"{safe}{tag}_{view}.png"
             img.save(dest)
             turnaround_prompts.keep(pd, dest, [{"label": "Cut from the one canvas, drawn with", "prompt": prompt}], model)
             saved[view] = f"/file/{slug}/assets/turnarounds/{dest.name}"
     turnaround_prompts.keep(pd, sheet, [{"prompt": prompt}], model)
     try:
-        step_files.save_titled_prompt(pd, step_numbers.TURNAROUNDS, f"{name} views", "one-canvas turnaround prompt", prompt)
+        step_files.save_titled_prompt(pd, step_numbers.TURNAROUNDS, f"{name} views{tag.replace('_', ' ')}",   # "BITS views outfit2"
+                                      "one-canvas turnaround prompt", prompt)
     except (OSError, ValueError) as e:
         log.warning("could not save the Step 11 views prompt of %s: %s", name, e)
     return {"status": "ok" if saved else "incomplete", "character": name, "model": model, "tries": used,
@@ -10888,7 +11164,6 @@ def _v2_turnaround_views(r: Request):
 def _v2_expression_sheet(r: Request):
     """Step 10: the character's expression & pose sheet in one canvas from the approved front view
     (`<char>_expressions.png`): four expressions of a person's head, three full-body poses of anything else."""
-    from studio_app import turnaround_sheet
 
     slug = str(r.body.get("project") or "").strip()
     name = str(r.body.get("character") or "").strip()
@@ -10898,10 +11173,63 @@ def _v2_expression_sheet(r: Request):
     front, safe, tag = _front_view(pd, name, str(r.body.get("outfit_id") or "default"))
     _rec, kind = _record_of(pd, name)
     out = front.parent / f"{safe}{tag}_expressions.png"
+    rec_desc = ", ".join(str(_rec.get(k) or "") for k in ("who", "build", "face", "features") if _rec.get(k))
+    kind = turnaround_sheet.expression_kind(kind, name, rec_desc or str(r.body.get("desc") or ""))
     prompt = turnaround_sheet.expression_sheet_prompt(name, kind)
     if r.body.get("prompt_only"):
+        if kind == "person":                    # what is drawn: each figure on its own
+            return {"prompts": [{"label": n_, "prompt": turnaround_sheet.person_expression_prompt(name, e_)}
+                                for n_, e_ in turnaround_sheet.PERSON_EXPRESSIONS]}
+        if kind == "quadruped":
+            return {"prompts": [{"prompt": turnaround_sheet.quadruped_pose_prompt(name, p_)}
+                                for p_ in turnaround_sheet.QUADRUPED_POSES]}
         return {"prompts": [{"prompt": prompt}]}
     want = turnaround_sheet.expression_sheet_count(kind)
+    if kind in ("quadruped", "person"):
+        import hashlib
+        import tempfile
+        # each pose drawn on its own, then set side by side: three dogs in one pass lost a paw, grew a tail and dropped
+        # the collar (Judah)
+        wears = ""
+        try:
+            rows = json.loads((step_home.cast_dir(pd) / "wardrobe_states.json").read_text(encoding="utf-8")).get(safe) or []
+            idx = int(tag.lstrip("_outfit") or 1) - 1 if tag else 0
+            row = rows[idx] if 0 <= idx < len(rows) else {}
+            wears = turnaround_sheet.worn_from_behind(str(row.get("wardrobe") or "")).split(";")[0].replace(", seen from behind", "")
+            wears = wears.removeprefix("wearing ").strip()
+        except (OSError, ValueError, AttributeError):
+            pass
+        model, pieces = "", []
+        with tempfile.TemporaryDirectory(prefix="studio-poses-") as tmp_:
+            if kind == "person":                        # four heads, each drawn on its own (Tommy's sheet lost one)
+                prompts = [turnaround_sheet.person_expression_prompt(name, e) for _n, e in turnaround_sheet.PERSON_EXPRESSIONS]
+            else:
+                prompts = [turnaround_sheet.quadruped_pose_prompt(name, p_, wears) for p_ in turnaround_sheet.QUADRUPED_POSES]
+            ref = front
+            if kind == "person":                        # framed head and shoulders, so the heads come out framed so
+                ref = turnaround_sheet.head_and_shoulders(front, Path(tmp_) / "head.png")
+            for i, one_prompt in enumerate(prompts):
+                one = Path(tmp_) / f"pose{i}.png"
+                side = (_ring_picture(front.parent, safe, tag.lstrip("_") or "default", "profile")
+                        if i == 0 and kind == "quadruped" else None)
+                if side is not None:                    # standing side-on is the drawn 90-degree view: used as it is
+                    pieces.append(side)                 # (Klein drew it with crossed front legs)
+                    continue
+                seed = (int.from_bytes(hashlib.sha256(f"{slug}:{safe}{tag}:pose{i}".encode()).digest()[:4], "little")
+                        % 2_000_000_000) + 1
+                model = _render_keyframe_local_or_gemini(one_prompt, one,
+                                                         aspect_ratio="1:1" if kind == "quadruped" else "3:4", ref_images=[ref],
+                                                         engine=str(r.body.get("engine") or "auto").lower(), seed=seed,
+                                                         bypass_cache=True, require_ref=True, max_prompt_chars=0)
+                if one.is_file() and one.stat().st_size > 100:
+                    pieces.append(one)
+            if pieces:
+                turnaround_sheet.compose_ring_sheet(pieces, out)
+        prompt = "\n".join(prompts)
+        turnaround_prompts.keep(pd, out, [{"prompt": prompt}], model)
+        return {"status": "ok" if len(pieces) >= want else "incomplete", "character": name, "kind": kind,
+                "sheet": "expressions" if kind == "person" else "poses", "model": model, "tries": 1, "figures": len(pieces),
+                "image_url": f"/file/{slug}/assets/turnarounds/{out.name}"}
     model, spans, used = _one_canvas(prompt, [front], out, engine=str(r.body.get("engine") or "auto").lower(),
                                      seed_key=f"{slug}:{safe}{tag}:expressions", want=want)
     turnaround_prompts.keep(pd, out, [{"prompt": prompt}], model)
@@ -10917,7 +11245,6 @@ def _v2_cast_lineup(r: Request):
     import cast_records
     import continuity_book
     import character_identity
-    from studio_app import turnaround_sheet
 
     slug = str(r.body.get("project") or "").strip()
     if not slug:
@@ -10954,7 +11281,6 @@ def _v2_turnaround_sheet(r: Request):
 
     import character_identity
     import character_types_registry as ctr
-    from studio_app import turnaround_sheet
 
     slug = str(r.body.get("project") or "").strip()
     char_name = str(r.body.get("character") or "").strip()
@@ -11017,7 +11343,10 @@ def _v2_turnaround_sheet(r: Request):
             front_view_path = cand
             break
 
-    base_ref = cast_ref_path or front_view_path
+    own_front = front_view_path is not None and front_view_path.name == f"{safe}_{outfit_id}_front.png"
+    # this outfit's own front view first: the Step 10 photo shows the main outfit and drew a mix of both on a second one
+    base_ref = front_view_path if own_front else (cast_ref_path or front_view_path)
+    desc, wardrobe = turnaround_sheet.outfit_subject(desc, wardrobe)    # Judah's outfit1 sheet drew collar and vest
     clean_subject = turnaround_sheet.sanitize_turnaround_subject(desc, wardrobe)
     subject = f"{char_name} ({clean_subject})" if clean_subject else char_name
     quad = turnaround_sheet.is_quadruped(char_name, clean_subject or desc, archetype_str)

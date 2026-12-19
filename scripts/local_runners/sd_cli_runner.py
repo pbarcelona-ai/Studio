@@ -545,6 +545,38 @@ class SdCliRunner(LocalRunner):
                 with contextlib.suppress(Exception):
                     proc.kill()
 
+    def _lora_args(self, loras: Any) -> tuple[Path | None, list[str]]:
+        """spec["loras"] = [{"path": <file>.safetensors, "weight": 0.8}, ...] -> (the folder sd-cli reads them from,
+        the "<lora:name:weight>" tags for the prompt). sd-cli takes one folder, so LoRAs from different folders are
+        hard-linked (or copied) into models/loras/.sd_cli/. A missing file is an error, never silently skipped."""
+        items = []
+        for it in loras or []:
+            if not isinstance(it, dict) or not it.get("path"):
+                continue
+            p = Path(str(it["path"]))
+            if p.suffix.lower() != ".safetensors" or not p.is_file():
+                raise RuntimeError(f"LoRA not found (needs a .safetensors file): {p}")
+            w = max(-4.0, min(4.0, float(it.get("weight", 1.0))))
+            items.append((p.resolve(), w))
+        if not items:
+            return None, []
+        folders = {p.parent for p, _w in items}
+        if len(folders) == 1:
+            return folders.pop(), [f"<lora:{p.stem}:{w:g}>" for p, w in items]
+        shared = self.models_dir.parent / "loras" / ".sd_cli"
+        shared.mkdir(parents=True, exist_ok=True)
+        tags = []
+        for p, w in items:
+            dst = shared / p.name
+            if not dst.exists() or dst.stat().st_size != p.stat().st_size:
+                dst.unlink(missing_ok=True)
+                try:
+                    os.link(p, dst)
+                except OSError:
+                    shutil.copy2(p, dst)
+            tags.append(f"<lora:{p.stem}:{w:g}>")
+        return shared, tags
+
     def run(self, spec: dict[str, Any], on_progress: ProgressCallback | None = None) -> dict[str, Any]:
         self._cancelled = False
         exe = self._exe_path()
@@ -633,6 +665,10 @@ class SdCliRunner(LocalRunner):
             argv.extend(["-m", str(model_file)])
 
         prompt = str(spec.get("prompt") or "")
+        lora_dir, lora_tags = self._lora_args(spec.get("loras"))
+        if lora_dir is not None:
+            argv.extend(["--lora-model-dir", str(lora_dir)])
+            prompt = f"{prompt} {' '.join(lora_tags)}".strip()
         argv.extend([
             "-p", prompt,
             "-W", str(w),

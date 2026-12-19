@@ -292,3 +292,22 @@ def test_studio_v2_local_gpu_routes(server, book, monkeypatch) -> None:
     )
     assert code_v == 200, res_v
     assert res_v["status"] == "ok" and res_v["video_url"].endswith("S001-01.mp4")
+
+
+def test_sd_cli_lora_args(tmp_path: Path) -> None:
+    """spec["loras"] -> one --lora-model-dir and a <lora:name:weight> tag each; LoRAs from two folders share one."""
+    from local_runners.sd_cli_runner import SdCliRunner
+    runner = SdCliRunner(bin_dir=tmp_path / "bin", models_dir=tmp_path / "models" / "sd_cli")
+    assert runner._lora_args(None) == (None, [])
+    a = tmp_path / "a" / "bix.safetensors"
+    b = tmp_path / "b" / "lulu.safetensors"
+    for f in (a, b):
+        f.parent.mkdir(parents=True)
+        f.write_bytes(b"lora")
+    folder, tags = runner._lora_args([{"path": str(a), "weight": 0.8}])
+    assert folder == a.parent.resolve() and tags == ["<lora:bix:0.8>"]
+    folder, tags = runner._lora_args([{"path": str(a)}, {"path": str(b), "weight": 9}])
+    assert folder == tmp_path / "models" / "loras" / ".sd_cli" and tags == ["<lora:bix:1>", "<lora:lulu:4>"]
+    assert (folder / "bix.safetensors").read_bytes() == b"lora" and (folder / "lulu.safetensors").is_file()
+    with pytest.raises(RuntimeError, match="LoRA not found"):
+        runner._lora_args([{"path": str(tmp_path / "missing.safetensors")}])

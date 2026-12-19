@@ -16,7 +16,7 @@ import model_advisor
 import run_local_model
 
 from .common import PlanError
-from .config import ADULT_MODELS, AUDIO_KINDS, GPUS, I2V_MODELS, IMAGE_MODELS, KAGGLE_GPU_GB, KAGGLE_PRE_AMPERE, SPACE_ONLY_MODELS, UPSCALE_MODELS, VIDEO_MODELS, adult_enabled
+from .config import ADULT_MODELS, AUDIO_KINDS, GPUS, I2V_MODELS, IMAGE_MODELS, KAGGLE_GPU_GB, KAGGLE_PRE_AMPERE, RETIRED_HERE, SPACE_ONLY_MODELS, UPSCALE_MODELS, VIDEO_MODELS, adult_enabled
 
 
 # Set to True once a TPU notebook started from the command line really gets a TPU. On Oct 27, 2026 two such runs were
@@ -204,6 +204,8 @@ def _app_vram_gb(name: str) -> float:
 
 def model_blocker(name, service, gpu):
     """Why this video/image/audio model cannot run with this service and GPU, or None if it can (it may still be untested)."""
+    if service == "computer" and name in RETIRED_HERE:
+        return RETIRED_HERE[name]
     if name in ADULT_MODELS and not adult_enabled():
         return "adult-content models are switched off: tick \"Show adult-content models\" in the Models tab (Advanced) to use them"
     if name in run_local_model.LOCAL_APP_I2V and service == "computer":

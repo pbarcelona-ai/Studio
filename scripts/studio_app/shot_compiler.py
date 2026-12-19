@@ -289,6 +289,13 @@ def plan_for(pd: Path, slug: str, sc: dict[str, Any], sh: dict[str, Any], *,
         return " ".join(keep)
 
     composition, blocking, action = once(composition), once(blocking), once(action)
+    # a pictured full figure put out of sight ("at the wheel", "in the cab") is moved beside the vehicle: the model
+    # draws the whole reference figure anyway and a second one appeared (film 2 shot 11; prompt_rules rule 5)
+    import prompt_rules
+
+    pictured = [r["name"] for r in roles if r["role"] == "character"]
+    blocking, _ = prompt_rules.unhide(blocking, pictured)
+    action, _ = prompt_rules.unhide(action, pictured)
     light = _sentences(sh.get("lighting") or "", 160).split(". ")[0].rstrip(".")
     expression = still(sh.get("expression") or "", 120)
     style = style_phrase(pd)
@@ -317,6 +324,10 @@ def plan_for(pd: Path, slug: str, sc: dict[str, Any], sh: dict[str, Any], *,
         # each cast member once (the duplicate fox); not "only": a flock or a crowd the shot holds as props stays
         parts.append(f"{names[0]} appears once, with no other people." if len(names) == 1
                      else f"{' and '.join(names)} appear once each, with no other people.")
+        # a cast with no people at all (insects, robots, animals): a crowd is drawn as humans unless told (film 2
+        # shot 20's party; prompt_rules rule 4)
+        if cast and not prompt_rules.has_people(prompt_rules.facts_from_book(cast)):
+            parts.append("There are no people anywhere.")
     if style:
         parts.append(f"Style: {style}.")
     prompt = " ".join(p.strip() for p in parts if p and p.strip())

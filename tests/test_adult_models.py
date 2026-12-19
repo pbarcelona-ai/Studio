@@ -27,7 +27,7 @@ def test_refused_by_default_and_allowed_when_switched_on(monkeypatch):
 
 def test_status_hides_them(server, monkeypatch):
     out = server.api("GET", "/api/status")[1]
-    assert ADULT_VIDEO not in out["video_models"] and ADULT_IMAGE not in out["image_models"] and "ltx_video" in out["video_models"]
+    assert ADULT_VIDEO not in out["video_models"] and ADULT_IMAGE not in out["image_models"] and "wan" in out["video_models"]
     assert all(g[0] != config.ADULT_GROUP for g in out["video_groups"] + out["image_groups"]) and out["adult_models"]["enabled"] is False
 
 

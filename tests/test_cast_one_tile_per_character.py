@@ -100,3 +100,14 @@ def test_page_merges_tiles_and_deletes_every_spelling():
     assert 'for (const nm of [c.name, ...(c.aliases || [])]) await callApi("/api/v2_cast_delete"' in cast
     assert '"Also called: " + c.aliases.join(", ")' in cast
     assert 'callApi("/api/v2_character_identity_link", { project: slug, character: al, target_base: "__self__" })' in cast
+
+
+def test_turnarounds_take_the_cast_from_continuity_not_the_book(tmp_path, monkeypatch):
+    pd = _book(tmp_path, monkeypatch)
+    (pd / "readin" / "coverage.json").write_text(json.dumps({"characters": [
+        {"name": "Panther (Antagonist)", "role": "villain"}, {"name": "Old Narrator", "role": "only in the book"}]}), encoding="utf-8")
+    names = sorted(c["name"] for c in routes_get._v2_turnarounds(Request(query={"project": ["jungle"]}))["characters"])
+    assert names == ["Mowgli", "Panther"]                    # the book-only narrator is not cast; the Panther spelling still joins
+    (pd / "jungle.json").unlink()                            # no Step 08 cast yet: the read-in still offers its characters
+    names = sorted(c["name"] for c in routes_get._v2_turnarounds(Request(query={"project": ["jungle"]}))["characters"])
+    assert "Old Narrator" in names

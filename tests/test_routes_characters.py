@@ -137,3 +137,16 @@ class TestExtractFrame:
     def test_without_opencv(self, server, clip, monkeypatch):
         monkeypatch.setitem(sys.modules, "cv2", None)
         assert "OpenCV" in server.api("POST", "/api/extract_frame", self.BODY)[1]["error"]
+
+
+def test_sync_finds_a_film_project_outside_books(tmp_path, monkeypatch):
+    import json as _json
+    import character_tokens as ct
+    import step_layout
+    monkeypatch.setattr(ct, "PROJECTS", tmp_path)
+    monkeypatch.setattr(ct, "CHARACTERS_ROOT", tmp_path / "characters")
+    pd = step_layout.project_path(tmp_path / "film2")                  # projects/<name>, as test_project2 is
+    (tmp_path / "film2").mkdir()
+    (pd / "film2.json").write_text(_json.dumps({"characters": [{"name": "TOMMY", "token": "a five-year-old boy"}]}), encoding="utf-8")
+    res = ct.sync_from_book("film2", "film2", dry_run=True)
+    assert res["continuity"] is True and res["added"] == 1

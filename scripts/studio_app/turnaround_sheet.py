@@ -22,10 +22,11 @@ log = logging.getLogger("studio.turnaround_sheet")
 
 # Stage-direction / room / prop phrases that often appear in script-extracted descriptions and cause stray props or seated poses
 _STAGE_CLAUSE_PATTERNS: tuple[re.Pattern[str], ...] = (
+    re.compile(r"(?i),?\s*\bheld\s+in\s+(?:a\s+|the\s+|one\s+|\w+'s\s+)?hands?\b"),     # a toy's size note, not its pose: drew a giant hand
     # Leading action intro like "He pulls out KIBBLE, ..." -> keep from KIBBLE onward
     re.compile(r"(?i)^(?:he|she|they|tommy|mom)\s+(?:pulls?\s+out|grabs?|holds?|picks?\s+up|carries?)\s+"),
     # Trailing/embedded stage actions involving furniture, TVs, bowls, consoles, rooms, or other characters
-    re.compile(r"(?i),?\s*\b(?:sits?|sitting|sat|stands?|standing|walks?|walking|pads?|lunges?|follows?|turns?\s+around|looks?\s+at|stares?\s+at|faces?|facing|points?\s+at|reaches?\s+for|sniffs?|bounces?|spins?|straightens?|straightening|snaps?\s+to\s+attention|rolls?\s+(?:his|her|their)\s+shoulders|pats?\s+(?:his|her|their)\s+\w+|gasps?|giggles?|barks?|chases?|flops?\s+down|leans?\s+over|presses?\s+both\s+hands)\b[^.;]*"),
+    re.compile(r"(?i),?\s*\b(?:sits?|sitting|sat|stands?|standing|walks?|walking|pads?(?=\s+(?:across|over|to|toward|towards|into|along|through|around|up|down|in|out|off|away|forward|after|behind|beside|back)\b)|lunges?|follows?|turns?\s+around|looks?\s+at|stares?\s+at|faces?(?=\s+(?:the|a|an|toward|towards|away|forward|front|left|right|him|her|them|his|its|their|each|one|out|up|down|off|back|camera)\b)|facing|reaches?\s+for|sniffs?|bounces?|spins?|straightens?|straightening|snaps?\s+to\s+attention|rolls?\s+(?:his|her|their)\s+shoulders|pats?\s+(?:his|her|their)\s+\w+|gasps?|giggles?|barks?|chases?|flops?\s+down|leans?\s+over|presses?\s+both\s+hands)\b[^.;]*"),
     re.compile(r"(?i),?\s*\b(?:cross-?legged|chin\s+in\s+(?:his|her|their)\s+hands|on\s+the\s+rug|facing\s+the\s+(?:dark\s+)?tv|at\s+(?:his|her|their)\s+console|beside\s+(?:his|her|their)\s+paws|in\s+the\s+(?:captain'?s\s+)?chair|near\s+the\s+\w+|from\s+the\s+kitchen|into\s+the\s+kitchen|to\s+(?:his|her|their)\s+(?:freshly\s+placed\s+)?bowl|showing\s+the\s+front\s+of)\b[^.;]*"),
     re.compile(r"(?i)\b(?:his|her|their)\s+cheese\s+toy[^.;]*"),
     re.compile(r"(?i)\b(?:bowl\s+of\s+breakfast\s+scraps|gleaming\s+bowl|freshly\s+placed\s+bowl|cardboard\s+box|wooden\s+toybox|picture\s+book)\b[^.;]*"),
@@ -126,8 +127,11 @@ def is_non_humanoid(char_name: str, desc: str = "", archetype: str = "") -> bool
             or is_bird(char_name, desc, archetype) or is_machine(char_name, desc, archetype))
 
 
+# the whole detail goes, its colour words too: "solid black pants" left "solid black", which can colour the shirt
 _LOWER_BODY_WORDS_RE = re.compile(
-    r"(?i)\b(?:blue\s+jeans|jeans|trousers|pants|shorts|skirt|boots?|shoes?|sneakers|slippers|socks?|footwear)\b[^,.;]*"
+    r"(?i)(?:\b(?:solid|dark|light|bright|pale|plain|faded|worn|white|black|gr[ae]y|brown|blue|navy|denim|green|red|"
+    r"khaki|tan|beige|maroon|olive|pink|purple|yellow|orange|gold|silver|cargo|baggy|tight|short|long)\s+)*"
+    r"\b(?:blue\s+jeans|jeans|trousers|pants|slacks|shorts|skirt|boots?|shoes?|sneakers|slippers|socks?|flats|footwear)\b[^,.;)]*"
 )
 _ANIMAL_LOWER_BODY_RE = re.compile(
     r"(?i)\b(?:four\s+legs|all\s+four\s+legs|six\s+legs|jointed\s+legs|hind\s+legs|front\s+legs|paws?|hindquarters|tail|full[- ]body|head\s+to\s+toe|head\s+to\s+tail|standing\s+on\s+all\s+four)\b[^,.;]*"
@@ -189,6 +193,7 @@ def extract_portrait_subject(subject: str) -> str:
     s = _LOWER_BODY_WORDS_RE.sub("", str(subject or ""))
     s = _ANIMAL_LOWER_BODY_RE.sub("", s)
     s = re.sub(r"\s*,\s*,+", ", ", s)
+    s = re.sub(r"\s*,\s*\)", ")", s)
     s = re.sub(r"\s{2,}", " ", s).strip(" ,;:-.")
     return s
 
@@ -355,6 +360,130 @@ def seen_from_behind(*fields: str) -> str:
     part that names the chest, face or eyes is left out, or the model draws it on the back."""
     parts = [x.strip() for f in fields for x in re.split(r"[,;]", str(f or ""))]
     return ", ".join(x for x in parts if x and not _FRONT_ONLY_RE.search(x))
+
+
+_TOP_RE = re.compile(r"(?i)\b((?:solid\s+)?[a-z]+\s+(?:blouse|shirt|t-shirt|sweater|cardigan|dress|top|tunic|jacket|uniform))\b")
+_FRONT_TEXT_RE = re.compile(r"(?i)\bwith\s+(\"[^\"]+\"|'[^']+'|[A-Z][A-Z0-9]*|(?:a\s+)?[a-z]+\s+(?:logo|emblem|badge|letter))\s+on\s+"
+                            r"(?:the\s+)?(?:front|(?:upper\s+)?(?:left\s+|right\s+)?chest)")
+
+
+# The 360-degree turnaround: eight views 45 degrees apart. Each is its neighbour nearer the front turned 45 degrees
+# with the Angles app (Qwen-Image-Edit Multiple Angles LoRA, which has no larger turn): the right side is front -> 3/4
+# -> side -> rear 3/4 -> back, the left side is front -> 3/4 left -> side left -> rear 3/4 left. Each view is
+# drawn from a picture of the same outfit, so what goes round the body (Mom's apron straps) stays right.
+RING_VIEWS: tuple[str, ...] = ("front", "three_quarter", "profile", "back_three_quarter", "back",
+                               "back_three_quarter_left", "profile_left", "three_quarter_left")
+RING_SOURCE: dict[str, tuple[str, str]] = {          # view -> (the view it is turned from, which way)
+    "three_quarter": ("front", "right"),
+    "profile": ("three_quarter", "right"),
+    "back_three_quarter": ("profile", "right"),
+    "back": ("back_three_quarter", "right"),
+    "three_quarter_left": ("front", "left"),
+    "profile_left": ("three_quarter_left", "left"),
+    "back_three_quarter_left": ("profile_left", "left"),
+}
+# The Angles LoRA was trained on Chinese camera commands: the command it gets has the Chinese words, then the English.
+TURN_MOVES = {
+    "right": "\u5c06\u955c\u5934\u5411\u53f3\u65cb\u8f6c45\u5ea6 Rotate the camera 45 degrees to the right.",
+    "left": "\u5c06\u955c\u5934\u5411\u5de6\u65cb\u8f6c45\u5ea6 Rotate the camera 45 degrees to the left.",
+}
+VIEW_WORDS = {"front": "0° front view", "three_quarter": "45° 3/4 view", "profile": "90° side view",
+              "back_three_quarter": "135° rear 3/4 view", "back": "180° back view", "back_three_quarter_left": "225° rear 3/4 view",
+              "profile_left": "270° side view", "three_quarter_left": "315° 3/4 view"}
+
+
+def _figure_mask(arr: Any) -> Any:
+    """How far each pixel is from the backdrop (the figure is far). The studio backdrop shades from wall to floor, so each row's backdrop colour is the median
+    of that row's outer columns (the figure does not reach the sides); a pixel far from it is the figure."""
+    import numpy as np
+    a = arr.astype(np.float32)
+    w = a.shape[1]
+    edge = max(4, w // 25)
+    bg = np.median(np.concatenate([a[:, :edge], a[:, -edge:]], axis=1), axis=1)    # one colour per row
+    return np.abs(a - bg[:, None, :]).sum(axis=2)
+
+
+def match_figure_colours(png: Path, ref_png: Path, strength: float = 0.8) -> None:
+    """Move the figure's colours in `png` towards those of the figure in `ref_png` (mean and spread of each channel,
+    backdrop left out). Each 45-degree turn of the Angles app shifts colours a little and the next turn copies the
+    shift: Judah's black coat went brown at 90 degrees and blue-grey at 180. Matched to the front view, every view
+    keeps its colours."""
+    import numpy as np
+    from PIL import Image
+    with Image.open(png) as im_raw, Image.open(ref_png) as ref_raw:
+        im = np.asarray(im_raw.convert("RGB")).astype(np.float32)
+        ref = np.asarray(ref_raw.convert("RGB")).astype(np.float32)
+    dist, rdist = _figure_mask(im), _figure_mask(ref)
+    m, rm = dist > 150, rdist > 150                     # surely figure: the statistics come from these
+    if m.sum() < 500 or rm.sum() < 500:
+        return
+    # the change fades in with the distance from the backdrop: a floor shadow (a little darker than the floor) keeps
+    # its colour, the figure takes the front view's
+    weight = np.clip((dist - 60.0) / 120.0, 0.0, 1.0) * strength
+    out = im.copy()
+    for c in range(3):
+        src, dst = im[..., c][m], ref[..., c][rm]
+        s_mean, s_std, d_mean, d_std = src.mean(), src.std() + 1e-3, dst.mean(), dst.std() + 1e-3
+        moved = (im[..., c] - s_mean) * (d_std / s_std) + d_mean
+        out[..., c] = im[..., c] * (1 - weight) + moved * weight
+    Image.fromarray(np.clip(out, 0, 255).astype(np.uint8)).save(png)
+
+
+_ASYMMETRIC_RE = re.compile(r"(?i)(\"[^\"]+\"|'[A-Za-z0-9]+'|\b(?:letter(?:s|ing)?|logo|emblem|badge|patch|writing|"
+                            r"text|word|name tag|number|on (?:the )?(?:front|left|right|chest))\b|\b[A-Z]{2,}\b(?=[^,]*\bon\b))")
+
+
+def mirror_safe(desc: str) -> bool:
+    """True when the left side may be the right side mirrored: nothing written, printed or worn on one side (Mom's
+    CHEF apron, Tommy's C on the chest, a patch on one sleeve would come out reversed or on the other side)."""
+    return not _ASYMMETRIC_RE.search(str(desc or ""))
+
+
+_WORN_RE = re.compile(r"(?i)\b(vest|jacket|shirt|t-shirt|sweater|hoodie|bandana|scarf|cape|harness|uniform|coat(?=\s*(?:,|$))"
+                      r"(?<!shiny coat)|hat|cap|helmet|boots?|collar|bow ?tie|tie|backpack|saddle)\b")
+
+
+def worn_from_behind(wardrobe: str) -> str:
+    """What an animal wears, seen from behind (Judah's back view in his blue vest came out with only a strap at the
+    neck: the back words named the fur and never the vest). "" when nothing is worn."""
+    parts = [p.strip() for p in re.split(r"[,;]", str(wardrobe or "")) if p.strip()]
+    worn = [p for p in parts if _WORN_RE.search(p) and not re.search(r"(?i)\b(fur|coat)\b\s*$", p)]
+    if not worn:
+        return ""
+    body = [w for w in worn if re.search(r"(?i)\b(vest|jacket|shirt|t-shirt|sweater|hoodie|cape|harness|uniform|coat)\b", w)]
+    tail = f"; the {body[0]} covers the back and sides of the body, seen from behind" if body else ", seen from behind"
+    return f"wearing {', '.join(worn)}{tail}"
+
+
+def outfit_subject(desc: str, wardrobe: str) -> tuple[str, str]:
+    """(description, wardrobe) to draw one outfit card. An outfit row from Step 08 is a whole look (who, size, face,
+    clothes: the scene's cast-lock token); added to the character's main description it drew both outfits at once.
+    A whole look (2+ details shared with the description, or 4+ details) replaces the description; clothes alone
+    ("solid gold uniform") are still added to it."""
+    desc, wardrobe = str(desc or "").strip(), str(wardrobe or "").strip()
+    if not (desc and wardrobe):
+        return desc, wardrobe
+    import continuity_book
+    w_parts, d_parts = continuity_book._outfit_parts(wardrobe), continuity_book._outfit_parts(desc)
+    if len(w_parts & d_parts) >= 2 or len(w_parts) >= 4:
+        return wardrobe, ""
+    return desc, wardrobe
+
+
+def front_only_from_behind(desc: str) -> str:
+    """What a person's front-only clothing looks like from behind, for the back view (the front view alone made the
+    model put Mom's apron bib and its CHEF lettering on her back). "" when the look has nothing front-only."""
+    d = str(desc or "")
+    out = []
+    if re.search(r"(?i)\baprons?\b", d):
+        top = _TOP_RE.search(re.sub(r"(?i)[^,;]*\bapron\b[^,;]*", "", d))
+        under = f"the back of the {top.group(1).lower()}" if top else "the back of the clothes"
+        out.append(f"from behind the apron is only a thin strap around the neck and a bow tied at the small of the back, "
+                   f"over {under}; the apron's bib and front are not seen")
+    m = _FRONT_TEXT_RE.search(d)
+    if m:
+        out.append(f"the {m.group(1).strip(chr(39) + chr(34))} on the front is not seen from behind")
+    return "; ".join(out)
 
 
 def back_view_prompt(char_name: str, desc: str = "", archetype: str = "", *, style: str = "", details: str = "") -> str:
@@ -620,16 +749,46 @@ def compose_3panel_sheet(panel_paths: list[Path], out_png: Path, *, width: int =
 VIEW_ORDER = ("front", "three_quarter", "profile", "back")
 
 
+def compose_ring_sheet(paths: list[Path], out_png: Path, *, height: int = 900) -> Path:
+    """The all-views picture built from the views already drawn (left to right, in ring order), each cropped to its
+    figure and set on one ground line: drawn again in one pass, Judah got two tails, an extra ear and no side view."""
+    import numpy as np
+    from PIL import Image
+    tiles = []
+    for p in paths:
+        with Image.open(p) as raw:
+            im = raw.convert("RGB")
+        dist = _figure_mask(np.asarray(im))
+        cols = np.where((dist > 90).sum(axis=0) > max(3, im.height // 200))[0]
+        if cols.size:
+            pad = max(12, im.width // 40)
+            im = im.crop((max(0, int(cols[0]) - pad), 0, min(im.width, int(cols[-1]) + 1 + pad), im.height))
+        tiles.append(im.resize((max(1, round(im.width * height / im.height)), height)))
+    gap = height // 20
+    sheet = Image.new("RGB", (sum(t.width for t in tiles) + gap * (len(tiles) + 1), height + 2 * gap),
+                      _sample_corner_bg(tiles[0]) if tiles else (225, 225, 228))
+    x = gap
+    for t in tiles:
+        sheet.paste(t, (x, gap))
+        x += t.width + gap
+    out_png.parent.mkdir(parents=True, exist_ok=True)
+    sheet.save(out_png)
+    return out_png
+
+
 def one_canvas_prompt(name: str, kind: str = "character", views: tuple[str, ...] = VIEW_ORDER) -> str:
     """The turnaround drawn in one picture, from the approved front view (image 1): the model draws every view in one
     pass, so the views share the same details, as a model sheet does. Tested 2026-12-10 on the robot short: 5 of 6
     canvases came out as four separate views of the same robot (same head, eye, body, arms and legs)."""
-    what = {"machine": "the machine", "creature": "the creature", "animal": "the animal"}.get(kind, "the character")
+    # "machine" is also Step 08's kind for toys (Bits the rag doll, Kibble the action figure): the word drew a robot
+    what = {"creature": "the creature", "animal": "the animal"}.get(kind, "the character")
     words = {"front": "facing the camera", "three_quarter": "turned three-quarters to the right",
              "profile": "in side profile facing right", "back": "seen from behind"}
     seq = ", ".join(words[v] for v in views if v in words)
     return (f"Model sheet: {name}, {what} from image 1, drawn {len(views)} times in one row, left to right: {seq}. "
-            f"Every view keeps exactly the head, face, body, limbs, colours and clothes of image 1. Same height, same "
+            f"Every view keeps exactly the head, face, body, limbs, colours and clothes of image 1"
+            + (", and each view is one single animal with one head, two ears, one tail and four legs, no more"
+               if kind in ("animal", "creature") else "") + ". Same height, same "
             f"ground line, wide gaps between the views, plain light grey background, even studio light.")
 
 
@@ -638,16 +797,85 @@ def expression_sheet_prompt(name: str, kind: str = "character") -> str:
     with: asked for "happy" and "sad", the one-eyed robot short's robot got two eyes, a smiling mouth and hair
     (2026-12-10), so everything but a person gets three full-body poses (four do not fit one canvas), each keeping exactly the parts of image 1; a person
     gets four expressions of the same head."""
+    if kind == "quadruped":
+        # a four-legged animal: the poses a person makes ("standing still, walking, sitting on the floor") and the word
+        # "arms" drew Judah the dog as a dog-man standing upright with a human chest and hands (2026-12-19)
+        return (f"Pose sheet: {name} from image 1, a real four-legged animal, full body, drawn three times in one row, "
+                f"left to right: standing on all four paws, trotting side-on on all four paws, sitting on its haunches "
+                f"with its front legs straight. Each figure is one single {name} on four legs with one tail, never "
+                f"standing upright, no human body, no hands. Every pose keeps exactly the head, coat, body, colours and "
+                f"what it wears in image 1; only the pose changes. Same size, wide gaps between the poses, plain light "
+                f"grey background, even studio light.")
     if kind != "person":
-        # an animal, creature or machine: poses (a "happy" robot or fox gets a human face, the same test)
+        # an animal, creature or machine: poses (a "happy" robot or fox gets a human face, the same test). Simple
+        # poses, and the limbs counted: "crouching low and reaching forward, mid-step" drew Bits with three feet and
+        # three arms (2026-12-19).
         return (f"Pose sheet: {name} from image 1, full body, drawn three times in one row, left to right: standing "
-                f"still, crouching low and reaching forward, mid-step. Every pose keeps exactly the "
+                f"still, turned to the side and walking, sitting on the floor. Each figure is one single {name} with "
+                f"exactly the same number of limbs as image 1, no more. Every pose keeps exactly the "
                 f"head, eyes, body, limbs and colours of image 1; only the pose changes. Same size, wide gaps "
                 f"between the poses, plain light grey background, even studio light.")
     return (f"Expression sheet: the head and shoulders of {name} from image 1, drawn four times in one row, left to "
             f"right: neutral, happy, sad, afraid. Every head keeps exactly the face, eyes, hair, colours and clothes "
             f"of image 1; only the expression changes. Same size, facing the camera, wide gaps between the heads, "
             f"plain light grey background, even studio light.")
+
+
+QUADRUPED_POSES = ("standing on all four paws, side-on", "trotting side-on on all four paws",
+                   # turned three-quarters: sitting face-on, Klein drew the genitals whatever the words said
+                   "sitting upright like a well-trained dog, turned three-quarters to the left, its hind leg folded "
+                   "along its side, front legs straight and close together, tail out of sight behind it")
+
+
+PERSON_EXPRESSIONS = (
+    ("neutral", "a calm, neutral face, mouth closed"),
+    ("happy", "a big happy smile showing teeth, cheeks raised, eyes bright and crinkled"),
+    ("sad", "sad: eyebrows raised in the middle, eyes teary and looking down, corners of the mouth turned down"),
+    ("afraid", "afraid: eyes wide open, eyebrows raised high, mouth open in fright"),
+)
+
+
+def head_and_shoulders(front_png: Path, out_png: Path, frac: float = 0.36) -> Path:
+    """The top of the figure in the front view (head and shoulders, 3:4), given to the drawing model so it copies that
+    framing: with the full-body front view it drew Tommy's expressions full body, whatever the words said."""
+    import numpy as np
+    from PIL import Image
+    with Image.open(front_png) as raw:
+        im = raw.convert("RGB")
+    m = _figure_mask(np.asarray(im)) > 90
+    rows = np.where(m.sum(axis=1) > max(3, im.width // 200))[0]
+    if not rows.size:
+        im.save(out_png)
+        return out_png
+    top, bottom = int(rows[0]), int(rows[-1])
+    band_h = max(32, int((bottom - top) * frac))
+    y0 = max(0, top - band_h // 12)
+    y1 = min(im.height, y0 + band_h + band_h // 12)
+    cols = np.where(m[y0:y1].sum(axis=0) > 2)[0]
+    cx = int((cols[0] + cols[-1]) // 2) if cols.size else im.width // 2
+    w = max(int((y1 - y0) * 3 / 4), int((cols[-1] - cols[0]) * 1.15) if cols.size else 0)
+    x0 = max(0, min(im.width - w, cx - w // 2))
+    im.crop((x0, y0, min(im.width, x0 + w), y1)).save(out_png)
+    return out_png
+
+
+def person_expression_prompt(name: str, expression: str) -> str:
+    """One expression of a person's head, drawn on its own: four heads in one picture gave Tommy a back of a head cut
+    off at the edge for "happy" and four nearly equal faces (2026-12-19)."""
+    return (f"Head and shoulders of {name} from image 1, facing the camera, {expression}. Exactly the same face, "
+            f"hair, colours and clothes as image 1; only the expression changes. One single person, centred, plain "
+            f"light grey studio background, even studio light.")
+
+
+def quadruped_pose_prompt(name: str, pose: str, wears: str = "") -> str:
+    """One pose of a four-legged animal, drawn on its own: three dogs drawn in one picture came out with a loose paw,
+    two tails and a lost collar (Judah, 2026-12-19); one dog per picture came out right. Kept short: a longer
+    "family film, underside covered in fur" sentence gave the trotting dog two heads ("smooth furry belly" and the
+    tail round the paws keep a sitting dog decent)."""
+    worn = f", wearing exactly what it wears in image 1 ({wears})" if wears else ", wearing exactly what it wears in image 1"
+    return (f"{name} from image 1, a real four-legged animal, full body, {pose}{worn}. One single {name} with four "
+            f"legs and one tail, never standing upright, no human body, no hands, smooth furry belly. Same head, coat "
+            f"and colours as image 1. Plain light grey studio background, even studio light.")
 
 
 def lineup_prompt(names: list[str], heights: list[str]) -> str:
@@ -710,6 +938,17 @@ def crop_views(png: Path, spans: list[tuple[int, int]], pad_frac: float = 0.05) 
         right = min(w, b + pad) if i == len(spans) - 1 else min((b + spans[i + 1][0]) // 2, b + pad)
         out.append(im.crop((left, 0, right, h)))
     return out
+
+
+def expression_kind(kind: str, name: str = "", desc: str = "") -> str:
+    """The sheet a character gets: "person" (four expressions of the head) for a person and for anything humanoid
+    with a face (Bits the rag doll, Kibble the action figure: Step 08 files toys as "machine"), else the kind itself
+    (three poses: an animal, a creature, a robot)."""
+    if kind == "person" or (desc and not is_non_humanoid(name, desc) and re.search(r"(?i)\bface\b", desc)):
+        return "person"
+    if desc and is_quadruped(name, desc, ""):
+        return "quadruped"                          # four-legged poses (Judah the dog)
+    return kind
 
 
 def expression_sheet_count(kind: str) -> int:

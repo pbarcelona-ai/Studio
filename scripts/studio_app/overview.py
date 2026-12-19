@@ -7,7 +7,7 @@ import setup_check
 import layout
 import model_advisor
 
-from .config import ADULT_GROUP, ADULT_MODELS, AUDIO_KINDS, AUDIO_MODELS, AUDIO_ROLE_TITLES, CLAUDE_MODELS, ENV_PATH, GPUS, IMAGE_GROUPS, IMAGE_MODELS, MODEL_DEFAULTS, ROOT, UPSCALE_MODELS, UPSCALE_SHORT, VIDEO_GROUPS, VIDEO_MODELS, adult_enabled
+from .config import ADULT_GROUP, ADULT_MODELS, AUDIO_KINDS, AUDIO_MODELS, AUDIO_ROLE_TITLES, CLAUDE_MODELS, ENV_PATH, GPUS, IMAGE_GROUPS, IMAGE_MODELS, MODEL_DEFAULTS, RETIRED_HERE, ROOT, UPSCALE_MODELS, UPSCALE_SHORT, VIDEO_GROUPS, VIDEO_MODELS, adult_enabled
 from .gpus import blockers, gpu_blocker, gpu_profile, legacy_cloud_enabled, local_gpu_label
 from .kaggle_cleanup import AUTO_CLEAN_OFF
 from .llm import local_llm_status
@@ -23,6 +23,13 @@ def status():
     image_models = IMAGE_MODELS if adult else [m for m in IMAGE_MODELS if m not in ADULT_MODELS]
     video_groups = VIDEO_GROUPS if adult else [g for g in VIDEO_GROUPS if g[0] != ADULT_GROUP]
     image_groups = IMAGE_GROUPS if adult else [g for g in IMAGE_GROUPS if g[0] != ADULT_GROUP]
+    if not legacy:      # only this computer is offered: the models deleted from it are not in its menus (config.RETIRED_HERE)
+        video_models = [m for m in video_models if m not in RETIRED_HERE]
+        image_models = [m for m in image_models if m not in RETIRED_HERE]
+        video_groups = [(t, [m for m in ms if m not in RETIRED_HERE]) for t, ms in video_groups]
+        video_groups = [(t, ms) for t, ms in video_groups if ms]
+        image_groups = [(t, [m for m in ms if m not in RETIRED_HERE]) for t, ms in image_groups]
+        image_groups = [(t, ms) for t, ms in image_groups if ms]
     for base in (layout.BOOKS, layout.CHARACTERS, layout.PROMPTS, layout.REGRESSION):
         base.mkdir(parents=True, exist_ok=True)
     sets = layout.promptset_slugs()               # Single Prompts sets and character image sets

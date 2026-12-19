@@ -13,7 +13,7 @@ from .api import HttpError, Request, route
 from .log import get_logger
 
 log = get_logger("routes_get")
-from . import engines, pipeline_engines
+from . import engines, pipeline_engines, turnaround_sheet
 from .adapt import adaptation_data, cast_lock_data, grading_data, screenplay_data
 from .chapters import chapter_list, chapter_text
 from .export import credits_get, exports_data, shares_data
@@ -1509,10 +1509,19 @@ def _one_canvas_sheets(pd: Path, slug: str, safe: str, tag: str) -> dict[str, An
     """The one-canvas sheets of a character (Step 11 all views, Step 10 expressions) for the turnaround page."""
     out: dict[str, Any] = {}
     for key, stem in (("canvas", "views"), ("expressions", "expressions")):
-        rel = f"assets/turnarounds/{safe}{tag}_{stem}.png"
+        # outfit 1 (tag ""): drawn as <safe>_outfit1_<stem>.png, older ones as <safe>_<stem>.png
+        rels = [f"assets/turnarounds/{safe}{t}_{stem}.png" for t in (["_outfit1", ""] if tag == "" else [tag])]
+        rel = next((x for x in rels if (pd / x).is_file() and (pd / x).stat().st_size > 100), rels[0])
         ok = (pd / rel).is_file() and (pd / rel).stat().st_size > 100
         out[key] = {"has_image": ok, "image_url": _picture_url(slug, pd, rel) if ok else ""}
     return out
+
+
+def _loose_cast_key(name) -> str:
+    """A character name compared loosely: no "(notes)", no leading "the/a/an", one space, lower case."""
+    k = re.sub(r"\([^)]*\)", " ", str(name or "").lower())
+    k = re.sub(r"^\s*(?:the|a|an)\s+", "", k)
+    return re.sub(r"\s+", " ", k).strip()
 
 
 @route("GET", "/api/v2_turnarounds")
@@ -1569,11 +1578,17 @@ def _v2_turnarounds(r: Request):
                 break
             except Exception as e:
                 log.debug("continuity book %s read failed: %s", cb_file.name, e)
+    # Once Step 08 Continuity has a cast it decides who is in the film: the book's read-in (Coverage) adds no one, it only
+    # fills in a description for a Step 08 character, under any spelling ("Panther (Antagonist)" is "The Panther").
+    continuity_keys = {_loose_cast_key(v["name"]) for v in chars.values()}
     cov_path = pd / "readin" / "coverage.json"
     if cov_path.is_file():
         try:
             cov = json.loads(cov_path.read_text(encoding="utf-8")) or {}
             for c in cov.get("characters") or []:
+                cname = c.get("name") if isinstance(c, dict) else c if isinstance(c, str) else ""
+                if continuity_keys and _loose_cast_key(cname) not in continuity_keys:
+                    continue
                 if isinstance(c, dict):
                     _add(c.get("name"), c.get("description") or c.get("role") or "")
                 elif isinstance(c, str):
@@ -1629,6 +1644,11 @@ def _v2_turnarounds(r: Request):
     # One card per character, as on Step 10: "Panther", "The Panther" and "PANTHER (ANTAGONIST)" are one character
     chars = _merge_cast_spellings(pd, chars, removed_cast)
 
+    try:                                                   # one row per outfit, numbered by first scene, from Step 08
+        import continuity_book as _cbw
+        _cbw.write_scene_wardrobe(pd)
+    except Exception as e:  # noqa: BLE001 - the file as it is still works
+        log.debug("wardrobe rebuild failed: %s", e)
     # Load Step 08 per-scene/location wardrobe states
     ws_map = {}
     ws_path = step_home.data_file(pd, "wardrobe_states.json")
@@ -1653,7 +1673,7 @@ def _v2_turnarounds(r: Request):
                 w_txt = str(st.get("wardrobe") or "").strip()
                 oid = f"outfit{idx}"
                 views = {}
-                for v in ("front", "three_quarter", "profile", "back"):
+                for v in turnaround_sheet.RING_VIEWS:
                     rel = f"assets/turnarounds/{safe}_{oid}_{v}.png"
                     p = pd / rel
                     # Fallback to legacy base filename for outfit1 if already generated
@@ -1681,7 +1701,7 @@ def _v2_turnarounds(r: Request):
                 })
         else:
             views = {}
-            for v in ("front", "three_quarter", "profile", "back"):
+            for v in turnaround_sheet.RING_VIEWS:
                 rel = f"assets/turnarounds/{safe}_{v}.png"
                 p = pd / rel
                 ok = p.is_file() and p.stat().st_size > 100
@@ -1886,6 +1906,11 @@ def _v2_wardrobe_states(r: Request):
     if not slug:
         return {"states": {}}
     pd = pdir(slug, "book")
+    try:                                                   # one row per outfit, numbered by first scene, from Step 08
+        import continuity_book as _cbw
+        _cbw.write_scene_wardrobe(pd)
+    except Exception as e:  # noqa: BLE001 - the file as it is still works
+        log.debug("wardrobe rebuild failed: %s", e)
     ws_path = step_home.data_file(pd, "wardrobe_states.json")
     if ws_path.is_file():
         try:

@@ -30,6 +30,15 @@ VIDEO_MODELS = ["ltx_video", "wan", "wan22_ti2v_5b", "wan22_t2v_a14b", "hunyuan_
                 "wan22_t2v_a14b_lora", "wan22_t2v_a14b_lightning", "hunyuan_video_lora", "hunyuan_video_15", "tpu_wan",     # tpu_wan = Kaggle TPU experiment
                 "ltx_video_i2v", "ltx_video_fast_i2v", "wan22_ti2v_5b_i2v", "wan21_i2v_14b", "pika_h3_flex_i2v", "wan22_i2v_a14b_uc"]          # image-to-video: animate each shot's keyframe
 I2V_MODELS = {"ltx_video_i2v", "ltx_video_fast_i2v", "wan22_ti2v_5b_i2v", "wan21_i2v_14b", "pika_h3_flex_i2v", "wan22_i2v_a14b_uc"}     # a model joins these lists once it has really run: skyreels_v2_i2v, svd_i2v, svd_xt_i2v and ltx25_i2v are in make_video.py, untested
+RETIRED_HERE = {   # deleted from this computer (models.md, 2026-12-19): hidden from the menus here and refused on "computer", so a
+    # local run never downloads them again; Kaggle and Hugging Face still run them when those are switched on
+    "ltx_video": "removed from this computer (LTX-Video 0.9, replaced by LTX-2.5): pick Wan2GP, Pika H3 Flex or LTX-2.5",
+    "ltx_video_i2v": "removed from this computer (LTX-Video 0.9, replaced by LTX-2.5): pick Wan2GP, Pika H3 Flex or LTX-2.5",
+    "ltx_video_fast_i2v": "removed from this computer (LTX-Video 0.9.8, replaced by LTX-2.5): pick Wan2GP, Pika H3 Flex or LTX-2.5",
+    "z_image_turbo": "removed from this computer (the large Z-Image-Turbo copy): Create Anything's Z-Image-Turbo uses the faster copy",
+    "wan22_ti2v_5b": "removed from this computer (Wan 2.2 TI2V 5B, too many faults in film 2a): pick Wan 2.2 A14B or Wan2GP",
+    "wan22_ti2v_5b_i2v": "removed from this computer (Wan 2.2 TI2V 5B, too many faults in film 2a): pick Wan2GP or Pika H3 Flex",
+}
 SPACE_ONLY_MODELS = {"pika_h3_flex_i2v"}     # no Kaggle notebook: its Hugging Face Space, or this computer's ComfyUI (run_local_model.LOCAL_APP_I2V)
 UPSCALE_SUFFIXES = tuple("_" + m.removeprefix("upscale_") for m in UPSCALE_MODELS)      # videos/<source>_x2, _flashvsr, ...: already upscaled
 REF_IMAGE_MODELS = {

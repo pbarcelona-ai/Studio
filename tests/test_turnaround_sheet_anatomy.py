@@ -380,8 +380,10 @@ def test_every_step11_picture_has_a_prompt_and_the_one_sent_is_the_one_shown(tmp
         {"name": "Crow", "desc": "a crow", "outfits": [{"id": "default", "wardrobe": "", "views": {}}]}]})
     got = turnaround_prompts._v2_turnaround_prompts(Request(query={"project": ["t"], "engine": ["local"]}, body={}))["characters"]
     rows = got["Panther"]["default"]
-    assert set(rows) == {"front", "three_quarter", "profile", "back", "canvas", "expressions", "sheet"}
-    assert all(r["next"]["text"] for r in rows.values())
+    assert set(rows) == {*turnaround_prompts.VIEWS, "canvas", "expressions", "sheet"}   # the 8 views of the 360 ring
+    # a view turned from a neighbour not drawn yet has no prompt, only a note naming the view to draw first
+    assert all(r["next"]["text"] if r["next"] else "first" in r["note"] for r in rows.values())
+    assert all(rows[v]["next"] for v in ("front", "three_quarter", "profile", "back", "canvas", "expressions", "sheet"))
     assert rows["back"]["used"]["text"] == rows["back"]["next"]["text"] and rows["back"]["used"]["model"] == "fake"
     assert rows["front"]["used"] is None                              # nothing was kept for that picture
     for label in ("Close-Up Portrait:", "Full Body Front:", "Full Body Back:"):
@@ -398,3 +400,176 @@ def test_a_deleted_back_view_forgets_its_prompt(tmp_path, monkeypatch):
     assert "panther_back.png" in turnaround_prompts._load(tmp_path)
     res = routes_post._v2_turnaround_delete(Request(query={}, body={"project": "t", "character": "Panther", "view": "back"}))
     assert res["removed"] == 1 and "panther_back.png" not in turnaround_prompts._load(tmp_path)
+
+
+def test_the_description_on_the_page_is_drawn_not_the_old_record(tmp_path, monkeypatch):
+    rec = {"kind": "person", "who": "a tall old man", "hair": "grey beard", "outfit": "brown robe"}
+    prompt, _ = _back_render(tmp_path, monkeypatch, "Noah", rec, desc="a young man with short black hair in a blue tunic",
+                             view="front")
+    assert "blue tunic" in prompt and "grey beard" not in prompt and "brown robe" not in prompt
+    assert "standing upright" in prompt                       # the record's kind still sets the pose
+    prompt, _ = _back_render(tmp_path / "b", monkeypatch, "Noah", rec, desc="", view="front")
+    assert "grey beard" in prompt                             # no description sent: the record is drawn
+
+
+def test_a_face_in_the_description_is_not_cut_as_a_stage_direction():
+    from studio_app import turnaround_sheet as ts
+    doll = ("a floppy rag doll, 8-inches tall, soft fabric body, doll face, exactly two arms and two legs, "
+            "solid blue sailor hat, solid white shirt")
+    assert ts.sanitize_turnaround_subject(doll, "") == doll                     # was cut to "... soft fabric body, doll"
+    assert ts.sanitize_turnaround_subject("a large black dog, dog face, red collar", "").endswith("dog face, red collar")
+    toy = ts.sanitize_turnaround_subject("a soldier action figure, 6-inches tall, pale plastic face, held in hand, solid green fatigues", "")
+    assert "held in hand" not in toy and "6-inches tall" in toy and "green fatigues" in toy
+    assert ts.sanitize_turnaround_subject("a knight with knee pads. He faces the door and pads across the hall.", "") == "a knight with knee pads"
+
+
+def test_an_outfit_that_is_a_whole_look_replaces_the_description(tmp_path, monkeypatch):
+    main = "a floppy rag doll, 8-inches tall, soft fabric body, doll face, solid blue sailor hat, solid white shirt"
+    second = "a man looking like a rag doll, 4-feet tall, soft fabric body, doll face, solid blue sailor hat, solid maroon shirt"
+    prompt, _ = _back_render(tmp_path, monkeypatch, "Bits", None, desc=main, wardrobe=second, view="front", outfit_id="outfit2")
+    assert "solid maroon shirt" in prompt and "solid white shirt" not in prompt and "8-inches" not in prompt
+    prompt, _ = _back_render(tmp_path / "b", monkeypatch, "Tommy", None, desc="a five-year-old boy, messy brown hair",
+                             wardrobe="solid gold uniform", view="front", outfit_id="outfit2")
+    assert "messy brown hair" in prompt and "gold uniform" in prompt            # clothes alone are still added
+
+
+def test_the_back_view_does_not_put_the_front_of_an_apron_on_the_back():
+    """Mom's back view drew the apron bib and CHEF on her back: the back says what front-only clothes look like."""
+    mom = ("a woman, dark hair tied back, wearing a black apron with CHEF on front, solid white blouse, solid gray "
+           "trousers, solid black flats")
+    seen = turnaround_sheet.front_only_from_behind(mom)
+    assert "bow tied at the small of the back" in seen and "solid white blouse" in seen and "CHEF" in seen
+    assert turnaround_sheet.front_only_from_behind("a large black dog, red collar") == ""
+    assert "C on the front" in turnaround_sheet.front_only_from_behind("a boy, maroon t-shirt with C on upper left chest")
+
+
+def test_the_three_panel_sheet_draws_one_outfit_not_both():
+    """Judah's outfit 1 sheet was the main description (the vest look) plus outfit 1 (the collar look)."""
+    main = "JUDAH, a large black dog, 2-feet tall, shiny coat, fitted with a solid blue First Officer vest."
+    collar = "a large black dog, 2-feet tall, shiny coat, shiny black fur, dog face, red collar"
+    assert turnaround_sheet.outfit_subject(main, collar) == (collar, "")
+    assert turnaround_sheet.outfit_subject("a boy, messy hair", "solid gold uniform") == ("a boy, messy hair", "solid gold uniform")
+
+
+def test_the_sheets_of_outfit_1_find_its_front_under_the_plain_name(tmp_path):
+    """Mom's all-views and expression sheets stopped at "draw the front first": outfit 1's front is mom_front.png."""
+    from studio_app import routes_post
+    t_dir = tmp_path / "assets" / "turnarounds"
+    t_dir.mkdir(parents=True)
+    (t_dir / "mom_front.png").write_bytes(b"\x89PNG" + b"x" * 200)
+    front, safe, tag = routes_post._front_view(tmp_path, "MOM", "outfit1")
+    assert front.name == "mom_front.png" and tag == "_outfit1"
+
+
+def test_the_one_view_standard_is_not_asked_of_a_sheet_prompt(tmp_path):
+    """Bits's all-views prompt was asked to add an A-pose and a white background (a rule for one view), which opened
+    Resolve Decisions after each picture drawn."""
+    from studio_app import step_standards as ss
+    text = ("Model sheet: BITS, the character from image 1, drawn 4 times in one row, left to right: facing the camera, "
+            "seen from behind. Plain light grey background, even studio light.")
+    fixes = []
+
+    class Run:
+        def prompt_fix(self, pd, fname, old, new, why, severity="minor"):
+            fixes.append(why)
+
+        def __getattr__(self, name):
+            return lambda *a, **k: None
+
+    import studio_app.step_standards as mod
+    orig = mod._prompt_files
+    mod._prompt_files = lambda pd, slug, step: [("BITS views outfit2 - one-canvas turnaround prompt.txt", text)]
+    try:
+        ss._step11(tmp_path, "film", Run())
+    finally:
+        mod._prompt_files = orig
+    assert not any("turnaround standard" in w for w in fixes)
+
+
+def test_the_close_up_drops_the_trousers_with_their_colour():
+    """Bits's outfit 2 close-up was told "solid maroon shirt, solid black." (the pants cut, their colour left)."""
+    s = turnaround_sheet.extract_portrait_subject("BITS (a rag doll, solid blue sailor hat, solid maroon shirt, solid black pants)")
+    assert s == "BITS (a rag doll, solid blue sailor hat, solid maroon shirt)"
+    assert turnaround_sheet.extract_portrait_subject("a boy, solid brown t-shirt, solid blue denim jeans, solid white sneakers") \
+        == "a boy, solid brown t-shirt"
+
+
+def test_a_toy_with_a_face_gets_expressions_and_poses_count_the_limbs():
+    """Bits (a rag doll Step 08 files as "machine") got the pose sheet, and its twisted poses drew three feet and
+    three arms: a humanoid with a face gets expressions; the pose sheet asks for simple poses and counts the limbs."""
+    assert turnaround_sheet.expression_kind("machine", "BITS", "a floppy rag doll, small, soft fabric body, doll face") == "person"
+    assert turnaround_sheet.expression_kind("machine", "ROBO", "a one-eyed robot, metal body") == "machine"
+    assert turnaround_sheet.expression_kind("animal", "JUDAH", "a large black dog, dog face") == "quadruped"
+    poses = turnaround_sheet.expression_sheet_prompt("ROBO", "machine")
+    assert "crouching" not in poses and "same number of limbs" in poses
+
+
+def test_a_turned_view_gets_the_front_views_colours_back(tmp_path):
+    """Each 45-degree turn drifted Judah's black coat (brown at 90, blue-grey at 180): matched to the front view."""
+    from PIL import Image, ImageDraw
+    def pic(path, fill):
+        im = Image.new("RGB", (200, 200), (200, 200, 205))
+        ImageDraw.Draw(im).rectangle((70, 40, 130, 170), fill=fill)
+        im.save(path)
+    pic(tmp_path / "front.png", (20, 20, 20))
+    pic(tmp_path / "back.png", (60, 60, 110))                     # blue-grey drift
+    turnaround_sheet.match_figure_colours(tmp_path / "back.png", tmp_path / "front.png", strength=1.0)
+    im = Image.open(tmp_path / "back.png").convert("RGB")
+    r, g, b = im.getpixel((100, 100))
+    assert max(r, g, b) < 35 and abs(b - r) < 10                 # black again
+    assert im.getpixel((5, 100)) == (200, 200, 205)               # the backdrop is left alone
+
+
+def test_the_left_side_is_the_right_side_mirrored_unless_something_is_written_on_it():
+    assert turnaround_sheet.mirror_safe("a large black dog, red collar")
+    assert not turnaround_sheet.mirror_safe("a woman, black apron with CHEF on front")
+    assert not turnaround_sheet.mirror_safe("maroon t-shirt with C on upper left chest")
+
+
+def test_the_all_views_picture_is_built_from_the_drawn_views(tmp_path):
+    """Drawn again in one pass, Judah's all-views picture got two tails and an extra ear: when the views are drawn,
+    the picture is made of them, one tile per view, nothing drawn."""
+    from PIL import Image, ImageDraw
+    paths = []
+    for i in range(8):
+        im = Image.new("RGB", (300, 400), (205, 205, 210))
+        ImageDraw.Draw(im).rectangle((120, 100, 180, 380), fill=(15, 15, 15))
+        paths.append(tmp_path / f"v{i}.png"); im.save(paths[-1])
+    out = turnaround_sheet.compose_ring_sheet(paths, tmp_path / "views.png", height=200)
+    sheet = Image.open(out)
+    assert sheet.height == 220 and sheet.width < 8 * 150          # each tile cropped to its figure
+    assert "one tail and four legs" in turnaround_sheet.one_canvas_prompt("JUDAH", "animal")
+
+
+def test_a_dogs_pose_sheet_keeps_it_on_four_legs():
+    """Judah's pose sheet came out as a dog-man standing upright with human hands."""
+    p = turnaround_sheet.expression_sheet_prompt("JUDAH", "quadruped")
+    assert "all four paws" in p and "never standing upright" in p and "arms" not in p
+    assert turnaround_sheet.expression_sheet_count("quadruped") == 3
+
+
+def test_the_all_views_and_expression_sheets_can_be_deleted(tmp_path, monkeypatch):
+    from studio_app import routes_post as rp
+    from studio_app.api import Request
+    t_dir = tmp_path / "assets" / "turnarounds"; t_dir.mkdir(parents=True)
+    for n in ("judah_outfit1_views.png", "judah_outfit2_expressions.png"):
+        (t_dir / n).write_bytes(b"x" * 200)
+    monkeypatch.setattr(rp, "pdir", lambda slug, kind="book": tmp_path)
+    monkeypatch.setattr(rp.turnaround_prompts, "forget", lambda pd, p: None)
+    r = rp._v2_turnaround_delete(Request(query={}, body={"project": "p", "character": "JUDAH", "outfit_id": "default", "view": "views"}))
+    assert r["removed"] == 1 and not (t_dir / "judah_outfit1_views.png").exists()
+    r = rp._v2_turnaround_delete(Request(query={}, body={"project": "p", "character": "JUDAH", "outfit_id": "outfit2", "view": "expressions"}))
+    assert r["removed"] == 1
+
+
+def test_a_persons_expressions_are_drawn_one_at_a_time_from_the_head(tmp_path):
+    """Four heads in one picture lost one of Tommy's heads and drew four nearly equal faces; with the full-body front
+    view each head came out full body."""
+    from PIL import Image, ImageDraw
+    im = Image.new("RGB", (300, 600), (205, 205, 210))
+    ImageDraw.Draw(im).rectangle((120, 50, 180, 580), fill=(90, 30, 40))
+    im.save(tmp_path / "front.png")
+    out = Image.open(turnaround_sheet.head_and_shoulders(tmp_path / "front.png", tmp_path / "head.png"))
+    assert out.height < 300 and abs(out.width / out.height - 0.75) < 0.1
+    faces = [e for _n, e in turnaround_sheet.PERSON_EXPRESSIONS]
+    assert len(faces) == 4 and "smile" in faces[1] and "teary" in faces[2] and "wide open" in faces[3]

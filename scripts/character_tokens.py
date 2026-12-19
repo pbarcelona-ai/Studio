@@ -700,6 +700,15 @@ def extract_characters_from_book(book_path: Path) -> list[dict]:
 BOOK_FIELDS = ("visual_token", "description", "physical_traits", "clothing", "voice", "consistency_notes", "stages")
 
 
+def _book_dir(project_slug: str):
+    """The project's folder: projects/books/<name> (books), else projects/<name> (film projects such as test_project2), the
+    same places layout.project_dir looks. Its <name>.json is Step 08 Continuity's file (steps/08_continuity/)."""
+    books = PROJECTS / "books" / project_slug
+    if not books.is_dir() and project_slug not in ("books", "characters", "prompts", "regression") and (PROJECTS / project_slug).is_dir():
+        return step_layout.project_path(PROJECTS / project_slug)
+    return step_layout.project_path(books)
+
+
 def sync_from_book(project_slug: str, series: str | None = None, overwrite: bool = False, dry_run: bool = False) -> dict:
     """Copy a project's <book>.json characters into a series.
     overwrite=False : characters already in the series are left alone (they may have been edited by hand).
@@ -708,7 +717,7 @@ def sync_from_book(project_slug: str, series: str | None = None, overwrite: bool
                       words you added are kept.
     dry_run=True    : count what would happen, write nothing.
     Returns {"series", "continuity" (was there a <book>.json), "total", "added", "updated", "skipped", "dry_run"}."""
-    book_dir = step_layout.project_path(PROJECTS / "books" / project_slug)
+    book_dir = _book_dir(project_slug)
     book_path = book_dir / f"{project_slug}.json"
     series = series or project_slug
     report: dict[str, Any] = {"series": series, "continuity": book_path.exists(), "total": 0, "added": 0, "updated": 0, "skipped": 0, "dry_run": dry_run}
@@ -810,7 +819,7 @@ def send_to_book(project_slug: str, series: str, names: list[str], dry_run: bool
     words); a character the book does not have is added. Other fields in the book's file are kept. Chapters that are already written
     keep the old wording; only chapters written (or rebuilt) afterwards use the new tokens.
     Returns {"book", "found" (is there a <book>.json), "updated", "added", "unchanged", "missing" (names not in the series), "dry_run"}."""
-    path = step_layout.project_path(PROJECTS / "books" / project_slug) / f"{project_slug}.json"
+    path = _book_dir(project_slug) / f"{project_slug}.json"
     report: dict[str, Any] = {"book": project_slug, "found": path.exists(), "updated": 0, "added": 0, "unchanged": 0, "missing": [], "dry_run": dry_run}
     if not report["found"]:
         return report

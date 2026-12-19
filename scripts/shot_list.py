@@ -465,6 +465,11 @@ def _scene_wardrobe_context(pdir: Path, sc: dict) -> str:
     blk_loc = _norm_key(str((sc.get("block") or {}).get("location") or ""))
     lines: list[str] = []
 
+    try:                                                   # one row per outfit, numbered by first scene, from Step 08
+        import continuity_book as _cbw
+        _cbw.write_scene_wardrobe(pdir)
+    except Exception:  # noqa: BLE001 - the file as it is still works
+        pass
     raw_ws = _read_json_dict(step_home.data_file(pdir, "wardrobe_states.json"))
     for cname, states in raw_ws.items():
         if not isinstance(states, list):

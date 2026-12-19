@@ -23,7 +23,8 @@ from .log import get_logger
 
 log = get_logger("turnaround_prompts")
 FILE = "turnaround_prompts.json"
-VIEWS = ("front", "three_quarter", "profile", "back")
+VIEWS = ("front", "three_quarter", "profile", "back_three_quarter", "back", "back_three_quarter_left", "profile_left",
+         "three_quarter_left")   # the 360-degree ring (turnaround_sheet.RING_VIEWS)
 _LOCK = threading.Lock()
 
 

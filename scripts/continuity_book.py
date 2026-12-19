@@ -1228,30 +1228,193 @@ def _scene_marked_lines(name: str, aliases: list[str], scenes: list[dict], limit
 
 
 def sync_record_wardrobe(pdir: Path, book: dict) -> None:
-    """Write the records' outfit changes into Step 08's per-scene wardrobe (wardrobe_states.json), which keyframes,
-    clips and Step 11's outfit turnarounds read. Rows written by hand stay; earlier record rows are replaced."""
+    """Rebuild Step 08's per-scene wardrobe (wardrobe_states.json) from the continuity book (write_scene_wardrobe)."""
+    write_scene_wardrobe(pdir, book)
+
+
+def _outfit_parts(text: str) -> frozenset[str]:
+    """The comma-separated details of a look, compared loosely ("wearing solid white shirt" is "solid white shirt")."""
+    out = set()
+    for part in re.split(r"[,;]", str(text or "").lower()):
+        part = re.sub(r"^\s*(?:and|wearing)\s+", "", part.strip()).strip(" .")
+        if part:
+            out.add(part)
+    return frozenset(out)
+
+
+def _compact_scenes(ids: list[str], order: list[str]) -> str:
+    """S001, S002, S009, S010 -> "S001-S002,S009-S010" (consecutive in the film's scene order)."""
+    pos = {sid: i for i, sid in enumerate(order)}
+    ids = sorted(set(ids), key=lambda x: pos.get(x, 10**6))
+    runs: list[list[str]] = []
+    for sid in ids:
+        if runs and sid in pos and runs[-1][-1] in pos and pos[sid] == pos[runs[-1][-1]] + 1:
+            runs[-1].append(sid)
+        else:
+            runs.append([sid])
+    return ",".join(r[0] if len(r) == 1 else f"{r[0]}-{r[-1]}" for r in runs)
+
+
+def _expand_scenes(spec: str, order: list[str]) -> list[str]:
+    """ "S001-S002,S011-S9999" -> the scene ids of `order` it covers (by scene number)."""
+    def num(x: str) -> int:
+        m = re.search(r"\d+", x)
+        return int(m.group()) if m else 0
+    out: list[str] = []
+    for part in str(spec or "").replace(" ", "").split(","):
+        if not part:
+            continue
+        a, _, b = part.partition("-")
+        lo, hi = num(a), num(b) if b else num(a)
+        out += [sid for sid in order if lo and lo <= num(sid) <= hi and sid not in out]
+        if not b and part.upper() not in out and lo and not any(num(x) == lo for x in order):
+            out.append(part.upper())
+    return out
+
+
+def scene_wardrobe(pdir: Path, book: dict | None = None, old: dict | None = None) -> dict[str, list[dict]]:
+    """One row per distinct outfit of every Step 08 character, in the order the outfits first appear:
+    {name: [{"scenes": "S001-S002,S009-S010", "location": "", "wardrobe": <look>, "source": "continuity"}, ...]}.
+    A scene's look is, first, an outfit set by hand on Step 10 / 11 for that scene (a row of the old file without a
+    source, or the "hand" scenes of a rebuilt row: later steps do not write back into Step 08), then its cast-lock token
+    (Step 08 Scene Continuity Locks), then the character's base token. Scenes with the same look share a row; a look that
+    only adds details to another ("red yarn hair") is the same outfit and keeps the fuller text. A character with no
+    scene locks and no hand outfits keeps its cast records' outfit changes. Rows of names Step 08 does not have stay."""
+    import cast_lock
     import cast_records
-    rows = cast_records.wardrobe_states(book)
+    book = book if book is not None else load(pdir)
+    old = old if isinstance(old, dict) else {}
+    lock = cast_lock.load(pdir)
+    log_rows = [x for x in book.get("scene_log") or [] if isinstance(x, dict) and x.get("scene")]
+    order = [str(x["scene"]) for x in log_rows]
+    for sid in sorted(lock):
+        if sid not in order:
+            order.append(sid)
+    present: dict[str, set[str]] = {}
+    where = {str(x["scene"]): str(x.get("location") or "").lower() for x in log_rows}
+    for x in log_rows:
+        for n in x.get("characters") or []:
+            present.setdefault(str(n).strip().lower(), set()).add(str(x["scene"]))
+    records = cast_records.wardrobe_states(book)
+    names = {str(c.get("name") or "").strip().lower() for c in book.get("characters") or [] if isinstance(c, dict)}
+    out: dict[str, list[dict]] = {}
+    for c in book.get("characters") or []:
+        if not isinstance(c, dict) or not str(c.get("name") or "").strip():
+            continue
+        name = str(c["name"]).strip()
+        base = str(c.get("token") or "").strip()
+        locked = {sid: str(((v.get("characters") or {}).get(k) or {}).get("token") or "").strip()
+                  for sid, v in lock.items() if isinstance(v, dict)
+                  for k in (v.get("characters") or {}) if str(k).strip().lower() == name.lower()}
+        locked = {sid: t for sid, t in locked.items() if t}
+        hand: dict[str, tuple[str, str]] = {}                 # scene -> (look, location) set by hand
+        for row in next((v for k, v in old.items() if str(k).lower() == name.lower() and isinstance(v, list)), []):
+            if not isinstance(row, dict) or not str(row.get("wardrobe") or "").strip():
+                continue
+            text, loc = str(row["wardrobe"]).strip(), str(row.get("location") or "").strip()
+            if row.get("source") == "continuity":
+                sids = [str(x) for x in row.get("hand") or []]
+            elif row.get("source"):
+                continue                                      # record rows are rebuilt from the records
+            else:
+                sids = _expand_scenes(str(row.get("scenes") or ""), order)
+                if not sids and loc:
+                    sids = [sid for sid in order if loc.lower() in where.get(sid, "")]
+            for sid in sids:
+                hand[sid] = (text, loc)
+                if sid not in order:
+                    order.append(sid)
+        if not locked and not hand:
+            rec_rows = next((v for k, v in records.items() if str(k).lower() == name.lower()), None)
+            if rec_rows:
+                out[name.lower()] = [{**r, "source": "record"} for r in rec_rows]
+            continue
+        scenes = [sid for sid in order if sid in present.get(name.lower(), set()) or sid in locked or sid in hand]
+        groups: list[dict] = []
+        for sid in scenes:
+            text = (hand.get(sid) or ("", ""))[0] or locked.get(sid) or base
+            if not text:
+                continue
+            parts = _outfit_parts(text)
+            g = next((g for g in groups if parts <= g["parts"] or g["parts"] <= parts), None)
+            if g is None:
+                g = {"text": text, "parts": parts, "scenes": [], "hand": [], "locs": set()}
+                groups.append(g)
+            elif g["parts"] < parts:
+                g["text"], g["parts"] = text, parts
+            g["scenes"].append(sid)
+            if sid in hand:
+                g["hand"].append(sid)
+                g["locs"].add(hand[sid][1])
+        rows = []
+        for g in groups:
+            row = {"scenes": _compact_scenes(g["scenes"], order), "location": "", "wardrobe": g["text"], "source": "continuity"}
+            if g["hand"]:
+                row["hand"] = g["hand"]
+                if len(g["hand"]) == len(g["scenes"]) and len(g["locs"]) == 1:
+                    row["location"] = next(iter(g["locs"]))
+            rows.append(row)
+        if rows:
+            out[name.lower()] = rows
+    for k, v in old.items():                                  # rows under a name Step 08 does not have (an alias)
+        if str(k).lower() not in names and str(k).lower() not in out and isinstance(v, list):
+            out[k] = v
+    return out
+
+
+def _safe_slug(name: str) -> str:
+    return "".join(ch if ch.isalnum() else "_" for ch in str(name).lower()).strip("_") or "char"
+
+
+def write_scene_wardrobe(pdir: Path, book: dict | None = None) -> bool:
+    """Write scene_wardrobe() to wardrobe_states.json when it differs (the old file is kept as .bak). Outfit pictures
+    (assets/turnarounds/<name>_outfit<N>_*) are numbered by row, so each follows its outfit to its new number; a picture
+    of an outfit that is gone moves to turnarounds/_old_outfits/. Returns True when the file changed."""
+    book = book if book is not None else load(pdir)
+    if not book.get("characters"):
+        return False
     f = step_home.data_file(pdir, "wardrobe_states.json")
     try:
-        doc = json.loads(f.read_text(encoding="utf-8")) if f.is_file() else {}
+        old = json.loads(f.read_text(encoding="utf-8")) if f.is_file() else {}
     except (OSError, ValueError):
-        doc = {}
-    if not isinstance(doc, dict):
-        doc = {}
-    changed = False
-    for k in list(doc):
-        if isinstance(doc[k], list):
-            kept = [x for x in doc[k] if not (isinstance(x, dict) and x.get("source") == "record")]
-            if kept != doc[k]:
-                doc[k] = kept
-                changed = True
-    for k, states in rows.items():
-        doc[k] = [*(doc.get(k) if isinstance(doc.get(k), list) else []), *states]
-        changed = True
-    if changed:
-        f.parent.mkdir(parents=True, exist_ok=True)
-        f.write_text(json.dumps({k: v for k, v in doc.items() if v}, indent=1, ensure_ascii=False), encoding="utf-8")
+        old = {}
+    old = old if isinstance(old, dict) else {}
+    rows = scene_wardrobe(pdir, book, old)
+    if old == rows:
+        return False
+    f.parent.mkdir(parents=True, exist_ok=True)
+    if f.is_file():
+        f.with_name(f.name + ".bak").write_text(f.read_text(encoding="utf-8"), encoding="utf-8")
+    f.write_text(json.dumps(rows, indent=1, ensure_ascii=False), encoding="utf-8")
+    import step_layout
+    t_dir = step_layout.project_path(pdir) / "assets" / "turnarounds"
+    if t_dir.is_dir():
+        old_by = {str(k).lower(): v for k, v in old.items() if isinstance(v, list)}
+        for name, new_rows in rows.items():
+            prev = [x for x in old_by.get(name.lower(), []) if isinstance(x, dict) and str(x.get("wardrobe") or "").strip()]
+            safe = _safe_slug(name)
+            moves: list[tuple[Path, str]] = []
+            for i, row in enumerate(prev, start=1):
+                parts = _outfit_parts(row.get("wardrobe"))
+                j = next((n for n, r in enumerate(new_rows, start=1)
+                          if parts <= _outfit_parts(r["wardrobe"]) or _outfit_parts(r["wardrobe"]) <= parts), 0)
+                for src in t_dir.glob(f"{safe}_outfit{i}_*"):
+                    rest = src.name[len(f"{safe}_outfit{i}_"):]
+                    moves.append((src, f"{safe}_outfit{j}_{rest}" if j else ""))
+            staged = []
+            for src, dst in moves:                       # two steps, so outfit2 -> outfit1 and outfit1 -> outfit2 both work
+                tmp = src.with_name(src.name + ".moving")
+                src.replace(tmp)
+                staged.append((tmp, dst))
+            for tmp, dst in staged:
+                target = t_dir / dst if dst else None
+                if target is None or target.exists():
+                    old_dir = t_dir / "_old_outfits"
+                    old_dir.mkdir(exist_ok=True)
+                    tmp.replace(old_dir / tmp.name[: -len(".moving")])
+                else:
+                    tmp.replace(target)
+    return True
 
 
 def _lines_about(name: str, scenes: list[dict], others: list[str] | None = None) -> str:

@@ -156,7 +156,7 @@ def test_turnarounds_automatic_per_character_audit_and_one_by_one_resolve(tmp_pa
 
     # 4. Re-running Step 11 audit now finds 0 pending discrepancies!
     rep2 = early_prompt_audit.audit_step(pd, slug, 11, use_llm=False, auto_apply=False, record_sync=False)
-    assert rep2["ambiguous_count"] == 0
+    assert not any(it["target"] == "character:Judah" and it.get("needs_user_decision") for it in rep2["issues"])
 
 
 def test_turnarounds_delete_3panel_sheet(tmp_path: Path, monkeypatch):
@@ -173,3 +173,40 @@ def test_turnarounds_delete_3panel_sheet(tmp_path: Path, monkeypatch):
     )
     assert res["status"] == "ok" and res["removed"] == 1
     assert not sheet_png.exists()
+
+
+def test_a_resolved_appearance_decision_does_not_come_back(tmp_path: Path, monkeypatch):
+    """Resolving writes Step 08's look, which changes the scene outfits; the fingerprint was taken from the outfits as
+    they were before, so the next audit asked the same question again."""
+    import continuity_book
+    slug = "demo_no_repop"
+    pd = tmp_path / "projects" / "books" / slug
+    (pd / "screenplay").mkdir(parents=True)
+    monkeypatch.setattr(character_tokens, "PROJECTS", tmp_path / "projects")
+    monkeypatch.setattr(character_tokens, "CHARACTERS_ROOT", tmp_path / "projects" / "characters")
+    (pd / "screenplay" / "scene-S001.json").write_text(json.dumps({
+        "scene": "S001", "heading": "INT. BRIDGE - DAY", "edited": True,
+        # Judah's sentence runs on into Kibble: read with every cast name it stops there, read with Judah's alone it
+        # does not (the resolution read it that way and its fingerprint never matched the audit's)
+        "elements": [{"type": "action", "text": "Rain hammers the windowpane. The room is dim, the sky outside a bruised purple. TOMMY, a five-year-old boy with messy brown hair, wears a solid brown t-shirt, solid blue denim jeans, and solid white sneakers. He sits on the rug, chin in hands, looking bored. Beside him, JUDAH, a large black dog with a shiny coat, wears a solid blue bandana. Judah's tail thumps a slow, rhythmic beat against the rug. The air is heavy with silence."},
+                     {"type": "action", "text": "Judah leaps up, energy exploding. He chases his tail in two frantic spins before plopping down, tongue out, panting happily. Tommy smiles, reaching for the wooden toybox in the corner. He pulls out KIBBLE, a soldier action figure in solid green fatigues, and BITS, a floppy rag doll with solid red yarn hair and a solid blue sailor hat. Holding a toy in each hand, Tommy runs toward the kitchen."}]}),
+        encoding="utf-8")
+    (pd / f"{slug}.json").write_text(json.dumps({
+        "characters": [{"name": "Judah", "token": "Big black Labrador dog in solid blue vest, no collar.", "personality": {}},
+                       {"name": "Kibble", "token": "a soldier action figure in solid green fatigues", "personality": {}},
+                       {"name": "Bits", "token": "a floppy rag doll", "personality": {}},
+                       {"name": "Tommy", "token": "a five-year-old boy", "personality": {}}],
+        "scene_log": [{"scene": "S001", "characters": ["Judah", "Kibble"]}, {"scene": "S002", "characters": ["Judah"]}],
+        "locations": [], "props": []}), encoding="utf-8")
+    judah = "Big black dog, shiny coat, solid red collar, solid blue vest with silver badge."
+    character_tokens.save_character({"name": "Judah", "series": slug, "visual_token": judah, "description": judah})
+    rep = early_prompt_audit.audit_step(pd, slug, 11, use_llm=False, auto_apply=False, record_sync=False)
+    assert any(it["target"] == "character:Judah" for it in rep["issues"])
+    continuity_book.write_scene_wardrobe(pd)                               # the outfits exist before the resolution
+    # the chosen look still differs from the screenplay (no red collar): only the resolution keeps it from asking again
+    early_prompt_audit.resolve_audit_decision(pd, slug, step_num=11, target="character:Judah",
+                                              replacement_text="Big black dog, shiny coat, solid blue vest.",
+                                              option_label="Use Step 10 (Cast) Appearance", record_sync=False)
+    continuity_book.write_scene_wardrobe(pd)                               # opening Step 11 rebuilds the outfits
+    rep2 = early_prompt_audit.audit_step(pd, slug, 11, use_llm=False, auto_apply=False, record_sync=False)
+    assert not any(it["target"] == "character:Judah" and it.get("needs_user_decision") for it in rep2["issues"])

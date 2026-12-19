@@ -1359,9 +1359,14 @@ def _step11(pd: Path, slug: str, run: _Run) -> None:
             new = still
             why.append(still_why)
         add = []
-        if not POSE.search(new or text) and not turnaround_sheet.is_non_humanoid(who, (new or text).split("Negative:")[0]):
+        # a one-picture sheet (all views, expressions) has its own layout words: an A-pose and a white background are
+        # for one view. Asked on Bits's all-views prompt, it opened Resolve Decisions after each picture drawn.
+        sheet = bool(re.search(r"one-canvas|expression|\bviews\b", fname, re.IGNORECASE))
+        if sheet:
+            pass
+        elif not POSE.search(new or text) and not turnaround_sheet.is_non_humanoid(who, (new or text).split("Negative:")[0]):
             add.append("Neutral A-pose, arms slightly away from the body, full body in frame")
-        if not BACKGROUND.search(new or text):
+        if not sheet and not BACKGROUND.search(new or text):
             add.append("on a plain white background, even flat lighting")
         if add:
             new = f"{(new or text).rstrip('. ')}. {', '.join(add)}."

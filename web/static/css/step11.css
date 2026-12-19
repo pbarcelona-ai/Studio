@@ -122,3 +122,19 @@
   #panel-step-11 .t11-frame { background: var(--t11-cyc); border-radius: var(--radius-sm); }
   #panel-step-11 .t11-view, #panel-step-11 .t11-view:nth-child(3) { padding: 0 0 0 var(--space-3); }
 }
+
+/* Editable descriptions: the text, then a small Edit button; editing shows a text box with Save and Cancel */
+#panel-step-11 .t11-editable { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px var(--space-2); }
+#panel-step-11 .t11-editable .t11-editable-text { margin: 0; flex: 1 1 240px; }
+#panel-step-11 .t11-edit { min-height: 32px; padding: 2px 10px; font-size: var(--text-xs); }
+#panel-step-11 .t11-edit-box {
+  flex: 1 1 100%; width: 100%; max-width: 75ch; font: inherit; font-size: var(--text-sm); line-height: 1.5;
+  padding: var(--space-2); color: var(--t11-ink); background: var(--bg-elevated); border: 1px solid var(--t11-rule);
+  border-radius: var(--radius-sm); resize: vertical;
+}
+#panel-step-11 .t11-edit-actions { display: flex; gap: var(--space-2); flex: 1 1 100%; }
+
+/* The 360-degree turnaround: the second strip (180-315 degrees) under the first */
+#panel-step-11 .t11-sheet--far { margin-top: var(--space-6); }
+#panel-step-11 .t11-outfit-head .t11-ring { margin-left: auto; }
+#panel-step-11 .t11-outfit-head .t11-ring ~ .t11-danger { margin-left: 0; }

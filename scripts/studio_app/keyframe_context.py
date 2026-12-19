@@ -282,6 +282,11 @@ def load_keyframe_project_context(slug: str, pd: Path) -> dict[str, Any]:
                     cast_profiles[ak] = cast_profiles[str(c["name"]).strip().lower()]
 
     # Step 08 wardrobe states per scene/location
+    try:                                                   # one row per outfit, numbered by first scene, from Step 08
+        import continuity_book as _cbw
+        _cbw.write_scene_wardrobe(pd)
+    except Exception as e:  # noqa: BLE001 - the file as it is still works
+        log.debug("wardrobe rebuild failed: %s", e)
     wardrobe_states: dict[str, list[dict[str, Any]]] = {}
     raw_ws = _read_json_dict(step_home.data_file(pd, "wardrobe_states.json"))
     for k, v in raw_ws.items():
@@ -1226,6 +1231,14 @@ def build_shot_keyframe_info(
                 style_ov_tag = f" [CHARACTER STYLE: {ov_st['positives']}]"
 
         sc_wardrobe, prefer_outfit = match_wardrobe_state(ctx, c, sc_id, heading)
+        if sc_wardrobe and base_tok:
+            # this scene's outfit row is a whole look (the scene's cast-lock token: who, size, face, clothes): it is the
+            # character's look in this scene, alone. Joined to the main look it drew both outfits at once.
+            import continuity_book as _cbk
+            sw = re.sub(r"\s*\(in [^)]*\)$", "", sc_wardrobe)
+            w_parts, b_parts = _cbk._outfit_parts(sw), _cbk._outfit_parts(base_tok)
+            if len(w_parts & b_parts) >= 2 or len(w_parts) >= 4:
+                base_tok, sc_wardrobe = clean_character_token(sw, ctx, c), ""
         if sc_wardrobe and isinstance(rec.get("record"), dict):
             # a record: its look with this scene's outfit in place of the first one (both outfits in one prompt
             # drew a mix of the two)

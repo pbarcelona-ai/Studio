@@ -5909,10 +5909,13 @@
       }));
     } catch (e) {}
 
-    // 1b. Step 08 Continuity Book (authoritative script-synced descriptions take priority over stale Coverage)
+    // 1b. Step 08 Continuity (authoritative script-synced descriptions take priority over stale Coverage). Once it has a
+    // cast, it decides who is in the film: the book's read-in (Coverage) only fills in roles, it adds no characters.
+    let continuityCast = false;
     try {
       const cb = await callApi(`/api/continuity_book?project=${encodeURIComponent(slug)}`);
       const cbChars = (cb && cb.book && Array.isArray(cb.book.characters)) ? cb.book.characters : [];
+      continuityCast = cbChars.some(c => c && c.name);
       cbChars.forEach(c => {
         if (!c || !c.name) return;
         const tok = String(c.token || c.description || "").trim();
@@ -5923,12 +5926,15 @@
       });
     } catch (e) {}
 
-    // 2. Coverage characters (from Read It In)
+    // 2. Coverage characters (from Read It In). Spellings compare loosely: "Panther (Antagonist)" is "The Panther".
+    const castKey = (n) => String(n || "").toLowerCase().replace(/\([^)]*\)/g, " ").replace(/^\s*(the|a|an)\s+/, "").replace(/\s+/g, " ").trim();
+    const castKeys = () => new Set([...merged.keys()].map(castKey));
     try {
       const rd = await callApi(`/api/readin?project=${encodeURIComponent(slug)}`);
       const covChars = (rd && rd.coverage && Array.isArray(rd.coverage.characters)) ? rd.coverage.characters : [];
       covChars.forEach(c => {
         if (!c) return;
+        if (continuityCast && !castKeys().has(castKey(c.name || c))) return;   // not in Step 08's cast (any spelling)
         upsert(c.name || c, {
           role: c.role || "",
           description: c.description || "",
@@ -6033,7 +6039,7 @@
     );
     if (summaryEl) {
       summaryEl.innerHTML = `<strong style="color:var(--c-tungsten)">${allChars.length} character(s)</strong> found for <strong>${slug}</strong>` +
-        (allChars.length ? " — upload reference pictures, pick character types or mixed-media styles, edit dossiers, or add characters." : " — click <strong>➕ Add Character</strong> or <strong>🔄 Sync from Book</strong> to populate your cast.");
+        (allChars.length ? " — upload reference pictures, pick character types or mixed-media styles, edit dossiers, or add characters." : " — click <strong>➕ Add Character</strong> or <strong>🔄 Sync from Continuity</strong> to load the cast of Step 08 Continuity.");
     }
     if (badgeEl) {
       badgeEl.textContent = allChars.length ? `✓ ${allChars.length} Characters` : "No Characters Yet";
@@ -6083,7 +6089,7 @@
       const empty = document.createElement("div");
       empty.className = "direct-story-card";
       empty.style.cssText = "grid-column:1/-1;color:var(--c-muted);font-size:var(--text-sm);";
-      empty.textContent = "No characters extracted yet for this book. Click '🔄 Sync from Book' if you have a continuity book, or click '➕ Add Character' to add your cast manually.";
+      empty.textContent = "No characters yet. Click '🔄 Sync from Continuity' once Step 08 Continuity has a cast, or click '➕ Add Character' to add your cast manually.";
       grid.appendChild(empty);
       return;
     }
@@ -6787,7 +6793,7 @@
         if (!slug) { alert("Pick or save a book in Step 01 first."); return; }
         btnSync.disabled = true;
         const summaryEl = $("v2CastSummary");
-        if (summaryEl) summaryEl.textContent = `Syncing characters from "${slug}" continuity book…`;
+        if (summaryEl) summaryEl.textContent = `Syncing characters from Step 08 Continuity of "${slug}"…`;
         try {
           const res = await callApi("/api/characters", { action: "sync", project: slug, series: slug, overwrite: true });
           if (window.loadPCastRefs) window.loadPCastRefs();
@@ -6798,7 +6804,7 @@
           if (updated) parts.push(`updated ${updated}`);
           if (added) parts.push(`added ${added}`);
           const detail = parts.length ? parts.join(", ") : `checked ${Number(res?.total || 0)}`;
-          if (summaryEl) summaryEl.innerHTML += ` <span style="color:var(--c-ok)">(Synced from Step 07: ${detail})</span>`;
+          if (summaryEl) summaryEl.innerHTML += ` <span style="color:var(--c-ok)">(Synced from Step 08 Continuity: ${detail})</span>`;
         } catch (err) {
           alert(err.message);
           await loadV2Cast();
@@ -13891,12 +13897,29 @@
 
   // Step 11 reads as a model sheet: each outfit's four views stand on one studio backdrop (the strip), each view's
   // buttons and prompts in the column under it, then the sheets drawn from the views. Styles: static/css/step11.css.
+  // The 360-degree turnaround: eight views 45 degrees apart, in two strips (right side to the back, then the left side
+  // back round to the front). The first strip is the four views every character needs.
   const T11_VIEWS = [
     ["front", "Front", "front view"],
     ["three_quarter", "3/4", "3/4 view"],
     ["profile", "Profile", "profile"],
     ["back", "Back", "back view"],
   ];
+  const T11_RING = [
+    ["front", "Front 0°", "front view"],
+    ["three_quarter", "3/4 45°", "3/4 view"],
+    ["profile", "Side 90°", "side view"],
+    ["back_three_quarter", "Rear 3/4 135°", "rear 3/4 view"],
+    ["back", "Back 180°", "back view"],
+    ["back_three_quarter_left", "Rear 3/4 225°", "rear 3/4 view (left)"],
+    ["profile_left", "Side 270°", "side view (left)"],
+    ["three_quarter_left", "3/4 315°", "3/4 view (left)"],
+  ];
+  // the view each one is turned from (the front is drawn from the description)
+  const T11_RING_FROM = {
+    three_quarter: "front", profile: "three_quarter", back_three_quarter: "profile", back: "back_three_quarter",
+    three_quarter_left: "front", profile_left: "three_quarter_left", back_three_quarter_left: "profile_left",
+  };
 
   function t11El(tag, cls, text) {
     const el = document.createElement(tag);
@@ -13910,6 +13933,44 @@
     b.type = "button";
     if (title) b.title = title;
     return b;
+  }
+
+  // A description shown on the sheet with an Edit button: Edit swaps it for a text box with Save and Cancel. Save sends
+  // body(text) to /api/v2_turnaround_text_save and reloads the page (an outfit made the same as another joins it).
+  function t11EditableText(tag, cls, text, what, title, body) {
+    const wrap = t11El("div", "t11-editable " + cls);
+    const shown = t11El(tag, "t11-editable-text", text || "No description yet.");
+    const btnEdit = t11Button("Edit", "btn--ghost t11-edit", title);
+    btnEdit.setAttribute("aria-label", `Edit ${what}`);
+    wrap.append(shown, btnEdit);
+    btnEdit.addEventListener("click", () => {
+      const box = t11El("textarea", "t11-edit-box");
+      box.value = text || "";
+      box.rows = 3;
+      box.setAttribute("aria-label", what);
+      const btnSave = t11Button("Save", "btn--primary", `Save ${what}`);
+      const btnCancel = t11Button("Cancel", "btn--ghost", "Keep it as it was");
+      const row = t11El("div", "t11-edit-actions");
+      row.append(btnSave, btnCancel);
+      wrap.replaceChildren(box, row);
+      box.focus();
+      btnCancel.addEventListener("click", () => wrap.replaceChildren(shown, btnEdit));
+      btnSave.addEventListener("click", async () => {
+        const val = box.value.trim();
+        if (!val) { box.focus(); return; }
+        btnSave.disabled = true;
+        setV2TurnStatus(`Saving ${what}…`);
+        try {
+          await callApi("/api/v2_turnaround_text_save", body(val));
+          setV2TurnStatus(`Saved ${what}. Draw its pictures again to use it.`);
+          await loadV2Turnarounds();
+        } catch (err) {
+          btnSave.disabled = false;
+          setV2TurnStatus(`Could not save ${what}: ${err.message || err}`);
+        }
+      });
+    });
+    return wrap;
   }
 
   // "JUDAH" / "judah" -> "Judah"; a name already in mixed case stays as written
@@ -13940,12 +14001,24 @@
     img.addEventListener("keydown", (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); open(); } });
   }
 
+  // The element that scrolls the page around `el`: a panel can scroll instead of the window.
+  function t11Scroller(el) {
+    for (let p = el && el.parentElement; p; p = p.parentElement) {
+      const oy = getComputedStyle(p).overflowY;
+      if ((oy === "auto" || oy === "scroll") && p.scrollHeight > p.clientHeight) return p;
+    }
+    return document.scrollingElement || document.documentElement;
+  }
+
   function renderV2Turnarounds() {
     const list = $("v2TurnList");
     const summary = $("v2TurnSummary");
     const badge = $("v2TurnBadge");
     if (!list) return;
-    const savedY = window.scrollY || 0;
+    // The page kept still while it is drawn again: the scroll of the element that really scrolls, and the list's
+    // height held until its pictures have loaded (they start 0 px high, the page shrank and jumped up).
+    const scroller = t11Scroller(list);
+    const savedY = scroller.scrollTop || 0;
     const prevH = list.offsetHeight;
     if (prevH > 0) list.style.minHeight = prevH + "px";
     list.innerHTML = "";
@@ -14034,7 +14107,8 @@
       }
       if (Array.isArray(c.aliases) && c.aliases.length) facts.push(`Also called ${c.aliases.join(", ")}.`);
       head.appendChild(t11El("p", "t11-facts", facts.join(" ")));
-      if (c.desc) head.appendChild(t11El("p", "t11-desc", c.desc));
+      head.appendChild(t11EditableText("p", "t11-desc", c.desc || "", `${display}'s description`,
+        `Edit ${display}'s description (saved to Step 10 Cast)`, (text) => ({ project: v2TurnState.project, character: c.name, text })));
       card.appendChild(head);
 
       outfits.forEach((of, ofIdx) => {
@@ -14046,7 +14120,11 @@
 
         const ofHead = t11El("div", "t11-outfit-head");
         ofHead.appendChild(t11El("h4", "t11-outfit-title", `${ofName}: ${where}`));
-        if (of.wardrobe && of.wardrobe !== c.desc) {
+        if (of.id && of.id !== "default") {
+          ofHead.appendChild(t11EditableText("span", "t11-outfit-wardrobe", of.wardrobe || "", `${display}'s ${ofName.toLowerCase()}`,
+            `Edit ${ofName.toLowerCase()} of ${display} (kept for its scenes ${t11Scenes(of.scenes)})`,
+            (text) => ({ project: v2TurnState.project, character: c.name, outfit_index: ofIdx, text })));
+        } else if (of.wardrobe && of.wardrobe !== c.desc) {
           ofHead.appendChild(t11El("span", "t11-outfit-wardrobe", of.wardrobe));
         } else if (!of.wardrobe && !c.desc) {
           ofHead.appendChild(t11El("span", "t11-outfit-wardrobe", "No wardrobe set in Step 08 yet."));
@@ -14077,16 +14155,54 @@
         }
         sec.appendChild(ofHead);
 
-        // The strip: backdrop, then picture and controls of each view in turn
-        const sheet = t11El("div", "t11-sheet");
-        sheet.appendChild(t11El("div", "t11-backdrop"));
+        // Two strips of four (0-135 degrees, then 180-315): backdrop, then picture and controls of each view in turn
+        const strips = [t11El("div", "t11-sheet"), t11El("div", "t11-sheet t11-sheet--far")];
+        strips.forEach((st) => st.appendChild(t11El("div", "t11-backdrop")));
+        const ringDone = T11_RING.filter(([v]) => of.views && of.views[v] && of.views[v].has_image).length;
+        const btnRing = t11Button(ringDone >= T11_RING.length ? "Full 360° drawn" : `Draw the missing views (${ringDone} of 8)`,
+          "btn--secondary t11-ring",
+          `Draw each missing view of ${display} in turn, each turned 45 degrees from the one before (Angles app)`);
+        btnRing.disabled = ringDone >= T11_RING.length || !(of.views && of.views.front && of.views.front.has_image);
+        if (!(of.views && of.views.front && of.views.front.has_image)) btnRing.title = `Draw the front of ${display} first.`;
+        btnRing.addEventListener("click", async () => {
+          btnRing.disabled = true;
+          // in turning order: each view after the one it is turned from (the left side goes 315, 270, then 225)
+          // the back before the rear 3/4: a four-legged animal's rear 3/4 is turned from its back
+          const order = ["front", "three_quarter", "profile", "back", "back_three_quarter",
+            "three_quarter_left", "profile_left", "back_three_quarter_left"];
+          for (const vk of order) {
+            const vname = (T11_RING.find((x) => x[0] === vk) || [, , vk])[2];
+            if (vk === "front" || (of.views[vk] && of.views[vk].has_image)) continue;
+            setV2TurnStatus(`Drawing the ${vname} of ${display} (${ofName.toLowerCase()}), turned from the ${(T11_RING.find((x) => x[0] === T11_RING_FROM[vk]) || [, , ""])[2]}…`);
+            try {
+              const res = await callApi("/api/v2_turnaround_render", {
+                project: v2TurnState.project, character: c.name, outfit_id: outfitId, view: vk,
+                desc: c.desc, wardrobe: of.wardrobe || "", look: v2TurnState.look, engine: _currentV2VisualEngine(),
+              });
+              of.views[vk] = { has_image: true, image_url: res.image_url + "?t=" + Date.now() };
+              for (const extra of res.also_saved || []) of.views[extra] = { has_image: true, image_url: "" };
+            } catch (err) {
+              setV2TurnStatus(`Stopped at the ${vname} of ${display}: ` + (err.message || err), true);
+              renderV2Turnarounds();
+              return;
+            }
+          }
+          setV2TurnStatus(`Drew the full 360° turnaround of ${display} (${ofName.toLowerCase()}).`);
+          renderV2Turnarounds();
+        });
+        ofHead.insertBefore(btnRing, ofHead.querySelector(".t11-danger"));
         const hasOutfitFront = Boolean(of.views && of.views.front && of.views.front.has_image);
         const hasBaseFront = Boolean(outfits[0] && outfits[0].views && outfits[0].views.front && outfits[0].views.front.has_image);
         const hasFrontRef = hasOutfitFront || hasBaseFront;
 
-        T11_VIEWS.forEach(([vk, vlabel, vname], col) => {
+        T11_RING.forEach(([vk, vlabel, vname], ringIdx) => {
+          const col = ringIdx % 4;
+          const sheet = strips[Math.floor(ringIdx / 4)];
           const vinfo = (of.views && of.views[vk]) || {};
-          const needsFront = vk !== "front" && !hasFrontRef;
+          const fromView = T11_RING_FROM[vk];
+          // the views past the side are turned from their neighbour, which must be drawn first
+          const fromInfo = fromView && !["three_quarter", "profile", "back"].includes(vk) ? (of.views && of.views[fromView]) || {} : null;
+          const needsFront = (vk !== "front" && !hasFrontRef) || Boolean(fromInfo && !fromInfo.has_image);
           const what = `the ${vname} of ${display} (${ofName.toLowerCase()})`;
 
           const frame = t11El("figure", "t11-frame");
@@ -14100,7 +14216,9 @@
             frame.appendChild(img);
           } else {
             frame.classList.add("t11-frame--empty");
-            frame.appendChild(t11El("span", "", needsFront ? "Draw the front first. This view is drawn from it." : "Not drawn yet"));
+            const fromLabel = fromInfo && hasFrontRef ? (T11_RING.find((x) => x[0] === fromView) || [, "front"])[1] : "Front";
+            frame.appendChild(t11El("span", "", needsFront
+              ? `Draw the ${fromLabel} view first. This view is that one turned 45°.` : "Not drawn yet"));
           }
           sheet.appendChild(frame);
 
@@ -14109,13 +14227,19 @@
           box.appendChild(t11El("span", "t11-caption", vlabel));
 
           const row = t11El("div", "t11-actions");
+          // the button names the view to draw first: "Draw 270° first" (the 225° view is the 270° one turned 45°)
+          const firstLabel = fromInfo && hasFrontRef
+            ? `Draw ${((T11_RING.find((x) => x[0] === fromView) || [, ""])[1].match(/\d+°/) || ["that view"])[0]} first`
+            : "Draw the front first";
           const btnGen = t11Button(
-            vinfo.has_image ? "Draw again" : (needsFront ? "Draw the front first" : "Draw"),
+            vinfo.has_image ? "Draw again" : (needsFront ? firstLabel : "Draw"),
             (vinfo.has_image ? "btn--secondary" : "btn--primary") + " t11-draw"
           );
           if (needsFront) {
             btnGen.disabled = true;
-            btnGen.title = `The ${vname} is drawn from the front view. Draw or upload the front of ${display} first.`;
+            btnGen.title = fromInfo && hasFrontRef
+              ? `The ${vname} is the ${(T11_RING.find((x) => x[0] === fromView) || [, , ""])[2]} turned 45 degrees. Draw that first.`
+              : `The ${vname} is drawn from the front view. Draw or upload the front of ${display} first.`;
           } else if (vk !== "front") {
             btnGen.title = `Drawn from the front view of ${display}, so face, clothing and proportions match.`;
           }
@@ -14281,12 +14405,12 @@
           });
           sheet.appendChild(box);
         });
-        sec.appendChild(sheet);
+        strips.forEach((st) => sec.appendChild(st));
 
         // Sheets drawn from the views
         const sheets = t11El("div", "t11-sheets");
         const frontOk = hasOutfitFront;
-        [["canvas", "/api/v2_turnaround_views", "All views in one picture", "the views", "The 3/4, profile and back drawn together from the front view."],
+        [["canvas", "/api/v2_turnaround_views", "All views in one picture", "the views", "The 3/4, profile and back drawn together from the front view. Fills only views not drawn yet; drawn views are kept."],
          ["expressions", "/api/v2_expression_sheet", "Expression sheet", "the expression sheet", "Faces from Step 10, drawn from the front view."]
         ].forEach(([key, api, title, what, note]) => {
           const item = t11El("div", "t11-sheet-item");
@@ -14302,7 +14426,7 @@
             item.appendChild(im);
           }
           const ctrls = t11El("div", "t11-sheet-ctrls");
-          const b = t11Button(info.has_image ? "Draw again" : "Draw", "btn--secondary",
+          const b = t11Button(info.has_image ? "Draw again" : "Draw", "btn--primary",     // as the 3-panel sheet's
             frontOk ? `Draw ${what} of ${display} in one picture from the front view` : "Draw the front view first");
           b.disabled = !frontOk;
           b.addEventListener("click", async () => {
@@ -14320,6 +14444,28 @@
             }
           });
           ctrls.appendChild(b);
+          if (info.has_image && info.image_url) {           // Download and Delete, as on the 3-panel sheet
+            const dl = t11El("a", "btn btn--ghost", "Download");
+            dl.href = info.image_url;
+            dl.download = `${c.slug || "character"}_${outfitId}_${key === "canvas" ? "views" : "expressions"}.png`;
+            ctrls.appendChild(dl);
+            const del = t11Button("Delete", "btn--ghost t11-danger", `Delete ${what} of ${display}`);
+            del.addEventListener("click", async () => {
+              if (!confirm(`Delete ${what} of ${display} (${ofName.toLowerCase()})?`)) return;
+              del.disabled = true;
+              try {
+                await callApi("/api/v2_turnaround_delete", { project: v2TurnState.project, character: c.name,
+                                                             outfit_id: outfitId, view: key === "canvas" ? "views" : "expressions" });
+                of[key] = { has_image: false, image_url: "" };
+                renderV2Turnarounds();
+                setV2TurnStatus(`Deleted ${what} of ${display}.`);
+              } catch (err) {
+                setV2TurnStatus(`Could not delete ${what} of ${display}: ` + (err.message || err), true);
+                del.disabled = false;
+              }
+            });
+            ctrls.appendChild(del);
+          }
           item.appendChild(ctrls);
           mountV2TurnPrompt(item, c.name, outfitId, key, title);
           sheets.appendChild(item);
@@ -14416,11 +14562,27 @@
     });
 
     loadV2TurnPrompts();
-    window.scrollTo({ top: savedY, behavior: "instant" });
-    requestAnimationFrame(() => {
-      window.scrollTo({ top: savedY, behavior: "instant" });
+    scroller.scrollTop = savedY;
+    requestAnimationFrame(() => { scroller.scrollTop = savedY; });
+    const pending = [...list.querySelectorAll("img")].filter((im) => !im.complete);
+    let released = false;
+    const release = () => {
+      if (released) return;
+      released = true;
       list.style.minHeight = "";
-    });
+      scroller.scrollTop = savedY;
+    };
+    if (!pending.length) {
+      requestAnimationFrame(release);
+    } else {
+      let left = pending.length;
+      pending.forEach((im) => {
+        const done = () => { if (--left <= 0) release(); };
+        im.addEventListener("load", done, { once: true });
+        im.addEventListener("error", done, { once: true });
+      });
+      setTimeout(release, 5000);                 // a lazy picture far down may never load: let go anyway
+    }
   }
 
   let _v2Step10LastAutoAuditSig = "";

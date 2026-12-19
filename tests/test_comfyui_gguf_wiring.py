@@ -369,3 +369,98 @@ def test_cast_photo_import_and_convert_to_film_style(
     assert seen["init_strength"] == pytest.approx(0.75)
     assert "3D Pixar" in seen["prompt"]
     assert "olive tactical vest" not in seen["prompt"]          # the photo is converted as-is (9464622): nothing not in Image 1 is added
+
+
+def test_the_360_turnaround_turns_each_view_45_degrees_from_its_neighbour(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """Eight views 45 degrees apart, each its neighbour turned with the Angles app (no 180-degree move): the back from
+    the side view is two turns and keeps the rear 3/4; the left side is turned left from the front. Mom's back drawn
+    from the front view put the apron's front on her back; turned from the side view the straps and bow came out right."""
+    import json as _json
+    import shutil
+    import local_runners.comfyui_runner as cr_mod
+    root = Path(rp.__file__).resolve().parents[2]
+    shutil.copytree(root / "apps" / "angles", tmp_path / "apps" / "angles")
+    monkeypatch.setattr(rp, "ROOT", tmp_path)
+    for m in _json.loads((tmp_path / "apps" / "angles" / "app.json").read_text(encoding="utf-8")).get("models") or []:
+        f = tmp_path / "models" / str(m.get("dir") or "") / Path(str(m.get("file") or "")).name
+        f.parent.mkdir(parents=True, exist_ok=True)
+        f.write_bytes(b"m")
+    t_dir = tmp_path / "turnarounds"
+    t_dir.mkdir()
+    for v in ("front", "profile"):
+        (t_dir / f"mom_outfit1_{v}.png").write_bytes(b"\x89PNG\r\n\x1a\n" + v.encode() * 40)
+    runs: list[dict[str, Any]] = []
+
+    class FakeComfyRunner:
+        def is_installed(self) -> bool:
+            return True
+
+        def run(self, req: dict[str, Any]) -> dict[str, Any]:
+            runs.append(req["values"])
+            out = Path(req["output_dir"])
+            out.mkdir(parents=True, exist_ok=True)
+            p = out / f"turn{len(runs)}.png"
+            p.write_bytes(b"\x89PNG\r\n\x1a\n" + f"turn{len(runs)}".encode() * 30)
+            return {"output_path": str(p)}
+
+    monkeypatch.setattr(cr_mod, "ComfyUIRunner", FakeComfyRunner)
+    back = t_dir / "mom_outfit1_back.png"
+    plan = rp._turn_ring_view(tmp_path, t_dir, "mom", "outfit1", "back", back, "MOM", plan_only=True)
+    assert "Turned from the 90° side view" in plan and "\\u5c06" not in plan and "将" not in plan and not runs and not back.exists()     # the preview draws nothing
+    used = rp._turn_ring_view(tmp_path, t_dir, "mom", "outfit1", "back", back, "MOM")
+    assert "twice" in used and [Path(v["image"]).name for v in runs] == ["mom_outfit1_profile.png", "turn1.png"]
+    assert all("45 degrees to the right" in v["move"] for v in runs)
+    assert b"turn1" in (t_dir / "mom_outfit1_back_three_quarter.png").read_bytes() and b"turn2" in back.read_bytes()
+    runs.clear()
+    rp._turn_ring_view(tmp_path, t_dir, "mom", "outfit1", "three_quarter_left", t_dir / "mom_outfit1_three_quarter_left.png", "MOM")
+    assert Path(runs[0]["image"]).name == "mom_outfit1_front.png" and "to the left" in runs[0]["move"]
+    with pytest.raises(rp.PlanError, match="270° side view"):
+        rp._turn_ring_view(tmp_path, t_dir, "mom", "outfit1", "back_three_quarter_left", t_dir / "x.png", "MOM",
+                           desc="a black apron with CHEF on front")         # lettering: turned, not mirrored
+    assert rp._turn_ring_view(tmp_path, t_dir, "mom", "outfit1", "profile", t_dir / "y.png", "MOM") == ""   # own path
+    # a character with nothing written on it: the left side is the right side mirrored, nothing is drawn
+    runs.clear()
+    from PIL import Image
+    Image.new("RGB", (40, 20), (10, 10, 10)).save(t_dir / "mom_outfit1_three_quarter.png")
+    used = rp._turn_ring_view(tmp_path, t_dir, "mom", "outfit1", "three_quarter_left", t_dir / "m.png", "MOM", desc="a dog, red collar",
+                              quadruped=True)
+    assert used.startswith("mirrored") and not runs and (t_dir / "m.png").is_file()
+
+
+def test_a_four_legged_animals_back_is_drawn_and_its_rear_three_quarter_turned_from_the_back(tmp_path, monkeypatch):
+    """Angles turned Judah's long body past 90 degrees: a quadruped's side and back come from Klein (the caller), and
+    its rear 3/4 is the back turned 45 degrees."""
+    from studio_app import routes_post as rp
+    t_dir = tmp_path / "turnarounds"; t_dir.mkdir()
+    from PIL import Image
+    Image.new("RGB", (40, 20), (10, 10, 10)).save(t_dir / "judah_outfit1_back.png")
+    assert rp._turn_ring_view(tmp_path, t_dir, "judah", "outfit1", "back", t_dir / "b.png", "JUDAH", quadruped=True) == ""
+    plan = rp._turn_ring_view(tmp_path, t_dir, "judah", "outfit1", "back_three_quarter", t_dir / "q.png", "JUDAH",
+                              quadruped=True, plan_only=True)
+    assert "180° back view" in plan and "Rotate the camera 45 degrees" in plan
+
+
+def test_a_dressed_animals_rear_views_are_turned_from_its_side_view(tmp_path):
+    """Klein drew Judah's back without his blue vest: a dressed animal's rear 3/4 is its side view turned twice
+    (Angles turns a dog short) and its back one more turn, which keeps the clothes."""
+    from studio_app import routes_post as rp, turnaround_sheet
+    from PIL import Image
+    t_dir = tmp_path / "turnarounds"; t_dir.mkdir()
+    Image.new("RGB", (40, 20), (10, 10, 10)).save(t_dir / "judah_outfit2_profile.png")
+    plan = rp._turn_ring_view(tmp_path, t_dir, "judah", "outfit2", "back", t_dir / "b.png", "JUDAH",
+                              quadruped=True, clothed=True, plan_only=True)
+    assert plan.count("Rotate the camera 45 degrees") == 3 and "90° side view" in plan
+    assert "covers the back" in turnaround_sheet.worn_from_behind("a black dog, shiny coat, blue vest")
+    assert turnaround_sheet.worn_from_behind("a black dog, shiny coat, shiny black fur") == ""
+
+
+def test_a_figures_left_side_is_turned_not_mirrored(tmp_path):
+    """Mirrored, Kibble's 315 view swapped the patches on his sleeves: a person or figure is turned."""
+    from studio_app import routes_post as rp
+    from PIL import Image
+    t_dir = tmp_path / "turnarounds"; t_dir.mkdir()
+    Image.new("RGB", (40, 20), (10, 10, 10)).save(t_dir / "kibble_outfit1_three_quarter.png")
+    Image.new("RGB", (40, 20), (10, 10, 10)).save(t_dir / "kibble_front.png")
+    plan = rp._turn_ring_view(tmp_path, t_dir, "kibble", "outfit1", "three_quarter_left", t_dir / "k.png", "KIBBLE",
+                              desc="a soldier action figure, solid green fatigues", plan_only=True)
+    assert "mirrored" not in plan and "Rotate the camera 45 degrees to the left" in plan

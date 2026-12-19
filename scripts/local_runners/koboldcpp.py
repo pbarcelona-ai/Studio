@@ -189,13 +189,15 @@ def music_dir() -> Path:
 
 
 def image_files() -> dict[str, Path | None]:
-    """Z-Image-Turbo for the Stable UI: the model, its Qwen3-4B text encoder and its VAE. From .local_ai/models/image, else the
-    Hugging Face cache (where Studio's other image runners downloaded them)."""
-    d, hub = image_dir(), _hf_hub()
+    """Z-Image-Turbo for the Stable UI: the model, its Qwen3-4B text encoder and its VAE. From .local_ai/models/image, else
+    models/sd_cli (sd-cli's copies of the same encoder and VAE), else the Hugging Face cache."""
+    d, sd, hub = image_dir(), REPO_ROOT / "models" / "sd_cli", _hf_hub()
     return {
-        "sdmodel": _first([(d, "z_image_turbo*.gguf"), (hub, "models--leejet--Z-Image-Turbo-GGUF/snapshots/*/z_image_turbo-*.gguf")]),
-        "sdllm": _first([(d, "Qwen3-4B*.gguf"), (hub, "models--unsloth--Qwen3-4B-Instruct-2507-GGUF/snapshots/*/Qwen3-4B-*.gguf")]),
-        "sdvae": _first([(d, "ae.safetensors"), (hub, "models--Comfy-Org--z_image_turbo/snapshots/*/split_files/vae/ae.safetensors")]),
+        "sdmodel": _first([(d, "z_image_turbo*.gguf"), (sd, "z_image_turbo*.gguf"),
+                           (hub, "models--leejet--Z-Image-Turbo-GGUF/snapshots/*/z_image_turbo-*.gguf")]),
+        "sdllm": _first([(d, "Qwen3-4B*.gguf"), (sd, "Qwen3-4B*.gguf"), (hub, "models--unsloth--Qwen3-4B-Instruct-2507-GGUF/snapshots/*/Qwen3-4B-*.gguf")]),
+        "sdvae": _first([(d, "ae.safetensors"), (sd, "ae.safetensors"),
+                         (hub, "models--Comfy-Org--z_image_turbo/snapshots/*/split_files/vae/ae.safetensors")]),
     }
 
 
