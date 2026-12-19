@@ -617,7 +617,7 @@ def write(pdir: Path, ask: Ask, *, run_ai_audit: bool = False, written: Callable
     import contextlib
     with contextlib.suppress(Exception):
         from studio_app import early_prompt_audit
-        early_prompt_audit.audit_step(pdir, pdir.name, 8, use_llm=run_ai_audit, auto_apply=True, record_bidirectional=False)
+        early_prompt_audit.audit_step(pdir, pdir.name, 8, use_llm=run_ai_audit, auto_apply=True, record_sync=False)
         reloaded = load(pdir)
         if reloaded:
             book = reloaded
@@ -1664,7 +1664,7 @@ def bootstrap_from_readin(pdir: Path) -> dict:
     import contextlib
     with contextlib.suppress(Exception):
         from studio_app import early_prompt_audit
-        early_prompt_audit.audit_step(pdir, pdir.name, 8, use_llm=False, auto_apply=True, record_bidirectional=False)
+        early_prompt_audit.audit_step(pdir, pdir.name, 8, use_llm=False, auto_apply=True, record_sync=False)
         reloaded = load(pdir)
         if reloaded:
             book = reloaded

@@ -209,13 +209,7 @@
       $("v2CovExtras").innerHTML = "";
       $("v2CovExtras").classList.add("hidden");
     }
-    const bidir = $("v2BiDirBanner");
-    if (bidir) {
-      bidir.style.display = "none";
-      bidir.textContent = "";
-    }
     document.querySelectorAll(".step-pill.v2-needs-attention").forEach((p) => p.classList.remove("v2-needs-attention"));
-    document.querySelectorAll(".btn-step-next.v2-approve-pulse").forEach((b) => b.classList.remove("v2-approve-pulse"));
     updateProjectBadge();
     switchToPipeline(1);
     flashStatus("Closed project", false);
@@ -885,35 +879,6 @@
     }
   }
 
-  const BIDIR_HELPER_STORAGE_KEY = "studio_bidir_helper_enabled";
-
-  function isBiDirHelperEnabled() {
-    try {
-      return localStorage.getItem(BIDIR_HELPER_STORAGE_KEY) === "true";
-    } catch (_) {
-      return false;
-    }
-  }
-
-  function syncBiDirHelperMenuUi() {
-    const enabled = isBiDirHelperEnabled();
-    const btn = $("mbToggleBiDirHelper");
-    const lbl = $("mbBiDirHelperLabel");
-    if (btn) btn.setAttribute("aria-pressed", enabled ? "true" : "false");
-    if (lbl) lbl.textContent = enabled ? "✓ Enable BiDir Helper" : "Enable BiDir Helper";
-  }
-
-  function toggleBiDirHelper() {
-    const next = !isBiDirHelperEnabled();
-    try {
-      localStorage.setItem(BIDIR_HELPER_STORAGE_KEY, next ? "true" : "false");
-    } catch (_) {}
-    syncBiDirHelperMenuUi();
-    if (typeof window.setV2BiDirHelperEnabled === "function") {
-      window.setV2BiDirHelperEnabled(next);
-    }
-  }
-
   function syncUpdateNotifMenuUi() {
     const chk = $("chkGhUpdateNotif");
     const enabled = typeof window.isV2UpdateNotificationsEnabled === "function"
@@ -986,7 +951,6 @@
     if (action === "edit:goto") return openGotoStepDialog();
     if (action === "view:home") return window.studioHome && window.studioHome.show();
     if (action === "view:pipeline") return switchToPipeline();
-    if (action === "view:toggle-bidir-helper") return toggleBiDirHelper();
     if (action === "view:toggle-update-notif") return toggleUpdateNotifications();
     if (action === "view:toggle-debug") return toggleDebugMode();
     if (action === "view:check-updates") {
@@ -1005,7 +969,7 @@
   function bindMenubar() {
     const bar = $("studioMenubar");
     if (!bar) return;
-    syncBiDirHelperMenuUi();
+    try { localStorage.removeItem("studio_bidir_helper_enabled"); } catch (_) {}   // the old View-menu switch, removed
     syncUpdateNotifMenuUi();
     syncDebugMenuUi();
 

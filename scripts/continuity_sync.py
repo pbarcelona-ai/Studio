@@ -1,4 +1,4 @@
-"""Surgical, bidirectional real-time continuity sync across Studio V2 steps.
+"""Surgical, real-time continuity sync across Studio V2 steps.
 
 Propagates ONLY the exact entity/field that the user modified to all related
 previous and following steps, while strictly preserving unmodified scenes,
@@ -7,8 +7,8 @@ unmodified characters, unmodified fields, and locked keyframes.
 `source_step` names the step the edit came from by its id in studio_app/step_numbers.STEPS ("structure",
 "screenplay", "continuity", "cast", "locations"), never by number, so the step it skips stays right when steps move.
 
-A step earlier than `source_step` is only changed while the BiDir Helper is on (studio_app/upstream_policy.py);
-otherwise the report's "held_back" says what was left alone.
+A step earlier than `source_step` is never changed (studio_app/upstream_policy.py);
+the report's "held_back" says what was left alone.
 """
 from __future__ import annotations
 
@@ -338,7 +338,7 @@ def sync_character_profile(
     new_voice: str = "",
     source_step: str = "",
 ) -> dict[str, Any]:
-    """Propagate a character profile/token/voice edit bidirectionally without touching unmodified fields."""
+    """Propagate a character profile/token/voice edit without touching unmodified fields."""
     report = _empty_report()
     cname = str(name or "").strip()
     if not cname:
@@ -472,7 +472,7 @@ def sync_location_change(
     lighting: str = "",
     source_step: str = "",
 ) -> dict[str, Any]:
-    """Propagate a location/set edit bidirectionally between Step 08, Step 12, Step 13, and Step 18."""
+    """Propagate a location/set edit between Step 08, Step 12, Step 13, and Step 18."""
     report = _empty_report()
     lname = str(name or "").strip()
     if not lname:
@@ -601,7 +601,7 @@ def sync_scene_edit(
     elements: list[dict[str, Any]] | None = None,
     source_step: str = "",
 ) -> dict[str, Any]:
-    """Propagate a single scene edit bidirectionally between Step 05, Step 06, Step 13, and Step 16."""
+    """Propagate a single scene edit between Step 05, Step 06, Step 13, and Step 16."""
     report = _empty_report()
     sid = str(scene_id or "").strip()
     if not sid:

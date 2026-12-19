@@ -109,7 +109,7 @@ def test_turnarounds_automatic_per_character_audit_and_one_by_one_resolve(tmp_pa
         character_tokens.save_character({"name": nm, "series": slug, "visual_token": desc, "description": desc})
 
     # 1. Run Step 11 automatic cross-step appearance audit
-    rep = early_prompt_audit.audit_step(pd, slug, 11, use_llm=False, auto_apply=False, record_bidirectional=False)
+    rep = early_prompt_audit.audit_step(pd, slug, 11, use_llm=False, auto_apply=False, record_sync=False)
     assert rep["ok"] is True
     assert rep["checked_characters"] == 3
     # Tommy and Judah have discrepancies (one item per character); Kibble matches and is NOT flagged
@@ -131,7 +131,7 @@ def test_turnarounds_automatic_per_character_audit_and_one_by_one_resolve(tmp_pa
         target="character:Tommy",
         replacement_text=tommy_s08,
         option_label="Use Step 10 (Cast) Appearance",
-        record_bidirectional=False,
+        record_sync=False,
     )
     assert r_tommy["ok"] is True
     assert r_tommy["report"]["ambiguous_count"] == 1  # Judah still pending!
@@ -149,13 +149,13 @@ def test_turnarounds_automatic_per_character_audit_and_one_by_one_resolve(tmp_pa
         target="character:Judah",
         replacement_text=judah_s08,
         option_label="Use Step 10 (Cast) Appearance",
-        record_bidirectional=False,
+        record_sync=False,
     )
     assert r_judah["ok"] is True
     assert r_judah["report"]["ambiguous_count"] == 0
 
     # 4. Re-running Step 11 audit now finds 0 pending discrepancies!
-    rep2 = early_prompt_audit.audit_step(pd, slug, 11, use_llm=False, auto_apply=False, record_bidirectional=False)
+    rep2 = early_prompt_audit.audit_step(pd, slug, 11, use_llm=False, auto_apply=False, record_sync=False)
     assert rep2["ambiguous_count"] == 0
 
 

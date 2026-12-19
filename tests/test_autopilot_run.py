@@ -122,7 +122,7 @@ def test_every_step_is_audited_with_its_fixes_applied_before_anything_is_drawn_f
     autopilot_run.run("demo", CFG)
     audited = [b["step"] for b in studio.bodies("/api/v2_early_prompt_audit")]
     assert audited == [2, 7, 3, 4, 5, 6, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23]
-    assert all(b["auto_apply"] and b["use_llm"] and b["record_bidirectional"] for b in studio.bodies("/api/v2_early_prompt_audit"))
+    assert all(b["auto_apply"] and b["use_llm"] and b["record_sync"] for b in studio.bodies("/api/v2_early_prompt_audit"))
     seq = [(p, b.get("step")) for _, p, b in studio.calls]
     def at(path, step=None):
         return seq.index((path, step))

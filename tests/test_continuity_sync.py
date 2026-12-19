@@ -1,4 +1,6 @@
-"""Tests for surgical, bidirectional real-time continuity sync across Studio V2 steps."""
+"""Tests for surgical, real-time continuity sync across Studio V2 steps.
+
+A sync reaches the later steps once its step is approved (upstream_policy.approving) and never changes an earlier step."""
 from __future__ import annotations
 
 import step_layout
@@ -12,6 +14,7 @@ import cast_lock
 import character_tokens
 import continuity_book
 import continuity_sync as cs
+from studio_app import upstream_policy
 
 
 def _seed_full_book(tmp_path: Path, slug: str = "saturn_book") -> Path:
@@ -140,30 +143,27 @@ def _seed_full_book(tmp_path: Path, slug: str = "saturn_book") -> Path:
     return pd
 
 
-@pytest.mark.bidir_on
 def test_scene_wardrobe_sync_is_surgical_and_preserves_untouched_and_locked(tmp_path):
     pd = _seed_full_book(tmp_path)
 
-    # Change Tommy's wardrobe ONLY in S005 from Step 08
-    rep = cs.sync_scene_wardrobe(
-        pd,
-        "saturn_book",
-        character="Tommy",
-        scene_spec="S005",
-        location="Cardboard Rocket",
-        wardrobe_text="gold captain tunic and black boots",
-        source_step="cast",
-    )
-    assert "Step 08 (Scene Continuity Locks)" in rep["updated_steps"]
+    # Change Tommy's wardrobe ONLY in S005 from Step 10, approved
+    with upstream_policy.approving("cast"):
+        rep = cs.sync_scene_wardrobe(
+            pd,
+            "saturn_book",
+            character="Tommy",
+            scene_spec="S005",
+            location="Cardboard Rocket",
+            wardrobe_text="gold captain tunic and black boots",
+            source_step="cast",
+        )
+    assert any(h.startswith("Step 08") for h in rep["held_back"])            # an earlier step is left as it was
     assert "Step 13 (Shot List)" in rep["updated_steps"]
     assert "Step 18 (Storyboard Keyframes)" in rep["updated_steps"]
     assert any("S005-02" in p for p in rep["preserved"])
 
-    # Step 07 cast_lock updated ONLY for Tommy in S005 — S001 and Judah untouched
-    lock = cast_lock.load(pd)
-    assert lock["S005"]["characters"]["Tommy"]["token"] == "gold captain tunic and black boots"
-    assert "S001" not in lock
-    assert "Judah" not in lock["S005"]["characters"]
+    # Step 08 scene locks: not changed by Step 10
+    assert "S005" not in (cast_lock.load(pd) or {})
 
     # Step 13 shotlist updated ONLY S005 Tommy shots — S001 and S005-03 (Judah) untouched
     sl = json.loads((pd / "shots" / "shotlist.json").read_text(encoding="utf-8"))
@@ -182,15 +182,16 @@ def test_scene_wardrobe_sync_is_surgical_and_preserves_untouched_and_locked(tmp_
     assert "gold captain tunic" not in kf["prompts"]["S005-03"]
 
     # Reverse direction: editing S005 Tommy lock in Step 07 syncs back to Step 08 wardrobe_states.json!
-    rep2 = cs.sync_scene_wardrobe(
-        pd,
-        "saturn_book",
-        character="Tommy",
-        scene_ids=["S005"],
-        wardrobe_text="silver space suit with red cape",
-        old_wardrobe="gold captain tunic and black boots",
-        source_step="continuity",
-    )
+    with upstream_policy.approving("continuity"):
+        rep2 = cs.sync_scene_wardrobe(
+            pd,
+            "saturn_book",
+            character="Tommy",
+            scene_ids=["S005"],
+            wardrobe_text="silver space suit with red cape",
+            old_wardrobe="gold captain tunic and black boots",
+            source_step="continuity",
+        )
     assert "Step 10 (Cast Wardrobe) & Step 11 (Turnarounds)" in rep2["updated_steps"]
     ws = json.loads((pd / "wardrobe_states.json").read_text(encoding="utf-8"))
     assert ws["Tommy"][0]["scenes"] == "S005"
@@ -201,7 +202,6 @@ def test_scene_wardrobe_sync_is_surgical_and_preserves_untouched_and_locked(tmp_
     assert "gold captain tunic" not in kf2["prompts"]["S005-01"]
 
 
-@pytest.mark.bidir_on
 def test_character_profile_sync_preserves_unmodified_fields(tmp_path, monkeypatch):
     pd = _seed_full_book(tmp_path)
     monkeypatch.setattr(character_tokens, "CHARACTERS_ROOT", tmp_path / "projects" / "characters")
@@ -216,16 +216,17 @@ def test_character_profile_sync_preserves_unmodified_fields(tmp_path, monkeypatc
     })
 
     # Edit Tommy's visual token from Step 07 (leaving voice untouched)
-    rep = cs.sync_character_profile(
-        pd,
-        "saturn_book",
-        name="Tommy",
-        old_token="5-year-old boy in brown t-shirt",
-        new_token="5-year-old boy in striped red sweater",
-        source_step="continuity",
-    )
+    with upstream_policy.approving("continuity"):
+        rep = cs.sync_character_profile(
+            pd,
+            "saturn_book",
+            name="Tommy",
+            old_token="5-year-old boy in brown t-shirt",
+            new_token="5-year-old boy in striped red sweater",
+            source_step="continuity",
+        )
     assert "Step 10 (Cast) & Step 11 (Turnarounds)" in rep["updated_steps"]
-    assert "Step 03 (Coverage)" in rep["updated_steps"]
+    assert any(h.startswith("Step 03") for h in rep["held_back"])            # an earlier step is left as it was
     assert "Step 18 (Storyboard Keyframes)" in rep["updated_steps"]
 
     # Step 10 dossier updated visual_token ONLY — lora, consistency_notes, voice, reference_images preserved!
@@ -237,11 +238,9 @@ def test_character_profile_sync_preserves_unmodified_fields(tmp_path, monkeypatc
     assert ch["reference_images"] == ["ref1.png"]
     assert ch["lora"] == {"repo": "user/tommy", "trained": True}
 
-    # Step 03 coverage updated Tommy ONLY — logline and Judah untouched!
+    # Step 03 coverage: not changed by Step 08
     cov = json.loads((pd / "readin" / "coverage.json").read_text(encoding="utf-8"))
-    assert cov["logline"] == "A boy and his dog fly a cardboard rocket to Saturn."
-    assert cov["characters"][0]["description"] == "5-year-old boy in striped red sweater"
-    assert cov["characters"][1]["description"] == "big black labrador dog"
+    assert "striped red sweater" not in json.dumps(cov)
 
     # Step 18 prompt replaced exact old phrase in S001-01 ONLY
     kf = json.loads((pd / "keyframes_v2.json").read_text(encoding="utf-8"))
@@ -249,34 +248,30 @@ def test_character_profile_sync_preserves_unmodified_fields(tmp_path, monkeypatc
     assert kf["prompts"]["S005-02"] == "Locked close-up of Tommy grinning"
 
 
-@pytest.mark.bidir_on
 def test_screenplay_and_location_and_shot_edits_propagate_surgically(tmp_path):
     pd = _seed_full_book(tmp_path)
 
     # 1. Step 06 Screenplay edit on S001: new location + new speaker + changed dialogue
-    rep_sp = cs.sync_scene_edit(
-        pd,
-        "saturn_book",
-        scene_id="S001",
-        heading="INT. BACKYARD PATIO - MORNING",
-        elements=[
-            {"type": "dialogue", "character": "Tommy", "note": "grinning", "text": "Pack the snacks!"},
-            {"type": "dialogue", "character": "Mom", "note": "warmly", "text": "Don't forget your helmet!"},
-        ],
-        source_step="screenplay",
-    )
-    assert "Step 05 (Story Breakdown) & Step 12 (Sets)" in rep_sp["updated_steps"]
+    with upstream_policy.approving("screenplay"):
+        rep_sp = cs.sync_scene_edit(
+            pd,
+            "saturn_book",
+            scene_id="S001",
+            heading="INT. BACKYARD PATIO - MORNING",
+            elements=[
+                {"type": "dialogue", "character": "Tommy", "note": "grinning", "text": "Pack the snacks!"},
+                {"type": "dialogue", "character": "Mom", "note": "warmly", "text": "Don't forget your helmet!"},
+            ],
+            source_step="screenplay",
+        )
+    assert any(h.startswith("Step 05") for h in rep_sp["held_back"])         # an earlier step is left as it was
     assert "Step 13 (Shot List)" in rep_sp["updated_steps"]
     assert "Step 16 (Spoken Dialogue)" in rep_sp["updated_steps"]
 
-    # Step 05 S001 updated location & added Mom without removing Judah or touching S005!
+    # Step 05: not changed by Step 06
     plan = ad.load(pd)
     assert plan is not None
-    s1, s5 = plan["scenes"]
-    assert s1["location"] == "BACKYARD PATIO"
-    assert s1["time_of_day"] == "MORNING"
-    assert "Mom" in s1["characters"] and "Judah" in s1["characters"]
-    assert s5["location"] == "Cardboard Rocket"
+    assert [s["location"] for s in plan["scenes"]] == ["Kitchen", "Cardboard Rocket"]
 
     # Step 16 dialogue updated S001 lines ONLY — S005 line and S001 voice preserved!
     dlg = json.loads((pd / "dialogue_lines.json").read_text(encoding="utf-8"))
@@ -286,25 +281,24 @@ def test_screenplay_and_location_and_shot_edits_propagate_surgically(tmp_path):
     assert s1_lines[0]["voice"] == "af_sky"
     assert s5_lines == [{"id": "S005-L01", "scene": "S005", "character": "Tommy", "text": "Engage thrusters!", "note": "commanding", "voice": "af_sky"}]
 
-    # 2. Step 12 Location edit updates Step 08 Continuity Book & matching shots ONLY
-    rep_loc = cs.sync_location_change(
-        pd,
-        "saturn_book",
-        name="Kitchen",
-        old_desc="bright sunny family kitchen",
-        new_desc="cozy tiled yellow kitchen",
-        lighting="warm morning sunlight",
-        source_step="locations",
-    )
-    assert "Step 08 (Continuity Book)" in rep_loc["updated_steps"]
+    # 2. A Step 12 location edit leaves the Step 08 Continuity Book as it was
+    with upstream_policy.approving("locations"):
+        rep_loc = cs.sync_location_change(
+            pd,
+            "saturn_book",
+            name="Kitchen",
+            old_desc="bright sunny family kitchen",
+            new_desc="cozy tiled yellow kitchen",
+            lighting="warm morning sunlight",
+            source_step="locations",
+        )
+    assert "Step 08 (Continuity Book)" not in rep_loc["updated_steps"]
     cb = continuity_book.load(pd)
-    k_loc = next(x for x in cb["locations"] if x["name"] == "Kitchen")
-    r_loc = next(x for x in cb["locations"] if x["name"] == "Cardboard Rocket")
-    assert "cozy tiled yellow kitchen" in k_loc["token"]
-    assert r_loc["token"] == "brown cardboard spaceship"
+    assert "cozy tiled yellow kitchen" not in json.dumps(cb)
 
     # 3. Step 13 Shot edit respects Step 18 locked keyframes
-    rep_locked = cs.sync_shot_edit(pd, "saturn_book", scene_id="S005", shot_n=2, fields={"action": "Tommy jumps"})
+    with upstream_policy.approving("shots"):
+        rep_locked = cs.sync_shot_edit(pd, "saturn_book", scene_id="S005", shot_n=2, fields={"action": "Tommy jumps"})
     assert rep_locked["updated_steps"] == []
     assert any("S005-02" in p for p in rep_locked["preserved"])
 
@@ -312,7 +306,8 @@ def test_screenplay_and_location_and_shot_edits_propagate_surgically(tmp_path):
     sl = json.loads((pd / "shots" / "shotlist.json").read_text(encoding="utf-8"))
     sl["scenes"][1]["shots"][0]["action"] = "Tommy flips the red launch switch"
     (pd / "shots" / "shotlist.json").write_text(json.dumps(sl, indent=1), encoding="utf-8")
-    rep_unlocked = cs.sync_shot_edit(pd, "saturn_book", scene_id="S005", shot_n=1, fields={"action": "Tommy flips the red launch switch"})
+    with upstream_policy.approving("shots"):
+        rep_unlocked = cs.sync_shot_edit(pd, "saturn_book", scene_id="S005", shot_n=1, fields={"action": "Tommy flips the red launch switch"})
     assert "Step 18 (Storyboard Keyframes)" in rep_unlocked["updated_steps"]
     kf = json.loads((pd / "keyframes_v2.json").read_text(encoding="utf-8"))
     assert "Tommy flips the red launch switch" in kf["prompts"]["S005-01"]

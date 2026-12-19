@@ -167,7 +167,7 @@ def test_every_import_writes_its_reference_prompt(tmp_path, monkeypatch, vision)
     monkeypatch.setattr(routes_post.character_tokens, "load_character", lambda s, n: None)
     monkeypatch.setattr(set_vision_sync, "sync_character_from_imported_image",
                         lambda *a, **k: {"ok": True, "engine": "ollama:llava", "description": "young black dog", "token": "black dog, red collar"})
-    monkeypatch.setattr(set_vision_sync, "record_import_bidirectional_sync", lambda *a, **k: {"earliest_inception_step": 10})
+    monkeypatch.setattr(set_vision_sync, "record_import_sync", lambda *a, **k: {"queue": {}})
     res = routes_post._v2_character_ref_upload(Request(body={"project": "demo", "character": "Judah", "image_base64": PNG_B64}))
     assert res["reference_prompt"]["prompt"] == "young black dog\n\nLook: black dog, red collar"
     routes_post._v2_character_ref_delete(Request(body={"project": "demo", "character": "Judah"}))

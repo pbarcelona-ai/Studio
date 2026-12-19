@@ -199,19 +199,3 @@ def own_step_model_defaults(tmp_path_factory, monkeypatch):
     from studio_app import routes_get
 
     monkeypatch.setattr(routes_get, "_GLOBAL_STEP_MODELS_FILE", tmp_path_factory.mktemp("defaults") / ".studio_step_overrides.json")
-
-
-@pytest.fixture(autouse=True)
-def bidir_helper_setting(tmp_path_factory, monkeypatch, request):
-    """Every test has its own BiDir Helper setting, off (the page's default), never the real projects/bidir_helper.json.
-    A test marked @pytest.mark.bidir_on runs with the helper on (later steps may then change earlier ones)."""
-    from studio_app import upstream_policy
-    f = tmp_path_factory.mktemp("bidir") / upstream_policy.FILE_NAME
-    monkeypatch.setattr(upstream_policy, "setting_file", lambda: f)
-    if request.node.get_closest_marker("bidir_on"):
-        upstream_policy.set_enabled(True)
-    return upstream_policy
-
-
-def pytest_configure(config):
-    config.addinivalue_line("markers", "bidir_on: run with the BiDir Helper on (later steps may update earlier ones)")

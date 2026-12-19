@@ -670,7 +670,7 @@ def ingest_script_with_backflow(pdir: Path, script_path: Path) -> dict:
     with contextlib.suppress(Exception):
         from studio_app import workflow_sync
 
-        workflow_sync.auto_cascade_sync(pdir, pdir.name, 6, force=True, include_bidirectional=True)
+        workflow_sync.auto_cascade_sync(pdir, pdir.name, 6, force=True)
 
     return {
         "kind": "script",

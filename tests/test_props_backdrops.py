@@ -1,4 +1,4 @@
-"""Tests for Step 12 Static Sets rename, Step 09 Props & Backdrops extraction/prompts/bi-directional import sync, and Step 18 multi-ref attachment."""
+"""Tests for Step 12 Static Sets rename, Step 09 Props & Backdrops extraction/prompts/import sync, and Step 18 multi-ref attachment."""
 from __future__ import annotations
 
 import pytest
@@ -13,7 +13,7 @@ from PIL import Image
 
 import step_layout
 
-from studio_app import keyframe_context, props_backdrops, routes_get, routes_post, set_vision_sync, workflow_sync
+from studio_app import keyframe_context, props_backdrops, routes_get, routes_post, set_vision_sync, upstream_policy_routes, workflow_sync
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -201,8 +201,7 @@ def test_extract_props_and_backdrops_from_script_prepopulates_prompts(tmp_path: 
     assert toybox2["prompt"] == "Custom hand-painted pine toybox with brass hinges"
 
 
-@pytest.mark.bidir_on
-def test_prop_and_backdrop_import_converts_as_is_updates_prompts_and_triggers_bidirectional_sync(
+def test_prop_and_backdrop_import_converts_as_is_updates_prompts_and_later_steps_on_approval(
     tmp_path: Path, monkeypatch: Any
 ) -> None:
     slug = "space_box_test"
@@ -258,23 +257,22 @@ def test_prop_and_backdrop_import_converts_as_is_updates_prompts_and_triggers_bi
     assert captured_render["kwargs"]["prefer_edit"] is True
     assert captured_render["kwargs"]["ref_images"]
 
-    # Image-to-text updated Step 09 props_backdrops.json, Continuity Book, AND Step 18 keyframes_v2.json!
+    # Image-to-text updated Step 09 props_backdrops.json; the Continuity Book (Step 08) is left as it was
     assert out["vision_sync"]["ok"] is True
     assert "red fragile arrows" in out["prompt"]
     cb_after = json.loads((pd / f"{slug}.json").read_text(encoding="utf-8"))
     box_cb = next(p for p in cb_after["props"] if "cardboard box" in p["name"].lower())
-    assert "red fragile arrows" in box_cb["token"]
+    assert "red fragile arrows" not in box_cb["token"]
+    # Approve & Next on Step 09: Step 18 keyframes_v2.json follows
+    monkeypatch.setattr(upstream_policy_routes, "pdir", lambda s, kind="book": pd)
+    appr = upstream_policy_routes._v2_step_approved(routes_post.Request(query={}, body={"project": slug, "step": 9}))
     kf_meta = json.loads((pd / "keyframes_v2.json").read_text(encoding="utf-8"))
     # compiled keyframe prompt: the box by its new picture, not by its words
     assert "Image 1 is the cardboard box." in kf_meta["prompts"]["S001-01"]
 
-    # Bi-directional sync queued from earliest inception (Step 03 Coverage mentions cardboard box!)
-    assert out["earliest_inception_step"] == 3
-    q = workflow_sync.load_queue(pd)
-    assert q["active"] is True
-    step_nums = [int(s["step"]) for s in q["items"]]
-    assert 3 in step_nums and 9 in step_nums
-    assert q["origin_step"] == 9
+    # Only later steps are queued for a look
+    assert "import_sync" in out
+    assert all(int(s["step"]) > 9 for s in appr["queue"].get("items") or [] if s.get("status") != "done")
 
 
 def test_keyframe_attaches_both_static_set_and_backdrop_or_prop(tmp_path: Path) -> None:

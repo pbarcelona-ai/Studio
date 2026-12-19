@@ -705,7 +705,7 @@ def write(pdir: Path, ask: Ask, say: Callable[[str], None] = print, force: bool 
     # Run frame-by-frame AI shot continuity audit automatically on real book imports
     with contextlib.suppress(Exception):
         from studio_app import early_prompt_audit
-        early_prompt_audit.audit_step(pdir, pdir.name, 13, use_llm=run_ai_audit, auto_apply=True, record_bidirectional=False)
+        early_prompt_audit.audit_step(pdir, pdir.name, 13, use_llm=run_ai_audit, auto_apply=True, record_sync=False)
     say(f"Done: {sum(len(s['shots']) for s in out_scenes)} shots in {len(out_scenes)} scenes, {round(load(pdir)['runtime_seconds'] / 60, 1)} minutes.")
     return load(pdir)
 

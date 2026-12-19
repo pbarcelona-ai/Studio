@@ -126,7 +126,7 @@ class Run:
     def audit(self, step):
         guided = self.mode == "guided"
         res = self.call(f"audit step {step:02d}", "/api/v2_early_prompt_audit",
-                        {"project": self.slug, "step": step, "use_llm": True, "auto_apply": guided, "record_bidirectional": guided})
+                        {"project": self.slug, "step": step, "use_llm": True, "auto_apply": guided, "record_sync": guided})
         if isinstance(res, dict):
             self.r["audits"][str(step)] = {k: res.get(k) for k in ("engine", "issues_count", "fixes_applied", "ambiguous_count", "message",
                                                                     "blind_spots", "scorecard")}

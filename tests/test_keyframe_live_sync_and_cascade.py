@@ -1,4 +1,4 @@
-"""Tests for Step 18 keyframe live sync (cast_removed/sets_deleted) and bidirectional auto-cascade."""
+"""Tests for Step 18 keyframe live sync (cast_removed/sets_deleted) and the forward auto-cascade."""
 from __future__ import annotations
 
 import pytest
@@ -12,7 +12,7 @@ ROOT = Path(__file__).resolve().parents[1]
 if str(ROOT / "scripts") not in sys.path:
     sys.path.insert(0, str(ROOT / "scripts"))
 
-from studio_app import keyframe_context, step_numbers, workflow_sync  # noqa: E402
+from studio_app import keyframe_context, step_numbers, upstream_policy, workflow_sync  # noqa: E402
 
 
 def _seed_kf_project(tmp_path: Path) -> Path:
@@ -150,8 +150,7 @@ def test_sync_unlocked_prompts_respects_locked_and_user_edited(tmp_path: Path) -
         assert doc2["prompts"]["S001-03"] == "locked prompt"
 
 
-@pytest.mark.bidir_on
-def test_auto_cascade_sync_flows_bidirectionally_and_refreshes_keyframes(tmp_path: Path) -> None:
+def test_auto_cascade_sync_flows_forward_and_refreshes_keyframes(tmp_path: Path) -> None:
     pd = _seed_kf_project(tmp_path)
     (pd / "keyframes_v2.json").write_text(json.dumps({"prompts": {"S001-01": "old prompt"}}), encoding="utf-8")
 
@@ -159,12 +158,12 @@ def test_auto_cascade_sync_flows_bidirectionally_and_refreshes_keyframes(tmp_pat
         patch("character_tokens.list_characters", return_value=[]),
         patch("character_tokens.load_character", return_value=None),
     ):
-        # Editing the Cast (Step 10) pulls in the Continuity Book (Step 08) upstream and the Shot List (13) and
-        # Keyframes (18) downstream.
-        res = workflow_sync.auto_cascade_sync(pd, "kf_demo", step_numbers.CAST, force=False, include_bidirectional=True)
+        # Approving the Cast (Step 10) updates the Shot List (13) and Keyframes (18), never the Continuity Book (08)
+        with upstream_policy.approving(step_numbers.CAST):
+            res = workflow_sync.auto_cascade_sync(pd, "kf_demo", step_numbers.CAST, force=False)
 
     assert res["status"] == "ok"
-    assert step_numbers.CONTINUITY in res["upstream_steps"]
+    assert step_numbers.CONTINUITY not in res["synced_steps"]
     assert step_numbers.SHOTS in res["downstream_steps"]
     assert step_numbers.KEYFRAMES in res["downstream_steps"]
     assert res["keyframes_updated"] == 3

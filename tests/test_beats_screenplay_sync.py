@@ -63,7 +63,7 @@ def test_sync_beats_from_screenplay_builds_outline_and_beats_script_first(tmp_pa
     assert sum(len(a["beats"]) for a in beats["acts"]) == 2
 
 
-def test_route_and_workflow_sync_bidirectional_outline_screenplay(tmp_path: Path, monkeypatch):
+def test_route_and_workflow_sync_outline_screenplay(tmp_path: Path, monkeypatch):
     pd = step_layout.project_path(tmp_path / "bidir_demo")
     pd.mkdir(parents=True)
     screenplay.save_scene(

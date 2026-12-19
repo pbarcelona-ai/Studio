@@ -4,7 +4,7 @@ Runs:
 1. Automatically inside `scripts/shot_list.py` whenever a new book builds its Step 13 shot list.
 2. On demand via `POST /api/v2_shot_continuity_audit` (Step 18 / Step 13 UI), feeding all fixes
    back into Step 13 (`shots/shotlist.json`), Step 18 (`keyframes_v2.json` unlocked prompts),
-   and the Bi-Directional Sync Queue (`workflow_sync`).
+   and the workflow sync queue (`workflow_sync`).
 
 Catches and corrects:
 - Self-contradictions within a shot (e.g. "bare/empty coat hook" vs "coat hanging on it").
@@ -411,14 +411,14 @@ def run_project_shot_continuity_audit(
     *,
     target_scene: str = "",
     use_llm: bool = True,
-    record_bidirectional: bool = True,
+    record_sync: bool = True,
     timeout: float = 45.0,
     source_step: int = 0,
 ) -> dict[str, Any]:
     """Audit shot-to-shot continuity, prop persistence, and proportions, feeding fixes back to Steps 13, 18, and Workflow Sync.
     source_step: the step the audit was run from (Step 13 when 0). Run from Step 18, the fixes reach the Step 13 shot
-    list only while the BiDir Helper is on (upstream_policy); Step 18's own keyframe prompts get them either way.
-    Run from Step 13 with the helper off, Step 18's prompts are not touched: they are rebuilt from the shot list when
+    list never (upstream_policy: a later step never changes an earlier one); Step 18's own keyframe prompts get them.
+    Run from Step 13, Step 18's prompts are not touched: they are rebuilt from the shot list when
     Step 13 is approved (the audit checks its own step against earlier ones, never a later step)."""
     from studio_app import keyframe_context, upstream_policy, workflow_sync
 
@@ -584,15 +584,14 @@ def run_project_shot_continuity_audit(
             keyframe_store.save(pd, meta, kf_changed)
             updated_steps.append(f"Step 18 (Storyboard Keyframes: {keyframes_updated} prompt(s) synced)")
 
-        # Feed back into Bi-Directional Workflow Sync Queue when fixes were applied
-        if record_bidirectional:
+        # Record the fixes in the workflow sync queue
+        if record_sync:
             workflow_sync.record_modification(
                 pd,
                 slug,
                 source_step=step_numbers.SHOTS,
                 summary=f"Shot continuity & scale audit ({len(all_fixes)} fix(es) across {', '.join(sorted(touched_scene_ids)[:4])})",
                 origin_step=step_numbers.KEYFRAMES,
-                include_upstream=False,
             )
 
     return {

@@ -255,7 +255,7 @@ def _audit(slug: str, *steps: int) -> bool:
         ran = True
         try:
             rep = _call("POST", "/api/v2_early_prompt_audit", {"project": slug, "step": step, "use_llm": True, "auto_apply": True,
-                                                               "record_bidirectional": True}) or {}
+                                                               "record_sync": True}) or {}
         except StepFailed as e:
             _say(f"  ⚠ Step {step:02d} audit not run: {e}")
             continue
@@ -283,7 +283,7 @@ def _apply_recommended(slug: str, step: int, rep: dict[str, Any]) -> tuple[int, 
                 "line_index": it["line_index"] if isinstance(it.get("line_index"), int) else -1,
                 "field": it.get("field") or it.get("element_type") or "", "issue": it.get("issue") or "",
                 "replacement_text": text, "option_label": str(best.get("label") or "Kept as written (no fix offered)"),
-                "keep_original": not text, "record_bidirectional": True}
+                "keep_original": not text, "record_sync": True}
         try:
             _call("POST", "/api/v2_early_audit_resolve", body)
             applied += 1
@@ -312,7 +312,7 @@ def _keyframe_audits(slug: str) -> None:
         return
     _say("  🔍 Auditing shot continuity & scale (all scenes)…")
     try:
-        rep = _call("POST", "/api/v2_shot_continuity_audit", {"project": slug, "use_llm": True, "record_bidirectional": True,
+        rep = _call("POST", "/api/v2_shot_continuity_audit", {"project": slug, "use_llm": True, "record_sync": True,
                                                               "source_step": 18}) or {}
         _say("  " + _audit_summary("Shot continuity audit", rep, _apply_recommended(slug, 13, rep)))
         for st in (13, 18):                      # its report is saved as Step 13's; its fixes (Step 13 shots, Step 18

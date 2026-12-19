@@ -1,15 +1,11 @@
-"""Whether a later pipeline step may change what an earlier step holds: only while the BiDir Helper is on.
+"""A later pipeline step never changes what an earlier step holds, and changes reach later steps on approval.
 
-The BiDir Helper is the View menu's "Enable BiDir Helper" (menubar.js). The page keeps it in the browser and tells the
-server through POST /api/bidir_helper (upstream_policy_routes.py); the server keeps it in projects/bidir_helper.json so
-every request, background job and command-line script sees the same setting. It is off until it is turned on.
-
-While it is off, an edit, import, audit or sync in one step still updates that step and the steps after it, but never
+An edit, import, audit or sync in one step updates that step and the steps after it, but never
 writes into an earlier step: Step 10 Cast no longer rewrites the Step 08 Continuity Book or Step 03 Coverage, Step 13
 no longer rewrites the Step 06 Screenplay, and so on. Each place that would have done so asks may_write() first and,
 when it is refused, notes what it left alone in the sync report ("held_back"), which the page shows.
 
-While it is off, changes also move forward one approval at a time: an edit in a step changes only that step. What it
+Changes also move forward one approval at a time: an edit in a step changes only that step. What it
 would change in later steps waits ("deferred") until the user clicks that step's Approve & Next, which calls
 POST /api/v2_step_approved (upstream_policy_routes.py). That runs the waiting changes and the step's forward cascade
 inside approving(), and only then marks the later steps that use the data as needing a look. Sync functions that can
@@ -36,32 +32,7 @@ import step_layout  # noqa: E402  (a project folder keeps its step folders)
 
 log = logging.getLogger("studio.upstream_policy")
 
-FILE_NAME = "bidir_helper.json"
 _IDS = {sid: num for num, sid, *_rest in step_numbers.STEPS}
-
-
-def setting_file() -> Path:
-    import layout
-    return layout.PROJECTS / FILE_NAME
-
-
-def enabled() -> bool:
-    """True while the BiDir Helper is on (later steps may then update earlier ones)."""
-    try:
-        data = json.loads(setting_file().read_text(encoding="utf-8"))
-    except (OSError, ValueError):
-        return False
-    return isinstance(data, dict) and data.get("enabled") is True
-
-
-def set_enabled(on: bool) -> bool:
-    """Keep the BiDir Helper's on/off setting for the server. Returns it."""
-    p = setting_file()
-    p.parent.mkdir(parents=True, exist_ok=True)
-    tmp = p.with_name(p.name + ".tmp")
-    tmp.write_text(json.dumps({"enabled": bool(on)}), encoding="utf-8")
-    os.replace(tmp, p)
-    return bool(on)
 
 
 def step_number(step: object) -> int:
@@ -116,15 +87,15 @@ def _note(report: dict[str, Any] | None, key: str, note: str) -> None:
 def may_write(source_step: object, target_step: object, report: dict[str, Any] | None = None, what: str = "") -> bool:
     """May an edit that came from `source_step` change `target_step` now?
 
-    While the BiDir Helper is on: always. While it is off: its own step, yes; an earlier step, never (noted in
+    Its own step, yes; an earlier step, never (noted in
     report["held_back"]); a later step only once the user has approved the source step (inside approving()),
     otherwise the write waits (noted in report["deferred"]). Unknown steps: yes, as before."""
     src, dst = step_number(source_step), step_number(target_step)
-    if not src or not dst or dst == src or enabled():
+    if not src or not dst or dst == src:
         return True
     if dst < src:
         _note(report, "held_back", f"Step {dst:02d} ({_title(dst)}) left as it was" + (f": {what}" if what else "")
-              + f" — Step {src:02d} does not change earlier steps while the BiDir Helper is off")
+              + f" — Step {src:02d} does not change earlier steps")
         return False
     if _APPROVING.get() >= src:
         return True
@@ -134,8 +105,8 @@ def may_write(source_step: object, target_step: object, report: dict[str, Any] |
 
 
 def forward_waits() -> bool:
-    """True while later steps must wait for an approval (BiDir Helper off and no approval running)."""
-    return not enabled() and not _APPROVING.get()
+    """True while later steps must wait for an approval (no approval running)."""
+    return not _APPROVING.get()
 
 
 # ----- calls that waited for an approval ------------------------------------------------------------------------

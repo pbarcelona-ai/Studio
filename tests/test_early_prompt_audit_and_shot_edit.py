@@ -18,7 +18,7 @@ import continuity_sync  # noqa: E402
 import screenplay  # noqa: E402
 import shot_list  # noqa: E402
 import step_layout  # noqa: E402
-from studio_app import early_prompt_audit  # noqa: E402
+from studio_app import early_prompt_audit, upstream_policy  # noqa: E402
 
 
 def _seed_project(tmp_path: Path) -> Path:
@@ -221,7 +221,6 @@ def _seed_project(tmp_path: Path) -> Path:
     return pd
 
 
-@pytest.mark.bidir_on
 def test_shots_edit_camera_motion_and_subject_action_syncs_keyframes(tmp_path: Path):
     pd = _seed_project(tmp_path)
 
@@ -247,25 +246,27 @@ def test_shots_edit_camera_motion_and_subject_action_syncs_keyframes(tmp_path: P
     assert updated2["composition"] == "Low-angle living room view with Tommy on the rug."
     assert updated2["action"] == "Tommy opens his space sketchbook."
 
-    # 3. Sync unlocked shot edit to Step 18 keyframes_v2.json; locked shot stays untouched
-    rep1 = continuity_sync.sync_shot_edit(
-        pd,
-        "test_book",
-        scene_id="S001",
-        shot_n=1,
-        fields={"camera_motion": updated["camera_notes"], "subject_action": "updated"},
-    )
+    # 3. Once Step 13 is approved, the unlocked shot edit reaches Step 18 keyframes_v2.json; a locked shot stays untouched
+    with upstream_policy.approving("shots"):
+        rep1 = continuity_sync.sync_shot_edit(
+            pd,
+            "test_book",
+            scene_id="S001",
+            shot_n=1,
+            fields={"camera_motion": updated["camera_notes"], "subject_action": "updated"},
+        )
     assert any("Step 18" in s for s in rep1["updated_steps"])
     kf = json.loads((pd / "keyframes_v2.json").read_text(encoding="utf-8"))
     assert "Tommy opens his space sketchbook" in kf["prompts"]["S001-01"]
 
-    rep2 = continuity_sync.sync_shot_edit(
-        pd,
-        "test_book",
-        scene_id="S001",
-        shot_n=2,
-        fields={"camera_motion": "high, crane, dramatic backlighting"},
-    )
+    with upstream_policy.approving("shots"):
+        rep2 = continuity_sync.sync_shot_edit(
+            pd,
+            "test_book",
+            scene_id="S001",
+            shot_n=2,
+            fields={"camera_motion": "high, crane, dramatic backlighting"},
+        )
     assert rep2["preserved"]
     kf2 = json.loads((pd / "keyframes_v2.json").read_text(encoding="utf-8"))
     assert kf2["prompts"]["S001-02"] == "Locked prompt 2"
@@ -292,7 +293,7 @@ def test_early_prompt_audit_deterministic_all_steps(tmp_path: Path):
         "test_book",
         use_llm=False,
         auto_apply=True,
-        record_bidirectional=False,
+        record_sync=False,
     )
     assert res["ok"] is True
     steps = res["steps"]
@@ -367,8 +368,8 @@ def test_early_prompt_audit_ai_fixes_applied_and_persisted(tmp_path: Path):
         return ({}, "gemini:gemini-3.8-flash")
 
     with mock.patch.object(early_prompt_audit, "_call_ai_json", side_effect=_fake_ai):
-        r3 = early_prompt_audit.audit_step(pd, "test_book", 3, use_llm=True, auto_apply=True, record_bidirectional=False)
-        r8 = early_prompt_audit.audit_step(pd, "test_book", 8, use_llm=True, auto_apply=True, record_bidirectional=False)
+        r3 = early_prompt_audit.audit_step(pd, "test_book", 3, use_llm=True, auto_apply=True, record_sync=False)
+        r8 = early_prompt_audit.audit_step(pd, "test_book", 8, use_llm=True, auto_apply=True, record_sync=False)
 
     assert r3["engine"] == "gemini:gemini-3.8-flash"
     # The AI's fix, plus whatever the step's standards auditor completed (header format, page count, ...).
@@ -414,7 +415,7 @@ def test_auditor_scorecard_severity_ambiguity_guard_and_blind_spots(tmp_path: Pa
         )
 
     with mock.patch.object(early_prompt_audit, "_call_ai_json", side_effect=_fake_ai_amb):
-        rep = early_prompt_audit.audit_step(pd, "test_book", 6, use_llm=True, auto_apply=True, record_bidirectional=False)
+        rep = early_prompt_audit.audit_step(pd, "test_book", 6, use_llm=True, auto_apply=True, record_sync=False)
 
     assert rep["ok"] is True
     assert rep["ambiguous_count"] >= 1
@@ -469,7 +470,7 @@ def test_screenplay_needs_decision_includes_line_highlight_options_and_resolves(
         encoding="utf-8",
     )
 
-    rep = early_prompt_audit.audit_step(pd, "test_book", 6, use_llm=False, auto_apply=True, record_bidirectional=False)
+    rep = early_prompt_audit.audit_step(pd, "test_book", 6, use_llm=False, auto_apply=True, record_sync=False)
     assert rep["ok"] is True
     pending = [it for it in rep["issues"] if it.get("ambiguous") or it.get("needs_user_decision")]
     assert len(pending) >= 1
@@ -495,7 +496,7 @@ def test_screenplay_needs_decision_includes_line_highlight_options_and_resolves(
         replacement_text=chosen["replacement_text"],
         option_label=chosen["label"],
         keep_original=False,
-        record_bidirectional=False,
+        record_sync=False,
     )
     assert res["ok"] is True
     assert res["applied_file"] == "screenplay/scene-S001.json"
@@ -553,7 +554,7 @@ def test_screenplay_resolve_keep_original_dismisses_without_modifying_line(tmp_p
         )
 
     with mock.patch.object(early_prompt_audit, "_call_ai_json", side_effect=_fake_ai_conflict):
-        rep = early_prompt_audit.audit_step(pd, "test_book", 6, use_llm=True, auto_apply=True, record_bidirectional=False)
+        rep = early_prompt_audit.audit_step(pd, "test_book", 6, use_llm=True, auto_apply=True, record_sync=False)
 
     saturn_issue = next(it for it in rep["issues"] if "saturn" in it["issue"].lower())
     assert saturn_issue["highlight"] == "Saturn"
@@ -571,7 +572,7 @@ def test_screenplay_resolve_keep_original_dismisses_without_modifying_line(tmp_p
         issue_text=saturn_issue["issue"],
         keep_original=True,
         option_label="Kept original line",
-        record_bidirectional=False,
+        record_sync=False,
     )
     assert res["ok"] is True
     assert res["keep_original"] is True
@@ -588,7 +589,7 @@ def test_all_audit_steps_have_conflict_options_and_resolve_across_steps(tmp_path
     pd = _seed_project(tmp_path)
 
     # Step 03 Coverage: brief description "Boy" triggers [Needs Decision] with highlight + options, and resolves cleanly
-    r3 = early_prompt_audit.audit_step(pd, "test_book", 3, use_llm=False, auto_apply=True, record_bidirectional=False)
+    r3 = early_prompt_audit.audit_step(pd, "test_book", 3, use_llm=False, auto_apply=True, record_sync=False)
     it3 = next(it for it in r3["issues"] if it.get("ambiguous"))
     assert it3["current_text"] == "Boy"
     assert it3["highlight"] == "Boy"
@@ -602,7 +603,7 @@ def test_all_audit_steps_have_conflict_options_and_resolve_across_steps(tmp_path
         issue_text=it3["issue"],
         replacement_text=it3["options"][1]["replacement_text"],
         option_label=it3["options"][1]["label"],
-        record_bidirectional=False,
+        record_sync=False,
     )
     assert res3["ok"] is True
     assert res3["report"]["ambiguous_count"] == 0
@@ -610,7 +611,7 @@ def test_all_audit_steps_have_conflict_options_and_resolve_across_steps(tmp_path
     assert "child" in cov["characters"][0]["description"].lower()
 
     # Step 04 Scope: tight runtime triggers [Needs Decision] with highlight + options, and updates production.json
-    r4 = early_prompt_audit.audit_step(pd, "test_book", 4, use_llm=False, auto_apply=True, record_bidirectional=False)
+    r4 = early_prompt_audit.audit_step(pd, "test_book", 4, use_llm=False, auto_apply=True, record_sync=False)
     it4 = next(it for it in r4["issues"] if it.get("ambiguous"))
     assert it4["highlight"] in ("6", "10")
     assert len(it4["options"]) >= 2
@@ -623,7 +624,7 @@ def test_all_audit_steps_have_conflict_options_and_resolve_across_steps(tmp_path
         issue_text=it4["issue"],
         replacement_text=it4["options"][0]["replacement_text"],
         option_label=it4["options"][0]["label"],
-        record_bidirectional=False,
+        record_sync=False,
     )
     assert res4["ok"] is True
     prod = json.loads((pd / "production.json").read_text(encoding="utf-8"))
@@ -634,7 +635,7 @@ def test_all_audit_steps_have_conflict_options_and_resolve_across_steps(tmp_path
     assert plan is not None
     plan["scenes"][1]["location"] = ""
     adaptation.save(pd, plan)
-    r5 = early_prompt_audit.audit_step(pd, "test_book", 5, use_llm=False, auto_apply=True, record_bidirectional=False)
+    r5 = early_prompt_audit.audit_step(pd, "test_book", 5, use_llm=False, auto_apply=True, record_sync=False)
     it5 = next(it for it in r5["issues"] if it.get("ambiguous") and it.get("field") == "location")
     assert it5["scene_id"] == "S002"
     assert len(it5["options"]) >= 2
@@ -648,7 +649,7 @@ def test_all_audit_steps_have_conflict_options_and_resolve_across_steps(tmp_path
         issue_text=it5["issue"],
         replacement_text=it5["options"][0]["replacement_text"],
         option_label=it5["options"][0]["label"],
-        record_bidirectional=False,
+        record_sync=False,
     )
     assert res5["ok"] is True
     plan2 = adaptation.load(pd)
@@ -656,7 +657,7 @@ def test_all_audit_steps_have_conflict_options_and_resolve_across_steps(tmp_path
     assert plan2["scenes"][1]["location"] == "living room"
 
     # Step 08 Continuity Book: striped shirt triggers [Needs Decision] and updates continuity book token
-    r8 = early_prompt_audit.audit_step(pd, "test_book", 8, use_llm=False, auto_apply=True, record_bidirectional=False)
+    r8 = early_prompt_audit.audit_step(pd, "test_book", 8, use_llm=False, auto_apply=True, record_sync=False)
     it8 = next(it for it in r8["issues"] if it.get("ambiguous"))
     assert it8["highlight"].lower() == "striped"
     res8 = early_prompt_audit.resolve_audit_decision(
@@ -668,7 +669,7 @@ def test_all_audit_steps_have_conflict_options_and_resolve_across_steps(tmp_path
         issue_text=it8["issue"],
         replacement_text=it8["options"][0]["replacement_text"],
         option_label=it8["options"][0]["label"],
-        record_bidirectional=False,
+        record_sync=False,
     )
     assert res8["ok"] is True
     book = continuity_book.load(pd)
@@ -710,7 +711,7 @@ def test_all_audit_steps_have_conflict_options_and_resolve_across_steps(tmp_path
         )
 
     with mock.patch("studio_app.set_vision_sync._call_ollama_vision_json", side_effect=_fake_shot_llm):
-        r13 = early_prompt_audit.audit_step(pd, "test_book", 13, use_llm=True, auto_apply=True, record_bidirectional=False)
+        r13 = early_prompt_audit.audit_step(pd, "test_book", 13, use_llm=True, auto_apply=True, record_sync=False)
     it13 = next(it for it in r13["issues"] if it.get("ambiguous"))
     assert it13["target"] == "S001-01"
     assert it13["highlight"] == "empty coat hook"
@@ -726,7 +727,7 @@ def test_all_audit_steps_have_conflict_options_and_resolve_across_steps(tmp_path
         issue_text=it13["issue"],
         replacement_text=it13["options"][0]["replacement_text"],
         option_label=it13["options"][0]["label"],
-        record_bidirectional=False,
+        record_sync=False,
     )
     assert res18["ok"] is True
     assert res18["applied_file"] == "shots/shotlist.json"

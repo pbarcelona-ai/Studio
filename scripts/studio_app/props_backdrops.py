@@ -698,7 +698,7 @@ def sync_item_prompt_to_continuity_and_keyframes(
     visual_source: str = "step07_props_backdrops",
 ) -> dict[str, Any]:
     """Propagate a prop or backdrop's prompt into Continuity Book and unlocked Step 18 keyframe prompts.
-    The Continuity Book (Step 08, before this step) is only changed while the BiDir Helper is on."""
+    The Continuity Book (Step 08, before this step) is left as it is."""
     import continuity_book
     from studio_app import keyframe_context, keyframe_store, step_numbers
     from studio_app.upstream_policy import may_write

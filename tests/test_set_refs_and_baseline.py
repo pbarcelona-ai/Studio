@@ -287,7 +287,6 @@ def test_sets_conversion_strips_character_and_eye_terms_from_style(
     assert "hands" not in clean_lego.lower()
 
 
-@pytest.mark.bidir_on
 def test_sets_baseline_image_to_text_syncs_downstream_steps(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -412,9 +411,9 @@ def test_sets_baseline_image_to_text_syncs_downstream_steps(
     assert vs["keyframes_updated"] == 1
     assert vs["keyframes_skipped_locked"] == 1
 
-    # Verify Step 08 Continuity Book updated
+    # Step 08 Continuity Book comes before Step 12: left as it was
     cb_after = json.loads((pd / f"{slug}.json").read_text(encoding="utf-8"))
-    assert "blue-gray sofa" in cb_after["locations"][0]["token"]
+    assert "blue-gray sofa" not in cb_after["locations"][0]["token"]
 
     # Verify Step 12 sets_custom.json updated
     sc_after = json.loads((pd / "sets_custom.json").read_text(encoding="utf-8"))

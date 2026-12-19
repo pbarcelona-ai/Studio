@@ -259,7 +259,6 @@
         <div class="mb-dropdown" role="menu">
           <button type="button" class="mb-action" role="menuitem" data-mb-action="view:home"><span>🏠 Home</span></button>
           <button type="button" class="mb-action" role="menuitem" data-mb-action="view:pipeline"><span>Pipeline (23-Step Flow)</span><kbd>Ctrl+1</kbd></button>
-          <button type="button" class="mb-action" role="menuitem" id="mbToggleBiDirHelper" data-mb-action="view:toggle-bidir-helper" aria-pressed="false"><span id="mbBiDirHelperLabel">Enable BiDir Helper</span></button>
           <button type="button" class="mb-action" role="menuitem" id="mbToggleUpdateNotif" data-mb-action="view:toggle-update-notif" aria-pressed="true"><span id="mbUpdateNotifLabel">✓ Update Notifications</span></button>
           <button type="button" class="mb-action" role="menuitem" id="mbCheckForUpdates" data-mb-action="view:check-updates"><span>🔄 Check for Updates</span></button>
           <button type="button" class="mb-action" role="menuitem" id="mbToggleDebug" data-mb-action="view:toggle-debug" aria-pressed="false"><span id="mbDebugLabel">Debug</span></button>
@@ -451,9 +450,6 @@
     </nav>
 
     <div class="v2-pipeline-shell" id="v2PipelineShell">
-      <!-- PERSISTENT BI-DIRECTIONAL WORKFLOW GUIDANCE SIDE PANE (left vertical pane when enabled) -->
-      <aside id="v2BiDirBanner" class="v2-bidir-banner" style="display:none" role="status" aria-live="assertive" aria-label="Bi-Directional Sync Flow"></aside>
-
       <!-- 22 GUIDED TOP-TO-BOTTOM STEP WORKSPACES -->
       <main class="studio-pipeline-viewport" id="pipelineViewport">
 
@@ -1296,7 +1292,7 @@
               </div>
             </div>
             <p style="margin:6px 0 0;font-size:11px;color:var(--c-muted)">
-              Dynamic items that move in and out of your Step 12 Static Sets — hero/hand props (e.g. cardboard box, toybox, dog bowl) and changing viewscreen/sky backdrops (e.g. Moon, Mars, Saturn, Titan). Importing a photo converts it <strong>as-is</strong>, updates its prompt via image-to-text, and triggers a bi-directional update from its earliest script inception.
+              Dynamic items that move in and out of your Step 12 Static Sets — hero/hand props (e.g. cardboard box, toybox, dog bowl) and changing viewscreen/sky backdrops (e.g. Moon, Mars, Saturn, Titan). Importing a photo converts it <strong>as-is</strong>, updates its prompt via image-to-text, and the later steps follow when you click Approve &amp; Next.
             </p>
             <div id="v2PropsAddForm" class="hidden" style="margin-top:10px;padding:10px;background:var(--c-sunk);border:1px solid var(--c-line);border-radius:8px;display:none;flex-direction:column;gap:8px">
               <div style="display:grid;grid-template-columns:repeat(auto-fit, minmax(180px, 1fr));gap:8px">
@@ -2149,7 +2145,7 @@
                 <button type="button" class="btn btn--ghost" id="bV2KfFixPrompts" title="Fix every prompt of this scene the prompt review finds wrong: one still moment, each character once (locked shots are left alone)">🩹 Fix Scene Prompts</button>
                 <button type="button" class="btn btn--ghost" id="bV2KfRebuildPrompts" title="Rebuild this scene's unlocked prompts from latest Steps 07-13 (cast, turnarounds, sets, props, shotlist)">🔄 Sync Scene Prompts</button>
                 <button type="button" class="btn btn--ghost" id="bV2KfRebuildAllPrompts" title="Rebuild ALL unlocked scenes' prompts across the entire project from latest Steps 07-13">🔄 Sync All Scenes</button>
-                <button type="button" class="btn btn--secondary" id="bV2KfContAudit" title="Audit shot-to-shot prop persistence, grounded surfaces, and character/prop proportions across this scene and feed fixes back to Step 13, Step 18 & Bi-Directional Sync">🔍 Audit Continuity &amp; Scale</button>
+                <button type="button" class="btn btn--secondary" id="bV2KfContAudit" title="Audit shot-to-shot prop persistence, grounded surfaces, and character/prop proportions across this scene and feed fixes to Step 18">🔍 Audit Continuity &amp; Scale</button>
                 <button type="button" class="btn btn--secondary v2-resolve-decisions-btn" id="bV2KfResolveDecisions" data-resolve-step="18" style="border-color:var(--c-tungsten);color:var(--c-tungsten-soft)" title="Open popup to inspect highlighted Step 13/18 shot continuity findings and resolve [Needs Decision] conflicts">⚖️ Resolve Decisions</button>
                 <button type="button" class="btn btn--secondary" id="bV2KfBlenderGuide" title="Lay out the active scene's shots in 3D with Blender: where each character and prop stands, how big, and the camera. Every keyframe render uses its shot's layout (made automatically when missing).">📐 3D Shot Layouts (Blender)</button>
                 <button type="button" class="btn btn--ghost v2-blender-live-btn" data-blender-context="keyframe" title="Launch standalone Blender 5.4 GUI with Live MCP Bridge to inspect/tweak 3D blocking scenes">🖥️ Launch Blender Live</button>
@@ -3432,7 +3428,7 @@
         <div class="card">
             <div class="card__header">
                 <h2 class="card__title">Apps Gallery (120 Local-GPU ComfyUI Workflows)</h2>
-                <p class="card__subtitle">Filter by category, search, inspect ComfyUI workflow JSON, run locally, and send outputs directly to book shots or takes.</p>
+                <p class="card__subtitle">Filter by category, search, inspect ComfyUI workflow JSON, run locally, and send outputs directly to book shots or takes. Results are saved in <code>my_downloads\&lt;app name&gt;\</code> in the Studio folder.</p>
             </div>
             <div class="card__body">
                 <div id="appsGalleryHost"></div>

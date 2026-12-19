@@ -100,7 +100,7 @@ def test_continuity_edit_and_book_audit_clean_character_clutter(tmp_path):
         encoding="utf-8",
     )
 
-    report = early_prompt_audit.audit_step(pdir, pdir.name, 8, use_llm=False, auto_apply=True, record_bidirectional=False)
+    report = early_prompt_audit.audit_step(pdir, pdir.name, 8, use_llm=False, auto_apply=True, record_sync=False)
     assert report["ok"] is True
     assert report["fixes_applied"] >= 1
     reloaded = continuity_book.load(pdir)

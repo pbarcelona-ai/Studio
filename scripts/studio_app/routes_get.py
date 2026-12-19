@@ -816,18 +816,14 @@ def _v2_sound_design(r: Request):
 
 @route("GET", "/api/v2_workflow_sync")
 def _v2_workflow_sync(r: Request):
-    """Return the persisted bi-directional workflow sync queue and top-banner instructions for a project."""
+    """Return the persisted workflow sync queue for a project."""
     from studio_app import workflow_sync
 
     slug = r.q("project")
-    raw_cur = r.q("current_step")
-    cur_step = int(raw_cur) if raw_cur and raw_cur.isdigit() else 1
     if not slug:
-        return {"queue": {"active": False, "items": []}, "banner": {"active": False}}
+        return {"queue": {"active": False, "items": []}}
     pd = pdir(slug, "book")
-    doc = workflow_sync.load_queue(pd)
-    banner = workflow_sync.summarize_banner_state(doc, cur_step)
-    return {"queue": doc, "banner": banner}
+    return {"queue": workflow_sync.load_queue(pd)}
 
 
 _GLOBAL_STEP_MODELS_FILE = ROOT / ".studio_step_overrides.json"

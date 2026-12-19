@@ -5299,13 +5299,12 @@ def get_local_model_download_status() -> dict[str, dict[str, Any]]:
 
 @route("POST", "/api/v2_step_sync")
 def _v2_step_sync(r: Request):
-    """Automatically or manually cascade bidirectional sync across all upstream/downstream dependents of a step."""
+    """Automatically or manually cascade a step's sync to the later steps that depend on it."""
     from studio_app import workflow_sync
 
     slug = str(r.body.get("project") or "").strip()
     step = int(r.body.get("step") or 1)
     force = bool(r.body.get("force", False))
-    bidirectional = bool(r.body.get("bidirectional", True))
     if not slug:
         raise PlanError("project is required")
     pd = pdir(slug, "book")
@@ -5314,93 +5313,32 @@ def _v2_step_sync(r: Request):
         slug,
         step,
         force=force,
-        include_bidirectional=bidirectional,
     )
 
 
 @route("POST", "/api/v2_workflow_sync_event")
 def _v2_workflow_sync_event(r: Request):
-    """Handle bi-directional workflow events: `preview`, `modify`, `tool_done`, or `approve`."""
+    """Handle workflow sync events: `modify` (queue the later steps) or `tool_done` (a queued step was redone)."""
     from studio_app import workflow_sync
 
     slug = str(r.body.get("project") or "").strip()
     action = str(r.body.get("action") or "").strip().lower()
-    if not slug or action not in ("preview", "modify", "tool_done", "approve"):
-        raise PlanError("project and valid action (preview, modify, tool_done, approve) are required")
+    if not slug or action not in ("modify", "tool_done"):
+        raise PlanError("project and a valid action (modify, tool_done) are required")
 
     pd = pdir(slug, "book")
     step_num = int(r.body.get("step") or 1)
-    cur_step = int(r.body.get("current_step") or step_num)
-
-    if action in ("preview", "modify"):
-        summary = str(r.body.get("summary") or f"Modified Step {step_num:02d}").strip()
-        raw_origin = r.body.get("origin_step")
-        origin_step = int(raw_origin) if raw_origin else step_num
-        include_upstream = bool(r.body.get("include_upstream", False))
-        raw_up = r.body.get("upstream_steps")
-        raw_down = r.body.get("downstream_steps")
-        exp_up = [int(x) for x in raw_up] if isinstance(raw_up, list) else None
-        exp_down = [int(x) for x in raw_down] if isinstance(raw_down, list) else None
-        if action == "preview":
-            prev = workflow_sync.preview_modification(
-                pd,
-                slug,
-                step_num,
-                summary,
-                origin_step=origin_step,
-                include_upstream=include_upstream,
-                explicit_upstream=exp_up,
-                explicit_downstream=exp_down,
-            )
-            banner = workflow_sync.summarize_banner_state(prev["queue"], cur_step)
-            return {
-                "status": "ok",
-                "queue": prev["queue"],
-                "banner": banner,
-                "plan_chain": prev["plan_chain"],
-                "plan_lines": prev["plan_lines"],
-            }
-        doc = workflow_sync.record_modification(
-            pd,
-            slug,
-            step_num,
-            summary,
-            origin_step=origin_step,
-            include_upstream=include_upstream,
-            explicit_upstream=exp_up,
-            explicit_downstream=exp_down,
-        )
-        plan = workflow_sync.format_action_plan(doc.get("items") or [], int(doc.get("origin_step") or step_num))
-        banner = workflow_sync.summarize_banner_state(doc, cur_step)
-        return {
-            "status": "ok",
-            "queue": doc,
-            "banner": banner,
-            "plan_chain": plan["plan_chain"],
-            "plan_lines": plan["plan_lines"],
-        }
-
     if action == "tool_done":
         tool_label = str(r.body.get("tool_label") or "").strip()
-        doc = workflow_sync.mark_tool_performed(pd, slug, step_num, tool_label=tool_label)
-        banner = workflow_sync.summarize_banner_state(doc, cur_step)
-        return {"status": "ok", "queue": doc, "banner": banner}
+        return {"status": "ok", "queue": workflow_sync.mark_tool_performed(pd, slug, step_num, tool_label=tool_label)}
 
-    # action == "approve"
-    res = workflow_sync.approve_step(pd, slug, step_num)
-    next_cur = int(res["next_step"] or cur_step)
-    banner = workflow_sync.summarize_banner_state(res["queue"], next_cur)
-    return {
-        "status": "ok",
-        "queue": res["queue"],
-        "banner": banner,
-        "advanced": res["advanced"],
-        "blocked_needs_run": res["blocked_needs_run"],
-        "required_action": res.get("required_action", ""),
-        "completed": res["completed"],
-        "next_step": res["next_step"],
-        "origin_step": res["origin_step"],
-    }
+    summary = str(r.body.get("summary") or f"Modified Step {step_num:02d}").strip()
+    raw_origin = r.body.get("origin_step")
+    raw_down = r.body.get("downstream_steps")
+    doc = workflow_sync.record_modification(
+        pd, slug, step_num, summary, origin_step=int(raw_origin) if raw_origin else step_num,
+        explicit_downstream=[int(x) for x in raw_down] if isinstance(raw_down, list) else None)
+    return {"status": "ok", "queue": doc}
 
 
 def _infer_step_default_model(out_path: Path) -> str:
@@ -5638,7 +5576,7 @@ def _v2_prompt_fix(r: Request):
 
 @route("POST", "/api/v2_shot_continuity_audit")
 def _v2_shot_continuity_audit(r: Request):
-    """Audit shot-to-shot continuity, prop persistence, grounded surfaces, and character/prop scale; feed fixes back to Steps 13, 18 & Bi-Directional Sync."""
+    """Audit shot-to-shot continuity, prop persistence, grounded surfaces, and character/prop scale; feed fixes to Step 18 and the sync queue."""
     from studio_app import early_prompt_audit, shot_continuity_audit
 
     slug = str(r.body.get("project") or "").strip()
@@ -5651,7 +5589,7 @@ def _v2_shot_continuity_audit(r: Request):
             slug,
             target_scene=str(r.body.get("scene") or "").strip(),
             use_llm=bool(r.body.get("use_llm", True)),
-            record_bidirectional=bool(r.body.get("record_bidirectional", True)),
+            record_sync=bool(r.body.get("record_sync", True)),
             source_step=upstream_policy.step_number(r.body.get("source_step")),
         )
         if not res.get("ok"):
@@ -5676,19 +5614,19 @@ def _v2_early_prompt_audit(r: Request):
     raw_step = r.body.get("step", "all")
     use_llm = bool(r.body.get("use_llm", True))
     auto_apply = bool(r.body.get("auto_apply", True))
-    record_bi = bool(r.body.get("record_bidirectional", True))
+    record_sync_on = bool(r.body.get("record_sync", True))
     target_scene = str(r.body.get("scene") or "").strip()
 
     title = ("Audit of every early step" if str(raw_step).strip().lower() == "all"
              else f"Step {str(raw_step).strip().zfill(2)} audit")
     with audit_log.running(r.body.get("audit_run"), title):
-        res = _early_audit(pd, slug, raw_step, use_llm, auto_apply, record_bi, target_scene)
+        res = _early_audit(pd, slug, raw_step, use_llm, auto_apply, record_sync_on, target_scene)
     if not res.get("ok"):
         raise PlanError(str(res.get("error") or "Early prompt audit failed."))
     return {"status": "ok", **res}
 
 
-def _early_audit(pd, slug, raw_step, use_llm, auto_apply, record_bi, target_scene) -> dict:
+def _early_audit(pd, slug, raw_step, use_llm, auto_apply, record_sync_on, target_scene) -> dict:
     from studio_app import early_prompt_audit
 
     if str(raw_step).strip().lower() == "all":
@@ -5698,7 +5636,7 @@ def _early_audit(pd, slug, raw_step, use_llm, auto_apply, record_bi, target_scen
             target_scene=target_scene,
             use_llm=use_llm,
             auto_apply=auto_apply,
-            record_bidirectional=record_bi,
+            record_sync=record_sync_on,
         )
     else:
         try:
@@ -5712,7 +5650,7 @@ def _early_audit(pd, slug, raw_step, use_llm, auto_apply, record_bi, target_scen
             target_scene=target_scene,
             use_llm=use_llm,
             auto_apply=auto_apply,
-            record_bidirectional=record_bi,
+            record_sync=record_sync_on,
         )
     if not res.get("ok"):
         audit_log.say(str(res.get("error") or "Early prompt audit failed."))
@@ -5744,7 +5682,7 @@ def _v2_early_audit_resolve(r: Request):
         replacement_text=str(r.body.get("replacement_text") or ""),
         keep_original=bool(r.body.get("keep_original", False)),
         option_label=str(r.body.get("option_label") or "").strip(),
-        record_bidirectional=bool(r.body.get("record_bidirectional", True)),
+        record_sync=bool(r.body.get("record_sync", True)),
     )
     if not res.get("ok"):
         raise PlanError(str(res.get("error") or "Could not apply resolution."))
@@ -6121,118 +6059,6 @@ def _v2_wardrobe_state_delete(r: Request):
     return {"status": "ok", "character": character, "removed": removed, "remaining": len(states), "sync_report": sync_report}
 
 
-@route("POST", "/api/v2_sync_upstream")
-def _v2_sync_upstream(r: Request):
-    """User-approved upstream feedback sync: propagate edits made in a later step back to earlier steps."""
-    slug = str(r.body.get("project") or "").strip()
-    kind = str(r.body.get("kind") or "").strip().lower()
-    if not r.body.get("approved"):
-        raise PlanError("User permission is required before updating earlier steps.")
-    if not slug or not kind:
-        raise PlanError("project and kind are required")
-
-    pd = pdir(slug, "book")
-    payload = r.body.get("payload") or {}
-    updated = 0
-
-    if kind == "dialogue_to_screenplay":
-        # Propagate Step 16 dialogue text/note edits back into screenplay/scene-*.json (Step 06)
-        lines = payload.get("lines") if isinstance(payload, dict) else []
-        by_scene: dict[str, dict[int, dict]] = {}
-        for ln in lines or []:
-            lid = str(ln.get("id") or "")
-            if "-" not in lid:
-                continue
-            sc_id, idx_s = lid.rsplit("-", 1)
-            if idx_s.isdigit():
-                by_scene.setdefault(sc_id, {})[int(idx_s)] = ln
-        sp_dir = pd / "screenplay"
-        for sc_id, edits in by_scene.items():
-            sp_file = sp_dir / f"scene-{sc_id}.json"
-            if not sp_file.is_file():
-                continue
-            try:
-                sc = json.loads(sp_file.read_text(encoding="utf-8")) or {}
-            except Exception as e:
-                log.debug("skipping unreadable scene %s: %s", sp_file.name, e)
-                continue
-            dlg_idx = 0
-            changed = False
-            for el in sc.get("elements") or []:
-                if isinstance(el, dict) and el.get("type") == "dialogue":
-                    dlg_idx += 1
-                    if dlg_idx in edits:
-                        new_t = str(edits[dlg_idx].get("text") or "").strip()
-                        new_n = str(edits[dlg_idx].get("note") or "").strip()
-                        if new_t and new_t != el.get("text"):
-                            el["text"] = new_t
-                            changed = True
-                            updated += 1
-                        if new_n != (el.get("note") or ""):
-                            el["note"] = new_n
-                            changed = True
-            if changed:
-                sp_file.write_text(json.dumps(sc, indent=1, ensure_ascii=False), encoding="utf-8")
-        return {"status": "ok", "kind": kind, "updated": updated, "steps_updated": ["Step 06 (Screenplay)"]}
-
-    if kind == "keyframe_to_shotlist":
-        # Propagate Step 18 edited shot prompts back into shots/shotlist.json (Step 13)
-        prompts = payload.get("prompts") if isinstance(payload, dict) else {}
-        sl_path = pd / "shots" / "shotlist.json"
-        if sl_path.is_file() and isinstance(prompts, dict):
-            sl = json.loads(sl_path.read_text(encoding="utf-8")) or {}
-            for sc in sl.get("scenes") or []:
-                sc_id = str(sc.get("id") or "")
-                for sh in sc.get("shots") or []:
-                    sid = f"{sc_id}-{int(sh.get('n') or 0):02d}"
-                    if sid in prompts and str(prompts[sid]).strip():
-                        sh["composition"] = str(prompts[sid]).strip()[:400]
-                        updated += 1
-            if updated:
-                sl_path.write_text(json.dumps(sl, indent=1, ensure_ascii=False), encoding="utf-8")
-        return {"status": "ok", "kind": kind, "updated": updated, "steps_updated": ["Step 13 (Shot List)"]}
-
-    if kind in ("character_to_continuity", "location_to_continuity", "score_to_continuity"):
-        cb_file = pd / f"{slug}.json"
-        if not cb_file.is_file():
-            cb_file = pd / "continuity.json"
-        if not cb_file.is_file():
-            return {"status": "ok", "kind": kind, "updated": 0, "steps_updated": []}
-        cb = json.loads(cb_file.read_text(encoding="utf-8")) or {}
-        if kind == "character_to_continuity":
-            cname = str(payload.get("name") or "").strip()
-            ctok = str(payload.get("token") or "").strip()[:198]
-            if cname and ctok:
-                chars = list(cb.get("characters") or [])
-                hit = next((c for c in chars if isinstance(c, dict) and str(c.get("name") or "").lower() == cname.lower()), None)
-                if hit:
-                    hit["token"] = ctok
-                else:
-                    chars.append({"name": cname, "token": ctok, "voice": "narrator", "personality": {}})
-                cb["characters"] = chars
-                updated = 1
-        elif kind == "location_to_continuity":
-            lname = str(payload.get("name") or "").strip()
-            ltok = str(payload.get("token") or "").strip()[:198]
-            if lname and ltok:
-                locs = list(cb.get("locations") or [])
-                hit = next((x for x in locs if isinstance(x, dict) and str(x.get("name") or "").lower() == lname.lower()), None)
-                if hit:
-                    hit["token"] = ltok
-                else:
-                    locs.append({"name": lname, "token": ltok})
-                cb["locations"] = locs
-                updated = 1
-        elif kind == "score_to_continuity":
-            theme = str(payload.get("music_theme") or "").strip()[:198]
-            if theme:
-                cb["music_theme"] = theme
-                updated = 1
-        if updated:
-            cb_file.write_text(json.dumps(cb, indent=1, ensure_ascii=False), encoding="utf-8")
-        return {"status": "ok", "kind": kind, "updated": updated, "steps_updated": ["Step 08 (Continuity Book)"]}
-
-    raise PlanError(f"Unknown upstream sync kind: {kind}")
 
 
 @route("POST", "/api/v2_turnaround_render")
@@ -7627,19 +7453,11 @@ def _v2_set_ref_upload(r: Request):
         pd, step_numbers.SETS, set_reference_name(name, vid, str(vrec.get("label") or view_label)), pd / ref_rel, vs,
         step_files.set_prompt_text(vs.get("description"), vs.get("lighting")) if isinstance(vs, dict) else "")
 
-    # Create a bi-directional update queue starting at the earliest inception of this set in the pipeline
+    # The later steps that use it follow when this step is approved
     try:
-        bidir = set_vision_sync.record_import_bidirectional_sync(
-            pd,
-            slug,
-            kind="set",
-            name=name,
-            source_step=step_numbers.SETS,
-        )
-        out["earliest_inception_step"] = bidir["earliest_inception_step"]
-        out["bidirectional_sync"] = bidir
+        out["import_sync"] = set_vision_sync.record_import_sync(pd, slug, kind="set", name=name, source_step=step_numbers.SETS)
     except Exception as e:
-        log.debug("Bi-directional sync on set import skipped for %s: %s", name, e)
+        log.debug("Sync queue on set import skipped for %s: %s", name, e)
     return out
 
 
@@ -10425,19 +10243,11 @@ def _v2_character_ref_upload(r: Request):
         pd, step_numbers.CAST, char_name, ref_png, vs,
         step_files.cast_prompt_text(vs.get("description"), vs.get("token")) if isinstance(vs, dict) else "")
 
-    # Create a bi-directional update queue starting at the earliest inception of this character in the pipeline
+    # The later steps that use it follow when this step is approved
     try:
-        bidir = set_vision_sync.record_import_bidirectional_sync(
-            pd,
-            slug,
-            kind="character",
-            name=char_name,
-            source_step=step_numbers.CAST,
-        )
-        out["earliest_inception_step"] = bidir["earliest_inception_step"]
-        out["bidirectional_sync"] = bidir
+        out["import_sync"] = set_vision_sync.record_import_sync(pd, slug, kind="character", name=char_name, source_step=step_numbers.CAST)
     except Exception as e:
-        log.debug("Bi-directional sync on character import skipped for %s: %s", char_name, e)
+        log.debug("Sync queue on character import skipped for %s: %s", char_name, e)
 
     return out
 
@@ -12903,7 +12713,7 @@ def _v2_prop_backdrop_render(r: Request):
 
 @route("POST", "/api/v2_prop_backdrop_upload")
 def _v2_prop_backdrop_upload(r: Request):
-    """Step 07: Import a photo for a Prop or Dynamic Backdrop, convert as-is, run image-to-text, and queue bi-directional sync."""
+    """Step 07: Import a photo for a Prop or Dynamic Backdrop, convert as-is, run image-to-text, and queue the later steps."""
     from studio_app import props_backdrops, set_vision_sync, upload_validation
 
     slug = str(r.body.get("project") or "").strip()
@@ -12988,19 +12798,11 @@ def _v2_prop_backdrop_upload(r: Request):
     out["reference_prompt"] = reference_prompts.from_vision(           # the Step 09 reference prompt window
         pd, step_numbers.PROPS, name, pd / ref_rel, vs, (vs or {}).get("prompt", "") if isinstance(vs, dict) else "")
 
-    # Queue bi-directional workflow sync starting at the earliest inception of this prop/backdrop in the pipeline
+    # The later steps that use it follow when this step is approved
     try:
-        bidir = set_vision_sync.record_import_bidirectional_sync(
-            pd,
-            slug,
-            kind=kind,
-            name=name,
-            source_step=step_numbers.PROPS,
-        )
-        out["earliest_inception_step"] = bidir["earliest_inception_step"]
-        out["bidirectional_sync"] = bidir
+        out["import_sync"] = set_vision_sync.record_import_sync(pd, slug, kind=kind, name=name, source_step=step_numbers.PROPS)
     except Exception as e:
-        log.debug("Bi-directional sync on prop/backdrop import skipped for %s: %s", name, e)
+        log.debug("Sync queue on prop/backdrop import skipped for %s: %s", name, e)
 
     return out
 

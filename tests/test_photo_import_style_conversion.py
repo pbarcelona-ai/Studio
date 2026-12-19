@@ -13,7 +13,7 @@ SCRIPTS_DIR = ROOT / "scripts"
 if str(SCRIPTS_DIR) not in sys.path:
     sys.path.insert(0, str(SCRIPTS_DIR))
 
-from studio_app import routes_post  # noqa: E402
+from studio_app import routes_post, upstream_policy_routes  # noqa: E402
 
 
 def test_sd_cli_skips_double_lock_init_image_for_flux2_style_conversion(tmp_path: Path):
@@ -79,7 +79,6 @@ def test_resolve_set_film_style_infers_look_from_global_params_positives(tmp_pat
         assert is_photo is False
 
 
-@pytest.mark.bidir_on
 def test_set_import_converts_as_is_without_old_prompt_and_updates_prompt_via_vision(tmp_path: Path):
     import base64
     from studio_app import set_vision_sync, workflow_sync
@@ -183,21 +182,19 @@ def test_set_import_converts_as_is_without_old_prompt_and_updates_prompt_via_vis
     sc = json.loads((pd / "sets_custom.json").read_text(encoding="utf-8"))
     assert "Sage green kitchen" in sc["kitchen"]["description"]
     cb = json.loads((pd / "demo_book.json").read_text(encoding="utf-8"))
-    assert "Sage green kitchen" in cb["locations"][0]["token"]
-    # Bi-directional update queued from earliest inception of Kitchen (Step 05 Beats)
-    assert res["earliest_inception_step"] == 5
-    q = workflow_sync.load_queue(pd)
-    assert q["active"] is True
-    q_steps = [it["step"] for it in q["items"]]
-    assert 5 in q_steps and 8 in q_steps and 12 in q_steps
-    # Step 18 unlocked keyframe prompt is rebuilt; with a set picture on disk it points at that picture (the new converted
-    # kitchen) instead of repeating the set's description (succinct image prompts, f4af292)
+    assert cb["locations"][0]["token"] == "OLD_YELLOW_WALLS_NEVER_USE"        # Step 08 comes before Step 12: left as it was
+    assert "import_sync" in res
+    assert not workflow_sync.load_queue(pd).get("active")                     # later steps wait for Approve & Next
+    # Approve & Next on Step 12: the unlocked Step 18 keyframe prompt is rebuilt; with a set picture on disk it points at
+    # that picture (the new converted kitchen) instead of repeating the set's description (succinct image prompts, f4af292)
+    with mock.patch.object(upstream_policy_routes, "pdir", return_value=pd):
+        appr = upstream_policy_routes._v2_step_approved(routes_post.Request(query={}, body={"project": "demo_book", "step": 12}))
+    assert all(it["step"] > 12 for it in appr["queue"].get("items") or [] if it.get("status") != "done")
     kf_set = json.loads((pd / "keyframes_v2.json").read_text(encoding="utf-8"))
     assert "the kitchen from image 1" in kf_set["prompts"]["S001-01"]          # compiled: the set by its picture
     assert "OLD_YELLOW_WALLS_NEVER_USE" not in kf_set["prompts"]["S001-01"]
 
 
-@pytest.mark.bidir_on
 def test_character_import_converts_as_is_and_updates_prompt_via_vision(tmp_path: Path):
     import base64
     import character_tokens
@@ -284,28 +281,23 @@ def test_character_import_converts_as_is_and_updates_prompt_via_vision(tmp_path:
                 },
             )
         )
+        with mock.patch.object(upstream_policy_routes, "pdir", return_value=pd):      # Approve & Next on Step 10
+            upstream_policy_routes._v2_step_approved(routes_post.Request(query={}, body={"project": "demo_book", "step": 10}))
 
     assert res["status"] == "ok"
     assert len(captured_prompts) == 1
     # Conversion prompt converts AS-IS without following old prompt or forcing full-body studio backdrop
     assert "OLD_RED_HAIR_GREEN_SHIRT_PROMPT" not in captured_prompts[0]
     assert "AS-IS" in captured_prompts[0]
-    # Image-to-text updated Step 10 dossier & Step 08 Continuity Book (and stripped 'Photorealistic')
+    # Image-to-text updated the Step 10 dossier (and stripped 'Photorealistic'); Steps 03 and 08 come before Step 10
     assert res["vision_sync"]["ok"] is True
     assert "photorealistic" not in res["description"].lower()
     assert "navy hoodie" in res["token"].lower()
     assert any("navy hoodie" in str(d.get("visual_token") or "").lower() for d in saved_dossiers)
     cb = json.loads((pd / "demo_book.json").read_text(encoding="utf-8"))
-    assert "navy hoodie" in cb["characters"][0]["token"].lower()
-    # Bi-directional update queued from earliest inception of Tommy (Step 03 Coverage)
-    assert res["earliest_inception_step"] == 3
-    q = workflow_sync.load_queue(pd)
-    assert q["active"] is True
-    q_steps = [it["step"] for it in q["items"]]
-    assert 3 in q_steps and 8 in q_steps and 10 in q_steps
-    # Prompts automatically propagated to Step 03 Coverage AND Step 18 Keyframes!
+    assert cb["characters"][0]["token"] == "OLD_RED_HAIR_GREEN_SHIRT_PROMPT"   # left as it was
     cov_after = json.loads((pd / "readin" / "coverage.json").read_text(encoding="utf-8"))
-    assert "navy hoodie" in cov_after["characters"][0]["description"].lower()
+    assert cov_after["characters"][0]["description"] == "Boy"                  # left as it was
     kf_char = json.loads((pd / "keyframes_v2.json").read_text(encoding="utf-8"))
     assert "tommy from image 1, exactly as in image 1" in kf_char["prompts"]["S001-01"].lower()   # by its new picture
 

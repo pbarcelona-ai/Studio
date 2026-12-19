@@ -162,7 +162,7 @@ ad.save(pdir, plan)
 import contextlib
 with contextlib.suppress(Exception):
     from studio_app import early_prompt_audit
-    rep = early_prompt_audit.audit_step(pdir, pdir.name, 5, use_llm=(not args.fit_only), auto_apply=True, record_bidirectional=False)
+    rep = early_prompt_audit.audit_step(pdir, pdir.name, 5, use_llm=(not args.fit_only), auto_apply=True, record_sync=False)
     print(f"[early audit] {rep.get('message', '')}", flush=True)
 gone = sp.discard(pdir)
 if gone:

@@ -604,6 +604,11 @@
     actions.appendChild(statusSpan);
     modal.appendChild(actions);
 
+    const saveNote = doc.createElement("p");
+    saveNote.style.cssText = "margin:0;font-size:12px;color:var(--c-muted);";
+    saveNote.textContent = `Results are saved in my_downloads\\${appId}\\ in the Studio folder.`;
+    modal.appendChild(saveNote);
+
     const mediaPreview = doc.createElement("div");
     mediaPreview.style.cssText = "display:none;gap:10px;flex-wrap:wrap;";
     modal.appendChild(mediaPreview);
@@ -643,7 +648,7 @@
         outMsg.textContent = JSON.stringify(r.data, null, 2);
         if (r.ok) {
           const elapsed = ((Date.now() - started) / 1000).toFixed(1);
-          statusSpan.textContent = `✓ Completed in ${elapsed}s`;
+          statusSpan.textContent = `✓ Completed in ${elapsed}s, saved in my_downloads\\${appId}\\`;
           if (r.data && r.data.output_path) lastOutputSource = String(r.data.output_path);
           else if (r.data && Array.isArray(r.data.outputs) && r.data.outputs[0]) {
             lastOutputSource = String(r.data.outputs[0].path || r.data.outputs[0]);

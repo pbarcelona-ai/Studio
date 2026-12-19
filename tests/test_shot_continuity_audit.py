@@ -8,10 +8,9 @@ from typing import Any
 import pytest
 
 
-@pytest.mark.bidir_on
 def test_deterministic_shot_continuity_fixes_contradictions_surfaces_and_scale(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     import character_tokens
-    from studio_app import routes_post, shot_continuity_audit
+    from studio_app import routes_post, shot_continuity_audit, upstream_policy
 
     slug = "audit_demo"
     pd = tmp_path / "projects" / "books" / slug
@@ -105,9 +104,10 @@ def test_deterministic_shot_continuity_fixes_contradictions_surfaces_and_scale(t
         def __init__(self, body: dict[str, Any]) -> None:
             self.body = body
 
-    res = routes_post._v2_shot_continuity_audit(
-        _Post({"project": slug, "scene": "S001", "use_llm": False, "record_bidirectional": True})
-    )  # type: ignore[arg-type]
+    with upstream_policy.approving("shots"):          # Step 13 approved: the fixes reach the Step 18 prompts too
+        res = routes_post._v2_shot_continuity_audit(
+            _Post({"project": slug, "scene": "S001", "use_llm": False, "record_sync": True})
+        )  # type: ignore[arg-type]
 
     assert res["ok"] is True
     assert res["fixes_applied"] >= 4
@@ -127,7 +127,7 @@ def test_deterministic_shot_continuity_fixes_contradictions_surfaces_and_scale(t
     assert "knee-high" in shots_by_n[7]["composition"].lower()
     assert "8-inch" in shots_by_n[7]["composition"].lower()
 
-    # Step 18 prompts rebuilt AND bidirectional sync queue updated!
+    # Step 18 prompts rebuilt and the sync queue updated
     kf_after = json.loads((pd / "keyframes_v2.json").read_text(encoding="utf-8"))
     assert "dining table" in kf_after["prompts"]["S001-05"].lower()
     assert (pd / "workflow_sync_queue.json").is_file()

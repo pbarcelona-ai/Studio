@@ -622,7 +622,7 @@ class ReadItIn:
         import contextlib
         with contextlib.suppress(Exception):
             from studio_app import early_prompt_audit
-            early_prompt_audit.audit_step(self.pdir, self.pdir.name, 3, use_llm=self.use_llm_audit, auto_apply=True, record_bidirectional=False)
+            early_prompt_audit.audit_step(self.pdir, self.pdir.name, 3, use_llm=self.use_llm_audit, auto_apply=True, record_sync=False)
             cov = read_json(self.dir / "coverage.json", cov) or cov
         grown = self.stage("development", lambda: self.development(src, cov) or {"skipped": True})
         story = self._story(src, cov, None if grown.get("skipped") else grown)
@@ -663,8 +663,8 @@ class ReadItIn:
         import contextlib
         with contextlib.suppress(Exception):
             from studio_app import early_prompt_audit
-            early_prompt_audit.audit_step(self.pdir, self.pdir.name, 5, use_llm=self.use_llm_audit, auto_apply=True, record_bidirectional=False)
-            early_prompt_audit.audit_step(self.pdir, self.pdir.name, 6, use_llm=self.use_llm_audit, auto_apply=True, record_bidirectional=False)
+            early_prompt_audit.audit_step(self.pdir, self.pdir.name, 5, use_llm=self.use_llm_audit, auto_apply=True, record_sync=False)
+            early_prompt_audit.audit_step(self.pdir, self.pdir.name, 6, use_llm=self.use_llm_audit, auto_apply=True, record_sync=False)
         self.finish("result")
         last = rounds[-1] if rounds else {}
         summary = {"scenes": len(scenes), "minutes": round(sum(float(s["block"]["seconds"]) for s in scenes) / 60, 1), "rounds": len(rounds),

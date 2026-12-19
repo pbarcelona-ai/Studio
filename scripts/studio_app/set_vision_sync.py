@@ -37,215 +37,7 @@ def _norm_loc(text: str) -> str:
     return _LEADING_ARTICLES_RE.sub("", s).strip()
 
 
-def find_earliest_character_inception(pd: Path, slug: str, char_name: str) -> int:
-    """Find the earliest pipeline step (3, 5, 6, 7, or 8) where `char_name` first appears."""
-    import continuity_book
-
-    target = str(char_name or "").strip().lower()
-    if not target:
-        return 7
-    word_re = re.compile(rf"\b{re.escape(target)}\b", re.IGNORECASE)
-
-    # Step 03: Coverage (`readin/coverage.json`)
-    cov_path = pd / "readin" / "coverage.json"
-    if cov_path.is_file():
-        try:
-            cov = json.loads(cov_path.read_text(encoding="utf-8")) or {}
-            for c in cov.get("characters") or []:
-                cname = str(c.get("name") if isinstance(c, dict) else c or "").strip().lower()
-                if cname == target or (len(target) >= 3 and word_re.search(cname)):
-                    return 3
-            if word_re.search(str(cov.get("logline") or "")) or any(word_re.search(str(e)) for e in (cov.get("key_events") or [])):
-                return 3
-        except (OSError, ValueError):
-            pass
-
-    # Step 05: Beats / Adaptation (`adaptation/adaptation.json`)
-    adapt_path = pd / "adaptation" / "adaptation.json"
-    if adapt_path.is_file():
-        try:
-            ad = json.loads(adapt_path.read_text(encoding="utf-8")) or {}
-            for sc in ad.get("scenes") or []:
-                if not isinstance(sc, dict):
-                    continue
-                if any(str(ch).strip().lower() == target for ch in (sc.get("characters") or [])):
-                    return 5
-                if word_re.search(str(sc.get("summary") or "")) or word_re.search(str(sc.get("title") or "")):
-                    return 5
-        except (OSError, ValueError):
-            pass
-
-    # Step 06: Screenplay (`screenplay/scene-*.json`)
-    sp_dir = pd / "screenplay"
-    if sp_dir.is_dir():
-        for sp_f in sorted(sp_dir.glob("scene-*.json")):
-            try:
-                sc = json.loads(sp_f.read_text(encoding="utf-8")) or {}
-                for el in sc.get("elements") or []:
-                    if not isinstance(el, dict):
-                        continue
-                    if str(el.get("character") or "").strip().lower() == target or word_re.search(str(el.get("text") or "")):
-                        return 6
-            except (OSError, ValueError):
-                continue
-
-    # Step 08: Continuity Book
-    for cb_p in (continuity_book.continuity_file(pd), pd / f"{slug}.json", pd / "continuity.json"):
-        if cb_p.is_file():
-            try:
-                cb = json.loads(cb_p.read_text(encoding="utf-8")) or {}
-                if any(isinstance(c, dict) and str(c.get("name") or "").strip().lower() == target for c in (cb.get("characters") or [])):
-                    return step_numbers.CONTINUITY
-            except (OSError, ValueError):
-                continue
-
-    return step_numbers.CONTINUITY
-
-
-def find_earliest_set_inception(pd: Path, slug: str, set_name: str) -> int:
-    """Find the earliest pipeline step (3, 5, 6 or 8) where `set_name` first appears."""
-    import continuity_book
-
-    norm_target = _norm_loc(set_name)
-    if not norm_target:
-        return step_numbers.CONTINUITY
-    word_re = re.compile(rf"\b{re.escape(norm_target)}\b", re.IGNORECASE)
-
-    # Step 03: Coverage (`readin/coverage.json`)
-    cov_path = pd / "readin" / "coverage.json"
-    if cov_path.is_file():
-        try:
-            cov = json.loads(cov_path.read_text(encoding="utf-8")) or {}
-            blob = " ".join([
-                str(cov.get("logline") or ""),
-                str(cov.get("filmable") or ""),
-                " ".join(str(e) for e in (cov.get("key_events") or [])),
-            ])
-            if word_re.search(_norm_loc(blob)):
-                return 3
-        except (OSError, ValueError):
-            pass
-
-    # Step 05: Beats / Adaptation (`adaptation/adaptation.json`)
-    adapt_path = pd / "adaptation" / "adaptation.json"
-    if adapt_path.is_file():
-        try:
-            ad = json.loads(adapt_path.read_text(encoding="utf-8")) or {}
-            for sc in ad.get("scenes") or []:
-                if not isinstance(sc, dict):
-                    continue
-                if _norm_loc(str(sc.get("location") or "")) == norm_target or word_re.search(_norm_loc(f"{sc.get('title') or ''} {sc.get('summary') or ''}")):
-                    return 5
-        except (OSError, ValueError):
-            pass
-
-    # Step 06: Screenplay (`screenplay/scene-*.json`)
-    sp_dir = pd / "screenplay"
-    if sp_dir.is_dir():
-        for sp_f in sorted(sp_dir.glob("scene-*.json")):
-            try:
-                sc = json.loads(sp_f.read_text(encoding="utf-8")) or {}
-                if _heading_matches_location(str(sc.get("heading") or ""), norm_target):
-                    return 6
-                for el in sc.get("elements") or []:
-                    if isinstance(el, dict) and word_re.search(_norm_loc(str(el.get("text") or ""))):
-                        return 6
-            except (OSError, ValueError):
-                continue
-
-    # Step 08: Continuity Book
-    for cb_p in (continuity_book.continuity_file(pd), pd / f"{slug}.json", pd / "continuity.json"):
-        if cb_p.is_file():
-            try:
-                cb = json.loads(cb_p.read_text(encoding="utf-8")) or {}
-                if any(isinstance(loc, dict) and _norm_loc(str(loc.get("name") or "")) == norm_target for loc in (cb.get("locations") or [])):
-                    return step_numbers.CONTINUITY
-            except (OSError, ValueError):
-                continue
-
-    return step_numbers.CONTINUITY
-
-
-def find_earliest_prop_inception(pd: Path, slug: str, item_name: str) -> int:
-    """Find the earliest pipeline step (3, 5, 6 or 8) where a prop or dynamic backdrop first appears."""
-    import continuity_book
-
-    norm_target = _norm_loc(item_name)
-    # Strip prefixes like "space:" or "sky:" for broader script text matching
-    short_target = re.sub(r"^(?:space|sky|viewscreen|exterior)\s*[:\-]\s*", "", str(item_name or ""), flags=re.IGNORECASE).strip()
-    norm_short = _norm_loc(short_target) or norm_target
-    if not norm_short:
-        return 6 if (pd / "screenplay").is_dir() else step_numbers.CONTINUITY
-
-    patterns = [re.compile(rf"\b{re.escape(norm_short)}\b", re.IGNORECASE)]
-    if norm_target and norm_target != norm_short:
-        patterns.append(re.compile(rf"\b{re.escape(norm_target)}\b", re.IGNORECASE))
-
-    def _matches(text: str) -> bool:
-        nt = _norm_loc(text)
-        return any(p.search(nt) for p in patterns)
-
-    # Step 03: Coverage (`readin/coverage.json`)
-    cov_path = pd / "readin" / "coverage.json"
-    if cov_path.is_file():
-        try:
-            cov = json.loads(cov_path.read_text(encoding="utf-8")) or {}
-            blob = " ".join([
-                str(cov.get("logline") or ""),
-                str(cov.get("filmable") or ""),
-                str(cov.get("premise") or ""),
-                " ".join(str(e) for e in (cov.get("key_events") or [])),
-            ])
-            if _matches(blob):
-                return 3
-        except (OSError, ValueError):
-            pass
-
-    # Step 05: Beats / Adaptation (`adaptation/adaptation.json`)
-    adapt_path = pd / "adaptation" / "adaptation.json"
-    if adapt_path.is_file():
-        try:
-            ad = json.loads(adapt_path.read_text(encoding="utf-8")) or {}
-            for sc in ad.get("scenes") or []:
-                if not isinstance(sc, dict):
-                    continue
-                blob = f"{sc.get('location') or ''} {sc.get('title') or ''} {sc.get('summary') or ''}"
-                if _matches(blob):
-                    return 5
-        except (OSError, ValueError):
-            pass
-
-    # Step 06: Screenplay (`screenplay/scene-*.json`)
-    sp_dir = pd / "screenplay"
-    has_screenplay = False
-    if sp_dir.is_dir():
-        for sp_f in sorted(sp_dir.glob("scene-*.json")):
-            has_screenplay = True
-            try:
-                sc = json.loads(sp_f.read_text(encoding="utf-8")) or {}
-                if _matches(str(sc.get("heading") or "")):
-                    return 6
-                for el in sc.get("elements") or []:
-                    if isinstance(el, dict) and _matches(str(el.get("text") or "")):
-                        return 6
-            except (OSError, ValueError):
-                continue
-
-    # If imported in Step 09 for a newly introduced prop/backdrop, still prompt upstream script review when earlier steps exist
-    if has_screenplay:
-        return 6
-    if adapt_path.is_file():
-        return 5
-    if cov_path.is_file():
-        return 3
-
-    for cb_p in (continuity_book.continuity_file(pd), pd / f"{slug}.json", pd / "continuity.json"):
-        if cb_p.is_file():
-            return step_numbers.CONTINUITY
-    return step_numbers.CONTINUITY
-
-
-def record_import_bidirectional_sync(
+def record_import_sync(
     pd: Path,
     slug: str,
     *,
@@ -253,49 +45,13 @@ def record_import_bidirectional_sync(
     name: str,
     source_step: int,
 ) -> dict[str, Any]:
-    """Queue a bi-directional workflow update starting at the earliest pipeline inception of `name`."""
+    """Queue the later steps that use an imported reference photo; they follow when `source_step` is approved."""
     from studio_app import workflow_sync
 
-    if kind == "character":
-        earliest = find_earliest_character_inception(pd, slug, name)
-    elif kind in ("prop", "backdrop"):
-        earliest = find_earliest_prop_inception(pd, slug, name)
-    else:
-        earliest = find_earliest_set_inception(pd, slug, name)
-
-    candidate_upstream = [3, 5, 6] if source_step <= step_numbers.CONTINUITY else [3, 5, 6, step_numbers.CONTINUITY]
-    upstream_steps: list[int] = []
-    for st in candidate_upstream:
-        if earliest <= st < source_step and (st == earliest or workflow_sync.step_has_existing_artifacts(pd, slug, st)):
-            upstream_steps.append(st)
-    if earliest < source_step and earliest not in upstream_steps:
-        upstream_steps.insert(0, earliest)
-
-    label_map = {
-        "character": "character",
-        "prop": "prop",
-        "backdrop": "backdrop",
-        "set": "static set",
-    }
-    label = label_map.get(kind, "static set")
-    summary = (
-        f"Imported reference photo for {label} '{name}' (Step {source_step:02d}) — "
-        f"bi-directional sync required from earliest inception (Step {earliest:02d})"
-    )
-    queue = workflow_sync.record_modification(
-        pd,
-        slug,
-        source_step=source_step,
-        summary=summary,
-        origin_step=source_step,
-        include_upstream=True,
-        explicit_upstream=upstream_steps,
-    )
-    return {
-        "earliest_inception_step": earliest,
-        "upstream_steps": upstream_steps,
-        "queue": queue,
-    }
+    label = {"character": "character", "prop": "prop", "backdrop": "backdrop"}.get(kind, "static set")
+    summary = f"Imported reference photo for {label} '{name}' (Step {source_step:02d})"
+    queue = workflow_sync.record_modification(pd, slug, source_step=source_step, summary=summary, origin_step=source_step)
+    return {"queue": queue}
 
 
 def _extract_json_obj(raw_text: str) -> dict[str, Any]:
@@ -944,7 +700,7 @@ def sync_character_from_imported_image(
     target_low = char_name.strip().lower()
 
     # 1. Step 03 Coverage (`readin/coverage.json`) — update character description at earliest coverage inception
-    #    (Steps 03 and 08 come before Step 10: only while the BiDir Helper is on)
+    #    (Steps 03 and 08 come before Step 10: left as they are)
     held: dict[str, Any] = {}
     cov_path = pd / "readin" / "coverage.json"
     if cov_path.is_file() and may_write(step_numbers.CAST, step_numbers.COVERAGE, held, f"{char_name}'s description in the coverage"):

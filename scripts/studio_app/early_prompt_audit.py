@@ -344,7 +344,7 @@ def _write_json(path: Path, data: Any, *, indent: int = 1) -> None:
 # ==============================================================================
 # STEP 03: COVERAGE & READ-IN
 # ==============================================================================
-def _audit_step3(pd: Path, slug: str, *, use_llm: bool, auto_apply: bool, record_bidirectional: bool) -> dict[str, Any]:
+def _audit_step3(pd: Path, slug: str, *, use_llm: bool, auto_apply: bool, record_sync: bool) -> dict[str, Any]:
     cov_path = pd / "readin" / "coverage.json"
     cov = _read_json(cov_path)
     if not isinstance(cov, dict):
@@ -607,7 +607,7 @@ def _audit_step3(pd: Path, slug: str, *, use_llm: bool, auto_apply: bool, record
 
     if changed and auto_apply:
         _write_json(cov_path, cov)
-        if record_bidirectional:
+        if record_sync:
             _record_sync_if_needed(pd, slug, 3, f"Early prompt audit fixed {fixes_applied} coverage item(s)")
 
     sorted_issues = _sort_issues(issues)
@@ -642,7 +642,7 @@ def _audit_step3(pd: Path, slug: str, *, use_llm: bool, auto_apply: bool, record
 # ==============================================================================
 # STEP 04: FORMAT & RUNTIME SCOPE
 # ==============================================================================
-def _audit_step4(pd: Path, slug: str, *, use_llm: bool, auto_apply: bool, record_bidirectional: bool) -> dict[str, Any]:
+def _audit_step4(pd: Path, slug: str, *, use_llm: bool, auto_apply: bool, record_sync: bool) -> dict[str, Any]:
     import production
 
     settings = production.load(pd)
@@ -817,7 +817,7 @@ def _audit_step4(pd: Path, slug: str, *, use_llm: bool, auto_apply: bool, record
 # ==============================================================================
 # STEP 05: STORY STRUCTURE, BEATS & SCENE BREAKDOWN
 # ==============================================================================
-def _audit_step5(pd: Path, slug: str, *, use_llm: bool, auto_apply: bool, record_bidirectional: bool) -> dict[str, Any]:
+def _audit_step5(pd: Path, slug: str, *, use_llm: bool, auto_apply: bool, record_sync: bool) -> dict[str, Any]:
     import adaptation as ad
 
     plan = ad.load(pd)
@@ -1169,7 +1169,7 @@ def _audit_step5(pd: Path, slug: str, *, use_llm: bool, auto_apply: bool, record
             ad.save(pd, plan)
         except Exception:
             _write_json(ad.adapt_dir(pd) / "adaptation.json", plan)
-        if record_bidirectional:
+        if record_sync:
             _record_sync_if_needed(pd, slug, 5, f"Early prompt audit fixed {fixes_applied} beat/scene continuity issue(s)")
 
     sorted_issues = _sort_issues(issues)
@@ -1342,7 +1342,7 @@ def _audit_step6(
     target_scene: str = "",
     use_llm: bool,
     auto_apply: bool,
-    record_bidirectional: bool,
+    record_sync: bool,
 ) -> dict[str, Any]:
     import screenplay as sp
 
@@ -1524,7 +1524,7 @@ def _audit_step6(
                     readin_changed = True
         if readin_changed and isinstance(readin_sp, dict):
             _write_json(readin_sp_path, readin_sp)
-        if record_bidirectional:
+        if record_sync:
             _record_sync_if_needed(
                 pd,
                 slug,
@@ -1567,7 +1567,7 @@ def _audit_step6(
 # ==============================================================================
 # STEP 08: CONTINUITY BOOK (CHARACTER, LOCATION & PROP TOKENS)
 # ==============================================================================
-def _audit_step8(pd: Path, slug: str, *, use_llm: bool, auto_apply: bool, record_bidirectional: bool) -> dict[str, Any]:
+def _audit_step8(pd: Path, slug: str, *, use_llm: bool, auto_apply: bool, record_sync: bool) -> dict[str, Any]:
     import continuity_book
     from bookkit import continuity_file
 
@@ -1791,7 +1791,7 @@ def _audit_step8(pd: Path, slug: str, *, use_llm: bool, auto_apply: bool, record
 
     if changed and auto_apply:
         _write_json(continuity_file(pd), book)
-        if record_bidirectional:
+        if record_sync:
             _record_sync_if_needed(pd, slug, 8, f"Early prompt audit fixed {fixes_applied} continuity book token(s)")
 
     sorted_issues = _sort_issues(issues)
@@ -1965,7 +1965,7 @@ def _audit_step11(
     *,
     use_llm: bool,
     auto_apply: bool,
-    record_bidirectional: bool,
+    record_sync: bool,
 ) -> dict[str, Any]:
     """Step 11 rule: automatically compare EVERY character's appearance (clothing, colors, traits, style) across Steps 06, 07, 08, and 10.
 
@@ -2270,7 +2270,7 @@ def _audit_step13(
     target_scene: str = "",
     use_llm: bool,
     auto_apply: bool,
-    record_bidirectional: bool,
+    record_sync: bool,
 ) -> dict[str, Any]:
     from studio_app import shot_continuity_audit
 
@@ -2279,7 +2279,7 @@ def _audit_step13(
         slug,
         target_scene=target_scene,
         use_llm=use_llm,
-        record_bidirectional=record_bidirectional,
+        record_sync=record_sync,
     )
     return format_shot_audit_report(res)
 
@@ -2295,7 +2295,7 @@ def audit_step(
     target_scene: str = "",
     use_llm: bool = True,
     auto_apply: bool = True,
-    record_bidirectional: bool = True,
+    record_sync: bool = True,
 ) -> dict[str, Any]:
     """Run the prompt continuity audit for a single pipeline step (3, 4, 5, 6, 8, 11 or 13) and persist its report."""
     step = int(step_num)
@@ -2303,11 +2303,11 @@ def audit_step(
     if 1 <= step <= step_numbers.LAST:
         say(f"Step {step:02d} {step_numbers.STEPS[step - 1][3]}: checking the step against itself and the steps before it…")
     if step == 3:
-        rep = _audit_step3(pd, slug, use_llm=use_llm, auto_apply=auto_apply, record_bidirectional=record_bidirectional)
+        rep = _audit_step3(pd, slug, use_llm=use_llm, auto_apply=auto_apply, record_sync=record_sync)
     elif step == 4:
-        rep = _audit_step4(pd, slug, use_llm=use_llm, auto_apply=auto_apply, record_bidirectional=record_bidirectional)
+        rep = _audit_step4(pd, slug, use_llm=use_llm, auto_apply=auto_apply, record_sync=record_sync)
     elif step == 5:
-        rep = _audit_step5(pd, slug, use_llm=use_llm, auto_apply=auto_apply, record_bidirectional=record_bidirectional)
+        rep = _audit_step5(pd, slug, use_llm=use_llm, auto_apply=auto_apply, record_sync=record_sync)
     elif step == 6:
         rep = _audit_step6(
             pd,
@@ -2315,12 +2315,12 @@ def audit_step(
             target_scene=target_scene,
             use_llm=use_llm,
             auto_apply=auto_apply,
-            record_bidirectional=record_bidirectional,
+            record_sync=record_sync,
         )
     elif step == 8:
-        rep = _audit_step8(pd, slug, use_llm=use_llm, auto_apply=auto_apply, record_bidirectional=record_bidirectional)
+        rep = _audit_step8(pd, slug, use_llm=use_llm, auto_apply=auto_apply, record_sync=record_sync)
     elif step == 11:
-        rep = _audit_step11(pd, slug, use_llm=use_llm, auto_apply=auto_apply, record_bidirectional=record_bidirectional)
+        rep = _audit_step11(pd, slug, use_llm=use_llm, auto_apply=auto_apply, record_sync=record_sync)
     elif step == 13:
         rep = _audit_step13(
             pd,
@@ -2328,7 +2328,7 @@ def audit_step(
             target_scene=target_scene,
             use_llm=use_llm,
             auto_apply=auto_apply,
-            record_bidirectional=record_bidirectional,
+            record_sync=record_sync,
         )
     elif 1 <= step <= step_numbers.LAST:                   # a step without its own checks: its prompts are still reviewed
         rep = {"ok": True, "step": step, "issues": [], "summary": f"Step {step:02d}: prompt review"}
@@ -2414,7 +2414,7 @@ def audit_all_early_steps(
     target_scene: str = "",
     use_llm: bool = True,
     auto_apply: bool = True,
-    record_bidirectional: bool = True,
+    record_sync: bool = True,
 ) -> dict[str, Any]:
     """Run early-stage prompt continuity audits in pipeline order (Steps 3 -> 4 -> 5 -> 6 -> 8 -> 13)."""
     per_step: dict[str, dict[str, Any]] = {}
@@ -2429,7 +2429,7 @@ def audit_all_early_steps(
             target_scene=target_scene,
             use_llm=use_llm,
             auto_apply=auto_apply,
-            record_bidirectional=record_bidirectional,
+            record_sync=record_sync,
         )
         per_step[str(st)] = rep
         total_issues += int(rep.get("issues_count") or 0)
@@ -2462,7 +2462,7 @@ def resolve_audit_decision(
     replacement_text: str = "",
     keep_original: bool = False,
     option_label: str = "",
-    record_bidirectional: bool = True,
+    record_sync: bool = True,
 ) -> dict[str, Any]:
     """Apply a user's resolution for a `[Needs Decision]` audit finding directly to the source artifact and update saved audit reports."""
     step = int(step_num)
@@ -2512,7 +2512,7 @@ def resolve_audit_decision(
                     return {"ok": False, "error": f"Character '{target}' not found in coverage.json."}
             _write_json(cov_path, cov)
             applied_file = "readin/coverage.json"
-            if record_bidirectional:
+            if record_sync:
                 _record_sync_if_needed(pd, slug, 3, f"User resolved Step 03 coverage decision for {target or fld}")
         elif step == 4:
             import production
@@ -2535,7 +2535,7 @@ def resolve_audit_decision(
                 settings[fld] = new_txt[:200]
             _write_json(pd / "production.json", settings)
             applied_file = "production.json"
-            if record_bidirectional:
+            if record_sync:
                 _record_sync_if_needed(pd, slug, 4, f"User resolved Step 04 scope decision for {fld}")
         elif step == 6:
             import screenplay as sp
@@ -2572,7 +2572,7 @@ def resolve_audit_decision(
                     if 0 <= idx0 < len(readin_sp["scenes"]) and isinstance(readin_sp["scenes"][idx0], dict):
                         readin_sp["scenes"][idx0]["elements"] = els
                         _write_json(readin_sp_path, readin_sp)
-            if record_bidirectional:
+            if record_sync:
                 _record_sync_if_needed(pd, slug, 6, f"User resolved Step 06 continuity decision in {sid} line {idx + 1}")
         elif step == 8:
             import continuity_book
@@ -2601,7 +2601,7 @@ def resolve_audit_decision(
                 return {"ok": False, "error": f"Item '{item_name}' not found in {kind}."}
             _write_json(continuity_file(pd), book)
             applied_file = continuity_file(pd).name
-            if record_bidirectional:
+            if record_sync:
                 _record_sync_if_needed(pd, slug, 8, f"User resolved Step 08 continuity decision for {target}")
         elif step == 11:
             import character_tokens
@@ -2639,7 +2639,7 @@ def resolve_audit_decision(
                     _write_json(continuity_file(pd), book)
 
             applied_file = f"Step 10 Cast & Step 08 Continuity ({item_name})"
-            if record_bidirectional:
+            if record_sync:
                 _record_sync_if_needed(pd, slug, 11, f"User resolved Step 11 appearance decision for {item_name}")
         elif step == 5:
             import adaptation as ad
@@ -2658,7 +2658,7 @@ def resolve_audit_decision(
             except Exception:
                 _write_json(ad.adapt_dir(pd) / "adaptation.json", plan)
             applied_file = "adaptation/adaptation.json"
-            if record_bidirectional:
+            if record_sync:
                 _record_sync_if_needed(pd, slug, 5, f"User resolved Step 05 decision in {sid}.{fld}")
         elif step == 13:
             from studio_app import keyframe_context
@@ -2696,7 +2696,7 @@ def resolve_audit_decision(
             _write_json(sl_path, sl_data)
             applied_file = "shots/shotlist.json"
 
-            # Sync unlocked Step 18 keyframe prompt for this shot. Decided in Step 13 with the BiDir Helper off, it
+            # Sync unlocked Step 18 keyframe prompt for this shot. Decided in Step 13, it
             # waits for Step 13's approval, which rebuilds unlocked keyframe prompts from the shot list.
             from . import keyframe_store
             meta_path = pd / "keyframes_v2.json"
@@ -2711,7 +2711,7 @@ def resolve_audit_decision(
                         prompts[shot_key] = info["default_prompt"]
                         meta["prompts"] = prompts
                         keyframe_store.save(pd, meta, [shot_key])
-            if record_bidirectional:
+            if record_sync:
                 _record_sync_if_needed(pd, slug, 13, f"User resolved Step 13/18 shot continuity decision in {sid}-{shot_n:02d}.{fld}")
 
     # Update persisted report so this finding is marked resolved
