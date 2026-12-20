@@ -1,4 +1,4 @@
-"""Tests for Step 12 Static Sets rename, Step 09 Props & Backdrops extraction/prompts/import sync, and Step 18 multi-ref attachment."""
+"""Tests for Step 13 Static Sets rename, Step 10 Props & Backdrops extraction/prompts/import sync, and Step 18 multi-ref attachment."""
 from __future__ import annotations
 
 import pytest
@@ -33,7 +33,7 @@ def _seed_sample_project(tmp_path: Path, slug: str = "space_box_test") -> Path:
     (pd / "shots").mkdir(parents=True, exist_ok=True)
     (pd / "assets" / "sets").mkdir(parents=True, exist_ok=True)
 
-    # Step 03 Coverage mentions Saturn and cardboard box
+    # Step 05 Coverage mentions Saturn and cardboard box
     (pd / "readin" / "coverage.json").write_text(
         json.dumps(
             {
@@ -46,7 +46,7 @@ def _seed_sample_project(tmp_path: Path, slug: str = "space_box_test") -> Path:
         encoding="utf-8",
     )
 
-    # Step 05 Beats
+    # Step 07 Beats
     (pd / "adaptation" / "adaptation.json").write_text(
         json.dumps(
             {
@@ -60,7 +60,7 @@ def _seed_sample_project(tmp_path: Path, slug: str = "space_box_test") -> Path:
         encoding="utf-8",
     )
 
-    # Step 06 Screenplay
+    # Step 08 Screenplay
     (pd / "screenplay" / "scene-001.json").write_text(
         json.dumps(
             {
@@ -88,7 +88,7 @@ def _seed_sample_project(tmp_path: Path, slug: str = "space_box_test") -> Path:
         encoding="utf-8",
     )
 
-    # Step 08 Continuity Book
+    # Step 09 Continuity Book
     (pd / f"{slug}.json").write_text(
         json.dumps(
             {
@@ -106,7 +106,7 @@ def _seed_sample_project(tmp_path: Path, slug: str = "space_box_test") -> Path:
         encoding="utf-8",
     )
 
-    # Step 13 Shot List
+    # Step 14 Shot List
     (pd / "shots" / "shotlist.json").write_text(
         json.dumps(
             {
@@ -152,16 +152,16 @@ def test_static_sets_labeled_across_ui_and_workflow() -> None:
     html = (ROOT / "web" / "index.html").read_text(encoding="utf-8")
     js = (ROOT / "web" / "static" / "js" / "studio_v2.js").read_text(encoding="utf-8")
 
-    assert 'data-step="12" title="Step 12: Static Sets">12 Static Sets</button>' in html
-    assert ('<h2 id="step12Title"><span class="step-no"><span class="sr-only">Step </span>12'
+    assert 'data-step="13" title="Step 13: Static Sets">13 Static Sets</button>' in html
+    assert ('<h2 id="step13Title"><span class="step-no"><span class="sr-only">Step </span>13'
             '<span class="sr-only">:</span></span> Static Sets</h2>') in html
     assert "Approve & Next: Static Sets" in html
     assert 'id="v2PropsGrid"' in html
     assert 'id="bV2PropsExtract"' in html
 
-    assert 'name: "12 Static Sets", title: "Static Sets"' in js
-    assert workflow_sync.STEP_CATALOG[12]["short"] == "12 Static Sets"
-    assert workflow_sync.STEP_CATALOG[12]["title"] == "Static Sets"
+    assert 'name: "13 Static Sets", title: "Static Sets"' in js
+    assert workflow_sync.STEP_CATALOG[13]["short"] == "13 Static Sets"
+    assert workflow_sync.STEP_CATALOG[13]["title"] == "Static Sets"
 
 
 def test_extract_props_and_backdrops_from_script_prepopulates_prompts(tmp_path: Path) -> None:
@@ -257,15 +257,15 @@ def test_prop_and_backdrop_import_converts_as_is_updates_prompts_and_later_steps
     assert captured_render["kwargs"]["prefer_edit"] is True
     assert captured_render["kwargs"]["ref_images"]
 
-    # Image-to-text updated Step 09 props_backdrops.json; the Continuity Book (Step 08) is left as it was
+    # Image-to-text updated Step 10 props_backdrops.json; the Continuity Book (Step 09) is left as it was
     assert out["vision_sync"]["ok"] is True
     assert "red fragile arrows" in out["prompt"]
     cb_after = json.loads((pd / f"{slug}.json").read_text(encoding="utf-8"))
     box_cb = next(p for p in cb_after["props"] if "cardboard box" in p["name"].lower())
     assert "red fragile arrows" not in box_cb["token"]
-    # Approve & Next on Step 09: Step 18 keyframes_v2.json follows
+    # Approve & Next on Step 10: Step 18 keyframes_v2.json follows
     monkeypatch.setattr(upstream_policy_routes, "pdir", lambda s, kind="book": pd)
-    appr = upstream_policy_routes._v2_step_approved(routes_post.Request(query={}, body={"project": slug, "step": 9}))
+    appr = upstream_policy_routes._v2_step_approved(routes_post.Request(query={}, body={"project": slug, "step": 10}))
     kf_meta = json.loads((pd / "keyframes_v2.json").read_text(encoding="utf-8"))
     # compiled keyframe prompt: the box by its new picture, not by its words
     assert "Image 1 is the cardboard box." in kf_meta["prompts"]["S001-01"]
@@ -279,7 +279,7 @@ def test_keyframe_attaches_both_static_set_and_backdrop_or_prop(tmp_path: Path) 
     slug = "space_box_test"
     pd = _seed_sample_project(tmp_path, slug)
 
-    # Create a Step 12 Static Set Plate for Starship Bridge AND a Step 09 Backdrop plate for Saturn & Rings
+    # Create a Step 13 Static Set Plate for Starship Bridge AND a Step 10 Backdrop plate for Saturn & Rings
     bridge_png = pd / "assets" / "sets" / "starship_bridge.png"
     bridge_png.write_bytes(_make_png_bytes((40, 50, 70)))
 
@@ -320,7 +320,7 @@ def test_keyframe_attaches_both_static_set_and_backdrop_or_prop(tmp_path: Path) 
     assert "starship_bridge.png" in ref_names
     assert "saturn_rings.png" in ref_names
     assert any(pr["name"] == "Saturn & Rings" and pr["kind"] == "backdrop" for pr in refs["prop_refs_used"])
-    assert "LOCKED STEP 09 BACKDROP (Saturn & Rings)" in refs["ref_legend"]
+    assert "LOCKED STEP 10 BACKDROP (Saturn & Rings)" in refs["ref_legend"]
 
 
 def _fox_project(tmp_path: Path, deleted: list[str]) -> Path:

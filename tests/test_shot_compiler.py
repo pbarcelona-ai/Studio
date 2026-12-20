@@ -1,4 +1,4 @@
-"""Compiled Step 18 keyframes (shot_compiler), the one-canvas turnaround splitter, Step 09 record IDs and the
+"""Compiled Step 18 keyframes (shot_compiler), the one-canvas turnaround splitter, Step 10 record IDs and the
 Windows-exclusive Studio port."""
 from __future__ import annotations
 

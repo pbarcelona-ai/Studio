@@ -113,7 +113,7 @@ def facts(pd: Path) -> dict[str, Any]:
     if not story:                                            # no screenplay: the logline is all there is, and it may tell the ending
         story = str(cov.get("logline") or "").strip()
     if not story:
-        raise PlanError("There is no story to write from yet: write the screenplay in Step 06 first")
+        raise PlanError("There is no story to write from yet: write the screenplay in Step 08 first")
     return {"TITLE": str(proj.get("title") or pd.name), "GENRE": str(cov.get("genre") or ""), "TONE": str(cov.get("tone") or ""),
             "CHARACTERS": [f"{c.get('name')} ({c.get('role')})" if c.get("role") else str(c.get("name"))      # not what becomes of them
                            for c in cov.get("characters") or [] if isinstance(c, dict) and c.get("name")][:8], "STORY": story}

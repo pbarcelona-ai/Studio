@@ -61,16 +61,16 @@ def test_record_list_remove_and_text_file(tmp_path):
     src = tmp_path / "assets" / "kite_ref.png"
     src.parent.mkdir()
     src.write_bytes(PNG)
-    rec = rp.record(tmp_path, 9, "Red Kite", source=src, prompt="  a red kite in the wind ", engine="ollama:llava")
+    rec = rp.record(tmp_path, 10, "Red Kite", source=src, prompt="  a red kite in the wind ", engine="ollama:llava")
     assert (rec["source"], rec["media"], rec["status"], rec["prompt"]) == ("assets/kite_ref.png", "image", "ready", "a red kite in the wind")
-    assert step_files.read_prompt(tmp_path, 9, "Red Kite (reference).txt") == "a red kite in the wind\n"   # beside Red Kite.txt
-    assert [r["name"] for r in rp.list_step(tmp_path, 9)] == ["Red Kite"] and rp.list_step(tmp_path, 10) == []
-    failed = rp.record(tmp_path, 9, "Blue Kite", source=src, error="no model")
+    assert step_files.read_prompt(tmp_path, 10, "Red Kite (reference).txt") == "a red kite in the wind\n"   # beside Red Kite.txt
+    assert [r["name"] for r in rp.list_step(tmp_path, 10)] == ["Red Kite"] and rp.list_step(tmp_path, 11) == []
+    failed = rp.record(tmp_path, 10, "Blue Kite", source=src, error="no model")
     assert (failed["status"], failed["error"]) == ("failed", "no model")
-    assert rp.remove(tmp_path, 9, "Red Kite") is True and rp.get(tmp_path, 9, "Red Kite") is None
-    assert step_files.list_files(tmp_path, 9, "prompts") == [] and rp.remove(tmp_path, 9, "Red Kite") is False
+    assert rp.remove(tmp_path, 10, "Red Kite") is True and rp.get(tmp_path, 10, "Red Kite") is None
+    assert step_files.list_files(tmp_path, 10, "prompts") == [] and rp.remove(tmp_path, 10, "Red Kite") is False
     (tmp_path / rp.STORE).write_text("{broken", encoding="utf-8")                                # a broken store reads as empty
-    assert rp.list_step(tmp_path, 9) == []
+    assert rp.list_step(tmp_path, 10) == []
 
 
 def test_describe_picture_and_no_engine(tmp_path, vision, monkeypatch):
@@ -106,10 +106,10 @@ def test_background_and_from_vision(tmp_path, vision):
     assert _wait(tmp_path, 18, "S001-04")["prompt"] == "a prompt written from .png (image)"
     # an import that already ran image-to-text: recorded as it is, no second model call
     n = len(vision)
-    rec = rp.from_vision(tmp_path, 10, "Judah", pic, {"ok": True, "engine": "gemini:x"}, "young black dog")
+    rec = rp.from_vision(tmp_path, 11, "Judah", pic, {"ok": True, "engine": "gemini:x"}, "young black dog")
     assert (rec["prompt"], rec["engine"], len(vision)) == ("young black dog", "gemini:x", n)
-    rp.from_vision(tmp_path, 10, "Mom", pic, {"ok": False}, "")                                    # it failed: describe it now
-    assert _wait(tmp_path, 10, "Mom")["prompt"].startswith("a prompt written")
+    rp.from_vision(tmp_path, 11, "Mom", pic, {"ok": False}, "")                                    # it failed: describe it now
+    assert _wait(tmp_path, 11, "Mom")["prompt"].startswith("a prompt written")
 
 
 def test_a_failed_regenerate_keeps_the_prompt(tmp_path, vision, monkeypatch):
@@ -124,8 +124,8 @@ def test_a_failed_regenerate_keeps_the_prompt(tmp_path, vision, monkeypatch):
     assert step_files.read_prompt(tmp_path, 18, "S001-04 (reference).txt") == "the good prompt\n"
     # storing can fail (a read-only folder ...): the import still goes on
     monkeypatch.setattr(rp, "record", lambda *a, **k: (_ for _ in ()).throw(OSError("read-only")))
-    assert rp.from_vision(tmp_path, 10, "Judah", pic, {"ok": True}, "dog")["status"] == "failed"
-    assert rp.generate_in_background(tmp_path, 10, "Judah", pic)["status"] == "failed"
+    assert rp.from_vision(tmp_path, 11, "Judah", pic, {"ok": True}, "dog")["status"] == "failed"
+    assert rp.generate_in_background(tmp_path, 11, "Judah", pic)["status"] == "failed"
 
 
 def test_routes(tmp_path, monkeypatch, vision):
@@ -158,12 +158,12 @@ def test_every_import_writes_its_reference_prompt(tmp_path, monkeypatch, vision)
     res = routes_post._v2_keyframe_render(Request(body={"project": "demo", "id": "S001-04", "image_base64": PNG_B64}))
     assert res["reference_prompt"]["status"] == "writing"
     assert _wait(pd, step_numbers.KEYFRAMES, "S001-04")["source"] == "keyframes/S001-04.png"
-    # Step 11: an uploaded turnaround view
+    # Step 12: an uploaded turnaround view
     res = routes_post._v2_turnaround_render(Request(body={"project": "demo", "character": "Judah", "view": "three_quarter",
                                                           "image_base64": PNG_B64}))
     assert res["reference_prompt"]["name"] == "Judah (three quarter)"
     assert _wait(pd, step_numbers.TURNAROUNDS, "Judah (three quarter)")["prompt"].startswith("a prompt written")
-    # Step 10: a cast photo reuses the import's own image-to-text (description + look)
+    # Step 11: a cast photo reuses the import's own image-to-text (description + look)
     monkeypatch.setattr(routes_post.character_tokens, "load_character", lambda s, n: None)
     monkeypatch.setattr(set_vision_sync, "sync_character_from_imported_image",
                         lambda *a, **k: {"ok": True, "engine": "ollama:llava", "description": "young black dog", "token": "black dog, red collar"})
@@ -172,7 +172,7 @@ def test_every_import_writes_its_reference_prompt(tmp_path, monkeypatch, vision)
     assert res["reference_prompt"]["prompt"] == "young black dog\n\nLook: black dog, red collar"
     routes_post._v2_character_ref_delete(Request(body={"project": "demo", "character": "Judah"}))
     assert rp.get(pd, step_numbers.CAST, "Judah") is None
-    # Step 12: the set view name the page uses
+    # Step 13: the set view name the page uses
     assert routes_post.set_reference_name("Kitchen", "main") == "Kitchen"
     assert routes_post.set_reference_name("Kitchen", "window_side") == "Kitchen (window side)"
     assert routes_post.set_reference_name("Kitchen", "w2", "Window") == "Kitchen (Window)"
@@ -183,11 +183,11 @@ def test_page_shows_the_windows():
     assert '<script src="/static/js/reference_prompts.js" defer></script>' in html
     assert 'id="v2RefVidPrompts"' in html
     js = (ROOT / "web" / "static" / "js" / "studio_v2.js").read_text(encoding="utf-8")
-    for call in ("mountRefPrompt(propRefSlot, 9, it.name, promptTa)", "mountRefPrompt(castRefSlot, 10, c.name, descTa)",
+    for call in ("mountRefPrompt(propRefSlot, 10, it.name, promptTa)", "mountRefPrompt(castRefSlot, 11, c.name, descTa)",
                  "mountRefPrompt(card, 18, shot.id, ta)", 'mountAll($("v2RefVidPrompts"), { step: 21 })'):
         assert call in js, call
-    assert re.search(r"mountRefPrompt\(box, 11, `\$\{c\.name\} \(\$\{vk\.replace", js)
-    assert re.search(r'if \(vw\.has_ref\) mountRefPrompt\(vItem, 12, \(!vw\.id \|\| vw\.id === "main"\) \? loc\.name', js)
+    assert re.search(r"mountRefPrompt\(box, 12, `\$\{c\.name\} \(\$\{vk\.replace", js)
+    assert re.search(r'if \(vw\.has_ref\) mountRefPrompt\(vItem, 13, \(!vw\.id \|\| vw\.id === "main"\) \? loc\.name', js)
     css = (ROOT / "web" / "static" / "css" / "studio.css").read_text(encoding="utf-8")
     assert ".ref-prompt-window" in css
 

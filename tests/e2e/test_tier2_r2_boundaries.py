@@ -329,7 +329,7 @@ def test_f6_boundary_meter_monotonic_with_one_of_one_spike_and_nan_inputs() -> N
     assert m.value <= 0.99
     assert m.value == pytest.approx(0.25)
 
-    m.update({"nodes_done": 1, "nodes_total": 4, "step": 2, "steps": 10, "current_node": "3"})
+    m.update({"nodes_done": 1, "nodes_total": 4, "step": 4, "steps": 10, "current_node": "3"})
     assert m.node == "KSampler"
     v1 = m.value
 

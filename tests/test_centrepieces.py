@@ -1,4 +1,4 @@
-"""The centrepieces at the top of Steps 10, 12, 18 and 19 (web/static/js/centrepieces.js): each step's panel holds its
+"""The centrepieces at the top of Steps 11, 13, 18 and 19 (web/static/js/centrepieces.js): each step's panel holds its
 host, the page loads the script before studio_v2.js, and each step's renderer fills it and clears it with the step."""
 import re
 from pathlib import Path
@@ -9,7 +9,7 @@ PAGE = (WEB / "index.html").read_text(encoding="utf-8")
 V2 = (WEB / "static" / "js" / "studio_v2.js").read_text(encoding="utf-8")
 CP = (WEB / "static" / "js" / "centrepieces.js").read_text(encoding="utf-8")
 
-HOSTS = {10: ("v2CastLineup", "lineup"), 12: ("v2LocPlates", "plates"),
+HOSTS = {11: ("v2CastLineup", "lineup"), 13: ("v2LocPlates", "plates"),
          18: ("v2KfContact", "contactSheet"), 19: ("v2ClipStrip", "filmStrip")}
 
 

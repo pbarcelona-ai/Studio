@@ -423,6 +423,21 @@ def _autopilot_recommend(r: Request):
     step = r.q("step", "keyframe")
     shot_type = r.q("shot_type")
     hardware = r.q("hardware")
+    slug = str(r.q("project") or "").strip()
+    if str(hardware or "auto").lower() in ("computer", "auto", "local", ""):
+        # this computer: the model the step will run (its picker shows it in green), not a fixed suggestion
+        from . import step_numbers
+        num = next((n for n, sid, *_ in step_numbers.STEPS if sid == step or f"step_{n:02d}" == step), 0)
+        if num >= step_numbers.CHAPTERS:                       # 01-03 are not model steps (ingest, style, hardware)
+            try:
+                info = build_step_hardware_plan(slug)["steps"].get(str(num)) or {}
+            except Exception as e:  # noqa: BLE001 - the badge falls back to the advisor
+                log.debug("autopilot badge: no hardware plan: %s", e)
+                info = {}
+            if info.get("effective"):
+                return {"model": info["effective"], "label": info.get("effective_label") or info["effective"],
+                        "why": "your pick for this project" if info.get("override") else (info.get("reason") or "chosen for this computer"),
+                        "execution_target": "local", "dialect": "american", "voice_mode": "dialogue", "from_plan": True}
     return model_advisor.autopilot_recommend(look, step, shot_type, hardware)
 
 
@@ -843,6 +858,8 @@ def _read_global_step_models() -> dict[str, str]:
 
 
 def _read_step_models(pd: Path) -> dict[str, str]:
+    """The project's own picks (<project>/steps/03_hardware/step_models.json) over Studio's defaults. A pick of "auto"
+    in the project keeps a default from applying to it."""
     import json as _json
 
     merged = _read_global_step_models()
@@ -858,7 +875,79 @@ def _read_step_models(pd: Path) -> dict[str, str]:
                         merged[sk] = sv
         except (OSError, ValueError):
             pass
-    return merged
+    return {k: v for k, v in merged.items() if v != "auto"}
+
+
+def give_projects_their_step_models(projects_root: Path | None = None, shared: dict[str, str] | None = None) -> list[str]:
+    """Once (2026-12-20): each project gets the Studio-wide picks it was using as its own. Until then every pick made in
+    a project was also written to the shared .studio_step_overrides.json and so applied to every other project; from
+    now on a project's picks stay in its folder. A marker in the projects folder keeps this from running again."""
+    import json as _json
+    import os as _os
+
+    import layout
+    import step_layout
+
+    if projects_root is None and _os.environ.get(step_layout.NO_MOVE_ENV):
+        return []
+    root = Path(projects_root) if projects_root else layout.PROJECTS
+    marker = root / "step_models_per_project.json"
+    if marker.is_file() or not root.is_dir():
+        return []
+    if shared is None:                    # the real shared file only on a real start
+        shared = _read_global_step_models() if projects_root is None else {}
+    done = []
+    for pd in step_layout.all_projects(root):
+        f = step_layout.project_path(pd) / "step_models.json"
+        try:
+            own = _json.loads(f.read_text(encoding="utf-8")) if f.is_file() else {}
+            own = own if isinstance(own, dict) else {}
+            add = {k: v for k, v in shared.items() if k not in own}
+            if add:
+                f.parent.mkdir(parents=True, exist_ok=True)
+                f.write_text(_json.dumps({**own, **add}, indent=2), encoding="utf-8")
+                done.append(pd.name)
+        except (OSError, ValueError) as e:
+            log.warning("step models: could not give %s its own picks: %s", pd.name, e)
+    marker.write_text(_json.dumps({"done": True, "note": "each project keeps its own step model picks (2026-12-20)",
+                                   "copied_from_shared": shared}, indent=1), encoding="utf-8")
+    return done
+
+
+def model_pack_choices() -> tuple[list[dict[str, Any]], list[dict[str, Any]]]:
+    """The model packs (packs/*.json) as picks: (image packs, video packs), each {"id": "pack:<id>", "label", "ready",
+    "missing_gb", "summary"}; ready when every file of the pack is in models/."""
+    extra_image_packs: list[dict[str, Any]] = []
+    extra_video_packs: list[dict[str, Any]] = []
+    try:
+        from local_runners import model_packs
+        from studio_app import apps_routes
+
+        catalog = model_packs.load_pack_catalog(apps_routes._packs_root())
+        models_root_dir = apps_routes._models_root()
+        for pid, pdata in sorted(catalog.items()):
+            models = list(pdata.get("models") or [])
+            missing_gb = 0.0
+            for m in models:
+                fname = str(m.get("name") or Path(str(m.get("file") or "")).name)
+                dest = models_root_dir / str(m.get("dir") or "") / fname
+                if fname and not dest.is_file():
+                    missing_gb += float(m.get("gb") or 0.0)
+            entry = {
+                "id": f"pack:{pid}",
+                "pack_id": pid,
+                "label": str(pdata.get("title") or pid),
+                "ready": missing_gb == 0.0,
+                "missing_gb": round(missing_gb, 2),
+                "summary": f"Model pack ({pid}) · {round(float(pdata.get('download_gb') or missing_gb), 1)} GB",
+            }
+            if pid.startswith("video"):
+                extra_video_packs.append(entry)
+            elif pid.startswith("image") and pid != "image-qwen-edit":
+                extra_image_packs.append(entry)
+    except Exception as e:
+        log.debug("extra packs scan failed: %s", e)
+    return extra_image_packs, extra_video_packs
 
 
 def build_step_hardware_plan(slug: str = "") -> dict[str, Any]:
@@ -917,12 +1006,25 @@ def build_step_hardware_plan(slug: str = "") -> dict[str, Any]:
         llm_auto = ("local", f"Local GPU ({gpu_name}, {vram:.0f} GB) + Ollama → Local LLM")
     else:
         llm_auto = ("local" if ollama_ok else "claude", f"Hardware ({gpu_name}) → {'Local Ollama' if ollama_ok else 'Cloud LLM (Claude)'}")
+    # the writer models themselves: each installed local model, each Claude model, then the other cloud writers
+    # ("<engine>|<model>": the page sets its engine and model lists from it)
+    try:
+        from .config import CLAUDE_MODELS
+        from .llm import local_llm_status
+        local_models = list(local_llm_status().get("models") or [])
+    except Exception:  # noqa: BLE001 - no model server: the cloud writers only
+        CLAUDE_MODELS, local_models = [], []
     llm_opts = [
-        {"id": "local", "label": "Local LLM (Ollama)", "ready": ollama_ok},
-        {"id": "claude", "label": "Claude (Cloud)", "ready": True},
-        {"id": "codex", "label": "Codex (Cloud)", "ready": True},
-        {"id": "gemini", "label": "Gemini (Cloud)", "ready": True},
+        *({"id": f"local|{m}", "label": f"{m.split('/', 1)[-1]} (this computer)", "ready": True} for m in local_models),
+        *({"id": f"claude|{m}", "label": f"Claude {m} (cloud)", "ready": True} for m in CLAUDE_MODELS),
+        {"id": "codex", "label": "Codex (cloud)", "ready": True},
+        {"id": "gemini", "label": "Gemini (cloud)", "ready": True},
     ]
+    if llm_auto[0] == "local" and local_models:              # Auto names the model it uses
+        first = next((m for m in local_models if m.startswith("koboldcpp/")), local_models[0])
+        llm_auto = (f"local|{first}", llm_auto[1])
+    elif llm_auto[0] == "claude" and CLAUDE_MODELS:
+        llm_auto = (f"claude|{CLAUDE_MODELS[0]}", llm_auto[1])
 
     # 2. Image / Visual steps (9-12, 18)
     if backend in ("cuda", "rocm") and vram >= 16.0:
@@ -952,6 +1054,10 @@ def build_step_hardware_plan(slug: str = "") -> dict[str, Any]:
     ]
     kf_opts = [*kf_models, *({**o, "label": "FLUX.2 Klein through ComfyUI"} if o["id"] == "comfyui" else o
                              for o in img_opts if o["id"] in ("comfyui", "gemini"))]
+    image_packs, video_packs = model_pack_choices()
+    # Steps 10-13 name the installed models too: the sd-cli models, the model packs, then ComfyUI and Gemini
+    step_img_opts = [*(o for o in kf_models if o["ready"]), *(o for o in image_packs if o["ready"]),
+                     *(o for o in img_opts if o["id"] in ("comfyui", "gemini") and o["ready"])]
     # the order the render itself goes by when nothing is picked
     kf_first = next(iter(SdCliRunner().ready_models(require_ref_support=True)), "") if sd_ok else ""
     kf_auto = (kf_first, f"{gpu_name}: the installed model that follows your character and set pictures") if kf_first else img_auto
@@ -984,6 +1090,7 @@ def build_step_hardware_plan(slug: str = "") -> dict[str, Any]:
         {"id": "wan2gp_standard", "label": "Wan2GP Standard (30-step)", "ready": wgp_ok},
         {"id": "wan_diffusers", "label": "Wan 2.2 Diffusers", "ready": wd_ok},
         {"id": "local_animatic", "label": "Local FFmpeg Animatic", "ready": True},
+        *(o for o in video_packs if o["ready"]),
     ]
 
     # 6. Polish & Lip-Sync step (20)
@@ -1028,17 +1135,19 @@ def build_step_hardware_plan(slug: str = "") -> dict[str, Any]:
             "override": ov,
             "effective": eff,
             "effective_label": eff_lbl,
-            "options": opts if not ov or any(o["id"] == ov for o in opts) else [*opts, {"id": ov, "label": ov, "ready": True}],
+            "options": opts if not ov or any(o["id"] == ov for o in opts) else [*opts, {"id": ov, "label": _OLD_PICKS.get(ov, ov), "ready": True}],
         }
 
+    _OLD_PICKS = {"local": "Local (the model in Settings)", "claude": "Claude (the model in Settings)",
+                  "sd_cli": "sd-cli (its first model)"}
     steps_plan: dict[str, Any] = {}
     for s in range(1, 24):
-        if s in (1, 2, 3, 4, 5, 6, 7, 8, 13, 14):
+        if s in (1, 2, 3, 4, 5, 6, 7, 8, 9, 14):
             steps_plan[str(s)] = _entry(s, "llm", llm_auto, llm_opts)
         elif s == 18:
             steps_plan[str(s)] = _entry(s, "image", kf_auto, kf_opts)
-        elif s in (9, 10, 11, 12):
-            steps_plan[str(s)] = _entry(s, "image", img_auto, img_opts)
+        elif s in (10, 11, 12, 13):
+            steps_plan[str(s)] = _entry(s, "image", img_auto, step_img_opts or img_opts)
         elif s in (15, 16):
             steps_plan[str(s)] = _entry(s, "voice", tts_auto, tts_opts)
         elif s == 17:
@@ -1075,6 +1184,26 @@ def _v2_step_models(r: Request):
     if not slug:
         return {"step_models": _read_global_step_models()}
     return {"step_models": _read_step_models(pdir(slug, "book"))}
+
+
+HARDWARE_CHOICES = ("computer", "kaggle", "huggingface", "cloud_api")
+
+
+def read_project_hardware(pd: Path) -> str:
+    """Step 03: where this project runs ('computer', 'kaggle', ...), from <project>/steps/03_hardware/hardware.json;
+    '' when the project has not chosen."""
+    import json as _json
+    try:
+        v = str((_json.loads((pd / "hardware.json").read_text(encoding="utf-8")) or {}).get("hardware") or "")
+    except (OSError, ValueError, AttributeError):
+        return ""
+    return v if v in HARDWARE_CHOICES else ""
+
+
+@route("GET", "/api/v2_hardware")
+def _v2_hardware(r: Request):
+    slug = str(r.q("project") or "").strip()
+    return {"hardware": read_project_hardware(pdir(slug, "book")) if slug else ""}
 
 
 @route("GET", "/api/v2_local_consistency_status")
@@ -1167,37 +1296,7 @@ def _v2_local_consistency_status(r: Request):
         },
     ]
 
-    # Include additional downloadable packs from packs/*.json so "Show more models" offers more choices
-    extra_image_packs: list[dict[str, Any]] = []
-    extra_video_packs: list[dict[str, Any]] = []
-    try:
-        from local_runners import model_packs
-        from studio_app import apps_routes
-
-        catalog = model_packs.load_pack_catalog(apps_routes._packs_root())
-        models_root_dir = apps_routes._models_root()
-        for pid, pdata in sorted(catalog.items()):
-            models = list(pdata.get("models") or [])
-            missing_gb = 0.0
-            for m in models:
-                fname = str(m.get("name") or Path(str(m.get("file") or "")).name)
-                dest = models_root_dir / str(m.get("dir") or "") / fname
-                if fname and not dest.is_file():
-                    missing_gb += float(m.get("gb") or 0.0)
-            entry = {
-                "id": f"pack:{pid}",
-                "pack_id": pid,
-                "label": str(pdata.get("title") or pid),
-                "ready": missing_gb == 0.0,
-                "missing_gb": round(missing_gb, 2),
-                "summary": f"Model pack ({pid}) · {round(float(pdata.get('download_gb') or missing_gb), 1)} GB",
-            }
-            if pid.startswith("video"):
-                extra_video_packs.append(entry)
-            elif pid.startswith("image") and pid != "image-qwen-edit":
-                extra_image_packs.append(entry)
-    except Exception as e:
-        log.debug("extra packs scan failed: %s", e)
+    extra_image_packs, extra_video_packs = model_pack_choices()
 
     dl_jobs = routes_post.get_local_model_download_status()
     return {
@@ -1218,7 +1317,7 @@ def _v2_local_consistency_status(r: Request):
 
 @route("GET", "/api/v2_keyframes")
 def _v2_keyframes(r: Request):
-    """Return all scenes & shots from shots/shotlist.json with keyframe PNG status, turnaround refs, and accurate Steps 07-13 prompts."""
+    """Return all scenes & shots from shots/shotlist.json with keyframe PNG status, turnaround refs, and accurate Steps 02-14 prompts."""
     import json
     from studio_app import keyframe_context
 
@@ -1332,7 +1431,7 @@ def _v2_keyframes(r: Request):
             broken_saved = bool(raw_saved) and not is_locked and keyframe_context.is_saved_prompt_broken_or_stale(raw_saved, info)
             # Opening Step 18 never replaces a saved prompt: it used to swap every prompt that was not locked or marked
             # as yours for a fresh build, and the next Save or Render then wrote that over what was there. A saved
-            # prompt that differs from what Steps 07-13 make now is only flagged (🔄 Sync Prompt takes the new one).
+            # prompt that differs from what Steps 02-14 make now is only flagged (🔄 Sync Prompt takes the new one).
             # Only a broken old prompt the builder made ("MOM: mom") is shown healed; never one you edited.
             healed = broken_saved and not is_user_edited
             effective_prompt = default_prompt if (not raw_saved or healed) else raw_saved
@@ -1431,7 +1530,7 @@ def _v2_keyframes(r: Request):
     except Exception as e:
         log.debug("gemini_omni probe failed: %s", e)
 
-    # Collect Step 11 character sheets/front views for Step 18 Two-Pass Hybrid picker
+    # Collect Step 12 character sheets/front views for Step 18 Two-Pass Hybrid picker
     cast_sheets: list[dict[str, Any]] = []
     t_dir = pd / "assets" / "turnarounds"
     if t_dir.is_dir():
@@ -1467,7 +1566,7 @@ def _v2_keyframes(r: Request):
 
 def _merge_cast_spellings(pd: Path, chars: dict[str, dict[str, Any]], removed: set[str]) -> dict[str, dict[str, Any]]:
     """Merge the entries of `chars` ({lower name: {"name", "desc", "saved", ...}}) that are one character, with
-    character_identity.group_cast_names (as POST /api/v2_cast_groups does for Step 10). The merged entry keeps the
+    character_identity.group_cast_names (as POST /api/v2_cast_groups does for Step 11). The merged entry keeps the
     group's name (a saved dossier's first) and the first description found in its own entry, then a dossier's, then
     any; "aliases" lists the other spellings. A group whose character was removed under any spelling is dropped."""
     import character_identity
@@ -1506,7 +1605,7 @@ def _picture_url(slug: str, pd: Path, rel: str) -> str:
 
 
 def _one_canvas_sheets(pd: Path, slug: str, safe: str, tag: str) -> dict[str, Any]:
-    """The one-canvas sheets of a character (Step 11 all views, Step 10 expressions) for the turnaround page."""
+    """The one-canvas sheets of a character (Step 12 all views, Step 11 expressions) for the turnaround page."""
     out: dict[str, Any] = {}
     for key, stem in (("canvas", "views"), ("expressions", "expressions")):
         # outfit 1 (tag ""): drawn as <safe>_outfit1_<stem>.png, older ones as <safe>_<stem>.png
@@ -1526,7 +1625,7 @@ def _loose_cast_key(name) -> str:
 
 @route("GET", "/api/v2_turnarounds")
 def _v2_turnarounds(r: Request):
-    """Return all characters for the active book dynamically synced with Step 10 dossiers & wardrobe_states.json."""
+    """Return all characters for the active book dynamically synced with Step 11 dossiers & wardrobe_states.json."""
     import json
 
     slug = r.q("project")
@@ -1578,8 +1677,8 @@ def _v2_turnarounds(r: Request):
                 break
             except Exception as e:
                 log.debug("continuity book %s read failed: %s", cb_file.name, e)
-    # Once Step 08 Continuity has a cast it decides who is in the film: the book's read-in (Coverage) adds no one, it only
-    # fills in a description for a Step 08 character, under any spelling ("Panther (Antagonist)" is "The Panther").
+    # Once Step 09 Continuity has a cast it decides who is in the film: the book's read-in (Coverage) adds no one, it only
+    # fills in a description for a Step 09 character, under any spelling ("Panther (Antagonist)" is "The Panther").
     continuity_keys = {_loose_cast_key(v["name"]) for v in chars.values()}
     cov_path = pd / "readin" / "coverage.json"
     if cov_path.is_file():
@@ -1607,7 +1706,7 @@ def _v2_turnarounds(r: Request):
                 log.debug("skipping unreadable scene %s: %s", sf.name, e)
                 continue
 
-    # Always prefer latest Step 08 saved character dossiers (load full per-character JSON, never truncated index preview)
+    # Always prefer latest Step 09 saved character dossiers (load full per-character JSON, never truncated index preview)
     try:
         for ch in character_tokens.list_characters(slug) or []:
             if isinstance(ch, dict) and ch.get("name"):
@@ -1617,8 +1716,8 @@ def _v2_turnarounds(r: Request):
                 desc = str(full_ch.get("description") or "").strip()
                 notes = str(full_ch.get("consistency_notes") or "").strip()
                 parts: list[str] = []
-                # Prefer user's Step 08 Appearance/Wardrobe `description` cleanly when present; only fall back to `visual_token`
-                # if `description` is blank (never glue stale `visual_token` onto a simplified Step 08 description).
+                # Prefer user's Step 09 Appearance/Wardrobe `description` cleanly when present; only fall back to `visual_token`
+                # if `description` is blank (never glue stale `visual_token` onto a simplified Step 09 description).
                 if desc:
                     parts.append(desc)
                 elif vt:
@@ -1641,15 +1740,15 @@ def _v2_turnarounds(r: Request):
     except Exception as e:
         log.debug("character_tokens read failed: %s", e)
 
-    # One card per character, as on Step 10: "Panther", "The Panther" and "PANTHER (ANTAGONIST)" are one character
+    # One card per character, as on Step 11: "Panther", "The Panther" and "PANTHER (ANTAGONIST)" are one character
     chars = _merge_cast_spellings(pd, chars, removed_cast)
 
-    try:                                                   # one row per outfit, numbered by first scene, from Step 08
+    try:                                                   # one row per outfit, numbered by first scene, from Step 09
         import continuity_book as _cbw
         _cbw.write_scene_wardrobe(pd)
     except Exception as e:  # noqa: BLE001 - the file as it is still works
         log.debug("wardrobe rebuild failed: %s", e)
-    # Load Step 08 per-scene/location wardrobe states
+    # Load Step 09 per-scene/location wardrobe states
     ws_map = {}
     ws_path = step_home.data_file(pd, "wardrobe_states.json")
     if ws_path.is_file():
@@ -1906,7 +2005,7 @@ def _v2_wardrobe_states(r: Request):
     if not slug:
         return {"states": {}}
     pd = pdir(slug, "book")
-    try:                                                   # one row per outfit, numbered by first scene, from Step 08
+    try:                                                   # one row per outfit, numbered by first scene, from Step 09
         import continuity_book as _cbw
         _cbw.write_scene_wardrobe(pd)
     except Exception as e:  # noqa: BLE001 - the file as it is still works
@@ -1924,7 +2023,7 @@ def _v2_wardrobe_states(r: Request):
 
 @route("GET", "/api/v2_sets_hidden")
 def _v2_sets_hidden(r: Request):
-    """Return Step 12 deleted/hidden location set names and custom set ordering."""
+    """Return Step 13 deleted/hidden location set names and custom set ordering."""
     import json
 
     slug = r.q("project")
@@ -2031,7 +2130,7 @@ def _v2_sets_hidden(r: Request):
         except Exception as e:
             log.debug("sets_views.json read failed: %s", e)
 
-    # Also return active Step 07 film style summary so Step 12 shows what imported photos convert into
+    # Also return active Step 02 film style summary so Step 13 shows what imported photos convert into
     import character_types_registry as ctr
 
     film_style_label = "Film Visual Style"
@@ -2070,7 +2169,7 @@ def _character_types(r: Request):
 
 @route("GET", "/api/v2_cast_references")
 def _v2_cast_references(r: Request):
-    """Return all uploaded Step 10 cast reference images and Step 11 Front View turnarounds for a book."""
+    """Return all uploaded Step 11 cast reference images and Step 12 Front View turnarounds for a book."""
     import character_identity
 
     slug = r.q("project")
@@ -2106,31 +2205,31 @@ def _v2_cast_references(r: Request):
             "slug": character_identity.safe_char_slug(char_label),
         })
 
-    # 1. Step 08 uploaded cast reference images
+    # 1. Step 09 uploaded cast reference images
     cast_ref_dir = step_home.cast_pictures(pd)
     if cast_ref_dir.is_dir():
         for p in sorted(cast_ref_dir.glob("*_ref.*")):
             if p.suffix.lower() in (".png", ".jpg", ".jpeg", ".webp"):
                 cname = p.stem[: -len("_ref")].replace("_", " ").strip().upper()
-                _add(cname, p, "Step 10 Reference")
+                _add(cname, p, "Step 11 Reference")
 
-    # 2. Step 11 3-Panel Pro Character Sheets & Front View turnarounds
+    # 2. Step 12 3-Panel Pro Character Sheets & Front View turnarounds
     t_dir = pd / "assets" / "turnarounds"
     if t_dir.is_dir():
         for p in sorted(t_dir.glob("*_sheet.png")):
             cname = p.stem[: -len("_sheet")].replace("__", " ").replace("_", " ").strip().upper()
-            _add(cname, p, "Step 11 3-Panel Sheet")
+            _add(cname, p, "Step 12 3-Panel Sheet")
         for p in sorted(t_dir.glob("*_front.png")):
             cname = p.stem[: -len("_front")].replace("__", " ").replace("_", " ").strip().upper()
-            _add(cname, p, "Step 11 Front View")
+            _add(cname, p, "Step 12 Front View")
 
-    # 3. Step 12 Location / Set Environments (for Multi-Ref Hybrid Single Prompts)
+    # 3. Step 13 Location / Set Environments (for Multi-Ref Hybrid Single Prompts)
     sets_dir = pd / "assets" / "sets"
     if sets_dir.is_dir():
         for p in sorted(sets_dir.glob("*")):
             if p.suffix.lower() in (".png", ".jpg", ".jpeg", ".webp"):
                 sname = p.stem.replace("_", " ").strip().upper()
-                _add(sname, p, "Step 12 Set")
+                _add(sname, p, "Step 13 Set")
 
     return {"project": slug, "references": refs}
 
@@ -2184,7 +2283,7 @@ def _v2_code_drawn_templates_get(r: Request):
 
 @route("GET", "/api/v2_early_prompt_audit")
 def _v2_early_prompt_audit_get(r: Request):
-    """Return persisted early-stage prompt continuity audit reports for Steps 03, 04, 05, 06, 08, 11 and 13."""
+    """Return persisted early-stage prompt continuity audit reports for Steps 05, 06, 07, 08, 09, 12 and 14."""
     from studio_app import early_prompt_audit
 
     slug = str(r.q("project") or "").strip()
@@ -2211,7 +2310,7 @@ def _v2_render_job_get(r: Request):
 
 @route("GET", "/api/v2_props_backdrops")
 def _v2_props_backdrops_get(r: Request):
-    """Step 07: List Visual Props & Dynamic Backdrops (auto-extracted from script on first load)."""
+    """Step 02: List Visual Props & Dynamic Backdrops (auto-extracted from script on first load)."""
     from studio_app import props_backdrops
 
     slug = str(r.q("project") or "").strip()

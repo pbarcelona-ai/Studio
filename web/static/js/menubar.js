@@ -6,29 +6,29 @@
 
   // The guided pipeline's steps (same list as scripts/studio_app/step_numbers.py; tests/test_step_numbers.py checks it)
   const STEPS = [
-    { num: 1, phase: "Phase 1 · Story & Script", name: "01 Story Ingest & Source" },
-    { num: 2, phase: "Phase 1 · Story & Script", name: "02 Check & Split Chapters" },
-    { num: 3, phase: "Phase 1 · Story & Script", name: "03 Coverage & Logline" },
-    { num: 4, phase: "Phase 1 · Story & Script", name: "04 Format & Runtime Scope" },
-    { num: 5, phase: "Phase 1 · Story & Script", name: "05 Story Outline & Beat Sheet" },
-    { num: 6, phase: "Phase 1 · Story & Script", name: "06 Screenplay Editor" },
-    { num: 7, phase: "Phase 2 · Cast & World", name: "07 Art Direction & Style Recipe" },
-    { num: 8, phase: "Phase 2 · Cast & World", name: "08 Continuity & World Rules" },
-    { num: 9, phase: "Phase 2 · Cast & World", name: "09 Visual Props & Dynamic Backdrops" },
-    { num: 10, phase: "Phase 2 · Cast & World", name: "10 Cast & Characters" },
-    { num: 11, phase: "Phase 2 · Cast & World", name: "11 Look Development & Turnarounds" },
-    { num: 12, phase: "Phase 2 · Cast & World", name: "12 Static Sets" },
-    { num: 13, phase: "Phase 3 · Camera & Compute", name: "13 Shot List & Cinematography" },
-    { num: 14, phase: "Phase 3 · Camera & Compute", name: "14 Hardware & Where to Run" },
-    { num: 15, phase: "Phase 4 · Audio & Voices", name: "15 Voice Casting & Dialects" },
-    { num: 16, phase: "Phase 4 · Audio & Voices", name: "16 Spoken Dialogue Delivery" },
-    { num: 17, phase: "Phase 4 · Audio & Voices", name: "17 Score & Foley Sound Design" },
-    { num: 18, phase: "Phase 5 · Visuals & Motion", name: "18 Storyboard Keyframes" },
-    { num: 19, phase: "Phase 5 · Visuals & Motion", name: "19 Motion & Video Synthesis" },
-    { num: 20, phase: "Phase 5 · Visuals & Motion", name: "20 Lip-Sync & Polish" },
-    { num: 21, phase: "Phase 6 · Post & Premiere", name: "21 Sequence Timeline Assembly" },
-    { num: 22, phase: "Phase 6 · Post & Premiere", name: "22 Stem Audio Mix" },
-    { num: 23, phase: "Phase 6 · Post & Premiere", name: "23 Premiere & Export" },
+    { num: 1, phase: "Phase 1 · Setup", name: "01 Story Ingest & Source" },
+    { num: 2, phase: "Phase 1 · Setup", name: "02 Art Direction & Style Recipe" },
+    { num: 3, phase: "Phase 1 · Setup", name: "03 Hardware & Where to Run" },
+    { num: 4, phase: "Phase 2 · Story & Script", name: "04 Check & Split Chapters" },
+    { num: 5, phase: "Phase 2 · Story & Script", name: "05 Coverage & Logline" },
+    { num: 6, phase: "Phase 2 · Story & Script", name: "06 Format & Runtime Scope" },
+    { num: 7, phase: "Phase 2 · Story & Script", name: "07 Story Outline & Beat Sheet" },
+    { num: 8, phase: "Phase 2 · Story & Script", name: "08 Screenplay Editor" },
+    { num: 9, phase: "Phase 3 · Cast & World", name: "09 Continuity & World Rules" },
+    { num: 10, phase: "Phase 3 · Cast & World", name: "10 Visual Props & Dynamic Backdrops" },
+    { num: 11, phase: "Phase 3 · Cast & World", name: "11 Cast & Characters" },
+    { num: 12, phase: "Phase 3 · Cast & World", name: "12 Look Development & Turnarounds" },
+    { num: 13, phase: "Phase 3 · Cast & World", name: "13 Static Sets" },
+    { num: 14, phase: "Phase 4 · Camera", name: "14 Shot List & Cinematography" },
+    { num: 15, phase: "Phase 5 · Audio & Voices", name: "15 Voice Casting & Dialects" },
+    { num: 16, phase: "Phase 5 · Audio & Voices", name: "16 Spoken Dialogue Delivery" },
+    { num: 17, phase: "Phase 5 · Audio & Voices", name: "17 Score & Foley Sound Design" },
+    { num: 18, phase: "Phase 6 · Visuals & Motion", name: "18 Storyboard Keyframes" },
+    { num: 19, phase: "Phase 6 · Visuals & Motion", name: "19 Motion & Video Synthesis" },
+    { num: 20, phase: "Phase 6 · Visuals & Motion", name: "20 Lip-Sync & Polish" },
+    { num: 21, phase: "Phase 7 · Post & Premiere", name: "21 Sequence Timeline Assembly" },
+    { num: 22, phase: "Phase 7 · Post & Premiere", name: "22 Stem Audio Mix" },
+    { num: 23, phase: "Phase 7 · Post & Premiere", name: "23 Premiere & Export" },
   ];
 
   let activeProjectMeta = null;
@@ -289,7 +289,7 @@
     pendingBaselineSlug = String(slug || "").trim();
     const intro = $("mbBaseIntro");
     if (intro) {
-      intro.textContent = `Set the starting visual type and length baseline for "${projName || pendingBaselineSlug}". Any later changes you make in the pipeline (Step 04 Scope & Step 07 Style) will take precedence.`;
+      intro.textContent = `Set the starting visual type and length baseline for "${projName || pendingBaselineSlug}". Any later changes you make in the pipeline (Step 06 Scope & Step 02 Style) will take precedence.`;
     }
     const msg = $("mbBaseMsg");
     if (msg) msg.textContent = "";
@@ -478,9 +478,9 @@
       flashStatus("Create or open a project first (Ctrl+N / Ctrl+O).", true);
       return;
     }
-    // If on Step 06 screenplay editor, trigger its scene save too if present
+    // If on Step 08 screenplay editor, trigger its scene save too if present
     const spSaveBtn = $("v2SpSaveAll");
-    const step6Active = $("panel-step-6") && $("panel-step-6").classList.contains("active");
+    const step6Active = $("panel-step-8") && $("panel-step-8").classList.contains("active");
     if (step6Active && spSaveBtn && !spSaveBtn.disabled) {
       spSaveBtn.click();
     }

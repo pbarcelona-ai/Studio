@@ -1,4 +1,4 @@
-"""Tests for Step 12 location/set deletion, persistence, and restore."""
+"""Tests for Step 13 location/set deletion, persistence, and restore."""
 from __future__ import annotations
 
 import json

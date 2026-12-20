@@ -296,7 +296,7 @@ def detect_all_tools(repo_root: Path | None = None) -> dict[str, Any]:
     latentsync_ok = latentsync_dir.is_dir() and latentsync_py is not None
 
     items = [
-        _tool_entry("trelby", "Trelby", "screenplay", trelby is not None, trelby, "Step 06 .fdx/.fountain round-trip", launchable=True),
+        _tool_entry("trelby", "Trelby", "screenplay", trelby is not None, trelby, "Step 08 .fdx/.fountain round-trip", launchable=True),
         _tool_entry("blender", "Blender", "3d", blender is not None, blender, "Headless 3D previs, depth guides & Live MCP", launchable=True),
         _tool_entry("kdenlive", "Kdenlive", "nle", kdenlive is not None, kdenlive, "Step 23 .kdenlive MLT XML & EDL timeline", launchable=True),
         _tool_entry("opentimelineio", "OpenTimelineIO", "nle", otio_ok, "python:opentimelineio" if otio_ok else "", "Universal .otio & NLE timeline interchange"),
@@ -310,7 +310,7 @@ def detect_all_tools(repo_root: Path | None = None) -> dict[str, Any]:
         _tool_entry("ffmpeg", "FFmpeg", "video", ffmpeg is not None, ffmpeg, "Core timeline mix, LUFS, silence cut & reframe"),
         _tool_entry("ollama", "Ollama", "ai_llm", ollama is not None, ollama, "Local LLM writing & free Vision QA"),
         _tool_entry("koboldcpp", "KoboldCpp", "ai_llm", kobold_exe is not None and bool(kobold_models), kobold_exe,
-                    "Step 06 screenplay & prompt writing (local writer, koboldcpp/<model>); closed before local renders",
+                    "Step 08 screenplay & prompt writing (local writer, koboldcpp/<model>); closed before local renders",
                     detail="" if kobold_exe and kobold_models else "Put koboldcpp.exe in .local_ai/koboldcpp and a .gguf model in .local_ai/models/llm"),
         _tool_entry("comfyui", "ComfyUI", "ai_media", comfy_main.is_file(), comfy_main if comfy_main.is_file() else None, "120 local workflows & Qwen-Image-Edit angles"),
         _tool_entry("sd_cli", "stable-diffusion.cpp", "ai_media", sd_cli is not None, sd_cli, "Local CUDA GGUF FLUX image generation"),
@@ -332,7 +332,7 @@ def detect_all_tools(repo_root: Path | None = None) -> dict[str, Any]:
     kobold = next(it for it in items if it["id"] == "koboldcpp")
     kobold["web"] = bool(kobold["installed"])      # KoboldCpp's own writing page, started with its model when needed
     kobold["running"] = bool(kobold["installed"]) and koboldcpp.is_running(timeout=1.0)   # shows the Close KoboldCpp buttons
-    kobold["image_ready"] = koboldcpp.mode_ready("image")      # its Stable UI button (Steps 07, 10, 12, 18)
+    kobold["image_ready"] = koboldcpp.mode_ready("image")      # its Stable UI button (Steps 02, 11, 13, 18)
     kobold["music_ready"] = koboldcpp.mode_ready("music")      # its Music UI button (Step 17)
     by_id = {it["id"]: it for it in items}
     installed_count = sum(1 for it in items if it["installed"])

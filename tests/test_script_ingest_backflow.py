@@ -1,4 +1,4 @@
-"""Tests for Step 01 script ingestion (.fdx, .fountain, .trelby) with Step 06 -> Steps 01-05 backflow."""
+"""Tests for Step 01 script ingestion (.fdx, .fountain, .trelby) with Step 08 -> Steps 01-07 backflow."""
 from __future__ import annotations
 
 import step_layout
@@ -32,28 +32,28 @@ def test_ingest_fountain_populates_screenplay_and_backflows_earlier_steps(tmp_pa
     assert res["scenes"] == 2
     assert res["backflow_steps"] == [1, 2, 3, 4, 5, 6]
 
-    # Step 06 screenplay scenes
+    # Step 08 screenplay scenes
     s1 = screenplay.load_scene(pdir, "S001")
     s2 = screenplay.load_scene(pdir, "S002")
     assert s1 is not None and s1["heading"] == "INT. MEADOW - DAY"
     assert s2 is not None and s2["heading"] == "EXT. BURROW - DAY"
 
-    # Step 05 adaptation + beats
+    # Step 07 adaptation + beats
     adapt = json.loads((pdir / "adaptation" / "adaptation.json").read_text(encoding="utf-8"))
     beats = json.loads((pdir / "readin" / "beats.json").read_text(encoding="utf-8"))
     assert len(adapt["scenes"]) == 2
     assert beats["acts"][0]["beats"][0]["name"].startswith("S001")
 
-    # Step 04 production runtime
+    # Step 06 production runtime
     prod = json.loads((pdir / "production.json").read_text(encoding="utf-8"))
     assert prod["target_minutes"] >= 0.5
 
-    # Step 03 coverage
+    # Step 05 coverage
     cov = json.loads((pdir / "readin" / "coverage.json").read_text(encoding="utf-8"))
     assert cov["scene_count"] == 2
     assert any(c["name"] == "FOX" for c in cov["characters"])
 
-    # Step 02 chapters + Step 01 project/source
+    # Step 04 chapters + Step 01 project/source
     chaps = json.loads((pdir / "chapters.json").read_text(encoding="utf-8"))
     proj = json.loads((pdir / "project.json").read_text(encoding="utf-8"))
     assert len(chaps["chapters"]) == 1

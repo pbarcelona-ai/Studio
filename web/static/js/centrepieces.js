@@ -1,6 +1,6 @@
-// Studio centrepieces: the one picture at the top of Steps 10, 12, 18 and 19 that shows the whole step at a glance.
-//   Step 10  the cast lineup      every character's front view, side by side on the studio backdrop
-//   Step 12  the plate board      every set's plate, in set order
+// Studio centrepieces: the one picture at the top of Steps 11, 13, 18 and 19 that shows the whole step at a glance.
+//   Step 11  the cast lineup      every character's front view, side by side on the studio backdrop
+//   Step 13  the plate board      every set's plate, in set order
 //   Step 18  the contact sheet    every keyframe of the film, one row per scene
 //   Step 19  the film strip       every clip in cutting order, each frame as wide as the clip is long
 // Each picture is a button: it opens (scrolls to and focuses) the card that edits it. The steps pass their own data in;
@@ -67,7 +67,7 @@
     return `${Math.floor(s / 60)} min ${s % 60} s`;
   }
 
-  // ---- Step 10: the cast lineup. people: [{ name, role, url, onPick }]
+  // ---- Step 11: the cast lineup. people: [{ name, role, url, onPick }]
   function lineup(host, people) {
     if (!host) return;
     if (!people || !people.length) { show(host, false); return; }
@@ -96,7 +96,7 @@
     row.scrollLeft = x;
   }
 
-  // ---- Step 12: the plate board. sets: [{ num, name, url, onPick }]
+  // ---- Step 13: the plate board. sets: [{ num, name, url, onPick }]
   function plates(host, sets) {
     if (!host) return;
     if (!sets || !sets.length) { show(host, false); return; }

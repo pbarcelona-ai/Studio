@@ -82,7 +82,7 @@ def test_qa_reads_the_real_shot_list(pd):
 
 
 def test_what_is_missing_is_said(pd):
-    for tool, says in (("qa", "Step 13"), ("critic", "Step 21"), ("silence", "Step 21"), ("reframe", "Step 21"), ("x", "unknown")):
+    for tool, says in (("qa", "Step 14"), ("critic", "Step 21"), ("silence", "Step 21"), ("reframe", "Step 21"), ("x", "unknown")):
         with pytest.raises(PlanError, match=says):
             _run(tool)
     with pytest.raises(PlanError, match="Pick a project"):

@@ -59,12 +59,12 @@ def _qa(slug: str, pd: Path) -> dict[str, Any]:
             shots.append({"type": sh.get("type") or "unknown", "description": sh.get("action") or "", "shot_intent": intent,
                           "shot_language": {"shot_size": sh.get("type") or "none", "camera_movement": sh.get("movement") or "static"}})
     if not shots:
-        raise PlanError("This project has no shot list yet: make it in Step 13 first")
+        raise PlanError("This project has no shot list yet: make it in Step 14 first")
     risk = score_slideshow_risk(shots)
     timeline = _film_timeline(pd)
     stills = sum(p.suffix.lower() != ".mp4" for p, _s in timeline)
     aimless = sum(not s["shot_intent"] for s in shots)
-    notes = [f"{aimless} of {len(shots)} shots are in a scene with no stated intent (Step 13)"] if aimless else []
+    notes = [f"{aimless} of {len(shots)} shots are in a scene with no stated intent (Step 14)"] if aimless else []
     notes += [d["reason"] for k, d in risk["dimensions"].items() if d["score"] >= 2 and k not in ("decorative_visuals", "weak_motion", "weak_shot_intent")]
     if len(timeline) < len(shots):
         notes.append(f"{len(shots) - len(timeline)} of {len(shots)} shots have no clip or keyframe yet")

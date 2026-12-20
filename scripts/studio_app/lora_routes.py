@@ -1,6 +1,6 @@
 """LoRA Learning: train a LoRA on a project's own pictures (props, cast, turnarounds, sets or keyframes) with musubi-tuner.
 
-The page (web/static/js/lora_studio.js) opens from the small "LoRA" pills under Steps 09, 10, 11, 12 and 18 of the pipeline
+The page (web/static/js/lora_studio.js) opens from the small "LoRA" pills under Steps 10, 11, 12, 13 and 18 of the pipeline
 bar; the pill says which pictures it lists (`source`).
 
 GET  /api/lora/ready                         what training needs on this computer (trainer, base model files, GPU)
@@ -30,7 +30,7 @@ from typing import Any
 
 from layout import project_dir as pdir
 
-from . import config
+from . import config, step_numbers
 from .api import Request, route
 from .common import PlanError
 
@@ -49,11 +49,11 @@ IMG_EXT = {".png", ".jpg", ".jpeg", ".webp"}
 
 # source -> (old place inside the project, the step that makes it); pd / old place resolves to the step's folder
 SOURCES: dict[str, list[tuple[str, int]]] = {
-    "props": [("assets/props", 9)],
-    "cast": [("assets/cast_refs", 10)],
-    "turnarounds": [("assets/turnarounds", 11)],
-    "sets": [("assets/sets", 12)],
-    "keyframes": [("keyframes", 18)],
+    "props": [("assets/props", step_numbers.PROPS)],
+    "cast": [("assets/cast_refs", step_numbers.CAST)],       # no button of its own: the Turnarounds LoRA covers the cast
+    "turnarounds": [("assets/turnarounds", step_numbers.TURNAROUNDS)],
+    "sets": [("assets/sets", step_numbers.SETS)],
+    "keyframes": [("keyframes", step_numbers.KEYFRAMES)],
 }
 SOURCE_LABEL = {"props": "Props", "cast": "Cast", "turnarounds": "Turnarounds", "sets": "Sets", "keyframes": "Keyframes"}
 VIEWS = ("three_quarter", "front", "back", "profile", "left", "right", "side", "sheet", "closeup", "full")
@@ -210,7 +210,7 @@ def _checks(pd: Path, items: list[dict[str, Any]]) -> None:
 @route("GET", "/api/lora/images")
 def _images(r: Request):
     pd = _project(r.q("project"))
-    source = str(r.q("source") or "cast")
+    source = str(r.q("source") or "turnarounds")
     items = _list(pd, source)
     _checks(pd, items)
     slug = pd.name

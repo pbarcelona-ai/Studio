@@ -5,7 +5,7 @@ from studio_app import config
 from studio_app.common import PlanError
 from studio_app.gpus import check_models, model_blocker
 
-ADULT_VIDEO, ADULT_IMAGE = "wan22_t2v_a14b_lora", "noobai_xl"
+ADULT_VIDEO, ADULT_IMAGE = "wan22_i2v_a14b_uc", "noobai_xl"     # (wan22_t2v_a14b_lora: removed from this computer)
 
 
 @pytest.fixture(autouse=True)

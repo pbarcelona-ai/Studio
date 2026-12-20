@@ -1,4 +1,4 @@
-"""Step 12 3D sets: each set is built from its own name and description, and its plates land on its card."""
+"""Step 13 3D sets: each set is built from its own name and description, and its plates land on its card."""
 from __future__ import annotations
 
 import json

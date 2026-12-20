@@ -7,11 +7,11 @@ const { JSDOM } = require("jsdom");
 const src = fs.readFileSync(path.join(__dirname, "..", "..", "web", "static", "js", "step_apps.js"), "utf8");
 const dom = new JSDOM(`<!doctype html><body>
   <select id="proj"><option value="demo" selected>demo</option></select>
-  <div id="b06" class="v2-app-bar" data-step="6" data-apps="trelby,koboldcpp,koboldcpp_chat" hidden></div>
-  <div id="b10" class="v2-app-bar" data-step="10" data-apps="krita,koboldcpp_image" hidden></div>
+  <div id="b06" class="v2-app-bar" data-step="8" data-apps="trelby,koboldcpp,koboldcpp_chat" hidden></div>
+  <div id="b10" class="v2-app-bar" data-step="11" data-apps="krita,koboldcpp_image" hidden></div>
   <div id="b18k" class="v2-app-bar" data-step="18" data-apps="koboldcpp_chat" hidden></div>
   <div id="b17m" class="v2-app-bar" data-step="17" data-apps="audacity,koboldcpp_music" hidden></div>
-  <div id="b13" class="v2-app-bar" data-step="13" data-apps="blender,krita" hidden></div>
+  <div id="b13" class="v2-app-bar" data-step="14" data-apps="blender,krita" hidden></div>
   <div id="b18" class="v2-app-bar" data-step="18" data-apps="krita,blender,comfyui" hidden></div>
   <div id="b23" class="v2-app-bar" data-step="23" data-apps="kdenlive,subtitle_edit,handbrake" hidden></div>
 </body>`, { url: "http://127.0.0.1:8000/", runScripts: "outside-only", pretendToBeVisual: true });

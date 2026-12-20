@@ -8,12 +8,12 @@ const { JSDOM } = require("jsdom");
 const src = fs.readFileSync(path.join(__dirname, "..", "..", "web", "static", "js", "step_files.js"), "utf8");
 const dom = new JSDOM(`<!doctype html><body>
   <select id="proj"><option value="demo" selected>demo</option></select>
-  <section class="step-panel" id="panel-step-10" data-step="10"><div class="step-zone-header">
-    <div class="step-title-wrap"><h2>Step 10: Cast &amp; Characters</h2></div><span class="status-badge">ok</span></div>
+  <section class="step-panel" id="panel-step-11" data-step="11"><div class="step-zone-header">
+    <div class="step-title-wrap"><h2>Step 11: Cast &amp; Characters</h2></div><span class="status-badge">ok</span></div>
     <input type="file" id="castPrompt" accept=".txt,.md,.json,text/plain"><input type="file" id="castPic" accept="image/png,image/jpeg">
     <img id="castImg" src="/file/demo/assets/panther.png" alt="Panther front view"></section>
-  <section class="step-panel" id="panel-step-12" data-step="12"><div class="step-zone-header">
-    <div class="step-title-wrap"><h2>Step 12: Static Sets</h2></div></div>
+  <section class="step-panel" id="panel-step-13" data-step="13"><div class="step-zone-header">
+    <div class="step-title-wrap"><h2>Step 13: Static Sets</h2></div></div>
     <input type="file" id="setPic" accept="image/png"></section>
   <input type="file" id="outside" accept="image/png">
 </body>`, { url: "http://127.0.0.1:8000/", runScripts: "outside-only", pretendToBeVisual: true });
@@ -24,12 +24,12 @@ w.api = async (url, body) => {
   out.calls.push(body === undefined ? url : [url, body]);
   if (url.startsWith("/api/step_files?")) {
     const step = /step=(\d+)/.exec(url)[1], kind = /kind=(\w+)/.exec(url)[1];
-    const files = step === "10" && kind === "prompts" ? [{ name: "The Panther.txt", rel: "steps/10_cast/prompts/The Panther.txt" }] : [];
+    const files = step === "11" && kind === "prompts" ? [{ name: "The Panther.txt", rel: "steps/11_cast/prompts/The Panther.txt" }] : [];
     return { step: Number(step), kind, folder: `steps/${step}/${kind}`, files };
   }
   if (url.startsWith("/api/step_prompt?")) return { name: "The Panther.txt", text: "sleek black panther\n" };
   if (url === "/api/step_folder_open") return { opened: true, folder: "x" };
-  if (url === "/api/step_media_save") return { status: "ok", saved: "steps/10_cast/pictures/" + body.name + ".png", kind: "pictures" };
+  if (url === "/api/step_media_save") return { status: "ok", saved: "steps/11_cast/pictures/" + body.name + ".png", kind: "pictures" };
   throw new Error("unexpected " + url);
 };
 // jsdom has no DataTransfer: a stand-in that keeps the File
@@ -43,11 +43,11 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
   try {
     await wait(50);                       // the page has finished loading: the header buttons are in
     out.folderButtons = [...d.querySelectorAll(".step-folder-btn")].map((b) => b.closest("section").dataset.step);
-    out.buttonBeforeBadge = d.querySelector("#panel-step-10 .step-zone-header").children[1].classList.contains("step-folder-btn");
-    d.querySelector("#panel-step-12 .step-folder-btn").click();
+    out.buttonBeforeBadge = d.querySelector("#panel-step-11 .step-zone-header").children[1].classList.contains("step-folder-btn");
+    d.querySelector("#panel-step-13 .step-folder-btn").click();
     await wait(20);
 
-    // Step 10 prompt Import: the saved prompt is offered, and picking it fills the input
+    // Step 11 prompt Import: the saved prompt is offered, and picking it fills the input
     let picked = null;
     d.getElementById("castPrompt").addEventListener("change", (e) => { picked = e.target.files[0]; });
     d.getElementById("castPrompt").click();
@@ -61,7 +61,7 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
     out.pickedText = picked && (await new Promise((res) => { const rd = new w.FileReader(); rd.onload = () => res(rd.result); rd.readAsText(picked); }));
     out.dialogClosed = !d.querySelector("dialog.step-files-dialog");
 
-    // Step 12 picture Import with an empty folder: straight to the computer's picker (the click is let through)
+    // Step 13 picture Import with an empty folder: straight to the computer's picker (the click is let through)
     let passedThrough = false;
     d.addEventListener("click", (e) => { if (e.target.id === "setPic") passedThrough = !e.defaultPrevented; });
     d.getElementById("setPic").click();

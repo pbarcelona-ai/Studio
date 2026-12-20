@@ -32,7 +32,7 @@ def test_text_to_video_picks_image_and_video_model_separately(server):
     assert [c.get("model") for c in lt] == ["flux3-image-klein", None] and lt[1]["engine"] == "wan2gp" and lt[1]["start"]
     # LTX-2.5 uncensored: listed in the three video lists only while adult models are on
     assert out["adultShown"] == [out["adultOn"]] * 3 and out["adultShownWhenOff"] == [False] * 3
-    assert out["firstVideoModel"] == "wan22_t2v_a14b_lightning" and out["imageOffAtStart"]   # the default
+    assert out["firstVideoModel"] == "" and not out["imageOffAtStart"]   # no text to video model kept here: a picture first
     assert out["pickAfterReload"] == ""                                           # the user's own pick is kept
     assert out["librarySaves"] >= len(out["runs"])                                # each run's result goes to the library at once
     runs = out["runs"]

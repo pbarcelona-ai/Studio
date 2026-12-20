@@ -56,8 +56,11 @@
     if (!el.closest) return false;
     // not on the Prompt Library's tiles: they are reduced samples of a prompt, not results to keep
     if (el.closest(".studio-save-as-btn, #studioMenuBar, #panel-library .pz-tile")) return true;
-    // not in Step 07 (Art Direction & Style): its pictures are style samples to choose from, not results to keep
-    if (el.closest('section.step-panel[data-step="7"]')) return true;
+    // not in Step 02 (Art Direction & Style): its pictures are style samples to choose from, not results to keep
+    if (el.closest('section.step-panel[data-step="2"]')) return true;
+    // not on the centrepieces (the Step 18 contact sheet and the others): each picture opens the card below it, and the
+    // card has the save
+    if (el.closest(".cp-host")) return true;
     return Boolean(el.closest(CREATE_PAGE)) && !el.closest(CREATE_RESULTS);
   }
 
@@ -259,13 +262,11 @@
       host.style.display = hidden && (el.style.display === "none" || el.hidden || el.classList.contains("hidden")) ? "none" : "";
     }
     btn.style.display = hidden ? "none" : "";
+    // the button sits in a strip beside the picture, not on it: the host keeps room for it only while it shows
+    if (host) host.classList.toggle("studio-media-save-host--side", !hidden);
     if (!hidden) {
-      const rect = el.getBoundingClientRect();
-      const compact = rect.width > 0 && rect.width < 130;
-      btn.classList.toggle("studio-save-as-btn--compact", compact);
-      if (!btn.disabled) {
-        btn.textContent = compact ? "💾" : "💾 Save As…";
-      }
+      btn.classList.add("studio-save-as-btn--compact");
+      if (!btn.disabled) btn.textContent = "💾";
     }
   }
 
@@ -287,7 +288,14 @@
       (ch) => ch.tagName === "SPAN" || ch.tagName === "SMALL" || ch.tagName === "FIGCAPTION"
     );
     const parentPos = window.getComputedStyle(parent).position;
+    // the parent is the picture's frame only when the picture fills it; otherwise (a picture in a line of text, a small
+    // picture in a wide card) the save beside it would land at the far edge of the parent
+    const cs = window.getComputedStyle(parent);
+    const inner = parent.clientWidth - (parseFloat(cs.paddingLeft) || 0) - (parseFloat(cs.paddingRight) || 0);
+    const w = el.getBoundingClientRect().width;
+    const fills = w > 0 ? w >= inner - 2 : !/px$/.test((el.style.width || "").trim());
     const isDedicatedBox =
+      fills &&
       mediaSiblings === 1 &&
       (nonMediaChildren.length === 0 || (onlySimpleOverlays && parentPos !== "static"));
 
@@ -350,7 +358,7 @@
       btn.title = (el.tagName === "VIDEO" ? "Save video" : "Save image")
         + (el.closest && el.closest("section.step-panel[data-step]") ? " into this step's folder (Shift+click: save anywhere)" : " as…");
       btn.setAttribute("aria-label", btn.title);
-      btn.textContent = "💾 Save As…";
+      btn.textContent = "💾";
       btn.addEventListener("click", (e) => {
         e.preventDefault();
         e.stopPropagation();

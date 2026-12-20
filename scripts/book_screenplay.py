@@ -102,7 +102,7 @@ if not failed:
     import contextlib
     with contextlib.suppress(Exception):
         from studio_app import early_prompt_audit
-        rep = early_prompt_audit.audit_step(pdir, pdir.name, 6, use_llm=True, auto_apply=True, record_sync=False)
+        rep = early_prompt_audit.audit_step(pdir, pdir.name, 8, use_llm=True, auto_apply=True, record_sync=False)
         print(f"[early audit] {rep.get('message', '')}", flush=True)
 print(f"done. failed scenes: {sorted(failed) or 'none'}; {total:,} words in all. Read the screenplay on the Adapt card, then approve it.")
 sys.exit(1 if failed else 0)

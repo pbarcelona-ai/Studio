@@ -1,7 +1,7 @@
 """Step 19: a clip's prompt written, or changed, by the local language model (the one of keyframe_writer: qwen3.8:27b first).
 
 POST /api/clip_prompt {project, shot, source, prompt, change}    (async: true = a job for runRenderJob)
-    change "": the prompt is written from the shot's facts (Step 13). Otherwise it is rewritten for that change.
+    change "": the prompt is written from the shot's facts (Step 14). Otherwise it is rewritten for that change.
     source "keyframe": a motion prompt (what moves in the picture). source "text": a whole Text to Video prompt.
 Only the text is returned; the page puts it in the prompt box and the render keeps it.
 """
@@ -135,5 +135,5 @@ def clip_prompt(r: Request) -> dict[str, Any]:
     if hard:
         raise PlanError("The prompt was left as it is: " + "; ".join(hard) + ". Try saying the change another way")
     added = kw.outsiders(got["prompt"], [*cast, *had], everyone)
-    notes = soft + [f"{n} is not in this shot (Step 13), so the video model will invent how {n} looks" for n in added]
+    notes = soft + [f"{n} is not in this shot (Step 14), so the video model will invent how {n} looks" for n in added]
     return _answer(shot, got["prompt"], model=model["id"], changed=got["changed"], notes=notes)

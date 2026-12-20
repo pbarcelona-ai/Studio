@@ -3,7 +3,7 @@
     <project>/steps/<NN>_<step id>/fields/<field name>.txt                      the last text typed into the box
     <project>/steps/<NN>_<step id>/fields/earlier/<field name>/<date time>.txt  earlier versions (the newest 10)
 
-e.g. steps/08_continuity/fields/Wardrobe, props, and world continuity rules.txt. The page saves a box a moment after
+e.g. steps/09_continuity/fields/Wardrobe, props, and world continuity rules.txt. The page saves a box a moment after
 the user stops typing in it (web/static/js/field_memory.js); text a program puts into the box is not saved. Each time
 the user starts typing in a box again, the text saved before is kept as an earlier version. The routes are in
 step_files_routes.py.

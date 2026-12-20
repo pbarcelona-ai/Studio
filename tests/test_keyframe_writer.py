@@ -102,7 +102,7 @@ def test_a_change_that_brings_in_a_stranger_is_refused(ai):
 def test_someone_you_ask_for_may_come_in_and_you_are_told(ai):
     ai.answers = [GOOD + " BLACK PANTHER lies far behind on the hill."]
     res = ask(kw.revise, prompt=GOOD, change="add the panther far behind on the hill")
-    assert "BLACK PANTHER" in res["prompt"] and any("Step 13" in n for n in res["notes"])
+    assert "BLACK PANTHER" in res["prompt"] and any("Step 14" in n for n in res["notes"])
 
 
 def test_an_unchanged_text_is_not_a_change(ai):

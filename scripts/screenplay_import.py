@@ -510,7 +510,7 @@ def scene_mentions(scene: dict, names: list[str]) -> list[str]:
 
 
 def ingest_script_with_backflow(pdir: Path, script_path: Path) -> dict:
-    """Ingest an `.fdx`, `.fountain`, or `.trelby` script directly into Step 06 and backflow Steps 01–05."""
+    """Ingest an `.fdx`, `.fountain`, or `.trelby` script directly into Step 08 and backflow Steps 01–07."""
     import adaptation as ad
     import production
 
@@ -525,7 +525,7 @@ def ingest_script_with_backflow(pdir: Path, script_path: Path) -> dict:
     if script_path.resolve() != dest_src.resolve():
         dest_src.write_bytes(script_path.read_bytes())
 
-    # Step 06: Save every scene into screenplay/scene-SNNN.json and readin/screenplay.json
+    # Step 08: Save every scene into screenplay/scene-SNNN.json and readin/screenplay.json
     sp_dir = pdir / "screenplay"
     if sp_dir.is_dir():
         for old_sf in sp_dir.glob("scene-*.json"):
@@ -593,17 +593,17 @@ def ingest_script_with_backflow(pdir: Path, script_path: Path) -> dict:
     rd_dir.mkdir(parents=True, exist_ok=True)
     (rd_dir / "screenplay.json").write_text(json.dumps({"scenes": legacy_scenes}, indent=2), encoding="utf-8")
 
-    # Step 05: Backflow scenes, acts, and beat sheet into adaptation.json + readin/beats.json
+    # Step 07: Backflow scenes, acts, and beat sheet into adaptation.json + readin/beats.json
     beat_sync = ad.sync_beats_from_screenplay(pdir)
     plan = ad.load(pdir) or {}
     runtime_min = float(plan.get("runtime_minutes") or max(0.5, len(saved_ids) * 0.5))
 
-    # Step 04: Backflow runtime scope into production.json
+    # Step 06: Backflow runtime scope into production.json
     prod = production.load(pdir)
     prod["target_minutes"] = round(max(0.5, runtime_min), 1)
     production.save(pdir, prod)
 
-    # Step 03: Backflow coverage & logline into readin/coverage.json
+    # Step 05: Backflow coverage & logline into readin/coverage.json
     raw_stem = script_path.stem.strip()
     if not raw_stem or re.fullmatch(r"tmp[a-z0-9_]{6,}", raw_stem, re.I):
         title = pdir.name.replace("_", " ").strip().title() or pdir.name
@@ -636,7 +636,7 @@ def ingest_script_with_backflow(pdir: Path, script_path: Path) -> dict:
     }
     (rd_dir / "coverage.json").write_text(json.dumps(cov_doc, indent=2), encoding="utf-8")
 
-    # Step 02: Backflow readable script text into chapters/chapter-001.txt + chapters.json
+    # Step 04: Backflow readable script text into chapters/chapter-001.txt + chapters.json
     full_script_text = "\n".join(script_lines).strip()
     ch_dir = pdir / "chapters"
     ch_dir.mkdir(parents=True, exist_ok=True)
@@ -670,7 +670,7 @@ def ingest_script_with_backflow(pdir: Path, script_path: Path) -> dict:
     with contextlib.suppress(Exception):
         from studio_app import workflow_sync
 
-        workflow_sync.auto_cascade_sync(pdir, pdir.name, 6, force=True)
+        workflow_sync.auto_cascade_sync(pdir, pdir.name, 8, force=True)
 
     return {
         "kind": "script",

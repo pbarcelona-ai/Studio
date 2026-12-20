@@ -85,7 +85,7 @@ def estimate_book_minutes(pdir: Path) -> float | None:
     """Estimate a faithful film runtime (in minutes, rounded to 0.5, clamped to [0.5, 180.0])
     from the ingested book's word count in chapters.json or source_text.txt.
 
-    Matches the Step 01 / Step 04 formula: ~145 wpm spoken reading pace * 0.7 dramatic adaptation.
+    Matches the Step 01 / Step 06 formula: ~145 wpm spoken reading pace * 0.7 dramatic adaptation.
     Returns None when no chapter/source text is available yet.
     """
     total_words = 0

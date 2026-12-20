@@ -1,5 +1,5 @@
-"""Tests for expanded Character Types / Visual Styles registry, Step 10 Cast Reference uploads,
-Step 11 One-Click Restyle, and Single Prompts Reference-Conditioned Image & Video Generation."""
+"""Tests for expanded Character Types / Visual Styles registry, Step 11 Cast Reference uploads,
+Step 12 One-Click Restyle, and Single Prompts Reference-Conditioned Image & Video Generation."""
 from __future__ import annotations
 
 import step_layout
@@ -142,13 +142,13 @@ class TestCastRefUploadAndTurnaroundRestyle:
         assert loaded is not None
         assert any("captain_tommy_ref.png" in x for x in loaded.get("reference_images", []))
 
-        # Verify GET /api/v2_cast_references returns both Step 10 ref and Step 11 Front View
+        # Verify GET /api/v2_cast_references returns both Step 11 ref and Step 12 Front View
         listed = routes_get._v2_cast_references(_req(query={"project": "demo_book"}))
         sources = {r["source"] for r in listed["references"]}
-        assert "Step 10 Reference" in sources
-        assert "Step 11 Front View" in sources
+        assert "Step 11 Reference" in sources
+        assert "Step 12 Front View" in sources
 
-        # Delete Step 08 ref
+        # Delete Step 09 ref
         del_res = routes_post._v2_character_ref_delete(_req({"project": "demo_book", "character": "Captain Tommy"}))
         assert del_res["removed"] == 1
         assert not (book_dir / "assets" / "cast_refs" / "captain_tommy_ref.png").is_file()

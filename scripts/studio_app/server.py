@@ -88,6 +88,14 @@ def main(argv=None):
         SESSION.remove()
         SESSION.reset()
 
+    from . import step_numbers
+    try:                                          # once: saved step numbers and step folders in today's numbering
+        moved = step_numbers.migrate_all()        # (first, so the files below go into the renumbered folders)
+        for proj, what in moved.items():
+            print(f"{proj}: step numbers moved to the new numbering ({len(what)} change(s))", flush=True)
+    except Exception as e:                       # noqa: BLE001 - never stop Studio from starting
+        log.warning("step numbers: migration skipped: %s", e)
+
     try:                                          # each step's files into its own folder, <project>/steps/<NN>_<step>/
         import layout
         import step_layout
@@ -95,6 +103,13 @@ def main(argv=None):
             print(f"{rep['project']}: moved {rep['files']} file(s) into its step folders", flush=True)
     except Exception as e:                        # never keep the Studio from starting
         log.warning("moving files into the step folders failed: %s", e)
+
+    try:                                          # once: each project keeps its own step model picks
+        from . import routes_get
+        for proj in routes_get.give_projects_their_step_models():
+            print(f"{proj}: now keeps its own step model picks", flush=True)
+    except Exception as e:                        # noqa: BLE001 - never stop Studio from starting
+        log.warning("step models: could not give the projects their own picks: %s", e)
 
     global _ACTIVE_SERVER
     ports = ([SESSION.port] if SESSION.port else []) + list(range(a.port, a.port + 20))
@@ -143,11 +158,6 @@ def main(argv=None):
     JOB.on_finish = after_jobs
     start_auto_cleanup()
     studio_index.rebuild_in_background()         # derived from the folders; a missing or old index is simply rebuilt
-    from . import step_numbers
-    try:
-        step_numbers.migrate_all()                # once: saved step numbers from before Step 09 (Props) was added
-    except Exception as e:                       # noqa: BLE001 - never stop Studio from starting
-        log.warning("step numbers: migration skipped: %s", e)
     from .resume import on_startup
     on_startup()                                 # a job from the last session that is still running: follow it
     if not a.no_open:

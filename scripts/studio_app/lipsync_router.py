@@ -1,7 +1,7 @@
 """Step 20 Lip-Sync & Polish, run automatically to story_flow_requirements.md (STEP 20).
 
 For every speaking shot (a Step 19 clip with a Step 16 dialogue WAV) the router decides, from the film's visual style
-(Step 07 look) and the shot (Step 13 size and angle, the speaker's Step 10 archetype):
+(Step 02 look) and the shot (Step 14 size and angle, the speaker's Step 11 archetype):
 
   * the engine: LatentSync 1.6 (live action, 3D), MuseTalk 1.5 (2D, anime, painterly, stop-motion, pixel art), Sonic
     (still portraits), LivePortrait driven by Wav2Lip and Wav2Lip alone (any style: the last fallbacks), a split pass
@@ -148,7 +148,7 @@ PROMPT_TEMPLATES = {
 
 
 def style_route(look: str) -> Route:
-    """The route of a Step 07 style id (aliases resolved; unknown styles by category, else LatentSync)."""
+    """The route of a Step 02 style id (aliases resolved; unknown styles by category, else LatentSync)."""
     key = str(look or "").strip().lower()
     try:
         import character_types_registry as ctr

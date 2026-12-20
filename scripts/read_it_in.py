@@ -289,7 +289,7 @@ class ReadItIn:
                 f"Write at most {max_sc} tightly focused scene(s) totaling about {tsec} seconds."
             )
         lim = story_standards.scope_for(tm)
-        base += (f" {story_standards.brief(4)} For this {lim['label']}: at most {lim['locations']} primary locations, "
+        base += (f" {story_standards.brief(6)} For this {lim['label']}: at most {lim['locations']} primary locations, "
                  f"{lim['cast']} speaking characters, {lim['povs']} point(s) of view and {lim['subplots']} subplot(s).")
         craft = getattr(self, "_story_craft", "")
         return f"{base} {craft}".strip() if craft else base
@@ -357,7 +357,7 @@ class ReadItIn:
             "If the story resists a clean logline, diagnose the structural issue in coverage_notes.structure. "
             "COVERAGE: Include a concise whole-plot 'synopsis', structured 'coverage_notes' (premise, structure, characters, dialogue), "
             "and an evaluative 'verdict' ('Pass' | 'Consider' | 'Recommend') with 'verdict_reason'. "
-            f"{PROMPT_BASELINES['coverage']} {story_standards.brief(3)} " + self.rules() +
+            f"{PROMPT_BASELINES['coverage']} {story_standards.brief(5)} " + self.rules() +
             ' Reply as JSON: {"title": "...", "format": "feature|short|pilot|book", "page_count": 0, '
             '"logline": "...", "logline_descriptor": "the evocative descriptor the logline uses for the protagonist", '
             '"synopsis": "linear present-tense summary of the whole plot from beginning to end, including the ending", '
@@ -417,7 +417,7 @@ class ReadItIn:
                         "runtime (the shares add up to 1). For EVERY beat, include 'viewer_expectation' (what concrete information or visual payoff "
                         "the viewer expects here) and 'open_loop' (the unanswered question, curiosity gap, or dramatic tension that pulls the viewer "
                         f"into the next beat; empty only on the final closing beat). {PROMPT_BASELINES['beats']} "
-                        + ("" if self.series or is_micro else story_standards.brief(5) + " ") + self.rules() +
+                        + ("" if self.series or is_micro else story_standards.brief(7) + " ") + self.rules() +
                         ' Reply as JSON: {"overview": {"title": "...", "genre": "...", "logline": "...", "theme": "...", '
                         '"want": "the protagonist\'s external goal", "need": "their internal need or flaw", "antagonist": "..."}, '
                         '"acts": [{"n": 1, "name": "Act One", "purpose": "...", "share": 0.25, "beats": [{"n": 1, "name": '
@@ -459,7 +459,7 @@ class ReadItIn:
                     "SMOOTH SCENE-BY-SCENE & MULTI-STORYLINE FLOW: Every scene must flow seamlessly into the next with strong narrative momentum; "
                     "jumps between separate storylines or subplots within the overall story are allowed, but must use smooth, motivated transitions "
                     "(visual match, sound bridge, thematic echo, or clean establishing handoff) so the story always reads and plays effortlessly. "
-                    + PROMPT_BASELINES["scene"] + " " + PROMPT_BASELINES["dialogue"] + " " + story_standards.brief(6))
+                    + PROMPT_BASELINES["scene"] + " " + PROMPT_BASELINES["dialogue"] + " " + story_standards.brief(8))
 
     def act_scenes(self, act: dict, n: int, of: int, treatment: str, plan: dict, cov: dict, prev: dict | None, seconds: float) -> list[dict]:
         self.say("screenplay", f"Your screenwriter is writing act {n} of {of}" + (" (episode)" if self.series else ""))
@@ -618,11 +618,11 @@ class ReadItIn:
             return self.run_existing(src)
         cov = self.stage("coverage", lambda: self.coverage(src))
         self._set_story_craft(cov)
-        # Early prompt consistency audit right after Step 03 Coverage is generated
+        # Early prompt consistency audit right after Step 05 Coverage is generated
         import contextlib
         with contextlib.suppress(Exception):
             from studio_app import early_prompt_audit
-            early_prompt_audit.audit_step(self.pdir, self.pdir.name, 3, use_llm=self.use_llm_audit, auto_apply=True, record_sync=False)
+            early_prompt_audit.audit_step(self.pdir, self.pdir.name, 5, use_llm=self.use_llm_audit, auto_apply=True, record_sync=False)
             cov = read_json(self.dir / "coverage.json", cov) or cov
         grown = self.stage("development", lambda: self.development(src, cov) or {"skipped": True})
         story = self._story(src, cov, None if grown.get("skipped") else grown)
@@ -659,12 +659,12 @@ class ReadItIn:
             self.finish("critique")
         write_json(self.dir / "screenplay.json", {"title": cov.get("logline", ""), "scenes": scenes})
         aplan = self.result(scenes, cov, acts, plan, treatment)
-        # Early prompt consistency audits right after Step 05 Beats & Step 06 Screenplay are generated
+        # Early prompt consistency audits right after Step 07 Beats & Step 08 Screenplay are generated
         import contextlib
         with contextlib.suppress(Exception):
             from studio_app import early_prompt_audit
-            early_prompt_audit.audit_step(self.pdir, self.pdir.name, 5, use_llm=self.use_llm_audit, auto_apply=True, record_sync=False)
-            early_prompt_audit.audit_step(self.pdir, self.pdir.name, 6, use_llm=self.use_llm_audit, auto_apply=True, record_sync=False)
+            early_prompt_audit.audit_step(self.pdir, self.pdir.name, 7, use_llm=self.use_llm_audit, auto_apply=True, record_sync=False)
+            early_prompt_audit.audit_step(self.pdir, self.pdir.name, 8, use_llm=self.use_llm_audit, auto_apply=True, record_sync=False)
         self.finish("result")
         last = rounds[-1] if rounds else {}
         summary = {"scenes": len(scenes), "minutes": round(sum(float(s["block"]["seconds"]) for s in scenes) / 60, 1), "rounds": len(rounds),

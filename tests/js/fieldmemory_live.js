@@ -1,4 +1,4 @@
-// The real Studio page (url = argv[2]) against the real server: pick "demo", type into Step 08's continuity rules box,
+// The real Studio page (url = argv[2]) against the real server: pick "demo", type into Step 09's continuity rules box,
 // let the page change the box itself, then put the typed text back with "⟲ Saved text". Prints JSON.
 const { JSDOM, ResourceLoader, VirtualConsole, CookieJar } = require("jsdom");
 const url = process.argv[2];

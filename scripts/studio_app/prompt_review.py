@@ -1,6 +1,6 @@
 """Every step audit reviews each prompt the step has saved (<project>/steps/<NN>_<step>/prompts/*.txt, step_files.py).
 
-The rules for a prompt that makes a picture (Steps 09 Props, 10 Cast, 11 Lookdev, 12 Sets and 18 Keyframes):
+The rules for a prompt that makes a picture (Steps 10 Props, 10 Cast, 11 Lookdev, 12 Sets and 18 Keyframes):
 
   1. One of each character. Several characters may share a picture, but each one is in it only once: no "two foxes"
      when the fox is one character, no "another Tommy", no reflection or clone of a character, no character sheet,
@@ -87,7 +87,7 @@ def _read_json(p: Path) -> Any:
 
 
 def character_names(pd: Path, slug: str) -> list[str]:
-    """The project's characters: the Step 10 dossiers and the continuity book's names."""
+    """The project's characters: the Step 11 dossiers and the continuity book's names."""
     names: set[str] = set()
     try:
         import character_tokens
@@ -444,7 +444,7 @@ def _ai_transition(before: tuple[str, str, str], after: tuple[str, str, str], fn
 
 def problems(text: str, names: list[str], step: int = step_numbers.KEYFRAMES) -> list[tuple[str, str]]:
     """(what is wrong, the words that show it) of one picture prompt; [] when it is one still moment with each
-    character once. A Step 11 turnaround is a sheet of views of one character on purpose: its views are not counted."""
+    character once. A Step 12 turnaround is a sheet of views of one character on purpose: its views are not counted."""
     out: list[tuple[str, str]] = []
     dup = duplicate_characters(text, names, views=step != step_numbers.TURNAROUNDS)
     if dup:
@@ -579,8 +579,8 @@ def shot_of(file_name: str) -> str:
 
 def apply_fix(pd: Path, step: int, file_name: str, text: str) -> str:
     """Write a fixed prompt (one you chose in the audit, or Fix all) where the step keeps it. Step 18: the shot's
-    prompt in keyframes_v2.json and its text file, marked as yours so no rebuild replaces it; Step 09: the prop's
-    prompt too; other steps: the prompt file. Returns where it went. Never touches the Step 13 shot list."""
+    prompt in keyframes_v2.json and its text file, marked as yours so no rebuild replaces it; Step 10: the prop's
+    prompt too; other steps: the prompt file. Returns where it went. Never touches the Step 14 shot list."""
     step = step_files.check_step(step)
     text = str(text or "").strip()
     if not text:

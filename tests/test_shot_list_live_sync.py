@@ -1,4 +1,4 @@
-"""Tests for Step 13 (shot_list.py) live upstream sync and cache invalidation."""
+"""Tests for Step 14 (shot_list.py) live upstream sync and cache invalidation."""
 from __future__ import annotations
 
 import json

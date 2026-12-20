@@ -118,8 +118,8 @@ def test_a_shot_set_to_text_is_drawn_from_its_text(film, drawn):
 
 def test_an_empty_text_prompt_is_written_first_and_kept(film, drawn, ai):
     ai.append(TEXT)
-    routes_post._v2_video_render(req(id="S001-02", source="text"))
-    assert drawn[0]["prompt"] == TEXT and drawn[0]["model"] == cs.DEFAULT_TEXT_MODEL
+    routes_post._v2_video_render(req(id="S001-02", source="text", text_model="cogvideox"))
+    assert drawn[0]["prompt"] == TEXT and drawn[0]["model"] == "cogvideox"
     assert cs.load(film)["S001-02"] == {"source": "text", "prompt": TEXT, "negative_prompt": ""}
 
 
@@ -131,7 +131,7 @@ def test_text_to_video_is_refused_for_a_shot_with_a_character(film, drawn):
 
 def test_the_motion_prompt_and_the_text_prompt_are_kept_apart(film, drawn):
     (film / "video_prompts.json").write_text(json.dumps({"S001-02": {"prompt": "grass sways", "negative_prompt": ""}}), encoding="utf-8")
-    routes_post._v2_video_render(req(id="S001-02", source="text", prompt=TEXT, negative_prompt="people"))
+    routes_post._v2_video_render(req(id="S001-02", source="text", prompt=TEXT, negative_prompt="people", text_model="cogvideox"))
     assert json.loads((film / "video_prompts.json").read_text(encoding="utf-8"))["S001-02"]["prompt"] == "grass sways"
     _got, by_id = shots_of(film)
     assert by_id["S001-02"]["motion_prompt"] == "grass sways" and by_id["S001-02"]["text_negative_prompt"] == "people"
@@ -192,12 +192,12 @@ def test_the_clip_comes_out_of_its_own_prompt_set(film, tmp_path, monkeypatch):
     monkeypatch.setattr(cs.engines, "on_gpu", lambda *a: nullcontext())
     monkeypatch.setattr(cs.engines, "_stream", stream)
     out = tmp_path / "out" / "clip.mp4"
-    cs.make_text_clip("ltx_video", "One line.\nTwo lines.", out, seconds=3, seed=5)
+    cs.make_text_clip("cogvideox", "One line.\nTwo lines.", out, seconds=3, seed=5)
     assert out.read_bytes() == b"c" * 200 and seen["prompts"] == "One line. Two lines."
     assert not (tmp_path / "prompts" / seen["set"]).exists()
     monkeypatch.setattr(cs.engines, "_stream", lambda *a, **k: (1, ["CUDA out of memory"]))
     with pytest.raises(PlanError, match="CUDA out of memory"):
-        cs.make_text_clip("ltx_video", "One line.", out, seconds=3, seed=5)
+        cs.make_text_clip("cogvideox", "One line.", out, seconds=3, seed=5)
     assert out.read_bytes() == b"c" * 200                         # the earlier clip is left as it was
     with pytest.raises(PlanError, match="not a text to video model"):
         cs.make_text_clip("wan2gp", "One line.", out, seconds=3, seed=5)
@@ -272,3 +272,11 @@ def test_the_page_offers_both_model_lists_and_the_rewrite_button():
         set(re.findall(r'value="([^"]+)"', engines))
     assert 'id="v2TextVideoModel"' in html and 'mine: "v2TextVideoModel"' in (ROOT / "web/static/js/create_anything.js").read_text(encoding="utf-8")
     assert js.count('go.textContent = "✏️ Rewrite prompt"') == 2 and "qwen3.8:27b" in js and kw.PREFERRED[0] == "qwen3.8"
+
+
+def test_with_no_text_to_video_model_kept_here_the_clip_says_to_use_its_keyframe(film, drawn):
+    """2026-12-20: Wan 2.2 T2V removed from this computer; no other text to video model is kept, so there is no default."""
+    assert cs.DEFAULT_TEXT_MODEL == "" and "wan22_t2v_a14b_lightning" not in cs.text_models()
+    with pytest.raises(PlanError, match="keyframe"):
+        routes_post._v2_video_render(req(id="S001-02", source="text", prompt=TEXT))
+    assert drawn == []

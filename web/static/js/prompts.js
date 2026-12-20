@@ -306,7 +306,7 @@ function renderPRefStack() {
     if (pRefStackItems.length > 0) {
       lbl.textContent = `${pRefStackItems.length} reference image(s) stacked (Multi-Ref Hybrid active!)`;
     } else if (!pUploadedRefDataUrl && !($("pCastRef") && $("pCastRef").value)) {
-      lbl.textContent = "Pick 1 or multiple cast sheets/sets from Steps 10–12 or upload reference photo(s).";
+      lbl.textContent = "Pick 1 or multiple cast sheets/sets from Steps 11–13 or upload reference photo(s).";
     }
   }
 }
@@ -326,7 +326,7 @@ function updatePRefPreview(url, labelText) {
       img.onclick = null;
     }
   }
-  if (lbl) lbl.textContent = labelText || "Pick 1 or multiple cast sheets/sets from Steps 10–12 or upload reference photo(s).";
+  if (lbl) lbl.textContent = labelText || "Pick 1 or multiple cast sheets/sets from Steps 11–13 or upload reference photo(s).";
   if (btnClear) btnClear.disabled = !(url || pRefStackItems.length > 0);
 }
 

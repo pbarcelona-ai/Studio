@@ -1,8 +1,8 @@
 """A later pipeline step never changes what an earlier step holds, and changes reach later steps on approval.
 
 An edit, import, audit or sync in one step updates that step and the steps after it, but never
-writes into an earlier step: Step 10 Cast no longer rewrites the Step 08 Continuity Book or Step 03 Coverage, Step 13
-no longer rewrites the Step 06 Screenplay, and so on. Each place that would have done so asks may_write() first and,
+writes into an earlier step: Step 11 Cast no longer rewrites the Step 09 Continuity Book or Step 05 Coverage, Step 14
+no longer rewrites the Step 08 Screenplay, and so on. Each place that would have done so asks may_write() first and,
 when it is refused, notes what it left alone in the sync report ("held_back"), which the page shows.
 
 Changes also move forward one approval at a time: an edit in a step changes only that step. What it

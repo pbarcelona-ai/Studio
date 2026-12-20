@@ -1,7 +1,7 @@
 """Step 18: a keyframe prompt written, or changed, by a language model on this computer (Ollama).
 
 GET  /api/keyframe_writer                                    {running, model, reason}
-POST /api/keyframe_write   {project, shot}                   the prompt written from that shot's facts (Steps 07-13)
+POST /api/keyframe_write   {project, shot}                   the prompt written from that shot's facts (Steps 02-14)
 POST /api/keyframe_revise  {project, shot, prompt, change}   the prompt rewritten for one plain-text change ("move the stone to the background")
 
 Both take async: true (a job for runRenderJob) and only return the text: the page puts it in the prompt box, and nothing is saved here.
@@ -214,7 +214,7 @@ def _shot(r: Request) -> tuple[str, Path, str, dict[str, Any]]:
     shot = "".join(c for c in str(r.body.get("shot") or "") if c.isalnum() or c in "-_")
     plan = shot_compiler.plan_shot(pd, slug, shot)
     if plan is None:
-        raise PlanError(f"{shot or 'That shot'} is not in the shot list (Step 13)")
+        raise PlanError(f"{shot or 'That shot'} is not in the shot list (Step 14)")
     return slug, pd, shot, plan
 
 
@@ -291,7 +291,7 @@ def revise(r: Request) -> dict[str, Any]:
     if hard:
         raise PlanError("The prompt was left as it is: " + "; ".join(hard) + ". Try saying the change another way")
     added = outsiders(got["prompt"], [*cast, *had], everyone)
-    notes = soft + [f"{n} is not in this shot's cast (Step 13), so no approved picture of {n} goes with the prompt" for n in added]
-    notes += [f"the approved picture of {n} still goes with this shot, so it may be drawn anyway: take it out of the shot in Step 13 too"
+    notes = soft + [f"{n} is not in this shot's cast (Step 14), so no approved picture of {n} goes with the prompt" for n in added]
+    notes += [f"the approved picture of {n} still goes with this shot, so it may be drawn anyway: take it out of the shot in Step 14 too"
               for n in still_sent(body, got["prompt"], plan["roles"])]
     return {"status": "ok", "shot": shot, "prompt": join_labels(labels, got["prompt"]), "changed": got["changed"], "model": model["id"], "notes": notes}

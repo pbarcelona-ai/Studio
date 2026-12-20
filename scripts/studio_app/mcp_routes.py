@@ -144,7 +144,7 @@ def _ensure_fdx_export(book_dir: Path) -> Path:
         log.debug("Auto FDX export skipped or failed: %s", e)
     fdx_files = list(exports_dir.glob("*.fdx"))
     if not fdx_files:
-        raise HttpError(404, "No screenplay found to export as .fdx. Generate or import a screenplay in Step 06 first.")
+        raise HttpError(404, "No screenplay found to export as .fdx. Generate or import a screenplay in Step 08 first.")
     return max(fdx_files, key=lambda f: f.stat().st_mtime)
 
 
@@ -584,7 +584,7 @@ def mcp_trelby_open(r: Request):
     launch_res: dict[str, object] = {"launched": False, "installed": trelby_exe is not None, "executable": str(trelby_exe or "")}
     # Trelby opens only its own .trelby files from the command line: the screenplay is written as one (kept as it is
     # when it was saved in Trelby since), so Trelby opens with the script loaded instead of an empty page
-    trelby_path = external_tools.step_file_for("trelby", 6, book_dir, project) if trelby_exe is not None else None
+    trelby_path = external_tools.step_file_for("trelby", 8, book_dir, project) if trelby_exe is not None else None
     if should_launch and trelby_exe is not None:
         try:
             launch_res = external_tools.launch_trelby(trelby_path)
@@ -639,7 +639,7 @@ def api_external_tools_launch(r: Request):
         return _open_comfyui_web()
     if tool_id in ("koboldcpp", "koboldcpp_chat"):              # KoboldAI Lite, or the llama.cpp chat page KoboldCpp also serves
         step_raw = r.body.get("step") if tool_id == "koboldcpp_chat" else None
-        brief_step = step_raw if str(step_raw) in {str(n) for n in prompt_chat.STEPS} else None   # Steps 13 / 18: prompt writing
+        brief_step = step_raw if str(step_raw) in {str(n) for n in prompt_chat.STEPS} else None   # Steps 14 / 18: prompt writing
         return _open_koboldcpp_web(str(r.body.get("project") or "").strip(), chat=tool_id == "koboldcpp_chat",
                                    step=int(brief_step) if brief_step is not None else None)
     if tool_id in ("koboldcpp_image", "koboldcpp_music"):       # KoboldCpp's Stable UI / Music UI pages (restarts it in that mode)
@@ -678,7 +678,7 @@ def api_external_tools_launch(r: Request):
 
 @route("POST", "/api/external_tools/koboldcpp/close")
 def api_koboldcpp_close(r: Request):
-    """Close KoboldCpp (Step 06's Close KoboldCpp button) so its GPU memory is free; its page has no exit of its own.
+    """Close KoboldCpp (Step 08's Close KoboldCpp button) so its GPU memory is free; its page has no exit of its own.
     {"closed": true} when it was running and is now gone, false when it was not running."""
     from local_runners import koboldcpp
 
@@ -694,7 +694,7 @@ def _open_koboldcpp_web(slug: str = "", chat: bool = False, step: int | None = N
     address of its own writing page for the page to open. Loaded Ollama models are unloaded first (koboldcpp.start).
     With a project that has a screenplay, the page opens with that screenplay as its story (koboldcpp.open_story), or
     with chat=True the llama.cpp chat page (/lcpp/) opens with it as the first message (koboldcpp.open_chat); without one
-    the page opens empty. With chat=True and step 13 or 18, the chat's first message is the prompt-writing brief instead
+    the page opens empty. With chat=True and step 14 or 18, the chat's first message is the prompt-writing brief instead
     (prompt_chat.brief: style, rules, characters, sets, props and every shot, with the answer format the step's paste box
     reads back); it is also written as exports/prompt_brief_step<n>.md for a brief too long for the address."""
     from local_runners import koboldcpp
@@ -728,7 +728,7 @@ def _open_koboldcpp_web(slug: str = "", chat: bool = False, step: int | None = N
 
 
 def _open_prompt_brief(slug: str, pd, step: int) -> dict:
-    """Write the Step 13 / 18 prompt-writing brief to exports/ and open the llama.cpp chat with it as the first message."""
+    """Write the Step 14 / 18 prompt-writing brief to exports/ and open the llama.cpp chat with it as the first message."""
     from local_runners import koboldcpp
 
     import screenplay_export
@@ -745,7 +745,7 @@ def _open_prompt_brief(slug: str, pd, step: int) -> dict:
 
 @route("POST", "/api/prompt_chat/apply")
 def api_prompt_chat_apply(r: Request):
-    """Put a reply pasted from the llama.cpp chat into the shots of Step 13 or the keyframe prompts of Step 18
+    """Put a reply pasted from the llama.cpp chat into the shots of Step 14 or the keyframe prompts of Step 18
     (prompt_chat.apply). {"dry_run": true} only reports what would change (the page's Check button)."""
     from bookkit import SLUG_RE
     from layout import find_dir

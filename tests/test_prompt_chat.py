@@ -1,4 +1,4 @@
-"""Prompt writing in the llama.cpp chat (Steps 13 and 18): the brief, reading a pasted reply back, and the routes.
+"""Prompt writing in the llama.cpp chat (Steps 14 and 18): the brief, reading a pasted reply back, and the routes.
 No KoboldCpp is started."""
 from __future__ import annotations
 
@@ -53,10 +53,10 @@ def test_brief_has_everything_the_writer_knows(film):
                  "S001: EXT. FIELD - DAY", "[S001-02] WS 24mm eye static, 3.0s | RED FOX | the stone | The fox sniffs the stone.",
                  "[S001-01] the prompt", "number of shots and scenes"):
         assert part in b, part
-    b13 = prompt_chat.brief("film", film, 13)
+    b13 = prompt_chat.brief("film", film, 14)
     assert "[S001-01] Composition: ... | Lighting: ... | Action: ..." in b13 and "[S001-01] the prompt" not in b13
-    with pytest.raises(ValueError, match="Step 13 or Step 18"):
-        prompt_chat.brief("film", film, 6)
+    with pytest.raises(ValueError, match="Step 14 or Step 18"):
+        prompt_chat.brief("film", film, 8)
 
 
 def test_brief_needs_a_shot_list(tmp_path):
@@ -74,9 +74,9 @@ def test_reply_lines_are_read_loosely_and_remarks_ignored():
              "Let me know if you want changes.")
     assert prompt_chat.parse_reply(reply, 18) == [("S001-01", "A better fox prompt."), ("S001-02", "The fox sniffs the stone."),
                                                   ("S002-01", "The panther waits in shadow.")]
-    fields = prompt_chat.parse_reply("[S001-01] Composition: Tight on the fox | **Lighting:** Cold blue | Mood: grim\n", 13)
+    fields = prompt_chat.parse_reply("[S001-01] Composition: Tight on the fox | **Lighting:** Cold blue | Mood: grim\n", 14)
     assert fields == [("S001-01", {"composition": "Tight on the fox", "lighting": "Cold blue"})]   # unknown labels are dropped
-    assert prompt_chat.parse_reply("[S001-01] no labels here", 13) == []
+    assert prompt_chat.parse_reply("[S001-01] no labels here", 14) == []
     assert prompt_chat.parse_reply("[S1000-100] Scene 1000, shot 100.", 18) == [("S1000-100", "Scene 1000, shot 100.")]
 
 
@@ -97,14 +97,14 @@ def test_keyframes_reply_becomes_keyframe_prompts(film):
 
 def test_shots_reply_changes_only_the_given_fields(film, monkeypatch):
     reply = "[S001-02] Lighting: Cold blue dusk | Action: The fox freezes at the stone.\n[S002-01] Composition: Tight on the eyes"
-    dry = prompt_chat.apply("film", film, 13, reply, dry_run=True)
+    dry = prompt_chat.apply("film", film, 14, reply, dry_run=True)
     assert dry["applied"][0] == {"id": "S001-02", "before": {"lighting": "Golden low sun.", "action": "The fox sniffs the stone."},
                                  "after": {"lighting": "Cold blue dusk", "action": "The fox freezes at the stone."}}
     assert shot_list.load(film)["scenes"][0]["shots"][1]["lighting"] == "Golden low sun."
     import continuity_sync
     synced = []
     monkeypatch.setattr(continuity_sync, "sync_shot_edit", lambda pd, slug, **kw: synced.append((slug, kw["scene_id"], kw["shot_n"], sorted(kw["fields"]))))
-    res = prompt_chat.apply("film", film, 13, reply)
+    res = prompt_chat.apply("film", film, 14, reply)
     assert [a["id"] for a in res["applied"]] == ["S001-02", "S002-01"] and res["skipped"] == []
     assert synced == [("film", "S001", 2, ["action", "lighting"]), ("film", "S002", 1, ["composition"])]   # Step 18 follows
     shots = shot_list.load(film)["scenes"]
@@ -112,12 +112,12 @@ def test_shots_reply_changes_only_the_given_fields(film, monkeypatch):
     assert shots[0]["shots"][1]["composition"] == "Wide field, stone at right."            # not given: kept
     assert shots[1]["shots"][0]["composition"] == "Tight on the eyes"
     with pytest.raises(ValueError, match="no shot lines"):
-        prompt_chat.apply("film", film, 13, "Nothing useful here.")
+        prompt_chat.apply("film", film, 14, "Nothing useful here.")
 
     def broken(pd, slug, **kw):
         raise OSError("disk full")
     monkeypatch.setattr(continuity_sync, "sync_shot_edit", broken)                  # a failed sync does not stop the batch
-    res = prompt_chat.apply("film", film, 13, "[S001-01] Lighting: Noon\n[S001-02] Lighting: Night")
+    res = prompt_chat.apply("film", film, 14, "[S001-01] Lighting: Noon\n[S001-02] Lighting: Night")
     assert [a["id"] for a in res["applied"]] == ["S001-01", "S001-02"] and "disk full" in res["applied"][0]["note"]
     assert shot_list.load(film)["scenes"][0]["shots"][1]["lighting"] == "Night"
 
@@ -129,7 +129,7 @@ def test_apply_route(film, monkeypatch):
     res = call({"project": "film", "step": 18, "text": "[S001-01] New fox.", "dry_run": True})
     assert res["status"] == "ok" and res["dry_run"] is True and res["applied"][0]["id"] == "S001-01"
     for body, msg in (({"project": "../x", "step": 18, "text": "a"}, "bad project"), ({"project": "film", "step": "x", "text": "a"}, "step"),
-                      ({"project": "film", "step": 18, "text": "  "}, "paste"), ({"project": "film", "step": 6, "text": "[S001-01] a"}, "Step 13"),
+                      ({"project": "film", "step": 18, "text": "  "}, "paste"), ({"project": "film", "step": 8, "text": "[S001-01] a"}, "Step 14"),
                       ({"project": "film", "step": 18, "text": "x" * (prompt_chat.REPLY_MAX + 1)}, "too long")):
         with pytest.raises(HttpError) as e:
             call(body)
@@ -145,15 +145,15 @@ def test_chat_button_on_steps_12_and_17_sends_the_brief(film, monkeypatch, tmp_p
     monkeypatch.setattr(koboldcpp, "ensure_running", lambda model: None)
     monkeypatch.setattr(koboldcpp, "base_url", lambda: "http://127.0.0.1:9")
     monkeypatch.setattr(koboldcpp, "loaded_model", lambda timeout=1.5: "koboldcpp/W")
-    monkeypatch.setattr(koboldcpp, "open_chat", lambda d: pytest.fail("Steps 13 / 18 must not send the screenplay"))
+    monkeypatch.setattr(koboldcpp, "open_chat", lambda d: pytest.fail("Steps 14 / 18 must not send the screenplay"))
     res = mcp_routes.api_external_tools_launch(Request(body={"tool": "koboldcpp_chat", "project": "film", "step": 18}))
     assert res["brief"] == 18 and res["how"] == "message" and res["file"] == "prompt_brief_step18.md"
     assert res["url"].startswith("http://127.0.0.1:9/lcpp/?q=I+am+making+the+film") and res["url"].endswith("#/")
     assert (film / "exports" / "prompt_brief_step18.md").read_text(encoding="utf-8").startswith("I am making the film")
     monkeypatch.setattr(koboldcpp, "LINK_MAX", 10)                                   # too long: an empty chat and the file
-    res = mcp_routes.api_external_tools_launch(Request(body={"tool": "koboldcpp_chat", "project": "film", "step": "13"}))
-    assert res["how"] == "attach" and res["url"] == "http://127.0.0.1:9/lcpp/?new_chat=true#/" and res["file"] == "prompt_brief_step13.md"
+    res = mcp_routes.api_external_tools_launch(Request(body={"tool": "koboldcpp_chat", "project": "film", "step": "14"}))
+    assert res["how"] == "attach" and res["url"] == "http://127.0.0.1:9/lcpp/?new_chat=true#/" and res["file"] == "prompt_brief_step14.md"
     shot_list.path(film).unlink()                                                     # no shot list: a clear 400
     with pytest.raises(HttpError) as e:
         mcp_routes.api_external_tools_launch(Request(body={"tool": "koboldcpp_chat", "project": "film", "step": 18}))
-    assert e.value.code == 400 and "Step 13" in str(e.value)
+    assert e.value.code == 400 and "Step 14" in str(e.value)

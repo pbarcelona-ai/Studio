@@ -37,7 +37,7 @@ def _setup_mock_project(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> tupl
     monkeypatch.setattr(routes_get, "pdir", lambda s, kind="book": tmp_path / "projects" / "books" / s)
     monkeypatch.setattr(routes_post, "pdir", lambda s, kind="book": tmp_path / "projects" / "books" / s)
 
-    # Step 07 global_params.json with custom positives & negatives (no explicit "look" key)
+    # Step 02 global_params.json with custom positives & negatives (no explicit "look" key)
     (pd / "global_params.json").write_text(
         json.dumps(
             {
@@ -91,7 +91,7 @@ def _setup_mock_project(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> tupl
         encoding="utf-8",
     )
 
-    # Step 10 character dossiers saved via character_tokens.save_character:
+    # Step 11 character dossiers saved via character_tokens.save_character:
     # - Mom has bare visual_token="mom" + rich description (reproduces real-world bug!)
     # - TOMMY vs CAPTAIN TOMMY, JUDAH vs FIRST OFFICER JUDAH
     dossiers = [
@@ -131,7 +131,7 @@ def _setup_mock_project(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> tupl
     for d in dossiers:
         character_tokens.save_character(d)
 
-    # Step 11 Turnaround PNGs
+    # Step 12 Turnaround PNGs
     t_dir = pd / "assets" / "turnarounds"
     for fn in (
         "mom_front.png",
@@ -142,10 +142,10 @@ def _setup_mock_project(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> tupl
     ):
         _make_png(t_dir / fn)
 
-    # Step 12 rendered set image for living room
+    # Step 13 rendered set image for living room
     _make_png(pd / "assets" / "sets" / "living_room.png")
 
-    # Step 13 shotlist.json
+    # Step 14 shotlist.json
     shots_dir = pd / "shots"
     shots_dir.mkdir(parents=True, exist_ok=True)
     (shots_dir / "shotlist.json").write_text(
@@ -246,9 +246,9 @@ def test_keyframe_prompt_uses_full_cast_dossiers_sets_props_style_and_turnaround
     res = routes_get._v2_keyframes(_FakeReq())  # type: ignore[arg-type]
     scenes_by_id = {sc["id"]: sc for sc in res["scenes"]}
 
-    # 1. S001-01: auto-heals broken "MOM: mom", uses full Step 08 Mom description,
-    # matches "the living room" to "INT. LIVING ROOM - DAY", includes Step 10 positives,
-    # includes Step 13 height/angle/blocking/expression + matched prop, and attaches turnarounds & set ref!
+    # 1. S001-01: auto-heals broken "MOM: mom", uses full Step 09 Mom description,
+    # matches "the living room" to "INT. LIVING ROOM - DAY", includes Step 11 positives,
+    # includes Step 14 height/angle/blocking/expression + matched prop, and attaches turnarounds & set ref!
     s1_shot = scenes_by_id["S001"]["shots"][0]
     # the compiled prompt (shot_compiler) names each picture by its role and never describes the character again;
     # the old builder's text (legacy_prompt) still carries the dossier words and is the fallback
@@ -261,7 +261,7 @@ def test_keyframe_prompt_uses_full_cast_dossiers_sets_props_style_and_turnaround
     assert "warm storybook 3d animated film still" in p1
     assert "MOM: mom" not in p1
     assert "black apron with Chef on the front" in p1
-    # Succinct prompts (f4af292) name the set and lock it to the attached Step 12 plate instead of
+    # Succinct prompts (f4af292) name the set and lock it to the attached Step 13 plate instead of
     # pasting the full LOCKED LOCATION inventory.
     assert "Set: the living room (match attached reference)" in p1
     assert "Round shiny steel dog bowl" in p1
@@ -369,11 +369,11 @@ def test_keyframe_render_attaches_turnarounds_prefers_ref_runner_and_allows_mult
     # Must have used sd_cli (FLUX.2-klein-4B) FIRST instead of text-only ComfyUI z-image!
     assert res["model"] == "sd_cli:flux2-klein-4b"
     assert comfy_called["count"] == 0
-    # Must attach BOTH character turnarounds + Step 12 set ref!
+    # Must attach BOTH character turnarounds + Step 13 set ref!
     assert "mom_front.png" in captured["ref_images"]
     assert "judah_front.png" in captured["ref_images"]
     assert "living_room.png" in captured["ref_images"]
-    # Must include Reference Image Legend and Step 07 negatives, and NOT single_subject=True!
+    # Must include Reference Image Legend and Step 02 negatives, and NOT single_subject=True!
     assert "ATTACHED VISUAL REFERENCES" in captured["prompt"]
     assert "MOM character turnaround" in captured["prompt"]
     # The shot description leads the text sent to the model; the reference / continuity guidance follows it.
@@ -422,7 +422,7 @@ def test_keyframe_missing_set_plates_detection_scene_seed_same_angle_anchor_clon
 
     slug, pd = _setup_mock_project(tmp_path, monkeypatch)
 
-    # Remove Step 12 set plate to verify Step 18 flags missing set plates
+    # Remove Step 13 set plate to verify Step 18 flags missing set plates
     (pd / "assets" / "sets" / "living_room.png").unlink()
 
     # Add a second same-angle shot S001-02 and a third cut S001-03 to S001
@@ -581,7 +581,7 @@ def test_keyframe_missing_set_plates_detection_scene_seed_same_angle_anchor_clon
 
 
 def test_keyframe_set_plate_never_evicted_is_image_1_and_ignores_locked_dossier_mentions(tmp_path: Path):
-    """Step 12 set plate must ALWAYS be reserved a slot (even with 4+ cast), lead as Image 1 on non-CU first shots,
+    """Step 13 set plate must ALWAYS be reserved a slot (even with 4+ cast), lead as Image 1 on non-CU first shots,
     and never be crowded out by relative mentions like 'waist-high to Mom' inside another character's dossier."""
     from studio_app import keyframe_context
 

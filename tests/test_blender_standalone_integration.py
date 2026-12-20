@@ -105,7 +105,7 @@ def test_standalone_blender_discovery_and_mcp_ping():
 def test_live_blender_all_four_pipelines(tmp_path: Path):
     pd = _seed_blender_project(tmp_path)
 
-    # 1. Step 06/13 Headless 3D Previs PNG + .blend + .glb
+    # 1. Step 08/14 Headless 3D Previs PNG + .blend + .glb
     previs = blender_runner.render_scene_previs(pd, "blender_demo", "S001", render_animatic=False, width=480, height=270)
     assert previs["ok"] is True
     assert previs["shots_rendered"] == 1
@@ -121,7 +121,7 @@ def test_live_blender_all_four_pipelines(tmp_path: Path):
     blk, dep = blender_runner.find_existing_shot_guide(pd, "S001-01")
     assert blk is not None and dep is not None
 
-    # 3. Step 12 Multi-Angle Consistent 3D Set Plates
+    # 3. Step 13 Multi-Angle Consistent 3D Set Plates
     set_res = blender_runner.render_set_multi_angle(
         pd,
         "blender_demo",
@@ -152,7 +152,7 @@ def test_live_blender_all_four_pipelines(tmp_path: Path):
     assert title_res["ok"] is True
     assert Path(title_res["still_path"]).stat().st_size > 2000
 
-    # 5. Steps 10 & 11 True-Scale Cast Height Lineup + 4-Angle 3D Turnaround Guides
+    # 5. Steps 11 & 12 True-Scale Cast Height Lineup + 4-Angle 3D Turnaround Guides
     cast_res = blender_runner.render_cast_scale_turnaround_guides(
         pd,
         "blender_demo",
@@ -171,12 +171,12 @@ def test_live_blender_all_four_pipelines(tmp_path: Path):
 
 def test_blender_buttons_live_in_visual_steps_not_screenplay_text():
     html = (ROOT / "web" / "index.html").read_text(encoding="utf-8")
-    # Step 06 Screenplay keeps Final Draft only — no Blender or Premiere clutter
+    # Step 08 Screenplay keeps Final Draft only — no Blender or Premiere clutter
     assert 'id="spMcpFinalDraft"' in html
     assert 'id="spMcpBlender"' not in html
     assert 'id="spMcpBlenderLive"' not in html
     assert 'id="spMcpPremiere"' not in html
-    # Blender belongs in Cast (Step 10), Turnarounds (Step 11), Sets (Step 12), Shots (Step 13), Keyframes (Step 18), Timeline (Step 21)
+    # Blender belongs in Cast (Step 11), Turnarounds (Step 12), Sets (Step 13), Shots (Step 14), Keyframes (Step 18), Timeline (Step 21)
     assert 'id="bV2CastBlenderLineup"' in html
     assert 'id="bV2TurnBlenderGuides"' in html
     assert 'id="bV2LocBlenderAngles"' in html

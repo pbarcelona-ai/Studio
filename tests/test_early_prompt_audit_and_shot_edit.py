@@ -1,4 +1,4 @@
-"""Tests for Step 13 editable Camera & Motion / Subject & Action fields and Steps 03-07 & 13 early AI prompt continuity audits."""
+"""Tests for Step 14 editable Camera & Motion / Subject & Action fields and Steps 05-02 & 14 early AI prompt continuity audits."""
 from __future__ import annotations
 
 import pytest
@@ -24,12 +24,12 @@ from studio_app import early_prompt_audit, upstream_policy  # noqa: E402
 def _seed_project(tmp_path: Path) -> Path:
     (tmp_path / "test_book").mkdir(parents=True, exist_ok=True)
     pd = step_layout.project_path(tmp_path / "test_book")          # as layout.project_dir gives it: the step folders
-    # Step 02 chapters.json (30 chapters so 6 min target triggers Step 04 tight-runtime advisory)
+    # Step 04 chapters.json (30 chapters so 6 min target triggers Step 06 tight-runtime advisory)
     (pd / "chapters.json").write_text(
         json.dumps({"chapters": [{"n": i, "title": f"Ch {i}", "words": 1200} for i in range(1, 31)]}),
         encoding="utf-8",
     )
-    # Step 03 readin/coverage.json
+    # Step 05 readin/coverage.json
     (pd / "readin").mkdir(parents=True, exist_ok=True)
     (pd / "readin" / "coverage.json").write_text(
         json.dumps({
@@ -46,12 +46,12 @@ def _seed_project(tmp_path: Path) -> Path:
         }),
         encoding="utf-8",
     )
-    # Step 04 production.json (6 min for 30 chapters triggers Step 04 advisory)
+    # Step 06 production.json (6 min for 30 chapters triggers Step 06 advisory)
     (pd / "production.json").write_text(
         json.dumps({"target_minutes": 6.0, "aspect": "16:9", "rating": "G", "faithfulness": "close", "recipe": ""}),
         encoding="utf-8",
     )
-    # Step 05 adaptation/adaptation.json
+    # Step 07 adaptation/adaptation.json
     adaptation.save(
         pd,
         {
@@ -99,7 +99,7 @@ def _seed_project(tmp_path: Path) -> Path:
             "stale": False,
         },
     )
-    # Step 06 screenplay/scene-S001.json with deliberate early contradictions
+    # Step 08 screenplay/scene-S001.json with deliberate early contradictions
     screenplay.save_scene(
         pd,
         "S001",
@@ -113,7 +113,7 @@ def _seed_project(tmp_path: Path) -> Path:
         },
         edited=False,
     )
-    # Step 08 Continuity Book with style buzzword + missing relative heights
+    # Step 09 Continuity Book with style buzzword + missing relative heights
     (pd / "test_book.json").write_text(
         json.dumps({
             "title": "Test Book",
@@ -140,7 +140,7 @@ def _seed_project(tmp_path: Path) -> Path:
         }),
         encoding="utf-8",
     )
-    # Step 12 sets_custom.json
+    # Step 13 sets_custom.json
     (pd / "sets_custom.json").write_text(
         json.dumps({
             "living room": {
@@ -150,7 +150,7 @@ def _seed_project(tmp_path: Path) -> Path:
         }),
         encoding="utf-8",
     )
-    # Step 13 shots/shotlist.json
+    # Step 14 shots/shotlist.json
     shot_list.save(
         pd,
         {
@@ -246,7 +246,7 @@ def test_shots_edit_camera_motion_and_subject_action_syncs_keyframes(tmp_path: P
     assert updated2["composition"] == "Low-angle living room view with Tommy on the rug."
     assert updated2["action"] == "Tommy opens his space sketchbook."
 
-    # 3. Once Step 13 is approved, the unlocked shot edit reaches Step 18 keyframes_v2.json; a locked shot stays untouched
+    # 3. Once Step 14 is approved, the unlocked shot edit reaches Step 18 keyframes_v2.json; a locked shot stays untouched
     with upstream_policy.approving("shots"):
         rep1 = continuity_sync.sync_shot_edit(
             pd,
@@ -298,38 +298,38 @@ def test_early_prompt_audit_deterministic_all_steps(tmp_path: Path):
     assert res["ok"] is True
     steps = res["steps"]
 
-    # Step 03 flags brief "Boy" description
-    assert steps["3"]["issues_count"] >= 1
-    # Step 04 flags tight 2 min runtime for 12 chapters
-    assert steps["4"]["issues_count"] >= 1
-    # Step 05 inherits blank time_of_day from S001 ("afternoon")
-    assert steps["5"]["fixes_applied"] >= 1
+    # Step 05 flags brief "Boy" description
+    assert steps["5"]["issues_count"] >= 1
+    # Step 06 flags tight 2 min runtime for 12 chapters
+    assert steps["6"]["issues_count"] >= 1
+    # Step 07 inherits blank time_of_day from S001 ("afternoon")
+    assert steps["7"]["fixes_applied"] >= 1
     plan = adaptation.load(pd)
     assert plan is not None
     assert plan["scenes"][1]["time_of_day"] == "afternoon"
-    # Step 06 fixes bare hook coat contradiction + dog "fills the frame" + flags living room dog bowl
-    assert steps["6"]["fixes_applied"] >= 2
+    # Step 08 fixes bare hook coat contradiction + dog "fills the frame" + flags living room dog bowl
+    assert steps["8"]["fixes_applied"] >= 2
     s1 = screenplay.load_scene(pd, "S001")
     assert s1 is not None
     assert "coat hanging on it" not in s1["elements"][0]["text"].lower()
     assert "fills the frame" not in s1["elements"][1]["text"].lower()
-    # Step 08 strips "3D Pixar" and appends dog/child relative height cues + flags "striped"
-    assert steps["8"]["fixes_applied"] >= 3
+    # Step 09 strips "3D Pixar" and appends dog/child relative height cues + flags "striped"
+    assert steps["9"]["fixes_applied"] >= 3
     book = continuity_book.load(pd)
     tommy_tok = next(c["token"] for c in book["characters"] if c["name"] == "TOMMY")
     judah_tok = next(c["token"] for c in book["characters"] if c["name"] == "JUDAH")
     assert "pixar" not in tommy_tok.lower()
     assert "waist-high" in tommy_tok.lower()
     assert "knee-high" in judah_tok.lower()
-    # Step 13 fixes bare hook & nonexistent coffee table via shot_continuity_audit
-    assert steps["13"]["fixes_applied"] >= 2
+    # Step 14 fixes bare hook & nonexistent coffee table via shot_continuity_audit
+    assert steps["14"]["fixes_applied"] >= 2
     sl = shot_list.load(pd)
     assert "coat hanging on it" not in sl["scenes"][0]["shots"][0]["composition"].lower()
     assert "dining table" in sl["scenes"][0]["shots"][1]["composition"].lower()
 
     # Persisted report exists with all audited steps
     saved = early_prompt_audit.load_reports(pd)
-    for k in ("3", "4", "5", "6", "8", "13"):
+    for k in ("5", "6", "7", "8", "9", "14"):
         assert k in saved["steps"]
 
 
@@ -337,7 +337,7 @@ def test_early_prompt_audit_ai_fixes_applied_and_persisted(tmp_path: Path):
     pd = _seed_project(tmp_path)
 
     def _fake_ai(prompt: str, *, use_llm: bool = True, timeout: float = 40.0):
-        if "Step 03 (Coverage)" in prompt:
+        if "Step 05 (Coverage)" in prompt:
             return (
                 {
                     "issues": [
@@ -351,7 +351,7 @@ def test_early_prompt_audit_ai_fixes_applied_and_persisted(tmp_path: Path):
                 },
                 "gemini:gemini-3.8-flash",
             )
-        if "Step 08 (Continuity Book)" in prompt:
+        if "Step 09 (Continuity Book)" in prompt:
             return (
                 {
                     "fixes": [
@@ -368,8 +368,8 @@ def test_early_prompt_audit_ai_fixes_applied_and_persisted(tmp_path: Path):
         return ({}, "gemini:gemini-3.8-flash")
 
     with mock.patch.object(early_prompt_audit, "_call_ai_json", side_effect=_fake_ai):
-        r3 = early_prompt_audit.audit_step(pd, "test_book", 3, use_llm=True, auto_apply=True, record_sync=False)
-        r8 = early_prompt_audit.audit_step(pd, "test_book", 8, use_llm=True, auto_apply=True, record_sync=False)
+        r3 = early_prompt_audit.audit_step(pd, "test_book", 5, use_llm=True, auto_apply=True, record_sync=False)
+        r8 = early_prompt_audit.audit_step(pd, "test_book", 9, use_llm=True, auto_apply=True, record_sync=False)
 
     assert r3["engine"] == "gemini:gemini-3.8-flash"
     # The AI's fix, plus whatever the step's standards auditor completed (header format, page count, ...).
@@ -415,7 +415,7 @@ def test_auditor_scorecard_severity_ambiguity_guard_and_blind_spots(tmp_path: Pa
         )
 
     with mock.patch.object(early_prompt_audit, "_call_ai_json", side_effect=_fake_ai_amb):
-        rep = early_prompt_audit.audit_step(pd, "test_book", 6, use_llm=True, auto_apply=True, record_sync=False)
+        rep = early_prompt_audit.audit_step(pd, "test_book", 8, use_llm=True, auto_apply=True, record_sync=False)
 
     assert rep["ok"] is True
     assert rep["ambiguous_count"] >= 1
@@ -470,7 +470,7 @@ def test_screenplay_needs_decision_includes_line_highlight_options_and_resolves(
         encoding="utf-8",
     )
 
-    rep = early_prompt_audit.audit_step(pd, "test_book", 6, use_llm=False, auto_apply=True, record_sync=False)
+    rep = early_prompt_audit.audit_step(pd, "test_book", 8, use_llm=False, auto_apply=True, record_sync=False)
     assert rep["ok"] is True
     pending = [it for it in rep["issues"] if it.get("ambiguous") or it.get("needs_user_decision")]
     assert len(pending) >= 1
@@ -487,7 +487,7 @@ def test_screenplay_needs_decision_includes_line_highlight_options_and_resolves(
     res = early_prompt_audit.resolve_audit_decision(
         pd,
         "test_book",
-        step_num=6,
+        step_num=8,
         target=bowl_issue["target"],
         scene_id=bowl_issue["scene_id"],
         line_index=bowl_issue["line_index"],
@@ -512,7 +512,7 @@ def test_screenplay_needs_decision_includes_line_highlight_options_and_resolves(
 
     # Verify persisted report marks the exact ambiguous finding resolved
     saved = early_prompt_audit.load_reports(pd)
-    step6_saved = saved["steps"]["6"]
+    step6_saved = saved["steps"]["8"]
     assert step6_saved["ambiguous_count"] == 0
     resolved_bowl = next(it for it in step6_saved["issues"] if "dog/food bowl" in it["issue"].lower())
     assert resolved_bowl["ambiguous"] is False
@@ -537,7 +537,7 @@ def test_screenplay_resolve_keep_original_dismisses_without_modifying_line(tmp_p
                         "options": [
                             {
                                 "label": "Change destination to Mars",
-                                "summary": "Matches Step 05 beat sheet.",
+                                "summary": "Matches Step 07 beat sheet.",
                                 "replacement_text": "Let's go to Mars!",
                             },
                             {
@@ -554,7 +554,7 @@ def test_screenplay_resolve_keep_original_dismisses_without_modifying_line(tmp_p
         )
 
     with mock.patch.object(early_prompt_audit, "_call_ai_json", side_effect=_fake_ai_conflict):
-        rep = early_prompt_audit.audit_step(pd, "test_book", 6, use_llm=True, auto_apply=True, record_sync=False)
+        rep = early_prompt_audit.audit_step(pd, "test_book", 8, use_llm=True, auto_apply=True, record_sync=False)
 
     saturn_issue = next(it for it in rep["issues"] if "saturn" in it["issue"].lower())
     assert saturn_issue["highlight"] == "Saturn"
@@ -565,7 +565,7 @@ def test_screenplay_resolve_keep_original_dismisses_without_modifying_line(tmp_p
     res = early_prompt_audit.resolve_audit_decision(
         pd,
         "test_book",
-        step_num=6,
+        step_num=8,
         target=saturn_issue["target"],
         scene_id=saturn_issue["scene_id"],
         line_index=saturn_issue["line_index"],
@@ -580,7 +580,7 @@ def test_screenplay_resolve_keep_original_dismisses_without_modifying_line(tmp_p
     assert s1 is not None
     assert s1["elements"][2]["text"] == "Let's go to Saturn!"
     saved = early_prompt_audit.load_reports(pd)
-    resolved = next(it for it in saved["steps"]["6"]["issues"] if "saturn" in it["issue"].lower())
+    resolved = next(it for it in saved["steps"]["8"]["issues"] if "saturn" in it["issue"].lower())
     assert resolved["ambiguous"] is False
     assert resolved["resolved_by"] == "user"
 
@@ -588,8 +588,8 @@ def test_screenplay_resolve_keep_original_dismisses_without_modifying_line(tmp_p
 def test_all_audit_steps_have_conflict_options_and_resolve_across_steps(tmp_path: Path):
     pd = _seed_project(tmp_path)
 
-    # Step 03 Coverage: brief description "Boy" triggers [Needs Decision] with highlight + options, and resolves cleanly
-    r3 = early_prompt_audit.audit_step(pd, "test_book", 3, use_llm=False, auto_apply=True, record_sync=False)
+    # Step 05 Coverage: brief description "Boy" triggers [Needs Decision] with highlight + options, and resolves cleanly
+    r3 = early_prompt_audit.audit_step(pd, "test_book", 5, use_llm=False, auto_apply=True, record_sync=False)
     it3 = next(it for it in r3["issues"] if it.get("ambiguous"))
     assert it3["current_text"] == "Boy"
     assert it3["highlight"] == "Boy"
@@ -597,7 +597,7 @@ def test_all_audit_steps_have_conflict_options_and_resolve_across_steps(tmp_path
     res3 = early_prompt_audit.resolve_audit_decision(
         pd,
         "test_book",
-        step_num=3,
+        step_num=5,
         target=it3["target"],
         field=it3["field"],
         issue_text=it3["issue"],
@@ -610,15 +610,15 @@ def test_all_audit_steps_have_conflict_options_and_resolve_across_steps(tmp_path
     cov = json.loads((pd / "readin" / "coverage.json").read_text(encoding="utf-8"))
     assert "child" in cov["characters"][0]["description"].lower()
 
-    # Step 04 Scope: tight runtime triggers [Needs Decision] with highlight + options, and updates production.json
-    r4 = early_prompt_audit.audit_step(pd, "test_book", 4, use_llm=False, auto_apply=True, record_sync=False)
+    # Step 06 Scope: tight runtime triggers [Needs Decision] with highlight + options, and updates production.json
+    r4 = early_prompt_audit.audit_step(pd, "test_book", 6, use_llm=False, auto_apply=True, record_sync=False)
     it4 = next(it for it in r4["issues"] if it.get("ambiguous"))
     assert it4["highlight"] in ("6", "10")
     assert len(it4["options"]) >= 2
     res4 = early_prompt_audit.resolve_audit_decision(
         pd,
         "test_book",
-        step_num=4,
+        step_num=6,
         target=it4["target"],
         field=it4["field"],
         issue_text=it4["issue"],
@@ -630,19 +630,19 @@ def test_all_audit_steps_have_conflict_options_and_resolve_across_steps(tmp_path
     prod = json.loads((pd / "production.json").read_text(encoding="utf-8"))
     assert float(prod["target_minutes"]) >= 18.0
 
-    # Step 05 Beats: missing location triggers [Needs Decision] and updates adaptation.json
+    # Step 07 Beats: missing location triggers [Needs Decision] and updates adaptation.json
     plan = adaptation.load(pd)
     assert plan is not None
     plan["scenes"][1]["location"] = ""
     adaptation.save(pd, plan)
-    r5 = early_prompt_audit.audit_step(pd, "test_book", 5, use_llm=False, auto_apply=True, record_sync=False)
+    r5 = early_prompt_audit.audit_step(pd, "test_book", 7, use_llm=False, auto_apply=True, record_sync=False)
     it5 = next(it for it in r5["issues"] if it.get("ambiguous") and it.get("field") == "location")
     assert it5["scene_id"] == "S002"
     assert len(it5["options"]) >= 2
     res5 = early_prompt_audit.resolve_audit_decision(
         pd,
         "test_book",
-        step_num=5,
+        step_num=7,
         target=it5["target"],
         scene_id=it5["scene_id"],
         field=it5["field"],
@@ -656,14 +656,14 @@ def test_all_audit_steps_have_conflict_options_and_resolve_across_steps(tmp_path
     assert plan2 is not None
     assert plan2["scenes"][1]["location"] == "living room"
 
-    # Step 08 Continuity Book: striped shirt triggers [Needs Decision] and updates continuity book token
-    r8 = early_prompt_audit.audit_step(pd, "test_book", 8, use_llm=False, auto_apply=True, record_sync=False)
+    # Step 09 Continuity Book: striped shirt triggers [Needs Decision] and updates continuity book token
+    r8 = early_prompt_audit.audit_step(pd, "test_book", 9, use_llm=False, auto_apply=True, record_sync=False)
     it8 = next(it for it in r8["issues"] if it.get("ambiguous"))
     assert it8["highlight"].lower() == "striped"
     res8 = early_prompt_audit.resolve_audit_decision(
         pd,
         "test_book",
-        step_num=8,
+        step_num=9,
         target=it8["target"],
         field="token",
         issue_text=it8["issue"],
@@ -676,7 +676,7 @@ def test_all_audit_steps_have_conflict_options_and_resolve_across_steps(tmp_path
     tommy_tok = next(c["token"] for c in book["characters"] if c["name"] == "TOMMY")
     assert "solid" in tommy_tok.lower()
 
-    # Step 13 / Step 18 Shot List: mocked ambiguous shot finding resolves shotlist.json & syncs unlocked keyframes_v2.json
+    # Step 14 / Step 18 Shot List: mocked ambiguous shot finding resolves shotlist.json & syncs unlocked keyframes_v2.json
     from studio_app import shot_continuity_audit
 
     def _fake_shot_llm(prompt: str, img: object = None, timeout: float = 45.0):
@@ -711,7 +711,7 @@ def test_all_audit_steps_have_conflict_options_and_resolve_across_steps(tmp_path
         )
 
     with mock.patch("studio_app.set_vision_sync._call_ollama_vision_json", side_effect=_fake_shot_llm):
-        r13 = early_prompt_audit.audit_step(pd, "test_book", 13, use_llm=True, auto_apply=True, record_sync=False)
+        r13 = early_prompt_audit.audit_step(pd, "test_book", 14, use_llm=True, auto_apply=True, record_sync=False)
     it13 = next(it for it in r13["issues"] if it.get("ambiguous"))
     assert it13["target"] == "S001-01"
     assert it13["highlight"] == "empty coat hook"
@@ -719,7 +719,7 @@ def test_all_audit_steps_have_conflict_options_and_resolve_across_steps(tmp_path
     res18 = early_prompt_audit.resolve_audit_decision(
         pd,
         "test_book",
-        step_num=18,  # Step 18 maps cleanly onto Step 13 shot list + Step 18 unlocked keyframes
+        step_num=18,  # Step 18 maps cleanly onto Step 14 shot list + Step 18 unlocked keyframes
         target=it13["target"],
         scene_id=it13["scene_id"],
         line_index=it13["line_index"],
@@ -783,7 +783,7 @@ def test_screenplay_save_all_scenes_and_all_resolve_buttons_present_in_html(tmp_
     html = (Path(__file__).resolve().parents[1] / "web" / "index.html").read_text(encoding="utf-8")
     assert 'id="v2SpSaveAll"' in html
     assert 'id="v2BeatsSaveAll"' not in html
-    for step_id in ("3", "4", "5", "6", "8", "13", "18"):                 # the audit ids are the pipeline step numbers
+    for step_id in ("5", "6", "7", "8", "9", "14", "18"):                 # the audit ids are the pipeline step numbers
         assert f'data-resolve-step="{step_id}"' in html
 
 
@@ -791,19 +791,19 @@ def test_screenplay_save_all_scenes_and_all_resolve_buttons_present_in_html(tmp_
 
 
 def test_step05_cast_resolution_stays_a_list(tmp_path: Path):
-    """Resolving a Step 05 finding on a scene's cast saved the chosen text as-is: S010's cast became the text
+    """Resolving a Step 07 finding on a scene's cast saved the chosen text as-is: S010's cast became the text
     '["TOMMY", "MOM", ...]' and the Continuity Locks listed it letter by letter. It is saved as a list now, and a plan
     already saved that way is read back as a list."""
     pd = _seed_project(tmp_path)
     res = early_prompt_audit.resolve_audit_decision(
-        pd, "test_book", step_num=5, target="S002", scene_id="S002", field="characters",
+        pd, "test_book", step_num=7, target="S002", scene_id="S002", field="characters",
         issue_text="Mom appears in S002 but is not in its cast", replacement_text='["EVE", "MOM"]',
         option_label="Option A", record_sync=False)
     assert res["ok"] is True
     raw = json.loads(adaptation.adapt_file(pd).read_text(encoding="utf-8"))
     assert raw["scenes"][1]["characters"] == ["EVE", "MOM"]
     res = early_prompt_audit.resolve_audit_decision(
-        pd, "test_book", step_num=5, target="S002", scene_id="S002", field="story_beats",
+        pd, "test_book", step_num=7, target="S002", scene_id="S002", field="story_beats",
         issue_text="beats", replacement_text="She opens the door; she sees the dog", record_sync=False)
     assert res["ok"] is True
     assert adaptation.load(pd)["scenes"][1]["story_beats"] == ["She opens the door", "she sees the dog"]

@@ -36,7 +36,7 @@ class TestContinuity:
             return fake(prompt, roles, step, validate)
         (scripted / f"{scripted.name}.json").write_text(json.dumps({"visual_style": "kept", "title": "Old"}))
         book = cb.write(scripted, ask)
-        assert seen[0][0] == ["script_supervisor", "casting_director", "production_designer"] and "APPROVED STEP 06 SCREENPLAY" in seen[0][1]
+        assert seen[0][0] == ["script_supervisor", "casting_director", "production_designer"] and "APPROVED STEP 08 SCREENPLAY" in seen[0][1]
         assert book["characters"][0]["name"] == "MARA" and set(book["characters"][0]["personality"]) == set(cb.PERSONALITY)
         assert book["style_neutral"] and book["visual_style"] == "kept" and book["props"][0]["name"] == "the lamp"
         assert (scripted / f"{scripted.name}.json.bak").is_file() and cb.load(scripted)["characters"]

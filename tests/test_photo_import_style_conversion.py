@@ -1,4 +1,4 @@
-"""Regression tests for photo import style conversion (Step 10 Cast & Step 12 Sets)."""
+"""Regression tests for photo import style conversion (Step 11 Cast & Step 13 Sets)."""
 from __future__ import annotations
 
 import pytest
@@ -182,13 +182,13 @@ def test_set_import_converts_as_is_without_old_prompt_and_updates_prompt_via_vis
     sc = json.loads((pd / "sets_custom.json").read_text(encoding="utf-8"))
     assert "Sage green kitchen" in sc["kitchen"]["description"]
     cb = json.loads((pd / "demo_book.json").read_text(encoding="utf-8"))
-    assert cb["locations"][0]["token"] == "OLD_YELLOW_WALLS_NEVER_USE"        # Step 08 comes before Step 12: left as it was
+    assert cb["locations"][0]["token"] == "OLD_YELLOW_WALLS_NEVER_USE"        # Step 09 comes before Step 13: left as it was
     assert "import_sync" in res
     assert not workflow_sync.load_queue(pd).get("active")                     # later steps wait for Approve & Next
-    # Approve & Next on Step 12: the unlocked Step 18 keyframe prompt is rebuilt; with a set picture on disk it points at
+    # Approve & Next on Step 13: the unlocked Step 18 keyframe prompt is rebuilt; with a set picture on disk it points at
     # that picture (the new converted kitchen) instead of repeating the set's description (succinct image prompts, f4af292)
     with mock.patch.object(upstream_policy_routes, "pdir", return_value=pd):
-        appr = upstream_policy_routes._v2_step_approved(routes_post.Request(query={}, body={"project": "demo_book", "step": 12}))
+        appr = upstream_policy_routes._v2_step_approved(routes_post.Request(query={}, body={"project": "demo_book", "step": 13}))
     assert all(it["step"] > 12 for it in appr["queue"].get("items") or [] if it.get("status") != "done")
     kf_set = json.loads((pd / "keyframes_v2.json").read_text(encoding="utf-8"))
     assert "the kitchen from image 1" in kf_set["prompts"]["S001-01"]          # compiled: the set by its picture
@@ -281,15 +281,15 @@ def test_character_import_converts_as_is_and_updates_prompt_via_vision(tmp_path:
                 },
             )
         )
-        with mock.patch.object(upstream_policy_routes, "pdir", return_value=pd):      # Approve & Next on Step 10
-            upstream_policy_routes._v2_step_approved(routes_post.Request(query={}, body={"project": "demo_book", "step": 10}))
+        with mock.patch.object(upstream_policy_routes, "pdir", return_value=pd):      # Approve & Next on Step 11
+            upstream_policy_routes._v2_step_approved(routes_post.Request(query={}, body={"project": "demo_book", "step": 11}))
 
     assert res["status"] == "ok"
     assert len(captured_prompts) == 1
     # Conversion prompt converts AS-IS without following old prompt or forcing full-body studio backdrop
     assert "OLD_RED_HAIR_GREEN_SHIRT_PROMPT" not in captured_prompts[0]
     assert "AS-IS" in captured_prompts[0]
-    # Image-to-text updated the Step 10 dossier (and stripped 'Photorealistic'); Steps 03 and 08 come before Step 10
+    # Image-to-text updated the Step 11 dossier (and stripped 'Photorealistic'); Steps 05 and 09 come before Step 11
     assert res["vision_sync"]["ok"] is True
     assert "photorealistic" not in res["description"].lower()
     assert "navy hoodie" in res["token"].lower()

@@ -7,7 +7,7 @@ const { JSDOM } = require("jsdom");
 
 const JSDIR = path.join(__dirname, "..", "..", "web", "static", "js");
 const dom = new JSDOM(`<!doctype html><body>
-  <section class="step-panel" data-step="6"><div id="v2EarlyAuditOut6" class="hidden"></div></section>
+  <section class="step-panel" data-step="8"><div id="v2EarlyAuditOut8" class="hidden"></div></section>
 </body>`, { url: "http://127.0.0.1:8000/", runScripts: "outside-only", pretendToBeVisual: true });
 const w = dom.window;
 const d = w.document;
@@ -25,16 +25,16 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 
 (async () => {
   try {
-    const box = d.getElementById("v2EarlyAuditOut6");
+    const box = d.getElementById("v2EarlyAuditOut8");
     let seenWhileRunning = "";
-    const res = await w.studioAuditLog.run(box, "Step 06 audit", async (runId) => {
+    const res = await w.studioAuditLog.run(box, "Step 08 audit", async (runId) => {
       out.runIdOk = /^[A-Za-z0-9_-]{6,64}$/.test(runId);
-      LOG[runId] = ["[00:00] Step 06 audit — started", "[00:00] Scene S001: checking INT. KITCHEN - DAY"];
+      LOG[runId] = ["[00:00] Step 08 audit — started", "[00:00] Scene S001: checking INT. KITCHEN - DAY"];
       await wait(1300);
       const frame = d.querySelector(".audit-log-frame");
       seenWhileRunning = frame ? frame.querySelector(".audit-log-lines").textContent : "";
       out.statusRunning = frame ? frame.querySelector(".audit-log-status").textContent : "";
-      LOG[runId].push("[00:02] Step 06 done in 2s: 3 finding(s).", "[00:02] Finished.");
+      LOG[runId].push("[00:02] Step 08 done in 2s: 3 finding(s).", "[00:02] Finished.");
       return { ok: true, issues: [1, 2, 3] };
     });
     const frame = d.querySelector(".audit-log-frame");
@@ -47,7 +47,7 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 
     let failed = "";
     try {
-      await w.studioAuditLog.run(box, "Step 06 audit", async () => { throw new Error("No screenplay yet"); });
+      await w.studioAuditLog.run(box, "Step 08 audit", async () => { throw new Error("No screenplay yet"); });
     } catch (e) { failed = e.message; }
     out.failedMessage = failed;
     out.frames = d.querySelectorAll(".audit-log-frame").length;

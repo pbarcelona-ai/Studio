@@ -1,3 +1,4 @@
+import pytest
 
 
 def test_a_note_about_speech_is_not_dialogue():
@@ -40,3 +41,27 @@ def test_a_reviewer_edit_instruction_is_carried_out_not_pasted_in():
     assert shot_list.resolve_edit("Vex stands left.", "Append: 'Koan stands right.'") == "Vex stands left. Koan stands right."
     assert shot_list.resolve_edit("x", "Vex stands left of the case.") == "Vex stands left of the case."
     assert shot_list.resolve_edit("x", "Change the blocking so Vex is left") == ""
+
+
+def _data():
+    return {"scenes": [{"id": "S001", "shots": [{"n": 1, "type": "wide", "characters": ["Tom"], "props": [], "action": "runs",
+                                                  "lighting": "day", "composition": "Tom left", "blocking": ""}]}]}
+
+
+def test_a_continuity_note_without_its_issue_key_does_not_lose_the_shot_list():
+    """test_project2, 2026-12-19: the local model left 'issue' out of one note and the run stopped after all ten scenes."""
+    import shot_list
+    reply = {"issues": [{"scene": "S001", "shot": 1, "field": "composition", "value": "Tom on the right"},
+                        {"scene": "S001", "shot": 1, "description": "Tom's cap is missing"},
+                        {"scene": "S001"}, "a loose note"]}
+    shot_list.check_continuity_reply(reply)                                   # the shape is enough
+    data = _data()
+    notes = shot_list.continuity_check(data, {"characters": [], "locations": [], "props": []}, lambda *a: reply)
+    assert data["scenes"][0]["shots"][0]["composition"] == "Tom on the right"
+    assert [n["issue"] for n in notes] == ["composition changed for continuity", "Tom's cap is missing", "a loose note"]
+
+
+def test_a_continuity_reply_of_the_wrong_shape_is_still_refused():
+    import shot_list
+    with pytest.raises(ValueError):
+        shot_list.check_continuity_reply({"notes": []})

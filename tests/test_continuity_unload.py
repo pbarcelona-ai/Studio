@@ -1,4 +1,4 @@
-"""Step 08 leaves no model in memory when it is done (no model runs, nothing is closed)."""
+"""Step 09 leaves no model in memory when it is done (no model runs, nothing is closed)."""
 import sys
 from pathlib import Path
 

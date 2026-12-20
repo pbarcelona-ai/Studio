@@ -456,7 +456,7 @@ def worn_from_behind(wardrobe: str) -> str:
 
 
 def outfit_subject(desc: str, wardrobe: str) -> tuple[str, str]:
-    """(description, wardrobe) to draw one outfit card. An outfit row from Step 08 is a whole look (who, size, face,
+    """(description, wardrobe) to draw one outfit card. An outfit row from Step 09 is a whole look (who, size, face,
     clothes: the scene's cast-lock token); added to the character's main description it drew both outfits at once.
     A whole look (2+ details shared with the description, or 4+ details) replaces the description; clothes alone
     ("solid gold uniform") are still added to it."""
@@ -487,7 +487,7 @@ def front_only_from_behind(desc: str) -> str:
 
 
 def back_view_prompt(char_name: str, desc: str = "", archetype: str = "", *, style: str = "", details: str = "") -> str:
-    """The full-body back view drawn from a reference picture of the same character, for the Step 11 Back button and
+    """The full-body back view drawn from a reference picture of the same character, for the Step 12 Back button and
     the back panel of the 3-panel sheet. `desc` only tells the species apart. `style` empty: the art style of the
     reference picture. `details` (optional) is what the reference does not show, such as another outfit."""
     look = f"{style} style" if style else "art style, linework and shading"
@@ -745,7 +745,7 @@ def compose_3panel_sheet(panel_paths: list[Path], out_png: Path, *, width: int =
     return out_png
 
 
-# ------------------------------------------------------------------------------ one-canvas turnaround (Step 11)
+# ------------------------------------------------------------------------------ one-canvas turnaround (Step 12)
 VIEW_ORDER = ("front", "three_quarter", "profile", "back")
 
 
@@ -780,7 +780,7 @@ def one_canvas_prompt(name: str, kind: str = "character", views: tuple[str, ...]
     """The turnaround drawn in one picture, from the approved front view (image 1): the model draws every view in one
     pass, so the views share the same details, as a model sheet does. Tested 2026-12-10 on the robot short: 5 of 6
     canvases came out as four separate views of the same robot (same head, eye, body, arms and legs)."""
-    # "machine" is also Step 08's kind for toys (Bits the rag doll, Kibble the action figure): the word drew a robot
+    # "machine" is also Step 09's kind for toys (Bits the rag doll, Kibble the action figure): the word drew a robot
     what = {"creature": "the creature", "animal": "the animal"}.get(kind, "the character")
     words = {"front": "facing the camera", "three_quarter": "turned three-quarters to the right",
              "profile": "in side profile facing right", "back": "seen from behind"}
@@ -793,7 +793,7 @@ def one_canvas_prompt(name: str, kind: str = "character", views: tuple[str, ...]
 
 
 def expression_sheet_prompt(name: str, kind: str = "character") -> str:
-    """Step 10 expression & pose sheet in one picture from the front view (image 1). A machine has no face to act
+    """Step 11 expression & pose sheet in one picture from the front view (image 1). A machine has no face to act
     with: asked for "happy" and "sad", the one-eyed robot short's robot got two eyes, a smiling mouth and hair
     (2026-12-10), so everything but a person gets three full-body poses (four do not fit one canvas), each keeping exactly the parts of image 1; a person
     gets four expressions of the same head."""
@@ -879,7 +879,7 @@ def quadruped_pose_prompt(name: str, pose: str, wears: str = "") -> str:
 
 
 def lineup_prompt(names: list[str], heights: list[str]) -> str:
-    """Step 10 scale lineup: the cast side by side on one ground line, so every shot keeps their relative size."""
+    """Step 11 scale lineup: the cast side by side on one ground line, so every shot keeps their relative size."""
     who = "; ".join(f"{n} from image {i}" + (f" ({h})" if h else "") for i, (n, h) in enumerate(zip(names, heights), 1))
     return (f"Height line-up: {who}, standing side by side in one row on the same floor line, full body, facing the "
             f"camera, each exactly as in its image and at its true size next to the others. Plain light grey "
@@ -942,7 +942,7 @@ def crop_views(png: Path, spans: list[tuple[int, int]], pad_frac: float = 0.05) 
 
 def expression_kind(kind: str, name: str = "", desc: str = "") -> str:
     """The sheet a character gets: "person" (four expressions of the head) for a person and for anything humanoid
-    with a face (Bits the rag doll, Kibble the action figure: Step 08 files toys as "machine"), else the kind itself
+    with a face (Bits the rag doll, Kibble the action figure: Step 09 files toys as "machine"), else the kind itself
     (three poses: an animal, a creature, a robot)."""
     if kind == "person" or (desc and not is_non_humanoid(name, desc) and re.search(r"(?i)\bface\b", desc)):
         return "person"
@@ -952,5 +952,5 @@ def expression_kind(kind: str, name: str = "", desc: str = "") -> str:
 
 
 def expression_sheet_count(kind: str) -> int:
-    """How many figures the Step 10 sheet holds: 4 heads for a person, 3 full-body poses for anything else."""
+    """How many figures the Step 11 sheet holds: 4 heads for a person, 3 full-body poses for anything else."""
     return 4 if kind == "person" else 3

@@ -1,13 +1,13 @@
-// lora_studio.js - the LoRA Learning panel: opened from the "LoRA" pills under Steps 09, 10, 11, 12 and 18 of the
+// lora_studio.js - the LoRA Learning panel: opened from the "LoRA" pills under Steps 10, 11, 12, 13 and 18 of the
 // pipeline bar. Lists the step's pictures (each checked by the server: size, sheets, blank, blur, near-copies), lets the
 // user pick or auto-pick them, starts the training and follows it (a % for every phase and the log).
 // Server: scripts/studio_app/lora_routes.py. Classic script; uses api() from core.js.
 (function () {
   "use strict";
   const $ = id => document.getElementById(id);
-  const LABEL = { props: "Props", cast: "Cast", turnarounds: "Turnarounds", sets: "Sets", keyframes: "Keyframes" };
+  const LABEL = { props: "Props", turnarounds: "Turnarounds", sets: "Sets", keyframes: "Keyframes" };   // the cast is in the turnarounds
   const GOOD_MIN = 15;            // pictures per subject below which a LoRA learns the look poorly
-  const st = { source: "cast", images: [], selected: new Set(), subject: "", job: null, timer: null, ready: null, checked: false };
+  const st = { source: "turnarounds", images: [], selected: new Set(), subject: "", job: null, timer: null, ready: null, checked: false };
 
   const project = () => ($("proj") && $("proj").value) || "";
   const esc = s => String(s == null ? "" : s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
@@ -220,7 +220,7 @@
 
   // ---- open / close
   function open(source) {
-    st.source = LABEL[source] ? source : "cast";
+    st.source = LABEL[source] ? source : "turnarounds";
     document.body.classList.add("lora-open");
     $("panel-lora").setAttribute("aria-hidden", "false");
     document.querySelectorAll(".lora-branch").forEach(b => b.classList.toggle("active", b.dataset.loraSource === st.source));

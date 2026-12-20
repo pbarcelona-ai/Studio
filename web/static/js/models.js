@@ -162,9 +162,9 @@ function renderSuggestions() {
   const box = (step, m, text, why, off) => `<label class="sugg-choice${off ? " off" : ""}"><input type="checkbox" class="sugg-pick" data-step="${step}" value="${escapeHtml(m)}"${off ? " disabled" : ""}>`
     + `<span>${text}<small>${escapeHtml(why)}</small></span></label>`;
   const rows = Object.entries(SUGG.steps).map(([step, st]) => {
-    const pick = st.pick ? box(step, st.pick.model, `<b>${escapeHtml(modelLabel(st.pick.model))}</b>`, st.pick.why, !!st.note)
+    const pick = st.pick ? box(step, st.pick.model, `<b>${escapeHtml(st.pick.label || modelLabel(st.pick.model))}</b>`, st.pick.why + (st.note_soft ? " · " + st.note_soft : ""), !!st.note)
                          : `<span class="err">${escapeHtml(st.note || "nothing here can run with this choice of where to run")}</span>`;
-    const alts = st.alternatives.map(a => box(step, a.model, escapeHtml(modelLabel(a.model)), a.blocked ? "not now: " + a.blocked : a.why, !!a.blocked || !!st.note)).join("") || "<small>none</small>";
+    const alts = st.alternatives.map(a => box(step, a.model, escapeHtml(a.label || modelLabel(a.model)), a.blocked ? "not now: " + a.blocked : a.why, !!a.blocked || !!st.note)).join("") || "<small>none</small>";
     return `<tr><th scope="row">${escapeHtml(st.title)}<small>${escapeHtml(st.where)}</small></th><td>${pick}</td><td>${alts}</td></tr>`;
   }).join("");
   $("suggestBody").innerHTML = (SUGG.gpu_problem ? `<p class="err">${escapeHtml(SUGG.gpu_problem)}</p>` : "")

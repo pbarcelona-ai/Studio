@@ -1,5 +1,7 @@
 """What each GPU/service can run: memory checks, blockers, suggestions."""
+import logging
 import os
+import re
 import subprocess
 import sys as _real_sys
 from typing import Any
@@ -16,6 +18,8 @@ import model_advisor
 import run_local_model
 
 from .common import PlanError
+
+log = logging.getLogger(__name__)
 from .config import ADULT_MODELS, AUDIO_KINDS, GPUS, I2V_MODELS, IMAGE_MODELS, KAGGLE_GPU_GB, KAGGLE_PRE_AMPERE, RETIRED_HERE, SPACE_ONLY_MODELS, UPSCALE_MODELS, VIDEO_MODELS, adult_enabled
 
 
@@ -187,7 +191,75 @@ def suggestions(look, service, gpu):
         for step, what in (("video_i2v", "animating keyframes"), ("upscale", "upscaling")):
             if not out[step]["pick"]:
                 out[step]["note"] = f"{what} runs on Kaggle, this computer, or Cloud API: choose one of them in the Models tab"
+    if service == "computer":
+        _on_this_computer(out)
     return {"look": look, "service": service, "gpu": gpu, "gpu_problem": gpu_why or "", "steps": out, "top_models": top_models}
+
+
+# What the Suggested Models card's model ids are called in the Downloaded models list (model_inventory)
+_HELD_AS = {"pika_h3_flex_i2v": "pika_h3_flex", "upscale_seedvr2_3b": "seedvr2_3b", "upscale_flashvsr": "flashvsr",
+            "upscale_x2": "realesrgan"}
+_GOES_FIRST = {"video_i2v": ("wan2gp", "Wan2GP (Lightning 4-step): Step 19's engine on this computer, keyframes animated in 4 steps")}
+
+
+def _ollama_writers(timeout: float = 1.5) -> list[str]:
+    """The Ollama models on this computer that can write (the picture checker qwen2.5vl is left out)."""
+    import json as _json
+    import urllib.request as _rq
+    from .local_vision_qa import ollama_base_url
+    try:
+        with _rq.urlopen(f"{ollama_base_url()}/api/tags", timeout=timeout) as resp:
+            names = [m.get("name", "") for m in _json.loads(resp.read().decode("utf-8")).get("models", [])]
+    except Exception as e:  # noqa: BLE001 - Ollama not running: no local writers to list
+        log.debug("suggestions: Ollama not reachable: %s", e)
+        return []
+    writers = [n for n in names if n and not re.search(r"(?i)vl|vision|embed|llava", n)]
+    try:
+        import bookkit
+        first = bookkit.default_local_model()
+    except Exception:  # noqa: BLE001 - no default known: Ollama's order
+        first = ""
+    return sorted(writers, key=lambda n: n != first)                   # Studio's default writer first
+
+
+def _on_this_computer(out: dict) -> None:
+    """The suggestions for "this computer" from what is on it (2026-12-20): models removed from it (RETIRED_HERE) are not
+    listed, a downloaded model is suggested before one that is not, and the others say they download on first use. The
+    screenplay step suggests the Ollama writers here instead of models this computer does not run."""
+    from . import model_inventory
+    try:
+        inv = model_inventory.inventory()
+        have = {str(m.get("id") or "").split(":", 1)[-1] for c in inv.get("columns") or [] for m in c.get("models") or []}
+    except Exception as e:  # noqa: BLE001 - no inventory: keep the advisor's order
+        log.debug("suggestions: no inventory: %s", e)
+        return
+    for step, st in out.items():
+        if st.get("note"):
+            continue
+        items = ([dict(st["pick"], blocked="")] if st.get("pick") else []) + list(st.get("alternatives") or [])
+        items = [i for i in items if i["model"] not in RETIRED_HERE]
+        if step == "screenplay":
+            writers = _ollama_writers()
+            if writers:
+                items = [{"model": f"ollama:{w}", "label": f"{w} (this computer)", "why": "an Ollama writer on this computer: "
+                          "pick it in the step's model list", "blocked": ""} for w in writers] + \
+                        [dict(i, why=i["why"] + " (not on this computer: Cloud API)") for i in items]
+        elif step in _GOES_FIRST and _GOES_FIRST[step][0] in have:
+            mid, why = _GOES_FIRST[step]
+            items = [{"model": mid, "label": why.split(":")[0], "why": why.split(": ", 1)[1], "blocked": ""}] + items
+        for i in items:
+            i["downloaded"] = i["model"].startswith("ollama:") or i["model"] in _GOES_FIRST.get(step, ("",))[:1] \
+                or _HELD_AS.get(i["model"], i["model"]) in have
+            if not i["downloaded"] and not i["blocked"] and not i["model"].startswith(("gemini", "qwen25", "llama")) \
+                    and "Cloud API" not in i["why"]:
+                i["why"] += " (not downloaded yet: downloads on first use)"
+        ok = [i for i in items if not i["blocked"]]
+        ok.sort(key=lambda i: not i["downloaded"])                     # stable: the advisor's order among equals
+        pick = ok[0] if ok else None
+        st["pick"] = {k: v for k, v in pick.items() if k != "blocked"} if pick else None
+        st["alternatives"] = [i for i in ok[1:]] + [i for i in items if i["blocked"]]
+        if step == "video_t2v" and not any(i["downloaded"] for i in ok):
+            st["note_soft"] = "no text to video model is kept on this computer: films animate their keyframes (Step 19)"
 
 
 TPU_ONLY = {"tpu_wan", "tpu_mage_flow", "tpu_flux_jax"}      # JAX models that run only on Kaggle's TPU v5e-8

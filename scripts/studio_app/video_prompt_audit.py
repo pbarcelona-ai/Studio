@@ -291,7 +291,7 @@ def cast_identities(pd: Any, names: list[str] | None, scene_id: str = "") -> dic
             if scene_id and rec.get("outfits"):
                 rec = {**rec, "outfit": cast_records.outfit_for(rec, scene_id)}    # this scene's clothes
             # the record's own look text, word for word: the same token in every keyframe without a picture and in
-            # every clip (Step 10 "a fixed token reused verbatim in every shot"), never a shorter second version
+            # every clip (Step 11 "a fixed token reused verbatim in every shot"), never a shorter second version
             line = cast_records.compile_token(rec) or cast_records.short_identity(rec)
             hold = cast_records.design_hold(rec)
             if hold:

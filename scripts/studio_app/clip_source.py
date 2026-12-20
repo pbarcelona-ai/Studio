@@ -25,13 +25,13 @@ from layout import project_dir
 from . import cast_check, clip_sound, engines, pipeline_engines, prompt_formulas, render_jobs, shot_compiler, single_prompts, step_files, step_numbers
 from .api import Request, route
 from .common import PlanError
-from .config import I2V_MODELS, MODEL_DEFAULTS, ROOT, VIDEO_MODELS
+from .config import I2V_MODELS, MODEL_DEFAULTS, RETIRED_HERE, ROOT, VIDEO_MODELS
 from .log import get_logger
 
 log = get_logger("clip_source")
 
 SOURCES = ("keyframe", "text")
-DEFAULT_TEXT_MODEL = "wan22_t2v_a14b_lightning"              # the one Create Anything starts with: 4 steps, under 3 minutes a clip
+DEFAULT_TEXT_MODEL = ""          # none kept on this computer (2026-12-20): the first of text_models() when one is installed again
 TEXT_VRAM_GB = 20.0                                          # so Ollama and ComfyUI give their memory back first
 TIMEOUT_S = 3 * 3600.0                                       # the first clip of a model also installs and downloads it
 _STEP = re.compile(r"\|\s*(\d+)/(\d+)\s*\[")                  # tqdm: " 50%|#####     | 2/4 [01:09<01:07, 33.85s/it]"
@@ -61,13 +61,13 @@ def keep(pd: Path, shot: str, **fields: str) -> None:
 
 def text_models() -> list[str]:
     """The models that make a clip from words alone on this computer."""
-    return [m for m in VIDEO_MODELS if m not in I2V_MODELS and not m.startswith("tpu_")]
+    return [m for m in VIDEO_MODELS if m not in I2V_MODELS and not m.startswith("tpu_") and m not in RETIRED_HERE]
 
 
 def plan_of(slug: str, pd: Path, shot: str) -> dict[str, Any]:
     plan = shot_compiler.plan_shot(pd, slug, shot)
     if plan is None:
-        raise PlanError(f"{shot or 'That shot'} is not in the shot list (Step 13)")
+        raise PlanError(f"{shot or 'That shot'} is not in the shot list (Step 14)")
     return plan
 
 
@@ -135,6 +135,9 @@ def render_text(r: Request, slug: str, pd: Path, shot: str) -> dict[str, Any]:
     plan = plan_of(slug, pd, shot)
     _no_cast(shot, plan)
     model = str(r.body.get("text_model") or DEFAULT_TEXT_MODEL).strip()
+    if not model:
+        raise PlanError("no text to video model is kept on this computer: make this clip from its keyframe (Step 18), "
+                        "or pick a text to video model")
     saved = load(pd).get(shot, {})
     prompt = " ".join(str(r.body.get("prompt") or saved.get("prompt") or "").split())
     negative = " ".join(str((r.body if "negative_prompt" in r.body else saved).get("negative_prompt") or "").split())

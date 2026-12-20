@@ -41,7 +41,7 @@ LIST_FIELDS = ("characters", "story_beats")       # scene fields that are lists 
 
 def as_list(v, sep: str = ",") -> list[str]:
     """A scene list field as a list. Text is read as a JSON list ('["TOMMY", "MOM"]') or split on `sep`: resolving a
-    Step 05 finding once saved S010's cast as the text '["TOMMY", "MOM", "JUDAH", "KIBBLE"]', and Step 08's
+    Step 07 finding once saved S010's cast as the text '["TOMMY", "MOM", "JUDAH", "KIBBLE"]', and Step 09's
     Scene-by-Scene Continuity Locks showed it letter by letter ("[", '"', "T", "O", ...) (2026-12-18)."""
     if isinstance(v, list):
         return [str(x).strip() for x in v if str(x or "").strip()]
@@ -554,7 +554,7 @@ def _scene_summary_from_elements(elements: list[dict]) -> tuple[str, list[str], 
 
 
 def sync_beats_from_screenplay(pdir: Path) -> dict:
-    """Reverse-sync Step 06 screenplay scenes into Step 05 Story Outline & Beat Sheet (`adaptation.json` & `readin/beats.json`)."""
+    """Reverse-sync Step 08 screenplay scenes into Step 07 Story Outline & Beat Sheet (`adaptation.json` & `readin/beats.json`)."""
     import screenplay as sp
 
     sp_dir = pdir / "screenplay"
@@ -615,7 +615,7 @@ def sync_beats_from_screenplay(pdir: Path) -> dict:
         prev = existing_by_id.get(sid, {})
         sc = written_by_id.get(sid)
         if sc is None:
-            # Preserve unwritten planned scenes intact so partial Step 06 edits never drop remaining outline scenes.
+            # Preserve unwritten planned scenes intact so partial Step 08 edits never drop remaining outline scenes.
             updated_scenes.append(prev)
             continue
 

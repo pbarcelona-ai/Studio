@@ -69,7 +69,7 @@ def test_the_ending_is_not_told(film):
 
 
 def test_no_story_is_said(tmp_path):
-    with pytest.raises(PlanError, match="Step 06"):
+    with pytest.raises(PlanError, match="Step 08"):
         mh.facts(tmp_path)
 
 

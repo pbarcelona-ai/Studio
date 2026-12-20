@@ -21,12 +21,15 @@ def _panels():
 def test_constants_follow_the_list():
     assert [n for n, *_ in sn.STEPS] == list(range(1, sn.LAST + 1)) and sn.LAST == 23
     ids = {i: n for n, i, *_ in sn.STEPS}
-    assert (sn.CONTINUITY, sn.PROPS, sn.CAST, sn.SHOTS, sn.KEYFRAMES, sn.PREMIERE) == (8, 9, 10, 13, 18, 23)
+    assert (sn.STYLE, sn.HARDWARE, sn.CHAPTERS, sn.SCREENPLAY) == (2, 3, 4, 8)          # scheme 3: Setup first
+    assert (sn.CONTINUITY, sn.PROPS, sn.CAST, sn.SHOTS, sn.KEYFRAMES, sn.PREMIERE) == (9, 10, 11, 14, 18, 23)
     assert ids["props"] == sn.PROPS and ids["cast"] == sn.CAST and ids["keyframes"] == sn.KEYFRAMES
-    assert sn.title(9) == "Step 09: Visual Props & Dynamic Backdrops"
+    assert sn.title(10) == "Step 10: Visual Props & Dynamic Backdrops" and sn.title(2) == "Step 02: Art Direction & Style Recipe"
     with pytest.raises(ValueError):
         sn.title(24)
     assert [sn.from_scheme1(n) for n in (1, 8, 9, 17, 22)] == [1, 8, 10, 18, 23]
+    assert [sn.from_scheme2(n) for n in (1, 2, 6, 7, 8, 13, 14, 15, 23)] == [1, 4, 8, 2, 9, 14, 3, 15, 23]
+    assert sorted(sn.SCHEME2_TO_3.values()) == list(range(1, 24))                       # a renumbering, nothing lost
 
 
 def test_page_panels_and_pills_match():
@@ -55,6 +58,10 @@ def test_docks_name_their_neighbours():
     assert "Back to Continuity" in panels[sn.PROPS] and "Next: Cast" in panels[sn.PROPS]
     assert "Next: Props &amp; Backdrops" in panels[sn.CONTINUITY] and "Back to Props &amp; Backdrops" in panels[sn.CAST]
     assert "Back to Cast" in panels[sn.TURNAROUNDS]
+    assert "Next: Art Direction" in panels[sn.INGEST] and "Back to Ingest" in panels[sn.STYLE]
+    assert "Next: Hardware" in panels[sn.STYLE] and "Back to Art Direction" in panels[sn.HARDWARE]
+    assert "Back to Hardware" in panels[sn.CHAPTERS] and "Next: Continuity" in panels[sn.SCREENPLAY]
+    assert "Back to Screenplay" in panels[sn.CONTINUITY] and "Back to Shot List" in panels[sn.VOICES]
 
 
 def test_props_have_their_own_step():
@@ -66,10 +73,10 @@ def test_props_have_their_own_step():
         assert zone in props, zone
     assert not re.search(r"<h3[^>]*>\d+\. ", cont)                        # section headings carry no numbers
     js = (JS / "studio_v2.js").read_text(encoding="utf-8")
-    assert "if (currentStep === 9) loadV2PropsBackdrops();" in js
+    assert "if (currentStep === 10) loadV2PropsBackdrops();" in js
     reload = js[js.index("function reloadV2Step"):]
     reload = reload[:reload.index("\n  }\n")]
-    assert re.search(r"n === 9\) \{\s*loadV2PropsBackdrops\(\);", reload)      # Approve & Next reloads Step 09
+    assert re.search(r"n === 10\) \{\s*loadV2PropsBackdrops\(\);", reload)     # Approve & Next reloads Step 10
 
 
 def test_header_rows_keep_buttons_right():
@@ -116,17 +123,18 @@ def test_migration_moves_saved_numbers_once(tmp_path):
     done = sn.migrate_all(root, dirs=[pd])
     assert sorted(done["film"]) == sorted(["step_models.json", "project.json", "early_audit_reports.json", "workflow_sync_queue.json"])
     rd = lambda n: json.loads((pd / n).read_text(encoding="utf-8"))
-    assert rd("step_models.json") == {"9": "flux_props", "10": "flux_cast", "18": "wan", "7": "look"}
-    assert rd("project.json")["last_step"] == 13
+    # scheme 1 -> 2 (Props added) -> 3 (Style and Hardware first)
+    assert rd("step_models.json") == {"10": "flux_props", "11": "flux_cast", "18": "wan", "2": "look"}
+    assert rd("project.json")["last_step"] == 14
     aud = rd("early_audit_reports.json")["steps"]
-    assert sorted(aud) == ["13", "18", "8"] and aud["8"]["step"] == 8 and aud["8"]["label"] == early_prompt_audit.STEP_LABELS[8]
+    assert sorted(aud) == ["14", "18", "9"] and aud["9"]["step"] == 9 and aud["9"]["label"] == early_prompt_audit.STEP_LABELS[9]
     q = rd("workflow_sync_queue.json")
-    assert q["origin_step"] == 13 and [it["step"] for it in q["items"]] == [18, 3]
+    assert q["origin_step"] == 14 and [it["step"] for it in q["items"]] == [18, 5]
     assert q["items"][0]["short"] == workflow_sync.STEP_CATALOG[18]["short"]
-    assert q["step_versions"] == {"10": "t1", "6": "t2"} and q["ai_sync_required"] == {"13": "Step 13 changed"}
+    assert q["step_versions"] == {"11": "t1", "8": "t2"} and q["ai_sync_required"] == {"14": "Step 14 changed"}
     assert json.loads((root / "step_numbers.json").read_text(encoding="utf-8"))["scheme"] == sn.SCHEME
     # the marker stops a second move
-    assert sn.migrate_all(root, dirs=[pd]) == {} and rd("project.json")["last_step"] == 13
+    assert sn.migrate_all(root, dirs=[pd]) == {} and rd("project.json")["last_step"] == 14
 
 
 def test_migration_skips_missing_or_broken_files(tmp_path):
@@ -137,3 +145,108 @@ def test_migration_skips_missing_or_broken_files(tmp_path):
     assert sn.migrate_all(root, dirs=[pd]) == {}
     assert (pd / "step_models.json").read_text(encoding="utf-8") == "{not json"
     assert sn.migrate_all(tmp_path / "nothing_here") == {}
+
+
+def test_scheme2_projects_move_to_scheme3_with_their_step_folders(tmp_path):
+    """Style 07 -> 02 and Hardware 14 -> 03 (2026-12-19): the numbers saved in a project, its steps/<NN>_<id> folders
+    (the names overlap, so they go through temporary names) and Studio's own step -> model choices."""
+    root = tmp_path / "projects"
+    pd = root / "film"
+    _write(root / "step_numbers.json", {"scheme": 2})
+    for name in ("02_chapters", "04_format", "07_look", "08_continuity", "10_cast", "13_shots", "14_hardware", "18_keyframes"):
+        (pd / "steps" / name).mkdir(parents=True)
+        (pd / "steps" / name / "mark.txt").write_text(name, encoding="utf-8")
+    _write(pd / "steps" / "14_hardware" / "step_models.json", {"10": "krea", "19": "wan", "7": "look"})
+    _write(pd / "project.json", {"last_step": 7})
+    _write(pd / "workflow_sync_queue.json", {"origin_step": 8, "items": [{"step": 14}], "ai_sync_required": {"6": "Step 06 changed"}})
+    ov = tmp_path / "overrides.json"
+    _write(ov, {"10": "pack:krea", "19": "wan2gp"})
+    done = sn.migrate_all(root, dirs=[pd], overrides=ov)
+    assert "film" in done
+    names = sorted(d.name for d in (pd / "steps").iterdir() if d.is_dir())
+    assert names == ["02_style", "03_hardware", "04_chapters", "06_scope", "09_continuity", "11_cast", "14_shots", "18_keyframes"]
+    assert (pd / "steps" / "02_style" / "mark.txt").read_text(encoding="utf-8") == "07_look"      # the contents moved
+    assert (pd / "steps" / "04_chapters" / "mark.txt").read_text(encoding="utf-8") == "02_chapters"
+    rd = lambda p: json.loads(p.read_text(encoding="utf-8"))
+    assert rd(pd / "steps" / "03_hardware" / "step_models.json") == {"11": "krea", "19": "wan", "2": "look"}
+    assert rd(pd / "project.json")["last_step"] == 2
+    q = rd(pd / "workflow_sync_queue.json")
+    assert q["origin_step"] == 9 and q["items"][0]["step"] == 3 and q["ai_sync_required"] == {"8": "Step 08 changed"}
+    assert q["items"][0]["short"] == "03 Hardware"
+    assert rd(ov) == {"11": "pack:krea", "19": "wan2gp"}
+    assert rd(root / "step_numbers.json")["scheme"] == 3
+    assert sn.migrate_all(root, dirs=[pd], overrides=ov) == {} and rd(ov) == {"11": "pack:krea", "19": "wan2gp"}
+
+
+def test_the_real_step_overrides_are_left_alone_by_a_test_folder(tmp_path):
+    root = tmp_path / "projects"
+    (root / "film").mkdir(parents=True)
+    real = Path(__file__).resolve().parent.parent / ".studio_step_overrides.json"
+    before = real.read_bytes() if real.is_file() else None
+    sn.migrate_all(root, dirs=[root / "film"])
+    assert (real.read_bytes() if real.is_file() else None) == before
+
+
+def test_a_test_run_never_moves_the_real_projects(monkeypatch):
+    """conftest sets STUDIO_NO_STEP_MOVE: a Studio a test starts must not write the real marker or overrides."""
+    import layout
+    marker = layout.PROJECTS / "step_numbers.json"
+    before = marker.read_bytes() if marker.is_file() else None
+    monkeypatch.setenv("STUDIO_NO_STEP_MOVE", "1")
+    assert sn.migrate_all() == {}
+    assert (marker.read_bytes() if marker.is_file() else None) == before
+
+
+def test_a_move_cut_short_is_finished_at_the_next_start(tmp_path):
+    """A folder in use (Windows will not rename it) stays under its old name; the next start moves it, into the new
+    folder Studio may have made empty in the meantime, and the paths the JSON files keep follow."""
+    root = tmp_path / "projects"
+    pd = root / "film"
+    for name in ("02_style", "09_continuity", "09_props", "10_cast", "10_props", "11_cast"):
+        (pd / "steps" / name).mkdir(parents=True)
+    (pd / "steps" / "09_props" / "kite.png").write_bytes(b"x")
+    (pd / "steps" / "10_cast" / "tom.png").write_bytes(b"y")
+    _write(pd / "project.json", {"last_step": 2, "pic": "steps/09_props/kite.png", "win": "C:\\p\\steps\\10_cast\\tom.png"})
+    _write(root / "step_numbers.json", {"scheme": 3})
+    done = sn.migrate_all(root)                                   # the real-start path: projects found as step_layout does
+    assert "film" in done
+    names = sorted(d.name for d in (pd / "steps").iterdir())
+    assert names == ["02_style", "09_continuity", "10_props", "11_cast"]
+    assert (pd / "steps" / "10_props" / "kite.png").read_bytes() == b"x"
+    assert (pd / "steps" / "11_cast" / "tom.png").read_bytes() == b"y"
+    man = json.loads((pd / "project.json").read_text(encoding="utf-8"))
+    assert man["last_step"] == 2                                  # numbers are not moved again
+    assert man["pic"] == "steps/10_props/kite.png" and man["win"].endswith("steps\\11_cast\\tom.png")
+    assert sn.migrate_all(root) == {}                             # nothing left to do
+
+
+def test_studio_project_folders_are_moved_too(tmp_path):
+    """Studio hands out step_layout.ProjectDir paths; the move works on them as on plain paths (step_models.json once)."""
+    import step_layout
+    root = tmp_path / "projects"
+    pd = root / "film"
+    (pd / "steps" / "14_hardware").mkdir(parents=True)
+    _write(pd / "project.json", {"last_step": 7})
+    _write(pd / "steps" / "14_hardware" / "step_models.json", {"10": "krea"})
+    sn.migrate_project(step_layout.project_path(pd), 2)
+    assert json.loads((pd / "steps" / "03_hardware" / "step_models.json").read_text(encoding="utf-8")) == {"11": "krea"}
+    assert json.loads((pd / "project.json").read_text(encoding="utf-8"))["last_step"] == 2
+
+
+def test_step_folders_are_named_as_their_pills(tmp_path):
+    """2026-12-20: 'the step folder names need to be the same as the pill names'. Folders made under the step ids
+    ('12_lookdev') move to the pill names at the next start, with the paths the JSON files keep."""
+    assert [sn.folder_name(n) for n in (2, 6, 7, 8, 12, 13, 17, 22)] == [
+        "02_style", "06_scope", "07_outline", "08_script", "12_turnaround", "13_static_sets", "17_score_foley", "22_audio_mix"]
+    for n, _sid, pill, *_ in sn.STEPS:                       # every folder: the pill's number and words
+        assert sn.folder_name(n).split("_")[0] == pill.split(" ")[0]
+    root = tmp_path / "projects"
+    pd = root / "film"
+    (pd / "steps" / "12_lookdev" / "turnarounds").mkdir(parents=True)
+    (pd / "steps" / "12_lookdev" / "turnarounds" / "tom_front.png").write_bytes(b"t")
+    (pd / "steps" / "13_locations").mkdir()
+    _write(pd / "project.json", {"pic": "steps/12_lookdev/turnarounds/tom_front.png"})
+    _write(root / "step_numbers.json", {"scheme": 3})
+    assert "film" in sn.migrate_all(root)
+    assert sorted(d.name for d in (pd / "steps").iterdir()) == ["12_turnaround", "13_static_sets"]
+    assert json.loads((pd / "project.json").read_text(encoding="utf-8"))["pic"] == "steps/12_turnaround/turnarounds/tom_front.png"

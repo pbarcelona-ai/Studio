@@ -123,6 +123,7 @@ def _packs() -> list[dict[str, Any]]:
         out.append({"id": pid, "title": PACK_NAMES.get(pid, title) if title == pid else title, "apps": list(p.get("apps") or []),
                     "need_gb": float(p.get("min_vram_gb") or hw.get(pid, {}).get("min_vram_gb") or 0.0) or None,
                     "gb": float(p.get("download_gb") or 0.0), "files": len(models), "missing": len(miss),
+                    "columns": tuple(p.get("columns") or ()),                           # a model added on the page says its own
                     "missing_gb": sum(float(m.get("gb") or 0.0) for m in miss)})
     return out
 
@@ -295,7 +296,7 @@ def inventory() -> dict[str, Any]:
     for p in _packs():
         if p["missing"] or not p["files"] or (p["id"] in ADULT_PACKS) or p["id"] == "video-pika-h3":
             continue                             # Pika and LTX-2.5 uncensored are listed above, as the engines they are
-        for col in PACK_COLUMNS.get(p["id"], ()):
+        for col in PACK_COLUMNS.get(p["id"]) or p.get("columns") or ():
             # Text to Image runs these by name: FLUX 3 Image Klein (its Create Image app), Z-Image-Turbo (the Z-Image app)
             run = {"image-flux3": "flux3-image-klein", "image": "z-image-turbo"}.get(p["id"], "") if col == "t2i" else ""
             title = {"image-flux3": "FLUX 3 Image Klein", "image": "Z-Image-Turbo"}.get(p["id"], p["title"]) if run else p["title"]

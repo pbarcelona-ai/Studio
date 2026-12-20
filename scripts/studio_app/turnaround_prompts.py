@@ -1,4 +1,4 @@
-"""Step 11: the prompt of every picture on the page.
+"""Step 12: the prompt of every picture on the page.
 
 GET /api/v2_turnaround_prompts?project=&engine=
     {characters: {<name>: {<outfit id>: {<picture>: {used: {text, model, when}|null, next: {text}|null, note}}}}}
@@ -93,7 +93,7 @@ def _next(call: Any, body: dict[str, Any]) -> tuple[dict[str, str] | None, str]:
     except PlanError as e:                       # "Generate the Front View first"
         return None, str(e)
     except Exception as e:                       # one character's odd data must not hide every other prompt
-        log.warning("Step 11 prompt of %s (%s): %s", body.get("character"), body.get("view") or "sheet", e)
+        log.warning("Step 12 prompt of %s (%s): %s", body.get("character"), body.get("view") or "sheet", e)
         return None, f"The prompt could not be worked out: {e}"
 
 

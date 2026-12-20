@@ -1,11 +1,11 @@
-"""Step 10 (Cast) keeps everything it saves in its own folder inside the project, <project>/steps/10_cast/:
+"""Step 11 (Cast) keeps everything it saves in its own folder inside the project, <project>/steps/11_cast/:
 
-    steps/10_cast/
+    steps/11_cast/
         characters/<character>.json, character_index.json, references/   the character dossiers
         cast_removed.json, character_identity.json,                       the cast's data files
         step10_appearance_locks.json, wardrobe_states.json
         pictures/<character>_ref.png, ...                                 the cast's reference pictures
-        prompts/<CHARACTER> - character prompt.txt                        every Step 10 prompt, one text file each,
+        prompts/<CHARACTER> - character prompt.txt                        every Step 11 prompt, one text file each,
                 <CHARACTER> - appearance lock.txt                         named after the character (and the scenes
                 <CHARACTER> - wardrobe, scenes S003-S005 at Kitchen.txt   of a wardrobe state)
                 <CHARACTER> (reference).txt                               (reference_prompts.py)
@@ -29,7 +29,7 @@ log = logging.getLogger(__name__)
 
 CAST_DATA_FILES = ("cast_removed.json", "character_identity.json", "step10_appearance_locks.json", "wardrobe_states.json")
 CAST_FOLDER = f"steps/{step_files.step_folder_name(step_numbers.CAST)}"
-CAST_PICTURES = f"{CAST_FOLDER}/pictures"                 # served as /file/<project>/steps/10_cast/pictures/<file>
+CAST_PICTURES = f"{CAST_FOLDER}/pictures"                 # served as /file/<project>/steps/11_cast/pictures/<file>
 
 
 def cast_dir(pd: Path) -> Path:
@@ -37,7 +37,7 @@ def cast_dir(pd: Path) -> Path:
 
 
 def data_file(pd: Path, name: str) -> Path:
-    """Where the project keeps a data file (step_layout.OWNED: Step 10's in steps/10_cast/). Its folder is made."""
+    """Where the project keeps a data file (step_layout.OWNED: Step 11's in steps/11_cast/). Its folder is made."""
     p = step_layout.place(step_layout.project_path(pd), (name,))
     if step_layout.project_path(pd).is_dir():
         p.parent.mkdir(parents=True, exist_ok=True)
@@ -57,7 +57,7 @@ def cast_pictures_url(pd: Path, slug: str, file_name: str) -> str:
 
 
 def cast_characters(pd: Path, legacy: Path | None = None) -> Path:
-    """The folder of the project's character dossiers: steps/10_cast/characters/, or `legacy` (projects/characters/
+    """The folder of the project's character dossiers: steps/11_cast/characters/, or `legacy` (projects/characters/
     <project>/) while the project is not moved yet."""
     new = cast_dir(pd) / "characters"
     if legacy is not None and legacy.is_dir() and not new.exists():
@@ -66,18 +66,18 @@ def cast_characters(pd: Path, legacy: Path | None = None) -> Path:
 
 
 def ensure_cast_home(pd: Path, legacy_characters: Path | None = None) -> bool:
-    """Move the project's files into their step folders now (step_layout.migrate_project) and write the Step 10 prompt
+    """Move the project's files into their step folders now (step_layout.migrate_project) and write the Step 11 prompt
     files. True when something moved."""
     rep = step_layout.migrate_project(step_layout.project_path(pd), legacy_characters=legacy_characters)
     if rep["files"]:
         try:
             write_cast_prompts(pd, step_layout.project_path(pd).name, keep_existing=True)
         except Exception as e:                                 # the prompt files must never block the move
-            log.warning("could not write the Step 10 prompt files of %s: %s", step_layout.project_path(pd).name, e)
+            log.warning("could not write the Step 11 prompt files of %s: %s", step_layout.project_path(pd).name, e)
     return bool(rep["files"])
 
 
-# ---------------------------------------------------------------------------------------------- Step 10 prompt files
+# ---------------------------------------------------------------------------------------------- Step 11 prompt files
 
 def _read(p: Path) -> object:
     try:
@@ -92,7 +92,7 @@ def _scene_words(spec: object) -> str:
 
 
 def character_prompts(pd: Path, slug: str, name: str) -> list[tuple[str, str]]:
-    """(file name, prompt) of every Step 10 prompt of one character, from its dossier, appearance lock and wardrobe."""
+    """(file name, prompt) of every Step 11 prompt of one character, from its dossier, appearance lock and wardrobe."""
     import character_tokens
     out: list[tuple[str, str]] = []
     ch = character_tokens.load_character(slug, name) or {}
@@ -122,7 +122,7 @@ def character_prompts(pd: Path, slug: str, name: str) -> list[tuple[str, str]]:
 
 
 def write_character_prompts(pd: Path, slug: str, name: str, *, keep_existing: bool = False) -> int:
-    """Write one character's Step 10 prompt files and remove its outdated ones (an old '<name>.txt', a wardrobe state
+    """Write one character's Step 11 prompt files and remove its outdated ones (an old '<name>.txt', a wardrobe state
     that is gone). keep_existing leaves a file that is already there as it is. Returns how many were written."""
     name = str(name or "").strip()
     if not name:
@@ -153,7 +153,7 @@ def write_character_prompts(pd: Path, slug: str, name: str, *, keep_existing: bo
 
 
 def remove_character_prompts(pd: Path, name: str) -> int:
-    """Delete every Step 10 prompt file of a character that was removed from the cast."""
+    """Delete every Step 11 prompt file of a character that was removed from the cast."""
     folder = step_files.folder(pd, step_numbers.CAST, "prompts")
     if not folder.is_dir():
         return 0
@@ -168,7 +168,7 @@ def remove_character_prompts(pd: Path, name: str) -> int:
 
 
 def write_cast_prompts(pd: Path, slug: str, *, keep_existing: bool = False) -> int:
-    """Write the Step 10 prompt files of every character of the project."""
+    """Write the Step 11 prompt files of every character of the project."""
     import character_tokens
     names: dict[str, str] = {}                              # lower-case name -> name, each character once
     for c in character_tokens.list_characters(slug) or []:  # the cast index ...

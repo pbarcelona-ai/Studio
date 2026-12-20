@@ -1,4 +1,4 @@
-"""Tests for Step 10 Cast character deletion across dossiers, continuity book, coverage, locks, and turnarounds."""
+"""Tests for Step 11 Cast character deletion across dossiers, continuity book, coverage, locks, and turnarounds."""
 from __future__ import annotations
 
 import json
@@ -20,7 +20,7 @@ def test_v2_cast_delete_removes_character_everywhere_and_hides_from_cast_and_tur
     (pd / "readin").mkdir(parents=True)
     (pd / "screenplay").mkdir(parents=True)
 
-    # Seed Step 08 continuity book, Step 03 coverage, cast_lock, wardrobe_states, and screenplay speaker
+    # Seed Step 09 continuity book, Step 05 coverage, cast_lock, wardrobe_states, and screenplay speaker
     (pd / f"{slug}.json").write_text(
         json.dumps({
             "characters": [
@@ -79,7 +79,7 @@ def test_v2_cast_delete_removes_character_everywhere_and_hides_from_cast_and_tur
     listed = routes_get._ch_list(Request(query={"action": ["list"], "series": [slug]}))
     assert "ghost extra" in listed["removed"]
 
-    # Step 11 turnarounds also excludes the removed character even though they appear in screenplay dialogue
+    # Step 12 turnarounds also excludes the removed character even though they appear in screenplay dialogue
     turns = routes_get._v2_turnarounds(Request(query={"project": [slug]}))
     names = [c["name"].lower() for c in turns["characters"]]
     assert "tommy" in names and "ghost extra" not in names
@@ -110,7 +110,7 @@ def test_turnarounds_sync_descriptions_clears_stale_dossier_text(tmp_path: Path,
     monkeypatch.setattr(routes_post, "pdir", lambda s, kind="book": pd)
     monkeypatch.setattr(routes_get, "pdir", lambda s, kind="book": pd)
 
-    # Seed an older Step 10 dossier containing stale "gold shirt" in `description`
+    # Seed an older Step 11 dossier containing stale "gold shirt" in `description`
     ch_path = character_tokens.save_character({
         "name": "TOMMY",
         "series": slug,
@@ -121,7 +121,7 @@ def test_turnarounds_sync_descriptions_clears_stale_dossier_text(tmp_path: Path,
     old_t = time.time() - 60
     os.utime(ch_path, (old_t, old_t))
 
-    # Seed a newer Step 08 Continuity Book with the updated maroon Captain uniform
+    # Seed a newer Step 09 Continuity Book with the updated maroon Captain uniform
     cb_path = pd / f"{slug}.json"
     fresh_tok = 'Tommy, 5-year-old boy in solid brown t-shirt, jeans, white socks; as Captain wears solid maroon shirt with a gold "C", solid black trousers, solid black boots.'
     cb_path.write_text(
@@ -132,14 +132,14 @@ def test_turnarounds_sync_descriptions_clears_stale_dossier_text(tmp_path: Path,
     res = routes_post._v2_turnarounds_sync_descriptions(Request(body={"project": slug}))
     assert res["status"] == "ok" and res["updated"] == 1
 
-    # Step 10 dossier now has clean synchronized visual_token & description and no stale clothing
+    # Step 11 dossier now has clean synchronized visual_token & description and no stale clothing
     updated_ch = character_tokens.load_character(slug, "Tommy")
     assert updated_ch is not None
     assert updated_ch["visual_token"] == fresh_tok
     assert updated_ch["description"] == fresh_tok
     assert updated_ch["clothing"] == ""
 
-    # Step 11 turnarounds endpoint now returns ONLY the fresh maroon-uniform description (no stale "gold shirt")
+    # Step 12 turnarounds endpoint now returns ONLY the fresh maroon-uniform description (no stale "gold shirt")
     turns = routes_get._v2_turnarounds(Request(query={"project": [slug]}))
     tommy_card = next(c for c in turns["characters"] if c["name"].lower() == "tommy")
     assert "solid maroon shirt" in tommy_card["desc"]
@@ -157,7 +157,7 @@ def test_cast_sync_from_book_overwrites_description_and_preserves_refs(tmp_path:
     monkeypatch.setattr(character_tokens, "PROJECTS", proj_root)
     monkeypatch.setattr(character_tokens, "CHARACTERS_ROOT", char_root)
 
-    # Seed existing Step 10 dossier + role/costume variant dossiers with stale gold uniform
+    # Seed existing Step 11 dossier + role/costume variant dossiers with stale gold uniform
     character_tokens.save_character({
         "name": "Tommy",
         "series": slug,
@@ -180,7 +180,7 @@ def test_cast_sync_from_book_overwrites_description_and_preserves_refs(tmp_path:
         "description": "",
     })
 
-    # Seed updated Step 08 Continuity Book with new maroon Captain uniform
+    # Seed updated Step 09 Continuity Book with new maroon Captain uniform
     fresh_tok = 'Tommy, 5-year-old boy in solid brown t-shirt, blue jeans, white socks; as Captain wears solid maroon shirt with gold "C", solid black trousers, solid black boots.'
     (book_dir / f"{slug}.json").write_text(
         json.dumps({"characters": [{"name": "Tommy", "token": fresh_tok, "voice": "child", "personality": {}}]}),

@@ -88,7 +88,7 @@ def test_step13_story_cast_and_heading(tmp_path, monkeypatch):
     sl = json.loads((pd / "shots" / "shotlist.json").read_text(encoding="utf-8"))
     sl["scenes"][0]["heading"] = "INT. DINING ROOM - DAY"
     _w(pd / "shots" / "shotlist.json", sl)
-    rep = ss.audit(pd, "noir", 13)
+    rep = ss.audit(pd, "noir", 14)
     msgs = " | ".join(i["issue"] for i in rep["issues"])
     assert "screenplay scene is" in msgs
     sl = json.loads((pd / "shots" / "shotlist.json").read_text(encoding="utf-8"))
@@ -100,7 +100,7 @@ def test_step6_heading_and_dialogue_that_is_a_direction(tmp_path, monkeypatch):
     _w(pd / "screenplay" / "scene-S002.json", {"scene": "S002", "heading": "int. room 409", "elements": [
         {"type": "dialogue", "character": "CLARA", "text": "A fading bruise circles her wrist."},
         {"type": "action", "text": "We see Clara at the window."}]})
-    rep = ss.audit(pd, "noir", 6)
+    rep = ss.audit(pd, "noir", 8)
     doc = json.loads((pd / "screenplay" / "scene-S002.json").read_text(encoding="utf-8"))
     assert doc["heading"] == "INT. ROOM 409"
     msgs = " | ".join(i["issue"] for i in rep["issues"])
@@ -115,7 +115,7 @@ def test_step8_token_and_voice_follow_the_story(tmp_path, monkeypatch):
     _w(bookkit.continuity_file(pd), {"characters": [{"name": "Jack Marlowe", "voice": "female",
         "token": "A weary detective in a charcoal trench coat and fedora. Core motivation: to finish this."}],
         "locations": [{"name": "HOTEL ASTORIA", "token": "HOTEL ASTORIA, MIDNIGHT"}]})
-    rep = ss.audit(pd, "noir", 8)
+    rep = ss.audit(pd, "noir", 9)
     book = json.loads(bookkit.continuity_file(pd).read_text(encoding="utf-8"))
     assert book["characters"][0]["voice"] == "male"
     assert "Core motivation" not in book["characters"][0]["token"]
@@ -131,10 +131,10 @@ def test_step8_token_and_voice_follow_the_story(tmp_path, monkeypatch):
 def test_step12_set_is_an_empty_plate(tmp_path, monkeypatch):
     from studio_app import step_files
     pd = _project(tmp_path, monkeypatch)
-    folder = step_files.folder(pd, 12, "prompts", create=True)
+    folder = step_files.folder(pd, 13, "prompts", create=True)
     (folder / "HOTEL ASTORIA.txt").write_text("A hotel entrance under red neon at midnight. Jack waits by the door. "
                                               "Wet pavement reflects the sign.", encoding="utf-8")
-    ss.audit(pd, "noir", 12)
+    ss.audit(pd, "noir", 13)
     text = (folder / "HOTEL ASTORIA.txt").read_text(encoding="utf-8")
     assert "Jack" not in text and "no people" in text.lower()
 
@@ -152,7 +152,7 @@ def test_step22_mix_meets_loudness_and_dialogue_standard(tmp_path, monkeypatch):
 def test_step5_act_shares_scaled_to_100(tmp_path, monkeypatch):
     pd = _project(tmp_path, monkeypatch)
     _w(pd / "readin" / "beats.json", {"acts": [{"share": 0.3}, {"share": 0.6}, {"share": 0.3}]})
-    ss.audit(pd, "noir", 5)
+    ss.audit(pd, "noir", 7)
     acts = json.loads((pd / "readin" / "beats.json").read_text(encoding="utf-8"))["acts"]
     assert abs(sum(a["share"] for a in acts) - 1.0) < 0.01
 
@@ -184,7 +184,7 @@ def test_step3_logline_uses_a_descriptor_not_a_name(tmp_path, monkeypatch):
         "synopsis": "Jack took the case. He went to the hotel. He found the key.",
         "characters": [{"name": "Jack Marlowe", "role": "protagonist"}], "key_events": ["murder"],
         "verdict": "Consider", "coverage_notes": {"premise": "x"}})
-    rep = ss.audit(pd, "noir", 3)
+    rep = ss.audit(pd, "noir", 5)
     cov = json.loads((pd / "readin" / "coverage.json").read_text(encoding="utf-8"))
     assert "Jack" not in cov["logline"] and "a burned-out detective must" in cov["logline"]
     assert "the detective loses" in cov["logline"]
@@ -200,7 +200,7 @@ def test_step5_template_beats_and_overview(tmp_path, monkeypatch):
         {"share": 0.25, "beats": [{"name": "Opening image", "description": "Rain."}]},
         {"share": 0.5, "beats": [{"name": "Midpoint", "description": "And then he finds the key."}]},
         {"share": 0.25, "beats": [{"name": "Climax", "description": "But the gun is empty."}]}]})
-    rep = ss.audit(pd, "noir", 5)
+    rep = ss.audit(pd, "noir", 7)
     d = json.loads((pd / "readin" / "beats.json").read_text(encoding="utf-8"))
     assert d["overview"]["title"] == "Noir" and d["overview"]["logline"]
     msgs = " | ".join(i["issue"] for i in rep["issues"])
@@ -213,7 +213,7 @@ def test_step6_thoughts_tense_and_caps(tmp_path, monkeypatch):
         {"type": "action", "text": "Jack remembers the war."},
         {"type": "action", "text": "Jack walked to the window."},
         {"type": "dialogue", "character": "Jack", "text": "Not tonight."}]})
-    rep = ss.audit(pd, "noir", 6)
+    rep = ss.audit(pd, "noir", 8)
     doc = json.loads((pd / "screenplay" / "scene-S003.json").read_text(encoding="utf-8"))
     assert doc["elements"][2]["character"] == "JACK"
     msgs = " | ".join(i["issue"] for i in rep["issues"])
@@ -223,7 +223,7 @@ def test_step6_thoughts_tense_and_caps(tmp_path, monkeypatch):
 def test_step7_adds_ai_artifact_negatives(tmp_path, monkeypatch):
     pd = _project(tmp_path, monkeypatch)
     _w(pd / "global_params.json", {"positives": "film noir", "negatives": "blurry"})
-    ss.audit(pd, "noir", 7)
+    ss.audit(pd, "noir", 2)
     neg = json.loads((pd / "global_params.json").read_text(encoding="utf-8"))["negatives"]
     assert neg.startswith("blurry") and "morphing objects" in neg and "extra fingers" in neg
 
@@ -236,10 +236,10 @@ def test_step9_backdrop_depth_and_prop_tiers(tmp_path, monkeypatch):
     _w(pd / "shots" / "shotlist.json", sl)
     _w(pd / "props_backdrops.json", {"items": [{"name": "brass key", "kind": "prop"},
                                                {"name": "city skyline", "kind": "backdrop"}]})
-    folder = step_files.folder(pd, 9, "prompts", create=True)
+    folder = step_files.folder(pd, 10, "prompts", create=True)
     (folder / "city skyline.txt").write_text("A rain-soaked city skyline at night under neon glow, empty of people.",
                                              encoding="utf-8")
-    ss.audit(pd, "noir", 9)
+    ss.audit(pd, "noir", 10)
     assert "midground" in (folder / "city skyline.txt").read_text(encoding="utf-8")
     items = json.loads((pd / "props_backdrops.json").read_text(encoding="utf-8"))["items"]
     assert items[0]["tier"] == "hero"                                      # Jack picks up the key: handled on screen
@@ -248,10 +248,10 @@ def test_step9_backdrop_depth_and_prop_tiers(tmp_path, monkeypatch):
 def test_step12_set_gets_lens_and_depth_and_light_flag(tmp_path, monkeypatch):
     from studio_app import step_files
     pd = _project(tmp_path, monkeypatch)
-    folder = step_files.folder(pd, 12, "prompts", create=True)
+    folder = step_files.folder(pd, 13, "prompts", create=True)
     (folder / "OFFICE.txt").write_text("A cramped detective office with a desk and a window. Empty, no people.",
                                        encoding="utf-8")
-    rep = ss.audit(pd, "noir", 12)
+    rep = ss.audit(pd, "noir", 13)
     text = (folder / "OFFICE.txt").read_text(encoding="utf-8")
     assert "35mm" in text and "midground" in text
     assert "light source" in " | ".join(i["issue"] for i in rep["issues"])
@@ -263,7 +263,7 @@ def test_step13_density_and_coverage(tmp_path, monkeypatch):
     sl["scenes"][0]["shots"][0].update(characters=["Jack Marlowe", "Clara", "Sedan Occupant"],
                                        props=["key", "gun", "hat"], action="Jack drops the key, the gun and the hat.")
     _w(pd / "shots" / "shotlist.json", sl)
-    msgs = " | ".join(i["issue"] for i in ss.audit(pd, "noir", 13, auto_apply=False)["issues"])
+    msgs = " | ".join(i["issue"] for i in ss.audit(pd, "noir", 14, auto_apply=False)["issues"])
     assert "more than 2 characters in frame in S001-01 (3)" in msgs
     assert "more than 2 interactive props in S001-01 (3)" in msgs
 
@@ -295,9 +295,9 @@ def test_generators_carry_the_standards():
     import read_it_in
     import shot_list
     import story_standards
-    assert story_standards.brief(8)[:40] in continuity_book.PROMPT
+    assert story_standards.brief(9)[:40] in continuity_book.PROMPT
     assert "15-25 word" in continuity_book.PROMPT_CHARS
-    assert story_standards.brief(6) in read_it_in.ReadItIn.SCREEN_RULES
+    assert story_standards.brief(8) in read_it_in.ReadItIn.SCREEN_RULES
     assert "COVERAGE STANDARD" in shot_list.SCENE_PROMPT
     continuity_book.PROMPT.format(voices="male", material="x")          # still a valid format template
     assert story_standards.scope_for(1.0)["label"] == "micro-short"
@@ -310,7 +310,7 @@ def test_step6_format_fix_keeps_the_approval(tmp_path, monkeypatch):
         {"type": "dialogue", "character": "Jack", "text": "Whiskey."}]})
     doc = json.loads((pd / "screenplay" / "scene-S004.json").read_text(encoding="utf-8"))
     _w(pd / "screenplay" / "approval.json", {"scene_ids": ["S004"], "hashes": {"S004": screenplay.content_hash(doc)}})
-    ss.audit(pd, "noir", 6)
+    ss.audit(pd, "noir", 8)
     doc = json.loads((pd / "screenplay" / "scene-S004.json").read_text(encoding="utf-8"))
     ap = json.loads((pd / "screenplay" / "approval.json").read_text(encoding="utf-8"))
     assert doc["heading"] == "INT. BAR - NIGHT" and doc["elements"][0]["character"] == "JACK"
@@ -344,7 +344,7 @@ def test_step8_dresses_an_undressed_person_and_names_a_creature(tmp_path, monkey
         {"name": "The Girl", "voice": "child", "token": "THE GIRL, seven, waist-high to an adult; short chestnut-brown hair"},
         {"name": "The White Fox", "voice": "female", "token": "Its white fur carries a soft warm amber glow."}],
         "locations": [{"name": "FOREST", "token": "FOREST, NIGHT"}]})
-    ss.audit(pd, "anime", 8)
+    ss.audit(pd, "anime", 9)
     book = json.loads(bookkit.continuity_file(pd).read_text(encoding="utf-8"))
     girl, fox = book["characters"]
     assert "solid" in girl["token"] and "chestnut-brown hair" in girl["token"]
@@ -363,7 +363,7 @@ def test_step8_moments_out_and_boots_are_no_outfit(tmp_path, monkeypatch):
                                                          "or eleven. Her boots crunch; waist-high to an adult; short "
                                                          "chestnut-brown hair"}],
         "locations": [{"name": "FOREST", "token": "FOREST, NIGHT"}]})
-    ss.audit(pd, "anime", 8)
+    ss.audit(pd, "anime", 9)
     tok = json.loads(bookkit.continuity_file(pd).read_text(encoding="utf-8"))["characters"][0]["token"]
     assert "sprays" not in tok and "crunch" not in tok and "chestnut-brown hair" in tok
     assert re.search(r"\b(?:coat|jacket|sweater|sweatshirt|shirt)\b", tok), tok
@@ -398,7 +398,7 @@ def test_step8_takes_actions_and_scenery_out_of_the_look(tmp_path, monkeypatch):
     import bookkit
     pd = _project(tmp_path, monkeypatch)
     _w(bookkit.continuity_file(pd), {"characters": [{"name": "Judah", "voice": "male", "token": JUDAH}]})
-    rep = ss.audit(pd, "noir", 8)
+    rep = ss.audit(pd, "noir", 9)
     tok = json.loads(bookkit.continuity_file(pd).read_text(encoding="utf-8"))["characters"][0]["token"]
     assert "viewscreen" not in tok and "console" not in tok and "solid blue bandana" in tok
     assert any("action taken out (paws on the console)" in i["issue"] and i["fixed"] for i in rep["issues"])
@@ -409,11 +409,11 @@ def test_step11_outfits_and_turnaround_prompts_are_still_and_on_nothing(tmp_path
     pd = _project(tmp_path, monkeypatch)
     ws = step_home.data_file(pd, "wardrobe_states.json")
     _w(ws, {"Mom": [{"scenes": "S001", "wardrobe": "solid beige cardigan, wiping her hands on a towel, in the kitchen"}]})
-    rep = ss.audit(pd, "noir", 11)
+    rep = ss.audit(pd, "noir", 12)
     assert json.loads(ws.read_text(encoding="utf-8"))["Mom"][0]["wardrobe"] == "solid beige cardigan"
     assert any(i["fixed"] and "Mom (outfit 1)" in i["issue"] for i in rep["issues"])
     # the turnaround is drawn from a still look, whatever the description says
     assert "towel" not in turnaround_sheet.sanitize_turnaround_subject(MOM)
     assert "console" not in turnaround_sheet.sanitize_turnaround_subject(JUDAH)
-    rep = ss.audit(pd, "noir", 11, auto_apply=False)                      # nothing left to fix
+    rep = ss.audit(pd, "noir", 12, auto_apply=False)                      # nothing left to fix
     assert not any("outfit" in i["issue"] for i in rep["issues"])

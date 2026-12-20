@@ -1,4 +1,4 @@
-"""Step 11 outfits from Step 08: one row per distinct outfit, numbered by first scene, pictures follow their outfit."""
+"""Step 12 outfits from Step 09: one row per distinct outfit, numbered by first scene, pictures follow their outfit."""
 import json
 
 import continuity_book as cb
@@ -63,7 +63,7 @@ def test_pictures_follow_their_outfit(tmp_path):
 
 
 def test_an_outfit_edited_on_step_11_joins_the_outfit_it_now_matches(tmp_path, monkeypatch):
-    """Step 08 gave scenes 9-10 a third look; typing outfit 1's look into it on Step 11 makes it part of outfit 1."""
+    """Step 09 gave scenes 9-10 a third look; typing outfit 1's look into it on Step 12 makes it part of outfit 1."""
     from studio_app import routes_post
     from studio_app.api import Request
     pd = _project(tmp_path)

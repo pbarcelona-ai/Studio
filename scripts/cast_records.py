@@ -475,7 +475,7 @@ class WriterUnavailable(RuntimeError):
 
 def default_ask() -> Ask | None:
     """The local writer (Ollama on this computer), started when it is not running. It always fills the records; if
-    it cannot be started, WriterUnavailable says why (Step 08 stops with that message). Only the tests turn it off,
+    it cannot be started, WriterUnavailable says why (Step 09 stops with that message). Only the tests turn it off,
     with STUDIO_RECORDS_LLM=0: the fields then come from the entry's own words."""
     if os.environ.get("STUDIO_RECORDS_LLM", "1").strip().lower() in ("0", "false", "no", "off"):
         return None
@@ -485,17 +485,17 @@ def default_ask() -> Ask | None:
             from local_runners import ollama_lifecycle
             st = ollama_lifecycle.ensure_ollama_started(wait_ready_s=90.0)
         except Exception as e:  # noqa: BLE001
-            raise WriterUnavailable(f"Step 08 needs the local writer to fill the cast records, and starting it failed "
-                                    f"({e}). Start Ollama, then run Step 08 again.") from e
+            raise WriterUnavailable(f"Step 09 needs the local writer to fill the cast records, and starting it failed "
+                                    f"({e}). Start Ollama, then run Step 09 again.") from e
         if st.get("status") == "not_installed":
-            raise WriterUnavailable("Step 08 needs the local writer to fill the cast records, and Ollama is not "
-                                    "installed. Install it (ollama.com) and pull a chat model, then run Step 08 again.")
+            raise WriterUnavailable("Step 09 needs the local writer to fill the cast records, and Ollama is not "
+                                    "installed. Install it (ollama.com) and pull a chat model, then run Step 09 again.")
         if st.get("status") in ("failed", "unreachable_remote"):
-            raise WriterUnavailable(f"Step 08 needs the local writer to fill the cast records, and Ollama did not "
+            raise WriterUnavailable(f"Step 09 needs the local writer to fill the cast records, and Ollama did not "
                                     f"start ({st.get('status')}; see {st.get('log_path') or st.get('url')}).")
         if not bookkit.default_local_model():
             raise WriterUnavailable("Ollama is running but has no chat model. Pull one (for example "
-                                    "`ollama pull qwen2.5:14b`), then run Step 08 again.")
+                                    "`ollama pull qwen2.5:14b`), then run Step 09 again.")
 
     def ask(prompt: str, validate: Callable[[dict], None]) -> dict:
         msgs = [{"role": "system", "content": "You reply with one JSON object and nothing else."},
@@ -546,9 +546,9 @@ def _llm_fields(ask: Ask | None, prompt: str, check: Callable[[dict], None]) -> 
     for _ in range(2):
         try:
             return ask(prompt, check) or {}
-        except Exception as e:  # noqa: BLE001 - asked once more; then Step 08 stops with the reason
+        except Exception as e:  # noqa: BLE001 - asked once more; then Step 09 stops with the reason
             last = e
-    raise WriterUnavailable(f"the local writer did not fill the cast records ({last}). Run Step 08 again.")
+    raise WriterUnavailable(f"the local writer did not fill the cast records ({last}). Run Step 09 again.")
 
 
 # ---------------------------------------------------------------------------------------------------- the book
@@ -752,8 +752,8 @@ def outfit_timeline(rec: dict) -> list[tuple[int, int, str]]:
 
 
 def wardrobe_states(book: dict) -> dict[str, list[dict[str, str]]]:
-    """The records' outfits in Step 08's per-scene wardrobe format (wardrobe_states.json): name -> rows
-    [{"wardrobe", "scenes", "location", "source": "record"}] covering the whole film, the first outfit first (Step 11
+    """The records' outfits in Step 09's per-scene wardrobe format (wardrobe_states.json): name -> rows
+    [{"wardrobe", "scenes", "location", "source": "record"}] covering the whole film, the first outfit first (Step 12
     makes one turnaround per row; its first row is the character's first look)."""
     out: dict[str, list[dict[str, str]]] = {}
     for c in book.get("characters") or []:
@@ -811,7 +811,7 @@ def set_field(entry: dict, field: str, value: str, kind: str = "character") -> d
 
 
 def summary(book: dict) -> dict[str, Any]:
-    """For the Step 08 audit: every entry's id and the required fields it still lacks."""
+    """For the Step 09 audit: every entry's id and the required fields it still lacks."""
     out: dict[str, Any] = {}
     for kind, key in (("character", "characters"), ("location", "locations"), ("prop", "props")):
         for e in book.get(key) or []:

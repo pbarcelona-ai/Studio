@@ -31,7 +31,7 @@ JSDOM.fromURL(url, { beforeParse(w) { const N = class { observe() {} unobserve()
   await wait(200);
   out.bobCards = d.querySelectorAll("#loraGrid .lora-card").length;
   out.bobName = d.getElementById("loraName").value;
-  d.querySelector('.step-pill[data-step="5"]').click();
+  d.querySelector('.step-pill[data-step="7"]').click();
   await wait(300);
   out.closed = !d.body.classList.contains("lora-open");
   out.errors = errors;

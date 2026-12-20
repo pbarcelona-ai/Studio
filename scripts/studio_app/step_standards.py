@@ -105,7 +105,8 @@ THIRD_BODY = re.compile(r"^(?:a|an|the|his|her|their|its)\b.*\b(?:his|her|their)
 MOJIBAKE = re.compile(r"â€[™œ\x9d“”˜¦“–—]|Ã[©¨¡¢£¤¥¦§ª«¬®¯°±²³´µ¶·¸¹º»¼½¾¿]|Â[ ¡-¿]")
 KNOWN_ENGINES = {"auto", "comfyui", "wan2gp", "wan2gp_standard", "wan_diffusers", "diffusers", "gemini", "flux",
                  "local", "ffmpeg", "kokoro", "elevenlabs", "piper", "latentsync", "mmaudio", "stable_audio", "cloud",
-                 "kaggle", "ollama", "sdxl", "qwen", "fal", "replicate", "openai", "veo", "kling", "runway"}
+                 "kaggle", "ollama", "sdxl", "qwen", "fal", "replicate", "openai", "veo", "kling", "runway",
+                 "claude", "codex", "sd_cli", "pack:", "flux2", "local_synth", "nvenc", "cpu_ffmpeg", "off"}
 
 
 # ---------------------------------------------------------------------------------------------------------- helpers
@@ -271,7 +272,7 @@ def _book(pd: Path) -> dict[str, Any]:
 
 
 def _set_names(pd: Path) -> dict[str, str]:
-    """{lower-case set name: its description} of Step 12 (sets_custom.json and the set prompt files)."""
+    """{lower-case set name: its description} of Step 13 (sets_custom.json and the set prompt files)."""
     out: dict[str, str] = {}
     data = _read_json(_p(pd, "sets_custom.json"))
     for k, v in (data.items() if isinstance(data, dict) else []):
@@ -284,7 +285,7 @@ def _set_names(pd: Path) -> dict[str, str]:
 
 
 def _set_for(place: str, sets: dict[str, str]) -> str:
-    """The Step 12 set name that is the scene's place ('' when there is none)."""
+    """The Step 13 set name that is the scene's place ('' when there is none)."""
     p = re.sub(r"\W+", " ", place).strip().lower()
     if not p:
         return ""
@@ -703,7 +704,7 @@ def _step6(pd: Path, slug: str, run: _Run) -> None:
                              "parenthetical is a few words of how the line is said.", scene_id=sid, line_index=i)
                 if who and names and not any(_named(n, who) or _named(who, n) for n in names) \
                         and who.lower() not in lownames:
-                    run.flag(f"{sid} line {i + 1}", f"{sid}: {who} speaks but is not a character of the story (Step 03/"
+                    run.flag(f"{sid} line {i + 1}", f"{sid}: {who} speaks but is not a character of the story (Step 05/"
                              "08): add them or give the line to the right character.", severity="major", scene_id=sid,
                              line_index=i, element_type="dialogue", character=who)
                 if txt and not FIRST_SECOND.search(txt) and THIRD_BODY.match(txt.strip()):
@@ -973,7 +974,7 @@ def _step8(pd: Path, slug: str, run: _Run) -> None:
             if (vis != tok and not vis) or bare:
                 # Nothing a picture can show (a point-of-view hero the script never describes: "Thief A" was "protagonist",
                 # drawn as a copy of the other thief). Autopilot designs a plain look, distinct from the rest of the cast,
-                # that the Step 08 page can change; a person only (a voice marked narrator/creature is left alone).
+                # that the Step 09 page can change; a person only (a voice marked narrator/creature is left alone).
                 import continuity_book
                 others = " ".join(str(o.get("token") or "") for o in chars if o is not c)
                 looks = continuity_book.default_look(name, design_voice,
@@ -1191,7 +1192,7 @@ def _step9(pd: Path, slug: str, run: _Run) -> None:
                         uses[k] = uses.get(k, 0) + 1
         for k, n in sorted(uses.items()):
             if n >= 3 and k not in deleted and not any(k == h or k in h or h in k for h in have if h):
-                run.flag(k, f"\"{k}\" is in {n} shots but has no Step 09 prop plate: its look will drift from shot to "
+                run.flag(k, f"\"{k}\" is in {n} shots but has no Step 10 prop plate: its look will drift from shot to "
                          "shot.")
 
 
@@ -1203,9 +1204,9 @@ def _formula_flag(run: _Run, fname: str, text: str, *, skip: tuple[str, ...] = (
 
 
 def _plate_formula(run: _Run, fname: str, text: str, *, setting: bool) -> None:
-    """Steps 09 and 12 save what the plate shows; Render adds the style, light and framing (and a prop's plain
+    """Steps 10 and 13 save what the plate shows; Render adds the style, light and framing (and a prop's plain
     background) around it, and checks the whole prompt then. So here it must name its subject, and a set or backdrop
-    its place. An empty plate has no action. Step 10 is not held to the formula: it saves a character's look, which is
+    its place. An empty plate has no action. Step 11 is not held to the formula: it saves a character's look, which is
     the [Subject] of other prompts, and style words in it are a fault."""
     skip = ("action", "style", "lighting", "technical")
     _formula_flag(run, fname, text, skip=skip if setting else (*skip, "setting"))
@@ -1270,7 +1271,7 @@ _DOSSIER_LOOK_FIELDS = ("visual_token", "token", "description", "clothing", "con
 
 
 def _step10_dossiers(slug: str, run: _Run) -> None:
-    """Each cast dossier's look (the text its pictures and Step 11 are drawn from): no action, nothing behind them."""
+    """Each cast dossier's look (the text its pictures and Step 12 are drawn from): no action, nothing behind them."""
     try:
         import character_tokens
         listed = character_tokens.list_characters(slug) or []
@@ -1388,7 +1389,7 @@ def _step11(pd: Path, slug: str, run: _Run) -> None:
             have.add("back")                      # the 3-panel sheet carries the full-body back view
         have |= views.get(who, set()) & {"back"}
         if not have:
-            continue                              # not started: Step 11's own page lists it
+            continue                              # not started: Step 12's own page lists it
         miss = [v.replace("three_quarter", "3/4").replace("profile", "side") for v in std.TURNAROUND_VIEWS
                 if v not in have]
         if miss:
@@ -1466,7 +1467,7 @@ def _step12(pd: Path, slug: str, run: _Run) -> None:
         for sc in _scenes(pd):
             place = place_of(str(sc.get("heading") or ""))
             if place and not _set_for(place, sets):
-                run.flag(f"{_sid(sc)} set", f"{_sid(sc)} takes place at {place}, which has no Step 12 set: its "
+                run.flag(f"{_sid(sc)} set", f"{_sid(sc)} takes place at {place}, which has no Step 13 set: its "
                          "keyframes are drawn without a locked set.", severity="major", scene_id=_sid(sc))
 
 
@@ -1574,7 +1575,7 @@ def _step13(pd: Path, slug: str, run: _Run) -> None:
 def _step14(pd: Path, slug: str, run: _Run) -> None:
     d = _read_json(_p(pd, "step_models.json"))
     for k, v in (d.items() if isinstance(d, dict) else []):
-        eng = str(v.get("engine") if isinstance(v, dict) else v or "").strip().lower()
+        eng = str(v.get("engine") if isinstance(v, dict) else v or "").strip().lower().split("|")[0]   # "claude|sonnet": the engine
         if eng and eng not in KNOWN_ENGINES and not any(eng.startswith(x) for x in KNOWN_ENGINES):
             run.flag(f"step {k}", f"Step {k} is set to the engine \"{eng}\", which Studio does not know.")
 
@@ -1797,7 +1798,7 @@ def _step19(pd: Path, slug: str, run: _Run) -> None:
                 if not f.get("fixed"):
                     run.flag(shot_id, f"{shot_id}: {f.get('message')}", scene_id=_sid(sc), highlight=str(f.get("words") or ""))
         for msg, ids in lacking.items():
-            run.flag(f"{_sid(sc)} motion prompts", f"{', '.join(ids)}: {msg}. Say it in the shot's action (Step 13) or "
+            run.flag(f"{_sid(sc)} motion prompts", f"{', '.join(ids)}: {msg}. Say it in the shot's action (Step 14) or "
                      "in its motion prompt.", scene_id=_sid(sc))
 
 
@@ -1980,8 +1981,9 @@ def _step23(pd: Path, slug: str, run: _Run) -> None:
                      severity="major")
 
 
-_CHECKS = {1: _step1, 2: _step2, 3: _step3, 4: _step4, 5: _step5, 6: _step6, 7: _step7, 8: _step8, 9: _step9,
-           10: _step10, 11: _step11, 12: _step12, 13: _step13, 14: _step14, 15: _step15, 16: _step16, 17: _step17,
+_CHECKS = {   # today's step number -> its check (the functions keep the numbers of scheme 2, before Setup moved)
+           1: _step1, 2: _step7, 3: _step14, 4: _step2, 5: _step3, 6: _step4, 7: _step5, 8: _step6, 9: _step8,
+           10: _step9, 11: _step10, 12: _step11, 13: _step12, 14: _step13, 15: _step15, 16: _step16, 17: _step17,
            18: _step18, 19: _step19, 20: _step20, 21: _step21, 22: _step22, 23: _step23}
 
 

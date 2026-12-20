@@ -158,7 +158,7 @@ def test_auto_cascade_sync_flows_forward_and_refreshes_keyframes(tmp_path: Path)
         patch("character_tokens.list_characters", return_value=[]),
         patch("character_tokens.load_character", return_value=None),
     ):
-        # Approving the Cast (Step 10) updates the Shot List (13) and Keyframes (18), never the Continuity Book (08)
+        # Approving the Cast (Step 11) updates the Shot List (13) and Keyframes (18), never the Continuity Book (08)
         with upstream_policy.approving(step_numbers.CAST):
             res = workflow_sync.auto_cascade_sync(pd, "kf_demo", step_numbers.CAST, force=False)
 

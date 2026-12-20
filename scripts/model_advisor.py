@@ -54,8 +54,8 @@ STYLE = {
 }
 
 STEPS = {   # id -> (title, where it is chosen on the page)
-    "screenplay": ("Screenplay & Story Beats", "Step 06: Screenplay Editor"),
-    "image": ("Pictures & Turnarounds", "Step 11: Look Development & Turnarounds"),
+    "screenplay": ("Screenplay & Story Beats", "Step 08: Screenplay Editor"),
+    "image": ("Pictures & Turnarounds", "Step 12: Look Development & Turnarounds"),
     "keyframe": ("Keyframe stills", "Step 18: Storyboard Keyframes"),
     "video_i2v": ("Video clips from keyframes", "Step 19: Motion & Video Synthesis"),
     "video_t2v": ("Video clips from text", "Models tab: Video Models"),
@@ -327,17 +327,17 @@ def autopilot_recommend(look, step, shot_type=None, hardware=None):
     elif step in ("keyframe", "keyframes", "step_18"):
         if "close" in shot_type or "face" in shot_type:
             return {
-                "model": "flux1_dev",
-                "label": "FLUX.1-dev + InstantID",
-                "why": "High-fidelity facial detail and character consistency for dialogue close-ups.",
+                "model": "flux2_klein_4b",
+                "label": "FLUX.2 Klein + reference pictures",
+                "why": "Faces and outfits follow the cast's turnaround pictures in dialogue close-ups.",
                 "execution_target": "huggingface" if hardware in ("auto", "mac", "cpu") else "local",
                 "dialect": "american",
                 "voice_mode": "dialogue",
             }
         return {
-            "model": "flux1_dev",
-            "label": "FLUX.1-dev (Cinematic)",
-            "why": "Cinematic lighting, depth, and anatomical accuracy aligned to your style recipe.",
+            "model": "flux2_klein_4b",
+            "label": "FLUX.2 Klein (Cinematic, reference pictures)",
+            "why": "Keeps the cast, props and sets of the reference pictures, in your style recipe.",
             "execution_target": "huggingface" if hardware in ("auto", "mac", "cpu") else "local",
             "dialect": "american",
             "voice_mode": "dialogue",
@@ -393,10 +393,10 @@ def autopilot_recommend(look, step, shot_type=None, hardware=None):
             "dialect": "american",
             "voice_mode": "dialogue",
         }
-    elif step in ("screenplay", "step_06"):
+    elif step in ("screenplay", "step_08"):
         return {
-            "model": "qwen25_72b",
-            "label": "Qwen 2.5 72B Instruct (Screenplay Specialist)",
+            "model": "claude",
+            "label": "Claude (Screenplay)",
             "why": "Dialogue-first adaptation preserving story tone, character banter, and dramatic beats.",
             "execution_target": "cloud_api",
             "dialect": "american",

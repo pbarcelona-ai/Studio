@@ -1,4 +1,4 @@
-"""Tests for Step 12 Reference Photo Import, Film-Style Conversion, Multi-View Sets, and Baseline Locking."""
+"""Tests for Step 13 Reference Photo Import, Film-Style Conversion, Multi-View Sets, and Baseline Locking."""
 from __future__ import annotations
 
 import base64
@@ -44,7 +44,7 @@ def test_sets_import_real_photo_convert_to_3d_pixar_multiview_and_baseline_rerun
     monkeypatch.setattr(routes_get, "pdir", lambda s, kind="book": tmp_path / "projects" / "books" / s)
     monkeypatch.setattr(routes_post, "pdir", lambda s, kind="book": tmp_path / "projects" / "books" / s)
 
-    # Step 07 global_params.json: 3D Pixar animated film style (NOT live action!)
+    # Step 02 global_params.json: 3D Pixar animated film style (NOT live action!)
     (pd / "global_params.json").write_text(
         json.dumps(
             {
@@ -189,7 +189,7 @@ def test_sets_import_real_photo_convert_to_3d_pixar_multiview_and_baseline_rerun
     assert by_vid["kitchen_doorway"]["has_converted"] is True
     assert by_vid["kitchen_doorway"]["is_baseline"] is False
 
-    # 7. Verify Step 18 context resolver automatically picks up the baselined Step 12 set plate!
+    # 7. Verify Step 18 context resolver automatically picks up the baselined Step 13 set plate!
     kf_ctx = keyframe_context.load_keyframe_project_context(slug, pd)
     assert kf_ctx["set_plates_count"] >= 1
     assert kf_ctx["set_images"]["living room"].name == "the_living_room_baseline.png"
@@ -302,7 +302,7 @@ def test_sets_baseline_image_to_text_syncs_downstream_steps(
     monkeypatch.setattr(character_tokens, "CHARACTERS_ROOT", tmp_path / "projects" / "characters")
     monkeypatch.setattr(routes_post, "pdir", lambda s, kind="book": tmp_path / "projects" / "books" / s)
 
-    # Seed Step 08 Continuity Book, Step 12 baselined image, Step 13 Shot List, and Step 18 Keyframes (with 1 locked!)
+    # Seed Step 09 Continuity Book, Step 13 baselined image, Step 14 Shot List, and Step 18 Keyframes (with 1 locked!)
     (pd / f"{slug}.json").write_text(
         json.dumps(
             {
@@ -411,15 +411,15 @@ def test_sets_baseline_image_to_text_syncs_downstream_steps(
     assert vs["keyframes_updated"] == 1
     assert vs["keyframes_skipped_locked"] == 1
 
-    # Step 08 Continuity Book comes before Step 12: left as it was
+    # Step 09 Continuity Book comes before Step 13: left as it was
     cb_after = json.loads((pd / f"{slug}.json").read_text(encoding="utf-8"))
     assert "blue-gray sofa" not in cb_after["locations"][0]["token"]
 
-    # Verify Step 12 sets_custom.json updated
+    # Verify Step 13 sets_custom.json updated
     sc_after = json.loads((pd / "sets_custom.json").read_text(encoding="utf-8"))
     assert "maroon floral rug" in sc_after["living room"]["description"]
 
-    # Verify Step 13 Shot List reconciled
+    # Verify Step 14 Shot List reconciled
     sl_after = json.loads((pd / "shots" / "shotlist.json").read_text(encoding="utf-8"))
     assert "right-wall window" in sl_after["scenes"][0]["shots"][0]["composition"]
 
@@ -431,7 +431,7 @@ def test_sets_baseline_image_to_text_syncs_downstream_steps(
 
 
 def test_every_route_calls_a_function_that_takes_the_request() -> None:
-    """A helper written between @route and its function took the route over: Step 12's photo delete failed every time."""
+    """A helper written between @route and its function took the route over: Step 13's photo delete failed every time."""
     import inspect
 
     from studio_app import api, handler  # noqa: F401  handler registers the routes

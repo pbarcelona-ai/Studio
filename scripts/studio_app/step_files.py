@@ -1,9 +1,9 @@
 """One folder per pipeline step for what the user saves there: prompts as text files, pictures and videos.
 
-    <project>/steps/<NN>_<step id>/prompts/<name>.txt     e.g. steps/10_cast/prompts/The Panther.txt
-    <project>/steps/<NN>_<step id>/pictures/<name>.png    e.g. steps/12_locations/pictures/Kitchen.png
-    <project>/steps/<NN>_<step id>/videos/<name>.mp4      e.g. steps/19_video/videos/S001-04.mp4
-    <project>/steps/<NN>_<step id>/fields/<box>.txt       what the user typed into the step's text boxes (field_memory.py)
+    <project>/steps/<NN>_<pill name>/prompts/<name>.txt     e.g. steps/11_cast/prompts/The Panther.txt
+    <project>/steps/<NN>_<pill name>/pictures/<name>.png    e.g. steps/13_static_sets/pictures/Kitchen.png
+    <project>/steps/<NN>_<pill name>/videos/<name>.mp4      e.g. steps/19_video/videos/S001-04.mp4
+    <project>/steps/<NN>_<pill name>/fields/<box>.txt       what the user typed into the step's text boxes (field_memory.py)
 
 A prompt file is named after what it describes (the character, set, prop or shot) and holds only the prompt text, so
 it can be read and edited in any text editor. Saving a prompt again replaces its file. A prompt of something with an id
@@ -67,10 +67,8 @@ def check_kind(kind: object) -> str:
 
 
 def step_folder_name(step: int) -> str:
-    """'10_cast': the step's number and id from step_numbers.STEPS."""
-    n = check_step(step)
-    sid = next(s[1] for s in step_numbers.STEPS if s[0] == n)
-    return f"{n:02d}_{sid}"
+    """'11_cast', '13_static_sets': the step's folder, named as its pill (step_numbers.folder_name)."""
+    return step_numbers.folder_name(check_step(step))
 
 
 def step_dir(pd: Path, step: int, *, create: bool = False) -> Path:
@@ -142,7 +140,7 @@ def _words(text: object, n: int = 8) -> str:
 
 
 def shot_title(pd: Path, shot_id: object) -> str:
-    """'MCU Tommy waves at the kitchen window': a shot's type and what happens in it, from the Step 13 shot list."""
+    """'MCU Tommy waves at the kitchen window': a shot's type and what happens in it, from the Step 14 shot list."""
     sid = str(shot_id or "").strip()
     m = re.match(r"^(.*)-(\d+)$", sid)
     data = _read_json(step_layout.project_path(pd) / "shots" / "shotlist.json")
@@ -170,7 +168,7 @@ def video_prompt_title(pd: Path, shot_id: object) -> str:
 
 
 def style_prompt_text(gp: object) -> str:
-    """The Step 07 look's prompt file: its positive and negative words and its motion cadence."""
+    """The Step 02 look's prompt file: its positive and negative words and its motion cadence."""
     g = gp if isinstance(gp, dict) else {}
     parts = [(lbl, str(g.get(k) or "").strip()) for lbl, k in (("Positives", "positives"), ("Negatives", "negatives"),
                                                                 ("Motion", "motion_cadence"))]
@@ -178,7 +176,7 @@ def style_prompt_text(gp: object) -> str:
 
 
 def save_style_prompt(pd: Path) -> Path | None:
-    """Write the project's Step 07 look (global_params.json) as 'Look - <look> style prompt.txt'."""
+    """Write the project's Step 02 look (global_params.json) as 'Look - <look> style prompt.txt'."""
     gp = _read_json(step_layout.project_path(pd) / "global_params.json")
     if not isinstance(gp, dict):
         return None
@@ -272,7 +270,7 @@ def fill_in(pd: Path, slug: str, step: int) -> int:
         try:
             return step_home.write_cast_prompts(pd, slug, keep_existing=True)
         except Exception as e:
-            log.warning("could not write the Step 10 prompt files of %s: %s", slug, e)
+            log.warning("could not write the Step 11 prompt files of %s: %s", slug, e)
             return 0
     try:
         items = _saved_prompts(pd, slug, check_step(step))

@@ -100,7 +100,7 @@ def test_continuity_edit_and_book_audit_clean_character_clutter(tmp_path):
         encoding="utf-8",
     )
 
-    report = early_prompt_audit.audit_step(pdir, pdir.name, 8, use_llm=False, auto_apply=True, record_sync=False)
+    report = early_prompt_audit.audit_step(pdir, pdir.name, 9, use_llm=False, auto_apply=True, record_sync=False)
     assert report["ok"] is True
     assert report["fixes_applied"] >= 1
     reloaded = continuity_book.load(pdir)
@@ -183,7 +183,7 @@ def test_an_introduction_keeps_no_action_and_two_names_stay_apart():
 
 def test_locations_keep_their_lighting_and_the_scripts_description():
     """A NIGHT kitchen lost its lighting in the location sanitizer and its plate came out sunny and modern; the
-    script's "A warm kitchen with copper pots and jars of amber honey…" never reached Step 12."""
+    script's "A warm kitchen with copper pots and jars of amber honey…" never reached Step 13."""
     import continuity_book as cb
     kept = cb.sanitize_and_dedupe_locations([{"name": "FARMHOUSE KITCHEN", "token": "FARMHOUSE KITCHEN, NIGHT",
                                               "lighting": "strict night lighting"}])
@@ -237,7 +237,7 @@ def test_cast_names_in_capitals_are_cased_as_names():
 
 
 def test_the_step_08_audit_does_not_undo_the_books_voice(tmp_path):
-    """The Step 08 auditor's own pronoun count turned June (a waitress) male from "June refills his coffee" (Sal's)
+    """The Step 09 auditor's own pronoun count turned June (a waitress) male from "June refills his coffee" (Sal's)
     and auto-applied it after the book was made."""
     import continuity_book as cb
     pd = tmp_path / "diner"
@@ -278,7 +278,7 @@ def test_groups_and_things_that_never_speak_are_story_elements_not_cast(tmp_path
 
 
 def test_story_elements_stay_out_of_the_step_11_turnaround_list(tmp_path, monkeypatch):
-    """Robot short (re-run): the book cast only the robot, but Step 11 gathered names from the coverage too and drew
+    """Robot short (re-run): the book cast only the robot, but Step 12 gathered names from the coverage too and drew
     "The Crows" and "The Sunflower" as people again."""
     import continuity_book as cb
     from studio_app import routes_get

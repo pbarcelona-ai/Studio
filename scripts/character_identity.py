@@ -1,6 +1,6 @@
 """Character identity control for turnarounds, costume changes, and cast distinctness.
 
-Enforces three core rules across Step 11 (Turnarounds) and Step 18 (Keyframes):
+Enforces three core rules across Step 12 (Turnarounds) and Step 18 (Keyframes):
 1. Same canonical character = same face/body regardless of outfit, title, or scene state
    (e.g. ``TOMMY``, ``CAPTAIN TOMMY``, ``TOMMY (CRAYON-MARKED)`` all share identity ``tommy``;
    ``JUDAH`` and ``FIRST OFFICER JUDAH`` share identity ``judah``).
@@ -74,10 +74,10 @@ def _clean_tokens(text: str) -> list[str]:
 
 
 def _book_cast_names(project_dir: Path) -> list[str]:
-    """The character names of the project's continuity book (Step 08), e.g. ["Arthur Penn", "Clara Penn"]."""
+    """The character names of the project's continuity book (Step 09), e.g. ["Arthur Penn", "Clara Penn"]."""
     try:
         import step_layout
-        pd = step_layout.project_path(project_dir)       # keeps the steps/08_continuity/ redirect
+        pd = step_layout.project_path(project_dir)       # keeps the steps/09_continuity/ redirect
         cands = [pd / f"{pd.name}.json", pd / "continuity.json"]
     except (TypeError, ImportError):
         return []
@@ -136,7 +136,7 @@ def auto_alias_links(full_names: list[str] | tuple[str, ...]) -> dict[str, str]:
 def load_identity_overrides(project_dir: Path, *, auto: bool = True) -> dict[str, str]:
     """Character identity links: the manual ones from `<project>/character_identity.json`, plus (with `auto`) the
     first-name / last-name aliases of the continuity book's full names (auto_alias_links), so "ARTHUR" in the
-    screenplay is "Arthur Penn" in Steps 06, 08, 11, 15 and 18. A manual link always wins over an automatic one."""
+    screenplay is "Arthur Penn" in Steps 08, 09, 12, 15 and 18. A manual link always wins over an automatic one."""
     manual: dict[str, str] = {}
     p = step_home.data_file(project_dir, "character_identity.json")
     if p.is_file():

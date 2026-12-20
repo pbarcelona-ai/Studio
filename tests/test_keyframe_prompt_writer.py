@@ -58,11 +58,11 @@ def test_a_written_prompt_is_not_marked_as_yours(pd):
     text = write("S001-01")["prompt"]
     meta = {"prompts": {"S001-01": "old words"}, "user_edited": ["S001-01"]}
     keyframe_store.set_prompt(pd, meta, "S001-01", text, default=keyframe_context.default_prompt_for("demo", pd, "S001-01"))
-    assert meta["user_edited"] == []                        # so later changes of Steps 07-13 reach it
+    assert meta["user_edited"] == []                        # so later changes of Steps 02-14 reach it
 
 
 def test_a_shot_that_is_not_in_the_shot_list_is_named(pd):
-    with pytest.raises(routes_post.PlanError, match="S009-01 is not in the Step 13 shot list"):
+    with pytest.raises(routes_post.PlanError, match="S009-01 is not in the Step 14 shot list"):
         write("S009-01")
 
 

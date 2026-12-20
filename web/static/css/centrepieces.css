@@ -1,6 +1,6 @@
-/* Studio centrepieces (Steps 10, 12, 18, 19): the one picture at the top of each step that shows the whole step at a glance.
+/* Studio centrepieces (Steps 11, 13, 18, 19): the one picture at the top of each step that shows the whole step at a glance.
    Each borrows a real object from the film room, so the step reads at once:
-   the cast stands on the same studio backdrop as Step 11's turnarounds; the sets are pinned up as a plate board;
+   the cast stands on the same studio backdrop as Step 12's turnarounds; the sets are pinned up as a plate board;
    the keyframes are a contact sheet, scenes in the margin in grease pencil and shots needing attention circled in red pencil;
    the clips are a film strip whose frames are as wide as their clips are long.
    Colours come from studio_design.css. Film and photographic paper stay dark in both themes, as they are. */
@@ -21,7 +21,7 @@
 /* a card just opened from a centrepiece is marked for a moment */
 .cp-opened { outline: 2px solid var(--c-tungsten) !important; outline-offset: 3px; }
 
-/* ---- Step 10: the cast lineup on the studio backdrop ---- */
+/* ---- Step 11: the cast lineup on the studio backdrop ---- */
 .cp-lineup__row {
   display: flex; overflow-x: auto; scroll-snap-type: x proximity; border-radius: var(--radius-sm);
   background: linear-gradient(to bottom, var(--c-cyc) 0 74%, #c9c8ce 74% 100%);
@@ -40,7 +40,7 @@
 .cp-lineup__pick:hover .cp-lineup__figure img { filter: brightness(1.06); }
 .cp-lineup__pick:focus-visible { outline-offset: -3px; }
 
-/* ---- Step 12: the plate board, sets in set order ---- */
+/* ---- Step 13: the plate board, sets in set order ---- */
 .cp-plates__row { display: flex; gap: var(--space-3); overflow-x: auto; scroll-snap-type: x proximity; padding-bottom: 6px; }
 .cp-plates__item { flex: 0 0 clamp(200px, 22vw, 280px); scroll-snap-align: start; }
 .cp-plates__pick { display: flex; flex-direction: column; gap: 6px; width: 100%; }

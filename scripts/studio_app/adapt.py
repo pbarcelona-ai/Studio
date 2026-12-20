@@ -146,7 +146,7 @@ def screenplay_data(slug, sid: str = "") -> dict:
 
 
 def _mirror_readin_screenplay(d: Path, plan: dict, saved_scenes: dict[str, tuple[str, list]]) -> None:
-    """Keep readin/screenplay.json synced with Step 06 edits and clear stale pre-edit block.wardrobe."""
+    """Keep readin/screenplay.json synced with Step 08 edits and clear stale pre-edit block.wardrobe."""
     import json as _json
 
     readin_sp_path = d / "readin" / "screenplay.json"

@@ -168,11 +168,11 @@ class Run:
         t_all = time.time()
         try:
             if self.resume_slug:
-                # resume an existing project after Step 13 (its screenplay, book, sets and shot list stay): Step 09
+                # resume an existing project after Step 14 (its screenplay, book, sets and shot list stay): Step 10
                 # is pulled again, then the plates, keyframes, clips and the rest are made with the code as it is now
                 self.slug = self.r["slug"] = self.resume_slug
                 self.r["resumed_at_step"] = 9
-                self.call("Step 09 props pull (resume, fresh)", "/api/v2_props_backdrops_extract",
+                self.call("Step 10 props pull (resume, fresh)", "/api/v2_props_backdrops_extract",
                           {"project": self.slug, "merge_existing": False, **WRITER})
                 # Step 18 keeps saved prompts (an edit is never overwritten); the resumed film takes what the
                 # builder makes now with 🔄 Sync Prompt (the earlier run's prompts were the runner's, nobody edited them)
@@ -182,45 +182,45 @@ class Run:
                 return self._finish(t_all)
             self.ingest()
             self.gate(1)
-            ch = self.call("Step 02 chapters", "/api/chapters", project=self.slug) or {}
+            ch = self.call("Step 04 chapters", "/api/chapters", project=self.slug) or {}
             chapters = ch.get("chapters") or []
             if not chapters and not (self.r.get("ingest") or {}).get("kind") == "script":
-                self.call("Step 02 read & split (v2_ingest_book)", "/api/v2_ingest_book", {"project": self.slug})
+                self.call("Step 04 read & split (v2_ingest_book)", "/api/v2_ingest_book", {"project": self.slug})
             self.gate(2)
             lr = _LOOKS.get(self.look) or {}
-            sp = self.call("Step 06 screenplay (check)", "/api/screenplay", probe=True, project=self.slug) or {}
+            sp = self.call("Step 08 screenplay (check)", "/api/screenplay", probe=True, project=self.slug) or {}
             if not (sp.get("scenes") or []):
-                self.call("Steps 03-06 read it in (coverage, beats, screenplay)", "/api/read_it_in",
+                self.call("Steps 05-08 read it in (coverage, beats, screenplay)", "/api/read_it_in",
                           {"project": self.slug, "minutes": self.minutes, **WRITER}, job=True)
             else:
                 self.r["screenplay_from_import"] = len(sp.get("scenes") or [])
             for st in (3, 4, 5, 6):
                 self.gate(st)
-            self.call("Step 07 style + runtime (global_params)", "/api/global_params",
+            self.call("Step 02 style + runtime (global_params)", "/api/global_params",
                       {"project": self.slug, "look": self.look, "target_minutes": self.minutes, **lr})
             self.gate(7)
-            cb = self.call("Step 08 continuity (check)", "/api/continuity_book", project=self.slug) or {}
+            cb = self.call("Step 09 continuity (check)", "/api/continuity_book", project=self.slug) or {}
             if not ((cb.get("book") or {}).get("characters") or []):
-                self.call("Step 08 continuity bootstrap", "/api/continuity_bootstrap", {"project": self.slug})
+                self.call("Step 09 continuity bootstrap", "/api/continuity_bootstrap", {"project": self.slug})
             # Studio's order: the step's auditor first (its fixes change the book), then the book is approved
             if self.mode == "guided":
                 self.audit(8)
-            self.call("Step 08 continuity approve", "/api/continuity_approve", {"project": self.slug})
+            self.call("Step 09 continuity approve", "/api/continuity_approve", {"project": self.slug})
             if self.mode == "guided":
                 self.approve(8)
             if self.mode == "guided":
-                self.call("Step 09 props pull from script", "/api/v2_props_backdrops_extract", {"project": self.slug, "merge_existing": True, **WRITER})
+                self.call("Step 10 props pull from script", "/api/v2_props_backdrops_extract", {"project": self.slug, "merge_existing": True, **WRITER})
                 self.gate(9)
-            self.call("Step 10 cast sync", "/api/characters", project=self.slug)
+            self.call("Step 11 cast sync", "/api/characters", project=self.slug)
             self.gate(10)
             self.turnarounds()
             self.gate(11)
             self.sets()
             self.gate(12)
-            sl = self.call("Step 13 shot list (check)", "/api/shot_list", project=self.slug) or {}
+            sl = self.call("Step 14 shot list (check)", "/api/shot_list", project=self.slug) or {}
             if not ((sl.get("list") or {}).get("scenes") or []):
-                self.call("Step 13 shot list write", "/api/shot_list", {"project": self.slug, "queue": True, **WRITER}, job=True)
-            self.call("Step 13 shot list approve", "/api/shot_list_approve", {"project": self.slug})
+                self.call("Step 14 shot list write", "/api/shot_list", {"project": self.slug, "queue": True, **WRITER}, job=True)
+            self.call("Step 14 shot list approve", "/api/shot_list_approve", {"project": self.slug})
             self.gate(13)
             self.back_half(sl if ((sl.get("list") or {}).get("scenes") or []) else None)
         except Exception as e:  # noqa: BLE001
@@ -230,7 +230,7 @@ class Run:
         return self._finish(t_all)
 
     def back_half(self, sl):
-        """Steps 09 plates and 14-23 (the part a resumed run repeats)."""
+        """Steps 10 plates and 14-23 (the part a resumed run repeats)."""
         try:
             self.prop_plates(sl)
             self.gate(14)
@@ -272,35 +272,35 @@ class Run:
         self.say(f"done in {self.r['secs_total'] / 60:.1f} min, {len(self.r['errors'])} error(s)")
 
     def turnarounds(self):
-        td = self.call("Step 11 turnarounds (list)", "/api/v2_turnarounds", project=self.slug) or {}
+        td = self.call("Step 12 turnarounds (list)", "/api/v2_turnarounds", project=self.slug) or {}
         for tc in td.get("characters") or []:
             outfits = tc.get("outfits") or []
             of = outfits[0] if outfits else {}
             front = ((of.get("views") or {}).get("front")) or {}
             if front.get("has_image") or not tc.get("name"):
                 continue
-            self.call(f"Step 11 turnaround {tc['name']}", "/api/v2_turnaround_render",
+            self.call(f"Step 12 turnaround {tc['name']}", "/api/v2_turnaround_render",
                       {"project": self.slug, "character": tc["name"], "outfit_id": of.get("id") or "default", "view": "front",
                        "desc": tc.get("desc") or tc.get("description") or "", "wardrobe": of.get("wardrobe") or "", "look": self.look,
                        "engine": "local"})
-        # the other views in one canvas from the front view, then the Step 10 expression sheet and the line-up
+        # the other views in one canvas from the front view, then the Step 11 expression sheet and the line-up
         for tc in td.get("characters") or []:
             if not tc.get("name"):
                 continue
-            res = self.call(f"Step 11 views {tc['name']}", "/api/v2_turnaround_views",
+            res = self.call(f"Step 12 views {tc['name']}", "/api/v2_turnaround_views",
                             {"project": self.slug, "character": tc["name"], "engine": "local"}) or {}
             self.r.setdefault("turnaround_views", {})[tc["name"]] = {k: res.get(k) for k in ("status", "figures", "tries")}
-            res = self.call(f"Step 10 expressions {tc['name']}", "/api/v2_expression_sheet",
+            res = self.call(f"Step 11 expressions {tc['name']}", "/api/v2_expression_sheet",
                             {"project": self.slug, "character": tc["name"], "engine": "local"}) or {}
             self.r.setdefault("expression_sheets", {})[tc["name"]] = {k: res.get(k) for k in ("status", "figures", "tries")}
-        res = self.call("Step 10 cast line-up", "/api/v2_cast_lineup", {"project": self.slug, "engine": "local"}) or {}
+        res = self.call("Step 11 cast line-up", "/api/v2_cast_lineup", {"project": self.slug, "engine": "local"}) or {}
         self.r["cast_lineup"] = {k: res.get(k) for k in ("status", "characters", "figures")}
 
     def prop_plates(self, sl=None):
-        """Step 09 plates for the props and backdrops the film needs: every hero prop, and every prop or backdrop the
+        """Step 10 plates for the props and backdrops the film needs: every hero prop, and every prop or backdrop the
         shot list puts in 2 or more shots, that has no plate yet. A story with none renders none."""
         if sl is None:
-            sl = self.call("Step 13 shot list (props)", "/api/shot_list", project=self.slug) or {}
+            sl = self.call("Step 14 shot list (props)", "/api/shot_list", project=self.slug) or {}
         uses = {}
         for sc in (sl.get("list") or {}).get("scenes") or []:
             for sh in sc.get("shots") or []:
@@ -309,7 +309,7 @@ class Run:
                     k = re.sub(r"^(?:the|a|an)\s+", "", re.sub(r"\s*\([^)]*\)", "", str(pr or "")).strip().lower())
                     if k:
                         uses[k] = uses.get(k, 0) + 1
-        pb = self.call("Step 09 props pull (after shot list)", "/api/v2_props_backdrops_extract",
+        pb = self.call("Step 10 props pull (after shot list)", "/api/v2_props_backdrops_extract",
                        {"project": self.slug, "merge_existing": True}) or {}
         def base(name):
             # "overturned pot (lower edge)", "overturned pots", "THE SUNFLOWER (partial)": one object, one plate
@@ -334,15 +334,15 @@ class Run:
                     or not (shots >= 2 or str(it.get("tier") or "") == "hero")):
                 continue
             done.add(b)
-            self.call(f"Step 09 plate {it.get('record_id') or name}", "/api/v2_prop_backdrop_render",
+            self.call(f"Step 10 plate {it.get('record_id') or name}", "/api/v2_prop_backdrop_render",
                       {"project": self.slug, "name": name, "kind": it.get("kind") or "prop", "id": it.get("id") or "",
                        "engine": "local"})
             n += 1
         self.r["prop_plates"] = n
 
     def sets(self):
-        cb = self.call("Step 12 continuity (locations)", "/api/continuity_book", project=self.slug) or {}
-        hid = self.call("Step 12 sets hidden", "/api/v2_sets_hidden", project=self.slug) or {}
+        cb = self.call("Step 13 continuity (locations)", "/api/continuity_book", project=self.slug) or {}
+        hid = self.call("Step 13 sets hidden", "/api/v2_sets_hidden", project=self.slug) or {}
         existing = hid.get("set_images") or {}
         deleted = {str(x or "").lower() for x in hid.get("deleted") or []}
         seen, n = set(), 0
@@ -357,7 +357,7 @@ class Run:
             stem = re.sub(r"[^a-z0-9]+", "_", low).strip("_")
             if existing.get(low) or existing.get(stem):
                 continue
-            self.call(f"Step 12 set plate {name}", "/api/v2_set_render",
+            self.call(f"Step 13 set plate {name}", "/api/v2_set_render",
                       {"project": self.slug, "name": name, "view_id": "main", "view_label": "Establishing View",
                        "description": "" if isinstance(loc, str) else str(loc.get("description") or loc.get("token") or ""),
                        "lighting": "" if isinstance(loc, str) else str(loc.get("lighting") or ""), "engine": "local"})
@@ -376,8 +376,8 @@ class Run:
         return [s for s in todo if s in speaking or s in rest]
 
     def speaking_ids(self) -> set:
-        """Shot ids that carry a spoken line in the approved Step 13 shot list (the keyframe list does not say)."""
-        f = ROOT / "projects" / self.slug / "steps" / "13_shots" / "shots" / "shotlist.json"
+        """Shot ids that carry a spoken line in the approved Step 14 shot list (the keyframe list does not say)."""
+        f = ROOT / "projects" / self.slug / "steps" / "14_shots" / "shots" / "shotlist.json"
         try:
             doc = json.loads(f.read_text(encoding="utf-8"))
         except (OSError, ValueError):
@@ -440,7 +440,7 @@ _LOOKS: dict = {}
 
 
 def _load_looks():
-    """The Step 07 style recipe each look gets from Autopilot (V2_STYLE_RECIPES lives in the page; the server registry holds the same)."""
+    """The Step 02 style recipe each look gets from Autopilot (V2_STYLE_RECIPES lives in the page; the server registry holds the same)."""
     sys.path.insert(0, str(ROOT / "scripts"))
     import character_types_registry as ctr
     for st in ctr.list_styles():
@@ -503,7 +503,7 @@ def main(argv):
         if argv == ["all"] and out.is_file() and json.loads(out.read_text(encoding="utf-8")).get("finished"):
             continue
         run = Run(cid)
-        run.resume_slug = os.environ.get("HW_RESUME_SLUG", "").strip()   # resume that project after Step 13
+        run.resume_slug = os.environ.get("HW_RESUME_SLUG", "").strip()   # resume that project after Step 14
         run.run()
 
 

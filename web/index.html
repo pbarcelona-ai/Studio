@@ -369,55 +369,60 @@
 
     <div id="msg" class="warn" role="status" aria-live="polite"></div>
 
-    <!-- 6 PRODUCTION PHASES BAR (22 GUIDED STEPS) & CREATIVE WORKBENCH TOGGLE -->
+    <!-- 7 PRODUCTION PHASES BAR (23 GUIDED STEPS) & CREATIVE WORKBENCH TOGGLE -->
     <nav class="pipeline-phases-bar" id="pipelinePhasesBar" aria-label="Studio Production Pipeline">
       <div class="phase-group phase-active" data-phase="1">
-        <div class="phase-header"><span class="phase-num">Phase 1</span><span class="phase-name">Story & Script</span></div>
+        <div class="phase-header"><span class="phase-num">Phase 1</span><span class="phase-name">Setup</span></div>
         <div class="phase-steps">
           <button type="button" class="step-pill active" data-step="1" title="Step 01: Ingest & Source">01 Ingest</button>
-          <button type="button" class="step-pill" data-step="2" title="Step 02: Check & Split Chapters">02 Chapters</button>
-          <button type="button" class="step-pill" data-step="3" title="Step 03: Coverage & Logline">03 Coverage</button>
-          <button type="button" class="step-pill" data-step="4" title="Step 04: Format & Runtime Scope">04 Scope</button>
-          <button type="button" class="step-pill" data-step="5" title="Step 05: Story Outline &amp; Beat Sheet">05 Outline</button>
-          <button type="button" class="step-pill" data-step="6" title="Step 06: Screenplay Editor">06 Script</button>
+          <button type="button" class="step-pill" data-step="2" title="Step 02: Art Direction & Style">02 Style</button>
+          <button type="button" class="step-pill" data-step="3" title="Step 03: Hardware & Where to Run">03 Hardware</button>
         </div>
       </div>
       <div class="phase-group" data-phase="2">
-        <div class="phase-header"><span class="phase-num">Phase 2</span><span class="phase-name">Cast & World</span></div>
+        <div class="phase-header"><span class="phase-num">Phase 2</span><span class="phase-name">Story & Script</span></div>
         <div class="phase-steps">
-          <button type="button" class="step-pill" data-step="7" title="Step 07: Art Direction & Style">07 Style</button>
-          <button type="button" class="step-pill" data-step="8" title="Step 08: Continuity & Rules">08 Continuity</button>
-          <span class="pill-stack"><button type="button" class="step-pill" data-step="9" title="Step 09: Visual Props & Dynamic Backdrops">09 Props</button><button type="button" class="lora-branch" data-lora-source="props" title="LoRA Learning: train a LoRA on the props pictures">LoRA</button></span>
-          <span class="pill-stack"><button type="button" class="step-pill" data-step="10" title="Step 10: Cast & Characters">10 Cast</button><button type="button" class="lora-branch" data-lora-source="cast" title="LoRA Learning: train a LoRA on the cast pictures">LoRA</button></span>
-          <span class="pill-stack"><button type="button" class="step-pill" data-step="11" title="Step 11: Look Development & Turnarounds">11 Turnaround</button><button type="button" class="lora-branch" data-lora-source="turnarounds" title="LoRA Learning: train a LoRA on the turnaround pictures">LoRA</button></span>
-          <span class="pill-stack"><button type="button" class="step-pill" data-step="12" title="Step 12: Static Sets">12 Static Sets</button><button type="button" class="lora-branch" data-lora-source="sets" title="LoRA Learning: train a LoRA on the sets pictures">LoRA</button></span>
+          <button type="button" class="step-pill" data-step="4" title="Step 04: Check & Split Chapters">04 Chapters</button>
+          <button type="button" class="step-pill" data-step="5" title="Step 05: Coverage & Logline">05 Coverage</button>
+          <button type="button" class="step-pill" data-step="6" title="Step 06: Format & Runtime Scope">06 Scope</button>
+          <button type="button" class="step-pill" data-step="7" title="Step 07: Story Outline &amp; Beat Sheet">07 Outline</button>
+          <button type="button" class="step-pill" data-step="8" title="Step 08: Screenplay Editor">08 Script</button>
         </div>
       </div>
       <div class="phase-group" data-phase="3">
-        <div class="phase-header"><span class="phase-num">Phase 3</span><span class="phase-name">Camera & Compute</span></div>
+        <div class="phase-header"><span class="phase-num">Phase 3</span><span class="phase-name">Cast & World</span></div>
         <div class="phase-steps">
-          <button type="button" class="step-pill" data-step="13" title="Step 13: Shot List & Cinematography">13 Shots</button>
-          <button type="button" class="step-pill" data-step="14" title="Step 14: Hardware & Where to Run">14 Hardware</button>
+          <button type="button" class="step-pill" data-step="9" title="Step 09: Continuity & Rules">09 Continuity</button>
+          <span class="pill-stack"><button type="button" class="step-pill" data-step="10" title="Step 10: Visual Props & Dynamic Backdrops">10 Props</button><button type="button" class="lora-branch" data-lora-source="props" title="LoRA Learning: train a LoRA on the props pictures">LoRA</button></span>
+          <button type="button" class="step-pill" data-step="11" title="Step 11: Cast & Characters">11 Cast</button>
+          <span class="pill-stack"><button type="button" class="step-pill" data-step="12" title="Step 12: Look Development & Turnarounds">12 Turnaround</button><button type="button" class="lora-branch" data-lora-source="turnarounds" title="LoRA Learning: train a LoRA on the turnaround pictures">LoRA</button></span>
+          <span class="pill-stack"><button type="button" class="step-pill" data-step="13" title="Step 13: Static Sets">13 Static Sets</button><button type="button" class="lora-branch" data-lora-source="sets" title="LoRA Learning: train a LoRA on the sets pictures">LoRA</button></span>
         </div>
       </div>
       <div class="phase-group" data-phase="4">
-        <div class="phase-header"><span class="phase-num">Phase 4</span><span class="phase-name">Audio & Voices</span></div>
+        <div class="phase-header"><span class="phase-num">Phase 4</span><span class="phase-name">Camera</span></div>
+        <div class="phase-steps">
+          <button type="button" class="step-pill" data-step="14" title="Step 14: Shot List & Cinematography">14 Shots</button>
+        </div>
+      </div>
+      <div class="phase-group" data-phase="5">
+        <div class="phase-header"><span class="phase-num">Phase 5</span><span class="phase-name">Audio & Voices</span></div>
         <div class="phase-steps">
           <button type="button" class="step-pill" data-step="15" title="Step 15: Voice Casting & Dialects">15 Voices</button>
           <button type="button" class="step-pill" data-step="16" title="Step 16: Spoken Dialogue Delivery">16 Dialogue</button>
           <button type="button" class="step-pill" data-step="17" title="Step 17: Score & Foley">17 Score & Foley</button>
         </div>
       </div>
-      <div class="phase-group" data-phase="5">
-        <div class="phase-header"><span class="phase-num">Phase 5</span><span class="phase-name">Visuals & Motion</span></div>
+      <div class="phase-group" data-phase="6">
+        <div class="phase-header"><span class="phase-num">Phase 6</span><span class="phase-name">Visuals & Motion</span></div>
         <div class="phase-steps">
           <span class="pill-stack"><button type="button" class="step-pill" data-step="18" title="Step 18: Storyboard Keyframes">18 Keyframes</button><button type="button" class="lora-branch" data-lora-source="keyframes" title="LoRA Learning: train a LoRA on the keyframes pictures">LoRA</button></span>
           <button type="button" class="step-pill" data-step="19" title="Step 19: Motion & Video Synthesis">19 Video</button>
           <button type="button" class="step-pill" data-step="20" title="Step 20: Lip-Sync & Polish">20 Polish</button>
         </div>
       </div>
-      <div class="phase-group" data-phase="6">
-        <div class="phase-header"><span class="phase-num">Phase 6</span><span class="phase-name">Post & Premiere</span></div>
+      <div class="phase-group" data-phase="7">
+        <div class="phase-header"><span class="phase-num">Phase 7</span><span class="phase-name">Post & Premiere</span></div>
         <div class="phase-steps">
           <button type="button" class="step-pill" data-step="21" title="Step 21: Timeline Sequence">21 Timeline</button>
           <button type="button" class="step-pill" data-step="22" title="Step 22: Audio Stem Mix">22 Audio Mix</button>
@@ -453,7 +458,7 @@
       <!-- 22 GUIDED TOP-TO-BOTTOM STEP WORKSPACES -->
       <main class="studio-pipeline-viewport" id="pipelineViewport">
 
-      <!-- LORA LEARNING (opened from the LoRA pills under Steps 09, 10, 11, 12 and 18; lora_studio.js) -->
+      <!-- LORA LEARNING (opened from the LoRA pills under Steps 10, 11, 12, 13 and 18; lora_studio.js) -->
       <section class="lora-panel" id="panel-lora" aria-labelledby="loraTitle" aria-hidden="true">
         <div class="step-zone-header">
           <div class="step-title-wrap">
@@ -463,10 +468,10 @@
           <span class="status-badge" id="loraBadge" role="status">Not started</span>
         </div>
         <div class="lora-sources" role="group" aria-label="Pictures from">
-          <button type="button" class="btn btn--secondary" data-lora-tab="props">Props (Step 09)</button>
-          <button type="button" class="btn btn--secondary" data-lora-tab="cast">Cast (Step 10)</button>
-          <button type="button" class="btn btn--secondary" data-lora-tab="turnarounds">Turnarounds (Step 11)</button>
-          <button type="button" class="btn btn--secondary" data-lora-tab="sets">Sets (Step 12)</button>
+          <button type="button" class="btn btn--secondary" data-lora-tab="props">Props (Step 10)</button>
+          <button type="button" class="btn btn--secondary" data-lora-tab="cast">Cast (Step 11)</button>
+          <button type="button" class="btn btn--secondary" data-lora-tab="turnarounds">Turnarounds (Step 12)</button>
+          <button type="button" class="btn btn--secondary" data-lora-tab="sets">Sets (Step 13)</button>
           <button type="button" class="btn btn--secondary" data-lora-tab="keyframes">Keyframes (Step 18)</button>
         </div>
         <ol class="lora-flow" id="loraFlow" aria-label="LoRA workflow order and progress"></ol>
@@ -507,11 +512,11 @@
           <ol class="step-flow-guide__list">
             <li><span>Write or paste your story and click <strong>Save Story as Book</strong>, or pick an existing project / upload a book or ready script (<code>.pdf</code>, <code>.epub</code>, <code>.docx</code>, <code>.txt</code>, <code>.fdx</code>, <code>.fountain</code>, <code>.trelby</code>) below and press <strong>Import</strong>.</span></li>
             <li><span><em>(Optional)</em> Run <strong>Web Research</strong> for film comparables or screenplay analysis.</span></li>
-            <li><span>Click <strong>Approve &amp; Next: Check Chapters</strong> to continue step by step, or click <strong>Make Full Film</strong> for 1-Click Autopilot.</span></li>
+            <li><span>Click <strong>Approve &amp; Next: Art Direction &amp; Style</strong> to continue step by step, or click <strong>Make Full Film</strong> for 1-Click Autopilot.</span></li>
           </ol>
         </div>
         <div class="step-zone-autopilot autopilot-badge">
-          ✨ <strong>Autopilot Pick:</strong> Qwen 2.5 72B &mdash; <em>Dialogue-first screenplay ingestion with automatic character speech separation.</em>
+          ✨ <strong>Autopilot Pick:</strong> the writer model in use &mdash; <em>Dialogue-first screenplay ingestion with automatic character speech separation.</em>
         </div>
         <div class="step-zone-workspace">
           <!-- Direct Story Input Card (User Request) -->
@@ -628,453 +633,25 @@
         <div class="step-zone-dock">
           <button type="button" class="btn-dock-redo" id="bClearStory">↺ Clear Story</button>
           <button type="button" class="btn btn--primary" id="bV2AutopilotFilm" style="background:linear-gradient(135deg,var(--c-tungsten),var(--c-tungsten));color:var(--c-sunk);font-weight:700;padding:10px 18px">🚀 Make Full Film (1-Click Autopilot)</button>
-          <button type="button" class="btn-dock-next btn-step-next">Approve & Next: Check Chapters ➔</button>
-        </div>
-      </section>
-
-      <!-- STEP 02: CHECK & SPLIT CHAPTERS -->
-      <section class="step-panel" id="panel-step-2" data-step="2" aria-labelledby="step2Title">
-        <div class="step-zone-header">
-          <div class="step-title-wrap">
-            <h2 id="step2Title"><span class="step-no"><span class="sr-only">Step </span>02<span class="sr-only">:</span></span> Check & Split Chapters</h2>
-            <p class="step-goal">Review chapter splits before anything is written: rename, join, split at cursor, or drop non-story pages (cover, contents, notes).</p>
-          </div>
-          <span class="status-badge status-badge--synced" id="chapStepBadge">✓ Chapters Ready</span>
-        </div>
-        <div class="step-flow-guide" role="note" aria-label="Step 02 workflow order">
-          <span class="step-flow-guide__label">Workflow Order</span>
-          <ol class="step-flow-guide__list">
-            <li><span>Click <strong>Read Book &amp; Split Chapters</strong> if your chapters are not listed yet.</span></li>
-            <li><span>Review the chapter table, tick non-story pages (cover, contents, notes), and click <strong>Drop ticked</strong>.</span></li>
-            <li><span>Open any chapter to rename, join, or place your cursor in the text and click <strong>Split at the cursor</strong>.</span></li>
-            <li><span>Click <strong>Approve &amp; Next: Coverage &amp; Logline</strong>.</span></li>
-          </ol>
-        </div>
-        <div class="step-zone-autopilot autopilot-badge">
-          ✨ <strong>Autopilot Pick:</strong> Natural Narrative Breakpoint Detection &mdash; <em>Scene headers and chapter headings automatically parsed.</em>
-        </div>
-        <div class="step-zone-workspace">
-          <div class="direct-story-card">
-            <div class="card-head" style="gap:8px;margin-bottom:8px">
-              <p class="card-head__title warn" id="chapNote" aria-live="polite" style="margin:0">Pick a book that has been read to see its chapters.</p>
-              <button type="button" class="card-head__end btn btn--primary" id="bV2IngestBook" style="padding:5px 12px;font-size:var(--text-xs)">📖 Read Book &amp; Split Chapters</button>
-            </div>
-            <div id="chapBar" class="row hidden" style="gap:8px;margin:8px 0;flex-wrap:wrap">
-              <button type="button" class="btn btn--secondary" id="chapDrop" disabled>Drop ticked</button>
-              <span class="warn" id="chapSummary"></span>
-            </div>
-            <div style="max-height:360px;overflow:auto">
-              <table class="data-table" id="chapTable" aria-label="Chapters of the chosen book"></table>
-            </div>
-            <div id="chapEditor" class="hidden" style="margin-top:12px">
-              <label class="f" for="chapText" id="chapTextLabel">Chapter text</label>
-              <textarea id="chapText" class="caret-box" rows="8" aria-readonly="true" spellcheck="false" autocomplete="off" style="width:100%;background:var(--c-sunk);color:var(--c-strong);border:1px solid var(--c-line);border-radius:8px;padding:8px;font:inherit"></textarea>
-              <div class="row" style="gap:8px;margin-top:6px;flex-wrap:wrap;align-items:center">
-                <input type="text" id="chapSplitTitle" maxlength="80" aria-label="Title for the second half" placeholder="Title for the second half (optional)" autocomplete="off" style="flex:1;min-width:200px">
-                <button type="button" class="btn btn--secondary" id="chapSplit">Split at the cursor</button>
-                <button type="button" class="btn btn--ghost" id="chapClose">Close</button>
-              </div>
-              <small class="warn">Click in the text where the new chapter should start, then press Split. The cut moves back to the start of that word.</small>
-            </div>
-          </div>
-        </div>
-        <div class="step-zone-dock">
-          <button type="button" class="btn-dock-redo btn-step-prev">⬅ Back to Ingest</button>
-          <button type="button" class="btn-dock-next btn-step-next">Approve & Next: Coverage & Logline ➔</button>
-        </div>
-      </section>
-
-      <!-- STEP 03: COVERAGE & LOGLINE -->
-      <section class="step-panel" id="panel-step-3" data-step="3" aria-labelledby="step3Title">
-        <div class="step-zone-header">
-          <div class="step-title-wrap">
-            <h2 id="step3Title"><span class="step-no"><span class="sr-only">Step </span>03<span class="sr-only">:</span></span> Coverage &amp; Logline</h2>
-            <p class="step-goal">Review your story's dramatic logline, commercial premise, genre, tone, and key story elements.</p>
-          </div>
-          <span class="status-badge status-badge--synced" id="v2CovBadge">Loading…</span>
-        </div>
-        <div class="step-flow-guide" role="note" aria-label="Step 03 workflow order">
-          <span class="step-flow-guide__label">Workflow Order</span>
-          <ol class="step-flow-guide__list">
-            <li><span>Click <strong>Generate Coverage</strong> to extract the logline, synopsis, genre, and key story events from your chapters.</span></li>
-            <li><span>Review and edit the <strong>Commercial Logline</strong> and <strong>Synopsis / Premise</strong> as needed.</span></li>
-            <li><span><em>(Optional)</em> Run <strong>Audit Coverage</strong> and use <strong>Resolve Decisions</strong> to fix any flagged issues.</span></li>
-            <li><span>Click <strong>Approve &amp; Next: Format &amp; Scope</strong>.</span></li>
-          </ol>
-        </div>
-        <div class="step-zone-autopilot autopilot-badge">
-          ✨ <strong>Autopilot Pick:</strong> Qwen 2.5 72B &mdash; <em>Narrative analysis and character motivations.</em>
-        </div>
-        <div class="step-zone-workspace">
-          <div class="direct-story-card">
-            <div class="card-head" style="gap:8px;margin-bottom:8px">
-              <div class="card-head__title" id="v2CovMeta" style="font-size:var(--text-xs);color:var(--c-muted)">Select a book in Step 01 to load its coverage.</div>
-              <div class="card-head__actions" style="gap:8px">
-                <button type="button" class="btn btn--secondary" id="v2CovBuild" style="padding:5px 12px;font-size:var(--text-xs)">✨ Generate Coverage</button>
-                <button type="button" class="btn btn--secondary v2-early-audit-btn" data-audit-step="3" style="padding:5px 12px;font-size:var(--text-xs)" title="AI check logline, coverage, and character/event continuity before beats and screenplay">🔍 Audit Coverage</button>
-                <button type="button" class="btn btn--secondary v2-resolve-decisions-btn" data-resolve-step="3" style="padding:5px 12px;font-size:var(--text-xs);border-color:var(--c-tungsten);color:var(--c-tungsten-soft)" title="Open popup to inspect highlighted Step 03 findings and resolve [Needs Decision] conflicts">⚖️ Resolve Decisions</button>
-                <button type="button" class="btn btn--ghost" id="v2CovReload" style="padding:5px 12px;font-size:var(--text-xs)">↻ Reload</button>
-              </div>
-            </div>
-            <div id="v2EarlyAuditOut3" class="hidden" style="margin-bottom:8px;padding:8px 10px;background:var(--c-sunk);border:1px solid var(--c-line);border-radius:6px;font-size:var(--text-xs);color:var(--c-text)"></div>
-            <label class="f" for="v2Logline">Commercial Logline</label>
-            <input type="text" id="v2Logline" style="width:100%;padding:10px;background:var(--c-sunk);color:var(--c-strong);border:1px solid var(--c-line);border-radius:6px;font-size:var(--text-base)" placeholder="No logline generated yet for this book.">
-            <label class="f" for="v2Synopsis" style="margin-top:10px">Synopsis / Premise &amp; Key Events</label>
-            <textarea id="v2Synopsis" rows="5" style="width:100%;padding:10px;background:var(--c-sunk);color:var(--c-strong);border:1px solid var(--c-line);border-radius:6px;font:inherit" placeholder="No synopsis generated yet for this book."></textarea>
-            <div id="v2CovExtra" class="hidden" style="margin-top:10px;padding-top:10px;border-top:1px solid var(--c-line-soft);font-size:var(--text-xs);color:var(--c-text);display:flex;flex-direction:column;gap:6px"></div>
-          </div>
-        </div>
-        <div class="step-zone-dock">
-          <button type="button" class="btn-dock-redo btn-step-prev">⬅ Back to Chapters</button>
-          <button type="button" class="btn-dock-next btn-step-next">Approve & Next: Format & Scope ➔</button>
-        </div>
-      </section>
-
-      <!-- STEP 04: FORMAT & RUNTIME SCOPE (DYNAMIC BOOK-DRIVEN CONFIGURATION STEP) -->
-      <section class="step-panel" id="panel-step-4" data-step="4" aria-labelledby="step4Title">
-        <div class="step-zone-header">
-          <div class="step-title-wrap">
-            <h2 id="step4Title"><span class="step-no"><span class="sr-only">Step </span>04<span class="sr-only">:</span></span> Format &amp; Runtime Scope</h2>
-            <p class="step-goal">Configure target runtime, chapter coverage, pacing, and aspect ratio dynamically tailored to the length of your current book.</p>
-          </div>
-          <span class="status-badge status-badge--synced" id="v2ScopeBadge">✓ Ready</span>
-        </div>
-        <div class="step-flow-guide" role="note" aria-label="Step 04 workflow order">
-          <span class="step-flow-guide__label">Workflow Order</span>
-          <ol class="step-flow-guide__list">
-            <li><span>Select <strong>Target Runtime &amp; Adaptation Depth</strong> (or enter <strong>Exact Minutes</strong>).</span></li>
-            <li><span>Choose <strong>Story &amp; Chapter Scope</strong> (Full Book, Pilot Chapter 1, Custom Chapter Range, or Trailer).</span></li>
-            <li><span>Pick your <strong>Aspect Ratio</strong>, <strong>Clip Pace</strong>, and shot-chaining preference, then check the live estimate below.</span></li>
-            <li><span><em>(Optional)</em> Run <strong>Audit Scope</strong> &amp; <strong>Resolve Decisions</strong>, then click <strong>Approve &amp; Next: Story Structure</strong>.</span></li>
-          </ol>
-        </div>
-        <div class="step-zone-autopilot autopilot-badge">
-          ✨ <strong>Autopilot Pick:</strong> 16:9 Cinema Widescreen &mdash; <em>Runtime and clip targets dynamically scaled from your book's word count and chapter structure.</em>
-        </div>
-        <div class="step-zone-workspace">
-          <!-- Dynamic Book Reading Telemetry -->
-          <div class="direct-story-card" style="margin-bottom:var(--space-3)">
-            <div class="card-head" style="gap:8px">
-              <div class="card-head__title" id="v2ScopeBookStats" style="font-size:var(--text-sm);color:var(--c-text)">Analyzing current book reading length and chapter count…</div>
-              <div class="card-head__actions" style="gap:8px">
-                <button type="button" class="btn btn--secondary v2-early-audit-btn" data-audit-step="4" style="padding:4px 10px;font-size:var(--text-xs)" title="Check runtime, chapter pacing, aspect ratio, and rating alignment">🔍 Audit Scope</button>
-                <button type="button" class="btn btn--secondary v2-resolve-decisions-btn" data-resolve-step="4" style="padding:4px 10px;font-size:var(--text-xs);border-color:var(--c-tungsten);color:var(--c-tungsten-soft)" title="Open popup to inspect highlighted Step 04 scope advisories and resolve [Needs Decision] conflicts">⚖️ Resolve Decisions</button>
-                <button type="button" class="btn btn--ghost" id="v2ScopeReload" style="padding:4px 10px;font-size:var(--text-xs)">↻ Recalculate from Book</button>
-              </div>
-            </div>
-            <div id="v2EarlyAuditOut4" class="hidden" style="margin-top:8px;padding:8px 10px;background:var(--c-sunk);border:1px solid var(--c-line);border-radius:6px;font-size:var(--text-xs);color:var(--c-text)"></div>
-          </div>
-
-          <div style="display:grid;grid-template-columns:repeat(auto-fit, minmax(260px, 1fr));gap:var(--space-3)">
-            <!-- 1. Dynamic Target Scope & Duration -->
-            <div class="deliverable-card">
-              <span class="deliverable-title">1. Target Runtime &amp; Adaptation Depth</span>
-              <p class="deliverable-desc">Options dynamically calculated from this book's reading length plus standard film formats.</p>
-              <select id="v2Duration" aria-label="Target runtime and adaptation depth" style="padding:8px;background:var(--c-field);color:var(--c-strong);border:1px solid var(--c-line);border-radius:6px;width:100%"></select>
-              <div style="display:flex;gap:8px;align-items:center;margin-top:8px">
-                <label class="f" for="v2CustomMinutes" style="margin:0;white-space:nowrap">Exact Minutes:</label>
-                <input type="number" id="v2CustomMinutes" min="0.5" max="300" step="0.5" value="5" style="width:90px;padding:6px 8px;background:var(--c-sunk);color:var(--c-strong);border:1px solid var(--c-line);border-radius:6px">
-                <span style="font-size:var(--text-xs);color:var(--c-muted)">min</span>
-              </div>
-            </div>
-
-            <!-- 2. Chapter & Story Coverage Scope -->
-            <div class="deliverable-card">
-              <span class="deliverable-title">2. Story &amp; Chapter Scope</span>
-              <p class="deliverable-desc">Choose whether to adapt the entire book, a specific chapter range, a single-chapter pilot, or a trailer.</p>
-              <select id="v2ScopeMode" aria-label="Story and chapter scope" style="padding:8px;background:var(--c-field);color:var(--c-strong);border:1px solid var(--c-line);border-radius:6px;width:100%">
-                <option value="full" selected>Full Book (All chapters)</option>
-                <option value="pilot_ch1">Pilot: Chapter 1 Only</option>
-                <option value="range">Custom Chapter Range</option>
-                <option value="trailer">Trailer / Key Highlights Only</option>
-              </select>
-              <div id="v2ScopeRangeBox" class="hidden" style="display:flex;gap:8px;align-items:center;margin-top:8px;flex-wrap:wrap">
-                <label class="f" for="v2ScopeFromCh" style="margin:0">From Ch:</label>
-                <select id="v2ScopeFromCh" style="padding:6px;background:var(--c-sunk);color:var(--c-strong);border:1px solid var(--c-line);border-radius:6px;flex:1"></select>
-                <label class="f" for="v2ScopeToCh" style="margin:0">To Ch:</label>
-                <select id="v2ScopeToCh" style="padding:6px;background:var(--c-sunk);color:var(--c-strong);border:1px solid var(--c-line);border-radius:6px;flex:1"></select>
-              </div>
-            </div>
-
-            <!-- 3. Aspect Ratio & Shot Pacing -->
-            <div class="deliverable-card">
-              <span class="deliverable-title">3. Aspect Ratio &amp; Shot Pacing</span>
-              <p class="deliverable-desc">Frame geometry and average clip length for video synthesis.</p>
-              <select id="v2Aspect" aria-label="Aspect ratio" style="padding:8px;background:var(--c-field);color:var(--c-strong);border:1px solid var(--c-line);border-radius:6px;width:100%">
-                <option value="16:9" selected>16:9 Cinema Widescreen (Landscape)</option>
-                <option value="2.39:1">2.39:1 Anamorphic Scope (Cinema)</option>
-                <option value="9:16">9:16 Vertical Video (TikTok / YouTube Shorts)</option>
-                <option value="4:3">4:3 Classic Academy</option>
-                <option value="1:1">1:1 Square (Instagram)</option>
-              </select>
-              <div style="display:flex;gap:8px;align-items:center;margin-top:8px">
-                <label class="f" for="v2ClipSec" style="margin:0;white-space:nowrap">Clip Pace:</label>
-                <select id="v2ClipSec" style="padding:6px;background:var(--c-sunk);color:var(--c-strong);border:1px solid var(--c-line);border-radius:6px;flex:1">
-                  <option value="3">3s / clip (Fast-paced action)</option>
-                  <option value="5" selected>5s / clip (Standard cinema)</option>
-                  <option value="8">8s / clip (Deliberate / atmospheric)</option>
-                  <option value="10">10s / clip (Long sweeping takes)</option>
-                </select>
-              </div>
-              <label style="display:flex;align-items:center;gap:6px;margin-top:8px;font-size:var(--text-xs);color:var(--c-text);cursor:pointer">
-                <input type="checkbox" id="v2ChainShots" checked>
-                <span>Chain consecutive shots from previous ending frame</span>
-              </label>
-            </div>
-          </div>
-
-          <!-- Live Calculated Output Estimate -->
-          <div class="direct-story-card" style="margin-top:var(--space-3);border-color:color-mix(in srgb, var(--c-tungsten) 35%, transparent)">
-            <div id="v2ScopeEstimate" style="font-size:var(--text-sm);color:var(--c-tungsten);font-weight:600">
-              Calculating runtime and clip estimate…
-            </div>
-          </div>
-        </div>
-        <div class="step-zone-dock">
-          <button type="button" class="btn-dock-redo btn-step-prev">⬅ Back to Coverage</button>
-          <button type="button" class="btn-dock-next btn-step-next">Approve & Next: Story Structure ➔</button>
-        </div>
-      </section>
-
-      <!-- STEP 05: STORY OUTLINE & BEAT SHEET -->
-      <section class="step-panel" id="panel-step-5" data-step="5" aria-labelledby="step5Title">
-        <div class="step-zone-header">
-          <div class="step-title-wrap">
-            <h2 id="step5Title"><span class="step-no"><span class="sr-only">Step </span>05<span class="sr-only">:</span></span> Story Outline &amp; Beat Sheet</h2>
-            <p class="step-goal">Pre-script story blueprint: 3-act beat sheet and scene pacing before writing the screenplay — or sync beats back from Step 06 after editing or importing a script.</p>
-          </div>
-          <span class="status-badge status-badge--synced" id="v2BeatsBadge">✓ Outline Loaded</span>
-        </div>
-        <div class="step-flow-guide" role="note" aria-label="Step 05 workflow order">
-          <span class="step-flow-guide__label">Workflow Order</span>
-          <ol class="step-flow-guide__list">
-            <li><span>Click <strong>Generate / Rebuild Outline</strong> to create the 3-act beat sheet (or <strong>Sync from Screenplay</strong> if you edited or imported a script in Step 06).</span></li>
-            <li><span>Review the <strong>Act-by-Act Story Beat Sheet</strong> and adjust scene clip counts, order, or summaries in the breakdown table.</span></li>
-            <li><span><em>(Optional)</em> Run <strong>Audit Beats</strong> and <strong>Resolve Decisions</strong> to catch pacing or continuity gaps early.</span></li>
-            <li><span>Click <strong>Approve &amp; Next: Screenplay Editor</strong>.</span></li>
-          </ol>
-        </div>
-        <div class="step-zone-workspace">
-          <!-- Summary & Actions Bar -->
-          <div class="direct-story-card" style="margin-bottom:var(--space-3)">
-            <div class="card-head" style="gap:8px">
-              <div class="card-head__title" id="v2BeatsSummary" style="font-size:var(--text-sm);color:var(--c-text)">Loading story outline and beat sheet…</div>
-              <div class="card-head__actions" style="gap:8px">
-                <button type="button" class="btn btn--secondary" id="v2BeatsBuild" style="padding:5px 12px;font-size:var(--text-xs)">✨ Generate / Rebuild Outline</button>
-                <button type="button" class="btn btn--secondary" id="v2BeatsSyncFromScript" style="padding:5px 12px;font-size:var(--text-xs)" title="Reverse-sync Step 06 screenplay scenes &amp; edits back into Step 05 Story Outline &amp; Beat Sheet">🔄 Sync from Screenplay</button>
-                <button type="button" class="btn btn--secondary v2-early-audit-btn" data-audit-step="5" style="padding:5px 12px;font-size:var(--text-xs)" title="AI beat-by-beat check for location teleports, time jumps, and cast/prop continuity">🔍 Audit Beats</button>
-                <button type="button" class="btn btn--secondary v2-resolve-decisions-btn" data-resolve-step="5" style="padding:5px 12px;font-size:var(--text-xs);border-color:var(--c-tungsten);color:var(--c-tungsten-soft)" title="Open popup to inspect highlighted Step 05 beat issues and resolve [Needs Decision] conflicts">⚖️ Resolve Decisions</button>
-                <button type="button" class="btn btn--ghost" id="v2BeatsReload" style="padding:5px 12px;font-size:var(--text-xs)">↻ Reload</button>
-              </div>
-            </div>
-            <div id="v2EarlyAuditOut5" class="hidden" style="margin-top:8px;padding:8px 10px;background:var(--c-sunk);border:1px solid var(--c-line);border-radius:6px;font-size:var(--text-xs);color:var(--c-text)"></div>
-            <div id="v2BeatsEmpty" class="hidden" style="margin-top:8px;padding:12px;background:var(--c-sunk);border:1px dashed var(--c-line);border-radius:8px;color:var(--c-muted);font-size:var(--text-sm)">
-              No film plan or beat sheet exists yet for this book. Click <strong>✨ Generate / Rebuild Beats</strong> above to break your story into acts, beats, and scenes.
-            </div>
-          </div>
-
-          <!-- Act-by-Act Beat Sheet -->
-          <div class="direct-story-card" style="margin-bottom:var(--space-3)">
-            <h3 style="margin:0 0 8px;font-size:var(--text-base);color:var(--c-tungsten)">Act-by-Act Story Beat Sheet</h3>
-            <div id="v2BeatsGrid" style="display:grid;grid-template-columns:repeat(auto-fit, minmax(280px, 1fr));gap:var(--space-3)"></div>
-          </div>
-
-          <!-- Full Scene-by-Scene Story Breakdown Table -->
-          <div class="direct-story-card" style="margin-bottom:var(--space-3)">
-            <div class="card-head" style="gap:8px;margin-bottom:8px">
-              <h3 class="card-head__title" style="margin:0;font-size:var(--text-base);color:var(--c-tungsten)">Complete Scene-by-Scene Story Breakdown</h3>
-              <span class="card-head__end" id="v2BreakdownCount" style="font-size:var(--text-xs);color:var(--c-muted)"></span>
-            </div>
-            <div style="overflow-x:auto;max-height:460px;overflow-y:auto">
-              <table class="data-table" id="v2BreakdownTable" style="width:100%;border-collapse:collapse;font-size:var(--text-sm)" aria-label="Scene-by-scene story breakdown">
-                <thead>
-                  <tr style="border-bottom:1px solid var(--c-line);text-align:left;color:var(--c-muted)">
-                    <th style="padding:8px">Scene</th>
-                    <th style="padding:8px">Act</th>
-                    <th style="padding:8px">Title</th>
-                    <th style="padding:8px">Ch.</th>
-                    <th style="padding:8px">Clips</th>
-                    <th style="padding:8px">Sec</th>
-                    <th style="padding:8px">Scene Breakdown &amp; Story Beats</th>
-                    <th style="padding:8px">Actions</th>
-                  </tr>
-                </thead>
-                <tbody id="v2BreakdownBody"></tbody>
-              </table>
-            </div>
-          </div>
-
-          <!-- Narrative Treatment (when available from Read It In) -->
-          <details id="v2TreatmentDetails" class="hidden" style="background:var(--c-field);border:1px solid var(--c-line-soft);border-radius:8px;padding:12px">
-            <summary style="cursor:pointer;font-weight:700;color:var(--c-text);font-size:var(--text-sm)">📖 Full Narrative Treatment</summary>
-            <pre id="v2TreatmentText" style="margin:10px 0 0;white-space:pre-wrap;font-family:var(--font-ui);font-size:var(--text-sm);color:var(--c-text);line-height:1.6;max-height:360px;overflow:auto"></pre>
-          </details>
-        </div>
-        <div class="step-zone-dock">
-          <button type="button" class="btn-dock-redo btn-step-prev">⬅ Back to Format</button>
-          <button type="button" class="btn-dock-next btn-step-next">Approve & Next: Screenplay Editor ➔</button>
-        </div>
-      </section>
-
-      <!-- STEP 06: SCREENPLAY EDITOR (DIALOGUE DEFAULT) -->
-      <section class="step-panel" id="panel-step-6" data-step="6" aria-labelledby="step6Title">
-        <div class="step-zone-header">
-          <div class="step-title-wrap">
-            <h2 id="step6Title"><span class="step-no"><span class="sr-only">Step </span>06<span class="sr-only">:</span></span> Screenplay Editor</h2>
-            <p class="step-goal">Review and refine scene descriptions and character dialogue. Spoken dialogue is prioritized by default.</p>
-          </div>
-          <span class="status-badge status-badge--synced storyline-drift-badge" id="screenplayDriftBadge">✓ Storyline in sync</span>
-        </div>
-        <div class="v2-app-bar" role="toolbar" aria-label="Open an app for step 6" data-step="6" data-apps="trelby,koboldcpp,koboldcpp_chat" hidden></div>
-        <div class="step-flow-guide" role="note" aria-label="Step 06 workflow order">
-          <span class="step-flow-guide__label">Workflow Order</span>
-          <ol class="step-flow-guide__list">
-            <li><span>Select a scene pill (or click <strong>Open in Trelby</strong> / <strong>Import .fdx / .fountain</strong> for external screenplay editing).</span></li>
-            <li><span>Edit the slugline, action (<code>A:</code>), and dialogue (<code>D:</code>), or use <strong>Update Scene (AI)</strong> and <strong>Humanize Script &amp; Dialogue</strong>.</span></li>
-            <li><span>Click <strong>Save Scene Changes</strong> or <strong>Save All Scenes</strong> (changes automatically reverse-sync Step 05 beats).</span></li>
-            <li><span>Run <strong>Audit Screenplay Continuity</strong> &amp; <strong>Resolve Decisions</strong>, then click <strong>Approve &amp; Next: Art Direction &amp; Style</strong>.</span></li>
-          </ol>
-        </div>
-        <div class="step-zone-autopilot autopilot-badge">
-          ✨ <strong>Autopilot Pick:</strong> Dialogue-First Parser &mdash; <em>Character speech lines mapped directly to vocal actors.</em>
-        </div>
-        <div class="step-zone-workspace">
-          <!-- Storyline Drift Warning Banner -->
-          <div class="card storyline-redo-banner hidden" style="border-color:var(--c-tungsten);background:color-mix(in srgb, var(--c-tungsten) 8%, transparent);margin-bottom:var(--space-3)">
-            <div class="card__body" style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px">
-              <div>
-                <strong>⚠️ Storyline Changed:</strong>
-                <span class="drift-msg" style="margin-left:6px;color:var(--c-tungsten)">Scenes have been edited since shots were generated.</span>
-              </div>
-              <button type="button" class="btn btn--primary btn-resync-storyline" style="background:var(--c-tungsten);color:var(--c-sunk);font-weight:700">↺ Re-sync Only Changed Scenes</button>
-            </div>
-          </div>
-
-          <!-- Round-trip flow diagram & Import/Export buttons -->
-          <div id="spFlow" class="row" style="gap:8px;flex-wrap:wrap;align-items:center;margin:8px 0;padding:12px;background:var(--bg-tertiary, var(--c-line-soft));border-radius:8px;font-size:var(--text-sm);font-family:var(--font-mono, monospace);color:var(--text-muted, var(--c-muted));border:1px solid var(--border, var(--c-line));">
-              <span style="white-space:nowrap">Round-trip:</span>
-              <span class="flow-step" style="color:var(--accent, var(--c-blue))"><b>Export .fdx / .fountain</b></span>
-              <span class="flow-arrow" aria-hidden="true">→</span>
-              <span class="flow-step" style="color:var(--accent, var(--c-blue))"><b>Edit in Trelby</b></span>
-              <span class="flow-arrow" aria-hidden="true">→</span>
-              <span class="flow-step" style="color:var(--accent, var(--c-blue))"><b>Import .fdx / .fountain</b></span>
-              <span class="flow-arrow" aria-hidden="true">→</span>
-              <span class="flow-step" style="color:var(--success, var(--c-ok))"><b>Continue in Studio</b></span>
-          </div>
-          <div class="row" style="gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:8px">
-              <button type="button" class="btn btn--secondary" id="spExport">Export downloads (.fdx, .fountain, .docx, .pdf)</button>
-              <label class="btn btn--ghost" style="cursor:pointer;display:inline-flex;align-items:center;gap:6px;margin:0">
-                  <span>Import .fdx / .fountain / .trelby</span>
-                  <input type="file" id="spImportFile" accept=".fdx,.fountain,.fntn,.trelby" style="display:none" aria-label="Import screenplay file">
-              </label>
-              <button type="button" class="btn btn--ghost" id="bV2SpHumanize" title="Strip stiff AI prose clichés &amp; em-dash clutter so screenplay &amp; spoken lines sound natural">✍️ Humanize Script &amp; Dialogue</button>
-              <button type="button" class="btn btn--secondary v2-early-audit-btn" data-audit-step="6" style="padding:5px 12px;font-size:var(--text-xs)" title="AI beat-by-beat screenplay check for prop contradictions, room leaks, surfaces, and scale">🔍 Audit Screenplay Continuity</button>
-              <button type="button" class="btn btn--secondary v2-resolve-decisions-btn" id="bV2SpResolveDecisions" data-resolve-step="6" style="padding:5px 12px;font-size:var(--text-xs);border-color:var(--c-tungsten);color:var(--c-tungsten-soft)" title="Open interactive popup to inspect highlighted offending lines and resolve [Needs Decision] continuity findings">⚖️ Resolve Decisions</button>
-              <span id="spFiles"></span>
-              <span id="v2SpHumanizeStatus" style="font-size:var(--text-xs);color:var(--c-ok)" aria-live="polite"></span>
-          </div>
-          <div id="v2EarlyAuditOut6" class="hidden" style="margin-bottom:8px;padding:8px 10px;background:var(--c-sunk);border:1px solid var(--c-line);border-radius:6px;font-size:var(--text-xs);color:var(--c-text)"></div>
-
-          <!-- Screenplay External Tool Integration -->
-          <div id="spMcpTools" class="row" style="gap:8px;flex-wrap:wrap;align-items:center;margin:8px 0;padding:12px;background:var(--bg-tertiary, var(--c-line-soft));border-radius:8px;border:1px solid var(--border, var(--c-line));">
-              <span style="font-size:var(--text-xs);color:var(--c-muted);font-weight:600">Screenplay Integration:</span>
-              <button type="button" class="btn btn--secondary" id="spMcpFinalDraft" title="Auto-export .fdx &amp; .fountain and open locally in Trelby" style="padding:6px 12px;font-size:var(--text-xs)">📝 Open in Trelby</button>
-              <span id="spMcpStatus" style="font-size:var(--text-xs);color:var(--c-faint);margin-left:auto"></span>
-          </div>
-
-          <div class="direct-story-card" id="v2ScreenplayCard">
-            <!-- Scene Switcher & View Toggle -->
-            <div class="v2-sp-toolbar" style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;padding-bottom:10px;border-bottom:1px solid var(--c-line-soft)">
-              <div style="display:flex;align-items:center;gap:8px">
-                <button type="button" class="btn btn--secondary" id="v2SpPrev" style="padding:4px 10px;font-size:var(--text-xs)">⬅ Prev Scene</button>
-                <span id="v2SpCount" style="font-size:var(--text-sm);font-weight:700;color:var(--c-tungsten)">Loading scenes…</span>
-                <button type="button" class="btn btn--secondary" id="v2SpNext" style="padding:4px 10px;font-size:var(--text-xs)">Next Scene ➔</button>
-              </div>
-              <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap">
-                <button type="button" class="btn btn--primary" id="v2SpSaveAll" style="padding:4px 12px;font-size:var(--text-xs)" title="Save all scene scripts at once and sync downstream steps">💾 Save All Scenes</button>
-                <button type="button" class="btn btn--primary" id="v2SpViewSingle" style="padding:4px 10px;font-size:var(--text-xs)">Edit One Scene</button>
-                <button type="button" class="btn btn--ghost" id="v2SpViewAll" style="padding:4px 10px;font-size:var(--text-xs)">View All Scenes</button>
-                <button type="button" class="btn btn--ghost" id="v2SpRefresh" style="padding:4px 10px;font-size:var(--text-xs)" title="Reload scenes from project">↻ Reload</button>
-                <select id="v2SpFilter" aria-label="Filter displayed screenplay content" style="padding:4px 8px;font-size:var(--text-xs);background:var(--c-sunk);color:var(--c-strong);border:1px solid var(--c-line);border-radius:4px" title="Filter displayed content">
-                  <option value="A">A Action</option>
-                  <option value="D">D Dialogue</option>
-                  <option value="T">T Transition</option>
-                  <option value="AD">A D Action Dialogue</option>
-                  <option value="AT">A T Action Transition</option>
-                  <option value="DT">D T Dialogue Transition</option>
-                  <option value="ADT" selected>A D T All</option>
-                </select>
-              </div>
-            </div>
-
-            <!-- Horizontal Scene Pills Strip -->
-            <div id="v2SpPills" style="display:flex;gap:6px;overflow-x:auto;padding:6px 0" role="tablist" aria-label="Screenplay scenes"></div>
-
-            <!-- Empty State (shown if project has no screenplay yet) -->
-            <div id="v2SpEmpty" class="hidden" style="padding:16px;background:var(--c-sunk);border:1px dashed var(--c-line);border-radius:8px;color:var(--c-muted);font-size:var(--text-sm)">
-              No screenplay scenes found yet for this book. Select a planned book in Step 01, or run <strong>Plan &amp; Write Screenplay</strong> to generate all scenes.
-            </div>
-
-            <!-- Single Scene Editor -->
-            <div id="v2SpSingleBox">
-              <div id="v2SpSceneMeta" style="margin-bottom:8px;font-size:var(--text-sm);color:var(--c-muted)"></div>
-              <div style="margin-bottom:8px">
-                <label class="f" for="v2SpHeading">Scene Heading (Slugline)</label>
-                <input type="text" id="v2SpHeading" maxlength="140" placeholder="INT./EXT. LOCATION - TIME" style="width:100%;padding:8px 10px;background:var(--c-sunk);color:var(--c-tungsten);font-family:var(--font-mono);font-weight:700;border:1px solid var(--c-line);border-radius:6px">
-              </div>
-              <div>
-                <label class="f" for="v2SpBody">Scene Action &amp; Dialogue (<code>A:</code> Action, <code>D CHARACTER (note):</code> Dialogue, <code>T:</code> Transition)</label>
-                <textarea id="v2SpBody" rows="12" spellcheck="false" style="width:100%;background:var(--c-sunk);color:var(--c-strong);border:1px solid var(--c-line);border-radius:8px;padding:12px;font-family:var(--font-mono);font-size:var(--text-sm);line-height:1.6"></textarea>
-              </div>
-              <!-- AI Scene Update: Additional Instructions -->
-              <div style="margin-top:8px;padding:10px;background:var(--c-sunk);border:1px solid var(--c-line-soft);border-radius:8px">
-                <label class="f" for="v2SpInstructions" style="font-weight:600">Additional Instructions for AI Rewrite</label>
-                <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:6px;align-items:flex-end">
-                  <textarea id="v2SpInstructions" rows="3" placeholder="e.g., Make the dialogue more tense, add a character beat, change the tone to be more comedic, have the character hesitate before answering..." style="flex:1;min-width:200px;padding:8px;background:var(--c-sunk);color:var(--c-strong);border:1px solid var(--c-line);border-radius:6px;font-family:var(--font-mono);font-size:var(--text-sm);line-height:1.5"></textarea>
-                  <div style="display:flex;gap:6px;flex-wrap:wrap">
-                    <button type="button" class="btn btn--primary" id="v2SpRewrite" style="padding:6px 14px">✨ Update Scene (AI)</button>
-                    <button type="button" class="btn btn--ghost" id="v2SpClearInstructions" style="padding:6px 14px">Clear</button>
-                  </div>
-                </div>
-                <small style="color:var(--c-faint);margin-top:4px;display:block">Only affects the currently selected scene. The AI will rewrite the scene incorporating your instructions.</small>
-              </div>
-              <div class="card-head" style="gap:8px;margin-top:8px">
-                <div class="card-head__title" style="display:flex;align-items:center;gap:10px;flex-wrap:wrap">
-                  <button type="button" class="btn btn--primary" id="v2SpSave" style="padding:6px 16px">💾 Save Scene Changes</button>
-                  <button type="button" class="btn btn--secondary v2-sp-save-all-btn" style="padding:6px 16px" title="Save all scene scripts at once">💾 Save All Scenes</button>
-                  <span id="v2SpSaveMsg" style="font-size:var(--text-xs);color:var(--c-muted)" aria-live="polite"></span>
-                </div>
-                <small class="card-head__end" style="color:var(--c-faint)">Editing a scene automatically flags downstream shots/audio for selective re-sync.</small>
-              </div>
-            </div>
-
-            <!-- All Scenes Overview (toggled via View All Scenes) -->
-            <div id="v2SpAllBox" class="hidden" style="display:flex;flex-direction:column;gap:12px;max-height:520px;overflow-y:auto;padding-right:4px"></div>
-          </div>
-        </div>
-        <div class="step-zone-dock">
-          <button type="button" class="btn-dock-redo btn-step-prev">⬅ Back to Beats</button>
           <button type="button" class="btn-dock-next btn-step-next">Approve & Next: Art Direction & Style ➔</button>
         </div>
       </section>
-
-      <!-- STEP 07: ART DIRECTION & STYLE RECIPE (CONFIGURATION STEP) -->
-      <section class="step-panel" id="panel-step-7" data-step="7" aria-labelledby="step7Title">
+      <section class="step-panel" id="panel-step-2" data-step="2" aria-labelledby="step2Title">
         <div class="step-zone-header">
           <div class="step-title-wrap">
-            <h2 id="step7Title"><span class="step-no"><span class="sr-only">Step </span>07<span class="sr-only">:</span></span> Art Direction &amp; Style Recipe</h2>
+            <h2 id="step2Title"><span class="step-no"><span class="sr-only">Step </span>02<span class="sr-only">:</span></span> Art Direction &amp; Style Recipe</h2>
             <p class="step-goal">Click any visual style below to select it for your film, customize its prompt keywords, and apply it to your project.</p>
           </div>
           <span class="status-badge status-badge--synced" id="v2StyleBadge">✓ Live Action</span>
         </div>
-        <div class="v2-app-bar" role="toolbar" aria-label="Open an app for step 7" data-step="7" data-apps="krita,darktable,koboldcpp_image" hidden></div>
-        <div class="step-flow-guide" role="note" aria-label="Step 07 workflow order">
+        <div class="v2-app-bar" role="toolbar" aria-label="Open an app for step 2" data-step="2" data-apps="krita,darktable,koboldcpp_image" hidden></div>
+        <div class="step-flow-guide" role="note" aria-label="Step 02 workflow order">
           <span class="step-flow-guide__label">Workflow Order</span>
           <ol class="step-flow-guide__list">
             <li><span>Filter by category and pick a visual style card (or click <strong>Add Custom Style</strong>).</span></li>
             <li><span>Fine-tune <strong>Active Style Keywords</strong>, <strong>Negative Keywords</strong>, and <strong>Motion Cadence</strong>.</span></li>
             <li><span><em>(Optional)</em> Toggle <strong>"2D Meets Realism" Hybrid Mode</strong> for mixed-media live-action sets with 2D animated cast.</span></li>
-            <li><span>Click <strong>Apply Style to Book</strong>, then click <strong>Approve &amp; Next: Continuity &amp; Rules</strong>.</span></li>
+            <li><span>Click <strong>Apply Style to Book</strong>, then click <strong>Approve &amp; Next: Hardware &amp; Where to Run</strong>.</span></li>
           </ol>
         </div>
         <div class="step-zone-autopilot autopilot-badge">
@@ -1193,21 +770,523 @@
           </div>
         </div>
         <div class="step-zone-dock">
-          <button type="button" class="btn-dock-redo btn-step-prev">⬅ Back to Screenplay</button>
+          <button type="button" class="btn-dock-redo btn-step-prev">⬅ Back to Ingest</button>
+          <button type="button" class="btn-dock-next btn-step-next">Approve & Next: Hardware & Where to Run ➔</button>
+        </div>
+      </section>
+      <section class="step-panel" id="panel-step-3" data-step="3" aria-labelledby="step3Title">
+        <div class="step-zone-header">
+          <div class="step-title-wrap">
+            <h2 id="step3Title"><span class="step-no"><span class="sr-only">Step </span>03<span class="sr-only">:</span></span> Hardware &amp; Where to Run</h2>
+            <p class="step-goal">Click any compute backend below to choose where heavy visual and video models execute.</p>
+          </div>
+          <span class="status-badge status-badge--synced" id="v2HwBadge">✓ Active: Local Computer GPU</span>
+        </div>
+        <div class="step-flow-guide" role="note" aria-label="Step 03 workflow order">
+          <span class="step-flow-guide__label">Workflow Order</span>
+          <ol class="step-flow-guide__list">
+            <li><span>Check your detected <strong>Local Computer GPU</strong> status badge.</span></li>
+            <li><span>Select the compute backend you want for Step 18 Keyframes and Step 19 Video (Local GPU, Gemini Omni API, Hugging Face, Cloud API, or Kaggle).</span></li>
+            <li><span>If using <strong>Google Gemini API</strong>, paste your <code>GEMINI_API_KEY</code> and click <strong>Save Key</strong>.</span></li>
+            <li><span>Click <strong>Approve &amp; Next: Check Chapters</strong>.</span></li>
+          </ol>
+        </div>
+        <div class="step-zone-autopilot autopilot-badge">
+          ✨ <strong>Autopilot Pick:</strong> Local-First Smart Routing &mdash; <em>Kokoro-82M &amp; Audio locally; ComfyUI / sd-cli / Wan 2.2 on this machine's GPU (or Gemini API when selected).</em>
+        </div>
+        <div class="step-zone-workspace">
+          <div id="v2HwGrid" style="display:grid;grid-template-columns:repeat(auto-fit, minmax(420px, 1fr));gap:var(--space-3)">
+            <div class="deliverable-card v2-hw-card" data-hw="computer" data-svc="computer" style="cursor:pointer">
+              <span class="deliverable-title">💻 Local Computer GPU (Default)</span>
+              <p class="deliverable-desc" id="v2LocalGpuDesc">Run ComfyUI, stable-diffusion.cpp (sd-cli Metal/CUDA), Wan 2.1/2.2 Diffusers, Wan2GP, Kokoro-82M TTS, and FFmpeg locally on this machine.</p>
+              <div style="display:flex;flex-direction:column;gap:6px;margin-top:auto">
+                <span class="status-badge status-badge--synced" id="v2LocalGpuBadge" style="align-self:flex-start">Detecting Local GPU…</span>
+                <button type="button" class="btn btn--primary v2-hw-select" data-hw="computer" style="width:100%">✓ Selected</button>
+              </div>
+            </div>
+            <div class="deliverable-card v2-hw-card" data-hw="gemini" data-svc="cloud_api" style="cursor:pointer">
+              <span class="deliverable-title">✨ Google Gemini API (Omni 1.2 Flash)</span>
+              <p class="deliverable-desc">Native 3–15s video + synchronized audio (up to 4K), up to 6 character/set reference images, and conversational "Edit by Talking" redos.</p>
+              <div style="display:flex;flex-direction:column;gap:6px;margin-top:auto">
+                <span class="status-badge" id="v2GeminiKeyBadge" style="align-self:flex-start">Checking Gemini API…</span>
+                <div style="display:flex;gap:6px">
+                  <input type="password" id="v2GeminiKeyInput" aria-label="Gemini API key" placeholder="Paste GEMINI_API_KEY…" autocomplete="new-password" style="flex:1;min-width:110px;padding:6px 8px;background:var(--c-sunk);color:var(--c-strong);border:1px solid var(--c-line);border-radius:6px;font-size:var(--text-xs)">
+                  <button type="button" class="btn btn--primary" id="bSaveGeminiKey" style="padding:6px 10px;font-size:var(--text-xs)">Save Key</button>
+                </div>
+                <button type="button" class="btn btn--secondary v2-hw-select" data-hw="gemini" style="width:100%">Use Gemini Omni API</button>
+              </div>
+            </div>
+            <div class="deliverable-card v2-hw-card" data-hw="huggingface" data-svc="huggingface" data-legacy-cloud="1" style="cursor:pointer">
+              <span class="deliverable-title">🤗 Hugging Face Spaces (ZeroGPU)</span>
+              <p class="deliverable-desc">Free daily shared GPU quota for FLUX.1 and Wan 2.1 with zero local GPU requirements.</p>
+              <button type="button" class="btn btn--secondary v2-hw-select" data-hw="huggingface" style="margin-top:auto;width:100%">Use Hugging Face Spaces</button>
+            </div>
+            <div class="deliverable-card v2-hw-card" data-hw="cloud_api" data-svc="cloud_api" data-legacy-cloud="1" style="cursor:pointer">
+              <span class="deliverable-title">⚡ Direct Cloud API (Fal / Replicate)</span>
+              <p class="deliverable-desc">Fastest turnaround via Fal.ai or Replicate serverless endpoints for instant generation.</p>
+              <button type="button" class="btn btn--secondary v2-hw-select" data-hw="cloud_api" style="margin-top:auto;width:100%">Use Cloud API</button>
+            </div>
+            <div class="deliverable-card v2-hw-card" data-hw="kaggle" data-svc="kaggle" style="cursor:pointer">
+              <span class="deliverable-title">📓 Kaggle Dual T4</span>
+              <p class="deliverable-desc">Run batch generation through free remote Kaggle notebooks (15GB x2 VRAM).</p>
+              <div style="margin-top:auto">
+                <div style="display:flex;gap:6px;margin-bottom:8px;align-items:center">
+                  <input type="text" id="v2KaggleUserInput" aria-label="Kaggle username" placeholder="Kaggle username…" autocomplete="off" style="flex:1;min-width:100px;padding:6px 8px;background:var(--c-sunk);color:var(--c-strong);border:1px solid var(--c-line);border-radius:6px;font-size:var(--text-xs)">
+                  <button type="button" class="btn btn--ghost" id="bV2KaggleSetup" style="padding:6px 10px;font-size:var(--text-xs)" title="Open Setup to verify Kaggle credentials">⚙ Setup</button>
+                </div>
+                <button type="button" class="btn btn--secondary v2-hw-select" data-hw="kaggle" style="width:100%">Use Kaggle</button>
+              </div>
+            </div>
+          </div>
+
+          <div class="direct-story-card" style="margin-top:var(--space-3)">
+            <div id="v2HwStatus" style="font-size:var(--text-sm);color:var(--c-text)">Selected compute backend will be used for Keyframes (Step 18) and Video Synthesis (Step 19).</div>
+          </div>
+        </div>
+        <div class="step-zone-dock">
+          <button type="button" class="btn-dock-redo btn-step-prev">⬅ Back to Art Direction & Style</button>
+          <button type="button" class="btn-dock-next btn-step-next">Approve & Next: Check Chapters ➔</button>
+        </div>
+      </section>
+
+      <!-- STEP 04: CHECK & SPLIT CHAPTERS -->
+      <section class="step-panel" id="panel-step-4" data-step="4" aria-labelledby="step4Title">
+        <div class="step-zone-header">
+          <div class="step-title-wrap">
+            <h2 id="step4Title"><span class="step-no"><span class="sr-only">Step </span>04<span class="sr-only">:</span></span> Check & Split Chapters</h2>
+            <p class="step-goal">Review chapter splits before anything is written: rename, join, split at cursor, or drop non-story pages (cover, contents, notes).</p>
+          </div>
+          <span class="status-badge status-badge--synced" id="chapStepBadge">✓ Chapters Ready</span>
+        </div>
+        <div class="step-flow-guide" role="note" aria-label="Step 04 workflow order">
+          <span class="step-flow-guide__label">Workflow Order</span>
+          <ol class="step-flow-guide__list">
+            <li><span>Click <strong>Read Book &amp; Split Chapters</strong> if your chapters are not listed yet.</span></li>
+            <li><span>Review the chapter table, tick non-story pages (cover, contents, notes), and click <strong>Drop ticked</strong>.</span></li>
+            <li><span>Open any chapter to rename, join, or place your cursor in the text and click <strong>Split at the cursor</strong>.</span></li>
+            <li><span>Click <strong>Approve &amp; Next: Coverage &amp; Logline</strong>.</span></li>
+          </ol>
+        </div>
+        <div class="step-zone-autopilot autopilot-badge">
+          ✨ <strong>Autopilot Pick:</strong> Natural Narrative Breakpoint Detection &mdash; <em>Scene headers and chapter headings automatically parsed.</em>
+        </div>
+        <div class="step-zone-workspace">
+          <div class="direct-story-card">
+            <div class="card-head" style="gap:8px;margin-bottom:8px">
+              <p class="card-head__title warn" id="chapNote" aria-live="polite" style="margin:0">Pick a book that has been read to see its chapters.</p>
+              <button type="button" class="card-head__end btn btn--primary" id="bV2IngestBook" style="padding:5px 12px;font-size:var(--text-xs)">📖 Read Book &amp; Split Chapters</button>
+            </div>
+            <div id="chapBar" class="row hidden" style="gap:8px;margin:8px 0;flex-wrap:wrap">
+              <button type="button" class="btn btn--secondary" id="chapDrop" disabled>Drop ticked</button>
+              <span class="warn" id="chapSummary"></span>
+            </div>
+            <div style="max-height:360px;overflow:auto">
+              <table class="data-table" id="chapTable" aria-label="Chapters of the chosen book"></table>
+            </div>
+            <div id="chapEditor" class="hidden" style="margin-top:12px">
+              <label class="f" for="chapText" id="chapTextLabel">Chapter text</label>
+              <textarea id="chapText" class="caret-box" rows="8" aria-readonly="true" spellcheck="false" autocomplete="off" style="width:100%;background:var(--c-sunk);color:var(--c-strong);border:1px solid var(--c-line);border-radius:8px;padding:8px;font:inherit"></textarea>
+              <div class="row" style="gap:8px;margin-top:6px;flex-wrap:wrap;align-items:center">
+                <input type="text" id="chapSplitTitle" maxlength="80" aria-label="Title for the second half" placeholder="Title for the second half (optional)" autocomplete="off" style="flex:1;min-width:200px">
+                <button type="button" class="btn btn--secondary" id="chapSplit">Split at the cursor</button>
+                <button type="button" class="btn btn--ghost" id="chapClose">Close</button>
+              </div>
+              <small class="warn">Click in the text where the new chapter should start, then press Split. The cut moves back to the start of that word.</small>
+            </div>
+          </div>
+        </div>
+        <div class="step-zone-dock">
+          <button type="button" class="btn-dock-redo btn-step-prev">⬅ Back to Hardware</button>
+          <button type="button" class="btn-dock-next btn-step-next">Approve & Next: Coverage & Logline ➔</button>
+        </div>
+      </section>
+
+      <!-- STEP 05: COVERAGE & LOGLINE -->
+      <section class="step-panel" id="panel-step-5" data-step="5" aria-labelledby="step5Title">
+        <div class="step-zone-header">
+          <div class="step-title-wrap">
+            <h2 id="step5Title"><span class="step-no"><span class="sr-only">Step </span>05<span class="sr-only">:</span></span> Coverage &amp; Logline</h2>
+            <p class="step-goal">Review your story's dramatic logline, commercial premise, genre, tone, and key story elements.</p>
+          </div>
+          <span class="status-badge status-badge--synced" id="v2CovBadge">Loading…</span>
+        </div>
+        <div class="step-flow-guide" role="note" aria-label="Step 05 workflow order">
+          <span class="step-flow-guide__label">Workflow Order</span>
+          <ol class="step-flow-guide__list">
+            <li><span>Click <strong>Generate Coverage</strong> to extract the logline, synopsis, genre, and key story events from your chapters.</span></li>
+            <li><span>Review and edit the <strong>Commercial Logline</strong> and <strong>Synopsis / Premise</strong> as needed.</span></li>
+            <li><span><em>(Optional)</em> Run <strong>Audit Coverage</strong> and use <strong>Resolve Decisions</strong> to fix any flagged issues.</span></li>
+            <li><span>Click <strong>Approve &amp; Next: Format &amp; Scope</strong>.</span></li>
+          </ol>
+        </div>
+        <div class="step-zone-autopilot autopilot-badge">
+          ✨ <strong>Autopilot Pick:</strong> Qwen 2.5 72B &mdash; <em>Narrative analysis and character motivations.</em>
+        </div>
+        <div class="step-zone-workspace">
+          <div class="direct-story-card">
+            <div class="card-head" style="gap:8px;margin-bottom:8px">
+              <div class="card-head__title" id="v2CovMeta" style="font-size:var(--text-xs);color:var(--c-muted)">Select a book in Step 01 to load its coverage.</div>
+              <div class="card-head__actions" style="gap:8px">
+                <button type="button" class="btn btn--secondary" id="v2CovBuild" style="padding:5px 12px;font-size:var(--text-xs)">✨ Generate Coverage</button>
+                <button type="button" class="btn btn--secondary v2-early-audit-btn" data-audit-step="5" style="padding:5px 12px;font-size:var(--text-xs)" title="AI check logline, coverage, and character/event continuity before beats and screenplay">🔍 Audit Coverage</button>
+                <button type="button" class="btn btn--secondary v2-resolve-decisions-btn" data-resolve-step="5" style="padding:5px 12px;font-size:var(--text-xs);border-color:var(--c-tungsten);color:var(--c-tungsten-soft)" title="Open popup to inspect highlighted Step 05 findings and resolve [Needs Decision] conflicts">⚖️ Resolve Decisions</button>
+                <button type="button" class="btn btn--ghost" id="v2CovReload" style="padding:5px 12px;font-size:var(--text-xs)">↻ Reload</button>
+              </div>
+            </div>
+            <div id="v2EarlyAuditOut5" class="hidden" style="margin-bottom:8px;padding:8px 10px;background:var(--c-sunk);border:1px solid var(--c-line);border-radius:6px;font-size:var(--text-xs);color:var(--c-text)"></div>
+            <label class="f" for="v2Logline">Commercial Logline</label>
+            <input type="text" id="v2Logline" style="width:100%;padding:10px;background:var(--c-sunk);color:var(--c-strong);border:1px solid var(--c-line);border-radius:6px;font-size:var(--text-base)" placeholder="No logline generated yet for this book.">
+            <label class="f" for="v2Synopsis" style="margin-top:10px">Synopsis / Premise &amp; Key Events</label>
+            <textarea id="v2Synopsis" rows="5" style="width:100%;padding:10px;background:var(--c-sunk);color:var(--c-strong);border:1px solid var(--c-line);border-radius:6px;font:inherit" placeholder="No synopsis generated yet for this book."></textarea>
+            <div id="v2CovExtra" class="hidden" style="margin-top:10px;padding-top:10px;border-top:1px solid var(--c-line-soft);font-size:var(--text-xs);color:var(--c-text);display:flex;flex-direction:column;gap:6px"></div>
+          </div>
+        </div>
+        <div class="step-zone-dock">
+          <button type="button" class="btn-dock-redo btn-step-prev">⬅ Back to Chapters</button>
+          <button type="button" class="btn-dock-next btn-step-next">Approve & Next: Format & Scope ➔</button>
+        </div>
+      </section>
+
+      <!-- STEP 06: FORMAT & RUNTIME SCOPE (DYNAMIC BOOK-DRIVEN CONFIGURATION STEP) -->
+      <section class="step-panel" id="panel-step-6" data-step="6" aria-labelledby="step6Title">
+        <div class="step-zone-header">
+          <div class="step-title-wrap">
+            <h2 id="step6Title"><span class="step-no"><span class="sr-only">Step </span>06<span class="sr-only">:</span></span> Format &amp; Runtime Scope</h2>
+            <p class="step-goal">Configure target runtime, chapter coverage, pacing, and aspect ratio dynamically tailored to the length of your current book.</p>
+          </div>
+          <span class="status-badge status-badge--synced" id="v2ScopeBadge">✓ Ready</span>
+        </div>
+        <div class="step-flow-guide" role="note" aria-label="Step 06 workflow order">
+          <span class="step-flow-guide__label">Workflow Order</span>
+          <ol class="step-flow-guide__list">
+            <li><span>Select <strong>Target Runtime &amp; Adaptation Depth</strong> (or enter <strong>Exact Minutes</strong>).</span></li>
+            <li><span>Choose <strong>Story &amp; Chapter Scope</strong> (Full Book, Pilot Chapter 1, Custom Chapter Range, or Trailer).</span></li>
+            <li><span>Pick your <strong>Aspect Ratio</strong>, <strong>Clip Pace</strong>, and shot-chaining preference, then check the live estimate below.</span></li>
+            <li><span><em>(Optional)</em> Run <strong>Audit Scope</strong> &amp; <strong>Resolve Decisions</strong>, then click <strong>Approve &amp; Next: Story Structure</strong>.</span></li>
+          </ol>
+        </div>
+        <div class="step-zone-autopilot autopilot-badge">
+          ✨ <strong>Autopilot Pick:</strong> 16:9 Cinema Widescreen &mdash; <em>Runtime and clip targets dynamically scaled from your book's word count and chapter structure.</em>
+        </div>
+        <div class="step-zone-workspace">
+          <!-- Dynamic Book Reading Telemetry -->
+          <div class="direct-story-card" style="margin-bottom:var(--space-3)">
+            <div class="card-head" style="gap:8px">
+              <div class="card-head__title" id="v2ScopeBookStats" style="font-size:var(--text-sm);color:var(--c-text)">Analyzing current book reading length and chapter count…</div>
+              <div class="card-head__actions" style="gap:8px">
+                <button type="button" class="btn btn--secondary v2-early-audit-btn" data-audit-step="6" style="padding:4px 10px;font-size:var(--text-xs)" title="Check runtime, chapter pacing, aspect ratio, and rating alignment">🔍 Audit Scope</button>
+                <button type="button" class="btn btn--secondary v2-resolve-decisions-btn" data-resolve-step="6" style="padding:4px 10px;font-size:var(--text-xs);border-color:var(--c-tungsten);color:var(--c-tungsten-soft)" title="Open popup to inspect highlighted Step 06 scope advisories and resolve [Needs Decision] conflicts">⚖️ Resolve Decisions</button>
+                <button type="button" class="btn btn--ghost" id="v2ScopeReload" style="padding:4px 10px;font-size:var(--text-xs)">↻ Recalculate from Book</button>
+              </div>
+            </div>
+            <div id="v2EarlyAuditOut6" class="hidden" style="margin-top:8px;padding:8px 10px;background:var(--c-sunk);border:1px solid var(--c-line);border-radius:6px;font-size:var(--text-xs);color:var(--c-text)"></div>
+          </div>
+
+          <div style="display:grid;grid-template-columns:repeat(auto-fit, minmax(260px, 1fr));gap:var(--space-3)">
+            <!-- 1. Dynamic Target Scope & Duration -->
+            <div class="deliverable-card">
+              <span class="deliverable-title">1. Target Runtime &amp; Adaptation Depth</span>
+              <p class="deliverable-desc">Options dynamically calculated from this book's reading length plus standard film formats.</p>
+              <select id="v2Duration" aria-label="Target runtime and adaptation depth" style="padding:8px;background:var(--c-field);color:var(--c-strong);border:1px solid var(--c-line);border-radius:6px;width:100%"></select>
+              <div style="display:flex;gap:8px;align-items:center;margin-top:8px">
+                <label class="f" for="v2CustomMinutes" style="margin:0;white-space:nowrap">Exact Minutes:</label>
+                <input type="number" id="v2CustomMinutes" min="0.5" max="300" step="0.5" value="5" style="width:90px;padding:6px 8px;background:var(--c-sunk);color:var(--c-strong);border:1px solid var(--c-line);border-radius:6px">
+                <span style="font-size:var(--text-xs);color:var(--c-muted)">min</span>
+              </div>
+            </div>
+
+            <!-- 2. Chapter & Story Coverage Scope -->
+            <div class="deliverable-card">
+              <span class="deliverable-title">2. Story &amp; Chapter Scope</span>
+              <p class="deliverable-desc">Choose whether to adapt the entire book, a specific chapter range, a single-chapter pilot, or a trailer.</p>
+              <select id="v2ScopeMode" aria-label="Story and chapter scope" style="padding:8px;background:var(--c-field);color:var(--c-strong);border:1px solid var(--c-line);border-radius:6px;width:100%">
+                <option value="full" selected>Full Book (All chapters)</option>
+                <option value="pilot_ch1">Pilot: Chapter 1 Only</option>
+                <option value="range">Custom Chapter Range</option>
+                <option value="trailer">Trailer / Key Highlights Only</option>
+              </select>
+              <div id="v2ScopeRangeBox" class="hidden" style="display:flex;gap:8px;align-items:center;margin-top:8px;flex-wrap:wrap">
+                <label class="f" for="v2ScopeFromCh" style="margin:0">From Ch:</label>
+                <select id="v2ScopeFromCh" style="padding:6px;background:var(--c-sunk);color:var(--c-strong);border:1px solid var(--c-line);border-radius:6px;flex:1"></select>
+                <label class="f" for="v2ScopeToCh" style="margin:0">To Ch:</label>
+                <select id="v2ScopeToCh" style="padding:6px;background:var(--c-sunk);color:var(--c-strong);border:1px solid var(--c-line);border-radius:6px;flex:1"></select>
+              </div>
+            </div>
+
+            <!-- 3. Aspect Ratio & Shot Pacing -->
+            <div class="deliverable-card">
+              <span class="deliverable-title">3. Aspect Ratio &amp; Shot Pacing</span>
+              <p class="deliverable-desc">Frame geometry and average clip length for video synthesis.</p>
+              <select id="v2Aspect" aria-label="Aspect ratio" style="padding:8px;background:var(--c-field);color:var(--c-strong);border:1px solid var(--c-line);border-radius:6px;width:100%">
+                <option value="16:9" selected>16:9 Cinema Widescreen (Landscape)</option>
+                <option value="2.39:1">2.39:1 Anamorphic Scope (Cinema)</option>
+                <option value="9:16">9:16 Vertical Video (TikTok / YouTube Shorts)</option>
+                <option value="4:3">4:3 Classic Academy</option>
+                <option value="1:1">1:1 Square (Instagram)</option>
+              </select>
+              <div style="display:flex;gap:8px;align-items:center;margin-top:8px">
+                <label class="f" for="v2ClipSec" style="margin:0;white-space:nowrap">Clip Pace:</label>
+                <select id="v2ClipSec" style="padding:6px;background:var(--c-sunk);color:var(--c-strong);border:1px solid var(--c-line);border-radius:6px;flex:1">
+                  <option value="3">3s / clip (Fast-paced action)</option>
+                  <option value="5" selected>5s / clip (Standard cinema)</option>
+                  <option value="8">8s / clip (Deliberate / atmospheric)</option>
+                  <option value="10">10s / clip (Long sweeping takes)</option>
+                </select>
+              </div>
+              <label style="display:flex;align-items:center;gap:6px;margin-top:8px;font-size:var(--text-xs);color:var(--c-text);cursor:pointer">
+                <input type="checkbox" id="v2ChainShots" checked>
+                <span>Chain consecutive shots from previous ending frame</span>
+              </label>
+            </div>
+          </div>
+
+          <!-- Live Calculated Output Estimate -->
+          <div class="direct-story-card" style="margin-top:var(--space-3);border-color:color-mix(in srgb, var(--c-tungsten) 35%, transparent)">
+            <div id="v2ScopeEstimate" style="font-size:var(--text-sm);color:var(--c-tungsten);font-weight:600">
+              Calculating runtime and clip estimate…
+            </div>
+          </div>
+        </div>
+        <div class="step-zone-dock">
+          <button type="button" class="btn-dock-redo btn-step-prev">⬅ Back to Coverage</button>
+          <button type="button" class="btn-dock-next btn-step-next">Approve & Next: Story Structure ➔</button>
+        </div>
+      </section>
+
+      <!-- STEP 07: STORY OUTLINE & BEAT SHEET -->
+      <section class="step-panel" id="panel-step-7" data-step="7" aria-labelledby="step7Title">
+        <div class="step-zone-header">
+          <div class="step-title-wrap">
+            <h2 id="step7Title"><span class="step-no"><span class="sr-only">Step </span>07<span class="sr-only">:</span></span> Story Outline &amp; Beat Sheet</h2>
+            <p class="step-goal">Pre-script story blueprint: 3-act beat sheet and scene pacing before writing the screenplay — or sync beats back from Step 08 after editing or importing a script.</p>
+          </div>
+          <span class="status-badge status-badge--synced" id="v2BeatsBadge">✓ Outline Loaded</span>
+        </div>
+        <div class="step-flow-guide" role="note" aria-label="Step 07 workflow order">
+          <span class="step-flow-guide__label">Workflow Order</span>
+          <ol class="step-flow-guide__list">
+            <li><span>Click <strong>Generate / Rebuild Outline</strong> to create the 3-act beat sheet (or <strong>Sync from Screenplay</strong> if you edited or imported a script in Step 08).</span></li>
+            <li><span>Review the <strong>Act-by-Act Story Beat Sheet</strong> and adjust scene clip counts, order, or summaries in the breakdown table.</span></li>
+            <li><span><em>(Optional)</em> Run <strong>Audit Beats</strong> and <strong>Resolve Decisions</strong> to catch pacing or continuity gaps early.</span></li>
+            <li><span>Click <strong>Approve &amp; Next: Screenplay Editor</strong>.</span></li>
+          </ol>
+        </div>
+        <div class="step-zone-workspace">
+          <!-- Summary & Actions Bar -->
+          <div class="direct-story-card" style="margin-bottom:var(--space-3)">
+            <div class="card-head" style="gap:8px">
+              <div class="card-head__title" id="v2BeatsSummary" style="font-size:var(--text-sm);color:var(--c-text)">Loading story outline and beat sheet…</div>
+              <div class="card-head__actions" style="gap:8px">
+                <button type="button" class="btn btn--secondary" id="v2BeatsBuild" style="padding:5px 12px;font-size:var(--text-xs)">✨ Generate / Rebuild Outline</button>
+                <button type="button" class="btn btn--secondary" id="v2BeatsSyncFromScript" style="padding:5px 12px;font-size:var(--text-xs)" title="Reverse-sync Step 08 screenplay scenes &amp; edits back into Step 07 Story Outline &amp; Beat Sheet">🔄 Sync from Screenplay</button>
+                <button type="button" class="btn btn--secondary v2-early-audit-btn" data-audit-step="7" style="padding:5px 12px;font-size:var(--text-xs)" title="AI beat-by-beat check for location teleports, time jumps, and cast/prop continuity">🔍 Audit Beats</button>
+                <button type="button" class="btn btn--secondary v2-resolve-decisions-btn" data-resolve-step="7" style="padding:5px 12px;font-size:var(--text-xs);border-color:var(--c-tungsten);color:var(--c-tungsten-soft)" title="Open popup to inspect highlighted Step 07 beat issues and resolve [Needs Decision] conflicts">⚖️ Resolve Decisions</button>
+                <button type="button" class="btn btn--ghost" id="v2BeatsReload" style="padding:5px 12px;font-size:var(--text-xs)">↻ Reload</button>
+              </div>
+            </div>
+            <div id="v2EarlyAuditOut7" class="hidden" style="margin-top:8px;padding:8px 10px;background:var(--c-sunk);border:1px solid var(--c-line);border-radius:6px;font-size:var(--text-xs);color:var(--c-text)"></div>
+            <div id="v2BeatsEmpty" class="hidden" style="margin-top:8px;padding:12px;background:var(--c-sunk);border:1px dashed var(--c-line);border-radius:8px;color:var(--c-muted);font-size:var(--text-sm)">
+              No film plan or beat sheet exists yet for this book. Click <strong>✨ Generate / Rebuild Beats</strong> above to break your story into acts, beats, and scenes.
+            </div>
+          </div>
+
+          <!-- Act-by-Act Beat Sheet -->
+          <div class="direct-story-card" style="margin-bottom:var(--space-3)">
+            <h3 style="margin:0 0 8px;font-size:var(--text-base);color:var(--c-tungsten)">Act-by-Act Story Beat Sheet</h3>
+            <div id="v2BeatsGrid" style="display:grid;grid-template-columns:repeat(auto-fit, minmax(280px, 1fr));gap:var(--space-3)"></div>
+          </div>
+
+          <!-- Full Scene-by-Scene Story Breakdown Table -->
+          <div class="direct-story-card" style="margin-bottom:var(--space-3)">
+            <div class="card-head" style="gap:8px;margin-bottom:8px">
+              <h3 class="card-head__title" style="margin:0;font-size:var(--text-base);color:var(--c-tungsten)">Complete Scene-by-Scene Story Breakdown</h3>
+              <span class="card-head__end" id="v2BreakdownCount" style="font-size:var(--text-xs);color:var(--c-muted)"></span>
+            </div>
+            <div style="overflow-x:auto;max-height:460px;overflow-y:auto">
+              <table class="data-table" id="v2BreakdownTable" style="width:100%;border-collapse:collapse;font-size:var(--text-sm)" aria-label="Scene-by-scene story breakdown">
+                <thead>
+                  <tr style="border-bottom:1px solid var(--c-line);text-align:left;color:var(--c-muted)">
+                    <th style="padding:8px">Scene</th>
+                    <th style="padding:8px">Act</th>
+                    <th style="padding:8px">Title</th>
+                    <th style="padding:8px">Ch.</th>
+                    <th style="padding:8px">Clips</th>
+                    <th style="padding:8px">Sec</th>
+                    <th style="padding:8px">Scene Breakdown &amp; Story Beats</th>
+                    <th style="padding:8px">Actions</th>
+                  </tr>
+                </thead>
+                <tbody id="v2BreakdownBody"></tbody>
+              </table>
+            </div>
+          </div>
+
+          <!-- Narrative Treatment (when available from Read It In) -->
+          <details id="v2TreatmentDetails" class="hidden" style="background:var(--c-field);border:1px solid var(--c-line-soft);border-radius:8px;padding:12px">
+            <summary style="cursor:pointer;font-weight:700;color:var(--c-text);font-size:var(--text-sm)">📖 Full Narrative Treatment</summary>
+            <pre id="v2TreatmentText" style="margin:10px 0 0;white-space:pre-wrap;font-family:var(--font-ui);font-size:var(--text-sm);color:var(--c-text);line-height:1.6;max-height:360px;overflow:auto"></pre>
+          </details>
+        </div>
+        <div class="step-zone-dock">
+          <button type="button" class="btn-dock-redo btn-step-prev">⬅ Back to Format</button>
+          <button type="button" class="btn-dock-next btn-step-next">Approve & Next: Screenplay Editor ➔</button>
+        </div>
+      </section>
+
+      <!-- STEP 08: SCREENPLAY EDITOR (DIALOGUE DEFAULT) -->
+      <section class="step-panel" id="panel-step-8" data-step="8" aria-labelledby="step8Title">
+        <div class="step-zone-header">
+          <div class="step-title-wrap">
+            <h2 id="step8Title"><span class="step-no"><span class="sr-only">Step </span>08<span class="sr-only">:</span></span> Screenplay Editor</h2>
+            <p class="step-goal">Review and refine scene descriptions and character dialogue. Spoken dialogue is prioritized by default.</p>
+          </div>
+          <span class="status-badge status-badge--synced storyline-drift-badge" id="screenplayDriftBadge">✓ Storyline in sync</span>
+        </div>
+        <div class="v2-app-bar" role="toolbar" aria-label="Open an app for step 8" data-step="8" data-apps="trelby,koboldcpp,koboldcpp_chat" hidden></div>
+        <div class="step-flow-guide" role="note" aria-label="Step 08 workflow order">
+          <span class="step-flow-guide__label">Workflow Order</span>
+          <ol class="step-flow-guide__list">
+            <li><span>Select a scene pill (or click <strong>Open in Trelby</strong> / <strong>Import .fdx / .fountain</strong> for external screenplay editing).</span></li>
+            <li><span>Edit the slugline, action (<code>A:</code>), and dialogue (<code>D:</code>), or use <strong>Update Scene (AI)</strong> (under the scene, in <strong>Edit One Scene</strong>; each scene in <strong>View All Scenes</strong> has one too) and <strong>Humanize Script &amp; Dialogue</strong>.</span></li>
+            <li><span>Click <strong>Save Scene Changes</strong> or <strong>Save All Scenes</strong> (changes automatically reverse-sync Step 07 beats).</span></li>
+            <li><span>Run <strong>Audit Screenplay Continuity</strong> &amp; <strong>Resolve Decisions</strong>, then click <strong>Approve &amp; Next: Continuity &amp; Rules</strong>.</span></li>
+          </ol>
+        </div>
+        <div class="step-zone-autopilot autopilot-badge">
+          ✨ <strong>Autopilot Pick:</strong> Dialogue-First Parser &mdash; <em>Character speech lines mapped directly to vocal actors.</em>
+        </div>
+        <div class="step-zone-workspace">
+          <!-- Storyline Drift Warning Banner -->
+          <div class="card storyline-redo-banner hidden" style="border-color:var(--c-tungsten);background:color-mix(in srgb, var(--c-tungsten) 8%, transparent);margin-bottom:var(--space-3)">
+            <div class="card__body" style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px">
+              <div>
+                <strong>⚠️ Storyline Changed:</strong>
+                <span class="drift-msg" style="margin-left:6px;color:var(--c-tungsten)">Scenes have been edited since shots were generated.</span>
+              </div>
+              <button type="button" class="btn btn--primary btn-resync-storyline" style="background:var(--c-tungsten);color:var(--c-sunk);font-weight:700">↺ Re-sync Only Changed Scenes</button>
+            </div>
+          </div>
+
+          <!-- Round-trip flow diagram & Import/Export buttons -->
+          <div id="spFlow" class="row" style="gap:8px;flex-wrap:wrap;align-items:center;margin:8px 0;padding:12px;background:var(--bg-tertiary, var(--c-line-soft));border-radius:8px;font-size:var(--text-sm);font-family:var(--font-mono, monospace);color:var(--text-muted, var(--c-muted));border:1px solid var(--border, var(--c-line));">
+              <span style="white-space:nowrap">Round-trip:</span>
+              <span class="flow-step" style="color:var(--accent, var(--c-blue))"><b>Export .fdx / .fountain</b></span>
+              <span class="flow-arrow" aria-hidden="true">→</span>
+              <span class="flow-step" style="color:var(--accent, var(--c-blue))"><b>Edit in Trelby</b></span>
+              <span class="flow-arrow" aria-hidden="true">→</span>
+              <span class="flow-step" style="color:var(--accent, var(--c-blue))"><b>Import .fdx / .fountain</b></span>
+              <span class="flow-arrow" aria-hidden="true">→</span>
+              <span class="flow-step" style="color:var(--success, var(--c-ok))"><b>Continue in Studio</b></span>
+          </div>
+          <div class="row" style="gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:8px">
+              <button type="button" class="btn btn--secondary" id="spExport">Export downloads (.fdx, .fountain, .docx, .pdf)</button>
+              <label class="btn btn--ghost" style="cursor:pointer;display:inline-flex;align-items:center;gap:6px;margin:0">
+                  <span>Import .fdx / .fountain / .trelby</span>
+                  <input type="file" id="spImportFile" accept=".fdx,.fountain,.fntn,.trelby" style="display:none" aria-label="Import screenplay file">
+              </label>
+              <button type="button" class="btn btn--ghost" id="bV2SpHumanize" title="Strip stiff AI prose clichés &amp; em-dash clutter so screenplay &amp; spoken lines sound natural">✍️ Humanize Script &amp; Dialogue</button>
+              <button type="button" class="btn btn--secondary v2-early-audit-btn" data-audit-step="8" style="padding:5px 12px;font-size:var(--text-xs)" title="AI beat-by-beat screenplay check for prop contradictions, room leaks, surfaces, and scale">🔍 Audit Screenplay Continuity</button>
+              <button type="button" class="btn btn--secondary v2-resolve-decisions-btn" id="bV2SpResolveDecisions" data-resolve-step="8" style="padding:5px 12px;font-size:var(--text-xs);border-color:var(--c-tungsten);color:var(--c-tungsten-soft)" title="Open interactive popup to inspect highlighted offending lines and resolve [Needs Decision] continuity findings">⚖️ Resolve Decisions</button>
+              <span id="spFiles"></span>
+              <span id="v2SpHumanizeStatus" style="font-size:var(--text-xs);color:var(--c-ok)" aria-live="polite"></span>
+          </div>
+          <div id="v2EarlyAuditOut8" class="hidden" style="margin-bottom:8px;padding:8px 10px;background:var(--c-sunk);border:1px solid var(--c-line);border-radius:6px;font-size:var(--text-xs);color:var(--c-text)"></div>
+
+          <!-- Screenplay External Tool Integration -->
+          <div id="spMcpTools" class="row" style="gap:8px;flex-wrap:wrap;align-items:center;margin:8px 0;padding:12px;background:var(--bg-tertiary, var(--c-line-soft));border-radius:8px;border:1px solid var(--border, var(--c-line));">
+              <span style="font-size:var(--text-xs);color:var(--c-muted);font-weight:600">Screenplay Integration:</span>
+              <button type="button" class="btn btn--secondary" id="spMcpFinalDraft" title="Auto-export .fdx &amp; .fountain and open locally in Trelby" style="padding:6px 12px;font-size:var(--text-xs)">📝 Open in Trelby</button>
+              <span id="spMcpStatus" style="font-size:var(--text-xs);color:var(--c-faint);margin-left:auto"></span>
+          </div>
+
+          <div class="direct-story-card" id="v2ScreenplayCard">
+            <!-- Scene Switcher & View Toggle -->
+            <div class="v2-sp-toolbar" style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;padding-bottom:10px;border-bottom:1px solid var(--c-line-soft)">
+              <div style="display:flex;align-items:center;gap:8px">
+                <button type="button" class="btn btn--secondary" id="v2SpPrev" style="padding:4px 10px;font-size:var(--text-xs)">⬅ Prev Scene</button>
+                <span id="v2SpCount" style="font-size:var(--text-sm);font-weight:700;color:var(--c-tungsten)">Loading scenes…</span>
+                <button type="button" class="btn btn--secondary" id="v2SpNext" style="padding:4px 10px;font-size:var(--text-xs)">Next Scene ➔</button>
+              </div>
+              <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap">
+                <button type="button" class="btn btn--primary" id="v2SpSaveAll" style="padding:4px 12px;font-size:var(--text-xs)" title="Save all scene scripts at once and sync downstream steps">💾 Save All Scenes</button>
+                <button type="button" class="btn btn--primary" id="v2SpViewSingle" style="padding:4px 10px;font-size:var(--text-xs)">Edit One Scene</button>
+                <button type="button" class="btn btn--ghost" id="v2SpViewAll" style="padding:4px 10px;font-size:var(--text-xs)">View All Scenes</button>
+                <button type="button" class="btn btn--ghost" id="v2SpRefresh" style="padding:4px 10px;font-size:var(--text-xs)" title="Reload scenes from project">↻ Reload</button>
+                <select id="v2SpFilter" aria-label="Filter displayed screenplay content" style="padding:4px 8px;font-size:var(--text-xs);background:var(--c-sunk);color:var(--c-strong);border:1px solid var(--c-line);border-radius:4px" title="Filter displayed content">
+                  <option value="A">A Action</option>
+                  <option value="D">D Dialogue</option>
+                  <option value="T">T Transition</option>
+                  <option value="AD">A D Action Dialogue</option>
+                  <option value="AT">A T Action Transition</option>
+                  <option value="DT">D T Dialogue Transition</option>
+                  <option value="ADT" selected>A D T All</option>
+                </select>
+              </div>
+            </div>
+
+            <!-- Horizontal Scene Pills Strip -->
+            <div id="v2SpPills" style="display:flex;gap:6px;overflow-x:auto;padding:6px 0" role="tablist" aria-label="Screenplay scenes"></div>
+
+            <!-- Empty State (shown if project has no screenplay yet) -->
+            <div id="v2SpEmpty" class="hidden" style="padding:16px;background:var(--c-sunk);border:1px dashed var(--c-line);border-radius:8px;color:var(--c-muted);font-size:var(--text-sm)">
+              No screenplay scenes found yet for this book. Select a planned book in Step 01, or run <strong>Plan &amp; Write Screenplay</strong> to generate all scenes.
+            </div>
+
+            <!-- Single Scene Editor -->
+            <div id="v2SpSingleBox">
+              <div id="v2SpSceneMeta" style="margin-bottom:8px;font-size:var(--text-sm);color:var(--c-muted)"></div>
+              <div style="margin-bottom:8px">
+                <label class="f" for="v2SpHeading">Scene Heading (Slugline)</label>
+                <input type="text" id="v2SpHeading" maxlength="140" placeholder="INT./EXT. LOCATION - TIME" style="width:100%;padding:8px 10px;background:var(--c-sunk);color:var(--c-tungsten);font-family:var(--font-mono);font-weight:700;border:1px solid var(--c-line);border-radius:6px">
+              </div>
+              <div>
+                <label class="f" for="v2SpBody">Scene Action &amp; Dialogue (<code>A:</code> Action, <code>D CHARACTER (note):</code> Dialogue, <code>T:</code> Transition)</label>
+                <textarea id="v2SpBody" rows="12" spellcheck="false" style="width:100%;background:var(--c-sunk);color:var(--c-strong);border:1px solid var(--c-line);border-radius:8px;padding:12px;font-family:var(--font-mono);font-size:var(--text-sm);line-height:1.6"></textarea>
+              </div>
+              <!-- AI Scene Update: Additional Instructions -->
+              <div style="margin-top:8px;padding:10px;background:var(--c-sunk);border:1px solid var(--c-line-soft);border-radius:8px">
+                <label class="f" for="v2SpInstructions" style="font-weight:600">Additional Instructions for AI Rewrite</label>
+                <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:6px;align-items:flex-end">
+                  <textarea id="v2SpInstructions" rows="3" placeholder="e.g., Make the dialogue more tense, add a character beat, change the tone to be more comedic, have the character hesitate before answering..." style="flex:1;min-width:200px;padding:8px;background:var(--c-sunk);color:var(--c-strong);border:1px solid var(--c-line);border-radius:6px;font-family:var(--font-mono);font-size:var(--text-sm);line-height:1.5"></textarea>
+                  <div style="display:flex;gap:6px;flex-wrap:wrap">
+                    <button type="button" class="btn btn--primary" id="v2SpRewrite" style="padding:6px 14px">✨ Update Scene (AI)</button>
+                    <button type="button" class="btn btn--ghost" id="v2SpClearInstructions" style="padding:6px 14px">Clear</button>
+                  </div>
+                </div>
+                <small style="color:var(--c-faint);margin-top:4px;display:block">Only affects the currently selected scene. The AI will rewrite the scene incorporating your instructions.</small>
+              </div>
+              <div class="card-head" style="gap:8px;margin-top:8px">
+                <div class="card-head__title" style="display:flex;align-items:center;gap:10px;flex-wrap:wrap">
+                  <button type="button" class="btn btn--primary" id="v2SpSave" style="padding:6px 16px">💾 Save Scene Changes</button>
+                  <button type="button" class="btn btn--secondary v2-sp-save-all-btn" style="padding:6px 16px" title="Save all scene scripts at once">💾 Save All Scenes</button>
+                  <span id="v2SpSaveMsg" style="font-size:var(--text-xs);color:var(--c-muted)" aria-live="polite"></span>
+                </div>
+                <small class="card-head__end" style="color:var(--c-faint)">Editing a scene automatically flags downstream shots/audio for selective re-sync.</small>
+              </div>
+            </div>
+
+            <!-- All Scenes Overview (toggled via View All Scenes) -->
+            <div id="v2SpAllBox" class="hidden" style="display:flex;flex-direction:column;gap:12px;max-height:520px;overflow-y:auto;padding-right:4px"></div>
+          </div>
+        </div>
+        <div class="step-zone-dock">
+          <button type="button" class="btn-dock-redo btn-step-prev">⬅ Back to Beats</button>
           <button type="button" class="btn-dock-next btn-step-next">Approve & Next: Continuity & Rules ➔</button>
         </div>
       </section>
 
-      <!-- STEP 08: CONTINUITY & WORLD RULES -->
-      <section class="step-panel" id="panel-step-8" data-step="8" aria-labelledby="step8Title">
+      <!-- STEP 02: ART DIRECTION & STYLE RECIPE (CONFIGURATION STEP) -->
+
+      <!-- STEP 09: CONTINUITY & WORLD RULES -->
+      <section class="step-panel" id="panel-step-9" data-step="9" aria-labelledby="step9Title">
         <div class="step-zone-header">
           <div class="step-title-wrap">
-            <h2 id="step8Title"><span class="step-no"><span class="sr-only">Step </span>08<span class="sr-only">:</span></span> Continuity &amp; World Rules</h2>
+            <h2 id="step9Title"><span class="step-no"><span class="sr-only">Step </span>09<span class="sr-only">:</span></span> Continuity &amp; World Rules</h2>
             <p class="step-goal">Build the Continuity Book, then edit and lock the wardrobe, world-building and lighting/palette rules that stay consistent across every scene of your book.</p>
           </div>
           <span class="status-badge status-badge--synced" id="v2ContBadge">✓ Continuity Ready</span>
         </div>
-        <div class="step-flow-guide" role="note" aria-label="Step 08 workflow order">
+        <div class="step-flow-guide" role="note" aria-label="Step 09 workflow order">
           <span class="step-flow-guide__label">Workflow Order</span>
           <ol class="step-flow-guide__list">
             <li><span>Click <strong>Quick-Build from Script</strong> or <strong>Write with AI</strong> to build the Continuity Book, then run <strong>Audit Tokens &amp; Scale</strong> and click <strong>Approve Continuity Book</strong>.</span></li>
@@ -1229,13 +1308,13 @@
               <div class="card-head__actions" style="gap:8px">
                 <button type="button" class="btn btn--primary" id="bV2ContBootstrap" style="padding:6px 14px;font-size:var(--text-xs)">⚡ Quick-Build from Script (Instant)</button>
                 <button type="button" class="btn btn--secondary" id="bV2ContGenerate" style="padding:6px 14px;font-size:var(--text-xs)">✨ Write with AI</button>
-                <button type="button" class="btn btn--secondary v2-early-audit-btn" data-audit-step="8" style="padding:6px 14px;font-size:var(--text-xs)" title="AI check every character, location, and prop token for style neutrality, solid wardrobe, scale, and rooms">🔍 Audit Tokens &amp; Scale</button>
-                <button type="button" class="btn btn--secondary v2-resolve-decisions-btn" data-resolve-step="8" style="padding:6px 14px;font-size:var(--text-xs);border-color:var(--c-tungsten);color:var(--c-tungsten-soft)" title="Open popup to inspect highlighted Step 08 token issues and resolve [Needs Decision] conflicts">⚖️ Resolve Decisions</button>
+                <button type="button" class="btn btn--secondary v2-early-audit-btn" data-audit-step="9" style="padding:6px 14px;font-size:var(--text-xs)" title="AI check every character, location, and prop token for style neutrality, solid wardrobe, scale, and rooms">🔍 Audit Tokens &amp; Scale</button>
+                <button type="button" class="btn btn--secondary v2-resolve-decisions-btn" data-resolve-step="9" style="padding:6px 14px;font-size:var(--text-xs);border-color:var(--c-tungsten);color:var(--c-tungsten-soft)" title="Open popup to inspect highlighted Step 09 token issues and resolve [Needs Decision] conflicts">⚖️ Resolve Decisions</button>
                 <button type="button" class="btn btn--secondary" id="bV2ContApprove" style="padding:6px 14px;font-size:var(--text-xs)" disabled>✓ Approve Continuity Book</button>
                 <button type="button" class="btn btn--ghost" id="v2ContReload" style="padding:6px 10px;font-size:var(--text-xs)">↻ Reload</button>
               </div>
             </div>
-            <div id="v2EarlyAuditOut8" class="hidden" style="margin-top:8px;padding:8px 10px;background:var(--c-sunk);border:1px solid var(--c-line);border-radius:6px;font-size:var(--text-xs);color:var(--c-text)"></div>
+            <div id="v2EarlyAuditOut9" class="hidden" style="margin-top:8px;padding:8px 10px;background:var(--c-sunk);border:1px solid var(--c-line);border-radius:6px;font-size:var(--text-xs);color:var(--c-text)"></div>
             <pre id="v2ContLog" class="hidden" style="margin:8px 0 0;padding:10px;background:var(--c-sunk);color:var(--c-muted);border:1px solid var(--c-line-soft);border-radius:6px;font-family:var(--font-mono);font-size:var(--text-xs);max-height:180px;overflow:auto;white-space:pre-wrap"></pre>
             <div id="v2ContBookView" style="margin-top:8px;display:flex;flex-direction:column;gap:8px;max-height:520px;overflow-y:auto"></div>
           </div>
@@ -1286,27 +1365,27 @@
               <h3 class="card-head__title" style="margin:0;font-size:var(--text-base);color:var(--c-tungsten)">Scene-by-Scene Continuity Locks</h3>
               <span class="card-head__end" id="v2ContLocksSummary" style="font-size:var(--text-xs);color:var(--c-muted)">Loading locks…</span>
             </div>
-            <div style="font-size:11px;color:var(--c-muted);margin:4px 0 8px">Click any scene below to lock a scene-specific costume/appearance description or pick a Step 11 character / Step 12 static set reference image.</div>
+            <div style="font-size:11px;color:var(--c-muted);margin:4px 0 8px">Click any scene below to lock a scene-specific costume/appearance description or pick a Step 12 character / Step 13 static set reference image.</div>
             <div id="v2ContLocksList" style="display:flex;flex-direction:column;gap:8px;max-height:540px;overflow-y:auto;font-size:var(--text-xs);color:var(--c-text)"></div>
           </div>
         </div>
         <div class="step-zone-dock">
-          <button type="button" class="btn-dock-redo btn-step-prev">⬅ Back to Style</button>
+          <button type="button" class="btn-dock-redo btn-step-prev">⬅ Back to Screenplay</button>
           <button type="button" class="btn-dock-next btn-step-next">Approve & Next: Props &amp; Backdrops ➔</button>
         </div>
       </section>
 
-      <!-- STEP 09: VISUAL PROPS & DYNAMIC BACKDROPS -->
-      <section class="step-panel" id="panel-step-9" data-step="9" aria-labelledby="step9Title">
+      <!-- STEP 10: VISUAL PROPS & DYNAMIC BACKDROPS -->
+      <section class="step-panel" id="panel-step-10" data-step="10" aria-labelledby="step10Title">
         <div class="step-zone-header">
           <div class="step-title-wrap">
-            <h2 id="step9Title"><span class="step-no"><span class="sr-only">Step </span>09<span class="sr-only">:</span></span> Visual Props &amp; Dynamic Backdrops</h2>
+            <h2 id="step10Title"><span class="step-no"><span class="sr-only">Step </span>10<span class="sr-only">:</span></span> Visual Props &amp; Dynamic Backdrops</h2>
             <p class="step-goal">Pull every hero prop and changing backdrop from the screenplay, check its prompt, and lock a reference picture so it looks the same in every shot.</p>
           </div>
           <span class="status-badge status-badge--synced" id="v2PropsBadge">✓ Props &amp; Backdrops</span>
         </div>
-        <div class="v2-app-bar" role="toolbar" aria-label="Open an app for step 9" data-step="9" data-apps="krita,koboldcpp_image" hidden></div>
-        <div class="step-flow-guide" role="note" aria-label="Step 09 workflow order">
+        <div class="v2-app-bar" role="toolbar" aria-label="Open an app for step 10" data-step="10" data-apps="krita,koboldcpp_image" hidden></div>
+        <div class="step-flow-guide" role="note" aria-label="Step 10 workflow order">
           <span class="step-flow-guide__label">Workflow Order</span>
           <ol class="step-flow-guide__list">
             <li><span>Click <strong>Pull from Script</strong> to list the props and backdrops the screenplay mentions (or <strong>Add Prop / Backdrop</strong> for one it misses).</span></li>
@@ -1332,7 +1411,7 @@
               </div>
             </div>
             <p style="margin:6px 0 0;font-size:11px;color:var(--c-muted)">
-              Dynamic items that move in and out of your Step 12 Static Sets — hero/hand props (e.g. cardboard box, toybox, dog bowl) and changing viewscreen/sky backdrops (e.g. Moon, Mars, Saturn, Titan). Importing a photo converts it <strong>as-is</strong>, updates its prompt via image-to-text, and the later steps follow when you click Approve &amp; Next.
+              Dynamic items that move in and out of your Step 13 Static Sets — hero/hand props (e.g. cardboard box, toybox, dog bowl) and changing viewscreen/sky backdrops (e.g. Moon, Mars, Saturn, Titan). Importing a photo converts it <strong>as-is</strong>, updates its prompt via image-to-text, and the later steps follow when you click Approve &amp; Next.
             </p>
             <div id="v2PropsAddForm" class="hidden" style="margin-top:10px;padding:10px;background:var(--c-sunk);border:1px solid var(--c-line);border-radius:8px;display:none;flex-direction:column;gap:8px">
               <div style="display:grid;grid-template-columns:repeat(auto-fit, minmax(180px, 1fr));gap:8px">
@@ -1379,20 +1458,20 @@
         </div>
       </section>
 
-      <!-- STEP 10: CAST & CHARACTERS -->
-      <section class="step-panel" id="panel-step-10" data-step="10" aria-labelledby="step10Title">
+      <!-- STEP 11: CAST & CHARACTERS -->
+      <section class="step-panel" id="panel-step-11" data-step="11" aria-labelledby="step11Title">
         <div class="step-zone-header">
           <div class="step-title-wrap">
-            <h2 id="step10Title"><span class="step-no"><span class="sr-only">Step </span>10<span class="sr-only">:</span></span> Cast &amp; Characters</h2>
+            <h2 id="step11Title"><span class="step-no"><span class="sr-only">Step </span>11<span class="sr-only">:</span></span> Cast &amp; Characters</h2>
             <p class="step-goal">Review, edit, add, or sync every character in your story. All characters extracted from your book, coverage, and scenes appear here.</p>
           </div>
           <span class="status-badge status-badge--synced" id="v2CastBadge">Loading Cast…</span>
         </div>
-        <div class="v2-app-bar" role="toolbar" aria-label="Open an app for step 10" data-step="10" data-apps="krita,koboldcpp_image" hidden></div>
-        <div class="step-flow-guide" role="note" aria-label="Step 10 workflow order">
+        <div class="v2-app-bar" role="toolbar" aria-label="Open an app for step 11" data-step="11" data-apps="krita,koboldcpp_image" hidden></div>
+        <div class="step-flow-guide" role="note" aria-label="Step 11 workflow order">
           <span class="step-flow-guide__label">Workflow Order</span>
           <ol class="step-flow-guide__list">
-            <li><span>Click <strong>Sync from Continuity</strong> to load the cast of Step 08 Continuity, or use <strong>Add Character</strong> / <strong>+ Custom Type</strong>.</span></li>
+            <li><span>Click <strong>Sync from Continuity</strong> to load the cast of Step 09 Continuity, or use <strong>Add Character</strong> / <strong>+ Custom Type</strong>.</span></li>
             <li><span>Review and refine each character's appearance, archetype, wardrobe, and visual consistency token.</span></li>
             <li><span><em>(Optional)</em> Use <strong>Import Photo</strong> to convert a reference photo into your film style, or render a <strong>3D Cast Scale Lineup (Blender)</strong>.</span></li>
             <li><span>Click <strong>Approve &amp; Next: Look Development</strong>.</span></li>
@@ -1411,13 +1490,13 @@
                 <button type="button" class="btn btn--secondary" id="bV2CastBlenderLineup" style="padding:5px 12px;font-size:var(--text-xs)" title="Render a true-to-scale 3D Cast Height Lineup (adult vs child vs dog vs toy) &amp; .blend/.glb in standalone Blender 5.4">📏 3D Cast Scale Lineup (Blender)</button>
                 <button type="button" class="btn btn--secondary" id="bV2CastAddToggle" style="padding:5px 12px;font-size:var(--text-xs)">➕ Add Character</button>
                 <button type="button" class="btn btn--secondary" id="bV2CastCustomTypeToggle" style="padding:5px 12px;font-size:var(--text-xs)">✨ + Custom Type</button>
-                <button type="button" class="btn btn--secondary" id="bV2CastSync" style="padding:5px 12px;font-size:var(--text-xs)" title="Copy the cast of Step 08 Continuity into the character dossiers">🔄 Sync from Continuity</button>
+                <button type="button" class="btn btn--secondary" id="bV2CastSync" style="padding:5px 12px;font-size:var(--text-xs)" title="Copy the cast of Step 09 Continuity into the character dossiers">🔄 Sync from Continuity</button>
                 <button type="button" class="btn btn--ghost" id="bV2CastReload" style="padding:5px 12px;font-size:var(--text-xs)">↻ Reload</button>
               </div>
             </div>
             <div id="v2CastBlenderOut" class="hidden" style="margin-top:8px;padding:8px 10px;background:var(--c-sunk);border:1px solid var(--c-line);border-radius:6px;font-size:var(--text-xs);color:var(--c-text)"></div>
 
-            <!-- Inline Import Reference Photo & Convert to Film Style (mirrors Step 12 Sets Import) -->
+            <!-- Inline Import Reference Photo & Convert to Film Style (mirrors Step 13 Sets Import) -->
             <div id="v2CastImportForm" class="hidden" style="margin-top:10px;padding-top:10px;border-top:1px solid var(--c-line-soft);display:none;flex-direction:column;gap:8px">
               <div style="font-size:var(--text-xs);font-weight:700;color:var(--c-tungsten-soft)">📷 Import a Character Photo &amp; Convert to Your Film's Visual Style</div>
               <div style="display:grid;grid-template-columns:repeat(auto-fit, minmax(180px, 1fr));gap:8px">
@@ -1428,7 +1507,7 @@
                 <div>
                   <label class="f" for="v2CastImportStyle">Target Visual Style</label>
                   <select id="v2CastImportStyle" style="width:100%;padding:7px 10px;background:var(--c-sunk);color:var(--c-strong);border:1px solid var(--c-line);border-radius:6px">
-                    <option value="">Book Default (Step 07)</option>
+                    <option value="">Book Default (Step 02)</option>
                   </select>
                 </div>
                 <div>
@@ -1452,7 +1531,7 @@
 
             <!-- Inline Add Custom Character Type Form -->
             <div id="v2CastCustomTypeForm" class="hidden" style="margin-top:10px;padding-top:10px;border-top:1px solid var(--c-line-soft);display:none;flex-direction:column;gap:8px">
-              <div style="font-size:var(--text-xs);font-weight:700;color:var(--c-tungsten-soft)">✨ Create Reusable Character Type (available in Step 10 across all books)</div>
+              <div style="font-size:var(--text-xs);font-weight:700;color:var(--c-tungsten-soft)">✨ Create Reusable Character Type (available in Step 11 across all books)</div>
               <div style="display:grid;grid-template-columns:repeat(auto-fit, minmax(180px, 1fr));gap:8px">
                 <div>
                   <label class="f" for="v2CastCustomTypeName">Character Type Name</label>
@@ -1500,7 +1579,7 @@
                 <div>
                   <label class="f" for="v2CastNewStyle">Visual Style Override (Mixed-Media)</label>
                   <select id="v2CastNewStyle" style="width:100%;padding:7px 10px;background:var(--c-sunk);color:var(--c-strong);border:1px solid var(--c-line);border-radius:6px;font-size:var(--text-xs)">
-                    <option value="">Book Default (Step 07)</option>
+                    <option value="">Book Default (Step 02)</option>
                   </select>
                 </div>
               </div>
@@ -1527,23 +1606,23 @@
         </div>
       </section>
 
-      <!-- STEP 11: LOOK DEVELOPMENT (TURNAROUNDS) -->
-      <section class="step-panel" id="panel-step-11" data-step="11" aria-labelledby="step11Title">
+      <!-- STEP 12: LOOK DEVELOPMENT (TURNAROUNDS) -->
+      <section class="step-panel" id="panel-step-12" data-step="12" aria-labelledby="step12Title">
         <div class="step-zone-header">
           <div class="step-title-wrap">
-            <h2 id="step11Title"><span class="step-no"><span class="sr-only">Step </span>11<span class="sr-only">:</span></span> Look Development &amp; Turnarounds</h2>
+            <h2 id="step12Title"><span class="step-no"><span class="sr-only">Step </span>12<span class="sr-only">:</span></span> Look Development &amp; Turnarounds</h2>
             <p class="step-goal">Draw or upload the front, 3/4, profile and back of every character in every outfit, then the sheets drawn from them.</p>
           </div>
           <span class="status-badge status-badge--synced" id="v2TurnBadge">Loading Cast…</span>
         </div>
-        <div class="v2-app-bar" role="toolbar" aria-label="Open an app for step 11" data-step="11" data-apps="blender,krita" hidden></div>
-        <div class="step-flow-guide" role="note" aria-label="Step 11 workflow order">
+        <div class="v2-app-bar" role="toolbar" aria-label="Open an app for step 12" data-step="12" data-apps="blender,krita" hidden></div>
+        <div class="step-flow-guide" role="note" aria-label="Step 12 workflow order">
           <span class="step-flow-guide__label">Workflow Order</span>
           <ol class="step-flow-guide__list">
-            <li><span>Review any automatic <strong>Resolve Decisions</strong> appearance/clothing comparison popups (one character at a time) or click <strong>Audit Appearance</strong> / <strong>Sync Descriptions</strong> after edits in Steps 06–08.</span></li>
+            <li><span>Review any automatic <strong>Resolve Decisions</strong> appearance/clothing comparison popups (one character at a time) or click <strong>Audit Appearance</strong> / <strong>Sync Descriptions</strong> after edits in Steps 08–09.</span></li>
             <li><span><em>(Optional)</em> Click <strong>3D guides in Blender</strong> to render true-scale guides of the four angles first.</span></li>
             <li><span>For each character below, draw, upload or delete the four views and the <strong>3-panel sheet</strong> until they look right.</span></li>
-            <li><span>Verify every cast member's proportions, face, and outfit match Steps 07–10, then click <strong>Approve &amp; Next: Static Sets</strong>.</span></li>
+            <li><span>Verify every cast member's proportions, face, and outfit match Steps 02–11, then click <strong>Approve &amp; Next: Static Sets</strong>.</span></li>
           </ol>
         </div>
         <div class="step-zone-autopilot autopilot-badge">
@@ -1554,16 +1633,16 @@
             <div class="card-head" style="gap:8px">
               <div class="card-head__title t11-summary" id="v2TurnSummary">Loading characters for this book…</div>
               <div class="card-head__actions" style="gap:8px">
-                <button type="button" class="btn btn--primary" id="bV2TurnSyncDescs" title="Pull the latest character descriptions from Step 06 Screenplay, Step 08 Continuity Book, and Step 10 Cast">Sync descriptions</button>
-                <button type="button" class="btn btn--secondary v2-early-audit-btn" data-audit-step="11" title="Compare every character's appearance &amp; clothing across Steps 06, 07, 08, and 09">🔍 Audit Appearance</button>
-                <button type="button" class="btn btn--secondary v2-resolve-decisions-btn" data-resolve-step="11" title="Open popup to resolve character appearance discrepancies with preceding steps one character at a time">⚖️ Resolve Decisions</button>
+                <button type="button" class="btn btn--primary" id="bV2TurnSyncDescs" title="Pull the latest character descriptions from Step 08 Screenplay, Step 09 Continuity Book, and Step 11 Cast">Sync descriptions</button>
+                <button type="button" class="btn btn--secondary v2-early-audit-btn" data-audit-step="12" title="Compare every character's appearance &amp; clothing across Steps 08, 02, 09, and 09">🔍 Audit Appearance</button>
+                <button type="button" class="btn btn--secondary v2-resolve-decisions-btn" data-resolve-step="12" title="Open popup to resolve character appearance discrepancies with preceding steps one character at a time">⚖️ Resolve Decisions</button>
                 <button type="button" class="btn btn--secondary" id="bV2TurnBlenderGuides" title="Render true-scale 4-angle (Front, 3/4, Profile, Back) 3D character turnaround guides &amp; cast lineup in standalone Blender 5.4">3D guides in Blender</button>
                 <button type="button" class="btn btn--ghost v2-blender-live-btn" data-blender-context="cast" title="Launch standalone Blender 5.4 GUI with Live MCP Bridge for cast/turnaround sculpting">Open Blender</button>
                 <button type="button" class="btn btn--ghost" id="bV2TurnReload">↻ Reload</button>
               </div>
             </div>
             <div id="v2TurnStatus" class="t11-status" aria-live="polite"></div>
-            <div id="v2EarlyAuditOut11" class="hidden t11-out"></div>
+            <div id="v2EarlyAuditOut12" class="hidden t11-out"></div>
             <div id="v2TurnBlenderOut" class="hidden t11-out"></div>
           </div>
           <div id="v2TurnList" class="t11-list"></div>
@@ -1574,17 +1653,17 @@
         </div>
       </section>
 
-      <!-- STEP 12: STATIC SETS -->
-      <section class="step-panel" id="panel-step-12" data-step="12" aria-labelledby="step12Title">
+      <!-- STEP 13: STATIC SETS -->
+      <section class="step-panel" id="panel-step-13" data-step="13" aria-labelledby="step13Title">
         <div class="step-zone-header">
           <div class="step-title-wrap">
-            <h2 id="step12Title"><span class="step-no"><span class="sr-only">Step </span>12<span class="sr-only">:</span></span> Static Sets</h2>
-            <p class="step-goal">Review, edit, or add every static set (fixed rooms &amp; permanent environments) in your story so backgrounds and lighting stay consistent across cuts. Dynamic props &amp; backdrops live in Step 08.</p>
+            <h2 id="step13Title"><span class="step-no"><span class="sr-only">Step </span>13<span class="sr-only">:</span></span> Static Sets</h2>
+            <p class="step-goal">Review, edit, or add every static set (fixed rooms &amp; permanent environments) in your story so backgrounds and lighting stay consistent across cuts. Dynamic props &amp; backdrops live in Step 09.</p>
           </div>
           <span class="status-badge status-badge--synced" id="v2LocBadge">Loading Sets…</span>
         </div>
-        <div class="v2-app-bar" role="toolbar" aria-label="Open an app for step 12" data-step="12" data-apps="blender,krita,koboldcpp_image" hidden></div>
-        <div class="step-flow-guide" role="note" aria-label="Step 12 workflow order">
+        <div class="v2-app-bar" role="toolbar" aria-label="Open an app for step 13" data-step="13" data-apps="blender,krita,koboldcpp_image" hidden></div>
+        <div class="step-flow-guide" role="note" aria-label="Step 13 workflow order">
           <span class="step-flow-guide__label">Workflow Order</span>
           <ol class="step-flow-guide__list">
             <li><span>Click <strong>Extract Sets from Script</strong> (or <strong>Add Set</strong>) to list every fixed room and permanent environment.</span></li>
@@ -1683,21 +1762,21 @@
         </div>
       </section>
 
-      <!-- STEP 13: SHOT LIST & CINEMATOGRAPHY -->
-      <section class="step-panel" id="panel-step-13" data-step="13" aria-labelledby="step13Title">
+      <!-- STEP 14: SHOT LIST & CINEMATOGRAPHY -->
+      <section class="step-panel" id="panel-step-14" data-step="14" aria-labelledby="step14Title">
         <div class="step-zone-header">
           <div class="step-title-wrap">
-            <h2 id="step13Title"><span class="step-no"><span class="sr-only">Step </span>13<span class="sr-only">:</span></span> Shot List &amp; Cinematography</h2>
+            <h2 id="step14Title"><span class="step-no"><span class="sr-only">Step </span>14<span class="sr-only">:</span></span> Shot List &amp; Cinematography</h2>
             <p class="step-goal">Browse by scene, edit shot actions, timing, and camera movement, or reorder, add, and delete shots.</p>
           </div>
           <span class="status-badge status-badge--synced" id="v2ShotsBadge">Loading Shots…</span>
         </div>
-        <div class="v2-app-bar" role="toolbar" aria-label="Open an app for step 13" data-step="13" data-apps="blender,krita,koboldcpp_chat" hidden></div>
-        <details class="v2-chat-paste" data-step="13">
+        <div class="v2-app-bar" role="toolbar" aria-label="Open an app for step 14" data-step="14" data-apps="blender,krita,koboldcpp_chat" hidden></div>
+        <details class="v2-chat-paste" data-step="14">
           <summary>Paste the chat's reply (shot descriptions)</summary>
           <p class="v2-chat-paste__hint">Open <strong>llama.cpp chat</strong> above: the model gets the style, rules, characters, sets and every shot. Ask it for shot descriptions, copy its reply here, then <strong>Check</strong> and <strong>Apply</strong>. Only lines that start with a shot id are read, e.g. <code>[S001-01] Composition: ... | Lighting: ... | Action: ...</code>.</p>
-          <label class="f" for="chatPaste13">The chat's reply</label>
-          <textarea id="chatPaste13" class="v2-chat-paste__text" rows="6" spellcheck="false" autocomplete="off"></textarea>
+          <label class="f" for="chatPaste14">The chat's reply</label>
+          <textarea id="chatPaste14" class="v2-chat-paste__text" rows="6" spellcheck="false" autocomplete="off"></textarea>
           <div class="v2-chat-paste__row">
             <button type="button" class="btn btn--secondary" data-act="check">Check reply</button>
             <button type="button" class="btn btn--primary" data-act="apply" disabled>Apply</button>
@@ -1705,13 +1784,13 @@
           <p class="v2-chat-paste__status" role="status" aria-live="polite"></p>
           <ul class="v2-chat-paste__list"></ul>
         </details>
-        <div class="step-flow-guide" role="note" aria-label="Step 13 workflow order">
+        <div class="step-flow-guide" role="note" aria-label="Step 14 workflow order">
           <span class="step-flow-guide__label">Workflow Order</span>
           <ol class="step-flow-guide__list">
             <li><span>Click <strong>Generate Shot List</strong> to break each screenplay scene into individual shots, or <strong>Sync &amp; Rebuild Shot List</strong> to force a fresh rebuild from updated upstream steps.</span></li>
             <li><span>Select a scene pill and review or edit framing, lens, camera motion, action, and duration (add, reorder, or delete shots as needed).</span></li>
             <li><span><em>(Optional)</em> Run <strong>Audit Continuity &amp; Scale</strong>, <strong>Resolve Decisions</strong>, or render <strong>3D Previs</strong> / <strong>3D Animatic MP4</strong>.</span></li>
-            <li><span>Click <strong>Approve Shot List</strong>, then click <strong>Approve &amp; Next: Hardware &amp; Where to Run</strong>.</span></li>
+            <li><span>Click <strong>Approve Shot List</strong>, then click <strong>Approve &amp; Next: Voice Casting</strong>.</span></li>
           </ol>
         </div>
         <div class="step-zone-autopilot autopilot-badge">
@@ -1724,9 +1803,9 @@
               <div class="card-head__title" id="v2ShotsSummary" style="font-size:var(--text-sm);color:var(--c-text)">Loading shot list for this book…</div>
               <div class="card-head__actions" style="gap:8px">
                 <button type="button" class="btn btn--primary" id="bV2ShotsBuild" style="padding:5px 12px;font-size:var(--text-xs)">✨ Generate Shot List</button>
-                <button type="button" class="btn btn--secondary" id="bV2ShotsSync" style="padding:5px 12px;font-size:var(--text-xs)" title="Force a full rebuild from live upstream Step 04-12 edits (Screenplay, Props/Backdrops, Cast/Wardrobe, and Sets)">🔄 Sync &amp; Rebuild Shot List</button>
-                <button type="button" class="btn btn--secondary v2-early-audit-btn" data-audit-step="13" style="padding:5px 12px;font-size:var(--text-xs)" title="AI frame-by-frame audit for prop persistence, grounded surfaces, and character/prop scale across shots">🔍 Audit Continuity &amp; Scale</button>
-                <button type="button" class="btn btn--secondary v2-resolve-decisions-btn" data-resolve-step="13" style="padding:5px 12px;font-size:var(--text-xs);border-color:var(--c-tungsten);color:var(--c-tungsten-soft)" title="Open popup to inspect highlighted Step 13 shot issues and resolve [Needs Decision] conflicts">⚖️ Resolve Decisions</button>
+                <button type="button" class="btn btn--secondary" id="bV2ShotsSync" style="padding:5px 12px;font-size:var(--text-xs)" title="Force a full rebuild from live upstream Step 06-13 edits (Screenplay, Props/Backdrops, Cast/Wardrobe, and Sets)">🔄 Sync &amp; Rebuild Shot List</button>
+                <button type="button" class="btn btn--secondary v2-early-audit-btn" data-audit-step="14" style="padding:5px 12px;font-size:var(--text-xs)" title="AI frame-by-frame audit for prop persistence, grounded surfaces, and character/prop scale across shots">🔍 Audit Continuity &amp; Scale</button>
+                <button type="button" class="btn btn--secondary v2-resolve-decisions-btn" data-resolve-step="14" style="padding:5px 12px;font-size:var(--text-xs);border-color:var(--c-tungsten);color:var(--c-tungsten-soft)" title="Open popup to inspect highlighted Step 14 shot issues and resolve [Needs Decision] conflicts">⚖️ Resolve Decisions</button>
                 <button type="button" class="btn btn--secondary" id="bV2ShotsBlenderPrevis" style="padding:5px 12px;font-size:var(--text-xs)" title="Render headless Blender 3D previs stills, .blend &amp; .glb for active scene">🎯 3D Previs (Blender)</button>
                 <button type="button" class="btn btn--secondary" id="bV2ShotsBlenderAnimatic" style="padding:5px 12px;font-size:var(--text-xs)" title="Render headless Blender 3D camera-move MP4 animatic for active scene">🎬 3D Animatic MP4</button>
                 <button type="button" class="btn btn--secondary" id="bV2ShotsApprove" style="padding:5px 12px;font-size:var(--text-xs)">✓ Approve Shot List</button>
@@ -1734,7 +1813,7 @@
               </div>
             </div>
             <div id="v2ShotsBlenderOut" class="hidden" style="margin-top:8px;padding:8px 10px;background:var(--c-sunk);border:1px solid var(--c-line);border-radius:6px;font-size:var(--text-xs);color:var(--c-text)"></div>
-            <div id="v2EarlyAuditOut13" class="hidden" style="margin-top:8px;padding:8px 10px;background:var(--c-sunk);border:1px solid var(--c-line);border-radius:6px;font-size:var(--text-xs);color:var(--c-text)"></div>
+            <div id="v2EarlyAuditOut14" class="hidden" style="margin-top:8px;padding:8px 10px;background:var(--c-sunk);border:1px solid var(--c-line);border-radius:6px;font-size:var(--text-xs);color:var(--c-text)"></div>
             <!-- Scene Filter Pills -->
             <div id="v2ShotsPills" style="display:flex;gap:6px;overflow-x:auto;padding-top:8px" role="tablist" aria-label="Filter shots by scene"></div>
           </div>
@@ -1761,85 +1840,11 @@
         </div>
         <div class="step-zone-dock">
           <button type="button" class="btn-dock-redo btn-step-prev">⬅ Back to Sets</button>
-          <button type="button" class="btn-dock-next btn-step-next">Approve & Next: Hardware & Where to Run ➔</button>
-        </div>
-      </section>
-
-      <!-- STEP 14: HARDWARE & WHERE TO RUN (CONFIGURATION STEP) -->
-      <section class="step-panel" id="panel-step-14" data-step="14" aria-labelledby="step14Title">
-        <div class="step-zone-header">
-          <div class="step-title-wrap">
-            <h2 id="step14Title"><span class="step-no"><span class="sr-only">Step </span>14<span class="sr-only">:</span></span> Hardware &amp; Where to Run</h2>
-            <p class="step-goal">Click any compute backend below to choose where heavy visual and video models execute.</p>
-          </div>
-          <span class="status-badge status-badge--synced" id="v2HwBadge">✓ Active: Local Computer GPU</span>
-        </div>
-        <div class="step-flow-guide" role="note" aria-label="Step 14 workflow order">
-          <span class="step-flow-guide__label">Workflow Order</span>
-          <ol class="step-flow-guide__list">
-            <li><span>Check your detected <strong>Local Computer GPU</strong> status badge.</span></li>
-            <li><span>Select the compute backend you want for Step 18 Keyframes and Step 19 Video (Local GPU, Gemini Omni API, Hugging Face, Cloud API, or Kaggle).</span></li>
-            <li><span>If using <strong>Google Gemini API</strong>, paste your <code>GEMINI_API_KEY</code> and click <strong>Save Key</strong>.</span></li>
-            <li><span>Click <strong>Approve &amp; Next: Voice Casting</strong>.</span></li>
-          </ol>
-        </div>
-        <div class="step-zone-autopilot autopilot-badge">
-          ✨ <strong>Autopilot Pick:</strong> Local-First Smart Routing &mdash; <em>Kokoro-82M &amp; Audio locally; ComfyUI / sd-cli / Wan 2.2 on this machine's GPU (or Gemini API when selected).</em>
-        </div>
-        <div class="step-zone-workspace">
-          <div id="v2HwGrid" style="display:grid;grid-template-columns:repeat(auto-fit, minmax(420px, 1fr));gap:var(--space-3)">
-            <div class="deliverable-card v2-hw-card" data-hw="computer" data-svc="computer" style="cursor:pointer">
-              <span class="deliverable-title">💻 Local Computer GPU (Default)</span>
-              <p class="deliverable-desc" id="v2LocalGpuDesc">Run ComfyUI, stable-diffusion.cpp (sd-cli Metal/CUDA), Wan 2.1/2.2 Diffusers, Wan2GP, Kokoro-82M TTS, and FFmpeg locally on this machine.</p>
-              <div style="display:flex;flex-direction:column;gap:6px;margin-top:auto">
-                <span class="status-badge status-badge--synced" id="v2LocalGpuBadge" style="align-self:flex-start">Detecting Local GPU…</span>
-                <button type="button" class="btn btn--primary v2-hw-select" data-hw="computer" style="width:100%">✓ Selected</button>
-              </div>
-            </div>
-            <div class="deliverable-card v2-hw-card" data-hw="gemini" data-svc="cloud_api" style="cursor:pointer">
-              <span class="deliverable-title">✨ Google Gemini API (Omni 1.2 Flash)</span>
-              <p class="deliverable-desc">Native 3–15s video + synchronized audio (up to 4K), up to 6 character/set reference images, and conversational "Edit by Talking" redos.</p>
-              <div style="display:flex;flex-direction:column;gap:6px;margin-top:auto">
-                <span class="status-badge" id="v2GeminiKeyBadge" style="align-self:flex-start">Checking Gemini API…</span>
-                <div style="display:flex;gap:6px">
-                  <input type="password" id="v2GeminiKeyInput" aria-label="Gemini API key" placeholder="Paste GEMINI_API_KEY…" autocomplete="new-password" style="flex:1;min-width:110px;padding:6px 8px;background:var(--c-sunk);color:var(--c-strong);border:1px solid var(--c-line);border-radius:6px;font-size:var(--text-xs)">
-                  <button type="button" class="btn btn--primary" id="bSaveGeminiKey" style="padding:6px 10px;font-size:var(--text-xs)">Save Key</button>
-                </div>
-                <button type="button" class="btn btn--secondary v2-hw-select" data-hw="gemini" style="width:100%">Use Gemini Omni API</button>
-              </div>
-            </div>
-            <div class="deliverable-card v2-hw-card" data-hw="huggingface" data-svc="huggingface" data-legacy-cloud="1" style="cursor:pointer">
-              <span class="deliverable-title">🤗 Hugging Face Spaces (ZeroGPU)</span>
-              <p class="deliverable-desc">Free daily shared GPU quota for FLUX.1 and Wan 2.1 with zero local GPU requirements.</p>
-              <button type="button" class="btn btn--secondary v2-hw-select" data-hw="huggingface" style="margin-top:auto;width:100%">Use Hugging Face Spaces</button>
-            </div>
-            <div class="deliverable-card v2-hw-card" data-hw="cloud_api" data-svc="cloud_api" data-legacy-cloud="1" style="cursor:pointer">
-              <span class="deliverable-title">⚡ Direct Cloud API (Fal / Replicate)</span>
-              <p class="deliverable-desc">Fastest turnaround via Fal.ai or Replicate serverless endpoints for instant generation.</p>
-              <button type="button" class="btn btn--secondary v2-hw-select" data-hw="cloud_api" style="margin-top:auto;width:100%">Use Cloud API</button>
-            </div>
-            <div class="deliverable-card v2-hw-card" data-hw="kaggle" data-svc="kaggle" style="cursor:pointer">
-              <span class="deliverable-title">📓 Kaggle Dual T4</span>
-              <p class="deliverable-desc">Run batch generation through free remote Kaggle notebooks (15GB x2 VRAM).</p>
-              <div style="margin-top:auto">
-                <div style="display:flex;gap:6px;margin-bottom:8px;align-items:center">
-                  <input type="text" id="v2KaggleUserInput" aria-label="Kaggle username" placeholder="Kaggle username…" autocomplete="off" style="flex:1;min-width:100px;padding:6px 8px;background:var(--c-sunk);color:var(--c-strong);border:1px solid var(--c-line);border-radius:6px;font-size:var(--text-xs)">
-                  <button type="button" class="btn btn--ghost" id="bV2KaggleSetup" style="padding:6px 10px;font-size:var(--text-xs)" title="Open Setup to verify Kaggle credentials">⚙ Setup</button>
-                </div>
-                <button type="button" class="btn btn--secondary v2-hw-select" data-hw="kaggle" style="width:100%">Use Kaggle</button>
-              </div>
-            </div>
-          </div>
-
-          <div class="direct-story-card" style="margin-top:var(--space-3)">
-            <div id="v2HwStatus" style="font-size:var(--text-sm);color:var(--c-text)">Selected compute backend will be used for Keyframes (Step 18) and Video Synthesis (Step 19).</div>
-          </div>
-        </div>
-        <div class="step-zone-dock">
-          <button type="button" class="btn-dock-redo btn-step-prev">⬅ Back to Shot List</button>
           <button type="button" class="btn-dock-next btn-step-next">Approve & Next: Voice Casting ➔</button>
         </div>
       </section>
+
+      <!-- STEP 03: HARDWARE & WHERE TO RUN (CONFIGURATION STEP) -->
 
       <!-- STEP 15: VOICE CASTING & DIALECTS (DIALOGUE DEFAULT) -->
       <section class="step-panel" id="panel-step-15" data-step="15" aria-labelledby="step15Title">
@@ -1884,7 +1889,7 @@
           <div id="v2VoiceGrid" style="display:grid;grid-template-columns:repeat(auto-fit, minmax(270px, 1fr));gap:var(--space-3)"></div>
         </div>
         <div class="step-zone-dock">
-          <button type="button" class="btn-dock-redo btn-step-prev">⬅ Back to Hardware</button>
+          <button type="button" class="btn-dock-redo btn-step-prev">⬅ Back to Shot List</button>
           <button type="button" class="btn-dock-next btn-step-next">Approve & Next: Spoken Dialogue ➔</button>
         </div>
       </section>
@@ -2161,7 +2166,7 @@
         <div class="step-flow-guide" role="note" aria-label="Step 18 workflow order">
           <span class="step-flow-guide__label">Workflow Order</span>
           <ol class="step-flow-guide__list">
-            <li><span>Select a scene pill (click <strong>Sync Scene Prompts</strong> if you edited Steps 07–13, or render <strong>3D Scale &amp; Depth Guides</strong> for Blender blocking).</span></li>
+            <li><span>Select a scene pill (click <strong>Sync Scene Prompts</strong> if you edited Steps 02–14, or render <strong>3D Scale &amp; Depth Guides</strong> for Blender blocking).</span></li>
             <li><span>Click <strong>Generate Scene Keyframes</strong> to render the scene filmstrip, then re-roll, edit, or upload individual shot stills as needed.</span></li>
             <li><span><em>(Optional)</em> Run <strong>Audit Continuity &amp; Scale</strong>, <strong>Resolve Decisions</strong>, and <strong>Plate Consistency Sheets</strong> to verify character and set locking.</span></li>
             <li><span>Click <strong>Approve &amp; Next: Motion &amp; Video</strong>.</span></li>
@@ -2183,13 +2188,13 @@
                 <button type="button" class="btn btn--secondary" id="bV2KfSavePrompts">💾 Save Prompts Only</button>
                 <button type="button" class="btn btn--secondary" id="bV2KfSaveAllPrompts" title="Save the prompts of every shot in every scene (no images re-rendered). Prompts you changed stay yours: nothing rebuilds them unless you click a Sync button.">💾 Save All Prompts (All Scenes)</button>
                 <button type="button" class="btn btn--ghost" id="bV2KfFixPrompts" title="Fix every prompt of this scene the prompt review finds wrong: one still moment, each character once (locked shots are left alone)">🩹 Fix Scene Prompts</button>
-                <button type="button" class="btn btn--ghost" id="bV2KfRebuildPrompts" title="Rebuild this scene's unlocked prompts from latest Steps 07-13 (cast, turnarounds, sets, props, shotlist)">🔄 Sync Scene Prompts</button>
-                <button type="button" class="btn btn--ghost" id="bV2KfRebuildAllPrompts" title="Rebuild ALL unlocked scenes' prompts across the entire project from latest Steps 07-13">🔄 Sync All Scenes</button>
+                <button type="button" class="btn btn--ghost" id="bV2KfRebuildPrompts" title="Rebuild this scene's unlocked prompts from latest Steps 02-14 (cast, turnarounds, sets, props, shotlist)">🔄 Sync Scene Prompts</button>
+                <button type="button" class="btn btn--ghost" id="bV2KfRebuildAllPrompts" title="Rebuild ALL unlocked scenes' prompts across the entire project from latest Steps 02-14">🔄 Sync All Scenes</button>
                 <button type="button" class="btn btn--secondary" id="bV2KfContAudit" title="Audit shot-to-shot prop persistence, grounded surfaces, and character/prop proportions across this scene and feed fixes to Step 18">🔍 Audit Continuity &amp; Scale</button>
-                <button type="button" class="btn btn--secondary v2-resolve-decisions-btn" id="bV2KfResolveDecisions" data-resolve-step="18" style="border-color:var(--c-tungsten);color:var(--c-tungsten-soft)" title="Open popup to inspect highlighted Step 13/18 shot continuity findings and resolve [Needs Decision] conflicts">⚖️ Resolve Decisions</button>
+                <button type="button" class="btn btn--secondary v2-resolve-decisions-btn" id="bV2KfResolveDecisions" data-resolve-step="18" style="border-color:var(--c-tungsten);color:var(--c-tungsten-soft)" title="Open popup to inspect highlighted Step 14/18 shot continuity findings and resolve [Needs Decision] conflicts">⚖️ Resolve Decisions</button>
                 <button type="button" class="btn btn--secondary" id="bV2KfBlenderGuide" title="Lay out the active scene's shots in 3D with Blender: where each character and prop stands, how big, and the camera. Every keyframe render uses its shot's layout (made automatically when missing).">📐 3D Shot Layouts (Blender)</button>
                 <button type="button" class="btn btn--ghost v2-blender-live-btn" data-blender-context="keyframe" title="Launch standalone Blender 5.4 GUI with Live MCP Bridge to inspect/tweak 3D blocking scenes">🖥️ Launch Blender Live</button>
-                <button type="button" class="btn btn--ghost" id="bV2KfPlateAudit" title="Build side-by-side contact sheets comparing every Step 11 character &amp; Step 12 set plate against all Step 18 keyframes">🧩 Plate Consistency Sheets</button>
+                <button type="button" class="btn btn--ghost" id="bV2KfPlateAudit" title="Build side-by-side contact sheets comparing every Step 12 character &amp; Step 13 set plate against all Step 18 keyframes">🧩 Plate Consistency Sheets</button>
                 <button type="button" class="btn btn--ghost" id="bV2KfLocalModelsToggle" title="Check &amp; install 100% free local consistency models (FLUX.1 Kontext Dev, FLUX.2 Klein 9B, Ollama Vision QA, ComfyUI Angles)">🆓 Free Local Engines</button>
                 <button type="button" class="btn btn--ghost" id="bV2KfReload">↻ Reload</button>
               </div>
@@ -2211,22 +2216,22 @@
             <div id="v2EarlyAuditOut18" class="hidden" style="margin-top:8px;padding:8px 10px;background:var(--c-sunk);border:1px solid var(--c-line);border-radius:6px;font-size:var(--text-xs);color:var(--c-text)"></div>
           </div>
 
-          <!-- Missing Step 12 Set Plates Popup Modal -->
+          <!-- Missing Step 13 Set Plates Popup Modal -->
           <div id="v2KfMissingSetsModal" class="v2-kf-modal-backdrop" style="display:none" role="dialog" aria-modal="true" aria-labelledby="v2KfMissingSetsTitle">
             <div class="v2-kf-modal">
               <div class="v2-kf-modal__hdr">
-                <h3 id="v2KfMissingSetsTitle">⚠️ No Step 12 Set Plates Rendered Yet</h3>
+                <h3 id="v2KfMissingSetsTitle">⚠️ No Step 13 Set Plates Rendered Yet</h3>
               </div>
               <p class="v2-kf-modal__body">
-                Step 18 found <strong>0 rendered set plates</strong> from <strong>Step 12 (Sets &amp; Locations)</strong>.
+                Step 18 found <strong>0 rendered set plates</strong> from <strong>Step 13 (Sets &amp; Locations)</strong>.
                 Without empty room/location set plates, backgrounds, furniture, and lighting can shift between shots in the same scene.
               </p>
               <div id="v2KfMissingSetsList" class="v2-kf-modal__list"></div>
               <p class="v2-kf-modal__hint">
-                Go to <strong>Step 12</strong> and render your location set plates first — Step 18 will then automatically lock every scene to its set plate alongside your Step 11 character turnarounds.
+                Go to <strong>Step 13</strong> and render your location set plates first — Step 18 will then automatically lock every scene to its set plate alongside your Step 12 character turnarounds.
               </p>
               <div class="v2-kf-modal__actions">
-                <button type="button" class="btn btn--primary" id="bV2KfGoStep12">🏛 Go to Step 12 (Render Set Plates)</button>
+                <button type="button" class="btn btn--primary" id="bV2KfGoStep12">🏛 Go to Step 13 (Render Set Plates)</button>
                 <button type="button" class="btn btn--ghost" id="bV2KfDismissSetsWarn">Continue to Step 18 Anyway</button>
               </div>
             </div>
@@ -2461,7 +2466,7 @@
               </div>
               <details id="v2LipsyncTargetsBox" style="margin-top:8px">
                 <summary style="cursor:pointer;font-size:var(--text-xs);color:var(--c-text)">🎯 Speaker targeting (two-shots)</summary>
-                <p class="deliverable-desc" style="margin:6px 0">In a two-shot LatentSync animates the largest face unless told where the speaker is. Pick the speaker's side of the frame for each shot (Auto uses the Step 13 blocking).</p>
+                <p class="deliverable-desc" style="margin:6px 0">In a two-shot LatentSync animates the largest face unless told where the speaker is. Pick the speaker's side of the frame for each shot (Auto uses the Step 14 blocking).</p>
                 <div id="v2LipsyncTargets" style="display:flex;flex-direction:column;gap:6px;font-size:var(--text-xs)"></div>
               </details>
             </div>
@@ -2766,7 +2771,7 @@
             </div>
             <div class="deliverable-card">
               <span class="deliverable-title">📊 Film Pitch Deck (.pptx)</span>
-              <p class="deliverable-desc">Auto-builds a widescreen pitch presentation with your logline, cast turnarounds, Step 12 set plates &amp; keyframes.</p>
+              <p class="deliverable-desc">Auto-builds a widescreen pitch presentation with your logline, cast turnarounds, Step 13 set plates &amp; keyframes.</p>
               <button type="button" class="btn btn--secondary" id="bV2ExpPitchPptx" style="margin-top:auto">📊 Export Pitch Deck (.pptx)</button>
             </div>
             <div class="deliverable-card">
@@ -3460,7 +3465,7 @@
     <div class="tab-panel workspace-panel hidden" id="panel-apps" data-workspace-panel="apps" role="tabpanel" aria-hidden="true" aria-labelledby="tab-apps">
         <div class="page-crossref-bar" aria-label="Related workspaces">
           <strong>Related:</strong>
-          <button type="button" class="page-crossref-btn" data-jump-step="17">🎬 Step 18 Keyframes</button>
+          <button type="button" class="page-crossref-btn" data-jump-step="18">🎬 Step 18 Keyframes</button>
           <button type="button" class="page-crossref-btn" data-jump-workspace="canvas-compare">⚖️ Canvas &amp; Compare</button>
           <button type="button" class="page-crossref-btn" data-jump-workspace="models-hardware">🧠 Models &amp; Hardware</button>
           <button type="button" class="page-crossref-btn" data-jump-workspace="create-anything">✨ Create Anything</button>
@@ -3480,7 +3485,7 @@
     <div class="tab-panel workspace-panel hidden" id="panel-models" data-workspace-panel="models-hardware" role="tabpanel" aria-hidden="true" aria-labelledby="tab-models">
         <div class="page-crossref-bar" aria-label="Related workspaces">
           <strong>Related:</strong>
-          <button type="button" class="page-crossref-btn" data-jump-step="13">🎬 Step 14 Hardware</button>
+          <button type="button" class="page-crossref-btn" data-jump-step="3">🎬 Step 03 Hardware</button>
           <button type="button" class="page-crossref-btn" data-jump-workspace="create-anything">✨ Create Anything</button>
           <button type="button" class="page-crossref-btn" data-jump-workspace="apps">🧩 Apps</button>
           <button type="button" class="page-crossref-btn" data-jump-workspace="canvas-compare">⚖️ Canvas &amp; Compare</button>
@@ -3524,6 +3529,30 @@
       </div>
     </div>
   </section>
+            </div>
+        </div>
+
+        <div class="card" id="addModelCard">
+            <div class="card__header">
+                <h2 class="card__title">Add a model</h2>
+                <p class="card__subtitle">Paste a Hugging Face link or an Ollama name. Studio says what it makes, whether it fits this computer, and which steps can use it.</p>
+            </div>
+            <div class="card__body">
+                <form id="amForm" class="am-row">
+                    <label for="amRef" class="sr-only">Hugging Face link or Ollama name</label>
+                    <input id="amRef" type="text" autocomplete="off" spellcheck="false" placeholder="huggingface.co/org/model, org/model, or qwen3:14b">
+                    <button type="submit" id="amCheck" class="btn btn--primary">Check</button>
+                </form>
+                <div id="amResult" aria-live="polite"></div>
+                <div id="amWorkflow" hidden>
+                    <h3 class="am-h">Its ComfyUI workflow</h3>
+                    <p class="card__subtitle">In ComfyUI, open the model's workflow and use Workflow &gt; Export (API). Choose that file here.</p>
+                    <label for="amWfFile">Workflow file (API format)</label>
+                    <input id="amWfFile" type="file" accept=".json,application/json">
+                    <div id="amMap"></div>
+                </div>
+                <h3 class="am-h">Added here, and the Ollama models</h3>
+                <div id="amAdded" aria-live="polite"></div>
             </div>
         </div>
 
@@ -4123,7 +4152,7 @@
         <div class="card" id="pRefBox">
             <div class="card__header">
                 <h2 class="card__title">📷 Reference Picture(s) <span class="warn" style="font-weight:400">(optional)</span></h2>
-                <p class="card__subtitle" id="pRefLabel">Pick a cast member's reference from Step 10/11, or upload any photo. Generate keeps their look.</p>
+                <p class="card__subtitle" id="pRefLabel">Pick a cast member's reference from Step 11/12, or upload any photo. Generate keeps their look.</p>
             </div>
             <div class="card__body">
       <div class="row" style="gap:10px;align-items:flex-end;flex-wrap:wrap">
@@ -4711,7 +4740,7 @@ projects/characters/main/references/adam/ref_02.png" autocomplete="off"></textar
         <div class="page-crossref-bar" aria-label="Related workspaces">
           <strong>Related:</strong>
           <button type="button" class="page-crossref-btn" data-jump-workspace="create-anything">✨ Create Anything</button>
-          <button type="button" class="page-crossref-btn" data-jump-step="7">🎬 Step 07 Style</button>
+          <button type="button" class="page-crossref-btn" data-jump-step="2">🎬 Step 02 Style</button>
           <button type="button" class="page-crossref-btn" data-jump-workspace="apps">🧩 Apps</button>
         </div>
         <div class="card">
@@ -4856,7 +4885,7 @@ projects/characters/main/references/adam/ref_02.png" autocomplete="off"></textar
     <div class="tab-panel workspace-panel hidden" id="panel-compare" data-workspace-panel="canvas-compare" role="tabpanel" aria-hidden="true" aria-labelledby="tab-compare">
         <div class="page-crossref-bar" aria-label="Related workspaces">
           <strong>Related:</strong>
-          <button type="button" class="page-crossref-btn" data-jump-step="17">🎬 Step 18 Keyframes</button>
+          <button type="button" class="page-crossref-btn" data-jump-step="18">🎬 Step 18 Keyframes</button>
           <button type="button" class="page-crossref-btn" data-jump-workspace="apps">🧩 Apps</button>
           <button type="button" class="page-crossref-btn" data-jump-workspace="create-anything">✨ Create Anything</button>
           <button type="button" class="page-crossref-btn" data-jump-workspace="models-hardware">🧠 Models &amp; Hardware</button>
@@ -5190,7 +5219,7 @@ projects/characters/main/references/adam/ref_02.png" autocomplete="off"></textar
         </div>
         <div class="modal__body mb-scroll" style="display:flex;flex-direction:column;gap:12px;">
             <p id="mbBaseIntro" style="margin:0;font-size:13px;color:var(--c-text);line-height:1.45;">
-                Set the starting baseline for this project's import. You can override these anytime later in the pipeline (Step 04 Scope &amp; Step 07 Style), and pipeline changes will take precedence.
+                Set the starting baseline for this project's import. You can override these anytime later in the pipeline (Step 06 Scope &amp; Step 02 Style), and pipeline changes will take precedence.
             </p>
             <div>
                 <label class="f" for="mbBaseLook">Film Visual Style / Type</label>
@@ -5391,6 +5420,7 @@ projects/characters/main/references/adam/ref_02.png" autocomplete="off"></textar
 <script src="/static/js/lora_studio.js" defer></script>
 <script src="/static/js/packs_vram.js" defer></script>
 <script src="/static/js/models_downloaded.js" defer></script>
+<script src="/static/js/model_add.js" defer></script>
 <script src="/static/js/canvas_studio.js" defer></script>
 <script src="/static/js/draggable_popups.js" defer></script>
 <script src="/static/js/menubar.js" defer></script>

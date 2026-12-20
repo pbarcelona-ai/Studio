@@ -1,4 +1,4 @@
-"""Step 21's Runtime and crossfade, Step 20's resolution target and de-flicker, and ACE-Step in Steps 14 and 17."""
+"""Step 21's Runtime and crossfade, Step 20's resolution target and de-flicker, and ACE-Step in Steps 03 and 17."""
 import json
 import shutil
 import subprocess

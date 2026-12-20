@@ -1,14 +1,14 @@
 """Keyframe-to-keyframe prompt continuity, prop persistence, and architectural scale auditor.
 
 Runs:
-1. Automatically inside `scripts/shot_list.py` whenever a new book builds its Step 13 shot list.
-2. On demand via `POST /api/v2_shot_continuity_audit` (Step 18 / Step 13 UI), feeding all fixes
-   back into Step 13 (`shots/shotlist.json`), Step 18 (`keyframes_v2.json` unlocked prompts),
+1. Automatically inside `scripts/shot_list.py` whenever a new book builds its Step 14 shot list.
+2. On demand via `POST /api/v2_shot_continuity_audit` (Step 18 / Step 14 UI), feeding all fixes
+   back into Step 14 (`shots/shotlist.json`), Step 18 (`keyframes_v2.json` unlocked prompts),
    and the workflow sync queue (`workflow_sync`).
 
 Catches and corrects:
 - Self-contradictions within a shot (e.g. "bare/empty coat hook" vs "coat hanging on it").
-- Non-existent furniture / surfaces compared to the locked Step 12 set description
+- Non-existent furniture / surfaces compared to the locked Step 13 set description
   (e.g. placing a tea mug on a "coffee table" when the imported set only has a dining table).
 - Prop teleportation / disappearing props / room-boundary violations across shots in a scene
   (e.g. a cardboard box popping in for one shot and disappearing, or a kitchen dog bowl
@@ -59,7 +59,7 @@ def _build_shot_scorecard(
     prop_r = _rate(("prop", "hook", "coat", "box", "bowl", "vanish", "teleport"), "Props persist cleanly without contradictions.")
     surf_r = _rate(("table", "surface", "furniture", "room", "kitchen", "rug", "set"), "Props rest on real furniture matching the set.")
     if surf_r["rating"] == "Pass" and unverified_sets > 0:
-        surf_r = {"rating": "Needs Work", "reason": f"{unverified_sets} scene(s) lack a Step 12 baselined set description."}
+        surf_r = {"rating": "Needs Work", "reason": f"{unverified_sets} scene(s) lack a Step 13 baselined set description."}
     scale_r = _rate(("scale", "proportion", "fills the frame", "height", "size", "giant"), "Character & prop proportions match real-world scale.")
     flow_r = _rate(("continuity", "wardrobe", "lighting", "aligned"), "Shot-to-shot flow and framing stay consistent.")
     return [
@@ -415,18 +415,18 @@ def run_project_shot_continuity_audit(
     timeout: float = 45.0,
     source_step: int = 0,
 ) -> dict[str, Any]:
-    """Audit shot-to-shot continuity, prop persistence, and proportions, feeding fixes back to Steps 13, 18, and Workflow Sync.
-    source_step: the step the audit was run from (Step 13 when 0). Run from Step 18, the fixes reach the Step 13 shot
+    """Audit shot-to-shot continuity, prop persistence, and proportions, feeding fixes back to Steps 14, 18, and Workflow Sync.
+    source_step: the step the audit was run from (Step 14 when 0). Run from Step 18, the fixes reach the Step 14 shot
     list never (upstream_policy: a later step never changes an earlier one); Step 18's own keyframe prompts get them.
-    Run from Step 13, Step 18's prompts are not touched: they are rebuilt from the shot list when
-    Step 13 is approved (the audit checks its own step against earlier ones, never a later step)."""
+    Run from Step 14, Step 18's prompts are not touched: they are rebuilt from the shot list when
+    Step 14 is approved (the audit checks its own step against earlier ones, never a later step)."""
     from studio_app import keyframe_context, upstream_policy, workflow_sync
 
     held: dict[str, Any] = {}
 
     sl_path = pd / "shots" / "shotlist.json"
     if not sl_path.is_file():
-        return {"ok": False, "error": "No shots/shotlist.json found — build Step 13 Shot List first."}
+        return {"ok": False, "error": "No shots/shotlist.json found — build Step 14 Shot List first."}
     sl_data = json.loads(sl_path.read_text(encoding="utf-8")) or {}
     scenes = sl_data.get("scenes") if isinstance(sl_data.get("scenes"), list) else []
     if not scenes:
@@ -475,7 +475,7 @@ def run_project_shot_continuity_audit(
         if not s_desc:
             unverified_sets += 1
             heading = str(sc.get("heading") or sc_id)
-            blind_spots.append(f"{sc_id} ({heading}): No Step 12 baselined set description yet — furniture surfaces could not be visually verified.")
+            blind_spots.append(f"{sc_id} ({heading}): No Step 13 baselined set description yet — furniture surfaces could not be visually verified.")
         det_fixes = apply_deterministic_shot_fixes(sc, set_description=s_desc, cast_profiles=cast_profiles)
         if det_fixes:
             all_fixes.extend(det_fixes)
@@ -532,7 +532,7 @@ def run_project_shot_continuity_audit(
     keyframes_skipped_locked = 0
 
     if touched_scene_ids:
-        # Persist updated Step 13 Shot List
+        # Persist updated Step 14 Shot List
         checks = dict(sl_data.get("checks") or {})
         checks["shot_continuity_audit"] = {
             "engine": engine_used,
@@ -542,9 +542,9 @@ def run_project_shot_continuity_audit(
         sl_data["checks"] = checks
         if upstream_policy.may_write(source_step or step_numbers.SHOTS, step_numbers.SHOTS, held, f"{len(all_fixes)} shot fix(es)"):
             sl_path.write_text(json.dumps(sl_data, indent=1, ensure_ascii=False), encoding="utf-8")
-            updated_steps.append(f"Step 13 (Shot List: {len(all_fixes)} fix(es))")
+            updated_steps.append(f"Step 14 (Shot List: {len(all_fixes)} fix(es))")
 
-        # Rebuild unlocked Step 18 keyframe prompts for all modified scenes (run from Step 13: once Step 13 is approved)
+        # Rebuild unlocked Step 18 keyframe prompts for all modified scenes (run from Step 14: once Step 14 is approved)
         meta_path = pd / "keyframes_v2.json"
         meta: dict[str, Any] = {}
         kf_allowed = upstream_policy.may_write(source_step or step_numbers.SHOTS, step_numbers.KEYFRAMES, held,

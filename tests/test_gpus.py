@@ -88,3 +88,22 @@ def test_apple_silicon_local_gpu_on_darwin(monkeypatch):
     monkeypatch.setattr(gpus, "all_gpus", lambda: [apple_gpu])
     assert gpus.local_gpus() == [("Apple M3 Pro", 18.0, "MPS")]
 
+
+
+def test_suggestions_for_this_computer_follow_what_is_on_it(monkeypatch):
+    """2026-12-20: the Suggested Models card offered Qwen 2.5 72B, FLUX.1-dev and Wan 2.1 here, and removed models as choices."""
+    from studio_app import gpus as g, model_inventory
+    inv = {"columns": [{"models": [{"id": "flux2_klein_4b"}, {"id": "wan2gp"}, {"id": "pika_h3_flex"}, {"id": "kokoro"},
+                                   {"id": "engine:realesrgan"}]}]}
+    monkeypatch.setattr(model_inventory, "inventory", lambda: inv)
+    monkeypatch.setattr(g, "_ollama_writers", lambda timeout=1.5: ["qwen3.8:27b"])
+    monkeypatch.setattr(g, "gpu_blocker", lambda *a: None)
+    monkeypatch.setattr(g, "model_blocker", lambda m, *a: g.RETIRED_HERE.get(m))
+    monkeypatch.setattr(g, "gpu_memory", lambda *a: (24, ""))
+    st = g.suggestions("live_action", "computer", "local")["steps"]
+    assert st["screenplay"]["pick"]["model"] == "ollama:qwen3.8:27b"
+    assert st["keyframe"]["pick"]["model"] == "flux2_klein_4b" and st["video_i2v"]["pick"]["model"] == "wan2gp"
+    every = {i["model"] for s in st.values() for i in ([s["pick"]] if s.get("pick") else []) + s["alternatives"]}
+    assert not every & set(g.RETIRED_HERE)
+    assert "downloads on first use" in next(a for a in st["keyframe"]["alternatives"] if a["model"] == "flux1_dev")["why"]
+    assert st["upscale"]["pick"]["model"] == "upscale_x2"                     # the downloaded upscaler before the others

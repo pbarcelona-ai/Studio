@@ -1,4 +1,4 @@
-"""Tests for Step 10 simplified description sync, Step 11 automatic per-character appearance audit & Resolve Decisions, and 3-panel sheet deletion."""
+"""Tests for Step 11 simplified description sync, Step 12 automatic per-character appearance audit & Resolve Decisions, and 3-panel sheet deletion."""
 from __future__ import annotations
 
 import json
@@ -38,7 +38,7 @@ def test_book_simplified_description_flows_to_cast(tmp_path: Path, monkeypatch):
         encoding="utf-8",
     )
 
-    # User simplifies ONLY `description` in Step 10 Cast while leaving `visual_token` untouched in the form
+    # User simplifies ONLY `description` in Step 11 Cast while leaving `visual_token` untouched in the form
     simplified = "5-year-old boy, messy brown hair, solid brown t-shirt, blue jeans, white socks."
     routes_post._ch_save({
         "character": {
@@ -49,14 +49,14 @@ def test_book_simplified_description_flows_to_cast(tmp_path: Path, monkeypatch):
         }
     })
 
-    # Step 10 dossier updated BOTH description & visual_token and cleared stale clothing
+    # Step 11 dossier updated BOTH description & visual_token and cleared stale clothing
     ch = character_tokens.load_character(slug, "Tommy")
     assert ch is not None
     assert ch["description"] == simplified
     assert ch["visual_token"] == simplified
     assert (ch.get("clothing") or "") == ""
 
-    # Step 11 Turnarounds immediately receives ONLY the simplified description
+    # Step 12 Turnarounds immediately receives ONLY the simplified description
     turns = routes_get._v2_turnarounds(Request(query={"project": [slug]}))
     tommy_card = next(c for c in turns["characters"] if c["name"].lower() == "tommy")
     assert tommy_card["desc"] == simplified.rstrip(".")
@@ -72,7 +72,7 @@ def test_turnarounds_automatic_per_character_audit_and_one_by_one_resolve(tmp_pa
     monkeypatch.setattr(routes_post, "pdir", lambda s, kind="book": pd)
     monkeypatch.setattr(routes_get, "pdir", lambda s, kind="book": pd)
 
-    # Step 06 Screenplay
+    # Step 08 Screenplay
     (pd / "screenplay" / "scene-S001.json").write_text(
         json.dumps({
             "scene": "S001",
@@ -87,7 +87,7 @@ def test_turnarounds_automatic_per_character_audit_and_one_by_one_resolve(tmp_pa
         encoding="utf-8",
     )
 
-    # Step 08 Continuity Book: Tommy has OLD gold tunic, Judah has no collar, Kibble matches!
+    # Step 09 Continuity Book: Tommy has OLD gold tunic, Judah has no collar, Kibble matches!
     (pd / f"{slug}.json").write_text(
         json.dumps({
             "characters": [
@@ -101,15 +101,15 @@ def test_turnarounds_automatic_per_character_audit_and_one_by_one_resolve(tmp_pa
         encoding="utf-8",
     )
 
-    # Step 10 Cast: user simplified Tommy & Judah; Kibble matches Step 08 & Step 06
+    # Step 11 Cast: user simplified Tommy & Judah; Kibble matches Step 09 & Step 08
     tommy_s08 = "5-year-old boy, messy brown hair, solid maroon shirt with gold C, black trousers, black boots."
     judah_s08 = "Big black dog, shiny coat, solid red collar, solid blue vest with silver badge."
     kibble_s08 = "Soldier action figure in solid green fatigues and solid black boots."
     for nm, desc in (("Tommy", tommy_s08), ("Judah", judah_s08), ("Kibble", kibble_s08)):
         character_tokens.save_character({"name": nm, "series": slug, "visual_token": desc, "description": desc})
 
-    # 1. Run Step 11 automatic cross-step appearance audit
-    rep = early_prompt_audit.audit_step(pd, slug, 11, use_llm=False, auto_apply=False, record_sync=False)
+    # 1. Run Step 12 automatic cross-step appearance audit
+    rep = early_prompt_audit.audit_step(pd, slug, 12, use_llm=False, auto_apply=False, record_sync=False)
     assert rep["ok"] is True
     assert rep["checked_characters"] == 3
     # Tommy and Judah have discrepancies (one item per character); Kibble matches and is NOT flagged
@@ -121,22 +121,22 @@ def test_turnarounds_automatic_per_character_audit_and_one_by_one_resolve(tmp_pa
     for it in rep["issues"]:
         assert it["needs_user_decision"] is True
         assert len(it["options"]) >= 2
-        assert "Step 10 (Cast" in it["current_text"] and "Step 08 (Continuity Book)" in it["current_text"]
+        assert "Step 11 (Cast" in it["current_text"] and "Step 09 (Continuity Book)" in it["current_text"]
 
-    # 2. Resolve Tommy first (one character at a time) choosing Step 08's simplified appearance
+    # 2. Resolve Tommy first (one character at a time) choosing Step 09's simplified appearance
     r_tommy = early_prompt_audit.resolve_audit_decision(
         pd,
         slug,
-        step_num=11,
+        step_num=12,
         target="character:Tommy",
         replacement_text=tommy_s08,
-        option_label="Use Step 10 (Cast) Appearance",
+        option_label="Use Step 11 (Cast) Appearance",
         record_sync=False,
     )
     assert r_tommy["ok"] is True
     assert r_tommy["report"]["ambiguous_count"] == 1  # Judah still pending!
 
-    # Step 08 Continuity Book & Step 10 dossier now both match Tommy's chosen simplified appearance
+    # Step 09 Continuity Book & Step 11 dossier now both match Tommy's chosen simplified appearance
     cb_after_tommy = json.loads((pd / f"{slug}.json").read_text(encoding="utf-8"))
     tommy_cb = next(c for c in cb_after_tommy["characters"] if c["name"] == "Tommy")
     assert tommy_cb["token"] == tommy_s08
@@ -145,17 +145,17 @@ def test_turnarounds_automatic_per_character_audit_and_one_by_one_resolve(tmp_pa
     r_judah = early_prompt_audit.resolve_audit_decision(
         pd,
         slug,
-        step_num=11,
+        step_num=12,
         target="character:Judah",
         replacement_text=judah_s08,
-        option_label="Use Step 10 (Cast) Appearance",
+        option_label="Use Step 11 (Cast) Appearance",
         record_sync=False,
     )
     assert r_judah["ok"] is True
     assert r_judah["report"]["ambiguous_count"] == 0
 
-    # 4. Re-running Step 11 audit now finds 0 pending discrepancies!
-    rep2 = early_prompt_audit.audit_step(pd, slug, 11, use_llm=False, auto_apply=False, record_sync=False)
+    # 4. Re-running Step 12 audit now finds 0 pending discrepancies!
+    rep2 = early_prompt_audit.audit_step(pd, slug, 12, use_llm=False, auto_apply=False, record_sync=False)
     assert not any(it["target"] == "character:Judah" and it.get("needs_user_decision") for it in rep2["issues"])
 
 
@@ -176,7 +176,7 @@ def test_turnarounds_delete_3panel_sheet(tmp_path: Path, monkeypatch):
 
 
 def test_a_resolved_appearance_decision_does_not_come_back(tmp_path: Path, monkeypatch):
-    """Resolving writes Step 08's look, which changes the scene outfits; the fingerprint was taken from the outfits as
+    """Resolving writes Step 09's look, which changes the scene outfits; the fingerprint was taken from the outfits as
     they were before, so the next audit asked the same question again."""
     import continuity_book
     slug = "demo_no_repop"
@@ -200,13 +200,13 @@ def test_a_resolved_appearance_decision_does_not_come_back(tmp_path: Path, monke
         "locations": [], "props": []}), encoding="utf-8")
     judah = "Big black dog, shiny coat, solid red collar, solid blue vest with silver badge."
     character_tokens.save_character({"name": "Judah", "series": slug, "visual_token": judah, "description": judah})
-    rep = early_prompt_audit.audit_step(pd, slug, 11, use_llm=False, auto_apply=False, record_sync=False)
+    rep = early_prompt_audit.audit_step(pd, slug, 12, use_llm=False, auto_apply=False, record_sync=False)
     assert any(it["target"] == "character:Judah" for it in rep["issues"])
     continuity_book.write_scene_wardrobe(pd)                               # the outfits exist before the resolution
     # the chosen look still differs from the screenplay (no red collar): only the resolution keeps it from asking again
-    early_prompt_audit.resolve_audit_decision(pd, slug, step_num=11, target="character:Judah",
+    early_prompt_audit.resolve_audit_decision(pd, slug, step_num=12, target="character:Judah",
                                               replacement_text="Big black dog, shiny coat, solid blue vest.",
-                                              option_label="Use Step 10 (Cast) Appearance", record_sync=False)
-    continuity_book.write_scene_wardrobe(pd)                               # opening Step 11 rebuilds the outfits
-    rep2 = early_prompt_audit.audit_step(pd, slug, 11, use_llm=False, auto_apply=False, record_sync=False)
+                                              option_label="Use Step 11 (Cast) Appearance", record_sync=False)
+    continuity_book.write_scene_wardrobe(pd)                               # opening Step 12 rebuilds the outfits
+    rep2 = early_prompt_audit.audit_step(pd, slug, 12, use_llm=False, auto_apply=False, record_sync=False)
     assert not any(it["target"] == "character:Judah" and it.get("needs_user_decision") for it in rep2["issues"])

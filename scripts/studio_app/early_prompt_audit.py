@@ -4,18 +4,18 @@ Catches prompt contradictions, prop teleportation, room-boundary leaks, scale dr
 wardrobe drift, and missing surfaces at the EARLIEST generation point of each upstream
 piece of a prompt:
 
-  - Step 03 (Coverage / Read-In): character identity/species/age/scale & event continuity
-  - Step 04 (Scope & Format): runtime vs chapter/scene budget, pacing, rating alignment
-  - Step 05 (Beats / Adaptation): scene-to-scene location, time-of-day, cast & prop flow
-  - Step 06 (Screenplay): beat-by-beat & line-by-line action/dialogue/prop/surface continuity
-  - Step 08 (Continuity Book): style-neutral character/location/prop tokens, relative scale & rooms
-  - Step 13 (Shot List): full frame-by-frame shot continuity & scale (via `shot_continuity_audit`)
+  - Step 05 (Coverage / Read-In): character identity/species/age/scale & event continuity
+  - Step 06 (Scope & Format): runtime vs chapter/scene budget, pacing, rating alignment
+  - Step 07 (Beats / Adaptation): scene-to-scene location, time-of-day, cast & prop flow
+  - Step 08 (Screenplay): beat-by-beat & line-by-line action/dialogue/prop/surface continuity
+  - Step 09 (Continuity Book): style-neutral character/location/prop tokens, relative scale & rooms
+  - Step 14 (Shot List): full frame-by-frame shot continuity & scale (via `shot_continuity_audit`)
 
 Structured around transparent audit principles:
   1. Per-criterion Scorecard (Pass / Needs Work / Fail + one-line reason)
   2. Severity-ordered issues (critical / major / minor) with exact target, field, and risk
   3. Targeted surgical fixes — NEVER auto-applying items flagged as `ambiguous` (flag instead of guessing)
-  4. Explicit Blind Spots & Assumptions (e.g., missing Step 12 baselined sets, unspecified heights, offline mode)
+  4. Explicit Blind Spots & Assumptions (e.g., missing Step 13 baselined sets, unspecified heights, offline mode)
 
 Uses local Ollama first, then `gemini-3.8-flash` (fast `thinking_budget=0` JSON mode),
 falling back cleanly to deterministic offline checks so automated pipelines & tests never block.
@@ -39,14 +39,14 @@ from studio_app.audit_log import map_in_run, say
 
 log = logging.getLogger("studio.early_prompt_audit")
 
-EARLY_AUDIT_STEPS = (3, 4, 5, 6, 8, 13)   # audit ids are the pipeline step numbers
+EARLY_AUDIT_STEPS = (5, 6, 7, 8, 9, 14)   # audit ids are the pipeline step numbers
 STEP_LABELS: dict[int, str] = {
-    3: "Step 03: Coverage & Logline",
-    4: "Step 04: Format & Runtime Scope",
-    5: "Step 05: Story Structure & Beats",
-    6: "Step 06: Screenplay",
-    8: "Step 08: Continuity Book",
-    13: "Step 13: Shot List",
+    5: "Step 05: Coverage & Logline",
+    6: "Step 06: Format & Runtime Scope",
+    7: "Step 07: Story Structure & Beats",
+    8: "Step 08: Screenplay",
+    9: "Step 09: Continuity Book",
+    14: "Step 14: Shot List",
 }
 _SEVERITY_RANK: dict[str, int] = {"critical": 0, "major": 1, "minor": 2}
 _VALID_RATINGS = ("Pass", "Needs Work", "Fail")
@@ -289,7 +289,7 @@ def _call_ai_json(prompt: str, *, use_llm: bool = True, timeout: float = 40.0) -
         import bookkit
         bookkit.free_gpu_for_writer()             # ComfyUI's models beside the 17 GB writer made each audit ~15x slower
     # The text is audited by the local writer (the model that wrote it, Qwen 27B), not by the small vision model: with
-    # no picture, qwen2.5vl:7b audited Step 08 and auto-applied person rules to a robot ("not a singular solid colour":
+    # no picture, qwen2.5vl:7b audited Step 09 and auto-applied person rules to a robot ("not a singular solid colour":
     # its flaked paint and cable taken out) after the book was approved (2026-12-10). The vision model is the fallback.
     say("Asking the local writer (Ollama)…")
     with contextlib.suppress(Exception):
@@ -342,7 +342,7 @@ def _write_json(path: Path, data: Any, *, indent: int = 1) -> None:
 
 
 # ==============================================================================
-# STEP 03: COVERAGE & READ-IN
+# STEP 05: COVERAGE & READ-IN
 # ==============================================================================
 def _audit_step3(pd: Path, slug: str, *, use_llm: bool, auto_apply: bool, record_sync: bool) -> dict[str, Any]:
     cov_path = pd / "readin" / "coverage.json"
@@ -350,8 +350,8 @@ def _audit_step3(pd: Path, slug: str, *, use_llm: bool, auto_apply: bool, record
     if not isinstance(cov, dict):
         return {
             "ok": True,
-            "step": 3,
-            "label": STEP_LABELS[3],
+            "step": 5,
+            "label": STEP_LABELS[5],
             "skipped": True,
             "engine": "deterministic",
             "issues_count": 0,
@@ -385,7 +385,7 @@ def _audit_step3(pd: Path, slug: str, *, use_llm: bool, auto_apply: bool, record
                     "description",
                     f"Character '{name}' has an overly brief coverage description — downstream prompts may guess wrong age/species/scale.",
                     severity="major",
-                    risk="Steps 06, 08, 11, and 18 may invent inconsistent age, species, or height.",
+                    risk="Steps 08, 09, 12, and 18 may invent inconsistent age, species, or height.",
                     fixed=False,
                     ambiguous=True,
                     character=name,
@@ -410,7 +410,7 @@ def _audit_step3(pd: Path, slug: str, *, use_llm: bool, auto_apply: bool, record
                     ],
                 )
             )
-            blind_spots.append(f"Character '{name}' lacks explicit age/species/height in Step 03 coverage.")
+            blind_spots.append(f"Character '{name}' lacks explicit age/species/height in Step 05 coverage.")
 
     # Deterministic checks against rules/logline_def.md & rules/coverage_def.md
     logline_txt = str(cov.get("logline") or "").strip()
@@ -478,7 +478,7 @@ def _audit_step3(pd: Path, slug: str, *, use_llm: bool, auto_apply: bool, record
                 _make_issue(
                     "coverage:verdict",
                     "verdict",
-                    "Coverage Verdict is 'Pass' (not ready for the next stage). Review structural/logline shortcomings before advancing to Step 04.",
+                    "Coverage Verdict is 'Pass' (not ready for the next stage). Review structural/logline shortcomings before advancing to Step 06.",
                     severity="major",
                     risk="Advancing a 'Pass' script without addressing structural notes propagates plot issues downstream.",
                     fixed=False,
@@ -500,7 +500,7 @@ def _audit_step3(pd: Path, slug: str, *, use_llm: bool, auto_apply: bool, record
 
     engine = "deterministic"
     prompt = (
-        "You are a Story Analyst & Continuity Script Supervisor auditing Step 03 (Coverage) for Logline & Story Coverage conformance BEFORE beats, screenplay, or shots are written.\n"
+        "You are a Story Analyst & Continuity Script Supervisor auditing Step 05 (Coverage) for Logline & Story Coverage conformance BEFORE beats, screenplay, or shots are written.\n"
         "Audit strictly for:\n"
         "1. LOGLINE CONFORMANCE: Must concisely capture ALL 5 elements — Protagonist (role + defining trait), Inciting Incident, Goal, Conflict/Obstacle, and Stakes (what happens if they fail). If the story resists a clean logline, flag the structural shortcoming.\n"
         "2. COVERAGE CONFORMANCE: Must include a whole-plot Synopsis, Notes on Premise, Structure, Characters, and Dialogue, and an evaluative Verdict (Pass, Consider, or Recommend).\n"
@@ -608,7 +608,7 @@ def _audit_step3(pd: Path, slug: str, *, use_llm: bool, auto_apply: bool, record
     if changed and auto_apply:
         _write_json(cov_path, cov)
         if record_sync:
-            _record_sync_if_needed(pd, slug, 3, f"Early prompt audit fixed {fixes_applied} coverage item(s)")
+            _record_sync_if_needed(pd, slug, 5, f"Early prompt audit fixed {fixes_applied} coverage item(s)")
 
     sorted_issues = _sort_issues(issues)
     amb_count = sum(1 for it in sorted_issues if it.get("ambiguous"))
@@ -621,8 +621,8 @@ def _audit_step3(pd: Path, slug: str, *, use_llm: bool, auto_apply: bool, record
     )
     return {
         "ok": True,
-        "step": 3,
-        "label": STEP_LABELS[3],
+        "step": 5,
+        "label": STEP_LABELS[5],
         "engine": engine,
         "issues_count": len(sorted_issues),
         "fixes_applied": fixes_applied,
@@ -631,16 +631,16 @@ def _audit_step3(pd: Path, slug: str, *, use_llm: bool, auto_apply: bool, record
         "blind_spots": _dedupe_blind_spots(blind_spots),
         "issues": sorted_issues,
         "message": (
-            f"Step 03 Coverage audited ({engine}): {len(sorted_issues)} issue(s), {fixes_applied} auto-fixed"
+            f"Step 05 Coverage audited ({engine}): {len(sorted_issues)} issue(s), {fixes_applied} auto-fixed"
             + (f", {amb_count} need decision." if amb_count else ".")
             if sorted_issues
-            else f"Step 03 Coverage clean ({engine}) — no contradictions found."
+            else f"Step 05 Coverage clean ({engine}) — no contradictions found."
         ),
     }
 
 
 # ==============================================================================
-# STEP 04: FORMAT & RUNTIME SCOPE
+# STEP 06: FORMAT & RUNTIME SCOPE
 # ==============================================================================
 def _audit_step4(pd: Path, slug: str, *, use_llm: bool, auto_apply: bool, record_sync: bool) -> dict[str, Any]:
     import production
@@ -725,7 +725,7 @@ def _audit_step4(pd: Path, slug: str, *, use_llm: bool, auto_apply: bool, record
             _make_issue(
                 "aspect",
                 "aspect",
-                f"Unusual aspect ratio '{aspect}' — verify framing consistency across Steps 12, 13, and 18.",
+                f"Unusual aspect ratio '{aspect}' — verify framing consistency across Steps 13, 14, and 18.",
                 severity="minor",
                 risk="Non-standard aspect ratios may crop keyframe composition unexpectedly.",
                 fixed=False,
@@ -744,9 +744,9 @@ def _audit_step4(pd: Path, slug: str, *, use_llm: bool, auto_apply: bool, record
     if use_llm:
         cov = _read_json(pd / "readin" / "coverage.json") or {}
         if not cov:
-            blind_spots.append("No Step 03 coverage.json yet — rating/tone alignment is unchecked.")
+            blind_spots.append("No Step 05 coverage.json yet — rating/tone alignment is unchecked.")
         prompt = (
-            "You are a Film Producer auditing Step 04 (Scope & Format) settings against the source book coverage.\n"
+            "You are a Film Producer auditing Step 06 (Scope & Format) settings against the source book coverage.\n"
             "Check if target_minutes, aspect ratio, rating, and faithfulness align cleanly with the book's scope & tone "
             "so downstream beats/screenplay/shots won't be cramped or padded with inconsistent scenes.\n"
             + _AUDITOR_RULES_BLOCK
@@ -797,8 +797,8 @@ def _audit_step4(pd: Path, slug: str, *, use_llm: bool, auto_apply: bool, record
     )
     return {
         "ok": True,
-        "step": 4,
-        "label": STEP_LABELS[4],
+        "step": 6,
+        "label": STEP_LABELS[6],
         "engine": engine,
         "issues_count": len(sorted_issues),
         "fixes_applied": 0,
@@ -807,15 +807,15 @@ def _audit_step4(pd: Path, slug: str, *, use_llm: bool, auto_apply: bool, record
         "blind_spots": _dedupe_blind_spots(blind_spots),
         "issues": sorted_issues,
         "message": (
-            f"Step 04 Scope audited ({engine}): {len(sorted_issues)} advisory note(s)."
+            f"Step 06 Scope audited ({engine}): {len(sorted_issues)} advisory note(s)."
             if sorted_issues
-            else f"Step 04 Scope clean ({engine}) — runtime, format & rating aligned."
+            else f"Step 06 Scope clean ({engine}) — runtime, format & rating aligned."
         ),
     }
 
 
 # ==============================================================================
-# STEP 05: STORY STRUCTURE, BEATS & SCENE BREAKDOWN
+# STEP 07: STORY STRUCTURE, BEATS & SCENE BREAKDOWN
 # ==============================================================================
 def _audit_step5(pd: Path, slug: str, *, use_llm: bool, auto_apply: bool, record_sync: bool) -> dict[str, Any]:
     import adaptation as ad
@@ -824,8 +824,8 @@ def _audit_step5(pd: Path, slug: str, *, use_llm: bool, auto_apply: bool, record
     if not isinstance(plan, dict) or not isinstance(plan.get("scenes"), list) or not plan["scenes"]:
         return {
             "ok": True,
-            "step": 5,
-            "label": STEP_LABELS[5],
+            "step": 7,
+            "label": STEP_LABELS[7],
             "skipped": True,
             "engine": "deterministic",
             "issues_count": 0,
@@ -869,7 +869,7 @@ def _audit_step5(pd: Path, slug: str, *, use_llm: bool, auto_apply: bool, record
                     "location",
                     f"Scene {sid} is missing a concrete location.",
                     severity="critical",
-                    risk="Screenplay and Step 12 Sets will invent conflicting room names.",
+                    risk="Screenplay and Step 13 Sets will invent conflicting room names.",
                     fixed=False,
                     ambiguous=True,
                     scene_id=sid,
@@ -900,7 +900,7 @@ def _audit_step5(pd: Path, slug: str, *, use_llm: bool, auto_apply: bool, record
                         "time_of_day",
                         f"Scene {sid} is missing time_of_day.",
                         severity="major",
-                        risk="Lighting setup in Steps 06, 12, and 13 will be arbitrary.",
+                        risk="Lighting setup in Steps 08, 13, and 13 will be arbitrary.",
                         fixed=False,
                         ambiguous=True,
                         scene_id=sid,
@@ -941,7 +941,7 @@ def _audit_step5(pd: Path, slug: str, *, use_llm: bool, auto_apply: bool, record
             ends_incomplete = len(summary) > 15 and summary[-1] not in ".!?\"'"
             if has_cam_cue or ends_incomplete:
                 fixed_sum = False
-                # Step 05 is checked against itself and earlier steps only: the Step 06 screenplay (a later step)
+                # Step 07 is checked against itself and earlier steps only: the Step 08 screenplay (a later step)
                 # is never read to rewrite the summary; a truncated summary is reported for the user to finish.
                 if auto_apply and has_cam_cue:
                     cleaned_s = ad._CAMERA_CUE_PREFIX_RE.sub("", summary).strip()
@@ -1090,7 +1090,7 @@ def _audit_step5(pd: Path, slug: str, *, use_llm: bool, auto_apply: bool, record
     ]
     engine = "deterministic"
     prompt = (
-        "You are a Story Editor & Continuity Script Supervisor auditing Step 05 (Story Outline & Scene-by-Scene Breakdown) against official Story Beat and Scene Breakdown definitions BEFORE the screenplay is written.\n"
+        "You are a Story Editor & Continuity Script Supervisor auditing Step 07 (Story Outline & Scene-by-Scene Breakdown) against official Story Beat and Scene Breakdown definitions BEFORE the screenplay is written.\n"
         "Audit strictly for:\n"
         "1. SCENE BREAKDOWN CONFORMANCE: Every scene must be a self-contained unit with a clear beginning and end, Scene Type (Action/Dialogue/Transition/Set-Piece), Purpose, Goal, Conflict/Obstacle, Turning Point, Outcome/Reaction, Sequence grouping, and Show-Don't-Tell summary (flag exposition-telling, incomplete/truncated summaries, or raw camera cues like CLOSE ON/WIDE ON to DELETE/rewrite).\n"
         "2. STORY BEAT CONFORMANCE: Each scene's story_beats must be deliberate moments of change (decision, realization, confrontation, new information)—never static filler, 1-word mood tags, or dialogue '(beat)' pauses.\n"
@@ -1170,7 +1170,7 @@ def _audit_step5(pd: Path, slug: str, *, use_llm: bool, auto_apply: bool, record
         except Exception:
             _write_json(ad.adapt_dir(pd) / "adaptation.json", plan)
         if record_sync:
-            _record_sync_if_needed(pd, slug, 5, f"Early prompt audit fixed {fixes_applied} beat/scene continuity issue(s)")
+            _record_sync_if_needed(pd, slug, 7, f"Early prompt audit fixed {fixes_applied} beat/scene continuity issue(s)")
 
     sorted_issues = _sort_issues(issues)
     amb_count = sum(1 for it in sorted_issues if it.get("ambiguous"))
@@ -1184,8 +1184,8 @@ def _audit_step5(pd: Path, slug: str, *, use_llm: bool, auto_apply: bool, record
     )
     return {
         "ok": True,
-        "step": 5,
-        "label": STEP_LABELS[5],
+        "step": 7,
+        "label": STEP_LABELS[7],
         "engine": engine,
         "issues_count": len(sorted_issues),
         "fixes_applied": fixes_applied,
@@ -1194,16 +1194,16 @@ def _audit_step5(pd: Path, slug: str, *, use_llm: bool, auto_apply: bool, record
         "blind_spots": _dedupe_blind_spots(blind_spots),
         "issues": sorted_issues,
         "message": (
-            f"Step 05 Beats audited ({engine}): {len(sorted_issues)} issue(s), {fixes_applied} auto-fixed"
+            f"Step 07 Beats audited ({engine}): {len(sorted_issues)} issue(s), {fixes_applied} auto-fixed"
             + (f", {amb_count} need decision." if amb_count else ".")
             if sorted_issues
-            else f"Step 05 Beats clean ({engine}) — scene locations, timing & cast flow consistently."
+            else f"Step 07 Beats clean ({engine}) — scene locations, timing & cast flow consistently."
         ),
     }
 
 
 # ==============================================================================
-# STEP 06: SCREENPLAY (BEAT-BY-BEAT & LINE-BY-LINE)
+# STEP 08: SCREENPLAY (BEAT-BY-BEAT & LINE-BY-LINE)
 # ==============================================================================
 def _deterministic_screenplay_scene_audit(
     sid: str,
@@ -1248,7 +1248,7 @@ def _deterministic_screenplay_scene_audit(
                     "action",
                     "Action line contradicted an explicitly bare/empty coat hook in the same scene.",
                     severity="critical",
-                    risk="Step 13 shots and Step 18 keyframes will render conflicting coat/empty-hook states.",
+                    risk="Step 14 shots and Step 18 keyframes will render conflicting coat/empty-hook states.",
                     fixed=fixed,
                 )
             )
@@ -1351,8 +1351,8 @@ def _audit_step6(
     if not scene_files:
         return {
             "ok": True,
-            "step": 6,
-            "label": STEP_LABELS[6],
+            "step": 8,
+            "label": STEP_LABELS[8],
             "skipped": True,
             "engine": "deterministic",
             "issues_count": 0,
@@ -1373,8 +1373,8 @@ def _audit_step6(
         if isinstance(sc, dict):
             scenes_loaded.append((sid, sc))
 
-    # Step 06 is checked against itself and earlier steps only. Step 12 set descriptions come later in the pipeline,
-    # so they are not used here (the Step 13 shot audit checks shots against them).
+    # Step 08 is checked against itself and earlier steps only. Step 13 set descriptions come later in the pipeline,
+    # so they are not used here (the Step 14 shot audit checks shots against them).
 
     all_issues: list[dict[str, Any]] = []
     blind_spots: list[str] = []
@@ -1402,7 +1402,7 @@ def _audit_step6(
                 if isinstance(e, dict)
             ]
             prompt = (
-                f"You are a Continuity Script Supervisor auditing Step 06 Screenplay Scene {sid} beat-by-beat BEFORE Continuity Book or Step 13 Shot List are written.\n"
+                f"You are a Continuity Script Supervisor auditing Step 08 Screenplay Scene {sid} beat-by-beat BEFORE Continuity Book or Step 14 Shot List are written.\n"
                 f"HEADING: {heading}\n"
                 + "Check consecutive action/dialogue elements for:\n"
                 "1. Self-contradictions within the scene (e.g., an 'empty/bare hook' later having a coat on it).\n"
@@ -1473,7 +1473,7 @@ def _audit_step6(
                             el_type,
                             str(fx["issue"]).strip(),
                             severity=_norm_severity(fx.get("severity"), "major"),
-                            risk=str(fx.get("risk") or "Step 13 shots and Step 18 keyframes will inherit this contradiction.").strip(),
+                            risk=str(fx.get("risk") or "Step 14 shots and Step 18 keyframes will inherit this contradiction.").strip(),
                             fixed=fixed,
                             ambiguous=is_amb,
                             scene_id=sid,
@@ -1528,7 +1528,7 @@ def _audit_step6(
             _record_sync_if_needed(
                 pd,
                 slug,
-                6,
+                8,
                 f"Early prompt audit fixed {fixes_applied} screenplay continuity issue(s) across {', '.join(sorted(touched_sids)[:5])}",
             )
 
@@ -1544,8 +1544,8 @@ def _audit_step6(
     )
     return {
         "ok": True,
-        "step": 6,
-        "label": STEP_LABELS[6],
+        "step": 8,
+        "label": STEP_LABELS[8],
         "engine": engine,
         "scenes_audited": len(scenes_loaded),
         "issues_count": len(sorted_issues),
@@ -1556,16 +1556,16 @@ def _audit_step6(
         "blind_spots": _dedupe_blind_spots(blind_spots),
         "issues": sorted_issues,
         "message": (
-            f"Step 06 Screenplay audited ({engine}, {len(scenes_loaded)} scene(s)): {len(sorted_issues)} issue(s), {fixes_applied} auto-fixed"
+            f"Step 08 Screenplay audited ({engine}, {len(scenes_loaded)} scene(s)): {len(sorted_issues)} issue(s), {fixes_applied} auto-fixed"
             + (f", {amb_count} need decision." if amb_count else ".")
             if sorted_issues
-            else f"Step 06 Screenplay clean ({engine}, {len(scenes_loaded)} scene(s)) — beat-by-beat continuity verified."
+            else f"Step 08 Screenplay clean ({engine}, {len(scenes_loaded)} scene(s)) — beat-by-beat continuity verified."
         ),
     }
 
 
 # ==============================================================================
-# STEP 08: CONTINUITY BOOK (CHARACTER, LOCATION & PROP TOKENS)
+# STEP 09: CONTINUITY BOOK (CHARACTER, LOCATION & PROP TOKENS)
 # ==============================================================================
 def _audit_step8(pd: Path, slug: str, *, use_llm: bool, auto_apply: bool, record_sync: bool) -> dict[str, Any]:
     import continuity_book
@@ -1575,8 +1575,8 @@ def _audit_step8(pd: Path, slug: str, *, use_llm: bool, auto_apply: bool, record
     if not isinstance(book, dict) or not book.get("characters"):
         return {
             "ok": True,
-            "step": 8,
-            "label": STEP_LABELS[8],
+            "step": 9,
+            "label": STEP_LABELS[9],
             "skipped": True,
             "engine": "deterministic",
             "issues_count": 0,
@@ -1585,7 +1585,7 @@ def _audit_step8(pd: Path, slug: str, *, use_llm: bool, auto_apply: bool, record
             "scorecard": [],
             "blind_spots": ["No Continuity Book exists yet."],
             "issues": [],
-            "message": "No Continuity Book yet — build Step 08 Continuity Book first.",
+            "message": "No Continuity Book yet — build Step 09 Continuity Book first.",
         }
 
     issues: list[dict[str, Any]] = []
@@ -1623,7 +1623,7 @@ def _audit_step8(pd: Path, slug: str, *, use_llm: bool, auto_apply: bool, record
                         "token",
                         f"Removed rendering style word(s) ({', '.join(sorted({w.lower() for w in bad_style}))}) from style-neutral token.",
                         severity="major",
-                        risk="Hard-coded style words clash with Step 11/12/18 style cards.",
+                        risk="Hard-coded style words clash with Step 12/13/18 style cards.",
                         fixed=fixed,
                     )
                 )
@@ -1718,11 +1718,11 @@ def _audit_step8(pd: Path, slug: str, *, use_llm: bool, auto_apply: bool, record
                         )
                     )
 
-    # Step 08 is checked against itself and earlier steps only: Step 12 set descriptions (a later step) are not used.
+    # Step 09 is checked against itself and earlier steps only: Step 13 set descriptions (a later step) are not used.
 
     engine = "deterministic"
     prompt = (
-        "You are a Continuity Script Supervisor & Production Designer auditing Step 08 (Continuity Book) BEFORE cast portraits, sets, and Step 13 shots are built.\n"
+        "You are a Continuity Script Supervisor & Production Designer auditing Step 09 (Continuity Book) BEFORE cast portraits, sets, and Step 14 shots are built.\n"
         "Audit every character, location, and prop token:\n"
         "1. CHARACTERS: must be described using ONLY text about the character (species, age, relative size vs adults [~5'4\"-5'10\" adult, ~3'6\" waist-high child, ~2 ft knee-high dog, ~12-in toy], face, hair, eyes, skin/fur, and SINGULAR SOLID-COLOR worn wardrobe) — NO held props, NO distances or camera framing, NO furniture/room backgrounds, NO vague stripes/patterns, NO rendering style words like 3D/Pixar/photorealistic. These wardrobe rules are for PEOPLE: a machine, creature or animal (record kind machine/creature/animal) keeps its materials, wear, markings and parts (\"flaked paint\", \"a cable at its neck\"), which are its look, not clothes.\n"
         "2. LOCATIONS: must state concrete architectural features & real furniture surfaces .\n"
@@ -1775,7 +1775,7 @@ def _audit_step8(pd: Path, slug: str, *, use_llm: bool, auto_apply: bool, record
                     "token",
                     str(fx["issue"]).strip(),
                     severity=_norm_severity(fx.get("severity"), "major"),
-                    risk=str(fx.get("risk") or "Inconsistent character/set/prop tokens propagate into Steps 11, 12, 13, and 18.").strip(),
+                    risk=str(fx.get("risk") or "Inconsistent character/set/prop tokens propagate into Steps 12, 13, 14, and 18.").strip(),
                     fixed=fixed,
                     ambiguous=is_amb,
                     character=name if kind == "characters" else "",
@@ -1792,7 +1792,7 @@ def _audit_step8(pd: Path, slug: str, *, use_llm: bool, auto_apply: bool, record
     if changed and auto_apply:
         _write_json(continuity_file(pd), book)
         if record_sync:
-            _record_sync_if_needed(pd, slug, 8, f"Early prompt audit fixed {fixes_applied} continuity book token(s)")
+            _record_sync_if_needed(pd, slug, 9, f"Early prompt audit fixed {fixes_applied} continuity book token(s)")
 
     sorted_issues = _sort_issues(issues)
     amb_count = sum(1 for it in sorted_issues if it.get("ambiguous"))
@@ -1806,8 +1806,8 @@ def _audit_step8(pd: Path, slug: str, *, use_llm: bool, auto_apply: bool, record
     )
     return {
         "ok": True,
-        "step": 8,
-        "label": STEP_LABELS[8],
+        "step": 9,
+        "label": STEP_LABELS[9],
         "engine": engine,
         "issues_count": len(sorted_issues),
         "fixes_applied": fixes_applied,
@@ -1816,24 +1816,24 @@ def _audit_step8(pd: Path, slug: str, *, use_llm: bool, auto_apply: bool, record
         "blind_spots": _dedupe_blind_spots(blind_spots),
         "issues": sorted_issues,
         "message": (
-            f"Step 08 Continuity Book audited ({engine}): {len(sorted_issues)} issue(s), {fixes_applied} auto-fixed"
+            f"Step 09 Continuity Book audited ({engine}): {len(sorted_issues)} issue(s), {fixes_applied} auto-fixed"
             + (f", {amb_count} need decision." if amb_count else ".")
             if sorted_issues
-            else f"Step 08 Continuity Book clean ({engine}) — all character, location & prop tokens verified."
+            else f"Step 09 Continuity Book clean ({engine}) — all character, location & prop tokens verified."
         ),
     }
 
 
 # ==============================================================================
-# STEP 13: SHOT LIST (DELEGATES TO FULL SHOT CONTINUITY & SCALE AUDITOR)
+# STEP 14: SHOT LIST (DELEGATES TO FULL SHOT CONTINUITY & SCALE AUDITOR)
 # ==============================================================================
 def format_shot_audit_report(res: dict[str, Any]) -> dict[str, Any]:
-    """Normalize a `shot_continuity_audit.run_project_shot_continuity_audit` result into a standard Step 13 report."""
+    """Normalize a `shot_continuity_audit.run_project_shot_continuity_audit` result into a standard Step 14 report."""
     if not res.get("ok"):
         return {
             "ok": True,
-            "step": 13,
-            "label": STEP_LABELS[13],
+            "step": 14,
+            "label": STEP_LABELS[14],
             "skipped": True,
             "engine": "deterministic",
             "issues_count": 0,
@@ -1898,8 +1898,8 @@ def format_shot_audit_report(res: dict[str, Any]) -> dict[str, Any]:
     blind_spots: list[Any] = raw_bs if isinstance(raw_bs, list) else []
     return {
         "ok": True,
-        "step": 13,
-        "label": STEP_LABELS[13],
+        "step": 14,
+        "label": STEP_LABELS[14],
         "engine": str(res.get("engine") or "deterministic"),
         "issues_count": len(sorted_issues),
         "fixes_applied": len(fixes),
@@ -1910,10 +1910,10 @@ def format_shot_audit_report(res: dict[str, Any]) -> dict[str, Any]:
         "blind_spots": _dedupe_blind_spots([str(x) for x in blind_spots]),
         "issues": sorted_issues,
         "message": (
-            f"Step 13 Shot List audited ({res.get('engine', 'deterministic')}): {len(sorted_issues)} issue(s), {len(fixes)} auto-fixed"
+            f"Step 14 Shot List audited ({res.get('engine', 'deterministic')}): {len(sorted_issues)} issue(s), {len(fixes)} auto-fixed"
             + (f", {amb_count} need decision." if amb_count else ".")
             if sorted_issues
-            else f"Step 13 Shot List clean ({res.get('engine', 'deterministic')}) — shot-to-shot continuity & scale verified."
+            else f"Step 14 Shot List clean ({res.get('engine', 'deterministic')}) — shot-to-shot continuity & scale verified."
         ),
     }
 
@@ -1936,7 +1936,7 @@ _STEP10_LOCKS_FILE = "step10_appearance_locks.json"
 
 
 def _audit_cast_names(pd: Path, slug: str) -> list[str]:
-    """The names the Step 11 appearance audit reads the screenplay with (Step 08's cast and the Step 10 cast files,
+    """The names the Step 12 appearance audit reads the screenplay with (Step 09's cast and the Step 11 cast files,
     removed cast left out). A character's screenplay description depends on this list (a sentence stops at another
     cast name), so a resolution must read it with the same list, or its fingerprint never matches the audit's and the
     decision comes back every time."""
@@ -1990,7 +1990,7 @@ def _audit_step11(
     auto_apply: bool,
     record_sync: bool,
 ) -> dict[str, Any]:
-    """Step 11 rule: automatically compare EVERY character's appearance (clothing, colors, traits, style) across Steps 06, 07, 08, and 10.
+    """Step 12 rule: automatically compare EVERY character's appearance (clothing, colors, traits, style) across Steps 08, 02, 09, and 10.
 
     Produces one actionable `[Needs Decision]` item per character with a discrepancy so the user can resolve them one at a time.
     """
@@ -2003,7 +2003,7 @@ def _audit_step11(
     locks_doc = _read_json(step_home.data_file(pd, _STEP10_LOCKS_FILE))
     locks: dict[str, Any] = locks_doc if isinstance(locks_doc, dict) else {}
 
-    # 1. Step 08 Continuity Book
+    # 1. Step 09 Continuity Book
     cb_doc = continuity_book.load(pd)
     cb_by_key: dict[str, dict[str, Any]] = {}
     cb_by_canon: dict[str, dict[str, Any]] = {}
@@ -2016,7 +2016,7 @@ def _audit_step11(
                 if ck and ck not in cb_by_canon:
                     cb_by_canon[ck] = c
 
-    # 2. Step 10 Saved Cast Dossiers + wardrobe_states.json
+    # 2. Step 11 Saved Cast Dossiers + wardrobe_states.json
     dossiers: dict[str, dict[str, Any]] = {}
     for entry in character_tokens.list_characters(slug) or []:
         nm = str(entry.get("name") if isinstance(entry, dict) else entry or "").strip()
@@ -2026,7 +2026,7 @@ def _audit_step11(
         if isinstance(full, dict):
             dossiers[nm.lower()] = full
 
-    # the outfits as Step 08 now makes them (a resolution changes them; read stale, the fingerprint differed next time
+    # the outfits as Step 09 now makes them (a resolution changes them; read stale, the fingerprint differed next time
     # and the resolved decision came back)
     with contextlib.suppress(OSError, ValueError):
         import continuity_book as _cbk
@@ -2038,7 +2038,7 @@ def _audit_step11(
             if isinstance(v, list):
                 ws_by_key[str(k).strip().lower()] = [st for st in v if isinstance(st, dict) and str(st.get("wardrobe") or "").strip()]
 
-    # 3. Step 07 per-scene cast_lock.json
+    # 3. Step 02 per-scene cast_lock.json
     cl_doc = _read_json(pd / "cast_lock.json")
     cl_by_key: dict[str, list[str]] = {}
     if isinstance(cl_doc, dict) and isinstance(cl_doc.get("scenes"), dict):
@@ -2049,11 +2049,11 @@ def _audit_step11(
                     if tok:
                         cl_by_key.setdefault(str(cname).strip().lower(), []).append(f"{sid}: {tok}")
 
-    # 4. Step 07 Art Direction look (check for conflicting rendering words)
+    # 4. Step 02 Art Direction look (check for conflicting rendering words)
     gp = _read_json(pd / "global_params.json")
     active_look = str((gp or {}).get("look") or "").strip() if isinstance(gp, dict) else ""
 
-    # Collect all active characters sorted alphabetically (same order as Step 11 Turnarounds)
+    # Collect all active characters sorted alphabetically (same order as Step 12 Turnarounds)
     name_map: dict[str, str] = {}
     for k, c in cb_by_key.items():
         name_map[k] = str(c["name"]).strip()
@@ -2064,18 +2064,18 @@ def _audit_step11(
     if not all_names:
         return {
             "ok": True,
-            "step": 11,
-            "label": "Step 11: Character Appearance Audit",
+            "step": 12,
+            "label": "Step 12: Character Appearance Audit",
             "issues": [],
             "issues_count": 0,
             "fixes_applied": 0,
             "ambiguous_count": 0,
             "checked_characters": 0,
             "scorecard": [{"criterion": "Cross-Step Character Appearance Sync", "rating": "Pass", "notes": "No characters to audit yet."}],
-            "message": "Step 11 appearance audit: no characters loaded yet.",
+            "message": "Step 12 appearance audit: no characters loaded yet.",
         }
 
-    # 5. Step 06 Authoritative Screenplay extracted descriptions
+    # 5. Step 08 Authoritative Screenplay extracted descriptions
     scenes, _ = continuity_book._load_authoritative_scenes(pd)
     script_descs = continuity_book._extract_script_descriptions(scenes, all_names)
 
@@ -2107,16 +2107,16 @@ def _audit_step11(
         highlights: list[str] = []
         severity = "major"
 
-        # Check 1: Step 08 internal mismatch (user edited `description` vs old `visual_token` or stale `clothing`)
+        # Check 1: Step 09 internal mismatch (user edited `description` vs old `visual_token` or stale `clothing`)
         if s08_desc and s08_vt and s08_vt.lower() not in (key, key.replace(" ", "_")):
             if _step10_word_jaccard(s08_desc, s08_vt) < 0.78:
-                reasons.append("Step 10 Cast 'Appearance & Wardrobe' description differs from its 'Visual Consistency Token'")
+                reasons.append("Step 11 Cast 'Appearance & Wardrobe' description differs from its 'Visual Consistency Token'")
                 highlights.append(s08_desc[:80])
         if s08_cloth and s08_primary and s08_cloth.lower() not in s08_primary.lower():
-            reasons.append(f"Step 10 dossier still has legacy clothing field ('{s08_cloth}') not in the current description")
+            reasons.append(f"Step 11 dossier still has legacy clothing field ('{s08_cloth}') not in the current description")
             highlights.append(s08_cloth)
 
-        # Check 2: Step 10 (Cast) vs Step 08 (Continuity Book)
+        # Check 2: Step 11 (Cast) vs Step 09 (Continuity Book)
         if s08_primary and s07_txt:
             sim_78 = _step10_word_jaccard(s08_primary, s07_txt)
             c8, g8, t8 = _step10_extract_attrs(s08_primary)
@@ -2135,23 +2135,23 @@ def _audit_step11(
                 if diff_traits:
                     detail_bits.append(f"traits ({', '.join(sorted(diff_traits)[:4])})")
                 if len(s08_primary) < len(s07_txt) * 0.72:
-                    detail_bits.append("Step 08 was simplified vs Step 07")
+                    detail_bits.append("Step 09 was simplified vs Step 02")
                 elif len(s07_txt) < len(s08_primary) * 0.72:
-                    detail_bits.append("Step 07 is shorter than Step 08")
+                    detail_bits.append("Step 02 is shorter than Step 09")
                 if diff_colors and diff_garments:
                     severity = "critical"
                 reasons.append(
-                    "Step 10 (Cast) differs from Step 08 (Continuity Book)"
+                    "Step 11 (Cast) differs from Step 09 (Continuity Book)"
                     + (f" in {', '.join(detail_bits)}" if detail_bits else "")
                 )
 
-        # Check 3: Step 08 / Step 07 vs Step 06 (Approved Screenplay)
+        # Check 3: Step 09 / Step 02 vs Step 08 (Approved Screenplay)
         active_desc = s08_primary or s07_txt
         if active_desc and s06_txt:
             c_act, g_act, _t_act = _step10_extract_attrs(active_desc)
             c6, g6, _t6 = _step10_extract_attrs(s06_txt)
             sim_6 = _step10_word_jaccard(active_desc, s06_txt)
-            # Flag if clothing/colors diverge from Step 06 screenplay OR if significant simplification occurred
+            # Flag if clothing/colors diverge from Step 08 screenplay OR if significant simplification occurred
             missing_or_extra_cloth = (g_act ^ g6)
             missing_or_extra_col = (c_act ^ c6)
             if (missing_or_extra_cloth and missing_or_extra_col) or sim_6 < 0.55:
@@ -2164,18 +2164,18 @@ def _audit_step11(
                     bits6.append(f"clothing ({', '.join(sorted(missing_or_extra_cloth)[:6])})")
                     if not highlights:
                         highlights.extend(sorted(missing_or_extra_cloth)[:2])
-                src_lbl = "Step 10 (Cast)" if s08_primary else "Step 08 (Continuity Book)"
+                src_lbl = "Step 11 (Cast)" if s08_primary else "Step 09 (Continuity Book)"
                 reasons.append(
-                    f"{src_lbl} differs from Step 06 (Screenplay)"
+                    f"{src_lbl} differs from Step 08 (Screenplay)"
                     + (f" in {', '.join(bits6)}" if bits6 else "")
                 )
 
-        # Check 4: Step 07 style buzzwords embedded in character appearance
+        # Check 4: Step 02 style buzzwords embedded in character appearance
         if active_desc:
             bad_style = sorted({m.group(0) for m in _STYLE_BUZZ_RE.finditer(active_desc)})
             if bad_style:
                 reasons.append(
-                    f"Contains rendering style words ({', '.join(bad_style)}) that can conflict with Step 07 look ({active_look or 'book style'})"
+                    f"Contains rendering style words ({', '.join(bad_style)}) that can conflict with Step 02 look ({active_look or 'book style'})"
                 )
                 highlights.append(bad_style[0])
 
@@ -2186,22 +2186,22 @@ def _audit_step11(
         # Build side-by-side source comparison for the Resolve Decisions modal
         comp_lines: list[str] = []
         if s08_desc:
-            comp_lines.append(f"Step 10 (Cast Description): {s08_desc}")
+            comp_lines.append(f"Step 11 (Cast Description): {s08_desc}")
         if s08_vt and s08_vt != s08_desc:
-            comp_lines.append(f"Step 10 (Cast Visual Token): {s08_vt}")
+            comp_lines.append(f"Step 11 (Cast Visual Token): {s08_vt}")
         if s08_cloth:
-            comp_lines.append(f"Step 08 (Legacy Clothing): {s08_cloth}")
+            comp_lines.append(f"Step 09 (Legacy Clothing): {s08_cloth}")
         if s08_states:
             st_str = "; ".join(f"{st.get('scenes', 'Outfit')}: {st.get('wardrobe', '')}" for st in s08_states)
-            comp_lines.append(f"Step 08 (Wardrobe States): {st_str}")
+            comp_lines.append(f"Step 09 (Wardrobe States): {st_str}")
         if s07_txt:
-            comp_lines.append(f"Step 08 (Continuity Book): {s07_txt}")
+            comp_lines.append(f"Step 09 (Continuity Book): {s07_txt}")
         if s07_locks:
-            comp_lines.append(f"Step 07 (Scene Locks): {' | '.join(s07_locks[:3])}")
+            comp_lines.append(f"Step 02 (Scene Locks): {' | '.join(s07_locks[:3])}")
         if s06_txt:
-            comp_lines.append(f"Step 06 (Approved Screenplay): {s06_txt}")
+            comp_lines.append(f"Step 08 (Approved Screenplay): {s06_txt}")
 
-        # Build clear, deduplicated one-click resolution options (Step 08 simplified first!)
+        # Build clear, deduplicated one-click resolution options (Step 09 simplified first!)
         options: list[dict[str, str]] = []
         seen_opt_txt: set[str] = set()
 
@@ -2220,32 +2220,32 @@ def _audit_step11(
 
         if s08_desc:
             _add_opt(
-                "Use Step 10 (Cast) Appearance (Recommended)",
-                "Apply your Step 10 Cast description to Step 11 Turnarounds and sync it back to Step 08 Continuity Book & Step 10 Visual Token.",
+                "Use Step 11 (Cast) Appearance (Recommended)",
+                "Apply your Step 11 Cast description to Step 12 Turnarounds and sync it back to Step 09 Continuity Book & Step 11 Visual Token.",
                 s08_desc,
             )
         elif s08_primary:
             _add_opt(
-                "Use Step 10 (Cast) Visual Token",
-                "Apply your Step 10 Cast visual token to Step 11 Turnarounds and sync Step 08 & Step 10.",
+                "Use Step 11 (Cast) Visual Token",
+                "Apply your Step 11 Cast visual token to Step 12 Turnarounds and sync Step 09 & Step 11.",
                 s08_primary,
             )
         if s07_txt:
             _add_opt(
-                "Use Step 08 (Continuity Book) Appearance",
-                "Apply the Step 08 Continuity Book description to Step 10 Cast and Step 11 Turnarounds.",
+                "Use Step 09 (Continuity Book) Appearance",
+                "Apply the Step 09 Continuity Book description to Step 11 Cast and Step 12 Turnarounds.",
                 s07_txt,
             )
         if s06_txt:
             _add_opt(
-                "Use Step 06 (Approved Screenplay) Appearance",
-                "Apply the visual/wardrobe lines from your approved Step 06 Screenplay across Steps 07, 08, and 10.",
+                "Use Step 08 (Approved Screenplay) Appearance",
+                "Apply the visual/wardrobe lines from your approved Step 08 Screenplay across Steps 02, 09, and 10.",
                 s06_txt,
             )
         if not options and active_desc:
             _add_opt(
                 "Strip Style Buzzwords & Keep Appearance",
-                "Keep the character's identity/clothing while removing Step 07-conflicting style keywords.",
+                "Keep the character's identity/clothing while removing Step 02-conflicting style keywords.",
                 active_desc,
             )
 
@@ -2255,7 +2255,7 @@ def _audit_step11(
             "character": name,
             "field": "appearance",
             "issue": f"{name}: " + "; ".join(reasons) + ".",
-            "risk": "Step 11 turnarounds (and downstream Step 18 keyframes) will render inconsistent appearance or clothing unless one canonical description is chosen and synced across Steps 08, 10, and 11.",
+            "risk": "Step 12 turnarounds (and downstream Step 18 keyframes) will render inconsistent appearance or clothing unless one canonical description is chosen and synced across Steps 09, 11, and 11.",
             "current_text": "\n".join(comp_lines),
             "highlight": highlights[0] if highlights else name,
             "fingerprint": fp,
@@ -2268,15 +2268,15 @@ def _audit_step11(
     n_disc = len(issues)
     scorecard = [
         {
-            "criterion": "Cross-Step Character Appearance Sync (Steps 06→08→10→11)",
+            "criterion": "Cross-Step Character Appearance Sync (Steps 08→09→11→12)",
             "rating": "Pass" if n_disc == 0 else ("Fail" if any(i["severity"] == "critical" for i in issues) else "Needs Work"),
             "notes": f"{clean_count}/{len(all_names)} character(s) consistent across preceding steps; {n_disc} discrepancy(ies) need decision.",
         }
     ]
     return {
         "ok": True,
-        "step": 11,
-        "label": "Step 11: Character Appearance Audit",
+        "step": 12,
+        "label": "Step 12: Character Appearance Audit",
         "issues": issues,
         "issues_count": n_disc,
         "fixes_applied": 0,
@@ -2284,9 +2284,9 @@ def _audit_step11(
         "checked_characters": len(all_names),
         "scorecard": scorecard,
         "message": (
-            f"Step 11 appearance audit: all {len(all_names)} character(s) match across Steps 06–10."
+            f"Step 12 appearance audit: all {len(all_names)} character(s) match across Steps 08–11."
             if n_disc == 0
-            else f"Step 11 appearance audit: {n_disc} of {len(all_names)} character(s) have appearance/clothing discrepancies with Steps 06–10 — click Resolve Decisions to review one character at a time."
+            else f"Step 12 appearance audit: {n_disc} of {len(all_names)} character(s) have appearance/clothing discrepancies with Steps 08–11 — click Resolve Decisions to review one character at a time."
         ),
     }
 
@@ -2325,18 +2325,18 @@ def audit_step(
     auto_apply: bool = True,
     record_sync: bool = True,
 ) -> dict[str, Any]:
-    """Run the prompt continuity audit for a single pipeline step (3, 4, 5, 6, 8, 11 or 13) and persist its report."""
+    """Run the prompt continuity audit for a single pipeline step (5, 6, 7, 8, 9, 12 or 14) and persist its report."""
     step = int(step_num)
     t0 = time.time()
     if 1 <= step <= step_numbers.LAST:
         say(f"Step {step:02d} {step_numbers.STEPS[step - 1][3]}: checking the step against itself and the steps before it…")
-    if step == 3:
+    if step == 5:
         rep = _audit_step3(pd, slug, use_llm=use_llm, auto_apply=auto_apply, record_sync=record_sync)
-    elif step == 4:
-        rep = _audit_step4(pd, slug, use_llm=use_llm, auto_apply=auto_apply, record_sync=record_sync)
-    elif step == 5:
-        rep = _audit_step5(pd, slug, use_llm=use_llm, auto_apply=auto_apply, record_sync=record_sync)
     elif step == 6:
+        rep = _audit_step4(pd, slug, use_llm=use_llm, auto_apply=auto_apply, record_sync=record_sync)
+    elif step == 7:
+        rep = _audit_step5(pd, slug, use_llm=use_llm, auto_apply=auto_apply, record_sync=record_sync)
+    elif step == 8:
         rep = _audit_step6(
             pd,
             slug,
@@ -2345,11 +2345,11 @@ def audit_step(
             auto_apply=auto_apply,
             record_sync=record_sync,
         )
-    elif step == 8:
+    elif step == 9:
         rep = _audit_step8(pd, slug, use_llm=use_llm, auto_apply=auto_apply, record_sync=record_sync)
-    elif step == 11:
+    elif step == 12:
         rep = _audit_step11(pd, slug, use_llm=use_llm, auto_apply=auto_apply, record_sync=record_sync)
-    elif step == 13:
+    elif step == 14:
         rep = _audit_step13(
             pd,
             slug,
@@ -2444,7 +2444,7 @@ def audit_all_early_steps(
     auto_apply: bool = True,
     record_sync: bool = True,
 ) -> dict[str, Any]:
-    """Run early-stage prompt continuity audits in pipeline order (Steps 3 -> 4 -> 5 -> 6 -> 8 -> 13)."""
+    """Run early-stage prompt continuity audits in pipeline order (Steps 5 -> 6 -> 7 -> 8 -> 9 -> 14)."""
     per_step: dict[str, dict[str, Any]] = {}
     total_issues = 0
     total_fixes = 0
@@ -2496,12 +2496,12 @@ def resolve_audit_decision(
     step = int(step_num)
     asked_from = step                 # 18 when the decision was made in Step 18, else the step itself
     if step == 18:
-        step = 13
+        step = 14
     new_txt = str(replacement_text or "").strip()
     applied_file = ""
     # A prompt review finding names a prompt file ("S001-04 - keyframe, ….txt") and its target the picture step
     # ("Step 18 Storyboard Keyframes"): its fix is that prompt, written where the step keeps it. It never goes into
-    # the Step 13 shot list (it used to: as a shot's composition, then rebuilt into the same broken prompt).
+    # the Step 14 shot list (it used to: as a shot's composition, then rebuilt into the same broken prompt).
     m_pic = re.match(r"^\s*Step\s+(\d+)\b", str(target or ""))
     prompt_fix_step = int(m_pic.group(1)) if (m_pic and str(field or "").lower().endswith(".txt")) else 0
 
@@ -2514,7 +2514,7 @@ def resolve_audit_decision(
         except (OSError, ValueError) as e:
             return {"ok": False, "error": f"Could not fix {field}: {e}"}
     elif not keep_original:
-        if step == 3:
+        if step == 5:
             cov_path = pd / "readin" / "coverage.json"
             cov = _read_json(cov_path)
             if not isinstance(cov, dict):
@@ -2541,8 +2541,8 @@ def resolve_audit_decision(
             _write_json(cov_path, cov)
             applied_file = "readin/coverage.json"
             if record_sync:
-                _record_sync_if_needed(pd, slug, 3, f"User resolved Step 03 coverage decision for {target or fld}")
-        elif step == 4:
+                _record_sync_if_needed(pd, slug, 5, f"User resolved Step 05 coverage decision for {target or fld}")
+        elif step == 6:
             import production
 
             settings = dict(production.load(pd) or {})
@@ -2564,8 +2564,8 @@ def resolve_audit_decision(
             _write_json(pd / "production.json", settings)
             applied_file = "production.json"
             if record_sync:
-                _record_sync_if_needed(pd, slug, 4, f"User resolved Step 04 scope decision for {fld}")
-        elif step == 6:
+                _record_sync_if_needed(pd, slug, 6, f"User resolved Step 06 scope decision for {fld}")
+        elif step == 8:
             import screenplay as sp
 
             sid = str(scene_id or "").strip()
@@ -2576,7 +2576,7 @@ def resolve_audit_decision(
                     sid = sid or m.group(1).upper()
                     idx = idx if idx >= 0 else (int(m.group(2)) - 1)
             if not sid:
-                return {"ok": False, "error": "scene_id is required to resolve a Step 06 screenplay finding."}
+                return {"ok": False, "error": "scene_id is required to resolve a Step 08 screenplay finding."}
             sc = sp.load_scene(pd, sid)
             if not isinstance(sc, dict):
                 return {"ok": False, "error": f"Screenplay scene {sid} not found."}
@@ -2601,8 +2601,8 @@ def resolve_audit_decision(
                         readin_sp["scenes"][idx0]["elements"] = els
                         _write_json(readin_sp_path, readin_sp)
             if record_sync:
-                _record_sync_if_needed(pd, slug, 6, f"User resolved Step 06 continuity decision in {sid} line {idx + 1}")
-        elif step == 8:
+                _record_sync_if_needed(pd, slug, 8, f"User resolved Step 08 continuity decision in {sid} line {idx + 1}")
+        elif step == 9:
             import continuity_book
             from bookkit import continuity_file
 
@@ -2630,20 +2630,20 @@ def resolve_audit_decision(
             _write_json(continuity_file(pd), book)
             applied_file = continuity_file(pd).name
             if record_sync:
-                _record_sync_if_needed(pd, slug, 8, f"User resolved Step 08 continuity decision for {target}")
-        elif step == 11:
+                _record_sync_if_needed(pd, slug, 9, f"User resolved Step 09 continuity decision for {target}")
+        elif step == 12:
             import character_tokens
             import continuity_book
             from bookkit import continuity_file
 
             item_name = target.split(":", 1)[1].strip() if ":" in target else target.strip()
             if not item_name:
-                return {"ok": False, "error": "Character target is required to resolve a Step 11 appearance decision."}
+                return {"ok": False, "error": "Character target is required to resolve a Step 12 appearance decision."}
             if not new_txt:
                 return {"ok": False, "error": "replacement_text cannot be empty unless keep_original=True."}
             cleaned = re.sub(r"\s{2,}", " ", _STYLE_BUZZ_RE.sub("", new_txt)).strip(" ,;:-")[:1000]
 
-            # 1. Update Step 10 Cast dossier (both visual_token & description; clear stale clothing)
+            # 1. Update Step 11 Cast dossier (both visual_token & description; clear stale clothing)
             existing_ch = character_tokens.load_character(slug, item_name)
             if isinstance(existing_ch, dict):
                 existing_ch["visual_token"] = cleaned
@@ -2654,7 +2654,7 @@ def resolve_audit_decision(
                 new_ch = character_tokens.create_character_from_description(slug, item_name, cleaned, cleaned)
                 character_tokens.save_character(new_ch)
 
-            # 2. Update Step 08 Continuity Book so Step 08 & Step 10 match Step 11
+            # 2. Update Step 09 Continuity Book so Step 09 & Step 11 match Step 12
             book = continuity_book.load(pd)
             if isinstance(book, dict) and isinstance(book.get("characters"), list):
                 cb_updated = False
@@ -2666,10 +2666,10 @@ def resolve_audit_decision(
                 if cb_updated:
                     _write_json(continuity_file(pd), book)
 
-            applied_file = f"Step 10 Cast & Step 08 Continuity ({item_name})"
+            applied_file = f"Step 11 Cast & Step 09 Continuity ({item_name})"
             if record_sync:
-                _record_sync_if_needed(pd, slug, 11, f"User resolved Step 11 appearance decision for {item_name}")
-        elif step == 5:
+                _record_sync_if_needed(pd, slug, 12, f"User resolved Step 12 appearance decision for {item_name}")
+        elif step == 7:
             import adaptation as ad
 
             plan = ad.load(pd)
@@ -2693,8 +2693,8 @@ def resolve_audit_decision(
                 _write_json(ad.adapt_dir(pd) / "adaptation.json", plan)
             applied_file = "adaptation/adaptation.json"
             if record_sync:
-                _record_sync_if_needed(pd, slug, 5, f"User resolved Step 05 decision in {sid}.{fld}")
-        elif step == 13:
+                _record_sync_if_needed(pd, slug, 7, f"User resolved Step 07 decision in {sid}.{fld}")
+        elif step == 14:
             from studio_app import keyframe_context
 
             sl_path = pd / "shots" / "shotlist.json"
@@ -2711,7 +2711,7 @@ def resolve_audit_decision(
                     sid = sid or m_sh.group(1).upper()
                     shot_n = shot_n or int(m_sh.group(2))
             if not sid or shot_n <= 0:
-                return {"ok": False, "error": "Shot target (e.g. S001-02) is required to resolve Step 13/18 finding."}
+                return {"ok": False, "error": "Shot target (e.g. S001-02) is required to resolve Step 14/18 finding."}
             target_sc = next((s for s in sl_data["scenes"] if isinstance(s, dict) and str(s.get("id") or s.get("scene") or "").upper() == sid), None)
             if target_sc is None:
                 return {"ok": False, "error": f"Scene {sid} not found in shotlist.json."}
@@ -2730,8 +2730,8 @@ def resolve_audit_decision(
             _write_json(sl_path, sl_data)
             applied_file = "shots/shotlist.json"
 
-            # Sync unlocked Step 18 keyframe prompt for this shot. Decided in Step 13, it
-            # waits for Step 13's approval, which rebuilds unlocked keyframe prompts from the shot list.
+            # Sync unlocked Step 18 keyframe prompt for this shot. Decided in Step 14, it
+            # waits for Step 14's approval, which rebuilds unlocked keyframe prompts from the shot list.
             from . import keyframe_store
             meta_path = pd / "keyframes_v2.json"
             meta = _read_json(meta_path) if upstream_policy.may_write(asked_from, 18) else None
@@ -2746,7 +2746,7 @@ def resolve_audit_decision(
                         meta["prompts"] = prompts
                         keyframe_store.save(pd, meta, [shot_key])
             if record_sync:
-                _record_sync_if_needed(pd, slug, 13, f"User resolved Step 13/18 shot continuity decision in {sid}-{shot_n:02d}.{fld}")
+                _record_sync_if_needed(pd, slug, 14, f"User resolved Step 14/18 shot continuity decision in {sid}-{shot_n:02d}.{fld}")
 
     # Update persisted report so this finding is marked resolved
     reports = load_reports(pd)
@@ -2795,9 +2795,9 @@ def resolve_audit_decision(
         step_rep["fixes_applied"] = sum(1 for it in step_rep["issues"] if isinstance(it, dict) and it.get("fixed"))
         save_step_report(pd, rep_step, step_rep)
 
-    # For Step 11, persist a resolution lock fingerprint for this character so the automatic audit
-    # doesn't re-pop until one of Steps 06–10 changes again for this character.
-    if step == 11 and not prompt_fix_step:              # an appearance decision, not a prompt file's fix
+    # For Step 12, persist a resolution lock fingerprint for this character so the automatic audit
+    # doesn't re-pop until one of Steps 08–11 changes again for this character.
+    if step == 12 and not prompt_fix_step:              # an appearance decision, not a prompt file's fix
         item_name = target.split(":", 1)[1].strip() if ":" in target else target.strip()
         if item_name:
             import character_identity
@@ -2849,10 +2849,10 @@ def resolve_audit_decision(
             locks_map: dict[str, Any] = locks_doc if isinstance(locks_doc, dict) else {}
             locks_map[key] = {"fingerprint": fp_now, "chosen": new_txt if not keep_original else (s08_desc or s07_txt), "resolved_at": round(time.time(), 2)}
             _write_json(locks_path, locks_map)
-            try:                                           # steps/10_cast/prompts/<character> - appearance lock.txt
+            try:                                           # steps/11_cast/prompts/<character> - appearance lock.txt
                 step_home.write_character_prompts(pd, slug, key)
             except (OSError, ValueError) as e:
-                log.warning("could not write the Step 10 prompt files of %s: %s", key, e)
+                log.warning("could not write the Step 11 prompt files of %s: %s", key, e)
 
     return {
         "ok": True,

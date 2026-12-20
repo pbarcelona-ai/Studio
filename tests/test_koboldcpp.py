@@ -1,4 +1,4 @@
-"""KoboldCpp as Studio's local writer: model list, routing of koboldcpp/<name> models, start/stop, the Step 6 rewrite
+"""KoboldCpp as Studio's local writer: model list, routing of koboldcpp/<name> models, start/stop, the Step 8 rewrite
 using the chosen writer, the app button and the "local model ready" check. No real KoboldCpp is started."""
 from __future__ import annotations
 

@@ -76,10 +76,10 @@
     { mine: "caT2iModel", from: "pGenImgModel", key: "studio.ca.t2i", local: true },
     { mine: "caT2vImgModel", from: "pGenImgModel", key: "studio.ca.t2vimg", local: true },
     // Text to Video's video model: its first group (ANIMATORS) is in the page, the models that work from the prompt alone
-    // go in the second group. first: the model picked until the user picks another
-    { mine: "caT2vModel", from: "pGenVidModel", key: "studio.ca.t2v", group: "caT2vDirect", first: "wan22_t2v_a14b_lightning" },
+    // go in the second group. first: the model picked until the user picks another (none: no text to video model is kept here)
+    { mine: "caT2vModel", from: "pGenVidModel", key: "studio.ca.t2v", group: "caT2vDirect", first: "" },
     // Step 19's text to video models: the same list, with its own pick
-    { mine: "v2TextVideoModel", from: "pGenVidModel", key: "studio.step19.t2v", group: "v2TextVideoModels", first: "wan22_t2v_a14b_lightning" },
+    { mine: "v2TextVideoModel", from: "pGenVidModel", key: "studio.step19.t2v", group: "v2TextVideoModels", first: "" },
   ];
 
   function copyOptions(p) {

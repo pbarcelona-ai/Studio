@@ -28,7 +28,7 @@ class TestText:
         assert bk.strip_verse_numbers("1 And it was good. 2 And God saw it.") == "And it was good. And God saw it."
 
     def test_continuity_file_is_named_after_the_folder(self, tmp_path):
-        assert bk.continuity_file(tmp_path / "demo") == tmp_path / "demo" / "steps" / "08_continuity" / "demo.json"
+        assert bk.continuity_file(tmp_path / "demo") == tmp_path / "demo" / "steps" / "09_continuity" / "demo.json"
         (tmp_path / "old").mkdir()
         (tmp_path / "old" / "old.json").write_text("{}")                 # a project not moved yet: its file where it is
         assert bk.continuity_file(tmp_path / "old") == tmp_path / "old" / "old.json"
@@ -381,7 +381,7 @@ def test_continuity_book_follows_edited_screenplay_over_stale_readin(tmp_path):
     (pd / "readin").mkdir(parents=True)
     (pd / "screenplay").mkdir(parents=True)
 
-    # Stale Step 03 coverage & readin/screenplay.json with OLD "gold uniform"
+    # Stale Step 05 coverage & readin/screenplay.json with OLD "gold uniform"
     (pd / "readin" / "coverage.json").write_text(
         json.dumps({
             "logline": "A boy flies to Saturn.",
@@ -400,7 +400,7 @@ def test_continuity_book_follows_edited_screenplay_over_stale_readin(tmp_path):
         encoding="utf-8",
     )
 
-    # Authoritative edited Step 06 screenplay with NEW "solid maroon shirt with a gold C, solid black trousers, solid black boots"
+    # Authoritative edited Step 08 screenplay with NEW "solid maroon shirt with a gold C, solid black trousers, solid black boots"
     (pd / "screenplay" / "scene-S001.json").write_text(
         json.dumps({
             "scene": "S001",
@@ -425,17 +425,17 @@ def test_continuity_book_follows_edited_screenplay_over_stale_readin(tmp_path):
         encoding="utf-8",
     )
 
-    # 1. AI material() must contain the Step 06 maroon uniform and MUST NOT contain stale gold uniform / gold tunic!
+    # 1. AI material() must contain the Step 08 maroon uniform and MUST NOT contain stale gold uniform / gold tunic!
     mat = cb.material(pd)
     assert "solid maroon shirt" in mat
     assert "solid gold long-sleeved" not in mat
     assert "Captain in a gold uniform" not in mat
 
-    # 2. Quick-Build bootstrap_from_readin() must also pull the Step 06 maroon uniform (not stale gold uniform)!
+    # 2. Quick-Build bootstrap_from_readin() must also pull the Step 08 maroon uniform (not stale gold uniform)!
     book = cb.bootstrap_from_readin(pd)
     tommy = next(c for c in book["characters"] if c["name"] == "Tommy")
-    # his first outfit is the look; the bridge outfit is an outfit change from S007 on (Step 08's per-scene wardrobe,
-    # read by keyframes, clips and Step 11's outfit turnarounds); never the stale gold uniform of the old read-in
+    # his first outfit is the look; the bridge outfit is an outfit change from S007 on (Step 09's per-scene wardrobe,
+    # read by keyframes, clips and Step 12's outfit turnarounds); never the stale gold uniform of the old read-in
     assert "solid brown t-shirt" in tommy["token"]
     assert "gold uniform" not in tommy["token"]
     from studio_app import step_home

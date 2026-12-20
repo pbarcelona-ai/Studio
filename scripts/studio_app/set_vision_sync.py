@@ -1,14 +1,14 @@
-"""Image-to-text analysis of baselined Step 12 set plates with automatic feedback to Steps 08, 12, 13, and 18.
+"""Image-to-text analysis of baselined Step 13 set plates with automatic feedback to Steps 09, 13, 14, and 18.
 
-When a user imports a real photo for a Step 12 set, converts it to the film's visual style,
+When a user imports a real photo for a Step 13 set, converts it to the film's visual style,
 and pins it as the Baseline, the actual room architecture, window placement, furniture, and
 lighting often differ from the original book/screenplay assumptions.
 
 This module translates the baselined set image into structured visual text (preferring free
 local Ollama Vision, then Gemini Vision when configured) and propagates it cleanly to:
-  - Step 12 (`sets_custom.json`, `sets_views.json`)
-  - Step 07 (`Continuity Book` location entry)
-  - Step 13 (`shots/shotlist.json` scene metadata + surgical composition reconciliation)
+  - Step 13 (`sets_custom.json`, `sets_views.json`)
+  - Step 02 (`Continuity Book` location entry)
+  - Step 14 (`shots/shotlist.json` scene metadata + surgical composition reconciliation)
   - Step 18 (`keyframes_v2.json` unlocked shot prompts rebuilt via `keyframe_context`)
 """
 from __future__ import annotations
@@ -216,7 +216,7 @@ def describe_set_image(
     existing_description: str = "",
     timeout: float = 40.0,
 ) -> dict[str, Any]:
-    """Translate a baselined Step 12 set image into structured visual description, lighting, and spatial anchors."""
+    """Translate a baselined Step 13 set image into structured visual description, lighting, and spatial anchors."""
     if not (image_path.is_file() and image_path.stat().st_size > 100):
         return {"ok": False, "engine": "", "error": "Set image file not found or empty"}
 
@@ -247,7 +247,7 @@ def describe_set_image(
         return {
             "ok": False,
             "engine": engine or "unavailable",
-            "error": "No vision model available (start Ollama with a vision model or configure GEMINI_API_KEY in Step 14).",
+            "error": "No vision model available (start Ollama with a vision model or configure GEMINI_API_KEY in Step 03).",
             "description": existing_description,
             "lighting": "",
             "layout_anchors": [],
@@ -269,7 +269,7 @@ def reconcile_shot_compositions_with_set(
     *,
     timeout: float = 45.0,
 ) -> tuple[dict[str, dict[str, str]], str]:
-    """Surgically align contradictory room/window/furniture clauses in Step 13 shot compositions with the baselined set image.
+    """Surgically align contradictory room/window/furniture clauses in Step 14 shot compositions with the baselined set image.
 
     Preserves 100% of character blocking, actions, dialogue beats, camera shot sizes, and story props.
     """
@@ -277,7 +277,7 @@ def reconcile_shot_compositions_with_set(
         return {}, ""
 
     prompt = (
-        f"You are a film continuity supervisor aligning Step 13 storyboard shot compositions to the locked visual set plate for '{set_name}'.\n"
+        f"You are a film continuity supervisor aligning Step 14 storyboard shot compositions to the locked visual set plate for '{set_name}'.\n"
         f"LOCKED VISUAL SET (authoritative ground truth from the baselined set image):\n"
         f"- Architecture & Furniture: {set_description}\n"
         f"- Visible Lighting: {set_lighting or 'as shown in set plate'}\n\n"
@@ -390,7 +390,7 @@ def sync_baselined_set_from_image(
     reconcile_shots: bool = True,
     timeout: float = 40.0,
 ) -> dict[str, Any]:
-    """Analyze a baselined Step 12 set image and propagate its exact visual text to Steps 08, 12, 13, and 18."""
+    """Analyze a baselined Step 13 set image and propagate its exact visual text to Steps 09, 13, 14, and 18."""
     from studio_app import keyframe_context, keyframe_store
 
     norm_target = _norm_loc(name)
@@ -425,7 +425,7 @@ def sync_baselined_set_from_image(
     engine = str(vision.get("engine") or "")
     updated_steps: list[str] = []
 
-    # 1. Step 12 (`sets_custom.json` + `sets_views.json`) — update this set AND any normalized alias (e.g. "the living room")
+    # 1. Step 13 (`sets_custom.json` + `sets_views.json`) — update this set AND any normalized alias (e.g. "the living room")
     target_keys = {name.lower()}
     for existing_k in list(sets_custom.keys()):
         if _norm_loc(existing_k) == norm_target:
@@ -463,15 +463,15 @@ def sync_baselined_set_from_image(
                 views_path.write_text(json.dumps(vdoc, indent=2, ensure_ascii=False), encoding="utf-8")
         except (OSError, ValueError):
             pass
-    updated_steps.append("Step 12 (Static Sets)")
+    updated_steps.append("Step 13 (Static Sets)")
 
-    # 2. Step 07 (`Continuity Book`)
+    # 2. Step 02 (`Continuity Book`)
     held: dict[str, Any] = {}
     if may_write(step_numbers.SETS, step_numbers.CONTINUITY, held, f"set {name} in the continuity book") and \
             _update_continuity_locations_normalized(pd, slug, name, new_desc, new_light):
-        updated_steps.append("Step 08 (Continuity Book)")
+        updated_steps.append("Step 09 (Continuity Book)")
 
-    # 3. Step 13 (`shots/shotlist.json`) — attach visual set description & reconcile contradictory room clauses
+    # 3. Step 14 (`shots/shotlist.json`) — attach visual set description & reconcile contradictory room clauses
     sl_path = pd / "shots" / "shotlist.json"
     shots_reconciled = 0
     matching_scene_ids: set[str] = set()
@@ -549,7 +549,7 @@ def sync_baselined_set_from_image(
 
         if scene_touched:
             sl_path.write_text(json.dumps(sl_data, indent=1, ensure_ascii=False), encoding="utf-8")
-            updated_steps.append(f"Step 13 (Shot List: {shots_reconciled} shot(s) aligned)")
+            updated_steps.append(f"Step 14 (Shot List: {shots_reconciled} shot(s) aligned)")
 
     # 4. Step 18 (`keyframes_v2.json`) — rebuild unlocked prompts for all scenes at this location
     keyframes_updated = 0
@@ -621,7 +621,7 @@ def describe_character_image(
     existing_description: str = "",
     timeout: float = 40.0,
 ) -> dict[str, Any]:
-    """Translate an imported Step 08 character reference photo into a style-neutral visual description & consistency token."""
+    """Translate an imported Step 09 character reference photo into a style-neutral visual description & consistency token."""
     if not (image_path.is_file() and image_path.stat().st_size > 100):
         return {"ok": False, "engine": "", "error": "Character image file not found or empty"}
 
@@ -652,7 +652,7 @@ def describe_character_image(
         return {
             "ok": False,
             "engine": engine or "unavailable",
-            "error": "No vision model available (start Ollama with a vision model or configure GEMINI_API_KEY in Step 14).",
+            "error": "No vision model available (start Ollama with a vision model or configure GEMINI_API_KEY in Step 03).",
             "description": existing_description,
             "token": existing_description[:220],
         }
@@ -672,7 +672,7 @@ def sync_character_from_imported_image(
     *,
     timeout: float = 40.0,
 ) -> dict[str, Any]:
-    """Run image-to-text on an imported character photo and propagate its prompt across Steps 03, 08, 10, 11, and 18."""
+    """Run image-to-text on an imported character photo and propagate its prompt across Steps 05, 09, 11, 12, and 18."""
     import character_tokens
     import continuity_book
     from studio_app import keyframe_context, keyframe_store
@@ -699,8 +699,8 @@ def sync_character_from_imported_image(
     updated_steps: list[str] = []
     target_low = char_name.strip().lower()
 
-    # 1. Step 03 Coverage (`readin/coverage.json`) — update character description at earliest coverage inception
-    #    (Steps 03 and 08 come before Step 10: left as they are)
+    # 1. Step 05 Coverage (`readin/coverage.json`) — update character description at earliest coverage inception
+    #    (Steps 05 and 09 come before Step 11: left as they are)
     held: dict[str, Any] = {}
     cov_path = pd / "readin" / "coverage.json"
     if cov_path.is_file() and may_write(step_numbers.CAST, step_numbers.COVERAGE, held, f"{char_name}'s description in the coverage"):
@@ -714,11 +714,11 @@ def sync_character_from_imported_image(
                         cov_changed = True
                 if cov_changed:
                     cov_path.write_text(json.dumps(cov, indent=1, ensure_ascii=False), encoding="utf-8")
-                    updated_steps.append("Step 03 (Coverage)")
+                    updated_steps.append("Step 05 (Coverage)")
         except (OSError, ValueError):
             pass
 
-    # 2. Step 10 Character Dossier (`character_tokens`)
+    # 2. Step 11 Character Dossier (`character_tokens`)
     try:
         rec = dict(existing) if isinstance(existing, dict) else {
             "project": slug,
@@ -731,11 +731,11 @@ def sync_character_from_imported_image(
         rec["vision_engine"] = engine
         rec["vision_synced_from"] = image_path.name
         character_tokens.save_character(rec)
-        updated_steps.append("Step 10 (Cast & Characters)")
+        updated_steps.append("Step 11 (Cast & Characters)")
     except Exception as e:
         log.debug("character_tokens save failed in sync_character_from_imported_image: %s", e)
 
-    # 3. Step 08 Continuity Book (`<slug>.json` / `continuity.json`)
+    # 3. Step 09 Continuity Book (`<slug>.json` / `continuity.json`)
     paths: list[Path] = []
     for p in (continuity_book.continuity_file(pd), pd / f"{slug}.json", pd / "continuity.json"):
         if p.is_file() and p.resolve() not in {x.resolve() for x in paths}:
@@ -765,7 +765,7 @@ def sync_character_from_imported_image(
             cb_path.write_text(json.dumps(cb, indent=1, ensure_ascii=False), encoding="utf-8")
             cb_updated = True
     if cb_updated:
-        updated_steps.append("Step 08 (Continuity Book)")
+        updated_steps.append("Step 09 (Continuity Book)")
 
     # 4. Step 18 (`keyframes_v2.json`) — rebuild unlocked prompts for all shots featuring this character
     keyframes_updated = 0
@@ -837,7 +837,7 @@ def describe_prop_or_backdrop_image(
     existing_prompt: str = "",
     timeout: float = 40.0,
 ) -> dict[str, Any]:
-    """Translate an imported Step 09 prop or backdrop photo into a style-neutral visual prompt."""
+    """Translate an imported Step 10 prop or backdrop photo into a style-neutral visual prompt."""
     if not (image_path.is_file() and image_path.stat().st_size > 100):
         return {"ok": False, "engine": "", "error": "Image file not found or empty"}
 
@@ -890,7 +890,7 @@ def describe_prop_or_backdrop_image(
         return {
             "ok": False,
             "engine": engine or "unavailable",
-            "error": "No vision model available (start Ollama with a vision model or configure GEMINI_API_KEY in Step 14).",
+            "error": "No vision model available (start Ollama with a vision model or configure GEMINI_API_KEY in Step 03).",
             "description": existing_prompt,
             "token": existing_prompt[:240],
         }
@@ -912,7 +912,7 @@ def sync_prop_or_backdrop_from_imported_image(
     item_id: str = "",
     timeout: float = 40.0,
 ) -> dict[str, Any]:
-    """Run image-to-text on an imported Step 09 prop/backdrop photo and propagate its prompt across Steps 09 and 18."""
+    """Run image-to-text on an imported Step 10 prop/backdrop photo and propagate its prompt across Steps 10 and 18."""
     from studio_app import props_backdrops
 
     existing_doc = props_backdrops.load_props_backdrops(pd, slug, auto_extract=False)
@@ -954,7 +954,7 @@ def sync_prop_or_backdrop_from_imported_image(
         vision_engine=engine,
         vision_synced_from=image_path.name,
     )
-    updated_steps.append("Step 09 (Props & Backdrops)")
+    updated_steps.append("Step 10 (Props & Backdrops)")
 
     sync_res = props_backdrops.sync_item_prompt_to_continuity_and_keyframes(
         pd,
@@ -965,7 +965,7 @@ def sync_prop_or_backdrop_from_imported_image(
         visual_source="step07_imported_vision",
     )
     if sync_res.get("continuity_updated"):
-        updated_steps.append("Step 08 (Continuity Book)")
+        updated_steps.append("Step 09 (Continuity Book)")
     if sync_res.get("keyframes_updated"):
         updated_steps.append(f"Step 18 (Storyboard Keyframes: {sync_res['keyframes_updated']} prompt(s) synced)")
 

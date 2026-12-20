@@ -28,14 +28,14 @@ def _old_project(root: Path) -> Path:
 def test_each_owned_path_has_its_step_folder(tmp_path):
     pd = L.project_path(tmp_path / "new")                       # a new project: everything goes to its step folder
     s = lambda p: p.relative_to(tmp_path / "new").as_posix()
-    assert s(pd / "screenplay" / "scene-S001.json") == "steps/06_screenplay/screenplay/scene-S001.json"
+    assert s(pd / "screenplay" / "scene-S001.json") == "steps/08_script/screenplay/scene-S001.json"
     assert s(pd / "keyframes_v2.json") == "steps/18_keyframes/keyframes_v2.json"
-    assert s(pd / "assets" / "turnarounds" / "fox_front.png") == "steps/11_lookdev/turnarounds/fox_front.png"
-    assert s(pd / "assets/turnarounds/fox_front.png") == "steps/11_lookdev/turnarounds/fox_front.png"
-    assert s(pd.joinpath("readin", "coverage.json")) == "steps/03_coverage/coverage.json"
+    assert s(pd / "assets" / "turnarounds" / "fox_front.png") == "steps/12_turnaround/turnarounds/fox_front.png"
+    assert s(pd / "assets/turnarounds/fox_front.png") == "steps/12_turnaround/turnarounds/fox_front.png"
+    assert s(pd.joinpath("readin", "coverage.json")) == "steps/05_coverage/coverage.json"
     assert s(pd / "readin" / "plan.json") == "readin/plan.json"            # the read-in's own progress stays
-    assert s(pd / "new.json") == "steps/08_continuity/new.json"           # the continuity book, named after the project
-    assert s(pd / "audio" / "mix" / "master_mix.wav") == "steps/22_mix/mix/master_mix.wav"
+    assert s(pd / "new.json") == "steps/09_continuity/new.json"           # the continuity book, named after the project
+    assert s(pd / "audio" / "mix" / "master_mix.wav") == "steps/22_audio_mix/mix/master_mix.wav"
     assert s(pd / "assets" / "objects") == "assets/objects"               # the project-wide picture store stays
     assert s(pd / "project.json") == "project.json"
     assert s((pd / "keyframes").parent) == "steps/18_keyframes"           # derived paths are plain paths
@@ -51,9 +51,9 @@ def test_an_old_project_is_used_where_it_is_then_moved_and_put_back(tmp_path):
     rep = L.migrate_project(pd)
     assert rep["files"] == 14 and rep["links_rewritten"] == 1
     on_disk = sorted(f.relative_to(pd).as_posix() for f in pd.rglob("*") if f.is_file())
-    assert "steps/06_screenplay/screenplay/scene-S001.json" in on_disk
+    assert "steps/08_script/screenplay/scene-S001.json" in on_disk
     assert "steps/23_premiere/exports/previs_s001.blend" in on_disk and "steps/16_dialogue/dialogue/S001-01.wav" in on_disk
-    assert "steps/08_continuity/demo.json" in on_disk and "steps/01_ingest/source_text.txt" in on_disk
+    assert "steps/09_continuity/demo.json" in on_disk and "steps/01_ingest/source_text.txt" in on_disk
     assert sorted(x for x in on_disk if not x.startswith("steps/")) == [
         "assets/objects/ab/abc.png", "project.json", "readin/plan.json"]
     p = L.project_path(pd)

@@ -1,27 +1,27 @@
 """The story-flow requirements of story_flow_requirements.md, as data the generators and the auditors share.
 
-The generators (read_it_in, continuity_book, shot_list, the Step 09-19 prompt writers) put brief(step) in what they ask
+The generators (read_it_in, continuity_book, shot_list, the Step 10-19 prompt writers) put brief(step) in what they ask
 the model, so new material is written to the standard. The auditors (studio_app.step_standards) check the same limits
 and fix what they can, so material written before, or edited since, is held to it too.
 
-  Step 03  logline: 1-2 sentences, 25-35 words (50 at most), a descriptor not a name, inciting incident, goal,
+  Step 05  logline: 1-2 sentences, 25-35 words (50 at most), a descriptor not a name, inciting incident, goal,
            obstacle, stakes ("When [incident], a [protagonist] must [goal] despite [obstacle], or else [stakes]");
            coverage: header (title, genre, format, pages), logline, present-tense synopsis with the ending, comments on
            premise, plot & pacing, characters, dialogue, structure, commercial viability; Pass/Consider/Recommend for
            the script and for the writer.
-  Step 04  scope: runtime, in-world timeframe, locations, cast and POV, one external and one internal conflict.
-  Step 05  outline: overview (title, genre, logline, theme, want vs need, antagonist) and the 11 three-act beats,
+  Step 06  scope: runtime, in-world timeframe, locations, cast and POV, one external and one internal conflict.
+  Step 07  outline: overview (title, genre, logline, theme, want vs need, antagonist) and the 11 three-act beats,
            Act I ~25 %, Act II ~50 %, Act III ~25 %, beats linked by cause and effect ("therefore" / "but").
-  Step 06  screenplay: master-scene headings, present-tense action of what the camera sees and hears (no thoughts),
+  Step 08  screenplay: master-scene headings, present-tense action of what the camera sees and hears (no thoughts),
            action paragraphs of 3-4 lines, short parentheticals, few transitions, 1 page ~ 1 minute.
-  Step 08  continuity: fixed look (age, hair, eyes, wardrobe), a scene-by-scene log (time, location, characters, props).
-  Step 09  props: hero / supporting / background tiers, material and surface, no micro-detail, 1-2 interactive props
+  Step 09  continuity: fixed look (age, hair, eyes, wardrobe), a scene-by-scene log (time, location, characters, props).
+  Step 10  props: hero / supporting / background tiers, material and surface, no micro-detail, 1-2 interactive props
            a shot; backdrops: foreground / midground / background, slow ambient motion, fixed lighting.
-  Step 10  cast: a fixed 15-25 word physical + wardrobe token, 1-2 anchor markers, no micro-details, distinct looks.
-  Step 11  turnarounds: front, 3/4, side and back, same scale, neutral pose, flat even light, neutral background.
-  Step 12  static sets: an empty master plate, 2-3 persistent landmarks, a fixed light source (direction, colour),
+  Step 11  cast: a fixed 15-25 word physical + wardrobe token, 1-2 anchor markers, no micro-details, distinct looks.
+  Step 12  turnarounds: front, 3/4, side and back, same scale, neutral pose, flat even light, neutral background.
+  Step 13  static sets: an empty master plate, 2-3 persistent landmarks, a fixed light source (direction, colour),
            three depth planes, a lens focal length, restrained detail.
-  Step 13  shots: id, size, angle, movement, action, duration, audio, setting, cast; open on an establishing shot,
+  Step 14  shots: id, size, angle, movement, action, duration, audio, setting, cast; open on an establishing shot,
            medium / OTS for conversations, close-ups or inserts for turns, 1-2 characters and 1-2 props a shot.
   Step 18  keyframes: anchor (style, aspect, subject with locked outfit, setting, lighting), shot size, one state,
            no redundant keyframes.
@@ -35,7 +35,7 @@ from __future__ import annotations
 import re
 from typing import Any
 
-# ------------------------------------------------------------------------------------------------------- Step 03
+# ------------------------------------------------------------------------------------------------------- Step 05
 LOGLINE_IDEAL = (25, 35)
 LOGLINE_MAX = 50
 LOGLINE_FORMULA = "When [inciting incident] happens, a [specific protagonist] must [concrete goal] despite [central obstacle], or else [stakes]."
@@ -54,7 +54,7 @@ PRESENT_TENSE = re.compile(r"\b(?:is|are|has|does|goes|says|comes|sees|takes|fin
                            r"gets|makes|gives|runs|begins|stands|looks|turns|walks|asks|decides|realizes|tries|"
                            r"wants|returns|arrives|kills|dies)\b", re.IGNORECASE)
 
-# ------------------------------------------------------------------------------------------------------- Step 04
+# ------------------------------------------------------------------------------------------------------- Step 06
 # (minutes up to, label, locations, speaking characters, POVs, subplots)
 SCOPES = (
     (1.5, "micro-short", 2, 3, 1, 0),
@@ -72,7 +72,7 @@ def scope_for(minutes: float) -> dict[str, Any]:
     return {"label": "feature", "locations": 30, "cast": 25, "povs": 4, "subplots": 4}
 
 
-# ------------------------------------------------------------------------------------------------------- Step 05
+# ------------------------------------------------------------------------------------------------------- Step 07
 # (beat, words that name it): the universal three-act outline.
 OUTLINE_BEATS = (
     ("Opening Image / Hook", ("opening", "hook", "ordinary world", "setup")),
@@ -91,7 +91,7 @@ OUTLINE_BEATS = (
 ACT_SHARES = ((0.15, 0.35), (0.40, 0.60), (0.15, 0.35))
 AND_THEN = re.compile(r"^\s*(?:and\s+then|then|and|next|after\s+that)\b", re.IGNORECASE)
 
-# ------------------------------------------------------------------------------------------------------- Step 06
+# ------------------------------------------------------------------------------------------------------- Step 08
 THOUGHT = re.compile(r"\b(?:thinks?|thought\s+of|remembers?|recalls?|realizes?|realises?|wonders?|knows\s+that|"
                      r"feels\s+that|believes?|wishes|hopes\s+that|deep\s+down|secretly\s+(?:knows|wants|fears)|"
                      r"inside,?\s+(?:he|she|they))\b", re.IGNORECASE)
@@ -99,11 +99,11 @@ PAST_ACTION = re.compile(r"\b(?:walked|looked|turned|said|stood|ran|opened|close
                          r"stared|nodded|picked|reached|pulled|pushed|shouted|whispered)\b", re.IGNORECASE)
 WORDS_PER_PAGE = 180          # dialogue + action of a page of Courier 12: about one minute of screen time
 
-# ------------------------------------------------------------------------------------------------------- Step 07
+# ------------------------------------------------------------------------------------------------------- Step 02
 AI_NEGATIVES = ("morphing objects", "extra fingers", "warping background lines", "sudden lighting shifts",
                 "floating props")
 
-# ------------------------------------------------------------------------------------------------- Steps 08-10
+# ------------------------------------------------------------------------------------------------- Steps 09-11
 TOKEN_WORDS = (15, 25)
 TOKEN_MAX_WORDS = 40
 HAIR = re.compile(r"\b(?:hair|bald|shaved\s+head|braids?|ponytail|bun|curls|fur|mane|crest|feathers?|scales?)\b", re.I)
@@ -121,7 +121,7 @@ MICRO_DETAIL = re.compile(r"\b(?:intricate|filigree|ornate|lace|embroider(?:ed|y
                           r"thin\s+wires?|paisley|houndstooth|pinstripes?|tartan|plaid|checkered|polka[- ]dots?|"
                           r"striped|stripes|patterned|tattoos?\s+of\s+words)\b", re.IGNORECASE)
 
-# ------------------------------------------------------------------------------------------------------- Step 09
+# ------------------------------------------------------------------------------------------------------- Step 10
 HERO_USE = re.compile(r"\b(?:holds?|holding|grabs?|grips?|gripping|picks?\s+up|lifts?|carr(?:y|ies|ying)|hands?\s+(?:over|it)|"
                       r"opens?|reads?|drinks?|pours?|swings?|aims?|fires?|throws?|clutch(?:es|ing)?|wields?|raises?|"
                       r"pockets?|slams?|drops?|turns?\s+the|uses?)\b", re.IGNORECASE)
@@ -148,7 +148,7 @@ LANDMARK = re.compile(r"\b(?:door(?:way)?|window|clock|shel(?:f|ves)|bookshel(?:
                       r"fence|gate|sign|statue|fountain|bar|stove|sink|fridge|bench|wall|tower|bridge|rock|boulder|"
                       r"hearth|rug|curtains?|piano|bookcase|cabinet|dresser|chandelier|railing|dock|pier)\b", re.I)
 
-# ------------------------------------------------------------------------------------------------------- Step 11
+# ------------------------------------------------------------------------------------------------------- Step 12
 TURNAROUND_VIEWS = ("front", "three_quarter", "profile", "back")
 TURNAROUND_ANCHOR = ("Orthographic character turnaround sheet, four full-body views side-by-side: front view, "
                      "three-quarter view, side profile view, back view")
@@ -156,7 +156,7 @@ TURNAROUND_CONSTANTS = ("matching height and proportions, flat even studio light
                         "no text or labels")
 TURNAROUND_WORKFLOW = "docs/workflows/turnaround_to_video_master.json"
 
-# ------------------------------------------------------------------------------------------------------- Step 13
+# ------------------------------------------------------------------------------------------------------- Step 14
 SHOT_FIELDS = ("type", "angle", "movement", "action", "seconds", "characters")
 CONVERSATION_SIZES = {"MS", "MCU", "OTS", "TWO", "2S", "MWS", "MLS", "3S", "OS"}
 DETAIL_SIZES = {"CU", "MCU", "ECU", "XCU", "BCU", "INSERT", "CUTAWAY", "REACTION"}
@@ -186,7 +186,7 @@ MOTION_VERB = re.compile(r"\b\w+(?:s|es|ing)\b\s+(?:toward|towards|away|across|f
 
 # ------------------------------------------------------------------------------------------------- the briefs
 BRIEFS: dict[int, str] = {
-    3: ("LOGLINE STANDARD: 1-2 sentences, ideally 25-35 words (never over 50); use an evocative descriptor for the "
+    5: ("LOGLINE STANDARD: 1-2 sentences, ideally 25-35 words (never over 50); use an evocative descriptor for the "
         "protagonist (\"a burned-out detective\"), not a proper name, unless they are a famous real figure; include "
         "the inciting incident, the protagonist's defining trait or role, a concrete goal, the antagonist or obstacle "
         "and the stakes; active voice in the genre's tone, with any irony of the set-up. Formula: "
@@ -195,44 +195,44 @@ BRIEFS: dict[int, str] = {
         "and motivations only, no commentary), and comments on premise/concept, plot & pacing, characters, dialogue, "
         "structure and commercial viability (budget level, target audience, comparable titles); verdicts Pass, "
         "Consider or Recommend for the script and for the writer."),
-    4: ("SCOPE STANDARD: match the premise to the runtime; define how much in-world time passes; limit the "
+    6: ("SCOPE STANDARD: match the premise to the runtime; define how much in-world time passes; limit the "
         "locations (a short or contained story uses 1-2 primary settings), the active cast and the points of view "
         "(single POV for a short); keep one central external conflict and one internal character conflict and cut "
         "subplots and backstory that do not escalate the main stakes."),
-    5: ("OUTLINE STANDARD: an overview (title & genre, logline, theme, the protagonist's want vs need, the "
+    7: ("OUTLINE STANDARD: an overview (title & genre, logline, theme, the protagonist's want vs need, the "
         "antagonist or primary obstacle) and the universal three-act outline - Act I Setup (~25 %): Opening Image / "
         "Hook, Inciting Incident, Debate / Refusal, Plot Point 1 (point of no return); Act II Confrontation (~50 %): "
         "Rising Action (Fun & Games), Midpoint shift, Bad Guys Close In, All Is Lost / Dark Night of the Soul; "
         "Act III Resolution (~25 %): Break into Three, Climax, Falling Action & Resolution. Every beat follows from "
         "the one before by cause and effect (\"therefore\" or \"but\", never \"and then\")."),
-    6: ("SCREENPLAY STANDARD: scene headings in ALL CAPS as INT./EXT. LOCATION - TIME OF DAY; action strictly in "
+    8: ("SCREENPLAY STANDARD: scene headings in ALL CAPS as INT./EXT. LOCATION - TIME OF DAY; action strictly in "
         "the present tense, only what the camera can see and hear (no thoughts, memories or backstory that cannot be "
         "filmed), paragraphs of 3-4 lines at most; character cues in ALL CAPS; parentheticals only for brief "
         "delivery notes; transitions (CUT TO:) used sparingly; one page is about one minute of screen time; objects, "
         "props and positions stay consistent from shot to shot."),
-    8: ("CONTINUITY STANDARD: lock each character's physical traits (age, build, face, hair, eye colour, scars) and "
+    9: ("CONTINUITY STANDARD: lock each character's physical traits (age, build, face, hair, eye colour, scars) and "
         "wardrobe so they never shift; each location token locks 2-3 persistent landmarks, wall/ground colours and "
         "a fixed light source (direction and colour temperature); track who holds which prop and its condition; "
         "keep the time of day, elapsed time and world rules consistent from scene to scene."),
-    9: ("PROP & BACKDROP STANDARD: every prop reveals character, period or plot; say its tier (hero = handled by a "
+    10: ("PROP & BACKDROP STANDARD: every prop reveals character, period or plot; say its tier (hero = handled by a "
         "character, supporting = interactive context, background = set dressing), its exact material and surface "
         "(\"scratched matte leather\", \"oxidized copper\"), real-world scale and wear; avoid tiny, intricate or "
         "thin details and small text that flicker in video; a hero prop plate is the prop alone on a neutral "
         "background. A backdrop is layered in foreground, midground and background planes, with slow, controlled "
         "ambient motion (drifting fog, a flickering sign) and a fixed lighting descriptor, and no people."),
-    10: ("CAST STANDARD: each character has a fixed 15-25 word physical + wardrobe token reused verbatim in every "
+    11: ("CAST STANDARD: each character has a fixed 15-25 word physical + wardrobe token reused verbatim in every "
          "shot, 1-2 unmistakable anchor markers (round tortoise-shell glasses, a red scarf, a scar), a distinct "
          "silhouette, hair shape and signature colour palette that separate them from every other cast member; no "
          "intricate patterns, small text on clothing or complex jewellery."),
-    11: ("TURNAROUND STANDARD: front, three-quarter, side profile and back views, full body, same scale and ground "
+    12: ("TURNAROUND STANDARD: front, three-quarter, side profile and back views, full body, same scale and ground "
          "line, neutral relaxed pose with arms at the sides, flat even studio lighting, solid neutral gray or white "
          "background, identical clothing, hair and accessories in every view, no text or labels."),
-    12: ("STATIC SET STANDARD: an empty master plate (no people) with a clear anchor layout; 2-3 persistent "
+    13: ("STATIC SET STANDARD: an empty master plate (no people) with a clear anchor layout; 2-3 persistent "
          "landmarks that stay in the same place from every angle; one fixed light source with its direction, colour "
          "temperature and hardness; foreground framing, a clear midground blocking zone and a softer background; a "
          "lens focal length (e.g. 35mm); restrained detail density (no busy, high-frequency textures behind the "
          "characters)."),
-    13: ("SHOT LIST STANDARD: every shot has its size, camera angle, camera movement, action, duration, audio and "
+    14: ("SHOT LIST STANDARD: every shot has its size, camera angle, camera movement, action, duration, audio and "
          "cast; open each scene on a wide or establishing shot, cover conversations with medium shots, two-shots or "
          "over-the-shoulder angles, and give emotional turns and important objects a close-up or insert; keep 1-2 "
          "characters and 1-2 interactive props in a shot; plan overlapping action and cutaways for the edit."),

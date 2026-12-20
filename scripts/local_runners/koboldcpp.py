@@ -1,4 +1,4 @@
-"""KoboldCpp: a one-file local language-model server, used by the "local" writer for the screenplay (Step 6) and prompt writing.
+"""KoboldCpp: a one-file local language-model server, used by the "local" writer for the screenplay (Step 8) and prompt writing.
 
 How Studio uses it:
 - Pick the writer "local" and a model named ``koboldcpp/<model file name>`` (the model box lists them). local_chat in bookkit.py

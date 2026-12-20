@@ -1,7 +1,7 @@
 """Step 21 / 23: join the film's shots with the program picked under "Runtime" (FFmpeg, Remotion, HyperFrames or Blender).
 
 Every shot is first made into a piece of the same size and speed (film_pieces), with a tail under the next shot for the crossfade, so
-each program only has to lay the pieces out and fade them. The cuts stay where the Step 13 plan puts them, with or without a
+each program only has to lay the pieces out and fade them. The cuts stay where the Step 14 plan puts them, with or without a
 crossfade: the sound mix, the captions and the EDL keep fitting the picture."""
 from __future__ import annotations
 

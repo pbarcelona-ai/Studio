@@ -18,6 +18,7 @@ import screenplay_export
 import screenplay_import
 from layout import project_dir
 
+from . import step_numbers
 from .api import Request, route
 from .common import PlanError
 from .log import get_logger
@@ -112,7 +113,7 @@ _SCREENPLAY_IMPORT_EXTS = (".fdx", ".fountain", ".fntn", ".trelby")
 
 @route("GET", "/api/readin_import_files")
 def _import_files(r: Request):
-    """List .fdx/.fountain/.trelby files available for Step 06 Import, prioritizing steps/06_screenplay/ first."""
+    """List .fdx/.fountain/.trelby files available for Step 08 Import, prioritizing the Step 08 folder (steps/08_script/) first."""
     import layout
 
     slug = str(r.q("project") or "").strip()
@@ -137,8 +138,9 @@ def _import_files(r: Request):
                 "bytes": p.stat().st_size,
             })
 
-    # Priority 1: steps/06_screenplay/ (matches Manual)
-    _scan(d / "steps" / "06_screenplay", "steps/06_screenplay/", "steps/06_screenplay")
+    # Priority 1: the Step 08 folder, steps/08_script/ (matches Manual)
+    sp = step_numbers.folder_name(step_numbers.SCREENPLAY)
+    _scan(d / "steps" / sp, f"steps/{sp}/", f"steps/{sp}")
     # Priority 2: project exports/ and screenplay/
     _scan(d / "exports", "exports/", "exports")
     _scan(d / "screenplay", "screenplay/", "screenplay")
@@ -227,7 +229,7 @@ def _import(r: Request):
 
 @route("POST", "/api/v2_scope_save")
 def _v2_scope_save(r: Request):
-    """Persist Step 04 Format & Runtime Scope settings across production.json, global_params.json, and adaptation.json."""
+    """Persist Step 06 Format & Runtime Scope settings across production.json, global_params.json, and adaptation.json."""
     import json
 
     import adaptation
@@ -261,7 +263,7 @@ def _v2_scope_save(r: Request):
             prod[key] = val[:80]
     production.save(d, prod)
 
-    # Step 04 "Chain consecutive shots" (film_format.json): framing cuts never chain (bookkit.apply_film_format).
+    # Step 06 "Chain consecutive shots" (film_format.json): framing cuts never chain (bookkit.apply_film_format).
     if isinstance(r.body.get("chain"), bool):
         import bookkit
         try:

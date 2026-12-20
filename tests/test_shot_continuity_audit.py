@@ -104,7 +104,7 @@ def test_deterministic_shot_continuity_fixes_contradictions_surfaces_and_scale(t
         def __init__(self, body: dict[str, Any]) -> None:
             self.body = body
 
-    with upstream_policy.approving("shots"):          # Step 13 approved: the fixes reach the Step 18 prompts too
+    with upstream_policy.approving("shots"):          # Step 14 approved: the fixes reach the Step 18 prompts too
         res = routes_post._v2_shot_continuity_audit(
             _Post({"project": slug, "scene": "S001", "use_llm": False, "record_sync": True})
         )  # type: ignore[arg-type]

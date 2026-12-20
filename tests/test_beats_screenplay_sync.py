@@ -1,4 +1,4 @@
-"""Tests for bi-directional Step 05 (Story Outline & Beat Sheet) <-> Step 06 (Screenplay) synchronization."""
+"""Tests for bi-directional Step 07 (Story Outline & Beat Sheet) <-> Step 08 (Screenplay) synchronization."""
 from __future__ import annotations
 
 import step_layout
@@ -79,8 +79,8 @@ def test_route_and_workflow_sync_outline_screenplay(tmp_path: Path, monkeypatch)
 
     res = routes_post._v2_beats_sync_from_screenplay(Request(body={"project": "bidir_demo"}))
     assert res["status"] == "ok" and res["scenes_synced"] == 1
-    assert 5 in workflow_sync.DEPENDENCY_MAP[6]["upstream"]
-    assert workflow_sync.STEP_CATALOG[5]["title"] == "Story Outline & Beat Sheet"
+    assert 7 in workflow_sync.DEPENDENCY_MAP[8]["upstream"]
+    assert workflow_sync.STEP_CATALOG[7]["title"] == "Story Outline & Beat Sheet"
 
 
 def test_sync_beats_preserves_unwritten_planned_scenes(tmp_path: Path):

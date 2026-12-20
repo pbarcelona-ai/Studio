@@ -1,7 +1,7 @@
 """Image-to-prompt (and video-to-prompt) for every reference the user imports, shown in the step's reference prompt window.
 
-Whenever a step imports a reference picture or video (a prop or backdrop photo in Step 09, a cast photo in Step 10, a
-turnaround view in Step 11, a set photo in Step 12, an uploaded keyframe in Step 18, a reference video in Step 21), a
+Whenever a step imports a reference picture or video (a prop or backdrop photo in Step 10, a cast photo in Step 11, a
+turnaround view in Step 12, a set photo in Step 13, an uploaded keyframe in Step 18, a reference video in Step 21), a
 vision model looks at it and writes the prompt that would recreate it. The result is kept per step and item in
 <project>/reference_prompts.json and as a text file, steps/<NN>_<id>/prompts/<name> (reference).txt, and the page shows
 it in a "Reference image prompt" / "Reference video prompt" window next to the reference (web/static/js/reference_prompts.js).
@@ -34,7 +34,7 @@ STORE = "reference_prompts.json"
 VIDEO_EXTS = (".mp4", ".mov", ".webm", ".mkv")
 IMAGE_EXTS = (".png", ".jpg", ".jpeg", ".webp")
 _LOCK = threading.Lock()
-NO_ENGINE = "No vision model available (start Ollama with a vision model, or set a Gemini API key in Step 14)."
+NO_ENGINE = "No vision model available (start Ollama with a vision model, or set a Gemini API key in Step 03)."
 
 
 def _key(step: int, name: str) -> str:

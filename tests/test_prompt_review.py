@@ -100,7 +100,7 @@ def test_choosing_the_fix_in_the_audit_writes_the_prompt_not_the_shot_list(tmp_p
     pd = _project(tmp_path)
     rep = prompt_review.review(pd, "demo", S.KEYFRAMES)
     it = next(i for i in rep["issues"] if i["field"].startswith("S002-01"))
-    early_prompt_audit.save_step_report(pd, 13, {"issues": rep["issues"]})
+    early_prompt_audit.save_step_report(pd, 14, {"issues": rep["issues"]})
     shotlist_before = (pd / "shots" / "shotlist.json").read_text(encoding="utf-8")
     res = early_prompt_audit.resolve_audit_decision(
         pd, "demo", step_num=18, target=it["target"], field=it["field"], issue_text=it["issue"],

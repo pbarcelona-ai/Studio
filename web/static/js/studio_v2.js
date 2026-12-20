@@ -7,40 +7,42 @@
 
   // ===== COMPLETE 23-STEP GUIDED FLOW (same list as scripts/studio_app/step_numbers.py) =====
   const V2_STEPS = [
-    // Phase 1: Story & Script
-    { num: 1, id: "ingest", name: "01 Ingest", title: "Story Ingest & Source", phase: 1, phaseName: "Story & Script" },
-    { num: 2, id: "chapters", name: "02 Chapters", title: "Check & Split Chapters", phase: 1, phaseName: "Story & Script" },
-    { num: 3, id: "coverage", name: "03 Coverage", title: "Coverage & Logline", phase: 1, phaseName: "Story & Script" },
-    { num: 4, id: "format", name: "04 Scope", title: "Format & Runtime Scope", phase: 1, phaseName: "Story & Script" },
-    { num: 5, id: "structure", name: "05 Outline", title: "Story Outline & Beat Sheet", phase: 1, phaseName: "Story & Script" },
-    { num: 6, id: "screenplay", name: "06 Script", title: "Screenplay Editor", phase: 1, phaseName: "Story & Script" },
+    // Phase 1: Setup
+    { num: 1, id: "ingest", name: "01 Ingest", title: "Story Ingest & Source", phase: 1, phaseName: "Setup" },
+    { num: 2, id: "look", name: "02 Style", title: "Art Direction & Style Recipe", phase: 1, phaseName: "Setup" },
+    { num: 3, id: "hardware", name: "03 Hardware", title: "Hardware & Where to Run", phase: 1, phaseName: "Setup" },
 
-    // Phase 2: Cast & World
-    { num: 7, id: "look", name: "07 Style", title: "Art Direction & Style Recipe", phase: 2, phaseName: "Cast & World" },
-    { num: 8, id: "continuity", name: "08 Continuity", title: "Continuity & World Rules", phase: 2, phaseName: "Cast & World" },
-    { num: 9, id: "props", name: "09 Props", title: "Visual Props & Dynamic Backdrops", phase: 2, phaseName: "Cast & World" },
-    { num: 10, id: "cast", name: "10 Cast", title: "Cast & Characters", phase: 2, phaseName: "Cast & World" },
-    { num: 11, id: "lookdev", name: "11 Turnaround", title: "Look Development & Turnarounds", phase: 2, phaseName: "Cast & World" },
-    { num: 12, id: "locations", name: "12 Static Sets", title: "Static Sets", phase: 2, phaseName: "Cast & World" },
+    // Phase 2: Story & Script
+    { num: 4, id: "chapters", name: "04 Chapters", title: "Check & Split Chapters", phase: 2, phaseName: "Story & Script" },
+    { num: 5, id: "coverage", name: "05 Coverage", title: "Coverage & Logline", phase: 2, phaseName: "Story & Script" },
+    { num: 6, id: "format", name: "06 Scope", title: "Format & Runtime Scope", phase: 2, phaseName: "Story & Script" },
+    { num: 7, id: "structure", name: "07 Outline", title: "Story Outline & Beat Sheet", phase: 2, phaseName: "Story & Script" },
+    { num: 8, id: "screenplay", name: "08 Script", title: "Screenplay Editor", phase: 2, phaseName: "Story & Script" },
 
-    // Phase 3: Cinematography & Hardware
-    { num: 13, id: "shots", name: "13 Shots", title: "Shot List & Cinematography", phase: 3, phaseName: "Camera & Compute" },
-    { num: 14, id: "hardware", name: "14 Hardware", title: "Hardware & Where to Run", phase: 3, phaseName: "Camera & Compute" },
+    // Phase 3: Cast & World
+    { num: 9, id: "continuity", name: "09 Continuity", title: "Continuity & World Rules", phase: 3, phaseName: "Cast & World" },
+    { num: 10, id: "props", name: "10 Props", title: "Visual Props & Dynamic Backdrops", phase: 3, phaseName: "Cast & World" },
+    { num: 11, id: "cast", name: "11 Cast", title: "Cast & Characters", phase: 3, phaseName: "Cast & World" },
+    { num: 12, id: "lookdev", name: "12 Turnaround", title: "Look Development & Turnarounds", phase: 3, phaseName: "Cast & World" },
+    { num: 13, id: "locations", name: "13 Static Sets", title: "Static Sets", phase: 3, phaseName: "Cast & World" },
 
-    // Phase 4: Audio & Voices
-    { num: 15, id: "voices", name: "15 Voices", title: "Voice Casting & Dialects", phase: 4, phaseName: "Audio & Voices" },
-    { num: 16, id: "dialogue", name: "16 Dialogue", title: "Spoken Dialogue Delivery", phase: 4, phaseName: "Audio & Voices" },
-    { num: 17, id: "score", name: "17 Score & Foley", title: "Score & Foley Sound Design", phase: 4, phaseName: "Audio & Voices" },
+    // Phase 4: Camera
+    { num: 14, id: "shots", name: "14 Shots", title: "Shot List & Cinematography", phase: 4, phaseName: "Camera" },
 
-    // Phase 5: Visuals & Motion
-    { num: 18, id: "keyframes", name: "18 Keyframes", title: "Storyboard Keyframes", phase: 5, phaseName: "Visuals & Motion" },
-    { num: 19, id: "video", name: "19 Video", title: "Motion & Video Synthesis", phase: 5, phaseName: "Visuals & Motion" },
-    { num: 20, id: "polish", name: "20 Polish", title: "Lip-Sync & Polish", phase: 5, phaseName: "Visuals & Motion" },
+    // Phase 5: Audio & Voices
+    { num: 15, id: "voices", name: "15 Voices", title: "Voice Casting & Dialects", phase: 5, phaseName: "Audio & Voices" },
+    { num: 16, id: "dialogue", name: "16 Dialogue", title: "Spoken Dialogue Delivery", phase: 5, phaseName: "Audio & Voices" },
+    { num: 17, id: "score", name: "17 Score & Foley", title: "Score & Foley Sound Design", phase: 5, phaseName: "Audio & Voices" },
 
-    // Phase 6: Post & Premiere
-    { num: 21, id: "timeline", name: "21 Timeline", title: "Sequence Timeline Assembly", phase: 6, phaseName: "Post & Premiere" },
-    { num: 22, id: "mix", name: "22 Audio Mix", title: "Stem Audio Mix", phase: 6, phaseName: "Post & Premiere" },
-    { num: 23, id: "premiere", name: "23 Premiere", title: "Premiere & Export", phase: 6, phaseName: "Post & Premiere" },
+    // Phase 6: Visuals & Motion
+    { num: 18, id: "keyframes", name: "18 Keyframes", title: "Storyboard Keyframes", phase: 6, phaseName: "Visuals & Motion" },
+    { num: 19, id: "video", name: "19 Video", title: "Motion & Video Synthesis", phase: 6, phaseName: "Visuals & Motion" },
+    { num: 20, id: "polish", name: "20 Polish", title: "Lip-Sync & Polish", phase: 6, phaseName: "Visuals & Motion" },
+
+    // Phase 7: Post & Premiere
+    { num: 21, id: "timeline", name: "21 Timeline", title: "Sequence Timeline Assembly", phase: 7, phaseName: "Post & Premiere" },
+    { num: 22, id: "mix", name: "22 Audio Mix", title: "Stem Audio Mix", phase: 7, phaseName: "Post & Premiere" },
+    { num: 23, id: "premiere", name: "23 Premiere", title: "Premiere & Export", phase: 7, phaseName: "Post & Premiere" },
   ];
 
   let currentStep = 1;
@@ -215,7 +217,7 @@
     };
   }
 
-  // ===== LIVE INLINE AI JOB PROGRESS WIDGET (REUSABLE ACROSS STEPS 03, 05, 07, 12, 13) =====
+  // ===== LIVE INLINE AI JOB PROGRESS WIDGET (REUSABLE ACROSS STEPS 05, 07, 02, 13, 14) =====
   const _v2JobWatchers = new Map();
 
   function _ensureV2JobProgressStyles() {
@@ -494,7 +496,7 @@
   }
 
   function _v2JobConfigForStep(stepNum) {
-    if (stepNum === 3) {
+    if (stepNum === 5) {
       return {
         key: "step3_coverage",
         anchorEl: $("v2CovBuild") && $("v2CovBuild").closest(".direct-story-card"),
@@ -507,7 +509,7 @@
         onComplete: () => loadV2Coverage(),
       };
     }
-    if (stepNum === 5) {
+    if (stepNum === 7) {
       return {
         key: "step5_beats",
         anchorEl: $("v2BeatsBuild") && $("v2BeatsBuild").closest(".direct-story-card"),
@@ -520,7 +522,7 @@
         onComplete: () => loadV2StoryBreakdown(),
       };
     }
-    if (stepNum === 8) {
+    if (stepNum === 9) {
       return {
         key: "step8_continuity",
         anchorEl: $("bV2ContGenerate") && $("bV2ContGenerate").closest(".direct-story-card"),
@@ -533,7 +535,7 @@
         onComplete: () => loadV2Continuity(),
       };
     }
-    if (stepNum === 12) {
+    if (stepNum === 13) {
       return {
         key: "step12_sets",
         anchorEl: $("bV2LocBuild") && $("bV2LocBuild").closest(".direct-story-card"),
@@ -546,7 +548,7 @@
         onComplete: () => loadV2Locations(),
       };
     }
-    if (stepNum === 13) {
+    if (stepNum === 14) {
       return {
         key: "step13_shots",
         anchorEl: $("bV2ShotsBuild") && $("bV2ShotsBuild").closest(".direct-story-card"),
@@ -609,17 +611,17 @@
   // updates the sync queue and the step bar.
   const V2_API_WORKFLOW_MAP = [
     [/\/api\/save_story|\/api\/v2_ingest_book/, { step: 1, label: "Updated story source", isEdit: true }],
-    [/\/api\/chapters_save|\/api\/chapter_shots/, { step: 2, label: "Updated chapters", isEdit: true }],
-    [/\/api\/readin|\/api\/read_it_in|\/api\/v2_coverage_save/, { step: 3, label: "Updated coverage", isEdit: true }],
-    [/\/api\/v2_scope_save/, { step: 4, label: "Updated format & runtime scope", isEdit: true }],
-    [/\/api\/v2_beats_save|\/api\/v2_story_breakdown|\/api\/adaptation/, { step: 5, label: "Updated story structure & beats", isEdit: true }],
-    [/\/api\/v2_screenplay_save|\/api\/screenplay|\/api\/v2_humanize_script/, { step: 6, label: "Updated screenplay", isEdit: true }],
-    [/\/api\/v2_continuity_save|\/api\/continuity_book|\/api\/continuity_bootstrap|\/api\/continuity_edit|\/api\/continuity_approve|\/api\/project_rules/, { step: 8, label: "Updated continuity book", isEdit: true }],
-    [/\/api\/characters(?:\?|$)|\/api\/cast_lock|\/api\/v2_cast_save|\/api\/v2_cast_delete|\/api\/v2_character_ref_upload|\/api\/v2_character_identity_link|\/api\/v2_wardrobe_states_save|\/api\/v2_wardrobe_save|\/api\/character_token/, { step: 10, label: "Updated cast / wardrobe", isEdit: true }],
-    [/\/api\/global_params|\/api\/v2_style_apply/, { step: 7, label: "Updated visual style recipe", isEdit: true }],
-    [/\/api\/v2_turnaround_render|\/api\/v2_turnaround_sheet|\/api\/v2_turnaround_restyle/, { step: 11, label: "Updated character turnaround", isEdit: true }],
-    [/\/api\/v2_set_render|\/api\/v2_set_ref_upload|\/api\/v2_set_baseline|\/api\/v2_set_analyze_sync|\/api\/v2_set_save|\/api\/v2_set_view_save|\/api\/v2_set_order/, { step: 12, label: "Updated location / set plate", isEdit: true }],
-    [/\/api\/shot_list|\/api\/shot_list_approve|\/api\/shot_edit|\/api\/v2_shots_save|\/api\/v2_shot_continuity_audit/, { step: 13, label: "Updated shot list", isEdit: true }],
+    [/\/api\/chapters_save|\/api\/chapter_shots/, { step: 4, label: "Updated chapters", isEdit: true }],
+    [/\/api\/readin|\/api\/read_it_in|\/api\/v2_coverage_save/, { step: 5, label: "Updated coverage", isEdit: true }],
+    [/\/api\/v2_scope_save/, { step: 6, label: "Updated format & runtime scope", isEdit: true }],
+    [/\/api\/v2_beats_save|\/api\/v2_story_breakdown|\/api\/adaptation/, { step: 7, label: "Updated story structure & beats", isEdit: true }],
+    [/\/api\/v2_screenplay_save|\/api\/screenplay|\/api\/v2_humanize_script/, { step: 8, label: "Updated screenplay", isEdit: true }],
+    [/\/api\/v2_continuity_save|\/api\/continuity_book|\/api\/continuity_bootstrap|\/api\/continuity_edit|\/api\/continuity_approve|\/api\/project_rules/, { step: 9, label: "Updated continuity book", isEdit: true }],
+    [/\/api\/characters(?:\?|$)|\/api\/cast_lock|\/api\/v2_cast_save|\/api\/v2_cast_delete|\/api\/v2_character_ref_upload|\/api\/v2_character_identity_link|\/api\/v2_wardrobe_states_save|\/api\/v2_wardrobe_save|\/api\/character_token/, { step: 11, label: "Updated cast / wardrobe", isEdit: true }],
+    [/\/api\/global_params|\/api\/v2_style_apply/, { step: 2, label: "Updated visual style recipe", isEdit: true }],
+    [/\/api\/v2_turnaround_render|\/api\/v2_turnaround_sheet|\/api\/v2_turnaround_restyle/, { step: 12, label: "Updated character turnaround", isEdit: true }],
+    [/\/api\/v2_set_render|\/api\/v2_set_ref_upload|\/api\/v2_set_baseline|\/api\/v2_set_analyze_sync|\/api\/v2_set_save|\/api\/v2_set_view_save|\/api\/v2_set_order/, { step: 13, label: "Updated location / set plate", isEdit: true }],
+    [/\/api\/shot_list|\/api\/shot_list_approve|\/api\/shot_edit|\/api\/v2_shots_save|\/api\/v2_shot_continuity_audit/, { step: 14, label: "Updated shot list", isEdit: true }],
     [/\/api\/v2_voice_cast_save|\/api\/redo_audio|\/api\/v2_voice_profile_apply/, { step: 15, label: "Updated voice casting", isEdit: true }],
     [/\/api\/v2_dialogue_render|\/api\/v2_dialogue_upload|\/api\/v2_dialogue_save|\/api\/v2_voice_baseline_set/, { step: 16, label: "Updated spoken dialogue", isEdit: true }],
     [/\/api\/v2_sound_design_render|\/api\/v2_sound_design_save|\/api\/v2_sound_preset_save|\/api\/v2_sound_sfx_propagate/, { step: 17, label: "Updated score / foley SFX", isEdit: true }],
@@ -1305,7 +1307,7 @@
             try { window.loadChapters(); } catch (e) {}
           }
           setImportNote(ing.kind === "script"
-            ? `✓ Imported script "${uploadedName}" into Step 06 & backfilled Steps 01–05 (${ing.scenes || 0} scene(s))`
+            ? `✓ Imported script "${uploadedName}" into Step 08 & backfilled Steps 01–07 (${ing.scenes || 0} scene(s))`
             : `✓ Imported "${uploadedName}" (${ing.chapters || 1} chapter(s) ready)`, "ok");
           imported = true;
         } catch (err) {
@@ -1321,7 +1323,7 @@
       });
     }
 
-    // Step 02: Manual "Read Book & Split Chapters" button for any unread book
+    // Step 04: Manual "Read Book & Split Chapters" button for any unread book
     const btnIngest = $("bV2IngestBook");
     if (btnIngest) {
       btnIngest.addEventListener("click", async () => {
@@ -1334,7 +1336,7 @@
           if (note) note.textContent = `✓ Read "${res.source || slug}" (${res.chapters || 1} chapter(s)).`;
           if (typeof window.loadChapters === "function") window.loadChapters({ slug });
           if (v2WorkflowState && v2WorkflowState.queue && v2WorkflowState.queue.active) {
-            await v2WorkflowMarkToolDone(slug, 2, "Read & split chapters");
+            await v2WorkflowMarkToolDone(slug, 4, "Read & split chapters");
           }
         } catch (err) {
           if (note) note.textContent = "Could not read book: " + (err.message || err);
@@ -1835,36 +1837,36 @@
   // ===== NAVIGATION & TOP-TO-BOTTOM STEP CONTROLLER =====
   function reloadV2Step(stepNum) {
     const n = Number(stepNum);
-    if (n === 2 && typeof window.loadChapters === "function") {
+    if (n === 4 && typeof window.loadChapters === "function") {
       try { window.loadChapters(); } catch (e) {}
-    } else if (n === 3) {
-      loadV2Coverage();
-      resumeV2JobIfRunning(_v2JobConfigForStep(3));
-    } else if (n === 4) {
-      loadV2Scope();
     } else if (n === 5) {
-      loadV2StoryBreakdown();
+      loadV2Coverage();
       resumeV2JobIfRunning(_v2JobConfigForStep(5));
     } else if (n === 6) {
-      loadV2Screenplay();
+      loadV2Scope();
     } else if (n === 7) {
-      loadV2Style();
+      loadV2StoryBreakdown();
+      resumeV2JobIfRunning(_v2JobConfigForStep(7));
     } else if (n === 8) {
-      loadV2Continuity();
-      resumeV2JobIfRunning(_v2JobConfigForStep(8));
+      loadV2Screenplay();
+    } else if (n === 2) {
+      loadV2Style();
     } else if (n === 9) {
-      loadV2PropsBackdrops();
+      loadV2Continuity();
+      resumeV2JobIfRunning(_v2JobConfigForStep(9));
     } else if (n === 10) {
-      loadV2Cast();
+      loadV2PropsBackdrops();
     } else if (n === 11) {
-      loadV2Turnarounds();
+      loadV2Cast();
     } else if (n === 12) {
-      loadV2Locations();
-      resumeV2JobIfRunning(_v2JobConfigForStep(12));
+      loadV2Turnarounds();
     } else if (n === 13) {
-      loadV2ShotList();
+      loadV2Locations();
       resumeV2JobIfRunning(_v2JobConfigForStep(13));
-    } else if (n === 14 || n === 19) {
+    } else if (n === 14) {
+      loadV2ShotList();
+      resumeV2JobIfRunning(_v2JobConfigForStep(14));
+    } else if (n === 3 || n === 19) {
       loadV2GeminiStatus();
       if (n === 19) { loadV2VideoClips(); showV2VideoQueueResume(($("proj")?.value || activeProject || "").trim()); }
     } else if (n === 15) {
@@ -1882,7 +1884,7 @@
 
   // ===== LIVE MEDIA (media_live.js): new pictures / clips made locally appear in the open step =====
   // Steps that show generated pictures or clips. Other steps are left alone (their panels hold forms).
-  const V2_MEDIA_STEPS = new Set([9, 10, 11, 12, 18, 19, 20, 21, 22, 23]);
+  const V2_MEDIA_STEPS = new Set([10, 11, 12, 13, 18, 19, 20, 21, 22, 23]);
   let v2MediaReloadAt = 0, v2MediaReloadTimer = null;
 
   function v2UserIsEditing() {
@@ -2046,11 +2048,19 @@
         const sel = $(id);
         if (sel && [...sel.options].some(o => o.value === effectiveId) && window.studioEngines) window.studioEngines.pick(sel, effectiveId);
       });
-    } else if ([1, 2, 3, 4, 5, 6, 7, 8, 13, 14].includes(stepNum) && $("engine")) {
+    } else if ([1, 4, 5, 6, 7, 8, 2, 9, 14, 3].includes(stepNum) && $("engine")) {
+      // "<engine>|<model>" (a named writer model) or a bare engine
+      const [eng, model] = String(effectiveId).split("|");
       const sel = $("engine");
-      if ([...sel.options].some(o => o.value === effectiveId)) {
-        sel.value = effectiveId;
-        sel.dispatchEvent(new Event("change"));
+      if ([...sel.options].some(o => o.value === eng)) {
+        if (sel.value !== eng) {
+          sel.value = eng;
+          sel.dispatchEvent(new Event("change"));
+        }
+        if (model && $("cmodel") && $("cmodel").value !== model) {
+          $("cmodel").value = model;
+          $("cmodel").dispatchEvent(new Event("change"));
+        }
       }
     }
   }
@@ -2120,16 +2130,11 @@
         const chosen = sel.value || "auto";
         const curSlug = ($("proj")?.value || activeProject || "").trim();
         try {
-          const savedMap = JSON.parse(localStorage.getItem("studio_v2_step_overrides") || "{}");
-          if (chosen === "auto") delete savedMap[String(step)];
-          else savedMap[String(step)] = chosen;
-          localStorage.setItem("studio_v2_step_overrides", JSON.stringify(savedMap));
-        } catch (_) {}
-        try {
           await callApi("/api/v2_step_models", { project: curSlug, step: String(step), model_id: chosen });
         } catch (_) {}
         _v2StepHwCache.ts = 0;
         await refreshV2StepHardwareBar(step, true);
+        loadStepAutopilot();                                   // the Autopilot Pick shows the model now in use
         const updated = _v2StepHwCache.data && _v2StepHwCache.data.steps && _v2StepHwCache.data.steps[String(step)];
         if (updated) {
           _syncNativeStepEngineControl(step, chosen === "auto" ? updated.auto_engine : chosen);
@@ -2161,10 +2166,16 @@
       (info.options || []).forEach((o) => {
         const opt = document.createElement("option");
         opt.value = o.id;
-        opt.textContent = `${o.label}${o.ready === false ? " (not installed)" : ""}`;
+        const inUse = o.id === info.effective;                  // the model this step runs with, picked or by Auto
+        opt.textContent = `${inUse ? "● " : ""}${o.label}${inUse ? " (in use)" : ""}${o.ready === false ? " (not installed)" : ""}`;
+        if (inUse) {
+          opt.className = "v2-step-hw-inuse";
+          opt.style.cssText = "color:var(--c-ok);font-weight:700";
+        }
         sel.appendChild(opt);
       });
       sel.value = isOverride ? info.override : "auto";
+      sel.classList.add("v2-step-hw-select--inuse");           // the shown choice is the one in use: green
     }
     if (step === 18) fillV2KfModel(info);
     if (isOverride) {
@@ -2228,7 +2239,7 @@
     loadStepAutopilot();
   }
 
-  // ===== STEP 03: COVERAGE & LOGLINE =====
+  // ===== STEP 05: COVERAGE & LOGLINE =====
   async function loadV2Coverage() {
     const selProj = $("proj");
     const slug = (selProj && selProj.value) || activeProject || "";
@@ -2370,7 +2381,7 @@
         if (!slug) { alert("Pick or save a book in Step 01 first."); return; }
         btnBuild.disabled = true;
         const metaEl = $("v2CovMeta");
-        const cfg = _v2JobConfigForStep(3);
+        const cfg = _v2JobConfigForStep(5);
         if (metaEl) metaEl.textContent = `Starting coverage analysis for "${slug}"…`;
         try {
           const o = typeof window.options === "function" ? window.options() : {};
@@ -2398,7 +2409,7 @@
     }
   }
 
-  // ===== STEP 04: DYNAMIC BOOK-BASED FORMAT & RUNTIME SCOPE =====
+  // ===== STEP 06: DYNAMIC BOOK-BASED FORMAT & RUNTIME SCOPE =====
   let v2ScopeChapters = [];
   let v2ScopeTotalWords = 0;
 
@@ -2627,7 +2638,7 @@
         const readMin = roundHalf(totalWords / 145);
         statsEl.innerHTML = `<strong style="color:var(--c-tungsten)">${slug}</strong> · <strong>${chaps.length}</strong> chapter(s) · <strong>${totalWords.toLocaleString()}</strong> words · ~<strong>${readMin} min</strong> unabridged spoken reading time`;
       } else {
-        statsEl.textContent = `Book "${slug}" has not been split into chapters yet — showing standard film formats. Run Read Book in Step 01/02 to unlock word-count-based options.`;
+        statsEl.textContent = `Book "${slug}" has not been split into chapters yet — showing standard film formats. Run Read Book in Step 01/04 to unlock word-count-based options.`;
       }
     }
 
@@ -2752,14 +2763,14 @@
         persistScopeMinutes();
       });
     });
-    const step4NextBtn = document.querySelector("#panel-step-4 .btn-step-next");
+    const step4NextBtn = document.querySelector("#panel-step-6 .btn-step-next");
     if (step4NextBtn) {
       step4NextBtn.addEventListener("click", persistScopeMinutes);
     }
     if (btnReload) btnReload.addEventListener("click", () => loadV2Scope());
   }
 
-  // ===== STEP 05: STORY STRUCTURE, BEATS & SCENE BREAKDOWN =====
+  // ===== STEP 07: STORY STRUCTURE, BEATS & SCENE BREAKDOWN =====
   async function v2AdaptEdit(body) {
     const selProj = $("proj");
     const slug = (selProj && selProj.value) || activeProject || "";
@@ -3049,7 +3060,7 @@
         tdActs.appendChild(mkBtn("Script ➔", () => {
           spActiveIdx = i;
           spViewMode = "single";
-          activateStep(6);
+          activateStep(8);
         }, "btn btn--secondary"));
 
         [tdId, tdAct, tdTitle, tdCh, tdClips, tdSec, tdSum, tdActs].forEach(td => tr.appendChild(td));
@@ -3099,7 +3110,7 @@
         if (!slug) { alert("Pick or open a project first."); return; }
         btnSyncFromScript.disabled = true;
         const summaryEl = $("v2BeatsSummary");
-        if (summaryEl) summaryEl.textContent = "Syncing Step 05 Story Outline & Beat Sheet from Step 06 Screenplay…";
+        if (summaryEl) summaryEl.textContent = "Syncing Step 07 Story Outline & Beat Sheet from Step 08 Screenplay…";
         try {
           const res = await callApi("/api/v2_beats_sync_from_screenplay", { project: slug });
           await loadV2StoryBreakdown();
@@ -3118,7 +3129,7 @@
         if (!slug) { alert("Pick or save a book in Step 01 first."); return; }
         btnBuild.disabled = true;
         const summaryEl = $("v2BeatsSummary");
-        const cfg = _v2JobConfigForStep(5);
+        const cfg = _v2JobConfigForStep(7);
         if (summaryEl) summaryEl.textContent = "Starting story breakdown & beat sheet generation…";
         try {
           const o = typeof window.options === "function" ? window.options() : {};
@@ -3138,12 +3149,12 @@
     const selProj = $("proj");
     if (selProj) {
       selProj.addEventListener("change", () => {
-        if (currentStep === 5) loadV2StoryBreakdown();
+        if (currentStep === 7) loadV2StoryBreakdown();
       });
     }
   }
 
-  // ===== STEP 06: MULTI-SCENE SCREENPLAY EDITOR =====
+  // ===== STEP 08: MULTI-SCENE SCREENPLAY EDITOR =====
   let spScenesData = [];
   let spFlagsData = {};
   let spActiveIdx = 0;
@@ -3357,8 +3368,28 @@
             spViewMode = "single";
             renderV2Screenplay();
           });
+          // the AI rewrite lives in the one-scene editor: from here it opens this scene there, at its instructions box
+          const aiBtn = document.createElement("button");
+          aiBtn.type = "button";
+          aiBtn.className = "btn btn--primary";
+          aiBtn.style.cssText = "padding:3px 10px;font-size:var(--text-xs)";
+          aiBtn.textContent = "✨ Update Scene (AI)";
+          aiBtn.title = `Open ${s.id} and write what the AI should change`;
+          aiBtn.addEventListener("click", () => {
+            spActiveIdx = idx;
+            spViewMode = "single";
+            renderV2Screenplay();
+            const box = $("v2SpInstructions");
+            if (box) {
+              box.scrollIntoView({ block: "center" });
+              box.focus();
+            }
+          });
+          const btns = document.createElement("div");
+          btns.style.cssText = "display:flex;gap:6px;flex-wrap:wrap";
+          btns.append(editBtn, aiBtn);
           headRow.appendChild(title);
-          headRow.appendChild(editBtn);
+          headRow.appendChild(btns);
           card.appendChild(headRow);
 
           const curHeading = draft ? draft.heading : ((s.screenplay && s.screenplay.heading) || s.heading || "");
@@ -3588,7 +3619,7 @@
       });
     }
 
-    // Import screenplay (.fdx or .fountain) — list files in steps/06_screenplay/ first (matching Manual), with Browse fallback
+    // Import screenplay (.fdx or .fountain) — list files in steps/08_script/ first (matching Manual), with Browse fallback
     if (btnImportFile) {
       let bypassPicker = false;
       const importTrigger = btnImportFile.closest("label") || btnImportFile;
@@ -3613,7 +3644,7 @@
         const box = document.createElement("div");
         box.style.cssText = "background:var(--c-field);border:1px solid var(--c-tungsten);border-radius:12px;max-width:480px;width:100%;padding:18px;color:var(--c-strong);box-shadow:0 20px 50px rgba(0,0,0,0.75)";
         box.innerHTML = `<h3 style="margin:0 0 8px;font-size:16px;color:var(--c-tungsten)">📥 Import Screenplay (.fdx / .fountain)</h3>
-          <p style="margin:0 0 12px;font-size:12.5px;color:var(--c-text)">Pick a screenplay file from <code>steps/06_screenplay/</code> or <code>books/</code>, or browse your computer:</p>
+          <p style="margin:0 0 12px;font-size:12.5px;color:var(--c-text)">Pick a screenplay file from <code>steps/08_script/</code> or <code>books/</code>, or browse your computer:</p>
           <div class="v2-import-list" style="display:flex;flex-direction:column;gap:6px;max-height:240px;overflow:auto;margin-bottom:14px"></div>
           <div style="display:flex;justify-content:space-between;gap:8px">
             <button type="button" class="btn btn--secondary v2-imp-browse">📂 Browse Computer…</button>
@@ -3923,7 +3954,7 @@
       selProj.addEventListener("change", () => {
         spActiveIdx = 0;
         spDraftEdits = {};
-        if (currentStep === 6) loadV2Screenplay();
+        if (currentStep === 8) loadV2Screenplay();
         checkStepStorylineDrift();
       });
     }
@@ -4034,9 +4065,10 @@
     const hw = (typeof v2SelectedHardware === "string" && v2SelectedHardware) ? v2SelectedHardware : "auto";
 
     try {
-      const rec = await callApi(`/api/autopilot_recommend?look=${encodeURIComponent(look)}&step=${encodeURIComponent(stepMeta.id)}&hardware=${encodeURIComponent(hw)}`);
+      const slugAp = (($("proj") && $("proj").value) || activeProject || "").trim();
+      const rec = await callApi(`/api/autopilot_recommend?look=${encodeURIComponent(look)}&step=${encodeURIComponent(stepMeta.id)}&hardware=${encodeURIComponent(hw)}&project=${encodeURIComponent(slugAp)}`);
       const recBadges = document.querySelectorAll(`.step-panel[data-step="${currentStep}"] .autopilot-badge`);
-      const isFluxFallback = rec && (rec.model === "flux1_dev" || /flux1?[\s._-]*dev/i.test(rec.label || "") || /FLUX\.1-dev: State-of-the-art cinematic lighting/i.test(rec.why || ""));
+      const isFluxFallback = rec && !rec.from_plan && (rec.model === "flux1_dev" || /flux1?[\s._-]*dev/i.test(rec.label || "") || /FLUX\.1-dev: State-of-the-art cinematic lighting/i.test(rec.why || ""));
       recBadges.forEach(b => {
         if (isFluxFallback) {
           b.style.display = "none";
@@ -4061,7 +4093,7 @@
     });
   }
 
-  // ===== STEP 08: CONTINUITY & WORLD RULES =====
+  // ===== STEP 09: CONTINUITY & WORLD RULES =====
   let v2ContRulesRev = 0;
 
   async function loadV2Continuity() {
@@ -4403,7 +4435,7 @@
       const lk = await callApi(`/api/cast_lock?project=${encodeURIComponent(slug)}`);
       renderV2ContLocks(lk);
     } catch (e) {
-      if (locksSum) locksSum.textContent = "Run Story Breakdown (Step 05) to populate per-scene locks.";
+      if (locksSum) locksSum.textContent = "Run Story Breakdown (Step 07) to populate per-scene locks.";
     }
 
     if (badgeEl) {
@@ -4442,9 +4474,9 @@
     btnGenPrompt.className = "btn btn--secondary";
     btnGenPrompt.style.cssText = pad;
     btnGenPrompt.textContent = "✨ Generate Prompt";
-    const fromSteps = typeof getShot === "function";          // a keyframe: written from its shot in Steps 07-13
+    const fromSteps = typeof getShot === "function";          // a keyframe: written from its shot in Steps 02-14
     btnGenPrompt.title = fromSteps
-      ? "Write this shot's prompt from Steps 07–13: its cast, set, props, action, light and the film style. The local AI (Ollama) words it; without it Studio builds it itself"
+      ? "Write this shot's prompt from Steps 02–14: its cast, set, props, action, light and the film style. The local AI (Ollama) words it; without it Studio builds it itself"
       : "Generate a detailed local-GPU prompt (uses Ollama/local LLM first) into the editable box";
     btnGenPrompt.addEventListener("click", async () => {
       const slug = typeof getProject === "function" ? getProject() : "";
@@ -4759,7 +4791,7 @@
       promptTa.placeholder = `Visual generation prompt for ${it.name}…`;
       promptTa.style.cssText = "width:100%;padding:6px 8px;background:var(--c-surface);color:var(--c-strong);border:1px solid var(--c-line);border-radius:6px;font:inherit;font-size:11px;";
       card.appendChild(promptTa);
-      mountRefPrompt(propRefSlot, 9, it.name, promptTa);
+      mountRefPrompt(propRefSlot, 10, it.name, promptTa);
 
       // Action buttons
       const actions = document.createElement("div");
@@ -4782,7 +4814,7 @@
       btnImportConv.className = "btn btn--secondary";
       btnImportConv.style.cssText = "padding:4px 8px;font-size:11px;border-color:color-mix(in srgb, var(--c-blue) 50%, transparent);color:var(--c-blue);";
       btnImportConv.textContent = "📷 Import & Convert";
-      btnImportConv.title = "Import a photo, convert it AS-IS to the Step 07 style, run image-to-text to update prompts; the later steps follow when you click Approve & Next";
+      btnImportConv.title = "Import a photo, convert it AS-IS to the Step 02 style, run image-to-text to update prompts; the later steps follow when you click Approve & Next";
 
       const btnImportOnly = document.createElement("button");
       btnImportOnly.type = "button";
@@ -4821,7 +4853,7 @@
           if (r && Array.isArray(r.items)) v2PropsItems = r.items;
           const kfN = (r && r.sync && r.sync.keyframes_updated) || 0;
           msg.style.color = "var(--c-ok)";
-          msg.textContent = kfN ? `✓ Saved & updated ${kfN} Step 18 prompt(s).` : "✓ Saved to Step 09 & Continuity Book.";
+          msg.textContent = kfN ? `✓ Saved & updated ${kfN} Step 18 prompt(s).` : "✓ Saved to Step 10 & Continuity Book.";
         } catch (err) {
           msg.style.color = "var(--c-red)";
           msg.textContent = "Save failed: " + (err.message || err);
@@ -5153,7 +5185,7 @@
         btnGenCb.disabled = true;
         const statusEl = $("v2ContBookStatus");
         const logEl = $("v2ContLog");
-        const cfg = _v2JobConfigForStep(8);
+        const cfg = _v2JobConfigForStep(9);
         if (statusEl) statusEl.textContent = `Starting continuity book generation for "${slug}"…`;
         if (logEl) logEl.classList.add("hidden");
         try {
@@ -5269,12 +5301,12 @@
     const selProj = $("proj");
     if (selProj) {
       selProj.addEventListener("change", () => {
-        if (currentStep === 8) loadV2Continuity();
+        if (currentStep === 9) loadV2Continuity();
       });
     }
   }
 
-  // ===== STEP 14 & STEP 19: HARDWARE SELECTION & GEMINI OMNI 1.2 FLASH =====
+  // ===== STEP 03 & STEP 19: HARDWARE SELECTION & GEMINI OMNI 1.2 FLASH =====
   const V2_HW_LABELS = {
     gemini: "Google Gemini API (Omni 1.2 Flash)",
     huggingface: "Hugging Face Spaces (ZeroGPU)",
@@ -5283,10 +5315,29 @@
     computer: "Local Computer GPU",
   };
   let v2SelectedHardware = "computer";
+  let hwReady = false;                 // a choice made before the page is set up is not saved
   let v2GpuProfile = null;
   let v2OmniInteractions = {};
 
-  function selectV2Hardware(hwKey) {
+  // Step 03's choice belongs to the project (steps/03_hardware/hardware.json): each project keeps its own
+  function _v2SaveProjectHardware(key) {
+    const slug = (($("proj") && $("proj").value) || activeProject || "").trim();
+    if (!slug) return;
+    callApi("/api/v2_hardware", { project: slug, hardware: key }).catch(() => {});
+  }
+
+  async function loadV2ProjectHardware() {
+    const slug = (($("proj") && $("proj").value) || activeProject || "").trim();
+    if (!slug) return;
+    try {
+      const res = await callApi(`/api/v2_hardware?project=${encodeURIComponent(slug)}`);
+      if (res && res.hardware && res.hardware !== v2SelectedHardware) selectV2Hardware(res.hardware, { fromProject: true });
+      else if (res && !res.hardware) _v2SaveProjectHardware(v2SelectedHardware);   // first time: keep what it runs on now
+    } catch (_) { /* the choice on the page stays */ }
+  }
+
+  function selectV2Hardware(hwKey, opts) {
+    const fromProject = !!(opts && opts.fromProject);
     const key = V2_HW_LABELS[hwKey] ? hwKey : "computer";
     v2SelectedHardware = key;
 
@@ -5316,6 +5367,7 @@
       status.innerHTML = `<strong style="color:var(--c-tungsten)">Active Backend:</strong> ${V2_HW_LABELS[key]} &mdash; Autopilot and video/image runners will target this backend.`;
     }
     try { localStorage.setItem("studio_v2_hardware", key); } catch (e) {}
+    if (!fromProject && hwReady) _v2SaveProjectHardware(key);
     if (key === "computer") {
       // Sticky Local-First: keep LLM engine & Step 16 TTS local instead of drifting back to Claude / Gemini
       const engSel = $("engine");
@@ -5441,7 +5493,7 @@
         }
       }
       if (omniBadge) {
-        omniBadge.textContent = ready ? "✓ Omni 1.2 Flash Ready" : "Configure GEMINI_API_KEY in Step 14";
+        omniBadge.textContent = ready ? "✓ Omni 1.2 Flash Ready" : "Configure GEMINI_API_KEY in Step 03";
         omniBadge.className = "status-badge " + (ready ? "status-badge--synced" : "status-badge--drift");
       }
       syncV2OmniInteractionId();
@@ -5463,7 +5515,7 @@
   }
 
   function initV2GeminiOmni() {
-    // Bind all 5 hardware backend cards and their Select buttons in Step 14
+    // Bind all 5 hardware backend cards and their Select buttons in Step 03
     document.querySelectorAll(".v2-hw-card").forEach(card => {
       card.addEventListener("click", (e) => {
         if (e.target && (e.target.tagName === "INPUT" || e.target.id === "bSaveGeminiKey")) return;
@@ -5478,7 +5530,10 @@
     });
     let savedHw = "computer";
     try { savedHw = localStorage.getItem("studio_v2_hardware") || "computer"; } catch (e) {}
-    selectV2Hardware(savedHw);
+    selectV2Hardware(savedHw, { fromProject: true });        // until the project's own choice has loaded
+    hwReady = true;
+    loadV2ProjectHardware();
+    if ($("proj")) $("proj").addEventListener("change", () => loadV2ProjectHardware());
 
     const btnLocalVid = $("bV2RunLocalVideo");
     const btnLocalVidBatch = $("bV2RunLocalVideoBatch");
@@ -5780,7 +5835,7 @@
     if (selectedVal) selEl.value = selectedVal;
   }
 
-  function populateStyleSelect(selEl, selectedVal = "", emptyLabel = "Book Default (Step 07)") {
+  function populateStyleSelect(selEl, selectedVal = "", emptyLabel = "Book Default (Step 02)") {
     if (!selEl) return;
     const reg = v2CharTypesCache || { styles: [], style_categories: [] };
     selEl.textContent = "";
@@ -5813,8 +5868,8 @@
     if (selectedVal) selEl.value = selectedVal;
   }
 
-  // ===== STEP 10: CAST & CHARACTERS =====
-  // Force-refresh a cast character's Step 11 turnaround images after its dossier/wardrobe changed.
+  // ===== STEP 11: CAST & CHARACTERS =====
+  // Force-refresh a cast character's Step 12 turnaround images after its dossier/wardrobe changed.
   // Re-renders Front first (fresh seed), then any existing 3/4 and Profile views (they are conditioned on Front).
 
   async function loadV2Cast() {
@@ -5828,8 +5883,8 @@
 
     await loadV2CharacterTypes();
     populateArchetypeSelect($("v2CastNewArchetype"), "");
-    populateStyleSelect($("v2CastNewStyle"), "", "Book Default (Step 07)");
-    populateStyleSelect($("v2CastImportStyle"), "", "Book Default (Step 07)");
+    populateStyleSelect($("v2CastNewStyle"), "", "Book Default (Step 02)");
+    populateStyleSelect($("v2CastImportStyle"), "", "Book Default (Step 02)");
 
     if (!slug) {
       grid.textContent = "";
@@ -5882,7 +5937,7 @@
       merged.set(key, existing);
     };
 
-    // 1. Saved character dossiers (and any Step 08 removed-cast exclusions)
+    // 1. Saved character dossiers (and any Step 09 removed-cast exclusions)
     try {
       const chList = await callApi(`/api/characters?action=list&series=${encodeURIComponent(slug)}`);
       const removed = (chList && Array.isArray(chList.removed)) ? chList.removed : [];
@@ -5909,7 +5964,7 @@
       }));
     } catch (e) {}
 
-    // 1b. Step 08 Continuity (authoritative script-synced descriptions take priority over stale Coverage). Once it has a
+    // 1b. Step 09 Continuity (authoritative script-synced descriptions take priority over stale Coverage). Once it has a
     // cast, it decides who is in the film: the book's read-in (Coverage) only fills in roles, it adds no characters.
     let continuityCast = false;
     try {
@@ -5934,7 +5989,7 @@
       const covChars = (rd && rd.coverage && Array.isArray(rd.coverage.characters)) ? rd.coverage.characters : [];
       covChars.forEach(c => {
         if (!c) return;
-        if (continuityCast && !castKeys().has(castKey(c.name || c))) return;   // not in Step 08's cast (any spelling)
+        if (continuityCast && !castKeys().has(castKey(c.name || c))) return;   // not in Step 09's cast (any spelling)
         upsert(c.name || c, {
           role: c.role || "",
           description: c.description || "",
@@ -6028,8 +6083,8 @@
     const _normSlug = s => String(s || "").trim().toLowerCase().replace(/[^a-z0-9]+/g, "_").replace(/^_+|_+$/g, "");
     const findCharRefs = (charName) => {
       const target = _normSlug(charName);
-      const castPhoto = castRefsList.find(r => r.source === "Step 10 Reference" && (_normSlug(r.character) === target || r.slug === target));
-      const frontView = castRefsList.find(r => r.source === "Step 11 Front View" && (_normSlug(r.character) === target || r.slug === target));
+      const castPhoto = castRefsList.find(r => r.source === "Step 11 Reference" && (_normSlug(r.character) === target || r.slug === target));
+      const frontView = castRefsList.find(r => r.source === "Step 12 Front View" && (_normSlug(r.character) === target || r.slug === target));
       return { castPhoto, frontView, primary: castPhoto || frontView || null };
     };
     const archById = new Map(((v2CharTypesCache && v2CharTypesCache.archetypes) || []).map(a => [a.id, a]));
@@ -6039,14 +6094,14 @@
     );
     if (summaryEl) {
       summaryEl.innerHTML = `<strong style="color:var(--c-tungsten)">${allChars.length} character(s)</strong> found for <strong>${slug}</strong>` +
-        (allChars.length ? " — upload reference pictures, pick character types or mixed-media styles, edit dossiers, or add characters." : " — click <strong>➕ Add Character</strong> or <strong>🔄 Sync from Continuity</strong> to load the cast of Step 08 Continuity.");
+        (allChars.length ? " — upload reference pictures, pick character types or mixed-media styles, edit dossiers, or add characters." : " — click <strong>➕ Add Character</strong> or <strong>🔄 Sync from Continuity</strong> to load the cast of Step 09 Continuity.");
     }
     if (badgeEl) {
       badgeEl.textContent = allChars.length ? `✓ ${allChars.length} Characters` : "No Characters Yet";
       badgeEl.className = "status-badge " + (allChars.length ? "status-badge--synced" : "status-badge--drift");
     }
 
-    // Populate Step 10 top Import Photo character dropdown (just like Step 12 Sets)
+    // Populate Step 11 top Import Photo character dropdown (just like Step 13 Sets)
     const impCharSel = $("v2CastImportChar");
     if (impCharSel) {
       const prevChar = impCharSel.value;
@@ -6089,7 +6144,7 @@
       const empty = document.createElement("div");
       empty.className = "direct-story-card";
       empty.style.cssText = "grid-column:1/-1;color:var(--c-muted);font-size:var(--text-sm);";
-      empty.textContent = "No characters yet. Click '🔄 Sync from Continuity' once Step 08 Continuity has a cast, or click '➕ Add Character' to add your cast manually.";
+      empty.textContent = "No characters yet. Click '🔄 Sync from Continuity' once Step 09 Continuity has a cast, or click '➕ Add Character' to add your cast manually.";
       grid.appendChild(empty);
       return;
     }
@@ -6142,7 +6197,7 @@
       head.appendChild(srcBadge);
       card.appendChild(head);
 
-      // Reference Picture Upload / Preview (Original Photo -> Converted Film-Style Front View, mirroring Step 12 Sets)
+      // Reference Picture Upload / Preview (Original Photo -> Converted Film-Style Front View, mirroring Step 13 Sets)
       const refInfo = [c.name, ...(c.aliases || [])].map(findCharRefs).find(r => r.primary) || findCharRefs(c.name);
       const refBox = document.createElement("div");
       refBox.style.cssText = "display:flex;align-items:center;gap:10px;margin:8px 0;padding:8px;background:var(--c-sunk);border:1px solid var(--c-line-soft);border-radius:6px;flex-wrap:wrap;";
@@ -6188,8 +6243,8 @@
       const refLbl = document.createElement("div");
       refLbl.style.cssText = "font-size:11px;color:var(--c-text);font-weight:600;";
       refLbl.textContent = refInfo.castPhoto
-        ? (refInfo.frontView ? "📷 Photo Imported & Styled (Step 10 → Step 11)" : "📷 Reference Photo Uploaded (ready to convert to film style)")
-        : (refInfo.frontView ? "📷 Using Step 11 Front View (import a photo to override)" : "📷 Cast Reference Picture (optional)");
+        ? (refInfo.frontView ? "📷 Photo Imported & Styled (Step 11 → Step 12)" : "📷 Reference Photo Uploaded (ready to convert to film style)")
+        : (refInfo.frontView ? "📷 Using Step 12 Front View (import a photo to override)" : "📷 Cast Reference Picture (optional)");
       refMeta.appendChild(refLbl);
 
       const refBtns = document.createElement("div");
@@ -6335,7 +6390,7 @@
       const styleSel = document.createElement("select");
       styleSel.style.cssText = "width:100%;padding:5px 7px;background:var(--c-sunk);color:var(--c-blue);border:1px solid var(--c-line);border-radius:6px;font-size:11px;";
       const savedStyleOv = (c.rawChar && c.rawChar.style_override) || "";
-      populateStyleSelect(styleSel, savedStyleOv, "Book Default (Step 07)");
+      populateStyleSelect(styleSel, savedStyleOv, "Book Default (Step 02)");
       styleWrap.appendChild(styleLbl);
       styleWrap.appendChild(styleSel);
 
@@ -6374,7 +6429,7 @@
       descTa.style.cssText = "width:100%;padding:8px;background:var(--c-sunk);color:var(--c-strong);border:1px solid var(--c-line);border-radius:6px;font:inherit;font-size:var(--text-xs);";
       card.appendChild(descLabel);
       card.appendChild(descTa);
-      mountRefPrompt(castRefSlot, 10, c.name, descTa);
+      mountRefPrompt(castRefSlot, 11, c.name, descTa);
 
       // Scene / Location Wardrobe States (separate descriptions when character changes clothes or location)
       const wsKey = Object.keys(wardrobeStatesMap).find(k => k.toLowerCase() === c.name.toLowerCase());
@@ -6458,8 +6513,8 @@
           await callApi("/api/v2_wardrobe_states_save", { project: slug, character: c.name, states });
           if (states.some(s => s.wardrobe.length >= 12)) clearNeedsAttention(card);
           msg.textContent = `✓ Saved ${states.length} wardrobe state(s)`;
-          // Step 11 (a later step) is redrawn there, after Step 10's Approve & Next flags it
-          msg.textContent = `✓ Saved ${states.length} wardrobe state(s) — Step 11 turnarounds follow when you click Approve & Next`;
+          // Step 12 (a later step) is redrawn there, after Step 11's Approve & Next flags it
+          msg.textContent = `✓ Saved ${states.length} wardrobe state(s) — Step 12 turnarounds follow when you click Approve & Next`;
         } catch (err) {
           msg.textContent = "Error: " + (err.message || err);
         }
@@ -6518,8 +6573,8 @@
           }
           msg.textContent = "✓ Saved";
           if (changed) {
-            // Step 11 (a later step) is redrawn there, after Step 10's Approve & Next flags it
-            msg.textContent = "✓ Saved — Step 11 turnarounds follow when you click Approve & Next";
+            // Step 12 (a later step) is redrawn there, after Step 11's Approve & Next flags it
+            msg.textContent = "✓ Saved — Step 12 turnarounds follow when you click Approve & Next";
           }
           await loadV2Cast();
         } catch (err) {
@@ -6544,10 +6599,10 @@
       btnDel.className = "btn btn--ghost";
       btnDel.style.cssText = "padding:5px 10px;font-size:var(--text-xs);color:var(--c-red);border:1px solid color-mix(in srgb, var(--c-red) 35%, transparent);";
       btnDel.textContent = "🗑️ Delete";
-      btnDel.title = `Remove ${c.name} from Step 10 Cast`;
+      btnDel.title = `Remove ${c.name} from Step 11 Cast`;
       btnDel.addEventListener("click", async () => {
         const also = (c.aliases && c.aliases.length) ? ` (also called ${c.aliases.join(", ")})` : "";
-        if (!confirm(`Delete character "${c.name}"${also} from Step 10 Cast for ${slug}?`)) return;
+        if (!confirm(`Delete character "${c.name}"${also} from Step 11 Cast for ${slug}?`)) return;
         btnDel.disabled = true;
         msg.textContent = "Deleting…";
         try {
@@ -6608,7 +6663,7 @@
     }
     if (btnReload) btnReload.addEventListener("click", () => loadV2Cast());
 
-    // Step 10 Top Import Photo & Convert to Film Style panel (mirrors Step 12 Sets Import)
+    // Step 11 Top Import Photo & Convert to Film Style panel (mirrors Step 13 Sets Import)
     const btnCastImpToggle = $("bV2CastImportToggle");
     const castImpForm = $("v2CastImportForm");
     const btnCastImpCancel = $("bV2CastImportCancel");
@@ -6793,7 +6848,7 @@
         if (!slug) { alert("Pick or save a book in Step 01 first."); return; }
         btnSync.disabled = true;
         const summaryEl = $("v2CastSummary");
-        if (summaryEl) summaryEl.textContent = `Syncing characters from Step 08 Continuity of "${slug}"…`;
+        if (summaryEl) summaryEl.textContent = `Syncing characters from Step 09 Continuity of "${slug}"…`;
         try {
           const res = await callApi("/api/characters", { action: "sync", project: slug, series: slug, overwrite: true });
           if (window.loadPCastRefs) window.loadPCastRefs();
@@ -6804,7 +6859,7 @@
           if (updated) parts.push(`updated ${updated}`);
           if (added) parts.push(`added ${added}`);
           const detail = parts.length ? parts.join(", ") : `checked ${Number(res?.total || 0)}`;
-          if (summaryEl) summaryEl.innerHTML += ` <span style="color:var(--c-ok)">(Synced from Step 08 Continuity: ${detail})</span>`;
+          if (summaryEl) summaryEl.innerHTML += ` <span style="color:var(--c-ok)">(Synced from Step 09 Continuity: ${detail})</span>`;
         } catch (err) {
           alert(err.message);
           await loadV2Cast();
@@ -6817,12 +6872,12 @@
     const selProj = $("proj");
     if (selProj) {
       selProj.addEventListener("change", () => {
-        if (currentStep === 10) loadV2Cast();
+        if (currentStep === 11) loadV2Cast();
       });
     }
   }
 
-  // ===== STEP 07: ART DIRECTION & STYLE RECIPE =====
+  // ===== STEP 02: ART DIRECTION & STYLE RECIPE =====
   const V2_STYLE_RECIPES = {
     live_action: {
       label: "Realistic Live Action",
@@ -7136,7 +7191,7 @@
     });
   }
 
-  // ===== STEP 12: LOCATIONS & SETS =====
+  // ===== STEP 13: LOCATIONS & SETS =====
   let v2LocCurrentList = [];
 
   function getCustomSets(slug) {
@@ -7647,7 +7702,30 @@
       card.appendChild(descLabel);
       card.appendChild(descTa);
 
-      // Step 12 Multi-View Reference Photo Import, Side-by-Side Film Style Conversion & Baseline Locking
+      // Save Prompt: this set's prompt (its description and lighting) on its own, next to the box
+      const promptRow = document.createElement("div");
+      promptRow.className = "v2-set-prompt-row";
+      promptRow.style.cssText = "display:flex;align-items:center;gap:8px;flex-wrap:wrap;";
+      const btnSavePrompt = document.createElement("button");
+      btnSavePrompt.type = "button";
+      btnSavePrompt.className = "btn btn--secondary";
+      btnSavePrompt.style.cssText = "padding:4px 10px;font-size:11px;";
+      btnSavePrompt.textContent = "💾 Save Prompt";
+      btnSavePrompt.title = `Save the prompt of ${loc.name} (its description and lighting); Steps 09, 14 and 18 follow it`;
+      const promptMsg = document.createElement("span");
+      promptMsg.setAttribute("role", "status");
+      promptMsg.style.cssText = "font-size:11px;color:var(--c-muted);";
+      promptRow.appendChild(btnSavePrompt);
+      promptRow.appendChild(promptMsg);
+      card.appendChild(promptRow);
+      const markPromptEdited = () => {
+        btnSavePrompt.textContent = "💾 Save Prompt •";
+        promptMsg.textContent = "";
+      };
+      descTa.addEventListener("input", markPromptEdited);
+      lightInput.addEventListener("input", markPromptEdited);
+
+      // Step 13 Multi-View Reference Photo Import, Side-by-Side Film Style Conversion & Baseline Locking
       const safeSetSlug = loc.name.toLowerCase().replace(/[^a-z0-9]+/g, "_").replace(/^_+|_+$/g, "") || "set";
       const legacyImgUrl = diskSetImages[safeSetSlug] || "";
       const svData = diskSetViews[locKey] || { baseline_view_id: "", baseline_url: "", views: [] };
@@ -7954,11 +8032,11 @@
           btnBase.style.cssText = vw.is_baseline ? "background:#059669;border-color:#10b981;" : "color:#6ee7b7;";
           btnBase.textContent = vw.is_baseline ? "📌 Baseline ✓ (Update & Sync)" : "📌 Use as Baseline";
           btnBase.title = vw.is_baseline
-            ? "Update the locked Baseline snapshot, analyze the set image to text, and sync Steps 08, 12, 13 & 18"
-            : `Set "${vw.label}" as ${loc.name}'s Baseline, analyze its visual layout to text, and sync Steps 08, 12, 13 & 18`;
+            ? "Update the locked Baseline snapshot, analyze the set image to text, and sync Steps 09, 13, 14 & 18"
+            : `Set "${vw.label}" as ${loc.name}'s Baseline, analyze its visual layout to text, and sync Steps 09, 13, 14 & 18`;
           btnBase.addEventListener("click", async () => {
-            const stopBusy = startBusyFeedback(btnBase, vItem, `Pinning baseline & reading set layout → syncing Steps 08/13/18…`);
-            msg.textContent = `Pinning "${vw.label}" as Baseline & translating set image to text for Steps 08, 13 & 18…`;
+            const stopBusy = startBusyFeedback(btnBase, vItem, `Pinning baseline & reading set layout → syncing Steps 09/14/18…`);
+            msg.textContent = `Pinning "${vw.label}" as Baseline & translating set image to text for Steps 09, 14 & 18…`;
             try {
               const res = await callApi("/api/v2_set_baseline", { project: slug, name: loc.name, view_id: vw.id });
               const vs = (res && res.vision_sync) || {};
@@ -7980,10 +8058,10 @@
             btnVisionSync.className = "btn btn--secondary";
             btnVisionSync.style.cssText = "font-size:11px;";
             btnVisionSync.textContent = "🔍 Sync Text from Baseline";
-            btnVisionSync.title = "Analyze this baselined set image to text and align Step 08 Continuity, Step 13 Shot List, and Step 18 Keyframe Prompts";
+            btnVisionSync.title = "Analyze this baselined set image to text and align Step 09 Continuity, Step 14 Shot List, and Step 18 Keyframe Prompts";
             btnVisionSync.addEventListener("click", async () => {
-              const stopBusy = startBusyFeedback(btnVisionSync, vItem, `Analyzing ${loc.name} baseline image → syncing Steps 08/13/18…`);
-              msg.textContent = `Translating "${loc.name}" baselined image into set description & aligning Steps 08, 13 & 18…`;
+              const stopBusy = startBusyFeedback(btnVisionSync, vItem, `Analyzing ${loc.name} baseline image → syncing Steps 09/14/18…`);
+              msg.textContent = `Translating "${loc.name}" baselined image into set description & aligning Steps 09, 14 & 18…`;
               try {
                 const res = await callApi("/api/v2_set_analyze_sync", { project: slug, name: loc.name });
                 await loadV2Locations();
@@ -8057,7 +8135,7 @@
         }
 
         vItem.appendChild(vAct);
-        if (vw.has_ref) mountRefPrompt(vItem, 12, (!vw.id || vw.id === "main") ? loc.name : `${loc.name} (${vw.label || String(vw.id).replace(/_/g, " ")})`, descTa);
+        if (vw.has_ref) mountRefPrompt(vItem, 13, (!vw.id || vw.id === "main") ? loc.name : `${loc.name} (${vw.label || String(vw.id).replace(/_/g, " ")})`, descTa);
         attachInlineDebugPane({
           card: vItem,
           mediaUrl: "/api/v2_set_render",
@@ -8102,9 +8180,11 @@
       const msg = document.createElement("span");
       msg.style.cssText = "font-size:var(--text-xs);color:var(--c-muted);";
 
-      btnSave.addEventListener("click", async () => {
-        btnSave.disabled = true;
-        msg.textContent = "Saving & syncing…";
+      // One save for both buttons: the set's fields, its prompt file (steps/13_static_sets/prompts) and the later steps
+      async function saveThisSet(btn, statusEl) {
+        btn.disabled = true;
+        statusEl.style.color = "var(--c-muted)";
+        statusEl.textContent = "Saving & syncing…";
         const fields = {
           description: descTa.value.trim(),
           lighting: lightInput.value.trim(),
@@ -8122,13 +8202,18 @@
             gap_notes: fields.gap_notes,
           });
           const synced = (res && res.sync_report && res.sync_report.updated_steps) || [];
-          msg.textContent = synced.length ? `✓ Saved & synced (${synced.length} step(s))` : "✓ Saved to project sets";
+          statusEl.style.color = "var(--c-ok)";
+          statusEl.textContent = synced.length ? `✓ Saved & synced (${synced.length} step(s))` : "✓ Saved to project sets";
+          btnSavePrompt.textContent = "💾 Save Prompt";
         } catch (err) {
-          msg.textContent = "✓ Saved locally (" + err.message + ")";
+          statusEl.style.color = "var(--c-red)";
+          statusEl.textContent = "Saved in this browser only: " + (err.message || err);
         } finally {
-          btnSave.disabled = false;
+          btn.disabled = false;
         }
-      });
+      }
+      btnSave.addEventListener("click", () => saveThisSet(btnSave, msg));
+      btnSavePrompt.addEventListener("click", () => saveThisSet(btnSavePrompt, promptMsg));
 
       const btnDelete = document.createElement("button");
       btnDelete.type = "button";
@@ -8139,8 +8224,8 @@
       btnDelete.addEventListener("click", async () => {
         const ok = await showInstallApprovalModal(
           `Delete Set ${setNum}: "${loc.name}"?`,
-          `This removes Set ${setNum} ("${loc.name}") from Step 12 (Static Sets)` +
-            (loc.inContinuity ? " and from the Continuity Book (Step 07)" : "") +
+          `This removes Set ${setNum} ("${loc.name}") from Step 13 (Static Sets)` +
+            (loc.inContinuity ? " and from the Continuity Book (Step 02)" : "") +
             `, and automatically renumbers the remaining sets.\n\nClick OK to delete, or Cancel to keep it.`
         );
         if (!ok) return;
@@ -8339,7 +8424,7 @@
         if (!slug) { alert("Pick or save a book in Step 01 first."); return; }
         btnBuild.disabled = true;
         const summaryEl = $("v2LocSummary");
-        const cfg = _v2JobConfigForStep(12);
+        const cfg = _v2JobConfigForStep(13);
         if (summaryEl) summaryEl.textContent = `Starting continuity book & set extraction for "${slug}"…`;
         try {
           const o = typeof window.options === "function" ? window.options() : {};
@@ -8359,12 +8444,12 @@
     const selProj = $("proj");
     if (selProj) {
       selProj.addEventListener("change", () => {
-        if (currentStep === 12) loadV2Locations();
+        if (currentStep === 13) loadV2Locations();
       });
     }
   }
 
-  // ===== STEP 13: SHOT LIST & CINEMATOGRAPHY =====
+  // ===== STEP 14: SHOT LIST & CINEMATOGRAPHY =====
   let v2ShotScenes = [];
   let v2ShotActiveSceneIdx = 0;
   let v2ShotSourceKind = "shot_list"; // "shot_list" | "storyboard"
@@ -8617,6 +8702,23 @@
     renderV2ShotList();
   }
 
+  // A note under the shot list toolbar that a reload of the list does not overwrite (the toolbar title does)
+  function _v2ShotListNote(text) {
+    const btn = $("bV2ShotsBuild");
+    const card = btn && btn.closest(".direct-story-card");
+    if (!card) return;
+    let note = card.querySelector(".v2-shots-note");
+    if (!note) {
+      note = document.createElement("p");
+      note.className = "v2-shots-note";
+      note.setAttribute("role", "alert");
+      note.style.cssText = "margin:6px 0 0;font-size:var(--text-xs);color:var(--c-red);";
+      card.appendChild(note);
+    }
+    note.textContent = text || "";
+    note.hidden = !text;
+  }
+
   function initV2ShotList() {
     const btnReload = $("bV2ShotsReload");
     const btnBuild = $("bV2ShotsBuild");
@@ -8630,11 +8732,12 @@
       if (!slug) { alert("Pick or save a book in Step 01 first."); return; }
       if (btnBuild) btnBuild.disabled = true;
       if (btnSync) btnSync.disabled = true;
+      _v2ShotListNote("");
       const summaryEl = $("v2ShotsSummary");
-      const cfg = _v2JobConfigForStep(13);
+      const cfg = _v2JobConfigForStep(14);
       if (summaryEl) {
         summaryEl.textContent = force
-          ? `Syncing upstream Steps 04–12 & rebuilding shot list for "${slug}"…`
+          ? `Syncing upstream Steps 06–13 & rebuilding shot list for "${slug}"…`
           : `Starting director's shot list generation for "${slug}"…`;
       }
       try {
@@ -8647,12 +8750,23 @@
         });
         watchV2JobProgress({ ...cfg, fresh: true });
       } catch (err) {
-        if (/already running/i.test(String(err.message || ""))) {
+        const why = String(err.message || err || "");
+        if (/already running/i.test(why)) {
           watchV2JobProgress({ ...cfg, fresh: false });
         } else {
-          if (summaryEl) summaryEl.textContent = "Could not start shot list: " + err.message;
           if (btnBuild) btnBuild.disabled = false;
           if (btnSync) btnSync.disabled = false;
+          _v2ShotListNote("Could not start the shot list: " + why);
+          if (/approve the continuity book/i.test(why)) {
+            // the shot list is written from the approved book: say so where it cannot be missed, and offer the way there
+            const go = await showInstallApprovalModal(
+              "Approve the Continuity Book first",
+              "The shot list is written from the approved Continuity Book, and the book has changed since it was approved " +
+                "(or was never approved).\n\nClick OK to open Step 09 Continuity, check the book and approve it, then come back " +
+                "and click Generate Shot List again."
+            );
+            if (go) activateStep(9);
+          }
         }
       }
     };
@@ -8678,7 +8792,7 @@
     if (selProj) {
       selProj.addEventListener("change", () => {
         v2ShotActiveSceneIdx = 0;
-        if (currentStep === 13) loadV2ShotList();
+        if (currentStep === 14) loadV2ShotList();
       });
     }
 
@@ -8689,7 +8803,7 @@
   function initV2BlenderIntegrations() {
     const _slug = () => (($("proj") && $("proj").value) || activeProject || "").trim();
 
-    // 1. Step 13: Render 3D Previs PNGs & 3D Camera-Move MP4 Animatic
+    // 1. Step 14: Render 3D Previs PNGs & 3D Camera-Move MP4 Animatic
     const runShotsBlender = async (renderAnimatic, btn) => {
       const slug = _slug();
       if (!slug) { alert("Pick a book in Step 01 first."); return; }
@@ -8751,7 +8865,7 @@
     const bAnim = $("bV2ShotsBlenderAnimatic");
     if (bAnim && !bAnim.dataset.blBound) { bAnim.dataset.blBound = "1"; bAnim.addEventListener("click", () => runShotsBlender(true, bAnim)); }
 
-    // 2. Step 12: Multi-Angle Consistent 3D Set Plates
+    // 2. Step 13: Multi-Angle Consistent 3D Set Plates
     const bSetAng = $("bV2LocBlenderAngles");
     if (bSetAng && !bSetAng.dataset.blBound) {
       bSetAng.dataset.blBound = "1";
@@ -8890,7 +9004,7 @@
       });
     }
 
-    // 5. Step 10 & Step 11: True-Scale 3D Cast Height Lineup & 4-Angle Character Turnaround Guides
+    // 5. Step 11 & Step 12: True-Scale 3D Cast Height Lineup & 4-Angle Character Turnaround Guides
     const runCastBlenderGuides = async (includeTurnarounds, btn, outEl) => {
       const slug = _slug();
       if (!slug) { alert("Pick a book in Step 01 first."); return; }
@@ -8981,7 +9095,7 @@
       bTurnGuides.addEventListener("click", () => runCastBlenderGuides(true, bTurnGuides, $("v2TurnBlenderOut")));
     }
 
-    // 6. Launch Standalone Blender 5.4 Live MCP Bridge (Steps 11 Cast/Turnarounds, 11 Sets, 17 Keyframes)
+    // 6. Launch Standalone Blender 5.4 Live MCP Bridge (Steps 12 Cast/Turnarounds, 11 Sets, 17 Keyframes)
     document.querySelectorAll(".v2-blender-live-btn").forEach((liveBtn) => {
       if (liveBtn.dataset.blBound) return;
       liveBtn.dataset.blBound = "1";
@@ -9022,23 +9136,23 @@
   }
 
   const _V2_AUDIT_STEP_TITLES = {
-    3: "Step 03: Coverage & Logline",
-    4: "Step 04: Format & Runtime Scope",
-    5: "Step 05: Story Structure & Beats",
-    6: "Step 06: Screenplay Continuity",
-    8: "Step 08: Continuity Book & Scale",
-    11: "Step 11: Character Appearance & Turnarounds",
-    13: "Step 13: Shot List Continuity",
+    5: "Step 05: Coverage & Logline",
+    6: "Step 06: Format & Runtime Scope",
+    7: "Step 07: Story Structure & Beats",
+    8: "Step 08: Screenplay Continuity",
+    9: "Step 09: Continuity Book & Scale",
+    12: "Step 12: Character Appearance & Turnarounds",
+    14: "Step 14: Shot List Continuity",
     18: "Step 18: Keyframes & Shot Continuity",
   };
 
   function _v2AuditReportStep(stepNum) {
-    return Number(stepNum) === 18 ? 13 : Number(stepNum || 6);
+    return Number(stepNum) === 18 ? 14 : Number(stepNum || 8);
   }
 
   function updateResolveBtnCount(stepNum, rep) {
     const norm = _v2AuditReportStep(stepNum);
-    const stepsToUpdate = norm === 13 ? [13, 18] : [norm];
+    const stepsToUpdate = norm === 14 ? [14, 18] : [norm];
     const pending = _v2GetPendingDecisions(rep).length;
     stepsToUpdate.forEach((st) => {
       document.querySelectorAll(`.v2-resolve-decisions-btn[data-resolve-step="${st}"]`).forEach((btn) => {
@@ -9056,7 +9170,7 @@
   }
 
   function updateSpResolveBtnCount(rep) {
-    updateResolveBtnCount(6, rep);
+    updateResolveBtnCount(8, rep);
   }
 
   function _v2RenderHighlightedLine(container, fullText, highlight) {
@@ -9321,7 +9435,7 @@
       if (st.activeIdx >= st.pending.length) st.activeIdx = Math.max(0, st.pending.length - 1);
 
       updateResolveBtnCount(st.stepNum, st.report);
-      const stepsToRender = reportStep === 13 ? [13, 18] : [reportStep];
+      const stepsToRender = reportStep === 14 ? [14, 18] : [reportStep];
       stepsToRender.forEach((sNum) => {
         const outEl = $(`v2EarlyAuditOut${sNum}`);
         if (outEl && st.report && (!outEl.classList.contains("hidden") || sNum === st.stepNum)) {
@@ -9329,15 +9443,15 @@
         }
       });
 
-      if (reportStep === 3 && typeof loadV2Coverage === "function") await loadV2Coverage();
-      else if (reportStep === 4 && typeof loadV2Scope === "function") await loadV2Scope();
-      else if (reportStep === 5 && typeof loadV2StoryBreakdown === "function") await loadV2StoryBreakdown();
-      else if (reportStep === 6 && typeof loadV2Screenplay === "function") await loadV2Screenplay();
-      else if (reportStep === 8 && typeof loadV2Continuity === "function") await loadV2Continuity();
-      else if (reportStep === 11) {
+      if (reportStep === 5 && typeof loadV2Coverage === "function") await loadV2Coverage();
+      else if (reportStep === 6 && typeof loadV2Scope === "function") await loadV2Scope();
+      else if (reportStep === 7 && typeof loadV2StoryBreakdown === "function") await loadV2StoryBreakdown();
+      else if (reportStep === 8 && typeof loadV2Screenplay === "function") await loadV2Screenplay();
+      else if (reportStep === 9 && typeof loadV2Continuity === "function") await loadV2Continuity();
+      else if (reportStep === 12) {
         if (typeof loadV2Turnarounds === "function") await loadV2Turnarounds({ skipAutoAudit: true });
       }
-      else if (reportStep === 13) {
+      else if (reportStep === 14) {
         if (typeof loadV2ShotList === "function") await loadV2ShotList();
         if (typeof loadV2Keyframes === "function") await loadV2Keyframes();
       }
@@ -9401,7 +9515,7 @@
     _bindV2AuditDecisionModal();
     const pending = _v2GetPendingDecisions(reportData);
     if (!pending.length) return false;
-    const sNum = Number(stepNum || 6);
+    const sNum = Number(stepNum || 8);
     _v2DecisionState.stepNum = sNum;
     _v2DecisionState.report = reportData;
     _v2DecisionState.pending = pending;
@@ -9562,7 +9676,7 @@
           alert("Pick or save a book in Step 01 first.");
           return;
         }
-        const uiStep = Number(resolveBtn.getAttribute("data-resolve-step") || 6);
+        const uiStep = Number(resolveBtn.getAttribute("data-resolve-step") || 8);
         const reportStep = _v2AuditReportStep(uiStep);
         const outEl = $(`v2EarlyAuditOut${uiStep}`) || $(`v2EarlyAuditOut${reportStep}`);
         window._v2EarlyAuditCache = window._v2EarlyAuditCache || {};
@@ -9638,7 +9752,7 @@
         }
         try {
           const payload = { project: slug, step: stepNum, use_llm: true, auto_apply: true, record_sync: true };
-          if (stepNum === 13 && v2ShotScenes[v2ShotActiveSceneIdx]) {
+          if (stepNum === 14 && v2ShotScenes[v2ShotActiveSceneIdx]) {
             payload.scene = v2ShotScenes[v2ShotActiveSceneIdx].id || "";
           }
           const res = await _v2AuditWithLog(outEl || btn.closest(".step-panel"),
@@ -9650,19 +9764,19 @@
           if (outEl) {
             renderV2EarlyAuditPanel(stepNum, outEl, res);
           }
-          if (stepNum === 13) {
+          if (stepNum === 14) {
             await loadV2ShotList();
             if (typeof loadV2Keyframes === "function") await loadV2Keyframes();
           }
-          else if (stepNum === 11) {
+          else if (stepNum === 12) {
             if (typeof loadV2Turnarounds === "function") await loadV2Turnarounds({ skipAutoAudit: true });
-            if (_v2GetPendingDecisions(res).length > 0) openV2AuditDecisionModal(11, res, 0);
+            if (_v2GetPendingDecisions(res).length > 0) openV2AuditDecisionModal(12, res, 0);
           }
-          else if (stepNum === 8 && typeof loadV2Continuity === "function") await loadV2Continuity();
-          else if (stepNum === 6 && typeof loadV2Screenplay === "function") await loadV2Screenplay();
-          else if (stepNum === 5 && typeof loadV2StoryBreakdown === "function") await loadV2StoryBreakdown();
-          else if (stepNum === 4 && typeof loadV2Scope === "function") await loadV2Scope();
-          else if (stepNum === 3 && typeof loadV2Coverage === "function") await loadV2Coverage();
+          else if (stepNum === 9 && typeof loadV2Continuity === "function") await loadV2Continuity();
+          else if (stepNum === 8 && typeof loadV2Screenplay === "function") await loadV2Screenplay();
+          else if (stepNum === 7 && typeof loadV2StoryBreakdown === "function") await loadV2StoryBreakdown();
+          else if (stepNum === 6 && typeof loadV2Scope === "function") await loadV2Scope();
+          else if (stepNum === 5 && typeof loadV2Coverage === "function") await loadV2Coverage();
           else {
             // The other steps: show what the auditor fixed, then open its decisions (a fix it would not apply alone).
             const reloaders = {
@@ -9789,7 +9903,7 @@
     } catch (e) {}
 
     // 2. Discover ALL characters from continuity_book, readin/coverage, screenplay, and savedCast
-    //    and deduplicate them with the exact same /api/v2_cast_groups engine used by Step 10.
+    //    and deduplicate them with the exact same /api/v2_cast_groups engine used by Step 11.
     const chars = new Map(); // lower -> { name, hint, defaultVoice, aliases }
     const _cleanVoiceName = (raw) => String(raw || "")
       .replace(/\s*\((?:v\.o\.|o\.s\.|cont'd|contd|off-screen|voice over)\)\s*/gi, "")
@@ -9847,7 +9961,7 @@
     } catch (e) {}
     Object.keys(savedCast).forEach(name => addChar(name, ""));
 
-    // Deduplicate aliases (e.g. ARTHUR <-> Arthur Penn) and drop characters removed in Step 10
+    // Deduplicate aliases (e.g. ARTHUR <-> Arthur Penn) and drop characters removed in Step 11
     let deduped = [...chars.values()];
     if (deduped.length > 0) {
       try {
@@ -9905,7 +10019,7 @@
       const empty = document.createElement("div");
       empty.className = "direct-story-card";
       empty.style.cssText = "grid-column:1/-1;color:var(--c-muted);font-size:var(--text-sm);";
-      empty.textContent = "No characters found yet. Run Step 08 (Continuity Book) or Step 10 (Cast) first.";
+      empty.textContent = "No characters found yet. Run Step 09 (Continuity Book) or Step 11 (Cast) first.";
       grid.appendChild(empty);
       return;
     }
@@ -10346,7 +10460,7 @@
     if (summary) {
       summary.textContent = v2DialogueState.lines.length
         ? `${v2DialogueState.lines.length} spoken dialogue lines across ${v2DialogueState.scenes.length} scenes · ${renderedCount} rendered`
-        : "No spoken dialogue lines found in screenplay yet. Complete Step 06 (Screenplay) first.";
+        : "No spoken dialogue lines found in screenplay yet. Complete Step 08 (Screenplay) first.";
     }
     if (badge) {
       badge.textContent = renderedCount > 0 ? `✓ ${renderedCount}/${v2DialogueState.lines.length} Rendered` : `${v2DialogueState.lines.length} Lines Ready`;
@@ -11532,7 +11646,7 @@
   // ✨ Generate Prompt on a keyframe: the local AI words the shot's facts; when it cannot, Studio's own builder does.
   async function _v2KfWritePrompt(project, shotId, ta) {
     const say = t => setV2KfStatus(`${shotId}: ${t}`);
-    say("writing the prompt from Steps 07–13…");
+    say("writing the prompt from Steps 02–14…");
     ta.readOnly = true;
     let res, why = "";
     try {
@@ -11547,8 +11661,8 @@
       ta.readOnly = false;
     }
     _v2KfPutPrompt(project, shotId, res.prompt);
-    setV2KfStatus(why ? `✓ ${shotId}'s prompt was built by Studio from Steps 07–13, without the local AI: ${why}. Edit it or click Save Prompt.`
-      : `✓ ${shotId}'s prompt written by ${res.model} from Steps 07–13. Edit it or click Save Prompt.`);
+    setV2KfStatus(why ? `✓ ${shotId}'s prompt was built by Studio from Steps 02–14, without the local AI: ${why}. Edit it or click Save Prompt.`
+      : `✓ ${shotId}'s prompt written by ${res.model} from Steps 02–14. Edit it or click Save Prompt.`);
   }
 
   // "✏️ Rewrite prompt" under a prompt box (Steps 18 and 19): the local AI rewrites the prompt for the change written beside the
@@ -11620,7 +11734,7 @@
   function _v2KfChangeRow(shot, ta) {
     const project = v2KfState.project;
     return _v2RewriteRow({
-      id: shot.id, key: `${project}:${shot.id}`, ta, locked: shot.locked, example: "e.g. move the stone to the back", scratch: "Steps 07–13",
+      id: shot.id, key: `${project}:${shot.id}`, ta, locked: shot.locked, example: "e.g. move the stone to the back", scratch: "Steps 02–14",
       keep: "Save the prompt or render to keep it.", say: setV2KfStatus, put: text => _v2KfPutPrompt(project, shot.id, text),
       run: (before, change, onProgress) => (change
         ? window.runRenderJob("/api/keyframe_revise", { project, shot: shot.id, prompt: before, change }, { onProgress })
@@ -11868,7 +11982,7 @@
     ta.addEventListener("input", () => v2ClipDrafts.set(key, ta.value));
     neg.value = String((byText ? s.text_negative_prompt : s.negative_motion_prompt) || "").trim();
     ta.closest("label").after(_v2RewriteRow({
-      id: s.id, key: `clip:${key}`, ta, example: byText ? "e.g. make it a stormy night" : "e.g. the camera slowly pushes in", scratch: "the shot list (Step 13)",
+      id: s.id, key: `clip:${key}`, ta, example: byText ? "e.g. make it a stormy night" : "e.g. the camera slowly pushes in", scratch: "the shot list (Step 14)",
       keep: "Render the clip to keep it.", say: _v2ClipSay,
       put: text => {
         v2ClipDrafts.set(key, text);
@@ -12132,7 +12246,7 @@
       const scSpan = (sc && sc.timeline_range) ? ` (${sc.timeline_range})` : "";
       summary.textContent = v2KfState.total_shots
         ? `${v2KfState.scenes.length} scenes · ${v2KfState.total_shots + _v2KfTextShots().length} shots · ${v2KfState.rendered_shots} rendered · Total ${totalTc || 0}s` + _v2KfByText() + (sc ? ` · Viewing ${sc.id}: ${sc.heading}${scSpan}` : "")
-        : "No shots found yet. Generate your Shot List in Step 13 first.";
+        : "No shots found yet. Generate your Shot List in Step 14 first.";
     }
     if (badge) {
       badge.textContent = v2KfState.rendered_shots > 0
@@ -12155,7 +12269,7 @@
       card.className = "deliverable-card v2-kf-card";
       card.dataset.shotId = shot.id;
       if (shot.needs_attention) {
-        flagNeedsAttention(card, shot.attention_reason || "Specify exact character wardrobe/colors in Step 08");
+        flagNeedsAttention(card, shot.attention_reason || "Specify exact character wardrobe/colors in Step 09");
       }
 
       // 16:9 Preview Box
@@ -12227,7 +12341,7 @@
       tcRow.style.cssText = "display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;font-size:11px;color:var(--c-muted);margin-top:2px";
       const tcBadge = document.createElement("span");
       tcBadge.style.cssText = "padding:2px 8px;border-radius:999px;background:color-mix(in srgb, var(--c-blue) 12%, transparent);border:1px solid color-mix(in srgb, var(--c-blue) 35%, transparent);color:var(--c-blue);font-family:var(--font-mono)";
-      tcBadge.title = "Cumulative movie timeline position (synced with Step 13 Shot List & Step 21 Timeline)";
+      tcBadge.title = "Cumulative movie timeline position (synced with Step 14 Shot List & Step 21 Timeline)";
       tcBadge.textContent = `⏱ ${shot.timeline_range || `${shot.seconds}s`}`;
       const durWrap = document.createElement("label");
       durWrap.style.cssText = "display:inline-flex;align-items:center;gap:4px;font-size:11px;color:var(--c-text)";
@@ -12245,12 +12359,12 @@
         const nextSec = Math.round(Math.max(1.5, Math.min(12, parseFloat(durIn.value) || 4)) * 10) / 10;
         durIn.value = String(nextSec);
         if (!slug) return;
-        // Same payload as Step 13 (v2ShotEdit): {n, fields: {seconds}}. Sending {shot, seconds} made the route read
+        // Same payload as Step 14 (v2ShotEdit): {n, fields: {seconds}}. Sending {shot, seconds} made the route read
         // n = 0 and fields = undefined -> HTTP 400.
         const shotN = Number(shot.n) || parseInt(String(shot.id || "").split("-").pop(), 10) || 0;
         try {
           await callApi("/api/shot_edit", { project: slug, scene: sc.id, n: shotN, action: "edit", fields: { seconds: nextSec } });
-          setV2KfStatus(`✓ Aligned ${shot.id} to ${nextSec}s across Step 13, Step 18 & Step 21`);
+          setV2KfStatus(`✓ Aligned ${shot.id} to ${nextSec}s across Step 14, Step 18 & Step 21`);
           await loadV2Keyframes();
         } catch (err) {
           setV2KfStatus("Could not update shot duration: " + (err.message || err), true);
@@ -12262,7 +12376,7 @@
       tcRow.appendChild(durWrap);
       card.appendChild(tcRow);
 
-      // Attached Step 11 Turnaround & Step 12 Set Reference Strip
+      // Attached Step 12 Turnaround & Step 13 Set Reference Strip
       const charRefs = Array.isArray(shot.char_refs) ? shot.char_refs : [];
       const matchedLocs = Array.isArray(shot.matched_locations) ? shot.matched_locations : [];
       if (charRefs.length || matchedLocs.length || shot.prompt_outdated) {
@@ -12283,7 +12397,7 @@
             chip.addEventListener("click", () => window.open(cr.ref_url, "_blank"));
           } else {
             chip.className = "v2-kf-ref-chip v2-kf-ref-chip--missing";
-            chip.title = `No Step 11 turnaround found for ${cr.name} yet — generate in Step 11 for visual lock`;
+            chip.title = `No Step 12 turnaround found for ${cr.name} yet — generate in Step 12 for visual lock`;
             chip.textContent = `⚠ ${cr.name} (no turnaround)`;
           }
           refBar.appendChild(chip);
@@ -12301,8 +12415,8 @@
           locLbl.textContent = `🏛 ${matchedLocs.join(" + ") || "Set Plate"}`;
           locChip.appendChild(locLbl);
           locChip.title = shot.set_ref_url
-            ? "Locked Step 12 Set Plate attached as primary environment reference (click to inspect)"
-            : "Step 12 locked location description applied";
+            ? "Locked Step 13 Set Plate attached as primary environment reference (click to inspect)"
+            : "Step 13 locked location description applied";
           if (shot.set_ref_url) {
             locChip.style.cursor = "pointer";
             locChip.addEventListener("click", () => window.open(shot.set_ref_url, "_blank"));
@@ -12314,13 +12428,13 @@
           syncChip.type = "button";
           syncChip.className = "v2-kf-ref-chip v2-kf-ref-chip--sync";
           syncChip.textContent = "🔄 Sync Prompt";
-          syncChip.title = "Saved prompt differs from latest Steps 07–13 cast/set/shot details — click to refresh this shot's prompt";
+          syncChip.title = "Saved prompt differs from latest Steps 02–14 cast/set/shot details — click to refresh this shot's prompt";
           syncChip.addEventListener("click", () => {
             ta.value = shot.default_prompt;
             shot.prompt = shot.default_prompt;
             shot.prompt_outdated = false;
             syncChip.remove();
-            setV2KfStatus(`✓ Refreshed ${shot.id} prompt from latest Steps 07–13 (click Save Prompts or Generate to persist).`);
+            setV2KfStatus(`✓ Refreshed ${shot.id} prompt from latest Steps 02–14 (click Save Prompts or Generate to persist).`);
           });
           refBar.appendChild(syncChip);
         }
@@ -12662,7 +12776,7 @@
         anglePanel.style.display = "none";
         const aHdr = document.createElement("div");
         aHdr.style.cssText = "font-size:11px;font-weight:700;color:var(--c-violet)";
-        aHdr.textContent = `🎥 Shift Camera Angle from ${cloneSourceId || "Step 12 Set Plate"}`;
+        aHdr.textContent = `🎥 Shift Camera Angle from ${cloneSourceId || "Step 13 Set Plate"}`;
         const aRow = document.createElement("div");
         aRow.style.cssText = "display:flex;gap:6px;flex-wrap:wrap;align-items:center";
         const aSel = document.createElement("select");
@@ -13100,14 +13214,14 @@
         banner.textContent = "";
         const txt = document.createElement("span");
         txt.textContent = totalPlates === 0
-          ? `⚠️ No Step 12 set plates rendered yet (${missing.length} location(s) need plates) — backgrounds may drift between shots until Step 12 set plates are generated.`
-          : `⚠️ ${missing.length} location(s) still lack Step 12 set plates: ${missing.slice(0, 4).join(", ")}${missing.length > 4 ? "…" : ""}`;
+          ? `⚠️ No Step 13 set plates rendered yet (${missing.length} location(s) need plates) — backgrounds may drift between shots until Step 13 set plates are generated.`
+          : `⚠️ ${missing.length} location(s) still lack Step 13 set plates: ${missing.slice(0, 4).join(", ")}${missing.length > 4 ? "…" : ""}`;
         const goBtn = document.createElement("button");
         goBtn.type = "button";
         goBtn.className = "btn btn--primary";
         goBtn.style.cssText = "padding:4px 10px;font-size:11px;white-space:nowrap";
-        goBtn.textContent = "🏛 Go to Step 12";
-        goBtn.addEventListener("click", () => activateStep(12));
+        goBtn.textContent = "🏛 Go to Step 13";
+        goBtn.addEventListener("click", () => activateStep(13));
         banner.appendChild(txt);
         banner.appendChild(goBtn);
       } else {
@@ -13115,7 +13229,7 @@
       }
     }
 
-    // Pop up the modal dialog whenever entering Step 18 with ZERO Step 12 set plates
+    // Pop up the modal dialog whenever entering Step 18 with ZERO Step 13 set plates
     if (modal && currentStep === 18 && totalPlates === 0 && !v2KfDismissedSetPopupFor.has(slug)) {
       if (listEl) {
         listEl.textContent = "";
@@ -13489,7 +13603,7 @@
     if (window.studioEngines && $("v2KfPictureEngine")) {
       const sel = $("v2KfPictureEngine"), hints = {
         pose: "The new picture copies how the people stand in the shot's present picture (render or upload one first).",
-        instantid: "The new picture keeps the face of the shot's first character, from its Step 10 / 11 picture. One person per shot.",
+        instantid: "The new picture keeps the face of the shot's first character, from its Step 11 / 12 picture. One person per shot.",
       };
       window.studioEngines.setUp(sel, "picture", [], $("v2KfStatus"));
       sel.addEventListener("change", () => { $("v2KfPictureNote").textContent = hints[sel.value] || ""; });
@@ -13515,8 +13629,8 @@
           const res = await _v2AuditWithLog($("v2EarlyAuditOut18") || $("v2KfGrid"), `Shot continuity audit (${curSc || "all scenes"})`,
             (runId) => callApi("/api/v2_shot_continuity_audit", { project: slug, scene: curSc, record_sync: true, source_step: 18, audit_run: runId }));
           const rep12 = res && res.report ? res.report : {
-            step: 13,
-            label: "Step 13: Shot List",
+            step: 14,
+            label: "Step 14: Shot List",
             engine: res.engine || "deterministic",
             issues: Array.isArray(res.issues) ? res.issues : [],
             scorecard: Array.isArray(res.scorecard) ? res.scorecard : [],
@@ -13528,11 +13642,11 @@
           };
           window._v2EarlyAuditCache = window._v2EarlyAuditCache || {};
           window._v2EarlyAuditCache[`${slug}:13`] = rep12;
-          updateResolveBtnCount(13, rep12);
+          updateResolveBtnCount(14, rep12);
           const out18 = $("v2EarlyAuditOut18");
           if (out18) renderV2EarlyAuditPanel(18, out18, rep12);
-          const out13 = $("v2EarlyAuditOut13");
-          if (out13 && !out13.classList.contains("hidden")) renderV2EarlyAuditPanel(13, out13, rep12);
+          const out13 = $("v2EarlyAuditOut14");
+          if (out13 && !out13.classList.contains("hidden")) renderV2EarlyAuditPanel(14, out13, rep12);
           await loadV2Keyframes();
           if (typeof loadV2WorkflowSync === "function") await loadV2WorkflowSync(slug);
           setV2KfStatus(
@@ -13556,7 +13670,7 @@
         const slug = v2KfState.project || ($("proj")?.value || "").trim();
         if (!slug) { setV2KfStatus("Select a book in Step 01 first.", true); return; }
         plateAuditBox.style.display = "block";
-        plateAuditBox.innerHTML = `<div style="font-size:12px;color:var(--c-muted)">🧩 Building per-plate consistency contact sheets (Step 11 characters &amp; Step 12 sets vs Step 18 keyframes)…</div>`;
+        plateAuditBox.innerHTML = `<div style="font-size:12px;color:var(--c-muted)">🧩 Building per-plate consistency contact sheets (Step 12 characters &amp; Step 13 sets vs Step 18 keyframes)…</div>`;
         try {
           const res = await _v2AuditWithLog(plateAuditBox, "Plate consistency audit",
             (runId) => callApi("/api/v2_plate_audit", { project: slug, audit_run: runId }));
@@ -13571,7 +13685,7 @@
             html += `<div style="font-size:11px;color:var(--c-tungsten);margin-bottom:8px">${warns.map(w => `• ${esc(w)}`).join("<br>")}</div>`;
           }
           if (!sheets.length) {
-            html += `<div style="font-size:12px;color:var(--c-muted)">No plate sheets built yet — render Step 11 character turnarounds / Step 12 set plates and Step 18 keyframes first.</div>`;
+            html += `<div style="font-size:12px;color:var(--c-muted)">No plate sheets built yet — render Step 12 character turnarounds / Step 13 set plates and Step 18 keyframes first.</div>`;
           } else {
             html += `<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:10px">` +
               sheets.map(s => `<div style="background:var(--c-sunk);border:1px solid var(--c-line);border-radius:8px;padding:8px">
@@ -13593,7 +13707,7 @@
     if (btnGoStep12) {
       btnGoStep12.addEventListener("click", () => {
         if (warnModal) warnModal.style.display = "none";
-        activateStep(12);
+        activateStep(13);
       });
     }
     if (btnDismissWarn) {
@@ -13613,16 +13727,16 @@
       btnRebuildPrompts.addEventListener("click", async () => {
         const sc = (v2KfState.scenes || []).find(s => s.id === v2KfState.activeSceneId);
         if (!sc || !v2KfState.project) return;
-        setV2KfStatus(`Syncing ${sc.id} prompts from latest Steps 07–13 (cast, turnarounds, sets, shotlist)…`);
+        setV2KfStatus(`Syncing ${sc.id} prompts from latest Steps 02–14 (cast, turnarounds, sets, shotlist)…`);
         try {
           const res = await callApi("/api/v2_keyframe_sync_prompts", {
             project: v2KfState.project,
             scene: sc.id,
-            replace_edited: window.confirm(`Sync ${sc.id}'s prompts from Steps 07–13.\n\nOK: also replace the prompts you edited.\nCancel: keep your edited prompts.`),
+            replace_edited: window.confirm(`Sync ${sc.id}'s prompts from Steps 02–14.\n\nOK: also replace the prompts you edited.\nCancel: keep your edited prompts.`),
           });
           await loadV2Keyframes();
           const skipNote = (res.skipped_locked || res.skipped_user_edited) ? ` (${res.skipped_locked || 0} locked, ${res.skipped_user_edited || 0} edited by you kept)` : "";
-          setV2KfStatus(`✓ Synced ${res.updated || 0} prompt(s) in ${sc.id} with latest Steps 07–13 cast, turnarounds & sets${skipNote}.`);
+          setV2KfStatus(`✓ Synced ${res.updated || 0} prompt(s) in ${sc.id} with latest Steps 02–14 cast, turnarounds & sets${skipNote}.`);
         } catch (err) {
           setV2KfStatus("Sync failed: " + (err.message || err), true);
         }
@@ -13631,15 +13745,15 @@
     if (btnRebuildAllPrompts) {
       btnRebuildAllPrompts.addEventListener("click", async () => {
         if (!v2KfState.project) return;
-        setV2KfStatus("Syncing ALL unlocked scenes' prompts from latest Steps 07–13…");
+        setV2KfStatus("Syncing ALL unlocked scenes' prompts from latest Steps 02–14…");
         try {
           const res = await callApi("/api/v2_keyframe_sync_prompts", {
             project: v2KfState.project,
-            replace_edited: window.confirm("Sync every scene's prompts from Steps 07–13.\n\nOK: also replace the prompts you edited.\nCancel: keep your edited prompts."),
+            replace_edited: window.confirm("Sync every scene's prompts from Steps 02–14.\n\nOK: also replace the prompts you edited.\nCancel: keep your edited prompts."),
           });
           await loadV2Keyframes();
           const skipNote = (res.skipped_locked || res.skipped_user_edited) ? ` (${res.skipped_locked || 0} locked, ${res.skipped_user_edited || 0} edited by you kept)` : "";
-          setV2KfStatus(`✓ Synced ${res.updated || 0} prompt(s) across all scenes with latest Steps 07–13 cast, turnarounds & sets${skipNote}.`);
+          setV2KfStatus(`✓ Synced ${res.updated || 0} prompt(s) across all scenes with latest Steps 02–14 cast, turnarounds & sets${skipNote}.`);
         } catch (err) {
           setV2KfStatus("Sync all failed: " + (err.message || err), true);
         }
@@ -13801,7 +13915,7 @@
     }
   }
 
-  // ===== STEP 11: LOOK DEVELOPMENT & TURNAROUNDS =====
+  // ===== STEP 12: LOOK DEVELOPMENT & TURNAROUNDS =====
   let v2TurnState = { project: "", look: "pixar_3d", characters: [] };
 
   function setV2TurnStatus(msg, isErr) {
@@ -13811,7 +13925,7 @@
     el.classList.toggle("is-error", Boolean(isErr));
   }
 
-  // The prompt of every Step 11 picture: what it was drawn with, and what the button would send now (turnaround_prompts.py)
+  // The prompt of every Step 12 picture: what it was drawn with, and what the button would send now (turnaround_prompts.py)
   let _v2TurnPrompts = { project: "", characters: {} };
   let _v2TurnPromptsRun = 0;
 
@@ -13895,7 +14009,7 @@
     document.querySelectorAll("#v2TurnList .v2-turn-prompt").forEach(fillV2TurnPrompt);
   }
 
-  // Step 11 reads as a model sheet: each outfit's four views stand on one studio backdrop (the strip), each view's
+  // Step 12 reads as a model sheet: each outfit's four views stand on one studio backdrop (the strip), each view's
   // buttons and prompts in the column under it, then the sheets drawn from the views. Styles: static/css/step11.css.
   // The 360-degree turnaround: eight views 45 degrees apart, in two strips (right side to the back, then the left side
   // back round to the front). The first strip is the four views every character needs.
@@ -14041,7 +14155,7 @@
       summary.textContent = chars.length
         ? `${chars.length} ${chars.length === 1 ? "character" : "characters"}, ${totalOutfits} ${totalOutfits === 1 ? "outfit" : "outfits"}. `
           + `${doneViews} of ${totalViews} views drawn. Style: ${v2TurnState.look}.`
-        : "No characters yet. Run Step 08 (Continuity) or Step 10 (Cast) first, then press Sync descriptions.";
+        : "No characters yet. Run Step 09 (Continuity) or Step 11 (Cast) first, then press Sync descriptions.";
     }
     if (badge) badge.textContent = doneViews > 0 ? `${doneViews}/${totalViews} views` : `${chars.length} characters`;
 
@@ -14108,7 +14222,7 @@
       if (Array.isArray(c.aliases) && c.aliases.length) facts.push(`Also called ${c.aliases.join(", ")}.`);
       head.appendChild(t11El("p", "t11-facts", facts.join(" ")));
       head.appendChild(t11EditableText("p", "t11-desc", c.desc || "", `${display}'s description`,
-        `Edit ${display}'s description (saved to Step 10 Cast)`, (text) => ({ project: v2TurnState.project, character: c.name, text })));
+        `Edit ${display}'s description (saved to Step 11 Cast)`, (text) => ({ project: v2TurnState.project, character: c.name, text })));
       card.appendChild(head);
 
       outfits.forEach((of, ofIdx) => {
@@ -14127,15 +14241,15 @@
         } else if (of.wardrobe && of.wardrobe !== c.desc) {
           ofHead.appendChild(t11El("span", "t11-outfit-wardrobe", of.wardrobe));
         } else if (!of.wardrobe && !c.desc) {
-          ofHead.appendChild(t11El("span", "t11-outfit-wardrobe", "No wardrobe set in Step 08 yet."));
+          ofHead.appendChild(t11El("span", "t11-outfit-wardrobe", "No wardrobe set in Step 09 yet."));
         }
         if (of.id && of.id !== "default") {
           const btnDelOf = t11Button("Delete outfit", "btn--ghost t11-danger",
-            `Delete this outfit of ${display} (also removes it from Steps 08 and 10)`);
+            `Delete this outfit of ${display} (also removes it from Steps 09 and 11)`);
           btnDelOf.addEventListener("click", async () => {
             const ok = await showInstallApprovalModal(
               `Delete ${ofName.toLowerCase()} of ${display}?`,
-              `This removes the outfit "${(of.wardrobe || "").slice(0, 80)}" from Step 11 and Step 10 (Cast), and deletes its turnaround pictures.\n\nClick OK to delete, or Cancel to keep it.`
+              `This removes the outfit "${(of.wardrobe || "").slice(0, 80)}" from Step 12 and Step 11 (Cast), and deletes its turnaround pictures.\n\nClick OK to delete, or Cancel to keep it.`
             );
             if (!ok) return;
             setV2TurnStatus(`Deleting ${ofName.toLowerCase()} of ${display}…`);
@@ -14146,7 +14260,7 @@
                 outfit_index: ofIdx,
               });
               await loadV2Turnarounds();
-              setV2TurnStatus(`Deleted ${ofName.toLowerCase()} of ${display} (Step 08 updated too).`);
+              setV2TurnStatus(`Deleted ${ofName.toLowerCase()} of ${display} (Step 09 updated too).`);
             } catch (err) {
               setV2TurnStatus(`Could not delete ${ofName.toLowerCase()} of ${display}: ` + (err.message || err), true);
             }
@@ -14386,7 +14500,7 @@
           }
 
           mountV2TurnPrompt(box, c.name, outfitId, vk, vlabel);
-          mountRefPrompt(box, 11, `${c.name} (${vk.replace(/_/g, " ")}${of.id && of.id !== "default" ? ", " + of.id : ""})`, null);
+          mountRefPrompt(box, 12, `${c.name} (${vk.replace(/_/g, " ")}${of.id && of.id !== "default" ? ", " + of.id : ""})`, null);
           attachInlineDebugPane({
             card: box,
             mediaUrl: "/api/v2_turnaround_render",
@@ -14411,7 +14525,7 @@
         const sheets = t11El("div", "t11-sheets");
         const frontOk = hasOutfitFront;
         [["canvas", "/api/v2_turnaround_views", "All views in one picture", "the views", "The 3/4, profile and back drawn together from the front view. Fills only views not drawn yet; drawn views are kept."],
-         ["expressions", "/api/v2_expression_sheet", "Expression sheet", "the expression sheet", "Faces from Step 10, drawn from the front view."]
+         ["expressions", "/api/v2_expression_sheet", "Expression sheet", "the expression sheet", "Faces from Step 11, drawn from the front view."]
         ].forEach(([key, api, title, what, note]) => {
           const item = t11El("div", "t11-sheet-item");
           item.appendChild(t11El("h5", "", title));
@@ -14589,11 +14703,11 @@
 
   async function runV2Step10AutoAppearanceAudit(slug, { autoOpen = true } = {}) {
     if (!slug) return;
-    const outEl = $("v2EarlyAuditOut11");
+    const outEl = $("v2EarlyAuditOut12");
     try {
-      const res = await _v2AuditWithLog(outEl, "Step 11 appearance audit", (runId) => callApi("/api/v2_early_prompt_audit", {
+      const res = await _v2AuditWithLog(outEl, "Step 12 appearance audit", (runId) => callApi("/api/v2_early_prompt_audit", {
         project: slug,
-        step: 11,
+        step: 12,
         use_llm: false,
         auto_apply: false,
         record_sync: false,
@@ -14601,26 +14715,26 @@
       }));
       window._v2EarlyAuditCache = window._v2EarlyAuditCache || {};
       window._v2EarlyAuditCache[`${slug}:11`] = res;
-      updateResolveBtnCount(11, res);
+      updateResolveBtnCount(12, res);
       const pending = _v2GetPendingDecisions(res);
       if (outEl) {
         if (pending.length > 0) {
-          renderV2EarlyAuditPanel(11, outEl, res);
+          renderV2EarlyAuditPanel(12, outEl, res);
         } else {
           outEl.classList.add("hidden");
         }
       }
-      if (autoOpen && pending.length > 0 && currentStep === 11) {
+      if (autoOpen && pending.length > 0 && currentStep === 12) {
         const sig = slug + "|" + pending.map(it => `${it.target}:${it.fingerprint || it.issue || ""}`).join(";");
         const modal = $("v2AuditDecisionModal");
         const alreadyOpen = modal && modal.classList.contains("open");
         if (!alreadyOpen && sig !== _v2Step10LastAutoAuditSig) {
           _v2Step10LastAutoAuditSig = sig;
-          openV2AuditDecisionModal(11, res, 0);
+          openV2AuditDecisionModal(12, res, 0);
         }
       }
     } catch (e) {
-      // Non-fatal: Step 11 still renders turnarounds even if audit call fails
+      // Non-fatal: Step 12 still renders turnarounds even if audit call fails
     }
   }
 
@@ -14650,15 +14764,15 @@
           return;
         }
         btnSync.disabled = true;
-        setV2TurnStatus("Syncing character descriptions from Steps 06–08…");
+        setV2TurnStatus("Syncing character descriptions from Steps 08–09…");
         try {
           const res = await callApi("/api/v2_turnarounds_sync_descriptions", { project: slug });
           await loadV2Turnarounds();
           const n = Number(res?.updated || 0);
           setV2TurnStatus(
             n > 0
-              ? `✓ Updated ${n} character description(s) from Steps 06–08 (${(res.characters || []).join(", ")}).`
-              : "✓ All Step 11 character descriptions are already up to date."
+              ? `✓ Updated ${n} character description(s) from Steps 08–09 (${(res.characters || []).join(", ")}).`
+              : "✓ All Step 12 character descriptions are already up to date."
           );
         } catch (err) {
           setV2TurnStatus("Could not sync descriptions: " + (err.message || err), true);
@@ -14670,7 +14784,7 @@
     const btnRel = $("bV2TurnReload");
     if (btnRel) btnRel.addEventListener("click", () => loadV2Turnarounds());
     const selProj = $("proj");
-    if (selProj) selProj.addEventListener("change", () => { if (currentStep === 11) loadV2Turnarounds(); });
+    if (selProj) selProj.addEventListener("change", () => { if (currentStep === 12) loadV2Turnarounds(); });
 
     // Wire Step 19 Two-Pass Hybrid Video Prompt Exporter
     const btnHybVid = $("bV2HybridPromptsGen");
@@ -14868,7 +14982,7 @@
         };
         const scSegs = (tl.scenes || []).length
           ? tl.scenes.map((s, i) => [`${s.id} (${s.shots}sh · ${s.seconds}s)`, i % 2 === 0 ? "#2563eb" : "#1d4ed8", Math.max(1, s.seconds)])
-          : [["No shots yet (generate in Step 13)", "#334155", 1]];
+          : [["No shots yet (generate in Step 14)", "#334155", 1]];
         makeTrack("TRACK 1: VIDEO", "#f59e0b", scSegs);
         makeTrack("TRACK 2: DIALOGUE", "#10b981", [[`${c.dialogue_wavs || 0} rendered spoken dialogue WAV tracks`, c.dialogue_wavs ? "#059669" : "#334155", 1]]);
         makeTrack("TRACK 3: SCORE/SFX", "#a78bfa", [[`Foley: ${c.has_foley ? "Ready" : "Not rendered"} · Score: ${c.has_score ? "Ready" : "Not rendered"}`, (c.has_foley || c.has_score) ? "#7c3aed" : "#334155", 1]]);
@@ -15582,7 +15696,7 @@
       });
     }
 
-    // Adder #2: Dialogue & Narration Humanizer (Steps 06 & 16)
+    // Adder #2: Dialogue & Narration Humanizer (Steps 08 & 16)
     const runHumanizer = async (btn, statusEl, dialogueOnly, reloadFn) => {
       const slug = getSlug();
       if (!slug) return;
@@ -15736,9 +15850,20 @@
     let savedStep = 1;
     try {
       savedStep = parseInt(localStorage.getItem("studio_v2_active_step") || "1", 10) || 1;
-      if (localStorage.getItem("studio_v2_step_scheme") !== "2") {   // Step 09 (Props) was added: old Steps 09-22 are 10-23
+      const scheme = localStorage.getItem("studio_v2_step_scheme");
+      if (scheme !== "2" && scheme !== "3") {   // scheme 1 -> 2: Props became Step 09, old Steps 09-22 moved up one
         if (savedStep >= 9 && savedStep <= 22) savedStep += 1;
-        localStorage.setItem("studio_v2_step_scheme", "2");
+      }
+      if (scheme !== "3") {                     // scheme 2 -> 3: Style (07) and Hardware (14) became Steps 02 and 03
+        const to3 = { 2: 4, 3: 5, 4: 6, 5: 7, 6: 8, 7: 2, 8: 9, 9: 10, 10: 11, 11: 12, 12: 13, 13: 14, 14: 3 };
+        savedStep = to3[savedStep] || savedStep;
+        try {
+          const old = JSON.parse(localStorage.getItem("studio_v2_step_overrides") || "{}");
+          const moved = {};
+          for (const [k, v] of Object.entries(old)) moved[String(to3[Number(k)] || k)] = v;
+          localStorage.setItem("studio_v2_step_overrides", JSON.stringify(moved));
+        } catch (_) {}
+        localStorage.setItem("studio_v2_step_scheme", "3");
       }
     } catch (e) {}
     activateStep(savedStep);
@@ -15756,14 +15881,14 @@
       loadV2Coverage();
       loadV2Scope();
       loadV2GeminiStatus();
-      if (currentStep === 5) loadV2StoryBreakdown();
-      if (currentStep === 6) loadV2Screenplay();
-      if (currentStep === 8) loadV2Continuity();
-      if (currentStep === 9) loadV2PropsBackdrops();
-      if (currentStep === 10) loadV2Cast();
-      if (currentStep === 11) loadV2Turnarounds();
-      if (currentStep === 12) loadV2Locations();
-      if (currentStep === 13) loadV2ShotList();
+      if (currentStep === 7) loadV2StoryBreakdown();
+      if (currentStep === 8) loadV2Screenplay();
+      if (currentStep === 9) loadV2Continuity();
+      if (currentStep === 10) loadV2PropsBackdrops();
+      if (currentStep === 11) loadV2Cast();
+      if (currentStep === 12) loadV2Turnarounds();
+      if (currentStep === 13) loadV2Locations();
+      if (currentStep === 14) loadV2ShotList();
       if (currentStep === 15) loadV2VoiceCast();
       if (currentStep === 16) loadV2Dialogue();
       if (currentStep === 17) loadV2SoundDesign();

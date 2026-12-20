@@ -1,13 +1,13 @@
-"""Every step keeps what it makes in its own folder inside the project: <project>/steps/<NN>_<step id>/.
+"""Every step keeps what it makes in its own folder inside the project: <project>/steps/<NN>_<pill name>/ (step_numbers.folder_name).
 
 OWNED lists what belongs to which step (a file or folder, by its old place in the project). The code keeps writing
 paths the old way (pd / "screenplay" / "scene-S001.json"); a project folder from layout.project_dir() is a ProjectDir,
 whose "/" sends each owned path to its step folder:
 
-    pd / "screenplay"                     -> <project>/steps/06_screenplay/screenplay
+    pd / "screenplay"                     -> <project>/steps/08_script/screenplay
     pd / "keyframes_v2.json"              -> <project>/steps/18_keyframes/keyframes_v2.json
-    pd / "assets" / "turnarounds"         -> <project>/steps/11_lookdev/turnarounds
-    pd / "readin" / "coverage.json"       -> <project>/steps/03_coverage/coverage.json
+    pd / "assets" / "turnarounds"         -> <project>/steps/12_turnaround/turnarounds
+    pd / "readin" / "coverage.json"       -> <project>/steps/05_coverage/coverage.json
     pd / "project.json"                   -> <project>/project.json          (not owned by one step: stays)
 
 A project made before this still has the old places until migrate_project() moves them (the Studio does it for every
@@ -36,23 +36,23 @@ log = logging.getLogger("studio.step_layout")
 # (old place, step, new place inside the step folder; "{name}" = the old place's last part)
 OWNED: tuple[tuple[str, int, str], ...] = (
     ("source", 1, "{name}"), ("source_text.txt", 1, "{name}"), ("sources.json", 1, "{name}"),
-    ("chapters", 2, "{name}"), ("chapters.json", 2, "{name}"),
-    ("readin/coverage.json", 3, "{name}"), ("readin/critique.json", 3, "{name}"),
-    ("readin/development.json", 4, "{name}"), ("production.json", 4, "{name}"),
-    ("readin/beats.json", 5, "{name}"), ("adaptation", 5, "{name}"),
-    ("screenplay", 6, "{name}"), ("readin/screenplay.json", 6, "screenplay_draft.json"),
-    ("global_params.json", 7, "{name}"),
-    ("cast_lock.json", 8, "{name}"), ("project_rules.json", 8, "{name}"),
-    ("{project}.json", 8, "{name}"), ("{project}.json.bak", 8, "{name}"),
-    ("props_backdrops.json", 9, "{name}"), ("assets/props", 9, "props"),
-    ("cast_removed.json", 10, "{name}"), ("character_identity.json", 10, "{name}"),
-    ("step10_appearance_locks.json", 10, "{name}"), ("wardrobe_states.json", 10, "{name}"),
-    ("assets/cast_refs", 10, "pictures"),
-    ("assets/turnarounds", 11, "turnarounds"),
-    ("sets_custom.json", 12, "{name}"), ("sets_deleted.json", 12, "{name}"), ("sets_state.json", 12, "{name}"),
-    ("sets_views.json", 12, "{name}"), ("assets/sets", 12, "sets"),
-    ("shots", 13, "{name}"), ("assets/previs", 13, "previs"),
-    ("step_models.json", 14, "{name}"),
+    ("chapters", 4, "{name}"), ("chapters.json", 4, "{name}"),
+    ("readin/coverage.json", 5, "{name}"), ("readin/critique.json", 5, "{name}"),
+    ("readin/development.json", 6, "{name}"), ("production.json", 6, "{name}"),
+    ("readin/beats.json", 7, "{name}"), ("adaptation", 7, "{name}"),
+    ("screenplay", 8, "{name}"), ("readin/screenplay.json", 8, "screenplay_draft.json"),
+    ("global_params.json", 2, "{name}"),
+    ("cast_lock.json", 9, "{name}"), ("project_rules.json", 9, "{name}"),
+    ("{project}.json", 9, "{name}"), ("{project}.json.bak", 9, "{name}"),
+    ("props_backdrops.json", 10, "{name}"), ("assets/props", 10, "props"),
+    ("cast_removed.json", 11, "{name}"), ("character_identity.json", 11, "{name}"),
+    ("step10_appearance_locks.json", 11, "{name}"), ("wardrobe_states.json", 11, "{name}"),
+    ("assets/cast_refs", 11, "pictures"),
+    ("assets/turnarounds", 12, "turnarounds"),
+    ("sets_custom.json", 13, "{name}"), ("sets_deleted.json", 13, "{name}"), ("sets_state.json", 13, "{name}"),
+    ("sets_views.json", 13, "{name}"), ("assets/sets", 13, "sets"),
+    ("shots", 14, "{name}"), ("assets/previs", 14, "previs"),
+    ("step_models.json", 3, "{name}"), ("hardware.json", 3, "{name}"),
     ("voice_cast.json", 15, "{name}"), ("audio/voice_refs", 15, "voice_refs"),
     ("dialogue_lines.json", 16, "{name}"), ("audio/dialogue", 16, "dialogue"),
     ("sound_design_v2.json", 17, "{name}"), ("audio/score", 17, "score"), ("audio/foley", 17, "foley"),
@@ -66,8 +66,8 @@ OWNED: tuple[tuple[str, int, str], ...] = (
 )
 # places an earlier version of OWNED used inside the step folders -> where they go now (migrate_project moves them)
 FORMER: tuple[tuple[str, str], ...] = (
-    ("steps/04_format/adaptation.json", "steps/05_structure/adaptation/adaptation.json"),
-    ("steps/05_structure/treatment.md", "steps/05_structure/adaptation/treatment.md"),
+    ("steps/06_scope/adaptation.json", "steps/07_outline/adaptation/adaptation.json"),
+    ("steps/07_outline/treatment.md", "steps/07_outline/adaptation/treatment.md"),
 )
 NO_MOVE_ENV = "STUDIO_NO_STEP_MOVE"     # set (tests do) to keep migrate_all from moving anything
 MANIFEST = "steps/_moved.json"          # what migrate_project moved, so --undo can put it back
@@ -78,12 +78,9 @@ _lock = threading.RLock()
 
 @functools.lru_cache(maxsize=None)
 def step_folder(step: int) -> str:
-    """'06_screenplay': the step's folder name (studio_app/step_numbers.STEPS)."""
+    """'08_script': the step's folder name, as its pill (studio_app/step_numbers.folder_name)."""
     from studio_app import step_numbers
-    for n, sid, *_ in step_numbers.STEPS:
-        if n == step:
-            return f"{n:02d}_{sid}"
-    raise ValueError(f"no step {step}")
+    return step_numbers.folder_name(step)
 
 
 def _match(root: Path, parts: tuple[str, ...]):
@@ -300,7 +297,7 @@ def migrate_project(root: Path, *, legacy_characters: Path | None = None) -> dic
         pairs = _old_places(root)
         pairs += [(root / f, root / t) for f, t in FORMER if (root / f).is_file()]
         if legacy_characters is not None and legacy_characters.is_dir():
-            pairs.append((legacy_characters, root / "steps" / step_folder(10) / "characters"))
+            pairs.append((legacy_characters, root / "steps" / step_folder(11) / "characters"))
         if not pairs:
             return report
         man_path = root / MANIFEST

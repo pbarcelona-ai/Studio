@@ -7,7 +7,7 @@ to measure:
 - Dominant color palette (hex swatches), average luma brightness, and contrast (via Pillow)
 
 Outputs reusable `references/Editing Style Guide.md` and `references/editing_style.json` inside
-the active book project so Step 13 (Shot List), Step 21 (Timeline), and Step 23 (Exports/Captions)
+the active book project so Step 14 (Shot List), Step 21 (Timeline), and Step 23 (Exports/Captions)
 can adopt the reference's real pacing and look.
 """
 from __future__ import annotations
@@ -245,7 +245,7 @@ def analyze_reference_videos(
         "",
         "## Pacing & Cut Rhythm",
         f"- **Style Profile:** {pacing_label}",
-        f"- **Average Shot Length:** {overall_avg_shot:.2f}s (target Step 13 shot durations around {max(1.5, overall_avg_shot - 0.6):.1f}–{overall_avg_shot + 0.8:.1f}s)",
+        f"- **Average Shot Length:** {overall_avg_shot:.2f}s (target Step 14 shot durations around {max(1.5, overall_avg_shot - 0.6):.1f}–{overall_avg_shot + 0.8:.1f}s)",
         f"- **Recommended Step 21 Transition:** {'Hard cuts (0.0s)' if rec_crossfade == 0 else f'Short crossfade ({rec_crossfade:.1f}s)'}",
         f"- **Primary Aspect Ratio:** {dominant_aspect}",
         "",
@@ -256,7 +256,7 @@ def analyze_reference_videos(
         "",
         "## Visual Mood & Color Palette",
         f"- **Lighting Mood:** {dominant_mood}",
-        f"- **Dominant Hex Swatches:** {', '.join(merged_palette) if merged_palette else 'Auto from Step 07 style'}",
+        f"- **Dominant Hex Swatches:** {', '.join(merged_palette) if merged_palette else 'Auto from Step 02 style'}",
         "",
         "## Per-Reference Breakdown",
     ]

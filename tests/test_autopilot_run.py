@@ -82,10 +82,10 @@ def test_every_step_runs_in_order_with_the_requests_of_the_page(studio) -> None:
              "/api/shot_list_approve", "/api/redo_audio", "/api/v2_dialogue_render", "/api/v2_sound_design_render", "/api/v2_keyframe_render",
              "/api/v2_lipsync_run", "/api/v2_audio_mix_render", "/api/v2_export_make"]
     assert [p for p in posts if p in order] == sorted([p for p in posts if p in order], key=order.index)
-    # Step 07: 29,000 words read in about 200 minutes, filmed at 70%: 140 minutes, and the look's recipe
+    # Step 02: 29,000 words read in about 200 minutes, filmed at 70%: 140 minutes, and the look's recipe
     assert studio.bodies("/api/global_params") == [{"project": "demo", "look": "pixar3d", "positives": "soft light", "target_minutes": 140.0}]
     assert studio.bodies("/api/read_it_in") == [{"project": "demo", "engine": "local", "claude_model": "qwen", "minutes": 140.0}]
-    # Step 11: every missing view of every outfit, the front first, then each outfit's 3-Panel Pro Sheet
+    # Step 12: every missing view of every outfit, the front first, then each outfit's 3-Panel Pro Sheet
     assert studio.bodies("/api/v2_turnaround_render")[0] == {"project": "demo", "character": "Tommy", "outfit_id": "pj", "view": "front",
                                                              "desc": "a boy", "wardrobe": "pyjamas", "look": "pixar3d", "engine": "local"}
     assert [(b["character"], b["outfit_id"], b["view"]) for b in studio.bodies("/api/v2_turnaround_render")] == [
@@ -93,7 +93,7 @@ def test_every_step_runs_in_order_with_the_requests_of_the_page(studio) -> None:
         ("Judah", "default", "three_quarter"), ("Judah", "default", "profile"), ("Judah", "default", "back")]
     assert [(b["character"], b["outfit_id"], b["sheet_mode"]) for b in studio.bodies("/api/v2_turnaround_sheet")] == [
         ("Tommy", "pj", "auto"), ("Judah", "default", "auto")]
-    # Step 12: not the kitchen (it has a plate), not the bridge (deleted), the living room once
+    # Step 13: not the kitchen (it has a plate), not the bridge (deleted), the living room once
     assert [b["name"] for b in studio.bodies("/api/v2_set_render")] == ["Living Room"]
     # Steps 15-16: only the scenes of the shots drawn now (kfLimit 2: S001-02 and S002-01, with S001-01 and S002-02 ready)
     assert [ln["id"] for b in studio.bodies("/api/v2_dialogue_render") for ln in b["lines"]] == ["S001-L1"]
@@ -121,16 +121,16 @@ def test_a_failure_the_page_ignored_is_noted_and_one_it_stopped_on_stops_the_run
 def test_every_step_is_audited_with_its_fixes_applied_before_anything_is_drawn_from_it(studio) -> None:
     autopilot_run.run("demo", CFG)
     audited = [b["step"] for b in studio.bodies("/api/v2_early_prompt_audit")]
-    assert audited == [2, 7, 3, 4, 5, 6, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23]
+    assert audited == [4, 2, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 3, 15, 16, 17, 18, 19, 20, 21, 22, 23]
     assert all(b["auto_apply"] and b["use_llm"] and b["record_sync"] for b in studio.bodies("/api/v2_early_prompt_audit"))
     seq = [(p, b.get("step")) for _, p, b in studio.calls]
     def at(path, step=None):
         return seq.index((path, step))
     # the book is audited before it is approved, the shot list too; pictures and clips after their step's audit
-    assert at("/api/v2_early_prompt_audit", 8) < at("/api/continuity_approve")
-    assert at("/api/v2_early_prompt_audit", 13) < at("/api/shot_list_approve")
-    assert at("/api/v2_early_prompt_audit", 11) < at("/api/v2_turnaround_render")
-    assert at("/api/v2_early_prompt_audit", 12) < at("/api/v2_set_render")
+    assert at("/api/v2_early_prompt_audit", 9) < at("/api/continuity_approve")
+    assert at("/api/v2_early_prompt_audit", 14) < at("/api/shot_list_approve")
+    assert at("/api/v2_early_prompt_audit", 12) < at("/api/v2_turnaround_render")
+    assert at("/api/v2_early_prompt_audit", 13) < at("/api/v2_set_render")
     assert at("/api/v2_early_prompt_audit", 18) < at("/api/v2_shot_continuity_audit") < at("/api/v2_keyframe_render")
     assert seq.index(("/api/v2_keyframe_render", None)) < at("/api/v2_plate_audit")
     assert at("/api/v2_early_prompt_audit", 22) < at("/api/v2_export_make") < at("/api/v2_early_prompt_audit", 23)
@@ -149,13 +149,13 @@ def test_nothing_waits_for_the_user_every_finding_gets_its_recommended_fix(studi
         {"issue": "two names", "target": "S001 line 3", "scene_id": "S001", "line_index": 2, "field": "dialogue", "ambiguous": True,
          "needs_user_decision": True, "options": [{"label": "Use Tommy", "replacement_text": "TOMMY"}, {"label": "Use Tom", "replacement_text": "TOM"}]},
         {"issue": "no option", "target": "Kitchen", "needs_user_decision": True},
-        {"issue": "two moments", "target": "Step 06 Screenplay Editor", "field": "S001-02.txt",
+        {"issue": "two moments", "target": "Step 08 Screenplay Editor", "field": "S001-02.txt",
          "options": [{"label": "Fix this prompt", "replacement_text": "one still moment"}]},
         {"issue": "cannot fix", "target": "Bridge", "options": [{"label": "A", "replacement_text": "x"}]},
         {"issue": "just a note", "target": "Hall"}]}
 
     def answer(method, path, req):
-        if path == "/api/v2_early_prompt_audit" and req.body["step"] == 6:
+        if path == "/api/v2_early_prompt_audit" and req.body["step"] == 8:
             studio.calls.append((method, path, dict(req.body)))
             return 200, report
         if path == "/api/v2_early_audit_resolve" and req.body["issue"] == "cannot fix":
@@ -174,16 +174,16 @@ def test_nothing_waits_for_the_user_every_finding_gets_its_recommended_fix(studi
     assert res["status"] == "ok"
     picked = {b["issue"]: (b["step"], b["replacement_text"], b["option_label"], b["keep_original"])
               for b in studio.bodies("/api/v2_early_audit_resolve")}
-    assert picked == {"two names": (6, "TOMMY", "Use Tommy", False),                       # the first option: the recommended one
-                      "no option": (6, "", "Kept as written (no fix offered)", True),
-                      "two moments": (6, "one still moment", "Fix this prompt", False),
-                      "cannot fix": (6, "x", "A", False)}
+    assert picked == {"two names": (8, "TOMMY", "Use Tommy", False),                       # the first option: the recommended one
+                      "no option": (8, "", "Kept as written (no fix offered)", True),
+                      "two moments": (8, "one still moment", "Fix this prompt", False),
+                      "cannot fix": (8, "x", "A", False)}
     two = next(b for b in studio.bodies("/api/v2_early_audit_resolve") if b["issue"] == "two names")
     assert (two["scene_id"], two["line_index"], two["field"], two["target"]) == ("S001", 2, "dialogue", "S001 line 3")
-    assert ("  ✓ Step 06 audit: 6 finding(s), 1 fixed by the audit, 3 recommended fix(es) applied, 1 could not be applied, "
+    assert ("  ✓ Step 08 audit: 6 finding(s), 1 fixed by the audit, 3 recommended fix(es) applied, 1 could not be applied, "
             "1 note(s) with no fix.") in log
     assert any('fix for "cannot fix" not applied: Character \'Bridge\' not found' in ln for ln in log)
-    assert "  ✓ Step 07 audit: no findings." in log
+    assert "  ✓ Step 02 audit: no findings." in log
     assert "  ⚠ Shot continuity audit not run: no writer" in log
     assert not any("Resolve Decisions" in ln or "waiting" in ln for ln in log)
     assert "/api/v2_keyframe_render" in studio.paths()
@@ -197,36 +197,36 @@ def test_a_step_audited_since_its_last_change_is_not_audited_again(studio, tmp_p
     pd = tmp_path / "demo"
     for n in range(1, 24):
         (pd / "steps" / step_layout.step_folder(n)).mkdir(parents=True)
-    (pd / "steps" / step_layout.step_folder(3) / "coverage.json").write_text("{}", encoding="utf-8")
+    (pd / "steps" / step_layout.step_folder(5) / "coverage.json").write_text("{}", encoding="utf-8")
     old = time.time() - 600
-    os.utime(pd / "steps" / step_layout.step_folder(3) / "coverage.json", (old, old))
-    for st in (3, 4, 5):
+    os.utime(pd / "steps" / step_layout.step_folder(5) / "coverage.json", (old, old))
+    for st in (5, 6, 7):
         early_prompt_audit.save_step_report(pd, st, {"ok": True, "issues": [], "audited_at": old + 60})
-    # Step 05 was audited before a change of Step 05: it is audited again; 03 and 04 are not
-    (pd / "steps" / step_layout.step_folder(5) / "beats.json").write_text("{}", encoding="utf-8")
-    autopilot_run._audit("demo", 3, 4, 5)
-    assert [b["step"] for b in studio.bodies("/api/v2_early_prompt_audit")] == [5]
+    # Step 07 was audited before a change of Step 07: it is audited again; 03 and 04 are not
+    (pd / "steps" / step_layout.step_folder(7) / "beats.json").write_text("{}", encoding="utf-8")
+    autopilot_run._audit("demo", 5, 6, 7)
+    assert [b["step"] for b in studio.bodies("/api/v2_early_prompt_audit")] == [7]
     # the audit of 05 is dated after its fixes: the next run audits none of them
     studio.calls = []
-    autopilot_run._audit("demo", 3, 4, 5)
+    autopilot_run._audit("demo", 5, 6, 7)
     assert studio.bodies("/api/v2_early_prompt_audit") == []
-    # a change in Step 03 is a change for every step after it (each is checked against the steps before it)
+    # a change in Step 05 is a change for every step after it (each is checked against the steps before it)
     time.sleep(0.05)
-    (pd / "steps" / step_layout.step_folder(3) / "coverage.json").write_text('{"x": 1}', encoding="utf-8")
-    autopilot_run._audit("demo", 3, 4, 5)
-    assert [b["step"] for b in studio.bodies("/api/v2_early_prompt_audit")] == [3, 4, 5]
+    (pd / "steps" / step_layout.step_folder(5) / "coverage.json").write_text('{"x": 1}', encoding="utf-8")
+    autopilot_run._audit("demo", 5, 6, 7)
+    assert [b["step"] for b in studio.bodies("/api/v2_early_prompt_audit")] == [5, 6, 7]
     # a finding an earlier audit left waiting still gets its recommended fix, without a new audit
     studio.calls = []
-    early_prompt_audit.save_step_report(pd, 4, {"ok": True, "audited_at": time.time() + 5, "issues": [
+    early_prompt_audit.save_step_report(pd, 6, {"ok": True, "audited_at": time.time() + 5, "issues": [
         {"issue": "pick one", "target": "rating", "needs_user_decision": True, "options": [{"label": "PG", "replacement_text": "PG"}]}]})
-    autopilot_run._audit("demo", 4)
+    autopilot_run._audit("demo", 6)
     assert studio.bodies("/api/v2_early_prompt_audit") == []
     assert [b["replacement_text"] for b in studio.bodies("/api/v2_early_audit_resolve")] == ["PG"]
     # a change of the checks themselves counts too: the new checks look at every step again
     studio.calls = []
     autopilot_run._audit_code_changed = lambda: time.time() + 60
-    autopilot_run._audit("demo", 3)
-    assert [b["step"] for b in studio.bodies("/api/v2_early_prompt_audit")] == [3]
+    autopilot_run._audit("demo", 5)
+    assert [b["step"] for b in studio.bodies("/api/v2_early_prompt_audit")] == [5]
 
 
 def test_a_studio_job_that_failed_stops_the_run(studio) -> None:
@@ -286,7 +286,7 @@ def test_the_route_starts_one_run_per_project_and_stop_ends_it_between_steps(stu
     assert again["job_id"] == job["job_id"] and again["already_running"]
     _, st = api.dispatch("GET", "/api/v2_autopilot_run", Request(query={"project": ["runonce"]}))
     assert st["running"] and st["job_id"] == job["job_id"]
-    assert there.wait(5)                                                          # it is at Step 07
+    assert there.wait(5)                                                          # it is at Step 02
     render_jobs.cancel_render_job(job["job_id"])
     go.set()
     rec = _wait(job["job_id"])
@@ -300,7 +300,7 @@ def test_a_finished_run_shows_its_stages_and_log(studio) -> None:
     _, job = api.dispatch("POST", "/api/v2_autopilot_run", Request(body={"project": "logme", "cfg": CFG}))
     rec = _wait(job["job_id"])
     assert rec["status"] == "done" and rec["stage"] == {"pct": 100, "text": "🎉 Full Film Complete! Opening Cinema Premiere (Step 23)…"}
-    assert "▸ Step 02: Reading book & splitting chapters…" in rec["log"] and "  ✓ Master audio mixed." in rec["log"]
+    assert "▸ Step 04: Reading book & splitting chapters…" in rec["log"] and "  ✓ Master audio mixed." in rec["log"]
 
 
 def test_the_page_only_starts_and_shows_the_run() -> None:

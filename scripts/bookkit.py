@@ -53,7 +53,7 @@ def project_dir(slug):
 def continuity_file(pdir):
     """The continuity-book file of a book: <book name>.json inside the book's folder."""
     import step_layout
-    pdir = step_layout.project_path(step_layout.project_path(pdir))        # Step 08's folder: steps/08_continuity/<book>.json
+    pdir = step_layout.project_path(step_layout.project_path(pdir))        # Step 09's folder: steps/09_continuity/<book>.json
     return pdir / f"{pdir.name}.json"
 
 
@@ -271,7 +271,7 @@ def local_chat(messages, model=None, max_tokens=4096, temperature=0.8, timeout=9
     (local_runners/koboldcpp.py); it gets room for a thinking model's reasoning plus a whole scene or shot list.
     think=False (the default) turns a thinking model's hidden reasoning off, as Studio's KoboldCpp already runs
     (enable_thinking false): on Ollama, qwen3.8:27b spent 16,384 tokens thinking before one cast-record JSON reply and
-    was cut off, then 11,088 on the retry, 5.5 of Step 08's 9 minutes (2026-12-18). Ollama's OpenAI endpoint takes
+    was cut off, then 11,088 on the retry, 5.5 of Step 09's 9 minutes (2026-12-18). Ollama's OpenAI endpoint takes
     reasoning_effort "none" for this; it ignores "think": false."""
     if not (model or "").strip():
         model = default_local_model()

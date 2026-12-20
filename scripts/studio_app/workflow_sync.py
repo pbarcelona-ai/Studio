@@ -24,19 +24,19 @@ log = logging.getLogger("studio.workflow_sync")
 
 _ACTIONS: dict[int, str] = {   # what the sync banner asks the user to do in each step
     1: "Save or re-ingest your updated story source in Step 01",
-    2: "Review and save chapter splits in Step 02",
-    3: "Regenerate Coverage & Logline in Step 03",
-    4: "Confirm and save Format & Runtime Scope in Step 04",
-    5: "Regenerate, sync from screenplay, or save Story Outline & Beat Sheet in Step 05",
-    6: "Update or regenerate the Screenplay in Step 06",
-    7: "Click '💾 Apply Style to Book' in Step 07",
-    8: "Click '💾 Save Continuity' or 'Rebuild Continuity Book' in Step 08",
-    9: "Click 'Pull from Script' or '💾 Save' on an edited prop or backdrop in Step 09",
-    10: "Click '🔄 Sync from Continuity', '📷 Import Photo', or '💾 Save' on a character in Step 10",
-    11: "Update affected Character Turnarounds in Step 11 by clicking '✨ Generate' / '↺ Re-roll', '🎨 Restyle', or '📷' upload on any character view",
-    12: "Update affected Static Set Plates in Step 12 by clicking '🎨 Generate / Re-convert', '📷 Import Photo', or '📌 Set Baseline' on any set card",
-    13: "Click 'Regenerate Shot List' or '💾 Save' on an edited shot in Step 13",
-    14: "Confirm your compute settings in Step 14",
+    2: "Click '💾 Apply Style to Book' in Step 02",
+    3: "Confirm your compute settings in Step 03",
+    4: "Review and save chapter splits in Step 04",
+    5: "Regenerate Coverage & Logline in Step 05",
+    6: "Confirm and save Format & Runtime Scope in Step 06",
+    7: "Regenerate, sync from screenplay, or save Story Outline & Beat Sheet in Step 07",
+    8: "Update or regenerate the Screenplay in Step 08",
+    9: "Click '💾 Save Continuity' or 'Rebuild Continuity Book' in Step 09",
+    10: "Click 'Pull from Script' or '💾 Save' on an edited prop or backdrop in Step 10",
+    11: "Click '🔄 Sync from Continuity', '📷 Import Photo', or '💾 Save' on a character in Step 11",
+    12: "Update affected Character Turnarounds in Step 12 by clicking '✨ Generate' / '↺ Re-roll', '🎨 Restyle', or '📷' upload on any character view",
+    13: "Update affected Static Set Plates in Step 13 by clicking '🎨 Generate / Re-convert', '📷 Import Photo', or '📌 Set Baseline' on any set card",
+    14: "Click 'Regenerate Shot List' or '💾 Save' on an edited shot in Step 14",
     15: "Review and save Voice Casting in Step 15",
     16: "Re-render affected Spoken Dialogue lines in Step 16",
     17: "Re-render affected Score or Foley SFX cues in Step 17",
@@ -90,33 +90,33 @@ def step_has_existing_artifacts(pd: Path, slug: str, step: int) -> bool:
     """Return True if the project already has generated work on disk for `step`."""
     if step == 1:
         return (pd / "source_text.txt").is_file() or _has_files(pd / "source", "*", min_bytes=1)
-    if step == 2:
-        return (pd / "chapters.json").is_file() or _has_files(pd / "chapters", "*", min_bytes=1)
-    if step == 3:
-        return (pd / "readin" / "coverage.json").is_file()
     if step == 4:
-        return (pd / "adaptation" / "adaptation.json").is_file()
+        return (pd / "chapters.json").is_file() or _has_files(pd / "chapters", "*", min_bytes=1)
     if step == 5:
-        return (pd / "adaptation" / "adaptation.json").is_file() or (pd / "adaptation" / "treatment.md").is_file()
+        return (pd / "readin" / "coverage.json").is_file()
     if step == 6:
-        return _has_files(pd / "screenplay", "scene-*.json", min_bytes=2)
+        return (pd / "adaptation" / "adaptation.json").is_file()
     if step == 7:
-        return (pd / "global_params.json").is_file()
+        return (pd / "adaptation" / "adaptation.json").is_file() or (pd / "adaptation" / "treatment.md").is_file()
     if step == 8:
-        return (pd / f"{slug}.json").is_file() or (pd / "continuity.json").is_file()
+        return _has_files(pd / "screenplay", "scene-*.json", min_bytes=2)
+    if step == 2:
+        return (pd / "global_params.json").is_file()
     if step == 9:
-        return (pd / "props_backdrops.json").is_file() or _has_files(pd / "assets" / "props", "*.png")
+        return (pd / f"{slug}.json").is_file() or (pd / "continuity.json").is_file()
     if step == 10:
+        return (pd / "props_backdrops.json").is_file() or _has_files(pd / "assets" / "props", "*.png")
+    if step == 11:
         import character_tokens
         try:
             return bool(character_tokens.list_characters(slug))
         except Exception:
             return (pd / "cast_lock.json").is_file()
-    if step == 11:
-        return _has_files(pd / "assets" / "turnarounds", "*.png")
     if step == 12:
-        return _has_files(pd / "assets" / "sets", "*.png") or (pd / "sets_views.json").is_file()
+        return _has_files(pd / "assets" / "turnarounds", "*.png")
     if step == 13:
+        return _has_files(pd / "assets" / "sets", "*.png") or (pd / "sets_views.json").is_file()
+    if step == 14:
         return (pd / "shots" / "shotlist.json").is_file()
     if step == 15:
         return (pd / "voice_cast.json").is_file()
@@ -349,9 +349,9 @@ def auto_cascade_sync(
 
     # Bump per-step sync versions in workflow_sync_queue.json so UI auto-reloads stale steps on entry
     ai_step_labels = {
-        3: "Coverage & Logline (AI)",
-        5: "Story Outline (AI)",
-        6: "Screenplay (AI)",
+        5: "Coverage & Logline (AI)",
+        7: "Story Outline (AI)",
+        8: "Screenplay (AI)",
         _S.CONTINUITY: "Continuity Book (AI)",
         _S.SHOTS: "Shot List (AI)",
     }

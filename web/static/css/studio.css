@@ -2282,7 +2282,7 @@
   .v2-app-bar__status { font-size: 12px; color: var(--c-muted); }
   .v2-app-bar__status--err { color: var(--c-red); }
 
-  /* Paste the llama.cpp chat's reply back into Steps 12 / 17 (prompt_chat.js) */
+  /* Paste the llama.cpp chat's reply back into Steps 13 / 17 (prompt_chat.js) */
   .v2-chat-paste { border: 1px solid var(--c-line); border-radius: var(--radius); padding: 8px 12px; background: color-mix(in srgb, var(--c-sunk) 60%, transparent); }
   .v2-chat-paste > summary { cursor: pointer; font-size: 13px; font-weight: 600; color: var(--c-ok); min-height: 32px; display: flex; align-items: center; }
   .v2-chat-paste > summary:focus-visible { outline: 2px solid var(--c-blue); outline-offset: 2px; }
@@ -2408,6 +2408,22 @@
     font-size: 11px;
     top: 3px;
     right: 3px;
+  }
+  /* The save sits beside the picture, in a strip on its right, so it never covers what is being judged */
+  .studio-media-save-host--side {
+    box-sizing: border-box;
+    padding-right: 30px;
+  }
+  .studio-media-save-host--side > .studio-save-as-btn {
+    top: 0;
+    right: 0;
+    width: 26px;
+    height: 26px;
+    padding: 0;
+    justify-content: center;
+    box-shadow: none;
+    backdrop-filter: none;
+    background: var(--c-sunk);
   }
 
   /* Status Badges */
@@ -3483,7 +3499,7 @@
     gap: 6px;
   }
 
-  /* Step 11: Multi-View Set Plates, Imported Reference Photo vs Converted Film Style & Baselines */
+  /* Step 12: Multi-View Set Plates, Imported Reference Photo vs Converted Film Style & Baselines */
   .v2-set-baseline-bar {
     display: flex;
     align-items: center;
@@ -3603,6 +3619,48 @@
     width: 100%;
   }
 
+  /* Debug Mode Inline Per-Card Live-Edit Media Payload Pane (right next to the prompt window) */
+  .v2-debug-card-wrap.debug-active {
+    grid-column: span 2;
+  }
+  .v2-prompt-debug-row {
+    display: flex;
+    flex-direction: row;
+    gap: 8px;
+    align-items: stretch;
+    width: 100%;
+  }
+  .v2-prompt-debug-row > textarea {
+    flex: 1 1 0;
+    min-width: 0;
+  }
+  .v2-inline-debug-pane {
+    flex: 1 1 0;
+    min-width: 240px;
+    background: var(--c-sunk);
+    border: 1px solid color-mix(in srgb, var(--c-blue) 50%, transparent);
+    border-radius: 6px;
+    padding: 8px;
+    display: none;
+    flex-direction: column;
+    gap: 6px;
+  }
+  body.studio-debug-on .v2-inline-debug-pane {
+    display: flex;
+  }
+  @media (max-width: 900px) {
+    .v2-debug-card-wrap.debug-active {
+      grid-column: span 1;
+    }
+    .v2-prompt-debug-row {
+      flex-direction: column;
+    }
+    .v2-inline-debug-pane {
+      min-width: 0;
+      width: 100%;
+    }
+  }
+
 
 
 
@@ -3718,7 +3776,7 @@
 .ref-prompt-window__actions .btn { padding: 3px 9px; font-size: 11px; }
 .ref-prompt-window__msg { min-height: 14px; color: var(--c-tungsten); font-size: 11px; }
 .ref-prompt-list { display: flex; flex-direction: column; gap: 4px; }
-/* Step 11: the prompt under every picture (studio_v2.js mountV2TurnPrompt) */
+/* Step 12: the prompt under every picture (studio_v2.js mountV2TurnPrompt) */
 .v2-turn-prompt textarea { min-height: 96px; margin-top: 4px; line-height: 1.4; }
 .v2-turn-prompt .ref-prompt-window__msg:empty { display: none; }
 .v2-turn-prompt-row { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 10px; width: 100%; }
@@ -3786,3 +3844,21 @@
   font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 11px; line-height: 1.45; max-height: 220px;
   overflow-y: auto; white-space: pre-wrap; word-break: break-word; }
 .audit-log-lines:focus-visible { outline: 2px solid var(--c-blue); outline-offset: 2px; }
+
+/* Each step's model picker: the model in use is green, in the list and in the closed picker */
+.v2-step-hw-select.v2-step-hw-select--inuse { color: var(--c-ok) !important; border-color: color-mix(in srgb, var(--c-ok) 60%, var(--c-line)) !important; }
+.v2-step-hw-select option { color: var(--c-strong); font-weight: 400; }
+.v2-step-hw-select option.v2-step-hw-inuse { color: var(--c-ok); font-weight: 700; }
+
+/* Models & Hardware: Add a model (model_add.js) */
+#addModelCard .am-row { display: flex; flex-wrap: wrap; gap: var(--space-2, 8px); align-items: center; margin: var(--space-2, 8px) 0; }
+#addModelCard #amRef { flex: 1 1 28rem; min-width: 0; min-height: 40px; }
+#addModelCard .am-box { margin: var(--space-2, 8px) 0; padding: var(--space-3, 12px); border: 1px solid var(--border, #3334); border-radius: 6px; }
+#addModelCard .am-box p { margin: 0 0 6px; }
+#addModelCard .am-h { font-size: var(--text-md, 1rem); margin: var(--space-4, 16px) 0 var(--space-2, 8px); }
+#addModelCard .am-map th { text-align: left; padding-right: var(--space-3, 12px); font-weight: 500; }
+#addModelCard .am-map select { max-width: 32rem; }
+#addModelCard .am-files, #addModelCard .am-added { list-style: none; padding: 0; margin: 0 0 var(--space-2, 8px); }
+#addModelCard .am-files li, #addModelCard .am-added li { padding: 4px 0; }
+#addModelCard #amExtra { width: 100%; font-family: var(--font-mono, monospace); }
+#addModelCard progress { width: 12rem; vertical-align: middle; }

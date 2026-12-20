@@ -1,4 +1,4 @@
-"""Tests for Step 11 3-Panel Pro Sheet sanitizer, species-aware anatomy constraints, and 3-panel Pillow compositing."""
+"""Tests for Step 12 3-Panel Pro Sheet sanitizer, species-aware anatomy constraints, and 3-panel Pillow compositing."""
 from __future__ import annotations
 
 import sys
@@ -299,7 +299,7 @@ def test_set_plate_names_nobody(tmp_path, monkeypatch):
         assert "deserted" in seen["p"]
 
 
-# ------------------------------------------------------------------------------ the Step 11 Back button
+# ------------------------------------------------------------------------------ the Step 12 Back button
 def _back_render(tmp_path, monkeypatch, name, record=None, desc="", wardrobe="", view="back", outfit_id="default", files=()):
     """Run the single-view route without an image model; returns (prompt, reference picture names)."""
     t_dir = tmp_path / "assets" / "turnarounds"
@@ -365,7 +365,7 @@ def test_a_colour_in_a_name_is_not_a_first_name():
     assert ss._named("BLACK PANTHER", "the panther waits") and ss._named("JACK MARLOWE", "Jack waits")
 
 
-# ------------------------------------------------------------------------------ the prompt under every Step 11 picture
+# ------------------------------------------------------------------------------ the prompt under every Step 12 picture
 def test_every_step11_picture_has_a_prompt_and_the_one_sent_is_the_one_shown(tmp_path, monkeypatch):
     from studio_app import routes_get, turnaround_prompts
 
@@ -495,7 +495,7 @@ def test_the_close_up_drops_the_trousers_with_their_colour():
 
 
 def test_a_toy_with_a_face_gets_expressions_and_poses_count_the_limbs():
-    """Bits (a rag doll Step 08 files as "machine") got the pose sheet, and its twisted poses drew three feet and
+    """Bits (a rag doll Step 09 files as "machine") got the pose sheet, and its twisted poses drew three feet and
     three arms: a humanoid with a face gets expressions; the pose sheet asks for simple poses and counts the limbs."""
     assert turnaround_sheet.expression_kind("machine", "BITS", "a floppy rag doll, small, soft fabric body, doll face") == "person"
     assert turnaround_sheet.expression_kind("machine", "ROBO", "a one-eyed robot, metal body") == "machine"

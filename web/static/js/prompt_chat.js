@@ -1,6 +1,6 @@
-// studio/prompt_chat.js - the "Paste the chat's reply" boxes of Steps 13 and 18 (index.html: <details class="v2-chat-paste">).
+// studio/prompt_chat.js - the "Paste the chat's reply" boxes of Steps 14 and 18 (index.html: <details class="v2-chat-paste">).
 // The llama.cpp chat button (step_apps.js) opens a chat that knows the film; the user pastes the model's reply here.
-// Check sends it to POST /api/prompt_chat/apply with dry_run and lists what would change; Apply writes it (Step 13: the
+// Check sends it to POST /api/prompt_chat/apply with dry_run and lists what would change; Apply writes it (Step 14: the
 // shots' composition / lighting / action; Step 18: the keyframe prompts) and reloads the step. Uses api from core.js.
 (function () {
   function project() {

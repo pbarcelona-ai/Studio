@@ -105,9 +105,9 @@ def _load_cast_removed(pdir: Path) -> set[str]:
 
 
 def _load_authoritative_scenes(pdir: Path) -> tuple[list[dict], bool]:
-    """Load scenes from Step 06 `screenplay/scene-*.json` (authoritative) if present, else `readin/screenplay.json`.
+    """Load scenes from Step 08 `screenplay/scene-*.json` (authoritative) if present, else `readin/screenplay.json`.
 
-    Returns `(scenes, from_step06)` where `from_step06=True` means the Step 06 edited/approved screenplay files
+    Returns `(scenes, from_step06)` where `from_step06=True` means the Step 08 edited/approved screenplay files
     are the single source of truth and any stale `readin/` metadata must NOT override them.
     """
     sp_dir = pdir / "screenplay"
@@ -302,7 +302,7 @@ def material(pdir: Path) -> str:
     except (OSError, ValueError):
         cov = {}
 
-    # When Step 06 screenplay files exist, NEVER pass stale coverage.characters or stale readin block.wardrobe
+    # When Step 08 screenplay files exist, NEVER pass stale coverage.characters or stale readin block.wardrobe
     # that could contradict the user's edited/approved script!
     if from_step06:
         cov_meta = {k: cov[k] for k in ("logline", "genre", "tone") if k in cov}
@@ -318,7 +318,7 @@ def material(pdir: Path) -> str:
         return (
             f"FILM OVERVIEW (metadata only — defer to APPROVED SCREENPLAY below for ALL outfits, props, and details):\n"
             f"{json.dumps(cov_meta, ensure_ascii=False)}\n\n"
-            f"APPROVED STEP 06 SCREENPLAY (SINGLE SOURCE OF TRUTH):\n" + "\n".join(lines)
+            f"APPROVED STEP 08 SCREENPLAY (SINGLE SOURCE OF TRUTH):\n" + "\n".join(lines)
         )
 
     lines = []
@@ -367,9 +367,9 @@ Reply ONLY with one valid JSON object:
 {material}"""
 
 
-# The story-flow requirements (Steps 08-10): fixed 15-25 word tokens with 1-2 anchor markers, distinct looks, no
+# The story-flow requirements (Steps 09-11): fixed 15-25 word tokens with 1-2 anchor markers, distinct looks, no
 # micro-detail; locations with landmarks and a fixed light source. Put before the reply format of each prompt.
-_STANDARDS = (story_standards.brief(8) + " " + story_standards.brief(10)).replace("{", "(").replace("}", ")")
+_STANDARDS = (story_standards.brief(9) + " " + story_standards.brief(11)).replace("{", "(").replace("}", ")")
 PROMPT = PROMPT.replace("Reply ONLY with", _STANDARDS + "\nReply ONLY with", 1)
 PROMPT_CHARS = PROMPT_CHARS.replace("Reply ONLY with", _STANDARDS + "\nReply ONLY with", 1)
 
@@ -472,7 +472,7 @@ def sanitize_and_dedupe_locations(locations: list[dict]) -> list[dict]:
             continue
         clean_name = _TRAILING_TOD_RE.sub("", _SLUG_PREFIX_RE.sub("", name)).strip() or name
         # other fields (lighting, description, views…) are kept: dropping them lost a NIGHT scene's lighting and the
-        # Step 12 plate of a night kitchen came out as a sunny modern kitchen
+        # Step 13 plate of a night kitchen came out as a sunny modern kitchen
         extra = {k: v for k, v in entry.items() if k not in ("name", "token") and v not in (None, "", [], {})}
         prev = by_key.get(key)
         if prev is None:
@@ -487,6 +487,33 @@ def sanitize_and_dedupe_locations(locations: list[dict]) -> list[dict]:
             by_key[key] = {**extra, **{k: v for k, v in prev.items() if k not in ("name", "token")},
                            "name": best_name, "token": best_token}
     return [by_key[k] for k in order]
+
+
+_CHAR_FORM_RE = re.compile(r"(?i)^(?:toy|doll|ship|space|human|grown|small|big|true|real|other|new|old)?\s*"
+                           r"(?:form|version|self|body|shape|persona)$")
+
+
+def clean_props(props: list[dict], char_names: list[str]) -> tuple[list[dict], list[str]]:
+    """The props without what is not a prop: a character ("Kibble's toy form", "Bits") or something a character wears
+    ("Judah's red collar", "Mom's Chef apron": named as theirs, judged by its last word, so a held "towel", a "hat box" or a
+    toy "Helmet" stays). What is
+    worn belongs in the character's description (qwen4's continuity book listed both, 2026-12-20). -> (kept, dropped)."""
+    names = {n.strip().lower() for n in char_names if n and n.strip()}
+    kept, dropped = [], []
+    for p in props:
+        raw = str(p.get("name") or "").strip()
+        n = re.sub(r"(?i)^(?:the|a|an)\s+", "", raw).strip().lower()
+        m = re.match(r"^(.+?)(?:'s|s')\s+(.+)$", n)                     # "Kibble's toy form", "Bits' toy form"
+        owner, rest = (m.group(1) + ("s" if n[len(m.group(1)):].startswith("s'") else ""), m.group(2)) if m else ("", n)
+        last = re.findall(r"[a-z-]+", n)[-1:] or [""]
+        is_char = n in names or (owner in names and bool(_CHAR_FORM_RE.match(rest or "")))
+        # worn only when the name says by whom ("Judah's red collar"): a lone "Helmet" can be a toy that is held
+        worn = owner in names and (bool(_CLOTHING_ONLY_RE.fullmatch(last[0])) or last[0] in ("bandana", "sneakers", "harness", "necktie"))
+        if is_char or worn:
+            dropped.append(raw)
+        else:
+            kept.append(p)
+    return kept, dropped
 
 
 def _check_locs_props(d: dict) -> None:
@@ -504,7 +531,7 @@ def _check_locs_props(d: dict) -> None:
 
 
 def _sync_book_characters_downstream(pdir: Path, old_book: dict, new_book: dict) -> None:
-    """Propagate updated Step 08 character tokens forward into Step 10 dossiers, Step 13 shots, and unlocked Step 18 keyframes."""
+    """Propagate updated Step 09 character tokens forward into Step 11 dossiers, Step 14 shots, and unlocked Step 18 keyframes."""
     import contextlib
 
     with contextlib.suppress(Exception):
@@ -548,7 +575,7 @@ def _close_kobold(was_open: bool) -> None:
 
 
 def _unload_models(kobold_was_open: bool) -> None:
-    """Step 08 is done: no model stays in memory. Ollama itself keeps running; a model it is using leaves after its reply."""
+    """Step 09 is done: no model stays in memory. Ollama itself keeps running; a model it is using leaves after its reply."""
     import contextlib
     _close_kobold(kobold_was_open)
     with contextlib.suppress(Exception):
@@ -599,6 +626,9 @@ def write(pdir: Path, ask: Ask, *, run_ai_audit: bool = False, written: Callable
             ],
             "locations": sanitize_and_dedupe_locations([{"name": c["name"], "token": c["token"]} for c in d.get("locations", [])]),
             "props": [{"name": c["name"], "token": c["token"]} for c in d.get("props", [])], "style_neutral": True}
+    book["props"], not_props = clean_props(book["props"], [str(c.get("name") or "") for c in book["characters"]])
+    if not_props:
+        print(f"Left out of the props (a character, or something worn: it is in the cast): {', '.join(not_props)}", flush=True)
     import cast_records
     for key in ("characters", "locations", "props"):         # what the book had before keeps its id and record
         prev = {str(e.get("name") or "").lower(): e for e in old.get(key) or [] if isinstance(e, dict)}
@@ -617,7 +647,7 @@ def write(pdir: Path, ask: Ask, *, run_ai_audit: bool = False, written: Callable
     import contextlib
     with contextlib.suppress(Exception):
         from studio_app import early_prompt_audit
-        early_prompt_audit.audit_step(pdir, pdir.name, 8, use_llm=run_ai_audit, auto_apply=True, record_sync=False)
+        early_prompt_audit.audit_step(pdir, pdir.name, 9, use_llm=run_ai_audit, auto_apply=True, record_sync=False)
         reloaded = load(pdir)
         if reloaded:
             book = reloaded
@@ -757,7 +787,7 @@ _CHAR_STAGE_CLAUSE_PATTERNS: tuple[re.Pattern[str], ...] = (
 )
 
 
-# A cast picture (Step 10 cast, Step 11 turnarounds) shows the character standing still with nothing behind them: a clause
+# A cast picture (Step 11 cast, Step 12 turnarounds) shows the character standing still with nothing behind them: a clause
 # of a description that has the character doing something ("wiping her hands on a towel", "paws on the console") or that
 # puts something behind them ("the viewscreen filling with red canyons", "in the kitchen") is not the character's look.
 _CAST_ACTION_RE = re.compile(
@@ -922,9 +952,9 @@ def infer_era_and_time_world_rules(
     shot_prompt: str = "",
 ) -> dict[str, str]:
     """Automatically infer historical Era and Time-of-Day positive/negative world rules from story sources,
-    Step 06 screenplay headings, and saved Step 08 continuity book.
+    Step 08 screenplay headings, and saved Step 09 continuity book.
 
-    Prevents a 1940s + MIDNIGHT story from rendering overcast daylight or modern computer keyboards in Step 12/18.
+    Prevents a 1940s + MIDNIGHT story from rendering overcast daylight or modern computer keyboards in Step 13/18.
     """
     text_chunks: list[str] = []
     headings: list[str] = []
@@ -1080,7 +1110,7 @@ tom tommy victor walt walter will william wyatt hiro kenji raj tavi
 
 
 def _best_character_description(script_desc: str, coverage_desc: str, name: str) -> str:
-    """The Step 06 screenplay's description wins when it really describes the character: an introduction
+    """The Step 08 screenplay's description wins when it really describes the character: an introduction
     "NORA (16, freckles, …)" or a line naming what they wear. A written adaptation often only has a fragment ("At the
     crest, AIKO, eight, short black hair whipping across her"; "KENJI's black work boots on the gravel path"): then
     the appearance sentence the coverage read from the source ("Eight, short black hair, yellow raincoat, red boots.")
@@ -1169,7 +1199,7 @@ def story_element_kind(name: str, description: str = "", speaks: bool = False) -
 
 def story_element_names(book: dict) -> set[str]:
     """Lower-case names (and their original cast spellings) of the book's story elements: every list that gathers a
-    cast from several sources (Step 11 turnarounds, Step 18 keyframes) leaves them out, or the coverage's own list put
+    cast from several sources (Step 12 turnarounds, Step 18 keyframes) leaves them out, or the coverage's own list put
     "The Crows" and "The Sunflower" back as person-shaped turnarounds."""
     out: set[str] = set()
     for p in (book or {}).get("props") or []:
@@ -1228,7 +1258,7 @@ def _scene_marked_lines(name: str, aliases: list[str], scenes: list[dict], limit
 
 
 def sync_record_wardrobe(pdir: Path, book: dict) -> None:
-    """Rebuild Step 08's per-scene wardrobe (wardrobe_states.json) from the continuity book (write_scene_wardrobe)."""
+    """Rebuild Step 09's per-scene wardrobe (wardrobe_states.json) from the continuity book (write_scene_wardrobe)."""
     write_scene_wardrobe(pdir, book)
 
 
@@ -1273,13 +1303,13 @@ def _expand_scenes(spec: str, order: list[str]) -> list[str]:
 
 
 def scene_wardrobe(pdir: Path, book: dict | None = None, old: dict | None = None) -> dict[str, list[dict]]:
-    """One row per distinct outfit of every Step 08 character, in the order the outfits first appear:
+    """One row per distinct outfit of every Step 09 character, in the order the outfits first appear:
     {name: [{"scenes": "S001-S002,S009-S010", "location": "", "wardrobe": <look>, "source": "continuity"}, ...]}.
-    A scene's look is, first, an outfit set by hand on Step 10 / 11 for that scene (a row of the old file without a
-    source, or the "hand" scenes of a rebuilt row: later steps do not write back into Step 08), then its cast-lock token
-    (Step 08 Scene Continuity Locks), then the character's base token. Scenes with the same look share a row; a look that
+    A scene's look is, first, an outfit set by hand on Step 11 / 12 for that scene (a row of the old file without a
+    source, or the "hand" scenes of a rebuilt row: later steps do not write back into Step 09), then its cast-lock token
+    (Step 09 Scene Continuity Locks), then the character's base token. Scenes with the same look share a row; a look that
     only adds details to another ("red yarn hair") is the same outfit and keeps the fuller text. A character with no
-    scene locks and no hand outfits keeps its cast records' outfit changes. Rows of names Step 08 does not have stay."""
+    scene locks and no hand outfits keeps its cast records' outfit changes. Rows of names Step 09 does not have stay."""
     import cast_lock
     import cast_records
     book = book if book is not None else load(pdir)
@@ -1356,7 +1386,7 @@ def scene_wardrobe(pdir: Path, book: dict | None = None, old: dict | None = None
             rows.append(row)
         if rows:
             out[name.lower()] = rows
-    for k, v in old.items():                                  # rows under a name Step 08 does not have (an alias)
+    for k, v in old.items():                                  # rows under a name Step 09 does not have (an alias)
         if str(k).lower() not in names and str(k).lower() not in out and isinstance(v, list):
             out[k] = v
     return out
@@ -1593,7 +1623,7 @@ def default_look(name: str, voice: str, context: str = "", taken: str = "", *, o
 
 
 def bootstrap_from_readin(pdir: Path) -> dict:
-    """Instantly build a valid, style-neutral continuity book from the authoritative Step 06 screenplay (falling back to readin/)."""
+    """Instantly build a valid, style-neutral continuity book from the authoritative Step 08 screenplay (falling back to readin/)."""
     rd = pdir / "readin"
     cov: dict[str, Any] = {}
     try:
@@ -1604,7 +1634,7 @@ def bootstrap_from_readin(pdir: Path) -> dict:
     scenes, from_step06 = _load_authoritative_scenes(pdir)
     removed_cast = _load_cast_removed(pdir)
 
-    # Gather canonical cast names from Step 06 screenplay speakers + coverage names (ignoring removed & offscreen-only entries).
+    # Gather canonical cast names from Step 08 screenplay speakers + coverage names (ignoring removed & offscreen-only entries).
     cov_by_key: dict[str, dict] = {}
     ordered_names: list[str] = []
     seen_lower: set[str] = set()
@@ -1669,14 +1699,14 @@ def bootstrap_from_readin(pdir: Path) -> dict:
     except Exception as e:                                    # never block the book on this extra pass
         print(f"continuity: action-line cast scan skipped ({e})", file=sys.stderr)
 
-    # Extract authoritative visual & wardrobe descriptions straight from the Step 06 screenplay action lines!
+    # Extract authoritative visual & wardrobe descriptions straight from the Step 08 screenplay action lines!
     script_descs = _extract_script_descriptions(scenes, ordered_names, script_aliases)
 
     chars_by_key: dict[str, dict] = {}
     for name in ordered_names:
         k = name.lower()
         cov_entry = cov_by_key.get(k, {})
-        # Step 06 screenplay descriptions ALWAYS win over stale readin/coverage.json descriptions!
+        # Step 08 screenplay descriptions ALWAYS win over stale readin/coverage.json descriptions!
         desc = _visual_sentences(_best_character_description(script_descs.get(k, ""),
                                                              str(cov_entry.get("description") or ""), name)) \
             or str(cov_entry.get("role") or f"{name}, recurring character")
@@ -1704,7 +1734,7 @@ def bootstrap_from_readin(pdir: Path) -> dict:
             },
         }
 
-    # Deduplicate cast spellings (e.g. "Jack Marlowe" and "Jack") so Step 08/10/11 never create two turnarounds
+    # Deduplicate cast spellings (e.g. "Jack Marlowe" and "Jack") so Step 09/11/12 never create two turnarounds
     # for the same character.
     try:
         import character_identity as _ci_mod
@@ -1719,7 +1749,7 @@ def bootstrap_from_readin(pdir: Path) -> dict:
                     continue
                 # Prefer the entry with the richest non-generic token/description
                 best = max(members, key=lambda m: (not str(m.get("token") or "").lower().startswith("a normal "), len(str(m.get("token") or ""))))
-                # Prefer a full multi-word name if present (e.g. "Jack Marlowe" over bare "Jack") for clarity in Step 08
+                # Prefer a full multi-word name if present (e.g. "Jack Marlowe" over bare "Jack") for clarity in Step 09
                 full_name = max([m["name"] for m in members], key=lambda nm: (len(nm.split()), len(nm)))
                 entry = dict(best)
                 entry["name"] = full_name
@@ -1777,7 +1807,7 @@ def bootstrap_from_readin(pdir: Path) -> dict:
                     props_by_key[pn.lower()] = {"name": pn, "token": _clean_token(pn, pn)}
 
     if not chars_by_key:
-        raise ContinuityError("No characters found in the Step 06 screenplay or readin/coverage.json yet. Write or import a script first.")
+        raise ContinuityError("No characters found in the Step 08 screenplay or readin/coverage.json yet. Write or import a script first.")
 
     old = load(pdir)
     wr = infer_era_and_time_world_rules(pdir)
@@ -1827,7 +1857,7 @@ def bootstrap_from_readin(pdir: Path) -> dict:
     import contextlib
     with contextlib.suppress(Exception):
         from studio_app import early_prompt_audit
-        early_prompt_audit.audit_step(pdir, pdir.name, 8, use_llm=False, auto_apply=True, record_sync=False)
+        early_prompt_audit.audit_step(pdir, pdir.name, 9, use_llm=False, auto_apply=True, record_sync=False)
         reloaded = load(pdir)
         if reloaded:
             book = reloaded

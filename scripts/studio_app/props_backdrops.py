@@ -1,9 +1,9 @@
-"""Step 09 Visual Props & Dynamic Backdrops extraction, persistence, and Continuity Book synchronization.
+"""Step 10 Visual Props & Dynamic Backdrops extraction, persistence, and Continuity Book synchronization.
 
-Static Sets (fixed rooms & permanent environments) live in Step 12.
+Static Sets (fixed rooms & permanent environments) live in Step 13.
 Dynamic Props (hand props, hero objects, furniture props that move or change state like a cardboard box
 or wooden toybox) and Dynamic Backdrops (planets, fly-bys, viewscreen vistas, skies like Moon, Mars,
-Saturn, Titan, Enceladus, Mimas, Asteroid Field, Earth Orbit, Re-Entry Sky) live in Step 07.
+Saturn, Titan, Enceladus, Mimas, Asteroid Field, Earth Orbit, Re-Entry Sky) live in Step 02.
 """
 from __future__ import annotations
 
@@ -283,7 +283,7 @@ def _attach_urls(pd: Path, slug: str, item: dict[str, Any]) -> dict[str, Any]:
 
 
 # Hand-held / story objects a screenplay's action lines name ("He pries the casing open, revealing a tiny brass key").
-# Wardrobe (coat, skirt, boots) is Step 10's, not a prop, so it is not here.
+# Wardrobe (coat, skirt, boots) is Step 11's, not a prop, so it is not here.
 _HERO_PROP_NOUNS = (
     "watch", "pocket watch", "clock", "key", "letter", "envelope", "note", "telegram", "ticket", "photograph", "photo",
     "map", "journal", "diary", "notebook", "book", "ledger", "file", "folder", "briefcase", "suitcase", "satchel",
@@ -314,7 +314,7 @@ _PAPER_RE = re.compile(r"(?i)\b(?:paper|written|writes?|wrote|scribbled|handwrit
 
 
 def _not_an_object(noun: str, m: re.Match, text: str) -> bool:
-    """A word the scan matches that is not a prop in this sentence (robot 2-minute film, Step 09 listed Chest, Coin
+    """A word the scan matches that is not a prop in this sentence (robot 2-minute film, Step 10 listed Chest, Coin
     and Note): a size or kind made with a hyphen ("a coin-sized disc"), a body part after a possessive ("on its
     chest"), a sound ("a single sharp questioning note")."""
     if text[m.end():m.end() + 1] == "-":
@@ -505,7 +505,7 @@ def extract_props_and_backdrops_from_script(
             display_name = re.sub(r"^(?:SPACE|SKY)\s*:\s*", "", lname, flags=re.IGNORECASE).strip() or lname
             _upsert(display_name, "backdrop", prompt=ltok, source="continuity")
 
-    # 2. Step 06 Screenplay (`screenplay/scene-*.json`): headings + action/dialogue text
+    # 2. Step 08 Screenplay (`screenplay/scene-*.json`): headings + action/dialogue text
     scene_texts: list[tuple[str, str, str]] = []  # (scene_id, heading, body_text)
     action_texts: list[tuple[str, str]] = []      # (scene_id, action line): hero props are read from these
     sp_dir = pd / "screenplay"
@@ -533,7 +533,7 @@ def extract_props_and_backdrops_from_script(
                 if h_clean and len(h_clean) >= 3:
                     _upsert(h_clean.title() if h_clean.isupper() else h_clean, "backdrop", scene_id=sc_id, source="script")
 
-    # 3. Step 05 Story Beats (`adaptation/adaptation.json`)
+    # 3. Step 07 Story Beats (`adaptation/adaptation.json`)
     adapt = _read_json_dict(pd / "adaptation" / "adaptation.json")
     for idx, sc in enumerate(adapt.get("scenes") or [], start=1):
         if not isinstance(sc, dict):
@@ -546,7 +546,7 @@ def extract_props_and_backdrops_from_script(
             clean_loc = re.sub(r"^(?:SPACE|SKY)\s*[:\-]\s*", "", loc_txt, flags=re.IGNORECASE).strip() or loc_txt
             _upsert(clean_loc, "backdrop", scene_id=sc_id, source="script")
 
-    # 4. Step 13 Shot List (`shots/shotlist.json`): explicit `props[]` arrays & scene headings
+    # 4. Step 14 Shot List (`shots/shotlist.json`): explicit `props[]` arrays & scene headings
     sl = _read_json_dict(pd / "shots" / "shotlist.json")
     for idx, sc in enumerate(sl.get("scenes") or [], start=1):
         if not isinstance(sc, dict):
@@ -575,7 +575,7 @@ def extract_props_and_backdrops_from_script(
                 _upsert(cname, "backdrop", prompt=dprompt, scene_id=sc_id, source="script")
 
     # 5b. Hero props the action lines name ("revealing a tiny brass key", "the pocket watch"), so Pull from Script finds
-    #     them even when Step 08 was a Quick-Build with no props list. Existing items with the same object noun win.
+    #     them even when Step 09 was a Quick-Build with no props list. Existing items with the same object noun win.
     era = _story_era(pd)
     have_nouns = {norm_item_key(str(r.get("name") or "")).split(" ")[-1] for r in by_key.values() if r.get("kind") == "prop"}
     for hp_name, hp_scenes in extract_hero_props(action_texts):
@@ -664,7 +664,7 @@ def _build_response(slug: str, items: list[dict[str, Any]]) -> dict[str, Any]:
 
 
 def load_props_backdrops(pd: Path, slug: str, *, auto_extract: bool = True) -> dict[str, Any]:
-    """Load Step 09 Props & Backdrops (auto-extracting from script on first open if not yet initialized)."""
+    """Load Step 10 Props & Backdrops (auto-extracting from script on first open if not yet initialized)."""
     p = props_backdrops_path(pd)
     doc = _read_json_dict(p)
     if auto_extract and (not p.is_file() or (not doc.get("extracted") and not doc.get("items"))):
@@ -698,7 +698,7 @@ def sync_item_prompt_to_continuity_and_keyframes(
     visual_source: str = "step07_props_backdrops",
 ) -> dict[str, Any]:
     """Propagate a prop or backdrop's prompt into Continuity Book and unlocked Step 18 keyframe prompts.
-    The Continuity Book (Step 08, before this step) is left as it is."""
+    The Continuity Book (Step 09, before this step) is left as it is."""
     import continuity_book
     from studio_app import keyframe_context, keyframe_store, step_numbers
     from studio_app.upstream_policy import may_write
@@ -833,7 +833,7 @@ def save_prop_backdrop_item(
     item_id: str = "",
     delete: bool = False,
 ) -> dict[str, Any]:
-    """Create, update, or delete one Step 09 Prop or Backdrop item."""
+    """Create, update, or delete one Step 10 Prop or Backdrop item."""
     p = props_backdrops_path(pd)
     doc = _read_json_dict(p)
     items: list[dict[str, Any]] = [dict(x) for x in (doc.get("items") or []) if isinstance(x, dict)]
@@ -934,7 +934,7 @@ def update_item_assets(
     vision_engine: str | None = None,
     vision_synced_from: str | None = None,
 ) -> dict[str, Any]:
-    """Persist updated image/ref/prompt metadata for a Step 09 Prop or Backdrop item."""
+    """Persist updated image/ref/prompt metadata for a Step 10 Prop or Backdrop item."""
     p = props_backdrops_path(pd)
     doc = _read_json_dict(p)
     items: list[dict[str, Any]] = [dict(x) for x in (doc.get("items") or []) if isinstance(x, dict)]

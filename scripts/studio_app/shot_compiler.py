@@ -1,6 +1,6 @@
 """Step 18 keyframe prompts compiled from structured fields and bound to the approved reference pictures.
 
-The approved pictures carry identity (Step 11 turnaround views, Step 12 set plates, Step 09 prop plates); the prompt
+The approved pictures carry identity (Step 12 turnaround views, Step 13 set plates, Step 10 prop plates); the prompt
 names each picture's role ("Image 1 is The Garden Robot") and says only what the shot adds: framing, where everyone is,
 what they do, the light. It never re-describes a character that has a picture: the 2026-12-10 test (robot short
 S001-01) drew the turnaround's robot 6 of 6 times with such a prompt, and a three-legged, spiky-armed robot with the old
@@ -99,7 +99,7 @@ def _shot(pd: Path, shot_id: str) -> tuple[dict[str, Any], dict[str, Any]] | Non
 
 
 def turnaround_view(pd: Path, name: str, shot: dict[str, Any]) -> tuple[Path | None, str]:
-    """The character's Step 11 picture for this shot: the face crop for a close-up, the side or back view when the shot
+    """The character's Step 12 picture for this shot: the face crop for a close-up, the side or back view when the shot
     sees them so, else the front view. Returns (picture, which view)."""
     import character_identity
 
@@ -145,7 +145,7 @@ def plan_for(pd: Path, slug: str, sc: dict[str, Any], sh: dict[str, Any], *,
              ctx: dict[str, Any] | None = None, resolved: list[dict[str, Any]] | None = None) -> dict[str, Any]:
     """`plan_shot` for a scene and shot already read (the keyframe list builds every shot's prompt this way).
     `resolved`: the keyframe builder's cast for this shot ([{"name", "ref_path", "look"}]): the scene's names
-    (TOMMY is CAPTAIN TOMMY on the bridge), characters known only from their Step 10 files, and their pictures."""
+    (TOMMY is CAPTAIN TOMMY on the bridge), characters known only from their Step 11 files, and their pictures."""
     import cast_records
     import continuity_book
     from studio_app import keyframe_context
@@ -220,7 +220,7 @@ def plan_for(pd: Path, slug: str, sc: dict[str, Any], sh: dict[str, Any], *,
                     else str(h.get("look") or ent.get("token") or ""))
             cast_lines.append(f"{disp}: {cast_records.clean_field(look, 220)}." if look else f"{disp}.")
 
-    # 2. the set: its Step 12 plate
+    # 2. the set: its Step 13 plate
     heading = str(sc.get("heading") or "")
     set_key, set_png, _hits = keyframe_context.match_location_context(ctx, heading)
     # match_location_context answers with the location's description: name the set by its record name ("ROOFTOP")
@@ -238,7 +238,7 @@ def plan_for(pd: Path, slug: str, sc: dict[str, Any], sh: dict[str, Any], *,
         tok = cast_records.clean_field(loc.get("token") or "", 200) if loc else ""
         set_line = f"in the {place.lower()}" + (f": {tok}" if tok else "")
 
-    # 3. the props: a Step 09 plate when there is room, else the book's words
+    # 3. the props: a Step 10 plate when there is room, else the book's words
     prop_lines: list[str] = []
     images = ctx.get("prop_images") or {}
     # the book's props (the story's recurring objects: THE SUNFLOWER in 25 shots) take the picture slots before a

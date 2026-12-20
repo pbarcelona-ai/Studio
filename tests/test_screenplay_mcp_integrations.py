@@ -1,4 +1,4 @@
-"""Tests for Step 06 MCP integrations (real JSON-RPC 2.0 stdio transport + Premiere/Blender/Final Draft auto-export fallbacks)."""
+"""Tests for Step 08 MCP integrations (real JSON-RPC 2.0 stdio transport + Premiere/Blender/Final Draft auto-export fallbacks)."""
 from __future__ import annotations
 
 import ast

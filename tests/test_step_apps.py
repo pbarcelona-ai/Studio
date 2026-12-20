@@ -18,10 +18,11 @@ from studio_app.api import HttpError, Request
 
 ROOT = Path(__file__).resolve().parent.parent
 JS = Path(__file__).resolve().parent / "js"
-EXPECTED = {6: "trelby,koboldcpp,koboldcpp_chat", 7: "krita,darktable,koboldcpp_image", 9: "krita,koboldcpp_image",
-            10: "krita,koboldcpp_image", 11: "blender,krita", 12: "blender,krita,koboldcpp_image", 13: "blender,krita,koboldcpp_chat",
-            16: "audacity", 17: "audacity,koboldcpp_music", 18: "krita,blender,comfyui,koboldcpp_image,koboldcpp_chat",
-            19: "comfyui", 20: "kdenlive", 21: "kdenlive,subtitle_edit", 22: "audacity", 23: "kdenlive,subtitle_edit,handbrake"}
+EXPECTED = {2: "krita,darktable,koboldcpp_image", 8: "trelby,koboldcpp,koboldcpp_chat", 10: "krita,koboldcpp_image",
+            11: "krita,koboldcpp_image", 12: "blender,krita", 13: "blender,krita,koboldcpp_image",
+            14: "blender,krita,koboldcpp_chat", 16: "audacity", 17: "audacity,koboldcpp_music",
+            18: "krita,blender,comfyui,koboldcpp_image,koboldcpp_chat", 19: "comfyui", 20: "kdenlive",
+            21: "kdenlive,subtitle_edit", 22: "audacity", 23: "kdenlive,subtitle_edit,handbrake"}
 
 
 def test_gui_executable(tmp_path):
@@ -82,12 +83,12 @@ def _touch(p: Path, age_s: float = 0.0, data: bytes = b"\x89PNG" + b"x" * 300) -
 def test_each_step_opens_its_own_file(tmp_path):
     proj = tmp_path / "proj"
     sf = external_tools.step_file_for
-    # Step 10 Cast: the newest front view, before the imported photos
+    # Step 11 Cast: the newest front view, before the imported photos
     _touch(proj / "assets" / "cast_refs" / "fox_ref.png")
     front = _touch(proj / "assets" / "turnarounds" / "fox_front.png", 50)
     _touch(proj / "assets" / "turnarounds" / "fox_profile.png")
     assert sf("krita", 10, proj) == front.resolve()
-    # Step 11: the 3-panel sheet; Step 12: the newest set; Step 18: the newest keyframe (not a hybrid pass)
+    # Step 12: the 3-panel sheet; Step 13: the newest set; Step 18: the newest keyframe (not a hybrid pass)
     sheet = _touch(proj / "assets" / "turnarounds" / "fox_sheet.png", 80)
     assert sf("krita", 11, proj) == sheet.resolve()
     _touch(proj / "assets" / "sets" / "burrow.png", 60)
@@ -103,7 +104,7 @@ def test_each_step_opens_its_own_file(tmp_path):
     _touch(proj / "audio" / "mix" / "stem_test.wav")
     assert sf("audacity", 17, proj) == foley.resolve() and sf("audacity", 22, proj) == mix.resolve()
     assert sf("audacity", 16, proj) is None                                  # no dialogue rendered yet: Audacity opens empty
-    # Step 13 Blender: the previs scene; HandBrake on Step 23: the film
+    # Step 14 Blender: the previs scene; HandBrake on Step 23: the film
     blend = _touch(proj / "exports" / "previs_s002.blend")
     assert sf("blender", 13, proj) == blend.resolve()
     film = _touch(proj / "films" / "master_cut.mp4")
@@ -127,20 +128,20 @@ def test_trelby_gets_the_screenplay_as_a_trelby_file(tmp_path, monkeypatch):
         out.write_bytes(b"\xef\xbb\xbf#Version 3\n#Start-Script \n.\\INT. ROOM - DAY\n")
         return [out]
     monkeypatch.setattr(screenplay_export, "export", fake_export)
-    f = external_tools.step_file_for("trelby", 6, proj)
+    f = external_tools.step_file_for("trelby", 8, proj)
     assert f == proj / "exports" / "screenplay.trelby" and made == [("trelby",)]
-    assert external_tools.step_file_for("trelby", 6, proj) == f and len(made) == 1     # nothing changed: not written again
+    assert external_tools.step_file_for("trelby", 8, proj) == f and len(made) == 1     # nothing changed: not written again
     os.utime(scene, None)                                                              # the screenplay was edited in Studio
     t = time.time() - 30
     os.utime(f, (t, t))
     stamps = json.loads((proj / "exports" / ".studio_made.json").read_text())
     stamps["screenplay.trelby"] = f.stat().st_mtime_ns                                # (as if Studio wrote it 30 s ago)
     (proj / "exports" / ".studio_made.json").write_text(json.dumps(stamps))
-    external_tools.step_file_for("trelby", 6, proj)
+    external_tools.step_file_for("trelby", 8, proj)
     assert len(made) == 2                                                              # written again from the new screenplay
     f.write_bytes(f.read_bytes() + b".Saved in Trelby.\n")                             # the person saved it in Trelby
     os.utime(scene, None)
-    assert external_tools.step_file_for("trelby", 6, proj) == f and len(made) == 2     # their file is opened, never overwritten
+    assert external_tools.step_file_for("trelby", 8, proj) == f and len(made) == 2     # their file is opened, never overwritten
     assert f.read_bytes().endswith(b".Saved in Trelby.\n")
 
 
@@ -198,8 +199,8 @@ def test_launch_route_opens_the_projects_file(fake_tools, book):
     with pytest.raises(HttpError) as e:
         mcp_routes.api_external_tools_launch(Request(body={"tool": "blender", "project": "../x"}))
     assert e.value.code == 400
-    # with the step: the file of that step (Step 13, the previs scene)
-    res = mcp_routes.api_external_tools_launch(Request(body={"tool": "blender", "project": "demo", "step": 13}))
+    # with the step: the file of that step (Step 14, the previs scene)
+    res = mcp_routes.api_external_tools_launch(Request(body={"tool": "blender", "project": "demo", "step": 14}))
     assert res["file"] == "previs_s003.blend" and fake_tools.calls[-1][-1] == str(blend.resolve())
     for bad in ("x", 0, 99):
         with pytest.raises(HttpError) as e:
@@ -257,7 +258,7 @@ def test_bars_in_the_page():
     known = {"blender", "krita", "darktable", "trelby", "audacity", "kdenlive", "subtitle_edit", "handbrake", "comfyui", "koboldcpp", "koboldcpp_chat",
              "koboldcpp_image", "koboldcpp_music"}
     assert html.count('src="/static/js/prompt_chat.js"') == 1
-    for n in (13, 18):                                                        # the paste box sits in its step, after the app bar
+    for n in (14, 18):                                                        # the paste box sits in its step, after the app bar
         box = html.index(f'<details class="v2-chat-paste" data-step="{n}">')
         bar = html.index(f'data-step="{n}" data-apps=')
         assert bar < box and html.rindex('<section class="step-panel"', 0, box) == html.rindex('<section class="step-panel"', 0, bar)
@@ -277,11 +278,11 @@ def test_step_apps_js():
     assert out["bar13"] == ["Blender"] and out["bar13Hidden"] is False            # Krita not installed
     assert out["bar23"] == [] and out["bar23Hidden"] is True                      # HandBrake CLI only, Kdenlive missing
     assert out["bar18"] == ["Blender", "ComfyUI ↗"]
-    assert out["launch"] == {"tool": "blender", "project": "demo", "step": 13}
+    assert out["launch"] == {"tool": "blender", "project": "demo", "step": 14}
     assert out["status13"] == "Blender is opening previs_s016.blend."
     assert out["comfyCalls"] == 1 and out["winUrl"] == "http://127.0.0.1:8188" and out["status18"].startswith("ComfyUI is open")
     assert out["comfyBody"] == {"tool": "comfyui"}
-    # KoboldCpp (Step 06) gets the project, opens the link that carries the screenplay, and says which screenplay it holds
+    # KoboldCpp (Step 08) gets the project, opens the link that carries the screenplay, and says which screenplay it holds
     assert out["bar06"] == ["KoboldCpp ↗", "llama.cpp chat ↗", "Close KoboldCpp"] and out["koboldBody"] == {"tool": "koboldcpp", "project": "demo"}
     assert out["koboldUrl"] == "http://127.0.0.1:5001/?s=XQAAAA"
     assert out["status06"] == 'KoboldCpp is open in a new tab (http://127.0.0.1:5001/) with the screenplay of "Demo Film".'

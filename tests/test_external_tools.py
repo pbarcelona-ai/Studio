@@ -1,4 +1,4 @@
-"""Tests for open-source external tool discovery, Trelby Step 06 integration, OTIO/Kdenlive export, and Wan2GP auto-discovery."""
+"""Tests for open-source external tool discovery, Trelby Step 08 integration, OTIO/Kdenlive export, and Wan2GP auto-discovery."""
 from __future__ import annotations
 
 import json

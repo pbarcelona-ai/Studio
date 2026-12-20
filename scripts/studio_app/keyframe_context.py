@@ -1,16 +1,16 @@
 """Shared Step 18 context, prompt builder, and turnaround reference resolver.
 
 Ensures Step 18 (Storyboard Keyframes) accurately reflects all upstream steps:
-- Step 08: Full character dossiers (`character_tokens.load_character`), cast reference
+- Step 09: Full character dossiers (`character_tokens.load_character`), cast reference
   photos, per-scene wardrobe states (`wardrobe_states.json`), and `cast_lock.json`.
-- Step 07: Active visual style `positives`, `negatives`, `look`, and `hybrid_mode`
+- Step 02: Active visual style `positives`, `negatives`, `look`, and `hybrid_mode`
   from `global_params.json` and `character_types_registry`.
-- Step 11: Character turnaround PNGs (`assets/turnarounds/*_sheet.png`, `*_front.png`,
+- Step 12: Character turnaround PNGs (`assets/turnarounds/*_sheet.png`, `*_front.png`,
   etc.) resolved via `character_identity` with outfit & variant awareness.
-- Step 12: Set / location descriptions (continuity book + `sets_custom.json`, with
+- Step 13: Set / location descriptions (continuity book + `sets_custom.json`, with
   article-normalized matching so `"the living room"` matches `"INT. LIVING ROOM - DAY"`),
   rendered set establishing images (`assets/sets/<safe>.png`), and continuity props.
-- Step 13: Full shot cinematographic details (`type`, `lens_mm`, `height`, `angle`,
+- Step 14: Full shot cinematographic details (`type`, `lens_mm`, `height`, `angle`,
   `movement`, `composition`, `blocking`, `action`, `expression`, `lighting`, `props`).
 """
 from __future__ import annotations
@@ -73,7 +73,7 @@ def _read_json_dict(path: Path) -> dict[str, Any]:
 
 
 def _merge_character_dossier_text(name: str, full_ch: dict[str, Any]) -> str:
-    """Build a complete visual description from a full Step 10 character dossier.
+    """Build a complete visual description from a full Step 11 character dossier.
 
     Mirrors `_v2_turnarounds` so bare name-only `visual_token` entries (e.g. `"mom"`)
     never hide the richer `description`, `clothing`, or `consistency_notes`.
@@ -102,7 +102,7 @@ def _merge_character_dossier_text(name: str, full_ch: dict[str, Any]) -> str:
 
 
 def _find_cast_ref_photo(pd: Path, full_ch: dict[str, Any]) -> Path | None:
-    """Return the first valid Step 08 uploaded cast reference photo for a character, if any."""
+    """Return the first valid Step 09 uploaded cast reference photo for a character, if any."""
     raw_refs = full_ch.get("ref_photos") or full_ch.get("reference_photos") or []
     if isinstance(raw_refs, str):
         raw_refs = [raw_refs]
@@ -152,18 +152,18 @@ _DESCRIBING_WORDS = {
 
 
 def load_keyframe_project_context(slug: str, pd: Path) -> dict[str, Any]:
-    """Load all upstream Steps 07–13 context for Step 18 keyframe prompts & rendering."""
+    """Load all upstream Steps 02–14 context for Step 18 keyframe prompts & rendering."""
     import character_identity
     import character_tokens
     import character_types_registry as ctr
 
-    # --- Step 07: Style & Global Params ---
+    # --- Step 02: Style & Global Params ---
     gp = _read_json_dict(pd / "global_params.json")
     look = str(gp.get("look") or "pixar_3d").strip() or "pixar_3d"
     raw_hm = gp.get("hybrid_mode")
     hybrid_mode: dict[str, Any] = raw_hm if isinstance(raw_hm, dict) else {}
     style_rec = ctr.get_style(look) or {}
-    # Prefer explicit Step 07 saved positives/negatives from global_params.json
+    # Prefer explicit Step 02 saved positives/negatives from global_params.json
     gp_pos = str(gp.get("positives") or "").strip()
     gp_neg = str(gp.get("negatives") or "").strip()
     style_prefix = gp_pos or str(style_rec.get("positives") or "").strip() or "cinematic 3D animated film still"
@@ -177,7 +177,7 @@ def load_keyframe_project_context(slug: str, pd: Path) -> dict[str, Any]:
             if cb:
                 break
 
-    # --- Step 08: Characters (merge continuity -> cast_lock -> Step 08 full dossiers) ---
+    # --- Step 09: Characters (merge continuity -> cast_lock -> Step 09 full dossiers) ---
     cast_profiles: dict[str, dict[str, Any]] = {}
 
     def _upsert_char(
@@ -216,7 +216,7 @@ def load_keyframe_project_context(slug: str, pd: Path) -> dict[str, Any]:
             if ref_photo and not rec.get("ref_photo"):
                 rec["ref_photo"] = ref_photo
 
-    # Respect Step 10 cast deletions so removed characters are never resurrected from continuity.json
+    # Respect Step 11 cast deletions so removed characters are never resurrected from continuity.json
     removed_chars: set[str] = {
         str(x).strip().lower()
         for x in (_read_json_dict(step_home.data_file(pd, "cast_removed.json")).get("removed") or [])
@@ -225,7 +225,7 @@ def load_keyframe_project_context(slug: str, pd: Path) -> dict[str, Any]:
     import continuity_book as _cbk
     removed_chars |= _cbk.story_element_names(cb)          # a flock / a flower is not cast (see story_element_kind)
 
-    # a cast record (cast_records): its look is built from its fields and nothing later replaces it (a Step 10
+    # a cast record (cast_records): its look is built from its fields and nothing later replaces it (a Step 11
     # dossier rewrote the look of every keyframe); the script's other names for it ("GARDEN ROBOT") point at it
     record_keys: set[str] = set()
     for c in cb.get("characters") or []:
@@ -252,7 +252,7 @@ def load_keyframe_project_context(slug: str, pd: Path) -> dict[str, Any]:
                 if isinstance(cv, dict) and str(cv.get("token") or "").strip()
             }
 
-    # Always prefer full Step 10 character dossiers via load_character()
+    # Always prefer full Step 11 character dossiers via load_character()
     try:
         for ch in character_tokens.list_characters(slug) or []:
             if not isinstance(ch, dict) or not ch.get("name"):
@@ -281,8 +281,8 @@ def load_keyframe_project_context(slug: str, pd: Path) -> dict[str, Any]:
                 if ak and ak not in cast_profiles:
                     cast_profiles[ak] = cast_profiles[str(c["name"]).strip().lower()]
 
-    # Step 08 wardrobe states per scene/location
-    try:                                                   # one row per outfit, numbered by first scene, from Step 08
+    # Step 09 wardrobe states per scene/location
+    try:                                                   # one row per outfit, numbered by first scene, from Step 09
         import continuity_book as _cbw
         _cbw.write_scene_wardrobe(pd)
     except Exception as e:  # noqa: BLE001 - the file as it is still works
@@ -293,7 +293,7 @@ def load_keyframe_project_context(slug: str, pd: Path) -> dict[str, Any]:
         if isinstance(v, list):
             wardrobe_states[str(k).lower()] = [x for x in v if isinstance(x, dict)]
 
-    # --- Step 11: Identity overrides & known cast names ---
+    # --- Step 12: Identity overrides & known cast names ---
     identity_overrides = character_identity.load_identity_overrides(pd)
     known_names = [rec["name"] for rec in cast_profiles.values()]
 
@@ -326,7 +326,7 @@ def load_keyframe_project_context(slug: str, pd: Path) -> dict[str, Any]:
                 elif a_rec.get("ref_photo") and not f_rec.get("ref_photo"):
                     f_rec["ref_photo"] = a_rec["ref_photo"]
 
-    # --- Step 12: Locations / Sets (continuity + sets_custom.json + assets/sets/*.png) ---
+    # --- Step 13: Locations / Sets (continuity + sets_custom.json + assets/sets/*.png) ---
     deleted_set_keys: set[str] = set()
     for del_fname in ("sets_deleted.json", "sets_state.json"):
         del_doc = _read_json_dict(pd / del_fname)
@@ -364,7 +364,7 @@ def load_keyframe_project_context(slug: str, pd: Path) -> dict[str, Any]:
                 "lighting": light or prev.get("lighting", ""),
             }
 
-    # Index rendered Step 12 set plates (assets/sets/*.png), preferring newest pinned Baselines from sets_views.json!
+    # Index rendered Step 13 set plates (assets/sets/*.png), preferring newest pinned Baselines from sets_views.json!
     set_images: dict[str, Path] = {}
     sets_dir = pd / "assets" / "sets"
     if sets_dir.is_dir():
@@ -414,7 +414,7 @@ def load_keyframe_project_context(slug: str, pd: Path) -> dict[str, Any]:
                         set_images[nk] = pd / crel
                         break
 
-    # --- Continuity Props & Step 09 Visual Props / Dynamic Backdrops ---
+    # --- Continuity Props & Step 10 Visual Props / Dynamic Backdrops ---
     props_map: dict[str, dict[str, str]] = {}
     for pr in cb.get("props") or []:
         if isinstance(pr, dict) and pr.get("name") and (pr.get("token") or pr.get("description")):
@@ -464,7 +464,7 @@ def load_keyframe_project_context(slug: str, pd: Path) -> dict[str, Any]:
             if nk and nk not in prop_images:
                 prop_images[nk] = {"path": p, "name": raw_lbl.title(), "kind": "prop", "prompt": ""}
 
-    # Hero-prop continuity lock: a shot says "the watch" while the Step 09 plate is "Pocket Watch" (or "Brass Key" vs
+    # Hero-prop continuity lock: a shot says "the watch" while the Step 10 plate is "Pocket Watch" (or "Brass Key" vs
     # "the key"). Also index each hero prop by its last word when no other prop or backdrop ends in the same word, so
     # the plate is attached to every shot that names the object, as cast turnarounds and set plates are.
     head_owner: dict[str, list[str]] = {}
@@ -501,7 +501,7 @@ def load_keyframe_project_context(slug: str, pd: Path) -> dict[str, Any]:
 
 
 def _project_aspect(pd: Path) -> str:
-    """The film's aspect ratio (Step 04): a keyframe prompt restates it as a continuity lock."""
+    """The film's aspect ratio (Step 06): a keyframe prompt restates it as a continuity lock."""
     import step_layout
     prod = _read_json_dict(step_layout.project_path(pd) / "production.json")
     aspect = str(prod.get("aspect") or "").strip()
@@ -537,7 +537,7 @@ _FRAMING_TIER = {
 
 
 def is_framing_cut(cur_shot: dict[str, Any] | None, ref_shot: dict[str, Any] | None) -> bool:
-    """True when the camera cuts in or out between two Step 13 shots: a cut to an INSERT, a change of framing tier
+    """True when the camera cuts in or out between two Step 14 shots: a cut to an INSERT, a change of framing tier
     (MLS -> CU, WS -> MS) or a focal-length jump of 15 mm or more. Reverse or height changes at the same framing are not."""
     if not (isinstance(cur_shot, dict) and isinstance(ref_shot, dict)):
         return False
@@ -561,7 +561,7 @@ def detect_camera_continuity(
     cur_prompt: str,
     ref_prompt: str,
 ) -> tuple[str, float | None]:
-    """Classify shot-to-shot continuity using Step 13 camera metadata + shot-specific prompt similarity.
+    """Classify shot-to-shot continuity using Step 14 camera metadata + shot-specific prompt similarity.
 
     Returns ``(mode, recommended_init_strength)`` where mode is:
     - ``"same_angle"`` -> strong img2img lock (``0.45``) preserving room/camera geometry
@@ -645,7 +645,7 @@ def map_shot_to_angles_move(
     ref_shot: dict[str, Any] | None = None,
     prompt: str = "",
 ) -> str:
-    """Map Step 13 camera specs to the closest ComfyUI `apps/angles` Qwen-Image-Edit camera move string."""
+    """Map Step 14 camera specs to the closest ComfyUI `apps/angles` Qwen-Image-Edit camera move string."""
     angle_txt = (
         f"{(cur_shot or {}).get('height', '')} {(cur_shot or {}).get('angle', '')} "
         f"{(cur_shot or {}).get('movement', '')} {prompt[:160]}"
@@ -714,7 +714,7 @@ def match_wardrobe_state(
 
 
 def match_location_context(ctx: dict[str, Any], heading_text: str) -> tuple[str, Path | None, list[str]]:
-    """Match a scene heading against Step 12 / continuity locations and rendered set images.
+    """Match a scene heading against Step 13 / continuity locations and rendered set images.
 
     Strips leading `"the "`/`"a "`/`"INT."`/`"EXT."` so `"the living room"` matches
     `"INT. LIVING ROOM - DAY"` and `"the starship bridge"` + `"the Moon flyby"` both
@@ -766,7 +766,7 @@ def match_location_context(ctx: dict[str, Any], heading_text: str) -> tuple[str,
 
 
 def match_props_tokens(ctx: dict[str, Any], shot_props: list[str]) -> list[str]:
-    """Resolve shotlist prop names against Step 12 / continuity locked prop tokens."""
+    """Resolve shotlist prop names against Step 13 / continuity locked prop tokens."""
     props_map: dict[str, dict[str, str]] = ctx["props_map"]
     if not props_map or not shot_props:
         return []
@@ -795,7 +795,7 @@ def match_props_tokens(ctx: dict[str, Any], shot_props: list[str]) -> list[str]:
     return matched
 
 
-# Step 09 prop-sheet framing: the prop's own reference image is drawn isolated on white paper. In a scene keyframe
+# Step 10 prop-sheet framing: the prop's own reference image is drawn isolated on white paper. In a scene keyframe
 # "against a stark, flat, pure-white ... background" turned the whole shot white (S003-03).
 _PROP_BACKGROUND_RE = re.compile(r"\b(?:set\s+)?(?:against|on)\s+an?\s+[^.;]*?\bbackground\b", re.IGNORECASE)
 # Comma clauses that describe the isolated asset sheet, not the object.
@@ -820,7 +820,7 @@ def named_prop_token(name: str, token: str) -> str:
 
 
 def clean_prop_token(token: str, ctx: dict[str, Any]) -> str:
-    """A Step 09 prop token minus the style prefix and the isolated-on-white asset-sheet framing."""
+    """A Step 10 prop token minus the style prefix and the isolated-on-white asset-sheet framing."""
     txt = _PROP_BACKGROUND_RE.sub(" ", clean_character_token(token, ctx))
     clauses = [c.strip() for c in re.split(r",", txt)]
     kept = [c for c in clauses if c and not _PROP_SHEET_CLAUSE_RE.search(c)]
@@ -859,7 +859,7 @@ def absent_characters(ctx: dict[str, Any], present: list[str]) -> list[str]:
 
 
 def still_moment(text: str) -> str:
-    """The first instant of a Step 13 description: drop later stages and over-time sentences."""
+    """The first instant of a Step 14 description: drop later stages and over-time sentences."""
     out: list[str] = []
     for sent in re.split(r"(?<=[.!?])\s+", str(text or "").strip()):
         s = sent.strip()
@@ -873,7 +873,7 @@ def still_moment(text: str) -> str:
     return " ".join(out)
 
 
-# Step 13 cast entries annotated as not physically on screen ("BLACK PANTHER (shadow only)", "MOM (O.S.)").
+# Step 14 cast entries annotated as not physically on screen ("BLACK PANTHER (shadow only)", "MOM (O.S.)").
 _NOT_ON_SCREEN_RE = re.compile(
     r"^(?P<name>.+?)\s*\(\s*(?P<how>shadow(?: only)?|silhouette only|off[- ]?screen|offstage|o\.?s\.?|v\.?o\.?|"
     r"voice(?: only)?|unseen|heard only)\s*\)\s*$",
@@ -882,7 +882,7 @@ _NOT_ON_SCREEN_RE = re.compile(
 
 
 def offscreen_shot_characters(sh: dict[str, Any] | None) -> list[tuple[str, str]]:
-    """`(base name, how)` for each Step 13 cast entry that is present only as a shadow, voice or off screen."""
+    """`(base name, how)` for each Step 14 cast entry that is present only as a shadow, voice or off screen."""
     out: list[tuple[str, str]] = []
     for c in (sh or {}).get("characters") or []:
         m = _NOT_ON_SCREEN_RE.match(str(c).strip())
@@ -910,13 +910,13 @@ def resolve_shot_characters(
     heading: str,
     ctx: dict[str, Any],
 ) -> list[str]:
-    """Resolve shot characters to the most accurate Step 10/11 cast variant for this scene.
+    """Resolve shot characters to the most accurate Step 11/12 cast variant for this scene.
 
     For example, when a starship bridge shot lists ``TOMMY`` or ``JUDAH`` while
     ``CAPTAIN TOMMY`` / ``FIRST OFFICER JUDAH`` exist in the cast and the shot
     mentions their uniform/rank (or takes place on the starship bridge without
     explicitly wearing their home clothes), promote to the exact uniformed variant
-    so both the Step 18 prompt and Step 11 turnaround reference match!
+    so both the Step 18 prompt and Step 12 turnaround reference match!
     """
     import character_identity
 
@@ -1042,7 +1042,7 @@ def offscreen_in_shot(sh: dict[str, Any] | None, name: str) -> bool:
                          rf"appears?|walks?\s+into)\b", text)
 
 
-# Step 11 character-sheet framing that the Step 10 token carries but a scene keyframe must not inherit
+# Step 12 character-sheet framing that the Step 11 token carries but a scene keyframe must not inherit
 # (a studio backdrop, a centered sheet view and a fixed lens all contradict the shot's own set and camera).
 _SHEET_ONLY_PHRASES = re.compile(
     r"\b(?:clean neutral studio backdrop|centered character sheet view|even soft key(?: light)? \+ rim light|"
@@ -1060,7 +1060,7 @@ _HUMAN_WORDS = re.compile(
 
 
 def clean_character_token(token: str, ctx: dict[str, Any], char_name: str = "") -> str:
-    """Remove the film's style prefix and Step 11 sheet-only boilerplate from a character token.
+    """Remove the film's style prefix and Step 12 sheet-only boilerplate from a character token.
 
     With ``char_name``, also drop clauses that compare this character with another cast member
     ("slightly smaller than the black panther"): in a shot without that cast member the name alone
@@ -1080,7 +1080,7 @@ def clean_character_token(token: str, ctx: dict[str, Any], char_name: str = "") 
                 txt = re.sub(rf"[^,.;]*\b{re.escape(o)}\b[^,.;]*[,;]?", " ", txt, flags=re.IGNORECASE)
     txt = re.sub(r"\s*,(?:\s*,)+", ",", txt)
     txt = re.sub(r"\s{2,}", " ", txt)
-    # Step 08 tokens often hold a short summary plus a fuller restatement ("small adult red fox, slender build. Small
+    # Step 09 tokens often hold a short summary plus a fuller restatement ("small adult red fox, slender build. Small
     # adult red fox, 16 inches tall, slender build, ..."). Keep the fuller sentence only: the repeat costs prompt budget
     # that the shot's own composition and blocking need.
     sents = [s.strip(" ,.;") for s in re.split(r"(?<=\.)\s+", txt) if s.strip(" ,.;")]
@@ -1098,7 +1098,7 @@ def clean_character_token(token: str, ctx: dict[str, Any], char_name: str = "") 
 
 
 def is_human_character(ctx: dict[str, Any], char_name: str) -> bool:
-    """True when the character's name or Step 08 token describes a person rather than an animal or object."""
+    """True when the character's name or Step 09 token describes a person rather than an animal or object."""
     rec = ctx["cast_profiles"].get(str(char_name).lower()) or {}
     return bool(_HUMAN_WORDS.search(f"{char_name} {rec.get('token', '')} {rec.get('archetype', '')}"))
 
@@ -1110,7 +1110,7 @@ def find_character_visual_ref(
     prefer_outfit: str = "",
     prefer_single_view: bool = False,
 ) -> tuple[Path | None, str, str]:
-    """Find the best visual reference image for `char_name`: Step 11 turnaround first, then Step 10 cast photo.
+    """Find the best visual reference image for `char_name`: Step 12 turnaround first, then Step 11 cast photo.
 
     ``prefer_single_view`` picks the single three-quarter / front turnaround over the 3-panel sheet: image
     models copy a sheet's panel layout into the keyframe, so scene renders that are not close-ups use one view.
@@ -1123,7 +1123,7 @@ def find_character_visual_ref(
     slug: str = ctx["slug"]
     t_dir = pd / "assets" / "turnarounds"
 
-    # 1. Check Step 11 turnarounds via canonical identity lookup
+    # 1. Check Step 12 turnarounds via canonical identity lookup
     if t_dir.is_dir():
         safe = character_identity.safe_char_slug(char_name)
         # Scene wardrobe first, then the default outfit; within each, the single views (when preferred) before the
@@ -1153,7 +1153,7 @@ def find_character_visual_ref(
             lbl = "turnaround" if src_name.lower() == char_name.lower() else f"turnaround ({src_name})"
             return p, f"/file/{slug}/{rel}", lbl
 
-    # 2. Fallback to Step 08 uploaded cast reference photo
+    # 2. Fallback to Step 09 uploaded cast reference photo
     rec = ctx["cast_profiles"].get(char_name.lower())
     if rec and isinstance(rec.get("ref_photo"), Path):
         rp: Path = rec["ref_photo"]
@@ -1186,7 +1186,7 @@ def build_shot_keyframe_info(
 
     resolved_chars = resolve_shot_characters(sh, sc_id, heading, ctx)
 
-    # A keyframe is one instant; Step 13 text narrates the whole shot over time (Step 19's video prompts still use the
+    # A keyframe is one instant; Step 14 text narrates the whole shot over time (Step 19's video prompts still use the
     # full action). Each part becomes one still moment: a moving clause is one held pose per character ("The fox,
     # caught trotting in from screen right"), later stages and second poses go (they drew the fox twice, S001), and so
     # do sentences about characters who are not in this shot or about something that is gone (the model draws what
@@ -1217,7 +1217,7 @@ def build_shot_keyframe_info(
     for c in resolved_chars:
         rec = cast_profiles.get(c.lower()) or {}
         base_tok = str(rec.get("token") or "").strip()
-        # Fallback to scene cast_lock.json if Step 08 profile is missing or bare name
+        # Fallback to scene cast_lock.json if Step 09 profile is missing or bare name
         if not base_tok or base_tok.lower() == c.lower():
             base_tok = sc_locks.get(c.lower(), base_tok)
         base_tok = clean_character_token(base_tok, ctx, c)
@@ -1252,9 +1252,9 @@ def build_shot_keyframe_info(
         elif base_tok and base_tok.lower() != c.lower():
             toks.append(f"{c}: {base_tok}{style_ov_tag}")
             if "striped" in base_tok.lower() or len(base_tok) < 25:
-                attention_notes.append(f"{c}'s wardrobe needs specific solid colors/outfit in Step 08")
+                attention_notes.append(f"{c}'s wardrobe needs specific solid colors/outfit in Step 09")
         else:
-            attention_notes.append(f"{c} has no visual/wardrobe description in Step 08")
+            attention_notes.append(f"{c} has no visual/wardrobe description in Step 09")
 
         ref_path, ref_url, ref_source = find_character_visual_ref(ctx, c, prefer_outfit=prefer_outfit)
         looks[c] = (f"{base_tok}, {sc_wardrobe}" if sc_wardrobe and base_tok else sc_wardrobe or
@@ -1272,7 +1272,7 @@ def build_shot_keyframe_info(
     prop_toks = match_props_tokens(ctx, shot_props)
 
     # Strip any previously baked style/shot/LOCKED LOCATION prefix from `comp` so it never duplicates
-    # or injects a stale room inventory alongside the live Step 12 Set Plate.
+    # or injects a stale room inventory alongside the live Step 13 Set Plate.
     clean_comp = comp
     if ctx.get("style_prefix") and clean_comp.lower().startswith(str(ctx["style_prefix"]).lower()):
         clean_comp = clean_comp[len(str(ctx["style_prefix"])):].lstrip(" ,.")
@@ -1415,7 +1415,7 @@ def _compiled(sh: dict[str, Any], sc_id: str, heading: str, ctx: dict[str, Any],
 
 
 def default_prompt_for(slug: str, pd: Path, shot_id: str, ctx: dict[str, Any] | None = None) -> str | None:
-    """What the builder makes for one shot from the live Steps 07-13 (None when the shot is not in the shot list).
+    """What the builder makes for one shot from the live Steps 02-14 (None when the shot is not in the shot list).
     A saved prompt that differs from it is one you edited."""
     sl_path = pd / "shots" / "shotlist.json"
     try:
@@ -1498,7 +1498,7 @@ def collect_render_references(
     if target_shot is not None:
         resolved_chars = resolve_shot_characters(target_shot, sc_id, heading, ctx)
     action_prompt = re.split(r"LOCKED CHARACTERS\b", prompt, maxsplit=1, flags=re.IGNORECASE)[0]
-    # The succinct builder emits `Characters: NAME: <Step 08 token>` instead of the LOCKED block, so also
+    # The succinct builder emits `Characters: NAME: <Step 09 token>` instead of the LOCKED block, so also
     # remove every cast token verbatim: a relative-size note ("smaller than the black panther") inside one
     # character's own description must never add that other character to the shot.
     for rec_name, rec_tok in ctx["cast_profiles"].items():
@@ -1640,7 +1640,7 @@ def collect_render_references(
                 f"Scene reference ({primary_ref_id}): {ref_txt[:220]}\n"
             )
 
-    # 4. Resolve matched Step 12 Set Plate FIRST and ALWAYS reserve a dedicated slot so it is NEVER
+    # 4. Resolve matched Step 13 Set Plate FIRST and ALWAYS reserve a dedicated slot so it is NEVER
     # dropped by character turnarounds.
     set_img_path: Path | None = None
     set_loc_lbl = ""
@@ -1655,8 +1655,8 @@ def collect_render_references(
             except ValueError:
                 set_ref_url = ""
 
-    # When starting a new scene (no prior rendered keyframe in this scene) and a Step 12 Set Plate exists,
-    # explicitly lock the room geometry & furnishings to that Step 12 Set Plate.
+    # When starting a new scene (no prior rendered keyframe in this scene) and a Step 13 Set Plate exists,
+    # explicitly lock the room geometry & furnishings to that Step 13 Set Plate.
     if not primary_ref_id and set_img_path is not None:
         if init_image is None and not resolved_chars and (user_strength is None or float(user_strength) < 0.99):
             init_image = set_img_path
@@ -1702,8 +1702,8 @@ def collect_render_references(
     # 6. Assemble final ordered ref_imgs list + explicit reference legend.
     # Ordering rules tuned for FLUX.2 / Kontext / Gemini multi-ref conditioning:
     # - On tight Close-Ups (CU/MCU/ECU): Image 1 = lead character FACE CLOSE-UP CROP (prevents face drift).
-    # - On all other shots: Image 1 = Scene Anchor / previous shot (if present), OR Step 12 Set Plate (anchors room!).
-    # - Whenever a Step 12 Set Plate exists, it is ALWAYS placed in Slot 1 or Slot 2 (never evicted or buried last).
+    # - On all other shots: Image 1 = Scene Anchor / previous shot (if present), OR Step 13 Set Plate (anchors room!).
+    # - Whenever a Step 13 Set Plate exists, it is ALWAYS placed in Slot 1 or Slot 2 (never evicted or buried last).
     ref_imgs: list[Path] = []
     legend_parts: list[str] = []
     char_refs_used: list[dict[str, str]] = []
@@ -1749,8 +1749,8 @@ def collect_render_references(
         remaining_chars = char_ref_items
 
     if primary_ref_png is not None:
-        # On camera cuts (`scene_cut`) when a crisp 0-generation Step 12 Set Plate exists,
-        # place the Step 12 Set Plate FIRST (`Image 1`) so room clarity stays razor-sharp!
+        # On camera cuts (`scene_cut`) when a crisp 0-generation Step 13 Set Plate exists,
+        # place the Step 13 Set Plate FIRST (`Image 1`) so room clarity stays razor-sharp!
         if continuity_mode == "scene_cut" and set_img_path is not None:
             _attach_set_plate()
             # A close-up anchor (ECU of eyes, an INSERT) tells a wider shot nothing about space and bleeds into it:
@@ -1787,10 +1787,10 @@ def collect_render_references(
             legend_parts.append(
                 f"Image {len(ref_imgs)} = {role_lbl} {primary_ref_id} (match room geometry, furniture, lighting & continuity)"
             )
-            # Put Step 12 Set Plate right behind the anchor/prev shot (Slot 2) so the room stays locked!
+            # Put Step 13 Set Plate right behind the anchor/prev shot (Slot 2) so the room stays locked!
             _attach_set_plate()
     else:
-        # First shot of a scene (no prev shot): put Step 12 Set Plate FIRST (Slot 1 on wide/medium, Slot 2 on CU)!
+        # First shot of a scene (no prev shot): put Step 13 Set Plate FIRST (Slot 1 on wide/medium, Slot 2 on CU)!
         _attach_set_plate()
 
     scale_suffix = (
@@ -1825,7 +1825,7 @@ def collect_render_references(
         char_refs_used.append({"name": cname, "url": rurl, "source": rsrc})
 
     # If both a pinned anchor AND a separate previous shot exist and a slot remains, attach the secondary frame too.
-    # On `scene_cut` when a crisp Step 12 Set Plate + scene anchor are already attached, skip mid-chain `prev_png`
+    # On `scene_cut` when a crisp Step 13 Set Plate + scene anchor are already attached, skip mid-chain `prev_png`
     # so degraded intermediate frames never pollute the reference set.
     secondary_png = anchor_png if primary_ref_png == prev_png else (None if (continuity_mode == "scene_cut" and set_img_path is not None) else prev_png)
     secondary_id = anchor_ref if primary_ref_id == prev_shot_ref else ("" if secondary_png is None else prev_shot_ref)
@@ -1835,7 +1835,7 @@ def collect_render_references(
         sec_lbl = "pinned Scene Anchor" if secondary_id == anchor_ref else "previous shot"
         legend_parts.append(f"Image {len(ref_imgs)} = {sec_lbl} {secondary_id}")
 
-    # Attach matching Step 09 Visual Prop & Dynamic Backdrop plates (if rendered/imported) alongside Static Sets & Cast!
+    # Attach matching Step 10 Visual Prop & Dynamic Backdrop plates (if rendered/imported) alongside Static Sets & Cast!
     prop_refs_used: list[dict[str, str]] = []
     prop_images = ctx.get("prop_images") or {}
     if prop_images and len(ref_imgs) < max_refs:
@@ -1891,11 +1891,11 @@ def collect_render_references(
                 purl = ""
             if pkind == "backdrop":
                 legend_parts.append(
-                    f"Image {len(ref_imgs)} = LOCKED STEP 09 BACKDROP ({pname}) — match EXACT celestial/sky backdrop colors, features & lighting from Image {len(ref_imgs)}"
+                    f"Image {len(ref_imgs)} = LOCKED STEP 10 BACKDROP ({pname}) — match EXACT celestial/sky backdrop colors, features & lighting from Image {len(ref_imgs)}"
                 )
             else:
                 legend_parts.append(
-                    f"Image {len(ref_imgs)} = LOCKED STEP 09 PROP ({pname}) — match its shape, materials & colors, NOT its "
+                    f"Image {len(ref_imgs)} = LOCKED STEP 10 PROP ({pname}) — match its shape, materials & colors, NOT its "
                     "size: keep the real size and place the shot describes"
                 )
             prop_refs_used.append({"name": pname, "kind": pkind, "url": purl, "file": ppath.name})
@@ -2129,7 +2129,7 @@ def sync_unlocked_prompts(
     target_scene: str = "",
     overwrite_user_edited: bool = False,
 ) -> dict[str, Any]:
-    """Rebuild and persist Step 18 prompts in `keyframes_v2.json` from live Steps 07-13 context."""
+    """Rebuild and persist Step 18 prompts in `keyframes_v2.json` from live Steps 02-14 context."""
     sl_path = pd / "shots" / "shotlist.json"
     if not sl_path.is_file():
         return {"updated": 0, "skipped_locked": 0, "skipped_user_edited": 0}

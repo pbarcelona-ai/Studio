@@ -1,5 +1,5 @@
 """Tests for expanded 45+ visual styles, 65+ character archetypes, 3-Panel Pro Character Sheets,
-Step 12 Set Gap Planning, Step 18 Two-Pass 2D-Meets-Realism Keyframes, Step 19 Two-Pass Video Prompts,
+Step 13 Set Gap Planning, Step 18 Two-Pass 2D-Meets-Realism Keyframes, Step 19 Two-Pass Video Prompts,
 and Multi-Reference Single Prompts."""
 from __future__ import annotations
 
@@ -74,7 +74,7 @@ class TestHybrid2DRealismPipeline:
         monkeypatch.setattr(studio_projects, "pdir", lambda slug, kind="book": fake_root / "projects" / "books" / slug)
         monkeypatch.setattr(character_tokens, "CHARACTERS_ROOT", fake_root / "projects" / "characters")
 
-        # Enable Hybrid Mode via Step 07 global_params
+        # Enable Hybrid Mode via Step 02 global_params
         routes_post._global_params(
             _req({
                 "project": "tavern_film",
@@ -100,7 +100,7 @@ class TestHybrid2DRealismPipeline:
 
         monkeypatch.setattr(routes_post, "_render_keyframe_local_or_gemini", _fake_render)
 
-        # 1. Realistic 3-panel sheet from uploaded Step 08 human photo
+        # 1. Realistic 3-panel sheet from uploaded Step 09 human photo
         res_real = routes_post._v2_turnaround_sheet(
             _req({"project": "tavern_film", "character": "Alex", "sheet_mode": "realistic", "desc": "dark wool coat"})
         )
@@ -124,7 +124,7 @@ class TestHybrid2DRealismPipeline:
 
         # Verify GET /api/v2_cast_references exposes both 3-Panel Sheets
         refs = routes_get._v2_cast_references(_req(query={"project": "tavern_film"}))["references"]
-        assert any(r["source"] == "Step 11 3-Panel Sheet" and r["character"] == "BEAR" for r in refs)
+        assert any(r["source"] == "Step 12 3-Panel Sheet" and r["character"] == "BEAR" for r in refs)
 
     def test_sets_gap_planning_and_keyframes_two_pass_hybrid(self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
         fake_root = tmp_path / "repo"
@@ -146,7 +146,7 @@ class TestHybrid2DRealismPipeline:
 
         monkeypatch.setattr(routes_post, "_render_keyframe_local_or_gemini", _fake_render)
 
-        # Step 12 Set with Reserve 2D Gaps
+        # Step 13 Set with Reserve 2D Gaps
         save_res = routes_post._v2_set_save(
             _req({
                 "project": "tavern_film",

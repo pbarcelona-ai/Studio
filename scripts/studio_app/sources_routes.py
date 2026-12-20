@@ -126,7 +126,7 @@ def _production_save(r: Request):
     early_audit = None
     try:
         from studio_app import early_prompt_audit
-        early_audit = early_prompt_audit.audit_step(pdir, pdir.name, 4, use_llm=False, auto_apply=False, record_sync=False)
+        early_audit = early_prompt_audit.audit_step(pdir, pdir.name, 6, use_llm=False, auto_apply=False, record_sync=False)
     except Exception:
         early_audit = None
     return {"settings": d, "notes": notes, "estimate": production.estimate(d), "catalog": production.catalog(), "early_audit": early_audit}

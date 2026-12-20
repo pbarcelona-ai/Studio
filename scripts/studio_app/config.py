@@ -38,6 +38,12 @@ RETIRED_HERE = {   # deleted from this computer (models.md, 2026-12-19): hidden 
     "z_image_turbo": "removed from this computer (the large Z-Image-Turbo copy): Create Anything's Z-Image-Turbo uses the faster copy",
     "wan22_ti2v_5b": "removed from this computer (Wan 2.2 TI2V 5B, too many faults in film 2a): pick Wan 2.2 A14B or Wan2GP",
     "wan22_ti2v_5b_i2v": "removed from this computer (Wan 2.2 TI2V 5B, too many faults in film 2a): pick Wan2GP or Pika H3 Flex",
+    # 2026-12-20: text to video from words alone is not kept here; a clip is made from a picture (Wan2GP, Pika H3, LTX-2.5)
+    "wan22_t2v_a14b": "removed from this computer (Wan 2.2 T2V A14B): make a picture first and animate it (Wan2GP, Pika H3 Flex or LTX-2.5)",
+    "wan22_t2v_a14b_lora": "removed from this computer (Wan 2.2 T2V A14B): make a picture first and animate it (Wan2GP, Pika H3 Flex or LTX-2.5)",
+    "wan22_t2v_a14b_lightning": "removed from this computer (Wan 2.2 T2V A14B): make a picture first and animate it (Wan2GP, Pika H3 Flex or LTX-2.5)",
+    "hunyuan_video": "removed from this computer (HunyuanVideo 1.0, weak with the film prompts): pick Wan2GP, Pika H3 Flex or LTX-2.5",
+    "hunyuan_video_lora": "removed from this computer (HunyuanVideo 1.0): pick Wan2GP, Pika H3 Flex or LTX-2.5",
 }
 SPACE_ONLY_MODELS = {"pika_h3_flex_i2v"}     # no Kaggle notebook: its Hugging Face Space, or this computer's ComfyUI (run_local_model.LOCAL_APP_I2V)
 UPSCALE_SUFFIXES = tuple("_" + m.removeprefix("upscale_") for m in UPSCALE_MODELS)      # videos/<source>_x2, _flashvsr, ...: already upscaled

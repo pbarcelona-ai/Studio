@@ -1,11 +1,11 @@
 """Standalone headless Blender 5.4 runner for Pistachio's Studio (100% contained inside Neon/.local_ai/blender).
 
 Provides 6 GPU/headless production pipelines:
-  1. Step 06 & Step 13 3D Previs PNGs, camera-move MP4 animatics, .blend, and .glb exports
+  1. Step 08 & Step 14 3D Previs PNGs, camera-move MP4 animatics, .blend, and .glb exports
   2. Step 18 true-scale 3D Blocking & Normalized Depth Guides (locking real-world adult/child/dog/prop scale)
-  3. Step 12 multi-angle consistent 3D Set Plates (Wide, Reverse, Corner, OTS, Top-Down from one 3D room)
+  3. Step 13 multi-angle consistent 3D Set Plates (Wide, Reverse, Corner, OTS, Top-Down from one 3D room)
   4. Step 19/21 3D animated extruded Title Cards & Credits (PNG + MP4)
-  5. Step 10/11 true-scale cast line-up and 4-angle turnaround guides
+  5. Step 11/12 true-scale cast line-up and 4-angle turnaround guides
   6. Step 18 shot layouts (`render_layouts`, used by studio_app.shot_layout): every shot of a batch in one headless run,
      the layout picture each compiled keyframe carries as its last reference
 """
@@ -219,7 +219,7 @@ def _infer_room_features(heading: str, set_description: str, props: list[str], *
 
 
 def _load_project_scene_context(pd: Path, scene_id: str) -> dict[str, Any]:
-    """Load screenplay scene, Step 13 shots, Step 08 characters, and Step 12 locked set description."""
+    """Load screenplay scene, Step 14 shots, Step 09 characters, and Step 13 locked set description."""
     import continuity_book
     import screenplay
     import shot_list
@@ -258,7 +258,7 @@ def _load_project_scene_context(pd: Path, scene_id: str) -> dict[str, Any]:
             "seconds": 4.0,
         }]
 
-    # Match Step 12 sets_custom.json or Step 08 location description
+    # Match Step 13 sets_custom.json or Step 09 location description
     set_desc = str((sc_sl or {}).get("set_visual_description") or "")
     set_light = str((sc_sl or {}).get("set_lighting") or "")
     if not set_desc and (pd / "sets_custom.json").is_file():
@@ -986,7 +986,7 @@ def find_existing_shot_guide(pd: Path, shot_id: str) -> tuple[Path | None, Path 
 
 
 # ==============================================================================
-# 3. MULTI-ANGLE CONSISTENT 3D SET PLATES (STEP 12 SETS)
+# 3. MULTI-ANGLE CONSISTENT 3D SET PLATES (STEP 13 SETS)
 # ==============================================================================
 SET_ANGLES: dict[str, tuple[tuple[float, float, float], tuple[float, float, float], float, str]] = {
     "wide": ((0.0, -3.05, 1.45), (0.0, 1.2, 1.15), 24.0, "Wide Establishing"),
@@ -998,7 +998,7 @@ SET_ANGLES: dict[str, tuple[tuple[float, float, float], tuple[float, float, floa
 
 
 def _register_set_views(pd: Path, set_name: str, rendered_views: list[dict[str, Any]]) -> None:
-    """List the plates as views of the set's Step 12 card (sets_views.json, under "sets"). Each is the view's reference
+    """List the plates as views of the set's Step 13 card (sets_views.json, under "sets"). Each is the view's reference
     picture: "Convert to Film Style" draws the finished plate from it. A plate already converted is kept."""
     sv_path = pd / "sets_views.json"
     sv_doc: dict[str, Any] = {}
@@ -1302,7 +1302,7 @@ if TOTAL_FRAMES > 1:
 
 
 # ==============================================================================
-# 5. STEP 10 & 11: TRUE-SCALE CAST LINEUP & 4-ANGLE 3D TURNAROUND GUIDES
+# 5. STEP 11 & 12: TRUE-SCALE CAST LINEUP & 4-ANGLE 3D TURNAROUND GUIDES
 # ==============================================================================
 def render_cast_scale_turnaround_guides(
     pd: Path,

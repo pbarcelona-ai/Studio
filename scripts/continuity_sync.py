@@ -185,7 +185,7 @@ def sync_scene_wardrobe(
     reference: str = "",
     source_step: str = "",
 ) -> dict[str, Any]:
-    """Propagate a per-scene character wardrobe change across Steps 08, 10, 11, 13, and 18.
+    """Propagate a per-scene character wardrobe change across Steps 09, 11, 12, 14, and 18.
 
     Modifies ONLY `character` in the affected scene(s), preserving all other characters,
     all other scenes, and any locked Step 18 keyframes.
@@ -214,7 +214,7 @@ def sync_scene_wardrobe(
     old_w = str(old_wardrobe or "").strip()
     overrides = character_identity.load_identity_overrides(pd)
 
-    # 1. Step 08 (cast_lock.json) — when edited from Step 10 / Step 11
+    # 1. Step 09 (cast_lock.json) — when edited from Step 11 / Step 12
     if source_step != "continuity" and plan and target_sids and may_write(source_step, _S.CONTINUITY, report, f"{char}'s wardrobe lock"):
         lock = cast_lock.load(pd)
         valid_plan_sids = {str(s["id"]) for s in plan.get("scenes") or []}
@@ -231,9 +231,9 @@ def sync_scene_wardrobe(
             except cast_lock.LockError as e:
                 log.debug("cast_lock sync skipped for %s/%s: %s", sid, char, e)
         if locked_count:
-            _record(report, "Step 08 (Scene Continuity Locks)", f"Updated {char} wardrobe lock in {locked_count} scene(s) ({', '.join(target_sids[:4])})")
+            _record(report, "Step 09 (Scene Continuity Locks)", f"Updated {char} wardrobe lock in {locked_count} scene(s) ({', '.join(target_sids[:4])})")
 
-    # 2. Step 10 & Step 11 (wardrobe_states.json) — when edited from Step 08
+    # 2. Step 11 & Step 12 (wardrobe_states.json) — when edited from Step 09
     if source_step != "cast" and target_sids and may_write(source_step, _S.CAST, report, f"{char}'s outfit states"):
         ws_path = step_home.data_file(pd, "wardrobe_states.json")
         ws_data = _read_json(ws_path)
@@ -267,9 +267,9 @@ def sync_scene_wardrobe(
         if changed_ws:
             ws[ws_key] = states
             _write_json(ws_path, ws)
-            _record(report, "Step 10 (Cast Wardrobe) & Step 11 (Turnarounds)", f"Synced {char} outfit state for {', '.join(target_sids[:4])}")
+            _record(report, "Step 11 (Cast Wardrobe) & Step 12 (Turnarounds)", f"Synced {char} outfit state for {', '.join(target_sids[:4])}")
 
-    # 3. Step 13 (shots/shotlist.json) — ONLY shots in target_sids featuring `character`
+    # 3. Step 14 (shots/shotlist.json) — ONLY shots in target_sids featuring `character`
     affected_shot_ids: set[str] = set()
     if isinstance(sl, dict) and target_sids and may_write(source_step, _S.SHOTS, report, f"{char}'s wardrobe in the shots"):
         target_set = {s.lower() for s in target_sids}
@@ -290,7 +290,7 @@ def sync_scene_wardrobe(
                     sl_changed += 1
         if sl_changed:
             _write_json(sl_path, sl, indent=1)
-            _record(report, "Step 13 (Shot List)", f"Updated {char} wardrobe in {sl_changed} shot(s)")
+            _record(report, "Step 14 (Shot List)", f"Updated {char} wardrobe in {sl_changed} shot(s)")
 
     # 4. Step 18 (keyframes_v2.json) — ONLY unlocked prompts in target_sids featuring `character`
     kf_path = pd / "keyframes_v2.json"
@@ -349,7 +349,7 @@ def sync_character_profile(
     if not tok_changed and not voice_changed:
         return report
 
-    # 1. Step 08 Continuity Book (when edited outside Step 08)
+    # 1. Step 09 Continuity Book (when edited outside Step 09)
     if source_step != "continuity" and may_write(source_step, _S.CONTINUITY, report, f"{cname} in the continuity book"):
         cb_updated = False
         for cb_path in _continuity_paths(pd, slug):
@@ -374,9 +374,9 @@ def sync_character_profile(
                 _write_json(cb_path, cb, indent=1)
                 cb_updated = True
         if cb_updated:
-            _record(report, "Step 08 (Continuity Book)", f"Updated {cname} in continuity book")
+            _record(report, "Step 09 (Continuity Book)", f"Updated {cname} in continuity book")
 
-    # 2. Step 10 Character Dossier (and Step 11 Turnarounds, which read Step 10 live)
+    # 2. Step 11 Character Dossier (and Step 12 Turnarounds, which read Step 11 live)
     if source_step != "cast" and may_write(source_step, _S.CAST, report, f"{cname}'s dossier"):
         existing_ch = character_tokens.load_character(slug, cname)
         if isinstance(existing_ch, dict):
@@ -397,9 +397,9 @@ def sync_character_profile(
                 ch_changed = True
             if ch_changed:
                 character_tokens.save_character(existing_ch)
-                _record(report, "Step 10 (Cast) & Step 11 (Turnarounds)", f"Updated {cname} dossier")
+                _record(report, "Step 11 (Cast) & Step 12 (Turnarounds)", f"Updated {cname} dossier")
 
-    # 3. Step 03 Coverage (only matching character's description if token changed)
+    # 3. Step 05 Coverage (only matching character's description if token changed)
     if tok_changed and may_write(source_step, _S.COVERAGE, report, f"{cname}'s description in the coverage"):
         cov_path = pd / "readin" / "coverage.json"
         cov = _read_json(cov_path)
@@ -412,9 +412,9 @@ def sync_character_profile(
                         cov_changed = True
             if cov_changed:
                 _write_json(cov_path, cov)
-                _record(report, "Step 03 (Coverage)", f"Updated {cname} description in coverage")
+                _record(report, "Step 05 (Coverage)", f"Updated {cname} description in coverage")
 
-    # 4. Step 13 Shot List & Step 18 Unlocked Keyframes — ONLY surgical old_token -> new_token replacement
+    # 4. Step 14 Shot List & Step 18 Unlocked Keyframes — ONLY surgical old_token -> new_token replacement
     if tok_changed and old_token.strip() and len(old_token.strip()) >= 4:
         sl_path = pd / "shots" / "shotlist.json"
         sl = _read_json(sl_path)
@@ -431,7 +431,7 @@ def sync_character_profile(
                             sl_hits += 1
             if sl_hits:
                 _write_json(sl_path, sl, indent=1)
-                _record(report, "Step 13 (Shot List)", f"Updated {cname} description in {sl_hits} shot field(s)")
+                _record(report, "Step 14 (Shot List)", f"Updated {cname} description in {sl_hits} shot field(s)")
 
         kf_path = pd / "keyframes_v2.json"
         kf_meta = _read_json(kf_path)
@@ -472,7 +472,7 @@ def sync_location_change(
     lighting: str = "",
     source_step: str = "",
 ) -> dict[str, Any]:
-    """Propagate a location/set edit between Step 08, Step 12, Step 13, and Step 18."""
+    """Propagate a location/set edit between Step 09, Step 13, Step 14, and Step 18."""
     report = _empty_report()
     lname = str(name or "").strip()
     if not lname:
@@ -482,7 +482,7 @@ def sync_location_change(
     if lighting.strip() and lighting.strip().lower() not in combined_tok.lower():
         combined_tok = f"{combined_tok}. Lighting: {lighting.strip()}".strip(". ")
 
-    # 1. Step 08 Continuity Book (when edited in Step 12)
+    # 1. Step 09 Continuity Book (when edited in Step 13)
     if source_step != "continuity" and combined_tok and may_write(source_step, _S.CONTINUITY, report, f"location {lname} in the continuity book"):
         cb_paths = _continuity_paths(pd, slug)
         cb_updated = False
@@ -517,9 +517,9 @@ def sync_location_change(
                 _write_json(cb_path, cb, indent=1)
                 cb_updated = True
         if cb_updated:
-            _record(report, "Step 08 (Continuity Book)", f"Updated location {lname} in continuity book")
+            _record(report, "Step 09 (Continuity Book)", f"Updated location {lname} in continuity book")
 
-    # 2. Step 12 persisted custom set details (when edited in Step 08)
+    # 2. Step 13 persisted custom set details (when edited in Step 09)
     if source_step != "locations" and (new_desc.strip() or lighting.strip()) and may_write(source_step, _S.SETS, report, f"set {lname}"):
         sets_meta_path = pd / "sets_custom.json"
         sm = _read_json(sets_meta_path)
@@ -532,9 +532,9 @@ def sync_location_change(
             cur_entry["lighting"] = lighting.strip()
         sets_map[k] = cur_entry
         _write_json(sets_meta_path, sets_map)
-        _record(report, "Step 12 (Static Sets)", f"Updated set details for {lname}")
+        _record(report, "Step 13 (Static Sets)", f"Updated set details for {lname}")
 
-    # 3. Step 13 Shot List & Step 18 Unlocked Keyframes — ONLY surgical old_desc -> new_desc in scenes at this location
+    # 3. Step 14 Shot List & Step 18 Unlocked Keyframes — ONLY surgical old_desc -> new_desc in scenes at this location
     if old_desc.strip() and new_desc.strip() and old_desc.strip().lower() != new_desc.strip().lower():
         sl_path = pd / "shots" / "shotlist.json"
         sl = _read_json(sl_path)
@@ -560,7 +560,7 @@ def sync_location_change(
                         sl_hits += 1
             if sl_hits:
                 _write_json(sl_path, sl, indent=1)
-                _record(report, "Step 13 (Shot List)", f"Updated {lname} in {sl_hits} shot(s)")
+                _record(report, "Step 14 (Shot List)", f"Updated {lname} in {sl_hits} shot(s)")
 
         kf_path = pd / "keyframes_v2.json"
         kf_meta = _read_json(kf_path)
@@ -601,13 +601,13 @@ def sync_scene_edit(
     elements: list[dict[str, Any]] | None = None,
     source_step: str = "",
 ) -> dict[str, Any]:
-    """Propagate a single scene edit between Step 05, Step 06, Step 13, and Step 16."""
+    """Propagate a single scene edit between Step 07, Step 08, Step 14, and Step 16."""
     report = _empty_report()
     sid = str(scene_id or "").strip()
     if not sid:
         return report
 
-    # Direction A: Step 05 (Adaptation Plan) -> Step 06 (Screenplay heading) & Step 13 (Shot List heading)
+    # Direction A: Step 07 (Adaptation Plan) -> Step 08 (Screenplay heading) & Step 14 (Shot List heading)
     if source_step == "structure" and isinstance(new_scene, dict):
         old_loc = str((old_scene or {}).get("location") or "").strip()
         new_loc = str(new_scene.get("location") or "").strip()
@@ -626,7 +626,7 @@ def sync_scene_edit(
                 else:
                     sc_doc["heading"] = f"INT. {new_loc.upper()} - DAY"
                 _write_json(sp_path, sc_doc, indent=1)
-                _record(report, "Step 06 (Screenplay)", f"Updated {sid} heading location to {new_loc}")
+                _record(report, "Step 08 (Screenplay)", f"Updated {sid} heading location to {new_loc}")
 
         if (new_loc and new_loc.lower() != old_loc.lower()) or (new_title and new_title != old_title):
             sl_path = pd / "shots" / "shotlist.json"
@@ -645,9 +645,9 @@ def sync_scene_edit(
                                 changed_sl = True
                 if changed_sl:
                     _write_json(sl_path, sl, indent=1)
-                    _record(report, "Step 13 (Shot List)", f"Updated {sid} scene header")
+                    _record(report, "Step 14 (Shot List)", f"Updated {sid} scene header")
 
-    # Direction B: Step 06 (Screenplay) -> Step 05 (Adaptation Plan), Step 13 (Shot List), Step 16 (Dialogue)
+    # Direction B: Step 08 (Screenplay) -> Step 07 (Adaptation Plan), Step 14 (Shot List), Step 16 (Dialogue)
     if source_step == "screenplay":
         new_loc = ""
         new_tod = ""
@@ -669,7 +669,7 @@ def sync_scene_edit(
                 if sp_char and sp_txt:
                     dlg_rows.append({"character": sp_char, "text": sp_txt, "note": sp_note})
 
-        # 1. Step 05 (adaptation.json): update ONLY this scene's changed location/time and add any newly introduced speakers
+        # 1. Step 07 (adaptation.json): update ONLY this scene's changed location/time and add any newly introduced speakers
         plan = ad.load(pd) if may_write(source_step, _S.OUTLINE, report, f"{sid}'s location, time and cast in the outline") else None
         if plan:
             plan_changed = False
@@ -697,9 +697,9 @@ def sync_scene_edit(
                     ad.save(pd, plan)
                 except (KeyError, ValueError):
                     _write_json(ad.adapt_dir(pd) / "adaptation.json", plan, indent=1)
-                _record(report, "Step 05 (Story Breakdown) & Step 12 (Sets)", f"Synced {sid} location/cast from screenplay")
+                _record(report, "Step 07 (Story Breakdown) & Step 13 (Sets)", f"Synced {sid} location/cast from screenplay")
 
-        # 2. Step 13 (shots/shotlist.json): update ONLY this scene's heading if changed
+        # 2. Step 14 (shots/shotlist.json): update ONLY this scene's heading if changed
         if heading and may_write(source_step, _S.SHOTS, report, f"{sid}'s heading in the shot list"):
             sl_path = pd / "shots" / "shotlist.json"
             sl = _read_json(sl_path)
@@ -711,7 +711,7 @@ def sync_scene_edit(
                         changed_sl = True
                 if changed_sl:
                     _write_json(sl_path, sl, indent=1)
-                    _record(report, "Step 13 (Shot List)", f"Updated {sid} heading in shot list")
+                    _record(report, "Step 14 (Shot List)", f"Updated {sid} heading in shot list")
 
         # 3. Step 16 (dialogue_lines.json): update ONLY this scene's dialogue lines, preserving other scenes & voice settings
         dlg_path = pd / "dialogue_lines.json"
@@ -752,7 +752,7 @@ def sync_shot_edit(
     shot_n: int,
     fields: dict[str, Any],
 ) -> dict[str, Any]:
-    """Propagate a Step 13 shot edit to Step 18 (only if that shot is unlocked) without touching other shots."""
+    """Propagate a Step 14 shot edit to Step 18 (only if that shot is unlocked) without touching other shots."""
     report = _empty_report()
     sid = str(scene_id or "").strip()
     if not sid or shot_n <= 0 or not fields:

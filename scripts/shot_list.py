@@ -310,12 +310,30 @@ def check_scene_reply(d) -> None:
         clean_shot(s, i)
 
 
+# what local models call the note when they do not call it 'issue'
+_ISSUE_KEYS = ("issue", "description", "problem", "note", "reason", "error", "message", "detail", "details", "text")
+
+
+def _issue_text(i) -> str:
+    if isinstance(i, str):
+        return i.strip()
+    if not isinstance(i, dict):
+        return ""
+    for k in _ISSUE_KEYS:
+        v = i.get(k)
+        if isinstance(v, str) and v.strip():
+            return v.strip()
+    return ""
+
+
 def check_continuity_reply(d) -> None:
+    """Only the shape is required: one note without its text (a local model wrote {"scene", "shot", "field", "value"} and
+    left 'issue' out) cost the whole shot list after every scene was written (test_project2, 2026-12-19). Such notes are
+    read with the text under another name, or dropped, in continuity_check."""
+    if isinstance(d, dict) and isinstance(d.get("issues"), dict):
+        d["issues"] = [d["issues"]]
     if not isinstance(d, dict) or not isinstance(d.get("issues"), list):
         raise ValueError('reply with {"issues": [...]} (an empty list when everything matches)')
-    for i in d["issues"]:
-        if not isinstance(i, dict) or not str(i.get("issue", "")).strip():
-            raise ValueError("every issue needs 'issue' (and 'scene', 'shot', 'field', 'value' for the fix)")
 
 
 # ---------------------------------------------------------------------------------------------- writing it
@@ -348,7 +366,7 @@ def _load_deleted_set_keys(pdir: Path) -> set[str]:
 
 
 def _load_live_props_backdrops(pdir: Path) -> tuple[list[dict], list[dict]]:
-    """Return (live_props, live_backdrops) from Step 07 `props_backdrops.json`."""
+    """Return (live_props, live_backdrops) from Step 02 `props_backdrops.json`."""
     pb_doc = _read_json_dict(pdir / "props_backdrops.json")
     props_out: list[dict] = []
     backdrops_out: list[dict] = []
@@ -368,11 +386,11 @@ def _load_live_props_backdrops(pdir: Path) -> tuple[list[dict], list[dict]]:
 
 
 def live_continuity_book(pdir: Path, book: dict) -> dict:
-    """Overlay live Step 10 Cast, Step 09 Props/Backdrops, and Step 12 Deleted Sets onto `book`."""
+    """Overlay live Step 11 Cast, Step 10 Props/Backdrops, and Step 13 Deleted Sets onto `book`."""
     removed = continuity_book._load_cast_removed(pdir)
     deleted_sets = _load_deleted_set_keys(pdir)
 
-    # 1. Live Step 10 Cast dossiers + cast_removed.json
+    # 1. Live Step 11 Cast dossiers + cast_removed.json
     chars_by_key: dict[str, dict] = {}
     ordered_keys: list[str] = []
     for c in book.get("characters") or []:
@@ -406,7 +424,7 @@ def live_continuity_book(pdir: Path, book: dict) -> dict:
                 chars_by_key[ck] = {"name": cname, "token": tok, "personality": {}}
                 ordered_keys.append(ck)
 
-    # 2. Live Step 09 Props & Backdrops + Step 12 Deleted Sets
+    # 2. Live Step 10 Props & Backdrops + Step 13 Deleted Sets
     live_props, live_backdrops = _load_live_props_backdrops(pdir)
     props_by_key: dict[str, dict] = {}
     prop_keys: list[str] = []
@@ -460,12 +478,12 @@ def live_continuity_book(pdir: Path, book: dict) -> dict:
 
 
 def _scene_wardrobe_context(pdir: Path, sc: dict) -> str:
-    """Resolve live per-scene wardrobe overrides from Step 08 `wardrobe_states.json` and `cast_lock.json`."""
+    """Resolve live per-scene wardrobe overrides from Step 09 `wardrobe_states.json` and `cast_lock.json`."""
     sid = str(sc.get("id") or "").strip().upper()
     blk_loc = _norm_key(str((sc.get("block") or {}).get("location") or ""))
     lines: list[str] = []
 
-    try:                                                   # one row per outfit, numbered by first scene, from Step 08
+    try:                                                   # one row per outfit, numbered by first scene, from Step 09
         import continuity_book as _cbw
         _cbw.write_scene_wardrobe(pdir)
     except Exception:  # noqa: BLE001 - the file as it is still works
@@ -509,7 +527,7 @@ def scenes_of(pdir: Path) -> list[dict]:
         sc = screenplay.load_scene(pdir, s["id"])
         if sc:
             # Never inherit stale readin/screenplay.json block.wardrobe (even on unedited scenes);
-            # always prefer Step 05 adaptation.json location/characters/time_of_day.
+            # always prefer Step 07 adaptation.json location/characters/time_of_day.
             cand_blk = blocks.get(i)
             raw_blk: dict = cand_blk if (not sc.get("edited") and isinstance(cand_blk, dict)) else {}
             blk = {
@@ -533,7 +551,7 @@ def people(book: dict, wardrobe_context: str = "") -> str:
 
 
 def scene_set_and_props_context(pdir: Path, sc: dict, book: dict) -> str:
-    """Resolve locked Step 12 baselined set descriptions + Step 08 location/prop tokens for a scene."""
+    """Resolve locked Step 13 baselined set descriptions + Step 09 location/prop tokens for a scene."""
     heading_low = str(sc.get("heading") or "").lower()
     blk_loc = str((sc.get("block") or {}).get("location") or "").lower()
     match_blob = f"{heading_low} {blk_loc}".strip()
@@ -696,7 +714,12 @@ def write(pdir: Path, ask: Ask, say: Callable[[str], None] = print, force: bool 
                            "shots": cleaned_shots, "target_seconds": sc_secs})
     data = {"scenes": out_scenes, "target_seconds": round(settings["target_minutes"] * 60, 1), "checks": {}}
     say("Your script supervisor is checking continuity")
-    data["checks"]["continuity"] = continuity_check(data, book, ask)
+    try:
+        data["checks"]["continuity"] = continuity_check(data, book, ask)
+    except (RuntimeError, ValueError) as e:
+        # the scenes are written: a failed check is a note to act on, not a lost shot list
+        say(f"The continuity check could not be read ({e}); the shot list is kept without it. Run the Step 14 audit to check it.")
+        data["checks"]["continuity"] = [{"scene": "", "shot": 0, "issue": f"continuity check not done: {e}", "fixed": False}]
     # Automatic deterministic shot-to-shot prop, surface, and scale sanity pass on every new book import
     import contextlib
     with contextlib.suppress(Exception):
@@ -710,7 +733,7 @@ def write(pdir: Path, ask: Ask, say: Callable[[str], None] = print, force: bool 
     # Run frame-by-frame AI shot continuity audit automatically on real book imports
     with contextlib.suppress(Exception):
         from studio_app import early_prompt_audit
-        early_prompt_audit.audit_step(pdir, pdir.name, 13, use_llm=run_ai_audit, auto_apply=True, record_sync=False)
+        early_prompt_audit.audit_step(pdir, pdir.name, 14, use_llm=run_ai_audit, auto_apply=True, record_sync=False)
     say(f"Done: {sum(len(s['shots']) for s in out_scenes)} shots in {len(out_scenes)} scenes, {round(load(pdir)['runtime_seconds'] / 60, 1)} minutes.")
     return load(pdir)
 
@@ -764,6 +787,15 @@ def continuity_check(data: dict, book: dict, ask: Ask) -> list[dict]:
             "script_supervisor", "shot list: continuity check", check_continuity_reply)
     notes = []
     for i in d["issues"]:
+        text = _issue_text(i)
+        if not isinstance(i, dict):
+            i = {}
+        if not text:
+            # a fix without its reason still fixes the shot; one with neither is nothing
+            if not str(i.get("value", "")).strip():
+                continue
+            text = f"{i.get('field') or 'shot'} changed for continuity"
+        i = {**i, "issue": text}
         fixed = False
         sc = next((x for x in data["scenes"] if x["id"] == str(i.get("scene", ""))), None)
         shot = next((s for s in sc["shots"] if s["n"] == int(i.get("shot", 0) or 0)), None) if sc else None
@@ -814,7 +846,7 @@ def _renumber(sc: dict) -> None:
 
 
 def parse_camera_motion_fields(raw_text: str, existing: dict) -> dict:
-    """Parse a free-text Step 13 'Camera & Motion' edit into valid (height, movement, lighting, camera_notes)."""
+    """Parse a free-text Step 14 'Camera & Motion' edit into valid (height, movement, lighting, camera_notes)."""
     txt = " ".join(str(raw_text or "").replace("\r", "\n").split())
     if not txt:
         return {"height": existing.get("height", "eye"), "movement": existing.get("movement", "static"), "lighting": "", "camera_notes": ""}
@@ -844,7 +876,7 @@ def parse_camera_motion_fields(raw_text: str, existing: dict) -> dict:
 
 
 def parse_subject_action_fields(raw_text: str, existing: dict) -> dict:
-    """Parse Step 13 'Subject & Action' textarea into (composition, action) without losing either field."""
+    """Parse Step 14 'Subject & Action' textarea into (composition, action) without losing either field."""
     raw = str(raw_text or "").strip()
     if not raw:
         return {"action": str(existing.get("action") or "").strip()}

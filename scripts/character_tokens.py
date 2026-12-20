@@ -518,7 +518,7 @@ def project_of(series: str) -> Path | None:
 
 
 def get_series_dir(series: str) -> Path:
-    """The folder of a project's character dossiers: <project>/steps/10_cast/characters/ (Step 10 keeps everything it
+    """The folder of a project's character dossiers: <project>/steps/11_cast/characters/ (Step 11 keeps everything it
     saves in its own folder; an older projects/characters/<project>/ is moved there on first use, studio_app/step_home.py).
     A name that is not a project (a shared character series) keeps projects/characters/<name>/."""
     safe_series = slugify(series)
@@ -616,10 +616,10 @@ def list_series() -> list[str]:
         # a folder with promptset.json is a generated character IMAGE set (char_adam, ...), not a series of character tokens
         names |= {d.name for d in CHARACTERS_ROOT.iterdir()
                   if d.is_dir() and d.name != "_schema" and not (d / "promptset.json").exists()}
-    root = CHARACTERS_ROOT.parent                     # projects whose dossiers are in their own Step 10 folder
+    root = CHARACTERS_ROOT.parent                     # projects whose dossiers are in their own Step 11 folder
     for base in (root, root / "books"):
         if base.is_dir():
-            names |= {d.name for d in base.iterdir() if (d / "steps" / "10_cast" / "characters").is_dir()}
+            names |= {d.name for d in base.iterdir() if (d / "steps" / "11_cast" / "characters").is_dir()}
     return sorted(names)
 
 
@@ -702,7 +702,7 @@ BOOK_FIELDS = ("visual_token", "description", "physical_traits", "clothing", "vo
 
 def _book_dir(project_slug: str):
     """The project's folder: projects/books/<name> (books), else projects/<name> (film projects such as test_project2), the
-    same places layout.project_dir looks. Its <name>.json is Step 08 Continuity's file (steps/08_continuity/)."""
+    same places layout.project_dir looks. Its <name>.json is Step 09 Continuity's file (steps/09_continuity/)."""
     books = PROJECTS / "books" / project_slug
     if not books.is_dir() and project_slug not in ("books", "characters", "prompts", "regression") and (PROJECTS / project_slug).is_dir():
         return step_layout.project_path(PROJECTS / project_slug)

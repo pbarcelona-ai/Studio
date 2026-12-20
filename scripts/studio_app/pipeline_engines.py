@@ -125,7 +125,7 @@ def keyframe(engine: str, slug: str, pd: Path, shot_id: str, prompt: str, out: P
         plan = shot_compiler.plan_shot(pd, slug, shot_id, ctx=keyframe_context.load_keyframe_project_context(slug, pd))
         faces = [Path(x["path"]) for x in (plan or {}).get("roles", []) if x.get("role") == "character" and Path(x.get("path") or "").is_file()]
         if not faces:
-            raise PlanError(f"{shot_id} has no character picture to take the face from: add one in Step 10 or 11 first.")
+            raise PlanError(f"{shot_id} has no character picture to take the face from: add one in Step 11 or 12 first.")
         picture, where = faces[0], now                     # InstantID draws one person: the shot's first character
     w, h = {"9:16": (768, 1344), "1:1": (1024, 1024)}.get(aspect, (1344, 768))
     with tempfile.TemporaryDirectory(prefix="studio-kf-") as td:

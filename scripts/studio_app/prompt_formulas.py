@@ -3,7 +3,7 @@
 The formulas are the ones shown on the Library tab (web/index.html, "Formula:" in each frame);
 tests/test_prompt_formulas.py fails when the page and this file differ. Which one a prompt is held to:
 
-    t2i  Text to Image   Steps 09 Props, 10 Cast, 11 Turnarounds, 12 Sets, 18 Keyframes (also when reference pictures
+    t2i  Text to Image   Steps 10 Props, 10 Cast, 11 Turnarounds, 12 Sets, 18 Keyframes (also when reference pictures
                          go with it: the prompt still describes the whole picture), Create Anything's pictures
     i2i  Image to Image  edits of a picture: keyframe edit, clone, inpaint, angle shift, restyle
     t2v  Text to Video   Create Anything's Text to Video
@@ -129,7 +129,7 @@ FORMULAS: dict[str, tuple[str, str, tuple[Part, ...]]] = {
              ("pace", "Speed / timing / continuity", "how fast or how long the motion is", _PACE),
              ("protect", "Protection list", "what must stay exactly the same", _PROTECT))),
 }
-_NEGATIVE = re.compile(r"\n\s*Negative\s*:", _I)      # Step 11's prompt files keep the negative prompt below the prompt
+_NEGATIVE = re.compile(r"\n\s*Negative\s*:", _I)      # Step 12's prompt files keep the negative prompt below the prompt
 
 
 def split_negative(text: str) -> tuple[str, str]:

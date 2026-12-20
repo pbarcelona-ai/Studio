@@ -22,8 +22,8 @@ PNG = base64.b64decode("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR4
 
 
 def test_folder_layout_and_names(tmp_path):
-    assert step_files.step_folder_name(step_numbers.CAST) == "10_cast"
-    assert step_files.folder(tmp_path, 12, "pictures") == tmp_path / "steps" / "12_locations" / "pictures"
+    assert step_files.step_folder_name(step_numbers.CAST) == "11_cast"
+    assert step_files.folder(tmp_path, 13, "pictures") == tmp_path / "steps" / "13_static_sets" / "pictures"
     assert step_files.file_stem("The Panther") == "The Panther"
     assert step_files.file_stem('a/b:c*"d"?') == "a b c d"
     assert step_files.file_stem("../..") == "untitled" and step_files.file_stem("CON") == "_CON"
@@ -36,30 +36,30 @@ def test_folder_layout_and_names(tmp_path):
 
 
 def test_prompt_files_save_replace_list_read_remove(tmp_path):
-    p = step_files.save_prompt(tmp_path, 10, "The Panther", "  sleek black panther  ")
-    assert p == tmp_path / "steps" / "10_cast" / "prompts" / "The Panther.txt"
+    p = step_files.save_prompt(tmp_path, 11, "The Panther", "  sleek black panther  ")
+    assert p == tmp_path / "steps" / "11_cast" / "prompts" / "The Panther.txt"
     assert p.read_text(encoding="utf-8") == "sleek black panther\n"
-    step_files.save_prompt(tmp_path, 10, "The Panther", "a panther with green eyes")      # saving again replaces it
-    assert [f["name"] for f in step_files.list_files(tmp_path, 10, "prompts")] == ["The Panther.txt"]
-    assert step_files.read_prompt(tmp_path, 10, "The Panther.txt") == "a panther with green eyes\n"
-    assert step_files.save_prompt(tmp_path, 10, "Mowgli", "   ") is None                   # an empty prompt writes nothing
+    step_files.save_prompt(tmp_path, 11, "The Panther", "a panther with green eyes")      # saving again replaces it
+    assert [f["name"] for f in step_files.list_files(tmp_path, 11, "prompts")] == ["The Panther.txt"]
+    assert step_files.read_prompt(tmp_path, 11, "The Panther.txt") == "a panther with green eyes\n"
+    assert step_files.save_prompt(tmp_path, 11, "Mowgli", "   ") is None                   # an empty prompt writes nothing
     for bad in ("../x.txt", "The Panther.png", "nothere.txt", ""):
         with pytest.raises(ValueError):
-            step_files.read_prompt(tmp_path, 10, bad)
-    assert step_files.remove_prompt(tmp_path, 10, "The Panther") is True
-    assert step_files.list_files(tmp_path, 10, "prompts") == []
+            step_files.read_prompt(tmp_path, 11, bad)
+    assert step_files.remove_prompt(tmp_path, 11, "The Panther") is True
+    assert step_files.list_files(tmp_path, 11, "prompts") == []
 
 
 def test_media_never_replaces_another(tmp_path):
-    a = step_files.save_media(tmp_path, 12, "Kitchen", PNG, ".png")
-    b = step_files.save_media(tmp_path, 12, "Kitchen", PNG, ".PNG")
+    a = step_files.save_media(tmp_path, 13, "Kitchen", PNG, ".png")
+    b = step_files.save_media(tmp_path, 13, "Kitchen", PNG, ".PNG")
     assert (a.name, b.name) == ("Kitchen.png", "Kitchen (2).png") and a.parent.name == "pictures"
     src = tmp_path / "clip.mp4"
     src.write_bytes(b"video")
     v = step_files.save_media(tmp_path, 19, "S001-04", src, ".mp4")                       # a file is copied, not read in
     assert v == tmp_path / "steps" / "19_video" / "videos" / "S001-04.mp4" and v.read_bytes() == b"video"
     with pytest.raises(ValueError):
-        step_files.save_media(tmp_path, 12, "x", b"", ".exe")
+        step_files.save_media(tmp_path, 13, "x", b"", ".exe")
 
 
 def _proj(tmp_path, monkeypatch) -> Path:
@@ -72,38 +72,38 @@ def _proj(tmp_path, monkeypatch) -> Path:
 
 def test_routes(tmp_path, monkeypatch):
     pd = _proj(tmp_path, monkeypatch)
-    out = step_files_routes._step_prompt_save(Request(body={"project": "demo", "step": 9, "name": "Red Kite", "text": "a red kite"}))
-    assert out["saved"] == "steps/09_props/prompts/Red Kite.txt"
-    lst = step_files_routes._step_files(Request(query={"project": ["demo"], "step": ["9"], "kind": ["prompts"]}))
-    assert lst["folder"] == "steps/09_props/prompts" and [f["name"] for f in lst["files"]] == ["Red Kite.txt"]
-    txt = step_files_routes._step_prompt(Request(query={"project": ["demo"], "step": ["9"], "name": ["Red Kite.txt"]}))
+    out = step_files_routes._step_prompt_save(Request(body={"project": "demo", "step": 10, "name": "Red Kite", "text": "a red kite"}))
+    assert out["saved"] == "steps/10_props/prompts/Red Kite.txt"
+    lst = step_files_routes._step_files(Request(query={"project": ["demo"], "step": ["10"], "kind": ["prompts"]}))
+    assert lst["folder"] == "steps/10_props/prompts" and [f["name"] for f in lst["files"]] == ["Red Kite.txt"]
+    txt = step_files_routes._step_prompt(Request(query={"project": ["demo"], "step": ["10"], "name": ["Red Kite.txt"]}))
     assert txt["text"] == "a red kite\n"
 
     (pd / "assets").mkdir()
     (pd / "assets" / "kite.png").write_bytes(PNG)
-    res = step_files_routes._step_media_save(Request(body={"project": "demo", "step": 9, "name": "Red Kite", "url": "/file/demo/assets/kite.png?t=1"}))
-    assert res == {"status": "ok", "saved": "steps/09_props/pictures/Red Kite.png", "name": "Red Kite.png", "kind": "pictures"}
-    pics = step_files_routes._step_files(Request(query={"project": ["demo"], "step": ["9"], "kind": ["pictures"]}))
-    assert pics["files"][0]["url"] == "/file/demo/steps/09_props/pictures/Red Kite.png"
+    res = step_files_routes._step_media_save(Request(body={"project": "demo", "step": 10, "name": "Red Kite", "url": "/file/demo/assets/kite.png?t=1"}))
+    assert res == {"status": "ok", "saved": "steps/10_props/pictures/Red Kite.png", "name": "Red Kite.png", "kind": "pictures"}
+    pics = step_files_routes._step_files(Request(query={"project": ["demo"], "step": ["10"], "kind": ["pictures"]}))
+    assert pics["files"][0]["url"] == "/file/demo/steps/10_props/pictures/Red Kite.png"
     data = "data:image/png;base64," + base64.b64encode(PNG).decode()
-    assert step_files_routes._step_media_save(Request(body={"project": "demo", "step": 9, "name": "Kite", "data": data}))["saved"].endswith("Kite.png")
+    assert step_files_routes._step_media_save(Request(body={"project": "demo", "step": 10, "name": "Kite", "data": data}))["saved"].endswith("Kite.png")
 
     (tmp_path / "outside.png").write_bytes(PNG)
-    for bad in ({"project": "demo", "step": 9, "url": "/file/demo/../outside.png"}, {"project": "demo", "step": 9, "url": "/file/other/x.png"},
-                {"project": "demo", "step": 9, "url": "/file/demo/demo.json"}, {"project": "demo", "step": 9, "data": "data:text/html;base64,PGI+"},
-                {"project": "demo", "step": 9}, {"project": "../x", "step": 9, "url": "/file/demo/assets/kite.png"},
+    for bad in ({"project": "demo", "step": 10, "url": "/file/demo/../outside.png"}, {"project": "demo", "step": 10, "url": "/file/other/x.png"},
+                {"project": "demo", "step": 10, "url": "/file/demo/demo.json"}, {"project": "demo", "step": 10, "data": "data:text/html;base64,PGI+"},
+                {"project": "demo", "step": 10}, {"project": "../x", "step": 10, "url": "/file/demo/assets/kite.png"},
                 {"project": "demo", "step": 99, "url": "/file/demo/assets/kite.png"}):
         with pytest.raises(PlanError):
             step_files_routes._step_media_save(Request(body=bad))
     with pytest.raises(PlanError):
-        step_files_routes._step_prompt(Request(query={"project": ["demo"], "step": ["9"], "name": ["../../demo.json"]}))
+        step_files_routes._step_prompt(Request(query={"project": ["demo"], "step": ["10"], "name": ["../../demo.json"]}))
 
     opened = []
     monkeypatch.setattr(step_files_routes.procs, "open_folder", lambda f: opened.append(f) or True)
-    assert step_files_routes._step_folder_open(Request(body={"project": "demo", "step": 10}))["opened"] is True
-    step_files_routes._step_folder_open(Request(body={"project": "demo", "step": 10, "kind": "videos"}))
-    assert opened == [pd / "steps" / "10_cast", pd / "steps" / "10_cast" / "videos"]
-    assert all((pd / "steps" / "10_cast" / k).is_dir() for k in step_files.KINDS)
+    assert step_files_routes._step_folder_open(Request(body={"project": "demo", "step": 11}))["opened"] is True
+    step_files_routes._step_folder_open(Request(body={"project": "demo", "step": 11, "kind": "videos"}))
+    assert opened == [pd / "steps" / "11_cast", pd / "steps" / "11_cast" / "videos"]
+    assert all((pd / "steps" / "11_cast" / k).is_dir() for k in step_files.KINDS)
 
 
 def test_each_steps_save_writes_its_prompt_file(tmp_path, monkeypatch):
@@ -114,14 +114,14 @@ def test_each_steps_save_writes_its_prompt_file(tmp_path, monkeypatch):
     routes_post._v2_keyframe_prompts_save(Request(body={"project": "demo", "prompts": {"S001-04": "empty living room, sofa"}}))
     assert prompts(step_numbers.KEYFRAMES) == {"S001-04 - keyframe.txt": "empty living room, sofa\n"}   # titled (no shot list here)
 
-    # Step 12: Save Set, then Delete
+    # Step 13: Save Set, then Delete
     monkeypatch.setattr("continuity_sync.sync_location_change", lambda *a, **k: {})
     routes_post._v2_set_save(Request(body={"project": "demo", "name": "Kitchen", "description": "small yellow kitchen", "lighting": "morning sun"}))
     assert prompts(step_numbers.SETS) == {"Kitchen.txt": "small yellow kitchen\n\nLighting: morning sun\n"}
     routes_post._v2_set_delete(Request(body={"project": "demo", "name": "Kitchen"}))
     assert prompts(step_numbers.SETS) == {}
 
-    # Step 09: Save Prompt, then delete
+    # Step 10: Save Prompt, then delete
     from studio_app import props_backdrops
     monkeypatch.setattr(props_backdrops, "save_prop_backdrop_item", lambda *a, **k: {"items": []})
     routes_post._v2_prop_backdrop_save(Request(body={"project": "demo", "name": "Red Kite", "prompt": "a red kite"}))
@@ -129,7 +129,7 @@ def test_each_steps_save_writes_its_prompt_file(tmp_path, monkeypatch):
     routes_post._v2_prop_backdrop_save(Request(body={"project": "demo", "name": "Red Kite", "delete": True}))
     assert prompts(step_numbers.PROPS) == {}
 
-    # Step 10: Save dossier (description and look), then the Step 10 delete
+    # Step 11: Save dossier (description and look), then the Step 11 delete
     saved: dict = {}                                        # the dossier store: what is saved is what is loaded
     monkeypatch.setattr(routes_post.character_tokens, "load_character", lambda s, n: saved.get(str(n).lower()))
     monkeypatch.setattr(routes_post.character_tokens, "save_character",
@@ -178,13 +178,13 @@ def test_open_and_save_buttons_in_a_browser():
     r = subprocess.run(["node", "stepfiles.js"], cwd=JS, capture_output=True, text=True, encoding="utf-8", timeout=60)
     out = json.loads(r.stdout.strip().splitlines()[-1])
     assert out["errors"] == [], out
-    assert out["folderButtons"] == ["10", "12"] and out["buttonBeforeBadge"] is True                     # 📁 Step folder, kept right
-    assert ["/api/step_folder_open", {"project": "demo", "step": 12, "kind": ""}] in out["calls"]
-    assert out["dialogTitle"] == "Open from Step 10: Cast & Characters" and out["dialogFiles"] == ["The Panther.txt"]
+    assert out["folderButtons"] == ["11", "13"] and out["buttonBeforeBadge"] is True                     # 📁 Step folder, kept right
+    assert ["/api/step_folder_open", {"project": "demo", "step": 13, "kind": ""}] in out["calls"]
+    assert out["dialogTitle"] == "Open from Step 11: Cast & Characters" and out["dialogFiles"] == ["The Panther.txt"]
     assert (out["pickedName"], out["pickedText"], out["dialogClosed"]) == ("The Panther.txt", "sleek black panther\n", True)
     assert out["emptyFolderGoesToComputer"] is True and out["outsideUntouched"] is True
-    assert out["promptDefault"] == "Panther front view" and out["saved"] == "steps/10_cast/pictures/Panther front.png"
-    assert ["/api/step_media_save", {"project": "demo", "step": 10, "name": "Panther front", "url": "/file/demo/assets/panther.png"}] in out["calls"]
+    assert out["promptDefault"] == "Panther front view" and out["saved"] == "steps/11_cast/pictures/Panther front.png"
+    assert ["/api/step_media_save", {"project": "demo", "step": 11, "name": "Panther front", "url": "/file/demo/assets/panther.png"}] in out["calls"]
     assert out["kinds"] == [["pictures"], ["prompts"], ["videos"], []]
 
 
@@ -202,19 +202,19 @@ def test_prompts_saved_before_the_folders_are_filled_in_once(tmp_path, monkeypat
     assert step_files.fill_in(pd, "demo", step_numbers.PROPS) == 1                        # an empty prompt is skipped
     assert step_files.read_prompt(pd, step_numbers.PROPS, "Red Kite.txt") == "a red kite\n"
     # the Open list and the 📁 button fill in the other steps
-    lst = step_files_routes._step_files(Request(query={"project": ["demo"], "step": ["12"], "kind": ["prompts"]}))
+    lst = step_files_routes._step_files(Request(query={"project": ["demo"], "step": ["13"], "kind": ["prompts"]}))
     assert [f["name"] for f in lst["files"]] == ["Kitchen.txt"]
-    assert step_files.read_prompt(pd, 12, "Kitchen.txt") == "yellow kitchen\n\nLighting: dawn\n"
+    assert step_files.read_prompt(pd, 13, "Kitchen.txt") == "yellow kitchen\n\nLighting: dawn\n"
     monkeypatch.setattr(step_files_routes.procs, "open_folder", lambda f: True)
     step_files_routes._step_folder_open(Request(body={"project": "demo", "step": 18}))
-    step_files_routes._step_folder_open(Request(body={"project": "demo", "step": 10}))
+    step_files_routes._step_folder_open(Request(body={"project": "demo", "step": 11}))
     assert step_files.read_prompt(pd, 18, "S001-04 - keyframe.txt") == "empty room\n"
-    assert step_files.read_prompt(pd, 10, "Judah - character prompt.txt") == "young black dog\n"   # the same look is not repeated
+    assert step_files.read_prompt(pd, 11, "Judah - character prompt.txt") == "young black dog\n"   # the same look is not repeated
 
     # a file already there (maybe edited by hand) is never replaced
-    (pd / "steps" / "09_props" / "prompts" / "Red Kite.txt").write_text("my own words\n", encoding="utf-8")
+    (pd / "steps" / "10_props" / "prompts" / "Red Kite.txt").write_text("my own words\n", encoding="utf-8")
     assert step_files.fill_in(pd, "demo", step_numbers.PROPS) == 0
-    assert step_files.read_prompt(pd, 9, "Red Kite.txt") == "my own words\n"
+    assert step_files.read_prompt(pd, 10, "Red Kite.txt") == "my own words\n"
     (pd / "sets_custom.json").write_text("{broken", encoding="utf-8")                      # unreadable data: nothing written, no error
     assert step_files.fill_in(pd, "demo", step_numbers.SETS) == 0
     assert step_files.cast_prompt_text("sleek", "black panther") == "sleek\n\nLook: black panther"

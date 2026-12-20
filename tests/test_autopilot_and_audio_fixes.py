@@ -3,7 +3,7 @@
 2. Dialogue scoping to rendered shots & exact shot timecode placement.
 3. Cinema score genres (noir, thriller, drama, horror, action, comedy, romance) + 48 kHz Stereo audio export.
 4. SFX silent by default (Step 17 state & render fallback).
-5. Automatic Era & Time-of-Day World Rules (1940s + MIDNIGHT) across Step 08, Step 12, and Step 18.
+5. Automatic Era & Time-of-Day World Rules (1940s + MIDNIGHT) across Step 09, Step 13, and Step 18.
 6. Cast deduplication (Jack Marlowe vs. Jack) without collapsing ambiguous shared first names.
 """
 from __future__ import annotations
@@ -236,7 +236,7 @@ def test_1940s_midnight_world_rules_enforced_in_step08_and_step18(tmp_path):
     )
 
     book = cb.bootstrap_from_readin(pd)
-    # Also verify Jack Marlowe + JACK deduplicated to 1 character in Step 08
+    # Also verify Jack Marlowe + JACK deduplicated to 1 character in Step 09
     assert len(book["characters"]) == 1
     wr = book.get("world_rules") or {}
     assert "1940s" in wr.get("era", "").lower()
@@ -485,7 +485,7 @@ def test_handler_serve_zero_byte_range_returns_200_not_416(tmp_path):
     assert sent["length"] == 0
 
 
-# 12. Step 12 POST /api/v2_set_render no longer throws NameError HTTP 500 --------------------------
+# 12. Step 13 POST /api/v2_set_render no longer throws NameError HTTP 500 --------------------------
 
 def test_step12_set_render_succeeds_without_dedupe_nameerror(tmp_path, monkeypatch):
     pd = tmp_path / "noir_set"
@@ -566,7 +566,7 @@ def test_step17_scene_sfx_wired_into_step22_mix(tmp_path, monkeypatch):
     assert max(abs(x) for x in pcm[s2 : s2 + 4800]) > 2000
 
 
-# 16. .fdx discovery in books/ and Step 06 steps/06_screenplay/ priority picker --------------------
+# 16. .fdx discovery in books/ and Step 08 steps/08_script/ priority picker --------------------
 
 def test_fdx_discovery_and_step06_folder_picker(tmp_path, monkeypatch):
     from studio_app import readin_routes
@@ -580,15 +580,15 @@ def test_fdx_discovery_and_step06_folder_picker(tmp_path, monkeypatch):
     assert "noir_script.fdx" in lib and "pilot.fountain" in lib
 
     pd = tmp_path / "proj_fdx"
-    (pd / "steps" / "06_screenplay").mkdir(parents=True)
-    (pd / "steps" / "06_screenplay" / "draft.fdx").write_text("<FinalDraft/>", encoding="utf-8")
+    (pd / "steps" / "08_script").mkdir(parents=True)
+    (pd / "steps" / "08_script" / "draft.fdx").write_text("<FinalDraft/>", encoding="utf-8")
     monkeypatch.setattr(readin_routes, "_book", lambda slug: pd)
     import layout
     monkeypatch.setattr(layout, "ROOT", tmp_path)
 
     listed = readin_routes._import_files(Request(query={"project": "proj_fdx"}))
     assert listed["files"][0]["name"] == "draft.fdx"
-    assert listed["files"][0]["location"] == "steps/06_screenplay/"
+    assert listed["files"][0]["location"] == "steps/08_script/"
 
 
 # 17. Single Prompts saves per-image .render.json provenance ---------------------------------------

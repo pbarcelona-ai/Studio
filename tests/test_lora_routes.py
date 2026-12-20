@@ -41,7 +41,7 @@ def proj(book):
     _pic(tr / "bob_outfit1_back.png", 21, size=(256, 256))          # too small
     _pic(tr / "bob_outfit1_profile.png", 22, blank=True)            # blank
     _pic(tr / "eve_outfit2_front.png", 0)                           # the same picture as eve's outfit-1 front: a near-copy
-    _pic(d / "assets" / "cast_refs" / "eve.png", 1)                 # Step 10 cast pictures
+    _pic(d / "assets" / "cast_refs" / "eve.png", 1)                 # Step 11 cast pictures
     _pic(d / "assets" / "cast_refs" / "bob.png", 30, blur=True)     # blurry
     kf = d / "keyframes"
     _pic(kf / "S001-01.png", 40)
@@ -55,10 +55,10 @@ def _get(fn, **q):
     return fn(Request(query={k: [v] for k, v in q.items()}))
 
 
-def test_cast_lists_only_the_step_10_pictures(proj):
+def test_cast_lists_only_the_step_11_pictures(proj):
     d = _get(L._images, project="demo", source="cast")
     by = {i["file"]: i for i in d["images"]}
-    assert sorted(by) == ["bob.png", "eve.png"] and by["eve.png"]["ok"] and by["eve.png"]["step"] == 10
+    assert sorted(by) == ["bob.png", "eve.png"] and by["eve.png"]["ok"] and by["eve.png"]["step"] == 11
     assert any("blurry" in f for f in by["bob.png"]["flags"])
     assert by["eve.png"]["url"] == "/file/demo/assets/cast_refs/eve.png"
 
@@ -73,7 +73,7 @@ def test_turnaround_pictures_are_listed_and_checked(proj):
     assert "almost blank" in by["bob_outfit1_profile.png"]["flags"]
     copies = [f for n in ("eve_outfit2_front.png", "eve_outfit1_front.png") for f in by[n]["flags"] if "near-copy" in f]
     assert len(copies) == 1                                                                 # one of the two is kept
-    assert len(by) == 9 and all(i["step"] == 11 for i in by.values())
+    assert len(by) == 9 and all(i["step"] == 12 for i in by.values())
     assert by["eve_outfit1_back.png"]["url"] == "/file/demo/assets/turnarounds/eve_outfit1_back.png"
     assert by["eve_outfit1_front.png"]["url"] == "/file/demo/assets/turnarounds/eve_outfit1_front.png"
     assert by["eve_outfit1_front.png"]["subjects"] == ["eve"] and by["eve_outfit1_front.png"]["view"] == "front"
@@ -173,8 +173,9 @@ def test_a_failed_phase_is_reported(proj, fake_trainer, monkeypatch):
 def test_the_page_has_the_branch_pills_and_the_panel():
     root = Path(__file__).resolve().parent.parent
     html = (root / "web" / "index.html").read_text(encoding="utf-8")
-    for src in ("props", "cast", "turnarounds", "sets", "keyframes"):
+    for src in ("props", "turnarounds", "sets", "keyframes"):
         assert f'data-lora-source="{src}"' in html
+    assert 'data-lora-source="cast"' not in html                              # the Turnarounds LoRA covers the cast
     assert 'id="panel-lora"' in html and "lora_studio.js" in html and 'class="step-panel lora' not in html
     js = (root / "web" / "static" / "js" / "studio_v2.js").read_text(encoding="utf-8")
     assert 'classList.remove("lora-open")' in js
@@ -194,6 +195,6 @@ def test_the_panel_in_the_page(server, proj):
     r = _subprocess.run(["node", "lora.js", f"http://127.0.0.1:{server.port}/?t={TOKEN}"], cwd=JS, capture_output=True, text=True, timeout=120)
     out = _json.loads(r.stdout.strip().splitlines()[-1])
     assert out["errors"] == [], out
-    assert out["pills"] == 5 and out["open"] and out["label"] == "Turnarounds" and out["cards"] == 9 and out["flagged"] == 4, out
+    assert out["pills"] == 4 and out["open"] and out["label"] == "Turnarounds" and out["cards"] == 9 and out["flagged"] == 4, out
     assert out["selected"] == "5 selected" and out["flow"][:2] == ["100%", "100%"] and out["name"] == "turnarounds_all", out
     assert out["bobCards"] == 3 and out["bobName"] == "turnarounds_bob" and out["closed"], out

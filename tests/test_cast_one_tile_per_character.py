@@ -1,4 +1,4 @@
-"""One Step 10 tile and one Step 11 card per character: "Panther", "The Panther" and "PANTHER (ANTAGONIST)" are the same
+"""One Step 11 tile and one Step 12 card per character: "Panther", "The Panther" and "PANTHER (ANTAGONIST)" are the same
 character (character_identity.group_cast_names, POST /api/v2_cast_groups, GET /api/v2_turnarounds), while distinct
 characters, possessives and manual "keep apart" links stay separate."""
 from __future__ import annotations
@@ -108,6 +108,6 @@ def test_turnarounds_take_the_cast_from_continuity_not_the_book(tmp_path, monkey
         {"name": "Panther (Antagonist)", "role": "villain"}, {"name": "Old Narrator", "role": "only in the book"}]}), encoding="utf-8")
     names = sorted(c["name"] for c in routes_get._v2_turnarounds(Request(query={"project": ["jungle"]}))["characters"])
     assert names == ["Mowgli", "Panther"]                    # the book-only narrator is not cast; the Panther spelling still joins
-    (pd / "jungle.json").unlink()                            # no Step 08 cast yet: the read-in still offers its characters
+    (pd / "jungle.json").unlink()                            # no Step 09 cast yet: the read-in still offers its characters
     names = sorted(c["name"] for c in routes_get._v2_turnarounds(Request(query={"project": ["jungle"]}))["characters"])
     assert "Old Narrator" in names

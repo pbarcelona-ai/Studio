@@ -53,7 +53,7 @@ def take(pd: Path, shot: str, clip: Path, seconds: float) -> str:
 
 
 def prompt_with_sound(prompt: str, sound: str) -> str:
-    """Step 19 takes sound words out of its prompts; here the shot's own sound note (Step 13) goes back in."""
+    """Step 19 takes sound words out of its prompts; here the shot's own sound note (Step 14) goes back in."""
     note = " ".join(str(sound or "").split()).rstrip(". ")
     return f"{prompt.rstrip('. ')}. Sound: {note or 'only the natural sounds of this place and this action'}. No music, no voices, no narration."
 
@@ -73,7 +73,7 @@ def url(slug: str, pd: Path, shot: str) -> str:
 
 
 def note_of(pd: Path, shot: str) -> str:
-    """What Step 13 says is heard in the shot."""
+    """What Step 14 says is heard in the shot."""
     try:
         doc = json.loads((pd / "shots" / "shotlist.json").read_text(encoding="utf-8"))
     except (OSError, ValueError):

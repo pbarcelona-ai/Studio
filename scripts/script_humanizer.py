@@ -1,4 +1,4 @@
-"""Dialogue & Narration Humanizer for Pistachio's Studio (Steps 06 & 16).
+"""Dialogue & Narration Humanizer for Pistachio's Studio (Steps 08 & 16).
 
 Inspired by `blader/humanizer` (Wikipedia's guide to spotting AI prose):
 strips stiff, inflated LLM clichés, unnecessary em-dash clutter, and robotic transitions

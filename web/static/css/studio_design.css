@@ -225,7 +225,7 @@ input[type="range"], input[type="checkbox"], input[type="radio"] { accent-color:
   *, *::before, *::after { transition-duration: 0.01ms !important; animation-duration: 0.01ms !important; }
 }
 
-/* Text for screen readers and textContent only (the step heading keeps "Step 11:" in its text) */
+/* Text for screen readers and textContent only (the step heading keeps "Step 12:" in its text) */
 .sr-only {
   position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px;
   overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0;
@@ -262,7 +262,7 @@ section.dl-col:hover, section.dl-col:focus-within { box-shadow: none; border-col
 .dl-also ul, .dl-sugg ul { margin: 0; padding-left: 16px; }
 .dl-sugg { font-size: var(--text-xs); color: var(--c-text); }
 
-/* ---- LoRA Learning: the branch pills under Steps 09, 10, 12, 18 and the panel (lora_studio.js) ---- */
+/* ---- LoRA Learning: the branch pills under Steps 10, 11, 13, 18 and the panel (lora_studio.js) ---- */
 .phase-steps { align-items: flex-start; }
 .pill-stack { display: inline-flex; flex-direction: column; align-items: center; }
 .lora-branch { position: relative; margin-top: 9px; padding: 1px 7px; font-size: 10px; font-weight: 600; line-height: 1.4;

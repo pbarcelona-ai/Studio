@@ -9,13 +9,13 @@ const JSDIR = path.join(__dirname, "..", "..", "web", "static", "js");
 const RULES = "Wardrobe, props, and world continuity rules";
 const dom = new JSDOM(`<!doctype html><body>
   <select id="proj"><option value="demo" selected>demo</option></select>
-  <section class="step-panel" data-step="8"><div class="step-zone-header"><div class="step-title-wrap"><h2>Step 08: Continuity</h2></div></div>
+  <section class="step-panel" data-step="9"><div class="step-zone-header"><div class="step-title-wrap"><h2>Step 09: Continuity</h2></div></div>
     <textarea id="rules" aria-label="${RULES}"></textarea>
     <label for="pos">Lighting &amp; Palette Directives (Positive)</label><textarea id="pos"></textarea>
     <textarea id="noname"></textarea>
     <textarea id="ro" aria-label="Read only" readonly></textarea>
   </section>
-  <section class="step-panel" data-step="9"><div class="step-zone-header"><div class="step-title-wrap"><h2>Step 09: Props</h2></div></div></section>
+  <section class="step-panel" data-step="10"><div class="step-zone-header"><div class="step-title-wrap"><h2>Step 10: Props</h2></div></div></section>
 </body>`, { url: "http://127.0.0.1:8000/", runScripts: "outside-only", pretendToBeVisual: true });
 const w = dom.window;
 const d = w.document;
@@ -33,7 +33,7 @@ w.api = async (url, body) => {
     if (cur && cur.text === body.text) return { saved: "x", kept_earlier: false };
     if (cur && body.new_version) cur.earlier.unshift({ id: "e", updated: "earlier", text: cur.text });
     store[k] = { text: body.text, earlier: cur ? cur.earlier : [] };
-    return { saved: `steps/08_continuity/fields/${body.name}.txt`, kept_earlier: false };
+    return { saved: `steps/09_continuity/fields/${body.name}.txt`, kept_earlier: false };
   }
   const q = new URL(url, "http://x").searchParams;
   if (url.startsWith("/api/step_fields?")) {
@@ -114,11 +114,11 @@ const type = (el, text) => {
 
     // the step's "📝 Typed text" list puts the chosen text back too
     rules.value = "AI again";
-    d.querySelector('section[data-step="8"] .field-memory-btn').click();
+    d.querySelector('section[data-step="9"] .field-memory-btn').click();
     await wait(30);
     const list = d.querySelector("dialog.field-memory-dialog:last-of-type");
     out.stepList = [...list.querySelectorAll(".field-memory-entry strong")].map((s) => s.textContent);
-    store[`8|${RULES}`].text = "first rules";
+    store[`9|${RULES}`].text = "first rules";
     list.querySelector(".field-memory-entry button").click();
     await wait(30);
     out.stepListPutBack = rules.value;

@@ -36,13 +36,14 @@ def test_step_models_save_read_and_infer_for_image_and_video_steps(tmp_path: Pat
             "19": "wan2gp",
         }
 
-        # Clearing back to "auto" removes the step override
+        # Back to "auto": kept in the project as "auto" (so Studio's default does not apply), and no override is read
         routes_post._v2_step_models_save(Request(body={"project": "demo_book", "step": "10", "model_id": "auto"}))
         doc = json.loads((pd / "step_models.json").read_text(encoding="utf-8"))
-        assert "10" not in doc
+        assert doc["10"] == "auto"
+        assert "10" not in routes_get._v2_step_models(Request(query={"project": "demo_book"}))["step_models"]
         assert doc["18"] == "flux2-klein-9b"
 
-    # _infer_step_default_model resolves step from output path across Steps 7, 11, 12, 18, 19
+    # _infer_step_default_model resolves step from output path across Steps 2, 12, 13, 18, 19
     assert routes_post._infer_step_default_model(pd / "keyframes" / "S001-01.png") == "flux2-klein-9b"
     assert routes_post._infer_step_default_model(pd / "videos" / "S001-01.mp4") == "wan2gp"
     assert routes_post._infer_step_default_model(pd / "assets" / "sets" / "kitchen.png") == ""
@@ -172,3 +173,86 @@ def test_step_18_lists_models_by_name(tmp_path: Path, monkeypatch) -> None:
     assert {"flux2-klein-4b", "flux2-klein-9b", "flux1-kontext-dev", "flux1-schnell", "flux1-dev", "comfyui", "gemini",
             "an-older-model"} == set(ids)
     assert step["override"] == "an-older-model"                      # a pick that is no longer listed still shows
+
+
+def test_a_pick_in_one_project_never_changes_another(tmp_path: Path) -> None:
+    """2026-12-20: 'project specific settings shall be placed in the respective project folder'. A pick used to be written
+    to the shared .studio_step_overrides.json too, and every project without its own pick followed it."""
+    a, b = tmp_path / "a", tmp_path / "b"
+    a.mkdir(); b.mkdir()
+    dirs = {"a": a, "b": b}
+    routes_get._GLOBAL_STEP_MODELS_FILE.write_text(json.dumps({"18": "comfyui"}), encoding="utf-8")
+    with (patch.object(routes_post, "pdir", side_effect=lambda s, k="book": dirs[s]),
+          patch.object(routes_get, "pdir", side_effect=lambda s, k="book": dirs[s])):
+        routes_post._v2_step_models_save(Request(body={"project": "a", "step": "11", "model_id": "flux2-klein-9b"}))
+        routes_post._v2_step_models_save(Request(body={"project": "a", "step": "18", "model_id": "auto"}))
+        assert json.loads(routes_get._GLOBAL_STEP_MODELS_FILE.read_text(encoding="utf-8")) == {"18": "comfyui"}
+        assert routes_get._v2_step_models(Request(query={"project": "a"}))["step_models"] == {"11": "flux2-klein-9b"}
+        assert routes_get._v2_step_models(Request(query={"project": "b"}))["step_models"] == {"18": "comfyui"}
+    # Auto in the project: Studio's default does not draw its keyframes either
+    assert routes_post._infer_step_default_model(a / "keyframes" / "S001-01.png") == ""
+
+
+def test_each_project_once_gets_the_shared_picks_it_was_using(tmp_path: Path) -> None:
+    root = tmp_path / "projects"
+    for name, own in (("a", {"11": "mine"}), ("b", None)):
+        (root / name / "steps" / "03_hardware").mkdir(parents=True)
+        (root / name / "project.json").write_text("{}", encoding="utf-8")
+        if own:
+            (root / name / "steps" / "03_hardware" / "step_models.json").write_text(json.dumps(own), encoding="utf-8")
+    shared = {"11": "krea", "19": "wan2gp"}
+    assert sorted(routes_get.give_projects_their_step_models(root, shared)) == ["a", "b"]
+    read = lambda n: json.loads((root / n / "steps" / "03_hardware" / "step_models.json").read_text(encoding="utf-8"))
+    assert read("a") == {"11": "mine", "19": "wan2gp"}                      # its own pick wins
+    assert read("b") == shared
+    assert routes_get.give_projects_their_step_models(root, {"5": "x"}) == []   # once
+
+
+def test_the_hardware_choice_is_kept_per_project(tmp_path: Path) -> None:
+    a, b = tmp_path / "a", tmp_path / "b"
+    a.mkdir(); b.mkdir()
+    dirs = {"a": a, "b": b}
+    with (patch.object(routes_post, "pdir", side_effect=lambda s, k="book": dirs[s]),
+          patch.object(routes_get, "pdir", side_effect=lambda s, k="book": dirs[s])):
+        routes_post._v2_hardware_save(Request(body={"project": "a", "hardware": "kaggle"}))
+        assert routes_get._v2_hardware(Request(query={"project": "a"}))["hardware"] == "kaggle"
+        assert routes_get._v2_hardware(Request(query={"project": "b"}))["hardware"] == ""
+        import pytest
+        with pytest.raises(Exception):
+            routes_post._v2_hardware_save(Request(body={"project": "a", "hardware": "mars"}))
+
+
+def test_each_step_lists_its_installed_models_and_marks_the_one_in_use(tmp_path: Path, monkeypatch) -> None:
+    """2026-12-20: 'the model pull-down in each step needs to have the selection of models for that step available, the
+    one in use shall be highlighted in green'."""
+    from studio_app import llm
+    pd = tmp_path / "p"
+    pd.mkdir()
+    monkeypatch.setattr(llm, "local_llm_status", lambda force=False: {"ready": True, "models": ["qwen4:latest", "koboldcpp/Q-27B"]})
+    monkeypatch.setattr(routes_get, "model_pack_choices", lambda: ([{"id": "pack:image-krea2", "label": "Krea 2", "ready": True},
+                                                                    {"id": "pack:image-big", "label": "Big", "ready": False}],
+                                                                   [{"id": "pack:video-pika", "label": "Pika", "ready": True}]))
+    (pd / "step_models.json").write_text(json.dumps({"11": "pack:image-krea2", "4": "claude|opus"}), encoding="utf-8")
+    with patch.object(routes_get, "pdir", return_value=pd):
+        plan = routes_get.build_step_hardware_plan("p")["steps"]
+    ids = lambda n: [o["id"] for o in plan[n]["options"]]
+    assert "local|qwen4:latest" in ids("4") and "claude|opus" in ids("4") and plan["4"]["effective"] == "claude|opus"
+    assert plan["5"]["auto_engine"] in ("local|koboldcpp/Q-27B", "claude|sonnet")     # Auto names its model
+    assert "pack:image-krea2" in ids("11") and "pack:image-big" not in ids("11")      # installed models only
+    assert plan["11"]["effective"] == "pack:image-krea2"
+    assert "pack:video-pika" in ids("19")
+    js = (ROOT / "web" / "static" / "js" / "studio_v2.js").read_text(encoding="utf-8")
+    assert 'const inUse = o.id === info.effective;' in js and 'opt.className = "v2-step-hw-inuse";' in js
+    assert 'const [eng, model] = String(effectiveId).split("|");' in js
+
+
+def test_the_autopilot_pick_is_the_model_the_step_will_run(monkeypatch):
+    """2026-12-20: Step 08's badge said Qwen 2.5 72B, a model this computer does not have."""
+    from studio_app import routes_get as rg
+    from studio_app.api import Request
+    monkeypatch.setattr(rg, "build_step_hardware_plan", lambda slug: {"steps": {"8": {
+        "effective": "local|qwen3.8:27b", "effective_label": "qwen3.8:27b (this computer)", "override": "local|qwen3.8:27b"}}})
+    r = rg._autopilot_recommend(Request(query={"step": ["screenplay"], "hardware": ["computer"], "project": ["p"]}))
+    assert r["label"] == "qwen3.8:27b (this computer)" and r["why"] == "your pick for this project" and r["from_plan"]
+    r = rg._autopilot_recommend(Request(query={"step": ["screenplay"], "hardware": ["kaggle_t4"]}))
+    assert r["label"] == "Claude (Screenplay)"                         # elsewhere: the advisor's suggestion

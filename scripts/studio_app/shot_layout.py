@@ -235,7 +235,7 @@ def layout_spec(pd: Path, plan: dict[str, Any]) -> dict[str, Any]:
     for name in names:
         ent = cast_records.find(cast, name) or {"name": name}
         rec = ent.get("record") if isinstance(ent.get("record"), dict) else {}
-        # without a Step 08 record only the name says what it is ("GRASSHOPPER")
+        # without a Step 09 record only the name says what it is ("GRASSHOPPER")
         h, shape = figure_height(rec, str(ent.get("token") or "") if rec else f"{name}. {ent.get('token') or ''}")
         p = place(name)
         role = roles.get(("character", name.lower())) or {}

@@ -190,7 +190,7 @@ def branch(pdir: Path, mid: str, name: str) -> Path:
     _write_records(pdir, dest, m)
     new_cb = dest / f"{name}.json"                          # the continuity book is named after its book
     for old_cb in (Path(dest) / new_cb.parent.relative_to(dest) / f"{pdir.name}.json", Path(dest) / f"{pdir.name}.json"):
-        if old_cb.is_file():                                # in the Step 08 folder, or at the top of a project not moved yet
+        if old_cb.is_file():                                # in the Step 09 folder, or at the top of a project not moved yet
             new_cb.parent.mkdir(parents=True, exist_ok=True)
             old_cb.rename(new_cb)
             break

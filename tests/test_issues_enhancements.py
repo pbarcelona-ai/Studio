@@ -140,7 +140,7 @@ def test_saved_edits_survive_an_automatic_rebuild(tmp_path: Path):
 def test_step1_has_an_import_button_that_runs_the_upload():
     web = Path(__file__).resolve().parents[1] / "web"
     html = (web / "index.html").read_text(encoding="utf-8")
-    step1 = html[html.index('id="panel-step-1"'):html.index("<!-- STEP 02")]
+    step1 = html[html.index('id="panel-step-1"'):html.index("<!-- STEP 04")]
     assert 'id="bStep1Import"' in step1 and 'id="file"' in step1
     assert step1.index('id="file"') < step1.index('id="bStep1Import"')
     js = (web / "static" / "js" / "studio_v2.js").read_text(encoding="utf-8")
