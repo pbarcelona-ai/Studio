@@ -21,7 +21,11 @@ A step is not audited again when its saved audit is newer than every text file o
 (the audit checks a step against them) and than the audit code: its findings were already found and fixed. Pictures and
 clips do not count.
 
-cfg: {look, lengthMin, voiceEngine, visualEngine, dialect, scoreMood, kfLimit} from the Make Full Film window.
+GET  /api/v2_autopilot_settings?project=                                         the window's choices this project saved
+POST /api/v2_autopilot_settings  {project, cfg}                                  saves them (each change, and at start)
+
+cfg: {look, lengthMin, voiceEngine, visualEngine, dialect, scoreMood, kfLimit} from the Make Full Film window. The project
+keeps the last choices (<project>/autopilot_settings.json), so the window opens with them.
 look_recipe: {positives, negatives, motion_cadence} of the look (V2_STYLE_RECIPES in the page). writer: {engine, claude_model}.
 """
 from __future__ import annotations
@@ -643,12 +647,85 @@ def _status(r: Request) -> dict[str, Any]:
     return {"running": bool(rec and rec["status"] in ("queued", "running")), **(_descriptor(rec) if rec else {})}
 
 
+SETTINGS_FILE = "autopilot_settings.json"
+# the window's fields: name -> type the value is kept as (anything else is not saved)
+_SETTINGS = {"look": str, "lengthMin": float, "voiceEngine": str, "visualEngine": str, "dialect": str, "scoreMood": str,
+             "kfLimit": int}
+
+
+def _settings_path(slug: str) -> Path:
+    from bookkit import SLUG_RE
+    from layout import project_dir
+    if not SLUG_RE.match(slug):
+        raise PlanError("not a project name")
+    d = project_dir(slug, "book")
+    if not d.is_dir():
+        raise PlanError(f"no project {slug}")
+    return d / SETTINGS_FILE
+
+
+def clean_settings(cfg: dict[str, Any]) -> dict[str, Any]:
+    """The window's known fields, of their type; a value that is not of it (or too long) is dropped."""
+    out: dict[str, Any] = {}
+    for k, kind in _SETTINGS.items():
+        v = cfg.get(k)
+        if v is None or isinstance(v, bool):
+            continue
+        try:
+            v = kind(v)
+        except (TypeError, ValueError):
+            continue
+        if isinstance(v, str) and (not v or len(v) > 80):
+            continue
+        out[k] = v
+    return out
+
+
+def load_settings(slug: str) -> dict[str, Any]:
+    try:
+        import json
+        doc = json.loads(_settings_path(slug).read_text(encoding="utf-8"))
+    except (OSError, ValueError, PlanError):
+        return {}
+    return clean_settings(doc) if isinstance(doc, dict) else {}
+
+
+def save_settings(slug: str, cfg: dict[str, Any]) -> dict[str, Any]:
+    """Keep the window's choices in the project (merged with what it kept: a partial save changes only its fields)."""
+    import json
+    path = _settings_path(slug)
+    keep = {**load_settings(slug), **clean_settings(cfg)}
+    tmp = path.with_suffix(".json.tmp")
+    tmp.write_text(json.dumps(keep, indent=2), encoding="utf-8")
+    tmp.replace(path)
+    return keep
+
+
+@route("GET", "/api/v2_autopilot_settings")
+def _settings_get(r: Request) -> dict[str, Any]:
+    slug = r.q("project", "").strip()
+    return {"project": slug, "settings": load_settings(slug) if slug else {}}
+
+
+@route("POST", "/api/v2_autopilot_settings")
+def _settings_post(r: Request) -> dict[str, Any]:
+    slug = str(r.body.get("project") or "").strip()
+    cfg = r.body.get("cfg")
+    if not slug or not isinstance(cfg, dict):
+        raise PlanError("project and cfg are required")
+    return {"project": slug, "settings": save_settings(slug, cfg)}
+
+
 @route("POST", "/api/v2_autopilot_run")
 def _start(r: Request) -> dict[str, Any]:
     slug = str(r.body.get("project") or "").strip()
     cfg = r.body.get("cfg")
     if not slug or not isinstance(cfg, dict):
         raise PlanError("project and cfg are required")
+    try:
+        save_settings(slug, cfg)                       # the next Make Full Film window opens with these choices
+    except (OSError, PlanError) as e:
+        log.warning("autopilot settings of %s not saved: %s", slug, e)
     args = (cfg, r.body.get("look_recipe") if isinstance(r.body.get("look_recipe"), dict) else {},
             r.body.get("writer") if isinstance(r.body.get("writer"), dict) else {}, str(r.body.get("text_model") or ""))
     with _LOCK:

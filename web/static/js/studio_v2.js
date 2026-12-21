@@ -1563,15 +1563,40 @@
 
       const lookSel = box.querySelector("#v2AutoLook");
       const defaultLook = (typeof v2SelectedLook === "string" && v2SelectedLook) ? v2SelectedLook : "pixar_3d";
+      // The project keeps the window's last choices (autopilot_run.py, <project>/autopilot_settings.json): the window opens
+      // with them, and each change is saved at once (Cancel keeps it too).
+      const FIELDS = { look: "#v2AutoLook", lengthMin: "#v2AutoLength", voiceEngine: "#v2AutoVoiceEng", visualEngine: "#v2AutoVisualEng",
+                       dialect: "#v2AutoDialect", scoreMood: "#v2AutoScoreMood", kfLimit: "#v2AutoKfLimit" };
+      let savedLook = "";
+      const touched = new Set();                        // changed before the saved choices came back: the user's choice wins
+      const choose = (sel, v) => {                      // the option of that value (5 and 5.0 are the same length)
+        if (!sel || v === undefined || v === null || v === "") return false;
+        const o = [...sel.options].find((x) => x.value === String(v) || (x.value !== "" && !isNaN(x.value) && Number(x.value) === Number(v)));
+        if (o) sel.value = o.value;
+        return !!o;
+      };
       if (v2CharTypesCache && Array.isArray(v2CharTypesCache.styles) && v2CharTypesCache.styles.length) {
         populateStyleSelect(lookSel, defaultLook, null);
       } else {
         loadV2CharacterTypes().then((reg) => {
           if (reg && Array.isArray(reg.styles) && reg.styles.length && lookSel && lookSel.isConnected) {
-            populateStyleSelect(lookSel, lookSel.value || defaultLook, null);
+            populateStyleSelect(lookSel, savedLook || lookSel.value || defaultLook, null);
+            choose(lookSel, savedLook);
           }
         }).catch(() => {});
       }
+      rawCallApi(`/api/v2_autopilot_settings?project=${encodeURIComponent(bookSlug)}`).then((res) => {
+        const saved = (res && res.settings) || {};
+        if (!touched.has("look")) savedLook = saved.look || "";
+        for (const [k, q] of Object.entries(FIELDS)) if (!touched.has(k)) choose(box.querySelector(q), saved[k]);
+      }).catch(() => {});
+      box.addEventListener("change", (e) => {
+        const k = Object.keys(FIELDS).find((f) => e.target && e.target.matches && e.target.matches(FIELDS[f]));
+        if (!k) return;
+        touched.add(k);
+        if (k === "look") savedLook = e.target.value;
+        rawCallApi("/api/v2_autopilot_settings", { project: bookSlug, cfg: { [k]: e.target.value } }).catch(() => {});
+      });
 
       const finish = (val) => { backdrop.remove(); resolve(val); };
       box.querySelector("#bV2AutoCancel").addEventListener("click", () => finish(null));

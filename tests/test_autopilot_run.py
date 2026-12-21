@@ -352,3 +352,33 @@ def test_the_page_only_starts_and_shows_the_run() -> None:
     assert '"/api/v2_autopilot_run"' in auto and "rec.log" in auto
     for per_item in ("/api/v2_keyframe_render", "/api/v2_video_render", "/api/v2_turnaround_render", "/api/v2_set_render", "/api/v2_dialogue_render"):
         assert per_item not in auto, per_item
+
+
+def test_the_make_full_film_window_keeps_its_choices_in_the_project(monkeypatch, tmp_path) -> None:
+    """2026-12-21: the window's choices are saved in the project (each change and at start) and it opens with them."""
+    f = tmp_path / "autopilot_settings.json"
+    monkeypatch.setattr(autopilot_run, "_settings_path", lambda slug: f)
+    assert autopilot_run._settings_get(Request(query={"project": ["fox"]}))["settings"] == {}          # nothing saved yet
+    autopilot_run._settings_post(Request(body={"project": "fox", "cfg": {"look": "claymation", "lengthMin": "2"}}))
+    got = autopilot_run._settings_post(Request(body={"project": "fox", "cfg": {"kfLimit": "30"}}))["settings"]
+    assert got == {"look": "claymation", "lengthMin": 2.0, "kfLimit": 30}                             # a change keeps the rest
+    # junk is dropped: unknown fields, wrong types, empty or over-long text
+    assert autopilot_run.clean_settings({"look": "", "kfLimit": "many", "dialect": "x" * 200, "evil": "1", "voiceEngine": True,
+                                         "scoreMood": "noir"}) == {"scoreMood": "noir"}
+    assert autopilot_run._settings_get(Request(query={"project": ["fox"]}))["settings"]["look"] == "claymation"
+    f.write_text("not json", encoding="utf-8")                                                       # a broken file: nothing
+    assert autopilot_run.load_settings("fox") == {}
+
+
+def test_starting_the_run_saves_the_choices(studio, monkeypatch, tmp_path) -> None:
+    saved = {}
+    monkeypatch.setattr(autopilot_run, "save_settings", lambda slug, cfg: saved.update({slug: cfg}) or cfg)
+    monkeypatch.setattr(autopilot_run, "_run_safely", lambda *a, **k: {"status": "done"})
+    autopilot_run._start(Request(body={"project": "demo", "cfg": {"look": "noir_film", "kfLimit": 12}}))
+    assert saved == {"demo": {"look": "noir_film", "kfLimit": 12}}
+
+
+def test_the_window_opens_with_the_saved_choices_and_saves_each_change() -> None:
+    src = (Path(__file__).resolve().parents[1] / "web" / "static" / "js" / "studio_v2.js").read_text(encoding="utf-8")
+    assert "/api/v2_autopilot_settings?project=${encodeURIComponent(bookSlug)}" in src
+    assert 'rawCallApi("/api/v2_autopilot_settings", { project: bookSlug, cfg: { [k]: e.target.value } })' in src
