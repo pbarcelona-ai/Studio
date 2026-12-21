@@ -122,7 +122,13 @@ def _round_half(n: float) -> float:
     return max(0.5, round(n * 2) / 2)
 
 
-TURN_VIEWS = (("front", "Front View"), ("three_quarter", "3/4 Angle"), ("profile", "Profile"), ("back", "Back View"))
+# Step 12's 360-degree ring (turnaround_sheet.RING_VIEWS), in the order the page's "Draw the missing views" draws it:
+# each view after the one it is turned from (the left side goes 315, 270, then 225), the back before the rear 3/4 (a
+# four-legged animal's rear 3/4 is turned from its back). Only the first four were drawn before, so the rear and left
+# views were never made and the back failed (it is turned from the rear 3/4, which did not exist).
+TURN_VIEWS = (("front", "Front View"), ("three_quarter", "3/4 Angle"), ("profile", "Profile"), ("back", "Back View"),
+              ("back_three_quarter", "Rear 3/4 View"), ("three_quarter_left", "3/4 Angle (left)"),
+              ("profile_left", "Profile (left)"), ("back_three_quarter_left", "Rear 3/4 View (left)"))
 
 
 def _turnarounds_of(slug: str, tc: dict[str, Any], look: str, visual: str) -> None:
@@ -134,20 +140,28 @@ def _turnarounds_of(slug: str, tc: dict[str, Any], look: str, visual: str) -> No
         oid = str(of.get("id") or "default")
         label = f"{name} ({of.get('scenes')})" if len(outfits) > 1 and of.get("scenes") else name
         views = of.get("views") if isinstance(of.get("views"), dict) else {}
-        has_front = bool((views.get("front") or {}).get("has_image"))
+        drawn = {vk for vk, v in views.items() if isinstance(v, dict) and v.get("has_image")}
+        has_front = "front" in drawn
         for vk, vlabel in TURN_VIEWS:
-            if (views.get(vk) or {}).get("has_image"):
+            if vk in drawn:
                 continue
             if vk != "front" and not has_front:
                 break                                   # the other views are drawn from the front view
             _say(f"  Rendering Step 12 {vlabel} for {label}…")
             try:
-                _call("POST", "/api/v2_turnaround_render", {"project": slug, "character": name, "outfit_id": oid, "view": vk,
-                                                            "desc": desc, "wardrobe": of.get("wardrobe") or "", "look": look,
-                                                            "engine": visual})
-                has_front = has_front or vk == "front"
+                res = _call("POST", "/api/v2_turnaround_render", {"project": slug, "character": name, "outfit_id": oid, "view": vk,
+                                                                  "desc": desc, "wardrobe": of.get("wardrobe") or "", "look": look,
+                                                                  "engine": visual}) or {}
             except StepFailed as e:
+                # the views after it are turned from it (as the page, the ring of this outfit stops here)
                 _say(f"  ⚠ {vlabel} of {label} not made: {e}")
+                left = [lb for v, lb in TURN_VIEWS if v not in drawn and v != vk]
+                if left:
+                    _say(f"    ↳ not drawn either (turned from it): {', '.join(left)}")
+                break
+            drawn.add(vk)
+            drawn.update(str(x) for x in (res.get("also_saved") or []) if isinstance(res, dict))
+            has_front = has_front or vk == "front"
         if not has_front or (of.get("sheet") or {}).get("has_image"):
             continue
         _say(f"  Rendering Step 12 3-Panel Pro Sheet for {label}…")
@@ -304,6 +318,38 @@ def _audit_summary(title: str, rep: dict[str, Any], resolved: tuple[int, int] = 
             + (f", {failed} could not be applied" if failed else "") + (f", {notes} note(s) with no fix" if notes > 0 else "") + ".")
 
 
+def _props_and_backdrops(slug: str, q: str, visual: str) -> None:
+    """Step 10 as its buttons: Pull from Script (what the user deleted stays away), the audit with its fixes, then a
+    picture for each prop and backdrop that has none (an imported photo is converted as it is). One that fails is noted
+    and the run goes on."""
+    try:
+        got = _call("POST", "/api/v2_props_backdrops_extract", {"project": slug}) or {}
+        c = got.get("counts") or {}
+        _say(f"  ✓ {int(c.get('props') or 0)} prop(s) and {int(c.get('backdrops') or 0)} backdrop(s) listed from the script.")
+    except StepFailed as e:
+        _say(f"  ⚠ Step 10 props & backdrops not pulled from the script: {e}")
+    _audit(slug, 10)
+    items = (_quiet("GET", f"/api/v2_props_backdrops?{q}") or {}).get("items") or []
+    for it in [i for i in items if isinstance(i, dict) and i.get("name") and not i.get("image_url")]:
+        kind = str(it.get("kind") or "prop")
+        _say(f"  Rendering Step 10 {'backdrop' if kind == 'backdrop' else 'prop'} {it['name']}…")
+        try:
+            _call("POST", "/api/v2_prop_backdrop_render", {"project": slug, "id": it.get("id") or "", "name": it["name"],
+                                                            "kind": kind, "use_ref": bool(it.get("ref_url")), "engine": visual})
+        except StepFailed as e:
+            _say(f"  ⚠ {it['name']} not made: {e}")
+
+
+def _approve_continuity(slug: str, again: bool = False) -> None:
+    """Approve the Step 09 continuity book as it is now (the shot list is written only from an approved book). A refusal
+    stops the run with its reason: without the approval Step 14 cannot start."""
+    try:
+        _call("POST", "/api/continuity_approve", {"project": slug})
+    except StepFailed as e:
+        raise StepFailed(f"Step 09 continuity book could not be approved: {e}") from e
+    _say("  ✓ Continuity book approved again (Steps 10–13 changed it)." if again else "  ✓ Continuity book locked & approved.")
+
+
 def _keyframe_audits(slug: str) -> None:
     """Before the keyframes: Step 18's own audit and the shot continuity audit (props that stay, surfaces, scale). When
     Step 18 is still current, so is the continuity audit: nothing it reads has changed."""
@@ -409,14 +455,18 @@ def run(slug: str, cfg: dict[str, Any], look_recipe: dict[str, Any] | None = Non
     if not cb or not (cb.get("book") or {}).get("characters"):
         _call("POST", "/api/continuity_bootstrap", {"project": slug})
     _audit(slug, 9)
-    _quiet("POST", "/api/continuity_approve", {"project": slug})
-    _say("  ✓ Continuity book locked & approved.")
+    _approve_continuity(slug)
+
+    # Step 10: the props and dynamic backdrops the script names, each with its picture (it was only audited, so a new
+    # film had none: the keyframes had no locked prop or sky to follow)
+    _stage(40, "Step 10: Pulling props & dynamic backdrops from the script…")
+    _props_and_backdrops(slug, q, visual)
 
     _stage(42, "Step 11: Syncing cast dossiers…")
     _quiet("GET", f"/api/characters?{q}")
-    _audit(slug, 10, 11, 12)
+    _audit(slug, 11, 12)
 
-    # Step 12: every outfit of every character: its four views (the front first: the others are drawn from it), then its
+    # Step 12: every outfit of every character: its eight views (the front first: the others are turned from it), then its
     # 3-Panel Pro Sheet (close-up | front | back). Pictures that exist are kept. One that fails is noted and the run goes on.
     _stage(44, "Step 12: Generating character turnarounds & 3-Panel Pro Sheets…")
     try:
@@ -459,6 +509,9 @@ def run(slug: str, cfg: dict[str, Any], look_recipe: dict[str, Any] | None = Non
 
     # 5. Step 14: shot list
     _stage(48, "Step 14: Checking & approving shot list…")
+    # Steps 10-13 change the book (audit fixes, cast dossiers, outfits, sets) and a change takes the Step 09 approval
+    # away; the shot list is written from the book as it is now, so the run approves it again first
+    _approve_continuity(slug, again=True)
     sl = _quiet("GET", f"/api/shot_list?{q}")
     if not sl or not ((sl.get("list") or {}).get("scenes") or []):
         cur = _quiet("GET", "/api/log?since=0") or {}

@@ -294,12 +294,16 @@ _HERO_PROP_NOUNS = (
     "telescope", "binoculars", "mirror", "music box", "toy", "doll", "teddy bear", "ball", "kite", "crown", "wand",
     "scroll", "tablet", "laptop", "remote", "syringe", "vial", "potion", "rose", "bouquet", "gift", "package", "parcel",
     "newspaper", "magazine", "card", "handkerchief", "violin", "guitar", "piano", "trumpet", "harmonica",
+    # things found outdoors that a story turns on (foxandcougar: the gray stone the fox marks and the panther hides by)
+    "stone", "rock", "boulder", "log", "stump", "branch", "stick", "bone", "feather", "shell", "egg", "nest", "acorn",
+    "pinecone", "basket", "bucket", "rope", "bell", "hat", "scarf", "mask", "helmet", "shield", "jar", "bowl",
 )
 _HERO_PROP_MODIFIERS = frozenset({
     "pocket", "brass", "gold", "golden", "silver", "wooden", "leather", "iron", "steel", "copper", "bronze", "glass",
     "paper", "crystal", "porcelain", "velvet", "silk", "antique", "rusty", "ornate", "engraved", "sealed", "torn",
     "old", "broken", "cracked", "tiny", "small", "little", "large", "heavy", "red", "black", "white", "blue", "green",
     "music", "oil", "kerosene", "hunting", "pearl", "diamond", "ruby", "emerald", "train", "railway", "walking",
+    "gray", "grey", "brown", "flat", "round", "smooth", "mossy", "hollow", "fallen", "straw", "tin", "clay", "stone",
 })
 _SIZE_WORDS = frozenset({"tiny", "small", "little", "large", "heavy", "old"})
 _HERO_PROP_RE = re.compile(

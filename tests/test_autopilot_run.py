@@ -12,6 +12,11 @@ from studio_app.api import Request
 CFG = {"look": "pixar3d", "lengthMin": 0, "voiceEngine": "kokoro", "visualEngine": "local", "dialect": "en-us", "scoreMood": "warm", "kfLimit": 2}
 
 
+# Step 12's full 360-degree ring, in the page's drawing order
+RING = ["front", "three_quarter", "profile", "back", "back_three_quarter", "three_quarter_left", "profile_left",
+        "back_three_quarter_left"]
+
+
 class Studio:
     """The routes the run calls, answered from a small film; every call is recorded."""
 
@@ -50,6 +55,11 @@ class Studio:
             "/api/v2_dialogue": {"lines": [{"id": "S001-L1", "scene": "S001"}, {"id": "S002-L1", "scene": "S002", "has_audio": True},
                                            {"id": "S003-L1", "scene": "S003"}]},
             "/api/v2_lipsync_run": {"synced": [{"shot_id": "S001-01"}], "skipped": []},
+            "/api/v2_props_backdrops_extract": {"counts": {"props": 1, "backdrops": 1}},
+            "/api/v2_props_backdrops": {"items": [
+                {"id": "gray_stone", "name": "Gray Stone", "kind": "prop"},
+                {"id": "saturn", "name": "Saturn", "kind": "backdrop", "image_url": "/file/demo/assets/props/saturn.png"},
+                {"id": "kite", "name": "Kite", "kind": "prop", "ref_url": "/file/demo/assets/props/refs/kite.jpg"}]},
         }.get(path, {"status": "ok"})
 
     def paths(self, method=None):
@@ -81,7 +91,8 @@ def test_every_step_runs_in_order_with_the_requests_of_the_page(studio) -> None:
     order = ["/api/global_params", "/api/read_it_in", "/api/continuity_approve", "/api/v2_turnaround_render", "/api/v2_set_render",
              "/api/shot_list_approve", "/api/redo_audio", "/api/v2_dialogue_render", "/api/v2_sound_design_render", "/api/v2_keyframe_render",
              "/api/v2_lipsync_run", "/api/v2_audio_mix_render", "/api/v2_export_make"]
-    assert [p for p in posts if p in order] == sorted([p for p in posts if p in order], key=order.index)
+    firsts = [p for i, p in enumerate(posts) if p in order and p not in posts[:i]]      # each route's first call
+    assert firsts == sorted(firsts, key=order.index)
     # Step 02: 29,000 words read in about 200 minutes, filmed at 70%: 140 minutes, and the look's recipe
     assert studio.bodies("/api/global_params") == [{"project": "demo", "look": "pixar3d", "positives": "soft light", "target_minutes": 140.0}]
     assert studio.bodies("/api/read_it_in") == [{"project": "demo", "engine": "local", "claude_model": "qwen", "minutes": 140.0}]
@@ -89,8 +100,7 @@ def test_every_step_runs_in_order_with_the_requests_of_the_page(studio) -> None:
     assert studio.bodies("/api/v2_turnaround_render")[0] == {"project": "demo", "character": "Tommy", "outfit_id": "pj", "view": "front",
                                                              "desc": "a boy", "wardrobe": "pyjamas", "look": "pixar3d", "engine": "local"}
     assert [(b["character"], b["outfit_id"], b["view"]) for b in studio.bodies("/api/v2_turnaround_render")] == [
-        ("Tommy", "pj", "front"), ("Tommy", "pj", "three_quarter"), ("Tommy", "pj", "profile"), ("Tommy", "pj", "back"),
-        ("Judah", "default", "three_quarter"), ("Judah", "default", "profile"), ("Judah", "default", "back")]
+        *[("Tommy", "pj", v) for v in RING], *[("Judah", "default", v) for v in RING[1:]]]
     assert [(b["character"], b["outfit_id"], b["sheet_mode"]) for b in studio.bodies("/api/v2_turnaround_sheet")] == [
         ("Tommy", "pj", "auto"), ("Judah", "default", "auto")]
     # Step 13: not the kitchen (it has a plate), not the bridge (deleted), the living room once
@@ -108,8 +118,10 @@ def test_a_failure_the_page_ignored_is_noted_and_one_it_stopped_on_stops_the_run
         autopilot_run.run("demo", CFG)
         log = render_jobs.get_render_job(render_jobs.current_job_id())["log"]
     # Tommy has no front view: his other views and his sheet wait for it; Judah's views are each noted, his sheet still made
-    assert "  ⚠ Front View of Tommy not made: no GPU" in log and "  ⚠ Back View of Judah not made: no GPU" in log
+    assert "  ⚠ Front View of Tommy not made: no GPU" in log and "  ⚠ 3/4 Angle of Judah not made: no GPU" in log
     assert not any("3/4 Angle for Tommy" in ln for ln in log)
+    # the ring stops at the view that failed: the others are turned from it
+    assert not any("Profile for Judah" in ln for ln in log) and any("not drawn either" in ln and "Back View" in ln for ln in log)
     assert [b["character"] for b in studio.bodies("/api/v2_turnaround_sheet")] == ["Judah"]
     assert sum("failed (bad prompt) — continuing queue" in ln for ln in log) == 2
     studio.fail, studio.calls = {"/api/v2_audio_mix_render": "ffmpeg is missing"}, []
@@ -227,6 +239,36 @@ def test_a_step_audited_since_its_last_change_is_not_audited_again(studio, tmp_p
     autopilot_run._audit_code_changed = lambda: time.time() + 60
     autopilot_run._audit("demo", 5)
     assert [b["step"] for b in studio.bodies("/api/v2_early_prompt_audit")] == [5]
+
+
+def test_the_book_is_approved_again_before_the_shot_list_since_steps_10_to_13_change_it(studio) -> None:
+    # Steps 10-13 (audit fixes, cast dossiers, outfits, sets) change the book, which takes the Step 09 approval away;
+    # the shot list is written only from an approved book ("approve the continuity book first")
+    autopilot_run.run("demo", CFG)
+    seq = [p for _, p, _b in studio.calls]
+    approvals = [i for i, p in enumerate(seq) if p == "/api/continuity_approve"]
+    assert len(approvals) == 2
+    assert approvals[0] < seq.index("/api/v2_turnaround_render")
+    assert seq.index("/api/v2_set_render") < approvals[1] < seq.index("/api/shot_list_approve")
+    assert approvals[1] < max(i for i, p in enumerate(seq) if p == "/api/shot_list")
+
+
+def test_step_10_pulls_the_props_and_backdrops_and_draws_the_missing_pictures(studio) -> None:
+    # a new film had no Step 10 pictures: the run only audited the step
+    autopilot_run.run("demo", CFG)
+    seq = [(p, b.get("step")) for _, p, b in studio.calls]
+    assert seq.index(("/api/v2_props_backdrops_extract", None)) < seq.index(("/api/v2_early_prompt_audit", 10)) \
+        < seq.index(("/api/v2_prop_backdrop_render", None)) < seq.index(("/api/v2_turnaround_render", None))
+    drawn = studio.bodies("/api/v2_prop_backdrop_render")
+    assert [(b["name"], b["kind"], b["use_ref"], b["engine"]) for b in drawn] == [
+        ("Gray Stone", "prop", False, "local"), ("Kite", "prop", True, "local")]      # Saturn has its picture
+
+
+def test_a_book_that_cannot_be_approved_stops_the_run_with_its_reason(studio) -> None:
+    studio.fail = {"/api/continuity_approve": "there is no continuity book to approve yet"}
+    with pytest.raises(autopilot_run.StepFailed, match="Step 09 continuity book could not be approved: there is no continuity"):
+        autopilot_run.run("demo", CFG)
+    assert "/api/shot_list_approve" not in studio.paths() and "/api/v2_turnaround_render" not in studio.paths()
 
 
 def test_a_studio_job_that_failed_stops_the_run(studio) -> None:

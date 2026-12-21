@@ -350,3 +350,12 @@ def test_pull_says_what_was_deleted_and_brings_it_back(tmp_path):
     assert [i["name"] for i in out["items"]] == ["gray stone"] and out["hidden"] == ["Brass Key", "the dry stalk"]
     assert [i["name"] for i in pull(pd, "fox")["items"]] == ["gray stone"]                             # and it stays
     assert len(pull(pd, "fox", bring_back=["Brass Key", "the dry stalk"])["items"]) == 3
+
+
+def test_an_outdoor_object_the_story_turns_on_is_a_hero_prop() -> None:
+    # foxandcougar: the fox marks a flat gray stone and the panther hides a few bounds in front of it; Step 10 listed nothing
+    from studio_app.props_backdrops import extract_hero_props
+    got = extract_hero_props([
+        ("S001", "Near the right edge sits a lone, flat gray stone. The fox brushes its flank along the gray stone."),
+        ("S002", "Over its shoulder, a gray stone sits a few bounds behind it.")])
+    assert got == [("Gray Stone", ["S001", "S002"])]
