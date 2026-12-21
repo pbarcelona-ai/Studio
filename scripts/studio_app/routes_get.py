@@ -842,7 +842,7 @@ def _v2_workflow_sync(r: Request):
     return {"queue": workflow_sync.load_queue(pd)}
 
 
-_GLOBAL_STEP_MODELS_FILE = ROOT / ".studio_step_overrides.json"
+_GLOBAL_STEP_MODELS_FILE = ROOT / ".studio_step_overrides.json"     # retired: read once, by give_projects_their_step_models
 
 
 def _read_global_step_models() -> dict[str, str]:
@@ -859,11 +859,11 @@ def _read_global_step_models() -> dict[str, str]:
 
 
 def _read_step_models(pd: Path) -> dict[str, str]:
-    """The project's own picks (<project>/steps/03_hardware/step_models.json) over Studio's defaults. A pick of "auto"
-    in the project keeps a default from applying to it."""
+    """The project's own picks (<project>/steps/03_hardware/step_models.json). There are no Studio-wide picks: a pick
+    stays in the project it was made in (2026-12-20); "auto" there means Studio chooses."""
     import json as _json
 
-    merged = _read_global_step_models()
+    merged: dict[str, str] = {}
     p = pd / "step_models.json"
     if p.is_file():
         try:
@@ -967,7 +967,7 @@ def build_step_hardware_plan(slug: str = "") -> dict[str, Any]:
     gpu_name = str(prof.get("name") or backend.upper())
     tier = str(prof.get("tier") or "cpu")
 
-    overrides = _read_step_models(pdir(slug, "book")) if slug else _read_global_step_models()
+    overrides = _read_step_models(pdir(slug, "book")) if slug else {}
 
     comfy_ok = False
     wgp_ok = False
@@ -1183,7 +1183,7 @@ def _v2_step_hardware(r: Request):
 def _v2_step_models(r: Request):
     slug = str(r.q("project") or "").strip()
     if not slug:
-        return {"step_models": _read_global_step_models()}
+        return {"step_models": {}}                     # picks are kept per project only
     return {"step_models": _read_step_models(pdir(slug, "book"))}
 
 

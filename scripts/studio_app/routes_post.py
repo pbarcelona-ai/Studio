@@ -5375,10 +5375,7 @@ def _infer_step_default_model(out_path: Path) -> str:
             except (OSError, ValueError):
                 return ""
             break
-    picks = [doc if isinstance(doc, dict) else {}]
-    if step_num != str(step_numbers.VIDEO):                   # the default for every project, which the page shows as picked
-        from . import routes_get
-        picks.append(routes_get._read_global_step_models())
+    picks = [doc if isinstance(doc, dict) else {}]             # the project's own picks only
     steps = [step_num] + ([str(step_numbers.CAST)] if step_num == str(step_numbers.TURNAROUNDS) else [])      # turnarounds fall back to the cast's model
     val = next((v for d in picks for k in steps if (v := str(d.get(k) or "").strip())), "")
     if val == "auto":                                         # the project picked Auto: no default applies
@@ -5401,8 +5398,8 @@ def _keyframe_engine(out_png: Path, engine: str) -> str:
 
 @route("POST", "/api/v2_step_models")
 def _v2_step_models_save(r: Request):
-    """A step's model pick. With a project: in that project only (<project>/steps/03_hardware/step_models.json; "auto" is
-    kept there too, so Studio's default does not apply). Without one: Studio's default for projects without a pick."""
+    """A step's model pick, kept in the open project only (<project>/steps/03_hardware/step_models.json; "auto" is kept
+    there too). There is no Studio-wide pick: the shared .studio_step_overrides.json is retired (2026-12-20)."""
     slug = str(r.body.get("project") or "").strip()
     step = str(r.body.get("step") or "").strip()
     model_id = str(r.body.get("model_id") or "").strip()
@@ -5421,22 +5418,18 @@ def _v2_step_models_save(r: Request):
             except (OSError, ValueError):
                 doc = {}
         if not model_id or model_id == "auto":
-            if path == routes_get._GLOBAL_STEP_MODELS_FILE:
-                doc.pop(step, None)
-            else:
-                doc[step] = "auto"
+            doc[step] = "auto"
         else:
             doc[step] = model_id
         path.parent.mkdir(parents=True, exist_ok=True)
         path.write_text(json.dumps(doc, indent=2), encoding="utf-8")
         return doc
 
-    if slug:                                   # a project's pick stays in that project: the others keep their own
-        pd = pdir(slug, "book")
-        _update_json_map(pd / "step_models.json")
-        return {"status": "ok", "step": step, "model_id": model_id or "auto", "step_models": routes_get._read_step_models(pd)}
-    global_doc = _update_json_map(routes_get._GLOBAL_STEP_MODELS_FILE)
-    return {"status": "ok", "step": step, "model_id": model_id or "auto", "step_models": global_doc}
+    if not slug:
+        raise PlanError("open a project first: a step's model pick is kept in that project")
+    pd = pdir(slug, "book")                    # a project's pick stays in that project: the others keep their own
+    _update_json_map(pd / "step_models.json")
+    return {"status": "ok", "step": step, "model_id": model_id or "auto", "step_models": routes_get._read_step_models(pd)}
 
 
 @route("POST", "/api/v2_hardware")

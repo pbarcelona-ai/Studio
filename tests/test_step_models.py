@@ -5,6 +5,7 @@ import json
 import sys
 from pathlib import Path
 from unittest.mock import patch
+import pytest
 
 ROOT = Path(__file__).resolve().parents[1]
 if str(ROOT / "scripts") not in sys.path:
@@ -12,6 +13,7 @@ if str(ROOT / "scripts") not in sys.path:
 
 from studio_app import routes_get, routes_post  # noqa: E402
 from studio_app.api import Request  # noqa: E402
+from studio_app.common import PlanError  # noqa: E402
 
 
 def test_step_models_save_read_and_infer_for_image_and_video_steps(tmp_path: Path) -> None:
@@ -135,10 +137,11 @@ def test_the_keyframe_model_picked_in_step_18_decides_who_draws(tmp_path: Path, 
         assert _draw(monkeypatch, tmp_path, engine, bypass_cache=True) == (drawn, [drawn]), (model, engine)
 
 
-def test_a_default_for_every_project_is_used_when_the_project_has_no_pick(tmp_path: Path) -> None:
+def test_no_studio_wide_pick_applies_to_a_project(tmp_path: Path) -> None:
+    """2026-12-20: a pick stays in the project that made it; the old shared file no longer applies to any project."""
     routes_get._GLOBAL_STEP_MODELS_FILE.write_text(json.dumps({"18": "comfyui", "19": "wan2gp"}), encoding="utf-8")
     shot = tmp_path / "keyframes" / "S001-01.png"
-    assert routes_post._infer_step_default_model(shot) == "comfyui"
+    assert routes_post._infer_step_default_model(shot) == ""
     (tmp_path / "step_models.json").write_text(json.dumps({"18": "flux2-klein-4b"}), encoding="utf-8")
     assert routes_post._infer_step_default_model(shot) == "flux2-klein-4b"
     assert routes_post._infer_step_default_model(tmp_path / "videos" / "S001-01.mp4") == ""
@@ -188,7 +191,9 @@ def test_a_pick_in_one_project_never_changes_another(tmp_path: Path) -> None:
         routes_post._v2_step_models_save(Request(body={"project": "a", "step": "18", "model_id": "auto"}))
         assert json.loads(routes_get._GLOBAL_STEP_MODELS_FILE.read_text(encoding="utf-8")) == {"18": "comfyui"}
         assert routes_get._v2_step_models(Request(query={"project": "a"}))["step_models"] == {"11": "flux2-klein-9b"}
-        assert routes_get._v2_step_models(Request(query={"project": "b"}))["step_models"] == {"18": "comfyui"}
+        assert routes_get._v2_step_models(Request(query={"project": "b"}))["step_models"] == {}      # nothing shared
+        with pytest.raises(PlanError, match="open a project first"):
+            routes_post._v2_step_models_save(Request(body={"step": "18", "model_id": "comfyui"}))
     # Auto in the project: Studio's default does not draw its keyframes either
     assert routes_post._infer_step_default_model(a / "keyframes" / "S001-01.png") == ""
 

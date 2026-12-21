@@ -34,6 +34,8 @@ __pycache__/
 # Project data, books, downloads and run output (all generated or user-supplied)
 /projects/
 /books/
+# retired Studio-wide step picks: picks live in each project (steps/03_hardware)
+/.studio_step_overrides.json
 /my_downloads/
 /notebooks/
 /graphify-out/
