@@ -6,6 +6,7 @@ from bookkit import SLUG_RE
 import layout
 
 from .config import ROOT
+import studio_paths  # noqa: E402  (the projects and books folders the user chose)
 
 
 class PlanError(ValueError):
@@ -30,9 +31,9 @@ def resolve_project_file(spec: object) -> Path:
     root ('projects/characters/char_adam/...'). The project name is looked up in books/, characters/ and prompts/ (see layout.py)."""
     spec = str(spec).replace("\\", "/").lstrip("/")
     if spec.startswith("projects/"):
-        return ROOT / spec
+        return studio_paths.from_rel(spec)
     head, _, rest = spec.partition("/")
     found = layout.find_dir(head) if SLUG_RE.match(head) else None
     if found:
         return found / rest
-    return ROOT / spec                    # not a project: the caller's "must be within projects/" check refuses it
+    return studio_paths.from_rel(spec)    # not a project: the caller's "must be within projects/" check refuses it

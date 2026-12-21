@@ -51,12 +51,14 @@ from schemas import validate_continuity
 from datetime import datetime
 from enum import Enum
 
+import studio_paths  # noqa: E402  (the projects and books folders the user chose)
+
 # Import bookkit for project structure
 try:
     from bookkit import ROOT, PROJECTS, slugify
 except ImportError:
     ROOT = Path(__file__).resolve().parent.parent
-    PROJECTS = ROOT / "projects"
+    PROJECTS = studio_paths.PROJECTS
 
 log = logging.getLogger("studio.characters")
 CHARACTERS_ROOT = PROJECTS / "characters"      # shared between books: <series>/<character>.json and <series>/references/<character>/
@@ -996,7 +998,7 @@ PICTURE_TYPES = (".png", ".jpg", ".jpeg", ".webp")
 
 def _listed_path(path) -> Path:
     p = Path(path)
-    return p if p.is_absolute() else ROOT / p
+    return p if p.is_absolute() else studio_paths.from_rel(p)
 
 
 def first_reference(series: str, character_name: str, stage: str = "") -> Path | None:
@@ -1031,7 +1033,7 @@ def reference_pictures(series: str, character_name: str) -> list[dict]:
             continue
         seen.add(rp)
         inside = base in rp.parents
-        out.append({"path": rp.relative_to(ROOT.resolve()).as_posix() if ROOT.resolve() in rp.parents else str(p), "name": p.name, "listed": listed, "exists": p.is_file(),
+        out.append({"path": studio_paths.to_rel(rp), "name": p.name, "listed": listed, "exists": p.is_file(),
                     "used": used is not None and rp == used.resolve(), "file": f"{base.name}/{rp.relative_to(base).as_posix()}" if inside and p.is_file() else ""})
     return out
 

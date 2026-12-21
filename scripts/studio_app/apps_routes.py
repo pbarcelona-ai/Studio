@@ -21,6 +21,7 @@ from local_runners.pantry import resolve_values
 from . import config, gpus, handler
 from .api import HttpError, Request, route
 from .common import PlanError
+import studio_paths  # noqa: E402  (the projects and books folders the user chose)
 
 log = logging.getLogger("studio.apps_routes")
 
@@ -353,11 +354,11 @@ def _send_to_shot(r: Request) -> dict[str, Any]:
 
     src_path = Path(raw_source)
     if not src_path.is_absolute():
-        src_path = (config.ROOT / src_path).resolve()
+        src_path = studio_paths.from_rel(src_path).resolve()
     else:
         src_path = src_path.resolve()
 
-    allowed_roots = (config.ROOT.resolve(), _NEON_ROOT.resolve())
+    allowed_roots = (config.ROOT.resolve(), _NEON_ROOT.resolve(), config.PROJECTS.resolve(), config.LIBRARY.resolve())
     if not any(root == src_path or root in src_path.parents for root in allowed_roots):
         raise HttpError(403, "source path must be inside the Studio workspace")
     if not src_path.is_file():
@@ -607,7 +608,7 @@ _MODEL_FILE_EXTS = {".safetensors", ".gguf", ".bin", ".pt", ".pth", ".ckpt", ".o
 def _active_project_model_refs() -> set[str]:
     """Collect lowercase model IDs/names referenced by saved book configs."""
     refs: set[str] = set()
-    books_dir = config.ROOT / "projects" / "books"
+    books_dir = config.PROJECTS / "books"
     if not books_dir.is_dir():
         return refs
     for bdir in books_dir.iterdir():

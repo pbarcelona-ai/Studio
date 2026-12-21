@@ -50,7 +50,8 @@ def parse(argv: list[str]) -> tuple[str, bool, str, str]:
 def guess_project(slug: str) -> str:
     """The longest book / character set / prompt set whose name (underscores -> dashes) starts the slug; if none, one extra word in front of it
     is skipped (very old runs had one). A character SERIES (tokens, no promptset.json) is not a run target."""
-    base = ROOT / "projects"
+    import layout
+    base = layout.PROJECTS
     for name in (slug, slug.split("-", 1)[-1]):
         best = ""
         for kind in ("books", "characters", "prompts"):

@@ -12,6 +12,7 @@ from layout import project_dir as pdir     # a name -> its folder (books/, chara
 
 from .common import PlanError
 from .config import ENV_PATH, ROOT, clean_env
+import studio_paths  # noqa: E402  (the projects and books folders the user chose)
 
 
 # ---------------------------------------------------------------- Kaggle runs: list them and fetch their results
@@ -106,7 +107,7 @@ def kernel_output(ref):
     r = subprocess.run([kaggle, "kernels", "output", ref, "-p", str(dest), "-o"], env=clean_env(),
                        capture_output=True, text=True, timeout=600)
     files = sorted(p.relative_to(dest).as_posix() for p in dest.rglob("*") if p.is_file())
-    return {"ref": ref, "dir": dest.relative_to(ROOT).as_posix(), "files": files, "ok": r.returncode == 0,
+    return {"ref": ref, "dir": studio_paths.to_rel(dest, ROOT), "files": files, "ok": r.returncode == 0,
             "message": (r.stderr or r.stdout).strip()[-300:]}
 
 

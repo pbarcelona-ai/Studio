@@ -941,6 +941,7 @@
     if (action === "file:open") return openOpenProjectDialog();
     if (action === "file:open-file") return triggerOpenFile();
     if (action === "file:close") return closeActiveProject();
+    if (action === "file:folders") return window.openDataFolders && window.openDataFolders();
     if (action === "file:save") return saveActiveProject();
     if (action === "file:save-as") return openSaveAsDialog();
     if (action === "file:exit") return exitStudio();

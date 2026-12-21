@@ -145,7 +145,7 @@ def _import_files(r: Request):
     _scan(d / "exports", "exports/", "exports")
     _scan(d / "screenplay", "screenplay/", "screenplay")
     # Priority 3: workspace books/
-    _scan(layout.ROOT / "books", "books/", "books")
+    _scan(layout.studio_paths.BOOKS, "books/", "books")
     return {"files": found}
 
 
@@ -158,8 +158,8 @@ def _import(r: Request):
     if local_path:
         norm = local_path.replace("\\", "/").lstrip("/")
         if norm.startswith("books/"):
-            base_dir = (layout.ROOT / "books").resolve()
-            cand = (layout.ROOT / norm).resolve()
+            base_dir = layout.studio_paths.BOOKS.resolve()
+            cand = layout.studio_paths.from_rel(norm).resolve()
         else:
             base_dir = d.resolve()
             cand = (d / norm).resolve()

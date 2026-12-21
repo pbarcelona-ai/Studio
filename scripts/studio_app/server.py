@@ -96,6 +96,13 @@ def main(argv=None):
     except Exception as e:                       # noqa: BLE001 - never stop Studio from starting
         log.warning("step numbers: migration skipped: %s", e)
 
+    try:                                          # every project has its .pstudio file (Open / Resume list only those)
+        import project_manager
+        for pf in project_manager.ensure_all_pstudio():
+            print(f"project file made: {pf}", flush=True)
+    except Exception as e:                       # noqa: BLE001 - never stop Studio from starting
+        log.warning("project files (.pstudio) not checked: %s", e)
+
     try:                                          # each step's files into its own folder, <project>/steps/<NN>_<step>/
         import layout
         import step_layout

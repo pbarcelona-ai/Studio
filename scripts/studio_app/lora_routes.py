@@ -358,7 +358,7 @@ def _run_phases(key: str, slug: str, jd: Path) -> None:
         LORAS_OUT.mkdir(parents=True, exist_ok=True)
         dest = LORAS_OUT / f"{slug}_{job['name']}.safetensors"
         shutil.copy2(final, dest)
-        job["lora"] = dest.relative_to(ROOT).as_posix()
+        job["lora"] = dest.relative_to(ROOT).as_posix()            # models/loras: in the install folder
     job.update(state="done", phase="", ended=time.time())
     _save_job(jd, job)
     with _lock:

@@ -13,6 +13,7 @@ from layout import project_dir as pdir     # a name -> its folder (books/, chara
 from .common import PlanError
 from .config import ROOT
 from .projects import read_csv_rows
+import studio_paths  # noqa: E402  (the projects and books folders the user chose)
 
 
 # ---------------------------------------------------------------- clean-up: find old generated files, move them to the Trash
@@ -59,9 +60,15 @@ def cleanup_scan(*, force: bool = False):
                 return _SCAN_CACHE[1]
     found: dict[str, list] = {c[0]: [] for c in CLEAN_CATEGORIES}
 
+    seen: dict[str, set[str]] = {c[0]: set() for c in CLEAN_CATEGORIES}
+
     def add(cat, path):
-        if path.exists() and not any(i["path"] == path.relative_to(ROOT).as_posix() for i in found[cat]):
-            found[cat].append({"path": path.relative_to(ROOT).as_posix(), "bytes": _size(path), "dir": path.is_dir()})
+        if not path.exists():
+            return
+        rel = studio_paths.to_rel(path, ROOT)                  # once per item (a scan finds thousands of caches)
+        if rel not in seen[cat]:
+            seen[cat].add(rel)
+            found[cat].append({"path": rel, "bytes": _size(path), "dir": path.is_dir()})
 
     for dirpath, dirnames, _ in os.walk(ROOT):
         # never walk into a book's source folder, or into the installed AI tools and Python envs (.local_ai holds whole
@@ -79,7 +86,8 @@ def cleanup_scan(*, force: bool = False):
     for pat in (".batch_progress*", ".adam_progress", ".enoch_progress", ".generation_progress"):
         for f in ROOT.glob(pat):
             add("temp", f)
-    for f in (ROOT / "books").glob("*.part") if (ROOT / "books").exists() else []:
+    library = studio_paths.bases(ROOT)[2]                      # the source books (half-downloaded ones), not other projects
+    for f in library.glob("*.part") if library.exists() else []:
         add("temp", f)
     for proj in layout.all_dirs():
         if not proj.is_dir():
@@ -119,8 +127,8 @@ def move_to_trash(paths, label):
     dest = Path.home() / ".Trash" / f"{label}-{time.strftime('%Y%m%d-%H%M%S')}"
     moved, total = 0, 0
     for rel in paths:
-        src = (ROOT / rel).resolve()
-        if ROOT.resolve() not in src.parents or not src.exists():          # only things inside this project, and only if still there
+        src = studio_paths.from_rel(rel, ROOT).resolve()
+        if not any(b.resolve() in src.parents for b in studio_paths.bases(ROOT)) or not src.exists():          # only things inside this project, and only if still there
             continue
         target = dest / rel
         target.parent.mkdir(parents=True, exist_ok=True)

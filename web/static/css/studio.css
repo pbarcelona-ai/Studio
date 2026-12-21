@@ -3862,3 +3862,9 @@
 #addModelCard .am-files li, #addModelCard .am-added li { padding: 4px 0; }
 #addModelCard #amExtra { width: 100%; font-family: var(--font-mono, monospace); }
 #addModelCard progress { width: 12rem; vertical-align: middle; }
+
+/* File > Data Folders (data_folders.js) */
+.data-folders label { display: block; margin: 12px 0 4px; }
+.data-folders .df-row { display: flex; gap: 8px; align-items: center; }
+.data-folders .df-row input[type=text] { flex: 1; min-width: 0; min-height: 40px; }
+.data-folders .df-actions { justify-content: flex-end; margin-top: 16px; }

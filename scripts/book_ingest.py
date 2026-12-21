@@ -32,6 +32,11 @@ src = Path(args.pdf).expanduser()
 if not src.exists():
     sys.exit(f"PDF not found: {src}")      # (also said for other book files; studio.py looks for this text)
 (pdir / "source").mkdir(parents=True, exist_ok=True)
+try:                                                       # the project file Open / Resume and a double-click use
+    import project_manager
+    project_manager.ensure_pstudio(pdir)
+except Exception as e:  # noqa: BLE001 - reading the book matters more; Studio adds the file at its next start
+    print(f"note: the .pstudio file was not written: {e}", file=sys.stderr)
 dest = pdir / "source" / src.name
 if src.resolve() != dest.resolve():
     shutil.copy2(src, dest)

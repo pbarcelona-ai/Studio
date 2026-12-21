@@ -23,8 +23,10 @@ import re
 import sys
 from pathlib import Path
 
+import studio_paths  # noqa: E402  (the folders the user chose for projects and books)
+
 ROOT = Path(__file__).resolve().parent.parent
-PROJECTS = ROOT / "projects"
+PROJECTS = studio_paths.PROJECTS
 BOOKS = PROJECTS / "books"
 CHARACTERS = PROJECTS / "characters"
 PROMPTS = PROJECTS / "prompts"
@@ -95,7 +97,7 @@ def kind_of(slug: str) -> str | None:
 
 def rel(slug: str, kind: str = "book") -> str:
     """The folder relative to the repository root, with forward slashes (for messages and for the shell scripts)."""
-    return project_dir(slug, kind).relative_to(ROOT).as_posix()
+    return studio_paths.to_rel(project_dir(slug, kind))
 
 
 def book_slugs() -> list[str]:

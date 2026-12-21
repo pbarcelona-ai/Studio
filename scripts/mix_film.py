@@ -381,7 +381,7 @@ def build_credits(lines, shape, out):
 
 def inside_project(rel):
     """Resolve a path from the selection file; it must be an existing file inside projects/<project>/."""
-    p = (ROOT / rel).resolve()
+    p = (ROOT / rel).resolve()                     # ROOT here is the project's own folder
     if ROOT.resolve() not in p.parents or not p.is_file():
         sys.exit(f"not a file inside the project: {rel}")
     return p

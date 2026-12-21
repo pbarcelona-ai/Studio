@@ -9,11 +9,12 @@
   const el = (id) => document.getElementById(id);
 
   // ---------- show / hide ----------
-  // While Home is open the Studio underneath is inert, so Tab and screen readers stay on the Home page.
+  // While Home is open the Studio underneath is inert, so Tab and screen readers stay on the Home page. Dialogs are left out:
+  // one opened over Home (File > Data Folders at the first start) was inert too, and ignored every click (2026-12-20).
   function studioSiblings() {
     const home = el("homePage");
     return [...document.body.children].filter((n) =>
-      n !== home && n.id !== "splashScreen" && n.id !== "toast-container" && !/^(SCRIPT|STYLE|LINK|TEMPLATE)$/.test(n.tagName));
+      n !== home && n.id !== "splashScreen" && n.id !== "toast-container" && !/^(SCRIPT|STYLE|LINK|TEMPLATE|DIALOG)$/.test(n.tagName));
   }
 
   function showHome() {

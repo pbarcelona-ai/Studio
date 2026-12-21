@@ -664,6 +664,11 @@ def ingest_script_with_backflow(pdir: Path, script_path: Path) -> dict:
         ),
         encoding="utf-8",
     )
+    try:                                                   # the project file Open / Resume and a double-click use
+        import project_manager
+        project_manager.ensure_pstudio(pdir)
+    except Exception as e:  # noqa: BLE001 - the import itself worked; Studio adds the file at its next start
+        print(f"note: the .pstudio file was not written: {e}", file=sys.stderr)
 
     import contextlib
 

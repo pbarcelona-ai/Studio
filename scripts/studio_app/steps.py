@@ -155,15 +155,16 @@ def book_steps(opt, slug):
         raw = str(opt.get("pdf", ""))
         name = Path(raw).name
         path = (f"books/{name}" if raw.startswith("books/")                 # the project's source/ is in its Step 01 folder
-                else (layout.project_dir(slug) / "source" / name).relative_to(ROOT).as_posix())
-        if not name.lower().endswith(BOOK_EXTS) or not (ROOT / path).exists():
+                else layout.studio_paths.to_rel(layout.project_dir(slug) / "source" / name))
+        book_file = layout.studio_paths.from_rel(path)              # the full path: the books folder can be anywhere
+        if not name.lower().endswith(BOOK_EXTS) or not book_file.exists():
             raise PlanError("choose a book to read: a PDF, EPUB, Word, HTML or text file (put them in the books folder)")
         kind = READ_LABELS.get(Path(name).suffix.lower(), "text")
-        pkgs = book_formats.ocr_packages(ROOT / path)           # Pillow for PDFs, plus the OCR packages for a scanned one
+        pkgs = book_formats.ocr_packages(book_file)           # Pillow for PDFs, plus the OCR packages for a scanned one
         withs = [a for pkg in ["pypdf", *pkgs] for a in ("--with", pkg)]
         python = ["--python", ">=3.11,<3.14"] if "onnxruntime" in pkgs else []      # onnxruntime has no wheels for the newest Python (uv's default) on every Mac
         steps.append({"label": f"Read {kind} and split chapters ({name})", "env": {},
-                      "argv": ["uv", "run", *python, *withs, "python", "book_ingest.py", slug, path]})
+                      "argv": ["uv", "run", *python, *withs, "python", "book_ingest.py", slug, book_file.as_posix()]})
     if st.get("adapt"):
         argv = ["python3", "book_adapt.py", slug, "--minutes", str(num(opt, "film_minutes", 10, float, 0.5, 180)),
                 "--clip-seconds", str(num(opt, "clip_seconds", 4, float, 1, 30)), "--workers", str(num(opt, "workers", 2, int, 1, 6))] + engine_args(opt)

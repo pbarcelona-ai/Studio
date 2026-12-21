@@ -29,6 +29,7 @@ from .export import credits_set, export_step, share_create, share_revoke
 from .cleanup import cleanup_delete, trash_files
 from .common import PlanError, resolve_project_file
 from .config import ADULT_FLAG, ENV_PATH, PROJECTS, ROOT
+import studio_paths  # noqa: E402  (the projects and books folders the user chose)
 from .direction import animatic_step, creative_direction, creative_direction_get, new_scene, upscale_step, voice_cast
 from .gallery import save_rating
 from .generation import clean_stages
@@ -891,7 +892,7 @@ def _save_story(r: Request):
     if not safe_name or safe_name.startswith("."):
         safe_name = "my_story.txt"
 
-    books_dir = ROOT / "books"
+    books_dir = studio_paths.bases(ROOT)[2]
     books_dir.mkdir(parents=True, exist_ok=True)
     target = books_dir / safe_name
     target.write_text(text, encoding="utf-8")
@@ -902,7 +903,7 @@ def _save_story(r: Request):
         "saved": True,
         "slug": slug,
         "filename": safe_name,
-        "path": str(target.relative_to(ROOT)),
+        "path": studio_paths.to_rel(target, ROOT),
         "bytes": len(text),
         "chapters": ingest_info.get("chapters", 0),
         "read": ingest_info.get("read", False),
@@ -922,7 +923,7 @@ def _v2_ingest_book(r: Request):
 
     src_file = None
     if r.body.get("filename"):
-        cand = ROOT / "books" / Path(str(r.body["filename"])).name
+        cand = studio_paths.bases(ROOT)[2] / Path(str(r.body["filename"])).name
         if cand.is_file():
             src_file = cand
     if src_file is None and (pd / "source").is_dir():
@@ -930,8 +931,8 @@ def _v2_ingest_book(r: Request):
             if p.is_file() and p.suffix.lower() in (".pdf", ".epub", ".docx", ".txt", ".md", ".html", ".fdx", ".fountain", ".fntn", ".trelby"):
                 src_file = p
                 break
-    if src_file is None and (ROOT / "books").is_dir():
-        for p in sorted((ROOT / "books").iterdir()):
+    if src_file is None and studio_paths.bases(ROOT)[2].is_dir():
+        for p in sorted(studio_paths.bases(ROOT)[2].iterdir()):
             if p.is_file() and slugify(p.stem) == slug:
                 src_file = p
                 break
@@ -10732,7 +10733,7 @@ def _v2_single_prompt_render(r: Request):
         if why:
             raise PlanError(why)
 
-    set_dir = ROOT / "projects" / "prompts" / set_name
+    set_dir = studio_paths.projects_dir(ROOT) / "prompts" / set_name
     set_dir.mkdir(parents=True, exist_ok=True)
     if not (set_dir / "promptset.json").exists():      # mark it a prompt set, so the ticked models can run in it too
         (set_dir / "promptset.json").write_text(json.dumps({"type": "prompts"}), encoding="utf-8")
@@ -10767,8 +10768,8 @@ def _v2_single_prompt_render(r: Request):
         s = str(rel_str or "").strip()
         if not s:
             return
-        cand = (ROOT / s.lstrip("/")).resolve()
-        proj_root = (ROOT / "projects").resolve()
+        cand = studio_paths.from_rel(s, ROOT).resolve()
+        proj_root = studio_paths.projects_dir(ROOT).resolve()
         try:
             cand.relative_to(proj_root)
         except ValueError as e:
@@ -10858,7 +10859,7 @@ def _v2_single_prompt_render(r: Request):
             "aspect_ratio": aspect_ratio,
             "seed": seed_req,
             "fresh_seed": fresh,
-            "references": [rp.relative_to(ROOT).as_posix() for rp in ref_pngs if rp.is_file()],
+            "references": [studio_paths.to_rel(rp, ROOT) for rp in ref_pngs if rp.is_file()],
             "timestamp": _time.strftime("%Y-%m-%dT%H:%M:%SZ", _time.gmtime()),
         }
         try:
@@ -11047,8 +11048,8 @@ def _v2_single_prompt_render(r: Request):
             "prompt": prompt_raw, "effective_prompt": vid_prompt, "negative_prompt": full_neg,
             "model": runner_used, "image_model": img_model, "engine": req_engine, "style_id": style_id,
             "aspect_ratio": aspect_ratio, "duration": duration, "seed": vid_seed,
-            "start_frame": (start_frame.relative_to(ROOT).as_posix() if start_frame.is_file() and ROOT in start_frame.resolve().parents else ""),
-            "references": [rp.relative_to(ROOT).as_posix() for rp in ref_pngs if rp.is_file()],
+            "start_frame": studio_paths.to_rel(start_frame, ROOT) if start_frame.is_file() else "",
+            "references": [studio_paths.to_rel(rp, ROOT) for rp in ref_pngs if rp.is_file()],
             "timestamp": _time.strftime("%Y-%m-%dT%H:%M:%SZ", _time.gmtime()),
         }, indent=2, ensure_ascii=False), encoding="utf-8")
     except (OSError, ValueError) as e:
@@ -11623,7 +11624,7 @@ def _v2_keyframe_hybrid_pass(r: Request):
         for rel in rels:
             cand = (pd / rel.lstrip("/")).resolve()
             if not cand.is_file():
-                cand = (ROOT / rel.lstrip("/")).resolve()
+                cand = studio_paths.from_rel(rel, ROOT).resolve()
             if cand.is_file() and cand.stat().st_size > 100 and cand not in out_p:
                 out_p.append(cand)
         return out_p

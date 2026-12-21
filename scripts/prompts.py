@@ -2,8 +2,10 @@
 import re
 from pathlib import Path
 
+import studio_paths
+
 ROOT = Path(__file__).resolve().parent.parent
-PROJECTS = ROOT / "projects"
+PROJECTS = studio_paths.PROJECTS
 BOOKS = PROJECTS / "books"
 ADAM_ROOT = BOOKS / "adam_eve" / "production_notes"
 BOOK1 = ADAM_ROOT / "Book_1_First_Book_of_Adam_and_Eve"

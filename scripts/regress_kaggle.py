@@ -81,7 +81,8 @@ def save_report(rep):
 
 
 def lane_dir(lane):
-    return ROOT / "projects" / "regression" / f"regtest_{lane}"
+    import studio_paths
+    return studio_paths.projects_dir(ROOT) / "regression" / f"regtest_{lane}"
 
 
 def make_opt(kind, model, lane, user, gpu):
@@ -162,7 +163,7 @@ def run_one(kind, model, lane, user, gpu, timeout_min):
         m = re.findall(r"(?:FAILED|Error|ERROR|OutOfMemory|out of memory)[^\n]{0,200}", tail)
         res = "FAIL"
         note = ("kernel did not complete; " if not completed else "") + (why if not ok else "") + ((" | " + m[-1]) if m else "")
-    return {"kind": kind, "result": res, "minutes": round((time.time() - t0) / 60), "note": note, "log": log.relative_to(ROOT).as_posix()}
+    return {"kind": kind, "result": res, "minutes": round((time.time() - t0) / 60), "note": note, "log": __import__("studio_paths").to_rel(log, ROOT)}
 
 
 def main():

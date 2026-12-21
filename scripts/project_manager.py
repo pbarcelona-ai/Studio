@@ -7,6 +7,7 @@ the book name.
 """
 from __future__ import annotations
 
+import contextlib
 import json
 import os
 import re
@@ -20,7 +21,7 @@ import layout
 from bookkit import slugify
 
 ROOT = Path(__file__).resolve().parent.parent
-BOOKS_LIB = ROOT / "books"
+BOOKS_LIB = layout.studio_paths.BOOKS
 PROJECT_MANIFEST = "project.json"
 PSTUDIO_EXT = ".pstudio"
 UNDO_STATE_FILE = "undo_state.json"
@@ -134,6 +135,31 @@ def write_pstudio_file(pdir: Path, manifest: dict[str, Any]) -> Path:
     tmp.write_text(json.dumps(payload, indent=2, ensure_ascii=False), encoding="utf-8")
     os.replace(tmp, pf)
     return pf
+
+
+def ensure_pstudio(pdir: Path | str) -> Path | None:
+    """Give a project folder its `.pstudio` file when it has none: a project started from a book or a screenplay (Home,
+    Step 01) never went through New Project, so it had only project.json and was missing from Open / Resume."""
+    d = Path(str(pdir))                                  # the folder itself (a step_layout.ProjectDir maps names into steps)
+    if not d.is_dir() or d.name in layout.RESERVED_PROJECT_SUBDIRS or not layout.SLUG_RE.match(d.name):
+        return None
+    if any(d.glob(f"*{PSTUDIO_EXT}")):
+        return None
+    return write_pstudio_file(d, _read_manifest(d, d.name))
+
+
+def ensure_all_pstudio(projects: Path | None = None) -> list[Path]:
+    """Every project folder (with a project.json) in the projects folder gets its `.pstudio` file if missing."""
+    root = Path(projects or layout.PROJECTS)
+    made: list[Path] = []
+    if root.is_dir():
+        for d in sorted(root.iterdir()):
+            if d.is_dir() and (d / PROJECT_MANIFEST).is_file():
+                with contextlib.suppress(OSError, ProjectError):
+                    pf = ensure_pstudio(d)
+                    if pf:
+                        made.append(pf)
+    return made
 
 
 def read_pstudio_file(path: str | Path) -> dict[str, Any]:

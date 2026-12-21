@@ -232,6 +232,7 @@
           <button type="button" class="mb-action" role="menuitem" data-mb-action="file:open"><span>Open Project…</span><kbd>Ctrl+O</kbd></button>
           <button type="button" class="mb-action" role="menuitem" data-mb-action="file:open-file"><span>Open File…</span></button>
           <button type="button" class="mb-action" role="menuitem" data-mb-action="file:close"><span>Close Project</span></button>
+          <button type="button" class="mb-action" role="menuitem" data-mb-action="file:folders"><span>Data Folders…</span></button>
           <input type="file" id="mbOpenFileInput" aria-label="Open a project or book file" accept=".pstudio,.pdf,.epub,.docx,.odt,.rtf,.txt,.md,.html,.htm,.fountain,.fdx,.trelby" style="display:none">
           <div class="mb-sep" role="separator"></div>
           <button type="button" class="mb-action" role="menuitem" data-mb-action="file:save"><span>Save</span><kbd>Ctrl+S</kbd></button>
@@ -5407,6 +5408,24 @@ projects/characters/main/references/adam/ref_02.png" autocomplete="off"></textar
 <script src="/static/js/shell.js" defer></script>
 <script src="/static/js/layout.js" defer></script>
 <script src="/static/js/pizazz.js" defer></script>
+<dialog id="dataFoldersDlg" class="step-files-dialog data-folders" aria-labelledby="dfTitle">
+  <form method="dialog" id="dfForm">
+    <h2 id="dfTitle">Data folders</h2>
+    <p id="dfIntro">Where Studio keeps your work. Choose folders outside the Studio install folder, so a reinstall or update leaves your books and projects alone.</p>
+    <label for="dfProjects">Projects folder (everything Studio makes)</label>
+    <div class="df-row"><input id="dfProjects" type="text" autocomplete="off" spellcheck="false" required>
+      <button type="button" class="btn btn--secondary" data-browse="dfProjects">Browse…</button></div>
+    <label for="dfBooks">Books folder (the books, scripts and PDFs you read in)</label>
+    <div class="df-row"><input id="dfBooks" type="text" autocomplete="off" spellcheck="false" required>
+      <button type="button" class="btn btn--secondary" data-browse="dfBooks">Browse…</button></div>
+    <p id="dfNow" class="warn"></p>
+    <p id="dfMsg" role="status" aria-live="polite"></p>
+    <div class="df-row df-actions">
+      <button type="button" class="btn btn--ghost" id="dfCancel">Not now</button>
+      <button type="submit" class="btn btn--primary" id="dfSave" value="save">Save folders</button>
+    </div>
+  </form>
+</dialog>
 <script src="/static/js/progress.js" defer></script>
 <script src="/static/js/setup.js" defer></script>
 <script src="/static/js/audit_log.js" defer></script>
@@ -5421,6 +5440,7 @@ projects/characters/main/references/adam/ref_02.png" autocomplete="off"></textar
 <script src="/static/js/packs_vram.js" defer></script>
 <script src="/static/js/models_downloaded.js" defer></script>
 <script src="/static/js/model_add.js" defer></script>
+<script src="/static/js/data_folders.js" defer></script>
 <script src="/static/js/canvas_studio.js" defer></script>
 <script src="/static/js/draggable_popups.js" defer></script>
 <script src="/static/js/menubar.js" defer></script>

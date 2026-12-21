@@ -18,6 +18,7 @@ from .config import GPUS, I2V_MODELS, IMAGE_MODELS, MODEL_DEFAULTS, REF_IMAGE_MO
 from .gpus import check_models, gpu_blocker, local_gpu_label
 from .projects import is_promptset, load_global_params, read_csv_rows
 from .steps import chunks, engine_args, make_runner
+import studio_paths  # noqa: E402  (the projects and books folders the user chose)
 
 # Text windows the Studio cannot widen: the model itself reads only this many tokens and ignores the rest of a longer
 # prompt. (SDXL models read long prompts in pieces and FLUX.1, SD 3.5 and LTX read 512 tokens: see make_image.py and
@@ -226,7 +227,7 @@ def open_folder(series, name):
     folder = character_tokens.ensure_reference_dir(series, name)
     if not procs.open_folder(folder):
         raise PlanError(f"cannot open folders here; it is at {folder}")
-    return folder.relative_to(ROOT).as_posix()
+    return studio_paths.to_rel(folder)
 
 
 FACE_CHECK_FILE = "face_check.json"

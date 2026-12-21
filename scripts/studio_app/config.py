@@ -7,9 +7,11 @@ from typing import Any
 
 
 
+import studio_paths  # noqa: E402  (the projects and books folders the user chose)
+
 ROOT = Path(__file__).resolve().parent.parent.parent
-PROJECTS = ROOT / "projects"
-LIBRARY = ROOT / "books"          # every book PDF lives here; the page lists them
+PROJECTS = studio_paths.PROJECTS
+LIBRARY = studio_paths.BOOKS      # every book PDF lives here; the page lists them
 
 # ---- model and GPU tables: studio_app/catalog.json (see scripts/check_catalog.py)
 CATALOG_FILE = Path(__file__).with_name("catalog.json")

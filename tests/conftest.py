@@ -10,6 +10,11 @@ from pathlib import Path
 import pytest
 
 os.environ["STUDIO_NO_STEP_MOVE"] = "1"   # a Studio started by a test (also as a subprocess) never moves real projects
+# the tests never read or write the user's chosen projects / books folders (studio_paths.py): the install folder's own
+os.environ["STUDIO_PATHS_FILE"] = os.path.join(tempfile.mkdtemp(prefix="studio-paths-"), "paths.json")
+for _v in ("STUDIO_PROJECTS_DIR", "STUDIO_BOOKS_DIR"):
+    os.environ.pop(_v, None)
+os.environ["STUDIO_ASK_FOLDERS"] = "0"     # nor does the folder chooser open over the page in the page tests
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "scripts"))
 os.environ.setdefault("STUDIO_NO_BUSY_CHECK", "1")        # a real run on this computer must not block the tests that start jobs
@@ -112,7 +117,7 @@ def fake_root(tmp_path, monkeypatch):
     (root / "books").mkdir()
     for mod in list(sys.modules.values()):
         mname = getattr(mod, "__name__", "")
-        if not (mname.startswith("studio_app") or mname in ("layout", "bookkit", "character_tokens", "setup_check")):
+        if not (mname.startswith("studio_app") or mname in ("layout", "bookkit", "character_tokens", "setup_check", "studio_paths")):
             continue
         for attr, val in list(vars(mod).items()):
             if attr in KEEP or not isinstance(val, Path):

@@ -43,15 +43,16 @@ def _save(pdir: Path, scenes: dict) -> None:
 
 def check_reference(ref: str) -> str:
     """A reference must be a picture inside projects/ (the Studio's own folder), given relative to the repository root."""
+    import studio_paths
     root = bookkit.ROOT
-    p = (root / ref).resolve()
+    p = studio_paths.from_rel(ref, root).resolve()
     try:
-        p.relative_to((root / "projects").resolve())
+        p.relative_to(studio_paths.projects_dir(root).resolve())
     except ValueError as e:
         raise LockError("a reference picture must be inside the projects folder") from e
     if p.suffix.lower() not in PICTURE or not p.is_file():
         raise LockError(f"{ref} is not a picture that exists")
-    return p.relative_to(root).as_posix()
+    return studio_paths.to_rel(p, root)
 
 
 def set_lock(pdir: Path, plan: dict, scene: str, kind: str, name: str = "", token: str = "", reference: str = "") -> dict:

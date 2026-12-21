@@ -41,7 +41,7 @@ class TestBookSteps:
         (fake_root / "books" / "story.txt").write_text("words " * 20)
         s = steps.book_steps({"steps": {"ingest": True, "continuity": True, "write": True, "build": True}, "pdf": "books/story.txt"}, "demo")
         assert [x["label"].split()[0] for x in s] == ["Read", "Write", "Write", "Build"]
-        assert s[0]["argv"][:4] == ["uv", "run", "--with", "pypdf"] and s[0]["argv"][-1] == "books/story.txt"
+        assert s[0]["argv"][:4] == ["uv", "run", "--with", "pypdf"] and s[0]["argv"][-1].endswith("books/story.txt")      # the full path: the books folder can be anywhere
 
     def test_the_book_to_read_must_exist(self, book):
         for pdf in ("books/missing.txt", "x.docx", ""):

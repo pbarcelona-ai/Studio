@@ -36,6 +36,7 @@ from .path import path_data
 from .scenes import scene_data
 from .takes import lipsync_candidates, storyboard
 from studio_app import step_home
+import studio_paths  # noqa: E402  (the projects and books folders the user chose)
 
 
 @route("GET", "/api/scenes")
@@ -365,7 +366,7 @@ def _ch_sync(r: Request):
 def _ch_references(r: Request):
     series, name = r.q("series"), r.q("name")
     return {"pictures": character_tokens.reference_pictures(series, name),
-            "folder": character_tokens.get_reference_dir(series, name).relative_to(ROOT).as_posix()}
+            "folder": studio_paths.to_rel(character_tokens.get_reference_dir(series, name))}
 
 
 def _ch_archetypes(r: Request):              # the Characters tab wants {archetype: {...}} (keys fill the dropdown)

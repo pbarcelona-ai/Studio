@@ -19,6 +19,7 @@ from bookkit import SLUG_RE
 
 from .api import Request, route
 from .common import PlanError
+import studio_paths  # noqa: E402  (the projects and books folders the user chose)
 
 META = "single_prompt_set.json"
 _TEXT_KEYS = ("prompts", "negative", "idea", "style_id", "aspect_ratio")
@@ -60,8 +61,8 @@ def _clean(data: Any) -> dict[str, Any]:
         rel = str((r or {}).get("rel_path") if isinstance(r, dict) else r or "").strip().lstrip("/")
         if not rel:
             continue
-        p = (root / rel).resolve()
-        if (root / "projects").resolve() not in p.parents or not p.is_file():
+        p = studio_paths.from_rel(rel).resolve()
+        if studio_paths.PROJECTS.resolve() not in p.parents or not p.is_file():
             continue                                    # only pictures inside projects/ that exist
         label = str((r.get("label") if isinstance(r, dict) else "") or p.name)[:120]
         out["refs"].append({"rel_path": p.relative_to(root).as_posix(), "label": label})

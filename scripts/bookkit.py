@@ -22,8 +22,10 @@ import urllib.error
 import urllib.request
 from pathlib import Path
 
+import studio_paths  # noqa: E402
+
 ROOT = Path(__file__).resolve().parent.parent
-PROJECTS = ROOT / "projects"
+PROJECTS = studio_paths.PROJECTS
 import layout        # where books, characters and prompt sets live (projects/books, projects/characters, projects/prompts)
 import step_layout  # noqa: E402  (a project folder keeps its step folders)
 SLUG_RE = re.compile(r"^[a-z0-9_]{2,40}$")

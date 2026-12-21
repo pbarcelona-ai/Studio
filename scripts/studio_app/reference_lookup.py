@@ -30,8 +30,8 @@ _SKIP_GENERIC_TERMS = frozenset({
 
 
 def _cache_path() -> Path:
-    root = Path(__file__).resolve().parents[2]
-    cache_dir = root / "projects" / "_cache"
+    import studio_paths
+    cache_dir = studio_paths.PROJECTS / "_cache"
     cache_dir.mkdir(parents=True, exist_ok=True)
     return cache_dir / "reference_lookup_cache.json"
 
