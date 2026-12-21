@@ -105,5 +105,48 @@ def test_suggestions_for_this_computer_follow_what_is_on_it(monkeypatch):
     assert st["keyframe"]["pick"]["model"] == "flux2_klein_4b" and st["video_i2v"]["pick"]["model"] == "wan2gp"
     every = {i["model"] for s in st.values() for i in ([s["pick"]] if s.get("pick") else []) + s["alternatives"]}
     assert not every & set(g.RETIRED_HERE)
-    assert "downloads on first use" in next(a for a in st["keyframe"]["alternatives"] if a["model"] == "flux1_dev")["why"]
+    # 2026-12-21: this computer suggests what Downloaded models lists; FLUX.1-dev is not on it, so it is not offered
+    assert not any(a["model"] == "flux1_dev" for a in st["keyframe"]["alternatives"])
     assert st["upscale"]["pick"]["model"] == "upscale_x2"                     # the downloaded upscaler before the others
+
+
+def test_suggestions_for_this_computer_match_the_downloaded_models(monkeypatch):
+    """2026-12-21: Suggested Models did not match Downloaded models: it suggested qwen4 (too big for the GPU), said no
+    text-to-video model was here (Wan2GP and Pika were) and left out the downloaded picture packs and FlashVSR."""
+    from studio_app import gpus as g, model_inventory
+    cols = {"t2i": ["flux2_klein_4b", "sd_cli:flux2-klein-9b", "pack:image-krea2"], "t2v": ["wan2gp", "pika_h3_flex", "still"],
+            "i2v": ["wan2gp", "pika_h3_flex", "pika_h3_flex_turbo", "still"], "sound": ["kokoro"],
+            "polish": ["engine:realesrgan", "engine:flashvsr"]}
+    inv = {"columns": [{"id": c, "models": [{"id": m, "label": m.upper(), "state": "ready"} for m in ms]} for c, ms in cols.items()],
+           "too_big": [{"id": "ollama:qwen4:latest"}]}
+    monkeypatch.setattr(model_inventory, "inventory", lambda: inv)
+    monkeypatch.setattr(g, "_ollama_writers", lambda timeout=1.5: ["qwen4:latest", "qwen3.8:27b"])
+    monkeypatch.setattr(g, "gpu_blocker", lambda *a: None)
+    monkeypatch.setattr(g, "model_blocker", lambda m, *a: g.RETIRED_HERE.get(m))
+    monkeypatch.setattr(g, "gpu_memory", lambda *a: (24, ""))
+    st = g.suggestions("live_action", "computer", "local")["steps"]
+    def models(step):
+        s = st[step]
+        return [i["model"] for i in ([s["pick"]] if s.get("pick") else []) + s["alternatives"]]
+    assert models("screenplay") == ["ollama:qwen3.8:27b"]                       # qwen4 is too big for this GPU
+    assert set(models("keyframe")) == {"flux2_klein_4b", "sd_cli:flux2-klein-9b", "pack:image-krea2"}
+    assert models("video_t2v")[0] == "wan2gp" and "pika_h3_flex" in models("video_t2v") and "still" not in models("video_t2v")
+    assert not st["video_t2v"].get("note_soft")
+    i2v = models("video_i2v")
+    assert i2v[0] == "wan2gp" and i2v.count("wan2gp") == 1 and "pika_h3_flex_turbo" in i2v
+    assert set(models("upscale")) == {"upscale_x2", "upscale_flashvsr"}           # held as engine:realesrgan, engine:flashvsr
+    for step in ("screenplay", "keyframe", "image", "video_i2v", "video_t2v", "dialogue", "narration", "upscale"):
+        s = st[step]                                    # a step with a downloaded model offers nothing that is not here
+        assert all(i["downloaded"] for i in [s["pick"], *s["alternatives"]] if not i.get("blocked")), step
+
+
+def test_a_runner_model_held_by_a_downloaded_one_is_not_said_to_run_on_its_space():
+    """pika_h3_flex_i2v runs on this computer with the downloaded Pika H3 Flex (run_local_model.LOCAL_APP_I2V): the
+    suggestion's reason no longer says "runs on public HF Space" there (2026-12-21)."""
+    import run_local_model
+    from studio_app import gpus
+    assert run_local_model.LOCAL_APP_I2V["pika_h3_flex_i2v"] == gpus._HELD_AS["pika_h3_flex_i2v"] == "pika_h3_flex"
+    from pathlib import Path
+    src = Path(gpus.__file__).read_text(encoding="utf-8")
+    assert 'replace("runs on public HF Space", f"runs on this computer with the downloaded' in src
+    assert gpus._HELD_NAMES["pika_h3_flex"] == "Pika H3 Flex"

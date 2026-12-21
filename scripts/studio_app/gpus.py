@@ -197,8 +197,12 @@ def suggestions(look, service, gpu):
 
 
 # What the Suggested Models card's model ids are called in the Downloaded models list (model_inventory)
+_HELD_NAMES = {"pika_h3_flex": "Pika H3 Flex"}       # how a held model is named in a reason
 _HELD_AS = {"pika_h3_flex_i2v": "pika_h3_flex", "upscale_seedvr2_3b": "seedvr2_3b", "upscale_flashvsr": "flashvsr",
             "upscale_x2": "realesrgan"}
+# the Suggested Models step -> the Downloaded models column of models that can do it (models_downloaded.js STEP_COLUMN)
+_STEP_COLUMN = {"image": "t2i", "keyframe": "t2i", "video_i2v": "i2v", "video_t2v": "t2v", "upscale": "polish"}
+_NOT_A_MODEL = {"still"}                        # the animated still: FFmpeg, no model to suggest
 _GOES_FIRST = {"video_i2v": ("wan2gp", "Wan2GP (Lightning 4-step): Step 19's engine on this computer, keyframes animated in 4 steps")}
 
 
@@ -230,6 +234,8 @@ def _on_this_computer(out: dict) -> None:
     try:
         inv = model_inventory.inventory()
         have = {str(m.get("id") or "").split(":", 1)[-1] for c in inv.get("columns") or [] for m in c.get("models") or []}
+        big = {str(t.get("id") or "") for t in inv.get("too_big") or []}
+        columns = {str(c.get("id")): list(c.get("models") or []) for c in inv.get("columns") or []}
     except Exception as e:  # noqa: BLE001 - no inventory: keep the advisor's order
         log.debug("suggestions: no inventory: %s", e)
         return
@@ -237,28 +243,43 @@ def _on_this_computer(out: dict) -> None:
         if st.get("note"):
             continue
         items = ([dict(st["pick"], blocked="")] if st.get("pick") else []) + list(st.get("alternatives") or [])
-        items = [i for i in items if i["model"] not in RETIRED_HERE]
+        items = [i for i in items if i["model"] not in RETIRED_HERE and i["model"] not in big]   # too big: Downloaded models leaves it out
+        # every downloaded model of the step's column that the advisor does not name (Downloaded models lists it)
+        named = {_HELD_AS.get(i["model"], i["model"]) for i in items}
+        for m in columns.get(_STEP_COLUMN.get(step, ""), []):
+            mid = str(m.get("id") or "")
+            if mid in named or mid.split(":", 1)[-1] in named or mid in _NOT_A_MODEL or m.get("state") != "ready":
+                continue
+            items.append({"model": mid, "label": str(m.get("label") or mid), "blocked": "",
+                          "why": "downloaded on this computer" + (f": {m['note']}" if m.get("note") else "")})
         if step == "screenplay":
-            writers = _ollama_writers()
+            writers = [w for w in _ollama_writers() if f"ollama:{w}" not in big]     # a writer too big for this GPU is not offered
             if writers:
                 items = [{"model": f"ollama:{w}", "label": f"{w} (this computer)", "why": "an Ollama writer on this computer: "
                           "pick it in the step's model list", "blocked": ""} for w in writers] + \
                         [dict(i, why=i["why"] + " (not on this computer: Cloud API)") for i in items]
         elif step in _GOES_FIRST and _GOES_FIRST[step][0] in have:
             mid, why = _GOES_FIRST[step]
-            items = [{"model": mid, "label": why.split(":")[0], "why": why.split(": ", 1)[1], "blocked": ""}] + items
+            items = [{"model": mid, "label": why.split(":")[0], "why": why.split(": ", 1)[1], "blocked": ""}] + \
+                [i for i in items if i["model"] != mid]
         for i in items:
             i["downloaded"] = i["model"].startswith("ollama:") or i["model"] in _GOES_FIRST.get(step, ("",))[:1] \
-                or _HELD_AS.get(i["model"], i["model"]) in have
+                or _HELD_AS.get(i["model"], i["model"]) in have or i["model"].split(":", 1)[-1] in have
+            if i["model"] in _HELD_AS and _HELD_AS[i["model"]] in have and "HF Space" in i.get("why", ""):
+                # held here: the Movies runner runs it with the downloaded model, not on its Hugging Face Space
+                i["why"] = i["why"].replace("runs on public HF Space", f"runs on this computer with the downloaded {_HELD_NAMES.get(_HELD_AS[i['model']], _HELD_AS[i['model']])}")
             if not i["downloaded"] and not i["blocked"] and not i["model"].startswith(("gemini", "qwen25", "llama")) \
                     and "Cloud API" not in i["why"]:
                 i["why"] += " (not downloaded yet: downloads on first use)"
         ok = [i for i in items if not i["blocked"]]
-        ok.sort(key=lambda i: not i["downloaded"])                     # stable: the advisor's order among equals
+        if any(i["downloaded"] for i in ok):
+            # this computer suggests what Downloaded models lists; one that is not here is suggested only when nothing is
+            ok = [i for i in ok if i["downloaded"]]
+            items = [i for i in items if i["downloaded"] or i["blocked"]]
         pick = ok[0] if ok else None
         st["pick"] = {k: v for k, v in pick.items() if k != "blocked"} if pick else None
         st["alternatives"] = [i for i in ok[1:]] + [i for i in items if i["blocked"]]
-        if step == "video_t2v" and not any(i["downloaded"] for i in ok):
+        if not st["pick"] and step == "video_t2v" or step == "video_t2v" and not any(i["downloaded"] for i in ok):
             st["note_soft"] = "no text to video model is kept on this computer: films animate their keyframes (Step 19)"
 
 

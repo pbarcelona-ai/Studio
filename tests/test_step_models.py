@@ -261,3 +261,20 @@ def test_the_autopilot_pick_is_the_model_the_step_will_run(monkeypatch):
     assert r["label"] == "qwen3.8:27b (this computer)" and r["why"] == "your pick for this project" and r["from_plan"]
     r = rg._autopilot_recommend(Request(query={"step": ["screenplay"], "hardware": ["kaggle_t4"]}))
     assert r["label"] == "Claude (Screenplay)"                         # elsewhere: the advisor's suggestion
+
+
+def test_step_19_offers_pika_by_name_and_an_old_pack_pick_draws_with_pika(tmp_path, monkeypatch) -> None:
+    # Step 03 listed the raw pack "video-pika-h3"; Step 19 knew no engine of that name, so Pika never drew a clip
+    from studio_app import routes_get, routes_post
+    from local_runners import pika_flex
+    monkeypatch.setattr(pika_flex, "missing_files", lambda e: [])
+    monkeypatch.setattr(pika_flex, "_adult_enabled", lambda: False)
+    opts = routes_get._app_video_engines(True)
+    assert [o["id"] for o in opts] == ["pika_h3_flex", "pika_h3_flex_turbo"] and all(o["ready"] for o in opts)
+    assert opts[1]["label"].startswith("Pika H3 Flex Turbo")
+    assert all(e in pika_flex.ENGINES for e in ("pika_h3_flex", "pika_h3_flex_turbo"))
+    monkeypatch.setattr(pika_flex, "missing_files", lambda e: [{"gb": 1}] if e == "pika_h3_flex_turbo" else [])
+    assert [o["id"] for o in routes_get._app_video_engines(False)] == ["pika_h3_flex"]
+    # a pick saved as the pack still draws with Pika
+    (tmp_path / "step_models.json").write_text('{"19": "pack:video-pika-h3"}', encoding="utf-8")
+    assert routes_post._infer_step_default_model(tmp_path / "videos" / "S001-01.mp4") == "pika_h3_flex"

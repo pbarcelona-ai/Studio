@@ -139,6 +139,12 @@ def main(argv=None):
     print(f"Pistachio's Studio running. Open: {url}\nCtrl-C to stop.", flush=True)
     log.info("listening on 127.0.0.1:%s", srv.server_port)
 
+    try:                                          # the downloaded models, compared with the last start (the page asks)
+        from . import inventory_check
+        inventory_check.start()
+    except Exception as e:                        # noqa: BLE001 - never stop Studio from starting
+        log.warning("model inventory at start not started: %s", e)
+
     # Single-click auto-start for the local ComfyUI image engine (non-blocking background boot)
     from local_runners.comfyui_lifecycle import ensure_comfyui_started, stop_managed_comfyui
     comfy_state = ensure_comfyui_started(wait_ready_s=0.0)

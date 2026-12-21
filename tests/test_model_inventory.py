@@ -134,3 +134,16 @@ def test_adult_on_lists_ltx25_uncensored_as_an_animator(quiet):
     inv = mi.inventory()
     i2v = {m["id"]: m for m in next(c for c in inv["columns"] if c["id"] == "i2v")["models"]}
     assert i2v["ltx25_uncensored"]["state"] == "ready" and i2v["ltx25_uncensored"]["need_gb"] == 20.0
+
+
+def test_an_ollama_model_bigger_than_the_card_is_offered_when_ram_holds_the_rest(monkeypatch):
+    """qwen4 (37 GB) is the default writer on a 24 GB card with 64 GB of RAM: Ollama runs part of it on the CPU, so it is
+    not "too big" and Suggested Models lists it (2026-12-21). One that fits neither is still left out."""
+    from studio_app import gpus, model_inventory as mi
+    monkeypatch.setattr(gpus, "system_ram_gb", lambda: 63.0)
+    assert mi.ollama_need_gb(37.0, 23.9) is None                 # 23.9 + 0.7 x 63 = 68 GB
+    assert mi.ollama_need_gb(17.7, 23.9) is None
+    assert mi.ollama_need_gb(90.0, 23.9) == 90.0                 # fits neither the card nor the RAM
+    monkeypatch.setattr(gpus, "system_ram_gb", lambda: 0.0)      # RAM unknown: the card alone decides
+    assert mi.ollama_need_gb(37.0, 23.9) == 37.0
+    assert mi.ollama_need_gb(None, 23.9) is None and mi.ollama_need_gb(37.0, None) is None

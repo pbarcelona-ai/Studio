@@ -14,6 +14,7 @@ from __future__ import annotations
 import importlib.util
 import os
 import re
+import threading
 from pathlib import Path
 from typing import Any
 
@@ -137,10 +138,16 @@ def _engines() -> dict[str, dict[str, Any]]:
         return {}
 
 
+_ANSWERED = threading.local()            # the sources that answered while inventory() ran (Ollama: _vision)
+
+
 def _vision() -> list[dict[str, Any]]:
+    _ANSWERED.ollama = False
     try:
         from .describe_routes import vision_models
-        return vision_models()[1]
+        running, found = vision_models()
+        _ANSWERED.ollama = bool(running)
+        return found
     except Exception as e:
         log.debug("Ollama vision models unknown: %s", e)
         return []
@@ -168,6 +175,16 @@ def _pika(engine: str = "pika_h3_flex") -> tuple[float, float]:
     except Exception as e:
         log.debug("%s unknown: %s", engine, e)
         return 0.0, 0.0
+
+
+def _pika_seconds(engine: str) -> str:
+    """The clip lengths an app engine of pika_flex makes ("5-15 s"), from the runner itself (the page said 5-12 s; the runner makes 5-15)."""
+    try:
+        from local_runners import pika_flex
+        lo, hi = pika_flex.seconds_range(engine)
+        return f"{lo}-{hi} s"
+    except Exception:          # noqa: BLE001  no runner (a test or a tool)
+        return "5-15 s"
 
 
 def _sd_cli() -> list[dict[str, Any]]:
@@ -200,6 +217,24 @@ PACK_NAMES = {"image": "Z-Image", "image-flux3": "FLUX 3 apps", "image-krea2": "
               "video-h3": "MiniMax H3 video apps", "video-pika-h3": "Pika H3 Flex", "video-scail": "SCAIL recast",
               "video-wan": "Wan motion transfer", "video-wan-camera": "Wan camera moves", "video-wan-effects": "Wan effects"}
 ENGINE_COLUMNS = {"picture": "i2i", "voice": "sound", "sfx": "sound", "music": "sound", "upscale": "polish"}
+
+
+OLLAMA_SPILLS = "bigger than the GPU: Ollama runs part of it on the CPU (slower)"
+OLLAMA_RAM_SHARE = 0.7                   # of the system RAM, what a model may take next to Windows and Studio
+
+
+def ollama_need_gb(gb: float | None, vram: float | None) -> float | None:
+    """The GPU memory an Ollama model needs to be offered. Ollama runs a model bigger than the card by keeping part of it
+    in system RAM (slower, but it works: qwen4, 37 GB, is the default writer on a 24 GB card with 64 GB of RAM), so a
+    model is too big only when it fits neither: then its size is returned (more than the card), else None."""
+    if not gb or not vram or gb <= vram:
+        return None
+    try:
+        from .gpus import system_ram_gb
+        ram = float(system_ram_gb() or 0)
+    except Exception:  # noqa: BLE001 - RAM unknown: judge by the card alone
+        ram = 0.0
+    return None if gb <= vram + ram * OLLAMA_RAM_SHARE else gb
 
 
 def inventory() -> dict[str, Any]:
@@ -264,13 +299,14 @@ def inventory() -> dict[str, Any]:
     pika_missing, pika_need = _pika()
     for k, label in (("pika_h3_flex", "Pika H3 Flex"), ("pika_h3_flex_turbo", "Pika H3 Flex Turbo")):
         e = _entry(k, label, "ComfyUI (model pack video-pika-h3)", need_gb=pika_need or None, pack="video-pika-h3",
-                   note="makes its own sound, 5-12 s", state="partial" if pika_missing else "ready", missing_gb=pika_missing)
+                   note=f"makes its own sound, {_pika_seconds(k)}; Step 19 can pick it", state="partial" if pika_missing else "ready",
+                   missing_gb=pika_missing)
         add("i2v", e)
         add("t2v", e)
     if adult:
         ltx_missing, ltx_need = _pika("ltx25_uncensored")
         e = _entry("ltx25_uncensored", "LTX-2.5 uncensored (adult)", "ComfyUI (model pack video-ltx25-uncensored)", need_gb=ltx_need or None,
-                   pack="video-ltx25-uncensored", note="makes its own sound, 2-10 s", state="partial" if ltx_missing else "ready",
+                   pack="video-ltx25-uncensored", note=f"makes its own sound, {_pika_seconds('ltx25_uncensored')}; Step 19 can pick it", state="partial" if ltx_missing else "ready",
                    missing_gb=ltx_missing)
         add("i2v", e)
         add("t2v", e)
@@ -286,7 +322,9 @@ def inventory() -> dict[str, Any]:
 
     # the vision models Create Anything's Image to Text and Video to Text frames read with
     for v in _vision():
-        e = _entry(f"ollama:{v['id']}", str(v["id"]), "Ollama", need_gb=round(float(v.get("gb") or 0), 1) or None, gb=round(float(v.get("gb") or 0), 1) or None)
+        gb = round(float(v.get("gb") or 0), 1) or None
+        e = _entry(f"ollama:{v['id']}", str(v["id"]), "Ollama", need_gb=ollama_need_gb(gb, vram), gb=gb,
+                   note=OLLAMA_SPILLS if gb and vram and gb > vram else "")
         add("i2t", e)
         add("v2t", e)
     if "systran/faster-whisper-small" in cached:
@@ -314,8 +352,11 @@ def inventory() -> dict[str, Any]:
         big += [(f"sd_cli:{g['id']}", g["label"], float(g["vram_gb"] or 0)) for g in _sd_cli()]
         too_big += [{"id": i, "label": lab, "need_gb": need} for i, lab, need in big if need and need > vram and i not in known]
 
+    # a source that did not answer this time (Ollama slow or not started yet): its models are unknown, not gone
+    # (inventory_check keeps them as they were, so a slow Ollama never reads as models deleted)
+    unanswered = [] if getattr(_ANSWERED, "ollama", True) else ["ollama:"]
     return {"gpu": gpu, "vram_gb": vram, "columns": [{"id": c, "title": t, "models": cols[c]} for c, t in COLUMNS],
-            "too_big": too_big}
+            "too_big": too_big, "unanswered": unanswered}
 
 
 @route("GET", "/api/models/inventory")

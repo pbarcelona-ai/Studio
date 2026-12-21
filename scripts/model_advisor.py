@@ -69,16 +69,16 @@ STEPS = {   # id -> (title, where it is chosen on the page)
 # Per step, in order of preference: (model, why, least GPU GB for this to be the pick or None). An entry with a GB figure is skipped
 # when the chosen GPU is known to be smaller (it would be slow or swap), so a T4 gets the next one; unknown GPUs skip nothing.
 _FLUX_DEV = ("flux1_dev", "FLUX.1-dev: State-of-the-art cinematic lighting, hands, and detail", None)
-_FLUX2 = ("flux2_klein_4b", "FLUX.2 Klein: Fast 4-step FLUX with character reference support (tested on a T4)", None)
+_FLUX2 = ("flux2_klein_4b", "FLUX.2 Klein: Fast 4-step FLUX with character reference support (tested)", None)
 _SDXL_LIGHT = ("sdxl_lightning", "SDXL-Lightning: 4-step ultra-fast storyboard drafting", None)
-_SDXL = ("sdxl", "SDXL: Reliable baseline, runs anywhere (tested on a T4)", None)
+_SDXL = ("sdxl", "SDXL: Reliable baseline, runs anywhere (tested)", None)
 
 _KEYFRAMES = [
     _FLUX_DEV,
     _SDXL_LIGHT,
     _FLUX2,
-    ("z_image_turbo", "good detail in few steps, no character pictures (tested on a T4, about 16 minutes)", None),
-    ("flux1_schnell", "fast FLUX, no character pictures (tested on a T4)", None),
+    ("z_image_turbo", "good detail in few steps, no character pictures (about 16 minutes on a 16 GB card)", None),
+    ("flux1_schnell", "fast FLUX, no character pictures (tested)", None),
 ]
 
 _GEMINI_OMNI = (
@@ -91,15 +91,15 @@ _I2V = [
     ("wan21_i2v_14b", "Wan 2.1 14B I2V: Best-in-class motion physics, cloth/hair dynamics and 720p native resolution", None),
     _GEMINI_OMNI,
     ("pika_h3_flex_i2v", "by far the best faces and motion we have seen, with 5 s clips; runs on public HF Space", None),
-    ("ltx_video_fast_i2v", "tested on a T4: about 2 minutes a clip at 672x384, with cleaner faces than 40-step LTX", None),
-    ("wan22_ti2v_5b_i2v", "for GPUs with room: on a T4 it took about 13 minutes for a 1.4 s clip and smeared small faces", 22),
-    ("ltx_video_i2v", "tested on a T4: about 10 minutes a clip, opens exactly on its keyframe", None),
+    ("ltx_video_fast_i2v", "about 2 minutes a clip at 672x384, with cleaner faces than 40-step LTX", None),
+    ("wan22_ti2v_5b_i2v", "for GPUs with room: on a 16 GB card it took about 13 minutes for a 1.4 s clip and smeared small faces", 22),
+    ("ltx_video_i2v", "about 10 minutes a clip, opens exactly on its keyframe", None),
 ]
 
 _STYLISED_T2V = [
-    ("wan22_t2v_a14b_lightning", "Wan 2.2 14B in 4 steps: the best Wan quality at about 8 minutes (tested on a T4)", None),
+    ("wan22_t2v_a14b_lightning", "Wan 2.2 14B in 4 steps: the best Wan quality at about 8 minutes (tested)", None),
     _GEMINI_OMNI,
-    ("wan22_ti2v_5b", "Wan 2.2 5B at 24 fps (tested on a T4, about 20 minutes)", None),
+    ("wan22_ti2v_5b", "Wan 2.2 5B at 24 fps (about 20 minutes on a 16 GB card)", None),
     ("ltx_video", "fastest video model, for trying ideas", None),
 ]
 
@@ -121,28 +121,28 @@ _VOICE = {
 _UP_CLEAN = [
     ("upscale_seedvr2_3b", "diffusion upscaler: real detail for camera footage; wants 24 GB for full speed", 22),
     ("upscale_flashvsr", "near SeedVR2 detail, much faster; Ampere or newer GPU only", 16),
-    ("upscale_x2", "Real-ESRGAN: quick and light, works on any GPU (tested on a T4)", None),
+    ("upscale_x2", "Real-ESRGAN: quick and light, works on any GPU (tested)", None),
 ]
 _UP_STYLISED = [
-    ("upscale_x2", "Real-ESRGAN keeps flat colour and clean edges as they are (tested on a T4)", None),
+    ("upscale_x2", "Real-ESRGAN keeps flat colour and clean edges as they are (tested)", None),
     ("upscale_seedvr2_3b", "more detail, but a diffusion upscaler may add photo-like texture to a stylised look", 22),
 ]
 
 SUGGEST: dict[str, dict[str, list[tuple]]] = {
     "live_action": {
-        "image": [_FLUX2, ("z_image_turbo", "strong photographic detail (tested on a T4, about 16 minutes)", None),
-                  ("realvisxl_v5", "photoreal SDXL, about 3 minutes on a T4", None)],
+        "image": [_FLUX2, ("z_image_turbo", "strong photographic detail (about 16 minutes on a 16 GB card)", None),
+                  ("realvisxl_v5", "photoreal SDXL, about 3 minutes on a 16 GB card", None)],
         "keyframe": _KEYFRAMES,
         "video_i2v": _I2V,
-        "video_t2v": [("wan22_t2v_a14b_lightning", "Wan 2.2 14B in 4 steps: the best Wan quality at about 8 minutes (tested on a T4)", None),
-                      ("hunyuan_video_15", "realistic motion (tested on a T4, about 30 minutes)", None),
+        "video_t2v": [("wan22_t2v_a14b_lightning", "Wan 2.2 14B in 4 steps: the best Wan quality at about 8 minutes (tested)", None),
+                      ("hunyuan_video_15", "realistic motion (about 30 minutes on a 16 GB card)", None),
                       ("ltx_video", "fastest video model, for trying ideas", None)],
         **_VOICE,
         "upscale": _UP_CLEAN,
     },
     "claymation": {
-        "image": [_FLUX2, ("qwen_image_21", "follows long style descriptions closely; slow (about an hour a picture on a T4)", 22),
-                  ("qwen_image_21_turbo", "Qwen-Image in fewer steps (tested on a T4, about 15 minutes)", None), _SDXL],
+        "image": [_FLUX2, ("qwen_image_21", "follows long style descriptions closely; slow (about an hour a picture on a 16 GB card)", 22),
+                  ("qwen_image_21_turbo", "Qwen-Image in fewer steps (about 15 minutes on a 16 GB card)", None), _SDXL],
         "keyframe": _KEYFRAMES,
         "video_i2v": _I2V,
         "video_t2v": _STYLISED_T2V,
@@ -150,8 +150,8 @@ SUGGEST: dict[str, dict[str, list[tuple]]] = {
         "upscale": _UP_STYLISED,
     },
     "pixar_3d": {
-        "image": [("qwen_image_21", "follows long style descriptions closely; slow (about an hour a picture on a T4)", 22), _FLUX2,
-                  ("qwen_image_21_turbo", "Qwen-Image in fewer steps (tested on a T4, about 15 minutes)", None), _SDXL],
+        "image": [("qwen_image_21", "follows long style descriptions closely; slow (about an hour a picture on a 16 GB card)", 22), _FLUX2,
+                  ("qwen_image_21_turbo", "Qwen-Image in fewer steps (about 15 minutes on a 16 GB card)", None), _SDXL],
         "keyframe": _KEYFRAMES,
         "video_i2v": _I2V,
         "video_t2v": _STYLISED_T2V,
@@ -159,8 +159,8 @@ SUGGEST: dict[str, dict[str, list[tuple]]] = {
         "upscale": _UP_STYLISED,
     },
     "pixar_disney": {
-        "image": [("qwen_image_21", "follows long style descriptions closely; slow (about an hour a picture on a T4)", 22), _FLUX2,
-                  ("qwen_image_21_turbo", "Qwen-Image in fewer steps (tested on a T4, about 15 minutes)", None), _SDXL],
+        "image": [("qwen_image_21", "follows long style descriptions closely; slow (about an hour a picture on a 16 GB card)", 22), _FLUX2,
+                  ("qwen_image_21_turbo", "Qwen-Image in fewer steps (about 15 minutes on a 16 GB card)", None), _SDXL],
         "keyframe": _KEYFRAMES,
         "video_i2v": _I2V,
         "video_t2v": _STYLISED_T2V,
@@ -170,8 +170,8 @@ SUGGEST: dict[str, dict[str, list[tuple]]] = {
 }
 # The two newer looks reuse the stylised lists above; their reasons stay true for any look.
 SUGGEST["travel_poster"] = {
-    "image": [("qwen_image_21", "follows long style descriptions closely and is good at graphic layouts; slow (about an hour a picture on a T4)", 22), _FLUX2,
-              ("qwen_image_21_turbo", "Qwen-Image in fewer steps (tested on a T4, about 15 minutes)", None), _SDXL],
+    "image": [("qwen_image_21", "follows long style descriptions closely and is good at graphic layouts; slow (about an hour a picture on a 16 GB card)", 22), _FLUX2,
+              ("qwen_image_21_turbo", "Qwen-Image in fewer steps (about 15 minutes on a 16 GB card)", None), _SDXL],
     "keyframe": _KEYFRAMES,
     "video_i2v": _I2V,
     "video_t2v": _STYLISED_T2V,
@@ -179,8 +179,8 @@ SUGGEST["travel_poster"] = {
     "upscale": _UP_STYLISED,
 }
 SUGGEST["cyberpunk_3d"] = {
-    "image": [_FLUX2, ("qwen_image_21", "follows long style descriptions closely; slow (about an hour a picture on a T4)", 22),
-              ("z_image_turbo", "fine detail in few steps (tested on a T4, about 16 minutes)", None), _SDXL],
+    "image": [_FLUX2, ("qwen_image_21", "follows long style descriptions closely; slow (about an hour a picture on a 16 GB card)", 22),
+              ("z_image_turbo", "fine detail in few steps (about 16 minutes on a 16 GB card)", None), _SDXL],
     "keyframe": _KEYFRAMES,
     "video_i2v": _I2V,
     "video_t2v": _STYLISED_T2V,

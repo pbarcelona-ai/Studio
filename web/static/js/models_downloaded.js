@@ -1,9 +1,16 @@
 // The Models & Hardware tab's downloaded models (GET /api/models/inventory, model_inventory.py).
 //  - The "Downloaded models" card: one column per function, the first six in Create Anything's order and with its names.
 //  - The Video / Image / Audio Models frames: each model that is on this computer is marked, and the other downloaded
-//    models of that kind (the ones Create Anything and the steps use, which the movie runner does not) are listed under it.
+//    models of that kind (the ones Create Anything and the steps use, which the movie runner does not) are listed in it as
+//    entries, so each frame shows what Downloaded models shows. All of it is read again when Studio finds a model added
+//    or deleted (inventory_check.js, "studio:inventory-checked").
+//  - Each downloaded model can be picked for the open project's film steps ("Use for: Step 19 Video"): the same pick as
+//    Step 03's picker (POST /api/v2_step_models), offered only for the steps that really draw with it
+//    (GET /api/models/step_choices). Suggested Models uses the same picks (window.studioStepChoices).
 //  - The Suggested Models table: a column with every downloaded model that can do each step.
 //  - A model too big for this computer's GPU is taken out of all of them, and out of the model packs offered for download.
+//  - Run on this computer, the Video / Image / Audio Models frames show the downloaded models (and any ticked one); the
+//    others fold away behind a button, so the frames, Downloaded models and Suggested Models list the same models.
 // It only reads: nothing here starts a model.
 (function () {
   "use strict";
@@ -17,7 +24,60 @@
   // a Models-tab frame -> its checkbox list, and the columns whose other models are listed under it
   const FRAMES = [["vmodels", ["t2v", "i2v"]], ["imodels", ["t2i", "i2i"]], ["amodels", ["sound"]]];
 
+  // a movie-runner model id -> the id Downloaded models lists it under (gpus.py _HELD_AS)
+  const HELD_AS = { pika_h3_flex_i2v: "pika_h3_flex", upscale_seedvr2_3b: "engine:seedvr2_3b", upscale_flashvsr: "engine:flashvsr",
+                    upscale_x2: "engine:realesrgan" };
+  const onThisComputer = () => ((document.querySelector("input[name=svc]:checked") || {}).value || "") === "computer";
   const tooBig = () => new Set(((INV && INV.too_big) || []).map((t) => t.id));
+
+  // ---- picking a downloaded model for the open project's film steps (the same pick as Step 03's picker)
+  let CH = null;                                   // GET /api/models/step_choices: {project, models: {id: [{step, pick, title, picked}]}}
+  // the project whose film steps the boxes set: chosen on this page (#dlPickProject), else the open project
+  const openProject = () => ((($("dlPickProject") || {}).value || ($("proj") || {}).value || "")).trim();
+  function fillProjects() {
+    const sel = $("dlPickProject"), proj = $("proj");
+    if (!sel || !proj) return;
+    const keep = sel.value || proj.value;
+    const slugs = [...proj.options].map((o) => o.value).filter(Boolean);
+    sel.innerHTML = '<option value="">Pick a project…</option>' + slugs.map((v) => `<option value="${esc(v)}">${esc(v)}</option>`).join("");
+    if (keep && slugs.includes(keep)) sel.value = keep;
+  }
+  function choicesOf(id) {
+    if (!CH || !CH.models) return [];
+    return CH.models[id] || CH.models[HELD_AS[id] || ""] || [];
+  }
+  async function loadChoices() {
+    fillProjects();
+    try { CH = await api(`/api/models/step_choices?project=${encodeURIComponent(openProject())}`); } catch (e) { CH = null; }
+    const help = $("dlPickProjectHelp");                 // said once, by the project choice, not under every model
+    if (help) {
+      help.textContent = openProject() ? "The \"Use for\" boxes under each downloaded model set this project's model for the step, the same as Step 03."
+        : "Pick a project to turn on the \"Use for\" boxes under each downloaded model: a step's model is kept in its project.";
+      help.classList.toggle("warn", !openProject());
+    }
+    if (INV) markFrames();
+    document.dispatchEvent(new CustomEvent("studio:step-choices", { detail: CH }));        // Suggested Models re-ticks (models.js)
+  }
+  // on: the model becomes the pick of each of `steps` (all its steps when none are named); off: a step it is the pick of
+  // goes back to Auto. Throws when no project is open.
+  async function pickForSteps(id, steps, on) {
+    const project = openProject();
+    if (!project) throw new Error("Pick a project first (Film steps of project): a step's model pick is kept in that project.");
+    const todo = choicesOf(id).filter((c) => (!steps || steps.includes(c.step)) && (on || c.picked));
+    for (const c of todo) await api("/api/v2_step_models", { project, step: String(c.step), model_id: on ? c.pick : "auto" });
+    await loadChoices();
+    document.dispatchEvent(new CustomEvent("studio:step-models-changed", { detail: { project, model: id, steps: todo.map((c) => c.step), on } }));
+    return todo.length;
+  }
+  window.studioStepChoices = { choicesOf, pickForSteps };
+  function useHtml(id) {
+    const ch = choicesOf(id);
+    if (!ch.length) return "";
+    const project = openProject();
+    const boxes = ch.map((c) => `<label class="dl-use__step"><input type="checkbox" class="dl-use-pick" data-model="${esc(id)}" data-step="${c.step}"`
+      + `${c.picked ? " checked" : ""}${project ? "" : " disabled"}> ${esc(c.title)}</label>`).join("");
+    return `<div class="dl-use" data-model="${esc(id)}"><span class="dl-use__lead">Use for:</span> ${boxes}</div>`;
+  }
   const column = (id) => ((INV && INV.columns) || []).find((c) => c.id === id) || { models: [] };
   const gb = (n) => (n ? `${Math.round(n * 10) / 10} GB` : "");
 
@@ -92,7 +152,9 @@
   function markFrames() {
     if (!INV) return;
     const big = tooBig();
-    const here = new Set(INV.columns.flatMap((c) => c.models.filter((m) => m.pick && m.state === "ready").map((m) => m.id)));
+    // every ready model, not only the Movies runner's own: a runner model held as another (pika_h3_flex_i2v runs on this
+    // computer with the downloaded Pika H3 Flex, run_local_model.LOCAL_APP_I2V) is here too; it was dimmed as not here
+    const here = new Set(INV.columns.flatMap((c) => c.models.filter((m) => m.state === "ready").map((m) => m.id)));
     let removed = false;
     FRAMES.forEach(([listId, cols]) => {
       const list = $(listId);
@@ -102,11 +164,45 @@
         if (!lab) return;
         if (big.has(inp.value)) { lab.remove(); removed = true; return; }          // too big for this computer: not offered at all
         const span = lab.querySelector("span");
-        if (here.has(inp.value) && span && !span.querySelector(".dl-tag")) span.insertAdjacentHTML("beforeend", ' <span class="dl-tag">downloaded</span>');
+        const isHere = here.has(inp.value) || here.has(HELD_AS[inp.value] || "");
+        if (isHere && span && !span.querySelector(".dl-tag")) span.insertAdjacentHTML("beforeend", ' <span class="dl-tag">downloaded</span>');
+        // this computer: the list shows what Downloaded models has; the rest fold away, a ticked one too (the Movies
+        // runner's default "wan" is Wan 2.1, not the downloaded Wan2GP: shown on its own it read as a separate Wan)
+        lab.classList.toggle("dl-hidden", onThisComputer() && !isHere);
+        lab.classList.toggle("dl-here", isHere);         // downloaded: shown even when experimental models are hidden
+        const next = lab.nextElementSibling;
+        if (next && next.classList.contains("dl-use")) next.remove();
+        const use = isHere ? useHtml(here.has(inp.value) ? inp.value : HELD_AS[inp.value]) : "";
+        if (use) lab.insertAdjacentHTML("afterend", use);         // beside the label, not in it: its own boxes, not the label's
+        const away = span && span.querySelector(".dl-away");                       // a ticked one that is not here says so
+        if (onThisComputer() && !isHere && inp.checked) {
+          if (span && !away) span.insertAdjacentHTML("beforeend", ' <span class="dl-away warn">not downloaded: downloads on first use</span>');
+        } else if (away) away.remove();
       });
       const frame = list.closest("fieldset");
       if (!frame) return;
+      const hidden = list.querySelectorAll("label.dl-hidden").length;
+      let more = frame.querySelector(".dl-more");
+      if (!more) {
+        more = document.createElement("button");
+        more.type = "button";
+        more.className = "btn btn--secondary dl-more";
+        more.addEventListener("click", () => {
+          const open = list.classList.toggle("dl-show-all");
+          more.setAttribute("aria-expanded", String(open));
+          more.textContent = open ? "Show only the downloaded models" : more.dataset.closed;
+        });
+        list.after(more);
+      }
+      const ticked = list.querySelectorAll("label.dl-hidden input:checked").length;
+      more.dataset.closed = `Show ${hidden} model${hidden === 1 ? "" : "s"} not on this computer (they download on first use)`
+        + (ticked ? `, ${ticked} of them ticked for the Movies runner` : "");
+      if (!list.classList.contains("dl-show-all")) more.textContent = more.dataset.closed;
+      more.setAttribute("aria-expanded", String(list.classList.contains("dl-show-all")));
+      more.hidden = !hidden;
       const ids = new Set();
+      // a model a runner entry above already stands for (Pika H3 Flex, held by pika_h3_flex_i2v) is not listed twice
+      list.querySelectorAll("label.opt.dl-here input").forEach((inp) => { if (HELD_AS[inp.value]) ids.add(HELD_AS[inp.value]); });
       const others = cols.flatMap((c) => column(c).models).filter((m) => !m.pick && !ids.has(m.id) && ids.add(m.id));
       let also = frame.querySelector(".dl-also");
       if (!also) {
@@ -114,9 +210,17 @@
         also.className = "dl-also";
         list.after(also);
       }
+      // the frame lists the same models as Downloaded models: these are entries like the ones above (the film steps and
+      // Create Anything use them; the movie runner's checkboxes do not), each tagged as downloaded
       also.innerHTML = others.length
-        ? `<p class="dl-also__title">Also on this computer, used by Create Anything and the steps</p><ul>${others.map((m) =>
-            `<li>${esc(m.label)}${m.state === "partial" ? ` <small class="warn">(${esc(gb(m.missing_gb))} still to download)</small>` : ""}</li>`).join("")}</ul>`
+        ? `<h3 class="model-group__title dl-also__title">Downloaded on this computer (used by the film steps and Create Anything)</h3>`
+          + `<ul class="dl-also__list">${others.map((m) => {
+            const bits = [m.where, m.note].filter(Boolean).join(". ");
+            const partial = m.state === "partial" ? ` <small class="warn">(${esc(gb(m.missing_gb))} still to download)</small>` : "";
+            const tag = m.state === "partial" ? "" : ' <span class="dl-tag">downloaded</span>';
+            return `<li class="opt dl-also__item"><span>${esc(m.label)}${tag}${partial}${bits ? `<small>${esc(bits)}</small>` : ""}`
+              + `${m.state === "partial" ? "" : useHtml(m.id)}</span></li>`;
+          }).join("")}</ul>`
         : "";
     });
     if (removed && typeof fillPGenModels === "function") fillPGenModels();      // Create Anything's pull-downs copy these lists
@@ -139,7 +243,7 @@
     const steps = typeof SUGG !== "undefined" && SUGG && SUGG.steps ? Object.keys(SUGG.steps) : [];
     table.querySelectorAll("tbody tr").forEach((tr, n) => {
       const step = steps[n] || (tr.querySelector("input.sugg-pick") || {}).dataset?.step || "";
-      const shown = new Set([...tr.querySelectorAll("input.sugg-pick")].map((i) => i.value));
+      const shown = new Set([...tr.querySelectorAll("input.sugg-pick")].flatMap((i) => [i.value, HELD_AS[i.value] || ""]));
       const models = column(STEP_COLUMN[step] || "").models.filter((m) => !shown.has(m.id));
       const td = document.createElement("td");
       td.className = "dl-sugg";
@@ -170,6 +274,7 @@
     }
     renderCard();
     markAll();
+    loadChoices();
     document.dispatchEvent(new CustomEvent("studio:models-inventory", { detail: INV }));   // Create Anything's picture lists
   }
 
@@ -177,10 +282,41 @@
     // the lists are redrawn by core.js / models.js / packs_vram.js: mark them again each time
     const again = () => { if (INV) markAll(); };
     ["vmodels", "imodels", "amodels", "suggestBody"].forEach((id) => { const n = $(id); if (n) new MutationObserver(again).observe(n, { childList: true }); });
+    document.querySelectorAll("input[name=svc]").forEach((r) => r.addEventListener("change", again));    // where to run changed
     const packs = $("packsVramHost");
     if (packs) new MutationObserver(() => { if (INV) hidePacks(); }).observe(packs, { childList: true, subtree: true });
     const btn = $("dlModelsRefresh");
     if (btn) btn.addEventListener("click", load);
+    document.addEventListener("studio:inventory-checked", load);         // Studio's own check at start (inventory_check.js)
+    const proj = $("proj");
+    if (proj) proj.addEventListener("change", () => {                    // the open project changed: follow it here
+      const sel = $("dlPickProject");
+      fillProjects();
+      if (sel && proj.value) sel.value = proj.value;
+      loadChoices();
+    });
+    const pick = $("dlPickProject");
+    if (pick) {
+      pick.addEventListener("focus", fillProjects);                        // projects made since the page loaded
+      pick.addEventListener("change", loadChoices);                        // another project: its own picks
+    }
+    document.addEventListener("change", async (ev) => {
+      const box = ev.target.closest && ev.target.closest("input.dl-use-pick");
+      if (!box) return;
+      // one model per step: ticking a step here unticks that step under every other model at once (the server keeps one
+      // pick per step; the page used to show several ticked until it read the picks back)
+      const others = box.checked ? [...document.querySelectorAll(`input.dl-use-pick[data-step="${box.dataset.step}"]:checked`)]
+        .filter((b) => b !== box && b.dataset.model !== box.dataset.model) : [];
+      others.forEach((b) => { b.checked = false; });
+      box.disabled = true;
+      try {
+        await pickForSteps(box.dataset.model, [Number(box.dataset.step)], box.checked);
+      } catch (e) {
+        box.checked = !box.checked;
+        others.forEach((b) => { b.checked = true; });
+        alert(e.message || e);
+      } finally { box.disabled = false; }
+    });
   }
 
   function init() {

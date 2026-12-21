@@ -3586,7 +3586,7 @@
                 <p class="card__subtitle" id="suggestFor"></p>
             </div>
             <div class="card__body">
-                <p class="warn" style="margin-top:0">For the look chosen under the tabs and the GPU chosen above, the model to use at each step. Suggestions are starting points: they come from what has been tested here (speed on a T4, character pictures, memory), not from judging each model's art. Models marked <span class="sugg-tag">suggested</span> in the lists below are these.</p>
+                <p class="warn" style="margin-top:0">For the look chosen under the tabs and the GPU chosen above, the model to use at each step. Suggestions are starting points: they come from what has been tested here (speed, character pictures, memory), not from judging each model's art. Models marked <span class="sugg-tag">suggested</span> in the lists below are these.</p>
                 <div id="suggestBody" style="overflow-x:auto"></div>
                 <div class="row" style="margin-top:8px;align-items:center;gap:8px">
                     <button type="button" id="bUseSuggest" class="primary">Use these suggestions</button>
@@ -3604,6 +3604,11 @@
                 <section class="bookonly" id="videomodelssection">
     <p class="warn" style="margin-bottom:12px">Select the AI models for video and audio generation. Video models are used for text-to-video and image-to-video. Image models are used for reference images and thumbnails.</p>
     <label class="opt" style="margin-bottom:10px"><input type="checkbox" id="showAdvanced"><span>Show experimental models<small>Hidden by default: models not yet proven on a GPU. A ticked model always stays visible. The "Uncensored (adult content)" groups have their own switch: Models &amp; Hardware tab, Where to Run, "Show adult-content models".</small></span></label>
+    <div class="dl-pick-project">
+      <label for="dlPickProject">Film steps of project</label>
+      <select id="dlPickProject" aria-describedby="dlPickProjectHelp"><option value="">Pick a project…</option></select>
+      <small id="dlPickProjectHelp">The "Use for" boxes under each downloaded model set that project's model for the step, the same as Step 03.</small>
+    </div>
     <div class="model-grid" id="modelGrid">
       <fieldset class="model-frame">
         <legend>Video Models</legend>
@@ -3879,8 +3884,8 @@
                       <option value="">Best installed (Wan 2.2, then Wan2GP)</option>
                       <option value="wan_diffusers">Wan 2.2 image-to-video (diffusers)</option>
                       <option value="wan2gp">Wan2GP image-to-video</option>
-                      <option value="pika_h3_flex">Pika H3 Flex: 5-12 s with sound, 6 steps</option>
-                      <option value="pika_h3_flex_turbo">Pika H3 Flex Turbo: 5-12 s with sound, 4 steps (faster)</option>
+                      <option value="pika_h3_flex">Pika H3 Flex: 5-15 s with sound, 6 steps</option>
+                      <option value="pika_h3_flex_turbo">Pika H3 Flex Turbo: 5-15 s with sound, 4 steps (faster)</option>
                       <option value="ltx25_uncensored" data-adult hidden disabled>LTX-2.5 uncensored (adult): 2-10 s with sound</option>
                       <option value="still">Animated still: slow push-in, no AI model (fastest)</option>
                     </optgroup>
@@ -3994,8 +3999,8 @@
                     <option value="">Best installed (Wan 2.2, then Wan2GP)</option>
                     <option value="wan_diffusers">Wan 2.2 image-to-video (diffusers)</option>
                     <option value="wan2gp">Wan2GP image-to-video</option>
-                    <option value="pika_h3_flex">Pika H3 Flex: 5-12 s with sound, 6 steps</option>
-                    <option value="pika_h3_flex_turbo">Pika H3 Flex Turbo: 5-12 s with sound, 4 steps (faster)</option>
+                    <option value="pika_h3_flex">Pika H3 Flex: 5-15 s with sound, 6 steps</option>
+                    <option value="pika_h3_flex_turbo">Pika H3 Flex Turbo: 5-15 s with sound, 4 steps (faster)</option>
                     <option value="ltx25_uncensored" data-adult hidden disabled>LTX-2.5 uncensored (adult): 2-10 s with sound</option>
                     <option value="still">Animated still: slow push-in, no AI model (fastest)</option>
                   </select>
@@ -4674,7 +4679,7 @@ projects/characters/main/references/adam/ref_02.png" autocomplete="off"></textar
     <div class="preset-row" role="group" aria-label="Quality preset">
       <span class="f" style="margin:0">Quality:</span>
       <button type="button" class="preset-btn" data-preset="draft" aria-pressed="false" title="Fastest models: check framing and timing before a long run">Quick test</button>
-      <button type="button" class="preset-btn" data-preset="standard" aria-pressed="false" title="Good quality that fits a free T4">Standard</button>
+      <button type="button" class="preset-btn" data-preset="standard" aria-pressed="false" title="Good quality that fits a 16 GB card">Standard</button>
       <button type="button" class="preset-btn" data-preset="best" aria-pressed="false" title="Newest, largest models this GPU can run; slowest">Best</button>
     </div>
     <p id="presetNote" class="warn" aria-live="polite" style="margin-bottom:8px">A preset ticks the video and audio models on the Models tab. You can still change them there.</p>
@@ -5426,6 +5431,18 @@ projects/characters/main/references/adam/ref_02.png" autocomplete="off"></textar
     </div>
   </form>
 </dialog>
+<dialog id="invCheckDlg" class="step-files-dialog inv-check" aria-labelledby="invCheckTitle" aria-describedby="invCheckIntro">
+  <form method="dialog">
+    <h2 id="invCheckTitle">Your models changed</h2>
+    <p id="invCheckIntro">Since Studio last started, these models were added to or removed from this computer. The Models &amp; Hardware page now lists them. Restart Studio so every step and model list uses them.</p>
+    <div id="invCheckAdded" hidden><h3>Added</h3><ul></ul></div>
+    <div id="invCheckRemoved" hidden><h3>Removed</h3><ul></ul></div>
+    <div class="df-row df-actions">
+      <button type="submit" class="btn btn--primary" id="invCheckOk" value="ok">OK</button>
+    </div>
+  </form>
+</dialog>
+<script src="/static/js/inventory_check.js" defer></script>
 <script src="/static/js/progress.js" defer></script>
 <script src="/static/js/setup.js" defer></script>
 <script src="/static/js/audit_log.js" defer></script>

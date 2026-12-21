@@ -203,7 +203,7 @@ function fillGpus() {
   $("gpu").innerHTML = gpus.map(([v, t]) => `<option value="${v}" ${gb[v] ? "disabled" : ""} title="${(gb[v] || "").replace(/"/g, "&quot;")}">${t}${gb[v] ? " - unavailable" : ""}</option>`).join("");
   const firstOk = [...$("gpu").options].find(o => !o.disabled) || $("gpu").options[0]; if (firstOk) $("gpu").value = firstOk.value;
   $("userbox").style.display = svc === "kaggle" ? "" : "none";
-  $("gpuhint").textContent = svc === "kaggle" ? "Only the T4 is free for everyone; the others may be refused." : svc === "huggingface" ? "Hugging Face picks the GPU (ZeroGPU). Set HF_TOKEN in the environment to use your own account's daily quota."
+  $("gpuhint").textContent = svc === "kaggle" ? "Only the smallest GPU is free for everyone; the others may be refused." : svc === "huggingface" ? "Hugging Face picks the GPU (ZeroGPU). Set HF_TOKEN in the environment to use your own account's daily quota."
     : svc === "computer" ? (ST.computer_why ? "Unavailable here: " + ST.computer_why : "Runs on the GPU listed above with scripts/run_local_model.py. The first run of each kind of model sets up its Python environment (a few GB, a few minutes).") : "";
   $("batchhint").textContent = svc === "kaggle" ? "Kaggle: 0-60 works; each run waits in Kaggle's queue." : svc === "huggingface" ? "Hugging Face: keep it small (3-5); the free daily GPU quota is a few minutes."
     : svc === "computer" ? "This computer: any size; a smaller batch just means the model loads more often." : "";

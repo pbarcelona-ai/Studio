@@ -175,8 +175,23 @@ function renderSuggestions() {
 // The ticks in the Suggested Models card are another view of the real choices: picture / video / audio models (Video & Audio Models card),
 // the keyframe model with the keyframes step (Movies tab), and the upscaler (Make Film). Ticking here changes those; changing those re-ticks here.
 const STEP_INPUT = { image: "imodel", video_i2v: "vmodel", video_t2v: "vmodel", narration: "audio", music: "audio" };
+// A downloaded model the lists above do not have (Wan2GP, Pika, a picture pack, a voice engine) is picked for the open
+// project's film steps instead, as in Step 03 (models_downloaded.js window.studioStepChoices): the row -> its film steps
+const ROW_FILM_STEPS = { image: [10, 11, 12, 13], keyframe: [18], video_i2v: [19], video_t2v: [19], dialogue: [15, 16],
+                         narration: [16], foley: [17], music: [17] };
 function modelInput(name, m) { return [...document.querySelectorAll(`input[name=${name}]`)].find(i => i.value === m); }
+function filmChoices(step, m) {
+  const sc = window.studioStepChoices;
+  return sc ? sc.choicesOf(m).filter(c => (ROW_FILM_STEPS[step] || []).includes(c.step)) : [];
+}
+function viaFilmSteps(step, m) {              // ticked through the film steps: not in the lists above, but a step takes it
+  const listed = STEP_INPUT[step] ? modelInput(STEP_INPUT[step], m)
+    : step === "keyframe" ? [...$("kfmodel").options].find(o => o.value === m)
+    : step === "upscale" ? [...$("fupmodel").options].find(o => o.value === m) : null;
+  return !listed && filmChoices(step, m).length > 0;
+}
 function suggestChosen(step, m) {
+  if (viaFilmSteps(step, m)) return filmChoices(step, m).every(c => c.picked);
   if (STEP_INPUT[step]) { const i = modelInput(STEP_INPUT[step], m); return !!(i && i.checked); }
   if (step === "keyframe") return $("s_keyframes").checked && $("kfmodel").value === m;
   if (step === "upscale") return $("fupmodel").value === m;
@@ -186,13 +201,47 @@ function syncSuggestChecks() {
   document.querySelectorAll("#suggestBody input.sugg-pick").forEach(c => {
     c.checked = suggestChosen(c.dataset.step, c.value);
     const target = STEP_INPUT[c.dataset.step] ? modelInput(STEP_INPUT[c.dataset.step], c.value) : null;
-    const gone = STEP_INPUT[c.dataset.step] && (!target || target.disabled);          // not offered, or greyed out in the models card
+    const film = viaFilmSteps(c.dataset.step, c.value);
+    if (film && c.disabled && !c.closest("label").classList.contains("off")) { c.disabled = false; c.title = ""; }
+    const lbl = c.closest("label").querySelector("small");
+    if (film && lbl && !lbl.querySelector(".sugg-film")) lbl.insertAdjacentHTML("beforeend", ` <span class="sugg-film">· picks it for ${
+      escapeHtml(filmChoices(c.dataset.step, c.value).map(x => x.title).join(", "))} of the open project</span>`);
+    const gone = !film && STEP_INPUT[c.dataset.step] && (!target || target.disabled);   // not offered, or greyed out in the models card
     if (gone && !c.closest("label").classList.contains("off")) { c.disabled = true; c.title = target ? (target.closest("label") || {}).title || "unavailable here" : "not in the model lists"; }
   });
 }
-$("suggestBody").addEventListener("change", ev => {
+$("suggestBody").addEventListener("change", async ev => {
   const c = ev.target.closest("input.sugg-pick"); if (!c) return;
   const step = c.dataset.step, m = c.value, on = c.checked;      // read first: the changes below re-sync these boxes
+  // one model per step: ticking a choice unticks every other choice of the row at once, whichever kind it is (a film
+  // step pick, or a Movies runner model such as pika_h3_flex_i2v, whose list otherwise allows several)
+  if (on) {
+    const mine = viaFilmSteps(step, m);
+    for (const o of c.closest("tr").querySelectorAll("input.sugg-pick:checked")) {
+      if (o === c) continue;
+      o.checked = false;
+      if (viaFilmSteps(o.dataset.step, o.value)) {
+        // the new choice takes the same film steps when it is a film pick too; otherwise those steps go back to Auto
+        if (!mine && window.studioStepChoices) window.studioStepChoices.pickForSteps(o.value, ROW_FILM_STEPS[o.dataset.step], false).catch(() => {});
+      } else if (STEP_INPUT[o.dataset.step]) {
+        const i = modelInput(STEP_INPUT[o.dataset.step], o.value);
+        if (i && i.checked) { i.checked = false; i.dispatchEvent(new Event("change", { bubbles: true })); }
+      }
+    }
+  }
+  if (viaFilmSteps(step, m)) {                     // the open project's film steps (as in Step 03)
+    try {
+      await window.studioStepChoices.pickForSteps(m, ROW_FILM_STEPS[step], on);
+      $("suggestStatus").textContent = `${modelLabel(m)} ${on ? "picked" : "no longer picked"} for ${filmChoices(step, m).map(x => x.title).join(", ")}`;
+      $("suggestStatus").className = "warn";
+    } catch (e) {
+      c.checked = !on;
+      $("suggestStatus").textContent = e.message || String(e);
+      $("suggestStatus").className = "err";
+    }
+    syncSuggestChecks();
+    return;
+  }
   if (STEP_INPUT[step]) {
     const i = modelInput(STEP_INPUT[step], m);
     if (i && !i.disabled) { i.checked = on; i.dispatchEvent(new Event("change", { bubbles: true })); }
@@ -214,6 +263,7 @@ $("suggestBody").addEventListener("change", ev => {
 });
 ["vmodels", "imodels", "amodels"].forEach(id => $(id).addEventListener("change", syncSuggestChecks));
 ["kfmodel", "s_keyframes", "fupmodel"].forEach(id => $(id).addEventListener("change", syncSuggestChecks));
+document.addEventListener("studio:step-choices", syncSuggestChecks);     // the open project's film step picks were read again
 function pickOf(step) { return SUGG && SUGG.steps[step] && SUGG.steps[step].pick ? SUGG.steps[step].pick.model : ""; }
 function markSuggested() {                            // the "suggested" tag beside each suggested model, wherever models are chosen
   document.querySelectorAll(".sugg-tag[data-auto]").forEach(t => t.remove());
@@ -257,6 +307,16 @@ function useSuggestions() {
   const keepSfx = [...document.querySelectorAll("input[name=audio]:checked")].map(i => i.value).filter(k => ST.audio_models[k] && ST.audio_models[k].role === "sfx");
   done.push(...tickOnly("audio", [pickOf("narration"), pickOf("music"), ...keepSfx].filter(Boolean)));
   const up = pickOf("upscale"); if (up && [...$("fupmodel").options].some(o => o.value === up && !o.disabled)) { $("fupmodel").value = up; $("fupmodel").dataset.none = ""; showUpscaleNote(); done.push(`upscaler ${modelLabel(up)}`); }
+  // a suggested model the lists here do not have (Wan2GP, Pika, a picture pack): the open project's film steps take it
+  const film = Object.keys(SUGG.steps).map(st => [st, pickOf(st)]).filter(([st, m]) => m && viaFilmSteps(st, m));
+  if (film.length && window.studioStepChoices) {
+    (async () => {                     // one after another: each pick rewrites the project's step_models.json
+      const names = [];
+      for (const [st, m] of film) { await window.studioStepChoices.pickForSteps(m, ROW_FILM_STEPS[st], true); names.push(`${modelLabel(m)} (${st})`); }
+      return names;
+    })().then(names => { $("suggestStatus").textContent += (done.length ? "; " : "Now using: ") + "film steps: " + names.join(", "); syncSuggestChecks(); })
+      .catch(e => { $("suggestStatus").textContent += " · film steps not set: " + (e.message || e); });
+  }
   document.querySelectorAll("input[name=vmodel], input[name=imodel], input[name=audio]").forEach(i => i.dispatchEvent(new Event("change", { bubbles: true })));
   if (typeof applyConstraints === "function") applyConstraints();
   if (typeof updatePromptModels === "function") updatePromptModels();

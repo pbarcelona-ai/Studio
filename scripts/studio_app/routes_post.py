@@ -4109,6 +4109,11 @@ def _render_keyframe_local_or_gemini(
     if prefer_local:
         step_pref = _infer_step_default_model(out_png)
         wants_comfy_pref = step_pref in ("comfyui", "comfyui:angles", "pack:image-qwen-edit")
+        if not model and step_pref.lower() in FLUX3_MODEL_NAMES | ZIMAGE_MODEL_NAMES:
+            # an image pack picked for the step (Step 03 or Models & Hardware): FLUX 3 Image Klein or Z-Image-Turbo draw
+            # through their ComfyUI apps, by name, as in Create Anything (the pick was otherwise ignored)
+            model = step_pref
+            wants_comfy_pref = True
 
         def _run_comfy() -> str:
             try:
@@ -5382,9 +5387,13 @@ def _infer_step_default_model(out_path: Path) -> str:
         return ""
     return {
         "pack:image-z-image-turbo": "z-image-turbo",
+        "pack:image": "z-image-turbo",                       # the Z-Image pack's real id (the line above never matched)
+        "pack:image-flux3": "flux3-image-klein",
         "pack:image-flux2-klein": "flux2-klein-4b",
         "pack:image-qwen-edit": "comfyui",
         "pack:video-wan2": "wan2gp",
+        "pack:video-pika-h3": "pika_h3_flex",                 # a pick made when Step 19 offered the pack, not its engines
+        "pack:video-ltx25-uncensored": "ltx25_uncensored",
     }.get(val, val)
 
 
@@ -5394,6 +5403,9 @@ def _keyframe_engine(out_png: Path, engine: str) -> str:
     if pick == "gemini" and engine in ("auto", "local", "computer"):
         return "gemini"
     return "local" if pick and pick != "gemini" and engine in ("gemini", "cloud") else engine
+
+
+_STEP_MODELS_LOCK = threading.Lock()
 
 
 @route("POST", "/api/v2_step_models")
@@ -5428,7 +5440,8 @@ def _v2_step_models_save(r: Request):
     if not slug:
         raise PlanError("open a project first: a step's model pick is kept in that project")
     pd = pdir(slug, "book")                    # a project's pick stays in that project: the others keep their own
-    _update_json_map(pd / "step_models.json")
+    with _STEP_MODELS_LOCK:                    # two picks at once (Models & Hardware ticks) never lose one
+        _update_json_map(pd / "step_models.json")
     return {"status": "ok", "step": step, "model_id": model_id or "auto", "step_models": routes_get._read_step_models(pd)}
 
 

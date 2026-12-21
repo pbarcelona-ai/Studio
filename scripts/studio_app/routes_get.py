@@ -915,6 +915,30 @@ def give_projects_their_step_models(projects_root: Path | None = None, shared: d
     return done
 
 
+# Video packs drawn by a named engine of local_runners.pika_flex: Step 19 offers the engines (Pika H3 Flex, Flex Turbo),
+# not the pack. A "pack:video-pika-h3" pick named no engine Step 19 knows, so its clips were never made with Pika.
+_APP_ENGINE_PACKS = {"video-pika-h3": ("pika_h3_flex", "pika_h3_flex_turbo"), "video-ltx25-uncensored": ("ltx25_uncensored",)}
+
+
+def _app_video_engines(comfy_ok: bool) -> list[dict[str, Any]]:
+    """Step 19's ComfyUI app engines that are downloaded: Pika H3 Flex and Flex Turbo, and LTX-2.5 uncensored only when
+    adult models are switched on. Ready when ComfyUI answers too."""
+    out: list[dict[str, Any]] = []
+    try:
+        from local_runners import pika_flex
+        for engines in _APP_ENGINE_PACKS.values():
+            for e in engines:
+                if e in pika_flex.ADULT_ENGINES and not pika_flex._adult_enabled():
+                    continue
+                if pika_flex.missing_files(e):
+                    continue
+                lo, hi = pika_flex.seconds_range(e)
+                out.append({"id": e, "label": f"{pika_flex.name(e)} ({lo}-{hi} s, with sound)", "ready": comfy_ok})
+    except Exception as e:                     # noqa: BLE001  no app manifests (a test or a tool): nothing to offer
+        log.debug("app video engines not listed: %s", e)
+    return out
+
+
 def model_pack_choices() -> tuple[list[dict[str, Any]], list[dict[str, Any]]]:
     """The model packs (packs/*.json) as picks: (image packs, video packs), each {"id": "pack:<id>", "label", "ready",
     "missing_gb", "summary"}; ready when every file of the pack is in models/."""
@@ -1057,7 +1081,7 @@ def build_step_hardware_plan(slug: str = "") -> dict[str, Any]:
                              for o in img_opts if o["id"] in ("comfyui", "gemini"))]
     image_packs, video_packs = model_pack_choices()
     # Steps 10-13 name the installed models too: the sd-cli models, the model packs, then ComfyUI and Gemini
-    step_img_opts = [*(o for o in kf_models if o["ready"]), *(o for o in image_packs if o["ready"]),
+    step_img_opts = [*(o for o in kf_models if o["ready"]), *(o for o in image_packs if o["ready"] and _step_draws_with(o["id"])),
                      *(o for o in img_opts if o["id"] in ("comfyui", "gemini") and o["ready"])]
     # the order the render itself goes by when nothing is picked
     kf_first = next(iter(SdCliRunner().ready_models(require_ref_support=True)), "") if sd_ok else ""
@@ -1091,7 +1115,8 @@ def build_step_hardware_plan(slug: str = "") -> dict[str, Any]:
         {"id": "wan2gp_standard", "label": "Wan2GP Standard (30-step)", "ready": wgp_ok},
         {"id": "wan_diffusers", "label": "Wan 2.2 Diffusers", "ready": wd_ok},
         {"id": "local_animatic", "label": "Local FFmpeg Animatic", "ready": True},
-        *(o for o in video_packs if o["ready"]),
+        *_app_video_engines(comfy_ok),
+        *(o for o in video_packs if o["ready"] and str(o.get("pack_id") or o["id"][5:]) not in _APP_ENGINE_PACKS),
     ]
 
     # 6. Polish & Lip-Sync step (20)
@@ -1177,6 +1202,55 @@ def _v2_step_hardware(r: Request):
     """Return hardware-aware automatic engine recommendations and sticky overrides for all 23 steps."""
     slug = str(r.q("project") or "").strip()
     return build_step_hardware_plan(slug)
+
+
+# a downloaded model's id (model_inventory) -> the id a step's picker knows it by, when they differ
+_PICK_ALIASES = {"still": "local_animatic", "flux2_klein_4b": "flux2-klein-4b"}
+_MODEL_STEP_KINDS = ("image", "video", "voice", "audio", "lipsync")      # the steps a downloaded model can be picked for
+
+
+def _step_draws_with(pick: str) -> bool:
+    """A pick the step's render honours. A model pack draws only when its app is named (an added model's "step_app") or
+    Studio draws it by name (FLUX 3 Image Klein, Z-Image-Turbo, the video engines); Krea 2 and MOSS have neither yet,
+    so they are not offered (a pick of them would be ignored)."""
+    if not pick.startswith("pack:"):
+        return True
+    from . import model_add, routes_post
+    return pick.lower() in routes_post.FLUX3_MODEL_NAMES | routes_post.ZIMAGE_MODEL_NAMES or bool(model_add.step_app_for(pick))
+
+
+def downloaded_step_choices(slug: str = "") -> dict[str, Any]:
+    """For every downloaded model (model_inventory, the Models & Hardware page's Downloaded models), the film steps it can
+    be picked for in this project: the steps whose picker (build_step_hardware_plan, Step 03) offers it, ready. A pick is
+    the project's own (POST /api/v2_step_models), as in Step 03. {"project", "models": {inventory id: [{step, pick,
+    title, picked}]}}."""
+    from . import model_inventory, step_numbers
+    plan = build_step_hardware_plan(slug)["steps"]
+    titles = {n: f"Step {n:02d} {pill.split(' ', 1)[1] if ' ' in pill else pill}" for n, _sid, pill, *_ in step_numbers.STEPS}
+    out: dict[str, list[dict[str, Any]]] = {}
+    for col in model_inventory.inventory().get("columns") or []:
+        for m in col.get("models") or []:
+            mid = str(m.get("id") or "")
+            if not mid or mid in out or m.get("state", "ready") != "ready":
+                continue
+            names = {mid, mid.split(":", 1)[-1], _PICK_ALIASES.get(mid, ""), _PICK_ALIASES.get(mid.split(":", 1)[-1], "")} - {""}
+            choices = []
+            for key, st in sorted(plan.items(), key=lambda kv: int(kv[0])):
+                if st.get("category") not in _MODEL_STEP_KINDS:
+                    continue
+                opt = next((o for o in st.get("options") or [] if o.get("id") in names and o.get("ready")
+                            and _step_draws_with(o["id"])), None)
+                if opt:
+                    n = int(key)
+                    choices.append({"step": n, "pick": opt["id"], "title": titles.get(n, f"Step {n:02d}"),
+                                    "picked": bool(slug) and st.get("override") == opt["id"]})
+            out[mid] = choices
+    return {"project": slug, "models": out}
+
+
+@route("GET", "/api/models/step_choices")
+def _model_step_choices(r: Request):
+    return downloaded_step_choices(str(r.q("project") or "").strip())
 
 
 @route("GET", "/api/v2_step_models")

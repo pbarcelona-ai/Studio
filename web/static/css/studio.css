@@ -3868,3 +3868,38 @@
 .data-folders .df-row { display: flex; gap: 8px; align-items: center; }
 .data-folders .df-row input[type=text] { flex: 1; min-width: 0; min-height: 40px; }
 .data-folders .df-actions { justify-content: flex-end; margin-top: 16px; }
+
+/* Models & Hardware, run on this computer: models that are not downloaded fold away (models_downloaded.js) */
+.model-list label.opt.dl-hidden { display: none; }
+.dl-show-all label.opt.dl-hidden, .dl-show-all .model-list label.opt.dl-hidden { display: flex; opacity: .7; }
+.model-group:not(:has(label.opt:not(.dl-hidden))) { display: none; }
+.dl-show-all .model-group { display: block; }
+.dl-more { margin-top: var(--space-2, 8px); }
+.dl-also__list { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--space-2, 8px); }
+.dl-also__item { display: flex; align-items: flex-start; gap: var(--space-2, 8px); cursor: default; }
+.dl-also__item small { display: block; font-size: var(--text-xs); color: var(--fg-muted); margin-top: 2px; }
+/* "Use for: Step NN" — picking a downloaded model for the open project's film steps (models_downloaded.js) */
+.dl-use { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; margin: 2px 0 8px 26px; font-size: var(--text-xs); }
+.dl-also__item .dl-use { margin-left: 0; }
+.dl-use__lead { color: var(--fg-muted); }
+.dl-use__step { display: inline-flex; align-items: center; gap: 4px; cursor: pointer; }
+/* Video / Image / Audio Models frames: content from the top (the list no longer stretches to the frame's height, which
+   pushed the downloaded models and the fold button to the bottom when the other models fold away) */
+fieldset.model-frame { justify-content: flex-start; }
+fieldset.model-frame > .model-list { flex: 0 0 auto; }
+fieldset.model-frame > small { margin-top: var(--space-3, 12px); padding-top: 0; }
+/* a downloaded model stays in view when experimental models are hidden (FLUX.2 klein 4B: its heading stood empty and its
+   "Use for" boxes showed without its name) */
+#modelGrid.hide-advanced .model-list label.opt[data-advanced].dl-here { display: flex; }
+#modelGrid.hide-advanced label[data-advanced]:not(.dl-here):not(:has(input:checked)) + .dl-use { display: none; }
+/* "Use for": one film step per line, the boxes in one column under the model */
+.dl-use { flex-direction: column; flex-wrap: nowrap; align-items: flex-start; gap: 4px; }
+.dl-use__step { display: flex; }
+.dl-use > small { margin-left: 0; }
+.dl-also__item .dl-use, .dl-also__item .dl-use__lead { font-size: var(--text-xs); }
+.dl-also__item .dl-use { margin-top: 4px; }
+/* "Film steps of project": the project whose steps the Use-for boxes set */
+.dl-pick-project { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; margin: 0 0 12px; }
+.dl-pick-project label { font-weight: 600; font-size: var(--text-sm); }
+.dl-pick-project select { min-width: 240px; min-height: 36px; padding: 4px 8px; background: var(--c-field, var(--bg)); color: var(--c-strong, inherit); border: 1px solid var(--c-line, var(--border)); border-radius: 6px; font: inherit; }
+.dl-pick-project small { flex-basis: 100%; color: var(--fg-muted); font-size: var(--text-xs); }
