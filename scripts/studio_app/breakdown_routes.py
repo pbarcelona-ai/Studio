@@ -192,5 +192,9 @@ def _sl_approve(r: Request):
     sl = shot_list.load(d)
     if not sl.get("scenes"):
         raise PlanError("there is no shot list to approve yet")
+    import shot_sync
+    problems = shot_sync.check(d, sl)            # it has to film the screenplay as it is now, scene by scene, line by line
+    if problems:
+        raise PlanError(shot_sync.summary(problems))
     gates.approve(d, "shotlist", shot_list.gate_data(sl))
     return _sl_view(d)

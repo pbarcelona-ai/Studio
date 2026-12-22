@@ -461,6 +461,35 @@ def problems(text: str, names: list[str], step: int = step_numbers.KEYFRAMES) ->
     return out
 
 
+def outsiders(text: str, names: list[str], shot_characters: list[str]) -> list[str]:
+    """The project's characters a keyframe prompt names that are not in the shot (#5: S004-07's prompt named "Kibble the
+    security officer" with no Kibble in the shot, and the model drew a policeman with no reference to follow). Names
+    are compared by who they are ("CAPTAIN TOMMY" is TOMMY)."""
+    from character_identity import canonical_character_key as key
+    inside = {key(c) for c in shot_characters or [] if str(c).strip()}
+    low = str(text or "").lower()
+    out = []
+    for n in names:
+        k = key(n)
+        if k and k not in inside and re.search(rf"\b{re.escape(n.lower())}\b", low) and n not in out:
+            if not any(re.search(rf"\b{re.escape(n.lower())}\b", str(c).lower()) for c in shot_characters or []):
+                out.append(n)
+    return out
+
+
+def drop_outsiders(text: str, gone: list[str]) -> str:
+    """The prompt without the sentences that name a character who is not in the shot. The first sentence (the look,
+    shot size and frame) stays, with the name taken out of it."""
+    if not gone:
+        return text
+    pat = re.compile(r"\b(?:" + "|".join(re.escape(n) for n in sorted(gone, key=len, reverse=True)) + r")\b", re.IGNORECASE)
+    parts = _SENTENCES.split(str(text or ""))
+    keep = [parts[0]] + [p for p in parts[1:] if not pat.search(p)] if parts else []
+    if keep and pat.search(keep[0]):
+        keep[0] = re.sub(r"\s*(?:,|\band\b)?\s*" + pat.pattern + r"(?:'s)?", "", keep[0], flags=re.IGNORECASE).strip()
+    return " ".join(x for x in keep if x.strip())
+
+
 def fix_prompt(text: str, names: list[str], step: int = step_numbers.KEYFRAMES) -> str:
     """The prompt rewritten so `problems` finds nothing: one still moment (each moving clause one held pose, later
     stages gone), each character once, nothing named that is not there. Still sentences stay word for word."""

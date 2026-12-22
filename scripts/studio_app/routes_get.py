@@ -494,6 +494,8 @@ def _v2_dialogue(r: Request):
     if not slug:
         return {"lines": [], "scenes": [], "dialect": "american", "cast": {}}
     pd = pdir(slug, "book")
+    from studio_app import dialogue_record
+    recorded = dialogue_record.load(pd)
     vc: dict[str, Any] = {}
     profiles: dict[str, Any] = {}
     baselines_raw: dict[str, Any] = {}
@@ -525,6 +527,8 @@ def _v2_dialogue(r: Request):
     # Build canonical-character-key alias maps (e.g. ARTHUR <-> ARTHUR PENN) + continuity voice gender fallback
     import character_identity as _ci_dlg
     cb_voice_gender: dict[str, str] = {}
+    cb_desc: dict[str, str] = {}                 # a character's book words, for casting its voice by age and sex (#18)
+    qwen_taken: dict[str, str] = {}
     all_cast_names: list[str] = list(vc.keys()) + list(profiles.keys()) + list(baselines_raw.keys())
     for cb_cand in (pd / f"{slug}.json", pd / "continuity.json"):
         if cb_cand.is_file():
@@ -536,6 +540,9 @@ def _v2_dialogue(r: Request):
                         all_cast_names.append(cn)
                         if c_ent.get("voice"):
                             cb_voice_gender[cn.lower()] = str(c_ent["voice"]).strip().lower()
+                        rec = c_ent.get("record") if isinstance(c_ent.get("record"), dict) else {}
+                        cb_desc[cn.lower()] = " ".join(str(x or "") for x in (c_ent.get("voice"), rec.get("who"),
+                                                                              rec.get("age"), c_ent.get("token")))
                 break
             except (OSError, ValueError):
                 pass
@@ -688,14 +695,19 @@ def _v2_dialogue(r: Request):
                             "audio_url": f"/file/{slug}/{rel_f}",
                         }
                 ch_gender = cb_voice_gender.get(char.lower()) or gender_canon.get(ch_canon) or ""
-                if ch_gender == "female":
+                ch_desc = cb_desc.get(char.lower()) or next((v for k, v in cb_desc.items() if _norm_voice_char(k) == ch_norm), "") \
+                    or ch_gender
+                if ch_gender == "child" or pipeline_engines.who_speaks(ch_desc)[1] == "child":
+                    fallback_voice = "af_sky" if pipeline_engines.who_speaks(ch_desc)[0] == "woman" else "am_puck"
+                elif ch_gender == "female" or pipeline_engines.who_speaks(ch_desc)[0] == "woman":
                     fallback_voice = "bf_emma" if dialect == "british" else "af_bella"
                 else:
                     fallback_voice = "bm_fable" if dialect == "british" else "am_puck"
                 voice = ov.get("voice") or vc_lc.get(char.lower()) or vc_norm.get(ch_norm) or vc_canon.get(ch_canon) or cp.get("kokoro_voice") or fallback_voice
                 wav_rel = f"audio/dialogue/{lid}.wav"
                 wav_path = pd / wav_rel
-                has_audio = wav_path.is_file() and wav_path.stat().st_size > 100
+                has_audio = (wav_path.is_file() and wav_path.stat().st_size > 100
+                             and dialogue_record.is_current(recorded.get(lid), ov.get("text", text)))   # changed: record again (#9)
                 if sc_id not in scenes_seen:
                     scenes_seen.append(sc_id)
                 eff_speed = ov.get("speed") if ov.get("speed") is not None else cp.get("speed", 1.0)
@@ -711,7 +723,8 @@ def _v2_dialogue(r: Request):
                     "kokoro_voice": ov.get("kokoro_voice") or cp.get("kokoro_voice") or voice,
                     "kokoro_blend": ov.get("kokoro_blend") or cp.get("kokoro_blend") or "",
                     "macos_voice": ov.get("macos_voice") or cp.get("macos_voice") or "",
-                    "qwen_voice": ov.get("qwen_voice") or cp.get("qwen_voice") or pipeline_engines.qwen_voice_for(ov.get("kokoro_voice") or cp.get("kokoro_voice") or voice),
+                    "qwen_voice": ov.get("qwen_voice") or cp.get("qwen_voice") or pipeline_engines.qwen_voice_cast(
+                        ch_desc, str(ov.get("kokoro_voice") or cp.get("kokoro_voice") or voice), qwen_taken, ch_canon or char),
                     "persona": ov.get("persona") or cp.get("persona") or "",
                     "emotion": ov.get("emotion", "natural"),
                     "speed": float(eff_speed if eff_speed is not None else 1.0),

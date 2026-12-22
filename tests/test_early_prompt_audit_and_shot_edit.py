@@ -21,6 +21,13 @@ import step_layout  # noqa: E402
 from studio_app import early_prompt_audit, upstream_policy  # noqa: E402
 
 
+@pytest.fixture(autouse=True)
+def _no_local_writer(monkeypatch):
+    """The audits ask the local writer first: a real Ollama on this machine would answer in place of the mocked AI."""
+    import bookkit
+    monkeypatch.setattr(bookkit, "default_local_model", lambda *a, **k: "")
+
+
 def _seed_project(tmp_path: Path) -> Path:
     (tmp_path / "test_book").mkdir(parents=True, exist_ok=True)
     pd = step_layout.project_path(tmp_path / "test_book")          # as layout.project_dir gives it: the step folders

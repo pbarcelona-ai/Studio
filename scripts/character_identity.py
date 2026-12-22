@@ -753,3 +753,59 @@ def check_non_twin_distinctness(
         "closest_character": closest,
         "threshold": threshold,
     }
+
+
+# ------------------------------------------------------------------------------------------ one character per person
+# A name with an off-screen note is a voice or a mention, never a figure to draw: "DAD (OFFSTAGE)", "MOM (V.O.)",
+# "DAD (REFERENCED ONLY)". Tommy and Judah got turnaround sheets for "Dad (offstage)" ("Never appears.").
+_OFFSCREEN_RE = re.compile(
+    r"(?i)[\(\[][^\)\]]*\b(?:off[- ]?stage|off[- ]?screen|off[- ]?camera|o\.\s?s\.?|v\.\s?o\.?|voice[- ]?over|voice\s+only|"
+    r"heard(?:\s+only)?|referenced(?:\s+only)?|mentioned(?:\s+only)?|unseen|not\s+seen|never\s+appears|on\s+(?:the\s+)?phone|"
+    r"pre[- ]?lap|filtered|intercom|radio)\b[^\)\]]*[\)\]]")
+
+
+def is_offscreen_name(name: str) -> bool:
+    """True for a cue that is only heard or mentioned: "DAD (OFFSTAGE)", "MOM (HEARD ONLY)", "NARRATOR (V.O.)"."""
+    return bool(_OFFSCREEN_RE.search(str(name or "")))
+
+
+def resolve_cast_name(name: str, cast_names: list[str] | tuple[str, ...], *, overrides: dict[str, str] | None = None) -> str | None:
+    """The cast member a screenplay or shot name means. A role title, rank or bracket note is the same person:
+    "CAPTAIN TOMMY", "TOMMY (CAPTAIN)" -> "TOMMY"; "SECURITY OFFICER KIBBLE", "KIBBLE (SHRINKING TO TOY)" -> "KIBBLE".
+    None for an off-screen cue ("DAD (OFFSTAGE)"): nothing to draw. A name that is no one in the cast comes back as
+    it is (a new character, a crowd), so a caller can decide."""
+    raw = str(name or "").strip()
+    if not raw:
+        return None
+    names = [str(n).strip() for n in cast_names or [] if str(n or "").strip()]
+    for n in names:
+        if n.lower() == raw.lower():
+            return n
+    if is_offscreen_name(raw):
+        return None
+    key = canonical_character_key(raw, known_names=names, overrides=overrides)
+    hits = [n for n in names if canonical_character_key(n, known_names=names, overrides=overrides) == key]
+    return hits[0] if len(hits) == 1 else raw
+
+
+def normalize_shot_names(names: list[str], cast_names: list[str] | tuple[str, ...], *,
+                         overrides: dict[str, str] | None = None) -> list[str]:
+    """A shot's character list with each name resolved to its cast member, off-screen cues dropped, no repeats."""
+    out: list[str] = []
+    for n in names or []:
+        r = resolve_cast_name(str(n), cast_names, overrides=overrides)
+        if r and r not in out:
+            out.append(r)
+    return out
+
+
+# A description lifted from the middle of the story is not a description of a person: "He pulls out KIBBLE, an adult
+# soldier action figure…" made Kibble (a 12-inch toy) an adult man in every shot.
+_STORY_SENTENCE_RE = re.compile(
+    r"(?i)^\s*(?:he|she|they|it|then|and|but|so|as|when|while|suddenly|later|meanwhile|now|after|before|"
+    r"we|you|i)\b")
+
+
+def looks_like_story_sentence(text: str) -> bool:
+    """True when a 'description' is a sentence of the story (it starts with a pronoun or a time word)."""
+    return bool(_STORY_SENTENCE_RE.match(str(text or "")))

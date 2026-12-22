@@ -104,15 +104,10 @@ def _call_ollama_vision_json(
     if image_path is not None and image_path.is_file():
         msg["images"] = [base64.b64encode(image_path.read_bytes()).decode("ascii")]
 
-    payload = json.dumps(
-        {
-            "model": model,
-            "stream": False,
-            "format": "json",
-            "options": {"temperature": 0.1},
-            "messages": [msg],
-        }
-    ).encode("utf-8")
+    body: dict[str, Any] = {"model": model, "stream": False, "format": "json", "options": {"temperature": 0.1}, "messages": [msg]}
+    if "thinking" in lvq.capabilities(model, base):
+        body["think"] = False                     # qwen3.8 (the vision pick since #20): the JSON reply, not its thinking
+    payload = json.dumps(body).encode("utf-8")
     req = urllib.request.Request(
         f"{base}/api/chat",
         data=payload,

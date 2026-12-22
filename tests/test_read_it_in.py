@@ -109,6 +109,26 @@ class TestPipeline:
         assert not any("beat sheet" in s or "treatment" in s or "screenplay act" in s for s in steps) and "read it in: coverage" in steps
         assert out["scenes"] == 3 and screenplay.load_scene(tmp_path, "S002")["heading"] == "EXT. GARDEN - CONTINUOUS"
 
+    def test_the_users_screenplay_is_never_revised_and_the_story_is_locked(self, tmp_path):
+        import story_lock
+        from test_sources import FOUNTAIN
+        (tmp_path / "s.fountain").write_text(FOUNTAIN.replace(".THE CELLAR", "INT. CELLAR - NIGHT"))
+        src.store(tmp_path, src.from_file(tmp_path / "s.fountain"), True)
+        log = []
+        out = ri.ReadItIn(tmp_path, scripted(tmp_path, log)).run()
+        steps = [s for _, s in log]
+        assert not any("revision" in s for s in steps)                  # the scores were low, yet nothing was rewritten
+        assert out["rounds"] == 1                                       # one round of notes for the user
+        assert story_lock.kind(tmp_path) == "screenplay" and story_lock.locked(tmp_path)
+
+    def test_an_idea_is_recorded_as_an_idea_and_is_not_locked_until_approved(self, idea_book):
+        import story_lock
+        ri.ReadItIn(idea_book, ri.fake_ask(idea_book)).run()
+        assert story_lock.kind(idea_book) in ("idea", "prose")
+        assert not story_lock.locked(idea_book)
+        screenplay.approve(idea_book, adaptation.load(idea_book))
+        assert story_lock.locked(idea_book)
+
     def test_the_critique_stops_when_both_are_happy(self, idea_book):
         fake = ri.fake_ask(idea_book)
 

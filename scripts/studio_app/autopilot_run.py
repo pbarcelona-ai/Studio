@@ -301,7 +301,7 @@ def _apply_recommended(slug: str, step: int, rep: dict[str, Any]) -> tuple[int, 
                 "line_index": it["line_index"] if isinstance(it.get("line_index"), int) else -1,
                 "field": it.get("field") or it.get("element_type") or "", "issue": it.get("issue") or "",
                 "replacement_text": text, "option_label": str(best.get("label") or "Kept as written (no fix offered)"),
-                "keep_original": not text, "record_sync": True}
+                "keep_original": not text, "record_sync": True, "auto": True}
         try:
             _call("POST", "/api/v2_early_audit_resolve", body)
             applied += 1
@@ -344,6 +344,50 @@ def _props_and_backdrops(slug: str, q: str, visual: str) -> None:
             _say(f"  ⚠ {it['name']} not made: {e}")
 
 
+def _check_screenplay(slug: str) -> dict[str, Any]:
+    """Buried scene headings get their own scenes, a missing ending is written from the input (screenplay_check.py),
+    and what is left (lines said otherwise, or missing inside the story) is listed."""
+    rep = _quiet("POST", "/api/v2_screenplay_check", {"project": slug, "fix": True}) or {}
+    for x in rep.get("split") or []:
+        _say(f"  ✓ Step 08: {x.get('scene')}: the heading {x.get('heading')} " + (f"now starts {x['new_scene']}." if x.get("new_scene") else "is now the scene's heading."))
+    for x in (rep.get("written") or {}).get("added") or []:
+        _say(f"  ✓ Step 08: the end of the story was missing: written as {', '.join(x.get('scenes') or [])} from the input (please read it).")
+    missing = [m for m in rep.get("missing_lines") or [] if not m.get("reworded")]
+    if missing:
+        _say(f"  ⚠ Step 08: {len(missing)} line(s) of the input are not in the screenplay: " + "; ".join(f"\"{m['text'][:50]}\"" for m in missing[:6]))
+    # the gate (#22): a heading still buried, the end still missing, or new scenes nobody has read stop the run
+    written = (rep.get("written") or {}).get("added") or []
+    left_end = [g for g in (rep.get("written") or {}).get("left") or [] if g.get("ending")]
+    if rep.get("buried_headings") or written or left_end:
+        why = (["scene headings are still inside other scenes: " + ", ".join(b["scene"] for b in rep["buried_headings"])]
+               if rep.get("buried_headings") else [])
+        why += [f"the end of the story was written as {', '.join(x['scenes'])}: read it" for x in written]
+        why += ["the end of the story is missing and could not be written: " + "; ".join(f"\"{ln['text'][:40]}\"" for ln in g["lines"][:3])
+                for g in left_end]
+        raise StepFailed("Step 08 needs you: " + "; ".join(why) + ". Approve the screenplay in Step 08, then run Make Full Film again.")
+    return rep
+
+
+def _keep_input_facts(slug: str) -> None:
+    """The input's facts (how each character looks and dresses) win over the continuity book (story_facts.py)."""
+    rep = _quiet("POST", "/api/v2_story_facts_restore", {"project": slug}) or {}
+    for x in rep.get("fixed") or []:
+        _say(f"  ✓ {x.get('character')}: {x.get('book')} {x.get('garment')} back to the input's {x.get('input')} {x.get('garment')}.")
+    for x in rep.get("left") or []:
+        _say(f"  ⚠ {x.get('character')}: the book has {x.get('book')} where the input says {x.get('input')} (\"{x.get('quote')}\").")
+
+
+def _merge_cast(slug: str) -> None:
+    """One cast file per person and the book's names in the shot list (studio_app/cast_merge.py)."""
+    rep = _quiet("POST", "/api/v2_cast_merge", {"project": slug}) or {}
+    for m in rep.get("moved") or []:
+        _say(f"  ✓ Cast: {m.get('name')} is {m.get('into')} (one cast sheet per person).")
+    if rep.get("shot_names_changed"):
+        _say(f"  ✓ Cast: {rep['shot_names_changed']} shot(s) now name the cast as the continuity book does.")
+    for x in rep.get("stale_locks") or []:
+        _say(f"  ⚠ {x.get('scene')}: the locked look of {x.get('character')} was made from an older cast description and is not used.")
+
+
 def _approve_continuity(slug: str, again: bool = False) -> None:
     """Approve the Step 09 continuity book as it is now (the shot list is written only from an approved book). A refusal
     stops the run with its reason: without the approval Step 14 cannot start."""
@@ -370,6 +414,18 @@ def _keyframe_audits(slug: str) -> None:
     except StepFailed as e:
         _say(f"  ⚠ Shot continuity audit not run: {e}")
     _free_gpu()
+
+
+def _stop_on_attention(slug: str, kind: str, step: str, before: str) -> None:
+    """Stop the run when a keyframe (or clip) failed its checks: it is listed, and the run goes on once each is made
+    again or accepted (Accept in the step, /api/v2_attention_accept)."""
+    bad = ((_quiet("GET", f"/api/v2_attention?project={slug}") or {}).get(kind)) or []
+    if not bad:
+        return
+    for b in bad[:12]:
+        _say(f"  ✗ {b['id']}: " + "; ".join(b.get("problems") or ["failed its check"]))
+    raise StepFailed(f"{len(bad)} {kind[:-1]}(s) need attention in {step} (listed above): make them again or accept "
+                     f"them, then run Make Full Film again. Stopped before {before}.")
 
 
 def _plate_audit(slug: str) -> None:
@@ -400,6 +456,50 @@ def _plate_audit(slug: str) -> None:
     _free_gpu()
 
 
+# ---------------------------------------------------------------- the engines (#1, #23)
+# Part B defaults: what each step uses when the project has no pick of its own (all local)
+DEFAULT_ENGINES = {"voice": "qwen3_tts", "score": "ace_step", "foley": "mmaudio_video"}
+_NO_SCORE = ("none", "no score", "silent", "off")
+
+
+def pick_engines(slug: str, cfg: dict[str, Any], *, picks: dict[str, str] | None = None,
+                 ready: Any = None) -> dict[str, str]:
+    """The voice, score and effects engines of this run: the project's Step 03 picks (steps 16 and 17) first, then
+    the Make Full Film window, then the defaults above when installed. A score mood of "none" means no score."""
+    from studio_app import engines, step_numbers
+    ready = ready or engines.ready
+    if picks is None:
+        picks = (_quiet("GET", f"/api/v2_step_models?project={slug}") or {}).get("step_models") or {}
+
+    def kind_of(e: str) -> str:
+        return str((engines.ENGINES.get(e) or {}).get("kind") or "")
+
+    voice_pick = str(picks.get(str(step_numbers.DIALOGUE)) or picks.get(str(step_numbers.VOICES)) or "")
+    voice = voice_pick if kind_of(voice_pick) == "voice" or voice_pick in ("kokoro", "indextts2", "piper") else ""
+    voice = voice or str(cfg.get("voiceEngine") or "")
+    if not voice and ready(DEFAULT_ENGINES["voice"]):
+        voice = DEFAULT_ENGINES["voice"]
+    sound_pick = str(picks.get(str(step_numbers.SCORE)) or "")
+    score = sound_pick if kind_of(sound_pick) == "music" else (DEFAULT_ENGINES["score"] if ready(DEFAULT_ENGINES["score"]) else "")
+    foley = sound_pick if kind_of(sound_pick) == "sfx" else (DEFAULT_ENGINES["foley"] if ready(DEFAULT_ENGINES["foley"]) else "")
+    if str(cfg.get("scoreMood") or "").strip().lower() in _NO_SCORE:
+        score = "none"
+    return {"voice": voice, "score": score, "foley": foley}
+
+
+def _score_text(slug: str, mood: str) -> str:
+    """The words the music engine scores from: the mood and the film's own tone, never a lyric (instrumental)."""
+    tone = ""
+    try:
+        import adaptation
+        from layout import project_dir as pdir
+        tone = str((adaptation.load(pdir(slug, "book")) or {}).get("logline") or "").strip()
+    except Exception:  # noqa: BLE001 - no plan: the mood alone
+        tone = ""
+    return f"Instrumental film score, {mood or 'cinematic'}" + (f", for a film that is {tone[:160]}" if tone else "") + \
+        ", no vocals, no lyrics."
+
+
 # ---------------------------------------------------------------- the steps
 def run(slug: str, cfg: dict[str, Any], look_recipe: dict[str, Any] | None = None, writer: dict[str, Any] | None = None,
         text_model: str = "") -> dict[str, Any]:
@@ -407,7 +507,9 @@ def run(slug: str, cfg: dict[str, Any], look_recipe: dict[str, Any] | None = Non
     look = str(cfg.get("look") or "")
     visual = str(cfg.get("visualEngine") or "local")
     kf_limit = int(cfg.get("kfLimit") or 12)
-    dialect, voice, mood = str(cfg.get("dialect") or ""), str(cfg.get("voiceEngine") or ""), str(cfg.get("scoreMood") or "")
+    dialect, mood = str(cfg.get("dialect") or ""), str(cfg.get("scoreMood") or "")
+    eng = pick_engines(slug, cfg)
+    voice = eng["voice"]
     w = {k: v for k, v in (writer or {}).items() if k in ("engine", "claude_model") and v}
     w = w if w.get("engine") else {}
 
@@ -452,6 +554,7 @@ def run(slug: str, cfg: dict[str, Any], look_recipe: dict[str, Any] | None = Non
     else:
         _say(f"  ✓ Screenplay ready ({len(sp['scenes'])} scenes).")
     _audit(slug, 5, 6, 7, 8)
+    _check_screenplay(slug)
 
     # 4. Step 09: continuity book
     _stage(38, "Step 09: Building & approving continuity book…")
@@ -459,6 +562,7 @@ def run(slug: str, cfg: dict[str, Any], look_recipe: dict[str, Any] | None = Non
     if not cb or not (cb.get("book") or {}).get("characters"):
         _call("POST", "/api/continuity_bootstrap", {"project": slug})
     _audit(slug, 9)
+    _keep_input_facts(slug)
     _approve_continuity(slug)
 
     # Step 10: the props and dynamic backdrops the script names, each with its picture (it was only audited, so a new
@@ -468,6 +572,7 @@ def run(slug: str, cfg: dict[str, Any], look_recipe: dict[str, Any] | None = Non
 
     _stage(42, "Step 11: Syncing cast dossiers…")
     _quiet("GET", f"/api/characters?{q}")
+    _merge_cast(slug)
     _audit(slug, 11, 12)
 
     # Step 12: every outfit of every character: its eight views (the front first: the others are turned from it), then its
@@ -525,8 +630,15 @@ def run(slug: str, cfg: dict[str, Any], look_recipe: dict[str, Any] | None = Non
         _say("  Generating shot list…")
         _call("POST", "/api/shot_list", {"project": slug, "queue": True, **w})
         _wait_for_studio_job()
+    _merge_cast(slug)                            # the shot writer names CAPTAIN TOMMY as well as TOMMY
+    sync = (_quiet("POST", "/api/v2_shot_sync", {"project": slug}) or {}).get("issues") or []
+    if sync:                                     # written from an older screenplay, or it lost scenes or lines: written again, once
+        _say(f"  ↻ The shot list does not match the screenplay ({len(sync)} problem(s)); writing it again from the screenplay…")
+        _call("POST", "/api/shot_list", {"project": slug, "queue": True, "force": True, **w})
+        _wait_for_studio_job()
+        _merge_cast(slug)
     _audit(slug, 14, 3)
-    _quiet("POST", "/api/shot_list_approve", {"project": slug})
+    _call("POST", "/api/shot_list_approve", {"project": slug})     # refused (the run stops) if it still does not film the screenplay
     _say("  ✓ Shot list ready & approved.")
 
     # 6. Steps 15-16: voices and the spoken lines (only the scenes of the shots this run draws)
@@ -552,11 +664,17 @@ def run(slug: str, cfg: dict[str, Any], look_recipe: dict[str, Any] | None = Non
     _say(f"  ✓ Spoken dialogue ready ({len(lines)} line(s) scoped to rendered shots).")
     _audit(slug, 15, 16)
 
-    # 7. Step 17: score and a silent effects track
-    _stage(70, f"Step 17: Generating Cinematic Score ({mood}) & Silent SFX track…")
-    _call("POST", "/api/v2_sound_design_render", {"project": slug, "kind": "foley", "preset": "silent"})
-    _call("POST", "/api/v2_sound_design_render", {"project": slug, "kind": "score", "mood": mood})
-    _say("  ✓ Score & Silent SFX tracks rendered.")
+    # 7. Step 17: the score, by a music model, or none (#1: the preview synth is never the film's score). The effects
+    # are made after the clips (MMAudio watches them).
+    if eng["score"] == "none":
+        _stage(70, "Step 17: No score (the film plays without music).")
+    elif eng["score"]:
+        _stage(70, f"Step 17: Scoring the film ({mood or 'cinematic'}) with {eng['score']}…")
+        _call("POST", "/api/v2_sound_design_render", {"project": slug, "kind": "score", "mood": mood,
+                                                      "engine": eng["score"], "prompt": _score_text(slug, mood)})
+        _say("  ✓ Score rendered.")
+    else:
+        _say("  ⚠ No music model is installed (ACE-Step or MusicGen in Models & Hardware): the film has no score.")
     _audit(slug, 17)
 
     # 8. Step 18: keyframes (skipping drawn, locked and From text shots)
@@ -577,6 +695,7 @@ def run(slug: str, cfg: dict[str, Any], look_recipe: dict[str, Any] | None = Non
             _say(f"  ⚠ Keyframe {sh.get('id')} failed ({e}) — continuing queue.")
     _say("  ✓ Keyframes ready" + (f" ({kf_failed} failed — re-run to resume)." if kf_failed else "."))
     _plate_audit(slug)
+    _stop_on_attention(slug, "keyframes", "Step 18", "video")   # a wrong picture is never animated (#3)
 
     # 8b. Step 19: the clips
     _stage(85, "Step 19: Making the video clips…")
@@ -590,6 +709,7 @@ def run(slug: str, cfg: dict[str, Any], look_recipe: dict[str, Any] | None = Non
         _say(f"  ⚠ Video clip {f['id']} failed ({f['error']})")
     nf = len(vids.get("failed") or [])
     _say(f"  ✓ Video clips ready: {len(vids.get('done') or [])} made" + (f" ({nf} failed — re-run to resume)." if nf else "."))
+    _stop_on_attention(slug, "clips", "Step 19", "the edit")     # a clip that failed its checks is not cut in (#19)
 
     # 8c. Step 20: lip-sync, not fatal
     _stage(88, "Step 20: Lip-syncing speaking shots (engine chosen by style)…")
@@ -605,13 +725,35 @@ def run(slug: str, cfg: dict[str, Any], look_recipe: dict[str, Any] | None = Non
         _say(f"  ⚠ Lip-sync skipped: {e}")
     _audit(slug, 20, 21)
 
+    # 8d. Step 17 effects: MMAudio listens to the clips themselves, so the sounds land on what is seen (#1)
+    if eng["foley"]:
+        _stage(89, f"Step 17: Sound effects from the clips ({eng['foley']})…")
+        try:
+            _call("POST", "/api/v2_sound_design_render", {"project": slug, "kind": "foley", "engine": eng["foley"],
+                                                          "prompt": "the sounds of what is on screen, no music, no voices"})
+            _say("  ✓ Effects track rendered.")
+        except StepFailed as e:
+            _say(f"  ⚠ Effects not made: {e}")
+    else:
+        _say("  ⚠ No effects model is installed (MMAudio in Models & Hardware): the film has no effects track.")
+
     # 9. Step 22: the mix
     _stage(90, "Step 22: Mixing Dialogue, Foley & Score stems…")
-    _call("POST", "/api/v2_audio_mix_render", {"project": slug, "dialogue_db": 0, "foley_db": -3, "score_db": -6, "ducking": True})
+    _call("POST", "/api/v2_audio_mix_render", {"project": slug, "dialogue_db": 0, "foley_db": -3, "score_db": -6, "ducking": True,
+                                                "normalize_lufs": True, "lufs": -16})
     _say("  ✓ Master audio mixed.")
     _audit(slug, 22)
 
-    # 10. Step 23: the film
+    # 10. Step 23: the film, after the final check (#21): clips, lines in their shots, words on screen, loudness
+    _stage(94, "Final check: clips, lines, words on screen and loudness…")
+    pre = _call("POST", "/api/v2_preflight", {"project": slug}) or {}
+    if pre.get("problems"):
+        for p in pre["problems"][:15]:
+            _say(f"  ✗ {p.get('shot') or 'film'}: {p.get('text')}")
+        raise StepFailed(f"The final check found {len(pre['problems'])} problem(s) (listed above; all in qa/preflight.json). "
+                         "Fix them and run Make Full Film again; the film was not made.")
+    _say(f"  ✓ Final check passed ({(pre.get('checked') or {}).get('text_frames', 0)} frames read for words on screen, "
+         f"mix at {(pre.get('checked') or {}).get('lufs')} LUFS).")
     _stage(96, "Step 23: Assembling 16:9 Master Cinema MP4…")
     _call("POST", "/api/v2_export_make", {"project": slug, "target": "master_mp4"})
     _audit(slug, 23)

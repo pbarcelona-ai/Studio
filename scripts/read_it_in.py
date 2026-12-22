@@ -471,9 +471,11 @@ class ReadItIn:
         return [{**screenplay.clean_scene(s), "block": s["block"], "act": n} for s in d["scenes"]]
 
     # ---- 5.8 critique
-    def critique(self, scenes: list[dict], acts: list[dict], rounds_done: list[dict]) -> tuple[list[dict], list[dict]]:
+    def critique(self, scenes: list[dict], acts: list[dict], rounds_done: list[dict], *, as_written: bool = False) -> tuple[list[dict], list[dict]]:
+        """Script doctor and director notes; the screenwriter revises until both score min_score. as_written (the user's
+        own screenplay): one round of notes for the user, and the script is never revised (story_lock.py)."""
         rounds = list(rounds_done)
-        while len(rounds) < self.max_rounds:
+        while len(rounds) < (1 if as_written else self.max_rounds):
             r = len(rounds) + 1
             script = script_text(scenes)
             self.say("critique", f"Your script doctor is reading draft {r}")
@@ -495,7 +497,7 @@ class ReadItIn:
                                 f"read it in: critique round {r}", check_notes)
             rounds.append({"round": r, "doctor": doctor, "director": director})
             write_json(self.dir / "critique.json", rounds)
-            if doctor["score"] >= self.min_score and director["score"] >= self.min_score:
+            if as_written or (doctor["score"] >= self.min_score and director["score"] >= self.min_score):
                 break
             scenes = self.revise(scenes, acts, doctor, director, r)
             write_json(self.dir / "screenplay.json", {"scenes": scenes})
@@ -614,6 +616,8 @@ class ReadItIn:
         if self.state.get("stamp") != self.stamp:
             self.state = {"stamp": self.stamp, "done": []}
         self.finish("ingest")
+        import story_lock
+        story_lock.record(self.pdir, story_lock.classify(src["screenplay_only"], src["text"]), words(src["text"]))
         if src["screenplay_only"]:
             return self.run_existing(src)
         cov = self.stage("coverage", lambda: self.coverage(src))
@@ -650,12 +654,12 @@ class ReadItIn:
         (self.dir / "screenplay.partial.json").unlink(missing_ok=True)
         return {"scenes": scenes}
 
-    def finish_up(self, scenes: list[dict], cov: dict, acts: list[dict], plan: dict, treatment: str) -> dict:
+    def finish_up(self, scenes: list[dict], cov: dict, acts: list[dict], plan: dict, treatment: str, *, as_written: bool = False) -> dict:
         if self.done("critique"):
             data = read_json(self.dir / "screenplay.json", {})
             scenes, rounds = data["scenes"], read_json(self.dir / "critique.json", [])
         else:
-            scenes, rounds = self.critique(scenes, acts, [])
+            scenes, rounds = self.critique(scenes, acts, [], as_written=as_written)
             self.finish("critique")
         write_json(self.dir / "screenplay.json", {"title": cov.get("logline", ""), "scenes": scenes})
         aplan = self.result(scenes, cov, acts, plan, treatment)
@@ -663,8 +667,8 @@ class ReadItIn:
         import contextlib
         with contextlib.suppress(Exception):
             from studio_app import early_prompt_audit
-            early_prompt_audit.audit_step(self.pdir, self.pdir.name, 7, use_llm=self.use_llm_audit, auto_apply=True, record_sync=False)
-            early_prompt_audit.audit_step(self.pdir, self.pdir.name, 8, use_llm=self.use_llm_audit, auto_apply=True, record_sync=False)
+            early_prompt_audit.audit_step(self.pdir, self.pdir.name, 7, use_llm=self.use_llm_audit, auto_apply=not as_written, record_sync=False)
+            early_prompt_audit.audit_step(self.pdir, self.pdir.name, 8, use_llm=self.use_llm_audit, auto_apply=not as_written, record_sync=False)
         self.finish("result")
         last = rounds[-1] if rounds else {}
         summary = {"scenes": len(scenes), "minutes": round(sum(float(s["block"]["seconds"]) for s in scenes) / 60, 1), "rounds": len(rounds),
@@ -700,7 +704,7 @@ class ReadItIn:
         self._set_story_craft(cov)
         acts = [{"n": 1, "name": "The screenplay", "purpose": "as written", "share": 1, "beats": []}]
         (self.dir / "treatment.md").write_text("(An existing screenplay was read in; no treatment was written.)\n", encoding="utf-8")
-        return self.finish_up(scenes, cov, acts, {"kept": [], "ending": "as written"}, "")
+        return self.finish_up(scenes, cov, acts, {"kept": [], "ending": "as written"}, "", as_written=True)
 
     def stage(self, name: str, fn: Callable[[], dict]) -> dict:
         if self.done(name) and (self.dir / f"{name}.json").is_file():

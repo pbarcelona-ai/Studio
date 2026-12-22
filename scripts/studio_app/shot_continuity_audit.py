@@ -221,6 +221,21 @@ def apply_deterministic_shot_fixes(
     return fixes
 
 
+# Text about a change, not a description of the shot: "Updated to show…", "Ensure the dog…", "Shot 3 now…",
+# "(changed from …)". Written into a composition it ends up in the keyframe prompt.
+_CHANGE_NOTE_RE = re.compile(
+    r"(?i)(?:^|[\s(\[])(?:updated?\s+(?:to|so|the|composition|shot)|ensur(?:e|es|ing)\b|make\s+sure|"
+    r"changed?\s+(?:to|from)|now\s+(?:reads|shows|states)|instead\s+of\b|adjust(?:ed)?\s+(?:to|the|so)|"
+    r"correct(?:ed)?\s+(?:to|the)|fix(?:ed)?\s+(?:to|the|so)|removed?\s+(?:the\s+)?(?:phrase|reference|mention)|"
+    r"(?:previous|prior|earlier|original)\s+(?:shot|version|composition|text)|as\s+(?:in|per)\s+shot\s*\d|"
+    r"\bshot\s*#?\d+\b|\bper\s+the\s+(?:audit|note|fix)|\bfor\s+continuity\b|\bcontinuity\s+fix)")
+
+
+def is_change_note(text: str) -> bool:
+    """True when an auditor's replacement text talks about the change instead of describing the shot."""
+    return bool(_CHANGE_NOTE_RE.search(str(text or "")))
+
+
 def audit_scene_shots_llm(
     sc: dict[str, Any],
     *,
@@ -230,7 +245,6 @@ def audit_scene_shots_llm(
     timeout: float = 45.0,
 ) -> tuple[list[dict[str, Any]], str]:
     """Use Ollama Vision/LLM or Gemini 3.8 Flash to audit shot-to-shot continuity, prop persistence, and proportions."""
-    from studio_app import set_vision_sync as svs
 
     raw_shots = sc.get("shots")
     shots: list[Any] = raw_shots if isinstance(raw_shots, list) else []
@@ -290,9 +304,11 @@ def audit_scene_shots_llm(
         f"SCENE SHOTS:\n{json.dumps(compact_shots, ensure_ascii=False)}"
     )
 
-    parsed, engine = svs._call_ollama_vision_json(prompt, None, timeout=timeout)
-    if not parsed:
-        parsed, engine = svs._call_gemini_vision_json(prompt, None, timeout=timeout)
+    # The shot list is text: it is checked by the writer that wrote it (Qwen 27B), not the small vision model, whose
+    # rewrites put "Updated to…", "ensure…" and "Shot 3…" into Tommy and Judah's compositions (#4). The vision model
+    # is the fallback, Gemini only with STUDIO_ALLOW_CLOUD_AI=1.
+    from studio_app import early_prompt_audit
+    parsed, engine = early_prompt_audit._call_ai_json(prompt, timeout=timeout)
     if not parsed:
         return [], ""
 
@@ -343,16 +359,32 @@ def audit_scene_shots_llm(
             )
             continue
         changed_fields: list[str] = []
+        before: dict[str, Any] = {}
+        after: dict[str, Any] = {}
+        refused: dict[str, str] = {}
         for field in ("composition", "blocking", "action", "lighting"):
             val = str(fx.get(field) or "").strip()
             if val and val != str(sh.get(field) or "").strip():
+                if is_change_note(val) or len(val) < 0.4 * len(str(sh.get(field) or "")):
+                    refused[field] = val[:600]            # a note about the change, or a stub: never written into the shot
+                    continue
+                before[field], after[field] = sh.get(field, ""), val[:600]
                 sh[field] = val[:600]
                 changed_fields.append(field)
         if isinstance(fx.get("props"), list):
-            clean_props = [str(p).strip()[:60] for p in fx["props"] if str(p).strip()]
+            clean_props = [str(p).strip()[:60] for p in fx["props"] if str(p).strip() and not is_change_note(str(p))]
             if clean_props != list(sh.get("props") or []):
+                before["props"], after["props"] = list(sh.get("props") or []), clean_props
                 sh["props"] = clean_props
                 changed_fields.append("props")
+        if refused:
+            applied.append({"shot": f"{sc_id}-{n:02d}", "scene_id": sc_id, "shot_n": n, "field": next(iter(refused)),
+                            "fields": list(refused), "severity": sev, "risk": risk, "ambiguous": True,
+                            "needs_user_decision": True, "fixed": False,
+                            "issue": f"{issue_txt} (the suggested text reads like a note about the change, so it was not applied)",
+                            "current_text": str(sh.get(next(iter(refused))) or ""),
+                            "options": [{"label": "Suggested", "summary": "the auditor's text, as written", "replacement_text": v}
+                                        for v in refused.values()]})
         if changed_fields:
             applied.append(
                 {
@@ -364,6 +396,8 @@ def audit_scene_shots_llm(
                     "needs_user_decision": False,
                     "fixed": True,
                     "issue": issue_txt,
+                    "before": before,                       # what was there: the change can be read and undone
+                    "after": after,
                 }
             )
     raw_bs = parsed.get("blind_spots")

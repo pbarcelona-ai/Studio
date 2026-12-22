@@ -396,3 +396,25 @@ def test_sync_segment_sends_liveportrait_to_its_runner(tmp_path, monkeypatch):
     lr.sync_segment(tmp_path, "liveportrait", plan, tmp_path / "v.mp4", tmp_path / "a.wav", tmp_path / "o.mp4",
                     lambda *a, **k: None, lambda *a: None, sys.executable, {"liveportrait": True})
     assert seen == [("v.mp4", "a.wav", "o.mp4")]
+
+
+@pytest.mark.skipif(not HAVE_FFMPEG, reason="needs ffmpeg")
+def test_a_lip_sync_with_a_short_picture_keeps_the_original(tmp_path, monkeypatch):
+    """#8: an engine that writes a few frames under the whole line fails by its picture, not its file length, and the
+    clip from before the lip-sync stays."""
+    pd = _project(tmp_path, "live_action")
+    monkeypatch.setattr(lr, "cast_profiles", lambda _s, _p: {})
+    vid, wav = _media(pd)
+    before = vid.read_bytes()
+
+    def short_latentsync(tool, video, audio, out, *, steps, guidance, seed):
+        subprocess.run(["ffmpeg", "-y", "-v", "error", "-i", str(video), "-i", str(audio), "-map", "0:v", "-map", "1:a",
+                        "-frames:v", "3", "-c:v", "libx264", "-pix_fmt", "yuv420p", str(out)], check=True)
+
+    pair = {"shot_id": "S001-02", "video": vid, "wavs": [wav], "speaker": "Jack", "characters": ["Jack"],
+            "is_two_shot": False, "speaker_side": ""}
+    res = lr.run_auto(ROOT, "film", pd, [pair], latentsync=short_latentsync, wav2lip=lambda *a: None, py=sys.executable,
+                      splice=lambda full, synced, out, box: False, backup_dir=pd / "videos" / "pre_lipsync",
+                      ready={"latentsync": True})
+    assert res["synced"] == [] and "of picture for" in res["failed"][0]["error"]
+    assert vid.read_bytes() == before

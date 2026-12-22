@@ -141,6 +141,14 @@ def plan_shot(pd: Path, slug: str, shot_id: str, *, ctx: dict[str, Any] | None =
     return plan_for(pd, slug, sc, sh, ctx=ctx, resolved=resolved)
 
 
+_SCREEN_RE = re.compile(r"(?i)\b(?:view\s?screen|viewport|main\s+screen|porthole|window|monitor|screen)\b|\bPOV\b")
+# a set named another way inside the shot's text: "in the interior starship bridge, Saturn reveal set"
+# (a stage stays: it is a place in a theatre story; an object set stays: "the chess set", "a tea set")
+_OTHER_SET_RE = re.compile(r"(?i),?\s*\b(?:in|inside|on|of)\s+(?:the\s+)?(?:[\w'-]+\s+){1,5}?"
+                           r"(?<!chess )(?<!tea )(?<!train )(?<!drum )(?<!tool )(?<!toy )(?<!box )(?<!dining )(?<!tv )"
+                           r"set\b(?![- ]?(?:up|s\b))")
+
+
 def plan_for(pd: Path, slug: str, sc: dict[str, Any], sh: dict[str, Any], *,
              ctx: dict[str, Any] | None = None, resolved: list[dict[str, Any]] | None = None) -> dict[str, Any]:
     """`plan_shot` for a scene and shot already read (the keyframe list builds every shot's prompt this way).
@@ -241,6 +249,16 @@ def plan_for(pd: Path, slug: str, sc: dict[str, Any], sh: dict[str, Any], *,
     # 3. the props: a Step 10 plate when there is room, else the book's words
     prop_lines: list[str] = []
     images = ctx.get("prop_images") or {}
+    # a viewscreen, window or POV shot: what fills the screen is its subject (#6: S012-01 and S019-07 came out as an
+    # empty bridge). The Step 10 picture of the planet or rock the shot names goes first, with a line saying so.
+    shot_text = f"{sh.get('composition') or ''} {sh.get('action') or ''}"
+    screen = _SCREEN_RE.search(f"{shot_text} {sh.get('type') or ''}")
+    on_screen: list[str] = []
+    if screen:
+        low_text = keyframe_context._norm_key(shot_text)
+        on_screen = [str(v.get("name") or k) for k, v in images.items()
+                     if k and len(k) > 2 and re.search(rf"\b{re.escape(k)}\b", low_text)]
+        prop_names = on_screen + [n for n in prop_names if n not in on_screen]
     # the book's props (the story's recurring objects: THE SUNFLOWER in 25 shots) take the picture slots before a
     # shot's own small props (a dried leaf in 4); S001-01 sent the leaf's plate and drew the sunflower from words
     ordered = list(dict.fromkeys(prop_names))
@@ -253,7 +271,11 @@ def plan_for(pd: Path, slug: str, sc: dict[str, Any], sh: dict[str, Any], *,
         if ent and len(refs) < MAX_REFS and _png(Path(ent["path"])) is not None:
             n = add_ref(Path(ent["path"]), "prop", disp, str((bp or {}).get("id") or ""))
             roles[-1]["label"] = f"Image {n} is {disp.lower() if disp.lower().startswith('the ') else 'the ' + disp.lower()}."
-            prop_lines.append(f"{disp} from image {n}, exactly as in image {n}.")
+            if pn in on_screen and screen:
+                prop_lines.append(f"The {screen.group(0).lower().replace('pov', 'view')} is filled by {disp} from image {n}, "
+                                  f"large and clear: {disp} is the subject of this shot.")
+            else:
+                prop_lines.append(f"{disp} from image {n}, exactly as in image {n}.")
         else:
             tok = cast_records.clean_field((bp or {}).get("token") or "", 140) if bp else ""
             prop_lines.append(f"{disp}: {tok}." if tok else f"{disp}.")
@@ -289,6 +311,10 @@ def plan_for(pd: Path, slug: str, sc: dict[str, Any], sh: dict[str, Any], *,
         return " ".join(keep)
 
     composition, blocking, action = once(composition), once(blocking), once(action)
+    if set_png is not None:
+        # one locked set (#6): "the curved panoramic bridge", "the Saturn reveal set" made a second design of it
+        composition, blocking, action = (_OTHER_SET_RE.sub("", t).strip() for t in (composition, blocking, action))
+        set_line += f" (the one {place.lower()} of the film: no other version of it)"
     # a pictured full figure put out of sight ("at the wheel", "in the cab") is moved beside the vehicle: the model
     # draws the whole reference figure anyway and a second one appeared (film 2 shot 11; prompt_rules rule 5)
     import prompt_rules
@@ -328,9 +354,10 @@ def plan_for(pd: Path, slug: str, sc: dict[str, Any], sh: dict[str, Any], *,
         # shot 20's party; prompt_rules rule 4)
         if cast and not prompt_rules.has_people(prompt_rules.facts_from_book(cast)):
             parts.append("There are no people anywhere.")
+    from studio_app import reference_clean        # the shot's words without franchise names (#7); the look's own stay
+    prompt = reference_clean.strip_franchise(" ".join(p.strip() for p in parts if p and p.strip()))
     if style:
-        parts.append(f"Style: {style}.")
-    prompt = " ".join(p.strip() for p in parts if p and p.strip())
+        prompt += f" Style: {style}."
     return {"prompt": prompt, "refs": refs, "roles": roles, "cast": names, "props": prop_names, "set": place,
             "scene_id": sc_id, "shot": sh, "heading": heading,
             "shot_id": f"{sc_id}-{int(sh.get('n') or 0):02d}" if str(sh.get('n') or '').isdigit() else sc_id}

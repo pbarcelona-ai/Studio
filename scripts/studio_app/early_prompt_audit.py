@@ -2327,9 +2327,15 @@ def audit_step(
     auto_apply: bool = True,
     record_sync: bool = True,
 ) -> dict[str, Any]:
-    """Run the prompt continuity audit for a single pipeline step (5, 6, 7, 8, 9, 12 or 14) and persist its report."""
+    """Run the prompt continuity audit for a single pipeline step (5, 6, 7, 8, 9, 12 or 14) and persist its report.
+    Once the story is locked (the input is a screenplay, or the screenplay is approved: story_lock.py) the Steps 05-08
+    audits only report: a model no longer rewrites the user's story."""
     step = int(step_num)
     t0 = time.time()
+    import story_lock
+    story_locked = step in story_lock.STORY_STEPS and story_lock.locked(pd)
+    if story_locked:
+        auto_apply = False
     if 1 <= step <= step_numbers.LAST:
         say(f"Step {step:02d} {step_numbers.STEPS[step - 1][3]}: checking the step against itself and the steps before it…")
     if step == 5:
@@ -2372,6 +2378,8 @@ def audit_step(
     say(f"Step {step:02d} done in {time.time() - t0:.0f}s: {n_issues} finding(s)"
         + (f", {n_dec} need your decision" if n_dec else "") + ".")
     rep["audited_at"] = round(time.time(), 2)
+    if story_locked:
+        rep["story_locked"] = True
     with contextlib.suppress(OSError):
         save_step_report(pd, step, rep)
     return rep

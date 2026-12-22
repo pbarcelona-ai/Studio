@@ -9,6 +9,7 @@
 Scenes come from the adaptation plan (adaptation.py); a shot's scene is adaptation.shot_scene().
 """
 import json
+import re
 import os
 from pathlib import Path
 
@@ -29,9 +30,67 @@ def lock_file(pdir: Path) -> Path:
     return step_layout.project_path(pdir) / "cast_lock.json"
 
 
-def load(pdir: Path) -> dict:
+def load(pdir: Path, *, raw: bool = False) -> dict:
+    """The scene locks. A character's locked look counts only while the continuity book still describes that character
+    as it did when the lock was made (`book_token`): the cast sheet is the one source of who someone is. Before, a lock
+    written from an old description stayed for good (Tommy and Judah: Mom in a mustard cardigan and Judah chest-high in
+    S001, against the sheets' black apron and knee-high dog). A stale or unrecorded lock keeps its reference picture,
+    loses its text, and is listed by stale_locks(). raw=True: the file as it is (for writing it back)."""
     d = read_json(lock_file(pdir), {})
-    return d.get("scenes", {}) if isinstance(d, dict) and isinstance(d.get("scenes"), dict) else {}
+    scenes = d.get("scenes", {}) if isinstance(d, dict) and isinstance(d.get("scenes"), dict) else {}
+    if raw or not scenes:
+        return scenes
+    book = _book_tokens(pdir)
+    out: dict = {}
+    for sid, sc in scenes.items():
+        if not isinstance(sc, dict):
+            continue
+        sc2 = dict(sc)
+        chars = {}
+        for name, e in (sc.get("characters") or {}).items():
+            if not isinstance(e, dict):
+                continue
+            e2 = dict(e)
+            if e2.get("token") and _stale(e2, book.get(str(name).strip().lower())):
+                e2.pop("token", None)
+            if e2:
+                chars[name] = e2
+        if chars:
+            sc2["characters"] = chars
+        else:
+            sc2.pop("characters", None)
+        if sc2:
+            out[sid] = sc2
+    return out
+
+
+def _book_tokens(pdir: Path) -> dict[str, str]:
+    """{lower-case name: the continuity book's description} of every character."""
+    doc = read_json(bookkit.continuity_file(pdir), {}) or {}
+    return {str(c.get("name") or "").strip().lower(): " ".join(str(c.get("token") or "").split())
+            for c in doc.get("characters") or [] if isinstance(c, dict) and str(c.get("name") or "").strip()}
+
+
+def _stale(entry: dict, book_token: str | None) -> bool:
+    """A locked look made from another description than the book's current one (or with none recorded)."""
+    if not book_token:
+        return False                          # not a book character: nothing to disagree with
+    if entry.get("book_token"):
+        return " ".join(str(entry.get("book_token") or "").split()) != book_token
+    # a lock from before book_token was recorded: kept while it still describes the book's character (an outfit
+    # change keeps most of the words), dropped when it has become someone else
+    words = lambda t: {w for w in re.findall(r"[a-z]{3,}", str(t).lower())}
+    want = words(book_token)
+    return bool(want) and len(want & words(entry.get("token"))) < 0.5 * len(want)
+
+
+def stale_locks(pdir: Path) -> list[dict]:
+    """The scene locks whose look no longer applies (see load()): [{scene, character, token}]."""
+    book = _book_tokens(pdir)
+    return [{"scene": sid, "character": name, "token": e.get("token")}
+            for sid, sc in load(pdir, raw=True).items() if isinstance(sc, dict)
+            for name, e in (sc.get("characters") or {}).items()
+            if isinstance(e, dict) and e.get("token") and _stale(e, book.get(str(name).strip().lower()))]
 
 
 def _save(pdir: Path, scenes: dict) -> None:
@@ -69,11 +128,15 @@ def set_lock(pdir: Path, plan: dict, scene: str, kind: str, name: str = "", toke
     entry: dict = {}
     if token:
         entry["token"] = token
+        if kind == "character":
+            base = _book_tokens(pdir).get(str(name).strip().lower())
+            if base:
+                entry["book_token"] = base        # the description this look was made from (load() drops it when that changes)
     if reference:
         entry["reference"] = check_reference(reference)
     if kind == "location" and token:
         raise LockError("a location is locked by its reference picture only")
-    scenes = load(pdir)
+    scenes = load(pdir, raw=True)
     sc = scenes.setdefault(scene, {})
     if kind == "character":
         chars = sc.setdefault("characters", {})

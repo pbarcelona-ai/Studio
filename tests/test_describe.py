@@ -62,14 +62,14 @@ def _clip(path: Path, sound=False) -> Path:
 
 def test_only_models_that_see_are_offered_best_first(monkeypatch):
     monkeypatch.setattr(dr, "_tags", lambda: (True, TAGS + [{"name": "llava:7b"}, {"name": "mistral:7b"}]))
-    assert [m["id"] for m in dr._models(Request())["models"]] == ["qwen2.5vl:7b", "llava:7b", "gemma4:12b"]
+    assert [m["id"] for m in dr._models(Request())["models"]] == ["gemma4:12b", "qwen2.5vl:7b", "llava:7b"]
 
 
 def test_a_picture_is_made_smaller_and_the_answer_is_bare(ollama, sets):
     r = _do(kind="image", task="describe", picture="data:image/png;base64," + base64.b64encode(_png()).decode(), focus="the\n colour", length="short")
-    assert (r["text"], r["model"]) == ("A red square.", "qwen2.5vl:7b")
+    assert (r["text"], r["model"]) == ("A red square.", "gemma4:12b")
     sent = ollama[0]
-    assert "think" not in sent and "the colour" in sent["messages"][0]["content"] and "one or two sentences" in sent["messages"][0]["content"]
+    assert sent.get("think") is False and "the colour" in sent["messages"][0]["content"] and "one or two sentences" in sent["messages"][0]["content"]
     with Image.open(io.BytesIO(base64.b64decode(sent["messages"][0]["images"][0]))) as im:
         assert im.size == (1120, 747)
     (sets / "s" / "images" / "a.png").write_bytes(_png((64, 64)))

@@ -325,6 +325,39 @@ FINISH_FILTERS = {
 }
 
 
+_NOISE_FINISHERS = ("grain", "halftone")      # added twice they double: not again on a clip Step 19 finished
+
+
+def _finished_path(pd: Path) -> Path:
+    import step_layout
+    return step_layout.project_path(pd) / "videos" / ".finished.json"
+
+
+def mark_finished(pd: Path, sid: str, finisher: str) -> None:
+    """Step 19 gave this clip the look's finisher (#17)."""
+    p = _finished_path(pd)
+    try:
+        d = json.loads(p.read_text(encoding="utf-8")) if p.is_file() else {}
+    except (OSError, ValueError):
+        d = {}
+    d[sid] = finisher
+    p.parent.mkdir(parents=True, exist_ok=True)
+    p.write_text(json.dumps(d, indent=1), encoding="utf-8")
+
+
+def finished_with(pd: Path, sid: str) -> str:
+    try:
+        return str(json.loads(_finished_path(pd).read_text(encoding="utf-8")).get(sid) or "")
+    except (OSError, ValueError, AttributeError):
+        return ""
+
+
+def picture_seconds(path: Path) -> float:
+    """Seconds of the video stream itself (its frames), not the file's length, which the soundtrack sets (#8)."""
+    from studio_app import clip_qc
+    return clip_qc.video_seconds(path)[0]
+
+
 def finish(src: Path, out: Path, finisher: str) -> bool:
     """Apply the style finisher (False for 'clean': nothing to do)."""
     vf = FINISH_FILTERS.get(finisher)
@@ -795,6 +828,12 @@ def run_auto(root: Path, slug: str, pd: Path, pairs: list[dict[str, Any]], *,
                             sync_segment(root, engine, sp, vk, ak, ok, latentsync, wav2lip, py, ready, still)
                             outs.append(ok)
                         concat(outs, tmp[2])
+                    pic = picture_seconds(tmp[2])
+                    want = min(secs, picture_seconds(v25)) if secs else 0.0
+                    if want and pic < 0.8 * want:
+                        # Tommy and Judah: MuseTalk wrote 1-13 frames under 2.6-4 s of speech and QC passed it on the
+                        # file's length. A short picture is this engine's failure: the next one is tried (#8).
+                        raise RuntimeError(f"{engine} wrote {pic:.1f} s of picture for {secs:.1f} s of speech")
                     used = engine
                     break
                 except Exception as e:  # noqa: BLE001  the next engine the style allows is tried
@@ -817,9 +856,15 @@ def run_auto(root: Path, slug: str, pd: Path, pairs: list[dict[str, Any]], *,
                 shutil.copy2(src, bak)
             if not splice(src, tmp[2], tmp[3], box):
                 shutil.copy2(tmp[2], tmp[3])
-            final = tmp[4] if finish(tmp[3], tmp[4], sp["finisher"]) else tmp[3]
+            fin = sp["finisher"]
+            if fin in _NOISE_FINISHERS and finished_with(pd, sid) == fin:
+                fin = "clean"                              # the clip has its grain from Step 19 (#17)
+            final = tmp[4] if finish(tmp[3], tmp[4], fin) else tmp[3]
+            if picture_seconds(final) < 0.8 * picture_seconds(src):
+                raise RuntimeError(f"the lip-synced clip is {picture_seconds(final):.1f} s of picture against "
+                                   f"{picture_seconds(src):.1f} s before: the original clip is kept")
             shutil.copy2(final, src)
-            vs, as_ = media_seconds(src), secs
+            vs, as_ = picture_seconds(src), secs
             qc = {"clip_seconds": round(vs, 2), "audio_seconds": round(as_, 2),
                   "length_match": vs + 0.25 >= as_, "fps": FPS, "sample_rate": SAMPLE_RATE}
             words = " ".join(texts.get(Path(w).stem, "") for w in wavs).strip()

@@ -53,6 +53,38 @@ def qwen_voice_for(kokoro_voice: str) -> str:
     return pool[sum(map(ord, kokoro_voice)) % len(pool)]
 
 
+_CHILD_RE = re.compile(r"(?i)\b(?:child|kid|boy|girl|toddler|teen(?:ager)?|young(?:ster)?|little|son|daughter|"
+                       r"(?:[1-9]|1[0-6])[- ]?(?:year|yr)s?[- ]?old)\b")
+_OLD_RE = re.compile(r"(?i)\b(?:elder(?:ly)?|old|aged|senior|grand(?:father|mother|pa|ma|dad|mum|mom)|grey-haired|"
+                     r"gray-haired|white-haired|(?:[6-9]\d)[- ]?(?:year|yr)s?[- ]?old)\b")
+_WOMAN_RE = re.compile(r"(?i)\b(?:female|woman|women|girl|lady|mother|mom|mum|daughter|sister|wife|queen|princess|"
+                       r"grandmother|grandma|aunt|she|her)\b")
+# the Qwen3-TTS voices by who they suit, best first (#18: Tommy, a boy, spoke as "Uncle Fu" from a hash of a name)
+_QWEN_BY = {("woman", "child"): ("Vivian", "Sohee"), ("man", "child"): ("Dylan", "Aiden"),
+            ("woman", "adult"): ("Serena", "Ono_Anna", "Sohee", "Vivian"), ("man", "adult"): ("Ryan", "Aiden", "Eric", "Dylan"),
+            ("woman", "old"): ("Serena", "Ono_Anna"), ("man", "old"): ("Uncle_Fu", "Eric")}
+
+
+def who_speaks(desc: str, kokoro_voice: str = "") -> tuple[str, str]:
+    """(woman|man, child|adult|old) from a character's book words ("child", "a 9-year-old boy") and Kokoro voice."""
+    d = str(desc or "")
+    sex = "woman" if (_WOMAN_RE.search(d) or kokoro_voice[1:2] == "f") else "man"
+    age = "child" if _CHILD_RE.search(d) else ("old" if _OLD_RE.search(d) else "adult")
+    return sex, age
+
+
+def qwen_voice_cast(desc: str, kokoro_voice: str, taken: dict[str, str], name: str) -> str:
+    """The Qwen3-TTS voice of a speaker by age and sex, a different one for each speaker while one is free (taken:
+    {voice: speaker}, kept across the film's lines)."""
+    for v, who in taken.items():
+        if who == name:
+            return v
+    pool = [v for v in _QWEN_BY[who_speaks(desc, kokoro_voice)] if v in engines.QWEN_VOICES]
+    v = next((v for v in pool if v not in taken), pool[0] if pool else "Ryan")
+    taken.setdefault(v, name)
+    return v
+
+
 def voice_item(engine: str, text: str, out: Path, *, voice: str = "", ref: Path | None = None, emotion: str = "", note: str = "") -> dict[str, Any]:
     """One spoken line as a job item. Chatterbox copies a recording (its own voice without one); Qwen3-TTS has named voices."""
     if engine == "qwen3_tts":

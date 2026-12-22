@@ -315,7 +315,7 @@ def test_clip_check_follows_only_the_cast_through_the_clip(tmp_path, monkeypatch
     want = [{"name": "The Robot", "kind": "robot", "who": "robot", "nouns": {"robot"}, "colours": set(), "hair": set()}]
     monkeypatch.setattr(cast_check, "expected", lambda pd, names: want)
     monkeypatch.setattr(cast_check, "_frames", lambda mp4, out, count=3: [tmp_path / "a", tmp_path / "b", tmp_path / "c"])
-    monkeypatch.setattr(cast_check, "compare", lambda d, w, part_shot=False: [])
+    monkeypatch.setattr(cast_check, "compare", lambda d, w, part_shot=False, look="": [])
     robot = {"kind": "robot", "what": "robot", "colour": "grey", "hair": ""}
     crow = {"kind": "animal", "what": "crow", "colour": "black", "hair": ""}
     frames = iter([{"figures": [robot, crow], "model": "m"}, {"figures": [robot, crow, crow, crow], "model": "m"},
@@ -326,3 +326,21 @@ def test_clip_check_follows_only_the_cast_through_the_clip(tmp_path, monkeypatch
                    {"figures": [robot], "model": "m"}])
     res = cast_check.check_clip(tmp_path, tmp_path / "x.mp4", ["The Robot"])
     assert res["passed"] is False and "cast changes" in res["problems"][0]                     # a second robot
+
+
+def test_the_cast_check_follows_the_look():
+    """#3/#20: no colour faults in a black-and-white look; a toy cast member is a toy, not an extra person; in a toy
+    look the toys are the cast."""
+    from studio_app import cast_check
+
+    fox = {"name": "FOX", "kind": "animal", "who": "red fox", "nouns": {"fox"}, "colours": {"red"}, "hair": set()}
+    grey_fox = {"figures": [{"kind": "animal", "what": "fox", "colour": "grey", "hair": ""}]}
+    assert cast_check.compare(grey_fox, [fox]) == ["FOX is grey, not red"]
+    assert cast_check.compare(grey_fox, [fox], look="noir") == []
+    tommy = {"name": "TOMMY", "kind": "person", "who": "boy", "nouns": {"boy"}, "colours": set(), "hair": set()}
+    kibble = {"name": "KIBBLE", "kind": "toy", "who": "toy", "nouns": {"toy"}, "colours": set(), "hair": set()}
+    boy = {"kind": "person", "what": "boy", "colour": "brown", "hair": "brown"}
+    assert cast_check.compare({"figures": [boy, {"kind": "toy", "what": "action figure", "colour": "", "hair": ""}]}, [tommy, kibble]) == []
+    assert cast_check.compare({"figures": [boy, {"kind": "person", "what": "small man", "colour": "", "hair": ""}]}, [tommy, kibble]) == []
+    assert cast_check.compare({"figures": [boy, {"kind": "toy", "what": "doll", "colour": "", "hair": ""}]}, [tommy], look="toy_bricks") \
+        == ["1 extra person in the picture"]

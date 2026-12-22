@@ -191,7 +191,8 @@ def describe(media_path: Path, *, subject: str = "", purpose: str = "", timeout:
         parsed, engine = svs._call_ollama_vision_json(text, image, timeout=timeout)
         if not str(parsed.get("prompt") or "").strip():
             parsed, engine = svs._call_gemini_vision_json(text, image, timeout=timeout)
-        prompt = str(parsed.get("prompt") or "").strip()
+        from studio_app import reference_clean
+        prompt = reference_clean.strip_franchise(str(parsed.get("prompt") or "").strip())   # no "Enterprise", "LCARS" (#7)
         if not prompt:
             return {"ok": False, "prompt": "", "engine": engine or "", "error": NO_ENGINE}
         return {"ok": True, "prompt": prompt, "engine": engine, "error": ""}

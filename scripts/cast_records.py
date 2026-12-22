@@ -95,7 +95,16 @@ def find(entries: list[dict], name: str) -> dict | None:
     words = set(re.findall(r"[a-z0-9']+", want))
     hits = [e for e in entries
             if any(words and words <= set(re.findall(r"[a-z0-9']+", bare_name(n))) for n in names_of(e))]
-    return hits[0] if len(hits) == 1 else None
+    if len(hits) == 1:
+        return hits[0]
+    if hits:
+        return None
+    # a role title of a cast member ("CAPTAIN TOMMY", "SECURITY OFFICER KIBBLE"): the cast check took these for no one
+    # and reported 57 of Tommy and Judah's shots as "an empty shot has 1 boy in it"
+    import character_identity
+    by_name = {str(n): e for e in entries for n in names_of(e) if str(n or "").strip()}
+    hit = character_identity.resolve_cast_name(str(name), list(by_name))
+    return by_name.get(hit) if hit and hit in by_name else None
 
 
 # ---------------------------------------------------------------------------------------------------- field hygiene

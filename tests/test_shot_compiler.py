@@ -231,3 +231,30 @@ def test_an_end_picture_that_repeats_the_start_is_measured_as_unchanged(tmp_path
     ImageDraw.Draw(im).rectangle((0, 0, 200, 120), fill=(250, 250, 250))  # a real change
     im.save(b)
     assert shot_compiler.changed_share(a, b) > shot_compiler.END_MIN_CHANGE
+
+
+def test_a_viewscreen_shot_shows_its_planet_in_the_one_set(tmp_path: Path) -> None:
+    """#6: what fills the screen is the subject (its Step 10 picture first), and the set is the one locked set even
+    when the shot's text names it another way."""
+    pd = _project(tmp_path)
+    _png(pd / "assets" / "sets" / "rooftop.png")
+    saturn = _png(tmp_path / "saturn.png")
+    sl = json.loads((pd / "shots" / "shotlist.json").read_text(encoding="utf-8"))
+    sl["scenes"][0]["shots"][1]["composition"] = "POV through the giant viewscreen in the Saturn reveal set: Saturn fills it."
+    (pd / "shots" / "shotlist.json").write_text(json.dumps(sl), encoding="utf-8")
+    sc, sh = shot_compiler._shot(pd, "S001-02")
+    with patch("character_tokens.list_characters", return_value=[]), \
+         patch("character_tokens.load_character", return_value=None), \
+         patch("continuity_book.load", return_value=json.loads((pd / "kf_demo.json").read_text(encoding="utf-8"))):
+        ctx = keyframe_context.load_keyframe_project_context("kf_demo", pd)
+        ctx["prop_images"] = {"saturn": {"path": str(saturn)}}
+        plan = shot_compiler.plan_for(pd, "kf_demo", sc, sh, ctx=ctx)
+    assert [r["name"] for r in plan["roles"]] == ["ROOFTOP", "saturn"]
+    assert "is filled by saturn from image 2" in plan["prompt"] and "subject of this shot" in plan["prompt"]
+    assert "reveal set" not in plan["prompt"] and "the one rooftop of the film" in plan["prompt"]
+
+
+def test_a_stage_or_an_object_set_is_not_taken_for_another_set() -> None:
+    for keep in ("She bows on the stage.", "A pawn in the chess set.", "He reaches into the tea set."):
+        assert shot_compiler._OTHER_SET_RE.sub("", keep) == keep
+    assert "reveal set" not in shot_compiler._OTHER_SET_RE.sub("", "Saturn fills it, in the Saturn reveal set.")

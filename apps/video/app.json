@@ -119,6 +119,20 @@
           "field": "noise_seed"
         }
       ]
+    },
+    {
+      "id": "negative",
+      "type": "textarea",
+      "label": "Negative prompt",
+      "required": false,
+      "default": "pc game, console game, video game, cartoon, childish, ugly",
+      "help": "What the clip should not have. Studio sends one made from the film's look.",
+      "bind": [
+        {
+          "node": "398:373",
+          "field": "text"
+        }
+      ]
     }
   ],
   "outputs": [

@@ -563,6 +563,12 @@ def save_character(character: dict) -> Path:
     series_dir.mkdir(parents=True, exist_ok=True)
 
     path = series_dir / f"{slugify(name)}.json"
+    if not path.exists():
+        same_as = cast_member_of(series, str(name))
+        if same_as is not None and same_as.strip().lower() != str(name).strip().lower():     # "Mom" is MOM
+            # a role title, a bracket note or an off-screen cue of someone in the book: no second cast sheet
+            log.info("cast: %r is %s; no separate character file", name, repr(same_as) if same_as else "off screen")
+            return series_dir / f"{slugify(same_as or name)}.json"
 
     # Update timestamp
     character["updated"] = datetime.now().isoformat()
@@ -572,6 +578,50 @@ def save_character(character: dict) -> Path:
     path.write_text(json.dumps(character, indent=2))
     update_index(series)
     return path
+
+
+def cast_member_of(series: str, name: str) -> str | None:
+    """Which continuity-book character a name is: the name itself when it is one (or the project has no book, or the
+    name is someone new), the book's name for a role title or bracket note ("CAPTAIN TOMMY" -> "TOMMY"), "" for an
+    off-screen cue ("DAD (OFFSTAGE)"), never drawn."""
+    pd = project_of(series)
+    if pd is None:
+        return name
+    import character_identity
+    cast = character_identity._book_cast_names(pd)
+    if not cast:
+        return name
+    hit = character_identity.resolve_cast_name(name, cast, overrides=character_identity.load_identity_overrides(pd))
+    return "" if hit is None else hit
+
+
+def merge_cast_variants(series: str) -> dict:
+    """One cast sheet per person: the character files of a project that are a role title, bracket note or off-screen
+    cue of a continuity-book character are moved to characters/_merged/ (kept, not deleted), so Step 12 draws, and
+    Step 18 references, only the real cast. The book character's own file is untouched. Returns what was moved."""
+    series_dir = get_series_dir(series)
+    moved: list[dict] = []
+    if not series_dir.is_dir() or project_of(series) is None:
+        return {"moved": moved}
+    for path in sorted(series_dir.glob("*.json")):
+        if path.name == "character_index.json":
+            continue
+        try:
+            name = str((json.loads(path.read_text(encoding="utf-8")) or {}).get("name") or "").strip()
+        except (OSError, ValueError, AttributeError):
+            continue
+        if not name:
+            continue
+        same_as = cast_member_of(series, name)
+        if same_as is None or same_as.strip().lower() == name.lower():
+            continue
+        dest = series_dir / "_merged" / path.name
+        dest.parent.mkdir(parents=True, exist_ok=True)
+        path.replace(dest)
+        moved.append({"name": name, "into": same_as or "(off screen: not drawn)", "file": path.name})
+    if moved:
+        update_index(series)
+    return {"moved": moved}
 
 
 def update_index(series: str):
@@ -885,6 +935,11 @@ def create_character_from_description(series: str, name: str, description: str,
     Uses AI to parse the description into structured fields."""
     # This would call an LLM to parse the description
     # For now, return a template
+    import character_identity
+    if character_identity.looks_like_story_sentence(visual_token or description):
+        # "He pulls out KIBBLE, an adult soldier action figure..." is a line of the story, not how Kibble looks
+        log.info("cast: %r has a story sentence for a description; left blank for the book or the user", name)
+        description = visual_token = ""
     return {
         "name": name,
         "series": series,
@@ -923,8 +978,12 @@ def get_prompt_suffix() -> str:
     return PHOTOREAL_TAIL
 
 
-def get_negative_prompt() -> str:
-    """Get the negative prompt for all generations."""
+def get_negative_prompt(look: str = "") -> str:
+    """The negative prompt for a generation: from the film's look when it is known (#15: "cartoon, toy, doll-like"
+    worked against every animated or toy look), the photoreal one otherwise."""
+    if look:
+        import look_negative
+        return look_negative.negative_for(look)
     return NEGATIVE_PROMPT
 
 

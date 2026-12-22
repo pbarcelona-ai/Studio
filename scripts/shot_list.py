@@ -29,6 +29,9 @@ import crew  # noqa: E402
 import production  # noqa: E402
 import screenplay  # noqa: E402
 from studio_app import step_home
+import logging
+
+log = logging.getLogger(__name__)
 
 SHOT_TYPES = ("ECU", "CU", "MCU", "MS", "MLS", "LS", "ELS", "WS", "OTS", "POV", "INSERT", "TWO SHOT", "GROUP")
 HEIGHTS = ("ground", "low", "eye", "shoulder", "high", "overhead")
@@ -55,12 +58,36 @@ def path(pdir: Path) -> Path:
 def load(pdir: Path) -> dict:
     try:
         d = json.loads(path(pdir).read_text(encoding="utf-8"))
-        return d if isinstance(d, dict) else {}
+        return cast_names_merged(pdir, d) if isinstance(d, dict) else {}
     except (OSError, ValueError):
         return {}
 
 
+def cast_names_merged(pdir: Path, d: dict) -> dict:
+    """Each shot's characters as the continuity book's cast: a role title or bracket note is the same person
+    ("CAPTAIN TOMMY" -> "TOMMY", "KIBBLE (TOY)" -> "KIBBLE"), an off-screen cue ("DAD (OFFSTAGE)") is not drawn.
+    Before, Tommy and Judah's shot list named TOMMY 79 times and CAPTAIN TOMMY 41: each variant got its own cast sheet,
+    its own face and outfit, and the cast check did not know who CAPTAIN TOMMY was. A name the book does not have
+    stays (a new character, a crowd). A bracket note that frames the shot ("hand only") was moved to `framing` already."""
+    try:
+        import character_identity
+        cast = character_identity._book_cast_names(pdir)
+        if not cast:
+            return d
+        overrides = character_identity.load_identity_overrides(pdir)
+    except Exception as e:  # noqa: BLE001 - no book or an unreadable one: the names stay as written
+        log.debug("cast names not merged: %s", e)
+        return d
+    for sc in d.get("scenes") or []:
+        for sh in (sc.get("shots") or []) if isinstance(sc, dict) else []:
+            if isinstance(sh, dict) and isinstance(sh.get("characters"), list):
+                sh["characters"] = character_identity.normalize_shot_names([str(c) for c in sh["characters"]], cast,
+                                                                           overrides=overrides)
+    return d
+
+
 def save(pdir: Path, d: dict) -> None:
+    d = cast_names_merged(pdir, d)
     d["runtime_seconds"] = round(sum(float(s["seconds"]) for sc in d.get("scenes", []) for s in sc["shots"]), 1)
     path(pdir).parent.mkdir(parents=True, exist_ok=True)
     tmp = path(pdir).with_suffix(".json.tmp")
@@ -505,8 +532,8 @@ def _scene_wardrobe_context(pdir: Path, sc: dict) -> str:
                 lines.append(f"- SCENE WARDROBE OVERRIDE ({cname}): {w_desc}")
                 break
 
-    raw_lock = _read_json_dict(pdir / "cast_lock.json")
-    scene_lock = (raw_lock.get("scenes") or {}).get(sid) if isinstance(raw_lock.get("scenes"), dict) else None
+    import cast_lock                          # only the locks that still match the cast sheet (cast_lock.load)
+    scene_lock = cast_lock.load(pdir).get(sid)
     if isinstance(scene_lock, dict) and isinstance(scene_lock.get("characters"), dict):
         for cname, cdata in scene_lock["characters"].items():
             tok = str((cdata or {}).get("token") or "").strip() if isinstance(cdata, dict) else ""
@@ -619,6 +646,7 @@ STRICT CONTINUITY RULES:
 - PROP PERSISTENCE & ROOM BOUNDARIES: Never introduce a prop (e.g. box, newspaper, coat, bowl, mug) in one shot and make it vanish in the next shot showing the same area, and never contradict your own shot (e.g. never put a coat on an "empty/bare hook"). Keep room-specific props (like a dog bowl at a kitchen threshold) in their proper room — never teleport them into the living room rug or change their size across shots.
 - GROUNDED SURFACES & REAL-WORLD SCALE: Place every small prop (mug, bowl, remote, book) solidly ON a real furniture surface that exists in the room (never invent missing tables or drop mugs on the floor). State realistic relative sizes between adults (~5'4"-5'10"), young children (~3'6", waist-high to adults), dogs (~2 ft at shoulder, knee-high to adults — NEVER write "fills the frame" for a dog/child beside an adult), and small props (~4-inch mug, ~8-inch dog bowl).
 - COVERAGE STANDARD: Open the scene on a wide or establishing shot (WS/LS/EWS) that shows the geography; cover conversations with medium shots, two-shots or over-the-shoulder (OTS) angles; give emotional turns, reactions and important objects a close-up or insert; give every shot its size, angle, camera movement, action, seconds, sound and characters; keep at most 2 characters and at most 2 interactive props in a shot; one clear camera movement per shot; plan overlapping action and cutaways so every cut is motivated.
+- ONLY THE SCRIPT'S OBJECTS: "props" lists only the LOCKED PROPS above or objects this scene's screenplay text names; never add an object, toy, food, gadget or set piece the screenplay does not call for (and never the camera itself).
 - WHAT THE CAMERA SEES: "action", "composition" and "blocking" say only what is visible; every sound goes in "sound" (never "boots crunch" or "a motor whirs" in the action). "characters" lists cast names exactly as the continuity book writes them, nothing else; a partial view goes in "framing" ({{"THE GIRL": "hand only"}}), never in the name.
 - NO LOOKS IN THE ACTION: "action", "blocking", "composition" and "end" never say how a character, set or prop looks (body parts, materials, colours, clothes): the approved reference pictures show that, and words that differ from them change the character. Name them and say where they are and what they do ("The robot steps toward the planter", not "the rusted robot shuffles on its rubber treads").
 - END FRAME: "end" is one sentence saying what the LAST frame of the shot shows once its action is done (where each character is, their pose, what changed): only what can be seen, no movement words ("The robot stands at the parapet, both arms raised over the sunflower."). The clip is animated from the first frame to that last frame.
@@ -729,6 +757,15 @@ def write(pdir: Path, ask: Ask, say: Callable[[str], None] = print, force: bool 
             data["checks"]["auto_prop_scale_fixes"] = auto_fixes
     say("Your editor is checking the pacing")
     data["checks"]["pacing"] = pace(data)
+    import shot_sync
+    dropped = shot_sync.drop_invented_props(pdir, data)   # props only from Step 10, the cast, or the scene's own text
+    if dropped:
+        data["checks"]["invented_props"] = dropped
+        say(f"{len(dropped)} prop(s) the screenplay and Step 10 do not have were taken out of the shots")
+    longer = shot_sync.fit_lines(data)                     # a shot is at least as long as the lines spoken in it
+    if longer:
+        data["checks"]["fitted_to_lines"] = longer
+    data["built_from"] = shot_sync.built_from(pdir)      # the screenplay this list films (shot_sync.check: out of date when it changes)
     save(pdir, data)
     # Run frame-by-frame AI shot continuity audit automatically on real book imports
     with contextlib.suppress(Exception):
@@ -974,6 +1011,20 @@ def fake_ask(pdir: Path) -> Ask:
                             "sound": "wind, sea", "seconds": 4, "transition": "cut", "priority": p, "characters": people_, "props": ["the lamp"], "source": "ai"}
                            for t, lens, mv, a, p in (("WS", 24, "static", "She climbs the last stairs.", 1), ("MCU", 50, "push in", "She lights the lamp.", 1),
                                                      ("CU", 85, "static", "Her eyes on the sea.", 3))]}
+            # the scene's spoken lines are filmed, as a real shot list does (the approval checks them against the script)
+            said, in_scene = [], False
+            for ln in prompt.split("\n"):
+                ln = ln.strip()
+                if re.match(r"^(?:INT|EXT|I/E)[./ ]", ln):
+                    in_scene = True
+                elif in_scene and not ln:
+                    break
+                elif (in_scene and re.match(r"^[A-Z][A-Z .'-]{1,40}: \S", ln)
+                      and not ln.split(":", 1)[1].strip().startswith(("{", "["))           # not a BLOCK: {...} element
+                      and not re.search(r"\b[A-Z][A-Z ]{2,}:", ln.split(":", 1)[1])):     # not a "CHARACTERS: .. LOCATION:" line
+                    said.append(ln)
+            for shot, line in zip(d["shots"][1:], said):
+                shot["dialogue"] = line
         validate(d)
         return d
     return ask

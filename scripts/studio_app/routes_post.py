@@ -2064,12 +2064,14 @@ def _v2_dialogue_render(r: Request):
     rendered = []
     indextts_jobs: list[dict[str, Any]] = []
     extra_jobs: list[tuple[str, str, float, dict[str, Any]]] = []      # (line id, voice, speed, job item) for engines.py
+    line_texts: dict[str, str] = {}                 # what each line is recorded from (dialogue_record: its text, its shot)
     for item in items:
         lid = str(item.get("id") or "").strip()
         character = str(item.get("character") or "").strip()
         raw_text = str(item.get("text") or "").strip()
         if not lid or not raw_text:
             continue
+        line_texts["".join(c for c in lid if c.isalnum() or c in "-_")] = raw_text
         import screenplay as _sp_mod
         if _sp_mod.is_stage_direction_only(raw_text, character):
             continue
@@ -2178,6 +2180,8 @@ def _v2_dialogue_render(r: Request):
         except OSError as e:
             log.debug("dialogue_lines.json engine save failed: %s", e)
 
+    from studio_app import dialogue_record
+    dialogue_record.record(pd, [(x["id"], line_texts.get(x["id"], "")) for x in rendered if x["id"] in line_texts])
     out: dict[str, Any] = {"status": "ok", "engine": engine, "rendered": rendered}
     if failed:
         out["failed"] = failed
@@ -4604,8 +4608,25 @@ def _v2_keyframe_render(r: Request):
 
     prompt = str(r.body.get("prompt") or "").strip()
     is_render = bool(prompt) and not str(r.body.get("image_base64") or "").strip()
+    if not str(r.body.get("image_base64") or "").strip():
+        from studio_app import card_shots
+        card_shot = _shot_entry(pd, shot_id) or {}
+        if card_shots.card_kind(card_shot):   # black, fade or title: a card in the look, never the image model (#5)
+            card_shots.render_png(pd, card_shot, out_png)
+            keyframe_store.record_render(pd, shot_id, {"model": "card", "card": card_shots.card_kind(card_shot)})
+            return {"status": "ok", "id": shot_id, "image_url": rel_url, "model": "card", "card": card_shots.card_kind(card_shot)}
     names = prompt_review.character_names(pd, slug) if is_render else []
     found = prompt_review.problems(prompt, names) if is_render else []
+    if is_render:                             # a stored prompt naming someone who is not in the shot (#5)
+        in_shot = list((_shot_entry(pd, shot_id) or {}).get("characters") or [])
+        extra = prompt_review.outsiders(prompt, names, in_shot)
+        if extra and bool(r.body.get("fix_findings", False)):
+            prompt = prompt_review.drop_outsiders(prompt, extra)
+            extra = prompt_review.outsiders(prompt, names, in_shot)
+        if extra:
+            found.append((f"names {', '.join(extra)}, who {'is' if len(extra) == 1 else 'are'} not in this shot: the model "
+                          "would draw them with no reference picture. Add them to the shot in Step 14 or take them out of "
+                          "the prompt", extra[0]))
     if found and bool(r.body.get("fix_findings", False)):
         prompt = prompt_review.fix_prompt(prompt, names) or prompt
         found = prompt_review.problems(prompt, names)
@@ -5709,6 +5730,10 @@ def _v2_early_audit_resolve(r: Request):
     except (TypeError, ValueError) as e:
         raise PlanError("step must be a number") from e
     pd = pdir(slug, "book")
+    import story_lock
+    if r.body.get("auto") and step_num in story_lock.STORY_STEPS and story_lock.locked(pd):
+        # the autopilot never applies a story fix to a locked story; the user can still choose one by hand
+        return {"status": "ok", "ok": True, "skipped": "the story is locked (the user's screenplay, or an approved one)"}
     res = early_prompt_audit.resolve_audit_decision(
         pd,
         slug,
@@ -7691,6 +7716,8 @@ def _v2_set_ref_upload(r: Request):
             old_p.unlink(missing_ok=True)
     ref_rel = f"assets/sets/refs/{safe}_{vid}_ref{ext}"
     (pd / ref_rel).write_bytes(raw)
+    from studio_app import reference_clean        # caption bars and credits cut off, published art reported (#7)
+    ref_check = reference_clean.clean(pd / ref_rel, str(r.body.get("file_name") or ""))
 
     doc = _load_sets_views_doc(pd)
     _srec, vrec = _ensure_set_view_entry(doc, name, vid, view_label=view_label)
@@ -7706,6 +7733,7 @@ def _v2_set_ref_upload(r: Request):
         "view_label": vrec.get("label") or view_label,
         "ref_url": f"/file/{slug}/{ref_rel}",
         "ref_rel": ref_rel,
+        "reference_check": ref_check,
     }
 
     if bool(r.body.get("convert_now", False)):
@@ -8990,6 +9018,19 @@ def _schedule_dialogue_for_timeline(pd: Path, dlg_files: list[Path]) -> list[tup
 
     rendered_by_id = {sl["shot_id"]: sl for sl in slots}
     line_texts = _load_screenplay_dialogue_texts(pd)
+    # each line's own shot (#9): the shot it was recorded for, else the shot that speaks it now (shot_sync.line_shots);
+    # the fuzzy matching below is only for a line neither knows
+    import shot_sync
+    from studio_app import dialogue_record
+    try:
+        known = {(_norm_scene_key(k[0]), k[1]): v for k, v in shot_sync.line_shots(pd).items()}
+    except Exception as e:  # noqa: BLE001 - no screenplay or shot list: the old matching
+        log.debug("line shots: %s", e)
+        known = {}
+    for lid, rec in dialogue_record.load(pd).items():
+        sk, li = _parse_dialogue_stem(lid)
+        if sk and rec.get("shot") and (sk, li) not in known:
+            known[(sk, li)] = str(rec["shot"]).upper()
 
     # Group candidate dialogue files by scene
     files_by_scene: dict[str, list[tuple[int, Path]]] = {}
@@ -9017,6 +9058,14 @@ def _schedule_dialogue_for_timeline(pd: Path, dlg_files: list[Path]) -> list[tup
             # Match each dialogue line to the exact shot in this scene that carries it
             shot_cursor: dict[str, float] = {}
             for l_idx, df in sc_files:
+                own = known.get((sc_key, l_idx))
+                if own:
+                    if own in rendered_by_id:
+                        slot = rendered_by_id[own]
+                        t0 = max(slot["start"], shot_cursor.get(own, slot["start"]))
+                        scheduled.append((df, t0))
+                        shot_cursor[own] = t0 + _MIX_DIALOGUE_GAP_S
+                    continue                      # its shot is not in the cut: the line is not either
                 l_txt = line_texts.get((sc_key, l_idx), "")
                 l_words = _norm_words(l_txt)
                 best_sid = ""
@@ -10066,6 +10115,14 @@ def _v2_video_render(r: Request):
         return clip_source.render_text(r, slug, pd, shot_id)
 
     kf_png = pd / "keyframes" / f"{shot_id}.png"
+    from studio_app import card_shots
+    card_shot = _shot_entry(pd, shot_id) or {}
+    if card_shots.card_kind(card_shot):           # a black, fade or title card is held, never animated by a model (#5)
+        if not kf_png.is_file():
+            card_shots.render_png(pd, card_shot, kf_png)
+        secs = float(r.body.get("duration") or 0) or _shotlist_seconds(pd).get(shot_id, 3.0)
+        card_shots.render_clip(kf_png, secs, out_mp4)
+        return {"status": "ok", "id": shot_id, "video_url": rel_url, "model": "card", "card": card_shots.card_kind(card_shot)}
     if not kf_png.is_file():       # it used to make up a clip with a small text model, and a stand-in keyframe beside it
         raise PlanError(f"{shot_id} has no keyframe yet: make it in Step 18, or set it to From text in Step 19 when nobody is in the shot")
     # The shot's end keyframe (Step 18, `<shot>.end.png`): Wan 2.2 then animates from the start picture to the end
@@ -10122,6 +10179,8 @@ def _v2_video_render(r: Request):
     prompt_no_traps, extracted_neg = _extract_negations_from_motion_prompt(prompt)
     wan_prompt = _sanitize_wan2gp_motion_prompt(prompt_no_traps)
     wan_neg_prompt = _build_motion_negative_prompt(prompt, eff_user_neg, extracted_neg)
+    import look_negative
+    from studio_app import cast_check
     # At CFG ~1 (4-step Lightning) the negative prompt barely pulls: also take the person's negated words out of
     # the positive prompt, so "wings" in the negative box is never asked for by "angelic, winged" in the positive.
     wan_prompt, neg_terms_removed = _strip_negated_terms(wan_prompt, ", ".join(p for p in (eff_user_neg, extracted_neg) if p))
@@ -10200,6 +10259,8 @@ def _v2_video_render(r: Request):
                         "enhance": False,
                         "aspect": "16:9 (Widescreen)",
                         "seed": vid_seed,
+                        # the look's negative, never the app's built-in "cartoon, childish" (#15)
+                        "negative": look_negative.negative_for(cast_check.project_look(pd), wan_neg_prompt),
                     }
                     if kf_png.is_file():
                         c_inputs["image"] = str(kf_png)
@@ -10372,6 +10433,20 @@ def _v2_video_render(r: Request):
                 + ". If those things still appear, raise Motion CFG (2.5-3.5) or render with the 30-step Wan 2.2 engine, "
                   "which honours negative prompts fully.")
 
+    # the look's finisher on every clip, not only the lip-synced ones (#17): claymation on twos, the pixel grid, grain
+    if out_mp4.is_file() and runner_used:
+        from studio_app import lipsync_router
+        fin = lipsync_router.style_route(cast_check.project_look(pd)).finisher
+        tmp_fin = out_mp4.with_name(f".fin_{shot_id}.mp4")
+        try:
+            if lipsync_router.finish(out_mp4, tmp_fin, fin):
+                tmp_fin.replace(out_mp4)
+                lipsync_router.mark_finished(pd, shot_id, fin)
+        except Exception as e:  # noqa: BLE001 - an unfinished clip is still a clip
+            log.warning("the look finisher of %s failed: %s", shot_id, e)
+        finally:
+            tmp_fin.unlink(missing_ok=True)
+
     # the cast check on frames across the clip (a fox that turns red, a girl who becomes a woman, a second fox): a
     # faulty clip is made once more with a new seed, and the one with fewer faults is kept
     cast_qa: dict[str, Any] = {"ran": False, "passed": True, "problems": []}
@@ -10380,6 +10455,10 @@ def _v2_video_render(r: Request):
         from studio_app import cast_check
         part = _is_part_shot(_shot_entry(pd, shot_id))
         cast_qa = cast_check.check_clip(pd, out_mp4, list(beat["characters"]), part_shot=part)
+        from studio_app import clip_qc            # the picture itself: short, frozen or black (#19), no vision model needed
+        pic = clip_qc.check_shot(pd, shot_id, out_mp4, duration, _shot_entry(pd, shot_id))
+        if pic:
+            cast_qa = {**cast_qa, "ran": True, "passed": False, "problems": list(cast_qa.get("problems") or []) + pic}
         if cast_qa.get("ran") and not cast_qa.get("passed") and r.body.get("cast_retry", True) is not False:
             first = out_mp4.with_name(f"{shot_id}.first.mp4")
             shutil.copy2(out_mp4, first)
@@ -10403,6 +10482,9 @@ def _v2_video_render(r: Request):
             if first_sound.is_file():
                 first_sound.replace(sound)
             cast_qa = {**cast_qa, "rerenders": 1, "second_problems": qa2.get("problems") or []}
+    from studio_app import attention              # a clip that still fails is listed for the user (#3, #19)
+    attention.record_clip(pd, shot_id, list(cast_qa.get("problems") or []) if cast_qa.get("ran") and not cast_qa.get("passed") else [],
+                          ran=bool(cast_qa.get("ran")))
 
     return {
         "status": "ok",
@@ -11863,6 +11945,12 @@ def _v2_plate_audit_post(r: Request):
     with audit_log.running(r.body.get("audit_run"), "Plate consistency audit"):
         res = plate_audit.audit_project_plates(slug, pd)
         audit_log.say(f"{len(res.get('sheets') or [])} plate sheet(s) built, {len(res.get('warnings') or [])} warning(s).")
+        from studio_app import attention          # the sheets are for the eye; the cast check's failures fail the audit (#3)
+        bad = attention.keyframes(pd)
+        res["needs_attention"] = bad
+        res["ok"] = not bad
+        if bad:
+            audit_log.say(f"{len(bad)} keyframe(s) failed the cast check: " + "; ".join(f"{b['id']}: {', '.join(b['problems'][:2])}" for b in bad[:8]))
     return res
 
 
@@ -13136,6 +13224,8 @@ def _v2_prop_backdrop_upload(r: Request):
             old_p.unlink(missing_ok=True)
     ref_rel = f"assets/props/refs/{safe}_ref{ext}"
     (pd / ref_rel).write_bytes(raw)
+    from studio_app import reference_clean        # caption bars and credits cut off, published art reported (#7)
+    ref_check = reference_clean.clean(pd / ref_rel, str(r.body.get("file_name") or ""))
 
     item = props_backdrops.update_item_assets(
         pd,
@@ -13152,6 +13242,7 @@ def _v2_prop_backdrop_upload(r: Request):
         "kind": kind,
         "ref_url": f"/file/{slug}/{ref_rel}",
         "ref_rel": ref_rel,
+        "reference_check": ref_check,
     }
 
     if bool(r.body.get("convert_now", True)):

@@ -18,8 +18,13 @@ from typing import Any
 
 log = logging.getLogger("studio.local_vision_qa")
 
-# Vision-capable local Ollama model prefixes, ranked best-first for visual QA
+# Vision-capable local Ollama model prefixes, ranked best-first for visual QA. qwen3.8:27b first (#20): on Tommy and
+# Judah's S004-07 it saw the boy, the dog and the policeman in 53 s; qwen2.5vl:7b saw a man and a dog in 88 s. The
+# general models (qwen3.8, qwen4, gemma4) count only when Ollama says they can see (`capabilities`: "vision").
 _VISION_MODEL_PATTERNS: tuple[str, ...] = (
+    "qwen3.8",
+    "qwen4",
+    "gemma4",
     "qwen2.5vl",
     "qwen2.5-vl",
     "qwen3-vl",
@@ -44,6 +49,26 @@ def ollama_base_url() -> str:
     if local_llm and "11434" in local_llm:
         return local_llm.split("/v1", 1)[0].rstrip("/")
     return "http://127.0.0.1:11434"
+
+
+_GENERAL = 3                                   # the first patterns are general models: their vision is checked
+_CAPS: dict[tuple[str, str], list[str]] = {}
+
+
+def capabilities(model: str, base: str | None = None, timeout: float = 3.0) -> list[str]:
+    """What an Ollama model can do ("completion", "vision", "thinking" …), asked once per model; [] when unknown."""
+    base = base or ollama_base_url()
+    key = (base, model)
+    if key not in _CAPS:
+        try:
+            req = urllib.request.Request(f"{base}/api/show", data=json.dumps({"model": model}).encode(),
+                                         headers={"Content-Type": "application/json"}, method="POST")
+            with urllib.request.urlopen(req, timeout=timeout) as resp:
+                _CAPS[key] = [str(c) for c in json.loads(resp.read().decode("utf-8")).get("capabilities") or []]
+        except Exception as e:  # noqa: BLE001 - an old Ollama without capabilities: not counted as seeing
+            log.debug("capabilities of %s: %s", model, e)
+            return []
+    return _CAPS[key]
 
 
 def detect_ollama_vision_models(timeout: float = 1.5) -> dict[str, Any]:
@@ -71,7 +96,8 @@ def detect_ollama_vision_models(timeout: float = 1.5) -> dict[str, Any]:
                 return idx
         return 999
 
-    vision = sorted((n for n in all_names if _rank(n) < 999), key=_rank)
+    vision = sorted((n for n in all_names if _rank(n) < 999 and (_rank(n) >= _GENERAL or "vision" in capabilities(n, base))),
+                    key=_rank)
     return {
         "running": True,
         "base_url": base,

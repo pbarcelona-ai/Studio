@@ -20,14 +20,38 @@ from typing import Any
 
 log = logging.getLogger(__name__)
 
-_FIGURE_KINDS = ("person", "animal", "robot", "creature")
+_FIGURE_KINDS = ("person", "animal", "robot", "creature", "toy")
+_TOY_RE = re.compile(r"(?i)\b(?:toy|doll|puppet|plush|figurine|action\s+figure|teddy|stuffed|rag[- ]doll|marionette)s?\b")
+# looks whose picture has no colour to compare (#3/#20): black and white, one ink, a silhouette, a line on black
+MONO_LOOKS = ("noir", "charcoal_sketch", "scratchboard", "shadow_puppet", "line_diagram", "golden_neon_sketch",
+              "chalkboard_doodle", "pencil_flipbook", "blueprint_tech", "silent", "monochrome", "black_and_white")
+# looks where everyone is made as a toy, a puppet or a doll: a "toy" the model sees is a cast member, not a prop
+TOY_LOOKS = ("toy_bricks", "tin_toy", "plush_doll", "puppet_muppet", "felt", "claymation", "glazed_ceramic", "papercraft",
+             "paper_cutout", "fabric_collage", "shadow_puppet")
+
+
+def project_look(pd: Path) -> str:
+    """The project's look id: Step 02's (global_params.json), else the production's master style ("" when none)."""
+    try:
+        import step_layout
+        gp = json.loads((step_layout.project_path(pd) / "global_params.json").read_text(encoding="utf-8"))
+        if isinstance(gp, dict) and str(gp.get("look") or "").strip():
+            return str(gp["look"]).strip()
+    except (OSError, ValueError):
+        pass
+    try:
+        import production
+        return str(production.load(pd).get("master") or "")
+    except Exception:  # noqa: BLE001 - no look: the plain checks
+        return ""
 _COLOURS = ("white", "black", "red", "orange", "grey", "gray", "silver", "brown", "blue", "green", "yellow", "gold",
             "golden", "pink", "purple", "tan", "cream", "rusty", "rust", "copper", "bronze", "beige", "navy", "burgundy")
 _SAME_COLOUR = {"gray": "grey", "golden": "gold", "rust": "rusty", "copper": "rusty", "bronze": "rusty",
                 "tan": "brown", "beige": "brown", "cream": "white", "navy": "blue", "burgundy": "red"}
 
-_DESCRIBE = ("List every person, animal, robot and creature you can see in this picture, also small or distant ones and "
-             "ones seen only in part. For each give: \"kind\" (person / animal / robot / creature), \"what\" (one or two "
+_DESCRIBE = ("List every person, animal, robot, creature and toy figure (a doll, puppet, plush or action figure) you can "
+             "see in this picture, also small or distant ones, silhouettes and ones seen only in part. For each give: "
+             "\"kind\" (person / animal / robot / creature / toy), \"what\" (one or two "
              "words: man, woman, girl, boy, fox, crow, robot ...), \"colour\" (the main colour of its fur, body or top "
              "garment), \"hair\" (hair colour, or \"\"). Do not guess what is not visible. Reply with JSON only: "
              "{\"figures\": [{\"kind\": \"...\", \"what\": \"...\", \"colour\": \"...\", \"hair\": \"...\"}]}. "
@@ -82,10 +106,14 @@ def describe(png: Path, timeout: float = 90.0, px: int = 768) -> dict[str, Any] 
         image = _jpeg_b64(png, px)
     except Exception:  # noqa: BLE001 - an unreadable picture is no reason to stop
         return None
-    body = json.dumps({"model": model, "stream": False, "format": "json", "keep_alive": "2m",
-                       # a reply that loops ("crow, crow, crow…") ran past 90 s: a list of figures fits in 400 tokens
-                       "options": {"temperature": 0.0, "num_predict": 400},
-                       "messages": [{"role": "user", "content": _DESCRIBE, "images": [image]}]}).encode()
+    req_body: dict[str, Any] = {"model": model, "stream": False, "format": "json", "keep_alive": "2m",
+                                # a reply that loops ("crow, crow, crow…") ran past 90 s: a list of figures fits in 400 tokens
+                                "options": {"temperature": 0.0, "num_predict": 400},
+                                "messages": [{"role": "user", "content": _DESCRIBE, "images": [image]}]}
+    from studio_app import local_vision_qa
+    if "thinking" in local_vision_qa.capabilities(model, base):
+        req_body["think"] = False                 # qwen3.8: a list of figures needs no thinking (it used the 400 tokens on it)
+    body = json.dumps(req_body).encode()
     req = urllib.request.Request(f"{base}/api/chat", data=body, headers={"Content-Type": "application/json"},
                                  method="POST")
     try:
@@ -106,6 +134,8 @@ def describe(png: Path, timeout: float = 90.0, px: int = 768) -> dict[str, Any] 
             continue
         kind = str(f.get("kind") or "").strip().lower()
         kind = "robot" if kind in ("machine", "android") else kind
+        kind = "toy" if kind in ("doll", "puppet", "figure", "figurine", "plush") else kind
+        kind = "person" if kind == "silhouette" else kind
         if kind not in _FIGURE_KINDS:
             continue
         figs.append({"kind": kind, "what": str(f.get("what") or "").strip().lower()[:40],
@@ -134,6 +164,8 @@ def expected(pd: Path, names: list[str]) -> list[dict[str, Any]]:
             rec = {"kind": kind, "who": str((ent or {}).get("token") or n)[:80], "hair": "", "outfit": ""}
         who = str(rec.get("who") or "").lower()
         kind = {"machine": "robot"}.get(str(rec.get("kind") or "person"), str(rec.get("kind") or "person"))
+        if _TOY_RE.search(who) or _TOY_RE.search(str(n)):
+            kind = "toy"                         # KIBBLE (shrinking to toy), a ventriloquist's doll: a toy figure
         nouns = re.findall(r"[a-z]+", f"{who} {cast_records.bare_name(str(n))}")
         out.append({"name": str(n), "kind": kind, "who": who, "nouns": set(nouns),
                     "colours": {_SAME_COLOUR.get(c, c) for c in re.findall(r"[a-z]+", who) if c in _COLOURS}
@@ -142,10 +174,39 @@ def expected(pd: Path, names: list[str]) -> list[dict[str, Any]]:
     return out
 
 
-def compare(desc: dict[str, Any], want: list[dict[str, Any]], *, part_shot: bool = False) -> list[str]:
+def _for_look(figs: list[dict[str, Any]], want: list[dict[str, Any]], look: str) -> tuple[list[dict], list[dict]]:
+    """Figures and cast adjusted to the look: no colours or hair in a black-and-white or silhouette look, and in a look
+    where everyone is a toy or a puppet the toys the model sees are the cast (people, or animals by their noun)."""
+    low = str(look or "").lower()
+    if any(k in low for k in MONO_LOOKS):
+        figs = [{**f, "colour": "", "hair": ""} for f in figs]
+        want = [{**w, "colours": set(), "hair": set()} for w in want]
+    if any(k in low for k in TOY_LOOKS):
+        species = {n for w in want if w["kind"] == "animal" for n in w["nouns"]}
+        figs = [{**f, "kind": "animal" if set(re.findall(r"[a-z]+", f["what"])) & species else "person"}
+                if f["kind"] == "toy" else f for f in figs]
+        want = [{**w, "kind": "person"} if w["kind"] == "toy" else w for w in want]
+    else:
+        # a cast toy seen as a toy, or (a puppet looks like one) as a small person or creature: never an extra
+        n_toys = sum(1 for w in want if w["kind"] == "toy")
+        got = [f for f in figs if f["kind"] == "toy"]
+        if len(got) < n_toys:
+            spare = n_toys - len(got)
+            cast_nouns = {n for w in want if w["kind"] != "toy" for n in w["nouns"]}
+            # the figure least like the rest of the cast is the toy ("small man" beside the boy who is Tommy)
+            for f in sorted(figs, key=lambda x: bool(set(re.findall(r"[a-z]+", x["what"])) & cast_nouns)):
+                if spare and f["kind"] in ("person", "creature") and sum(x["kind"] == f["kind"] for x in figs) > sum(
+                        w["kind"] == f["kind"] for w in want):
+                    f["kind"] = "toy"
+                    spare -= 1
+    return figs, want
+
+
+def compare(desc: dict[str, Any], want: list[dict[str, Any]], *, part_shot: bool = False, look: str = "") -> list[str]:
     """What the picture gets wrong against the cast. Lenient on purpose: only a clear extra, a missing kind, a wrong
-    species or a plainly wrong colour counts (a small vision model miscounts by one in a crowd; that is no fault)."""
-    figs = list(desc.get("figures") or [])
+    species or a plainly wrong colour counts (a small vision model miscounts by one in a crowd; that is no fault).
+    `look`: the project's look (no colour checks in black and white; toys are the cast in a toy look)."""
+    figs, want = _for_look([dict(f) for f in desc.get("figures") or []], list(want), look)
     problems: list[str] = []
     if not want:
         if figs:
@@ -220,7 +281,7 @@ def check_picture(pd: Path, png: Path, names: list[str], *, part_shot: bool = Fa
     d = _describe_sure(png, want)
     if d is None:
         return {"ran": False, "passed": True, "problems": [], "figures": [], "model": ""}
-    probs = compare(d, want, part_shot=part_shot)
+    probs = compare(d, want, part_shot=part_shot, look=project_look(pd))
     return {"ran": True, "passed": not probs, "problems": probs, "figures": d["figures"], "model": d["model"]}
 
 
@@ -260,8 +321,9 @@ def check_clip(pd: Path, mp4: Path, names: list[str], *, part_shot: bool = False
     if not seen:
         return {"ran": False, "passed": True, "problems": [], "frames": [], "model": ""}
     problems: list[str] = []
+    look = project_look(pd)
     for i, d in enumerate(seen):
-        for p in compare(d, want, part_shot=part_shot):
+        for p in compare(d, want, part_shot=part_shot, look=look):
             tag = f"{p} (at {['the start', 'the middle', 'the end'][min(i, 2)]})"
             if p not in " ".join(problems):
                 problems.append(tag)

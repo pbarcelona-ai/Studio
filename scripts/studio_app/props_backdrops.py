@@ -317,6 +317,11 @@ _PAPER_RE = re.compile(r"(?i)\b(?:paper|written|writes?|wrote|scribbled|handwrit
                        r"envelope|letter|ink|pen|pencil|card)\b")
 
 
+_FILM_CAMERA_RE = re.compile(r"(?i)\b(?:to|at|into|toward|towards|past|from|behind|over|for|on)\s+(?:the\s+)?camera\b|"
+                             r"\bcamera\s+(?:pushes|pulls|pans|tilts|tracks|dollies|cranes|moves|holds|follows|swings|"
+                             r"rises|drifts|finds|lingers|cuts|angle|move)\b")
+
+
 def _not_an_object(noun: str, m: re.Match, text: str) -> bool:
     """A word the scan matches that is not a prop in this sentence (robot 2-minute film, Step 10 listed Chest, Coin
     and Note): a size or kind made with a hyphen ("a coin-sized disc"), a body part after a possessive ("on its
@@ -324,6 +329,8 @@ def _not_an_object(noun: str, m: re.Match, text: str) -> bool:
     if text[m.end():m.end() + 1] == "-":
         return True
     words = m.group(0).lower().split()
+    if noun == "camera" and (words[0] == "the" and len(words) == 2 or _FILM_CAMERA_RE.search(text[max(0, m.start() - 40):m.end() + 30])):
+        return True                                         # "turns to the camera": the film's camera, not a prop
     before = text[:m.start(2)].lower().split()             # the words just before the noun
     if noun in _BODY_NOUNS and (
             (before and before[-1] in ("his", "her", "their", "its", "my", "your", "our"))
