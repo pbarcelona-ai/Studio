@@ -52,6 +52,32 @@ def test_the_film_fades_keeps_its_length_and_has_the_sound(film):
 
 
 @needs_ffmpeg
+def test_a_long_film_fits_in_a_windows_command(tmp_path, monkeypatch):
+    """300 clips in a deep folder: their full paths and the edit list passed Windows' 32,767 characters (WinError 206)."""
+    pd = tmp_path / ("a_long_project_folder_name_" * 4)
+    one = _clip(tmp_path / "one.mp4", "64x36", 0.5)
+    scenes = []
+    for s in range(1, 16):
+        scenes.append({"id": f"S{s:03d}", "shots": [{"n": n, "seconds": 0.125} for n in range(1, 21)]})
+        for n in range(1, 21):
+            dst = pd / "videos" / f"S{s:03d}-{n:02d}.mp4"
+            dst.parent.mkdir(parents=True, exist_ok=True)
+            shutil.copyfile(one, dst)
+    (pd / "shots").mkdir()
+    (pd / "shots" / "shotlist.json").write_text(json.dumps({"scenes": scenes}), encoding="utf-8")
+    monkeypatch.setattr(rp, "pdir", lambda slug, kind="book": pd)
+    monkeypatch.setattr(pe, "pdir", lambda slug, kind="book": pd)
+    assert sum(len(str(p)) + 4 for p in (pd / "videos").glob("*.mp4")) > 32767                            # the old command could not start
+    sent = []
+    real = subprocess.run
+    monkeypatch.setattr(rp.subprocess, "run", lambda cmd, **kw: sent.append(subprocess.list2cmdline(cmd)) or real(cmd, **kw))
+    rp._v2_export_make(Request(body={"project": "t", "target": "master_mp4"}))
+    assert len(sent) == 1 and len(sent[0]) < 32767 and "-/filter_complex" in sent[0]
+    assert fa.frames_in(pd / "films" / "master_cut.mp4") == 900                                            # 300 shots of 3 frames at 24 fps
+    assert not [p.name for p in (pd / "films").iterdir() if p.name != "master_cut.mp4"]                    # no graph or temp file left
+
+
+@needs_ffmpeg
 @pytest.mark.parametrize("runtime", ["remotion", "hyperframes", "blender"])
 def test_the_picked_runtime_really_makes_the_film(film, monkeypatch, runtime):
     asked = []

@@ -49,6 +49,7 @@ from .takes import critic_action, pick_take, reset_storyboard, retake, review_ac
 from studio_app import step_home
 
 STARTED = {"started": 1}
+GRAPH_INLINE_MAX = 16000   # a longer film graph goes to FFmpeg in a file: Windows commands stop at 32,767 characters
 
 _LAST_MEDIA_DEBUG: dict[str, Any] = {}
 
@@ -9486,14 +9487,22 @@ def _v2_export_make(r: Request):
             norm = f"scale={width}:{height}:force_original_aspect_ratio=increase,crop={width}:{height}"
         else:
             norm = f"scale={width}:{height}:force_original_aspect_ratio=decrease,pad={width}:{height}:(ow-iw)/2:(oh-ih)/2"
+        # FFmpeg runs in the project folder and names its files from there: a long film's full paths alone
+        # would pass the Windows command limit (32,767 characters).
+        def _arg(p: Path) -> str:
+            try:
+                return p.resolve().relative_to(pd.resolve()).as_posix()
+            except ValueError:
+                return str(p)
+
         cmd = [ffmpeg, "-y", "-v", "error"]
         chains: list[str] = []
         for idx, (path, secs) in enumerate(timeline):
             if path.suffix.lower() == ".png":
-                cmd.extend(["-loop", "1", "-t", f"{secs:.3f}", "-i", str(path)])
+                cmd.extend(["-loop", "1", "-t", f"{secs:.3f}", "-i", _arg(path)])
                 trim = ""
             else:
-                cmd.extend(["-i", str(path)])
+                cmd.extend(["-i", _arg(path)])
                 # Hold each clip to its planned length (Wan rounds up to 4n+1 frames; older takes ran 4 s) so the
                 # cut keeps the Step 14 / Step 21 timecodes and stays in step with the score.
                 trim = f"trim=duration={secs:.3f},setpts=PTS-STARTPTS,"
@@ -9501,25 +9510,36 @@ def _v2_export_make(r: Request):
         n = len(timeline)
         has_mix = mix_wav.is_file()
         if has_mix:
-            cmd.extend(["-i", str(mix_wav)])  # every input must precede the filter graph and output options
+            cmd.extend(["-i", _arg(mix_wav)])  # every input must precede the filter graph and output options
         graph = ";".join(chains) + ";" + "".join(f"[v{i}]" for i in range(n)) + f"concat=n={n}:v=1:a=0[vout]"
-        cmd.extend(["-filter_complex", graph, "-map", "[vout]"])
+        graph_file = films_dir / f".graph_{out_mp4.stem}.txt"
+        if len(graph) > GRAPH_INLINE_MAX:  # a long film's graph is read from a file (FFmpeg 7 and newer), as film_assembly does
+            graph_file.write_text(graph, encoding="utf-8")
+            cmd.extend(["-/filter_complex", _arg(graph_file)])
+        else:
+            cmd.extend(["-filter_complex", graph])
+        cmd.extend(["-map", "[vout]"])
         if has_mix:
             # Pad the mix with silence so the picture, not the audio, decides where the film ends.
             cmd.extend(["-map", f"{n}:a:0", "-af", "apad", "-shortest", "-ar", "48000", "-ac", "2", "-c:a", "aac", "-b:a", "192k"])
         tmp_mp4 = films_dir / f".tmp_{out_mp4.name}"
-        cmd.extend(["-c:v", "libx264", "-pix_fmt", "yuv420p", "-r", "24", "-movflags", "+faststart", str(tmp_mp4)])
+        cmd.extend(["-c:v", "libx264", "-pix_fmt", "yuv420p", "-r", "24", "-movflags", "+faststart", _arg(tmp_mp4)])
         try:
             if runtime != "ffmpeg" or crossfade:
                 film_assembly.assemble(runtime, timeline, tmp_mp4, size=(width, height), norm=norm, crossfade=crossfade, mix=mix_wav if has_mix else None)
             else:
-                proc = subprocess.run(cmd, stdin=subprocess.DEVNULL, capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=1800 if height <= 1920 and width <= 1920 else 7200)
+                try:
+                    proc = subprocess.run(cmd, cwd=pd, stdin=subprocess.DEVNULL, capture_output=True, text=True, encoding="utf-8", errors="replace",
+                                          timeout=1800 if height <= 1920 and width <= 1920 else 7200)
+                except OSError as e:                       # e.g. WinError 206: the command is still too long for Windows
+                    raise PlanError(f"FFmpeg could not be started for the film ({n} clips): {e}") from e
                 if proc.returncode != 0:
                     raise PlanError(f"Assembling the film failed: {proc.stderr[-300:]}")
             if tmp_mp4.is_file() and tmp_mp4.stat().st_size > 0:
                 tmp_mp4.replace(out_mp4)
         finally:
             tmp_mp4.unlink(missing_ok=True)
+            graph_file.unlink(missing_ok=True)
 
         import post_tools
         if target == "shorts_9x16" and bool(r.body.get("auto_reframe")):
