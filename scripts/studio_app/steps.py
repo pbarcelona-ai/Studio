@@ -55,10 +55,8 @@ HF_VISION_MODELS = CATALOG["hf_vision_models"]            # models that also rea
 
 
 def default_engine() -> str:
-    """The writer a request uses when it names none: the local writer (Ollama / KoboldCpp) when this computer can run it,
-    as Step 03 chooses for the writing steps, otherwise Claude. Before, every route fell back to "claude", so the 1-Click
-    Autopilot (which sends no engine) wrote the whole film in the cloud while Step 03 showed "Local LLM".
-    STUDIO_DEFAULT_ENGINE (one of ENGINES) fixes the answer, e.g. for the tests."""
+    """The writer a request uses when it names none: always 'local' by default so Studio never silently leaks to cloud
+    LLMs (Ollama / KoboldCpp starts on demand). STUDIO_DEFAULT_ENGINE overrides this when explicitly set."""
     import os
     fixed = os.environ.get("STUDIO_DEFAULT_ENGINE", "").strip()
     if fixed in ENGINES:
@@ -67,8 +65,10 @@ def default_engine() -> str:
         from .llm import local_llm_status         # late import: llm imports this module
         if (local_llm_status() or {}).get("ready"):
             return "local"
-    except Exception:  # noqa: BLE001 - a failed probe means no local writer, never a failed request
+    except Exception:  # noqa: BLE001
         pass
+    if os.environ.get("STUDIO_ALLOW_CLOUD_AI", "0").strip().lower() not in ("1", "true", "yes"):
+        return "local"
     return "claude"
 
 

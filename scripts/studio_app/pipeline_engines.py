@@ -195,7 +195,22 @@ def _to_upscale(clip: Path, rec: dict[str, Any], want: dict[str, Any], first: Pa
     return clip                                            # rendered again
 
 
-def _finish(src: Path, out: Path, want: dict[str, Any]) -> None:
+def recommend_upscale_engine(look: str) -> str:
+    """Style-matched upscaler: nearest-neighbor ('none') for pixel art, Real-ESRGAN for 2D/cel/vector,
+    FlashVSR for 3D/tactile stop-motion, SeedVR2 3B for photorealistic cinema."""
+    low = str(look or "").strip().lower()
+    if low in ("pixel_art_16bit", "pixel_8bit_hud"):
+        return "none"
+    if low in ("anime", "ghibli_2d", "cartoon_2d", "flat_vector", "comic_ink", "watercolour", "midcentury_2d",
+               "travel_poster", "ukiyo_e", "painted_sign", "scratchboard", "charcoal_sketch", "chalkboard_doodle",
+               "golden_neon_sketch", "line_diagram", "rubber_hose", "vintage_1940s_2d"):
+        return "realesrgan"
+    if low in ("live_action", "noir", "vintage_16mm"):
+        return "seedvr2_3b"
+    return "flashvsr"
+
+
+def _finish(src: Path, out: Path, want: dict[str, Any], *, scale_flags: str = "lanczos") -> None:
     """The last pass over an enlarged clip: steady brightness (FFmpeg's deflicker), then the exact size of the target. Keeps its sound."""
     size = _size(src)
     if not size:
@@ -204,7 +219,7 @@ def _finish(src: Path, out: Path, want: dict[str, Any]) -> None:
     steps = ["deflicker=size=5:mode=pm"] if want["deflicker"] else []
     if want["target"] != "none" and abs(_fit(size, want["target"]) - 1) > 0.002:
         box = sorted(TARGETS[want["target"]], reverse=w >= h)
-        steps.append(f"scale={box[0]}:{box[1]}:force_original_aspect_ratio=decrease:force_divisible_by=2:flags=lanczos")
+        steps.append(f"scale={box[0]}:{box[1]}:force_original_aspect_ratio=decrease:force_divisible_by=2:flags={scale_flags}")
     if not steps:
         shutil.copyfile(src, out)
         return
@@ -232,6 +247,13 @@ def _v2_upscale_run(r: Request):
     clips = [p for p, _s in routes_post._film_timeline(pd) if p.suffix.lower() == ".mp4" and (not only or p.stem.upper() == only.upper())]
     if not clips:
         raise PlanError("There are no rendered clips to upscale yet: render them in Step 19 first.")
+    look_id = ""
+    if (pd / "global_params.json").is_file():
+        try:
+            look_id = str((json.loads((pd / "global_params.json").read_text(encoding="utf-8")) or {}).get("look") or "").lower()
+        except Exception:
+            look_id = ""
+    scale_flags = "neighbor" if look_id in ("pixel_art_16bit", "pixel_8bit_hud") else "lanczos"
     keep = pd / "videos" / "pre_upscale"
     keep.mkdir(parents=True, exist_ok=True)
     todo = [(p, src) for p in clips if (src := _to_upscale(p, done.get(p.stem) or {}, want, keep / p.name))]
@@ -256,7 +278,7 @@ def _v2_upscale_run(r: Request):
             render_jobs.report(phase="finish", progress=0.95, step=n + 1, total=len(todo), label="Fitting the clips to the target size")
             ready = Path(td) / f"{p.stem}.ready.mp4"
             try:
-                _finish(Path(it["out"]), ready, want)
+                _finish(Path(it["out"]), ready, want, scale_flags=scale_flags)
             except (PlanError, subprocess.TimeoutExpired) as e:
                 failed.append({"shot_id": p.stem, "error": str(e)})
                 continue

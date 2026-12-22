@@ -407,7 +407,12 @@ def run(slug: str, cfg: dict[str, Any], look_recipe: dict[str, Any] | None = Non
     look = str(cfg.get("look") or "")
     visual = str(cfg.get("visualEngine") or "local")
     kf_limit = int(cfg.get("kfLimit") or 12)
-    dialect, voice, mood = str(cfg.get("dialect") or ""), str(cfg.get("voiceEngine") or ""), str(cfg.get("scoreMood") or "")
+    dialect, voice, mood = str(cfg.get("dialect") or ""), str(cfg.get("voiceEngine") or ""), str(cfg.get("scoreMood") or "none")
+    try:
+        import production as _prod
+        film_aspect = str(_prod.load(_project(slug)).get("aspect") or "16:9")
+    except Exception:
+        film_aspect = "16:9"
     w = {k: v for k, v in (writer or {}).items() if k in ("engine", "claude_model") and v}
     w = w if w.get("engine") else {}
 
@@ -492,8 +497,6 @@ def run(slug: str, cfg: dict[str, Any], look_recipe: dict[str, Any] | None = Non
         seen: set[str] = set()
         made = 0
         for loc in book.get("locations") or []:
-            if made >= MAX_SETS:
-                break
             name = (loc if isinstance(loc, str) else str(loc.get("name") or "")).strip()
             low = name.lower()
             if not name or low in gone or low in seen:
@@ -550,13 +553,24 @@ def run(slug: str, cfg: dict[str, Any], look_recipe: dict[str, Any] | None = Non
         for f in res.get("failed") or []:
             _say(f"  ⚠ {f.get('id')} was not rendered: {f.get('error')}")
     _say(f"  ✓ Spoken dialogue ready ({len(lines)} line(s) scoped to rendered shots).")
+    try:
+        from . import routes_post as _rp
+        adj = _rp._sync_shot_durations_to_dialogue(_project(slug))
+        if adj:
+            _say(f"  ⏱ Audio-first clock adjusted {adj} shot duration(s) to fit spoken dialogue.")
+            _quiet("POST", "/api/shot_list_approve", {"project": slug})
+    except Exception as e:
+        log.debug("audio-first shot duration sync skipped: %s", e)
     _audit(slug, 15, 16)
 
-    # 7. Step 17: score and a silent effects track
-    _stage(70, f"Step 17: Generating Cinematic Score ({mood}) & Silent SFX track…")
-    _call("POST", "/api/v2_sound_design_render", {"project": slug, "kind": "foley", "preset": "silent"})
-    _call("POST", "/api/v2_sound_design_render", {"project": slug, "kind": "score", "mood": mood})
-    _say("  ✓ Score & Silent SFX tracks rendered.")
+    # 7. Step 17: synchronized scene foley (background music disabled unless explicitly requested)
+    _stage(70, "Step 17: Generating synchronized per-scene Foley SFX…")
+    _call("POST", "/api/v2_sound_design_render", {"project": slug, "kind": "scene_sfx_all"})
+    if mood and mood.lower() not in ("none", "off", "silent"):
+        _call("POST", "/api/v2_sound_design_render", {"project": slug, "kind": "score", "mood": mood})
+    else:
+        _call("POST", "/api/v2_sound_design_render", {"project": slug, "kind": "score", "mood": "none"})
+    _say("  ✓ Per-scene Foley SFX rendered (background score off).")
     _audit(slug, 17)
 
     # 8. Step 18: keyframes (skipping drawn, locked and From text shots)
@@ -570,7 +584,7 @@ def run(slug: str, cfg: dict[str, Any], look_recipe: dict[str, Any] | None = Non
         _say(f"  Rendering keyframe {sh.get('id')} ({i}/{len(todo_kf)}) via {visual}…")
         render_jobs.set_stage(80 + round(5 * (i - 1) / max(1, len(todo_kf))), f"Step 18: keyframe {i} of {len(todo_kf)} ({sh.get('id')})")
         try:
-            _call("POST", "/api/v2_keyframe_render", {"project": slug, "id": sh.get("id"), "prompt": sh.get("prompt"), "aspect_ratio": "16:9",
+            _call("POST", "/api/v2_keyframe_render", {"project": slug, "id": sh.get("id"), "prompt": sh.get("prompt"), "aspect_ratio": film_aspect,
                                                        "engine": visual, "fix_findings": True})
         except StepFailed as e:
             kf_failed += 1
@@ -603,11 +617,14 @@ def run(slug: str, cfg: dict[str, Any], look_recipe: dict[str, Any] | None = Non
         _say(f"  ✓ Lip-sync: {len(ls.get('synced') or [])} shot(s) synced" + (f", {skipped} skipped (wide or unsuited shots)." if skipped else "."))
     except StepFailed as e:
         _say(f"  ⚠ Lip-sync skipped: {e}")
+    # Step 21: rebuild EDL timeline from current shotlist, dialogue, and foley
+    _quiet("POST", "/api/edl_edit", {"project": slug, "op": "reassemble"})
     _audit(slug, 20, 21)
 
     # 9. Step 22: the mix
-    _stage(90, "Step 22: Mixing Dialogue, Foley & Score stems…")
-    _call("POST", "/api/v2_audio_mix_render", {"project": slug, "dialogue_db": 0, "foley_db": -3, "score_db": -6, "ducking": True})
+    _stage(90, "Step 22: Mixing Dialogue & Foley stems…")
+    use_score = bool(mood and mood.lower() not in ("none", "off", "silent"))
+    _call("POST", "/api/v2_audio_mix_render", {"project": slug, "dialogue_db": 0, "foley_db": -3, "score_db": -6 if use_score else -96, "ducking": True})
     _say("  ✓ Master audio mixed.")
     _audit(slug, 22)
 

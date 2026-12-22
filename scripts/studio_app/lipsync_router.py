@@ -91,28 +91,46 @@ STYLE_ROUTES: dict[str, Route] = {
     "rubber_hose": Route("musetalk", 1.3, bbox_shift=4,
                          note="human-faced characters only; pie-eyed animals are driven by the motion prompt"),
     "comic_ink": Route("musetalk", 1.3, bbox_shift=0, note="speech bubbles and halftone in post"),
+    "flat_vector": Route("prompt", note="lineless flat vector shapes are driven by motion prompt, never flesh mouth inpainting"),
+    "watercolour": Route("prompt", note="watercolor line/wash art is driven by motion prompt"),
+    "ukiyo_e": Route("prompt", note="woodblock print lines are driven by motion prompt"),
+    "travel_poster": Route("prompt", note="flat lithograph poster art is driven by motion prompt"),
+    "painted_sign": Route("prompt", note="hand-painted sign art is driven by motion prompt"),
+    "scratchboard": Route("prompt", note="engraved scratchboard lines are driven by motion prompt"),
+    "charcoal_sketch": Route("prompt", note="charcoal sketch lines are driven by motion prompt"),
+    "stained_glass": Route("prompt", note="leaded stained-glass panes are driven by motion prompt"),
     "hybrid_2d_live_action": Route("split", 1.8, 30, bbox_shift=0,
                                    note="never one pass on both: live actor through LatentSync, 2D character through MuseTalk"),
-    # Group D: stop-motion, puppets, pixel art & chalkboard
+    # Group D: stop-motion, puppets, pixel art & chalkboard (rigid/decal/pixel styles use prompt-driven jaw motion)
     "claymation": Route("musetalk", 1.3, bbox_shift=-2, finisher="clay12", note="sync at 25 fps, then hold frames on twos"),
-    "toy_bricks": Route("musetalk", 1.3, bbox_shift=-4, note="keep the mask on the printed mouth decal"),
+    "toy_bricks": Route("prompt", finisher="clean", note="printed minifigure face decals are driven by motion prompt"),
+    "plush_doll": Route("prompt", finisher="clay12", note="stitched/button-eye rag dolls are driven by motion prompt"),
+    "papercraft": Route("prompt", finisher="clay12", note="layered cardstock cutouts are driven by motion prompt"),
+    "paper_cutout": Route("prompt", finisher="clay12", note="paper cutout collages are driven by motion prompt"),
+    "fabric_collage": Route("prompt", finisher="clay12", note="fabric-collage appliques are driven by motion prompt"),
+    "glazed_ceramic": Route("prompt", finisher="clay12", note="rigid glazed porcelain figurines are driven by motion prompt"),
+    "tin_toy": Route("prompt", finisher="clay12", note="stamped tin toys are driven by motion prompt"),
     "puppet_muppet": Route("musetalk", 1.2, bbox_shift=5,
                            note="humanoid felt faces only; beaked / snouted puppets are driven by the motion prompt"),
-    "pixel_art_16bit": Route("musetalk", 1.3, bbox_shift=0, finisher="pixel",
-                             note="sync at 512px or more, then snap to the pixel grid"),
-    "chalkboard_doodle": Route("musetalk", 1.3, bbox_shift=0, finisher="chalk",
-                               note="a contrast pass keeps the mouth pure white chalk"),
+    "pixel_art_16bit": Route("prompt", finisher="pixel",
+                             note="pixel sprites are driven by motion prompt and snapped to pixel grid"),
+    "pixel_8bit_hud": Route("prompt", finisher="pixel",
+                            note="8-bit pixel sprites are driven by motion prompt and snapped to pixel grid"),
+    "chalkboard_doodle": Route("prompt", finisher="chalk",
+                               note="chalkboard line drawings are driven by motion prompt"),
+    "golden_neon_sketch": Route("prompt", note="luminous neon line sketches are driven by motion prompt"),
+    "line_diagram": Route("prompt", note="minimal white hairlines are driven by motion prompt"),
 }
 # Styles outside the matrix, by their registry category.
 CATEGORY_ROUTES: dict[str, Route] = {
     "Live-Action & Film": Route("latentsync", 1.9, 30),
     "3D & Digital": Route("latentsync", 1.5, 25),
-    "Stop-Motion & Tactile": Route("musetalk", 1.3, bbox_shift=-2, finisher="clay12"),
+    "Stop-Motion & Tactile": Route("prompt", finisher="clay12"),
     "2D & Illustration": Route("musetalk", 1.3, bbox_shift=0),
     "Hybrid & 2D Realism": Route("musetalk", 1.3, bbox_shift=0),
-    "Graphic & Experimental": Route("musetalk", 1.3, bbox_shift=0),
-    "Game & Retro": Route("musetalk", 1.3, bbox_shift=0),
-    "Retro & Game": Route("musetalk", 1.3, bbox_shift=0, finisher="pixel"),
+    "Graphic & Experimental": Route("prompt"),
+    "Game & Retro": Route("prompt", finisher="pixel"),
+    "Retro & Game": Route("prompt", finisher="pixel"),
 }
 DEFAULT_ROUTE = Route("latentsync", 1.5, 25)
 
@@ -123,7 +141,8 @@ NON_FACE_ARCHETYPES = {
     "angel_living_creature", "shadow_silhouette", "drawn_prop",
 }
 NON_FACE_WORDS = re.compile(r"\b(?:beak(?:ed)?|snout(?:ed)?|muzzle|bird|parrot|owl|duck|frog|dog|cat|fox|wolf|bear|"
-                            r"horse|dragon|fish|monster|creature|pie[- ]eyed|inkblot)\b", re.IGNORECASE)
+                            r"horse|dragon|fish|monster|creature|pie[- ]eyed|inkblot|stitched\s+(?:mouth|smile)|button\s+eyes|"
+                            r"rag\s*doll|plush|action\s+figure|plastic\s+soldier|minifigure|visor|helmeted)\b", re.IGNORECASE)
 HUMAN_WORDS = re.compile(r"\b(?:boy|girl|man|woman|men|women|child|kid|teen|person|mom|dad|mother|father|grandma|"
                          r"grandpa|lady|gentleman|detective|human|shirt|jeans|dress|hoodie|skirt|trousers)\b", re.I)
 DRAWN_ARCHETYPES = {"vintage_cartoon_sidekick", "chalkboard_mascot", "line_figure", "pixel_hero", "drawn_prop",
@@ -460,13 +479,42 @@ def liveportrait_ready(tool: Path) -> bool:
 
 
 def engine_order(plan: dict[str, Any], ready: dict[str, bool]) -> list[str]:
-    """The engines to try for a shot: the routed one, the style's alternative, then any installed one."""
+    """Only try the style-routed engine and its explicitly compatible alternative (never fall back to wav2lip/liveportrait
+    or cross-domain engines when no face was detected)."""
     order = [plan["engine"]]
     if plan.get("alt"):
         order.append(plan["alt"])
-    order += [e for e in ("latentsync", "musetalk", "liveportrait", "wav2lip") if e not in order]
     comfy = ready.get("comfy_master")
     return [e for e in order if (comfy and e in ENGINE_SWITCH) or ready.get(e)]
+
+
+def verify_synced_video(src_video: Path, out_video: Path) -> tuple[bool, str]:
+    """Verify lip-sync output did not freeze/truncate to a 1-to-3 frame still image."""
+    if not (out_video.is_file() and out_video.stat().st_size > 100):
+        return False, "lip-sync produced an empty output file"
+    ffprobe = shutil.which("ffprobe")
+    if not ffprobe:
+        return True, ""
+    def _info(p: Path) -> tuple[float, int]:
+        try:
+            raw = subprocess.check_output(
+                [ffprobe, "-v", "error", "-select_streams", "v:0",
+                 "-show_entries", "stream=nb_frames,duration", "-of", "json", str(p)],
+                stdin=subprocess.DEVNULL, text=True, timeout=30,
+            )
+            st = (json.loads(raw).get("streams") or [{}])[0]
+            dur = float(st.get("duration") or 0)
+            frames = int(st.get("nb_frames") or 0)
+            return dur, frames
+        except Exception:
+            return 0.0, 0
+    sdur, sfr = _info(src_video)
+    odur, ofr = _info(out_video)
+    if ofr > 0 and sfr >= 12 and ofr < max(8, int(sfr * 0.90)):
+        return False, f"lip-sync truncated frames ({ofr} vs {sfr} input frames)"
+    if odur > 0 and sdur > 0.5 and odur < sdur * 0.90:
+        return False, f"lip-sync truncated duration ({odur:.2f}s vs {sdur:.2f}s)"
+    return True, ""
 
 
 def _python_for(tool: Path, fallback: str) -> str:
@@ -795,6 +843,10 @@ def run_auto(root: Path, slug: str, pd: Path, pairs: list[dict[str, Any]], *,
                             sync_segment(root, engine, sp, vk, ak, ok, latentsync, wav2lip, py, ready, still)
                             outs.append(ok)
                         concat(outs, tmp[2])
+                    ok_qc, qc_why = verify_synced_video(v25, tmp[2])
+                    if not ok_qc:
+                        tmp[2].unlink(missing_ok=True)
+                        raise RuntimeError(f"{engine} failed QC on {sid}: {qc_why}")
                     used = engine
                     break
                 except Exception as e:  # noqa: BLE001  the next engine the style allows is tried

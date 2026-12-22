@@ -1121,7 +1121,7 @@
             tone: ($("spbTone")?.value || "Cinematic & Grounded"),
             length: ($("spbLength")?.selectedOptions?.[0]?.textContent || $("spbLength")?.value || "Short Film (5 min)"),
             topic: ($("spbTopic")?.value || "").trim(),
-            engine: o.engine || "claude",
+            engine: o.engine || "local",
             claude_model: o.claude_model,
           });
           if (res && res.story_text) {
@@ -1528,7 +1528,7 @@
             <div>
               <label class="f" for="v2AutoScoreMood">Musical Score Mood</label>
               <select id="v2AutoScoreMood" style="width:100%;padding:8px;background:var(--c-sunk);color:var(--c-strong);border:1px solid var(--c-line);border-radius:6px;font-size:13px">
-                <option value="drama" selected>Drama — Emotional Strings &amp; Piano</option>
+                <option value="drama">Drama — Emotional Strings &amp; Piano</option>
                 <option value="noir">Noir — Smoky Jazz &amp; Muted Brass</option>
                 <option value="thriller">Thriller — Tense Pulse &amp; Suspense</option>
                 <option value="horror">Horror — Dread Drone &amp; Dissonance</option>
@@ -1540,7 +1540,7 @@
                 <option value="mysterious">Mystery &amp; Intrigue</option>
                 <option value="epic">Epic Adventure</option>
                 <option value="playful">Playful &amp; Whimsical</option>
-                <option value="none">Silent (No Score)</option>
+                <option value="none" selected>Silent (No Background Score)</option>
               </select>
             </div>
           </div>
@@ -3604,7 +3604,7 @@
             action: "rewrite_scene",
             scene: s.id,
             instructions: instructions,
-            engine: o.engine || "claude",
+            engine: o.engine || "local",
             claude_model: o.claude_model || ""
           });
           if (saveMsg) saveMsg.textContent = `✓ Scene ${s.id} rewritten. Refreshing…`;
@@ -5217,7 +5217,7 @@
           const o = typeof window.options === "function" ? window.options() : {};
           await callApi("/api/continuity_book", {
             project: slug,
-            engine: o.engine || "claude",
+            engine: o.engine || "local",
             claude_model: o.claude_model,
           });
           watchV2JobProgress({ ...cfg, fresh: true });
@@ -10060,7 +10060,10 @@
       const savedKey = Object.keys(savedCast).find(k => matchNames.has(k.toLowerCase()));
       let assigned = savedKey ? savedCast[savedKey] : "";
       if (!assigned) {
-        const isFem = c.defaultVoice.startsWith("af_") || c.defaultVoice.startsWith("bf_");
+        const hintBlob = `${c.name || ""} ${c.hint || ""}`;
+        const looksMale = /\b(boy|boys|male|man|men|son|father|dad|king|prince|brother|grandfather|uncle)\b/i.test(hintBlob);
+        const looksFem = /\b(girl|girls|female|woman|women|mom|mother|daughter|queen|princess|sister|grandmother|aunt)\b/i.test(hintBlob);
+        const isFem = looksFem && !looksMale ? true : (looksMale && !looksFem ? false : (c.defaultVoice.startsWith("af_") || c.defaultVoice.startsWith("bf_")));
         assigned = isFem ? femPool[fIdx++ % femPool.length] : malePool[mIdx++ % malePool.length];
       }
 

@@ -1027,26 +1027,30 @@ def build_step_hardware_plan(slug: str = "") -> dict[str, Any]:
     ls_eng = routes_post._detect_local_lipsync_engines()
 
     # 1. Writing / LLM steps (1-8, 13-14)
-    if ollama_ok and (vram >= 12.0 or backend == "mps"):
+    if ollama_ok or vram >= 12.0 or backend == "mps":
         llm_auto = ("local", f"Local GPU ({gpu_name}, {vram:.0f} GB) + Ollama → Local LLM")
+    elif os.environ.get("STUDIO_ALLOW_CLOUD_AI", "0").strip().lower() in ("1", "true", "yes"):
+        llm_auto = ("claude", f"Hardware ({gpu_name}) → Cloud LLM (Claude)")
     else:
-        llm_auto = ("local" if ollama_ok else "claude", f"Hardware ({gpu_name}) → {'Local Ollama' if ollama_ok else 'Cloud LLM (Claude)'}")
+        llm_auto = ("local", f"Local ({gpu_name}) → Local LLM")
     # the writer models themselves: each installed local model, each Claude model, then the other cloud writers
     # ("<engine>|<model>": the page sets its engine and model lists from it)
     try:
+        import bookkit
         from .config import CLAUDE_MODELS
         from .llm import local_llm_status
         local_models = list(local_llm_status().get("models") or [])
+        preferred_local = bookkit.default_local_model()
     except Exception:  # noqa: BLE001 - no model server: the cloud writers only
-        CLAUDE_MODELS, local_models = [], []
+        CLAUDE_MODELS, local_models, preferred_local = [], [], ""
     llm_opts = [
         *({"id": f"local|{m}", "label": f"{m.split('/', 1)[-1]} (this computer)", "ready": True} for m in local_models),
         *({"id": f"claude|{m}", "label": f"Claude {m} (cloud)", "ready": True} for m in CLAUDE_MODELS),
         {"id": "codex", "label": "Codex (cloud)", "ready": True},
         {"id": "gemini", "label": "Gemini (cloud)", "ready": True},
     ]
-    if llm_auto[0] == "local" and local_models:              # Auto names the model it uses
-        first = next((m for m in local_models if m.startswith("koboldcpp/")), local_models[0])
+    if llm_auto[0] == "local" and (preferred_local or local_models):              # Auto names the VRAM-fit local model
+        first = preferred_local if preferred_local in local_models else local_models[0]
         llm_auto = (f"local|{first}", llm_auto[1])
     elif llm_auto[0] == "claude" and CLAUDE_MODELS:
         llm_auto = (f"claude|{CLAUDE_MODELS[0]}", llm_auto[1])

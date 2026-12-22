@@ -13,39 +13,38 @@
  "claude_models": [
   "sonnet",
   "opus",
-  "haiku",
-  "claude-fable-5-1",
-  "claude-opus-5-5",
-  "claude-sonnet-5-5",
-  "claude-haiku-5-5"
+  "haiku"
  ],
  "gemini_models": [
-  "gemini-omni-1.2-flash"
+  "gemini-2.5-flash"
  ],
  "hf_models": [
+  "Qwen/Qwen3-32B",
+  "google/gemma-3-27b-it",
   "Qwen/Qwen2.5-72B-Instruct",
   "meta-llama/Llama-3.3-70B-Instruct",
-  "Qwen/Qwen3.8-27B",
-  "zai-org/GLM-5.3-Flash",
-  "deepseek-ai/DeepSeek-V4.1-Flash",
-  "MiniMaxAI/MiniMax-M3.1-Flash",
-  "Qwen/Qwen3.8-2.4T-A95B",
-  "moonshotai/Kimi-K3",
+  "Qwen/Qwen3-VL-8B-Instruct",
+  "Qwen/Qwen2.5-VL-32B-Instruct",
+  "black-forest-labs/FLUX.2-dev",
+  "black-forest-labs/FLUX.1-Kontext-dev",
   "black-forest-labs/FLUX.1-dev",
-  "ByteDance/SDXL-Lightning",
-  "InstantX/InstantID",
-  "depth-anything/Depth-Anything-V2-Large-hf",
-  "depth-anything/Depth-Anything-V2-Small-hf",
+  "Qwen/Qwen-Image-Edit-2509",
+  "Wan-AI/Wan2.2-I2V-A14B",
   "Wan-AI/Wan2.1-I2V-14B-720P-Diffusers",
   "Lightricks/LTX-Video",
   "hexgrad/Kokoro-82M",
-  "SWivid/F5-TTS",
+  "Qwen/Qwen3-TTS-12Hz-1.7B-CustomVoice",
+  "IndexTeam/IndexTTS-2",
+  "canopylabs/orpheus-3b-0.1-ft",
   "hkchengrex/MMAudio",
-  "facebook/musicgen-stereo-large",
+  "tencent/HunyuanVideo-Foley",
+  "declare-lab/TangoFlux",
+  "ByteDance/LatentSync-1.6",
   "Real-ESRGAN/RealESRGAN_x2plus"
  ],
  "hf_vision_models": [
-  "Qwen/Qwen3.8-27B"
+  "Qwen/Qwen3-VL-8B-Instruct",
+  "Qwen/Qwen2.5-VL-32B-Instruct"
  ],
  "gpus": {
   "kaggle": [

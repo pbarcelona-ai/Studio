@@ -197,9 +197,32 @@ def from_idea(text: str, title: str = "") -> SourceDocument:
 
 
 def looks_like_screenplay(text: str) -> bool:
-    """Scene headings (INT. / EXT.) on their own lines, and enough of them for the length."""
-    heads = len(re.findall(r"(?m)^\s*(?:\d+\s+)?(?:INT|EXT|INT\./EXT|I/E|EST)[\.\s]", text))
-    return heads >= 3 and heads * 400 >= words(text) / 3
+    """True when text is formatted as a screenplay (INT./EXT. headings, even for 1-2 scene shorts, with character cues)."""
+    if not text or not text.strip():
+        return False
+    heads = len(re.findall(r"(?im)^\s*(?:\d+\s+)?(?:INT|EXT|INT\.?/EXT|EXT\.?/INT|I/E|EST)[\.\s]+.+", text))
+    if heads >= 3 and heads * 400 >= words(text) / 3:
+        return True
+    if heads >= 1:
+        cues = len(re.findall(r"(?m)^\s*[A-Z][A-Z0-9 .'\-]{1,35}(?:\s*\([^)]+\))?\s*$", text))
+        colon_cues = len(re.findall(r"(?m)^\s*[A-Z][A-Z0-9 .'\-]{1,28}\s*:\s*\S+", text))
+        if cues >= 2 or colon_cues >= 2 or re.search(r"(?im)^\s*(?:FADE IN:|CUT TO:|DISSOLVE TO:)", text):
+            return True
+    return False
+
+
+def classify_input_mode(text: str, ext: str = "") -> str:
+    """Classify any user input into:
+      - 'locked_script'   : finished screenplay (.fdx/.fountain/.trelby or formatted script text)
+      - 'one_line_prompt' : short concept/idea (< 120 words, not a script)
+      - 'faithful_story'  : narrative prose/story/book (>= 120 words)
+    """
+    e = str(ext or "").strip().lower()
+    if e in (".fdx", ".fountain", ".fntn", ".trelby") or looks_like_screenplay(text):
+        return "locked_script"
+    if words(text) < 120:
+        return "one_line_prompt"
+    return "faithful_story"
 
 
 def from_document(path: Path, ocr: bool = True) -> SourceDocument:
@@ -284,6 +307,16 @@ def parse_fountain(text: str) -> list[dict]:
         elif prev_blank and (line.startswith("@") or (_CUE.match(line) and line.upper() == line and any(c.isalpha() for c in line))):
             speaker = re.sub(r"\s*\(.*\)\s*$", "", line.lstrip("@").rstrip("^ ")).strip()
             cur["elements"].append({"type": "character", "text": line.lstrip("@").rstrip("^ ").strip()})
+        elif cur["heading"] and re.match(r"^([A-Z][A-Z0-9 .'\-]{1,28})(?:\s*\(([^)]+)\))?\s*:\s*(.+)$", line):
+            cm = re.match(r"^([A-Z][A-Z0-9 .'\-]{1,28})(?:\s*\(([^)]+)\))?\s*:\s*(.+)$", line)
+            sp_name = cm.group(1).strip()
+            sp_note = (cm.group(2) or "").strip()
+            sp_txt = cm.group(3).strip()
+            el_d: dict = {"type": "dialogue", "text": sp_txt, "character": sp_name}
+            if sp_note:
+                el_d["note"] = sp_note
+            cur["elements"].append({"type": "character", "text": sp_name})
+            cur["elements"].append(el_d)
         else:
             cur["elements"].append({"type": "action", "text": line.lstrip("!")})
         prev_blank = False

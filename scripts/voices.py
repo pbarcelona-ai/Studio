@@ -25,8 +25,8 @@ SPEED_RANGE, PAUSE_RANGE = (0.6, 1.3), (0.0, 2.0)
 NOTE_WORDS = (("whisper", "whisper"), ("soft", "calm"), ("quiet", "calm"), ("gentl", "warm"), ("tender", "warm"), ("sad", "sorrowful"), ("weep", "sorrowful"), ("grie", "sorrowful"),
               ("solemn", "solemn"), ("grave", "solemn"), ("fear", "fearful"), ("afraid", "fearful"), ("terrif", "fearful"), ("urgent", "urgent"), ("hurr", "urgent"),
               ("shout", "angry"), ("angr", "angry"), ("furious", "angry"), ("excit", "excited"), ("joy", "excited"), ("eager", "excited"))
-FEMALE_WORDS = re.compile(r"\b(woman|girl|she|her|female|mother|queen|lady|daughter|wife|sister|maiden|goddess)\b", re.I)
-MALE_WORDS = re.compile(r"\b(man|boy|he|his|male|father|king|lord|son|husband|brother|youth)\b", re.I)
+FEMALE_WORDS = re.compile(r"\b(woman|women|girl|girls|she|her|female|mother|mom|mum|queen|lady|daughter|wife|sister|maiden|goddess|grandmother|grandma|aunt|niece)\b", re.I)
+MALE_WORDS = re.compile(r"\b(man|men|boy|boys|he|his|male|father|dad|king|lord|son|husband|brother|youth|lad|gentleman|grandfather|grandpa|uncle|nephew|prince)\b", re.I)
 OLD_WORDS = re.compile(r"\b(old|elder|aged|ancient|grey|gray|white[- ]haired|wrinkled|patriarch|crone)\b", re.I)
 YOUNG_WORDS = re.compile(r"\b(child|boy|girl|young|youth|teen|toddler|infant)\b", re.I)
 FEMALE_POOL = ["af_bella", "af_nicole", "af_sarah", "af_heart", "af_nova", "af_river", "af_jessica", "af_kore", "af_aoede", "af_alloy", "bf_emma", "bf_isabella", "bf_alice", "bf_lily"]
@@ -151,19 +151,19 @@ def auto_cast(characters: list[dict], keep: dict[str, str] | None = None) -> dic
         name = str(c.get("name") or "").strip()
         if not name or name in cast or name.upper() == "NARRATOR":
             continue
-        t = guess_traits(f"{c.get('token', '')} {c.get('voice', '')}")
-        # The book's explicit voice ("female" / "male") wins over pronoun counts in the bio: a daughter's bio that
-        # mentions "her father" many times must not get a male voice (CLARA / ELENA / MARCUS were misgendered).
+        t = guess_traits(f"{c.get('token', '')} {c.get('description', '')} {c.get('voice', '')}")
+        # Explicit gender wins, while generic "child" resolves gender from the character's bio/token ("5-year-old boy" -> male).
         explicit = str(c.get("voice", "")).strip().lower()
-        explicit_sex = ("f" if explicit in ("female", "girl", "woman") else
-                        "m" if explicit in ("male", "boy", "man", "elder") else "")
+        explicit_sex = ("f" if explicit in ("female", "girl", "woman", "child_girl") else
+                        "m" if explicit in ("male", "boy", "man", "elder", "child_boy") else "")
         sex = explicit_sex or t["sex"]
+        is_young = t["young"] or explicit in ("child", "child_boy", "child_girl", "boy", "girl")
         pools = [FEMALE_POOL] if sex == "f" else [MALE_POOL] if sex == "m" else [MALE_POOL, FEMALE_POOL]
         prefer: list[str] = []
-        if t["old"]:
+        if t["old"] or explicit == "elder":
             prefer = ["bf_isabella", "af_nicole"] if sex == "f" else ["bm_lewis", "bm_fable", "am_onyx"]
-        if t["young"]:
-            prefer = ["af_nova", "af_heart"] if sex == "f" else ["am_puck", "am_liam"]
+        elif is_young:
+            prefer = ["af_sky", "af_nova", "af_heart"] if sex == "f" else ["am_puck", "am_liam", "bm_fable"]
         order = prefer + [v for pool in pools for v in pool]
         pick = next((v for v in order if v not in taken), None) or order[len(cast) % len(order)]
         cast[name] = pick

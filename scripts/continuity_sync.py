@@ -724,14 +724,24 @@ def sync_scene_edit(
             rebuilt_scene: list[dict[str, Any]] = []
             for idx, row in enumerate(dlg_rows, start=1):
                 prev = scene_old[idx - 1] if idx - 1 < len(scene_old) else {}
-                rebuilt_scene.append({
-                    **prev,
-                    "id": str(prev.get("id") or f"{sid}-L{idx:02d}"),
+                same_line = (
+                    isinstance(prev, dict)
+                    and str(prev.get("character") or "").strip().lower() == row["character"].lower()
+                    and str(prev.get("text") or "").strip() == row["text"]
+                )
+                lid = str(prev.get("id") or f"{sid}-{idx:02d}") if same_line else f"{sid}-{idx:02d}"
+                entry = {
+                    **(prev if same_line else {}),
+                    "id": lid,
                     "scene": sid,
                     "character": row["character"],
                     "text": row["text"],
                     "note": row["note"],
-                })
+                }
+                if not same_line:
+                    entry["has_audio"] = False
+                    (pd / "audio" / "dialogue" / f"{lid}.wav").unlink(missing_ok=True)
+                rebuilt_scene.append(entry)
             if rebuilt_scene != scene_old:
                 # Re-insert at the original scene position so scene order stays unchanged
                 first_pos = next((i for i, ln in enumerate(existing_lines) if isinstance(ln, dict) and str(ln.get("scene") or "") == sid), len(other_lines))

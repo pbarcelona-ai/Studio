@@ -104,9 +104,12 @@ FIRST_SECOND = re.compile(r"\b(?:i|i'm|i'll|i've|i'd|me|my|mine|we|us|our|you|yo
 THIRD_BODY = re.compile(r"^(?:a|an|the|his|her|their|its)\b.*\b(?:his|her|their)\s+\w+", re.IGNORECASE)
 MOJIBAKE = re.compile(r"â€[™œ\x9d“”˜¦“–—]|Ã[©¨¡¢£¤¥¦§ª«¬®¯°±²³´µ¶·¸¹º»¼½¾¿]|Â[ ¡-¿]")
 KNOWN_ENGINES = {"auto", "comfyui", "wan2gp", "wan2gp_standard", "wan_diffusers", "diffusers", "gemini", "flux",
-                 "local", "ffmpeg", "kokoro", "elevenlabs", "piper", "latentsync", "mmaudio", "stable_audio", "cloud",
-                 "kaggle", "ollama", "sdxl", "qwen", "fal", "replicate", "openai", "veo", "kling", "runway",
-                 "claude", "codex", "sd_cli", "pack:", "flux2", "local_synth", "nvenc", "cpu_ffmpeg", "off"}
+                 "local", "ffmpeg", "kokoro", "elevenlabs", "piper", "latentsync", "musetalk", "mmaudio",
+                 "mmaudio_video", "hunyuan_foley", "tangoflux", "stable_audio", "cloud", "kaggle", "ollama", "sdxl",
+                 "qwen", "qwen3_tts", "indextts2", "orpheus_tts", "qwen_image_edit", "fal", "replicate", "openai",
+                 "veo", "kling", "runway", "claude", "codex", "sd_cli", "pack:", "flux2", "flux2_klein_9b",
+                 "flux2-klein-9b", "pika_h3_flex", "pika_h3_flex_turbo", "flashvsr", "seedvr2_3b", "realesrgan",
+                 "local_synth", "nvenc", "cpu_ffmpeg", "off"}
 
 
 # ---------------------------------------------------------------------------------------------------------- helpers
@@ -1625,6 +1628,8 @@ def _step17(pd: Path, slug: str, run: _Run) -> None:
         sec = d.get(part)
         if not isinstance(sec, dict):
             continue
+        if part == "score" and (sec.get("enabled") is False or str(sec.get("mood") or "").strip().lower() in ("", "none", "off", "silent")):
+            continue
         try:
             dur = float(sec.get("duration") or 0)
         except (TypeError, ValueError):
@@ -1925,7 +1930,10 @@ def _step22(pd: Path, slug: str, run: _Run) -> None:
         else:
             run.flag("lufs", f"Loudness target {lufs:g} LUFS is outside -24..-9.", severity="major")
     has_lines = bool(_speakers(pd))
-    if has_lines and score > dlg - 6:
+    sd_doc = _read_json(_p(pd, "sound_design_v2.json")) or {}
+    sc_meta = sd_doc.get("score") if isinstance(sd_doc.get("score"), dict) else {}
+    score_active = sc_meta.get("enabled") is not False and str(sc_meta.get("mood") or "").strip().lower() not in ("none", "off", "silent")
+    if has_lines and score_active and score > dlg - 6:
         if run.auto:
             mix["score_db"] = dlg - 6
             changed = True

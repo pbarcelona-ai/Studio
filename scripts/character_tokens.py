@@ -647,15 +647,23 @@ def get_character_tokens_for_prompt(series: str, characters: list[str]) -> str:
 
 # <book>.json "voice" words (see bookkit.VOICE_MAP) -> Kokoro voice ids, which is what a character token stores
 BOOK_VOICES = {"narrator": "bm_george", "male": "am_michael", "female": "af_bella", "elder": "bm_lewis",
-                "deity": "bm_lewis", "child": "af_sky", "villain": "am_adam"}
+                "deity": "bm_lewis", "child": "af_sky", "child_boy": "am_puck", "boy": "am_puck",
+                "child_girl": "af_sky", "girl": "af_sky", "villain": "am_adam"}
 
 
 def _character_from_book_entry(name: str, data: dict) -> dict:
     """One <book>.json character -> a character token. Handles both shapes:
        list form written by book_continuity.py : {"name", "token", "voice": "male"}
        older dict form                    : {"visual_token", "physical_traits", "clothing", "voice", "aliases", "notes"}"""
-    voice = data.get("voice", "")
+    voice = str(data.get("voice", "") or "").strip()
     tok = data.get("visual_token") or data.get("token", "")
+    if voice.lower() == "child":
+        try:
+            import voices as _voices
+            if _voices.guess_traits(f"{name} {tok}").get("sex") == "m":
+                voice = "child_boy"
+        except Exception:
+            pass
     return {
         "name": name,
         "series": "",  # set by the caller

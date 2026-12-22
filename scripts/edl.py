@@ -89,13 +89,23 @@ def assemble(pdir: Path) -> dict:
             fx = next((e for e in plan.get("effects", {}).get(sc["id"], []) if e["n"] == s["n"]), None)
             if fx:
                 effects.append({"id": f"e{row:04d}", "attach": cid, "offset": 0.0, "seconds": round(secs, 2), "volume": 1.0, "ref": row, "text": fx["sfx"]})
+    sd_doc = {}
+    sd_path = pdir / "sound_design_v2.json"
+    if sd_path.is_file():
+        try:
+            sd_doc = json.loads(sd_path.read_text(encoding="utf-8")) or {}
+        except (OSError, ValueError):
+            sd_doc = {}
+    sc_meta = sd_doc.get("score") if isinstance(sd_doc.get("score"), dict) else {}
+    score_enabled = bool(sc_meta) and sc_meta.get("enabled") is not False and str(sc_meta.get("mood") or "").strip().lower() not in ("", "none", "off", "silent")
     order = [sc["id"] for sc in sl["scenes"]]
-    for i, sc in enumerate(sl["scenes"], 1):
-        cue = sound_design.cue_for(plan, sc["id"], order) if plan.get("cues") else None
-        music.append({"id": f"m{i:03d}", "attach": sc["id"], "offset": 0.0, "seconds": None, "volume": 1.0, "ref": i,
-                      "tempo_bpm": float(cue["tempo_bpm"]) if cue else None, "text": cue["prompt"] if cue else ""})
+    if score_enabled:
+        for i, sc in enumerate(sl["scenes"], 1):
+            cue = sound_design.cue_for(plan, sc["id"], order) if plan.get("cues") else None
+            music.append({"id": f"m{i:03d}", "attach": sc["id"], "offset": 0.0, "seconds": None, "volume": 1.0, "ref": i,
+                          "tempo_bpm": float(cue["tempo_bpm"]) if cue else None, "text": cue["prompt"] if cue else ""})
     main = {"name": "main", "tracks": {"video": video, "voice": voice, "music": music, "effects": effects},
-            "volumes": {"video": 1.0, "voice": 1.0, "music": 0.35, "effects": 0.6}, "duck_db": 12.0}
+            "volumes": {"video": 1.0, "voice": 1.0, "music": 0.35 if score_enabled else 0.0, "effects": 0.6}, "duck_db": 12.0}
     d = {"current": "main", "cuts": {"main": main}}
     save(pdir, d)
     return d

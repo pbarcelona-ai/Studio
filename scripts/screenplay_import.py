@@ -509,6 +509,57 @@ def scene_mentions(scene: dict, names: list[str]) -> list[str]:
     return [n for n in names if re.search(rf"\b{re.escape(n.split()[-1])}(?:'s|s)?\b", blob, re.I)]
 
 
+def ingest_text_script_with_backflow(pdir: Path, script_path: Path, raw_text: str | None = None) -> dict:
+    """Ingest a screenplay saved as .txt/.md/.pdf/.docx/.html into Step 08 and backflow Steps 01–07."""
+    import sources as _sources
+
+    text = raw_text if raw_text is not None else script_path.read_text(encoding="utf-8", errors="replace")
+    parsed = _sources.parse_fountain(text)
+    if not parsed:
+        raise ValueError(f"No screenplay scenes found in '{script_path.name}'.")
+    # Convert parse_fountain's character+dialogue+parenthetical stream into Studio's dialogue{character, text, note}
+    scenes: list[dict] = []
+    for sc in parsed:
+        els: list[dict] = []
+        pending_note = ""
+        for el in sc.get("elements") or []:
+            et = el.get("type")
+            if et == "character":
+                continue
+            if et == "parenthetical":
+                txt = str(el.get("text") or "").strip().strip("()")
+                if els and els[-1].get("type") == "dialogue" and els[-1].get("character") == el.get("character"):
+                    els[-1]["note"] = txt
+                else:
+                    pending_note = txt
+            elif et == "dialogue":
+                d_el = {"type": "dialogue", "character": str(el.get("character") or "VOICE").strip(), "text": str(el.get("text") or "").strip()}
+                note = str(el.get("note") or pending_note or "").strip()
+                if note:
+                    d_el["note"] = note
+                pending_note = ""
+                els.append(d_el)
+            elif et in ("action", "transition"):
+                els.append({"type": et, "text": str(el.get("text") or "").strip()})
+        if els:
+            scenes.append({"heading": str(sc.get("heading") or "").strip(), "elements": els})
+    tmp_fountain = pdir / "source" / (script_path.stem + ".fountain")
+    tmp_fountain.parent.mkdir(parents=True, exist_ok=True)
+    tmp_fountain.write_text(_sources.scenes_to_text(parsed), encoding="utf-8")
+    res = ingest_script_with_backflow(pdir, tmp_fountain)
+    # Mark script_locked so downstream steps never rewrite or expand user scripts
+    pj = pdir / "project.json"
+    if pj.is_file():
+        try:
+            doc = json.loads(pj.read_text(encoding="utf-8"))
+            if isinstance(doc, dict):
+                doc["script_locked"] = True
+                pj.write_text(json.dumps(doc, indent=2), encoding="utf-8")
+        except (OSError, ValueError):
+            pass
+    return res
+
+
 def ingest_script_with_backflow(pdir: Path, script_path: Path) -> dict:
     """Ingest an `.fdx`, `.fountain`, or `.trelby` script directly into Step 08 and backflow Steps 01–07."""
     import adaptation as ad

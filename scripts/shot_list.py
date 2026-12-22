@@ -657,6 +657,76 @@ def scene_key(sc: dict, book: dict, set_context: str = "", rules: str = "", ward
     ).hexdigest()[:16]
 
 
+def _enforce_closed_world_scene(shots: list[dict], sc: dict, book: dict) -> list[dict]:
+    """Enforce closed-world faithfulness per scene:
+    1) Strip hallucinated character names not in the approved Continuity Book (resolving canonical aliases).
+    2) Reconcile spoken dialogue strictly to the screenplay's verbatim dialogue elements (no invented/dropped lines).
+    """
+    import cast_records
+    cast = [c for c in (book.get("characters") or []) if isinstance(c, dict)]
+    sc_dlg = [
+        {
+            "idx": k,
+            "character": str(el.get("character") or "").strip(),
+            "text": " ".join(str(el.get("text") or "").split()),
+        }
+        for k, el in enumerate(sc.get("elements") or [], start=1)
+        if isinstance(el, dict) and el.get("type") == "dialogue" and str(el.get("text") or "").strip()
+    ]
+    # 1. Canonical cast lock
+    for sh in shots:
+        if cast:
+            clean_chars: list[str] = []
+            for raw_c in sh.get("characters") or []:
+                ent = cast_records.find(cast, str(raw_c))
+                if ent is not None:
+                    cname = str(ent.get("name") or raw_c)
+                    if cname not in clean_chars:
+                        clean_chars.append(cname)
+            sh["characters"] = clean_chars
+
+    # 2. Verbatim dialogue lock (only when screenplay has dialogue elements)
+    if sc_dlg:
+        def _words(t: str) -> set[str]:
+            return {w for w in re.findall(r"[a-z0-9]+", t.lower()) if len(w) > 2}
+
+        matched_dlg: set[int] = set()
+        for sh in shots:
+            raw_d = str(sh.get("dialogue") or "").strip()
+            if not raw_d:
+                continue
+            rw = _words(raw_d)
+            best_i, best_sc = -1, 0.0
+            for idx, d in enumerate(sc_dlg):
+                dw = _words(d["text"])
+                if d["text"].lower() in raw_d.lower() or raw_d.lower() in d["text"].lower():
+                    score = 1.0
+                else:
+                    score = (len(rw & dw) / max(1, len(rw | dw))) if rw and dw else 0.0
+                if score > best_sc:
+                    best_sc, best_i = score, idx
+            if best_i >= 0 and best_sc >= 0.4:
+                matched_dlg.add(best_i)
+                sh["dialogue_speaker"] = sc_dlg[best_i]["character"]
+            else:
+                sh["dialogue"] = ""  # drop hallucinated unscripted dialogue
+        # Ensure any unplaced screenplay dialogue line is attached to a shot featuring that speaker
+        for idx, d in enumerate(sc_dlg):
+            if idx in matched_dlg:
+                continue
+            spk = d["character"]
+            spk_low = re.sub(r"\s*\([^)]*\)", "", spk).strip().lower()
+            target_sh = next(
+                (sh for sh in shots if not str(sh.get("dialogue") or "").strip()
+                 and any(spk_low in c.lower() or c.lower() in spk_low for c in (sh.get("characters") or []))),
+                None,
+            ) or next((sh for sh in shots if not str(sh.get("dialogue") or "").strip()), None)
+            if target_sh is not None:
+                target_sh["dialogue"] = d["text"]
+                target_sh["dialogue_speaker"] = spk
+    return shots
+
+
 def write(pdir: Path, ask: Ask, say: Callable[[str], None] = print, force: bool = False, *, run_ai_audit: bool = False) -> dict:
     raw_book = continuity_book.load(pdir)
     if not raw_book.get("characters"):
@@ -699,12 +769,18 @@ def write(pdir: Path, ask: Ask, say: Callable[[str], None] = print, force: bool 
                     ["director", "cinematographer", "editor"], f"shot list: scene {i}", check_scene_reply)
             cache.write_text(json.dumps(d, ensure_ascii=False), encoding="utf-8")
         cleaned_shots = [clean_shot(s, n) for n, s in enumerate(d["shots"], 1)]
-        # Hard guard for short-form films: if the model still generated rapid-fire micro-cuts way over budget,
-        # keep the highest-priority shots within the budget and scale their durations to match the scene target.
-        if target_total_sec <= 95.0 and len(cleaned_shots) > max_shots + 2:
-            keep_n = max_shots + 1
-            ranked_idx = sorted(range(len(cleaned_shots)), key=lambda idx: (int(cleaned_shots[idx].get("priority", 2)), idx))
-            kept_indices = sorted(ranked_idx[:keep_n])
+        cleaned_shots = _enforce_closed_world_scene(cleaned_shots, sc, book)
+        # Universal shot-count budget guard across ALL film lengths: prevent rapid-fire micro-cut bloat
+        # while never dropping shots that carry spoken dialogue.
+        dlg_count = sum(1 for sh in cleaned_shots if str(sh.get("dialogue") or "").strip())
+        hard_cap = max(max_shots + 1, dlg_count)
+        if len(cleaned_shots) > hard_cap + 1:
+            ranked_idx = sorted(
+                range(len(cleaned_shots)),
+                key=lambda idx: (0 if str(cleaned_shots[idx].get("dialogue") or "").strip() else 1,
+                                 int(cleaned_shots[idx].get("priority", 2)), idx),
+            )
+            kept_indices = sorted(ranked_idx[:hard_cap])
             cleaned_shots = [cleaned_shots[idx] for idx in kept_indices]
             per_sec = round(max(3.0, min(8.0, sc_secs / max(1, len(cleaned_shots)))), 1)
             for new_n, sh in enumerate(cleaned_shots, 1):
@@ -751,6 +827,8 @@ def resolve_edit(current: str, value: str) -> str:
     as the blocking and drawn into the keyframe prompt (Hollywood heist short). An instruction is carried out with
     its quoted text (prepend / append / replace); one that cannot be read gives "" (the field is left as it was)."""
     v = str(value or "").strip()
+    if re.match(r"^(?:ensure|clarify|verify|confirm|make\s+sure|no\s+changes?\b|unchanged\b|n/?a\b|tbd\b)", v, re.IGNORECASE):
+        return ""
     m = _EDIT_VERB.match(v)
     if not m:
         # "Change the blocking so Vex is left": an instruction without the new text
@@ -982,7 +1060,7 @@ def fake_ask(pdir: Path) -> Ask:
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("project")
-    ap.add_argument("--engine", default="claude", choices=["claude", "fcc-claude", "codex", "fcc-codex", "hf", "local", "fake"])
+    ap.add_argument("--engine", default="local", choices=["claude", "fcc-claude", "codex", "fcc-codex", "hf", "local", "fake"])
     ap.add_argument("--model", default=None)
     ap.add_argument("--force", action="store_true")
     a = ap.parse_args(argv)

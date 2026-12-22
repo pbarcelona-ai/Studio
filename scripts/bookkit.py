@@ -32,7 +32,8 @@ SLUG_RE = re.compile(r"^[a-z0-9_]{2,40}$")
 
 # Kokoro voices by role, used when a character needs a voice of its own.
 VOICE_MAP = {"narrator": "bm_george", "male": "am_michael", "female": "af_bella", "elder": "bm_lewis",
-             "deity": "bm_lewis", "child": "af_sky", "villain": "am_adam"}
+             "deity": "bm_lewis", "child": "af_sky", "child_boy": "am_puck", "boy": "am_puck",
+             "child_girl": "af_sky", "girl": "af_sky", "villain": "am_adam"}
 WORDS_PER_SECOND = 2.5          # spoken narration
 CLIP_SECONDS = 4.0              # LTX-Video clip (97 frames at 24 fps)
 NEG_TAIL = "no text, no subtitles, no logos, no watermark"    # says nothing about style: the film's look comes from Global Parameters and visual_style
@@ -212,22 +213,48 @@ class ReplyTruncated(RuntimeError):
 LOCAL_REPLY_TOKENS = 16384      # a thinking model (Qwen3.x) reasons for 3,000+ tokens before a whole act of a screenplay
 
 
+def strict_local_only() -> bool:
+    """True unless STUDIO_ALLOW_CLOUD_AI=1 explicitly enables external cloud AI writers/vision APIs."""
+    return os.environ.get("STUDIO_ALLOW_CLOUD_AI", "0").strip().lower() not in ("1", "true", "yes")
+
+
+def _local_vram_gb() -> float:
+    """Best-effort local GPU VRAM in GB (defaults to 24.0 when unknown so 24 GB rigs don't spill 36 GB models)."""
+    try:
+        from studio_app import gpus
+        gb = gpus.gpu_memory("computer", "local")[0]
+        if gb:
+            return float(gb)
+    except Exception:
+        pass
+    return 24.0
+
+
 def default_local_model() -> str:
-    """The local writer used when a request names no model (the 1-Click Autopilot, and every request the Studio now sends to
-    the local writer by default): STUDIO_LOCAL_MODEL, else the local server's first chat model (a Qwen first; not an
-    embedding model), else the first KoboldCpp model in .local_ai. "" when there is none. Before, a blank model stopped
-    Read it in at the coverage ("choose a local model name")."""
+    """The local writer used when a request names no model: STUDIO_LOCAL_MODEL, else the strongest Ollama chat model
+    that fits inside physical GPU VRAM (e.g. qwen3.8:27b at 17 GB before qwen4 at 36 GB so it never spills over PCIe),
+    else the first KoboldCpp model in .local_ai."""
     fixed = os.environ.get("STUDIO_LOCAL_MODEL", "").strip()
     if fixed:
         return fixed
     try:
         tags_url = LOCAL_LLM_URL.split("/v1/")[0] + "/api/tags"
         with urllib.request.urlopen(tags_url, timeout=2) as r:
-            names = [m.get("name", "") for m in (json.loads(r.read()).get("models") or [])]
-        chat = [n for n in names if n and not re.search(r"embed|bge|nomic|minilm", n, re.I)]
-        chat.sort(key=lambda n: (0 if n.lower().startswith("qwen") and "vl" not in n.lower() else 1 if "vl" not in n.lower() else 2))
+            models = [m for m in (json.loads(r.read()).get("models") or []) if isinstance(m, dict)]
+        vram_gb = _local_vram_gb()
+        chat = [m for m in models if m.get("name") and not re.search(r"embed|bge|nomic|minilm", str(m["name"]), re.I)]
+        def _rank(m: dict) -> tuple[int, int, float]:
+            n = str(m.get("name") or "")
+            low = n.lower()
+            size_gb = float(m.get("size") or 0) / (1024 ** 3)
+            # Prefer models that fit 100% inside GPU VRAM (<= 90% of VRAM) over oversized models that spill to CPU RAM
+            spills = 1 if (size_gb > 0 and vram_gb > 0 and size_gb > vram_gb * 0.90) else 0
+            is_vl = 1 if "vl" in low else 0
+            is_qwen = 0 if low.startswith("qwen") else 1
+            return (spills, is_vl, is_qwen, -size_gb)
+        chat.sort(key=_rank)
         if chat:
-            return chat[0]
+            return str(chat[0]["name"])
     except (OSError, ValueError, urllib.error.URLError):
         pass
     try:
@@ -297,18 +324,18 @@ def local_chat(messages, model=None, max_tokens=4096, temperature=0.8, timeout=9
         return _chat(LOCAL_LLM_URL, {}, messages, model.strip(), room * 2, temperature, timeout, "the local model server", extra)
 
 
-def llm_json(prompt, system, model=None, engine="claude", validate=None, retries=2, image=None, temperature=None):
-    """One non-interactive call to a coding-agent CLI that must return a JSON object.
+def llm_json(prompt, system, model=None, engine="local", validate=None, retries=2, image=None, temperature=None):
+    """One non-interactive call to an LLM that must return a JSON object (defaults to 100% local Ollama/KoboldCpp).
 
-    claude / fcc-claude: `claude -p` with a tiny custom system prompt, no tools, no MCP servers and no settings files,
-    which keeps each call at a few hundred tokens of overhead instead of ~30,000.
-    codex / fcc-codex: `codex exec` in an empty temp folder with a read-only sandbox; the reply is read from the
-    --output-last-message file.
-    `model` blank/None/"default" means the tool's own default (for `claude` itself that is sonnet).
+    claude / fcc-claude: `claude -p` (only when STUDIO_ALLOW_CLOUD_AI=1 or explicitly invoked when local is unavailable).
+    codex / fcc-codex: `codex exec`.
     `validate(data)` may raise ValueError; the error text is sent back for a corrected reply.
-    `image` is the path of a picture for the model to look at (claude: it may use only the Read tool, on a copy in a private temp folder;
-    codex: passed with -i). hf and local take pictures through hf_json messages instead, not through this argument.
+    `image` is the path of a picture for the model to look at.
     """
+    if strict_local_only() and engine in ("claude", "fcc-claude", "codex", "fcc-codex", "hf"):
+        if default_local_model():
+            engine = "local"
+            model = None
     if engine not in ENGINES:
         raise RuntimeError(f"unknown engine {engine!r}; use one of {sorted(ENGINES)}")
     record = getattr(system, "record", None)                # a crew.system() prompt writes one crew-log line per call

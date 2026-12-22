@@ -69,63 +69,52 @@ STEPS = {   # id -> (title, where it is chosen on the page)
 # Per step, in order of preference: (model, why, least GPU GB for this to be the pick or None). An entry with a GB figure is skipped
 # when the chosen GPU is known to be smaller (it would be slow or swap), so a T4 gets the next one; unknown GPUs skip nothing.
 _FLUX_DEV = ("flux1_dev", "FLUX.1-dev: State-of-the-art cinematic lighting, hands, and detail", None)
-_FLUX2 = ("flux2_klein_4b", "FLUX.2 Klein: Fast 4-step FLUX with character reference support (tested)", None)
+_FLUX2 = ("flux2_klein_9b", "FLUX.2 Klein 9B: Fast 4-step multi-reference FLUX (12 GB VRAM)", None)
+_FLUX2_4B = ("flux2_klein_4b", "FLUX.2 Klein 4B: Lightweight 4-step FLUX fallback", None)
 _SDXL_LIGHT = ("sdxl_lightning", "SDXL-Lightning: 4-step ultra-fast storyboard drafting", None)
 _SDXL = ("sdxl", "SDXL: Reliable baseline, runs anywhere (tested)", None)
 
 _KEYFRAMES = [
-    _FLUX_DEV,
-    _SDXL_LIGHT,
     _FLUX2,
-    ("z_image_turbo", "good detail in few steps, no character pictures (about 16 minutes on a 16 GB card)", None),
-    ("flux1_schnell", "fast FLUX, no character pictures (tested)", None),
+    _FLUX_DEV,
+    _FLUX2_4B,
+    ("z_image_turbo", "good detail in few steps, no character pictures", None),
 ]
 
-_GEMINI_OMNI = (
-    "gemini_omni_12_flash",
-    "Gemini Omni 1.2 Flash: Native 3-15s video + synchronized audio, up to 6 character/set reference images, 4K output, and conversational editing (requires GEMINI_API_KEY)",
-    None,
-)
-
 _I2V = [
-    ("wan21_i2v_14b", "Wan 2.1 14B I2V: Best-in-class motion physics, cloth/hair dynamics and 720p native resolution", None),
-    _GEMINI_OMNI,
-    ("pika_h3_flex_i2v", "by far the best faces and motion we have seen, with 5 s clips; runs on public HF Space", None),
-    ("ltx_video_fast_i2v", "about 2 minutes a clip at 672x384, with cleaner faces than 40-step LTX", None),
-    ("wan22_ti2v_5b_i2v", "for GPUs with room: on a 16 GB card it took about 13 minutes for a 1.4 s clip and smeared small faces", 22),
-    ("ltx_video_i2v", "about 10 minutes a clip, opens exactly on its keyframe", None),
+    ("wan21_i2v_14b", "Wan 2.2 / 2.1 14B I2V: Best-in-class local motion physics, character stability, and 720p resolution", None),
+    ("ltx_video_fast_i2v", "LTX-2.5 / fast I2V: Crisp local motion and multi-shot continuity", None),
+    ("ltx_video_i2v", "opens exactly on its keyframe", None),
 ]
 
 _STYLISED_T2V = [
-    ("wan22_t2v_a14b_lightning", "Wan 2.2 14B in 4 steps: the best Wan quality at about 8 minutes (tested)", None),
-    _GEMINI_OMNI,
-    ("wan22_ti2v_5b", "Wan 2.2 5B at 24 fps (about 20 minutes on a 16 GB card)", None),
-    ("ltx_video", "fastest video model, for trying ideas", None),
+    ("wan22_t2v_a14b_lightning", "Wan 2.2 14B in 4 steps: the best Wan quality locally", None),
+    ("ltx_video", "fastest local video model, for trying ideas", None),
 ]
 
 _VOICE = {
-    "screenplay": [("qwen25_72b", "Qwen 2.5 72B Instruct: Screenplay specialist with realistic dialogue banter", None),
-                   ("llama33_70b", "Llama 3.3 70B: High coherence scene beat extraction", None)],
-    "dialogue": [("kokoro", "Kokoro-82M: Dialogue-first default with American vs British dialect mapping", None),
-                 ("f5_tts", "F5-TTS: Zero-shot voice cloning and expressive inflection", None),
-                 ("qwen3_tts", "Qwen3 TTS: Natural multi-speaker voice delivery", None)],
-    "narration": [("kokoro", "Kokoro-82M: Uses your Voice Cast (one voice per character); fast, tested", None),
-                  ("chatterbox_turbo", "more natural single voice; ignores the Voice Cast", None),
-                  ("qwen3_tts", "newer natural voices; ignores the Voice Cast", None)],
-    "foley": [("mmaudio", "MMAudio: Synchronized video-to-audio foley effects and ambient sound", None),
-              ("audioldm2", "AudioLDM2: Text-to-SFX sound effects", None)],
-    "music": [("musicgen", "MusicGen: Background score from the shot's dramatic music cue (tested)", None),
-              ("stable_audio", "Stable Audio Open: Atmospheric soundtracks", None)],
+    "screenplay": [("qwen3_32b", "Qwen3 32B / Qwen3.8 27B: Local screenplay specialist with strict JSON schema adherence", None),
+                   ("gemma3_27b", "Gemma 3 27B: Natural cinematic dialogue and narrative prose", None)],
+    "dialogue": [("indextts2", "IndexTTS-2.5: Local zero-shot voice cloning with child/gender/emotion control", None),
+                 ("qwen3_tts", "Qwen3-TTS 1.7B: Natural multi-speaker local voice acting", None),
+                 ("kokoro", "Kokoro-82M: Fast local fallback with American vs British dialect mapping", None)],
+    "narration": [("qwen3_tts", "Qwen3-TTS 1.7B: Natural local expressive narration", None),
+                  ("kokoro", "Kokoro-82M: Fast local narration fallback", None)],
+    "foley": [("hunyuan_foley", "HunyuanVideo-Foley: SOTA 48 kHz local video-to-audio foley", None),
+              ("mmaudio", "MMAudio: Synchronized local video-to-audio foley effects", None),
+              ("tangoflux", "TangoFlux: Fast local text-to-SFX sound effects", None)],
+    "music": [],
 }
 
 _UP_CLEAN = [
-    ("upscale_seedvr2_3b", "diffusion upscaler: real detail for camera footage; wants 24 GB for full speed", 22),
-    ("upscale_flashvsr", "near SeedVR2 detail, much faster; Ampere or newer GPU only", 16),
-    ("upscale_x2", "Real-ESRGAN: quick and light, works on any GPU (tested)", None),
+    ("upscale_seedvr2_3b", "SeedVR2 3B: Local diffusion upscaler for camera footage (24 GB VRAM)", 20),
+    ("upscale_flashvsr", "FlashVSR v1.1: Fast local temporal AI upscaler (Ampere+)", 14),
+    ("upscale_x2", "Real-ESRGAN x2: Quick and light, works on any GPU", None),
 ]
 _UP_STYLISED = [
-    ("upscale_x2", "Real-ESRGAN keeps flat colour and clean edges as they are (tested)", None),
-    ("upscale_seedvr2_3b", "more detail, but a diffusion upscaler may add photo-like texture to a stylised look", 22),
+    ("upscale_flashvsr", "FlashVSR v1.1: Fast local temporal AI detail for 3D and tactile animation", 14),
+    ("upscale_x2", "Real-ESRGAN x2: Keeps flat colour and clean edges crisp (2D/anime/vector)", None),
+    ("upscale_seedvr2_3b", "SeedVR2 3B: Maximum detail for dense textures", 20),
 ]
 
 SUGGEST: dict[str, dict[str, list[tuple]]] = {

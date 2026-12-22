@@ -87,7 +87,7 @@ def _remove(r: Request):
 def _describe(r: Request):
     pdir = book_dir(r)
     sid = str(r.body.get("id", ""))
-    engine = str(r.body.get("engine", "claude"))
+    engine = str(r.body.get("engine") or "local")
     _wrap(lambda: sources.get(pdir, sid))
     try:
         entry = sources.describe(pdir, sid, bookkit.llm_json, crew.system, engine=engine)

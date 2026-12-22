@@ -342,10 +342,12 @@ def audit_scene_shots_llm(
                 }
             )
             continue
+        from studio_app.early_prompt_audit import is_valid_content_replacement
         changed_fields: list[str] = []
         for field in ("composition", "blocking", "action", "lighting"):
             val = str(fx.get(field) or "").strip()
-            if val and val != str(sh.get(field) or "").strip():
+            old_val = str(sh.get(field) or "").strip()
+            if val and val != old_val and is_valid_content_replacement(old_val, val, field=field):
                 sh[field] = val[:600]
                 changed_fields.append(field)
         if isinstance(fx.get("props"), list):

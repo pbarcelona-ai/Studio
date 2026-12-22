@@ -938,6 +938,10 @@ def _v2_ingest_book(r: Request):
                 src_file = p
                 break
     if src_file is None:
+        import sources as _sources
+        if _sources.load_index(pd):
+            ch_count = _sources.write_chapters(pd)
+            return {"status": "ok", "slug": slug, "chapters": ch_count, "read": True, "source": "sources"}
         raise PlanError(f"Could not find source book file for '{slug}'. Save or upload the book in Step 01 first.")
 
     if src_file.suffix.lower() in (".fdx", ".fountain", ".fntn", ".trelby"):
@@ -945,6 +949,18 @@ def _v2_ingest_book(r: Request):
 
         res = screenplay_import.ingest_script_with_backflow(pd, src_file)
         return {"status": "ok", "slug": slug, **res, "source": src_file.name}
+
+    # Detect screenplays pasted/saved as .txt, .md, .docx, .pdf, or .html BEFORE book_ingest unwraps newlines
+    try:
+        import book_formats
+        import sources as _sources
+        raw_txt = src_file.read_text(encoding="utf-8", errors="replace") if src_file.suffix.lower() in (".txt", ".md") else "\n\n".join(book_formats.read_book(src_file, ocr=False).pages)
+        if _sources.looks_like_screenplay(raw_txt):
+            import screenplay_import
+            res = screenplay_import.ingest_text_script_with_backflow(pd, src_file, raw_txt)
+            return {"status": "ok", "slug": slug, **res, "source": src_file.name}
+    except Exception as e:
+        log.debug("screenplay pre-check skipped for %s: %s", src_file.name, e)
 
     info = _run_book_ingest_sync(slug, src_file)
     return {"status": "ok", **info, "source": src_file.name}
@@ -977,6 +993,11 @@ def _redo_audio(r: Request):
         for k, v in incoming_cast.items():
             if str(k).strip() and str(v or "").strip():
                 merged_cast[str(k).strip()] = str(v).strip()
+    if not merged_cast:
+        import continuity_book
+        import voices
+        cb_chars = (continuity_book.load(pd) or {}).get("characters") or []
+        merged_cast = voices.auto_cast([c for c in cb_chars if isinstance(c, dict)])
     if dialect in redo_audio.DIALECT_MAP:
         merged_cast = {k: redo_audio.map_voice_dialect(v, dialect) for k, v in merged_cast.items()}
     vc_data["cast"] = merged_cast
@@ -984,6 +1005,38 @@ def _redo_audio(r: Request):
     if dialect:
         vc_data["dialect"] = dialect
     vc_path.write_text(json.dumps(vc_data, indent=2), encoding="utf-8")
+
+    # Synchronize dialogue_lines.json so voice_cast changes propagate to all un-locked lines and stale WAVs re-render
+    dlg_json_path = pd / "dialogue_lines.json"
+    if dlg_json_path.is_file() and merged_cast:
+        try:
+            import character_identity
+            dlg_doc = json.loads(dlg_json_path.read_text(encoding="utf-8")) or {}
+            cast_by_low = {str(k).strip().lower(): str(v).strip() for k, v in merged_cast.items() if str(v or "").strip()}
+            cast_by_canon = {
+                character_identity.canonical_character_key(str(k)): str(v).strip()
+                for k, v in merged_cast.items() if str(v or "").strip()
+            }
+            changed_dlg = False
+            for ln in dlg_doc.get("lines") or []:
+                if not isinstance(ln, dict) or ln.get("line_voice_locked"):
+                    continue
+                spk = re.sub(r"\s*\([^)]*\)", "", str(ln.get("character") or "")).strip()
+                new_v = cast_by_low.get(spk.lower()) or cast_by_canon.get(character_identity.canonical_character_key(spk), "")
+                if new_v and (ln.get("voice") != new_v or ln.get("voice2")):
+                    ln["voice"] = new_v
+                    ln.pop("voice2", None)
+                    ln.pop("speed", None)
+                    if ln.get("rendered_voice") and ln.get("rendered_voice") != new_v:
+                        ln["has_audio"] = False
+                        lid = str(ln.get("id") or "").strip()
+                        if lid:
+                            (pd / "audio" / "dialogue" / f"{lid}.wav").unlink(missing_ok=True)
+                    changed_dlg = True
+            if changed_dlg:
+                dlg_json_path.write_text(json.dumps(dlg_doc, indent=2, ensure_ascii=False), encoding="utf-8")
+        except Exception as e:
+            log.debug("dialogue_lines voice sync skipped: %s", e)
 
     # If audio_shots.csv exists, also reconfigure CSVs non-destructively; otherwise return cleanly
     has_csv = (pd / "audio_shots.csv").is_file() or (pd / "audio_shots.master.csv").is_file()
@@ -2172,11 +2225,30 @@ def _v2_dialogue_render(r: Request):
         dl_cur["engine"] = engine
         if dialect:
             dl_cur["dialect"] = dialect
-        dl_cur.setdefault("lines", {})
+        lines_store = dl_cur.get("lines")
+        if not isinstance(lines_store, (dict, list)):
+            lines_store = {}
+            dl_cur["lines"] = lines_store
+        # Map rendered items back to their matching shot_id in shotlist.json + record rendered_voice & text
+        item_by_id = {str(it.get("id") or "").strip(): it for it in items if isinstance(it, dict)}
+        for r_item in rendered:
+            rid = str(r_item.get("id") or "")
+            src_it = item_by_id.get(rid) or {}
+            meta_patch = {
+                "character": str(src_it.get("character") or "").strip(),
+                "text": str(src_it.get("text") or "").strip(),
+                "rendered_voice": str(r_item.get("voice_used") or ""),
+            }
+            if src_it.get("shot_id"):
+                meta_patch["shot_id"] = str(src_it["shot_id"])
+            if isinstance(lines_store, dict):
+                prev_ov = lines_store.get(rid) if isinstance(lines_store.get(rid), dict) else {}
+                lines_store[rid] = {**prev_ov, **{k: v for k, v in meta_patch.items() if v}}
         try:
             dl_path.write_text(json.dumps(dl_cur, indent=2, ensure_ascii=False), encoding="utf-8")
         except OSError as e:
             log.debug("dialogue_lines.json engine save failed: %s", e)
+        _sync_shot_durations_to_dialogue(pd)
 
     out: dict[str, Any] = {"status": "ok", "engine": engine, "rendered": rendered}
     if failed:
@@ -3025,8 +3097,8 @@ def _v2_sound_design_render(r: Request):
     scene_id = "".join(c for c in str(r.body.get("scene") or "").strip() if c.isalnum() or c in "-_")
     if not slug:
         raise PlanError("project is required")
-    if kind not in ("foley", "score"):
-        raise PlanError("kind must be 'foley' or 'score'")
+    if kind not in ("foley", "score", "scene_sfx_all"):
+        raise PlanError("kind must be 'foley', 'score', or 'scene_sfx_all'")
 
     if bool(r.body.get("async", False)):
         from studio_app import render_jobs
@@ -3035,6 +3107,61 @@ def _v2_sound_design_render(r: Request):
         return render_jobs.submit_render_job(f"sound:{slug}:{kind}", lambda: _v2_sound_design_render(Request(query=r.query, body=sync_body)))
 
     pd = pdir(slug, "book")
+    if kind == "scene_sfx_all":
+        foley_dir = pd / "audio" / "foley"
+        foley_dir.mkdir(parents=True, exist_ok=True)
+        # Style-aware acoustic prefix for foley cues
+        look_id = ""
+        gp_f = pd / "global_params.json"
+        if gp_f.is_file():
+            try:
+                look_id = str((json.loads(gp_f.read_text(encoding="utf-8")) or {}).get("look") or "").lower()
+            except Exception:
+                look_id = ""
+        style_sfx_tag = ""
+        if any(k in look_id for k in ("pixel", "8bit", "16bit")):
+            style_sfx_tag = "retro 8-bit/16-bit arcade sound effects: "
+        elif any(k in look_id for k in ("clay", "toy_brick", "felt", "plush", "tin_toy", "paper", "ceramic")):
+            style_sfx_tag = "close-mic miniature tabletop foley: "
+        elif any(k in look_id for k in ("rubber_hose", "cartoon_2d")):
+            style_sfx_tag = "playful classic cartoon sound effects: "
+
+        sl_doc = _read_json_dict_safe(pd / "shots" / "shotlist.json") if hasattr(globals(), "_read_json_dict_safe") else {}
+        if not sl_doc and (pd / "shots" / "shotlist.json").is_file():
+            try:
+                sl_doc = json.loads((pd / "shots" / "shotlist.json").read_text(encoding="utf-8")) or {}
+            except Exception:
+                sl_doc = {}
+        sd_path = pd / "sound_design_v2.json"
+        cur_sd: dict[str, Any] = {}
+        if sd_path.is_file():
+            try:
+                cur_sd = json.loads(sd_path.read_text(encoding="utf-8")) or {}
+            except Exception:
+                cur_sd = {}
+        sc_map = dict(cur_sd.get("scenes") or {})
+        rendered_scenes: list[str] = []
+        for sc in (sl_doc.get("scenes") or []):
+            if not isinstance(sc, dict):
+                continue
+            sid = str(sc.get("id") or "").strip()
+            if not sid:
+                continue
+            heading = str(sc.get("heading") or "").strip()
+            shot_cues = [str(sh.get("sound") or "").strip() for sh in (sc.get("shots") or []) if isinstance(sh, dict) and str(sh.get("sound") or "").strip()]
+            hint = " ".join(shot_cues)[:300]
+            pid, auto_cue, _ = _auto_scene_sfx_profile(heading, hint)
+            cue = (style_sfx_tag + (", ".join(dict.fromkeys(shot_cues[:4])) or auto_cue)).strip()[:400]
+            sc_secs = max(4, int(round(sum(float(sh.get("seconds") or 4) for sh in (sc.get("shots") or []) if isinstance(sh, dict)))))
+            out_sc = foley_dir / f"scene_{sid}.wav"
+            _synth_foley_wav(out_sc, cue, pid, sc_secs)
+            sc_map[sid] = {**(sc_map.get(sid) or {}), "sfx_cue": cue, "sfx_preset": pid}
+            rendered_scenes.append(sid)
+        cur_sd["scenes"] = sc_map
+        cur_sd["foley"] = {**(cur_sd.get("foley") or {}), "preset": "scene_sfx", "prompt": style_sfx_tag + "per-scene foley"}
+        sd_path.write_text(json.dumps(cur_sd, indent=2), encoding="utf-8")
+        return {"status": "ok", "kind": "scene_sfx_all", "scenes": rendered_scenes, "count": len(rendered_scenes)}
+
     sub = "foley" if kind == "foley" else "score"
     out_dir = pd / "audio" / sub
     out_dir.mkdir(parents=True, exist_ok=True)
@@ -3089,7 +3216,19 @@ def _v2_sound_design_render(r: Request):
         preset = str(r.body.get("preset") or "silent").strip()
         synth_layers = _synth_foley_wav(wav_path, prompt, preset, duration)
     else:
-        mood = str(r.body.get("mood") or "wonder").strip()
+        mood = str(r.body.get("mood") or "none").strip().lower()
+        if mood in ("", "none", "off", "silent"):
+            wav_path.unlink(missing_ok=True)
+            sd_path = pd / "sound_design_v2.json"
+            cur_none: dict[str, Any] = {}
+            if sd_path.is_file():
+                try:
+                    cur_none = json.loads(sd_path.read_text(encoding="utf-8")) or {}
+                except Exception:
+                    cur_none = {}
+            cur_none["score"] = {"mood": "none", "enabled": False, "duration": 0, "prompt": ""}
+            sd_path.write_text(json.dumps(cur_none, indent=2), encoding="utf-8")
+            return {"status": "ok", "kind": "score", "mood": "none", "enabled": False, "duration": 0}
         _synth_score_wav(wav_path, mood, duration)
 
     # Save settings alongside render
@@ -8261,8 +8400,8 @@ def _splice_lipsync_into_full_clip(
             "-i", str(orig_mp4),
             "-i", str(synced_mp4),
             "-filter_complex", fg,
-            "-map", "[vout]",
-            "-c:v", "libx264", "-pix_fmt", "yuv420p", "-r", "24", "-movflags", "+faststart",
+            "-map", "[vout]", "-map", "1:a?",
+            "-c:v", "libx264", "-pix_fmt", "yuv420p", "-r", "24", "-c:a", "aac", "-b:a", "192k", "-movflags", "+faststart",
             str(out_mp4),
         ]
         proc = subprocess.run(cmd, stdin=subprocess.DEVNULL, capture_output=True, text=True, timeout=300)
@@ -8283,8 +8422,8 @@ def _splice_lipsync_into_full_clip(
             "-i", str(synced_mp4),
             "-i", str(orig_mp4),
             "-filter_complex", fg,
-            "-map", "[vout]",
-            "-c:v", "libx264", "-pix_fmt", "yuv420p", "-r", "24", "-movflags", "+faststart",
+            "-map", "[vout]", "-map", "0:a?",
+            "-c:v", "libx264", "-pix_fmt", "yuv420p", "-r", "24", "-c:a", "aac", "-b:a", "192k", "-movflags", "+faststart",
             str(out_mp4),
         ]
         proc = subprocess.run(cmd, stdin=subprocess.DEVNULL, capture_output=True, text=True, timeout=300)
@@ -8292,8 +8431,121 @@ def _splice_lipsync_into_full_clip(
     return False
 
 
+def _load_dialogue_lines_meta(pd: Path) -> dict[str, dict[str, Any]]:
+    """Return {line_id: {character, text, shot_id, voice, ...}} from dialogue_lines.json."""
+    out: dict[str, dict[str, Any]] = {}
+    dl_path = pd / "dialogue_lines.json"
+    if not dl_path.is_file():
+        return out
+    try:
+        doc = json.loads(dl_path.read_text(encoding="utf-8")) or {}
+    except (OSError, ValueError):
+        return out
+    lines = doc.get("lines")
+    if isinstance(lines, dict):
+        for k, v in lines.items():
+            if isinstance(v, dict):
+                out[str(k)] = v
+    elif isinstance(lines, list):
+        for v in lines:
+            if isinstance(v, dict) and v.get("id"):
+                out[str(v["id"])] = v
+    return out
+
+
+def _sync_shot_durations_to_dialogue(pd: Path) -> int:
+    """Audio-First Shot Clock: expand any shot's seconds in shotlist.json when its scheduled dialogue WAV(s) exceed it."""
+    import math
+    import wave
+
+    sl_path = pd / "shots" / "shotlist.json"
+    dlg_dir = pd / "audio" / "dialogue"
+    if not sl_path.is_file() or not dlg_dir.is_dir():
+        return 0
+    all_wavs = sorted(dlg_dir.glob("*.wav"))
+    if not all_wavs:
+        return 0
+    try:
+        sl_doc = json.loads(sl_path.read_text(encoding="utf-8")) or {}
+    except (OSError, ValueError):
+        return 0
+    dl_meta = _load_dialogue_lines_meta(pd)
+    line_texts = _load_screenplay_dialogue_texts(pd)
+
+    def _wav_dur(p: Path) -> float:
+        try:
+            with wave.open(str(p), "rb") as wf:
+                return wf.getnframes() / float(wf.getframerate() or 48000)
+        except Exception:
+            return 0.0
+
+    def _words(t: str) -> set[str]:
+        return {w for w in re.findall(r"[a-z0-9]+", t.lower()) if len(w) > 2}
+
+    by_shot_dur: dict[str, float] = {}
+    shots_by_scene: dict[str, list[tuple[str, dict[str, Any]]]] = {}
+    for sc in sl_doc.get("scenes") or []:
+        if not isinstance(sc, dict):
+            continue
+        sc_id = str(sc.get("id") or "").upper()
+        sc_k = _norm_scene_key(sc_id)
+        for idx, sh in enumerate(sc.get("shots") or [], start=1):
+            if not isinstance(sh, dict):
+                continue
+            n = int(sh.get("n") or idx)
+            shots_by_scene.setdefault(sc_k, []).append((f"{sc_id}-{n:02d}", sh))
+
+    for wav_p in all_wavs:
+        dur = _wav_dur(wav_p)
+        if dur <= 0:
+            continue
+        meta = dl_meta.get(wav_p.stem) or {}
+        explicit_sid = str(meta.get("shot_id") or "").upper()
+        if explicit_sid:
+            by_shot_dur[explicit_sid] = by_shot_dur.get(explicit_sid, 0.0) + dur
+            continue
+        sc_k, l_idx = _parse_dialogue_stem(wav_p.stem)
+        txt = str(meta.get("text") or line_texts.get((sc_k, l_idx), "") or "").strip()
+        cand_shots = [(sid, sh) for sid, sh in shots_by_scene.get(sc_k, []) if str(sh.get("dialogue") or "").strip()]
+        if txt and cand_shots:
+            tw = _words(txt)
+            best_sid, best_sc = "", 0.0
+            for sid, sh in cand_shots:
+                sd = str(sh.get("dialogue") or "")
+                sc_val = 1.0 if (txt.lower() in sd.lower() or sd.lower() in txt.lower()) else (len(tw & _words(sd)) / max(1, len(tw)) if tw else 0.0)
+                if sc_val > best_sc:
+                    best_sc, best_sid = sc_val, sid
+            if best_sid and best_sc >= 0.35:
+                by_shot_dur[best_sid] = by_shot_dur.get(best_sid, 0.0) + dur
+
+    changed = 0
+    for sc in sl_doc.get("scenes") or []:
+        if not isinstance(sc, dict):
+            continue
+        sc_id = str(sc.get("id") or "").upper()
+        for idx, sh in enumerate(sc.get("shots") or [], start=1):
+            if not isinstance(sh, dict):
+                continue
+            sid = f"{sc_id}-{int(sh.get('n') or idx):02d}"
+            need = by_shot_dur.get(sid, 0.0)
+            if need > 0:
+                cur = float(sh.get("seconds") or 4.0)
+                target = round(math.ceil((need + 0.35) * 2.0) / 2.0, 1)
+                if target > cur + 0.05:
+                    sh["seconds"] = min(60.0, target)
+                    changed += 1
+    if changed:
+        sl_doc["runtime_seconds"] = round(
+            sum(float(sh.get("seconds") or 4.0) for sc in sl_doc.get("scenes") or [] if isinstance(sc, dict) for sh in sc.get("shots") or [] if isinstance(sh, dict)),
+            1,
+        )
+        sl_path.write_text(json.dumps(sl_doc, indent=1, ensure_ascii=False), encoding="utf-8")
+    return changed
+
+
 def _speaking_shot_pairs(pd: Path, shot_filter: str = "") -> list[dict[str, Any]]:
-    """Pair each rendered speaking shot's MP4 clip with its scheduled Step 16 dialogue WAV(s), speaker, and two-shot side."""
+    """Pair each rendered speaking shot's MP4 clip with its scheduled Step 16 dialogue WAV(s), speaker, and two-shot side.
+    Uses dialogue_lines.json + shotlist.json directly and excludes empty (characters: []) or (O.S.)/(V.O.) shots."""
     slots = _rendered_timeline_slots(pd)
     dlg_dir = pd / "audio" / "dialogue"
     all_wavs = sorted(dlg_dir.glob("*.wav")) if dlg_dir.is_dir() else []
@@ -8303,7 +8555,8 @@ def _speaking_shot_pairs(pd: Path, shot_filter: str = "") -> list[dict[str, Any]
     if not scheduled:
         return []
 
-    # Load speaker names per (scene_key, line_idx) from screenplay/scene-*.json
+    dl_meta = _load_dialogue_lines_meta(pd)
+    # Fallback speaker names per (scene_key, line_idx) from screenplay/scene-*.json
     line_speakers: dict[tuple[str, int], str] = {}
     sp_dir = pd / "screenplay"
     if sp_dir.is_dir():
@@ -8348,6 +8601,7 @@ def _speaking_shot_pairs(pd: Path, shot_filter: str = "") -> list[dict[str, Any]
             continue
         by_shot.setdefault(matched["shot_id"], []).append(wav_p)
 
+    import character_identity
     vid_dir = pd / "videos"
     pairs: list[dict[str, Any]] = []
     for sl in slots:
@@ -8360,10 +8614,26 @@ def _speaking_shot_pairs(pd: Path, shot_filter: str = "") -> list[dict[str, Any]
         mp4 = vid_dir / f"{sid}.mp4"
         if not (mp4.is_file() and mp4.stat().st_size > 100):
             continue
-        w_sc, w_idx = _parse_dialogue_stem(wavs[0].stem)
-        speaker = line_speakers.get((w_sc, w_idx), "")
         sh_meta = shot_info_map.get(sid) or {}
         chars = [str(c).strip() for c in (sh_meta.get("characters") or []) if str(c).strip()]
+        # Never lip-sync an empty shot (e.g. an establishing window or landscape)
+        if not chars:
+            continue
+        w_stem = wavs[0].stem
+        w_meta = dl_meta.get(w_stem) or {}
+        w_sc, w_idx = _parse_dialogue_stem(w_stem)
+        raw_speaker = str(w_meta.get("character") or sh_meta.get("dialogue_speaker") or line_speakers.get((w_sc, w_idx), "") or "").strip()
+        # Never lip-sync off-screen (O.S.), voice-over (V.O.), narrator, or characters absent from this shot
+        if re.search(r"(?i)\(\s*(?:o\.?\s*s\.?|v\.?\s*o\.?|off[- ]?screen)\s*\)", raw_speaker):
+            continue
+        speaker = re.sub(r"\s*\([^)]*\)", "", raw_speaker).strip()
+        if speaker.upper() in ("NARRATOR", "VOICEOVER", "V.O."):
+            continue
+        if speaker:
+            spk_canon = character_identity.canonical_character_key(speaker)
+            chars_canon = {character_identity.canonical_character_key(c) for c in chars}
+            if spk_canon not in chars_canon and not any(speaker.lower() in c.lower() or c.lower() in speaker.lower() for c in chars):
+                continue
         blk_blob = f"{sh_meta.get('composition', '')} {sh_meta.get('blocking', '')} {sh_meta.get('action', '')}"
         side = _infer_two_shot_speaker_side(speaker, chars, blk_blob)
         pairs.append({
@@ -8371,7 +8641,7 @@ def _speaking_shot_pairs(pd: Path, shot_filter: str = "") -> list[dict[str, Any]
             "video": mp4,
             "wavs": wavs,
             "seconds": sl["seconds"],
-            "speaker": speaker,
+            "speaker": speaker or chars[0],
             "characters": chars,
             "is_two_shot": len(chars) >= 2,
             "speaker_side": side,
@@ -8975,6 +9245,7 @@ def _schedule_dialogue_for_timeline(pd: Path, dlg_files: list[Path]) -> list[tup
             pass
 
     rendered_by_id = {sl["shot_id"]: sl for sl in slots}
+    dl_meta = _load_dialogue_lines_meta(pd)
     line_texts = _load_screenplay_dialogue_texts(pd)
 
     # Group candidate dialogue files by scene
@@ -9003,7 +9274,15 @@ def _schedule_dialogue_for_timeline(pd: Path, dlg_files: list[Path]) -> list[tup
             # Match each dialogue line to the exact shot in this scene that carries it
             shot_cursor: dict[str, float] = {}
             for l_idx, df in sc_files:
-                l_txt = line_texts.get((sc_key, l_idx), "")
+                meta = dl_meta.get(df.stem) or {}
+                explicit_sid = str(meta.get("shot_id") or "").upper()
+                if explicit_sid and explicit_sid in rendered_by_id:
+                    slot = rendered_by_id[explicit_sid]
+                    t0 = max(slot["start"], shot_cursor.get(explicit_sid, slot["start"]))
+                    scheduled.append((df, t0))
+                    shot_cursor[explicit_sid] = t0 + _MIX_DIALOGUE_GAP_S
+                    continue
+                l_txt = str(meta.get("text") or line_texts.get((sc_key, l_idx), "") or "").strip()
                 l_words = _norm_words(l_txt)
                 best_sid = ""
                 best_score = 0.0
@@ -9181,7 +9460,19 @@ def _mix_stems_to_wav(
     foley_file = foley_dir / "foley_master.wav"
     score_file = pd / "audio" / "score" / "score_master.wav"
     master_fol_l, master_fol_r = _read_stereo_48k(foley_file) if foley_file.is_file() else ([], [])
-    score_l, score_r = _read_stereo_48k(score_file) if score_file.is_file() else ([], [])
+    # Never mix stale score_master.wav when background score is disabled / mood == "none"
+    score_enabled = score_db > -60.0
+    sd_file = pd / "sound_design_v2.json"
+    if sd_file.is_file():
+        try:
+            sd_doc = json.loads(sd_file.read_text(encoding="utf-8")) or {}
+            sc_meta = sd_doc.get("score") if isinstance(sd_doc.get("score"), dict) else {}
+            sc_mood = str(sc_meta.get("mood") or "").strip().lower()
+            if sc_meta.get("enabled") is False or sc_mood in ("none", "off", "silent"):
+                score_enabled = False
+        except Exception:
+            pass
+    score_l, score_r = _read_stereo_48k(score_file) if (score_enabled and score_file.is_file()) else ([], [])
 
     # Discover Step 17 per-scene custom SFX WAVs (audio/foley/scene_<id>.wav) keyed by normalized scene key
     scene_sfx_files: dict[str, Path] = {}
@@ -9481,12 +9772,37 @@ def _v2_export_make(r: Request):
         # Every input is normalised to one size, frame rate and pixel format before the concat filter: the concat
         # demuxer used before broke on mixed Wan (832x480 @ 16 fps) and animatic (1280x720 @ 24 fps) clips.
         # Step 20's 4K target makes a 4K film; its other choices make a 1080p one.
-        width, height = (3840, 2160) if pipeline_engines.polish_wanted(pd)["target"] == "4k" else (1920, 1080)
+        # Dynamic aspect ratio + uniform film-wide style cadence/monochrome finisher across all shots
+        import production as _prod
+        prod_aspect = str((_prod.load(pd) or {}).get("aspect") or "16:9")
+        is_4k = pipeline_engines.polish_wanted(pd)["target"] == "4k"
+        long_edge = 3840 if is_4k else 1920
+        aspect_dims = {
+            "16:9": (long_edge, 2160 if is_4k else 1080),
+            "9:16": (2160 if is_4k else 1080, long_edge),
+            "1:1": (2160 if is_4k else 1080, 2160 if is_4k else 1080),
+            "4:3": (2880 if is_4k else 1440, 2160 if is_4k else 1080),
+            "21:9": (long_edge, 1646 if is_4k else 824),
+        }
+        width, height = aspect_dims.get(prod_aspect, (long_edge, 2160 if is_4k else 1080))
+        look_id = ""
+        if (pd / "global_params.json").is_file():
+            try:
+                look_id = str((json.loads((pd / "global_params.json").read_text(encoding="utf-8")) or {}).get("look") or "").lower()
+            except Exception:
+                look_id = ""
+        is_pixel = look_id in ("pixel_art_16bit", "pixel_8bit_hud")
+        is_twos = look_id in ("claymation", "felt", "papercraft", "paper_cutout", "glazed_ceramic", "anime", "ghibli_2d",
+                              "watercolour", "ukiyo_e", "scratchboard", "charcoal_sketch", "spiderverse_3d", "painted_3d")
+        is_mono = look_id == "noir"
+        scale_flag = ":flags=neighbor" if is_pixel else ""
+        cadence_vf = ",fps=10,fps=24" if is_pixel else (",fps=12,fps=24" if is_twos else ",fps=24")
+        mono_vf = ",hue=s=0" if is_mono else ""
         if target == "shorts_9x16":
-            width, height = height, width
-            norm = f"scale={width}:{height}:force_original_aspect_ratio=increase,crop={width}:{height}"
+            width, height = min(width, height), max(width, height)
+            norm = f"scale={width}:{height}:force_original_aspect_ratio=increase{scale_flag},crop={width}:{height}"
         else:
-            norm = f"scale={width}:{height}:force_original_aspect_ratio=decrease,pad={width}:{height}:(ow-iw)/2:(oh-ih)/2"
+            norm = f"scale={width}:{height}:force_original_aspect_ratio=decrease{scale_flag},pad={width}:{height}:(ow-iw)/2:(oh-ih)/2"
         # FFmpeg runs in the project folder and names its files from there: a long film's full paths alone
         # would pass the Windows command limit (32,767 characters).
         def _arg(p: Path) -> str:
@@ -9503,10 +9819,8 @@ def _v2_export_make(r: Request):
                 trim = ""
             else:
                 cmd.extend(["-i", _arg(path)])
-                # Hold each clip to its planned length (Wan rounds up to 4n+1 frames; older takes ran 4 s) so the
-                # cut keeps the Step 14 / Step 21 timecodes and stays in step with the score.
                 trim = f"trim=duration={secs:.3f},setpts=PTS-STARTPTS,"
-            chains.append(f"[{idx}:v]{trim}{norm},fps=24,setsar=1,format=yuv420p[v{idx}]")
+            chains.append(f"[{idx}:v]{trim}{norm}{mono_vf}{cadence_vf},setsar=1,format=yuv420p[v{idx}]")
         n = len(timeline)
         has_mix = mix_wav.is_file()
         if has_mix:
@@ -12105,7 +12419,7 @@ def _v2_dub_render(r: Request):
     engine = str(r.body.get("engine") or "kokoro").strip().lower()
     if engine not in dub_film.DUB_ENGINES:
         raise PlanError(f"engine must be one of {', '.join(dub_film.DUB_ENGINES)}")
-    llm_engine = str(r.body.get("llm_engine") or "claude").strip()
+    llm_engine = str(r.body.get("llm_engine") or "local").strip()
     if llm_engine not in bookkit.ENGINES:
         raise PlanError("llm_engine must be one of " + ", ".join(bookkit.ENGINES))
     llm_model = str(r.body.get("model") or "").strip() or None

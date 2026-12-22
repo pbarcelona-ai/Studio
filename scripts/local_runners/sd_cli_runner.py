@@ -418,24 +418,20 @@ class SdCliRunner(LocalRunner):
         """Return catalog model IDs whose required weight files exist in `self.models_dir`, ordered best-first."""
         if require_ref_support and prefer_edit:
             # Same camera / incremental change: Kontext edits Image 1 and keeps its composition.
-            order: tuple[str, ...] = ("flux1-kontext-dev", "flux2-klein-4b", "flux2-klein-9b")
+            order: tuple[str, ...] = ("flux1-kontext-dev", "flux2-klein-9b", "flux2-klein-4b")
         elif require_ref_support:
-            # New composition (scene cut, new lens or angle): FLUX.2 Klein generates from several references.
-            # Kontext here reproduced the previous shot's framing (a 100 mm insert came out as the 24 mm wide).
-            order = ("flux2-klein-4b", "flux2-klein-9b", "flux1-kontext-dev")
+            # New composition (scene cut, new lens or angle): FLUX.2 Klein 9B outperforms 4B on multi-reference scenes.
+            order = ("flux2-klein-9b", "flux1-kontext-dev", "flux2-klein-4b")
         else:
             order = (
                 "z-image-turbo",
                 "flux1-kontext-dev",
+                "flux2-klein-9b",
                 "flux1-schnell",
                 "flux1-dev",
                 "flux2-klein-4b",
-                "flux2-klein-9b",
                 "z-image-base",
                 "stable-diffusion-xl-base",
-                "dreamshaper-8",
-                "realistic-vision-v51",
-                "anything-v5",
             )
         ready: list[str] = []
         for mid in order:

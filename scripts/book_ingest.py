@@ -149,8 +149,13 @@ cdir = pdir / "chapters"
 shutil.rmtree(cdir, ignore_errors=True)
 cdir.mkdir()
 index = []
+import sources as _sources
+_is_script_text = _sources.looks_like_screenplay(text)
 for n, (title, body) in enumerate(chapters, start=1):
-    body = re.sub(r"\s*\n\s*", " ", re.sub(r"\n\s*\n", "\n\n", body)).strip()      # unwrap lines, keep paragraph gaps as spaces
+    if not _is_script_text:
+        body = re.sub(r"\s*\n\s*", " ", re.sub(r"\n\s*\n", "\n\n", body)).strip()      # unwrap lines, keep paragraph gaps as spaces
+    else:
+        body = body.strip()
     (cdir / f"chapter-{n:03d}.txt").write_text(body)
     index.append({"n": n, "title": title[:80], "words": words(body), "chars": len(body)})
 if book.back:

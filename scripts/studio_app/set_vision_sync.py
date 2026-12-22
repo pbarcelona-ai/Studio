@@ -235,7 +235,7 @@ def describe_set_image(
     )
 
     parsed, engine = _call_ollama_vision_json(prompt, image_path, timeout=timeout)
-    if not parsed:
+    if not parsed and os.environ.get("STUDIO_ALLOW_CLOUD_AI", "0").strip().lower() in ("1", "true", "yes"):
         parsed, engine = _call_gemini_vision_json(prompt, image_path, timeout=timeout)
 
     desc = str(parsed.get("description") or "").strip()
@@ -294,7 +294,7 @@ def reconcile_shot_compositions_with_set(
     )
 
     parsed, engine = _call_ollama_vision_json(prompt, None, timeout=timeout)
-    if not parsed:
+    if not parsed and os.environ.get("STUDIO_ALLOW_CLOUD_AI", "0").strip().lower() in ("1", "true", "yes"):
         parsed, engine = _call_gemini_vision_json(prompt, None, timeout=timeout)
     if not parsed:
         return {}, ""
@@ -638,7 +638,7 @@ def describe_character_image(
     )
 
     parsed, engine = _call_ollama_vision_json(prompt, image_path, timeout=timeout)
-    if not parsed:
+    if not parsed and os.environ.get("STUDIO_ALLOW_CLOUD_AI", "0").strip().lower() in ("1", "true", "yes"):
         parsed, engine = _call_gemini_vision_json(prompt, image_path, timeout=timeout)
 
     desc = re.sub(r"\s{2,}", " ", _STYLE_WORDS_RE.sub("", str(parsed.get("description") or ""))).strip(" ,;:-")
@@ -876,7 +876,7 @@ def describe_prop_or_backdrop_image(
     )
 
     parsed, engine = _call_ollama_vision_json(prompt, image_path, timeout=timeout)
-    if not parsed:
+    if not parsed and os.environ.get("STUDIO_ALLOW_CLOUD_AI", "0").strip().lower() in ("1", "true", "yes"):
         parsed, engine = _call_gemini_vision_json(prompt, image_path, timeout=timeout)
 
     desc = re.sub(r"\s{2,}", " ", _STYLE_WORDS_RE.sub("", str(parsed.get("description") or ""))).strip(" ,;:-")
