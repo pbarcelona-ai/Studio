@@ -14,6 +14,7 @@ from __future__ import annotations
 
 import json
 import logging
+import re
 import time
 from pathlib import Path
 from typing import Any
@@ -139,6 +140,9 @@ def step_has_existing_artifacts(pd: Path, slug: str, step: int) -> bool:
     return False
 
 
+_REVIEWED_RE = re.compile(r"^Reviewed Step \d{1,2}\b")
+
+
 def _queue_path(pd: Path) -> Path:
     return pd / "workflow_sync_queue.json"
 
@@ -167,6 +171,11 @@ def load_queue(pd: Path) -> dict[str, Any]:
                             it["action"] = meta["action"]
                             it["title"] = meta["title"]
                             it["short"] = meta["short"]
+                        # a queue moved to today's step numbers before the notes moved with it: "Reviewed Step NN"
+                        # always names the item's own step, so it is shown with the item's number
+                        lt = it.get("last_tool")
+                        if isinstance(lt, str):
+                            it["last_tool"] = _REVIEWED_RE.sub(f"Reviewed Step {int(it['step']):02d}", lt)
                 return doc
         except Exception as e:
             log.debug("workflow_sync_queue.json read failed: %s", e)

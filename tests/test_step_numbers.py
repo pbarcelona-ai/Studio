@@ -250,3 +250,23 @@ def test_step_folders_are_named_as_their_pills(tmp_path):
     assert "film" in sn.migrate_all(root)
     assert sorted(d.name for d in (pd / "steps").iterdir()) == ["12_turnaround", "13_static_sets"]
     assert json.loads((pd / "project.json").read_text(encoding="utf-8"))["pic"] == "steps/12_turnaround/turnarounds/tom_front.png"
+
+
+def test_a_queue_moved_to_new_numbers_keeps_its_notes_in_step(tmp_path) -> None:
+    """2026-12-21: after the renumbering, Step 02 Style said "Reviewed Step 03" (its old number), and so on."""
+    import json
+    from studio_app import workflow_sync
+    q = tmp_path / "workflow_sync_queue.json"
+    q.write_text(json.dumps({"origin_step": 7, "change_summary": "Step 07 changed", "items": [
+        {"step": 7, "status": "done", "last_tool": "Reviewed Step 07 (no changes needed)", "reason": "Step 14 changed",
+         "dep_note": "Required upstream of Step 08"}]}), encoding="utf-8")
+    assert sn._migrate_queue(q, sn.from_scheme2)
+    d = json.loads(q.read_text(encoding="utf-8"))
+    it = d["items"][0]
+    assert (it["step"], it["last_tool"], it["reason"], it["dep_note"]) == \
+        (2, "Reviewed Step 02 (no changes needed)", "Step 03 changed", "Required upstream of Step 09")
+    assert d["change_summary"] == "Step 02 changed"
+    # a queue that moved before the notes did: shown with the item's own number
+    it["last_tool"] = "Reviewed Step 03 (no changes needed)"
+    q.write_text(json.dumps(d), encoding="utf-8")
+    assert workflow_sync.load_queue(tmp_path)["items"][0]["last_tool"] == "Reviewed Step 02 (no changes needed)"

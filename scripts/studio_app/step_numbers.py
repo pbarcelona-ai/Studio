@@ -165,9 +165,14 @@ def _migrate_queue(p: Path, fn=from_scheme1) -> bool:
     final = fn is from_scheme2
     if _num(d.get("origin_step")):
         d["origin_step"] = fn(d["origin_step"])
+    if isinstance(d.get("change_summary"), str):
+        d["change_summary"] = _renumber_text(d["change_summary"], fn)
     for it in d.get("items") or []:
         if isinstance(it, dict) and _num(it.get("step")):
             it["step"] = fn(it["step"])
+            for k in ("last_tool", "reason", "dep_note"):      # their "Step NN" words move with the number
+                if isinstance(it.get(k), str):
+                    it[k] = _renumber_text(it[k], fn)
             if final:                          # the labels of today's numbering
                 it.update({k: v for k, v in workflow_sync.STEP_CATALOG.get(it["step"], {}).items()
                            if k in ("short", "title", "action")})
