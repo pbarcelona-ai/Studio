@@ -34,7 +34,7 @@ STORE = "reference_prompts.json"
 VIDEO_EXTS = (".mp4", ".mov", ".webm", ".mkv")
 IMAGE_EXTS = (".png", ".jpg", ".jpeg", ".webp")
 _LOCK = threading.Lock()
-NO_ENGINE = "No vision model available (start Ollama with a vision model, or set a Gemini API key in Step 03)."
+NO_ENGINE = "No local vision model answered. Start Ollama and pull a vision model (for example qwen3.8:27b), then try again."
 
 
 def _key(step: int, name: str) -> str:

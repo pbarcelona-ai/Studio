@@ -794,7 +794,7 @@ def fake_ask(pdir: Path) -> Ask:
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("project")
-    ap.add_argument("--engine", default="claude", choices=["claude", "fcc-claude", "codex", "fcc-codex", "hf", "local", "fake"])
+    ap.add_argument("--engine", default="local", choices=["claude", "fcc-claude", "codex", "fcc-codex", "hf", "local", "fake"])
     ap.add_argument("--model", default=None)
     ap.add_argument("--force", action="store_true", help="start again from the coverage, even if nothing changed")
     ap.add_argument("--minutes", type=float, default=None, help="override target film length in minutes (0.5..600)")

@@ -309,11 +309,13 @@ def _call_ai_json(prompt: str, *, use_llm: bool = True, timeout: float = 40.0) -
     if parsed:
         say(f"The AI answered in {time.time() - t0:.0f}s ({eng}).")
         return parsed, eng
-    say("No answer from the local AI; asking Gemini…")
-    parsed, eng = set_vision_sync._call_gemini_vision_json(prompt, None, timeout=timeout)
-    if parsed:
-        say(f"Gemini answered in {time.time() - t0:.0f}s.")
-        return parsed, eng
+    import bookkit
+    if bookkit.cloud_fallback_allowed():          # STUDIO_ALLOW_CLOUD_AI=1 only: never sends the story to the cloud by itself
+        say("No answer from the local AI; asking Gemini…")
+        parsed, eng = set_vision_sync._call_gemini_vision_json(prompt, None, timeout=timeout)
+        if parsed:
+            say(f"Gemini answered in {time.time() - t0:.0f}s.")
+            return parsed, eng
     say("No AI answered; using the built-in checks only.")
     return {}, "deterministic"
 

@@ -1121,7 +1121,7 @@
             tone: ($("spbTone")?.value || "Cinematic & Grounded"),
             length: ($("spbLength")?.selectedOptions?.[0]?.textContent || $("spbLength")?.value || "Short Film (5 min)"),
             topic: ($("spbTopic")?.value || "").trim(),
-            engine: o.engine || "claude",
+            engine: o.engine || "local",
             claude_model: o.claude_model,
           });
           if (res && res.story_text) {
@@ -2410,7 +2410,7 @@
         if (metaEl) metaEl.textContent = `Starting coverage analysis for "${slug}"…`;
         try {
           const o = typeof window.options === "function" ? window.options() : {};
-          await callApi("/api/read_it_in", { project: slug, engine: o.engine || "claude", claude_model: o.claude_model, force: true });
+          await callApi("/api/read_it_in", { project: slug, engine: o.engine || "local", claude_model: o.claude_model, force: true });
           watchV2JobProgress({ ...cfg, fresh: true });
         } catch (err) {
           if (/already running/i.test(String(err.message || ""))) {
@@ -3158,7 +3158,7 @@
         if (summaryEl) summaryEl.textContent = "Starting story breakdown & beat sheet generation…";
         try {
           const o = typeof window.options === "function" ? window.options() : {};
-          await callApi("/api/read_it_in", { project: slug, engine: o.engine || "claude", claude_model: o.claude_model, force: true });
+          await callApi("/api/read_it_in", { project: slug, engine: o.engine || "local", claude_model: o.claude_model, force: true });
           watchV2JobProgress({ ...cfg, fresh: true });
         } catch (err) {
           if (/already running/i.test(String(err.message || ""))) {
@@ -3604,7 +3604,7 @@
             action: "rewrite_scene",
             scene: s.id,
             instructions: instructions,
-            engine: o.engine || "claude",
+            engine: o.engine || "local",
             claude_model: o.claude_model || ""
           });
           if (saveMsg) saveMsg.textContent = `✓ Scene ${s.id} rewritten. Refreshing…`;
@@ -5217,7 +5217,7 @@
           const o = typeof window.options === "function" ? window.options() : {};
           await callApi("/api/continuity_book", {
             project: slug,
-            engine: o.engine || "claude",
+            engine: o.engine || "local",
             claude_model: o.claude_model,
           });
           watchV2JobProgress({ ...cfg, fresh: true });
@@ -8453,7 +8453,7 @@
         if (summaryEl) summaryEl.textContent = `Starting continuity book & set extraction for "${slug}"…`;
         try {
           const o = typeof window.options === "function" ? window.options() : {};
-          await callApi("/api/continuity_book", { project: slug, engine: o.engine || "claude", claude_model: o.claude_model });
+          await callApi("/api/continuity_book", { project: slug, engine: o.engine || "local", claude_model: o.claude_model });
           watchV2JobProgress({ ...cfg, fresh: true });
         } catch (err) {
           if (/already running/i.test(String(err.message || ""))) {
@@ -8769,7 +8769,7 @@
         const o = typeof window.options === "function" ? window.options() : {};
         await callApi("/api/shot_list", {
           project: slug,
-          engine: o.engine || "claude",
+          engine: o.engine || "local",
           claude_model: o.claude_model,
           force: !!force,
         });

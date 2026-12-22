@@ -582,7 +582,7 @@ def _check_panels(d: dict) -> None:
         raise ValueError('reply with a JSON object {"panels": [{"n", "text", "action"}], "story": "..."}')
 
 
-def describe(pdir: Path, sid: str, llm: Callable[..., dict], system: Callable[..., object], engine: str = "claude") -> dict:
+def describe(pdir: Path, sid: str, llm: Callable[..., dict], system: Callable[..., object], engine: str = "local") -> dict:
     """Pictures: characters, setting, mood and an implied story. Comic pages: the panels in reading order (text and action), then the story.
     `llm` is bookkit.llm_json, `system` crew.system (so the Story Analyst's role text is used)."""
     s = get(pdir, sid)

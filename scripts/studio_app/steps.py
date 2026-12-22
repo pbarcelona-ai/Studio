@@ -55,14 +55,18 @@ HF_VISION_MODELS = CATALOG["hf_vision_models"]            # models that also rea
 
 
 def default_engine() -> str:
-    """The writer a request uses when it names none: the local writer (Ollama / KoboldCpp) when this computer can run it,
-    as Step 03 chooses for the writing steps, otherwise Claude. Before, every route fell back to "claude", so the 1-Click
-    Autopilot (which sends no engine) wrote the whole film in the cloud while Step 03 showed "Local LLM".
+    """The writer a request uses when it names none: the local writer (Ollama / KoboldCpp). Before, a local writer that
+    was busy or slow to answer the readiness probe sent the step to Claude without telling the user; now the step runs
+    locally and, if the local model cannot run, stops with a message saying what to start. Claude is the answer only
+    when the local writer is not ready and STUDIO_ALLOW_CLOUD_AI=1 allows a cloud fallback.
     STUDIO_DEFAULT_ENGINE (one of ENGINES) fixes the answer, e.g. for the tests."""
     import os
     fixed = os.environ.get("STUDIO_DEFAULT_ENGINE", "").strip()
     if fixed in ENGINES:
         return fixed
+    from bookkit import cloud_fallback_allowed
+    if not cloud_fallback_allowed():
+        return "local"
     try:
         from .llm import local_llm_status         # late import: llm imports this module
         if (local_llm_status() or {}).get("ready"):

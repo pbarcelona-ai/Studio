@@ -53,7 +53,7 @@
     }));
     box.querySelectorAll("[data-describe]").forEach(b => b.addEventListener("click", async () => {
       b.disabled = true; say("Your story analyst is looking at the pictures…");
-      try { await api("/api/source_describe", { project: project(), id: b.dataset.describe, engine: ($("engine") && $("engine").value) || "claude" }); renderSources("Described."); }
+      try { await api("/api/source_describe", { project: project(), id: b.dataset.describe, engine: ($("engine") && $("engine").value) || "local" }); renderSources("Described."); }
       catch (e) { say(e.message, true); b.disabled = false; }
     }));
     $("srcUpload").addEventListener("click", async () => {

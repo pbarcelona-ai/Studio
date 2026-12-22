@@ -43,7 +43,7 @@ from .planner import build_plan, chapter_shots, estimate
 from .projects import save_global_params
 from .scenes import prompt_revert, prompt_save, prompt_suggest
 from .single_prompts import build_story_prompt, expand_idea, face_check_step, open_folder
-from .steps import shell_form
+from .steps import default_engine, shell_form
 from .path import feedback_keep, path_confirm, shot_move_action
 from .takes import critic_action, pick_take, reset_storyboard, retake, review_action
 from studio_app import step_home
@@ -5866,20 +5866,34 @@ def _v2_keyframe_edit(r: Request):
 
 
 def _merge_edits_into_prompt(base_prompt: str, edits: list[str]) -> str:
-    """Cleanly incorporate applied visual edits into the shot's canonical prompt when the keyframe is locked."""
+    """Cleanly incorporate applied visual edits into the shot's canonical prompt when the keyframe is locked.
+    The local writer does it; Gemini only when STUDIO_ALLOW_CLOUD_AI=1 and the local writer did not answer (before, any
+    saved Gemini key sent every locked shot's prompt to Google); otherwise the edits are appended as they are."""
     import urllib.request
-    import run_gemini_omni
+    import bookkit
 
     if not edits:
         return base_prompt
-    api_key = run_gemini_omni.get_gemini_api_key()
+    merge_inst = (
+        "Rewrite the following film storyboard shot prompt so it seamlessly incorporates all of the approved visual modifications below. "
+        "Keep all locked wardrobe colors, character details, and location locks intact. Return ONLY the single updated prompt paragraph, no quotes or commentary.\n\n"
+        f"ORIGINAL PROMPT:\n{base_prompt}\n\n"
+        "APPROVED MODIFICATIONS TO INCORPORATE:\n- " + "\n- ".join(edits)
+    )
+    try:
+        model = bookkit.default_local_model()
+        if model:
+            txt = bookkit.local_chat([{"role": "user", "content": merge_inst}], model, max_tokens=1200,
+                                     temperature=0.2, timeout=180).strip().strip('"')
+            if len(txt) > 20:
+                return txt
+    except Exception as e:  # noqa: BLE001 - no local writer: the deterministic merge below
+        log.debug("prompt edit merge by the local writer failed: %s", e)
+    api_key = ""
+    if bookkit.cloud_fallback_allowed():
+        import run_gemini_omni
+        api_key = run_gemini_omni.get_gemini_api_key()
     if api_key:
-        merge_inst = (
-            "Rewrite the following film storyboard shot prompt so it seamlessly incorporates all of the approved visual modifications below. "
-            "Keep all locked wardrobe colors, character details, and location locks intact. Return ONLY the single updated prompt paragraph, no quotes or commentary.\n\n"
-            f"ORIGINAL PROMPT:\n{base_prompt}\n\n"
-            "APPROVED MODIFICATIONS TO INCORPORATE:\n- " + "\n- ".join(edits)
-        )
         payload = json.dumps({
             "contents": [{"parts": [{"text": merge_inst}]}],
             "generationConfig": {"temperature": 0.2},
@@ -12105,7 +12119,7 @@ def _v2_dub_render(r: Request):
     engine = str(r.body.get("engine") or "kokoro").strip().lower()
     if engine not in dub_film.DUB_ENGINES:
         raise PlanError(f"engine must be one of {', '.join(dub_film.DUB_ENGINES)}")
-    llm_engine = str(r.body.get("llm_engine") or "claude").strip()
+    llm_engine = str(r.body.get("llm_engine") or default_engine()).strip()   # local unless the user picks a cloud writer
     if llm_engine not in bookkit.ENGINES:
         raise PlanError("llm_engine must be one of " + ", ".join(bookkit.ENGINES))
     llm_model = str(r.body.get("model") or "").strip() or None

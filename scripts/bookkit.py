@@ -150,6 +150,15 @@ ENGINES = {"claude": ("claude", "claude"), "fcc-claude": ("fcc-claude", "claude"
            "codex": ("codex", "codex"), "fcc-codex": ("fcc-codex", "codex"),
            "hf": ("", "hf"),                     # hf = open models through Hugging Face Inference Providers (HF_TOKEN in the environment)
            "local": ("", "local")}               # local = Ollama on this computer (its OpenAI-style endpoint)
+CLOUD_ENGINES = ("claude", "fcc-claude", "codex", "fcc-codex", "hf")
+
+
+def cloud_fallback_allowed() -> bool:
+    """Studio is local-first: an AI service on the internet (Claude, Codex, Hugging Face, Gemini) is used only when the
+    user picks it for a step. Studio never switches to one by itself (a missing engine choice, a local model that did
+    not answer) unless STUDIO_ALLOW_CLOUD_AI=1 is set. When this is False, a step whose local model cannot run stops
+    with a message saying what to start, instead of sending the story or pictures to the cloud."""
+    return os.environ.get("STUDIO_ALLOW_CLOUD_AI", "").strip().lower() in ("1", "true", "yes", "on")
 
 HF_ROUTER_URL = os.environ.get("HF_ROUTER_URL", "https://router.huggingface.co/v1/chat/completions")
 HF_DEFAULT_MODEL = "Qwen/Qwen3.8-27B"
@@ -297,7 +306,7 @@ def local_chat(messages, model=None, max_tokens=4096, temperature=0.8, timeout=9
         return _chat(LOCAL_LLM_URL, {}, messages, model.strip(), room * 2, temperature, timeout, "the local model server", extra)
 
 
-def llm_json(prompt, system, model=None, engine="claude", validate=None, retries=2, image=None, temperature=None):
+def llm_json(prompt, system, model=None, engine="local", validate=None, retries=2, image=None, temperature=None):
     """One non-interactive call to a coding-agent CLI that must return a JSON object.
 
     claude / fcc-claude: `claude -p` with a tiny custom system prompt, no tools, no MCP servers and no settings files,

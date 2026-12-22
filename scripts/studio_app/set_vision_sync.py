@@ -137,6 +137,9 @@ def _call_gemini_vision_json(
     *,
     timeout: float = 40.0,
 ) -> tuple[dict[str, Any], str]:
+    import bookkit
+    if not bookkit.cloud_fallback_allowed():      # every caller uses Gemini only as a fallback for the local vision model
+        return {}, ""
     import run_gemini_omni
 
     try:
@@ -247,7 +250,7 @@ def describe_set_image(
         return {
             "ok": False,
             "engine": engine or "unavailable",
-            "error": "No vision model available (start Ollama with a vision model or configure GEMINI_API_KEY in Step 03).",
+            "error": "No local vision model answered. Start Ollama and pull a vision model (for example qwen3.8:27b), then try again.",
             "description": existing_description,
             "lighting": "",
             "layout_anchors": [],
@@ -652,7 +655,7 @@ def describe_character_image(
         return {
             "ok": False,
             "engine": engine or "unavailable",
-            "error": "No vision model available (start Ollama with a vision model or configure GEMINI_API_KEY in Step 03).",
+            "error": "No local vision model answered. Start Ollama and pull a vision model (for example qwen3.8:27b), then try again.",
             "description": existing_description,
             "token": existing_description[:220],
         }
@@ -890,7 +893,7 @@ def describe_prop_or_backdrop_image(
         return {
             "ok": False,
             "engine": engine or "unavailable",
-            "error": "No vision model available (start Ollama with a vision model or configure GEMINI_API_KEY in Step 03).",
+            "error": "No local vision model answered. Start Ollama and pull a vision model (for example qwen3.8:27b), then try again.",
             "description": existing_prompt,
             "token": existing_prompt[:240],
         }

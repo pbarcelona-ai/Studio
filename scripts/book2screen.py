@@ -117,7 +117,7 @@ def main(argv: list[str] | None = None) -> int:
     m.add_argument("--product", action="append", default=[])
     m.add_argument("--minutes", type=float, default=0)
     m.add_argument("--stop-at", action="append", default=[], choices=list(autopilot.STOPS))
-    m.add_argument("--engine", default="claude")
+    m.add_argument("--engine", default="local")
     m.add_argument("--model", default=None)
     m.add_argument("--service", default="kaggle", choices=[k for k in autopilot.LIMITS if k != "fake"])
     m.add_argument("--gpu", default="NvidiaTeslaT4")

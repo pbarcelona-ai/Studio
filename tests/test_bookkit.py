@@ -190,30 +190,30 @@ class TestLlmJson:
     def test_missing_command(self, monkeypatch):
         monkeypatch.setattr(bk.shutil, "which", lambda name, path=None: None)
         with pytest.raises(RuntimeError, match="not found"):
-            bk.llm_json("p", "s")
+            bk.llm_json("p", "s", engine="claude")
 
     def test_claude_success_records_cost_and_defaults_the_model(self, monkeypatch):
         run = FakeRun([cli('{"a": 1}')])
         monkeypatch.setattr(bk.subprocess, "run", run)
-        assert bk.llm_json("p", "sys") == {"a": 1}
+        assert bk.llm_json("p", "sys", engine="claude") == {"a": 1}
         cmd, kw = run.calls[0]
         assert cmd[:3] == ["/bin/claude", "-p", "--model"] and cmd[3] == "sonnet" and kw["input"] == "p" and bk.COST["calls"] == 1 and bk.COST["usd"] == 0.01
 
     def test_bad_reply_is_retried_with_feedback(self, monkeypatch):
         run = FakeRun([cli("no json"), cli('{"a": 1}')])
         monkeypatch.setattr(bk.subprocess, "run", run)
-        assert bk.llm_json("p", "s") == {"a": 1}
+        assert bk.llm_json("p", "s", engine="claude") == {"a": 1}
         assert "rejected" in run.calls[1][1]["input"]
 
     def test_gives_up_after_the_retries(self, monkeypatch):
         monkeypatch.setattr(bk.subprocess, "run", FakeRun([cli("x")] * 3))
         with pytest.raises(RuntimeError, match="after 3 tries"):
-            bk.llm_json("p", "s")
+            bk.llm_json("p", "s", engine="claude")
 
     def test_cli_failures_are_reported(self, monkeypatch):
         monkeypatch.setattr(bk.subprocess, "run", FakeRun([cli(code=2, err="boom"), cli(is_error=True, result="bad"), cli(code=1, err="again")]))
         with pytest.raises(RuntimeError, match="again"):
-            bk.llm_json("p", "s")
+            bk.llm_json("p", "s", engine="claude")
 
     def test_validation_message_goes_back_to_the_model(self, monkeypatch):
         run = FakeRun([cli('{"a": 1}'), cli('{"a": 2}')])
@@ -222,7 +222,7 @@ class TestLlmJson:
         def check(d):
             if d["a"] != 2:
                 raise ValueError("a must be 2")
-        assert bk.llm_json("p", "s", validate=check) == {"a": 2}
+        assert bk.llm_json("p", "s", engine="claude", validate=check) == {"a": 2}
         assert "a must be 2" in run.calls[1][1]["input"]
 
     def test_hf_missing_token_is_not_retried(self, monkeypatch):
@@ -271,7 +271,7 @@ class TestLlmJson:
         img.write_bytes(b"j")
         run = FakeRun([cli('{"a": 1}')])
         monkeypatch.setattr(bk.subprocess, "run", run)
-        bk.llm_json("p", "s", image=str(img))
+        bk.llm_json("p", "s", engine="claude", image=str(img))
         cmd, kw = run.calls[0]
         assert "Read" in cmd and "picture.jpg" in kw["input"] and kw["cwd"] != str(tmp_path)
 
@@ -289,7 +289,7 @@ def test_timeout_is_retried_then_reported(monkeypatch):
     run = FakeRun([subprocess.TimeoutExpired("claude", 1)] * 3)
     monkeypatch.setattr(bk.subprocess, "run", run)
     with pytest.raises(RuntimeError, match="timed out"):
-        bk.llm_json("p", "s")
+        bk.llm_json("p", "s", engine="claude")
     assert len(run.calls) == 3                                          # retries=2: three tries in all
 
 

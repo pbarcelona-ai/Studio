@@ -107,7 +107,7 @@ class TestBookContinuity:
         monkeypatch.setattr(bookkit, "llm_json", fake)
         code, out = run_script("book_continuity.py", "demo")
         assert code is None and "1 characters, 1 locations" in out and "Eve [female]" in out
-        assert json.loads((fresh / "demo.json").read_text())["title"] == "Demo" and "In the beginning" in seen["prompt"] and seen["engine"] == "claude"
+        assert json.loads((fresh / "demo.json").read_text())["title"] == "Demo" and "In the beginning" in seen["prompt"] and seen["engine"] == "local"   # the command line defaults to the local writer
 
     def test_refuses_to_overwrite_without_force(self, fresh, run_script, monkeypatch):
         (fresh / "demo.json").write_text("{}")

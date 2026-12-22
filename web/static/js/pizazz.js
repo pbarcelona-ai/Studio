@@ -86,14 +86,15 @@
   }
 
   // ---- AI looks at a picture: judge it against its prompt, or write a video prompt for it.
-  // Claude by default. When this computer qualifies for a local model (the local engine is ready) that is used automatically; if the local model cannot do it, Claude steps in.
+  // The local vision model by default. A cloud model (Claude, Codex, Hugging Face) only when the user picked it as the engine:
+  // Studio never sends a picture to the cloud by itself when the local model is not ready or could not do it; it says what to start.
   function visionEngine() {
     const e = $("engine").value, L = ST.local_llm || {};
     const sees = m => m && !/^koboldcpp\//i.test(m);          // Studio starts KoboldCpp with a text-only model: pictures go to the other local server
     const localPick = e === "local" && sees($("cmodel").value) ? $("cmodel").value : (L.models || []).find(sees) || "";
     if (L.ready && localPick) return { engine: "local", claude_model: localPick };
     if (e === "hf") return { engine: "hf", claude_model: ST.hf_vision_models.includes($("cmodel").value) ? $("cmodel").value : "" };
-    if (e === "local") return { engine: "claude", claude_model: "sonnet" };         // chosen, but this computer does not qualify yet
+    if (e === "local" || !e) return { engine: "local", claude_model: localPick };
     return { engine: e, claude_model: $("cmodel").value };
   }
   const VISION_NAME = { claude: "Claude", "fcc-claude": "Claude", codex: "Codex", "fcc-codex": "Codex", hf: "Hugging Face", local: "the local model" };
@@ -102,8 +103,7 @@
     try { return { r: await api(path, { ...body, ...v }), via: VISION_NAME[v.engine] }; }
     catch (e) {
       if (v.engine !== "local") throw e;
-      const r = await api(path, { ...body, engine: "claude", claude_model: "sonnet" });
-      return { r, via: "Claude (the local model could not do it: " + e.message.slice(0, 120) + ")" };
+      throw new Error("The local vision model could not do it (" + e.message.slice(0, 160) + "). Start Ollama with a vision model such as qwen3.8:27b, or pick a cloud engine yourself.");
     }
   }
   async function aiReview(file, caption) {

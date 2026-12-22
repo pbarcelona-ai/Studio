@@ -21,6 +21,7 @@ from layout import project_dir
 
 from .api import Request, route
 from .common import PlanError
+from .steps import default_engine
 
 
 def book_dir(r: Request, create: bool = False) -> Path:
@@ -87,7 +88,7 @@ def _remove(r: Request):
 def _describe(r: Request):
     pdir = book_dir(r)
     sid = str(r.body.get("id", ""))
-    engine = str(r.body.get("engine", "claude"))
+    engine = str(r.body.get("engine") or default_engine())    # local unless the user picks a cloud describer
     _wrap(lambda: sources.get(pdir, sid))
     try:
         entry = sources.describe(pdir, sid, bookkit.llm_json, crew.system, engine=engine)
