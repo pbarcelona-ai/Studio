@@ -660,7 +660,8 @@ def _character_from_book_entry(name: str, data: dict) -> dict:
     if voice.lower() == "child":
         try:
             import voices as _voices
-            if _voices.guess_traits(f"{name} {tok}").get("sex") == "m":
+            hint = f"{name} {tok} {data.get('description', '')} {data.get('desc', '')} {data.get('bio', '')} {data.get('gender', '')} {data.get('notes', '')}"
+            if _voices.guess_traits(hint).get("sex") == "m":
                 voice = "child_boy"
         except Exception:
             pass

@@ -83,9 +83,15 @@ def names_of(entry: dict) -> list[str]:
     return [n for n in out if n.strip()]
 
 
+_ROLE_PREFIX_RE = re.compile(
+    r"^(?:captain|first\s+officer|security\s+officer|pilot|commander|officer|lieutenant|agent|doctor|dr\.?|mr\.?|mrs\.?|ms\.?|young|old|little)\s+",
+    re.IGNORECASE,
+)
+
+
 def find(entries: list[dict], name: str) -> dict | None:
-    """The entry a shot's name means: an exact name or alias first, then the one entry holding all the name's words
-    ("ROBOT" -> "The Garden Robot"), never a guess between two."""
+    """The entry a shot's name means: exact name/alias, subset words, or role-stripped canonical match
+    ('CAPTAIN TOMMY' -> 'TOMMY', 'FIRST OFFICER JUDAH' -> 'JUDAH')."""
     want = bare_name(name)
     if not want:
         return None
@@ -95,7 +101,22 @@ def find(entries: list[dict], name: str) -> dict | None:
     words = set(re.findall(r"[a-z0-9']+", want))
     hits = [e for e in entries
             if any(words and words <= set(re.findall(r"[a-z0-9']+", bare_name(n))) for n in names_of(e))]
-    return hits[0] if len(hits) == 1 else None
+    if len(hits) == 1:
+        return hits[0]
+    stripped = _ROLE_PREFIX_RE.sub("", want).strip()
+    if stripped and stripped != want:
+        for e in entries:
+            if any(bare_name(n) == stripped or _ROLE_PREFIX_RE.sub("", bare_name(n)).strip() == stripped for n in names_of(e)):
+                return e
+    try:
+        import character_identity
+        w_canon = character_identity.canonical_character_key(want)
+        canon_hits = [e for e in entries if any(character_identity.canonical_character_key(n) == w_canon for n in names_of(e))]
+        if len(canon_hits) == 1:
+            return canon_hits[0]
+    except Exception:
+        pass
+    return None
 
 
 # ---------------------------------------------------------------------------------------------------- field hygiene

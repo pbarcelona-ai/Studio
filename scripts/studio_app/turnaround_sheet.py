@@ -109,7 +109,7 @@ def _machine_eyes(desc: str) -> str:
     return "lens or sensor eyes"
 
 
-_PEOPLE_SURFACE_RE = re.compile(r"(?i)\b(?:skin|hair|fabric|pores|freckles|makeup|wardrobe|clothing)\b")
+_PEOPLE_SURFACE_RE = re.compile(r"(?i)\b(?:human\s+skin|unretouched\s+skin|skin\s+texture|pores|freckles|makeup)\b")
 
 
 def style_without_people(style: str) -> str:
@@ -182,6 +182,7 @@ def sanitize_turnaround_subject(desc: str, wardrobe: str = "") -> str:
         cleaned_sents = ([intro] if intro else []) + [x for x in xf_sents if x]
 
     out = ". ".join(cleaned_sents)
+    out = re.sub(r"(?i)\b(?:big\s+)?wet\s+(?:black\s+)?nose\b", "glossy dark nose", out)
     out = re.sub(r"\s{2,}", " ", out).strip(" ,;:-")
     import continuity_book                      # no action, nothing behind them ("wiping her hands on a towel")
     out = continuity_book.strip_cast_clutter(out).strip(" ,;:-") or out

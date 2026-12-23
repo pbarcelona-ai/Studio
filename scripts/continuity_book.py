@@ -586,6 +586,21 @@ def _unload_models(kobold_was_open: bool) -> None:
             mgr.evict_ollama(names)
 
 
+_OFFSCREEN_DESC_RE = re.compile(
+    r"(?i)\b(?:never\s+(?:appears?|seen)|off-?stage\s+only|heard\s+only|voice\s+only|referenced\s+only)\b"
+)
+
+
+def _is_offstage_character(name: str, desc: str = "") -> bool:
+    """True when a character is strictly offstage / mentioned-only and must never get a dossier or turnaround."""
+    nm = str(name or "").strip()
+    if not nm or _OFFSCREEN_NAME_RE.search(nm) or _DEVICE_VOICE_RE.match(nm):
+        return True
+    if _OFFSCREEN_DESC_RE.search(str(desc or "")):
+        return True
+    return False
+
+
 def write(pdir: Path, ask: Ask, *, run_ai_audit: bool = False, written: Callable[[], None] | None = None) -> dict:
     """written: called when the chosen model has written the book, before the local writer fills in the cast records."""
     voices = ", ".join(sorted(VOICE_MAP))
@@ -623,6 +638,7 @@ def write(pdir: Path, ask: Ask, *, run_ai_audit: bool = False, written: Callable
                     "token": sanitize_character_token(str(c.get("token") or ""), fallback=f"{c.get('name', 'Character')}, recurring character"),
                 }
                 for c in d["characters"]
+                if not _is_offstage_character(str(c.get("name") or ""), str(c.get("token") or ""))
             ],
             "locations": sanitize_and_dedupe_locations([{"name": c["name"], "token": c["token"]} for c in d.get("locations", [])]),
             "props": [{"name": c["name"], "token": c["token"]} for c in d.get("props", [])], "style_neutral": True}
@@ -1639,14 +1655,18 @@ def bootstrap_from_readin(pdir: Path) -> dict:
     ordered_names: list[str] = []
     seen_lower: set[str] = set()
 
-    def _register_name(raw_name: str) -> None:
+    def _register_name(raw_name: str, raw_desc: str = "") -> None:
         clean = _cast_name(raw_name)
-        if not clean or _OFFSCREEN_NAME_RE.search(clean) or _DEVICE_VOICE_RE.match(clean):
+        if _is_offstage_character(str(raw_name or ""), raw_desc) or _is_offstage_character(clean, raw_desc):
             return
         k = clean.lower()
         # "GRANDFATHER" (the speaker) is coverage's "The Grandfather": one character (fox short had two)
         bare_k = re.sub(r"^the\s+", "", k)
         if k in removed_cast or k in seen_lower or bare_k in seen_lower or f"the {bare_k}" in seen_lower:
+            return
+        # Strip rank/role prefixes when the base name already exists ("CAPTAIN TOMMY" -> "TOMMY")
+        stripped_role = re.sub(r"^(?:captain|first\s+officer|security\s+officer|pilot|commander|officer|lieutenant)\s+", "", bare_k).strip()
+        if stripped_role and stripped_role != bare_k and stripped_role in seen_lower:
             return
         seen_lower.add(k)
         seen_lower.add(bare_k)
@@ -1668,7 +1688,7 @@ def bootstrap_from_readin(pdir: Path) -> dict:
             nm = alias.group(2).strip()
         cov_by_key[nm.lower()] = c
         cov_by_key.setdefault(_cast_name(nm).lower(), c)
-        _register_name(nm)
+        _register_name(nm, str(c.get("description") or ""))
 
     for s in scenes:
         for el in s.get("elements") or []:

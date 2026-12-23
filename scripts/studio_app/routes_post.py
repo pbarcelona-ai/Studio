@@ -4596,8 +4596,8 @@ def _render_compiled_keyframe(r: Request, slug: str, pd: Path, shot_id: str, pro
     # as the last picture, named as a sketch to copy places and sizes from only (as the start image it was ignored
     # with reference pictures, and without them FLUX.2 klein painted its grey blocks; robot film 2026-12-11)
     use_layout = r.body.get("use_blender_layout")
-    if use_layout is None:      # on unless turned off for this render or for the Studio (STUDIO_SHOT_LAYOUTS=0)
-        use_layout = os.environ.get("STUDIO_SHOT_LAYOUTS", "1").strip().lower() not in ("0", "false", "no", "off")
+    if use_layout is None:      # off by default for 4B/9B Klein (grey Blender primitives cause duplicate subjects/cubes)
+        use_layout = os.environ.get("STUDIO_SHOT_LAYOUTS", "0").strip().lower() in ("1", "true", "yes", "on")
     # the ComfyUI graph takes 4 pictures: there the layout goes in only when the plan leaves room
     room = len(refs) < 4 or "comfyui" not in (str(r.body.get("engine") or "auto").strip().lower(), _infer_step_default_model(out_png))
     layout = _shot_layout_picture(pd, shot_id, plan) if (bool(use_layout) and room) else None
@@ -4629,10 +4629,24 @@ def _render_compiled_keyframe(r: Request, slug: str, pd: Path, shot_id: str, pro
         again_patched=lambda faults: draw(_patched_prompt(pd, sent, faults), out_png, refs, -1, True),
         tries=0 if r.body.get("cast_retry") is False else 2)
 
-    # the end keyframe: where the shot arrives (Step 19 animates from the start picture to it)
+    # Only render an end keyframe when explicitly requested or when Step 19 uses an end-frame-capable engine (wan2gp) AND shot has `end`
     end_info: dict[str, Any] = {"rendered": False}
     end_png = out_png.with_name(f"{shot_id}.end.png")
-    if bool(r.body.get("end_frame", True)):
+    step19_engine = ""
+    sm_path = pd / "step_models.json"
+    if sm_path.is_file():
+        try:
+            sm_doc = json.loads(sm_path.read_text(encoding="utf-8")) or {}
+            s19 = sm_doc.get("19") or {}
+            step19_engine = str(s19.get("engine") if isinstance(s19, dict) else s19 or "").strip().lower()
+        except Exception:
+            step19_engine = ""
+    want_end = (r.body.get("end_frame") is True) or (
+        bool(r.body.get("end_frame", True))
+        and bool(str(shot_entry.get("end") or "").strip())
+        and ("wan2gp" in step19_engine or step19_engine in ("", "auto"))
+    )
+    if want_end:
         end_plan = shot_compiler.plan_end(pd, slug, shot_id, out_png, ctx=kf_ctx)
         if end_plan is not None:
             try:
@@ -7509,6 +7523,35 @@ def _set_record_text(pd: Path, name: str, desc: str) -> str:
     return str(ent.get("token") or desc) if desc.strip() in stored else desc
 
 
+def _strip_letterbox_banner(img_path: Path) -> Path:
+    """Trim solid black/dark top/bottom letterbox bars from imported Step 13 reference photos."""
+    try:
+        from PIL import Image
+        import numpy as np
+        with Image.open(img_path) as im:
+            rgb = im.convert("RGB")
+            arr = np.asarray(rgb, dtype=np.uint8)
+        h, w = arr.shape[:2]
+        if h < 64 or w < 64:
+            return img_path
+        row_mean = arr.mean(axis=(1, 2))
+        top = 0
+        bot = h
+        max_trim = int(h * 0.22)
+        while top < max_trim and row_mean[top] < 18.0:
+            top += 1
+        while (h - bot) < max_trim and row_mean[bot - 1] < 18.0:
+            bot -= 1
+        if top > 6 or (h - bot) > 6:
+            cropped = rgb.crop((0, top, w, bot))
+            tmp = img_path.with_name(f".cropped_{img_path.stem}.png")
+            cropped.save(tmp)
+            return tmp
+    except Exception:
+        pass
+    return img_path
+
+
 def _render_set_view_plate(
     slug: str,
     pd: Path,
@@ -7582,6 +7625,7 @@ def _render_set_view_plate(
     directives: list[str] = []
 
     if ref_img is not None:
+        ref_img = _strip_letterbox_banner(ref_img)
         ref_imgs.append(ref_img)
         init_img = ref_img
         if is_photo:
@@ -7593,9 +7637,17 @@ def _render_set_view_plate(
             # Real-world photo -> stylized film (e.g. 3D Pixar / 2D / claymation) conversion!
             # CRITICAL: Keep the prompt 100% subject-agnostic (NO room/cabinet/window/furniture nouns and NO
             # negative-list nouns in the positive prompt, because 4-step FLUX.2 at cfg=1.0 will draw mentioned nouns!).
+            restyle_hint = ""
+            try:
+                import character_types_registry as _ctr
+                st = _ctr.get_style(_look) if _look else {}
+                restyle_hint = str((st or {}).get("restyle_prompt") or "").strip()
+            except Exception:
+                restyle_hint = ""
             init_strength = float(style_strength) if style_strength is not None else 0.72
+            prefix = f"{restyle_hint}. " if restyle_hint else ""
             directives.append(
-                f"{style_pos}. Stylized animated movie rendering of the exact image in Image {len(ref_imgs)}. "
+                f"{prefix}{style_pos}. Stylized animated movie rendering of the exact image in Image {len(ref_imgs)}. "
                 f"Re-render only the exact subject, shapes, surfaces, colors, background, and composition already visible in Image {len(ref_imgs)} "
                 f"entirely in {style_pos}, with smooth stylized surfaces, soft rounded bevelled edges, and clean animated film shading. "
                 f"Keep the exact background, framing, and empty areas of Image {len(ref_imgs)} completely unchanged."
@@ -8616,8 +8668,8 @@ def _speaking_shot_pairs(pd: Path, shot_filter: str = "") -> list[dict[str, Any]
             continue
         sh_meta = shot_info_map.get(sid) or {}
         chars = [str(c).strip() for c in (sh_meta.get("characters") or []) if str(c).strip()]
-        # Never lip-sync an empty shot (e.g. an establishing window or landscape)
-        if not chars:
+        # Never lip-sync an explicitly empty shot (e.g. characters: [] for an establishing window or landscape)
+        if "characters" in sh_meta and isinstance(sh_meta["characters"], list) and not chars:
             continue
         w_stem = wavs[0].stem
         w_meta = dl_meta.get(w_stem) or {}
@@ -8629,7 +8681,7 @@ def _speaking_shot_pairs(pd: Path, shot_filter: str = "") -> list[dict[str, Any]
         speaker = re.sub(r"\s*\([^)]*\)", "", raw_speaker).strip()
         if speaker.upper() in ("NARRATOR", "VOICEOVER", "V.O."):
             continue
-        if speaker:
+        if chars and speaker:
             spk_canon = character_identity.canonical_character_key(speaker)
             chars_canon = {character_identity.canonical_character_key(c) for c in chars}
             if spk_canon not in chars_canon and not any(speaker.lower() in c.lower() or c.lower() in speaker.lower() for c in chars):
@@ -8641,7 +8693,7 @@ def _speaking_shot_pairs(pd: Path, shot_filter: str = "") -> list[dict[str, Any]
             "video": mp4,
             "wavs": wavs,
             "seconds": sl["seconds"],
-            "speaker": speaker or chars[0],
+            "speaker": speaker or (chars[0] if chars else ""),
             "characters": chars,
             "is_two_shot": len(chars) >= 2,
             "speaker_side": side,

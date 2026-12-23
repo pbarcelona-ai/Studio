@@ -43,6 +43,19 @@ _HAIR_SAME = {"blonde": "blond", "golden": "blond", "yellow": "blond", "sandy": 
 _HAIR_WORDS = {"black", "brown", "blond", "red", "grey"}
 
 
+_MONOCHROME_LOOKS = {"noir", "scratchboard", "charcoal_sketch", "chalkboard_doodle", "golden_neon_sketch", "line_diagram"}
+_TOY_RE = re.compile(r"(?i)\b(?:toy|doll|rag\s*doll|plush|action\s+figure|plastic\s+soldier|minifigure|puppet)\b")
+_ANTHRO_RE = re.compile(r"(?i)\b(?:anthro|anthropomorphic|bipedal|dressed|wearing\s+(?:a|an|the))\b")
+
+
+def _project_look(pd: Path) -> str:
+    try:
+        gp = json.loads((pd / "global_params.json").read_text(encoding="utf-8")) or {}
+        return str(gp.get("look") or "").strip().lower()
+    except Exception:
+        return ""
+
+
 def _hair_colours(text: str) -> set[str]:
     out = {_HAIR_SAME.get(w, w) for w in re.findall(r"[a-z]+", str(text or "").lower())}
     return out & _HAIR_WORDS
@@ -105,10 +118,14 @@ def describe(png: Path, timeout: float = 90.0, px: int = 768) -> dict[str, Any] 
         if not isinstance(f, dict):
             continue
         kind = str(f.get("kind") or "").strip().lower()
-        kind = "robot" if kind in ("machine", "android") else kind
+        what = str(f.get("what") or "").strip().lower()[:40]
+        if kind in ("machine", "android", "toy", "doll", "plush", "puppet", "minifigure", "action figure", "sprite", "cartoon", "stick figure"):
+            kind = "robot" if kind in ("machine", "android") else "person"
+        elif kind not in _FIGURE_KINDS and any(k in what for k in ("minifigure", "sprite", "doll", "toy", "puppet", "stick figure")):
+            kind = "person"
         if kind not in _FIGURE_KINDS:
             continue
-        figs.append({"kind": kind, "what": str(f.get("what") or "").strip().lower()[:40],
+        figs.append({"kind": kind, "what": what,
                      "colour": str(f.get("colour") or f.get("color") or "").strip().lower()[:40],
                      "hair": str(f.get("hair") or "").strip().lower()[:40]})
     return {"figures": figs, "model": model}
@@ -133,18 +150,21 @@ def expected(pd: Path, names: list[str]) -> list[dict[str, Any]]:
             kind = cast_records.kind_of(str(n), str((ent or {}).get("token") or ""))
             rec = {"kind": kind, "who": str((ent or {}).get("token") or n)[:80], "hair": "", "outfit": ""}
         who = str(rec.get("who") or "").lower()
+        tok_blob = f"{who} {ent.get('token') if ent else ''} {n}".lower()
         kind = {"machine": "robot"}.get(str(rec.get("kind") or "person"), str(rec.get("kind") or "person"))
         nouns = re.findall(r"[a-z]+", f"{who} {cast_records.bare_name(str(n))}")
         out.append({"name": str(n), "kind": kind, "who": who, "nouns": set(nouns),
+                    "is_toy": bool(_TOY_RE.search(tok_blob)),
+                    "is_anthro": bool(_ANTHRO_RE.search(tok_blob)),
                     "colours": {_SAME_COLOUR.get(c, c) for c in re.findall(r"[a-z]+", who) if c in _COLOURS}
                     if kind != "person" else set(),
                     "hair": _hair_colours(str(rec.get("hair") or "")) if kind == "person" else set()})
     return out
 
 
-def compare(desc: dict[str, Any], want: list[dict[str, Any]], *, part_shot: bool = False) -> list[str]:
+def compare(desc: dict[str, Any], want: list[dict[str, Any]], *, part_shot: bool = False, monochrome: bool = False) -> list[str]:
     """What the picture gets wrong against the cast. Lenient on purpose: only a clear extra, a missing kind, a wrong
-    species or a plainly wrong colour counts (a small vision model miscounts by one in a crowd; that is no fault)."""
+    species or a plainly wrong colour counts."""
     figs = list(desc.get("figures") or [])
     problems: list[str] = []
     if not want:
@@ -153,10 +173,24 @@ def compare(desc: dict[str, Any], want: list[dict[str, Any]], *, part_shot: bool
             n = Counter(f["what"] or f["kind"] for f in figs)
             problems.append("an empty shot has " + ", ".join(f"{c} {w}" for w, c in n.most_common(4)) + " in it")
         return problems
+    # Allow toy/doll/action-figure cast characters to match person, robot, or creature detections cleanly
+    toy_slots = sum(1 for w in want if w.get("is_toy"))
+    extra_robots = sum(1 for f in figs if f["kind"] == "robot") - sum(1 for w in want if w["kind"] == "robot")
+    if toy_slots > 0 and extra_robots > 0:
+        reassigned = 0
+        for f in figs:
+            if f["kind"] == "robot" and reassigned < min(toy_slots, extra_robots):
+                f["kind"] = "person"
+                reassigned += 1
+    # Allow anthropomorphic animals to match 'person' detections
+    anthro_slots = sum(1 for w in want if w.get("is_anthro") and w["kind"] == "animal")
+    if anthro_slots > 0:
+        for w in want:
+            if w.get("is_anthro") and w["kind"] == "animal":
+                w["kind"] = "person"
     # a cast robot (or creature) the picture shows as a person: one fault, not also "an extra person"
     misdrawn = sum(1 for k in ("robot", "creature")
                    if any(w["kind"] == k for w in want) and not any(f["kind"] == k for f in figs)) if not part_shot else 0
-    # only a person more than the cast's people can be the misdrawn robot (the keeper is not the storm)
     misdrawn = min(misdrawn, max(0, sum(f["kind"] == "person" for f in figs) - sum(w["kind"] == "person" for w in want)))
     for kind in _FIGURE_KINDS:
         seen = [f for f in figs if f["kind"] == kind]
@@ -164,7 +198,6 @@ def compare(desc: dict[str, Any], want: list[dict[str, Any]], *, part_shot: bool
         if kind == "person" and misdrawn:
             seen = seen[misdrawn:]
         if kind == "animal":
-            # one cast animal against a flock of crows in the sky is fine; count only those of the cast's species
             species = {n for w in need for n in w["nouns"]}
             seen_same = [f for f in seen if set(re.findall(r"[a-z]+", f["what"])) & species]
             if need and not seen_same and seen and not part_shot:
@@ -173,23 +206,25 @@ def compare(desc: dict[str, Any], want: list[dict[str, Any]], *, part_shot: bool
                 problems.append(f"{need[0]['name']} is not in the picture")
             if len(seen_same) > len(need):
                 problems.append(f"{len(seen_same)} {need[0]['name'] if need else 'animals'} instead of {len(need)}")
-            for w in need:
-                for f in seen_same[:1]:
-                    col = {_SAME_COLOUR.get(c, c) for c in re.findall(r"[a-z]+", f["colour"]) if c in _COLOURS}
-                    if w["colours"] and col and not (col & w["colours"]):
-                        problems.append(f"{w['name']} is {f['colour']}, not {' '.join(sorted(w['colours']))}")
+            if not monochrome:
+                for w in need:
+                    for f in seen_same[:1]:
+                        col = {_SAME_COLOUR.get(c, c) for c in re.findall(r"[a-z]+", f["colour"]) if c in _COLOURS}
+                        if w["colours"] and col and not (col & w["colours"]):
+                            problems.append(f"{w['name']} is {f['colour']}, not {' '.join(sorted(w['colours']))}")
             continue
-        if kind == "person" and len(need) == 1 and len(seen) == 1:
+        if kind == "person" and len(need) == 1 and len(seen) == 1 and not part_shot:
             w, f = need[0], seen[0]
-            got_hair = _hair_colours(f["hair"])
-            if w["hair"] and got_hair and not (got_hair & w["hair"]):
-                problems.append(f"{w['name']} has {f['hair']} hair, not {' '.join(sorted(w['hair']))}")
+            if not monochrome:
+                got_hair = _hair_colours(f["hair"])
+                if w["hair"] and got_hair and not (got_hair & w["hair"]):
+                    problems.append(f"{w['name']} has {f['hair']} hair, not {' '.join(sorted(w['hair']))}")
             want_child = bool(_CHILD.search(w["who"]))
             got_child = bool(_CHILD.search(f["what"]))
             got_adult = bool(_ADULT.search(f["what"]))
-            if want_child and got_adult and not got_child:
+            if want_child and got_adult and not got_child and not w.get("is_toy"):
                 problems.append(f"{w['name']} is drawn as an adult ({f['what']}), not a child")
-            elif not want_child and got_child and not got_adult and _ADULT.search(w["who"]):
+            elif not want_child and got_child and not got_adult and _ADULT.search(w["who"]) and not w.get("is_toy"):
                 problems.append(f"{w['name']} is drawn as a child ({f['what']}), not an adult")
         if len(seen) > len(need) and kind in ("person", "robot"):
             extra = len(seen) - len(need)
@@ -220,7 +255,7 @@ def check_picture(pd: Path, png: Path, names: list[str], *, part_shot: bool = Fa
     d = _describe_sure(png, want)
     if d is None:
         return {"ran": False, "passed": True, "problems": [], "figures": [], "model": ""}
-    probs = compare(d, want, part_shot=part_shot)
+    probs = compare(d, want, part_shot=part_shot, monochrome=(_project_look(pd) in _MONOCHROME_LOOKS))
     return {"ran": True, "passed": not probs, "problems": probs, "figures": d["figures"], "model": d["model"]}
 
 

@@ -290,13 +290,13 @@ _HERO_PROP_NOUNS = (
     "bag", "box", "chest", "locket", "ring", "necklace", "bracelet", "pendant", "medallion", "badge", "coin", "wallet",
     "gun", "pistol", "revolver", "rifle", "shotgun", "knife", "dagger", "sword", "lantern", "lamp", "candle", "torch",
     "flashlight", "lighter", "matchbox", "cigarette", "cigar", "pipe", "bottle", "flask", "glass", "cup", "mug",
-    "teacup", "phone", "telephone", "radio", "camera", "typewriter", "umbrella", "cane", "walking stick", "compass",
-    "telescope", "binoculars", "mirror", "music box", "toy", "doll", "teddy bear", "ball", "kite", "crown", "wand",
+    "teacup", "phone", "telephone", "radio", "typewriter", "umbrella", "cane", "walking stick", "compass",
+    "telescope", "binoculars", "mirror", "music box", "kite", "crown", "wand",
     "scroll", "tablet", "laptop", "remote", "syringe", "vial", "potion", "rose", "bouquet", "gift", "package", "parcel",
     "newspaper", "magazine", "card", "handkerchief", "violin", "guitar", "piano", "trumpet", "harmonica",
     # things found outdoors that a story turns on (foxandcougar: the gray stone the fox marks and the panther hides by)
     "stone", "rock", "boulder", "log", "stump", "branch", "stick", "bone", "feather", "shell", "egg", "nest", "acorn",
-    "pinecone", "basket", "bucket", "rope", "bell", "hat", "scarf", "mask", "helmet", "shield", "jar", "bowl",
+    "pinecone", "basket", "bucket", "rope", "bell", "mask", "helmet", "shield", "jar", "bowl",
 )
 _HERO_PROP_MODIFIERS = frozenset({
     "pocket", "brass", "gold", "golden", "silver", "wooden", "leather", "iron", "steel", "copper", "bronze", "glass",
@@ -340,6 +340,20 @@ def _not_an_object(noun: str, m: re.Match, text: str) -> bool:
                   or [len(text)])
         if not _PAPER_RE.search(text[start:end]):
             return True
+    if noun == "glass" and re.search(r"(?i)\b(?:window|viewscreen|viewport|windshield|door|pane|cabinet)\s*$", text[:m.start(2)]):
+        return True
+    if noun == "ring" and (
+        re.search(r"(?i)\b(?:saturn'?s|planet'?s|planetary|ice|dust|draws?|circle|orbit)\s*$", text[:m.start(2)])
+        or re.search(r"(?i)^\s*(?:of\s+(?:ice|dust|rock|light|fire)|around\s+(?:saturn|the\s+planet))", text[m.end():])
+    ):
+        return True
+    if noun == "camera" and re.search(
+        r"(?i)\b(?:to|at|into|past|toward|towards|from|off|on|faces?|turns?\s+to|looks?\s+at|waves?\s+at)\s+(?:the\s+)?$",
+        text[:m.start(2)],
+    ):
+        return True
+    if noun == "ball" and re.search(r"(?i)\b(?:saturn|planet|sun|moon|gas|giant\s+golden)\b", text):
+        return True
     return False
 
 
@@ -547,8 +561,10 @@ def extract_props_and_backdrops_from_script(
         blob = f"{loc_txt} {sc.get('title') or ''} {sc.get('summary') or ''}"
         scene_texts.append((sc_id, loc_txt, blob))
         if loc_txt and classify_kind(loc_txt) == "backdrop":
-            clean_loc = re.sub(r"^(?:SPACE|SKY)\s*[:\-]\s*", "", loc_txt, flags=re.IGNORECASE).strip() or loc_txt
-            _upsert(clean_loc, "backdrop", scene_id=sc_id, source="script")
+            clean_loc = re.sub(r"\([^)]{12,}\)", "", loc_txt)
+            clean_loc = re.sub(r"^(?:SPACE|SKY)\s*[:\-]\s*", "", clean_loc, flags=re.IGNORECASE).strip()
+            if clean_loc and len(clean_loc) <= 55 and not re.search(r"(?i)\b(?:shot\s+from|same\s+layout|starts?\s+on|camera)\b", clean_loc):
+                _upsert(clean_loc, "backdrop", scene_id=sc_id, source="script")
 
     # 4. Step 14 Shot List (`shots/shotlist.json`): explicit `props[]` arrays & scene headings
     sl = _read_json_dict(pd / "shots" / "shotlist.json")

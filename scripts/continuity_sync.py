@@ -724,11 +724,8 @@ def sync_scene_edit(
             rebuilt_scene: list[dict[str, Any]] = []
             for idx, row in enumerate(dlg_rows, start=1):
                 prev = scene_old[idx - 1] if idx - 1 < len(scene_old) else {}
-                same_line = (
-                    isinstance(prev, dict)
-                    and str(prev.get("character") or "").strip().lower() == row["character"].lower()
-                    and str(prev.get("text") or "").strip() == row["text"]
-                )
+                same_char = isinstance(prev, dict) and str(prev.get("character") or "").strip().lower() == row["character"].lower()
+                same_line = same_char and str(prev.get("text") or "").strip() == row["text"]
                 lid = str(prev.get("id") or f"{sid}-{idx:02d}") if same_line else f"{sid}-{idx:02d}"
                 entry = {
                     **(prev if same_line else {}),
@@ -738,6 +735,8 @@ def sync_scene_edit(
                     "text": row["text"],
                     "note": row["note"],
                 }
+                if same_char and not same_line and prev.get("voice"):
+                    entry["voice"] = prev["voice"]
                 if not same_line:
                     entry["has_audio"] = False
                     (pd / "audio" / "dialogue" / f"{lid}.wav").unlink(missing_ok=True)

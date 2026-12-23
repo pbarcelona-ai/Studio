@@ -78,12 +78,25 @@ def _png(p: Path) -> Path | None:
 
 
 def style_phrase(pd: Path) -> str:
-    """The film's look in a few words ("cinematic live-action film still"), not the style's camera jargon: the set
-    plate and the turnarounds already show the look."""
+    """The film's look in up to 30 words preserving medium, surface/linework, and lighting (critical for hybrid,
+    flat vector, toy bricks, pixel art, and custom styles)."""
     gp = _read(pd / "global_params.json")
-    first = str(gp.get("positives") or "").split(",")[0].strip()
-    first = _STYLE_TAIL_RE.sub("", first).strip()
-    return " ".join(first.split()[:8])
+    raw = str(gp.get("positives") or "").strip()
+    if not raw:
+        return ""
+    clauses = [c.strip() for c in raw.split(",") if c.strip()]
+    kept: list[str] = []
+    word_count = 0
+    for c in clauses[:4]:
+        c_clean = _STYLE_TAIL_RE.sub("", c).strip() if kept else c
+        w = c_clean.split()
+        if not w:
+            continue
+        if word_count + len(w) > 30 and kept:
+            break
+        kept.append(c_clean)
+        word_count += len(w)
+    return ", ".join(kept)
 
 
 def _shot(pd: Path, shot_id: str) -> tuple[dict[str, Any], dict[str, Any]] | None:
@@ -247,7 +260,17 @@ def plan_for(pd: Path, slug: str, sc: dict[str, Any], sh: dict[str, Any], *,
     ordered.sort(key=lambda n: 0 if (book_props and cast_records.find(book_props, n)) else 1)
     for pn in ordered[:3]:
         key = keyframe_context._norm_key(pn)
-        ent = images.get(key) or next((v for k, v in images.items() if k and (k in key or key in k)), None)
+        key_words = set(key.split())
+        ent = images.get(key)
+        if ent is None and key_words:
+            # Whole-word token matching only (never substring 'rug' inside 'starts_on_starship_bridge...')
+            for k, v in images.items():
+                if not k or (isinstance(v, dict) and v.get("kind") == "backdrop"):
+                    continue
+                kw = set(k.split())
+                if kw == key_words or (len(key_words) >= 1 and (kw <= key_words or key_words <= kw)):
+                    ent = v
+                    break
         bp = cast_records.find(book_props, pn)
         disp = str((bp or {}).get("name") or pn)
         if ent and len(refs) < MAX_REFS and _png(Path(ent["path"])) is not None:
@@ -276,6 +299,14 @@ def plan_for(pd: Path, slug: str, sc: dict[str, Any], sh: dict[str, Any], *,
     composition = still(sh.get("composition") or "", 220)
     action = still(sh.get("action") or "", 360)
     blocking = still(sh.get("blocking") or "", 260)
+    # Indoor dry-room & interior viewport sanitizer (stops FLUX painting rain indoors or placing characters outside glass)
+    if re.match(r"^\s*INT\.", heading, re.IGNORECASE):
+        _rain_leak = re.compile(r"(?i)\b(?:rain[- ]streaked\s+window\w*|rain\s+runs\s+down[^.,;]*|steady\s+rain\s+(?:against|outside)[^.,;]*|pouring\s+rain[^.,;]*)")
+        composition = _rain_leak.sub("closed windowpanes in a dry indoor room", composition)
+        action = _rain_leak.sub("closed windowpanes in a dry indoor room", action)
+        blocking = _rain_leak.sub("closed windowpanes in a dry indoor room", blocking)
+        if size in ("ECU", "CU", "BCU", "MCU") and re.search(r"(?i)\b(?:viewscreen|viewport|window|glass)\b", f"{composition} {action} {blocking}"):
+            composition = f"{composition.rstrip('. ')}. Camera and subject remain inside the interior room looking at the framed glass."
     # the shot list often repeats one sentence in composition, blocking and action: it is said once
     said: set[str] = set()
 

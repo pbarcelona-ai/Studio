@@ -335,6 +335,35 @@ def _read_json(path: Path) -> Any:
         return None
 
 
+_META_DIRECTIVE_RE = re.compile(
+    r"^(?:ensure|clarify|verify|confirm|make\s+sure|check\s+(?:that|if|whether)|update(?:d)?\s+to|"
+    r"remove\s+from\s+the\s+set|the\s+\w+\s+is\s+removed|keep\s+as|leave\s+as|"
+    r"no\s+changes?\b|unchanged\b|none\s+needed\b|n/?a\b|tbd\b|note:|fix:|todo:|suggestion:)",
+    re.IGNORECASE,
+)
+_TBD_BRACKET_RE = re.compile(r"\[[^\]]*\b(?:tbd|todo|insert|placeholder|specify|choose|unknown)\b[^\]]*\]", re.IGNORECASE)
+_META_FIELD_REF_RE = re.compile(
+    r"\b(?:in\s+key_events|in\s+coverage|from\s+shot\s+\d+\s+to\s+shot\s+\d+|according\s+to\s+the\s+locked\s+visual\s+set)\b",
+    re.IGNORECASE,
+)
+
+
+def is_valid_content_replacement(old_text: str, new_text: str, *, field: str = "") -> bool:
+    """Reject editorial meta-directives ('Ensure...', 'Clarify...', 'No changes to action.'), [TBD] placeholders,
+    and catastrophic fragment truncations ('solid yellow socks' overwriting a full character bio)."""
+    txt = " ".join(str(new_text or "").split()).strip()
+    if not txt:
+        return False
+    if _META_DIRECTIVE_RE.match(txt) or _TBD_BRACKET_RE.search(txt) or _META_FIELD_REF_RE.search(txt):
+        return False
+    old_words = len(str(old_text or "").split())
+    new_words = len(txt.split())
+    if field.lower() not in ("props", "characters", "aspect", "rating", "faithfulness", "tier", "target_minutes"):
+        if old_words >= 15 and new_words <= 4:
+            return False
+    return True
+
+
 def _write_json(path: Path, data: Any, *, indent: int = 1) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
     tmp = path.with_suffix(path.suffix + ".tmp")
@@ -2524,8 +2553,12 @@ def resolve_audit_decision(
                 return {"ok": False, "error": "replacement_text cannot be empty unless keep_original=True."}
             fld = (field or "description").strip().lower()
             if fld == "logline":
+                if not is_valid_content_replacement(str(cov.get("logline") or ""), new_txt, field=fld):
+                    return {"ok": False, "error": "Rejected editorial meta-note or placeholder for logline."}
                 cov["logline"] = new_txt[:500]
             elif fld == "key_events":
+                if not is_valid_content_replacement(" ".join(str(x) for x in (cov.get("key_events") or [])), new_txt, field=fld):
+                    return {"ok": False, "error": "Rejected editorial meta-note or placeholder for key_events."}
                 cov["key_events"] = [ln.strip("•- \t") for ln in new_txt.splitlines() if ln.strip()]
             else:
                 chars = cov.get("characters")
@@ -2534,6 +2567,9 @@ def resolve_audit_decision(
                 updated_char = False
                 for c in chars:
                     if isinstance(c, dict) and str(c.get("name") or "").strip().lower() == target.strip().lower():
+                        old_desc = str(c.get("description") or "")
+                        if not is_valid_content_replacement(old_desc, new_txt, field=fld):
+                            return {"ok": False, "error": "Rejected editorial meta-note or fragment truncation for character description."}
                         c["description"] = new_txt[:400]
                         updated_char = True
                         break
@@ -2623,6 +2659,8 @@ def resolve_audit_decision(
             updated_item = False
             for it in items:
                 if isinstance(it, dict) and str(it.get("name") or "").strip().lower() == item_name.strip().lower():
+                    if not is_valid_content_replacement(str(it.get("token") or ""), cleaned, field="token"):
+                        return {"ok": False, "error": "Rejected editorial meta-note or fragment truncation for continuity token."}
                     it["token"] = cleaned
                     updated_item = True
                     break
@@ -2646,6 +2684,9 @@ def resolve_audit_decision(
 
             # 1. Update Step 11 Cast dossier (both visual_token & description; clear stale clothing)
             existing_ch = character_tokens.load_character(slug, item_name)
+            old_tok = str((existing_ch or {}).get("visual_token") or (existing_ch or {}).get("description") or "")
+            if not is_valid_content_replacement(old_tok, cleaned, field="visual_token"):
+                return {"ok": False, "error": "Rejected editorial meta-note or fragment truncation for Step 12 character look."}
             if isinstance(existing_ch, dict):
                 existing_ch["visual_token"] = cleaned
                 existing_ch["description"] = cleaned
@@ -2655,9 +2696,12 @@ def resolve_audit_decision(
                 new_ch = character_tokens.create_character_from_description(slug, item_name, cleaned, cleaned)
                 character_tokens.save_character(new_ch)
 
-            # 2. Update Step 09 Continuity Book so Step 09 & Step 11 match Step 12
+            # 2. Update Step 09 Continuity Book only when the character does not have multi-scene outfit states
+            # (so a bridge uniform resolution never overwrites the base home outfit).
+            ws_doc = _read_json(step_home.data_file(pd, "wardrobe_states.json"))
+            has_multi_outfits = isinstance(ws_doc, dict) and len(ws_doc.get(item_name.lower()) or ws_doc.get(item_name) or []) > 1
             book = continuity_book.load(pd)
-            if isinstance(book, dict) and isinstance(book.get("characters"), list):
+            if not has_multi_outfits and isinstance(book, dict) and isinstance(book.get("characters"), list):
                 cb_updated = False
                 for it in book["characters"]:
                     if isinstance(it, dict) and str(it.get("name") or "").strip().lower() == item_name.lower():
@@ -2727,6 +2771,8 @@ def resolve_audit_decision(
             if fld == "props":
                 target_sh["props"] = [p.strip()[:60] for p in new_txt.split(",") if p.strip()]
             else:
+                if not is_valid_content_replacement(str(target_sh.get(fld) or ""), new_txt, field=fld):
+                    return {"ok": False, "error": f"Rejected editorial meta-note or placeholder for {sid}-{shot_n:02d}.{fld}."}
                 target_sh[fld] = new_txt[:600]
             _write_json(sl_path, sl_data)
             applied_file = "shots/shotlist.json"
