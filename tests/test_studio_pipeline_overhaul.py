@@ -368,3 +368,171 @@ def test_shot_compiler_style_phrase_word_cap_and_whole_word_prop(tmp_path):
         {"n": 1, "action": "The rugged bridge plate glows.", "characters": []},
     )
     assert not any("rug" in (r.get("name") or "").lower() for r in (plan_no_rug or {}).get("refs", []))
+
+
+# ---------------------------------------------------------------------------
+# 9. Best-of-All Phases A-F
+# ---------------------------------------------------------------------------
+
+
+def test_phase_a_local_only_seal_watermark_scrub_and_hf_offline(tmp_path, monkeypatch):
+    import hf_offline
+    from studio_app import adapt, set_vision_sync
+
+    monkeypatch.delenv("STUDIO_ALLOW_CLOUD_AI", raising=False)
+    assert set_vision_sync._call_gemini_vision_json("Describe this") == ({}, "")
+
+    scrubbed = set_vision_sync.scrub_franchise_watermarks(
+        "U.S.S. ENTERPRISE NCC-1701-E Star Trek fan art by Donny Versiga with LCARS panels"
+    )
+    assert "enterprise" not in scrubbed.lower()
+    assert "star trek" not in scrubbed.lower()
+    assert "lcars" not in scrubbed.lower()
+    assert "donny versiga" not in scrubbed.lower()
+
+    import inspect
+    assert inspect.signature(adapt._rewrite_scene_with_ai).parameters["engine"].default == "local"
+
+    monkeypatch.setenv("STUDIO_OFFLINE", "1")
+    kw = hf_offline.hf_load_kwargs("Qwen/Qwen3-TTS-12Hz-1.7B-CustomVoice")
+    assert kw["local_files_only"] is True
+
+
+def test_phase_b_multimodal_qwen38_vision_ranked_above_7b(monkeypatch):
+    import urllib.request
+    import bookkit
+    from studio_app import local_vision_qa
+
+    payload = json.dumps({
+        "models": [
+            {"name": "qwen2.5vl:7b", "size": 6 * (1024**3)},
+            {"name": "qwen3.8:27b", "size": 17 * (1024**3)},
+            {"name": "qwen3.8:72b", "size": 42 * (1024**3)},
+        ]
+    }).encode("utf-8")
+
+    class FakeResp:
+        def __enter__(self):
+            return self
+        def __exit__(self, *a):
+            return False
+        def read(self):
+            return payload
+
+    with mock.patch.object(bookkit, "_local_vram_gb", return_value=24.0), mock.patch.object(
+        urllib.request, "urlopen", return_value=FakeResp()
+    ):
+        res = local_vision_qa.detect_ollama_vision_models()
+        assert res["best_model"] == "qwen3.8:27b"
+
+
+def test_phase_c_embedded_heading_split_locked_facts_and_staleness(tmp_path):
+    import locked_facts
+    import shot_list
+    import sources
+
+    raw = (
+        "INT. LIVING ROOM - DAY\n\n"
+        "Tommy waves.\n\n"
+        "INT. KITCHEN - DAY\n"
+        "Mom pours juice.\n"
+    )
+    sp = sources.parse_fountain(raw)
+    assert len(sp) == 2
+    assert sp[1]["heading"] == "INT. KITCHEN - DAY"
+
+    facts = locked_facts.extract_locked_facts(
+        "Judah is a golden retriever with no collar. Tommy waves goodbye as they eat lunch.",
+        coverage={"characters": [{"name": "JUDAH"}, {"name": "TOMMY"}]},
+        plan={"ending": "They eat lunch and wave goodbye."},
+    )
+    assert any(n["negated"] == "collar" for n in facts["negations"])
+    assert locked_facts.check_text_against_facts("golden retriever wearing a red collar", "JUDAH", facts)
+    ok_end, _ = locked_facts.check_ending_survived(
+        [{"heading": "INT. KITCHEN - DAY", "elements": [{"type": "action", "text": "They eat lunch and wave goodbye."}]}],
+        facts,
+    )
+    assert ok_end is True
+
+    # Closed-world prop check strips unscripted props
+    sc = {"heading": "INT. LIVING ROOM - DAY", "elements": [{"type": "action", "text": "Tommy holds a cardboard box."}]}
+    shots = [{"characters": ["TOMMY"], "props": ["Cardboard Box", "Laser Blaster"], "dialogue": ""}]
+    locked = shot_list._enforce_closed_world_scene(shots, sc, {"characters": [{"name": "TOMMY"}]})
+    assert locked[0]["props"] == ["Cardboard Box"]
+
+
+def test_phase_d_style_negatives_and_deterministic_card_shots(tmp_path):
+    from studio_app import card_shots, style_negatives
+
+    for lk in ("pixar_3d", "anime", "claymation", "pixel_art_16bit"):
+        neg = style_negatives.video_negative_for_look(lk, "cartoon, childish, blurry")
+        assert "cartoon" not in neg.lower()
+        assert "childish" not in neg.lower()
+    assert "color" in style_negatives.video_negative_for_look("noir").lower()
+
+    assert card_shots.classify_card_shot({"action": "Hold on black.", "characters": []}, "") == ("black", "")
+    kind, txt = card_shots.classify_card_shot({"action": "Title card: Saturn Awaits", "characters": []}, "")
+    assert (kind, txt) == ("title", "Saturn Awaits")
+
+    out_black = tmp_path / "black.png"
+    card_shots.render_card_png(out_black, "black", aspect="16:9")
+    assert out_black.is_file() and out_black.stat().st_size > 100
+
+
+def test_phase_e_preview_synth_blocked_for_film_and_lufs_default(tmp_path, monkeypatch):
+    from studio_app import engines as extra_engines, routes_post
+    from studio_app.api import Request
+
+    pd = tmp_path / "proj"
+    pd.mkdir(parents=True)
+    monkeypatch.setattr(routes_post, "pdir", lambda slug, kind="book": pd)
+    with mock.patch.object(extra_engines, "ready", return_value=False):
+        res = routes_post._v2_sound_design_render(
+            Request(body={"project": "proj", "kind": "score", "mood": "epic", "disallow_preview_synth": True})
+        )
+    assert res["enabled"] is False
+    assert res["blocked_preview_synth"] is True
+    assert not (pd / "audio" / "score" / "score_master.wav").exists()
+
+
+def test_phase_f_autopilot_qc_gate_clip_qc_and_final_preflight(tmp_path, monkeypatch):
+    from studio_app import autopilot_run, clip_qc, final_preflight
+
+    # 1. Plate audit failure stops Autopilot before Step 19 video
+    class FakeStudio:
+        def __call__(self, method, path, req):
+            if path == "/api/v2_plate_audit":
+                return 200, {"status": "ok", "passed": False, "needs_attention_shots": ["S001-01"]}
+            return 200, {
+                "/api/chapters": {"chapters": [{"words": 2000}]},
+                "/api/screenplay": {"scenes": [1]},
+                "/api/continuity_book": {"book": {"characters": ["Tommy"], "locations": ["Room"]}},
+                "/api/v2_turnarounds": {"characters": []},
+                "/api/shot_list": {"list": {"scenes": [1]}},
+                "/api/v2_keyframes": {"scenes": [{"id": "S001", "shots": [{"id": "S001-01", "has_image": True}]}]},
+                "/api/v2_dialogue": {"lines": []},
+            }.get(path, {"status": "ok"})
+
+    monkeypatch.setattr(autopilot_run, "dispatch", FakeStudio())
+    monkeypatch.setattr(autopilot_run.time, "sleep", lambda _s: None)
+    monkeypatch.setattr(autopilot_run, "_free_gpu", lambda: None)
+    monkeypatch.setattr(autopilot_run, "_project", lambda slug: tmp_path / slug)
+    monkeypatch.setattr(autopilot_run, "_audit_code_changed", lambda: 0.0)
+    with pytest.raises(autopilot_run.StepFailed, match="Step 18 keyframe QC failed"):
+        autopilot_run.run("demo", {"look": "pixar_3d", "scoreMood": "none", "kfLimit": 2})
+
+    # 2. clip_qc rejects missing/corrupt MP4
+    bad_mp4 = tmp_path / "bad.mp4"
+    bad_mp4.write_bytes(b"0000")
+    qc = clip_qc.inspect_rendered_clip(bad_mp4, planned_seconds=4.0, look="claymation")
+    assert qc["ok"] is False and qc["needs_attention"] is True
+
+    # 3. final_preflight permits native lettering in comic_ink while catching third-party watermarks
+    pd = tmp_path / "preflight_proj"
+    pd.mkdir(parents=True)
+    (pd / "sets_views.json").write_text("U.S.S. ENTERPRISE", encoding="utf-8")
+    rep = final_preflight.run_final_preflight(pd, look="comic_ink")
+    assert rep["allows_native_lettering"] is True
+    assert rep["passed"] is False
+    assert rep["watermark_hits"]
+

@@ -27,6 +27,19 @@
       ]
     },
     {
+      "id": "negative_prompt",
+      "type": "textarea",
+      "label": "Negative prompt",
+      "required": false,
+      "default": "blurry, distorted, deformed, watermark, subtitle, logo",
+      "bind": [
+        {
+          "node": "405:373",
+          "field": "text"
+        }
+      ]
+    },
+    {
       "id": "duration",
       "type": "slider",
       "label": "Seconds",

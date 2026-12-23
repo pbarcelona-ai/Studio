@@ -372,7 +372,7 @@ def _keyframe_audits(slug: str) -> None:
     _free_gpu()
 
 
-def _plate_audit(slug: str) -> None:
+def _plate_audit(slug: str) -> dict[str, Any] | None:
     """After the keyframes: the plate consistency audit (Step 12 characters and Step 13 sets against the keyframes). Not
     run again while its last report is newer than every file of Steps 12, 13 and 18 (pictures included)."""
     import step_layout
@@ -388,6 +388,7 @@ def _plate_audit(slug: str) -> None:
                  + " and no character, set or keyframe changed since: not audited again.")
             return
     _say("  🔍 Auditing plate consistency (characters & sets against the keyframes)…")
+    rep: dict[str, Any] | None = None
     try:
         rep = _call("POST", "/api/v2_plate_audit", {"project": slug}) or {}
         warns = [w for w in rep.get("warnings") or [] if w]
@@ -398,6 +399,7 @@ def _plate_audit(slug: str) -> None:
     except StepFailed as e:
         _say(f"  ⚠ Plate consistency audit not run: {e}")
     _free_gpu()
+    return rep
 
 
 # ---------------------------------------------------------------- the steps
@@ -408,6 +410,19 @@ def run(slug: str, cfg: dict[str, Any], look_recipe: dict[str, Any] | None = Non
     visual = str(cfg.get("visualEngine") or "local")
     kf_limit = int(cfg.get("kfLimit") or 12)
     dialect, voice, mood = str(cfg.get("dialect") or ""), str(cfg.get("voiceEngine") or ""), str(cfg.get("scoreMood") or "none")
+    try:
+        import json as _json
+        _sm_f = _project(slug) / "step_models.json"
+        if _sm_f.is_file():
+            _sm = _json.loads(_sm_f.read_text(encoding="utf-8")) or {}
+            if not voice and isinstance(_sm.get("16"), dict) and _sm["16"].get("engine"):
+                voice = str(_sm["16"]["engine"])
+            if visual in ("", "auto") and isinstance(_sm.get("18"), dict) and _sm["18"].get("engine"):
+                visual = str(_sm["18"]["engine"])
+            if not text_model and isinstance(_sm.get("19"), dict) and _sm["19"].get("engine"):
+                text_model = str(_sm["19"]["engine"])
+    except Exception:
+        pass
     try:
         import production as _prod
         film_aspect = str(_prod.load(_project(slug)).get("aspect") or "16:9")
@@ -520,7 +535,15 @@ def run(slug: str, cfg: dict[str, Any], look_recipe: dict[str, Any] | None = Non
     # away; the shot list is written from the book as it is now, so the run approves it again first
     _approve_continuity(slug, again=True)
     sl = _quiet("GET", f"/api/shot_list?{q}")
-    if not sl or not ((sl.get("list") or {}).get("scenes") or []):
+    sl_stale = False
+    try:
+        import shot_list as _sl_mod
+        sl_stale, stale_why = _sl_mod.is_stale_against_screenplay(_project(slug))
+        if sl_stale:
+            _say(f"  ↻ Shot list is stale ({stale_why}) — regenerating from current screenplay…")
+    except Exception:
+        sl_stale = False
+    if sl_stale or not sl or not ((sl.get("list") or {}).get("scenes") or []):
         cur = _quiet("GET", "/api/log?since=0") or {}
         if cur.get("running") or (cur.get("queued") or 0) > 0:
             _say("  Waiting for active background job to finish before starting shot list…")
@@ -567,7 +590,7 @@ def run(slug: str, cfg: dict[str, Any], look_recipe: dict[str, Any] | None = Non
     _stage(70, "Step 17: Generating synchronized per-scene Foley SFX…")
     _call("POST", "/api/v2_sound_design_render", {"project": slug, "kind": "scene_sfx_all"})
     if mood and mood.lower() not in ("none", "off", "silent"):
-        _call("POST", "/api/v2_sound_design_render", {"project": slug, "kind": "score", "mood": mood})
+        _call("POST", "/api/v2_sound_design_render", {"project": slug, "kind": "score", "mood": mood, "disallow_preview_synth": True})
     else:
         _call("POST", "/api/v2_sound_design_render", {"project": slug, "kind": "score", "mood": "none"})
     _say("  ✓ Per-scene Foley SFX rendered (background score off).")
@@ -590,7 +613,10 @@ def run(slug: str, cfg: dict[str, Any], look_recipe: dict[str, Any] | None = Non
             kf_failed += 1
             _say(f"  ⚠ Keyframe {sh.get('id')} failed ({e}) — continuing queue.")
     _say("  ✓ Keyframes ready" + (f" ({kf_failed} failed — re-run to resume)." if kf_failed else "."))
-    _plate_audit(slug)
+    pa = _plate_audit(slug)
+    if isinstance(pa, dict) and pa.get("passed") is False and pa.get("needs_attention_shots") and cfg.get("stopOnFailedQc", True):
+        bad = ", ".join(str(x) for x in pa["needs_attention_shots"][:8])
+        raise StepFailed(f"Step 18 keyframe QC failed on {len(pa['needs_attention_shots'])} shot(s) ({bad}) — fix keyframes before video.")
 
     # 8b. Step 19: the clips
     _stage(85, "Step 19: Making the video clips…")

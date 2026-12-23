@@ -261,6 +261,7 @@ class WanDiffusersRunner(LocalRunner):
                 subfolder="transformer",
                 quantization_config=q_cfg,
                 torch_dtype=torch.bfloat16,
+                **hf_offline.hf_load_kwargs(repo_id),
             )
             load_kwargs["transformer"] = t1
             if vinfo["is_moe"]:
@@ -269,6 +270,7 @@ class WanDiffusersRunner(LocalRunner):
                     subfolder="transformer_2",
                     quantization_config=q_cfg,
                     torch_dtype=torch.bfloat16,
+                    **hf_offline.hf_load_kwargs(repo_id),
                 )
                 load_kwargs["transformer_2"] = t2
 
@@ -288,14 +290,15 @@ class WanDiffusersRunner(LocalRunner):
             on_progress({"phase": "loading", "progress": 0.05})
 
         try:
+            _hf_kw = hf_offline.hf_load_kwargs(repo_id, **load_kwargs)
             if operation in ("image_to_video", "first_last_frame"):
-                base_pipe = _configure_pipe(diffusers.WanImageToVideoPipeline.from_pretrained(repo_id, **load_kwargs))
+                base_pipe = _configure_pipe(diffusers.WanImageToVideoPipeline.from_pretrained(repo_id, **_hf_kw))
                 i2v_pipe = base_pipe
             elif operation == "video_to_video":
-                base_pipe = _configure_pipe(diffusers.WanVideoToVideoPipeline.from_pretrained(repo_id, **load_kwargs))
+                base_pipe = _configure_pipe(diffusers.WanVideoToVideoPipeline.from_pretrained(repo_id, **_hf_kw))
                 i2v_pipe = None
             else:
-                base_pipe = _configure_pipe(diffusers.WanPipeline.from_pretrained(repo_id, **load_kwargs))
+                base_pipe = _configure_pipe(diffusers.WanPipeline.from_pretrained(repo_id, **_hf_kw))
                 i2v_pipe = (
                     _configure_pipe(diffusers.WanImageToVideoPipeline.from_pipe(base_pipe))
                     if total_segments > 1

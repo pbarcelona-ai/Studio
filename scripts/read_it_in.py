@@ -604,6 +604,12 @@ class ReadItIn:
                 "clips": max(1, round(seconds / clip)),
                 "seconds": round(max(1, round(seconds / clip)) * clip),
             })
+        scenes = sources.split_embedded_scene_headings(scenes)
+        import locked_facts
+        src_doc = read_json(self.pdir / "readin" / "source_info.json", {})
+        facts = locked_facts.extract_locked_facts(str(src_doc.get("text") or treatment or ""), cov, plan)
+        locked_facts.save_locked_facts(self.pdir, facts)
+        ok_end, end_msg = locked_facts.check_ending_survived(scenes, facts)
         runtime = max(adaptation.MIN_MINUTES, min(adaptation.MAX_MINUTES, self.settings["target_minutes"]))
         total = sum(float(a.get("share", 1)) for a in acts) or 1.0
         plan_acts = [{"name": a["name"], "purpose": a.get("purpose", ""), "share": round(float(a.get("share", 1)) / total, 4),
@@ -611,6 +617,9 @@ class ReadItIn:
         aplan = {"version": 1, "logline": cov["logline"], "premise": treatment.split("\n\n")[0][:600], "ending": plan.get("ending", ""), "runtime_minutes": runtime,
                  "clip_seconds": clip, "n_chapters": n_ch, "acts": plan_acts, "scenes": plan_scenes, "cut": [{"scene": c["event"], "reason": c["reason"]} for c in plan.get("cut", [])],
                  "stale": False, "pilot": {"kind": "none"}, "source": "read_it_in"}
+        if not ok_end and end_msg:
+            aplan["ending_warning"] = end_msg
+            self.say("result", f"Warning: {end_msg}")
         screenplay.discard(self.pdir)
         adaptation.save(self.pdir, aplan)
         for ps, s in zip(plan_scenes, scenes, strict=True):
@@ -729,9 +738,12 @@ class ReadItIn:
             scenes.append({**screenplay.clean_scene({"heading": sc["heading"], "elements": els}), "act": 1,
                            "block": {"characters": who, "location": where[0].strip().lower(), "time_of_day": (where[1] if len(where) > 1 else "").strip().lower(),
                                      "props": [], "wardrobe": [], "emotional_beat": "", "seconds": max(8, round(words(" ".join(e["text"] for e in els)) / 2.5))}})
+        scenes = sources.split_embedded_scene_headings(scenes)
         if not scenes:
             raise ReadError("The screenplay has no scenes with INT. / EXT. headings.")
         cov = self.stage("coverage", lambda: self.coverage(src))
+        import locked_facts
+        locked_facts.save_locked_facts(self.pdir, locked_facts.extract_locked_facts(src.get("text", ""), cov, {"ending": ""}))
         self._set_story_craft(cov)
         acts = [{"n": 1, "name": "The screenplay", "purpose": "as written", "share": 1, "beats": []}]
         (self.dir / "treatment.md").write_text("(An existing screenplay was read in; no treatment was written.)\n", encoding="utf-8")

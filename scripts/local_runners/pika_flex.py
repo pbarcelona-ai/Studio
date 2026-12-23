@@ -116,16 +116,24 @@ def page_progress(report: ProgressCallback) -> ProgressCallback:
 
 
 def make_clip(engine: str, runner: ComfyUIRunner, *, picture: Path, prompt: str, seconds: float, seed: int, out_mp4: Path,
-              profile: dict[str, Any] | None = None, on_progress: ProgressCallback | None = None) -> None:
+              profile: dict[str, Any] | None = None, on_progress: ProgressCallback | None = None,
+              negative_prompt: str = "") -> None:
     """Animate `picture` into `out_mp4`. Raises RuntimeError when ComfyUI fails or is cancelled."""
     lo, _hi = seconds_range(engine)
     paced_prompt = prompt
     if seconds > 0 and seconds < lo and "completes cleanly" not in prompt.lower():
         paced_prompt = f"{prompt.rstrip('. ')}. Primary action completes cleanly within {seconds:g} seconds, then holds a natural reaction."
+    vals: dict[str, Any] = {"image": str(picture), "prompt": paced_prompt, "duration": clip_seconds(seconds, engine), "seed": seed}
+    if negative_prompt:
+        try:
+            if any(isinstance(inp, dict) and inp.get("id") == "negative_prompt" for inp in (manifest(engine).get("inputs") or [])):
+                vals["negative_prompt"] = negative_prompt
+        except Exception:
+            pass
     with tempfile.TemporaryDirectory(prefix="studio-i2v-app-") as tmp:
         res = runner.run({
             "app_dir": str(APPS_DIR / ENGINES[engine]),
-            "values": {"image": str(picture), "prompt": paced_prompt, "duration": clip_seconds(seconds, engine), "seed": seed},
+            "values": vals,
             "output_dir": tmp,
             "profile": profile,
         }, on_progress=page_progress(on_progress) if on_progress else None)

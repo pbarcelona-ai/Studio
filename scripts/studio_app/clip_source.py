@@ -176,7 +176,7 @@ def render_text(r: Request, slug: str, pd: Path, shot: str) -> dict[str, Any]:
 
 
 def pika_clip(engine: str, picture: Path, prompt: str, out: Path, *, seconds: float, seed: int, profile: dict[str, Any] | None,
-              sound_for: tuple[Path, str] | None = None) -> str:
+              sound_for: tuple[Path, str] | None = None, negative_prompt: str = "") -> str:
     """Pika H3 Flex (or LTX-2.5 uncensored) for a shot: it makes a clip with its own sound, so the clip is cut to the shot's length and its sound is left
     out (Steps 16 and 17 make the film's). sound_for (project, shot): keep it as that shot's effects (clip_sound). Returns what to say about it."""
     from local_runners import pika_flex
@@ -193,7 +193,7 @@ def pika_clip(engine: str, picture: Path, prompt: str, out: Path, *, seconds: fl
     try:
         render_jobs.set_canceller(runner.cancel)
         pika_flex.make_clip(engine, runner, picture=picture, prompt=prompt, seconds=seconds, seed=seed, out_mp4=raw, profile=profile,
-                            on_progress=render_jobs.report)
+                            on_progress=render_jobs.report, negative_prompt=negative_prompt)
         pipeline_engines.ffmpeg(["-i", str(raw), "-t", f"{seconds:.3f}", "-an", "-c:v", "libx264", "-crf", "16", "-pix_fmt", "yuv420p",
                                  "-movflags", "+faststart", str(part)])
         os.replace(part, out)

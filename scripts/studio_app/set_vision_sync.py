@@ -131,12 +131,32 @@ def _call_ollama_vision_json(
     return {}, ""
 
 
+_FRANCHISE_WATERMARK_RE = re.compile(
+    r"\b(?:U\.?\s*S\.?\s*S\.?\s*Enterprise|NCC-\d{3,5}(?:-[A-Z])?|NX-?\d{2,4}\s*Enterprise|"
+    r"Star\s*Trek|LCARS|Starfleet|fan\s*art\s*by\s+[A-Z][a-z]+(?:\s+[A-Z][a-z]+)?|Donny\s+Versiga)\b"
+    r"|(?:©|copyright)\s*\d{4}(?:\s+[A-Z][a-z]+)*",
+    re.IGNORECASE,
+)
+
+
+def scrub_franchise_watermarks(text: str) -> str:
+    """Remove third-party franchise names, ship registry numbers, and artist watermark credits from vision captions."""
+    cleaned = _FRANCHISE_WATERMARK_RE.sub("", str(text or ""))
+    cleaned = re.sub(r"\s{2,}", " ", cleaned)
+    cleaned = re.sub(r"\s+([,.;:])", r"\1", cleaned)
+    cleaned = re.sub(r"(?:,\s*){2,}", ", ", cleaned)
+    return cleaned.strip(" ,;-")
+
+
 def _call_gemini_vision_json(
     prompt: str,
     image_path: Path | None = None,
     *,
     timeout: float = 40.0,
 ) -> tuple[dict[str, Any], str]:
+    import os
+    if os.environ.get("STUDIO_ALLOW_CLOUD_AI", "0").strip().lower() not in ("1", "true", "yes"):
+        return {}, ""
     import run_gemini_omni
 
     try:

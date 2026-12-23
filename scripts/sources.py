@@ -270,6 +270,32 @@ _TRANSITION = re.compile(r"^[A-Z\s]+TO:$|^(?:FADE (?:IN|OUT)\.?|FADE TO BLACK\.?
 _CUE = re.compile(r"^(?:@)?([A-Z0-9][A-Z0-9 .'\-]{0,40}?)(\s*\((?:V\.O\.|O\.S\.|O\.C\.|CONT'D|CONTD|[A-Z.' ]+)\))*\s*\^?$")
 
 
+def split_embedded_scene_headings(scenes: list[dict]) -> list[dict]:
+    """Split any scene whose action elements contain an embedded INT./EXT. slugline into separate scenes."""
+    out: list[dict] = []
+    for sc in scenes:
+        extra = {k: v for k, v in sc.items() if k not in ("heading", "elements")}
+        cur_heading = str(sc.get("heading") or "").strip()
+        cur_elems: list[dict] = []
+        for el in sc.get("elements") or []:
+            if isinstance(el, dict) and el.get("type") == "action":
+                txt = str(el.get("text") or "")
+                lines = [ln.strip() for ln in txt.splitlines() if ln.strip()]
+                for ln in lines:
+                    m = _HEADING.match(ln)
+                    if m and (cur_heading or cur_elems):
+                        out.append({**extra, "heading": cur_heading, "elements": cur_elems})
+                        cur_heading = m.group(1).strip().upper()
+                        cur_elems = []
+                    else:
+                        cur_elems.append({**el, "text": ln})
+                continue
+            cur_elems.append(el)
+        if cur_heading or cur_elems:
+            out.append({**extra, "heading": cur_heading, "elements": cur_elems})
+    return out
+
+
 def parse_fountain(text: str) -> list[dict]:
     """Fountain (and plain screenplay text) to scenes: [{heading, elements: [{type, text, character?}]}]. Types: action, character, dialogue,
     parenthetical, transition, note."""
@@ -322,7 +348,7 @@ def parse_fountain(text: str) -> list[dict]:
         prev_blank = False
     if cur["heading"] or cur["elements"]:
         scenes.append(cur)
-    return [s for s in scenes if s["heading"] or any(e["type"] != "note" for e in s["elements"])]
+    return split_embedded_scene_headings([s for s in scenes if s["heading"] or any(e["type"] != "note" for e in s["elements"])])
 
 
 def parse_fdx(data: bytes) -> list[dict]:
@@ -356,7 +382,7 @@ def parse_fdx(data: bytes) -> list[dict]:
         cur["elements"].append(el)
     if cur["heading"] or cur["elements"]:
         scenes.append(cur)
-    return scenes
+    return split_embedded_scene_headings(scenes)
 
 
 def scenes_to_text(scenes: list[dict]) -> str:

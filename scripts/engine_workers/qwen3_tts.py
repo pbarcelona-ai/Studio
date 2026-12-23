@@ -2,6 +2,7 @@
 import numpy as np
 import soundfile as sf
 import torch
+import hf_offline
 from common import seed_of, serve
 from qwen_tts import Qwen3TTSModel
 
@@ -13,5 +14,7 @@ def make(model, item, _job):
     sf.write(item["out"], np.asarray(wavs[0], dtype=np.float32), sr)
 
 
-serve(lambda job: Qwen3TTSModel.from_pretrained("Qwen/Qwen3-TTS-12Hz-1.7B-CustomVoice", device_map="cuda:0", dtype=torch.bfloat16,
-                                                attn_implementation="sdpa"), make, "Speaking (Qwen3-TTS)")
+_REPO = "Qwen/Qwen3-TTS-12Hz-1.7B-CustomVoice"
+serve(lambda job: Qwen3TTSModel.from_pretrained(_REPO, device_map="cuda:0", dtype=torch.bfloat16,
+                                                attn_implementation="sdpa", **hf_offline.hf_load_kwargs(_REPO)),
+      make, "Speaking (Qwen3-TTS)")

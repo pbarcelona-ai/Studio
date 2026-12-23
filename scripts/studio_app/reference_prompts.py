@@ -191,7 +191,7 @@ def describe(media_path: Path, *, subject: str = "", purpose: str = "", timeout:
         parsed, engine = svs._call_ollama_vision_json(text, image, timeout=timeout)
         if not str(parsed.get("prompt") or "").strip():
             parsed, engine = svs._call_gemini_vision_json(text, image, timeout=timeout)
-        prompt = str(parsed.get("prompt") or "").strip()
+        prompt = svs.scrub_franchise_watermarks(str(parsed.get("prompt") or "").strip())
         if not prompt:
             return {"ok": False, "prompt": "", "engine": engine or "", "error": NO_ENGINE}
         return {"ok": True, "prompt": prompt, "engine": engine, "error": ""}

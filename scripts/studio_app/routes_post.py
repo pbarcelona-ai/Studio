@@ -3202,7 +3202,26 @@ def _v2_sound_design_render(r: Request):
     synth_layers: list[str] = []
     sound_engine = str(r.body.get("engine") or "local_synth").strip()
     # silence only when it is asked for: the preset starts on "silent", and typed words override it
+    from studio_app import engines as extra_engines, pipeline_engines
     quiet = prompt.lower().startswith("silent") or (not prompt and "silent" in (r.body.get("preset"), {"none": "silent"}.get(str(r.body.get("mood")))))
+    if kind == "score":
+        mood_chk = str(r.body.get("mood") or "none").strip().lower()
+        if mood_chk not in ("", "none", "off", "silent"):
+            if sound_engine == "local_synth":
+                if extra_engines.ready("ace_step"):
+                    sound_engine = "ace_step"
+                elif bool(r.body.get("disallow_preview_synth")):
+                    wav_path.unlink(missing_ok=True)
+                    sd_path = pd / "sound_design_v2.json"
+                    cur_block: dict[str, Any] = {}
+                    if sd_path.is_file():
+                        try:
+                            cur_block = json.loads(sd_path.read_text(encoding="utf-8")) or {}
+                        except Exception:
+                            cur_block = {}
+                    cur_block["score"] = {"mood": mood_chk, "enabled": False, "duration": 0, "reason": "preview synth blocked for film export; install ACE-Step"}
+                    sd_path.write_text(json.dumps(cur_block, indent=2), encoding="utf-8")
+                    return {"status": "ok", "kind": "score", "mood": mood_chk, "enabled": False, "duration": 0, "blocked_preview_synth": True}
     if sound_engine != "local_synth" and not quiet:
         from studio_app import pipeline_engines
 
@@ -4581,9 +4600,43 @@ def _render_compiled_keyframe(r: Request, slug: str, pd: Path, shot_id: str, pro
     picture's role and says only what the shot adds. No previous keyframe is chained in (a wrong leg was copied from
     shot to shot), the prompt is never cut, and the shot's end keyframe (`<shot>.end.png`) is rendered after it from
     the start keyframe, for Step 19. None when the shot is not in the shot list (the legacy builder takes it)."""
-    from studio_app import keyframe_context, keyframe_store, shot_compiler, shot_layout
+    from studio_app import card_shots, keyframe_context, keyframe_store, shot_compiler, shot_layout
 
     kf_ctx = keyframe_context.load_keyframe_project_context(slug, pd)
+    shot_entry_early = _shot_entry(pd, shot_id)
+    card_kind, card_text = card_shots.classify_card_shot(shot_entry_early, prompt)
+    if card_kind:
+        card_aspect = str(r.body.get("aspect_ratio") or "16:9")
+        card_look = str(kf_ctx.get("look") or "")
+        card_shots.render_card_png(out_png, card_kind, card_text, look=card_look, aspect=card_aspect)
+        end_png_old = out_png.with_name(f"{shot_id}.end.png")
+        if end_png_old.is_file():
+            end_png_old.unlink(missing_ok=True)
+        keyframe_store.record_render(pd, shot_id, {
+            "at": time.strftime("%Y-%m-%d %H:%M:%S"),
+            "prompt": prompt,
+            "sent_prompt": f"deterministic {card_kind} card",
+            "prompt_mode": "compiled",
+            "model": "deterministic_card",
+            "engine": "deterministic_card",
+            "seed": 0,
+            "references": [],
+            "roles": [],
+            "characters": [],
+            "layout": "",
+            "rendered_with_findings": [p for p, _ in found],
+            "cast_check": {"ran": False, "passed": True, "problems": [], "figures": [], "rerenders": 0},
+            "needs_attention": False,
+            "end_frame": {"rendered": False},
+        })
+        return {
+            "status": "ok", "id": shot_id, "image_url": rel_url, "model": "deterministic_card", "prompt": prompt,
+            "sent_prompt": f"deterministic {card_kind} card", "prompt_mode": "compiled", "refs_used": 0,
+            "roles": [], "resolved_characters": [], "seed_used": 0, "continuity_mode": "card",
+            "cast_check": {"ran": False, "passed": True, "problems": [], "rerenders": 0},
+            "needs_attention": False, "end_frame": {"rendered": False}, "layout_url": "",
+        }
+
     plan = shot_compiler.plan_shot(pd, slug, shot_id, ctx=kf_ctx)
     if plan is None:
         return None
@@ -4673,6 +4726,7 @@ def _render_compiled_keyframe(r: Request, slug: str, pd: Path, shot_id: str, pro
     elif end_png.is_file():
         end_png.unlink(missing_ok=True)       # a stale end picture would steer a clip of a changed shot
 
+    needs_attn = bool(cast_qa.get("ran") and cast_qa.get("passed") is False)
     keyframe_store.record_render(pd, shot_id, {
         "at": time.strftime("%Y-%m-%d %H:%M:%S"),
         "prompt": prompt,
@@ -4687,6 +4741,7 @@ def _render_compiled_keyframe(r: Request, slug: str, pd: Path, shot_id: str, pro
         "layout": str(layout) if layout is not None else "",
         "rendered_with_findings": [p for p, _ in found],
         "cast_check": {k: cast_qa.get(k) for k in ("ran", "passed", "problems", "figures", "rerenders", "model")},
+        "needs_attention": needs_attn,
         "end_frame": end_info,
     })
     if _is_monochrome_project(str(kf_ctx.get("look") or ""), str(kf_ctx.get("style_prefix") or ""), pd):
@@ -4699,6 +4754,7 @@ def _render_compiled_keyframe(r: Request, slug: str, pd: Path, shot_id: str, pro
         "roles": [{k: v for k, v in x.items() if k != "path"} for x in plan["roles"]],
         "resolved_characters": plan["cast"], "seed_used": seed, "continuity_mode": "references",
         "cast_check": {k: cast_qa.get(k) for k in ("ran", "passed", "problems", "rerenders")},
+        "needs_attention": needs_attn,
         "end_frame": end_info,
         "layout_url": f"/file/{slug}/{'/'.join(shot_layout.LAYOUT_DIR)}/{layout.name}" if layout is not None else "",
     }
@@ -9673,20 +9729,23 @@ def _v2_audio_mix_render(r: Request):
     total_len = _mix_stems_to_wav(pd, dlg_files, out_wav, dlg_db=dlg_db, foley_db=foley_db, score_db=score_db, ducking=ducking)
 
     lufs_info: dict[str, Any] = {}
-    if bool(r.body.get("normalize_lufs", False)):
-        import audio_first_clock
-        target_lufs = float(r.body.get("lufs", -14.0))
-        norm_tmp = out_dir / "master_mix_norm.wav"
-        norm_res = audio_first_clock.normalize_to_lufs(out_wav, norm_tmp, target_lufs=target_lufs)
-        if norm_res.get("ok") and norm_tmp.is_file():
-            norm_tmp.replace(out_wav)
-            lufs_info = {
-                "normalized": True,
-                "target_lufs": target_lufs,
-                "before_lufs": norm_res.get("before_lufs"),
-                "after_lufs": norm_res.get("after_lufs"),
-                "true_peak_db": norm_res.get("after_true_peak_db"),
-            }
+    if bool(r.body.get("normalize_lufs", True)) and total_len > 0 and out_wav.is_file() and out_wav.stat().st_size > 1000:
+        try:
+            import audio_first_clock
+            target_lufs = float(r.body.get("lufs", -16.0))
+            norm_tmp = out_dir / "master_mix_norm.wav"
+            norm_res = audio_first_clock.normalize_to_lufs(out_wav, norm_tmp, target_lufs=target_lufs)
+            if norm_res.get("ok") and norm_tmp.is_file():
+                norm_tmp.replace(out_wav)
+                lufs_info = {
+                    "normalized": True,
+                    "target_lufs": target_lufs,
+                    "before_lufs": norm_res.get("before_lufs"),
+                    "after_lufs": norm_res.get("after_lufs"),
+                    "true_peak_db": norm_res.get("after_true_peak_db"),
+                }
+        except Exception as e:
+            log.debug("LUFS normalization skipped: %s", e)
 
     return {
         "status": "ok",
@@ -9969,12 +10028,15 @@ def _v2_export_make(r: Request):
                 else:
                     cap_tmp.unlink(missing_ok=True)
 
+        from . import final_preflight
+        preflight_report = final_preflight.run_final_preflight(pd, out_mp4)
         return {
             "status": "ok",
             "target": target,
             "captions_burned": captions_burned,
             "caption_style": caption_style if captions_burned else "",
             "fillers_removed": fillers_removed,
+            "preflight": preflight_report,
             "video_url": f"/file/{slug}/films/{out_mp4.name}",
             "download_url": f"/download/{slug}/films/{out_mp4.name}",
         }
@@ -10471,9 +10533,13 @@ def _v2_video_render(r: Request):
             motion_kinds=beat.get("motion") if prompt == beat["prompt"] else None)
         if prompt_audit and prompt_audit.get("prompt"):
             prompt = str(prompt_audit["prompt"]).strip() or prompt
+    from studio_app import style_negatives
     prompt_no_traps, extracted_neg = _extract_negations_from_motion_prompt(prompt)
     wan_prompt = _sanitize_wan2gp_motion_prompt(prompt_no_traps)
-    wan_neg_prompt = _build_motion_negative_prompt(prompt, eff_user_neg, extracted_neg)
+    wan_neg_prompt = style_negatives.video_negative_for_look(
+        beat.get("style_id", ""),
+        _build_motion_negative_prompt(prompt, eff_user_neg, extracted_neg),
+    )
     # At CFG ~1 (4-step Lightning) the negative prompt barely pulls: also take the person's negated words out of
     # the positive prompt, so "wings" in the negative box is never asked for by "angelic, winged" in the positive.
     wan_prompt, neg_terms_removed = _strip_negated_terms(wan_prompt, ", ".join(p for p in (eff_user_neg, extracted_neg) if p))
@@ -10548,6 +10614,7 @@ def _v2_video_render(r: Request):
                 if app_dir.is_dir():
                     c_inputs: dict[str, Any] = {
                         "prompt": wan_prompt,
+                        "negative_prompt": wan_neg_prompt,
                         "duration": max(2, min(10, int(round(duration)))),
                         "enhance": False,
                         "aspect": "16:9 (Widescreen)",
@@ -10626,7 +10693,7 @@ def _v2_video_render(r: Request):
                 wan_prompt = clip_sound.prompt_with_sound(wan_prompt, clip_sound.note_of(pd, shot_id))
                 step_files.save_titled_prompt(pd, step_numbers.VIDEO, shot_id, step_files.video_prompt_title(pd, shot_id), wan_prompt)
             sound_note = clip_source.pika_clip(engine, kf_png, wan_prompt, out_mp4, seconds=duration, seed=vid_seed, profile=prof,
-                                               sound_for=(pd, shot_id) if keep_sound else None)
+                                               sound_for=(pd, shot_id) if keep_sound else None, negative_prompt=wan_neg_prompt)
             runner_used = engine
         if not runner_used and not auto_engine and engine != "local_animatic":
             raise PlanError(f"{engine} made no clip: it is not installed or not running. Pick another image to video model")
@@ -10756,10 +10823,19 @@ def _v2_video_render(r: Request):
                 first_sound.replace(sound)
             cast_qa = {**cast_qa, "rerenders": 1, "second_problems": qa2.get("problems") or []}
 
+    clip_qc_info: dict[str, Any] = {"ok": True, "problems": [], "needs_attention": False}
+    if out_mp4.is_file() and r.body.get("clip_qc", True) is not False and runner_used != "local_animatic":
+        from studio_app import clip_qc
+        clip_qc_info = clip_qc.inspect_rendered_clip(
+            out_mp4, planned_seconds=duration, keyframe_png=kf_png if kf_png.is_file() else None, look=beat.get("style_id", "")
+        )
+
     return {
         "status": "ok",
         "id": shot_id,
         "video_url": rel_url,
+        "clip_qc": clip_qc_info,
+        "needs_attention": bool(clip_qc_info.get("needs_attention")) or bool(cast_qa.get("ran") and not cast_qa.get("passed")),
         "cast_check": {k: cast_qa.get(k) for k in ("ran", "passed", "problems", "rerenders", "first_problems",
                                                     "second_problems") if k in cast_qa},
         "negative_prompt_note": negative_prompt_note,
@@ -12207,6 +12283,7 @@ def _v2_hybrid_video_prompts(r: Request):
 def _v2_plate_audit_post(r: Request):
     """Build per-plate consistency contact sheets (`qa/plate_sheets/plate_*.jpg`) comparing every approved Step 12/13 plate against all Step 18 keyframes that used it."""
     import plate_audit
+    from . import keyframe_store
 
     slug = str(r.body.get("project") or "").strip()
     if not slug:
@@ -12214,8 +12291,32 @@ def _v2_plate_audit_post(r: Request):
     pd = pdir(slug, "book")
     with audit_log.running(r.body.get("audit_run"), "Plate consistency audit"):
         res = plate_audit.audit_project_plates(slug, pd)
+        kf_doc = keyframe_store.load(pd) if hasattr(keyframe_store, "load") else {}
+        bad_shots = [
+            sid for sid, rec in ((kf_doc or {}).get("shots") or {}).items()
+            if isinstance(rec, dict) and (
+                rec.get("needs_attention")
+                or (isinstance(rec.get("cast_check"), dict) and rec["cast_check"].get("ran") and rec["cast_check"].get("passed") is False)
+            )
+        ]
+        if bad_shots:
+            res["needs_attention_shots"] = sorted(bad_shots)
+            res["passed"] = False
         audit_log.say(f"{len(res.get('sheets') or [])} plate sheet(s) built, {len(res.get('warnings') or [])} warning(s).")
     return res
+
+
+@route("POST", "/api/v2_final_preflight")
+def _v2_final_preflight_post(r: Request):
+    """Run Step 23 final film preflight checks and return the report."""
+    from . import final_preflight
+
+    slug = str(r.body.get("project") or "").strip()
+    if not slug:
+        raise PlanError("project is required")
+    pd = pdir(slug, "book")
+    out_mp4 = pd / "films" / "master_cut.mp4"
+    return final_preflight.run_final_preflight(pd, out_mp4 if out_mp4.is_file() else None)
 
 
 @route("POST", "/api/v2_beat_motion_prompt")

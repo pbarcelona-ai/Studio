@@ -657,10 +657,52 @@ def scene_key(sc: dict, book: dict, set_context: str = "", rules: str = "", ward
     ).hexdigest()[:16]
 
 
-def _enforce_closed_world_scene(shots: list[dict], sc: dict, book: dict) -> list[dict]:
+def screenplay_fingerprint(pdir: Path) -> dict[str, Any]:
+    """Stable hash + scene count + headings of Step 08 screenplay/scene-*.json for staleness detection."""
+    import hashlib
+    scenes = scenes_of(pdir)
+    payload = json.dumps(
+        [{"id": sc.get("id"), "heading": sc.get("heading"), "elements": sc.get("elements")} for sc in scenes],
+        sort_keys=True, ensure_ascii=False,
+    ).encode("utf-8")
+    return {
+        "sha256": hashlib.sha256(payload).hexdigest()[:16],
+        "scene_count": len(scenes),
+        "headings": [str(sc.get("heading") or "") for sc in scenes],
+    }
+
+
+def is_stale_against_screenplay(pdir: Path) -> tuple[bool, str]:
+    """Return (True, reason) when shots/shotlist.json was built from a different Step 08 screenplay."""
+    sp_dir = pdir / "screenplay"
+    if not sp_dir.is_dir() or not any(sp_dir.glob("scene-*.json")):
+        return False, ""
+    sl = load(pdir)
+    if not sl or not sl.get("scenes"):
+        return False, ""
+    cur_fp = screenplay_fingerprint(pdir)
+    saved_fp = sl.get("source_screenplay")
+    if isinstance(saved_fp, dict) and saved_fp.get("sha256"):
+        if saved_fp["sha256"] != cur_fp["sha256"]:
+            return True, f"screenplay changed ({saved_fp.get('scene_count')} -> {cur_fp['scene_count']} scenes)"
+        return False, ""
+    if len(sl["scenes"]) != cur_fp["scene_count"]:
+        return True, f"shot list has {len(sl['scenes'])} scenes vs screenplay's {cur_fp['scene_count']}"
+    return False, ""
+
+
+def _enforce_closed_world_scene(
+    shots: list[dict],
+    sc: dict,
+    book: dict,
+    *,
+    set_text: str = "",
+    allowed_props: list[str] | None = None,
+) -> list[dict]:
     """Enforce closed-world faithfulness per scene:
     1) Strip hallucinated character names not in the approved Continuity Book (resolving canonical aliases).
     2) Reconcile spoken dialogue strictly to the screenplay's verbatim dialogue elements (no invented/dropped lines).
+    3) Strip unscripted props not present in the scene text, set description, or approved hero props.
     """
     import cast_records
     cast = [c for c in (book.get("characters") or []) if isinstance(c, dict)]
@@ -724,6 +766,29 @@ def _enforce_closed_world_scene(shots: list[dict], sc: dict, book: dict) -> list
             if target_sh is not None:
                 target_sh["dialogue"] = d["text"]
                 target_sh["dialogue_speaker"] = spk
+
+    # 3. Prop noun lock against scene text + set description + approved hero props
+    sc_blob = " ".join([
+        str(sc.get("heading") or ""),
+        set_text or "",
+        " ".join(str(el.get("text") or "") for el in (sc.get("elements") or []) if isinstance(el, dict)),
+        " ".join(str(p) for p in (allowed_props or [])),
+        " ".join(str(p.get("name") if isinstance(p, dict) else p) for p in (book.get("props") or [])),
+    ]).lower()
+    if sc_blob.strip():
+        for sh in shots:
+            raw_props = sh.get("props")
+            if not isinstance(raw_props, list) or not raw_props:
+                continue
+            kept_props: list[str] = []
+            for p in raw_props:
+                ps = str(p or "").strip()
+                if not ps:
+                    continue
+                words = [w for w in re.findall(r"[a-z]{3,}", ps.lower())]
+                if any(re.search(rf"\b{re.escape(w)}s?\b", sc_blob) for w in words):
+                    kept_props.append(ps)
+            sh["props"] = kept_props
     return shots
 
 
@@ -769,7 +834,7 @@ def write(pdir: Path, ask: Ask, say: Callable[[str], None] = print, force: bool 
                     ["director", "cinematographer", "editor"], f"shot list: scene {i}", check_scene_reply)
             cache.write_text(json.dumps(d, ensure_ascii=False), encoding="utf-8")
         cleaned_shots = [clean_shot(s, n) for n, s in enumerate(d["shots"], 1)]
-        cleaned_shots = _enforce_closed_world_scene(cleaned_shots, sc, book)
+        cleaned_shots = _enforce_closed_world_scene(cleaned_shots, sc, book, set_text=set_ctx)
         # Universal shot-count budget guard across ALL film lengths: prevent rapid-fire micro-cut bloat
         # while never dropping shots that carry spoken dialogue.
         dlg_count = sum(1 for sh in cleaned_shots if str(sh.get("dialogue") or "").strip())
@@ -788,7 +853,8 @@ def write(pdir: Path, ask: Ask, say: Callable[[str], None] = print, force: bool 
                 sh["seconds"] = per_sec
         out_scenes.append({"id": sc["id"], "heading": sc["heading"], "breakdown": {k: str(d["breakdown"][k]) for k in ("intent", "emotional_beat", "blocking", "performance")},
                            "shots": cleaned_shots, "target_seconds": sc_secs})
-    data = {"scenes": out_scenes, "target_seconds": round(settings["target_minutes"] * 60, 1), "checks": {}}
+    data = {"scenes": out_scenes, "target_seconds": round(settings["target_minutes"] * 60, 1),
+            "source_screenplay": screenplay_fingerprint(pdir), "checks": {}}
     say("Your script supervisor is checking continuity")
     try:
         data["checks"]["continuity"] = continuity_check(data, book, ask)

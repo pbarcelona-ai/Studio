@@ -78,6 +78,8 @@ _KEYFRAMES = [
     _FLUX2,
     _FLUX_DEV,
     _FLUX2_4B,
+    ("illustrious_xl", "Illustrious-XL: Optional open 2D anime/illustration model (tag-prompted)", None),
+    ("noobai_xl", "NoobAI-XL: Optional 2D anime/illustration model (tag-prompted)", None),
     ("z_image_turbo", "good detail in few steps, no character pictures", None),
 ]
 

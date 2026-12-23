@@ -278,7 +278,7 @@ def screenplay_edit(b: dict) -> dict:
     return res
 
 
-def _rewrite_scene_with_ai(pdir, plan, sid, instructions, engine="claude", model=None):
+def _rewrite_scene_with_ai(pdir, plan, sid, instructions, engine="local", model=None):
     """Rewrite a single scene using AI with additional instructions (engine and model as llm_json takes them)."""
     import crew
     from bookkit import continuity_file, llm_json, read_json

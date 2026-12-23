@@ -529,16 +529,11 @@ def check_panel_anatomy_ollama(
     if not image_path.is_file() or image_path.stat().st_size < 100:
         return True, "skipped"
     try:
-        req_tags = urllib.request.Request("http://127.0.0.1:11434/api/tags", method="GET")
-        with urllib.request.urlopen(req_tags, timeout=1.5) as r:
-            tags = json.loads(r.read().decode("utf-8", errors="replace"))
-        models = [str(m.get("name") or "") for m in (tags.get("models") or []) if isinstance(m, dict)]
-        vmodel = next(
-            (m for m in models if any(k in m.lower() for k in ("qwen2.5vl", "qwen2-vl", "llava", "llama3.2-vision", "minicpm-v"))),
-            "",
-        )
+        from studio_app import local_vision_qa
+        vmodel = str((local_vision_qa.detect_ollama_vision_models(timeout=1.5) or {}).get("best_model") or "")
         if not vmodel:
             return True, "no_vision_model"
+        req_tags = urllib.request.Request("http://127.0.0.1:11434/api/tags", method="GET")
 
         b64 = base64.b64encode(image_path.read_bytes()).decode("ascii")
         if insect:

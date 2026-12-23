@@ -20,10 +20,11 @@ log = logging.getLogger("studio.local_vision_qa")
 
 # Vision-capable local Ollama model prefixes, ranked best-first for visual QA
 _VISION_MODEL_PATTERNS: tuple[str, ...] = (
-    "qwen2.5vl",
-    "qwen2.5-vl",
+    "qwen3.8",
     "qwen3-vl",
     "qwen3vl",
+    "qwen2.5vl",
+    "qwen2.5-vl",
     "gemma3",
     "llama3.2-vision",
     "minicpm-v",
@@ -58,20 +59,26 @@ def detect_ollama_vision_models(timeout: float = 1.5) -> dict[str, Any]:
         log.debug("Ollama probe skipped/unavailable at %s: %s", url, e)
         return {"running": False, "base_url": base, "vision_models": [], "best_model": ""}
 
-    all_names = [
-        str(m.get("name") or "").strip()
-        for m in (data.get("models") or [])
-        if isinstance(m, dict) and m.get("name")
-    ]
+    raw_models = [m for m in (data.get("models") or []) if isinstance(m, dict) and m.get("name")]
+    all_names = [str(m.get("name") or "").strip() for m in raw_models]
+    size_map = {str(m.get("name") or "").strip(): float(m.get("size") or 0) / (1024 ** 3) for m in raw_models}
+    vram_gb = 24.0
+    try:
+        import bookkit
+        vram_gb = float(bookkit._local_vram_gb() or 24.0)
+    except Exception:
+        pass
 
-    def _rank(name: str) -> int:
+    def _rank(name: str) -> tuple[int, int]:
         low = name.lower()
+        sz = size_map.get(name, 0.0)
+        spills = 1 if (sz > 0 and vram_gb > 0 and sz > vram_gb * 0.90) else 0
         for idx, pat in enumerate(_VISION_MODEL_PATTERNS):
             if pat in low:
-                return idx
-        return 999
+                return (spills, idx)
+        return (spills, 999)
 
-    vision = sorted((n for n in all_names if _rank(n) < 999), key=_rank)
+    vision = sorted((n for n in all_names if _rank(n)[1] < 999), key=_rank)
     return {
         "running": True,
         "base_url": base,
