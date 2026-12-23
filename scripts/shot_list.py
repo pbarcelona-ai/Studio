@@ -727,11 +727,14 @@ def write(pdir: Path, ask: Ask, say: Callable[[str], None] = print, force: bool 
                     ["director", "cinematographer", "editor"], f"shot list: scene {i}", check_scene_reply)
             cache.write_text(json.dumps(d, ensure_ascii=False), encoding="utf-8")
         cleaned_shots = [clean_shot(s, n) for n, s in enumerate(d["shots"], 1)]
-        # Hard guard for short-form films: if the model still generated rapid-fire micro-cuts way over budget,
-        # keep the highest-priority shots within the budget and scale their durations to match the scene target.
-        if target_total_sec <= 95.0 and len(cleaned_shots) > max_shots + 2:
-            keep_n = max_shots + 1
-            ranked_idx = sorted(range(len(cleaned_shots)), key=lambda idx: (int(cleaned_shots[idx].get("priority", 2)), idx))
+        # Hard guard for every length (it was only for films up to 95 s, and a 6.5-minute Tommy and Judah got 201 shots
+        # and ran 9.2 minutes): a scene the model broke into far more shots than its budget keeps its highest-priority
+        # shots, and every shot that speaks a line (a line is never lost), with the lengths scaled to the scene's time.
+        if len(cleaned_shots) > max_shots + 2:
+            speaking = {idx for idx, sh in enumerate(cleaned_shots) if str(sh.get("dialogue") or "").strip()}
+            keep_n = max(max_shots + 1, len(speaking))
+            ranked_idx = sorted(range(len(cleaned_shots)),
+                                key=lambda idx: (idx not in speaking, int(cleaned_shots[idx].get("priority", 2)), idx))
             kept_indices = sorted(ranked_idx[:keep_n])
             cleaned_shots = [cleaned_shots[idx] for idx in kept_indices]
             per_sec = round(max(3.0, min(8.0, sc_secs / max(1, len(cleaned_shots)))), 1)

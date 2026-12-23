@@ -77,13 +77,34 @@ def _png(p: Path) -> Path | None:
     return p if p.is_file() and p.stat().st_size > 100 else None
 
 
+STYLE_WORDS = 30          # the look's medium, line and light; 8 words kept only "polished theatrical 3D CGI animated
+                          # film still", and a 2D, pixel or chalk look lost the words that held it (Gemini B6)
+
+
 def style_phrase(pd: Path) -> str:
-    """The film's look in a few words ("cinematic live-action film still"), not the style's camera jargon: the set
-    plate and the turnarounds already show the look."""
-    gp = _read(pd / "global_params.json")
-    first = str(gp.get("positives") or "").split(",")[0].strip()
-    first = _STYLE_TAIL_RE.sub("", first).strip()
-    return " ".join(first.split()[:8])
+    """The film's look: whole phrases of the style's wording, up to STYLE_WORDS words, without its camera jargon
+    ("shot on 35mm")."""
+    import step_layout
+    gp = _read(step_layout.project_path(pd) / "global_params.json")      # Step 02's file, wherever pd was given from
+    out: list[str] = []
+    n = 0
+    for part in str(gp.get("positives") or "").split(","):
+        part = _STYLE_TAIL_RE.sub("", part).strip()
+        words = part.split()
+        if not words:
+            continue
+        if n + len(words) > STYLE_WORDS:
+            if not out:                 # one long phrase: its first words
+                out.append(" ".join(words[:STYLE_WORDS]))
+            break
+        out.append(part)
+        n += len(words)
+    return ", ".join(out)
+
+
+def _same_words(a: str, b: str) -> bool:
+    """One name is the other, or is in it as whole words ("red ball" in "the red ball", never "ring" in "rings")."""
+    return bool(re.search(rf"\b{re.escape(a)}\b", b) or re.search(rf"\b{re.escape(b)}\b", a))
 
 
 def _shot(pd: Path, shot_id: str) -> tuple[dict[str, Any], dict[str, Any]] | None:
@@ -265,7 +286,8 @@ def plan_for(pd: Path, slug: str, sc: dict[str, Any], sh: dict[str, Any], *,
     ordered.sort(key=lambda n: 0 if (book_props and cast_records.find(book_props, n)) else 1)
     for pn in ordered[:3]:
         key = keyframe_context._norm_key(pn)
-        ent = images.get(key) or next((v for k, v in images.items() if k and (k in key or key in k)), None)
+        # whole words only (Gemini B4): "ring" took the ring's plate for "Saturn's rings", "ball" for "ballroom"
+        ent = images.get(key) or next((v for k, v in images.items() if k and _same_words(k, key)), None)
         bp = cast_records.find(book_props, pn)
         disp = str((bp or {}).get("name") or pn)
         if ent and len(refs) < MAX_REFS and _png(Path(ent["path"])) is not None:
@@ -356,11 +378,31 @@ def plan_for(pd: Path, slug: str, sc: dict[str, Any], sh: dict[str, Any], *,
             parts.append("There are no people anywhere.")
     from studio_app import reference_clean        # the shot's words without franchise names (#7); the look's own stay
     prompt = reference_clean.strip_franchise(" ".join(p.strip() for p in parts if p and p.strip()))
+    prompt = dry_interior(prompt, heading)
     if style:
         prompt += f" Style: {style}."
     return {"prompt": prompt, "refs": refs, "roles": roles, "cast": names, "props": prop_names, "set": place,
             "scene_id": sc_id, "shot": sh, "heading": heading,
             "shot_id": f"{sc_id}-{int(sh.get('n') or 0):02d}" if str(sh.get('n') or '').isdigit() else sc_id}
+
+
+_INTERIOR_RE = re.compile(r"^\s*(?:INT\.?|INTERIOR)\b(?!\.?\s*/\s*EXT)", re.I)     # INT./EXT. is both: left alone
+_RAIN_RE = re.compile(r"(?i)\b(?:rain|drizzle|downpour|droplets?|rivulets?|storm)\b")
+_RAIN_STREAKS = (
+    (re.compile(r"(?i)\bwith rain streaks running down its panes\b"), "showing grey rainy daylight outside"),
+    (re.compile(r"(?i)\brain runs down the glass in steady rivulets[^.]*"), "grey rainy weather is seen outside through the window"),
+    (re.compile(r"(?i)\brain[- ]streaked\b|\brain streaks\b|\bsteady rivulets\b"), "overcast rainy"),
+)
+
+
+def dry_interior(prompt: str, heading: str) -> str:
+    """An indoor scene with rain in its words keeps the rain outside: a CFG-1 model (FLUX.2 Klein) put droplets on the
+    lens, the TV and the floor, and drew a window where the hall is (Gemini B1: the guard was only in the old builder)."""
+    if not _INTERIOR_RE.match(heading or "") or not _RAIN_RE.search(prompt):
+        return prompt
+    for rx, plain in _RAIN_STREAKS:
+        prompt = rx.sub(plain, prompt)
+    return prompt + " The rain is only outside the existing windows: the room, its floor and its people are dry."
 
 
 END_MIN_CHANGE = 0.02      # share of the picture that must visibly change for an end keyframe to be kept

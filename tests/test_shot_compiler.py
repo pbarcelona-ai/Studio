@@ -69,7 +69,7 @@ def test_compiled_prompt_binds_pictures_by_role_and_never_redescribes(tmp_path: 
     assert "Nothing moves" not in p and "then waves" not in p                   # one still moment
     assert "The Sunflower" in p and plan["cast"] == ["The Garden Robot"]        # a book prop is never a figure
     assert "appears once, with no other people" in p
-    assert p.endswith("Style: cinematic live-action film still.")
+    assert p.endswith("Style: cinematic live-action film still, film grain.")      # the look whole, its camera jargon out (B6)
 
 
 def test_compiled_prompt_cases_empty_shadow_back_view_and_notes(tmp_path: Path) -> None:

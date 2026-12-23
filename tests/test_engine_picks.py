@@ -14,9 +14,12 @@ def test_the_step_picks_win():
 
 
 def test_the_defaults_are_local_models_not_the_synth():
+    # no background music unless the user asks for it (a mood, or a music engine picked for Step 17)
     eng = autopilot_run.pick_engines("p", {}, picks={}, ready=_ready)
+    assert eng == {"voice": "qwen3_tts", "score": "none", "foley": "mmaudio_video"}
+    eng = autopilot_run.pick_engines("p", {"scoreMood": "cozy"}, picks={}, ready=_ready)
     assert eng == {"voice": "qwen3_tts", "score": "ace_step", "foley": "mmaudio_video"}
-    assert autopilot_run.pick_engines("p", {}, picks={}, ready=lambda e: False) == {"voice": "", "score": "", "foley": ""}
+    assert autopilot_run.pick_engines("p", {"scoreMood": "cozy"}, picks={}, ready=lambda e: False) == {"voice": "", "score": "", "foley": ""}
 
 
 def test_no_score_when_asked():

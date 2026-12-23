@@ -47,7 +47,8 @@ log = logging.getLogger(__name__)
 
 _LOCK = threading.Lock()
 _RUNNING: dict[str, str] = {}          # project -> the job id of its run
-MAX_SETS = 6                           # Step 13 plates made by one run (as before)
+MAX_SETS = 0                           # Step 13 plates one run makes; 0 = every place of the story (a 7th place used to get
+                                       # no set picture, and its keyframes invented a new room each shot)
 
 
 class StepFailed(RuntimeError):
@@ -197,6 +198,16 @@ _SHARED_FILES = ("readin", "production.json")        # read by the audits, kept 
 def _project(slug: str) -> Any:
     from layout import project_dir
     return project_dir(slug, "book")
+
+
+def _aspect(slug: str) -> str:
+    """The project's aspect ratio (production.json, set in Step 02): 16:9, 9:16, 1:1 or 4:3."""
+    try:
+        import production
+        a = str(production.load(_project(slug)).get("aspect") or "16:9")
+        return a if a in production.ASPECTS else "16:9"
+    except Exception:  # noqa: BLE001 - no settings yet: the film default
+        return "16:9"
 
 
 def _newest_text(slug: str, upto: int) -> float:
@@ -459,13 +470,14 @@ def _plate_audit(slug: str) -> None:
 # ---------------------------------------------------------------- the engines (#1, #23)
 # Part B defaults: what each step uses when the project has no pick of its own (all local)
 DEFAULT_ENGINES = {"voice": "qwen3_tts", "score": "ace_step", "foley": "mmaudio_video"}
-_NO_SCORE = ("none", "no score", "silent", "off")
+_NO_SCORE = ("", "none", "no score", "silent", "off")     # no background music unless the user asks for it
 
 
 def pick_engines(slug: str, cfg: dict[str, Any], *, picks: dict[str, str] | None = None,
                  ready: Any = None) -> dict[str, str]:
     """The voice, score and effects engines of this run: the project's Step 03 picks (steps 16 and 17) first, then
-    the Make Full Film window, then the defaults above when installed. A score mood of "none" means no score."""
+    the Make Full Film window, then the defaults above when installed. The film has no background music unless the
+    user asks for it: a mood in the Make Full Film window, or a music engine picked for Step 17."""
     from studio_app import engines, step_numbers
     ready = ready or engines.ready
     if picks is None:
@@ -482,7 +494,7 @@ def pick_engines(slug: str, cfg: dict[str, Any], *, picks: dict[str, str] | None
     sound_pick = str(picks.get(str(step_numbers.SCORE)) or "")
     score = sound_pick if kind_of(sound_pick) == "music" else (DEFAULT_ENGINES["score"] if ready(DEFAULT_ENGINES["score"]) else "")
     foley = sound_pick if kind_of(sound_pick) == "sfx" else (DEFAULT_ENGINES["foley"] if ready(DEFAULT_ENGINES["foley"]) else "")
-    if str(cfg.get("scoreMood") or "").strip().lower() in _NO_SCORE:
+    if str(cfg.get("scoreMood") or "").strip().lower() in _NO_SCORE and kind_of(sound_pick) != "music":
         score = "none"
     return {"voice": voice, "score": score, "foley": foley}
 
@@ -586,7 +598,7 @@ def run(slug: str, cfg: dict[str, Any], look_recipe: dict[str, Any] | None = Non
     except StepFailed as e:
         _say(f"  ⚠ Step 12 turnaround step note: {e}")
 
-    # Step 13: a plate for each place (at most MAX_SETS a run)
+    # Step 13: a plate for each place of the story
     _stage(46, "Step 13: Generating static set plates…")
     _audit(slug, 13)
     try:
@@ -597,7 +609,7 @@ def run(slug: str, cfg: dict[str, Any], look_recipe: dict[str, Any] | None = Non
         seen: set[str] = set()
         made = 0
         for loc in book.get("locations") or []:
-            if made >= MAX_SETS:
+            if MAX_SETS and made >= MAX_SETS:
                 break
             name = (loc if isinstance(loc, str) else str(loc.get("name") or "")).strip()
             low = name.lower()
@@ -680,6 +692,7 @@ def run(slug: str, cfg: dict[str, Any], look_recipe: dict[str, Any] | None = Non
     # 8. Step 18: keyframes (skipping drawn, locked and From text shots)
     _stage(80, f"Step 18: Rendering storyboard keyframes (up to {'all' if kf_limit == 9999 else kf_limit} shots)…")
     _keyframe_audits(slug)                       # before the keyframes are asked for: their prompts carry the fixes
+    aspect = _aspect(slug)                       # the project's frame (Step 02), not always 16:9: a 9:16 short stays upright
     kf = _call("GET", f"/api/v2_keyframes?{q}") or {}
     shots = [sh for sc in kf.get("scenes") or [] for sh in sc.get("shots") or []]
     todo_kf = [s for s in shots if not s.get("has_image") and not s.get("locked") and s.get("clip_source") != "text"][:kf_limit]
@@ -688,7 +701,7 @@ def run(slug: str, cfg: dict[str, Any], look_recipe: dict[str, Any] | None = Non
         _say(f"  Rendering keyframe {sh.get('id')} ({i}/{len(todo_kf)}) via {visual}…")
         render_jobs.set_stage(80 + round(5 * (i - 1) / max(1, len(todo_kf))), f"Step 18: keyframe {i} of {len(todo_kf)} ({sh.get('id')})")
         try:
-            _call("POST", "/api/v2_keyframe_render", {"project": slug, "id": sh.get("id"), "prompt": sh.get("prompt"), "aspect_ratio": "16:9",
+            _call("POST", "/api/v2_keyframe_render", {"project": slug, "id": sh.get("id"), "prompt": sh.get("prompt"), "aspect_ratio": aspect,
                                                        "engine": visual, "fix_findings": True})
         except StepFailed as e:
             kf_failed += 1
@@ -737,10 +750,18 @@ def run(slug: str, cfg: dict[str, Any], look_recipe: dict[str, Any] | None = Non
     else:
         _say("  ⚠ No effects model is installed (MMAudio in Models & Hardware): the film has no effects track.")
 
+    # 8e. Step 21: the edit list, built again from this run's shot list, lines and sounds (Step 21 kept an old run's cut)
+    _stage(89, "Step 21: Assembling the edit…")
+    try:
+        _call("POST", "/api/edl_edit", {"project": slug, "op": "reassemble"})
+        _say("  ✓ Edit assembled from the shot list.")
+    except StepFailed as e:
+        _say(f"  ⚠ The edit was not assembled: {e}")
+
     # 9. Step 22: the mix
     _stage(90, "Step 22: Mixing Dialogue, Foley & Score stems…")
     _call("POST", "/api/v2_audio_mix_render", {"project": slug, "dialogue_db": 0, "foley_db": -3, "score_db": -6, "ducking": True,
-                                                "normalize_lufs": True, "lufs": -16})
+                                                "normalize_lufs": True, "lufs": -16, "score": eng["score"] not in ("", "none")})
     _say("  ✓ Master audio mixed.")
     _audit(slug, 22)
 
@@ -754,7 +775,7 @@ def run(slug: str, cfg: dict[str, Any], look_recipe: dict[str, Any] | None = Non
                          "Fix them and run Make Full Film again; the film was not made.")
     _say(f"  ✓ Final check passed ({(pre.get('checked') or {}).get('text_frames', 0)} frames read for words on screen, "
          f"mix at {(pre.get('checked') or {}).get('lufs')} LUFS).")
-    _stage(96, "Step 23: Assembling 16:9 Master Cinema MP4…")
+    _stage(96, f"Step 23: Assembling {aspect} Master Cinema MP4…")
     _call("POST", "/api/v2_export_make", {"project": slug, "target": "master_mp4"})
     _audit(slug, 23)
     _stage(100, "🎉 Full Film Complete! Opening Cinema Premiere (Step 23)…")

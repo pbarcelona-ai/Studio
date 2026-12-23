@@ -45,7 +45,7 @@ import story_standards  # noqa: E402
 STAGES = ("ingest", "coverage", "development", "plan", "beats", "treatment", "screenplay", "critique", "result")
 TWO_PASS_TOKENS = 15000
 SUMMARY_TOKENS = 12000          # a chapter or chunk larger than this is summarised in pieces
-THIN_WORDS = 1500
+THIN_WORDS = 1500                # no longer decides anything: only an idea (story_lock.IDEA_MAX_WORDS) is grown into a story
 KEY_CHAPTER_WORDS = 4000
 BLOCK_KEYS = ("characters", "location", "time_of_day", "props", "wardrobe", "emotional_beat", "seconds")
 FILM_BEATS = ("opening image", "inciting incident", "midpoint", "low point", "climax", "final image")
@@ -103,6 +103,30 @@ def words(t: str) -> int:
 
 def tokens(t: str) -> int:
     return int(words(t) * 1.33)
+
+
+# a character introduced in an action line, the screenplay way: "JUDAH (3), a scruffy terrier" or "JUDAH, a dog"
+_INTRO_RE = re.compile(r"\b([A-Z][A-Z'\-]{2,}(?: [A-Z][A-Z'\-]{2,})?)\s*(?:\(\s*\d|,\s*(?:a|an|the|his|her|their|our)\b)")
+_NOT_NAMES = frozenset({"INT", "EXT", "CONTINUOUS", "LATER", "DAY", "NIGHT", "MORNING", "EVENING", "CUT", "FADE", "THE", "AND",
+                        "BACK", "CLOSE", "WIDE", "ANGLE", "POV", "INSERT", "SUPER", "TITLE", "MONTAGE", "END", "SAME"})
+
+
+def script_cast(raw_scenes: list[dict]) -> set[str]:
+    """Every character of an imported screenplay: the speakers, and the ones its action introduces in capitals."""
+    found: set[str] = set()
+    for sc in raw_scenes:
+        for e in sc.get("elements") or []:
+            if e.get("type") == "dialogue" and e.get("character"):
+                found.add(str(e["character"]).strip())
+            elif e.get("type") == "action":
+                found.update(m.group(1) for m in _INTRO_RE.finditer(str(e.get("text") or ""))
+                             if not set(m.group(1).split()) & _NOT_NAMES)
+    return {x for x in found if x}
+
+
+def named_in(text: str, cast: set[str]) -> set[str]:
+    """The cast members a piece of action names, as whole words in any case."""
+    return {c for c in cast if re.search(r"(?<![\w'])" + re.escape(c) + r"(?![\w'])", text, re.I)}
 
 
 def folder(pdir: Path) -> Path:
@@ -175,7 +199,20 @@ def check_plan(d) -> None:
                 raise ValueError(f"every item of '{k}' needs 'event' and 'reason'")
 
 
-def beats_checker(series: bool) -> Callable[[dict], None]:
+def beats_needed(series: bool, inventing: bool = True) -> tuple[str, ...]:
+    """The beats a beat sheet must name: the six feature beats when Studio writes the story (an idea), an episode's hook,
+    stakes and cliffhanger in a series, and only where it starts and ends for a story the user gave (it keeps its shape)."""
+    if series:
+        return EPISODE_BEATS
+    return FILM_BEATS if inventing else ("opening image", "final image")
+
+
+def _is_idea(text: str) -> bool:
+    import story_lock
+    return story_lock.classify(False, text) == "idea"
+
+
+def beats_checker(series: bool, need: tuple[str, ...] | None = None) -> Callable[[dict], None]:
     def check(d) -> None:
         _need(d, {"acts": list})
         names = []
@@ -188,7 +225,7 @@ def beats_checker(series: bool) -> Callable[[dict], None]:
                 if not isinstance(b, dict) or not str(b.get("name", "")).strip() or not str(b.get("description", "")).strip():
                     raise ValueError("every beat needs 'name' and 'description'")
                 names.append(b["name"].lower())
-        missing = [n for n in (EPISODE_BEATS if series else FILM_BEATS) if not any(n in x for x in names)]
+        missing = [n for n in (need or (EPISODE_BEATS if series else FILM_BEATS)) if not any(n in x for x in names)]
         if missing:
             raise ValueError(f"the beat sheet must name these beats: {', '.join(missing)}")
     return check
@@ -257,6 +294,7 @@ class ReadItIn:
                     self.settings["target_minutes"] = est_min
         self.recipe = crew.recipe(self.settings["recipe"]) if self.settings["recipe"] else {}
         self.series = bool(self.recipe.get("series"))
+        self.inventing = True         # set by ingest: False for a story or a treatment the user gave (nothing is invented)
         crit = self.recipe.get("critique", {})
         self.min_score, self.max_rounds = float(crit.get("min_score", 8)), int(crit.get("max_rounds", 2))
         self.state = read_json(self.dir / "state.json", {}) or {}
@@ -308,13 +346,13 @@ class ReadItIn:
             text = sources.merged_text(self.pdir)
             parts = [(f"{s['kind']}: {s['title']}", sources.document(self.pdir, s["id"]).text) for s in items]
             scripts = [s for s in items if s["kind"] == "screenplay"]
-            thin = all(s["kind"] in ("idea", "picture", "comic", "website", "media") for s in items) or words(text) < THIN_WORDS
+            thin = all(s["kind"] in ("idea", "picture", "comic", "website", "media") for s in items) or _is_idea(text)
         else:
             idx = read_json(self.pdir / "chapters.json", {}) or {}
             parts = [(c.get("title") or f"Chapter {c['n']}", (self.pdir / "chapters" / f"chapter-{c['n']:03d}.txt").read_text(encoding="utf-8"))
                      for c in idx.get("chapters", []) if (self.pdir / "chapters" / f"chapter-{c['n']:03d}.txt").is_file()]
             text = "\n\n".join(f"=== {t} ===\n{b}" for t, b in parts)
-            scripts, thin = [], words(text) < THIN_WORDS
+            scripts, thin = [], _is_idea(text)
         if words(text) < 1:
             raise ReadError("There is nothing to read yet: add a source (a book, an idea, pictures with their description ...) first.")
         if any(not s.get("described", True) for s in items):
@@ -324,6 +362,7 @@ class ReadItIn:
             cs = sources.chunks(body, SUMMARY_TOKENS, 300) if tokens(body) > SUMMARY_TOKENS else [body]
             pieces += [(title if len(cs) == 1 else f"{title} (part {i + 1})", c) for i, c in enumerate(cs) if c.strip()]
         self.stamp = hashlib.sha256(json.dumps([text, self.settings, crew.read_rules(self.pdir)["body"]], sort_keys=True).encode()).hexdigest()[:16]
+        self.inventing = bool(thin or self.series)
         return {"text": text, "pieces": pieces, "thin": thin, "screenplay_only": bool(scripts) and len(scripts) == len(items), "scripts": scripts}
 
     # ---- 5.2 coverage
@@ -378,7 +417,7 @@ class ReadItIn:
         # do NOT run development expansion that invents extra characters, locations, or subplots.
         if not self.series and float(self.settings.get("target_minutes") or 10) <= 1.5 and words(src.get("text", "")) >= 25:
             return None
-        if not (src["thin"] or cov.get("length") == "too_short" or self.series):
+        if not (src["thin"] or self.series):
             return None
         self.say("development", "Your development executive is growing the story")
         eps = ' "episodes": [{"n": 1, "title": "...", "summary": "..."}],' if self.series else ""
@@ -406,24 +445,28 @@ class ReadItIn:
 
     def beats(self, story: str, plan: dict) -> dict:
         self.say("beats", "Your screenwriter is writing the beat sheet")
-        need = ", ".join(EPISODE_BEATS if self.series else FILM_BEATS)
+        need_beats = beats_needed(self.series, self.inventing)
+        need = ", ".join(need_beats)
         is_micro = not self.series and float(self.settings.get("target_minutes") or 10) <= 1.5
         shape = (
             "one act per episode, each with a hook, rising stakes and a cliffhanger"
             if self.series
-            else ("one single concise act (1-2 scenes max, keeping strictly to the source story)" if is_micro else "three acts")
+            else ("one single concise act (1-2 scenes max, keeping strictly to the source story)" if is_micro
+                  else "three acts" if self.inventing else "the acts the source's own story falls into (one to three)")
         )
-        return self.ask(f"Write the beat sheet: {shape}, with numbered beats. It must name these beats: {need}. Give each act a 'share' of the "
+        keep = ("" if self.inventing else "Use only the events, characters and places of the source: add no antagonist, subplot, twist or "
+                "conflict it does not have, and give it as many acts and beats as its own story has. ")
+        return self.ask(f"Write the beat sheet: {shape}, with numbered beats. {keep}It must name these beats: {need}. Give each act a 'share' of the "
                         "runtime (the shares add up to 1). For EVERY beat, include 'viewer_expectation' (what concrete information or visual payoff "
                         "the viewer expects here) and 'open_loop' (the unanswered question, curiosity gap, or dramatic tension that pulls the viewer "
-                        f"into the next beat; empty only on the final closing beat). {PROMPT_BASELINES['beats']} "
+                        f"into the next beat; empty only on the final closing beat). {PROMPT_BASELINES['beats'] if self.inventing else ''} "
                         + ("" if self.series or is_micro else story_standards.brief(7) + " ") + self.rules() +
                         ' Reply as JSON: {"overview": {"title": "...", "genre": "...", "logline": "...", "theme": "...", '
-                        '"want": "the protagonist\'s external goal", "need": "their internal need or flaw", "antagonist": "..."}, '
+                        '"want": "the protagonist\'s external goal", "need": "their internal need or flaw", "antagonist": "... (none when the source has none)"}, '
                         '"acts": [{"n": 1, "name": "Act One", "purpose": "...", "share": 0.25, "beats": [{"n": 1, "name": '
                         '"Opening image", "description": "...", "viewer_expectation": "...", "open_loop": "..."}]}]}\n\n'
                         f"ADAPTATION PLAN:\n{json.dumps(plan, ensure_ascii=False)}\n\n{story}",
-                        "screenwriter", "read it in: beat sheet", beats_checker(self.series))
+                        "screenwriter", "read it in: beat sheet", beats_checker(self.series, need_beats))
 
     def treatment(self, story: str, beats: dict) -> dict:
         self.say("treatment", "Your screenwriter is writing the treatment")
@@ -681,23 +724,37 @@ class ReadItIn:
     def run_existing(self, src: dict) -> dict:
         """An existing screenplay: its scenes are used as they are (with blocks worked out), then only critiqued and polished."""
         scenes: list[dict] = []
-        for s in src["scripts"]:
-            for sc in sources.document(self.pdir, s["id"]).metadata.get("scenes", []):
-                els = []
-                for e in sc["elements"]:
-                    if e["type"] == "dialogue":
-                        els.append({"type": "dialogue", "character": e.get("character") or "VOICE", "text": e["text"]})
-                    elif e["type"] == "parenthetical" and els:
-                        continue
-                    elif e["type"] in ("action", "transition"):
-                        els.append({"type": e["type"], "text": e["text"]})
-                if not els or not re.match(r"^(INT|EXT|I/E)", sc["heading"] or "", re.I):
-                    continue
-                who = sorted({e["character"] for e in els if e["type"] == "dialogue"})
-                where = re.sub(r"^(?:INT|EXT|I/E)[\./\s]+", "", sc["heading"]).split(" - ")
-                scenes.append({**screenplay.clean_scene({"heading": sc["heading"], "elements": els}), "act": 1,
-                               "block": {"characters": who, "location": where[0].strip().lower(), "time_of_day": (where[1] if len(where) > 1 else "").strip().lower(),
-                                         "props": [], "wardrobe": [], "emotional_beat": "", "seconds": max(8, round(words(" ".join(e["text"] for e in els)) / 2.5))}})
+        raw_scenes = [sc for s in src["scripts"] for sc in sources.document(self.pdir, s["id"]).metadata.get("scenes", [])]
+        known = script_cast(raw_scenes)
+        for sc in raw_scenes:
+            els = []
+            note = ""                       # a parenthetical goes with the speaker's next line ("whispering")
+            src_els = sc["elements"]
+            for i, e in enumerate(src_els):
+                if e["type"] == "dialogue":
+                    d = {"type": "dialogue", "character": e.get("character") or "VOICE", "text": e["text"]}
+                    if note:
+                        d["note"] = note
+                        note = ""
+                    els.append(d)
+                elif e["type"] == "parenthetical":
+                    note = str(e.get("text") or "").strip().strip("()").strip()[:120]
+                    nxt = src_els[i + 1] if i + 1 < len(src_els) else {}
+                    if note and nxt.get("type") != "dialogue" and els and els[-1]["type"] == "dialogue":
+                        els[-1].setdefault("note", note)      # one that closes a speech belongs to the line before it
+                        note = ""
+                elif e["type"] in ("action", "transition"):
+                    note = ""
+                    els.append({"type": e["type"], "text": e["text"]})
+            if not els or not re.match(r"^(INT|EXT|I/E)", sc["heading"] or "", re.I):
+                continue
+            # everyone in the scene: its speakers, and the script's characters its action names (a dog that never speaks)
+            who = sorted({e["character"] for e in els if e["type"] == "dialogue"}
+                         | named_in(" ".join(e["text"] for e in els if e["type"] == "action"), known))
+            where = re.sub(r"^(?:INT|EXT|I/E)[\./\s]+", "", sc["heading"]).split(" - ")
+            scenes.append({**screenplay.clean_scene({"heading": sc["heading"], "elements": els}), "act": 1,
+                           "block": {"characters": who, "location": where[0].strip().lower(), "time_of_day": (where[1] if len(where) > 1 else "").strip().lower(),
+                                     "props": [], "wardrobe": [], "emotional_beat": "", "seconds": max(8, round(words(" ".join(e["text"] for e in els)) / 2.5))}})
         if not scenes:
             raise ReadError("The screenplay has no scenes with INT. / EXT. headings.")
         cov = self.stage("coverage", lambda: self.coverage(src))

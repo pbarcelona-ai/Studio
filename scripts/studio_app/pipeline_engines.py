@@ -59,6 +59,12 @@ _OLD_RE = re.compile(r"(?i)\b(?:elder(?:ly)?|old|aged|senior|grand(?:father|moth
                      r"gray-haired|white-haired|(?:[6-9]\d)[- ]?(?:year|yr)s?[- ]?old)\b")
 _WOMAN_RE = re.compile(r"(?i)\b(?:female|woman|women|girl|lady|mother|mom|mum|daughter|sister|wife|queen|princess|"
                        r"grandmother|grandma|aunt|she|her)\b")
+_MAN_RE = re.compile(r"(?i)\b(?:male|man|men|boy|father|dad|daddy|son|brother|husband|king|prince|grandfather|grandpa|"
+                     r"uncle|nephew|he|his|him)\b")
+_NOUN_WOMAN_RE = re.compile(r"(?i)\b(?:female|woman|women|girl|lady|mother|mom|mum|daughter|sister|wife|queen|princess|"
+                            r"grandmother|grandma|aunt|niece)\b")
+_NOUN_MAN_RE = re.compile(r"(?i)\b(?:male|man|men|boy|father|dad|daddy|son|brother|husband|king|prince|grandfather|"
+                          r"grandpa|uncle|nephew)\b")
 # the Qwen3-TTS voices by who they suit, best first (#18: Tommy, a boy, spoke as "Uncle Fu" from a hash of a name)
 _QWEN_BY = {("woman", "child"): ("Vivian", "Sohee"), ("man", "child"): ("Dylan", "Aiden"),
             ("woman", "adult"): ("Serena", "Ono_Anna", "Sohee", "Vivian"), ("man", "adult"): ("Ryan", "Aiden", "Eric", "Dylan"),
@@ -68,7 +74,15 @@ _QWEN_BY = {("woman", "child"): ("Vivian", "Sohee"), ("man", "child"): ("Dylan",
 def who_speaks(desc: str, kokoro_voice: str = "") -> tuple[str, str]:
     """(woman|man, child|adult|old) from a character's book words ("child", "a 9-year-old boy") and Kokoro voice."""
     d = str(desc or "")
-    sex = "woman" if (_WOMAN_RE.search(d) or kokoro_voice[1:2] == "f") else "man"
+    # the words first, the nouns before the pronouns ("a boy who loves his mother" is a boy); the Kokoro voice only
+    # when the words say nothing: the book's "child" voice is af_sky, and every boy was cast as a girl (Gemini C3)
+    w, m = len(_NOUN_WOMAN_RE.findall(d)), len(_NOUN_MAN_RE.findall(d))
+    if w == m:
+        w, m = len(_WOMAN_RE.findall(d)), len(_MAN_RE.findall(d))
+    if w != m:
+        sex = "woman" if w > m else "man"
+    else:
+        sex = "woman" if kokoro_voice[1:2] == "f" else "man"
     age = "child" if _CHILD_RE.search(d) else ("old" if _OLD_RE.search(d) else "adult")
     return sex, age
 
@@ -227,8 +241,19 @@ def _to_upscale(clip: Path, rec: dict[str, Any], want: dict[str, Any], first: Pa
     return clip                                            # rendered again
 
 
-def _finish(src: Path, out: Path, want: dict[str, Any]) -> None:
-    """The last pass over an enlarged clip: steady brightness (FFmpeg's deflicker), then the exact size of the target. Keeps its sound."""
+def scale_flags(pd: Path) -> str:
+    """How a clip is resized to the target: pixel by pixel for a pixel-art look (Lanczos blurred its grid and ringed its
+    edges; Gemini B9), Lanczos for every other look."""
+    try:
+        from studio_app import cast_check, lipsync_router
+        return "neighbor" if lipsync_router.style_route(cast_check.project_look(pd)).finisher == "pixel" else "lanczos"
+    except Exception:  # noqa: BLE001 - no look: the usual resize
+        return "lanczos"
+
+
+def _finish(src: Path, out: Path, want: dict[str, Any], flags: str = "lanczos") -> None:
+    """The last pass over an enlarged clip: steady brightness (FFmpeg's deflicker), then the exact size of the target
+    (`flags`: FFmpeg's resize, see scale_flags). Keeps its sound."""
     size = _size(src)
     if not size:
         raise PlanError("the enlarged clip could not be read")
@@ -236,7 +261,7 @@ def _finish(src: Path, out: Path, want: dict[str, Any]) -> None:
     steps = ["deflicker=size=5:mode=pm"] if want["deflicker"] else []
     if want["target"] != "none" and abs(_fit(size, want["target"]) - 1) > 0.002:
         box = sorted(TARGETS[want["target"]], reverse=w >= h)
-        steps.append(f"scale={box[0]}:{box[1]}:force_original_aspect_ratio=decrease:force_divisible_by=2:flags=lanczos")
+        steps.append(f"scale={box[0]}:{box[1]}:force_original_aspect_ratio=decrease:force_divisible_by=2:flags={flags}")
     if not steps:
         shutil.copyfile(src, out)
         return
@@ -268,6 +293,7 @@ def _v2_upscale_run(r: Request):
     keep.mkdir(parents=True, exist_ok=True)
     todo = [(p, src) for p in clips if (src := _to_upscale(p, done.get(p.stem) or {}, want, keep / p.name))]
     made, failed, new = [], [], {}
+    flags = scale_flags(pd)
     with tempfile.TemporaryDirectory(prefix="studio-up-") as td:
         items = [{"video": str(src), "out": str(Path(td) / p.name)} for p, src in todo]
         if engine == "none":                               # no AI detail: only the target size and the de-flickering
@@ -288,7 +314,7 @@ def _v2_upscale_run(r: Request):
             render_jobs.report(phase="finish", progress=0.95, step=n + 1, total=len(todo), label="Fitting the clips to the target size")
             ready = Path(td) / f"{p.stem}.ready.mp4"
             try:
-                _finish(Path(it["out"]), ready, want)
+                _finish(Path(it["out"]), ready, want, flags)
             except (PlanError, subprocess.TimeoutExpired) as e:
                 failed.append({"shot_id": p.stem, "error": str(e)})
                 continue

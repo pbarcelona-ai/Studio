@@ -240,6 +240,9 @@ def test_a_picture_without_people_drops_the_styles_skin_and_fabric_clauses():
              "and woven fabric textures, motivated practical lighting, organic film grain")
     out = t.style_without_people(style)
     assert "skin" not in out and "fabric" not in out and "organic film grain" in out
+    # Gemini B7: a puppet or plush look's own material stays; only the human surfaces go
+    felt = "handmade felt puppet stop-motion, stitched felt and yarn fabric textures, groomed hair strands, soft key light"
+    assert t.style_without_people(felt) == "handmade felt puppet stop-motion, stitched felt and yarn fabric textures, soft key light"
 
 
 def test_set_plate_style_keeps_craft_words_and_leads_the_prompt(tmp_path, monkeypatch):

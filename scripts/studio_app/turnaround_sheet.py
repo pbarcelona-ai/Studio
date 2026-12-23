@@ -109,11 +109,13 @@ def _machine_eyes(desc: str) -> str:
     return "lens or sensor eyes"
 
 
-_PEOPLE_SURFACE_RE = re.compile(r"(?i)\b(?:skin|hair|fabric|pores|freckles|makeup|wardrobe|clothing)\b")
+# human surfaces only: "fabric", "felt" and "yarn" are what a puppet, plush or stop-motion look is made of, and
+# went with them (Gemini B7); "skin and woven fabric textures" still goes, for its skin
+_PEOPLE_SURFACE_RE = re.compile(r"(?i)\b(?:skin|hair|pores|freckles|makeup|wardrobe|clothing)\b")
 
 
 def style_without_people(style: str) -> str:
-    """A style line for a picture with no person in it: its clauses about skin, hair and fabric go ("natural
+    """A style line for a picture with no person in it: its clauses about skin, hair and clothes go ("natural
     unretouched skin and woven fabric textures" put a woman into a robot-and-crows rooftop shot; the model draws
     every noun). Other clauses are kept word for word."""
     parts = [x.strip() for x in str(style or "").split(",")]

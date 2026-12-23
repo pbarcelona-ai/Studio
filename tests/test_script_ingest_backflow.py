@@ -177,3 +177,29 @@ def test_real_trelby_file_with_settings_block_and_wrapped_lines(tmp_path: Path) 
 
     pdir = step_layout.project_path(tmp_path / "fox_kobold")
     assert screenplay_import.ingest_script_with_backflow(pdir, trelby)["scenes"] == 2
+
+
+def test_a_screenplay_saved_as_text_is_imported_word_for_word(tmp_path: Path) -> None:
+    """A screenplay in a .txt file (or PDF / Word) is found by its scene headings and imported like a .fountain: its
+    headings, cues and lines kept, the story locked. A story in a .txt file stays prose (Gemini assessment, A3)."""
+    import story_lock
+    pdir = step_layout.project_path(tmp_path / "txt_film")
+    script = tmp_path / "saturn.txt"
+    script.write_text(
+        "INT. LIVING ROOM - DAY\n\nTommy builds a rocket from a box.\n\nTOMMY\nLet's go to Saturn!\n\n"
+        "INT. BRIDGE - DAY\n\nJudah wags his tail.\n\nTOMMY\nHold on, crew!\n\n"
+        "INT. KITCHEN - DAY\n\nMom sets out lunch.\n\nMOM\nWelcome home, Captain.\n",
+        encoding="utf-8",
+    )
+    out = screenplay_import.screenplay_text_file(pdir, script)
+    assert out is not None and out.suffix == ".fountain"
+    res = screenplay_import.ingest_script_with_backflow(pdir, out)
+    assert res["scenes"] == 3
+    s1 = screenplay.load_scene(pdir, "S001")
+    assert s1["heading"] == "INT. LIVING ROOM - DAY"
+    assert any(e.get("type") == "dialogue" and e.get("text") == "Let's go to Saturn!" for e in s1["elements"])
+    assert story_lock.kind(pdir) == "screenplay"
+
+    story = tmp_path / "story.txt"
+    story.write_text("Tommy and his dog Judah build a rocket from a box and fly to Saturn. " * 40, encoding="utf-8")
+    assert screenplay_import.screenplay_text_file(pdir, story) is None

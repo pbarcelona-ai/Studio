@@ -1,4 +1,4 @@
-"""What each dialogue WAV was recorded from: its text and its shot (#9). `audio/dialogue/recorded.json`.
+"""What each dialogue WAV was recorded from: its text, its shot (#9) and who says it. `audio/dialogue/recorded.json`.
 
 - A line whose text changed since it was recorded counts as not recorded (Step 16 and Make Full Film record it again).
 - The mix places a line at the start of its shot.
@@ -23,8 +23,9 @@ def load(pd: Path) -> dict[str, dict[str, Any]]:
         return {}
 
 
-def record(pd: Path, items: list[tuple[str, str]]) -> None:
-    """[(line id "S002-04", text)] just recorded: kept with the shot that speaks it."""
+def record(pd: Path, items: list[tuple[str, ...]]) -> None:
+    """[(line id "S002-04", text[, speaker])] just recorded: kept with the shot that speaks it and its speaker (the
+    lip-sync's mouth)."""
     if not items:
         return
     import shot_sync
@@ -33,10 +34,12 @@ def record(pd: Path, items: list[tuple[str, str]]) -> None:
     except Exception:  # noqa: BLE001 - no shot list yet: the shot is found again at the mix
         shots = {}
     d = load(pd)
-    for lid, text in items:
+    for lid, text, *who in items:
         sc, _, n = str(lid).rpartition("-")
         shot = shots.get((sc.upper(), int(n))) if n.isdigit() else None
         d[lid] = {"text": " ".join(str(text or "").split()), "shot": shot or ""}
+        if who and str(who[0] or "").strip():
+            d[lid]["speaker"] = str(who[0]).strip()
     p = _path(pd)
     p.parent.mkdir(parents=True, exist_ok=True)
     tmp = p.with_suffix(".json.tmp")

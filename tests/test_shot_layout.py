@@ -205,6 +205,67 @@ def test_compiled_keyframe_sends_the_layout_as_the_last_picture(tmp_path: Path, 
     assert sent[-1][1] == ["robot.png", "roof.png"] and "blocking sketch" not in sent[-1][0]
 
 
+def test_layout_and_end_picture_only_where_they_help(tmp_path: Path, monkeypatch) -> None:
+    """Gemini B2/B3: with no choice made for the render, the grey layout sketch stays out for FLUX.2 Klein 4B and when
+    three pictures are already sent; the end keyframe is drawn only when Step 19 is Wan2GP (the one engine that uses it),
+    and a stale one is removed."""
+    import json as _json
+    from studio_app import routes_post as rp
+    from studio_app import keyframe_context, keyframe_store, shot_compiler
+
+    refs = [tmp_path / "robot.png", tmp_path / "roof.png"]
+    for p in refs:
+        p.write_bytes(b"x" * 200)
+    lay = tmp_path / "S001-01.png"
+    lay.write_bytes(b"x" * 200)
+    plan = {"prompt": "Image 1 is The Robot. Wide shot.", "refs": refs,
+            "roles": [{"image": 1, "role": "character", "name": "The Robot", "label": "Image 1 is The Robot."}],
+            "cast": ["The Robot"], "props": [], "set": "rooftop", "scene_id": "S001", "shot": {"type": "WS"},
+            "heading": "EXT. ROOFTOP", "shot_id": "S001-01"}
+    sent: list[list[str]] = []
+    ends: list[int] = []
+
+    def fake_draw(text, out, **kw):
+        sent.append([p.name for p in kw["ref_images"]])
+        out.write_bytes(b"x" * 200)
+        return "sd_cli:flux2-klein-9b"
+
+    monkeypatch.setenv("STUDIO_SHOT_LAYOUTS", "1")
+    monkeypatch.setattr(keyframe_context, "load_keyframe_project_context", lambda *_a, **_k: {})
+    monkeypatch.setattr(keyframe_context, "compute_scene_seed", lambda *_a: 7)
+    monkeypatch.setattr(shot_compiler, "plan_shot", lambda *_a, **_k: dict(plan, refs=list(refs)))
+    monkeypatch.setattr(shot_compiler, "plan_end", lambda *_a, **_k: ends.append(1))
+    monkeypatch.setattr(rp, "_render_keyframe_local_or_gemini", fake_draw)
+    monkeypatch.setattr(rp, "_cast_checked_picture", lambda *_a, **_k: {"ran": False})
+    monkeypatch.setattr(rp, "_shot_entry", lambda *_a: {})
+    monkeypatch.setattr(rp, "_shot_layout_picture", lambda *_a: lay)
+    monkeypatch.setattr(keyframe_store, "record_render", lambda *_a, **_k: None)
+
+    class Req:
+        def __init__(self, body):
+            self.body = body
+
+    out = tmp_path / "kf.png"
+    stale = tmp_path / "S001-01.end.png"
+    stale.write_bytes(b"x" * 200)
+    picks = tmp_path / "step_models.json"
+
+    def render(**body):
+        rp._render_compiled_keyframe(Req(body), "t", tmp_path, "S001-01", plan["prompt"], out, "/file/t/kf.png", [])
+        return sent[-1]
+
+    picks.write_text(_json.dumps({"18": "flux2-klein-9b", "19": "ltx25"}), encoding="utf-8")
+    assert render() == ["robot.png", "roof.png", "S001-01.png"]               # Klein 9B, two pictures: the sketch helps
+    assert ends == [] and not stale.exists()                                   # LTX: no end picture, the old one gone
+    picks.write_text(_json.dumps({"18": "flux2-klein-4b", "19": "wan2gp"}), encoding="utf-8")
+    assert render() == ["robot.png", "roof.png"]                               # Klein 4B copies the grey blocks
+    assert ends == [1]                                                         # Wan2GP animates to the end picture
+    refs.append(tmp_path / "set.png")
+    refs[-1].write_bytes(b"x" * 200)
+    assert render(engine="flux2-klein-9b") == ["robot.png", "roof.png", "set.png"]   # three pictures already
+    assert render(engine="flux2-klein-9b", use_blender_layout=True)[-1] == "S001-01.png"   # asked for: it goes in
+
+
 def test_set_landmarks_stand_behind_the_action() -> None:
     book = {**BOOK, "locations": [{"name": "ROOFTOP", "token": "flat urban rooftop; three empty planters in a row, "
                                                                "overturned pots, dead tomato vines"}]}

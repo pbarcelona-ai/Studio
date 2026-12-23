@@ -389,6 +389,42 @@ def test_micro_short_skips_development_and_caps_shot_bloat(tmp_path):
     assert all(s["seconds"] >= 3.0 for s in shots)
 
 
+def test_a_longer_film_is_capped_too_and_never_loses_a_line(tmp_path):
+    """Gemini A6: the shot budget held only for films up to 95 s (Tommy and Judah, 6.5 min planned, got 201 shots and
+    ran 9.2 min). Now every length is capped, and a shot that speaks a line is always kept, whatever its priority."""
+    import shot_list
+
+    pd = tmp_path / "five_min"
+    (pd / "screenplay").mkdir(parents=True)
+    (pd / "readin").mkdir(parents=True)
+    production.save(pd, {**production.defaults(), "target_minutes": 5})
+    (pd / "five_min.json").write_text(json.dumps({
+        "title": "Five", "setting": "home", "music_theme": "",
+        "characters": [{"name": "Jack", "token": "a man in a grey coat", "voice": "male",
+                        "personality": {"temperament": "calm", "motivation": "home", "speech": "terse", "mannerisms": "still", "movement": "slow"}}],
+        "locations": [{"name": "Office", "token": "dark office"}], "props": []}), encoding="utf-8")
+    (pd / "adaptation").mkdir(parents=True)
+    (pd / "adaptation" / "adaptation.json").write_text(json.dumps({"runtime_minutes": 5, "scenes": [
+        {"id": "S001", "seconds": 30.0, "characters": ["Jack"], "location": "Office", "time_of_day": "night"}]}), encoding="utf-8")
+    (pd / "screenplay" / "scene-S001.json").write_text(json.dumps({"scene": "S001", "heading": "INT. OFFICE - NIGHT", "elements": [
+        {"type": "action", "text": "Jack listens to the rain."}, {"type": "dialogue", "character": "JACK", "text": "Not tonight."},
+        {"type": "dialogue", "character": "JACK", "text": "Go home."}]}), encoding="utf-8")
+    lines = {15: "Not tonight.", 19: "Go home."}
+
+    def _bloated_ask(prompt, roles, step, validate):
+        if "scene" in step:
+            return {"breakdown": {"intent": "x", "emotional_beat": "x", "blocking": "x", "performance": "x"}, "shots": [
+                {"type": "MS", "lens_mm": 35, "height": "eye", "angle": "straight", "movement": "static", "composition": "framed",
+                 "lighting": "low-key", "blocking": "desk", "action": f"beat {i}", "expression": "grim", "dialogue": lines.get(i, ""),
+                 "sound": "rain", "seconds": 1.5, "transition": "cut", "priority": 1 if i <= 6 else 3, "characters": ["Jack"],
+                 "props": [], "source": "ai"} for i in range(1, 21)]}
+        return {"issues": []}
+
+    shots = shot_list.write(pd, _bloated_ask, say=lambda *a: None, force=True, run_ai_audit=False)["scenes"][0]["shots"]
+    assert len(shots) <= 9
+    assert [s["dialogue"] for s in shots if s.get("dialogue")] == ["Not tonight.", "Go home."]
+
+
 # 9. No exterior typewriter bleed, interior neon boundary, and actor age/clone lock ----------------
 
 def test_no_exterior_typewriter_and_interior_neon_and_age_lock(tmp_path):

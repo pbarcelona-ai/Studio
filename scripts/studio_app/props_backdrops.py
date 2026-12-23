@@ -322,6 +322,14 @@ _FILM_CAMERA_RE = re.compile(r"(?i)\b(?:to|at|into|toward|towards|past|from|behi
                              r"rises|drifts|finds|lingers|cuts|angle|move)\b")
 
 
+_PANE_RE = re.compile(r"(?i)\b(?:window|windows|view\s?screen|viewport|pane|panes|windshield|windscreen|porthole|"
+                      r"screen|dome|canopy|glass\s+wall|display\s+case|aquarium|tank)\b")
+_SKY_RE = re.compile(r"(?i)\b(?:saturn|planet|planets|jupiter|uranus|neptune|moon|orbit|smoke|tree|trees|ripples?|"
+                     r"pond|water|halo|space)\b")
+_WORN_NOUNS = frozenset({"hat", "scarf", "mask", "helmet"})      # jewellery stays: "his ring" is often the story's object
+_WEAR_VERBS = frozenset({"wears", "wearing", "wore", "in", "under", "adjusts", "tips", "dons", "removes", "puts"})
+
+
 def _not_an_object(noun: str, m: re.Match, text: str) -> bool:
     """A word the scan matches that is not a prop in this sentence (robot 2-minute film, Step 10 listed Chest, Coin
     and Note): a size or kind made with a hyphen ("a coin-sized disc"), a body part after a possessive ("on its
@@ -341,6 +349,17 @@ def _not_an_object(noun: str, m: re.Match, text: str) -> bool:
         return True                                         # "the chest plate": a part of a body or a machine
     if any(w in ("on", "in", "at", "of", "across") for w in words[1:-1]):
         return True                                         # "the light on its chest": the object is the light
+    # Gemini B5 (Tommy and Judah: Glass, Rings and Ball were drawn as props of their own)
+    near = text[max(0, m.start() - 50):m.end() + 50]
+    if noun == "glass" and _PANE_RE.search(near) and not re.match(r"(?i)\s+of\b", text[m.end():]):
+        return True                                         # "against the viewscreen glass": the window, not a glass
+    if noun == "ring" and _SKY_RE.search(near):
+        return True                                         # "Saturn's rings": the planet, not a ring
+    if words[0] in ("a", "an") and text[:m.start()].rstrip().endswith(",") and re.match(r"\s*[,;)—–-]", text[m.end():]):
+        return True                                         # "the sun, a golden ball, rises": a likeness, not a ball
+    if noun in _WORN_NOUNS and before and (before[-1] in ("his", "her", "their", "its", "my", "your", "our")
+                                           or (len(before) >= 2 and before[-2] in _WEAR_VERBS)):
+        return True                                         # "in his hat", "wears a scarf": wardrobe (Step 11's)
     if noun == "note":
         start = max(text.rfind(".", 0, m.start()), text.rfind("!", 0, m.start()), text.rfind("?", 0, m.start())) + 1
         end = min([i for i in (text.find(".", m.end()), text.find("!", m.end()), text.find("?", m.end())) if i >= 0]

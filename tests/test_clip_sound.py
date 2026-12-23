@@ -159,3 +159,11 @@ def test_no_licence_is_shown_where_a_model_is_picked():
         text = (ROOT / "web" / f).read_text(encoding="utf-8").lower()
         assert "non-commercial" not in text and "h3 licence" not in text and "research license" not in text, f
     assert "model_licences" in (ROOT / "web/static/js/menubar.js").read_text(encoding="utf-8")
+
+
+def test_a_film_without_music_leaves_an_old_score_out(film):
+    """No background music: an earlier run's score_master.wav on disk is not mixed in (Gemini C1)."""
+    wav(film / "audio" / "foley" / "scene_S001.wav", 0.1)
+    wav(film / "audio" / "score" / "score_master.wav", 0.3, seconds=3)
+    assert levels(film, ducking=False) == [0.4, 0.4, 0.4]
+    assert levels(film, ducking=False, use_score=False) == [0.1, 0.1, 0.1]

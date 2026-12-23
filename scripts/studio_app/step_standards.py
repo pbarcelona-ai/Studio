@@ -106,7 +106,8 @@ MOJIBAKE = re.compile(r"â€[™œ\x9d“”˜¦“–—]|Ã[©¨¡¢£¤¥¦�
 KNOWN_ENGINES = {"auto", "comfyui", "wan2gp", "wan2gp_standard", "wan_diffusers", "diffusers", "gemini", "flux",
                  "local", "ffmpeg", "kokoro", "elevenlabs", "piper", "latentsync", "mmaudio", "stable_audio", "cloud",
                  "kaggle", "ollama", "sdxl", "qwen", "fal", "replicate", "openai", "veo", "kling", "runway",
-                 "claude", "codex", "sd_cli", "pack:", "flux2", "local_synth", "nvenc", "cpu_ffmpeg", "off"}
+                 "claude", "codex", "sd_cli", "pack:", "flux2", "local_synth", "nvenc", "cpu_ffmpeg", "off",
+                 "pika_h3_flex", "pika_h3_flex_turbo", "ltx25_uncensored"}      # Step 19's MiniMax H3 engines were flagged unknown (Gemini D2)
 
 
 # ---------------------------------------------------------------------------------------------------------- helpers

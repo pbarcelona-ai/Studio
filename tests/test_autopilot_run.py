@@ -382,3 +382,25 @@ def test_the_window_opens_with_the_saved_choices_and_saves_each_change() -> None
     src = (Path(__file__).resolve().parents[1] / "web" / "static" / "js" / "studio_v2.js").read_text(encoding="utf-8")
     assert "/api/v2_autopilot_settings?project=${encodeURIComponent(bookSlug)}" in src
     assert 'rawCallApi("/api/v2_autopilot_settings", { project: bookSlug, cfg: { [k]: e.target.value } })' in src
+
+
+def test_every_place_gets_a_set_and_the_frame_is_the_projects(studio, monkeypatch) -> None:
+    """Gemini A5/B8/D1: no 6-set cap (a 7th place got no set picture), the keyframes in the project's aspect ratio (a 9:16
+    short stayed 16:9), the Step 21 edit rebuilt before the mix, and no background music unless it was asked for."""
+    places = [{"name": f"Place {i}"} for i in range(1, 9)]
+    real = studio.__call__
+
+    def call(method, path, req):
+        if path == "/api/continuity_book":
+            studio.calls.append((method, path, dict(req.body or {})))
+            return 200, {"book": {"characters": ["Tommy"], "locations": places}}
+        return real(method, path, req)
+    monkeypatch.setattr(autopilot_run, "dispatch", call)
+    monkeypatch.setattr(autopilot_run, "_aspect", lambda slug: "9:16")
+    autopilot_run.run("demo", {**CFG, "scoreMood": "none"}, {}, {"engine": "local"}, "wan22")
+    assert [b["name"] for b in studio.bodies("/api/v2_set_render")] == [p["name"] for p in places]
+    assert {b["aspect_ratio"] for b in studio.bodies("/api/v2_keyframe_render")} == {"9:16"}
+    posts = studio.paths("POST")
+    assert "/api/edl_edit" in posts and posts.index("/api/edl_edit") < posts.index("/api/v2_audio_mix_render")
+    assert studio.bodies("/api/edl_edit") == [{"project": "demo", "op": "reassemble"}]
+    assert studio.bodies("/api/v2_audio_mix_render")[0]["score"] is False

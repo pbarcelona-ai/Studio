@@ -399,6 +399,32 @@ def parse_trelby(trelby_path: Path) -> list[dict]:
     return scenes
 
 
+SCRIPT_SUFFIXES = (".fdx", ".fountain", ".fntn", ".trelby")
+TEXT_SUFFIXES = (".txt", ".md", ".pdf", ".docx", ".html", ".htm", ".rtf", ".odt")
+
+
+def screenplay_text_file(pdir: Path, src_file: Path) -> Path | None:
+    """A screenplay saved as text, PDF or Word (scene headings on their own lines): its text as a Fountain file in the
+    project's source folder, to be imported word for word like a .fountain. None when the file is prose (a story or a
+    book), which is read in as chapters. The test runs on the text as it was written, before the book reader joins its
+    lines into paragraphs (that lost every heading and character cue)."""
+    if src_file.suffix.lower() not in TEXT_SUFFIXES:
+        return None
+    import book_formats
+    import sources
+    try:
+        book = book_formats.read_book(src_file, ocr=False)
+    except Exception:  # noqa: BLE001 - unreadable here: the book reader reports it
+        return None
+    text = "\n\n".join(book.pages).replace("\r\n", "\n").replace("\r", "\n").strip()
+    if not sources.looks_like_screenplay(text):
+        return None
+    out = pdir / "source" / f"{src_file.stem}.fountain"
+    out.parent.mkdir(parents=True, exist_ok=True)
+    out.write_text(text + "\n", encoding="utf-8", newline="\n")      # a cue and its line stay on adjacent lines
+    return out
+
+
 def parse_script_file(script_path: Path) -> list[dict]:
     """Parse `.fdx`, `.fountain`/`.fntn`, or `.trelby` into scene dicts."""
     suf = script_path.suffix.lower()
@@ -650,6 +676,8 @@ def ingest_script_with_backflow(pdir: Path, script_path: Path) -> dict:
     }
     (pdir / "chapters.json").write_text(json.dumps(chapters_doc, indent=2), encoding="utf-8")
     (pdir / "source_text.txt").write_text(full_script_text, encoding="utf-8")
+    import story_lock                                      # the user's own screenplay: used word for word (#10)
+    story_lock.record(pdir, "screenplay", words)
 
     # Step 01: Record project metadata
     (pdir / "project.json").write_text(

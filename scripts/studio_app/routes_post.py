@@ -940,10 +940,13 @@ def _v2_ingest_book(r: Request):
     if src_file is None:
         raise PlanError(f"Could not find source book file for '{slug}'. Save or upload the book in Step 01 first.")
 
-    if src_file.suffix.lower() in (".fdx", ".fountain", ".fntn", ".trelby"):
-        import screenplay_import
+    import screenplay_import
 
-        res = screenplay_import.ingest_script_with_backflow(pd, src_file)
+    # a screenplay saved as .txt / .pdf / .docx is imported word for word too, not unwrapped into prose and rewritten
+    script_file = src_file if src_file.suffix.lower() in screenplay_import.SCRIPT_SUFFIXES \
+        else screenplay_import.screenplay_text_file(pd, src_file)
+    if script_file is not None:
+        res = screenplay_import.ingest_script_with_backflow(pd, script_file)
         return {"status": "ok", "slug": slug, **res, "source": src_file.name}
 
     info = _run_book_ingest_sync(slug, src_file)
@@ -2065,6 +2068,7 @@ def _v2_dialogue_render(r: Request):
     indextts_jobs: list[dict[str, Any]] = []
     extra_jobs: list[tuple[str, str, float, dict[str, Any]]] = []      # (line id, voice, speed, job item) for engines.py
     line_texts: dict[str, str] = {}                 # what each line is recorded from (dialogue_record: its text, its shot)
+    line_who: dict[str, str] = {}                   # ...and who says it (the lip-sync's speaker, Gemini C2)
     for item in items:
         lid = str(item.get("id") or "").strip()
         character = str(item.get("character") or "").strip()
@@ -2072,6 +2076,7 @@ def _v2_dialogue_render(r: Request):
         if not lid or not raw_text:
             continue
         line_texts["".join(c for c in lid if c.isalnum() or c in "-_")] = raw_text
+        line_who["".join(c for c in lid if c.isalnum() or c in "-_")] = character
         import screenplay as _sp_mod
         if _sp_mod.is_stage_direction_only(raw_text, character):
             continue
@@ -2181,7 +2186,8 @@ def _v2_dialogue_render(r: Request):
             log.debug("dialogue_lines.json engine save failed: %s", e)
 
     from studio_app import dialogue_record
-    dialogue_record.record(pd, [(x["id"], line_texts.get(x["id"], "")) for x in rendered if x["id"] in line_texts])
+    dialogue_record.record(pd, [(x["id"], line_texts.get(x["id"], ""), line_who.get(x["id"], ""))
+                                for x in rendered if x["id"] in line_texts])
     out: dict[str, Any] = {"status": "ok", "engine": engine, "rendered": rendered}
     if failed:
         out["failed"] = failed
@@ -4440,6 +4446,29 @@ def _find_character_turnaround_refs(
     return [p for p, _src in refs]
 
 
+END_FRAME_ENGINES = ("wan2gp",)        # the Step 19 engines that animate from a start to an end keyframe
+
+
+def _video_uses_end_frame(pd: Path) -> bool:
+    """True when the project's Step 19 pick animates to an end keyframe (Wan2GP). Auto starts with LTX (ComfyUI), which
+    does not, so no end picture is drawn for it."""
+    from studio_app import routes_get
+
+    pick = str(routes_get._read_step_models(pd).get(str(step_numbers.VIDEO)) or "").strip().lower()
+    pick = {"pack:video-wan2": "wan2gp"}.get(pick, pick)
+    return any(pick == e or pick.startswith(e + ":") for e in END_FRAME_ENGINES)
+
+
+def _keyframe_model_is_klein4b(pd: Path, out_png: Path, engine: str) -> bool:
+    """The Step 18 picture is drawn by FLUX.2 Klein 4B (the render's engine, else the project's Step 18 pick)."""
+    from studio_app import routes_get
+
+    pick = engine.strip().lower()
+    if pick in ("", "auto", "local", "computer", "comfyui"):
+        pick = str(routes_get._read_step_models(pd).get(str(step_numbers.KEYFRAMES)) or "").strip().lower()
+    return pick in ("flux2-klein-4b", "pack:image-flux2-klein") or "klein-4b" in pick or "klein_4b" in pick
+
+
 def _render_compiled_keyframe(r: Request, slug: str, pd: Path, shot_id: str, prompt: str, out_png: Path,
                               rel_url: str, found: list[Any]) -> dict[str, Any] | None:
     """Step 18 with the compiled prompt (shot_compiler): the approved pictures carry identity, the prompt names each
@@ -4463,6 +4492,10 @@ def _render_compiled_keyframe(r: Request, slug: str, pd: Path, shot_id: str, pro
     use_layout = r.body.get("use_blender_layout")
     if use_layout is None:      # on unless turned off for this render or for the Studio (STUDIO_SHOT_LAYOUTS=0)
         use_layout = os.environ.get("STUDIO_SHOT_LAYOUTS", "1").strip().lower() not in ("0", "false", "no", "off")
+        # ...and off where the grey sketch does more harm than good (Gemini B2): FLUX.2 Klein 4B copies its blocks into
+        # the picture, and with three or more pictures already (cast, props, set) one more crowds out the cast
+        if use_layout and (len(refs) >= 3 or _keyframe_model_is_klein4b(pd, out_png, str(r.body.get("engine") or ""))):
+            use_layout = False
     # the ComfyUI graph takes 4 pictures: there the layout goes in only when the plan leaves room
     room = len(refs) < 4 or "comfyui" not in (str(r.body.get("engine") or "auto").strip().lower(), _infer_step_default_model(out_png))
     layout = _shot_layout_picture(pd, shot_id, plan) if (bool(use_layout) and room) else None
@@ -4497,7 +4530,12 @@ def _render_compiled_keyframe(r: Request, slug: str, pd: Path, shot_id: str, pro
     # the end keyframe: where the shot arrives (Step 19 animates from the start picture to it)
     end_info: dict[str, Any] = {"rendered": False}
     end_png = out_png.with_name(f"{shot_id}.end.png")
-    if bool(r.body.get("end_frame", True)):
+    # only a video model that animates to an end picture uses it (Wan2GP): for LTX, MiniMax H3 or Pika it was a second
+    # picture drawn and checked for every shot and never seen (Gemini B3). end_frame=true asks for it all the same.
+    want_end = r.body.get("end_frame")
+    if want_end is None:
+        want_end = _video_uses_end_frame(pd)
+    if bool(want_end):
         end_plan = shot_compiler.plan_end(pd, slug, shot_id, out_png, ctx=kf_ctx)
         if end_plan is not None:
             try:
@@ -8303,8 +8341,8 @@ def _splice_lipsync_into_full_clip(
             "-i", str(orig_mp4),
             "-i", str(synced_mp4),
             "-filter_complex", fg,
-            "-map", "[vout]",
-            "-c:v", "libx264", "-pix_fmt", "yuv420p", "-r", "24", "-movflags", "+faststart",
+            "-map", "[vout]", "-map", "0:a?",          # the clip's own sound stays with it (Gemini C5)
+            "-c:v", "libx264", "-pix_fmt", "yuv420p", "-r", "24", "-c:a", "aac", "-movflags", "+faststart",
             str(out_mp4),
         ]
         proc = subprocess.run(cmd, stdin=subprocess.DEVNULL, capture_output=True, text=True, timeout=300)
@@ -8325,8 +8363,8 @@ def _splice_lipsync_into_full_clip(
             "-i", str(synced_mp4),
             "-i", str(orig_mp4),
             "-filter_complex", fg,
-            "-map", "[vout]",
-            "-c:v", "libx264", "-pix_fmt", "yuv420p", "-r", "24", "-movflags", "+faststart",
+            "-map", "[vout]", "-map", "1:a?",          # the original clip's sound, whole (Gemini C5)
+            "-c:v", "libx264", "-pix_fmt", "yuv420p", "-r", "24", "-c:a", "aac", "-movflags", "+faststart",
             str(out_mp4),
         ]
         proc = subprocess.run(cmd, stdin=subprocess.DEVNULL, capture_output=True, text=True, timeout=300)
@@ -8382,6 +8420,9 @@ def _speaking_shot_pairs(pd: Path, shot_filter: str = "") -> list[dict[str, Any]
         except (OSError, ValueError):
             pass
 
+    from studio_app import dialogue_record
+    recorded = dialogue_record.load(pd)
+
     # Map each scheduled dialogue WAV to the rendered shot slot covering its start time
     by_shot: dict[str, list[Path]] = {}
     for wav_p, t_start in scheduled:
@@ -8403,9 +8444,12 @@ def _speaking_shot_pairs(pd: Path, shot_filter: str = "") -> list[dict[str, Any]
         if not (mp4.is_file() and mp4.stat().st_size > 100):
             continue
         w_sc, w_idx = _parse_dialogue_stem(wavs[0].stem)
-        speaker = line_speakers.get((w_sc, w_idx), "")
         sh_meta = shot_info_map.get(sid) or {}
         chars = [str(c).strip() for c in (sh_meta.get("characters") or []) if str(c).strip()]
+        # who said the line when it was recorded, else who says it in the screenplay at that place now (a line moved
+        # or renumbered since gave the mouth to the other character; Gemini C2), else the shot's one character
+        speaker = (str((recorded.get(wavs[0].stem) or {}).get("speaker") or "").strip()
+                   or line_speakers.get((w_sc, w_idx), "") or (chars[0] if len(chars) == 1 else ""))
         blk_blob = f"{sh_meta.get('composition', '')} {sh_meta.get('blocking', '')} {sh_meta.get('action', '')}"
         side = _infer_two_shot_speaker_side(speaker, chars, blk_blob)
         pairs.append({
@@ -9184,9 +9228,11 @@ def _mix_stems_to_wav(
     foley_db: float = -3.0,
     score_db: float = -6.0,
     ducking: bool = True,
+    use_score: bool = True,
 ) -> int:
     """Mix dialogue (placed at exact rendered shot timecodes when a timeline exists) over stereo Foley & Score
-    into a 48 kHz 16-bit Stereo WAV. Returns the length in stereo frames."""
+    into a 48 kHz 16-bit Stereo WAV. Returns the length in stereo frames. use_score=False leaves the score out even
+    when an earlier run's score_master.wav is still on disk (a film made without music)."""
     import array
     import wave
 
@@ -9244,7 +9290,7 @@ def _mix_stems_to_wav(
     foley_file = foley_dir / "foley_master.wav"
     score_file = pd / "audio" / "score" / "score_master.wav"
     master_fol_l, master_fol_r = _read_stereo_48k(foley_file) if foley_file.is_file() else ([], [])
-    score_l, score_r = _read_stereo_48k(score_file) if score_file.is_file() else ([], [])
+    score_l, score_r = _read_stereo_48k(score_file) if (use_score and score_file.is_file()) else ([], [])
 
     # Discover Step 17 per-scene custom SFX WAVs (audio/foley/scene_<id>.wav) keyed by normalized scene key
     scene_sfx_files: dict[str, Path] = {}
@@ -9365,6 +9411,7 @@ def _v2_audio_mix_render(r: Request):
     foley_db = float(r.body.get("foley_db", -3.0))
     score_db = float(r.body.get("score_db", -6.0))
     ducking = bool(r.body.get("ducking", True))
+    use_score = bool(r.body.get("score", True))        # false: no background music, whatever score file is on disk
 
     # Save mix settings
     pp_path = pd / "postprod_v2.json"
@@ -9374,7 +9421,8 @@ def _v2_audio_mix_render(r: Request):
             cur = json.loads(pp_path.read_text(encoding="utf-8")) or {}
         except Exception:
             cur = {}
-    cur["mix"] = {"dialogue_db": dlg_db, "foley_db": foley_db, "score_db": score_db, "ducking": ducking, "lufs": int(r.body.get("lufs", -16))}
+    cur["mix"] = {"dialogue_db": dlg_db, "foley_db": foley_db, "score_db": score_db, "ducking": ducking, "lufs": int(r.body.get("lufs", -16)),
+                  "score": use_score}
     pp_path.write_text(json.dumps(cur, indent=2), encoding="utf-8")
 
     dlg_files = _mix_dialogue_files(pd)
@@ -9385,12 +9433,13 @@ def _v2_audio_mix_render(r: Request):
     kept = clip_sound.of_timeline(pd, _film_timeline(pd))
     has_foley = foley_file.is_file() or has_scene_foley or bool(kept)
     score_file = pd / "audio" / "score" / "score_master.wav"
-    if not dlg_files and not has_foley and not score_file.is_file():
+    if not dlg_files and not has_foley and not (use_score and score_file.is_file()):
         raise PlanError("No audio tracks found yet. Render at least one Dialogue line (Step 16) or Score/Foley track (Step 17) first.")
 
     out_dir = pd / "audio" / "mix"
     out_wav = out_dir / "master_mix.wav"
-    total_len = _mix_stems_to_wav(pd, dlg_files, out_wav, dlg_db=dlg_db, foley_db=foley_db, score_db=score_db, ducking=ducking)
+    total_len = _mix_stems_to_wav(pd, dlg_files, out_wav, dlg_db=dlg_db, foley_db=foley_db, score_db=score_db, ducking=ducking,
+                                  use_score=use_score)
 
     lufs_info: dict[str, Any] = {}
     if bool(r.body.get("normalize_lufs", False)):
@@ -9854,6 +9903,37 @@ def _shotlist_seconds(pd: Path) -> dict[str, float]:
                 continue
             if secs > 0 and sc_id:
                 out[f"{sc_id}-{n:02d}"] = secs
+    # a shot lasts at least as long as the lines recorded for it (Gemini C4: a 3-second shot with a 4-second line cut
+    # the line off or let it run over the next shot)
+    for sid, need in _spoken_seconds(pd).items():
+        if sid in out and need > out[sid]:
+            out[sid] = round(need, 2)
+    return out
+
+
+LINE_TAIL = 0.35          # seconds a shot runs on after its last recorded line
+
+
+def _spoken_seconds(pd: Path) -> dict[str, float]:
+    """{shot id: seconds its recorded lines need}: the Step 16 WAVs of each shot (dialogue_record), one after the other,
+    and LINE_TAIL after the last."""
+    import wave
+
+    from studio_app import dialogue_record
+
+    out: dict[str, float] = {}
+    d_dir = pd / "audio" / "dialogue"
+    for lid, rec in dialogue_record.load(pd).items():
+        shot = str((rec or {}).get("shot") or "").upper()
+        wav_p = d_dir / f"{lid}.wav"
+        if not shot or not wav_p.is_file():
+            continue
+        try:
+            with wave.open(str(wav_p), "rb") as w:
+                secs = w.getnframes() / float(w.getframerate() or 1)
+        except (OSError, EOFError, wave.Error):
+            continue
+        out[shot] = out.get(shot, LINE_TAIL) + secs
     return out
 
 
@@ -12307,6 +12387,7 @@ def _v2_dub_render(r: Request):
         pd, dub_files, out_wav,
         dlg_db=float(mix.get("dialogue_db", 0.0)), foley_db=float(mix.get("foley_db", -3.0)),
         score_db=float(mix.get("score_db", -6.0)), ducking=bool(mix.get("ducking", True)),
+        use_score=bool(mix.get("score", True)),        # a dub keeps the film's choice of no background music
     )
     overflow = [x["id"] for x in report if x.get("overflow")]
     rel = f"audio/mix/dub_{language}.wav"

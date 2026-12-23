@@ -1528,7 +1528,8 @@
             <div>
               <label class="f" for="v2AutoScoreMood">Musical Score Mood</label>
               <select id="v2AutoScoreMood" style="width:100%;padding:8px;background:var(--c-sunk);color:var(--c-strong);border:1px solid var(--c-line);border-radius:6px;font-size:13px">
-                <option value="drama" selected>Drama — Emotional Strings &amp; Piano</option>
+                <option value="none" selected>No background music</option>
+                <option value="drama">Drama — Emotional Strings &amp; Piano</option>
                 <option value="noir">Noir — Smoky Jazz &amp; Muted Brass</option>
                 <option value="thriller">Thriller — Tense Pulse &amp; Suspense</option>
                 <option value="horror">Horror — Dread Drone &amp; Dissonance</option>
@@ -1540,7 +1541,6 @@
                 <option value="mysterious">Mystery &amp; Intrigue</option>
                 <option value="epic">Epic Adventure</option>
                 <option value="playful">Playful &amp; Whimsical</option>
-                <option value="none">Silent (No Score)</option>
               </select>
             </div>
           </div>
@@ -9950,7 +9950,9 @@
     const _pickDefaultVoice = (clean, hint) => {
       const low = (clean + " " + (hint || "")).toLowerCase();
       const isFemale = _voiceGender(clean, hint) === "f";
-      const isYoung = /\b(boy|kid|child|5-year|young|doll|toy|puck)\b/.test(low);
+      const isYoung = /\b(boy|girl|kid|child|toddler|[1-9]-year|1[0-2]-year|young|little|doll|toy|puck)\b/.test(low);
+      // a girl gets a light voice too (every child used to get a grown woman's or man's voice)
+      if (isFemale && isYoung) return savedDialect === "british" ? "bf_lily" : "af_sky";
       return isFemale ? (savedDialect === "british" ? "bf_emma" : "af_bella")
         : isYoung ? (savedDialect === "british" ? "bm_fable" : "am_puck")
         : (savedDialect === "british" ? "bm_george" : "am_michael");
@@ -10050,9 +10052,14 @@
     }
 
     // Rotate varied male/female defaults so characters sound distinct out of the box
-    const malePool = savedDialect === "british" ? ["bm_fable", "bm_george", "bm_lewis", "bm_daniel"] : ["am_puck", "am_michael", "am_adam", "am_eric", "am_onyx"];
-    const femPool = savedDialect === "british" ? ["bf_emma", "bf_alice", "bf_isabella", "bf_lily"] : ["af_bella", "af_sarah", "af_nicole", "af_heart"];
-    let mIdx = 0, fIdx = 0;
+    // by sex and age, from the character's own words (_pickDefaultVoice): a boy is never given a woman's voice
+    // because his book voice was "child" (af_sky), nor a grown man's from the rotation
+    const malePool = savedDialect === "british" ? ["bm_george", "bm_lewis", "bm_daniel"] : ["am_michael", "am_adam", "am_eric", "am_onyx"];
+    const femPool = savedDialect === "british" ? ["bf_emma", "bf_alice", "bf_isabella"] : ["af_bella", "af_sarah", "af_nicole", "af_heart"];
+    const boyPool = savedDialect === "british" ? ["bm_fable"] : ["am_puck", "am_echo", "am_liam"];
+    const girlPool = savedDialect === "british" ? ["bf_lily"] : ["af_sky", "af_nova", "af_jessica"];
+    const youngVoices = new Set([...boyPool, ...girlPool, "am_puck", "bm_fable", "af_sky", "bf_lily"]);
+    let mIdx = 0, fIdx = 0, bIdx = 0, gIdx = 0;
 
     list.forEach(c => {
       // Find saved voice case-insensitively across canonical name and any merged aliases
@@ -10061,7 +10068,9 @@
       let assigned = savedKey ? savedCast[savedKey] : "";
       if (!assigned) {
         const isFem = c.defaultVoice.startsWith("af_") || c.defaultVoice.startsWith("bf_");
-        assigned = isFem ? femPool[fIdx++ % femPool.length] : malePool[mIdx++ % malePool.length];
+        const isYoung = youngVoices.has(c.defaultVoice);
+        assigned = isYoung ? (isFem ? girlPool[gIdx++ % girlPool.length] : boyPool[bIdx++ % boyPool.length])
+          : isFem ? femPool[fIdx++ % femPool.length] : malePool[mIdx++ % malePool.length];
       }
 
       const card = document.createElement("div");

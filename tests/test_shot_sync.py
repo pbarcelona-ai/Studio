@@ -108,3 +108,26 @@ def test_a_shot_is_as_long_as_its_line():
                                               {"n": 3, "seconds": 4, "dialogue": ""}]}]}
     out = shot_sync.fit_lines(sl)
     assert out == [{"scene": "S004", "shot": 2, "from": 3.0, "to": 4.1}] and sl["scenes"][0]["shots"][0]["seconds"] == 4.1
+
+
+def _wav(path, seconds):
+    import wave
+    path.parent.mkdir(parents=True, exist_ok=True)
+    with wave.open(str(path), "wb") as w:
+        w.setnchannels(1), w.setsampwidth(2), w.setframerate(24000)
+        w.writeframes(b"\0\0" * int(seconds * 24000))
+
+
+def test_a_shot_lasts_as_long_as_its_recorded_line_and_knows_who_says_it(film):
+    """Gemini C4: the planned length of a shot is at least its recorded lines + 0.35 s (a 3-second shot cut a 4-second
+    line); C2: the line's speaker is kept with it, for the lip-sync."""
+    from studio_app import dialogue_record, routes_post
+    sl = shots(("S001", "INT. LIVING ROOM - DAY", ["Hi! My name is Tommy!"]), ("S002", "INT. STARSHIP BRIDGE - NIGHT", ["Aye, aye, Captain!"]))
+    shot_list.path(film).parent.mkdir(parents=True, exist_ok=True)
+    shot_list.path(film).write_text(json.dumps(sl))
+    _wav(film / "audio" / "dialogue" / "S001-01.wav", 5.0)
+    _wav(film / "audio" / "dialogue" / "S002-01.wav", 1.0)
+    dialogue_record.record(film, [("S001-01", "Hi! My name is Tommy!", "TOMMY"), ("S002-01", "Aye, aye, Captain!")])
+    assert dialogue_record.load(film)["S001-01"]["speaker"] == "TOMMY"
+    assert "speaker" not in dialogue_record.load(film)["S002-01"]
+    assert routes_post._shotlist_seconds(film) == {"S001-01": 5.35, "S002-01": 4.0}

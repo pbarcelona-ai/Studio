@@ -625,10 +625,11 @@ function engineChanged() {
   $("localLlm").checked = ST.local_llm.ready && $("engine").value === "local";
   engineNote();
 }
-let engineBeforeLocal = "claude";
+// the engine picked before the local one: unticking goes back to it, never to a cloud writer nobody picked (Gemini D3)
+let engineBeforeLocal = "";
 $("localLlm").addEventListener("change", () => {
   if ($("localLlm").checked) { engineBeforeLocal = $("engine").value === "local" ? engineBeforeLocal : $("engine").value; $("engine").value = "local"; }
-  else if ($("engine").value === "local") $("engine").value = engineBeforeLocal;
+  else if ($("engine").value === "local" && engineBeforeLocal) $("engine").value = engineBeforeLocal;
   engineChanged();
 });
 $("engine").onchange = engineChanged;

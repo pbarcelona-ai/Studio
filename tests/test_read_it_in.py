@@ -121,6 +121,45 @@ class TestPipeline:
         assert out["rounds"] == 1                                       # one round of notes for the user
         assert story_lock.kind(tmp_path) == "screenplay" and story_lock.locked(tmp_path)
 
+    def test_a_complete_short_story_is_not_grown(self, tmp_path):
+        """A story the user wrote (Tommy and Judah: 1,318 words) is adapted, never expanded: no development stage, and the
+        beat sheet is not made to find an antagonist, a midpoint or a low point the story does not have."""
+        (tmp_path / "chapters").mkdir()
+        (tmp_path / "chapters" / "chapter-001.txt").write_text(STORY * 8)
+        (tmp_path / "chapters.json").write_text(json.dumps({"chapters": [{"n": 1, "title": "The Door"}]}))
+        log, prompts = [], []
+        fake = ri.fake_ask(tmp_path)
+
+        def ask(prompt, role, step, validate):
+            log.append(role)
+            prompts.append((step, prompt))
+            return fake(prompt, role, step, validate)
+        ri.ReadItIn(tmp_path, ask).run()
+        assert "development_executive" not in log
+        beat = next(p for s, p in prompts if s == "read it in: beat sheet")
+        assert "It must name these beats: opening image, final image." in beat and "add no antagonist" in beat
+        assert ri.beats_needed(False, True) == ri.FILM_BEATS and ri.beats_needed(True, False) == ri.EPISODE_BEATS
+
+    def test_parentheticals_and_silent_characters_are_kept(self, tmp_path):
+        """An imported screenplay keeps its acting notes on the line they belong to, and a character who never speaks
+        (the dog) is in the scene's cast."""
+        fountain = ("INT. LIVING ROOM - DAY\n\nTOMMY (5) sits on the rug. JUDAH, a scruffy terrier, naps beside him.\n\n"
+                    "TOMMY\n(whispering)\nLet's go to Saturn.\n\nJudah's ears twitch.\n\n"
+                    "INT. BRIDGE - DAY\n\nTommy takes the wheel. Judah barks.\n\nTOMMY\nHold on, crew!\n(laughing)\n\n"
+                    "INT. KITCHEN - DAY\n\nMOM stirs a pot.\n\nMOM\nLunch!\n")
+        (tmp_path / "s.fountain").write_text(fountain)
+        src.store(tmp_path, src.from_file(tmp_path / "s.fountain"), True)
+        ri.ReadItIn(tmp_path, ri.fake_ask(tmp_path)).run()
+        s1 = screenplay.load_scene(tmp_path, "S001")
+        line = next(e for e in s1["elements"] if e["type"] == "dialogue")
+        assert line["note"] == "whispering" and line["text"] == "Let's go to Saturn."
+        s2 = screenplay.load_scene(tmp_path, "S002")
+        assert next(e for e in s2["elements"] if e["type"] == "dialogue")["note"] == "laughing"
+        blocks = json.loads((tmp_path / "readin" / "screenplay.json").read_text())["scenes"]
+        assert blocks[0]["block"]["characters"] == ["JUDAH", "TOMMY"]
+        assert blocks[1]["block"]["characters"] == ["JUDAH", "TOMMY"]          # named in mixed case in the action
+        assert blocks[2]["block"]["characters"] == ["MOM"]
+
     def test_an_idea_is_recorded_as_an_idea_and_is_not_locked_until_approved(self, idea_book):
         import story_lock
         ri.ReadItIn(idea_book, ri.fake_ask(idea_book)).run()
