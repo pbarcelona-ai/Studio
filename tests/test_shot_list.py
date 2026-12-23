@@ -82,3 +82,24 @@ def test_a_scene_inside_a_wardrobe_range_gets_that_row():
     import shot_list as sl
     assert sl._in_scenes("S005", "S004-S008") and sl._in_scenes("S010", "S001-S003,S009-S9999")
     assert not sl._in_scenes("S005", "S001-S003,S009-S9999") and not sl._in_scenes("", "S001")
+
+
+def test_a_moving_camera_keeps_its_reason_and_a_locked_one_has_none():
+    import shot_list
+    base = {"type": "MS", "lens_mm": 35, "seconds": 3, "action": "Sam spots the comet.", "characters": ["Sam"]}
+    moved = shot_list.clean_shot({**base, "movement": "push in", "move_why": "toward Sam as he spots the comet."}, 1)
+    assert moved["move_why"] == "toward Sam as he spots the comet"
+    assert shot_list.move_phrase(moved) == "push in, toward Sam as he spots the comet"
+    still = shot_list.clean_shot({**base, "movement": "static", "move_why": "toward Sam"}, 2)
+    assert "move_why" not in still and shot_list.move_phrase(still) == ""
+
+
+def test_a_move_written_without_a_reason_gets_the_one_it_implies():
+    import shot_list
+    assert shot_list.move_phrase({"movement": "push in", "characters": ["Sam"], "action": "Sam points."}) == "push in, toward Sam"
+    assert shot_list.move_phrase({"movement": "truck", "characters": ["Sam", "Dot"],
+                                  "action": "Dot steers hard left; Sam holds on."}) == "truck, following Dot"   # the one the action names first
+    assert shot_list.move_phrase({"movement": "push in", "characters": ["Sam"],
+                                  "action": "A golden glow outlines the box."}) == "push in"                     # not about Sam: no guess
+    assert shot_list.move_phrase({"movement": "handheld", "characters": ["Sam"], "action": "Sam grips the console."}) == "handheld"
+    assert shot_list.move_phrase({"movement": "tilt", "characters": ["Rex"], "action": "Rex sits."}) == "tilt"  # a tilt implies no subject

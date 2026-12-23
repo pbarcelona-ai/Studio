@@ -12070,6 +12070,13 @@ def _v2_beat_motion_prompt(r: Request):
     }
 
 
+def _sl_move_phrase(shot: dict) -> str:
+    """The shot's camera move with the story reason for it (shot_list.move_phrase): a move a video model is told why
+    it makes ("push in, toward Sam as he spots the comet") follows the subject, a bare "push in" drifts."""
+    import shot_list
+    return shot_list.move_phrase(shot)
+
+
 def _beat_motion_prompt(pd: Path, shot_id: str, duration: Any = None, *, style_id: Any = None, action: Any = None,
                         audio_cue: Any = None) -> dict[str, Any]:
     """The beat-by-beat motion prompt for one shot from shots/shotlist.json (its action, characters, camera move, props).
@@ -12149,7 +12156,7 @@ def _beat_motion_prompt(pd: Path, shot_id: str, duration: Any = None, *, style_i
     cam_rule = (
         "One continuous locked-camera shot with zero unintended pan, tilt, or zoom."
         if cam_move.lower() in ("", "static", "locked", "locked camera")
-        else f"One continuous shot with smooth, controlled camera move: {cam_move}. No jump cuts."
+        else f"One continuous shot with smooth, controlled camera move: {_sl_move_phrase(target_shot or {}) or cam_move}. No jump cuts."
     )
     foley_hint = str(audio_cue or f"subtle natural ambient room tone for {heading.lower()}, crisp grounded footsteps/prop Foley matching physical contact. No music or extra dialogue.").strip()
 

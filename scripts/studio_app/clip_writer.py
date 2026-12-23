@@ -11,6 +11,8 @@ import re
 from pathlib import Path
 from typing import Any
 
+import shot_list
+
 from . import clip_audio_routes, clip_source, keyframe_writer as kw, prompt_formulas, prompt_review, shot_compiler, video_prompt_audit
 from .api import Request, route
 from .common import PlanError
@@ -22,14 +24,15 @@ _JSON = "Reply as JSON: prompt is the text, changed is an empty string."
 WRITE_TEXT = ("You write the prompt of one film shot for a text-to-video model. The model sees no picture, so the text has to describe everything. "
               "Use only the facts you are given. Nobody is in this shot: no person and no animal, and do not say that they are absent. "
               "Cover, in this order: the subject (the place or thing the shot is about), its one action, the setting with time of day or weather, "
-              "the shot size and one camera move (or a locked camera when movement is static), how the scene changes from the start to the end of the "
+              "the shot size and one camera move with what it follows or reveals (or a locked camera when movement is static), how the scene changes from the start to the end of the "
               "clip, the style, the light's direction and color, and last one sentence that says the place and the things in it stay the same. "
               "This is one unbroken shot: leave out dissolves, cuts, fades and anything about the shots before or after it. "
               "STYLE is the only art style: leave out any other medium or drawing technique the facts mention. Never mention sound or music. "
               "80 to 140 words of plain sentences in the present tense, no headings, no lists, no plus signs. " + _JSON)
 WRITE_MOTION = ("You write the motion prompt of one film shot for an image-to-video model. The model already has the first frame, so do not describe "
                 "what things look like: say only what moves and how. Use only the facts you are given. Cover, in this order: what the subject does, "
-                "what moves around it (or that the background stays still), one camera move (or a locked camera when movement is static), the pace, "
+                "what moves around it (or that the background stays still), one camera move with what it follows or reveals (or a locked camera when "
+                "movement is static), the pace, "
                 "and last what must stay exactly the same (faces, clothes, objects, the place). Name only the characters in CAST; when CAST is empty "
                 "nobody is in the shot. Do not add people, things or events. Never mention sound or music. "
                 "40 to 90 words of plain sentences in the present tense, no headings, no lists. " + _JSON)
@@ -41,7 +44,10 @@ REVISE = ("You edit the prompt of one film clip. Make the CHANGE the user asks f
 
 def _facts(plan: dict[str, Any], pd: Path) -> dict[str, Any]:
     sh = plan["shot"]
-    return {"CAST": list(plan["cast"]), "SETTING": plan["heading"], **{k: sh[k] for k in FACTS if sh.get(k)}, "STYLE": shot_compiler.style_phrase(pd)}
+    facts = {"CAST": list(plan["cast"]), "SETTING": plan["heading"], **{k: sh[k] for k in FACTS if sh.get(k)}, "STYLE": shot_compiler.style_phrase(pd)}
+    if shot_list.move_phrase(sh):
+        facts["movement"] = shot_list.move_phrase(sh)          # the move with its reason ("push in, toward Sam as he ...")
+    return facts
 
 
 def _wrong(body: str, source: str, *, cast: list[str], everyone: list[str], allowed: str = "") -> tuple[list[str], list[str]]:
@@ -74,7 +80,7 @@ def built_text(plan: dict[str, Any], pd: Path) -> str:
 
     move = str(sh.get("movement") or "static").strip().lower()
     still = move in ("", "static", "locked", "locked camera", "none")
-    camera = "The camera is locked." if still else f"One slow camera move: {move}."
+    camera = "The camera is locked." if still else f"One slow camera move: {shot_list.move_phrase(sh) or move}."
     place = re.sub(r"^\s*(?:INT|EXT|I/E)[./ ]+", "", str(plan["heading"] or ""), flags=re.I).replace(" - ", ", ").strip().lower()
     parts = [said("action"), said("composition"), f"Setting: {place}." if place else "", camera, "The motion builds gently from the start of the clip to its end.",
              said("lighting", "Light: "), f"Style: {shot_compiler.style_phrase(pd)}.", "The place and everything in it stay the same throughout."]

@@ -41,7 +41,7 @@ TRANSITIONS = ("cut", "dissolve", "match cut", "smash cut", "fade in", "fade out
 MOTION_KINDS = ("still", "walk", "run", "jump", "fall", "sit", "hold", "throw", "door", "fly", "animal", "vehicle",
                 "rail_train", "liquid", "fire", "hair", "cloth")
 TEXT_FIELDS = ("composition", "lighting", "blocking", "action", "end", "expression", "dialogue", "sound", "angle")
-EDITABLE = (*TEXT_FIELDS, "type", "lens_mm", "height", "movement", "seconds", "transition", "priority", "characters", "props", "source", "camera_notes")
+EDITABLE = (*TEXT_FIELDS, "type", "lens_mm", "height", "movement", "seconds", "transition", "priority", "characters", "props", "source", "camera_notes", "move_why")
 MIN_SECONDS, MAX_SECONDS = 1.5, 12.0
 PACE_TOLERANCE = 0.10
 Ask = Callable[[str, str | list[str], str, Callable[[dict], None]], dict]
@@ -260,6 +260,31 @@ def end_whole(text: str) -> str:
     return t if t[-1] in ".!?\"'”)" else t.rstrip(" ,;:") + "."
 
 
+_TOWARD_MOVES = ("push in", "dolly in", "zoom")
+_FOLLOW_MOVES = ("tracking", "truck", "steadicam")       # handheld is a shake (a rumbling ship), not a follow
+
+
+def move_phrase(shot: dict) -> str:
+    """The camera move with its reason, as a video prompt says it: "push in, toward Sam as he spots the comet". A shot
+    written before Step 14 gave reasons ("move_why") gets the one its move implies about the first cast member its
+    action names ("push in, toward Sam", "tracking, following Rex"), and none when the action names nobody (a push in
+    on a glowing box is not "toward" the boy listed first); "" for a locked camera."""
+    mv = str(shot.get("movement") or "static").strip().lower()
+    if mv in ("", "static", "locked", "locked camera", "none"):
+        return ""
+    why = " ".join(str(shot.get("move_why") or "").split()).strip(" .;,")
+    if not why:
+        action = str(shot.get("action") or "")
+        named = [(m.start(), c) for c in (str(c).strip() for c in shot.get("characters") or [] if str(c).strip())
+                 if (m := re.search(rf"\b{re.escape(c)}\b", action, re.I))]
+        who = min(named)[1] if named else ""
+        if who and mv in _TOWARD_MOVES:
+            why = f"toward {who}"
+        elif who and mv in _FOLLOW_MOVES:
+            why = f"following {who}"
+    return f"{mv}, {why}" if why else mv
+
+
 def drop_shot_refs(text: str) -> str:
     """The text without references to other shots by their number or place."""
     t = str(text or "")
@@ -315,6 +340,9 @@ def clean_shot(s: dict, n: int) -> dict:
     cam_notes = " ".join(str(s.get("camera_notes", "")).split())[:600]
     if cam_notes:
         out["camera_notes"] = cam_notes
+    why = end_whole(" ".join(str(s.get("move_why", "")).split())).strip(" .;,")[:120]
+    if why and mv != "static":                    # a locked camera has no move to give a reason for
+        out["move_why"] = why
     seen = " ".join(str(out.get(k) or "") for k in ("composition", "blocking", "action"))
     out["characters"] = [c for c in out["characters"] if not off_screen(c, seen)]
     # motion: only the fixed kinds; framing: a partial view, kept out of the names ("THE GIRL (hand only)" became a
@@ -753,6 +781,7 @@ STRICT CONTINUITY RULES:
 - WHAT THE CAMERA SEES: "action", "composition" and "blocking" say only what is visible; every sound goes in "sound" (never "boots crunch" or "a motor whirs" in the action). "characters" lists cast names exactly as the continuity book writes them, nothing else; a partial view goes in "framing" ({{"THE GIRL": "hand only"}}), never in the name.
 - NO LOOKS IN THE ACTION: "action", "blocking", "composition" and "end" never say how a character, set or prop looks (body parts, materials, colours, clothes): the approved reference pictures show that, and words that differ from them change the character. Name them and say where they are and what they do ("The robot steps toward the planter", not "the rusted robot shuffles on its rubber treads").
 - END FRAME: "end" is one sentence saying what the LAST frame of the shot shows once its action is done (where each character is, their pose, what changed): only what can be seen, no movement words ("The robot stands at the parapet, both arms raised over the sunflower."). The clip is animated from the first frame to that last frame.
+- MOTIVATED CAMERA: a shot whose "movement" is not static has "move_why": a few words saying what the move follows, reveals or closes in on, and why at this moment ("toward the girl as she spots the comet", "following the dog across the kitchen"); a move with no story reason is "static". A static shot has no "move_why".
 - MOTION: "motion" lists what physically moves in the shot, from: {motion_kinds}. "walk"/"run" only for a person or animal moving on foot, "vehicle" only for a car/cart/bike that drives, "fly" only for something airborne, "liquid" for water/rain/oil that moves, "hold" for an object held in a hand; ["still"] when nothing but small gestures move.
 - SMOOTH FLOW & STORYLINE BRIDGES: Sequence shots for effortless visual rhythm and clear spatial continuity; when opening or closing a scene that jumps to or from a parallel storyline, choose a deliberate transition (match cut, L-cut/J-cut sound bridge, or clean establishing shot) so the cut flows smoothly.
 Reply as JSON: {{"breakdown": {{"intent": "...", "emotional_beat": "...", "blocking": "...", "performance": "..."}}, "shots": [{{"type": "WS",
