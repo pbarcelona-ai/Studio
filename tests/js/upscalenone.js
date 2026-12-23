@@ -19,13 +19,14 @@ JSDOM.fromURL(url, { beforeParse(w) { const N = class { observe() {} unobserve()
     const sel = d.getElementById("fupmodel");
     for (let i = 0; i < 60 && sel.options.length < 2; i++) await wait(100);      // filled from the status
     out.firstOption = sel.options.length ? sel.options[0].textContent : "";
-    // a suggestion tick for the upscaler, as the Suggested Models card draws it
+    // a suggestion tick for the upscaler, as the Suggested Models card draws it: in its step's row of the table
     const body = d.getElementById("suggestBody");
-    const label = d.createElement("label");
-    label.className = "sugg-choice";
-    label.innerHTML = '<input type="checkbox" class="sugg-pick" data-step="upscale" value="upscale_x2"><span>Real-ESRGAN x2</span>';
-    body.appendChild(label);
-    const tick = label.querySelector("input");
+    const table = d.createElement("table");
+    table.className = "sugg-table";
+    table.innerHTML = '<tbody><tr><th scope="row">Upscale</th><td><label class="sugg-choice"><input type="checkbox" class="sugg-pick" '
+      + 'data-step="upscale" value="upscale_x2"><span>Real-ESRGAN x2</span></label></td><td></td></tr></tbody>';
+    body.appendChild(table);
+    const tick = table.querySelector("input");
     tick.checked = true;
     tick.dispatchEvent(new w.Event("change", { bubbles: true }));
     out.afterTick = { value: sel.value, checked: tick.checked };      // no wait: the card may be redrawn meanwhile

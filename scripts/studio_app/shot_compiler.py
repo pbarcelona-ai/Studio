@@ -104,16 +104,21 @@ def style_phrase(pd: Path) -> str:
 
 def _style_for(pd: Path, people: list[str], cast: list[dict[str, Any]]) -> str:
     """The look for this shot: without its skin and hair phrases when nobody in the shot is human (an animal, a robot,
-    an empty place); the whole look sent "subsurface-scattered skin, groomed hair" into a fox's shot, and a person
-    appeared."""
+    a toy, an empty place); the whole look sent "subsurface-scattered skin, groomed hair" into a fox's shot, and a
+    person appeared."""
     import cast_records
     from studio_app import turnaround_sheet
 
     style = style_phrase(pd)
     for n in people:
-        rec = cast_records.find(cast, n) if cast else None
-        tok = str((rec or {}).get("token") or (rec or {}).get("description") or "")
-        if not turnaround_sheet.is_non_humanoid(n, tok):
+        ent = cast_records.find(cast, n) if cast else None
+        rec = (ent or {}).get("record") if isinstance((ent or {}).get("record"), dict) else None
+        if rec:
+            if cast_records.toy_kind(rec).get("kind", "person") == "person":
+                return style
+            continue
+        tok = str((ent or {}).get("token") or (ent or {}).get("description") or "")
+        if not turnaround_sheet.is_non_humanoid(n, tok) and not cast_records.is_toy(tok):
             return style
     return turnaround_sheet.style_without_people(style)
 
@@ -135,9 +140,11 @@ def _shot(pd: Path, shot_id: str) -> tuple[dict[str, Any], dict[str, Any]] | Non
     return None
 
 
-def turnaround_view(pd: Path, name: str, shot: dict[str, Any]) -> tuple[Path | None, str]:
+def turnaround_view(pd: Path, name: str, shot: dict[str, Any], outfit: str = "") -> tuple[Path | None, str]:
     """The character's Step 12 picture for this shot: the face crop for a close-up, the side or back view when the shot
-    sees them so, else the front view. Returns (picture, which view)."""
+    sees them so, else the front view; of the scene's outfit ("outfit2": <name>_outfit2_front.png) when there is one.
+    Returns (picture, which view). A character with outfits has no <name>_front.png: its pictures were looked up
+    without the scene's outfit, and a dog wore his adventure vest in the living room (and a 3-panel sheet was sent)."""
     import character_identity
 
     t_dir = pd / "assets" / "turnarounds"
@@ -151,10 +158,12 @@ def turnaround_view(pd: Path, name: str, shot: dict[str, Any]) -> tuple[Path | N
         order = ["back", "front"]
     elif _PROFILE_RE.search(seen):
         order = ["profile", "three_quarter", "front"]
-    for view in order:
-        p = _png(t_dir / f"{safe}_{view}.png")
-        if p is not None:
-            return p, view
+    tags = [f"_{outfit}"] if outfit and outfit != "default" else []
+    for tag in [*tags, ""]:
+        for view in order:
+            p = _png(t_dir / f"{safe}{tag}_{view}.png")
+            if p is not None:
+                return p, view
     return None, ""
 
 
@@ -178,7 +187,29 @@ def plan_shot(pd: Path, slug: str, shot_id: str, *, ctx: dict[str, Any] | None =
     return plan_for(pd, slug, sc, sh, ctx=ctx, resolved=resolved)
 
 
-_SCREEN_RE = re.compile(r"(?i)\b(?:view\s?screen|viewport|main\s+screen|porthole|window|monitor|screen)\b|\bPOV\b")
+_SCREEN_NOUN = r"(?:view\s?screen|viewport|main\s+screen|porthole|window|monitor|screen)"
+# the shot looks at what a screen or window shows: "through the viewscreen", "the viewscreen fills with", "on the
+# monitor". A window named as part of the room ("rain-streaked windows provide the geography") is not one: the
+# toybox in that sentence's shot was drawn as "the subject, filling the window"
+_LOOK_THROUGH_RE = re.compile(
+    r"(?i)\b(?:through|on|in|out|fills?|filling|filled|shows?|showing|displays?|framed\s+in)\s+(?:the\s+|a\s+)?"
+    r"(?:[\w'-]+\s+){0,2}?(" + _SCREEN_NOUN + r")\b|\b(" + _SCREEN_NOUN + r")s?\s+(?:shows?|fills?|displays?|is\s+filled|"
+    r"reveals?|now\s+shows?)\b")
+
+
+def _screen_sentences(shot_text: str, shot_type: str) -> tuple[str, str]:
+    """(the screen word, the sentences that look through it) for a shot that shows what a screen or window shows;
+    ("view", the whole text) for a POV shot; ("", "") otherwise."""
+    if re.search(r"(?i)\bPOV\b", shot_type or ""):
+        return "view", shot_text
+    hits = []
+    word = ""
+    for s in re.split(r"(?<=[.!?])\s+", shot_text or ""):
+        m = _LOOK_THROUGH_RE.search(s)
+        if m:
+            word = word or (m.group(1) or m.group(2) or "")
+            hits.append(s)
+    return word, " ".join(hits)
 # a set named another way inside the shot's text: "in the interior starship bridge, Saturn reveal set"
 # (a stage stays: it is a place in a theatre story; an object set stays: "the chess set", "a tea set")
 _OTHER_SET_RE = re.compile(r"(?i),?\s*\b(?:in|inside|on|of)\s+(?:the\s+)?(?:[\w'-]+\s+){1,5}?"
@@ -211,6 +242,9 @@ def plan_for(pd: Path, slug: str, sc: dict[str, Any], sh: dict[str, Any], *,
         # the builder resolved the names; a named one it left out is a prop only when it is not one of them
         # under another name ("TOMMY" -> "CAPTAIN TOMMY")
         extra = [n for n in named if not any(n.lower() in p.lower() or p.lower() in n.lower() for p in people)]
+        # a cast member the shot names that the builder left out is still in the shot: drawn, by their picture (a
+        # rag doll named with the boy and the action figure was dropped and came back as a bare prop name, "Dot.")
+        people += [n for n in extra if cast and cast_records.cast_only(cast, [n])]
         extra = [n for n in extra if not cast or not cast_records.cast_only(cast, [n])]
         # the builder also resolves names the book holds as props ("The Sunflower"): those are props here (the
         # sunflower drawn as a figure with no picture and no words came out twice, robot 2-minute film S001-01)
@@ -225,6 +259,10 @@ def plan_for(pd: Path, slug: str, sc: dict[str, Any], sh: dict[str, Any], *,
     # "The Crows") is drawn as a prop, never locked in as a figure
     prop_names = [str(p) for p in sh.get("props") or [] if str(p).strip()]
     prop_names += [n for n in extra if n not in prop_names]
+    # a cast member listed with the props too ("props": ["Toy Chest", "Max", "Dot"]) is drawn as a figure: not
+    # also a prop line ("Max. Dot.")
+    prop_names = [n for n in prop_names if not any(cast_records.bare_name(n).lower() == cast_records.bare_name(p).lower()
+                                                   for p in people)]
 
     refs: list[Path] = []
     roles: list[dict[str, Any]] = []
@@ -234,20 +272,26 @@ def plan_for(pd: Path, slug: str, sc: dict[str, Any], sh: dict[str, Any], *,
         roles.append({"image": len(refs), "role": role, "name": name, "id": rid, "path": str(p), "view": view})
         return len(refs)
 
-    # 1. the cast: each by its own picture (up to 3; the shot-list standard is 1-2), never re-described
+    # 1. the cast: each by its own picture (up to 3; the shot-list standard is 1-2), never re-described. A fourth and
+    # fifth member are still in the shot, by their look in words: dropped, the two toys a boy carries into the kitchen
+    # were missing from the prompt and the model drew his mother twice to fill the frame
     cast_lines: list[str] = []
-    for name in people[:3]:
+    cast_names: list[str] = []
+    for i, name in enumerate(people):
         ent = cast_records.find(cast, name) or {"name": name}
         rec = ent.get("record") if isinstance(ent.get("record"), dict) else {}
         disp = str(ent.get("name") or name)
         outfit = cast_records.outfit_for(rec, sc_id) if (rec and rec.get("outfits")) else ""
         first_outfit = str(rec.get("outfit") or "") if rec else ""
-        pic, view = turnaround_view(pd, disp, sh) if len(refs) < MAX_REFS else (None, "")
+        _wear, oid = keyframe_context.match_wardrobe_state(ctx, disp, sc_id, str(sc.get("heading") or ""))
+        cast_names.append(disp)
+        slot = i < 3 and len(refs) < MAX_REFS
+        pic, view = turnaround_view(pd, disp, sh, oid) if slot else (None, "")
         h = hint.get(name) or {}
-        if pic is None and len(refs) < MAX_REFS and h.get("ref_path") and Path(str(h["ref_path"])).is_file():
+        if pic is None and slot and h.get("ref_path") and Path(str(h["ref_path"])).is_file():
             pic, view = Path(str(h["ref_path"])), "reference"
-        if pic is None and len(refs) < MAX_REFS:
-            p2, _url, _src = keyframe_context.find_character_visual_ref(ctx, disp, prefer_single_view=True)
+        if pic is None and slot:
+            p2, _url, _src = keyframe_context.find_character_visual_ref(ctx, disp, prefer_outfit=oid, prefer_single_view=True)
             pic, view = (p2, "reference") if p2 is not None else (None, "")
         what = cast_records.clean_field(rec.get("who") or "", 60) if rec else ""
         if pic is not None:
@@ -289,10 +333,10 @@ def plan_for(pd: Path, slug: str, sc: dict[str, Any], sh: dict[str, Any], *,
     # a viewscreen, window or POV shot: what fills the screen is its subject (#6: S012-01 and S019-07 came out as an
     # empty bridge). The Step 10 picture of the planet or rock the shot names goes first, with a line saying so.
     shot_text = f"{sh.get('composition') or ''} {sh.get('action') or ''}"
-    screen = _SCREEN_RE.search(f"{shot_text} {sh.get('type') or ''}")
+    screen_word, screen_text = _screen_sentences(shot_text, str(sh.get("type") or ""))
     on_screen: list[str] = []
-    if screen:
-        low_text = keyframe_context._norm_key(shot_text)
+    if screen_word:
+        low_text = keyframe_context._norm_key(screen_text)
         on_screen = [str(v.get("name") or k) for k, v in images.items()
                      if k and len(k) > 2 and re.search(rf"\b{re.escape(k)}\b", low_text)]
         prop_names = on_screen + [n for n in prop_names if n not in on_screen]
@@ -309,13 +353,17 @@ def plan_for(pd: Path, slug: str, sc: dict[str, Any], sh: dict[str, Any], *,
         if ent and len(refs) < MAX_REFS and _png(Path(ent["path"])) is not None:
             n = add_ref(Path(ent["path"]), "prop", disp, str((bp or {}).get("id") or ""))
             roles[-1]["label"] = f"Image {n} is {disp.lower() if disp.lower().startswith('the ') else 'the ' + disp.lower()}."
-            if pn in on_screen and screen:
-                prop_lines.append(f"The {screen.group(0).lower().replace('pov', 'view')} is filled by {disp} from image {n}, "
+            if pn in on_screen and screen_word:
+                prop_lines.append(f"The {screen_word.lower()} is filled by {disp} from image {n}, "
                                   f"large and clear: {disp} is the subject of this shot.")
             else:
                 prop_lines.append(f"{disp} from image {n}, exactly as in image {n}.")
         else:
             tok = cast_records.clean_field((bp or {}).get("token") or "", 140) if bp else ""
+            # no picture slot left (three of the cast and the set): its Step 10 description, so it is the same object
+            # as in the shot before (a toybox drawn from its name alone came out another box)
+            tok = tok or cast_records.clean_field(re.sub(r"(?i),?\s*(?:clean\s+)?neutral framing.*$|,?\s*with no characters.*$",
+                                                         "", str((ent or {}).get("prompt") or "")), 140)
             prop_lines.append(f"{disp}: {tok}." if tok else f"{disp}.")
 
     size = str(sh.get("type") or "").upper()
@@ -363,7 +411,7 @@ def plan_for(pd: Path, slug: str, sc: dict[str, Any], sh: dict[str, Any], *,
     light = _sentences(sh.get("lighting") or "", 160).split(". ")[0].rstrip(".")
     expression = still(sh.get("expression") or "", 120)
     style = _style_for(pd, list(people), cast)
-    names = [r["name"] for r in roles if r["role"] == "character"] or [str(x) for x in people]
+    names = cast_names or [str(x) for x in people]
 
     # nobody in the shot: said first, or the model puts the character the composition names in it ("Fox's POV")
     parts = ["EMPTY FRAME: nobody is in the shot, only the place." if not people else ""]

@@ -116,6 +116,23 @@ def _production(r: Request):
             "film_format": bookkit.read_film_format(pdir)}
 
 
+@route("GET", "/api/production_rating")
+def _production_rating(r: Request):
+    """The Step 05 rating pull-down: the rating, who set it (default, story, user) and the story's audience."""
+    return production.rating_view(book_dir(r))
+
+
+@route("POST", "/api/production_rating")
+def _production_rating_set(r: Request):
+    """{project, rating}: all, 8, 13 or adult is the user's choice; auto gives it back to the story's audience."""
+    pdir = book_dir(r)
+    try:
+        out = production.set_rating(pdir, str(r.body.get("rating") or "auto"))
+    except ValueError as e:
+        raise PlanError(str(e)) from e
+    return {**production.rating_view(pdir), "set": out}
+
+
 @route("POST", "/api/production")
 def _production_save(r: Request):
     pdir = book_dir(r)

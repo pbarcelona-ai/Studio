@@ -100,13 +100,17 @@ def ensure_ollama_started(
     base_url: str | None = None,
     wait_ready_s: float = 0.0,
 ) -> dict[str, Any]:
-    """Ensure local Ollama is running (`ollama serve`) without stealing an existing instance."""
+    """Ensure local Ollama is running (`ollama serve`) without stealing an existing instance. STUDIO_OLLAMA_AUTOSTART=0
+    never starts one (the tests: their "nothing listens here" address became a live Ollama, started there by a route,
+    and every later test that counted on no Ollama saw its models)."""
     global _MANAGED_PROC, _MANAGED_LOG_HANDLE, _ATEXIT_REGISTERED
     repo_root = (root or ROOT).resolve()
     url = resolve_ollama_url(base_url).rstrip("/")
 
     if is_ollama_reachable(url):
         return {"status": "already_running", "url": url}
+    if os.environ.get("STUDIO_OLLAMA_AUTOSTART") == "0":
+        return {"status": "autostart_off", "url": url}
 
     host, port = _parse_host_port(url)
     if not _is_local_host(host):

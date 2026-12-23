@@ -753,6 +753,11 @@ def _audit_step4(pd: Path, slug: str, *, use_llm: bool, auto_apply: bool, record
             "so downstream beats/screenplay/shots won't be cramped or padded with inconsistent scenes.\n"
             + _AUDITOR_RULES_BLOCK
             + "When '\"ambiguous\": true', include 'highlight' (offending value) and 'options' (2-3 choices with replacement_text set to the clean new setting value).\n"
+            # an option the settings cannot take is refused when applied ("G" for a rating): name what they take
+            + "replacement_text must be a value the setting accepts: rating one of " + ", ".join(production.RATINGS)
+            + " (" + ", ".join(f"{k} = {v}" for k, v in production.RATINGS.items()) + "); aspect one of "
+            + ", ".join(production.ASPECTS) + "; faithfulness one of " + ", ".join(production.FAITHFULNESS)
+            + "; target_minutes a number of minutes.\n"
             + 'Return ONLY valid JSON: {"issues": [{"target": "target_minutes|rating|aspect|faithfulness", "severity": "critical|major|minor", "issue": "...", "risk": "...", "ambiguous": false, "highlight": "...", "options": [{"label": "...", "summary": "...", "replacement_text": "..."}]}], "blind_spots": ["..."]}\n'
             "If the scope settings fit well, return {\"issues\": [], \"blind_spots\": []}.\n\n"
             f"SETTINGS: {json.dumps(settings, ensure_ascii=False)}\n"
@@ -767,6 +772,9 @@ def _audit_step4(pd: Path, slug: str, *, use_llm: bool, auto_apply: bool, record
             for item in raw_ai:
                 if isinstance(item, dict) and str(item.get("issue") or "").strip():
                     tgt = str(item.get("target") or "scope").strip()
+                    if tgt.lower() == "rating" and settings.get("rating_from") == "user":
+                        blind_spots.append(f"Rating kept as you chose it ({settings.get('rating')}): {str(item['issue']).strip()[:160]}")
+                        continue                  # the user's rating (Step 05, Make Full Film) is not the auditor's to change
                     cur_s = str(settings.get(tgt, "")) if tgt in settings else ""
                     raw_opts = item.get("options") if isinstance(item.get("options"), list) else None
                     issues.append(
@@ -2568,7 +2576,11 @@ def resolve_audit_decision(
                 clean_v = new_txt.split(":", 1)[-1].strip() if ":" in new_txt and fld != "aspect" else new_txt.strip()
                 if fld == "aspect" and clean_v.lower().startswith("aspect:"):
                     clean_v = clean_v.split(":", 1)[1].strip()
+                if fld == "rating" and settings.get("rating_from") == "user":
+                    return {"ok": False, "error": f"rating: you chose {settings.get('rating')} (Step 05 or Make Full Film); change it there"}
                 settings[fld] = clean_v
+                if fld == "rating":
+                    settings["rating_from"] = "story"     # the audit's reading of the story, not a choice of the user
             else:
                 settings[fld] = new_txt[:200]
             try:                                 # checked as the settings card checks it ("All" is kept as "all")

@@ -144,9 +144,13 @@ def test_a_line_said_together_or_over_two_shots_is_filmed():
 
 def test_a_description_is_not_a_change_note():
     from studio_app.shot_continuity_audit import is_change_note
-    for t in ("Her eyes fixed toward the window.", "He adjusted their hat.", "The window now shows the sea."):
+    for t in ("Her eyes fixed toward the window.", "He adjusted their hat.", "The window now shows the sea.",
+              "Sam's face in close-up, gaze fixed to the right.", "The viewscreen frame now shows black space and stars.",
+              "The light changed to red as the alarm sounds.", "Rex sits instead of standing."):
         assert not is_change_note(t), t
-    for t in ("Updated to show the lamp lit.", "Fixed the lamp so it is lit.", "The composition now shows the lamp."):
+    for t in ("Updated to show the lamp lit.", "Fixed the lamp so it is lit.", "The composition now shows the lamp.",
+              "Sam by the box. Fixed to show the vest.", "Sam by the box (updated so the lamp is lit)",
+              "Instead of the sofa, Sam sits on the box.", "This now shows the hat."):
         assert is_change_note(t), t
 
 

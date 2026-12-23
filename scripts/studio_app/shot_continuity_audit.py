@@ -224,12 +224,18 @@ def apply_deterministic_shot_fixes(
 # Text about a change, not a description of the shot: "Updated to show…", "Ensure the dog…", "Shot 3 now…",
 # "(changed from …)". Written into a composition it ends up in the keyframe prompt. A word ends where the pattern does:
 # "eyes fixed toward the viewscreen" and "adjusted their hat" are not notes, nor "the window now shows the sea".
+# Step 14 cannot be approved while a shot has a note, so a description taken for one stops Make Full Film.
+# A verb of change ("Fixed to show the vest", "(updated so the lamp is lit)", "The shot now shows the hat") is a note
+# only where a sentence or a bracket starts: inside a description the same words describe the picture ("her gaze
+# fixed to the right", "the viewscreen frame now shows the stars", "the light changed to red").
+_NOTE_START = r"(?:^|[.;:!?]\s+|[(\[]\s*)"
 _CHANGE_NOTE_RE = re.compile(
-    r"(?i)(?:^|[\s(\[])(?:updated?\s+(?:to|so|the|composition|shot)\b|ensur(?:e|es|ing)\b|make\s+sure|"
-    r"changed?\s+(?:to|from)\b|(?:shot|composition|prompt|frame|text|it|this)\s+now\s+(?:reads|shows|states)\b|instead\s+of\b|adjust(?:ed)?\s+(?:to|the|so)\b|"
-    r"correct(?:ed)?\s+(?:to|the)\b|fix(?:ed)?\s+(?:to|the|so)\b|removed?\s+(?:the\s+)?(?:phrase|reference|mention)|"
-    r"(?:previous|prior|earlier|original)\s+(?:shot|version|composition|text)|as\s+(?:in|per)\s+shot\s*\d|"
-    r"\bshot\s*#?\d+\b|\bper\s+the\s+(?:audit|note|fix)|\bfor\s+continuity\b|\bcontinuity\s+fix)")
+    r"(?i)" + _NOTE_START + r"(?:updated?\s+(?:to|so|the|composition|shot)\b|ensur(?:e|es|ing)\b|make\s+sure\b|"
+    r"changed?\s+(?:to|from)\b|(?:(?:the|this)\s+)?(?:shot|composition|prompt|text|description|it|this)\s+now\s+(?:reads|shows|states)\b|"
+    r"instead\s+of\b|adjust(?:ed)?\s+(?:to|the|so)\b|correct(?:ed)?\s+(?:to|the)\b|fix(?:ed)?\s+(?:to|the|so)\b|"
+    r"removed?\s+(?:the\s+)?(?:phrase|reference|mention))"
+    r"|(?:^|[\s(\[])(?:(?:previous|prior|earlier|original)\s+(?:shot|version|composition|text)\b|as\s+(?:in|per)\s+shot\s*\d|"
+    r"shot\s*#?\d+\b|per\s+the\s+(?:audit|note|fix)\b|for\s+continuity\b|continuity\s+fix)")
 
 
 def is_change_note(text: str) -> bool:

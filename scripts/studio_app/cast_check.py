@@ -21,6 +21,18 @@ from typing import Any
 log = logging.getLogger(__name__)
 
 _FIGURE_KINDS = ("person", "animal", "robot", "creature", "toy")
+# a breed is its animal: "a large black labrador" drawn as "dog" was "Rex is drawn as a dog", two redraws for nothing
+_BREEDS = {
+    "dog": {"labrador", "retriever", "poodle", "terrier", "beagle", "puppy", "hound", "spaniel", "collie", "bulldog",
+            "dachshund", "husky", "corgi", "pug", "chihuahua", "shepherd", "rottweiler", "dalmatian", "greyhound",
+            "boxer", "mastiff", "doberman", "schnauzer", "pomeranian", "sheepdog", "lab", "pup", "mutt", "setter",
+            "pointer", "whippet", "samoyed", "akita", "malamute", "bernese", "newfoundland"},
+    "cat": {"kitten", "tabby", "siamese", "persian", "kitty", "tomcat", "calico", "moggy"},
+    "horse": {"pony", "stallion", "mare", "foal", "colt", "filly", "mustang"},
+    "bird": {"parrot", "crow", "raven", "owl", "hawk", "eagle", "gull", "sparrow", "robin", "pigeon", "budgie", "finch"},
+    "rabbit": {"bunny", "hare"},
+    "bear": {"cub", "grizzly"},
+}
 _TOY_RE = re.compile(r"(?i)\b(?:toy|doll|puppet|plush|figurine|action\s+figure|teddy|stuffed|rag[- ]doll|marionette)s?\b")
 # looks whose picture has no colour to compare (#3/#20): black and white, one ink, a silhouette, a line on black
 MONO_LOOKS = ("noir", "charcoal_sketch", "scratchboard", "shadow_puppet", "line_diagram", "golden_neon_sketch",
@@ -167,6 +179,7 @@ def expected(pd: Path, names: list[str]) -> list[dict[str, Any]]:
         if _TOY_RE.search(who) or _TOY_RE.search(str(n)):
             kind = "toy"                         # KIBBLE (shrinking to toy), a ventriloquist's doll: a toy figure
         nouns = re.findall(r"[a-z]+", f"{who} {cast_records.bare_name(str(n))}")
+        nouns += [sp for sp, breeds in _BREEDS.items() if set(nouns) & breeds]    # a labrador is the dog it is drawn as
         out.append({"name": str(n), "kind": kind, "who": who, "nouns": set(nouns),
                     "colours": {_SAME_COLOUR.get(c, c) for c in re.findall(r"[a-z]+", who) if c in _COLOURS}
                     if kind != "person" else set(),

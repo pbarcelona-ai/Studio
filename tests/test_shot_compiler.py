@@ -258,3 +258,32 @@ def test_a_stage_or_an_object_set_is_not_taken_for_another_set() -> None:
     for keep in ("She bows on the stage.", "A pawn in the chess set.", "He reaches into the tea set."):
         assert shot_compiler._OTHER_SET_RE.sub("", keep) == keep
     assert "reveal set" not in shot_compiler._OTHER_SET_RE.sub("", "Saturn fills it, in the Saturn reveal set.")
+
+
+def test_a_screen_is_the_subject_only_when_the_shot_looks_through_it() -> None:
+    """A window named as part of the room is not a screen: the toybox in that shot was drawn "filling the window"."""
+    assert shot_compiler._screen_sentences(
+        "Sam dashes to the toybox. The armchair, rug and rain-streaked windows give the room's geography.", "MS") == ("", "")
+    assert shot_compiler._screen_sentences("Saturn fills the viewscreen. Sam gasps.", "WS") == \
+        ("viewscreen", "Saturn fills the viewscreen.")
+    assert shot_compiler._screen_sentences("Through the porthole, the Moon looms.", "MS")[0] == "porthole"
+    assert shot_compiler._screen_sentences("The garden.", "POV")[0] == "view"
+
+
+def test_every_cast_member_of_the_shot_is_in_it_and_not_also_a_prop(tmp_path: Path) -> None:
+    """Five in a shot: three by their pictures, the rest by their look in words (left out, the model drew the mother
+    twice); a cast member listed with the props too is not also a bare prop line."""
+    pd = _project(tmp_path)
+    book = json.loads((pd / "kf_demo.json").read_text(encoding="utf-8"))
+    for n, who in (("Sam", "a ten-year-old boy"), ("Mom", "a woman in her thirties"), ("Max", "a tin soldier action figure"),
+                   ("Dot", "a floppy rag doll")):
+        book["characters"].append({"name": n, "token": who, "record": {"kind": "person", "who": who}})
+    (pd / "kf_demo.json").write_text(json.dumps(book), encoding="utf-8")
+    shots = json.loads((pd / "shots" / "shotlist.json").read_text(encoding="utf-8"))
+    shots["scenes"][0]["shots"][0]["characters"] = ["Sam", "Mom", "The Garden Robot", "Max", "Dot"]
+    shots["scenes"][0]["shots"][0]["props"] = ["Max", "Dot"]
+    (pd / "shots" / "shotlist.json").write_text(json.dumps(shots), encoding="utf-8")
+    p = _plan(pd, "S001-01")["prompt"]
+    assert "Max: a tin soldier action figure" in p and "Dot: a floppy rag doll" in p
+    assert "Sam and Mom and The Garden Robot and Max and Dot appear once each" in p
+    assert "Max." not in p and "Dot." not in p

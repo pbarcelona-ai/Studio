@@ -344,3 +344,54 @@ def test_the_cast_check_follows_the_look():
     assert cast_check.compare({"figures": [boy, {"kind": "person", "what": "small man", "colour": "", "hair": ""}]}, [tommy, kibble]) == []
     assert cast_check.compare({"figures": [boy, {"kind": "toy", "what": "doll", "colour": "", "hair": ""}]}, [tommy], look="toy_bricks") \
         == ["1 extra person in the picture"]
+
+
+# ---------------------------------------------------------------------------------------- toys, bare looks and forms
+def test_a_toy_is_a_toy_not_a_person():
+    assert cr.kind_of("Dot", "a floppy rag doll with yarn hair") == "toy"
+    assert cr.toy_kind({"kind": "person", "who": "a tin soldier action figure 15 cm tall"})["kind"] == "toy"
+    assert cr.toy_kind({"kind": "person", "who": "a man in his fifties"})["kind"] == "person"
+    assert cr.toy_kind({"kind": "animal", "who": "a stuffed bear"})["kind"] == "animal"      # only person / creature
+
+
+def test_an_animal_dressed_only_for_a_stretch_has_a_bare_look_first():
+    book = {"characters": [{"name": "Rex", "record": {"kind": "animal", "who": "a large black dog", "outfit": "",
+                                                      "outfits": [{"scenes": "S004-S009", "outfit": "a blue vest"}]}}]}
+    rows = cr.wardrobe_states(book)["rex"]
+    assert [r["wardrobe"] for r in rows] == [cr.NO_OUTFIT, "a blue vest"]
+    assert rows[0]["scenes"] == "S001-S003,S010-S9999" and rows[1]["scenes"] == "S004-S009"
+
+
+_SCENES = [
+    ("S001", "INT. LIVING ROOM - MORNING", "Sam pulls out MAX, a tin soldier action figure, and DOT, a floppy rag doll."),
+    ("S002", "INT. KITCHEN - MORNING", "Sam runs in holding Max and Dot."),
+    ("S003", "INT. SPACESHIP - SPACE", "Max stretches his arms, suddenly a real crew member with real muscles. Dot blinks."),
+    ("S004", "INT. SPACESHIP - SPACE", "MAX, a tall man in a red uniform, salutes. DOT, a rag-bodied figure, steers."),
+    ("S005", "INT. LIVING ROOM - DAY", "Sam sits on the rug. Max lies beside him."),
+]
+
+
+def test_a_change_of_form_is_found_in_the_screenplay():
+    """A toy that is a real man in the imagined scenes: from the scene the change is written, with the plainest
+    introduction as its look, until the story is back in a place from before it."""
+    assert cr.detect_forms(_SCENES, "Max", "toy") == [
+        {"scenes": "S003-S004", "kind": "person", "look": "a tall man in a red uniform"}]
+    assert cr.detect_forms(_SCENES, "Dot", "toy") == []                  # a rag-bodied figure is still a toy
+    assert cr.detect_forms(_SCENES, "Sam", "person") == []
+
+
+def test_the_check_expects_a_breed_as_its_animal(tmp_path):
+    from unittest.mock import patch
+    from studio_app import cast_check as cc
+    book = {"characters": [{"name": "Rex", "record": {"kind": "animal", "who": "a large black labrador"}}]}
+    with patch("continuity_book.load", return_value=book):
+        want = cc.expected(tmp_path, ["Rex"])
+    assert cc.compare({"figures": [{"kind": "animal", "what": "dog", "colour": "black", "hair": ""}]}, want) == []
+
+
+def test_a_name_that_is_a_cast_member_is_nobodys_alias():
+    """"Max" beside "Human Max" (two characters, like two Johns): "Max" links to nobody."""
+    import character_identity as ci
+    links = ci.auto_alias_links(["Sam", "Max", "Human Max"])
+    assert "max" not in links
+    assert ci.auto_alias_links(["Arthur Penn", "Clara Penn"]) == {"arthur": "Arthur Penn", "clara": "Clara Penn"}

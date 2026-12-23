@@ -111,7 +111,7 @@ def test_the_upscaler_can_be_unselected(server):
     from conftest import TOKEN
     r = subprocess.run(["node", "upscalenone.js", f"http://127.0.0.1:{server.port}/?t={TOKEN}"], cwd=JS, capture_output=True,
                        text=True, encoding="utf-8", timeout=90)
-    assert r.stdout.strip(), r.stderr[-600:]
+    assert r.stdout.strip(), r.stderr[:1200]          # the start says what went wrong; the end is stack frames
     out = json.loads(r.stdout.strip().splitlines()[-1])
     assert out["errors"] == [], out
     assert out["firstOption"] == "None (no upscaling)"

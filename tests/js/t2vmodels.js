@@ -20,6 +20,7 @@ JSDOM.fromURL(url, { beforeParse(w) { w.Response = Response; const N = class { o
   try {
     await wait(4000);                                   // the page has loaded its status and scripts
     const pageFetch = w.fetch;
+    let adultSaved = null;
     const reply = (doc) => new Response(JSON.stringify(doc), { status: 200, headers: { "Content-Type": "application/json" } });
     const rendered = (b) => ({ mode: b.mode, refs: b.ref_paths || [], start: !!b.use_ref_as_start_frame, engine: b.engine || "", seconds: b.duration, seed: b.seed,
       ...(b.model ? { model: b.model } : {}) });
@@ -29,8 +30,13 @@ JSDOM.fromURL(url, { beforeParse(w) { w.Response = Response; const N = class { o
       if (path === "/api/clip_audio") { const doc = await (await pageFetch(u, o)).json();      // the real options, with the clip just "made"
         doc.clips = [{ file: "x/videos/single_1.mp4", prompt: "a fox slides", model: "m", mtime: 1 }, { file: "x/videos/older.mp4", prompt: "other", model: "m", mtime: 0 }]; return reply(doc); }
       if (path === "/api/log") return reply({ lines: [out.fail ? "failed" : "✅ 1 file(s) now in x"], next: 1, running: false });
+      if (path === "/api/status" && adultSaved !== null) {   // the switch's save is caught: the status says what it saved,
+        const doc = await (await pageFetch(u, o)).json();      // as the server would (else this computer's own setting wins)
+        doc.adult_models = { ...(doc.adult_models || {}), enabled: adultSaved }; return reply(doc);
+      }
       if (!o || o.method !== "POST") return pageFetch(u, o);
       const body = JSON.parse(o.body || "{}");
+      if (path === "/api/adult_models") { adultSaved = Boolean(body.enabled); return reply({ enabled: adultSaved }); }
       if (path.startsWith("/api/clip_")) { calls.push({ path, ...body }); return reply({ file: path === "/api/clip_mix" ? "x/videos/m_mix.mp4" : `x/audio/${path.slice(10)}.wav`, url: "/file/x/a", seconds: 2 }); }
       if (path === "/api/plan") return reply({ warnings: [], steps: [{ label: "rows 3-3" }] });
       if (path === "/api/run") calls.push({ run: true, prompts: body.prompts, seconds: body.opts.seconds, seed: body.opts.seed });

@@ -10,6 +10,7 @@ Scene numbers are in the Number attribute of Scene Heading paragraphs.
 from __future__ import annotations
 
 import json
+import logging
 import re
 import sys
 import xml.etree.ElementTree as ET
@@ -17,6 +18,8 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import screenplay  # noqa: E402
+
+log = logging.getLogger(__name__)
 
 # Final Draft paragraph types we handle
 FD_TYPES = {
@@ -661,6 +664,11 @@ def ingest_script_with_backflow(pdir: Path, script_path: Path) -> dict:
         "synced_from_screenplay": True,
     }
     (rd_dir / "coverage.json").write_text(json.dumps(cov_doc, indent=2), encoding="utf-8")
+    try:                                          # the rating follows the story's audience unless the user chose one
+        import production
+        production.story_rating(pdir, cov_doc)
+    except (OSError, ValueError) as e:
+        log.warning("rating not set from the story: %s", e)
 
     # Step 04: Backflow readable script text into chapters/chapter-001.txt + chapters.json
     full_script_text = "\n".join(script_lines).strip()

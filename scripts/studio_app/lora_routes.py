@@ -282,16 +282,34 @@ def _job_dir(pd: Path, name: str) -> Path:
 
 
 def _save_job(jd: Path, job: dict[str, Any]) -> None:
+    """Write job.json whole (through a .tmp). On Windows the swap is refused while the page's status check has the file
+    open ("Access is denied"): wait a moment and try again, rather than let the training thread die mid-run."""
     tmp = jd / "job.json.tmp"
     tmp.write_text(json.dumps(job, indent=1), encoding="utf-8")
-    os.replace(tmp, jd / "job.json")
+    for attempt in range(40):
+        try:
+            os.replace(tmp, jd / "job.json")
+            return
+        except PermissionError:
+            if attempt == 39:
+                raise
+            time.sleep(0.05)
 
 
 def _load_job(jd: Path) -> dict[str, Any] | None:
-    try:
-        return json.loads((jd / "job.json").read_text(encoding="utf-8"))
-    except (OSError, ValueError):
-        return None
+    """The job, or None if there is none. A job.json being swapped in this moment (Windows: not readable, or not
+    there for an instant) is read again, so a training job is never reported missing while it saves."""
+    f = jd / "job.json"
+    for attempt in range(20):
+        try:
+            return json.loads(f.read_text(encoding="utf-8"))
+        except FileNotFoundError:
+            if not (jd / "job.json.tmp").exists():
+                return None
+        except (OSError, ValueError):
+            pass
+        time.sleep(0.05)
+    return None
 
 
 def _running_key() -> str | None:

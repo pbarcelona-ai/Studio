@@ -10,6 +10,8 @@ S019 was headed LIVING ROOM with the bridge scene under it. Nothing checked the 
   ending has to be somewhere in the screenplay. A run of missing lines is a missing part of the story.
 - write_missing(): the local writer writes that part from the input's own passage, as new scenes in their place;
   the screenplay's approval is cleared so the user reads them.
+- put_back_lines(): a line left out inside the story is said again, word for word, by its speaker, right after the
+  line the input has before it (a line said in other words stays as written).
 """
 from __future__ import annotations
 
@@ -292,6 +294,235 @@ def write_missing(pd: Path, ask: Callable[[str, str], dict] | None = None) -> di
     if added:
         screenplay.clear_approval(pd)
     return {"added": added, "left": left}
+
+
+def _overlap(line: str, text: str) -> float:
+    """How much of a line is in a text: the share of its words found there (1.0 when it is there whole)."""
+    lw = _words(line)
+    if not lw:
+        return 0.0
+    tw = " ".join(_words(text))
+    if " ".join(lw) in tw:
+        return 1.0
+    return sum(1 for x in lw if f" {x} " in f" {tw} ") / len(lw)
+
+
+def _locate(line: str, scenes: list[tuple[str, dict]], start: tuple[int, int] | None) -> tuple[int, int] | None:
+    """(scene index, element index) of the dialogue that says the line (most of its words): the first one after
+    `start`, else the best one anywhere (the writer moved it)."""
+    best, at = 0.0, None
+    s0, e0 = start if start else (0, -1)
+    for i, (_sid, sc) in enumerate(scenes):
+        for j, e in enumerate(sc.get("elements") or []):
+            if not isinstance(e, dict) or e.get("type") != "dialogue":
+                continue
+            v = _overlap(line, str(e.get("text") or ""))
+            if v >= 0.6 and (i, j) > (s0, e0):
+                return i, j
+            if v > best:
+                best, at = v, (i, j)
+    return at if best >= 0.6 else None
+
+
+def _cue(speaker: str, scenes: list[tuple[str, dict]]) -> str:
+    """The speaker as the screenplay names them: its own cue when one is the name ("SAM", or "CAPTAIN SAM" when
+    only that is used), else the name in capitals."""
+    name = " ".join(str(speaker or "").split()).upper()
+    cues = [str(e.get("character") or "").upper() for _sid, sc in scenes for e in sc.get("elements") or []
+            if isinstance(e, dict) and e.get("type") == "dialogue"]
+    if name in cues:
+        return name
+    for c in cues:
+        if c.split() and c.split()[-1] == name:
+            return c
+    return name
+
+
+def put_back_lines(pd: Path) -> dict:
+    """Every line of the input the screenwriter left out is said again, word for word, by its speaker, right after the
+    line the input has before it (before the next one when it is the first). A film's screenplay kept 28 of the
+    story's 43 lines and dropped the jokes and the replies ("Thanks Mom!") that the story is made of; the run only
+    warned. A line the screenplay says in other words ("reworded") stays as written, and a line with no speaker (a
+    quote of the plan's ending) is listed in `left`. Returns {"placed": [{scene, speaker, text}], "left": [line]}."""
+    import adaptation
+    import screenplay
+    plan = adaptation.load(pd)
+    if not plan:
+        return {"placed": [], "left": []}
+    gone = {" ".join(_words(m["text"])) for m in missing_lines(pd) if not m.get("reworded")}
+    if not gone:
+        return {"placed": [], "left": []}
+    scenes = [(s["id"], sc) for s in adaptation.active_scenes(plan) if (sc := screenplay.load_scene(pd, s["id"]))]
+    if not scenes:
+        return {"placed": [], "left": []}
+    placed, left, changed = [], [], set()
+    pos: tuple[int, int] | None = None
+    waiting: list[dict] = []                     # missing before any line that is there: goes before the next one
+    for ln in required_lines(pd):
+        if " ".join(_words(ln["text"])) not in gone:
+            loc = _locate(ln["text"], scenes, pos)
+            if loc is None:
+                continue
+            if waiting:                          # the first lines of the story: before this one
+                i, j = loc
+                for k, w in enumerate(waiting):
+                    scenes[i][1]["elements"].insert(j + k, {"type": "dialogue", "character": _cue(w["speaker"], scenes), "text": w["text"]})
+                    placed.append({"scene": scenes[i][0], "speaker": w["speaker"], "text": w["text"]})
+                changed.add(i)
+                loc = (i, j + len(waiting))
+                waiting = []
+            pos = loc
+            continue
+        if not str(ln.get("speaker") or "").strip():
+            left.append(ln)
+            continue
+        if pos is None:
+            waiting.append(ln)
+            continue
+        i, j = pos
+        scenes[i][1]["elements"].insert(j + 1, {"type": "dialogue", "character": _cue(ln["speaker"], scenes), "text": ln["text"]})
+        placed.append({"scene": scenes[i][0], "speaker": ln["speaker"], "text": ln["text"]})
+        changed.add(i)
+        pos = (i, j + 1)
+    left += waiting                               # nothing of the input is in the screenplay to put them by
+    if not changed:
+        return {"placed": [], "left": left}
+    rows = {s["id"]: s for s in plan["scenes"]}
+    for i in sorted(changed):
+        sid, sc = scenes[i]
+        screenplay.save_scene(pd, sid, {"heading": sc["heading"], "elements": sc["elements"]}, edited=True)
+        row = rows.get(sid)
+        if row is not None:                      # a speaker put back in a scene is in its cast
+            who = {str(e.get("character")) for e in sc["elements"] if isinstance(e, dict) and e.get("type") == "dialogue"}
+            have = {str(c).upper() for c in row.get("characters") or []}
+            row["characters"] = list(row.get("characters") or []) + sorted(c for c in who if c.upper() not in have)
+    adaptation.save(pd, plan)
+    screenplay.clear_approval(pd)
+    return {"placed": placed, "left": left}
+
+
+# ------------------------------------------------------------------------------------------------ change of form
+_FORM_PREFIX = {"person": "Human", "toy": "Toy", "machine": "Robot"}
+
+
+def form_name(name: str, kind: str, look: str) -> str:
+    """The name of a character's other form: "Human Max" for a toy that becomes a real man, "Toy Sam" for a boy made
+    a toy, "Cat Mia" for a girl turned into a cat (the animal or creature the look names)."""
+    word = _FORM_PREFIX.get(kind, "")
+    if not word:
+        head = re.split(r"(?i)\b(?:with|in|holding|wearing|who|that|on|at)\b", str(look or ""))[0]
+        nouns = re.findall(r"[A-Za-z]+", head)
+        word = (nouns[-1] if nouns else kind).title()
+    return f"{word} {name}"
+
+
+def _rename(text: str, name: str, new: str) -> str:
+    """Every mention of `name` in `text` as `new`, in the same case ("MAX" -> "HUMAN MAX", "Max's" ->
+    "Human Max's"); a mention that is already the new name stays."""
+    prefix = new[: -len(name)].strip()
+    pat = re.compile(rf"(?i)(?<!{re.escape(prefix)} )\b{re.escape(name)}\b")
+    return pat.sub(lambda m: new.upper() if m.group(0).isupper() else new, str(text or ""))
+
+
+def split_forms(pd: Path) -> dict:
+    """A character that becomes another kind of thing for a stretch of the film (a toy that is a real man in the
+    imagined adventure, a dream version, a spell) is two characters from then on, each with its own name, as two
+    different people are: one name for both made the toy's pictures, size and check follow the man onto the bridge,
+    and the man's into the living room. The change is found from how the screenplay introduces the character
+    (cast_records.detect_forms: "MAX, a tin soldier action figure" ... "suddenly a real crew member"). From the
+    sentence of the change on, the screenplay names the other form "Human Max" ("Now HUMAN MAX, a tall man
+    in a red uniform."), in the action and the dialogue cues (never in what is said), until the story is back where it
+    was before; the plan's
+    scene casts follow. A form already split is left alone. Returns {"split": [{name, as, kind, look, scenes}]}."""
+    import adaptation
+    import cast_records
+    import screenplay
+    plan = adaptation.load(pd)
+    if not plan:
+        return {"split": []}
+    rows = adaptation.active_scenes(plan)
+    loaded = [(s["id"], sc) for s in rows if (sc := screenplay.load_scene(pd, s["id"]))]
+    if not loaded:
+        return {"split": []}
+
+    def action(sc: dict) -> str:
+        return " ".join(str(e.get("text") or "") for e in sc.get("elements") or [] if e.get("type") == "action")
+
+    def everything(sc: dict) -> str:
+        return " ".join(f"{e.get('character') or ''} {e.get('text') or ''}" for e in sc.get("elements") or [])
+
+    names: dict[str, str] = {}
+    for s in rows:
+        for n in s.get("characters") or []:
+            names.setdefault(cast_records.bare_name(str(n)), re.sub(r"\s*\([^)]*\)", "", str(n)).strip())
+    for _sid, sc in loaded:
+        for e in sc.get("elements") or []:
+            if e.get("type") == "dialogue" and str(e.get("character") or "").strip():
+                n = re.sub(r"\s*\([^)]*\)", "", str(e["character"])).strip()
+                names.setdefault(cast_records.bare_name(n), n.title())
+    triples = [(sid, str(sc.get("heading") or ""), action(sc)) for sid, sc in loaded]
+    whole = " ".join(everything(sc) for _sid, sc in loaded).lower()
+    done, changed = [], set()
+    for low, disp in names.items():
+        if not low:
+            continue
+        base = next((k for x, said_as_change in (i for _s, _h, txt in triples for i in cast_records._intros(txt, disp))
+                     if not said_as_change and (k := cast_records.form_kind(x))), "")
+        if not base:
+            continue
+        for form in cast_records.detect_forms(triples, disp, base):
+            new = form_name(disp, form["kind"], form["look"])
+            if new.lower() in whole:
+                continue                                       # split already
+            ends = [cast_records._scene_no(x) for x in form["scenes"].split("-")]
+            first, last = ends[0], ends[-1]
+            for i, (sid, sc) in enumerate(loaded):
+                n = cast_records._scene_no(sid)
+                if not first <= n <= last:
+                    continue
+                els = sc.get("elements") or []
+                start = 0
+                if n == first:                                 # the change itself: before it, the old name
+                    for k, e in enumerate(els):
+                        if e.get("type") != "action":
+                            continue
+                        sents = re.split(r"(?<=[.!?])\s+", str(e.get("text") or ""))
+                        hit = next((j for j, s in enumerate(sents) if any(c for _x, c in cast_records._intros(s, disp))), None)
+                        if hit is None:
+                            continue
+                        rest = " ".join(_rename(s, disp, new) for s in sents[hit + 1:])
+                        intro = f"Now {new.upper()}, {form['look']}."
+                        e["text"] = " ".join(x for x in (*sents[:hit + 1], intro, rest) if x)
+                        start = k + 1
+                        break
+                for e in els[start:]:
+                    if e.get("type") == "dialogue" and cast_records.bare_name(str(e.get("character") or "")) == low:
+                        e["character"] = _rename(str(e["character"]), disp, new)      # "MAX (O.S.)" too
+                    if e.get("type") == "action":    # what is said stays word for word: they still call him Max
+                        e["text"] = _rename(str(e.get("text") or ""), disp, new)
+                changed.add(i)
+            done.append({"name": disp, "as": new, "kind": form["kind"], "look": form["look"], "scenes": form["scenes"]})
+    if not changed:
+        return {"split": []}
+    by_id = {s["id"]: s for s in plan["scenes"]}
+    for i in sorted(changed):
+        sid, sc = loaded[i]
+        screenplay.save_scene(pd, sid, {"heading": sc["heading"], "elements": sc["elements"]}, edited=True)
+        row = by_id.get(sid)
+        if row is None:
+            continue
+        text = " ".join(str(e.get("character") or "") if e.get("type") == "dialogue" else str(e.get("text") or "")
+                        for e in sc.get("elements") or [])          # who is seen or speaks; a name said is not there
+        cast = list(row.get("characters") or [])
+        for d in done:                                         # the new name is in the scene's cast; the old one
+            if re.search(rf"(?i)\b{re.escape(d['as'])}\b", text) and d["as"] not in cast:     # stays only if seen
+                cast.append(d["as"])
+            if not re.search(rf"(?i)(?<!{re.escape(d['as'].split()[0])} )\b{re.escape(d['name'])}\b", text):
+                cast = [c for c in cast if cast_records.bare_name(str(c)) != cast_records.bare_name(d["name"])]
+        row["characters"] = cast
+    adaptation.save(pd, plan)
+    screenplay.clear_approval(pd)
+    return {"split": done}
 
 
 def report(pd: Path) -> dict[str, Any]:

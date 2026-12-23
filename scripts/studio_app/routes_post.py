@@ -6405,6 +6405,8 @@ def _v2_turnaround_render(r: Request):
 
     desc = str(r.body.get("desc") or "").strip()
     wardrobe = str(r.body.get("wardrobe") or "").strip()
+    if wardrobe.lower() == "no clothing or accessories":     # cast_records.NO_OUTFIT: nothing worn, nothing to draw
+        wardrobe = ""                                       # ("Wearing: no clothing" puts clothing in the picture)
     look = str(r.body.get("look") or "").strip()
     if not look:
         try:
@@ -6581,7 +6583,9 @@ def _v2_turnaround_render(r: Request):
         if side is not None:
             ref_imgs, ref_source = [side], f"{char_name} (Side View)"
     is_non_human = turnaround_sheet.is_non_humanoid(char_name, clean_desc or desc, archetype_str)
-    if is_non_human:
+    import cast_records as _cr
+    is_toy = _cr.is_toy(clean_desc or desc) or _record_of(pd, char_name)[1] == "toy"
+    if is_non_human or is_toy:                  # a toy has no skin or groomed hair: those words drew a grown man
         look_desc = turnaround_sheet.style_without_people(look_desc) or look_desc
     species_desc = clean_desc or desc
     _anat_front, _anat_back, anat_neg = turnaround_sheet.anatomy_clauses(char_name, species_desc, archetype_str)
@@ -6609,6 +6613,8 @@ def _v2_turnaround_render(r: Request):
                 _anat_front = "full body, natural standing pose of its kind, centered, plain light grey studio backdrop"
             if undressed:
                 wardrobe = ""
+    if is_toy and clean_desc and "not a real person" not in clean_desc:
+        clean_desc = f"{clean_desc}. A small toy with a toy's proportions and materials, not a real person"
     wardrobe_clause = f" Wearing: {wardrobe}." if (wardrobe and wardrobe.lower() not in (clean_desc or "").lower()) else ""
     req_engine = str(r.body.get("engine") or "auto").strip().lower()
     distinct_cues, distinct_neg = (
@@ -11521,6 +11527,8 @@ def _v2_turnaround_sheet(r: Request):
     outfit_id = "".join(c for c in str(r.body.get("outfit_id") or "default").strip().lower() if c.isalnum() or c in "_-") or "default"
     desc = str(r.body.get("desc") or "").strip()
     wardrobe = str(r.body.get("wardrobe") or "").strip()
+    if wardrobe.lower() == "no clothing or accessories":     # cast_records.NO_OUTFIT: nothing worn, nothing to draw
+        wardrobe = ""                                       # ("Wearing: no clothing" puts clothing in the picture)
     sheet_mode = str(r.body.get("sheet_mode") or "auto").strip().lower()
     req_engine = str(r.body.get("engine") or "auto").strip().lower()
 

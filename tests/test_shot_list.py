@@ -65,3 +65,20 @@ def test_a_continuity_reply_of_the_wrong_shape_is_still_refused():
     import shot_list
     with pytest.raises(ValueError):
         shot_list.check_continuity_reply({"notes": []})
+
+
+def test_a_field_cut_off_mid_sentence_ends_at_its_last_whole_word():
+    import shot_list as sl
+    assert sl.end_whole("Sam pulls out the toys. He holds both under his arms and.") == \
+        "Sam pulls out the toys. He holds both under his arms."
+    assert sl.end_whole("Rex sits by the door, then") == "Rex sits by the door."
+    assert sl.end_whole("the box he climbs up to.") == "the box he climbs up to."         # a whole sentence stays
+    assert sl.end_whole("Sam runs to the door") == "Sam runs to the door"                  # nothing cut: as it was
+
+
+def test_a_scene_inside_a_wardrobe_range_gets_that_row():
+    """S005 is in "S004-S008": a text search found only the scenes a range starts or ends with, so the shot list
+    never heard of the dog's vest, or of the toy being a real man, in the middle scenes."""
+    import shot_list as sl
+    assert sl._in_scenes("S005", "S004-S008") and sl._in_scenes("S010", "S001-S003,S009-S9999")
+    assert not sl._in_scenes("S005", "S001-S003,S009-S9999") and not sl._in_scenes("", "S001")

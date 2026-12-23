@@ -73,3 +73,69 @@ def test_no_writer_leaves_the_gap_for_the_user(film):
         raise RuntimeError("no local server")
     out = screenplay_check.write_missing(film, down)
     assert out["added"] == [] and len(out["left"]) == 1
+
+
+def test_a_line_the_screenwriter_left_out_is_said_again_in_its_place(book):
+    """The story's own lines are kept: one left out inside a scene, and the story's first line, are put back word for
+    word by their speaker next to the lines around them; a line said in other words stays as written."""
+    (book / "source_text.txt").write_text(
+        'Sam: "Rex, are you ready?" Rex: "Woof, always!" Sam: "Then let us go to the Moon!" '
+        'Max: "I do not feel so good." Dot: "That will pass, Max." Rex: "The Moon is made of cheese!"', encoding="utf-8")
+    adaptation.save(book, {"version": 1, "clip_seconds": 4, "runtime_minutes": 1, "acts": [], "cut": [], "logline": "",
+                           "premise": "", "ending": "", "scenes": [
+        {"id": "S001", "title": "Room", "clips": 2, "seconds": 8, "chapters": [1], "location": "room", "summary": "s", "characters": ["SAM", "REX"]},
+        {"id": "S002", "title": "Ship", "clips": 2, "seconds": 8, "chapters": [1], "location": "ship", "summary": "s", "characters": ["SAM", "DOT"]}]})
+    screenplay.save_scene(book, "S001", {"heading": "INT. ROOM - DAY", "elements": [
+        {"type": "action", "text": "Sam grabs a box."},
+        {"type": "dialogue", "character": "REX", "text": "Woof, always!"},
+        {"type": "dialogue", "character": "CAPTAIN SAM", "text": "Then let us go to the Moon!"}]}, edited=False)
+    screenplay.save_scene(book, "S002", {"heading": "INT. SHIP - DAY", "elements": [
+        {"type": "dialogue", "character": "DOT", "text": "That will pass, Max."},
+        {"type": "dialogue", "character": "REX", "text": "The Moon is made from cheddar cheese!"}]}, edited=False)
+    screenplay.approve(book, adaptation.load(book))
+    story_facts.build(book, lambda p, s: {})
+
+    out = screenplay_check.put_back_lines(book)
+    assert [(x["scene"], x["text"]) for x in out["placed"]] == [("S001", "Rex, are you ready?"), ("S001", "I do not feel so good.")]
+    s1 = [(e.get("character"), e["text"]) for e in screenplay.load_scene(book, "S001")["elements"]]
+    assert s1[1] == ("CAPTAIN SAM", "Rex, are you ready?")          # the speaker as the screenplay names them
+    assert s1[-1] == ("MAX", "I do not feel so good.")              # after the line before it in the story
+    assert "MAX" in adaptation.load(book)["scenes"][0]["characters"]
+    assert [e["text"] for e in screenplay.load_scene(book, "S002")["elements"]][1] == "The Moon is made from cheddar cheese!"
+    assert [m for m in screenplay_check.missing_lines(book) if not m["reworded"]] == []
+    assert not screenplay.status(book, adaptation.load(book))["approved"]
+    assert screenplay_check.put_back_lines(book) == {"placed": [], "left": []}     # nothing twice
+
+
+def test_a_toy_that_becomes_a_man_is_a_character_of_its_own(book):
+    """Max the action figure is a real man aboard the ship: from the change on he is HUMAN MAX in the action and the
+    cues (never in what is said), until the story is back in the room; the scene casts follow; nothing twice."""
+    adaptation.save(book, {"version": 1, "clip_seconds": 4, "runtime_minutes": 1, "acts": [], "cut": [], "logline": "",
+                           "premise": "", "ending": "", "scenes": [
+        {"id": f"S00{i}", "title": "t", "clips": 1, "seconds": 4, "chapters": [1], "location": loc, "summary": "s",
+         "characters": ["Sam", "Max"]} for i, loc in ((1, "room"), (2, "ship"), (3, "ship"), (4, "room"))]})
+    scenes = {
+        "S001": ("INT. ROOM - DAY", [{"type": "action", "text": "Sam pulls out MAX, a tin soldier action figure."}]),
+        "S002": ("INT. SHIP - SPACE", [{"type": "action", "text": "Max stretches, suddenly a real crew member. He salutes."},
+                                       {"type": "dialogue", "character": "MAX", "text": "Reporting for duty!"}]),
+        "S003": ("INT. SHIP - SPACE", [{"type": "action", "text": "MAX, a tall man in a red uniform, steers."},
+                                       {"type": "dialogue", "character": "SAM", "text": "Hold on, Max!"}]),
+        "S004": ("INT. ROOM - DAY", [{"type": "action", "text": "Max lies on the rug beside Sam."}]),
+    }
+    for sid, (h, els) in scenes.items():
+        screenplay.save_scene(book, sid, {"heading": h, "elements": els}, edited=False)
+
+    out = screenplay_check.split_forms(book)
+    assert out["split"] == [{"name": "Max", "as": "Human Max", "kind": "person", "look": "a tall man in a red uniform",
+                             "scenes": "S002-S003"}]
+    s2 = screenplay.load_scene(book, "S002")["elements"]
+    assert s2[0]["text"] == ("Max stretches, suddenly a real crew member. Now HUMAN MAX, a tall man in a red uniform. "
+                             "He salutes.")
+    assert s2[1]["character"] == "HUMAN MAX"
+    s3 = screenplay.load_scene(book, "S003")["elements"]
+    assert s3[0]["text"].startswith("HUMAN MAX, a tall man") and s3[1]["text"] == "Hold on, Max!"   # said as written
+    assert screenplay.load_scene(book, "S004")["elements"][0]["text"] == "Max lies on the rug beside Sam."
+    casts = {s["id"]: s["characters"] for s in adaptation.load(book)["scenes"]}
+    assert casts["S002"] == ["Sam", "Max", "Human Max"] and casts["S003"] == ["Sam", "Human Max"]
+    assert casts["S004"] == ["Sam", "Max"]
+    assert screenplay_check.split_forms(book) == {"split": []}

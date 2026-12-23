@@ -658,9 +658,15 @@ def write(pdir: Path, ask: Ask, *, run_ai_audit: bool = False, written: Callable
 
 def load(pdir: Path) -> dict:
     try:
-        return json.loads(continuity_file(pdir).read_text(encoding="utf-8"))
+        book = json.loads(continuity_file(pdir).read_text(encoding="utf-8"))
     except (OSError, ValueError):
         return {}
+    if isinstance(book, dict):                   # a toy filed as a person before there was a toy kind is a toy
+        import cast_records
+        for c in book.get("characters") or []:
+            if isinstance(c, dict) and isinstance(c.get("record"), dict):
+                c["record"] = cast_records.toy_kind(c["record"])
+    return book
 
 
 def edit(pdir: Path, kind: str, name: str, fields: dict) -> dict:

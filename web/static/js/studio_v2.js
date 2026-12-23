@@ -1500,6 +1500,16 @@
               </select>
             </div>
           </div>
+          <div>
+            <label class="f" for="v2AutoRating">Rating</label>
+            <select id="v2AutoRating" title="Who the film is for. The writers keep every scene within it." style="width:100%;padding:8px;background:var(--c-sunk);color:var(--c-strong);border:1px solid var(--c-line);border-radius:6px;font-size:13px">
+              <option value="keep" selected>As set in Step 05 (else the story's audience)</option>
+              <option value="all">All ages</option>
+              <option value="8">8+</option>
+              <option value="13">13+</option>
+              <option value="adult">Adult</option>
+            </select>
+          </div>
           <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px">
             <div>
               <label class="f" for="v2AutoVoiceEng">Voice Engine</label>
@@ -1566,7 +1576,7 @@
       // The project keeps the window's last choices (autopilot_run.py, <project>/autopilot_settings.json): the window opens
       // with them, and each change is saved at once (Cancel keeps it too).
       const FIELDS = { look: "#v2AutoLook", lengthMin: "#v2AutoLength", voiceEngine: "#v2AutoVoiceEng", visualEngine: "#v2AutoVisualEng",
-                       dialect: "#v2AutoDialect", scoreMood: "#v2AutoScoreMood", kfLimit: "#v2AutoKfLimit" };
+                       dialect: "#v2AutoDialect", scoreMood: "#v2AutoScoreMood", kfLimit: "#v2AutoKfLimit", rating: "#v2AutoRating" };
       let savedLook = "";
       const touched = new Set();                        // changed before the saved choices came back: the user's choice wins
       const choose = (sel, v) => {                      // the option of that value (5 and 5.0 are the same length)
@@ -1610,6 +1620,7 @@
           dialect: box.querySelector("#v2AutoDialect").value,
           scoreMood: box.querySelector("#v2AutoScoreMood").value,
           kfLimit: parseInt(box.querySelector("#v2AutoKfLimit").value, 10) || 12,
+          rating: box.querySelector("#v2AutoRating")?.value || "keep",
         });
       });
     });
@@ -2275,6 +2286,7 @@
     const extraEl = $("v2CovExtra");
 
     if (!loglineEl || !synopsisEl) return;
+    loadV2CovRating(slug);
 
     // Immediately clear previous book's values so stale text never persists
     loglineEl.value = "";
@@ -2395,7 +2407,42 @@
     }
   }
 
+  // The rating (production.py): from the story's audience (the coverage's genre and target audience) until the user
+  // picks one here; "From the story's audience" gives it back. The Make Full Film window can override it for a run.
+  const V2_RATING_NAMES = { all: "All ages", "8": "8+", "13": "13+", adult: "Adult" };
+  function showV2CovRating(v) {
+    const sel = $("v2CovRating"), why = $("v2CovRatingWhy");
+    if (!sel || !v) return;
+    sel.value = v.from === "user" ? String(v.rating) : "auto";
+    const name = V2_RATING_NAMES[v.rating] || v.rating;
+    if (why) {
+      why.textContent = v.from === "user" ? `Your choice: ${name}.` + (v.story_rating && v.story_rating !== v.rating ? ` The story's audience would give ${V2_RATING_NAMES[v.story_rating] || v.story_rating} (${v.story_why}).` : "")
+        : v.from === "story" ? `${name}: ${v.story_why || "from the story's audience"}.`
+        : `${name} (the default: the coverage does not say who the story is for yet).`;
+    }
+  }
+  async function loadV2CovRating(slug) {
+    const sel = $("v2CovRating");
+    if (!sel) return;
+    sel.disabled = !slug;
+    if (!slug) { const w = $("v2CovRatingWhy"); if (w) w.textContent = ""; return; }
+    try { showV2CovRating(await callApi(`/api/production_rating?project=${encodeURIComponent(slug)}`)); } catch (e) {}
+  }
+
   function initV2Coverage() {
+    const ratingSel = $("v2CovRating");
+    if (ratingSel) {
+      ratingSel.addEventListener("change", async () => {
+        const slug = ($("proj") && $("proj").value) || activeProject || "";
+        if (!slug) return;
+        const why = $("v2CovRatingWhy");
+        try {
+          showV2CovRating(await callApi("/api/production_rating", { project: slug, rating: ratingSel.value }));
+        } catch (err) {
+          if (why) why.textContent = "Rating not saved: " + err.message;
+        }
+      });
+    }
     const btnReload = $("v2CovReload");
     const btnBuild = $("v2CovBuild");
     if (btnReload) btnReload.addEventListener("click", () => loadV2Coverage());

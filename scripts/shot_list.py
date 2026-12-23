@@ -243,6 +243,23 @@ _SHOT_REF_PHRASE_RE = re.compile(
 _DESCRIBED_FIELDS = ("composition", "lighting", "blocking", "action", "end", "expression")
 
 
+_CUT_END_RE = re.compile(r"(?i)[\s,;]+(?:and|but|or|then|while|the|a|an)\s*[.!?]?\s*$")
+
+
+def end_whole(text: str) -> str:
+    """A field the writer stopped mid-sentence ("He clutches both toys under his arms and.") ends at its last whole
+    word: the picture prompt made "and, caught sprinting off-screen left" of it."""
+    t = orig = str(text or "").rstrip()
+    while True:
+        cut = _CUT_END_RE.sub("", t)
+        if cut == t:
+            break
+        t = cut
+    if t == orig or not t:
+        return str(text or "") if t == orig else t
+    return t if t[-1] in ".!?\"'”)" else t.rstrip(" ,;:") + "."
+
+
 def drop_shot_refs(text: str) -> str:
     """The text without references to other shots by their number or place."""
     t = str(text or "")
@@ -290,7 +307,7 @@ def clean_shot(s: dict, n: int) -> dict:
         raise ValueError("source is ai or footage")
     lists = {k: [str(x)[:60] for x in s.get(k, []) if str(x).strip()] if isinstance(s.get(k, []), list) else [] for k in ("characters", "props")}
     out = {"n": n, "type": t, "lens_mm": lens, "height": h, "angle": str(s.get("angle", "straight"))[:60], "movement": mv,
-           **{k: _strip_notes(" ".join((drop_shot_refs(s.get(k, "")) if k in _DESCRIBED_FIELDS else str(s.get(k, ""))).split()))[:600]
+           **{k: _strip_notes(" ".join((end_whole(drop_shot_refs(s.get(k, ""))) if k in _DESCRIBED_FIELDS else str(s.get(k, ""))).split()))[:600]
               for k in TEXT_FIELDS if k != "angle"}, "seconds": round(secs, 1), "transition": tr,
            "priority": prio, **lists, "source": src}
     if _NOT_SPOKEN_RE.match(out["dialogue"]):
@@ -576,6 +593,20 @@ def live_continuity_book(pdir: Path, book: dict) -> dict:
     return out
 
 
+def _in_scenes(sid: str, spec: str) -> bool:
+    """Whether scene `sid` is in a row's scenes ("S001-S003,S009-S9999"): by number, so S005 is in "S004-S008" (a
+    text search found only the scenes a range starts or ends with)."""
+    m = re.match(r"(?i)S(\d+)", str(sid or "").strip())
+    if not m:
+        return False
+    n = int(m.group(1))
+    for part in str(spec or "").upper().replace(" ", "").split(","):
+        ends = [int(x) for x in re.findall(r"S(\d+)", part)]
+        if ends and min(ends) <= n <= max(ends):
+            return True
+    return False
+
+
 def _scene_wardrobe_context(pdir: Path, sc: dict) -> str:
     """Resolve live per-scene wardrobe overrides from Step 09 `wardrobe_states.json` and `cast_lock.json`."""
     sid = str(sc.get("id") or "").strip().upper()
@@ -599,7 +630,7 @@ def _scene_wardrobe_context(pdir: Path, sc: dict) -> str:
                 continue
             st_scenes = str(st.get("scenes") or "").upper()
             st_loc = _norm_key(str(st.get("location") or ""))
-            matched = bool(sid and sid in st_scenes) or bool(blk_loc and st_loc and (st_loc in blk_loc or blk_loc in st_loc))
+            matched = _in_scenes(sid, st_scenes) or bool(blk_loc and st_loc and (st_loc in blk_loc or blk_loc in st_loc))
             if matched:
                 lines.append(f"- SCENE WARDROBE OVERRIDE ({cname}): {w_desc}")
                 break

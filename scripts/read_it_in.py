@@ -27,6 +27,7 @@ from __future__ import annotations
 import argparse
 import hashlib
 import json
+import logging
 import re
 import sys
 import time
@@ -42,6 +43,8 @@ import prompt_guides  # noqa: E402
 import screenplay  # noqa: E402
 import sources  # noqa: E402
 import story_standards  # noqa: E402
+
+log = logging.getLogger("studio.read_it_in")
 
 STAGES = ("ingest", "coverage", "development", "plan", "beats", "treatment", "screenplay", "critique", "result")
 TWO_PASS_TOKENS = 15000
@@ -362,7 +365,9 @@ class ReadItIn:
         for title, body in parts:                           # pieces small enough for one summary call each
             cs = sources.chunks(body, SUMMARY_TOKENS, 300) if tokens(body) > SUMMARY_TOKENS else [body]
             pieces += [(title if len(cs) == 1 else f"{title} (part {i + 1})", c) for i, c in enumerate(cs) if c.strip()]
-        self.stamp = hashlib.sha256(json.dumps([text, self.settings, crew.read_rules(self.pdir)["body"]], sort_keys=True).encode()).hexdigest()[:16]
+        # a rating the story's audience gave comes from this same text: not a change that starts the reading again
+        same = {k: v for k, v in self.settings.items() if k != "rating_from" and not (k == "rating" and self.settings.get("rating_from") == "story")}
+        self.stamp = hashlib.sha256(json.dumps([text, same, crew.read_rules(self.pdir)["body"]], sort_keys=True).encode()).hexdigest()[:16]
         self.inventing = bool(thin or self.series)
         return {"text": text, "pieces": pieces, "thin": thin, "screenplay_only": bool(scripts) and len(scripts) == len(items), "scripts": scripts}
 
@@ -672,6 +677,13 @@ class ReadItIn:
             from studio_app import early_prompt_audit
             early_prompt_audit.audit_step(self.pdir, self.pdir.name, 5, use_llm=self.use_llm_audit, auto_apply=True, record_sync=False)
             cov = read_json(self.dir / "coverage.json", cov) or cov
+        try:                                      # the rating follows the story's audience unless the user chose one;
+            r = production.story_rating(self.pdir, cov)   # the plan and the screenplay are written for it
+            if r.get("changed"):
+                self.settings["rating"], self.settings["rating_from"] = r["rating"], "story"
+                self.say("coverage", f"Rating: {production.RATINGS[r['rating']]} ({r['why']})")
+        except (OSError, ValueError) as e:
+            log.warning("rating not set from the story: %s", e)
         grown = self.stage("development", lambda: self.development(src, cov) or {"skipped": True})
         story = self._story(src, cov, None if grown.get("skipped") else grown)
         plan = self.stage("plan", lambda: self.plan(story))

@@ -24,7 +24,7 @@ clips do not count.
 GET  /api/v2_autopilot_settings?project=                                         the window's choices this project saved
 POST /api/v2_autopilot_settings  {project, cfg}                                  saves them (each change, and at start)
 
-cfg: {look, lengthMin, voiceEngine, visualEngine, dialect, scoreMood, kfLimit} from the Make Full Film window. The project
+cfg: {look, lengthMin, voiceEngine, visualEngine, dialect, scoreMood, kfLimit, rating} from the Make Full Film window. The project
 keeps the last choices (<project>/autopilot_settings.json), so the window opens with them.
 look_recipe: {positives, negatives, motion_cadence} of the look (V2_STYLE_RECIPES in the page). writer: {engine, claude_model}.
 """
@@ -355,6 +355,11 @@ def _props_and_backdrops(slug: str, q: str, visual: str) -> None:
             _say(f"  ⚠ {it['name']} not made: {e}")
 
 
+def _rating_name(r: Any) -> str:
+    import production
+    return production.RATINGS.get(str(r or ""), str(r or "?"))
+
+
 def _check_screenplay(slug: str) -> dict[str, Any]:
     """Buried scene headings get their own scenes, a missing ending is written from the input (screenplay_check.py),
     and what is left (lines said otherwise, or missing inside the story) is listed."""
@@ -363,6 +368,13 @@ def _check_screenplay(slug: str) -> dict[str, Any]:
         _say(f"  ✓ Step 08: {x.get('scene')}: the heading {x.get('heading')} " + (f"now starts {x['new_scene']}." if x.get("new_scene") else "is now the scene's heading."))
     for x in (rep.get("written") or {}).get("added") or []:
         _say(f"  ✓ Step 08: the end of the story was missing: written as {', '.join(x.get('scenes') or [])} from the input (please read it).")
+    back = (rep.get("put_back") or {}).get("placed") or []
+    if back:
+        _say(f"  ✓ Step 08: {len(back)} line(s) of the input the screenwriter left out are said again: "
+             + "; ".join(f"{x['scene']}: \"{x['text'][:40]}\"" for x in back[:6]) + (" …" if len(back) > 6 else ""))
+    for x in (rep.get("forms") or {}).get("split") or []:
+        _say(f"  ✓ Step 08: {x['name']} is {x['look']} in {x['scenes']}: written as a character of its own there, "
+             f"{x['as']}.")
     missing = [m for m in rep.get("missing_lines") or [] if not m.get("reworded")]
     if missing:
         _say(f"  ⚠ Step 08: {len(missing)} line(s) of the input are not in the screenplay: " + "; ".join(f"\"{m['text'][:50]}\"" for m in missing[:6]))
@@ -555,6 +567,10 @@ def run(slug: str, cfg: dict[str, Any], look_recipe: dict[str, Any] | None = Non
                                          **{k: recipe[k] for k in ("positives", "negatives", "motion_cadence") if recipe.get(k)},
                                          **({"target_minutes": minutes} if minutes > 0 else {})})
     _audit(slug, 2)
+    rating = str(cfg.get("rating") or "keep").strip().lower()
+    if rating not in ("keep", "auto", ""):        # the window's rating overrides Step 05 and the story's audience
+        got = _call("POST", "/api/production_rating", {"project": slug, "rating": rating}) or {}
+        _say(f"  ✓ Rating: {_rating_name(got.get('rating'))} (chosen in this window; the Step 06 audit does not change it).")
 
     # 3. Steps 05-08
     _stage(26, "Steps 05–08: Checking coverage, beats & screenplay…")
@@ -565,6 +581,11 @@ def run(slug: str, cfg: dict[str, Any], look_recipe: dict[str, Any] | None = Non
         _wait_for_studio_job()
     else:
         _say(f"  ✓ Screenplay ready ({len(sp['scenes'])} scenes).")
+    if rating in ("keep", "auto", ""):            # a project whose coverage came before this: its audience's rating
+        got = _quiet("POST", "/api/production_rating", {"project": slug, "rating": "keep"}) or {}
+        if got:
+            why = "your choice in Step 05" if got.get("from") == "user" else (got.get("story_why") or "the default")
+            _say(f"  ✓ Rating: {_rating_name(got.get('rating'))} ({why}).")
     _audit(slug, 5, 6, 7, 8)
     _check_screenplay(slug)
 
@@ -818,7 +839,7 @@ def _status(r: Request) -> dict[str, Any]:
 SETTINGS_FILE = "autopilot_settings.json"
 # the window's fields: name -> type the value is kept as (anything else is not saved)
 _SETTINGS = {"look": str, "lengthMin": float, "voiceEngine": str, "visualEngine": str, "dialect": str, "scoreMood": str,
-             "kfLimit": int}
+             "kfLimit": int, "rating": str}
 
 
 def _settings_path(slug: str) -> Path:

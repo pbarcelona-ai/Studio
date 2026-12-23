@@ -120,7 +120,7 @@ def defaults(recipe_name: str = "") -> dict:
     r = crew.recipe(recipe_name) if recipe_name else {}
     products = [p for p in r.get("products", ["screenplay", "storyboard", "animatic", "film"]) if p in PRODUCTS]
     return {"recipe": recipe_name, "products": products, "target_minutes": r.get("target_minutes") or 10, "aspect": r.get("aspect", "16:9"),
-            "rating": "13", "faithfulness": "balanced", "tier": r.get("quality_tier", "final"), "styles": [{"id": "realistic"}], "master": "realistic",
+            "rating": "13", "rating_from": "default", "faithfulness": "balanced", "tier": r.get("quality_tier", "final"), "styles": [{"id": "realistic"}], "master": "realistic",
             "story_format": "Short Film", "story_genre": "Drama", "story_tone": "Cinematic & Grounded"}
 
 
@@ -128,12 +128,26 @@ def style_name(st: dict) -> str:
     return STYLES[st["id"]][0] if st["id"] in STYLES else str(st.get("name") or st["id"])
 
 
+# A film or TV rating as the Studio's age band: an auditor that suggests "G" or "PG" for a children's story means
+# "all" or "8" (the fix was refused, "rating must be one of: all, 8, 13, adult", and the 13 stayed).
+_RATING_ALIASES = {"g": "all", "u": "all", "tv-y": "all", "tv-g": "all", "e": "all", "everyone": "all",
+                   "all-ages": "all", "pg": "8", "tv-y7": "8", "tv-pg": "8", "e10": "8", "8": "8",
+                   "pg-13": "13", "12a": "13", "tv-14": "13", "t": "13", "teen": "13", "13": "13",
+                   "r": "adult", "nc-17": "adult", "tv-ma": "adult", "m": "adult",
+                   "mature": "adult", "adults": "adult"}
+
+
 def _choice(v, allowed) -> str:
     """A choice as it is kept: its id, also when written as the label people see or in other capitals (an audit fix
-    wrote the rating "All" for "all"; the settings then failed their check and every step used the defaults)."""
+    wrote the rating "All" for "all"; the settings then failed their check and every step used the defaults), and a
+    rating as a film or TV rating ("G", "PG-13")."""
     v = str(v if v is not None else "").strip()
     if v in allowed:
         return v
+    if allowed is RATINGS:
+        alias = _RATING_ALIASES.get(re.sub(r"[\s_]+", "-", v.lower().rstrip("+").strip()) if v else "")
+        if alias:
+            return alias
     keys = list(allowed) if isinstance(allowed, dict) else list(allowed)
     low = v.lower()
     for k in keys:
@@ -194,10 +208,107 @@ def normalise(d: dict) -> tuple[dict, list[str]]:
     if len(styles) > MAX_STYLES:
         raise ValueError(f"pick at most {MAX_STYLES} styles")
     out["styles"] = styles
+    if out.get("rating_from") not in RATING_FROM:
+        out["rating_from"] = "default"
     if out.get("master") not in {s["id"] for s in styles}:
         out["master"] = styles[0]["id"]
     styles.sort(key=lambda s: s["id"] != out["master"])     # the master style first
     return out, notes
+
+
+# who set the rating: "default" (nobody yet), "story" (the audience of the Step 05 coverage), "user" (the Step 05
+# pull-down or the Make Full Film window). The story's audience never changes a rating the user chose.
+RATING_FROM = ("default", "story", "user")
+
+_ADULT_RE = re.compile(r"\b(?:adults?[ -]only|mature audiences?|for (?:grown-?ups|adults)|adult (?:audiences?|drama|thriller|horror|viewers)"
+                       r"|r-rated|rated r\b|nc-17|tv-ma|erotic|graphic (?:violence|sex))", re.I)
+_AGES_RE = re.compile(r"\b(?:aged?|ages)\s*(\d{1,2})\s*(?:\+|plus|(?:[–—-]|to)\s*\d{1,2}|and (?:up|over|older))"
+                      r"|\b(\d{1,2})\s*(?:[–—-]|to)\s*\d{1,2}[ -]*(?:year|yr)s?[ -]*olds?", re.I)
+_WORD_BANDS = (("all", re.compile(r"\b(?:pre-?school\w*|toddlers?|young (?:children|kids|viewers)|children'?s?|kids?|family|"
+                                  r"all ages|picture book|bedtime)\b", re.I)),
+               ("8", re.compile(r"\b(?:middle[- ]grade|tweens?|pre-?teens?)\b", re.I)),
+               ("13", re.compile(r"\b(?:teens?|teenagers?|young adults?|ya|adolescents?|pg-13)\b", re.I)))
+
+
+def _band(age: int) -> str:
+    return "all" if age < 8 else "8" if age < 13 else "13" if age < 17 else "adult"
+
+
+def audience_rating(cov: dict | None) -> tuple[str | None, str]:
+    """The rating for the story's audience as the Step 05 coverage gives it: (rating id, why) or (None, "") when it says
+    nothing about who the story is for. The youngest age it names decides ("children aged 4-10" -> all); else an adult
+    audience; else the words of its genre and notes ("Family / Adventure" -> all, "Young Adult" -> 13)."""
+    if not isinstance(cov, dict):
+        return None, ""
+    notes = cov.get("coverage_notes") if isinstance(cov.get("coverage_notes"), dict) else {}
+    parts = [str(cov.get(k) or "") for k in ("audience", "target_audience", "genre", "format", "tone")]   # not the logline: a film about a child is not for children
+    parts += [str(v) for k, v in (notes or {}).items() if k in ("commercial", "audience", "market")]
+    text = " \n ".join(p for p in parts if p)
+    if not text.strip():
+        return None, ""
+    ages = [int(a or b) for a, b in _AGES_RE.findall(text) if (a or b) and 2 <= int(a or b) <= 21]
+    if ages:
+        m = min(ages)
+        return _band(m), f"the coverage names an audience from age {m}"
+    hit = _ADULT_RE.search(text)
+    if hit:
+        return "adult", f"the coverage says \"{hit.group(0)}\""
+    for band, rx in _WORD_BANDS:
+        hit = rx.search(text)
+        if hit:
+            return band, f"the coverage says \"{hit.group(0)}\""
+    return None, ""
+
+
+def _coverage(pdir: Path) -> dict:
+    import step_layout
+    try:
+        d = json.loads((step_layout.project_path(pdir) / "readin" / "coverage.json").read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return {}
+    return d if isinstance(d, dict) else {}
+
+
+def story_rating(pdir: Path, cov: dict | None = None) -> dict:
+    """Set the rating from the story's audience (Step 05 coverage), unless the user chose one. Returns {rating, from,
+    why, changed}. A project used to start at 13+ and stay there: a five-year-old's adventure was written for teens."""
+    cur = load(pdir)
+    if cur.get("rating_from") == "user":
+        return {"rating": cur["rating"], "from": "user", "why": "you chose it", "changed": False}
+    rating, why = audience_rating(cov if cov is not None else _coverage(pdir))
+    if rating is None:
+        return {"rating": cur["rating"], "from": cur.get("rating_from", "default"), "why": "the coverage does not say who the story is for", "changed": False}
+    changed = rating != cur["rating"] or cur.get("rating_from") != "story"
+    if changed:
+        save(pdir, {**cur, "rating": rating, "rating_from": "story"})
+        log.info("rating %s from the story's audience (%s)", rating, why)
+    return {"rating": rating, "from": "story", "why": why, "changed": changed}
+
+
+def set_rating(pdir: Path, rating: str) -> dict:
+    """The user's rating (the Step 05 pull-down, the Make Full Film window); "auto" gives it back to the story's
+    audience; "keep" keeps the user's choice and otherwise follows the story (Make Full Film: "As set in Step 05").
+    Raises ValueError for a rating that is not one of RATINGS."""
+    if str(rating or "").strip().lower() == "keep":
+        return story_rating(pdir)
+    if str(rating or "").strip().lower() in ("auto", "story", ""):
+        cur = load(pdir)
+        save(pdir, {**cur, "rating_from": "default"})
+        return story_rating(pdir)
+    r = _choice(rating, RATINGS)
+    if r not in RATINGS:
+        raise ValueError(f"rating must be one of: {', '.join(RATINGS)} (or auto)")
+    cur = load(pdir)
+    save(pdir, {**cur, "rating": r, "rating_from": "user"})
+    return {"rating": r, "from": "user", "why": "you chose it", "changed": r != cur["rating"]}
+
+
+def rating_view(pdir: Path) -> dict:
+    """What the Step 05 pull-down shows: the rating, who set it, and what the story's audience would give."""
+    cur = load(pdir)
+    story, why = audience_rating(_coverage(pdir))
+    return {"rating": cur["rating"], "from": cur.get("rating_from", "default"), "story_rating": story, "story_why": why,
+            "choices": [{"id": k, "name": v} for k, v in RATINGS.items()]}
 
 
 def load(pdir: Path) -> dict:
@@ -228,6 +339,10 @@ def load(pdir: Path) -> dict:
 
 
 def save(pdir: Path, d: dict) -> tuple[dict, list[str]]:
+    if "rating_from" not in d:                    # a page that saves every setting (Step 06) keeps who set the rating;
+        cur = load(pdir)                          # a rating changed there is the user's
+        same = "rating" not in d or _choice(d.get("rating"), RATINGS) == cur["rating"]
+        d = {**d, "rating_from": cur.get("rating_from", "default") if same else "user"}
     out, notes = normalise({**d, "recipe": crew.project_recipe(pdir)})
     path(pdir).write_text(json.dumps(out, indent=1, ensure_ascii=False), encoding="utf-8")
     return out, notes

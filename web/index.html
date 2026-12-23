@@ -935,6 +935,17 @@
               </div>
             </div>
             <div id="v2EarlyAuditOut5" class="hidden" style="margin-bottom:8px;padding:8px 10px;background:var(--c-sunk);border:1px solid var(--c-line);border-radius:6px;font-size:var(--text-xs);color:var(--c-text)"></div>
+            <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:10px">
+              <label class="f" for="v2CovRating" style="margin:0">Rating</label>
+              <select id="v2CovRating" style="padding:6px 8px;background:var(--c-sunk);color:var(--c-strong);border:1px solid var(--c-line);border-radius:6px;font-size:var(--text-sm)">
+                <option value="auto">From the story's audience</option>
+                <option value="all">All ages</option>
+                <option value="8">8+</option>
+                <option value="13">13+</option>
+                <option value="adult">Adult</option>
+              </select>
+              <span id="v2CovRatingWhy" role="status" style="font-size:var(--text-xs);color:var(--c-muted)"></span>
+            </div>
             <label class="f" for="v2Logline">Commercial Logline</label>
             <input type="text" id="v2Logline" style="width:100%;padding:10px;background:var(--c-sunk);color:var(--c-strong);border:1px solid var(--c-line);border-radius:6px;font-size:var(--text-base)" placeholder="No logline generated yet for this book.">
             <label class="f" for="v2Synopsis" style="margin-top:10px">Synopsis / Premise &amp; Key Events</label>

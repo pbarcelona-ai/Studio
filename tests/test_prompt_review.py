@@ -239,3 +239,10 @@ def test_the_claymation_look_and_rolled_sleeves_are_not_movement_and_the_look_su
     fixed = prompt_review.fix_prompt(moving, ["Vex", "Koan"])
     assert fixed.startswith("stop-motion miniature film still") and "16:9 frame" in fixed and "henley" in fixed
     assert "walks" not in fixed
+
+
+def test_a_held_pose_does_not_keep_the_next_stages_article():
+    """"As Rex leaps into frame right, the camera pans right" became "As Rex, caught leaping into frame right, the.":
+    the next stage went and its "the" stayed."""
+    out = prompt_review.still_text("As Rex leaps into frame right, the camera pans smoothly right to follow.", ["Rex"])
+    assert out == "As Rex, caught leaping into frame right."

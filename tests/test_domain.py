@@ -212,6 +212,10 @@ def test_v2_generate_asset_prompt_prefers_local_ollama_with_fallback(monkeypatch
         raise RuntimeError("unexpected engine")
 
     monkeypatch.setattr(bookkit, "llm_json", fake_llm)
+    # a local model is there: said here, never found by starting this computer's Ollama (it was started on the tests'
+    # "nothing listens here" port and answered every later test)
+    from studio_app import llm
+    monkeypatch.setattr(llm, "local_llm_status", lambda force=False: {"ready": True, "models": ["test-writer"]})
     req = api.Request(body={"project": "demo", "kind": "backdrop", "name": "Golden Field", "current_prompt": "open field"})
     code, data = api.dispatch("POST", "/api/v2_generate_asset_prompt", req)
     assert code == 200

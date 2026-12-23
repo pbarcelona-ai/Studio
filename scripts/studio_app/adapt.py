@@ -321,7 +321,8 @@ Rewrite the scene as a screenplay incorporating the additional instructions. Ret
  {{"type": "action", "text": "what we SEE and HEAR, present tense, concrete and filmable"}},
  {{"type": "dialogue", "character": "NAME", "note": "optional: how it is said", "text": "the spoken line"}},
  {{"type": "transition", "text": "CUT TO:"}} ]}}
-Rules: show, do not tell (thoughts become behaviour); keep to the book's events and, where you can, its own words for dialogue; all dialogue together at most about {max(10, round(s['seconds'] * 2.5 * 0.8))} words so the scene fits {s['seconds']:g} seconds; 2 to 12 elements; nothing out of place for the book's era and world; no camera angles."""
+Rules: show, do not tell (thoughts become behaviour); keep to the book's events and, where you can, its own words for dialogue; all dialogue together at most about {max(10, round(s['seconds'] * 2.5 * 0.8))} words so the scene fits {s['seconds']:g} seconds; 2 to 12 elements; nothing out of place for the book's era and world; no camera angles;
+a character that becomes another kind of thing for a while (a toy that comes alive as a real person, a spell, a dream version) is a character of its own from the change on, with its own name (the toy "MAX", the man "HUMAN MAX"): show the change, introduce the new one in CAPS with what it looks like, and use its name in the action and the cues until it changes back."""
 
     d = llm_json(prompt, SYSTEM, model=model, engine=engine, validate=sp.check_scene)
     sp.save_scene(pdir, sid, d, edited=True)

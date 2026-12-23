@@ -98,7 +98,8 @@ def auto_alias_links(full_names: list[str] | tuple[str, ...]) -> dict[str, str]:
 
     A first name (after role prefixes) or a last name links to the full name only when exactly one cast member has it,
     so "PENN" (shared by Arthur Penn and Clara Penn) links to nobody, and "Jack" stays apart when there is both a
-    "Jack Marlowe" and a "Jack Vance". Possessive and family names ("Sam's Mom", "Mr. Smith") never link."""
+    "Jack Marlowe" and a "Jack Vance". A name that is itself a cast member ("John" beside "John Smith", a toy "Max"
+    beside "Human Max") links to nobody. Possessive and family names ("Sam's Mom", "Mr. Smith") never link."""
     by_first: dict[str, set[str]] = {}
     by_last: dict[str, set[str]] = {}
     singles: set[str] = set()
@@ -124,6 +125,8 @@ def auto_alias_links(full_names: list[str] | tuple[str, ...]) -> dict[str, str]:
         for short, owners in table.items():
             if len(owners) != 1 or short in _SINGLE_WORD_PREFIXES or len(short) < 2:
                 continue
+            if short in singles:
+                continue                         # "Max" is a cast member of its own, not "Human Max" (two Johns)
             other_table = by_last if table is by_first else by_first
             if any(o not in owners for o in other_table.get(short, set())):
                 continue                         # "Hale" is one person's first name and another's last: ambiguous

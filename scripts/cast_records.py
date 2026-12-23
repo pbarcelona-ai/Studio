@@ -19,7 +19,7 @@ import os
 import re
 from typing import Any, Callable
 
-KINDS = ("person", "animal", "machine", "creature")
+KINDS = ("person", "animal", "machine", "creature", "toy")
 CHAR_FIELDS = ("kind", "who", "build", "hair", "face", "outfit", "features", "moves", "limbs")
 LOC_FIELDS = ("place", "layout", "fixtures", "surfaces", "palette")
 PROP_FIELDS = ("what", "colour", "material", "size", "features")
@@ -29,7 +29,26 @@ REQUIRED = {
     "animal": ("who", "build", "hair", "face"),
     "machine": ("who", "build", "face", "moves", "limbs"),
     "creature": ("who", "build", "face", "moves", "limbs"),
+    "toy": ("who", "build", "face"),
 }
+# a toy that comes alive is a toy, not a person: an action figure filed as "person" was drawn as a grown man in
+# fatigues, with skin and groomed hair (a film's Max the action figure)
+_TOY = re.compile(r"(?i)\b(?:toys?|dolls?|puppets?|plush(?:ie)?|figurines?|action\s+figures?|teddy(?:\s+bear)?|"
+                  r"stuffed\s+(?:animal|toy|bear)|rag[- ]dolls?|rag[- ]bodied|marionettes?|tin\s+soldiers?|toy\s+soldiers?)\b")
+
+
+def is_toy(rec_or_text: Any) -> bool:
+    """A record (or a "who" text) that is a toy: "a soldier action figure", "a rag doll", "a teddy bear"."""
+    who = rec_or_text.get("who") if isinstance(rec_or_text, dict) else rec_or_text
+    return bool(_TOY.search(str(who or "")))
+
+
+def toy_kind(rec: dict) -> dict:
+    """The record with kind "toy" when its "who" is a toy but it was filed as a person or creature (the writer, or a
+    record made before there was a toy kind)."""
+    if isinstance(rec, dict) and rec.get("kind") in ("person", "creature", None, "") and is_toy(rec):
+        return {**rec, "kind": "toy"}
+    return rec
 LOC_REQUIRED = ("place", "layout", "surfaces")
 PROP_REQUIRED = ("what", "colour")
 
@@ -163,6 +182,8 @@ def clean_field(text: Any, limit: int = 160, kind: str = "character") -> str:
 
 def kind_of(name: str, text: str = "") -> str:
     probe = f"{name} {str(text or '')[:200]}"
+    if _TOY.search(probe):
+        return "toy"
     if _MACHINE.search(probe):
         return "machine"
     if _ANIMAL.search(str(name or "")) or (not re.search(r"(?i)\b(?:man|woman|girl|boy|child|person|kid)\b", probe)
@@ -207,6 +228,9 @@ def _lc(t: str) -> str:
 
 def compile_token(rec: dict, kind: str = "character") -> str:
     """The look text the picture models get, built from the fields alone, always in the same order."""
+    if kind == "character":
+        rec = toy_kind(rec)
+
     def f(k: str) -> str:
         return _lc(str(rec.get(k) or "").strip().strip(".,; "))
 
@@ -220,7 +244,7 @@ def compile_token(rec: dict, kind: str = "character") -> str:
         return ", ".join(x for x in bits if x)
     k = f("kind") or "person"
     parts = [f("who"), f("build")]
-    if k in ("person", "animal", "creature") and f("hair"):
+    if k in ("person", "animal", "creature", "toy") and f("hair"):
         hair = f("hair")
         if k == "person" and not re.search(r"(?i)\b(?:hair|bald|shaved|ponytail|braids?|curls|bun|cut|afro|"
                                            r"dreadlocks|mohawk|wig|hood|hat|cap)\b", hair):
@@ -237,7 +261,7 @@ def compile_token(rec: dict, kind: str = "character") -> str:
     if k in ("machine", "creature") and f("limbs"):
         parts.append(f"exactly {_and(f('limbs'))}")   # "tine-arms" drew 3 arms and 3 or 4 legs (robot short keyframes)
     if f("outfit"):
-        parts.append(f"wearing {f('outfit')}" if k == "person" and not f("outfit").lower().startswith("wearing")
+        parts.append(f"wearing {f('outfit')}" if k in ("person", "toy") and not f("outfit").lower().startswith("wearing")
                      else f("outfit"))
     parts.append(f("features"))
     return ", ".join(x for x in parts if x)
@@ -245,6 +269,8 @@ def compile_token(rec: dict, kind: str = "character") -> str:
 
 def short_identity(rec: dict) -> str:
     """Who someone is in a few words, for the lock of every clip: the same words in every shot."""
+    rec = toy_kind(rec)
+
     def f(k: str) -> str:
         return _lc(str(rec.get(k) or "").strip().strip(".,; "))
     k = f("kind") or "person"
@@ -252,6 +278,8 @@ def short_identity(rec: dict) -> str:
         return ", ".join(x for x in (f("who"), f("hair"), f"wearing {f('outfit')}" if f("outfit") else "") if x)
     if k == "animal":
         return ", ".join(x for x in (f("who"), f("hair"), "the same colour in every frame") if x)
+    if k == "toy":
+        return ", ".join(x for x in (f("who"), f("build"), f"wearing {f('outfit')}" if f("outfit") else "") if x)
     return ", ".join(x for x in (f("who"), f("build"), f("face"), f("moves"),
                                  f"exactly {_and(f('limbs'))}" if f("limbs") else "") if x)
 
@@ -457,7 +485,8 @@ fields a camera can see, from the script evidence. Fill gaps with a plain, speci
 colours; one outfit). Never write sounds, actions, feelings, story notes, or "no ..." / "without ..." phrases: write
 only what IS there. Keep each field under 15 words.
 
-Fields: "kind" (person / animal / machine / creature), "who" (article + age + sex or species + colour: "a man in his
+Fields: "kind" (person / animal / machine / creature / toy: a toy, doll, puppet, plush or action figure, also one that
+comes alive, is "toy"), "who" (article + age + sex or species + colour: "a man in his
 mid fifties", "a ten-year-old girl", "a small white fox", "a small rusted garden robot"), "build" (height, body shape,
 for a machine its body shape and material), "hair" (hair; fur or feathers for an animal; "" for a machine), "face"
 (eyes, face, for a machine its sensors), "outfit" (garments with colours for a person; "" for an animal), "features"
@@ -626,6 +655,7 @@ def apply(book: dict, evidence: dict[str, str] | None = None, ask: Ask | None = 
                                       str(c.get("voice") or ""), str(c.get("token") or ""), others)
             if rec.get("kind") not in KINDS:
                 rec["kind"] = base["kind"]
+            rec = toy_kind(rec)
             for k in CHAR_FIELDS:                     # a field the writer left empty (or that held no look) is filled
                 if not rec.get(k) and base.get(k) and (k in REQUIRED[rec["kind"]] or k == "features"):
                     rec[k] = base[k]
@@ -779,15 +809,100 @@ def outfit_timeline(rec: dict) -> list[tuple[int, int, str]]:
     return [seg for seg in out if seg[2]]
 
 
+# ------------------------------------------------------------------------------------------------ change of form
+# A character can be another kind of thing for a stretch of the film: a toy that becomes a real man in a child's
+# imagined adventure, a girl turned into a cat by a spell, a dream version. That other form is a character of its own,
+# with its own name, from the change on (screenplay_check.split_forms); these find the change in the screenplay.
+FORM_KINDS = ("person", "animal", "machine", "creature", "toy")
+_PERSON_WORD = re.compile(r"(?i)\b(?:man|woman|boy|girl|men|women|child|kid|guy|lady|gentleman|person|human|soldier|"
+                          r"sailor|pilot|captain|crew\s*member|teenager|teen|adult|grown[- ]up)\b")
+_BECOMES = re.compile(r"(?i)\b(?:suddenly|now|becomes?|became|turns?\s+into|turned\s+into|transforms?(?:\s+into)?|"
+                      r"comes?\s+(?:alive|to\s+life)|springs?\s+to\s+life|grows?\s+(?:to|into)|life[- ]size[d]?|"
+                      r"real\s+(?:crew|man|woman|person|boy|girl|soldier|sailor|muscles|flesh))\b")
+
+
+def form_kind(text: str) -> str:
+    """The kind a description names: a toy word first ("a soldier action figure"), then a machine, an animal, a
+    creature, a person word; "" when it names none. Only its head counts: "a five-year-old boy clutching a toy robot"
+    is a boy, "a tall man in a red uniform" a man."""
+    t = re.split(r"(?i)\b(?:with|in|holding|clutching|carrying|hugging|wearing|who|that|whose|on|at|beside|near|"
+                 r"next\s+to|under|behind|from)\b", str(text or ""))[0]
+    if _TOY.search(t):
+        return "toy"
+    if _MACHINE.search(t):
+        return "machine"
+    if _ANIMAL.search(t):
+        return "animal"
+    if _CREATURE.search(t):
+        return "creature"
+    return "person" if _PERSON_WORD.search(t) else ""
+
+
+def _intros(text: str, name: str) -> list[tuple[str, bool]]:
+    """How a scene's action introduces a character, (description, said as a change): "MAX, a tall man in a red
+    uniform, leans ..." -> ("a tall man in a red uniform", False); "Max ..., suddenly a real crew member
+    with real muscles" -> ("a real crew member with real muscles", True)."""
+    nm = re.escape(bare_name(name))
+    out = [(m.group(1), False) for m in re.finditer(rf"(?i)\b{nm}\b,\s+((?:a|an)\s+[^,.;]{{4,160}})", text)]
+    for s in re.split(r"(?<=[.!?])\s+", text):
+        if re.search(rf"(?i)\b{nm}\b", s) and _BECOMES.search(s):
+            m = re.search(r"(?i)\b(?:suddenly|now|becomes?|became|into)\s+((?:a|an)\s+[^,.;]{4,160})", s)
+            if m:
+                out.append((m.group(1), True))
+    return out
+
+
+def detect_forms(scenes: list[tuple[str, str, str]], name: str, base_kind: str) -> list[dict[str, str]]:
+    """The forms the screenplay gives a character: [(scene id, heading, action text)] in story order. A scene that
+    introduces it as another kind than its own starts a form ("MAX, a tin soldier action figure" in S001, "suddenly a
+    real crew member" in S004); the form lasts while the story stays away from the places seen before it, and ends
+    when it comes back to one (the living room after the imagined starship) or introduces the character as its own
+    kind again. Its look is the plainest introduction of it in that form. [] when it never changes."""
+    base = base_kind if base_kind in FORM_KINDS else ""
+    seen_places: set[str] = set()
+    forms: list[dict[str, str]] = []
+    cur: dict[str, Any] | None = None
+    for sid, heading, text in scenes:
+        place = re.sub(r"(?i)^(?:INT|EXT|INT\./EXT|I/E)\.?\s*|\s*-\s*.*$", "", str(heading or "")).strip().upper()
+        kinds = [(form_kind(x), x, change) for x, change in _intros(text, name)]
+        own = any(k == base for k, _x, _c in kinds)
+        other = next(((k, x, c) for k, x, c in kinds if k and k != base), None)
+        if cur is not None and (own or (place and place in cur["before"])):
+            forms.append(cur["form"])
+            cur = None
+        if cur is None and base and other is not None:
+            cur = {"form": {"scenes": sid, "kind": other[0], "look": clean_field(other[1], 200)},
+                   "before": set(seen_places), "said_as_change": other[2]}
+        elif cur is not None:
+            cur["form"]["scenes"] = f"{cur['form']['scenes'].split('-')[0]}-{sid}"
+            if other is not None and other[0] == cur["form"]["kind"] and cur["said_as_change"] and not other[2]:
+                cur["form"]["look"] = clean_field(other[1], 200)     # "a tall man in a red uniform" over
+                cur["said_as_change"] = False                         # "a real crew member with real muscles"
+        if place:
+            seen_places.add(place)
+    if cur is not None:
+        forms.append(cur["form"])
+    return forms
+
+
+# the look of a character who wears nothing outside their costume scenes (a dog that puts on a vest for the
+# adventure): a row of its own, so those scenes get a picture without the costume
+NO_OUTFIT = "no clothing or accessories"
+
+
 def wardrobe_states(book: dict) -> dict[str, list[dict[str, str]]]:
     """The records' outfits in Step 09's per-scene wardrobe format (wardrobe_states.json): name -> rows
     [{"wardrobe", "scenes", "location", "source": "record"}] covering the whole film, the first outfit first (Step 12
-    makes one turnaround per row; its first row is the character's first look)."""
+    makes one turnaround per row; its first row is the character's first look). A character that is not a person and
+    has no first outfit wears NO_OUTFIT outside its costume scenes: a film's dog had one row, his vest for S004-S009,
+    so his only turnaround was the vest and he wore it in the living room too."""
     out: dict[str, list[dict[str, str]]] = {}
     for c in book.get("characters") or []:
         rec = c.get("record") if isinstance(c, dict) and isinstance(c.get("record"), dict) else None
         if not rec or c.get("manual") or not rec.get("outfits"):
             continue
+        if not str(rec.get("outfit") or "").strip() and str(toy_kind(rec).get("kind") or "person") != "person":
+            rec = {**rec, "outfit": NO_OUTFIT}
         rows: list[dict[str, str]] = []
         seen: dict[str, dict[str, str]] = {}
         for a, b, wear in outfit_timeline(rec):

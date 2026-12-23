@@ -79,7 +79,8 @@ Write the scene as a screenplay. Return ONE JSON object: {{"heading": "INT. PLAC
 Rules: show, do not tell (thoughts become behaviour); keep to the book's events and, where you can, its own words for dialogue; write spoken dialogue
 like real people talk (plain, conversational, natural rhythm — never robotic AI clichés like 'folks', 'embarking', 'enchanting', 'delve', 'tapestry',
 or excessive em-dashes); all dialogue together at most about
-{budget} words so the scene fits {s['seconds']:g} seconds; 2 to 12 elements; nothing out of place for the book's era and world; no camera angles."""
+{budget} words so the scene fits {s['seconds']:g} seconds; 2 to 12 elements; nothing out of place for the book's era and world; no camera angles;
+a character that becomes another kind of thing for a while (a toy that comes alive as a real person, a spell, a dream version) is a character of its own from the change on, with its own name (the toy "MAX", the man "HUMAN MAX"): show the change, introduce the new one in CAPS with what it looks like, and use its name in the action and the cues until it changes back."""
     d = llm_json(prompt, SYSTEM, model=args.model, engine=args.engine, validate=sp.check_scene)
     sp.save_scene(pdir, s["id"], d, edited=False)
     return s["id"], True

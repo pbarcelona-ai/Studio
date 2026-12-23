@@ -27,6 +27,7 @@ os.environ.setdefault("STUDIO_SHOT_LAYOUTS", "0")        # keyframe renders in t
 os.environ.setdefault("STUDIO_CAST_CHECK", "0")          # keyframe renders in tests never ask a real vision model (it timed out tests while Ollama ran)
 os.environ.setdefault("OLLAMA_URL", "http://127.0.0.1:9")      # tests never load or unload a model in the real Ollama (nothing listens there)
 os.environ.setdefault("LOCAL_LLM_URL", "http://127.0.0.1:9/v1/chat/completions")      # nor wait many minutes for the real local writer (test_adaptation did)
+os.environ.setdefault("STUDIO_OLLAMA_AUTOSTART", "0")      # nor start a real Ollama there: it then listened on port 9 for every later test
 os.environ.setdefault("KOBOLDCPP_MODELS", tempfile.mkdtemp(prefix="studio-kobold-"))      # nor start the real KoboldCpp when Ollama does not answer
 os.environ.setdefault("KOBOLDCPP_PORT", "9")
 

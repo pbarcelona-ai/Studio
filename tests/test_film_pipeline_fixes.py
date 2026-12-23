@@ -170,7 +170,7 @@ def test_video_render_auto_uses_planned_length_and_runs_as_job(tmp_path, monkeyp
         if rec["status"] in ("done", "error"):
             break
         time.sleep(0.1)
-    assert rec["status"] == "done", rec.get("error")
+    assert rec["status"] == "done", (rec.get("error"), rec.get("stage"), (rec.get("log") or [])[-8:])
     assert rec["result"]["engine"] == "local_animatic" and rec["result"]["duration"] == 2.5
     assert _duration(pd / "videos" / "S001-01.mp4", "v:0") == pytest.approx(2.5, abs=0.1)
 

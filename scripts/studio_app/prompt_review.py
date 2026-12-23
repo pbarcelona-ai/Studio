@@ -282,6 +282,13 @@ def _pose(clause: str, names: list[str], posed: set[str]) -> str:
     more = _moves(rest)
     if more:                                            # "trots in and veers to rub": the first stage only
         rest = _DANGLING.sub("", rest[:more[0].start()].strip(" ,"))
+        # the next stage's own article or joining word stays behind it: "into frame right, the [camera pans]" made
+        # "As Rex, caught leaping into frame right, the."
+        while True:
+            cut = re.sub(r"(?i)[\s,;]*\b(?:the|a|an|and|then|while|as|his|her|its|their|so)\s*$", "", rest)
+            if cut == rest:
+                break
+            rest = cut.strip(" ,")
     return " ".join(x for x in (f"{subject}, caught {ger}", particle, rest) if x).strip()
 
 

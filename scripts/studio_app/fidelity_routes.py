@@ -49,7 +49,14 @@ def _screenplay_check(r: Request) -> dict[str, Any]:
     if r.body.get("fix"):
         out["split"] = screenplay_check.split_headings(pd).get("fixed") or []
         out["written"] = screenplay_check.write_missing(pd)
+        out["put_back"] = screenplay_check.put_back_lines(pd)    # a line the writer left out is said again
+        out["forms"] = screenplay_check.split_forms(pd)         # a toy that becomes a real man: two characters
     out.update(screenplay_check.report(pd))
+    if out.get("put_back", {}).get("placed") and isinstance(out.get("written"), dict):
+        # a part of the story the writer could not write is "left" only while its lines are still missing
+        still = {" ".join(screenplay_check._words(m["text"])) for m in out.get("missing_lines") or []}
+        out["written"]["left"] = [g for g in out["written"].get("left") or []
+                                  if any(" ".join(screenplay_check._words(ln["text"])) in still for ln in g.get("lines") or [])]
     return out
 
 

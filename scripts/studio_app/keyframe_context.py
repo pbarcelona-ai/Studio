@@ -706,10 +706,12 @@ def match_wardrobe_state(
                     matched = True
                     break
             if matched:
+                if w.lower() == "no clothing or accessories":     # cast_records.NO_OUTFIT: its picture, no words
+                    return "", oid
                 loc_lbl = str(st.get("location") or "").strip()
                 return (f"{w} (in {loc_lbl})" if loc_lbl else w), oid
         if loc_spec and loc_spec in low_h:
-            return w, oid
+            return ("" if w.lower() == "no clothing or accessories" else w), oid
     return "", ""
 
 
