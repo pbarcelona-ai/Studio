@@ -831,7 +831,7 @@ def run_auto(root: Path, slug: str, pd: Path, pairs: list[dict[str, Any]], *,
                     pic = picture_seconds(tmp[2])
                     want = min(secs, picture_seconds(v25)) if secs else 0.0
                     if want and pic < 0.8 * want:
-                        # Tommy and Judah: MuseTalk wrote 1-13 frames under 2.6-4 s of speech and QC passed it on the
+                        # One film: MuseTalk wrote 1-13 frames under 2.6-4 s of speech and QC passed it on the
                         # file's length. A short picture is this engine's failure: the next one is tried (#8).
                         raise RuntimeError(f"{engine} wrote {pic:.1f} s of picture for {secs:.1f} s of speech")
                     used = engine

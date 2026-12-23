@@ -26,6 +26,7 @@ from typing import Any
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import crew  # noqa: E402
 import story_standards  # noqa: E402
+import cast_records  # noqa: E402  (cue_names: a line said together names each speaker)
 from bookkit import VOICE_MAP, continuity_file  # noqa: E402
 from studio_app import step_home
 
@@ -83,7 +84,7 @@ _TRANSFORM_CUE_RE = re.compile(
 _OFFSCREEN_NAME_RE = re.compile(r"(?i)\((?:referenced|heard|offstage|voice)\s*(?:only)?\)|\b(?:referenced|heard)\s+only\b")
 
 
-# A voice from a device is heard, never seen: "PA (V.O.)" got a man's reference sheet in the heist short. Its lines
+# A voice from a device is heard, never seen: "PA (V.O.)" got a man's reference sheet in a claymation film. Its lines
 # keep the narrator's voice.
 _DEVICE_VOICE_RE = re.compile(r"(?i)^(?:the\s+)?(?:p\.?\s?a\.?(?:\s+system)?|intercom|loudspeaker|speaker\s+system|tannoy|"
                               r"announcer'?s?\s+voice|radio|police\s+radio|car\s+radio|tv|television|news\s+anchor\s+\(tv\)|"
@@ -494,8 +495,8 @@ _CHAR_FORM_RE = re.compile(r"(?i)^(?:toy|doll|ship|space|human|grown|small|big|t
 
 
 def clean_props(props: list[dict], char_names: list[str]) -> tuple[list[dict], list[str]]:
-    """The props without what is not a prop: a character ("Kibble's toy form", "Bits") or something a character wears
-    ("Judah's red collar", "Mom's Chef apron": named as theirs, judged by its last word, so a held "towel", a "hat box" or a
+    """The props without what is not a prop: a character ("Max's toy form", "Dot") or something a character wears
+    ("Rex's red collar", "Mom's Chef apron": named as theirs, judged by its last word, so a held "towel", a "hat box" or a
     toy "Helmet" stays). What is
     worn belongs in the character's description (qwen4's continuity book listed both, 2026-12-20). -> (kept, dropped)."""
     names = {n.strip().lower() for n in char_names if n and n.strip()}
@@ -503,11 +504,11 @@ def clean_props(props: list[dict], char_names: list[str]) -> tuple[list[dict], l
     for p in props:
         raw = str(p.get("name") or "").strip()
         n = re.sub(r"(?i)^(?:the|a|an)\s+", "", raw).strip().lower()
-        m = re.match(r"^(.+?)(?:'s|s')\s+(.+)$", n)                     # "Kibble's toy form", "Bits' toy form"
+        m = re.match(r"^(.+?)(?:'s|s')\s+(.+)$", n)                     # "Max's toy form", "Gus' toy form"
         owner, rest = (m.group(1) + ("s" if n[len(m.group(1)):].startswith("s'") else ""), m.group(2)) if m else ("", n)
         last = re.findall(r"[a-z-]+", n)[-1:] or [""]
         is_char = n in names or (owner in names and bool(_CHAR_FORM_RE.match(rest or "")))
-        # worn only when the name says by whom ("Judah's red collar"): a lone "Helmet" can be a toy that is held
+        # worn only when the name says by whom ("Rex's red collar"): a lone "Helmet" can be a toy that is held
         worn = owner in names and (bool(_CLOTHING_ONLY_RE.fullmatch(last[0])) or last[0] in ("bandana", "sneakers", "harness", "necktie"))
         if is_char or worn:
             dropped.append(raw)
@@ -1231,7 +1232,7 @@ def _name_rx(name: str) -> re.Pattern[str] | None:
 
 
 def _scene_marked_lines(name: str, aliases: list[str], scenes: list[dict], limit: int = 2400) -> str:
-    """The script's sentences naming a character, each marked with its scene ("[S007] Tommy turns into the Captain,
+    """The script's sentences naming a character, each marked with its scene ("[S007] Sam turns into the Captain,
     as his t-shirt becomes a solid maroon shirt"), so the writer sees when their clothes change. Sentences with a
     garment come first in each scene; at most `limit` characters."""
     words = [re.sub(r"^the\s+", "", re.sub(r"\s*\([^)]*\)", "", n), flags=re.I).strip() for n in [name, *aliases]]
@@ -1478,7 +1479,7 @@ _AGE_WORDS = {"one": 1, "two": 2, "three": 3, "four": 4, "five": 5, "six": 6, "s
 
 
 def _age_after_name(text: str, name: str) -> int | None:
-    """The age written right after a name: "AIKO, eight," / "NORA (16, …" / "Tommy, a 5-year-old"."""
+    """The age written right after a name: "AIKO, eight," / "NORA (16, …" / "Sam, a 5-year-old"."""
     bare = re.sub(r"^the\s+", "", name or "", flags=re.I)
     if not bare:
         return None
@@ -1534,7 +1535,7 @@ def _opening_set_description(scene: dict, cast: list[str], limit: int = 400) -> 
 
 
 # "(POV)" / "(V.O.)" / "(CONT'D)" are notes about the camera or the line, not part of a name: "Thief A (POV)" never
-# matched the shot list's "Thief A", whose keyframes then had no look for him (Hollywood heist short)
+# matched the shot list's "Thief A", whose keyframes then had no look for him (a claymation film)
 _NAME_NOTE_RE = re.compile(r"\s*\((?:v\.o\.?|o\.s\.?|o\.c\.?|cont'd|contd|off-screen|off screen|voice over|voice-over|"
                            r"pov|p\.o\.v\.?|filtered|on phone|on radio|over radio|on tv|on screen|pre-lap|prelap|"
                            r"into phone)\)\s*", re.I)
@@ -1661,7 +1662,7 @@ def bootstrap_from_readin(pdir: Path) -> dict:
             continue
         nm = str(c["name"]).strip()
         # "The Meticulous Thief (Thief A)": the script calls them "THIEF A" (speaker tags, the shot list): one
-        # character, named as the script names them (two cast entries each got a look in the heist short)
+        # character, named as the script names them (two cast entries each got a look in a claymation film)
         alias = re.match(r"^(.+?)\s*\(([^()]{2,40})\)\s*$", nm)
         if alias and alias.group(2).strip().lower() in script_speakers:
             cov_by_key[nm.lower()] = c
@@ -1673,7 +1674,8 @@ def bootstrap_from_readin(pdir: Path) -> dict:
     for s in scenes:
         for el in s.get("elements") or []:
             if isinstance(el, dict) and el.get("type") == "dialogue" and el.get("character"):
-                _register_name(str(el["character"]))
+                for who in cast_records.cue_names(str(el["character"])):    # a line said together: each speaker
+                    _register_name(who)
         if not from_step06:
             blk = s.get("block") or {}
             for cname in blk.get("characters", []) or []:
@@ -1760,9 +1762,10 @@ def bootstrap_from_readin(pdir: Path) -> dict:
         pass
 
     # groups and things that never speak are story elements, not cast (see story_element_kind)
-    speakers = {re.sub(r"\s*\([^)]*\)\s*", "", str(el.get("character") or "")).strip().lower()
+    speakers = {who.lower()
                 for sc in scenes for el in (sc.get("elements") or [])
-                if isinstance(el, dict) and el.get("type") == "dialogue"}
+                if isinstance(el, dict) and el.get("type") == "dialogue"
+                for who in cast_records.cue_names(str(el.get("character") or ""))}
     elements: list[dict] = []
     for k in list(chars_by_key):
         ent = chars_by_key[k]
@@ -1819,7 +1822,6 @@ def bootstrap_from_readin(pdir: Path) -> dict:
         setting_bits.append(wr["time_of_day"])
     # one record per character, set and prop: an id, the script's other names, the fields a picture needs; the look
     # text is built from the fields (cast_records)
-    import cast_records
     evidence: dict[str, str] = {}
     for k, ent in chars_by_key.items():
         cov_entry = cov_by_key.get(k, {})

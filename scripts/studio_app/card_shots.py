@@ -1,6 +1,6 @@
 """Black, fade and title shots are cards, made with ffmpeg, never drawn by the image model (#5).
 
-Tommy and Judah's S023-04 was "Hold on black" with no characters; its stored prompt named six characters and the
+A film's S023-04 was "Hold on black" with no characters; its stored prompt named six characters and the
 image model drew a crowd with a police officer. A shot that is black, a fade or a title now becomes a card: the
 keyframe is a plain frame (black, or the title in the look's colours) and the clip is that frame held for the shot's
 length. A title card takes its colours from the style card's palette, so it follows the look.

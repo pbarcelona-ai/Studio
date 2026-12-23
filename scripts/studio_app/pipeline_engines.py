@@ -65,7 +65,7 @@ _NOUN_WOMAN_RE = re.compile(r"(?i)\b(?:female|woman|women|girl|lady|mother|mom|m
                             r"grandmother|grandma|aunt|niece)\b")
 _NOUN_MAN_RE = re.compile(r"(?i)\b(?:male|man|men|boy|father|dad|daddy|son|brother|husband|king|prince|grandfather|"
                           r"grandpa|uncle|nephew)\b")
-# the Qwen3-TTS voices by who they suit, best first (#18: Tommy, a boy, spoke as "Uncle Fu" from a hash of a name)
+# the Qwen3-TTS voices by who they suit, best first (#18: Sam, a boy, spoke as "Uncle Fu" from a hash of a name)
 _QWEN_BY = {("woman", "child"): ("Vivian", "Sohee"), ("man", "child"): ("Dylan", "Aiden"),
             ("woman", "adult"): ("Serena", "Ono_Anna", "Sohee", "Vivian"), ("man", "adult"): ("Ryan", "Aiden", "Eric", "Dylan"),
             ("woman", "old"): ("Serena", "Ono_Anna"), ("man", "old"): ("Uncle_Fu", "Eric")}

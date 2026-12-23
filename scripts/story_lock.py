@@ -1,7 +1,7 @@
 """What kind of input the user gave, and whether the story is locked (#10).
 
 Studio used to treat every input the same way: a finished screenplay went through the critique-and-revise loop and the
-Step 05-08 audits auto-applied their "fixes" to it (Tommy and Judah's screenplay got 40), as if it were a one-line idea.
+Step 05-08 audits auto-applied their "fixes" to it (a film's screenplay got 40), as if it were a one-line idea.
 
   readin/input_kind.json   {"kind": "screenplay" | "prose" | "idea", "words": N}
 

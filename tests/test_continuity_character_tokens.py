@@ -401,3 +401,48 @@ def test_robot_look_from_mid_sentence_intro_not_sounds():
     d = cb._extract_script_descriptions(scenes, ["The Robot"], {"the robot": ["GARDEN ROBOT"]})["the robot"]
     assert d.startswith("Rounded torso streaked with solid orange rust.") and "optical lens" in d
     assert "amber light" not in d and "whir" not in d and "groan" not in d
+
+
+def test_a_line_said_together_names_each_speaker_not_a_new_character(tmp_path):
+    """A cue naming several speakers (a line said together) became one character of that name: the writer could never
+    give its record, so Step 09 stopped, and a character who speaks only in that line had no record of their own."""
+    import cast_records
+    import read_it_in
+    assert cast_records.cue_names("TOMMY, JUDAH, KIBBLE, BITS") == ["TOMMY", "JUDAH", "KIBBLE", "BITS"]
+    assert cast_records.cue_names("TOMMY & JUDAH (O.S.)") == ["TOMMY", "JUDAH"]
+    assert cast_records.cue_names("ALL") == [] and cast_records.cue_names("MOM (V.O.)") == ["MOM"]
+    assert cast_records.cue_names("MR. AND MRS. SMITH") == ["MR. AND MRS. SMITH"]
+    pdir = tmp_path / "together"
+    (pdir / "screenplay").mkdir(parents=True)
+    (pdir / "readin").mkdir(parents=True)
+    (pdir / "readin" / "coverage.json").write_text(json.dumps({"genre": "family", "characters": []}), encoding="utf-8")
+    (pdir / "screenplay" / "scene-S001.json").write_text(json.dumps({"id": "S001", "heading": "INT. BRIDGE - DAY", "elements": [
+        {"type": "action", "text": "TOMMY, a 5-year-old boy, and JUDAH, a big black dog, stand at the helm."},
+        {"type": "dialogue", "character": "TOMMY", "text": "Ready?"},
+        {"type": "dialogue", "character": "TOMMY, JUDAH, KIBBLE, BITS", "text": "Blast off!"}]}), encoding="utf-8")
+    names = sorted(c["name"].lower() for c in continuity_book.bootstrap_from_readin(pdir)["characters"])
+    assert names == ["bits", "judah", "kibble", "tommy"]
+    assert read_it_in.script_cast([{"elements": [{"type": "dialogue", "character": "TOMMY AND JUDAH", "text": "Hi"}]}]) == {"TOMMY", "JUDAH"}
+
+
+def test_an_animals_own_colour_is_the_inputs(tmp_path):
+    """The input says "his big black dog"; the screenplay wrote "a golden retriever" and the book (token and record)
+    followed it. The facts check compares an animal's colour too, and restores it."""
+    import bookkit
+    import step_layout
+    import story_facts
+    root = step_layout.project_path(tmp_path / "p")
+    book = {"characters": [{"name": "Judah", "token": "a golden retriever dog, golden fur, solid blue vest",
+                            "record": {"who": "a golden retriever dog", "hair": "golden fur", "outfit": "solid blue vest"}}]}
+    cf = bookkit.continuity_file(root)
+    cf.parent.mkdir(parents=True, exist_ok=True)
+    cf.write_text(json.dumps(book), encoding="utf-8")
+    story_facts.facts_path(root).parent.mkdir(parents=True, exist_ok=True)
+    story_facts.facts_path(root).write_text(json.dumps({"characters": [{"name": "Judah", "facts": [
+        {"text": "big black dog", "quote": "Judah, his big black dog"}]}]}), encoding="utf-8")
+    assert {x["garment"] for x in story_facts.check_book(root)} == {"dog", "fur"}
+    assert story_facts.restore_book(root)["left"] == []
+    judah = continuity_book.load(root)["characters"][0]
+    assert judah["token"] == "a black retriever dog, black fur, solid blue vest"
+    assert judah["record"] == {"who": "a black retriever dog", "hair": "black fur", "outfit": "solid blue vest"}
+    assert story_facts.check_book(root) == []

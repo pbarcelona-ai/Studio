@@ -644,11 +644,16 @@ def run(slug: str, cfg: dict[str, Any], look_recipe: dict[str, Any] | None = Non
         _wait_for_studio_job()
     _merge_cast(slug)                            # the shot writer names CAPTAIN TOMMY as well as TOMMY
     sync = (_quiet("POST", "/api/v2_shot_sync", {"project": slug}) or {}).get("issues") or []
-    if sync:                                     # written from an older screenplay, or it lost scenes or lines: written again, once
+    if sync:                                     # written from an older screenplay, or it lost scenes or lines: written again
+        # first from the writer's saved scenes (a changed scene is written again; a line left out is put in a shot, a
+        # reference to another shot taken out: seconds, not the half hour of every scene again), then all of it, once
         _say(f"  ↻ The shot list does not match the screenplay ({len(sync)} problem(s)); writing it again from the screenplay…")
-        _call("POST", "/api/shot_list", {"project": slug, "queue": True, "force": True, **w})
-        _wait_for_studio_job()
-        _merge_cast(slug)
+        for force in (False, True):
+            _call("POST", "/api/shot_list", {"project": slug, "queue": True, "force": force, **w})
+            _wait_for_studio_job()
+            _merge_cast(slug)
+            if not (_quiet("POST", "/api/v2_shot_sync", {"project": slug}) or {}).get("issues"):
+                break
     _audit(slug, 14, 3)
     _call("POST", "/api/shot_list_approve", {"project": slug})     # refused (the run stops) if it still does not film the screenplay
     _say("  ✓ Shot list ready & approved.")

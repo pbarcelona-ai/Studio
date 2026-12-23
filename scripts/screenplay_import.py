@@ -454,7 +454,7 @@ _CAPS_VERB_AFTER = re.compile(r"\s+(?:in|out|up|down|open|shut|through|into|onto
 
 
 # Sounds in capitals ("The vault door SLAMS shut. A dry, cracking THUD."): screenplay style for a sound cue, never a
-# character. The heist short cast "Slam" and "Thud" (a He-sentence followed "A flat THUD.").
+# character. A film cast "Slam" and "Thud" (a He-sentence followed "A flat THUD.").
 _SOUNDS = {"slam", "thud", "bang", "crash", "boom", "crack", "clang", "clank", "click", "clack", "thwack", "wham", "whack",
            "knock", "snap", "pop", "ring", "beep", "buzz", "hiss", "roar", "rumble", "screech", "squeal", "creak", "thump",
            "smash", "splash", "whoosh", "whir", "whirr", "zap", "ding", "dong", "clatter", "rattle", "shatter", "crunch",

@@ -3,7 +3,7 @@
 The rules for a prompt that makes a picture (Steps 10 Props, 10 Cast, 11 Lookdev, 12 Sets and 18 Keyframes):
 
   1. One of each character. Several characters may share a picture, but each one is in it only once: no "two foxes"
-     when the fox is one character, no "another Tommy", no reflection or clone of a character, no character sheet,
+     when the fox is one character, no "another Sam", no reflection or clone of a character, no character sheet,
      split screen or several views of a character in one picture.
   2. No movement. A picture is one still moment: no walking, running or turning, no "then" or "begins to", no camera
      move. (Step 19's video prompts describe motion and are not held to this.)
@@ -74,7 +74,7 @@ MANY_VIEWS = re.compile(r"\b(?:(?:character|turnaround|model|reference|expressio
                         r"|side[- ]by[- ]side\s+(?:views?|panels?|images?|pictures?|comparison|shots?)"
                         r"|collage|comic\s+panels|clones?|duplicates?|doppelg[aä]nger)\b",
                         re.IGNORECASE)
-COUNT = r"(?:two|three|four|five|several|multiple|many|a\s+pair\s+of|a\s+group\s+of|twin)"   # not "both": "both Tommy and Judah"
+COUNT = r"(?:two|three|four|five|several|multiple|many|a\s+pair\s+of|a\s+group\s+of|twin)"   # not "both": "both Sam and Rex"
 OTHER = (r"(?:another|a\s+second|the\s+other|a\s+copy\s+of|copies\s+of|a\s+clone\s+of|clones\s+of"
          r"|(?:a\s+|the\s+|his\s+|her\s+|its\s+)?(?:reflection|mirror\s+image)\s+of)")
 
@@ -108,7 +108,7 @@ def character_names(pd: Path, slug: str) -> list[str]:
         log.debug("continuity book of %s: %s", slug, e)
     one: dict[str, str] = {}
     for n in sorted(names):                                  # "MOM" and "Mom" are one character
-        n = re.sub(r"\s*\([^)]*\)", "", n).strip()           # "Kibble (shrinking to toy)" is Kibble
+        n = re.sub(r"\s*\([^)]*\)", "", n).strip()           # "Max (shrinking to toy)" is Max
         if len(n) >= 2:
             one.setdefault(n.lower(), n)
     # "FOX" is the "RED FOX": a name that ends a longer name is the same character
@@ -161,7 +161,7 @@ STILL = re.compile(r"(?:" + "|".join((                   # wording that describe
     r"leaving\s+(?:the\s+)?(?:\w+\s+){0,4}(?:in\s+(?:shadow|darkness|silhouette)|subtle|dark|soft)",
     r"motion\s+blur", r"(?:frozen|caught|captured|paused|stopped)\s+(?:\w+\s+){0,2}mid[- ]?\w+",
     # a medium and a garment state, not movement: the claymation header ("stop-motion miniature film still") and
-    # "sleeves rolled to mid-forearm" made fix_prompt delete the style line and a character (Hollywood heist short)
+    # "sleeves rolled to mid-forearm" made fix_prompt delete the style line and a character (a claymation film)
     r"stop[- ]motion", r"(?:sleeves?|cuffs?|hems?|collars?|trousers|pants|jeans|chinos|socks?|shirt)\s+(?:\w+\s+)?rolled",
     r"rolled[- ](?:up|down|back)\s+(?:\w+\s+){0,2}(?:sleeves?|cuffs?|hems?|collars?|trousers|pants|jeans|chinos|socks?)",
     r"(?:speed|motion|action|impact)\s+lines?", r"jumping\s+(?:legs?|spiders?|jacks?)",
@@ -462,8 +462,8 @@ def problems(text: str, names: list[str], step: int = step_numbers.KEYFRAMES) ->
 
 
 def outsiders(text: str, names: list[str], shot_characters: list[str]) -> list[str]:
-    """The project's characters a keyframe prompt names that are not in the shot (#5: S004-07's prompt named "Kibble the
-    security officer" with no Kibble in the shot, and the model drew a policeman with no reference to follow). Names
+    """The project's characters a keyframe prompt names that are not in the shot (#5: S004-07's prompt named "Max the
+    security officer" with no Max in the shot, and the model drew a policeman with no reference to follow). Names
     are compared by who they are ("CAPTAIN TOMMY" is TOMMY)."""
     from character_identity import canonical_character_key as key
     inside = {key(c) for c in shot_characters or [] if str(c).strip()}
@@ -496,11 +496,11 @@ def fix_prompt(text: str, names: list[str], step: int = step_numbers.KEYFRAMES) 
     fixed = still_text(text, names)
     for d in duplicate_characters(fixed, names, views=step != step_numbers.TURNAROUNDS):
         words = d.split()
-        if re.match(rf"^{COUNT}\b", d, re.IGNORECASE):          # "two Tommys" -> "Tommy", "two foxes" -> "fox"
+        if re.match(rf"^{COUNT}\b", d, re.IGNORECASE):          # "two Sams" -> "Sam", "two foxes" -> "fox"
             one = words[-1]
             one = one[:-2] if re.search(r"(?:s|x|z|ch|sh)es$", one, re.IGNORECASE) else re.sub(r"s$", "", one)
             fixed = fixed.replace(d, one, 1)
-        elif len(words) >= 2 and re.match(r"^(\w+)\s*(?:,|and|&)\s*\1$", d, re.IGNORECASE):   # "Judah, Judah"
+        elif len(words) >= 2 and re.match(r"^(\w+)\s*(?:,|and|&)\s*\1$", d, re.IGNORECASE):   # "Rex, Rex"
             fixed = fixed.replace(d, words[0].rstrip(","), 1)
     for _ in range(3):
         left = problems(fixed, names, step)
@@ -509,7 +509,7 @@ def fix_prompt(text: str, names: list[str], step: int = step_numbers.KEYFRAMES) 
         words = [w.lower() for _, w in left]
         parts = _SENTENCES.split(fixed)
         # The last resort drops the sentences still showing a problem, but never the look (the first sentence: style,
-        # shot size, lens, frame) or the cast ("Characters: …"): without them the heist short's keyframes came out
+        # shot size, lens, frame) or the cast ("Characters: …"): without them a claymation film's keyframes came out
         # photoreal with both men in one outfit. A sentence is kept when it is one of those.
         fixed = " ".join(x for i, x in enumerate(parts)
                          if x.strip() and (i == 0 or _KEEP_SENTENCE.match(x) or not any(w in x.lower() for w in words)))

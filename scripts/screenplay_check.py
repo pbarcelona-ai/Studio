@@ -1,6 +1,6 @@
 """The screenplay's structure and completeness (#12).
 
-Tommy and Judah's screenplay lost its ending (it stopped at "There's our home": the re-entry, lunch and "next
+A film's screenplay lost its ending (it stopped at "There's our home": the re-entry, lunch and "next
 adventure" were gone) and five scenes had another scene heading buried in their action (S002, S004, S005, S006, S019);
 S019 was headed LIVING ROOM with the bridge scene under it. Nothing checked the screenplay after it was written.
 

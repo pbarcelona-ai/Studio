@@ -6246,11 +6246,11 @@ def _turn_ring_view(pd: Path, t_dir: Path, safe: str, outfit_id: str, view: str,
     if view in ("front", "three_quarter", "profile") or engine.strip().lower() in ("sd_cli", "gemini", "cloud"):
         return ""
     # The left side is the right side mirrored when nothing on the character is written or worn on one side: the
-    # three turns from the front went too far on Judah (a dog's long body) and drifted in colour. With lettering
+    # three turns from the front went too far on Rex (a dog's long body) and drifted in colour. With lettering
     # (Mom's CHEF apron) a mirror would reverse it, so the left side is turned instead.
     right_of = {"three_quarter_left": "three_quarter", "profile_left": "profile", "back_three_quarter_left": "back_three_quarter"}
     # Only a four-legged animal: a person's or figure's clothes carry one-sided details the drawing model adds
-    # unasked (Kibble's front has a flag patch on one sleeve, a chevron on the other and a collar pin: mirrored, the
+    # unasked (Max's front has a flag patch on one sleeve, a chevron on the other and a collar pin: mirrored, the
     # 315 view lost the flag patch), so their left side is turned.
     if view in right_of and quadruped and turnaround_sheet.mirror_safe(desc):
         right = _ring_picture(t_dir, safe, outfit_id, right_of[view])
@@ -6262,10 +6262,10 @@ def _turn_ring_view(pd: Path, t_dir: Path, safe: str, outfit_id: str, view: str,
                 ImageOps.mirror(im.convert("RGB")).save(out_png)
             turnaround_prompts.forget(pd, out_png)
             return f"mirrored from the {turnaround_sheet.VIEW_WORDS[right_of[view]]}"
-    # A four-legged animal: the Angles turns went too far or not far enough on Judah's long body, so its side and back
+    # A four-legged animal: the Angles turns went too far or not far enough on Rex's long body, so its side and back
     # views are drawn by Klein from the front view (the caller), and the rear 3/4 is the back turned 45 degrees
     # towards the side (the left side is then mirrored).
-    # Dressed (Judah's blue vest), Klein drew the back without the vest: the rear views are then turned with Angles
+    # Dressed (Rex's blue vest), Klein drew the back without the vest: the rear views are then turned with Angles
     # from the side view, which keeps the clothes; on a dog Angles turns short, so two turns make the rear 3/4 and a
     # third the back.
     if quadruped and view == "back" and not clothed:
@@ -6476,11 +6476,11 @@ def _v2_turnaround_render(r: Request):
             else [t_dir / f"{safe}_three_quarter.png", t_dir / f"{safe}_outfit1_three_quarter.png"]
         )
         # a four-legged animal's side view is drawn from the front view, not turned from the 3/4: the Angles turn went
-        # past 90 degrees on Judah's long body (his rump showed); a dog seen side-on is a common picture for Klein
+        # past 90 degrees on Rex's long body (his rump showed); a dog seen side-on is a common picture for Klein
         side_from_3q = view == "profile" and not turnaround_sheet.is_quadruped(char_name, f"{desc}, {wardrobe}", "")
         tq_ref = next((p for p in tq_candidates if p.is_file() and p.stat().st_size > 100), None) if side_from_3q else None
         # a four-legged animal: the front view leads (the pose), the view beside it comes second so its clothes keep
-        # their cut (Judah's vest became a harness side-on when only the front was given)
+        # their cut (Rex's vest became a harness side-on when only the front was given)
         quad_next = None
         if not side_from_3q and view in ("profile", "back"):
             near = ["three_quarter"] if view == "profile" else ["back_three_quarter", "profile", "three_quarter"]
@@ -6497,7 +6497,7 @@ def _v2_turnaround_render(r: Request):
         ref_reason = "front_view_angle_rotation"
     else:
         # 1a. Explicit Step 09 uploaded cast reference photo for THIS exact character slug takes top priority
-        #     so uploading a real photo for e.g. "Security Officer Kibble" is never overridden by another variant ("kibble_front.png").
+        #     so uploading a real photo for e.g. "Security Officer Max" is never overridden by another variant ("max_front.png").
         canon_refs: list[tuple[Path, str]] = []
         cast_ref_dir = step_home.cast_pictures(pd)
         if cast_ref_dir.is_dir():
@@ -6630,7 +6630,7 @@ def _v2_turnaround_render(r: Request):
                 rec, kind = _record_of(pd, char_name)
                 if kind in ("animal", "creature"):      # "solid black coat": the front view alone drew a spotted panther
                     details = turnaround_sheet.seen_from_behind(rec.get("hair") or "", rec.get("features") or "")
-            if is_non_human and outfit_id != "default" and wardrobe:      # what the animal wears (Judah's vest)
+            if is_non_human and outfit_id != "default" and wardrobe:      # what the animal wears (Rex's vest)
                 worn = turnaround_sheet.worn_from_behind(wardrobe)
                 if worn and worn.lower() not in details.lower():
                     details = f"{details}, {worn}" if details else worn
@@ -6784,7 +6784,7 @@ def _v2_turnaround_render(r: Request):
                     out_png.write_bytes(first_bytes)
 
     # an animal's coat looks the same all round: a view drawn from the front view keeps its colours (Klein gave
-    # Judah's black coat a brown sheen side-on)
+    # Rex's black coat a brown sheen side-on)
     if (view != "front" and front_ref is not None and out_png.is_file()
             and turnaround_sheet.is_non_humanoid(char_name, clean_desc or desc, archetype_str)):
         try:
@@ -7128,7 +7128,7 @@ _ENV_STYLE_DROP_RE = re.compile(
     r"\b("
     r"eyes?|eyebrows?|eyelashes?|pupils?|faces?|facial|mouths?|noses?|ears?|smiles?|"
     # "hand-sculpted / hand-painted / hand-made" is a craft, not a hand: dropping it took the only clay words out of
-    # a claymation set plate, which came out photoreal (Hollywood heist short)
+    # a claymation set plate, which came out photoreal
     r"hair|hairpieces?|hands?(?![- ](?:sculpted|made|painted|crafted|drawn|built|carved|cut|knitted|stitched|inked|"
     r"tinted|lettered|stop|animated|molded|moulded|formed|shaped))|fingers?(?!-?print)|legs?|arms?|limbs?|anatomy|skin|"
     r"characters?|minifigures?|actors?|humans?|people|persons?|figures?|figurines?|"
@@ -11353,7 +11353,7 @@ def _v2_turnaround_views(r: Request):
     _rec, kind = _record_of(pd, name)
     sheet = t_dir / f"{safe}{tag}_views.png"
     prompt = turnaround_sheet.one_canvas_prompt(name, kind)
-    # every main view drawn: the picture is built from them (exact, no drawing); drawn in one pass, Judah got two
+    # every main view drawn: the picture is built from them (exact, no drawing); drawn in one pass, Rex got two
     # tails, an extra ear and no side view
     oid = tag.lstrip("_") or "default"
     drawn = [(v, pth) for v in turnaround_sheet.RING_VIEWS if (pth := _ring_picture(t_dir, safe, oid, v)) is not None]
@@ -11421,7 +11421,7 @@ def _v2_expression_sheet(r: Request):
         import hashlib
         import tempfile
         # each pose drawn on its own, then set side by side: three dogs in one pass lost a paw, grew a tail and dropped
-        # the collar (Judah)
+        # the collar (Rex)
         wears = ""
         try:
             rows = json.loads((step_home.cast_dir(pd) / "wardrobe_states.json").read_text(encoding="utf-8")).get(safe) or []
@@ -11433,7 +11433,7 @@ def _v2_expression_sheet(r: Request):
             pass
         model, pieces = "", []
         with tempfile.TemporaryDirectory(prefix="studio-poses-") as tmp_:
-            if kind == "person":                        # four heads, each drawn on its own (Tommy's sheet lost one)
+            if kind == "person":                        # four heads, each drawn on its own (Sam's sheet lost one)
                 prompts = [turnaround_sheet.person_expression_prompt(name, e) for _n, e in turnaround_sheet.PERSON_EXPRESSIONS]
             else:
                 prompts = [turnaround_sheet.quadruped_pose_prompt(name, p_, wears) for p_ in turnaround_sheet.QUADRUPED_POSES]
@@ -11578,7 +11578,7 @@ def _v2_turnaround_sheet(r: Request):
     own_front = front_view_path is not None and front_view_path.name == f"{safe}_{outfit_id}_front.png"
     # this outfit's own front view first: the Step 11 photo shows the main outfit and drew a mix of both on a second one
     base_ref = front_view_path if own_front else (cast_ref_path or front_view_path)
-    desc, wardrobe = turnaround_sheet.outfit_subject(desc, wardrobe)    # Judah's outfit1 sheet drew collar and vest
+    desc, wardrobe = turnaround_sheet.outfit_subject(desc, wardrobe)    # Rex's outfit1 sheet drew collar and vest
     clean_subject = turnaround_sheet.sanitize_turnaround_subject(desc, wardrobe)
     subject = f"{char_name} ({clean_subject})" if clean_subject else char_name
     quad = turnaround_sheet.is_quadruped(char_name, clean_subject or desc, archetype_str)

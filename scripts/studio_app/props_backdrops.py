@@ -294,7 +294,7 @@ _HERO_PROP_NOUNS = (
     "telescope", "binoculars", "mirror", "music box", "toy", "doll", "teddy bear", "ball", "kite", "crown", "wand",
     "scroll", "tablet", "laptop", "remote", "syringe", "vial", "potion", "rose", "bouquet", "gift", "package", "parcel",
     "newspaper", "magazine", "card", "handkerchief", "violin", "guitar", "piano", "trumpet", "harmonica",
-    # things found outdoors that a story turns on (foxandcougar: the gray stone the fox marks and the panther hides by)
+    # things found outdoors that a story turns on (the gray stone the fox marks and the panther hides by)
     "stone", "rock", "boulder", "log", "stump", "branch", "stick", "bone", "feather", "shell", "egg", "nest", "acorn",
     "pinecone", "basket", "bucket", "rope", "bell", "hat", "scarf", "mask", "helmet", "shield", "jar", "bowl",
 )
@@ -349,7 +349,7 @@ def _not_an_object(noun: str, m: re.Match, text: str) -> bool:
         return True                                         # "the chest plate": a part of a body or a machine
     if any(w in ("on", "in", "at", "of", "across") for w in words[1:-1]):
         return True                                         # "the light on its chest": the object is the light
-    # Gemini B5 (Tommy and Judah: Glass, Rings and Ball were drawn as props of their own)
+    # (Glass, Rings and Ball were drawn as props of their own)
     near = text[max(0, m.start() - 50):m.end() + 50]
     if noun == "glass" and _PANE_RE.search(near) and not re.match(r"(?i)\s+of\b", text[m.end():]):
         return True                                         # "against the viewscreen glass": the window, not a glass

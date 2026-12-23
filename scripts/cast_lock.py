@@ -33,7 +33,7 @@ def lock_file(pdir: Path) -> Path:
 def load(pdir: Path, *, raw: bool = False) -> dict:
     """The scene locks. A character's locked look counts only while the continuity book still describes that character
     as it did when the lock was made (`book_token`): the cast sheet is the one source of who someone is. Before, a lock
-    written from an old description stayed for good (Tommy and Judah: Mom in a mustard cardigan and Judah chest-high in
+    written from an old description stayed for good (Mom in a mustard cardigan and Rex chest-high in
     S001, against the sheets' black apron and knee-high dog). A stale or unrecorded lock keeps its reference picture,
     loses its text, and is listed by stale_locks(). raw=True: the file as it is (for writing it back)."""
     d = read_json(lock_file(pdir), {})

@@ -1,6 +1,6 @@
 """The negative prompt of a picture or a clip, from the film's look (#15).
 
-Every LTX clip of Tommy and Judah (a Pixar-style children's film) was made with the ComfyUI app's built-in negative,
+Every LTX clip of a Pixar-style children's film was made with the ComfyUI app's built-in negative,
 "pc game, console game, video game, cartoon, childish, ugly", and the cast's character tokens carried "cartoon, toy,
 doll-like" as negatives: both push an animated film away from its own look. The negative is now built from the look:
 an animated, drawn or toy look never has "cartoon", "childish", "toy" or "animated" in it, and a live-action look

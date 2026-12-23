@@ -1,6 +1,6 @@
 """Pictures and clips that failed their checks and need the user (#3, #19).
 
-Tommy and Judah's keyframes failed the cast check (a grown soldier for Tommy, a girl, Dad who is never on screen) and
+A film's keyframes failed the cast check (a grown soldier for Sam, a girl, Dad who is never on screen) and
 went on to video anyway: the check's result was written next to the picture and nothing read it. Now:
 
 - keyframes(pd): every keyframe whose last render failed the cast check (keyframes/<shot>.render.json), unless the

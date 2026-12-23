@@ -415,7 +415,7 @@ def _figure_mask(arr: Any) -> Any:
 def match_figure_colours(png: Path, ref_png: Path, strength: float = 0.8) -> None:
     """Move the figure's colours in `png` towards those of the figure in `ref_png` (mean and spread of each channel,
     backdrop left out). Each 45-degree turn of the Angles app shifts colours a little and the next turn copies the
-    shift: Judah's black coat went brown at 90 degrees and blue-grey at 180. Matched to the front view, every view
+    shift: Rex's black coat went brown at 90 degrees and blue-grey at 180. Matched to the front view, every view
     keeps its colours."""
     import numpy as np
     from PIL import Image
@@ -444,7 +444,7 @@ _ASYMMETRIC_RE = re.compile(r"(?i)(\"[^\"]+\"|'[A-Za-z0-9]+'|\b(?:letter(?:s|ing
 
 def mirror_safe(desc: str) -> bool:
     """True when the left side may be the right side mirrored: nothing written, printed or worn on one side (Mom's
-    CHEF apron, Tommy's C on the chest, a patch on one sleeve would come out reversed or on the other side)."""
+    CHEF apron, Sam's C on the chest, a patch on one sleeve would come out reversed or on the other side)."""
     return not _ASYMMETRIC_RE.search(str(desc or ""))
 
 
@@ -453,7 +453,7 @@ _WORN_RE = re.compile(r"(?i)\b(vest|jacket|shirt|t-shirt|sweater|hoodie|bandana|
 
 
 def worn_from_behind(wardrobe: str) -> str:
-    """What an animal wears, seen from behind (Judah's back view in his blue vest came out with only a strap at the
+    """What an animal wears, seen from behind (Rex's back view in his blue vest came out with only a strap at the
     neck: the back words named the fur and never the vest). "" when nothing is worn."""
     parts = [p.strip() for p in re.split(r"[,;]", str(wardrobe or "")) if p.strip()]
     worn = [p for p in parts if _WORN_RE.search(p) and not re.search(r"(?i)\b(fur|coat)\b\s*$", p)]
@@ -760,7 +760,7 @@ VIEW_ORDER = ("front", "three_quarter", "profile", "back")
 
 def compose_ring_sheet(paths: list[Path], out_png: Path, *, height: int = 900) -> Path:
     """The all-views picture built from the views already drawn (left to right, in ring order), each cropped to its
-    figure and set on one ground line: drawn again in one pass, Judah got two tails, an extra ear and no side view."""
+    figure and set on one ground line: drawn again in one pass, Rex got two tails, an extra ear and no side view."""
     import numpy as np
     from PIL import Image
     tiles = []
@@ -789,7 +789,7 @@ def one_canvas_prompt(name: str, kind: str = "character", views: tuple[str, ...]
     """The turnaround drawn in one picture, from the approved front view (image 1): the model draws every view in one
     pass, so the views share the same details, as a model sheet does. Tested 2026-12-10 on the robot short: 5 of 6
     canvases came out as four separate views of the same robot (same head, eye, body, arms and legs)."""
-    # "machine" is also Step 09's kind for toys (Bits the rag doll, Kibble the action figure): the word drew a robot
+    # "machine" is also Step 09's kind for toys (Dot the rag doll, Max the action figure): the word drew a robot
     what = {"creature": "the creature", "animal": "the animal"}.get(kind, "the character")
     words = {"front": "facing the camera", "three_quarter": "turned three-quarters to the right",
              "profile": "in side profile facing right", "back": "seen from behind"}
@@ -808,7 +808,7 @@ def expression_sheet_prompt(name: str, kind: str = "character") -> str:
     gets four expressions of the same head."""
     if kind == "quadruped":
         # a four-legged animal: the poses a person makes ("standing still, walking, sitting on the floor") and the word
-        # "arms" drew Judah the dog as a dog-man standing upright with a human chest and hands (2026-12-19)
+        # "arms" drew Rex the dog as a dog-man standing upright with a human chest and hands
         return (f"Pose sheet: {name} from image 1, a real four-legged animal, full body, drawn three times in one row, "
                 f"left to right: standing on all four paws, trotting side-on on all four paws, sitting on its haunches "
                 f"with its front legs straight. Each figure is one single {name} on four legs with one tail, never "
@@ -846,7 +846,7 @@ PERSON_EXPRESSIONS = (
 
 def head_and_shoulders(front_png: Path, out_png: Path, frac: float = 0.36) -> Path:
     """The top of the figure in the front view (head and shoulders, 3:4), given to the drawing model so it copies that
-    framing: with the full-body front view it drew Tommy's expressions full body, whatever the words said."""
+    framing: with the full-body front view it drew Sam's expressions full body, whatever the words said."""
     import numpy as np
     from PIL import Image
     with Image.open(front_png) as raw:
@@ -869,7 +869,7 @@ def head_and_shoulders(front_png: Path, out_png: Path, frac: float = 0.36) -> Pa
 
 
 def person_expression_prompt(name: str, expression: str) -> str:
-    """One expression of a person's head, drawn on its own: four heads in one picture gave Tommy a back of a head cut
+    """One expression of a person's head, drawn on its own: four heads in one picture gave Sam a back of a head cut
     off at the edge for "happy" and four nearly equal faces (2026-12-19)."""
     return (f"Head and shoulders of {name} from image 1, facing the camera, {expression}. Exactly the same face, "
             f"hair, colours and clothes as image 1; only the expression changes. One single person, centred, plain "
@@ -878,7 +878,7 @@ def person_expression_prompt(name: str, expression: str) -> str:
 
 def quadruped_pose_prompt(name: str, pose: str, wears: str = "") -> str:
     """One pose of a four-legged animal, drawn on its own: three dogs drawn in one picture came out with a loose paw,
-    two tails and a lost collar (Judah, 2026-12-19); one dog per picture came out right. Kept short: a longer
+    two tails and a lost collar (Rex); one dog per picture came out right. Kept short: a longer
     "family film, underside covered in fur" sentence gave the trotting dog two heads ("smooth furry belly" and the
     tail round the paws keep a sitting dog decent)."""
     worn = f", wearing exactly what it wears in image 1 ({wears})" if wears else ", wearing exactly what it wears in image 1"
@@ -951,12 +951,12 @@ def crop_views(png: Path, spans: list[tuple[int, int]], pad_frac: float = 0.05) 
 
 def expression_kind(kind: str, name: str = "", desc: str = "") -> str:
     """The sheet a character gets: "person" (four expressions of the head) for a person and for anything humanoid
-    with a face (Bits the rag doll, Kibble the action figure: Step 09 files toys as "machine"), else the kind itself
+    with a face (Dot the rag doll, Max the action figure: Step 09 files toys as "machine"), else the kind itself
     (three poses: an animal, a creature, a robot)."""
     if kind == "person" or (desc and not is_non_humanoid(name, desc) and re.search(r"(?i)\bface\b", desc)):
         return "person"
     if desc and is_quadruped(name, desc, ""):
-        return "quadruped"                          # four-legged poses (Judah the dog)
+        return "quadruped"                          # four-legged poses (Rex the dog)
     return kind
 
 

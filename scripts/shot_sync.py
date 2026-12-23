@@ -1,13 +1,13 @@
 """The shot list against the screenplay it must film (#13).
 
-Tommy and Judah's shot list had 23 scenes against the screenplay's 19, 9 headings that disagreed (screenplay S001 is the
+A film's shot list had 23 scenes against the screenplay's 19, 9 headings that disagreed (screenplay S001 is the
 living room, shot-list S001 the dining room) and 11 spoken lines the screenplay does not have; the update pass still
 marked Step 14 "done, no changes needed", because approval looked at the shot list only, never at what it came from.
 
 - built_from(): a fingerprint of the screenplay (every active scene's heading and lines, in order). shot_list.write()
   stores it; a shot list whose screenplay has changed since is out of date.
-- check(): the screenplay's scenes all have a shot scene in the same place; every spoken line is in exactly one shot;
-  no shot speaks a line the screenplay does not have.
+- check(): the screenplay's scenes all have a shot scene in the same place; every spoken line is in exactly one shot
+  (or said over two or three shots in a row); no shot speaks a line the screenplay does not have.
 
 Step 14 cannot be approved while check() finds a problem.
 """
@@ -19,7 +19,9 @@ import re
 from pathlib import Path
 from typing import Any
 
-_SPEAKER = re.compile(r"^\s*[A-Z][A-Z0-9 .'-]{0,40}(?:\([^)]*\))?\s*:\s*")
+# a speaker's name in front of a line, or several said together ("ANNA, BEN, CARL: Wow!" was read as a line the
+# screenplay does not have, and the approval stopped Make Full Film)
+_SPEAKER = re.compile(r"^\s*[A-Z][A-Z0-9 .,&'-]{0,80}(?:\([^)]*\))?\s*:\s*")
 
 
 def _words(t: str) -> list[str]:
@@ -61,7 +63,7 @@ def _shot_lines(shot: dict) -> list[str]:
     raw = str(shot.get("dialogue") or "").strip()
     if not raw:
         return []
-    parts = re.split(r"\s*(?:\n|/|(?<=[.!?\"”])\s+(?=[A-Z][A-Z0-9 .'-]{1,40}:))\s*", raw)
+    parts = re.split(r"\s*(?:\n|/|(?<=[.!?\"”])\s+(?=[A-Z][A-Z0-9 .,&'-]{1,80}:))\s*", raw)
     return [_SPEAKER.sub("", p).strip().strip('"“”') for p in parts if _SPEAKER.sub("", p).strip()]
 
 
@@ -71,6 +73,36 @@ def _covers(a: list[str], b: list[str]) -> float:
         return 1.0
     bs = set(b)
     return sum(1 for w in a if w in bs) / len(a)
+
+
+def _spoken(shots: list[dict]) -> list[tuple[int, list[str]]]:
+    """(shot number, words) of every line spoken in the shots, in order."""
+    return [(int(sh.get("n") or i), _words(t)) for i, sh in enumerate(shots, 1) if isinstance(sh, dict) for t in _shot_lines(sh)]
+
+
+def _split_hit(lw: list[str], spoken: list[tuple[int, list[str]]]) -> bool:
+    """A line said over two or three shots one after another ("We made it!" / "And the river is still there!"):
+    together they say it, and each part is part of it."""
+    for size in (2, 3):
+        for k in range(len(spoken) - size + 1):
+            part = spoken[k:k + size]
+            if len({n for n, _ in part}) < 2:
+                continue
+            together = [w for _, w in part for w in w]
+            if _covers(lw, together) >= 0.85 and all(_covers(w, lw) >= 0.8 for _, w in part):
+                return True
+    return False
+
+
+def missing_lines(lines: list[str], shots: list[dict]) -> list[str]:
+    """The screenplay lines no shot speaks (the shot writer's reply is checked with it before it is kept)."""
+    spoken = _spoken(shots)
+    out = []
+    for line in lines:
+        lw = _words(line)
+        if lw and not any(_covers(lw, w) >= 0.85 and _covers(w, lw) >= 0.5 for _, w in spoken) and not _split_hit(lw, spoken):
+            out.append(line)
+    return out
 
 
 def check(pd: Path, sl: dict | None = None) -> list[dict[str, Any]]:
@@ -94,13 +126,13 @@ def check(pd: Path, sl: dict | None = None) -> list[dict[str, Any]]:
         if want and got and not (want & got):
             out.append({"kind": "place", "scene": s["id"], "text": f"screenplay: {s['heading']} / shot list: {sc.get('heading', '')}"})
         shots = [sh for sh in sc.get("shots") or [] if isinstance(sh, dict)]
-        spoken = [(int(sh.get("n") or i), _words(t)) for i, sh in enumerate(shots, 1) for t in _shot_lines(sh)]
+        spoken = _spoken(shots)
         for line in s["lines"]:
             lw = _words(line)
             if len(lw) < 1:
                 continue
             hits = {n for n, w in spoken if _covers(lw, w) >= 0.85 and _covers(w, lw) >= 0.5}
-            if not hits:
+            if not hits and not _split_hit(lw, spoken):
                 out.append({"kind": "line_missing", "scene": s["id"], "text": line})
             elif len(hits) > 1 and len(lw) >= 3:
                 out.append({"kind": "line_repeated", "scene": s["id"], "shot": sorted(hits), "text": line})
@@ -169,7 +201,7 @@ _SAME = {"tv": {"television"}, "television": {"tv"}, "sofa": {"couch"}, "couch":
 
 def _head_noun(name: str) -> str:
     """The object a prop name is ("cold tea mug on the table" -> mug, "block of yellow cheese" -> cheese,
-    "Judah's cheese toy" -> toy)."""
+    "Rex's cheese toy" -> toy)."""
     t = re.split(r"(?i)\s+(?:on|with|in|by|from|at|that|which|near|under|over|beside|inside)\s+", str(name or ""))[0]
     m = re.match(r"(?i)^\s*(?:a\s+|the\s+)?(?:block|piece|slice|pile|stack|cup|glass|bowl|bottle|box|bag|jar)s?\s+of\s+(.+)$", t)
     if m:
@@ -186,7 +218,7 @@ def invented_props(pd: Path, sl: dict) -> list[dict[str, Any]]:
     """[{scene, shot, prop}] for each shot prop that is neither a Step 10 prop or set, nor a cast member, nor named in
     the scene's screenplay text or its locked set. The shot writer may only film what the script and Step 10 have."""
     out = []
-    cast = _cast_words(pd)                                  # "Kibble action figure" is Kibble
+    cast = _cast_words(pd)                                  # "Max action figure" is Max
     cache: dict[str, tuple[set[str], list[set[str]]]] = {}
     for sc in sl.get("scenes") or []:
         sid = str(sc.get("id") or "")
@@ -257,7 +289,7 @@ WORDS_PER_SECOND = 2.6          # unhurried film dialogue; a child's line or a s
 
 
 def fit_lines(sl: dict) -> list[dict[str, Any]]:
-    """Make each shot at least as long as the lines spoken in it (Tommy and Judah: 5 s lines on 3-4 s shots played over
+    """Make each shot at least as long as the lines spoken in it (5 s lines on 3-4 s shots played over
     the next shot). Returns [{scene, shot, from, to}] of the shots made longer."""
     out = []
     for sc in sl.get("scenes") or []:

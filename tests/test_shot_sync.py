@@ -131,3 +131,48 @@ def test_a_shot_lasts_as_long_as_its_recorded_line_and_knows_who_says_it(film):
     assert dialogue_record.load(film)["S001-01"]["speaker"] == "TOMMY"
     assert "speaker" not in dialogue_record.load(film)["S002-01"]
     assert routes_post._shotlist_seconds(film) == {"S001-01": 5.35, "S002-01": 4.0}
+
+
+def test_a_line_said_together_or_over_two_shots_is_filmed():
+    """A cue naming several speakers is read as the speakers ("ANNA, BEN: Wow!" is the line "Wow!"), and a line said
+    over two shots in a row is filmed: neither stops the Step 14 approval."""
+    sh = [{"n": 1, "dialogue": "ANNA, BEN & CARL: Wow!"}, {"n": 2, "dialogue": "ANNA: We made it!"},
+          {"n": 3, "dialogue": "ANNA: And the river is still there!"}]
+    assert shot_sync.missing_lines(["Wow!", "We made it! And the river is still there!"], sh) == []
+    assert shot_sync.missing_lines(["Where is the boat?"], sh) == ["Where is the boat?"]
+
+
+def test_a_description_is_not_a_change_note():
+    from studio_app.shot_continuity_audit import is_change_note
+    for t in ("Her eyes fixed toward the window.", "He adjusted their hat.", "The window now shows the sea."):
+        assert not is_change_note(t), t
+    for t in ("Updated to show the lamp lit.", "Fixed the lamp so it is lit.", "The composition now shows the lamp."):
+        assert is_change_note(t), t
+
+
+def test_a_line_the_writer_left_out_is_put_in_a_shot():
+    """Between the shots of the lines around it, in a shot without a line where its speaker is seen."""
+    sh = [shot_list.clean_shot({"type": "WS", "lens_mm": 24, "seconds": 4, "action": a, "dialogue": dl, "characters": c}, n)
+          for n, (a, dl, c) in enumerate((("Anna waves.", "ANNA: Hello there.", ["Anna"]), ("Ben looks up.", "", ["Ben"]),
+                                          ("Anna points.", "", ["Anna"]), ("Ben nods.", "BEN: Aye.", ["Ben"])), 1)]
+    lines = [("ANNA", "Hello there."), ("ANNA", "Set a course for home!"), ("BEN", "Aye.")]
+    assert shot_list.place_missing_lines(sh, lines) == [{"shot": 3, "line": "Set a course for home!"}]
+    assert sh[2]["dialogue"] == "ANNA: Set a course for home!"
+    assert shot_sync.missing_lines([t for _, t in lines], sh) == []
+
+
+def test_the_writer_is_asked_for_a_line_it_left_out():
+    check = shot_list.lines_check(["Set a course for home!"])
+    reply = {"breakdown": {k: "x" for k in ("intent", "emotional_beat", "blocking", "performance")},
+             "shots": [{"type": "WS", "lens_mm": 24, "seconds": 4, "action": "Anna waves.", "dialogue": ""}]}
+    with pytest.raises(ValueError, match="Set a course for home"):
+        check(reply)
+    reply["shots"][0]["dialogue"] = "ANNA: Set a course for home!"
+    check(reply)
+
+
+def test_a_shot_does_not_refer_to_another_shot():
+    t = shot_list.drop_shot_refs("Same kitchen as Shot 1, but the window is dark. Camera behind Anna, matching Shot 1 axis. "
+                                 "The framing echoes shot 1 but the light is cold. Ben sits.")
+    assert "shot" not in t.lower() and "window is dark" in t and "Ben sits." in t
+    assert shot_list.clean_shot({"type": "WS", "lens_mm": 24, "seconds": 4, "action": "Anna waves, as in Shot 2."}, 1)["action"] == "Anna waves."

@@ -35,6 +35,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import adaptation  # noqa: E402
+import cast_records  # noqa: E402
 import crew  # noqa: E402
 import production  # noqa: E402
 import prompt_guides  # noqa: E402
@@ -117,7 +118,7 @@ def script_cast(raw_scenes: list[dict]) -> set[str]:
     for sc in raw_scenes:
         for e in sc.get("elements") or []:
             if e.get("type") == "dialogue" and e.get("character"):
-                found.add(str(e["character"]).strip())
+                found.update(cast_records.cue_names(str(e["character"])))     # "TOMMY, JUDAH": two speakers
             elif e.get("type") == "action":
                 found.update(m.group(1) for m in _INTRO_RE.finditer(str(e.get("text") or ""))
                              if not set(m.group(1).split()) & _NOT_NAMES)
@@ -749,7 +750,7 @@ class ReadItIn:
             if not els or not re.match(r"^(INT|EXT|I/E)", sc["heading"] or "", re.I):
                 continue
             # everyone in the scene: its speakers, and the script's characters its action names (a dog that never speaks)
-            who = sorted({e["character"] for e in els if e["type"] == "dialogue"}
+            who = sorted({w for e in els if e["type"] == "dialogue" for w in cast_records.cue_names(e["character"])}
                          | named_in(" ".join(e["text"] for e in els if e["type"] == "action"), known))
             where = re.sub(r"^(?:INT|EXT|I/E)[\./\s]+", "", sc["heading"]).split(" - ")
             scenes.append({**screenplay.clean_scene({"heading": sc["heading"], "elements": els}), "act": 1,

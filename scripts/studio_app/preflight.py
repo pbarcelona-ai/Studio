@@ -1,6 +1,6 @@
 """The finished film checked before Step 23 makes it (#21).
 
-Make Full Film announced "Full Film Complete!" over Tommy and Judah with frozen clips, lines over the wrong shots and a
+Make Full Film announced "Full Film Complete!" over a film with frozen clips, lines over the wrong shots and a
 caption burned into every bridge shot. Before the film is made, this checks:
 
 - every clip in the cut: its picture against the shot's planned length, and that it is not frozen or black (clip_qc);

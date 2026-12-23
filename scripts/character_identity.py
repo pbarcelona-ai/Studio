@@ -98,7 +98,7 @@ def auto_alias_links(full_names: list[str] | tuple[str, ...]) -> dict[str, str]:
 
     A first name (after role prefixes) or a last name links to the full name only when exactly one cast member has it,
     so "PENN" (shared by Arthur Penn and Clara Penn) links to nobody, and "Jack" stays apart when there is both a
-    "Jack Marlowe" and a "Jack Vance". Possessive and family names ("Tommy's Mom", "Mr. Smith") never link."""
+    "Jack Marlowe" and a "Jack Vance". Possessive and family names ("Sam's Mom", "Mr. Smith") never link."""
     by_first: dict[str, set[str]] = {}
     by_last: dict[str, set[str]] = {}
     singles: set[str] = set()
@@ -183,7 +183,7 @@ def canonical_character_key(
     Examples:
         ``"TOMMY"``, ``"CAPTAIN TOMMY"``, ``"TOMMY (CRAYON-MARKED)"`` -> ``"tommy"``
         ``"JUDAH"``, ``"FIRST OFFICER JUDAH"`` -> ``"judah"``
-        ``"Tommy's Mom"`` -> ``"tommy_s_mom"`` (does NOT collapse into ``"tommy"``)
+        ``"Sam's Mom"`` -> ``"sam_s_mom"`` (does NOT collapse into ``"sam"``)
     """
     raw = str(name or "").strip()
     if not raw:
@@ -199,7 +199,7 @@ def canonical_character_key(
             next_ov = {k: v for k, v in overrides.items() if k != low}
             return canonical_character_key(ov, known_names=known_names, overrides=next_ov)
 
-    # Possessives like "Tommy's Mom" or "Judah's Toy" refer to a distinct entity
+    # Possessives like "Sam's Mom" or "Rex's Toy" refer to a distinct entity
     if "'s " in low or "\u2019s " in low:
         return safe_char_slug(raw)
 
@@ -210,7 +210,7 @@ def canonical_character_key(
     if not tokens:
         return safe_char_slug(raw)
 
-    # Keep relational / generational names distinct (e.g. "Mr. Smith" vs "Mrs. Smith", "Tommy Jr")
+    # Keep relational / generational names distinct (e.g. "Mr. Smith" vs "Mrs. Smith", "Sam Jr")
     if tokens[0] in _DISTINCT_RELATION_WORDS or (len(tokens) > 1 and tokens[-1] in _DISTINCT_RELATION_WORDS):
         return "_".join(tokens)
 
@@ -757,7 +757,7 @@ def check_non_twin_distinctness(
 
 # ------------------------------------------------------------------------------------------ one character per person
 # A name with an off-screen note is a voice or a mention, never a figure to draw: "DAD (OFFSTAGE)", "MOM (V.O.)",
-# "DAD (REFERENCED ONLY)". Tommy and Judah got turnaround sheets for "Dad (offstage)" ("Never appears.").
+# "DAD (REFERENCED ONLY)". A film got turnaround sheets for "Dad (offstage)" ("Never appears.").
 _OFFSCREEN_RE = re.compile(
     r"(?i)[\(\[][^\)\]]*\b(?:off[- ]?stage|off[- ]?screen|off[- ]?camera|o\.\s?s\.?|v\.\s?o\.?|voice[- ]?over|voice\s+only|"
     r"heard(?:\s+only)?|referenced(?:\s+only)?|mentioned(?:\s+only)?|unseen|not\s+seen|never\s+appears|on\s+(?:the\s+)?phone|"
@@ -800,7 +800,7 @@ def normalize_shot_names(names: list[str], cast_names: list[str] | tuple[str, ..
 
 
 # A description lifted from the middle of the story is not a description of a person: "He pulls out KIBBLE, an adult
-# soldier action figure…" made Kibble (a 12-inch toy) an adult man in every shot.
+# soldier action figure…" made Max (a 12-inch toy) an adult man in every shot.
 _STORY_SENTENCE_RE = re.compile(
     r"(?i)^\s*(?:he|she|they|it|then|and|but|so|as|when|while|suddenly|later|meanwhile|now|after|before|"
     r"we|you|i)\b")

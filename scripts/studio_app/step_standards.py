@@ -240,8 +240,9 @@ def _speakers(pd: Path) -> dict[str, int]:
     for doc in _screenplay(pd).values():
         for e in _elements(doc):
             if e.get("type") == "dialogue" and str(e.get("character") or "").strip():
-                c = re.sub(r"\s*\([^)]*\)", "", str(e["character"])).strip()
-                out[c] = out.get(c, 0) + 1
+                import cast_records
+                for c in cast_records.cue_names(str(e["character"])):      # a line said together: each speaker
+                    out[c] = out.get(c, 0) + 1
     return out
 
 
@@ -959,7 +960,7 @@ def _step8(pd: Path, slug: str, run: _Run) -> None:
             still, still_why = _still_clean(tok)
             if still_why and run.auto and still.strip():
                 # "wiping her hands on a solid blue towel", "the viewscreen filling with red canyons, paws on the console":
-                # every cast picture and turnaround drawn from the look showed them (test_project2)
+                # every cast picture and turnaround drawn from the look showed them
                 c["token"] = tok = still
                 changed = True
                 run.fixed(f"{name} token", f"{name}: {still_why} — the look is the character standing still with nothing "

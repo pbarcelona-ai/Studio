@@ -8,7 +8,7 @@
 A prompt file is named after what it describes (the character, set, prop or shot) and holds only the prompt text, so
 it can be read and edited in any text editor. Saving a prompt again replaces its file. A prompt of something with an id
 (a shot, a scene, a turnaround view) gets a descriptive title after the id, '<id> - <title>.txt', e.g.
-'S001-04 - keyframe, MCU Tommy waves at the kitchen window.txt'; saving it again under a new title replaces the earlier
+'S001-04 - keyframe, MCU Sam waves at the kitchen window.txt'; saving it again under a new title replaces the earlier
 file of that id (save_titled_prompt). Prompts saved by step:
     07 style        'Look - <look> style prompt.txt'             positives, negatives and motion of the look
     09 props        '<prop>.txt'                                  10 cast  '<character>.txt'
@@ -140,7 +140,7 @@ def _words(text: object, n: int = 8) -> str:
 
 
 def shot_title(pd: Path, shot_id: object) -> str:
-    """'MCU Tommy waves at the kitchen window': a shot's type and what happens in it, from the Step 14 shot list."""
+    """'MCU Sam waves at the kitchen window': a shot's type and what happens in it, from the Step 14 shot list."""
     sid = str(shot_id or "").strip()
     m = re.match(r"^(.*)-(\d+)$", sid)
     data = _read_json(step_layout.project_path(pd) / "shots" / "shotlist.json")

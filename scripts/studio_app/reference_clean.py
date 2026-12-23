@@ -1,6 +1,6 @@
 """Reference photos cleaned when they are added, and descriptions kept free of franchise names (#7).
 
-Tommy and Judah's bridge reference was a fan-art picture with a title bar ("U.S.S. ENTERPRISE NCC-1701-E · Deck 01 ·
+A film's bridge reference was a fan-art picture with a title bar ("U.S.S. ENTERPRISE NCC-1701-E · Deck 01 ·
 Main Bridge") and an artist's credit along the bottom. Studio turned it into the film's set with both still in it, and
 all 118 bridge shots carried them; the vision descriptions copied "NX02 ENTERPRISE decals" and "LCARS" into the set and
 prop prompts. Now, when a set or prop reference is added:

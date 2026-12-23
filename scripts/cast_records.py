@@ -68,6 +68,25 @@ def bare_name(name: str) -> str:
     return re.sub(r"(?i)^(?:the|a|an)\s+", "", n).strip().lower()
 
 
+_GROUP_CUE_RE = re.compile(r"\s*(?:,|&|/|\band\b|\+)\s*", re.I)
+_ALL_CUE_RE = re.compile(r"(?i)^(?:all|both|everyone|everybody|together|all together|chorus|the others|others)$")
+_TITLE_ONLY_RE = re.compile(r"(?i)^(?:mr|mrs|ms|miss|dr|sir|lady|lord|mister|missus)\.?$")
+
+
+def cue_names(cue: str) -> list[str]:
+    """The characters a dialogue cue names. "ANNA, BEN, CARL" (a line said together) is three speakers, not a character
+    of that name (Step 09 asked the writer for a record under the whole cue, which no reply can give, and stopped; a
+    character who speaks only in such a line got no record). "ALL" or "BOTH" names nobody new. A note in brackets goes ("MOM (O.S.)").
+    "MR. AND MRS. SMITH" stays one cue: a title alone is not a name."""
+    c = re.sub(r"\s*\([^)]*\)", "", str(cue or "")).strip()
+    if not c or _ALL_CUE_RE.match(c):
+        return []
+    parts = [x.strip() for x in _GROUP_CUE_RE.split(c) if x and x.strip()]
+    if len(parts) < 2 or any(_TITLE_ONLY_RE.match(x) or len(x) < 2 for x in parts):
+        return [c]
+    return [x for x in parts if not _ALL_CUE_RE.match(x)]
+
+
 def make_id(prefix: str, name: str, taken: set[str]) -> str:
     base = re.sub(r"[^a-z0-9]+", "_", bare_name(name)).strip("_") or "item"
     rid, i = f"{prefix}_{base}", 2
@@ -100,7 +119,7 @@ def find(entries: list[dict], name: str) -> dict | None:
     if hits:
         return None
     # a role title of a cast member ("CAPTAIN TOMMY", "SECURITY OFFICER KIBBLE"): the cast check took these for no one
-    # and reported 57 of Tommy and Judah's shots as "an empty shot has 1 boy in it"
+    # and reported 57 of a film's shots as "an empty shot has 1 boy in it"
     import character_identity
     by_name = {str(n): e for e in entries for n in names_of(e) if str(n or "").strip()}
     hit = character_identity.resolve_cast_name(str(name), list(by_name))

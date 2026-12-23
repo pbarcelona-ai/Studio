@@ -2,7 +2,7 @@
 
 A screenplay names the same person in several ways: a role title ("CAPTAIN TOMMY", "SECURITY OFFICER KIBBLE"), a
 bracket note ("KIBBLE (SHRINKING TO TOY)") or an off-screen cue ("DAD (OFFSTAGE)", "MOM (HEARD ONLY)"). Studio made a
-cast file, a turnaround and a face for each: Tommy and Judah had 19 cast files for 5 characters, Kibble (a 12-inch toy)
+cast file, a turnaround and a face for each: a film had 19 cast files for 5 characters, Max (a 12-inch toy)
 was drawn as an adult soldier from the sentence "He pulls out KIBBLE, an adult soldier action figure", and Dad, who
 never appears, got a turnaround. The continuity book (Step 09) holds the real cast; this makes every later step use it:
 

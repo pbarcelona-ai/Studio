@@ -1,6 +1,6 @@
 """The picture of a clip, checked with ffmpeg: no vision model needed (#19).
 
-Tommy and Judah had clips of 1 to 13 frames under 2.6-4 s of sound, and the old check passed them, because it read the
+A film had clips of 1 to 13 frames under 2.6-4 s of sound, and the old check passed them, because it read the
 file's length (which the soundtrack sets), not the picture. Now every clip is checked for:
 
 - a short picture: the video stream (its frames) is under 80% of the shot's planned length;

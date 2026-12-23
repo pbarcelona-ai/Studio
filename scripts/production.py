@@ -14,6 +14,7 @@ in the same style ...). estimate() gives shots, AI calls, GPU hours and dollars 
 from __future__ import annotations
 
 import json
+import logging
 import math
 import re
 from pathlib import Path
@@ -63,6 +64,7 @@ def refresh_styles() -> dict[str, tuple[str, str]]:
 
 
 refresh_styles()
+log = logging.getLogger("studio.production")
 ASPECTS = ("16:9", "9:16", "1:1", "4:3")
 RATINGS = {"all": "All ages", "8": "8+", "13": "13+", "adult": "Adult"}
 FAITHFULNESS = {"strict": "Strict", "balanced": "Balanced", "free": "Free"}
@@ -126,6 +128,21 @@ def style_name(st: dict) -> str:
     return STYLES[st["id"]][0] if st["id"] in STYLES else str(st.get("name") or st["id"])
 
 
+def _choice(v, allowed) -> str:
+    """A choice as it is kept: its id, also when written as the label people see or in other capitals (an audit fix
+    wrote the rating "All" for "all"; the settings then failed their check and every step used the defaults)."""
+    v = str(v if v is not None else "").strip()
+    if v in allowed:
+        return v
+    keys = list(allowed) if isinstance(allowed, dict) else list(allowed)
+    low = v.lower()
+    for k in keys:
+        label = str(allowed[k]) if isinstance(allowed, dict) else str(k)
+        if low in (str(k).lower(), label.lower(), label.split(" (")[0].lower()) or (low and label.lower().startswith(low + " ")):
+            return k
+    return v
+
+
 def normalise(d: dict) -> tuple[dict, list[str]]:
     """Checked settings and plain-word notes about what was changed or added. Raises ValueError for a value that cannot be used."""
     recipe_name = str(d.get("recipe", "") or "")
@@ -153,6 +170,7 @@ def normalise(d: dict) -> tuple[dict, list[str]]:
         raise ValueError("the length must be between half a minute and 600 minutes")
     out["target_minutes"] = round(minutes, 1)
     for key, allowed in (("aspect", ASPECTS), ("rating", RATINGS), ("faithfulness", FAITHFULNESS), ("tier", TIERS)):
+        out[key] = _choice(out[key], allowed)
         if str(out[key]) not in allowed:
             raise ValueError(f"{key} must be one of: {', '.join(allowed)}")
         out[key] = str(out[key])
@@ -195,7 +213,18 @@ def load(pdir: Path) -> dict:
     try:
         return normalise(raw)[0]
     except ValueError:
-        return normalise({"recipe": raw.get("recipe", "")})[0]
+        pass
+    # one value that cannot be used falls back to its default, not every setting (a bad rating made the film's length,
+    # look and aspect the defaults too)
+    kept: dict = {"recipe": raw.get("recipe", "")}
+    for k, v in raw.items():
+        try:
+            normalise({**kept, k: v})
+        except ValueError as e:
+            log.warning("production settings: %s is not used (%s)", k, e)
+            continue
+        kept[k] = v
+    return normalise(kept)[0]
 
 
 def save(pdir: Path, d: dict) -> tuple[dict, list[str]]:

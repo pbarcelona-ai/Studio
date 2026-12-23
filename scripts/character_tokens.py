@@ -753,7 +753,7 @@ BOOK_FIELDS = ("visual_token", "description", "physical_traits", "clothing", "vo
 
 
 def _book_dir(project_slug: str):
-    """The project's folder: projects/books/<name> (books), else projects/<name> (film projects such as test_project2), the
+    """The project's folder: projects/books/<name> (books), else projects/<name> (film projects), the
     same places layout.project_dir looks. Its <name>.json is Step 09 Continuity's file (steps/09_continuity/)."""
     books = PROJECTS / "books" / project_slug
     if not books.is_dir() and project_slug not in ("books", "characters", "prompts", "regression") and (PROJECTS / project_slug).is_dir():
@@ -937,7 +937,7 @@ def create_character_from_description(series: str, name: str, description: str,
     # For now, return a template
     import character_identity
     if character_identity.looks_like_story_sentence(visual_token or description):
-        # "He pulls out KIBBLE, an adult soldier action figure..." is a line of the story, not how Kibble looks
+        # "He pulls out MAX, an adult soldier action figure..." is a line of the story, not how Max looks
         log.info("cast: %r has a story sentence for a description; left blank for the book or the user", name)
         description = visual_token = ""
     return {

@@ -132,7 +132,7 @@ def _find_cast_ref_photo(pd: Path, full_ch: dict[str, Any]) -> Path | None:
 def nickname_of(cast_key: str) -> str:
     """The first name a shot may use alone ("arthur" for "Arthur Penn"), or "". Titles and articles count only at the
     start: "Thief A" lost its "A", so "Thief" became Thief B's nickname and every "the thief" in a shot attached Thief
-    B's face (heist short: a stranger in the vault). A one-letter or one-digit label ("Thief A") is the name itself."""
+    B's face (a stranger in the vault). A one-letter or one-digit label ("Thief A") is the name itself."""
     toks = re.findall(r"[a-z0-9]+", str(cast_key or "").lower())
     while toks and toks[0] in ("the", "a", "an", "mr", "mrs", "ms", "miss", "dr", "agent", "captain", "officer", "sir"):
         toks = toks[1:]
@@ -303,7 +303,7 @@ def load_keyframe_project_context(slug: str, pd: Path) -> dict[str, Any]:
     for k_cp, rec_cp in list(cast_profiles.items()):
         # an article or title is no first name: "The Rusty Garden Robot" registered "the" as a cast alias
         # only at the start: "Thief A" lost its "A", so "Thief" became Thief B's nickname and every "the thief"
-        # in a Thief A shot attached Thief B's face (heist short: a stranger in the vault)
+        # in a Thief A shot attached Thief B's face (a stranger in the vault)
         first = nickname_of(k_cp)
         if first:
             first_word_map.setdefault(first, []).append(k_cp)
@@ -892,7 +892,7 @@ def offscreen_shot_characters(sh: dict[str, Any] | None) -> list[tuple[str, str]
 
 
 # What hands are made of in a stylised look: said positively whenever a shot shows hands, or a close-up draws
-# photographic human hands into a clay or felt film (Hollywood heist short).
+# photographic human hands into a clay or felt film.
 _HAND_MATERIAL = {
     "claymation": "Every hand and finger is sculpted from the same plasticine clay as the figures: smooth, simplified, "
                   "slightly chunky clay fingers with soft sculpted creases",
@@ -1327,7 +1327,7 @@ def build_shot_keyframe_info(
         hands = _HAND_MATERIAL.get(str(ctx.get("look") or ""))
         if hands and re.search(r"(?i)\b(?:hands?|fingers?|fists?|palms?|knuckles?|thumbs?|wrists?|gloved?)\b",
                                " ".join((comp, act, blocking, expr))):
-            # a close-up of hands in a stylised film drew realistic wrinkled human hands (heist short, claymation)
+            # a close-up of hands in a stylised film drew realistic wrinkled human hands (a claymation film)
             bits.append(hands)
     if not wants_effects:
         # The comic style ("dynamic graphic-novel framing") and the set plate added speed lines and bursts to calm
@@ -1493,7 +1493,7 @@ def collect_render_references(
 
     # 1. Resolve characters from shotlist + any cast members explicitly mentioned in the user's edited prompt
     # Strip the auto-generated `LOCKED CHARACTERS & TURNAROUND WARDROBE:` block first so relative
-    # height notes like "waist-high to Mom" inside Tommy's own dossier never drag absent characters in!
+    # height notes like "waist-high to Mom" inside Sam's own dossier never drag absent characters in!
     resolved_chars: list[str] = []
     if target_shot is not None:
         resolved_chars = resolve_shot_characters(target_shot, sc_id, heading, ctx)

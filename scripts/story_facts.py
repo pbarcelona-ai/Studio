@@ -2,13 +2,13 @@
 
 Whatever the user gave Studio (a line, a treatment, a book, a screenplay) states facts that every later step has to
 keep: how a character looks and what they wear, the places, the props, the lines they say, the ending. Before, each
-model-written step rewrote descriptions freely and nothing compared them with the input: Tommy and Judah's treatment
-says Tommy wears "a solid brown shirt, jeans and white socks" and Mom "a cardigan"; the continuity book gave Tommy a
+model-written step rewrote descriptions freely and nothing compared them with the input: a film's treatment
+says Sam wears "a solid brown shirt, jeans and white socks" and Mom "a cardigan"; the continuity book gave Sam a
 maroon shirt and black trousers and Mom a black apron, and every picture followed the book.
 
   steps/01_ingest/story_facts.json
-    {"source_sha": "...", "characters": [{"name": "Tommy", "facts": [{"text": "solid brown shirt", "quote": "..."}]}],
-     "places": [...], "props": [...], "lines": [{"speaker": "Tommy", "text": "Hi! My name is Tommy"}], "ending": {...}}
+    {"source_sha": "...", "characters": [{"name": "Sam", "facts": [{"text": "solid brown shirt", "quote": "..."}]}],
+     "places": [...], "props": [...], "lines": [{"speaker": "Sam", "text": "Hi! My name is Sam"}], "ending": {...}}
 
 Every fact carries the words of the input it came from (`quote`), checked to be in the input word for word, so a fact
 the model made up is dropped. check_book() compares the continuity book with the facts; restore_book() puts a
@@ -78,6 +78,27 @@ def pairs(text: str) -> dict[str, str]:
     out: dict[str, str] = {}
     for m in _PAIR_RE.finditer(str(text or "")):
         out.setdefault(m.group(2).lower().replace("tshirt", "t-shirt"), _colour(m.group(1)))
+    return out
+
+
+ANIMALS = ("dog", "puppy", "hound", "cat", "kitten", "fox", "horse", "pony", "bird", "rabbit", "bunny", "bear", "wolf",
+           "mouse", "rat", "owl", "crow", "raven", "cow", "pig", "sheep", "goat", "duck", "chicken", "hen", "deer",
+           "lion", "tiger", "dragon", "squirrel", "hamster", "parrot", "turtle", "frog", "monkey", "elephant")
+_BODY_RE = re.compile(rf"(?i)\b((?:{'|'.join(COLOURS)})(?:[- ](?:{'|'.join(COLOURS)}))?)\s+(?:[a-z-]+\s+){{0,2}}?"
+                      rf"({'|'.join(ANIMALS)}|fur)s?\b")
+
+
+def body_colours(text: str) -> dict[str, str]:
+    """{animal or "fur": colour} an animal's own colour, as said ("his big black dog" -> {"dog": "black"}; "a golden
+    retriever dog with golden fur" -> {"dog": "gold", "fur": "gold"})."""
+    return {k: _colour(v) for k, v in _body_words(text).items()}
+
+
+def _body_words(text: str) -> dict[str, str]:
+    """body_colours with the colour as written ("golden"), for putting the input's back in its place."""
+    out: dict[str, str] = {}
+    for m in _BODY_RE.finditer(str(text or "")):
+        out.setdefault(m.group(2).lower(), m.group(1))
     return out
 
 
@@ -201,6 +222,17 @@ def check_book(pd: Path, book: dict | None = None, facts: dict | None = None) ->
     for c in chars:
         tok = str(c.get("token") or "")
         have = pairs(tok)
+        # an animal's own colour: the input's "big black dog" against the book's "golden retriever" (a screenplay can
+        # change it, and the book follows the screenplay). Its fur is the same colour.
+        said = {}
+        for f in by.get(str(c["name"]), []):
+            said.update({k: v for k, v in body_colours(f["text"]).items() if k != "fur"})
+        if said:
+            want = next(iter(said.values()))
+            for noun, word in _body_words(tok).items():
+                if _colour(word) != want:
+                    out.append({"character": c["name"], "kind": "colour", "garment": noun, "input": want, "book": word,
+                                "quote": next(f["quote"] for f in by[str(c["name"])] if body_colours(f["text"]))})
         for f in by.get(str(c["name"]), []):
             for g, col in pairs(f["text"]).items():
                 if g in have and have[g] != col:
@@ -241,6 +273,12 @@ def restore_book(pd: Path) -> dict:
             new = re.sub(rf"(?i),?\s*(?:a\s+|an\s+)?(?:(?:solid|bright|dark|light)\s+)?(?:[a-z-]+\s+)?{re.escape(x['garment'])}\b", "", tok, count=1)
         if new != tok:
             c["token"] = " ".join(new.split())
+            if x["kind"] == "colour" and isinstance(c.get("record"), dict):
+                # the record's fields too: the look text is built again from them (a golden dog came back)
+                rx = re.compile(rf"(?i)\b{re.escape(x['book'])}(\s+(?:[a-z-]+\s+){{0,2}}?{re.escape(x['garment'])})\b")
+                for k, v in list(c["record"].items()):
+                    if isinstance(v, str):
+                        c["record"][k] = rx.sub(lambda m: x["input"] + m.group(1), v)
             fixed.append(x)
         else:
             left.append(x)

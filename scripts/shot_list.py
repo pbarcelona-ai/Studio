@@ -66,7 +66,7 @@ def load(pdir: Path) -> dict:
 def cast_names_merged(pdir: Path, d: dict) -> dict:
     """Each shot's characters as the continuity book's cast: a role title or bracket note is the same person
     ("CAPTAIN TOMMY" -> "TOMMY", "KIBBLE (TOY)" -> "KIBBLE"), an off-screen cue ("DAD (OFFSTAGE)") is not drawn.
-    Before, Tommy and Judah's shot list named TOMMY 79 times and CAPTAIN TOMMY 41: each variant got its own cast sheet,
+    Before, a film's shot list named SAM 79 times and CAPTAIN SAM 41: each variant got its own cast sheet,
     its own face and outfit, and the cast check did not know who CAPTAIN TOMMY was. A name the book does not have
     stays (a new character, a crowd). A bracket note that frames the shot ("hand only") was moved to `framing` already."""
     try:
@@ -174,7 +174,7 @@ def _normalize_height(raw: object) -> str:
         return stripped
     if stripped in _HEIGHT_ALIASES:
         return _HEIGHT_ALIASES[stripped]
-    # Check phrase prefixes/suffixes like "eye level with Tommy"
+    # Check phrase prefixes/suffixes like "eye level with Sam"
     for cand in (*HEIGHTS, *_HEIGHT_ALIASES):
         if norm.startswith(cand + " ") or norm.endswith(" " + cand):
             return cand if cand in HEIGHTS else _HEIGHT_ALIASES[cand]
@@ -232,6 +232,28 @@ def _strip_notes(text: str) -> str:
     return cast_records.strip_notes(text)       # an auditor's [question] in a shot's action is never drawn
 
 
+# A shot's picture is drawn from that shot alone: "Same room as Shot 1", "matching Shot 1 axis", "The composition echoes
+# shot 1 but…" mean nothing to the picture model, and the Step 14 approval reads them as notes about a change, which
+# stops Make Full Film. The reference goes; a sentence that is about the other shot goes.
+_SHOT_REF_RE = re.compile(r"(?i)\b(?:shot\s*#?\d+|the\s+(?:opening|first|previous|last|next|prior)\s+shot)\b")
+_SHOT_REF_PHRASE_RE = re.compile(
+    r"(?i)\s*,?\s*\b(?:as\s+(?:in|per)|as|like|from|matching|mirroring|echoing|repeating)\s+"
+    r"(?:shot\s*#?\d+|the\s+(?:opening|first|previous|last|next|prior)\s+shot)(?:'s)?"
+    r"(?:\s+(?:axis|framing|angle|composition|layout|setup))?\b")
+_DESCRIBED_FIELDS = ("composition", "lighting", "blocking", "action", "end", "expression")
+
+
+def drop_shot_refs(text: str) -> str:
+    """The text without references to other shots by their number or place."""
+    t = str(text or "")
+    if not _SHOT_REF_RE.search(t):
+        return t
+    t = _SHOT_REF_PHRASE_RE.sub("", t)
+    t = " ".join(x for x in re.split(r"(?<=[.!?])\s+", t) if x.strip() and not _SHOT_REF_RE.search(x))
+    t = re.sub(r"\s+([,.;:!?)])", r"\1", t)
+    return re.sub(r"\(\s*\)", "", " ".join(t.split())).strip()
+
+
 def clean_shot(s: dict, n: int) -> dict:
     """A checked shot (ValueError says what is wrong, for the AI or for the page)."""
     if not isinstance(s, dict):
@@ -268,7 +290,8 @@ def clean_shot(s: dict, n: int) -> dict:
         raise ValueError("source is ai or footage")
     lists = {k: [str(x)[:60] for x in s.get(k, []) if str(x).strip()] if isinstance(s.get(k, []), list) else [] for k in ("characters", "props")}
     out = {"n": n, "type": t, "lens_mm": lens, "height": h, "angle": str(s.get("angle", "straight"))[:60], "movement": mv,
-           **{k: _strip_notes(" ".join(str(s.get(k, "")).split()))[:600] for k in TEXT_FIELDS if k != "angle"}, "seconds": round(secs, 1), "transition": tr,
+           **{k: _strip_notes(" ".join((drop_shot_refs(s.get(k, "")) if k in _DESCRIBED_FIELDS else str(s.get(k, ""))).split()))[:600]
+              for k in TEXT_FIELDS if k != "angle"}, "seconds": round(secs, 1), "transition": tr,
            "priority": prio, **lists, "source": src}
     if _NOT_SPOKEN_RE.match(out["dialogue"]):
         out["dialogue"] = ""                      # a note about speech is not speech (lip-sync and the mix read this field)
@@ -337,6 +360,55 @@ def check_scene_reply(d) -> None:
         clean_shot(s, i)
 
 
+def lines_check(lines: list[str]) -> Callable[[dict], None]:
+    """check_scene_reply, and every spoken line of the scene is in a shot (a writer can leave a line out, even when
+    asked again, and the Step 14 approval then stops Make Full Film): the error is sent back for a reply that has it."""
+    def check(d) -> None:
+        check_scene_reply(d)
+        import shot_sync
+        miss = shot_sync.missing_lines(lines, [clean_shot(x, i) for i, x in enumerate(d["shots"], 1)])
+        if miss:
+            raise ValueError("every line of the scene is spoken in a shot: put each in the 'dialogue' of the shot it is "
+                             "said in, as SPEAKER: line. In no shot: " + " | ".join(miss[:8]))
+    return check
+
+
+def _cue_has(cue: str, characters: list[str]) -> bool:
+    import cast_records
+    names = [n.lower() for n in cast_records.cue_names(cue)]
+    return any(n and n in str(c).lower() for n in names for c in characters)
+
+
+def place_missing_lines(shots: list[dict], lines: list[tuple[str, str]]) -> list[dict]:
+    """Each spoken line (cue, text) no shot speaks is put in a shot: between the shots of the lines before and after
+    it, a shot without a line where its speaker is seen first, else any shot there without a line, else the shot of
+    the line before it. [{shot, line}] of what was placed."""
+    import shot_sync
+    texts = [t for _, t in lines]
+    missing = set(shot_sync.missing_lines(texts, shots))
+    if not missing:
+        return []
+    at: dict[int, int] = {}
+    for k, t in enumerate(texts):
+        if t not in missing:
+            at[k] = next((x for x in range(len(shots)) if not shot_sync.missing_lines([t], shots[:x + 1])), -1)
+    placed = []
+    for k, (cue, t) in enumerate(lines):
+        if t not in missing or not shots:
+            continue
+        prev = max((v for j, v in at.items() if j < k and v >= 0), default=-1)
+        nxt = min((v for j, v in at.items() if j > k and v >= 0), default=len(shots))
+        free = [x for x in range(prev + 1, min(nxt, len(shots))) if not str(shots[x].get("dialogue") or "").strip()]
+        seen = [x for x in free if _cue_has(cue, shots[x].get("characters") or [])]
+        pick = (seen or free or [max(prev, 0)])[0]
+        sh = shots[pick]
+        line = f"{cue}: {t}" if cue else t
+        sh["dialogue"] = f"{sh['dialogue']}\n{line}" if str(sh.get("dialogue") or "").strip() else line
+        at[k] = pick
+        placed.append({"shot": sh.get("n", pick + 1), "line": t})
+    return placed
+
+
 # what local models call the note when they do not call it 'issue'
 _ISSUE_KEYS = ("issue", "description", "problem", "note", "reason", "error", "message", "detail", "details", "text")
 
@@ -355,7 +427,7 @@ def _issue_text(i) -> str:
 
 def check_continuity_reply(d) -> None:
     """Only the shape is required: one note without its text (a local model wrote {"scene", "shot", "field", "value"} and
-    left 'issue' out) cost the whole shot list after every scene was written (test_project2, 2026-12-19). Such notes are
+    left 'issue' out) cost the whole shot list after every scene was written. Such notes are
     read with the text under another name, or dropped, in continuity_check."""
     if isinstance(d, dict) and isinstance(d.get("issues"), dict):
         d["issues"] = [d["issues"]]
@@ -702,6 +774,7 @@ def write(pdir: Path, ask: Ask, say: Callable[[str], None] = print, force: bool 
     cache_dir = pdir / "shots" / "cache"
     cache_dir.mkdir(parents=True, exist_ok=True)
     out_scenes = []
+    placed_lines: list[dict] = []
     for i, sc in enumerate(scenes, 1):
         set_ctx = scene_set_and_props_context(pdir, sc, book)
         wardrobe_ctx = _scene_wardrobe_context(pdir, sc)
@@ -713,6 +786,8 @@ def write(pdir: Path, ask: Ask, say: Callable[[str], None] = print, force: bool 
             f"SHOT COUNT & DURATION BUDGET: Write {min_shots}-{max_shots} shots (average ~4-5 seconds each, minimum 3 seconds per shot) "
             f"totaling ~{round(sc_secs)} seconds. Do NOT split this scene into rapid-fire 1-2 second micro-cuts."
         )
+        spoken = [(str(e.get("character") or ""), str(e["text"])) for e in sc["elements"]
+                  if e.get("type") == "dialogue" and str(e.get("text") or "").strip()]
         key = scene_key(sc, book, set_ctx, rules=f"{rules} {shot_budget}", wardrobe_context=wardrobe_ctx)
         cache = cache_dir / f"{sc['id']}-{key}.json"
         if cache.is_file() and not force:
@@ -720,14 +795,23 @@ def write(pdir: Path, ask: Ask, say: Callable[[str], None] = print, force: bool 
         else:
             say(f"Your director and cinematographer are breaking down scene {i} of {len(scenes)}")
             text = sc["heading"] + "\n" + "\n".join((f"{e['character']}: " if e["type"] == "dialogue" else "") + e["text"] for e in sc["elements"])
-            d = ask(SCENE_PROMPT.format(n=i, of=len(scenes), types=", ".join(SHOT_TYPES), heights=", ".join(HEIGHTS), moves=", ".join(MOVES), motion_kinds=", ".join(MOTION_KINDS),
-                                        transitions=", ".join(TRANSITIONS), seconds=round(sc_secs), shot_budget=shot_budget, rules=rules,
-                                        people=people(book, wardrobe_ctx),
-                                        set_context=set_ctx, scene=text + f"\nBLOCK: {json.dumps(sc['block'], ensure_ascii=False)}"),
-                    ["director", "cinematographer", "editor"], f"shot list: scene {i}", check_scene_reply)
+            prompt = SCENE_PROMPT.format(n=i, of=len(scenes), types=", ".join(SHOT_TYPES), heights=", ".join(HEIGHTS), moves=", ".join(MOVES), motion_kinds=", ".join(MOTION_KINDS),
+                                         transitions=", ".join(TRANSITIONS), seconds=round(sc_secs), shot_budget=shot_budget, rules=rules,
+                                         people=people(book, wardrobe_ctx),
+                                         set_context=set_ctx, scene=text + f"\nBLOCK: {json.dumps(sc['block'], ensure_ascii=False)}")
+            roles, step = ["director", "cinematographer", "editor"], f"shot list: scene {i}"
+            try:
+                d = ask(prompt, roles, step, lines_check([t for _, t in spoken]))
+            except (RuntimeError, ValueError) as e:
+                # asked again and still a line short: the reply is taken and the line put in a shot below
+                say(f"Scene {i}: the shot writer still left a line out ({str(e)[:160]}); it is put in a shot.")
+                d = ask(prompt, roles, step, check_scene_reply)
             cache.write_text(json.dumps(d, ensure_ascii=False), encoding="utf-8")
         cleaned_shots = [clean_shot(s, n) for n, s in enumerate(d["shots"], 1)]
-        # Hard guard for every length (it was only for films up to 95 s, and a 6.5-minute Tommy and Judah got 201 shots
+        placed = place_missing_lines(cleaned_shots, spoken)       # a cached reply too: every line is filmed
+        if placed:
+            placed_lines.extend({"scene": sc["id"], **x} for x in placed)
+        # Hard guard for every length (it was only for films up to 95 s, and a 6.5-minute film got 201 shots
         # and ran 9.2 minutes): a scene the model broke into far more shots than its budget keeps its highest-priority
         # shots, and every shot that speaks a line (a line is never lost), with the lengths scaled to the scene's time.
         if len(cleaned_shots) > max_shots + 2:
@@ -744,6 +828,9 @@ def write(pdir: Path, ask: Ask, say: Callable[[str], None] = print, force: bool 
         out_scenes.append({"id": sc["id"], "heading": sc["heading"], "breakdown": {k: str(d["breakdown"][k]) for k in ("intent", "emotional_beat", "blocking", "performance")},
                            "shots": cleaned_shots, "target_seconds": sc_secs})
     data = {"scenes": out_scenes, "target_seconds": round(settings["target_minutes"] * 60, 1), "checks": {}}
+    if placed_lines:
+        data["checks"]["placed_lines"] = placed_lines
+        say(f"{len(placed_lines)} line(s) the shot writer left out were put in a shot")
     say("Your script supervisor is checking continuity")
     try:
         data["checks"]["continuity"] = continuity_check(data, book, ask)
@@ -788,7 +875,7 @@ _QUOTED = re.compile(r"""(?:^|[\s:(])['"\u2018\u201c](.+?)['"\u2019\u201d](?=[\s
 def resolve_edit(current: str, value: str) -> str:
     """The new text for a field from a reviewer's note. Usually the note IS the new text; sometimes the model writes an
     edit instruction instead ("Prepend to the blocking: 'Koan's hand detaches…' Then continue: '…'"), which was saved
-    as the blocking and drawn into the keyframe prompt (Hollywood heist short). An instruction is carried out with
+    as the blocking and drawn into the keyframe prompt (a claymation film). An instruction is carried out with
     its quoted text (prepend / append / replace); one that cannot be read gives "" (the field is left as it was)."""
     v = str(value or "").strip()
     m = _EDIT_VERB.match(v)

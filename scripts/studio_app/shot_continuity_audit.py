@@ -13,7 +13,7 @@ Catches and corrects:
 - Prop teleportation / disappearing props / room-boundary violations across shots in a scene
   (e.g. a cardboard box popping in for one shot and disappearing, or a kitchen dog bowl
   wandering onto the living room rug and changing size from shot to shot).
-- Character-to-character & prop-to-furniture proportion mismatches (e.g. "Judah fills the
+- Character-to-character & prop-to-furniture proportion mismatches (e.g. "Rex fills the
   frame" making a Labrador dog larger than Mom, or a giant mug/bowl floating on the rug).
 """
 from __future__ import annotations
@@ -222,11 +222,12 @@ def apply_deterministic_shot_fixes(
 
 
 # Text about a change, not a description of the shot: "Updated to show…", "Ensure the dog…", "Shot 3 now…",
-# "(changed from …)". Written into a composition it ends up in the keyframe prompt.
+# "(changed from …)". Written into a composition it ends up in the keyframe prompt. A word ends where the pattern does:
+# "eyes fixed toward the viewscreen" and "adjusted their hat" are not notes, nor "the window now shows the sea".
 _CHANGE_NOTE_RE = re.compile(
-    r"(?i)(?:^|[\s(\[])(?:updated?\s+(?:to|so|the|composition|shot)|ensur(?:e|es|ing)\b|make\s+sure|"
-    r"changed?\s+(?:to|from)|now\s+(?:reads|shows|states)|instead\s+of\b|adjust(?:ed)?\s+(?:to|the|so)|"
-    r"correct(?:ed)?\s+(?:to|the)|fix(?:ed)?\s+(?:to|the|so)|removed?\s+(?:the\s+)?(?:phrase|reference|mention)|"
+    r"(?i)(?:^|[\s(\[])(?:updated?\s+(?:to|so|the|composition|shot)\b|ensur(?:e|es|ing)\b|make\s+sure|"
+    r"changed?\s+(?:to|from)\b|(?:shot|composition|prompt|frame|text|it|this)\s+now\s+(?:reads|shows|states)\b|instead\s+of\b|adjust(?:ed)?\s+(?:to|the|so)\b|"
+    r"correct(?:ed)?\s+(?:to|the)\b|fix(?:ed)?\s+(?:to|the|so)\b|removed?\s+(?:the\s+)?(?:phrase|reference|mention)|"
     r"(?:previous|prior|earlier|original)\s+(?:shot|version|composition|text)|as\s+(?:in|per)\s+shot\s*\d|"
     r"\bshot\s*#?\d+\b|\bper\s+the\s+(?:audit|note|fix)|\bfor\s+continuity\b|\bcontinuity\s+fix)")
 
@@ -305,7 +306,7 @@ def audit_scene_shots_llm(
     )
 
     # The shot list is text: it is checked by the writer that wrote it (Qwen 27B), not the small vision model, whose
-    # rewrites put "Updated to…", "ensure…" and "Shot 3…" into Tommy and Judah's compositions (#4). The vision model
+    # rewrites put "Updated to…", "ensure…" and "Shot 3…" into a film's compositions (#4). The vision model
     # is the fallback, Gemini only with STUDIO_ALLOW_CLOUD_AI=1.
     from studio_app import early_prompt_audit
     parsed, engine = early_prompt_audit._call_ai_json(prompt, timeout=timeout)

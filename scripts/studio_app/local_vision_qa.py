@@ -18,8 +18,8 @@ from typing import Any
 
 log = logging.getLogger("studio.local_vision_qa")
 
-# Vision-capable local Ollama model prefixes, ranked best-first for visual QA. qwen3.8:27b first (#20): on Tommy and
-# Judah's S004-07 it saw the boy, the dog and the policeman in 53 s; qwen2.5vl:7b saw a man and a dog in 88 s. The
+# Vision-capable local Ollama model prefixes, ranked best-first for visual QA. qwen3.8:27b first (#20): on one
+# film's S004-07 it saw the boy, the dog and the policeman in 53 s; qwen2.5vl:7b saw a man and a dog in 88 s. The
 # general models (qwen3.8, qwen4, gemma4) count only when Ollama says they can see (`capabilities`: "vision").
 _VISION_MODEL_PATTERNS: tuple[str, ...] = (
     "qwen3.8",

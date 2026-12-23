@@ -61,7 +61,7 @@ def _is_kind(name: str, low_token: str, words: tuple[str, ...]) -> bool:
     alt = "|".join(re.escape(w) for w in words if w != "waist-high")
     if re.search(rf"\b(?:{alt})\b", nm):
         return True
-    lead = re.sub(r"^[^,;:]{0,40}?\b(?:is|was)\s+", "", low_token.split(".")[0])     # "Tommy is a 5-year-old boy"
+    lead = re.sub(r"^[^,;:]{0,40}?\b(?:is|was)\s+", "", low_token.split(".")[0])     # "Sam is a 5-year-old boy"
     return bool(re.match(rf"^(?:{re.escape(nm)}\s*,?\s*)?(?:an?|the)?\s*(?:(?!(?:the|a|an|his|her|their)\b)[\w-]+[ ,]+){{0,4}}?"
                          rf"(?:{alt})\b(?!'s)", lead.strip()))
 
@@ -2571,7 +2571,10 @@ def resolve_audit_decision(
                 settings[fld] = clean_v
             else:
                 settings[fld] = new_txt[:200]
-            _write_json(pd / "production.json", settings)
+            try:                                 # checked as the settings card checks it ("All" is kept as "all")
+                production.save(pd, settings)
+            except ValueError as e:
+                return {"ok": False, "error": f"{fld}: {e}"}
             applied_file = "production.json"
             if record_sync:
                 _record_sync_if_needed(pd, slug, 6, f"User resolved Step 06 scope decision for {fld}")
