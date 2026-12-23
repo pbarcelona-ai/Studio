@@ -102,6 +102,22 @@ def style_phrase(pd: Path) -> str:
     return ", ".join(out)
 
 
+def _style_for(pd: Path, people: list[str], cast: list[dict[str, Any]]) -> str:
+    """The look for this shot: without its skin and hair phrases when nobody in the shot is human (an animal, a robot,
+    an empty place); the whole look sent "subsurface-scattered skin, groomed hair" into a fox's shot, and a person
+    appeared."""
+    import cast_records
+    from studio_app import turnaround_sheet
+
+    style = style_phrase(pd)
+    for n in people:
+        rec = cast_records.find(cast, n) if cast else None
+        tok = str((rec or {}).get("token") or (rec or {}).get("description") or "")
+        if not turnaround_sheet.is_non_humanoid(n, tok):
+            return style
+    return turnaround_sheet.style_without_people(style)
+
+
 def _same_words(a: str, b: str) -> bool:
     """One name is the other, or is in it as whole words ("red ball" in "the red ball", never "ring" in "rings")."""
     return bool(re.search(rf"\b{re.escape(a)}\b", b) or re.search(rf"\b{re.escape(b)}\b", a))
@@ -346,7 +362,7 @@ def plan_for(pd: Path, slug: str, sc: dict[str, Any], sh: dict[str, Any], *,
     action, _ = prompt_rules.unhide(action, pictured)
     light = _sentences(sh.get("lighting") or "", 160).split(". ")[0].rstrip(".")
     expression = still(sh.get("expression") or "", 120)
-    style = style_phrase(pd)
+    style = _style_for(pd, list(people), cast)
     names = [r["name"] for r in roles if r["role"] == "character"] or [str(x) for x in people]
 
     # nobody in the shot: said first, or the model puts the character the composition names in it ("Fox's POV")
@@ -381,7 +397,7 @@ def plan_for(pd: Path, slug: str, sc: dict[str, Any], sh: dict[str, Any], *,
     prompt = dry_interior(prompt, heading)
     if style:
         prompt += f" Style: {style}."
-    return {"prompt": prompt, "refs": refs, "roles": roles, "cast": names, "props": prop_names, "set": place,
+    return {"prompt": prompt, "refs": refs, "roles": roles, "cast": names, "props": prop_names, "set": place, "style": style,
             "scene_id": sc_id, "shot": sh, "heading": heading,
             "shot_id": f"{sc_id}-{int(sh.get('n') or 0):02d}" if str(sh.get('n') or '').isdigit() else sc_id}
 
@@ -450,7 +466,7 @@ def plan_end(pd: Path, slug: str, shot_id: str, start_png: Path, *, ctx: dict[st
     keep = [str(x) for x in base.get("props") or [] if str(x).strip()]
     stay = ("Everything else stays exactly where image 1 has it" + (f", including {', '.join(keep[:4])}" if keep else "")
             + ".")
-    style = style_phrase(pd)
+    style = base.get("style") if "style" in base else style_phrase(pd)
     prompt = " ".join(x for x in (
         "Image 1 is the first frame of this shot.",
         " ".join(f"Image {r['image']} is {r['name']}." for r in roles[1:]),

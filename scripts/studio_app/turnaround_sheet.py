@@ -114,12 +114,19 @@ def _machine_eyes(desc: str) -> str:
 _PEOPLE_SURFACE_RE = re.compile(r"(?i)\b(?:skin|hair|pores|freckles|makeup|wardrobe|clothing)\b")
 
 
+# clothes' fabric ("woven fabric shaders") goes too, but a look made of cloth keeps it ("stitched felt and yarn")
+_FABRIC_RE = re.compile(r"(?i)\b(?:fabric|cloth|textile)s?\b")
+_CRAFT_RE = re.compile(r"(?i)\b(?:felt|yarn|stitch(?:ed|es)?|plush|knit(?:ted)?|crochet(?:ed)?|quilt(?:ed)?|burlap|"
+                       r"puppet|patchwork|embroider(?:ed|y)|collage|sewn)\b")
+
+
 def style_without_people(style: str) -> str:
     """A style line for a picture with no person in it: its clauses about skin, hair and clothes go ("natural
     unretouched skin and woven fabric textures" put a woman into a robot-and-crows rooftop shot; the model draws
     every noun). Other clauses are kept word for word."""
     parts = [x.strip() for x in str(style or "").split(",")]
-    return ", ".join(x for x in parts if x and not _PEOPLE_SURFACE_RE.search(x))
+    return ", ".join(x for x in parts if x and not _PEOPLE_SURFACE_RE.search(x)
+                     and not (_FABRIC_RE.search(x) and not _CRAFT_RE.search(x)))
 
 
 def is_non_humanoid(char_name: str, desc: str = "", archetype: str = "") -> bool:
