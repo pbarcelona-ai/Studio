@@ -1114,7 +1114,7 @@
           stEl.textContent = "Building genre-aware story prompt…";
         }
         try {
-          const o = typeof window.options === "function" ? window.options() : {};
+          const o = await v2WriterForStep(1);
           const res = await callApi("/api/build_story_prompt", {
             format: ($("spbFormat")?.value || "Short Film"),
             genre: ($("spbGenre")?.value || "Drama"),
@@ -2176,6 +2176,26 @@
 
   let _v2StepHwCache = { slug: "", ts: 0, data: null };
 
+  // The writer a step's own model pull-down shows (its pick, or Studio's automatic choice when nothing is picked), as
+  // {engine, claude_model}. The step's Run button sends this, not the shared writer box (#engine / #cmodel), which still
+  // holds whatever another step last set: Step 05 showed Qwen3.8-27B but ran qwen4:latest.
+  async function v2WriterForStep(stepNum) {
+    const fallback = typeof window.options === "function" ? (window.options() || {}) : {};
+    const slug = ($("proj")?.value || activeProject || "").trim();
+    try {
+      if (!_v2StepHwCache.data || _v2StepHwCache.slug !== slug || (Date.now() - _v2StepHwCache.ts) > 20000) {
+        const qs = slug ? `?project=${encodeURIComponent(slug)}` : "";
+        _v2StepHwCache = { slug, ts: Date.now(), data: await callApi(`/api/v2_step_hardware${qs}`) };
+      }
+    } catch (_) {
+      return fallback;
+    }
+    const info = _v2StepHwCache.data && _v2StepHwCache.data.steps && _v2StepHwCache.data.steps[String(stepNum)];
+    if (!info || info.category !== "llm" || !info.effective) return fallback;
+    const [engine, model] = String(info.effective).split("|");
+    return { ...fallback, engine: engine || fallback.engine, claude_model: model || "" };
+  }
+
   function _syncNativeStepEngineControl(stepNum, effectiveId) {
     if (!effectiveId) return;
     if (stepNum === 19 && $("v2LocalVideoEngine")) {
@@ -2682,7 +2702,7 @@
         const cfg = _v2JobConfigForStep(5);
         if (metaEl) metaEl.textContent = `Starting coverage analysis for "${slug}"…`;
         try {
-          const o = typeof window.options === "function" ? window.options() : {};
+          const o = await v2WriterForStep(5);
           await callApi("/api/read_it_in", { project: slug, engine: o.engine || "local", claude_model: o.claude_model, force: true });
           watchV2JobProgress({ ...cfg, fresh: true });
         } catch (err) {
@@ -3430,7 +3450,7 @@
         const cfg = _v2JobConfigForStep(7);
         if (summaryEl) summaryEl.textContent = "Starting story breakdown & beat sheet generation…";
         try {
-          const o = typeof window.options === "function" ? window.options() : {};
+          const o = await v2WriterForStep(7);
           await callApi("/api/read_it_in", { project: slug, engine: o.engine || "local", claude_model: o.claude_model, force: true });
           watchV2JobProgress({ ...cfg, fresh: true });
         } catch (err) {
@@ -3871,7 +3891,7 @@
         if (saveMsg) saveMsg.textContent = "AI rewriting scene…";
 
         try {
-          const o = typeof window.options === "function" ? window.options() : {};   // the writer chosen in "Choose the AI to Write Prompts"
+          const o = await v2WriterForStep(8);   // the writer chosen in "Choose the AI to Write Prompts"
           await callApi("/api/screenplay_edit", {
             project: slug,
             action: "rewrite_scene",
@@ -5487,7 +5507,7 @@
         if (statusEl) statusEl.textContent = `Starting continuity book generation for "${slug}"…`;
         if (logEl) logEl.classList.add("hidden");
         try {
-          const o = typeof window.options === "function" ? window.options() : {};
+          const o = await v2WriterForStep(9);
           await callApi("/api/continuity_book", {
             project: slug,
             engine: o.engine || "local",
@@ -8725,7 +8745,7 @@
         const cfg = _v2JobConfigForStep(13);
         if (summaryEl) summaryEl.textContent = `Starting continuity book & set extraction for "${slug}"…`;
         try {
-          const o = typeof window.options === "function" ? window.options() : {};
+          const o = await v2WriterForStep(13);
           await callApi("/api/continuity_book", { project: slug, engine: o.engine || "local", claude_model: o.claude_model });
           watchV2JobProgress({ ...cfg, fresh: true });
         } catch (err) {
@@ -9039,7 +9059,7 @@
           : `Starting director's shot list generation for "${slug}"…`;
       }
       try {
-        const o = typeof window.options === "function" ? window.options() : {};
+        const o = await v2WriterForStep(14);
         await callApi("/api/shot_list", {
           project: slug,
           engine: o.engine || "local",
