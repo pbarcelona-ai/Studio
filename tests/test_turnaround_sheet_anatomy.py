@@ -454,6 +454,15 @@ def test_the_three_panel_sheet_draws_one_outfit_not_both():
     assert turnaround_sheet.outfit_subject("a boy, messy hair", "solid gold uniform") == ("a boy, messy hair", "solid gold uniform")
 
 
+def test_an_outfit_of_clothes_alone_keeps_who_the_character_is():
+    """A boy's sheet was drawn from his clothes alone ("solid brown t-shirt, blue jeans, white socks"): no age, no
+    "messy brown hair", and the model gave him black hair that every keyframe then copied."""
+    sam = "a five-year-old boy, small, messy brown hair, round face, wearing solid brown t-shirt, blue jeans, white socks"
+    assert turnaround_sheet.outfit_subject(sam, "solid brown t-shirt, blue jeans, white socks") == (sam, "")
+    who, wear = turnaround_sheet.outfit_subject(sam, "solid gold uniform, black boots, gold belt, white gloves")
+    assert who == "a five-year-old boy, small, messy brown hair, round face" and wear.startswith("solid gold uniform")
+
+
 def test_the_sheets_of_outfit_1_find_its_front_under_the_plain_name(tmp_path):
     """Mom's all-views and expression sheets stopped at "draw the front first": outfit 1's front is mom_front.png."""
     from studio_app import routes_post

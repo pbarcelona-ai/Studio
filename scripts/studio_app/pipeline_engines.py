@@ -99,11 +99,28 @@ def qwen_voice_cast(desc: str, kokoro_voice: str, taken: dict[str, str], name: s
     return v
 
 
+# the sounds Chatterbox-Turbo acts from a tag in the text, by the words of a line's note or emotion
+_TURBO_TAGS = (("laugh", r"laugh\w*"), ("chuckle", r"chuckl\w*|giggl\w*"), ("sigh", r"sigh\w*"), ("gasp", r"gasp\w*"),
+               ("groan", r"groan\w*"), ("sniff", r"sniff\w*|tearful\w*|crying|sob\w*"), ("cough", r"cough\w*"),
+               ("clear throat", r"clear\w*\s+(?:his|her|their)?\s*throat"), ("shush", r"shush\w*"))
+
+
+def turbo_tag(emotion: str, note: str) -> str:
+    """The tag ("[laugh] ") Chatterbox-Turbo acts for a line's note ("laughing") or emotion, or "". Its only way to
+    take direction: before this the line's note was dropped for Chatterbox."""
+    said = f"{note} {emotion}".lower()
+    for tag, rx in _TURBO_TAGS:
+        if re.search(rf"\b(?:{rx})\b", said):
+            return f"[{tag}] "
+    return ""
+
+
 def voice_item(engine: str, text: str, out: Path, *, voice: str = "", ref: Path | None = None, emotion: str = "", note: str = "") -> dict[str, Any]:
     """One spoken line as a job item. Chatterbox copies a recording (its own voice without one); Qwen3-TTS has named voices."""
     if engine == "qwen3_tts":
         return {"text": text, "voice": voice if voice in engines.QWEN_VOICES else "Ryan", "direct": _acted(emotion, note), "out": str(out)}
-    return {"text": text, "ref": str(ref) if ref else "", "out": str(out)}
+    tag = turbo_tag(emotion, note) if not re.match(r"\s*\[", text) else ""
+    return {"text": tag + text, "ref": str(ref) if ref else "", "out": str(out)}
 
 
 def set_speed(wav: Path, speed: float) -> None:

@@ -246,3 +246,16 @@ def test_a_held_pose_does_not_keep_the_next_stages_article():
     the next stage went and its "the" stayed."""
     out = prompt_review.still_text("As Rex leaps into frame right, the camera pans smoothly right to follow.", ["Rex"])
     assert out == "As Rex, caught leaping into frame right."
+
+
+def test_a_still_body_position_is_the_one_pose():
+    """The dog "lies on the rug" in the blocking and was "caught leaping up" in the action: two dogs were drawn."""
+    from studio_app import prompt_review as pr
+    posed: set[str] = set()
+    assert pr.still_text("Rex leaps up, barking.", ["Sam", "Rex"], posed=posed) == "Rex, caught leaping up, barking."
+    assert pr.still_text("Sam kneels beside Rex; Rex lies on the rug at Sam's side.", ["Sam", "Rex"], posed=posed) \
+        == "Sam kneels beside Rex."
+    posed = set()                                   # the still position first: the moving one is a second pose
+    pr.still_text("Sam, Rex and Max seated in the rows.", ["Sam", "Rex", "Max"], posed=posed)
+    assert posed == {"sam", "rex", "max"}
+    assert pr.still_text("Sam, Rex and Max sit bolt upright.", ["Sam", "Rex", "Max"], posed=posed) == ""

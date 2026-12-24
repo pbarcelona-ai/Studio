@@ -40,7 +40,7 @@ OWNED: tuple[tuple[str, int, str], ...] = (
     ("readin/coverage.json", 5, "{name}"), ("readin/critique.json", 5, "{name}"),
     ("readin/development.json", 6, "{name}"), ("production.json", 6, "{name}"),
     ("readin/beats.json", 7, "{name}"), ("adaptation", 7, "{name}"),
-    ("screenplay", 8, "{name}"), ("readin/screenplay.json", 8, "screenplay_draft.json"),
+    ("screenplay", 8, "{name}"), ("readin/screenplay.json", 8, "screenplay_draft.json"), ("sizes.json", 8, "{name}"),
     ("global_params.json", 2, "{name}"),
     ("cast_lock.json", 9, "{name}"), ("project_rules.json", 9, "{name}"),
     ("{project}.json", 9, "{name}"), ("{project}.json.bak", 9, "{name}"),

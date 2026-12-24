@@ -10,6 +10,7 @@ from __future__ import annotations
 
 from typing import Any
 
+import item_sizes
 import screenplay_check
 import shot_sync
 import story_facts
@@ -58,6 +59,16 @@ def _screenplay_check(r: Request) -> dict[str, Any]:
         out["written"]["left"] = [g for g in out["written"].get("left") or []
                                   if any(" ".join(screenplay_check._words(ln["text"])) in still for ln in g.get("lines") or [])]
     return out
+
+
+@route("POST", "/api/v2_item_sizes")
+def _item_sizes(r: Request) -> dict[str, Any]:
+    """The real-world size of every character, prop and place of the screenplay, checked (item_sizes.py): the sizes
+    the screenplay gives, the rest flagged for the user to write in; {"web": true} (the autopilot) fills them from a
+    web search. {"run": false}: the last audit, without running it again."""
+    pd = _pd(r)
+    doc = item_sizes.load(pd) if r.body.get("run") is False else item_sizes.audit(pd, web=bool(r.body.get("web")))
+    return {"status": "ok", **doc}
 
 
 @route("POST", "/api/v2_shot_sync")

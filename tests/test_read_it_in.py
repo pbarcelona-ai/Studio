@@ -293,3 +293,10 @@ class TestRoutes:
         assert status == 403
         status, _, _ = server.request("GET", "/download/demo/demo.json", headers={"X-Studio-Token": TOKEN})
         assert status == 404                                                                    # only files in exports/, of the download kinds
+
+
+def test_the_screenwriter_is_not_asked_for_costume_notes():
+    """A scene block's costume notes went stale against its action and nothing used them."""
+    import read_it_in as ri
+    assert "wardrobe" not in ri.BLOCK_KEYS and '"wardrobe"' not in ri.ReadItIn.SCENE_SCHEMA
+    ri.check_block({"characters": ["SAM"], "location": "room", "time_of_day": "day", "props": [], "emotional_beat": "joy", "seconds": 20})

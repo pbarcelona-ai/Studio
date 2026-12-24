@@ -287,3 +287,46 @@ def test_every_cast_member_of_the_shot_is_in_it_and_not_also_a_prop(tmp_path: Pa
     assert "Max: a tin soldier action figure" in p and "Dot: a floppy rag doll" in p
     assert "Sam and Mom and The Garden Robot and Max and Dot appear once each" in p
     assert "Max." not in p and "Dot." not in p
+
+
+def test_a_character_put_on_a_side_and_placed_again_is_placed_once():
+    """A dog on the boy's right in one sentence and lying at his side in another was drawn twice."""
+    from studio_app import shot_compiler
+    comp, block, act = shot_compiler.placed_once(
+        ["Medium shot on the rug.", "Rex is to Sam's right. Sam kneels beside Rex; Rex lies on the rug.", "Rex barks."],
+        ["Sam", "Rex"])
+    assert comp == "Medium shot on the rug." and block == "Sam kneels beside Rex; Rex lies on the rug." and act == "Rex barks."
+    # placed nowhere else: the side is kept
+    assert shot_compiler.placed_once(["Rex sits at frame left.", "Sam waves."], ["Sam", "Rex"]) == ["Rex sits at frame left.", "Sam waves."]
+
+
+def test_a_group_is_its_members_and_an_over_the_shoulder_figure_is_seen_from_behind():
+    """"The crew leans left" drew extra crewmen; the mother drawn "in full view" in her own over-the-shoulder shot
+    came out twice."""
+    from studio_app import shot_compiler
+    assert shot_compiler.name_groups("The crew leans left. All characters face the screen.", ["Sam", "Rex", "Max"]) \
+        == "Sam, Rex and Max leans left. Sam, Rex and Max face the screen."
+    assert shot_compiler.name_groups("The crew cheers.", ["Sam"]) == "The crew cheers."
+    ots = {"type": "Over-the-shoulder shot", "composition": "Over-the-shoulder from behind Mom's right shoulder, looking at Sam."}
+    assert shot_compiler.from_behind(ots, "Mom") and not shot_compiler.from_behind(ots, "Sam")
+    soft = {"type": "OTS", "composition": "Mom's head and shoulder are soft in the foreground screen-left."}
+    assert shot_compiler.from_behind(soft, "Mom")
+    assert not shot_compiler.from_behind({"type": "Medium shot", "composition": "behind Mom, the window"}, "Mom")
+
+
+def test_the_scenes_acting_notes_are_the_expression_of_a_shot_without_one(tmp_path, monkeypatch):
+    """The shot writer's "performance" for a scene was only shown on the page."""
+    from studio_app import shot_compiler
+    seen = {}
+
+    def stop(*a, **k):
+        raise RuntimeError("enough")
+    from studio_app import keyframe_context
+    monkeypatch.setattr(keyframe_context, "offscreen_shot_characters", lambda sh: seen.setdefault("sh", sh) and stop())
+    sc = {"id": "S001", "heading": "INT. ROOM - DAY", "breakdown": {"performance": "Sam is quietly thrilled"}, "shots": []}
+    sh = {"n": 1, "characters": [], "action": "Sam looks up."}
+    try:
+        shot_compiler.plan_for(tmp_path, "t", sc, sh, ctx={"pd": tmp_path})
+    except RuntimeError:
+        pass
+    assert seen["sh"]["expression"] == "Sam is quietly thrilled" and "expression" not in sh   # the shot list is not changed

@@ -115,8 +115,11 @@ def test_every_step_runs_in_order_with_the_requests_of_the_page(studio) -> None:
 def test_a_failure_the_page_ignored_is_noted_and_one_it_stopped_on_stops_the_run(studio) -> None:
     studio.fail = {"/api/v2_turnaround_render": "no GPU", "/api/v2_keyframe_render": "bad prompt"}
     with _job():
-        autopilot_run.run("demo", CFG)
+        # keyframes that could not be made pause the run after Step 18 for the user (Continue autopilot goes on)
+        with pytest.raises(autopilot_run.StepFailed, match="2 keyframe\\(s\\) need you in Step 18"):
+            autopilot_run.run("demo", CFG)
         log = render_jobs.get_render_job(render_jobs.current_job_id())["log"]
+    assert "/api/v2_clip_render" not in studio.paths() and not any("Step 19" in ln for ln in log)
     # Tommy has no front view: his other views and his sheet wait for it; Judah's views are each noted, his sheet still made
     assert "  ⚠ Front View of Tommy not made: no GPU" in log and "  ⚠ 3/4 Angle of Judah not made: no GPU" in log
     assert not any("3/4 Angle for Tommy" in ln for ln in log)
@@ -404,3 +407,79 @@ def test_every_place_gets_a_set_and_the_frame_is_the_projects(studio, monkeypatc
     assert "/api/edl_edit" in posts and posts.index("/api/edl_edit") < posts.index("/api/v2_audio_mix_render")
     assert studio.bodies("/api/edl_edit") == [{"project": "demo", "op": "reassemble"}]
     assert studio.bodies("/api/v2_audio_mix_render")[0]["score"] is False
+
+
+def _log_of(fn):
+    with _job():
+        try:
+            fn()
+        finally:
+            log = list(render_jobs.get_render_job(render_jobs.current_job_id())["log"])
+    return log
+
+
+def test_a_run_resumes_where_the_last_one_stopped_and_redoes_nothing(studio, tmp_path) -> None:
+    (tmp_path / "demo").mkdir()
+    studio.fail = {"/api/v2_audio_mix_render": "ffmpeg is missing"}
+    with pytest.raises(autopilot_run.StepFailed):
+        autopilot_run.run("demo", CFG)
+    assert autopilot_run.progress_summary("demo")["next"] == "Step 22: mix"
+    assert autopilot_run.progress_summary("demo")["next_key"] == "22"      # the page's Continue autopilot finds its step
+    studio.fail, studio.calls = {}, []
+    studio.clips.clear()
+    log = _log_of(lambda: autopilot_run.run("demo", CFG))
+    assert "↻ Resuming where the last run left off: Step 22: mix." in log
+    posts = studio.paths("POST")
+    for done_before in ("/api/global_params", "/api/read_it_in", "/api/continuity_approve", "/api/v2_turnaround_render",
+                        "/api/shot_list_approve", "/api/redo_audio", "/api/v2_sound_design_render", "/api/v2_keyframe_render",
+                        "/api/v2_lipsync_run", "/api/edl_edit"):
+        assert done_before not in posts, done_before
+    assert studio.clips == [] and "/api/v2_audio_mix_render" in posts and "/api/v2_export_make" in posts
+    assert autopilot_run.progress_summary("demo")["next"] == ""          # every step done
+
+
+def test_force_restart_runs_every_step_again(studio, tmp_path) -> None:
+    (tmp_path / "demo").mkdir()
+    autopilot_run.run("demo", CFG)
+    studio.calls = []
+    autopilot_run.run("demo", CFG)                                        # resume: nothing left to do
+    assert "/api/global_params" not in studio.paths() and "/api/v2_export_make" not in studio.paths()
+    log = _log_of(lambda: autopilot_run.run("demo", {**CFG, "restart": True}))
+    assert "↻ Force restart: every step runs again." in log
+    assert "/api/global_params" in studio.paths() and "/api/v2_export_make" in studio.paths()
+
+
+def test_a_step_with_a_failure_is_done_again_but_not_the_steps_before_it(studio, tmp_path) -> None:
+    (tmp_path / "demo").mkdir()
+    studio.fail = {"/api/v2_turnaround_render": "no GPU"}
+    autopilot_run.run("demo", CFG)
+    assert "12" not in autopilot_run.load_progress("demo") and "13" in autopilot_run.load_progress("demo")
+    studio.fail, studio.calls = {}, []
+    autopilot_run.run("demo", CFG)
+    assert "/api/v2_turnaround_render" in studio.paths() and "/api/global_params" not in studio.paths()
+    assert "/api/v2_set_render" not in studio.paths()                     # Step 13 was done
+
+
+def test_the_window_has_resume_and_force_restart() -> None:
+    root = Path(__file__).resolve().parent.parent
+    js = (root / "web" / "static" / "js" / "studio_v2.js").read_text(encoding="utf-8")
+    assert 'id="bV2AutoRestart"' in js and "finish(choices(true))" in js and "res.progress" in js
+
+
+def test_a_finished_step_makes_its_waiting_changes(tmp_path, monkeypatch):
+    """Changes a step keeps for the later steps until it is approved were made only by the page's Approve & Next."""
+    from studio_app import autopilot_run as ar
+    from studio_app import upstream_policy as up
+    made = []
+
+    @up.forward_on_approve(9)
+    def sync_sam(pd, slug, *, name="", source_step="continuity"):
+        made.append(name)
+        return {"updated_steps": ["Step 11"]}
+    monkeypatch.setattr(ar, "_project", lambda slug: tmp_path)
+    up._save_pending(tmp_path, [{"source": 9, "fn": f"{sync_sam.__module__}.{sync_sam.__qualname__}", "slug": "t",
+                                 "kwargs": {"name": "Sam", "source_step": "continuity"}, "at": 0}])
+    ar._apply_waiting("t", "08")
+    assert made == [] and up.load_pending(tmp_path)          # Step 08 does not approve Step 09's changes
+    ar._apply_waiting("t", "09")
+    assert made == ["Sam"] and up.load_pending(tmp_path) == []

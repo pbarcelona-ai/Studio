@@ -13,7 +13,7 @@ One background job, with live progress ("Your story analyst is reading chapter 7
   5.5 beat sheet    Screenwriter: acts (or per episode: hook, rising stakes, cliffhanger) with numbered beats
   5.6 treatment     Screenwriter: 1-3 pages of present-tense prose
   5.7 screenplay    Screenwriter, one act per call, with the previous act's last scene for continuity. Each scene also gets a hidden
-                    block: characters present, location, time of day, props, wardrobe changes, emotional beat, screen time
+                    block: characters present, location, time of day, props, emotional beat, screen time
   5.8 critique      Script Doctor + Director notes and scores; the Screenwriter revises; at most the recipe's rounds (2) or until both >= 8
   5.9 result        projects/books/<book>/readin/ (coverage.json, development.json, plan.json, beats.json, treatment.md, screenplay.json,
                     critique.json) and the Studio's own plan + screenplay (adaptation/, screenplay/), so every later step reads it
@@ -51,7 +51,9 @@ TWO_PASS_TOKENS = 15000
 SUMMARY_TOKENS = 12000          # a chapter or chunk larger than this is summarised in pieces
 THIN_WORDS = 1500                # no longer decides anything: only an idea (story_lock.IDEA_MAX_WORDS) is grown into a story
 KEY_CHAPTER_WORDS = 4000
-BLOCK_KEYS = ("characters", "location", "time_of_day", "props", "wardrobe", "emotional_beat", "seconds")
+# no "wardrobe": the costume notes of a scene went stale against its action and nothing used them (the action lines
+# carry the costumes; continuity_book reads them there)
+BLOCK_KEYS = ("characters", "location", "time_of_day", "props", "emotional_beat", "seconds")
 FILM_BEATS = ("opening image", "inciting incident", "midpoint", "low point", "climax", "final image")
 EPISODE_BEATS = ("hook", "rising stakes", "cliffhanger")
 PROMPT_BASELINES = {
@@ -247,8 +249,8 @@ def check_block(b) -> None:
     for k in BLOCK_KEYS:
         if k not in b:
             raise ValueError(f"the scene block needs '{k}'")
-    if not isinstance(b["characters"], list) or not isinstance(b["props"], list) or not isinstance(b["wardrobe"], list):
-        raise ValueError("block characters, props and wardrobe are lists")
+    if not isinstance(b["characters"], list) or not isinstance(b["props"], list):
+        raise ValueError("block characters and props are lists")
     if not isinstance(b["seconds"], (int, float)) or not 1 <= b["seconds"] <= 1200:
         raise ValueError("block 'seconds' is the scene's screen time in seconds")
 
@@ -483,7 +485,7 @@ class ReadItIn:
     # ---- 5.7 screenplay
     SCENE_SCHEMA = ('{"scenes": [{"heading": "INT. KITCHEN - NIGHT", "elements": [{"type": "action", "text": "..."}, {"type": "dialogue", '
                     '"character": "MARA", "note": "whispering", "text": "..."}, {"type": "transition", "text": "CUT TO:"}], "block": {"characters": '
-                    '["MARA"], "location": "kitchen", "time_of_day": "night", "props": ["lamp"], "wardrobe": ["Mara: wet raincoat"], '
+                    '["MARA"], "location": "kitchen", "time_of_day": "night", "props": ["lamp"], '
                     '"scene_type": "Action|Dialogue|Transition|Set-Piece", "purpose": "what this scene achieves for the story", '
                     '"sequence": "short sequence/thread label (e.g. Opening Pursuit)", '
                     '"goal": "what the character wants in this scene", "conflict": "obstacle blocking the goal", '
@@ -495,7 +497,7 @@ class ReadItIn:
                     "SEEN or HEARD (turn thoughts into things the camera can see and hear); a character's name in CAPS on first appearance in "
                     "the action; dialogue with the speaker; a short parenthetical as 'note' only when needed; (V.O.) in the character name for the "
                     "inner voice the source needs; transitions only where they matter. Each scene also gets the hidden 'block'. "
-                    "EXACT COSTUME CONTINUITY: In every scene's block.wardrobe and action lines, specify each character's exact, singular full costume "
+                    "EXACT COSTUME CONTINUITY: In the action lines, specify each character's exact, singular full costume "
                     "with exact solid colours for top, bottoms, footwear, and accessories (e.g. 'solid brown t-shirt, blue jeans, white socks' — NEVER vague "
                     "patterns like 'striped shirt'). Carry that EXACT costume verbatim into every subsequent scene unless the story explicitly changes the "
                     "character's clothes in a new scene. "

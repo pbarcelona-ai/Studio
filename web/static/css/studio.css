@@ -3130,6 +3130,30 @@
     margin-top: 4px;
     align-items: center;
   }
+  .v2-kf-models {
+    border: 1px solid var(--c-line-soft);
+    border-radius: 6px;
+    padding: 8px;
+    margin: 6px 0;
+    font-size: var(--text-xs);
+    color: var(--c-text);
+  }
+  .v2-kf-models__pick { display: grid; grid-template-columns: auto 1fr; gap: 4px 8px; align-items: center; }
+  .v2-kf-models__pick select {
+    min-height: 32px;
+    padding: 4px;
+    background: var(--c-field);
+    color: var(--c-strong);
+    border: 1px solid var(--c-line);
+    border-radius: 4px;
+    font-size: var(--text-xs);
+  }
+  .v2-kf-models ol { margin: 6px 0 0; padding-left: 18px; }
+  .v2-kf-models__pics { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 6px; }
+  .v2-kf-models__pics a { display: grid; gap: 2px; width: 96px; color: var(--c-text); text-decoration: none; }
+  .v2-kf-models__pics img { width: 96px; height: 54px; object-fit: contain; background: #000; border-radius: 4px; }
+  .v2-kf-models details { margin-top: 6px; }
+  .v2-kf-models details p { white-space: pre-wrap; margin: 4px 0 0; }
   .v2-kf-ref-chip {
     display: inline-flex;
     align-items: center;

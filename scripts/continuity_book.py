@@ -638,6 +638,8 @@ def write(pdir: Path, ask: Ask, *, run_ai_audit: bool = False, written: Callable
             for fld in ("id", "record", "aliases", "manual"):
                 if fld in o:
                     e[fld] = o[fld]
+            if o.get("manual") and str(o.get("token") or "").strip():
+                e["token"] = o["token"]                      # a look written or chosen by hand stays as written
     scenes_w, _ = _load_authoritative_scenes(pdir)
     names_w = [str(e.get("name") or "") for e in book["characters"]]
     evidence_w = {n.lower(): "\n".join(x for x in (_lines_about(n, scenes_w, names_w)[:600],
@@ -1309,6 +1311,30 @@ def _expand_scenes(spec: str, order: list[str]) -> list[str]:
     return out
 
 
+def _with_late_outfits(pdir: Path, book: dict) -> dict:
+    """The book with cast_records.late_outfit applied to its records (a copy; the book is not changed), from the
+    screenplay's scene-marked lines: a book written before that rule gets its outfit rows right without being
+    written again (the dog in his vest at home)."""
+    import cast_records
+    chars = [c for c in book.get("characters") or [] if isinstance(c, dict)]
+    if not any(isinstance(c.get("record"), dict) and c["record"].get("outfit") and not c["record"].get("outfits")
+               and not c.get("manual") for c in chars):
+        return book
+    try:
+        scenes, _ = _load_authoritative_scenes(pdir)
+    except (OSError, ValueError, ContinuityError):
+        return book
+    out = []
+    for c in chars:
+        rec = c.get("record") if isinstance(c.get("record"), dict) else None
+        if rec and not c.get("manual"):
+            new = cast_records.late_outfit(rec, _scene_marked_lines(str(c.get("name") or ""), list(c.get("aliases") or []), scenes))
+            if new is not rec:
+                c = {**c, "record": new}
+        out.append(c)
+    return {**book, "characters": out}
+
+
 def scene_wardrobe(pdir: Path, book: dict | None = None, old: dict | None = None) -> dict[str, list[dict]]:
     """One row per distinct outfit of every Step 09 character, in the order the outfits first appear:
     {name: [{"scenes": "S001-S002,S009-S010", "location": "", "wardrobe": <look>, "source": "continuity"}, ...]}.
@@ -1332,7 +1358,7 @@ def scene_wardrobe(pdir: Path, book: dict | None = None, old: dict | None = None
     for x in log_rows:
         for n in x.get("characters") or []:
             present.setdefault(str(n).strip().lower(), set()).add(str(x["scene"]))
-    records = cast_records.wardrobe_states(book)
+    records = cast_records.wardrobe_states(_with_late_outfits(pdir, book))
     names = {str(c.get("name") or "").strip().lower() for c in book.get("characters") or [] if isinstance(c, dict)}
     out: dict[str, list[dict]] = {}
     for c in book.get("characters") or []:

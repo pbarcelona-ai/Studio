@@ -667,6 +667,13 @@ def apply(book: dict, evidence: dict[str, str] | None = None, ask: Ask | None = 
             rec["source"] = "writer" if by.get(bare_name(c["name"])) else "script"
             c["record"] = rec
             others += " " + compile_token(rec)
+    for c in chars:                                 # new records and kept ones: an outfit put on later is not worn before
+        rec = c.get("record") if isinstance(c.get("record"), dict) else None
+        if rec and not c.get("manual"):
+            new = late_outfit(rec, evidence.get(str(c.get("name") or "").lower()) or "")
+            if new is not rec:
+                c["record"] = new
+                c["token"] = compile_token(new)
     todo_l = [c for c in locs if not c.get("record") and not c.get("manual")]
     todo_p = [c for c in props if not c.get("record") and not c.get("manual")]
     if todo_l or todo_p:
@@ -885,6 +892,35 @@ def detect_forms(scenes: list[tuple[str, str, str]], name: str, base_kind: str) 
     return forms
 
 
+_PUT_ON = re.compile(r"(?i)\b(?:sports?|puts?\s+on|dons?|now\s+wears?|now\s+in|appears?|is\s+wearing|wears?|wearing|"
+                     r"slips?\s+into|fitted\s+with|gets?)\b")
+
+
+def late_outfit(rec: dict, evidence: str) -> dict:
+    """A record whose only outfit is first put on after the character's first scene: the scenes before it show the
+    character without it. The writer filed a dog's vest, put on when the adventure starts ("Rex sports a blue vest",
+    the second scene), as his only look, and he wore it at home in the first scene too. `evidence` is the scene-marked
+    script ("[S002] Rex sports a blue vest ..."). Only for a character that is not a person (a person always wears
+    something, and the writer gives a person's changes); the record is returned unchanged when nothing says so."""
+    wear = str(rec.get("outfit") or "").strip()
+    if not wear or rec.get("outfits") or str(toy_kind(rec).get("kind") or "person") == "person":
+        return rec
+    nouns = [m.group(0).lower() for m in _GARMENT.finditer(wear)]
+    if not nouns:
+        return rec
+    marks = [(_scene_no(m.group(1)), m.group(2)) for m in re.finditer(r"\[(S\d{1,4})\]\s*([^\[]*)", str(evidence or ""))]
+    marks = [(n, txt) for n, txt in marks if n]
+    if not marks:
+        return rec
+    first = min(n for n, _ in marks)
+    noun_rx = re.compile(r"(?i)\b(?:" + "|".join(re.escape(n) for n in dict.fromkeys(nouns)) + r")\b")
+    on = min((n for n, txt in marks if noun_rx.search(txt)), default=0)
+    if not on or on <= first:
+        return rec
+    return {**rec, "outfit": "", "outfits": [{"scenes": f"S{on:03d}", "outfit": wear}],
+            "features": ", ".join(x for x in re.split(r"\s*,\s*", str(rec.get("features") or "")) if x and not noun_rx.search(x))}
+
+
 # the look of a character who wears nothing outside their costume scenes (a dog that puts on a vest for the
 # adventure): a row of its own, so those scenes get a picture without the costume
 NO_OUTFIT = "no clothing or accessories"
@@ -936,6 +972,36 @@ def cast_only(cast: list[dict], names: list[str]) -> list[str]:
     if not cast:
         return list(names)
     return [n for n in names if find(cast, re.sub(r"\s*\([^)]*\)", "", str(n)).strip()) is not None]
+
+
+def resolve_look(entry: dict, text: str) -> dict:
+    """A look the user chose for a character (the Step 11/12 appearance check): the record's fields take what the
+    text says (its hair, outfit, build ...), each field the text says nothing about keeps its value, and the entry is
+    marked as written by hand so a Step 09 rebuild keeps the chosen words. Before this the choice went into the
+    description only: the cast check and the keyframes drawn without a sheet kept the old record, and the next Step 09
+    rebuild wrote the description from the record again."""
+    text = str(text or "").strip()
+    if not text:
+        return entry
+    old = dict(entry.get("record") or {})
+    got = fallback_character(str(entry.get("name") or ""), text, str(entry.get("voice") or ""))
+    low = text.lower()
+
+    def said(v: str) -> bool:                       # the field's words are in the chosen text (not a default)
+        words = [w for w in re.findall(r"[a-z][a-z'-]{2,}", str(v).lower()) if w not in ("the", "and", "with")]
+        return bool(words) and sum(w in low for w in words) >= max(1, (len(words) + 1) // 2)
+
+    rec = dict(old)
+    for k in CHAR_FIELDS:
+        if k == "kind":
+            rec["kind"] = old.get("kind") or got.get("kind") or "person"
+        elif got.get(k) and said(got[k]):
+            rec[k] = got[k]
+    rec["source"] = "user"
+    entry["record"] = rec
+    entry["token"] = re.sub(r"\s+", " ", text)[:1000]     # the user's words as chosen ("no vest" stays)
+    entry["manual"] = True
+    return entry
 
 
 def set_field(entry: dict, field: str, value: str, kind: str = "character") -> dict:

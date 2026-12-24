@@ -2647,7 +2647,11 @@ def resolve_audit_decision(
             updated_item = False
             for it in items:
                 if isinstance(it, dict) and str(it.get("name") or "").strip().lower() == item_name.strip().lower():
-                    it["token"] = cleaned
+                    if kind == "characters":                 # the record follows the chosen look (resolve_look)
+                        import cast_records
+                        cast_records.resolve_look(it, cleaned)
+                    else:
+                        it["token"] = cleaned
                     updated_item = True
                     break
             if not updated_item:
@@ -2679,13 +2683,16 @@ def resolve_audit_decision(
                 new_ch = character_tokens.create_character_from_description(slug, item_name, cleaned, cleaned)
                 character_tokens.save_character(new_ch)
 
-            # 2. Update Step 09 Continuity Book so Step 09 & Step 11 match Step 12
+            # 2. Update Step 09 Continuity Book so Step 09 & Step 11 match Step 12: the record's fields too (the cast
+            # check and the keyframes drawn without a sheet read them), kept through a Step 09 rebuild
+            import cast_records
+
             book = continuity_book.load(pd)
             if isinstance(book, dict) and isinstance(book.get("characters"), list):
                 cb_updated = False
                 for it in book["characters"]:
                     if isinstance(it, dict) and str(it.get("name") or "").strip().lower() == item_name.lower():
-                        it["token"] = cleaned
+                        cast_records.resolve_look(it, cleaned)
                         cb_updated = True
                         break
                 if cb_updated:

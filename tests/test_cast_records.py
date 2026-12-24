@@ -395,3 +395,41 @@ def test_a_name_that_is_a_cast_member_is_nobodys_alias():
     links = ci.auto_alias_links(["Sam", "Max", "Human Max"])
     assert "max" not in links
     assert ci.auto_alias_links(["Arthur Penn", "Clara Penn"]) == {"arthur": "Arthur Penn", "clara": "Clara Penn"}
+
+
+def test_dark_hair_is_black_or_brown():
+    """A woman with "dark hair pulled back", drawn with dark brown hair, was stopped as "brown hair, not black"."""
+    from studio_app import cast_check
+    assert cast_check._hair_colours("dark hair pulled back") == {"black", "brown"}
+    assert cast_check._hair_colours("messy brown hair") == {"brown"}
+    assert cast_check._hair_colours("raven hair") == {"black"}
+
+
+def test_an_outfit_put_on_later_is_not_worn_before():
+    """A dog's vest, put on when the adventure starts (scene 2), was his only look: he wore it at home in scene 1."""
+    import cast_records as cr
+    rex = {"kind": "animal", "who": "a large black dog", "outfit": "blue vest with a shiny badge",
+           "features": "shiny black coat, shiny badge on vest", "outfits": []}
+    ev = "[S001] Rex lies on the rug, tail thumping.\n[S002] Rex sports a blue vest with a shiny badge.\n[S003] Rex's blue vest glints."
+    got = cr.late_outfit(rex, ev)
+    assert got["outfit"] == "" and got["outfits"] == [{"scenes": "S002", "outfit": "blue vest with a shiny badge"}]
+    assert got["features"] == "shiny black coat"
+    rows = cr.wardrobe_states({"characters": [{"name": "Rex", "record": got}]})["rex"]
+    assert [(r["wardrobe"], r["scenes"]) for r in rows] == [(cr.NO_OUTFIT, "S001"), ("blue vest with a shiny badge", "S002-S9999")]
+    assert cr.late_outfit(rex, "[S001] Rex in his blue vest.\n[S002] Rex runs.") is rex          # worn from the start
+    assert cr.late_outfit({**rex, "kind": "person"}, ev)["outfit"] == rex["outfit"]              # a person: the writer's
+
+
+def test_a_chosen_look_reaches_the_record_and_stays():
+    """The look chosen at the appearance check went into the description only: the cast check and the keyframes read
+    the record, and a Step 09 rebuild wrote the description from the record again."""
+    import cast_records as cr
+    ent = {"name": "Sam", "token": "a boy, black hair", "record": {"kind": "person", "who": "a five-year-old boy",
+           "build": "small, slight", "hair": "black hair", "face": "a round face", "outfit": "red hoodie", "features": ""}}
+    cr.resolve_look(ent, "a five-year-old boy with messy brown hair, wearing a green t-shirt, no hat")
+    assert ent["record"]["hair"] == "messy brown hair" and "green t-shirt" in ent["record"]["outfit"]
+    assert ent["record"]["build"] == "small, slight" and ent["record"]["face"] == "a round face"   # not said: kept
+    assert ent["manual"] and ent["token"].endswith("no hat") and ent["record"]["source"] == "user"
+    book = {"characters": [ent]}
+    cr.apply(book, {}, None)
+    assert book["characters"][0]["token"].endswith("no hat")                                         # kept by apply

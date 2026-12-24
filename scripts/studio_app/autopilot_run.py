@@ -24,7 +24,10 @@ clips do not count.
 GET  /api/v2_autopilot_settings?project=                                         the window's choices this project saved
 POST /api/v2_autopilot_settings  {project, cfg}                                  saves them (each change, and at start)
 
-cfg: {look, lengthMin, voiceEngine, visualEngine, dialect, scoreMood, kfLimit, rating} from the Make Full Film window. The project
+cfg: {look, lengthMin, voiceEngine, visualEngine, dialect, scoreMood, kfLimit, rating, restart} from the Make Full Film window.
+A run records each step it finished without a warning (<project>/autopilot_progress.json); the next run resumes at the
+first step not recorded and does not do a recorded one again. restart: true (Force restart, never saved) clears the record
+and runs every step. GET /api/v2_autopilot_settings also returns progress: {done, next, started}. The project
 keeps the last choices (<project>/autopilot_settings.json), so the window opens with them.
 look_recipe: {positives, negatives, motion_cadence} of the look (V2_STYLE_RECIPES in the page). writer: {engine, claude_model}.
 """
@@ -56,8 +59,112 @@ class StepFailed(RuntimeError):
 
 
 # ---------------------------------------------------------------- the job's own record: stage and log
+_WARNED = threading.local()                  # warnings said in this run's thread (a step with one is not recorded as done)
+
+
 def _say(text: str) -> None:
+    if "⚠" in text or "✗" in text:
+        _WARNED.n = getattr(_WARNED, "n", 0) + 1
     render_jobs.log_line(text)
+
+
+# ---------------------------------------------------------------- where a run left off
+PROGRESS_FILE = "autopilot_progress.json"
+# the run's steps, in order: a step finished without a warning is recorded, and the next run (Resume) skips it
+STEPS: tuple[tuple[str, str], ...] = (
+    ("04", "Step 04: book & chapters"), ("02", "Step 02: style & length"), ("08", "Steps 05–08: screenplay"),
+    ("09", "Step 09: continuity book"), ("10", "Step 10: props & backdrops"), ("11", "Step 11: cast"),
+    ("12", "Step 12: character turnarounds"), ("13", "Step 13: set plates"), ("14", "Step 14: shot list"),
+    ("16", "Steps 15–16: voices & dialogue"), ("17", "Step 17: score"), ("18", "Step 18: keyframes"),
+    ("19", "Step 19: video clips"), ("20", "Step 20: lip-sync"), ("17fx", "Step 17: sound effects"),
+    ("21", "Step 21: edit"), ("22", "Step 22: mix"), ("23", "Final check & Step 23: the film"))
+_LABEL = dict(STEPS)
+
+
+def load_progress(slug: str) -> dict[str, str]:
+    """{step key: when it finished} of this project's runs; {} when none was recorded (or it cannot be read)."""
+    import json
+    try:
+        doc = json.loads((_project(slug) / PROGRESS_FILE).read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return {}
+    done = doc.get("done") if isinstance(doc, dict) else None
+    return {str(k): str(v) for k, v in done.items() if k in _LABEL} if isinstance(done, dict) else {}
+
+
+def _save_progress(slug: str, done: dict[str, str]) -> None:
+    import json
+    path = _project(slug) / PROGRESS_FILE
+    tmp = path.with_suffix(".json.tmp")
+    tmp.write_text(json.dumps({"done": done}, indent=1), encoding="utf-8")
+    tmp.replace(path)
+
+
+def progress_summary(slug: str) -> dict[str, Any]:
+    """What the window shows: the steps done, and the step a Resume starts at ("" when every step is done)."""
+    done = load_progress(slug)
+    nxt_key, nxt = next(((key, label) for key, label in STEPS if key not in done), ("", ""))
+    return {"done": [k for k, _ in STEPS if k in done], "next": nxt, "next_key": nxt_key, "started": bool(done)}
+
+
+class _Progress:
+    """The record of one run. todo(key): False (and says so) for a step an earlier run finished; done(key): records it,
+    unless a warning was said since its todo (a failed picture or clip: the next run does that step again, and the
+    step itself skips what it already made)."""
+
+    def __init__(self, slug: str, restart: bool) -> None:
+        self.slug = slug
+        if restart:
+            try:
+                _save_progress(slug, {})
+            except OSError as e:
+                log.warning("autopilot progress of %s not cleared: %s", slug, e)
+            _say("↻ Force restart: every step runs again.")
+        self.done_map = load_progress(slug)
+        self._warns = 0
+        if self.done_map and not restart:
+            nxt = next((label for key, label in STEPS if key not in self.done_map), "")
+            _say(f"↻ Resuming where the last run left off: {nxt}." if nxt else
+                 "↻ Every step was done in an earlier run: nothing to make again (choose Force restart to make the film again).")
+
+    def todo(self, key: str) -> bool:
+        if key in self.done_map:
+            _say(f"  ✓ {_LABEL[key]}: done in an earlier run, skipped.")
+            _apply_waiting(self.slug, key)
+            return False
+        self._warns = getattr(_WARNED, "n", 0)
+        return True
+
+    def done(self, key: str) -> None:
+        if getattr(_WARNED, "n", 0) != self._warns:
+            _say(f"  ↻ {_LABEL[key]} had a problem (above): the next run does it again.")
+            return
+        self.done_map[key] = time.strftime("%Y-%m-%dT%H:%M:%S")
+        try:
+            _save_progress(self.slug, self.done_map)
+        except OSError as e:
+            log.warning("autopilot progress of %s not saved: %s", self.slug, e)
+        _apply_waiting(self.slug, key)
+
+
+def _apply_waiting(slug: str, key: str) -> None:
+    """The changes a step kept for the later steps until it is approved (upstream_policy: a character's look and voice
+    from Step 09 into the Step 11 files) are made when the autopilot finishes the step, as Approve & Next does on the
+    page. Before this the autopilot never made them: they waited in forward_pending.json for good."""
+    from . import upstream_policy
+    step = int(re.match(r"\d+", key).group(0)) if re.match(r"\d+", key) else 0
+    if not step:
+        return
+    try:
+        pd = _project(slug)
+        if not upstream_policy.load_pending(pd):
+            return
+        with upstream_policy.approving(step):
+            got = upstream_policy.apply_approved(pd, slug, step)
+        if got.get("applied"):
+            _say(f"  ✓ {got['applied']} waiting change(s) of Step {step:02d} and before made in the later steps.")
+    except Exception as e:  # noqa: BLE001  (a waiting change must not stop the film)
+        log.warning("waiting changes of %s step %s: %s", slug, key, e)
 
 
 def _stage(pct: int, text: str) -> None:
@@ -360,6 +467,37 @@ def _rating_name(r: Any) -> str:
     return production.RATINGS.get(str(r or ""), str(r or "?"))
 
 
+def _cast_lineup(slug: str) -> dict[str, Any]:
+    """Step 12's line-up: the cast at their true sizes from Step 08's sizes (size_scale.py), the reference the
+    pictures of crowded shots take their sizes from. A line-up that cannot be made is noted (ℹ): it does not redo
+    the step."""
+    rep = _quiet("POST", "/api/v2_cast_lineup", {"project": slug}) or {}
+    if rep.get("scaled"):
+        _say("  ✓ Step 12: cast line-up at true sizes: " + ", ".join(
+            f"{f['name']} {f['height_m'] * 100:.0f} cm" for f in rep.get("sizes") or []) + ".")
+        for x in rep.get("left_out") or []:
+            _say(f"  ℹ Step 12 line-up: {x['name']} left out ({x['why']}).")
+    else:
+        _say(f"  ℹ Step 12: no line-up at true sizes ({rep.get('message') or rep.get('status') or 'no answer'}).")
+    return rep
+
+
+def _check_sizes(slug: str) -> dict[str, Any]:
+    """Every character, prop and place of the screenplay gets a real-world size: the screenplay's own, the rest from
+    a web search, checked (item_sizes.py; nobody is there to write them in). What the audit fixed and what it could
+    not are reported. It never stops the run."""
+    rep = _quiet("POST", "/api/v2_item_sizes", {"project": slug, "web": True}) or {}
+    items = rep.get("items") or []
+    if not items:
+        _say("  ℹ Step 08: no sizes were found for the screenplay's characters, props and places.")
+        return rep
+    _say(f"  ✓ Step 08: sizes for {len(items)} characters, props and places (web: {', '.join(rep.get('web') or []) or 'not reached'}).")
+    for f in rep.get("findings") or []:
+        # ℹ, not ⚠: a size note does not make the step run again (_Progress.done)
+        _say(f"  {'✓' if f.get('fixed') else 'ℹ'} Step 08 sizes: {f['issue']}")
+    return rep
+
+
 def _check_screenplay(slug: str) -> dict[str, Any]:
     """Buried scene headings get their own scenes, a missing ending is written from the input (screenplay_check.py),
     and what is left (lines said otherwise, or missing inside the story) is listed."""
@@ -439,16 +577,21 @@ def _keyframe_audits(slug: str) -> None:
     _free_gpu()
 
 
-def _stop_on_attention(slug: str, kind: str, step: str, before: str) -> None:
-    """Stop the run when a keyframe (or clip) failed its checks: it is listed, and the run goes on once each is made
-    again or accepted (Accept in the step, /api/v2_attention_accept)."""
+def _stop_on_attention(slug: str, kind: str, step: str, before: str, failed: list[str] | None = None) -> None:
+    """Stop the run after the keyframes (or clips) when one still fails its checks after the automatic retries, could
+    not be checked, or could not be made (`failed`): these steps go wrong most, and a wrong picture is never animated.
+    The user looks at each in the step, makes it again or accepts it (the step's attention panel), and presses
+    Continue autopilot: the step runs again (only what is missing is made) and the run goes on."""
     bad = ((_quiet("GET", f"/api/v2_attention?project={slug}") or {}).get(kind)) or []
+    bad += [{"id": i, "problems": ["could not be made"]} for i in failed or [] if i not in {b["id"] for b in bad}]
     if not bad:
         return
     for b in bad[:12]:
         _say(f"  ✗ {b['id']}: " + "; ".join(b.get("problems") or ["failed its check"]))
-    raise StepFailed(f"{len(bad)} {kind[:-1]}(s) need attention in {step} (listed above): make them again or accept "
-                     f"them, then run Make Full Film again. Stopped before {before}.")
+    if len(bad) > 12:
+        _say(f"  … and {len(bad) - 12} more (all listed in {step}).")
+    raise StepFailed(f"{len(bad)} {kind[:-1]}(s) need you in {step} (listed above): open {step}, make each again or "
+                     f"accept it, then press Continue autopilot. Stopped before {before}.")
 
 
 def _plate_audit(slug: str) -> None:
@@ -537,20 +680,25 @@ def run(slug: str, cfg: dict[str, Any], look_recipe: dict[str, Any] | None = Non
     w = {k: v for k, v in (writer or {}).items() if k in ("engine", "claude_model") and v}
     w = w if w.get("engine") else {}
 
-    # 1. Step 04: the book read and split
-    _stage(8, "Step 04: Reading book & splitting chapters…")
+    # 1. Step 04: the book read and split. A step an earlier run finished is skipped (Resume); Force restart runs them all.
+    pg = _Progress(slug, bool(cfg.get("restart")))
     chapters: list[dict[str, Any]] = []
-    ch = _quiet("GET", f"/api/chapters?{q}")
-    if ch and (ch.get("chapters") or []):
-        chapters = ch["chapters"]
-        _say(f"  ✓ {len(chapters)} chapter(s) already ready.")
+    if pg.todo('04'):
+        _stage(8, "Step 04: Reading book & splitting chapters…")
+        ch = _quiet("GET", f"/api/chapters?{q}")
+        if ch and (ch.get("chapters") or []):
+            chapters = ch["chapters"]
+            _say(f"  ✓ {len(chapters)} chapter(s) already ready.")
+        else:
+            ing = _call("POST", "/api/v2_ingest_book", {"project": slug})
+            _say(f"  ✓ Book read & split into {(ing or {}).get('chapters') or 1} chapter(s).")
+            ch2 = _quiet("GET", f"/api/chapters?{q}")
+            if ch2 and isinstance(ch2.get("chapters"), list):
+                chapters = ch2["chapters"]
+        _audit(slug, 4)
+        pg.done('04')
     else:
-        ing = _call("POST", "/api/v2_ingest_book", {"project": slug})
-        _say(f"  ✓ Book read & split into {(ing or {}).get('chapters') or 1} chapter(s).")
-        ch2 = _quiet("GET", f"/api/chapters?{q}")
-        if ch2 and isinstance(ch2.get("chapters"), list):
-            chapters = ch2["chapters"]
-    _audit(slug, 4)
+        chapters = list(((_quiet("GET", f"/api/chapters?{q}") or {}).get("chapters")) or [])
 
     minutes = float(cfg.get("lengthMin") or 0)
     if minutes <= 0:
@@ -561,250 +709,290 @@ def run(slug: str, cfg: dict[str, Any], look_recipe: dict[str, Any] | None = Non
 
     # 2. Step 02: style and length
     length = f"{minutes:g} min" if minutes > 0 else "auto"
-    _stage(16, f"Step 02: Locking visual style ({look}) & target length ({length})…")
-    recipe = look_recipe or {}
-    _call("POST", "/api/global_params", {"project": slug, "look": look,
-                                         **{k: recipe[k] for k in ("positives", "negatives", "motion_cadence") if recipe.get(k)},
-                                         **({"target_minutes": minutes} if minutes > 0 else {})})
-    _audit(slug, 2)
+    if pg.todo('02'):
+        _stage(16, f"Step 02: Locking visual style ({look}) & target length ({length})…")
+        recipe = look_recipe or {}
+        _call("POST", "/api/global_params", {"project": slug, "look": look,
+                                             **{k: recipe[k] for k in ("positives", "negatives", "motion_cadence") if recipe.get(k)},
+                                             **({"target_minutes": minutes} if minutes > 0 else {})})
+        _audit(slug, 2)
+        pg.done('02')
     rating = str(cfg.get("rating") or "keep").strip().lower()
     if rating not in ("keep", "auto", ""):        # the window's rating overrides Step 05 and the story's audience
         got = _call("POST", "/api/production_rating", {"project": slug, "rating": rating}) or {}
         _say(f"  ✓ Rating: {_rating_name(got.get('rating'))} (chosen in this window; the Step 06 audit does not change it).")
 
     # 3. Steps 05-08
-    _stage(26, "Steps 05–08: Checking coverage, beats & screenplay…")
-    sp = _quiet("GET", f"/api/screenplay?{q}")
-    if not sp or not (sp.get("scenes") or []):
-        _say(f"  Writing coverage, beats & screenplay (target: {length})…")
-        _call("POST", "/api/read_it_in", {"project": slug, **w, **({"minutes": minutes} if minutes > 0 else {})})
-        _wait_for_studio_job()
-    else:
-        _say(f"  ✓ Screenplay ready ({len(sp['scenes'])} scenes).")
-    if rating in ("keep", "auto", ""):            # a project whose coverage came before this: its audience's rating
-        got = _quiet("POST", "/api/production_rating", {"project": slug, "rating": "keep"}) or {}
-        if got:
-            why = "your choice in Step 05" if got.get("from") == "user" else (got.get("story_why") or "the default")
-            _say(f"  ✓ Rating: {_rating_name(got.get('rating'))} ({why}).")
-    _audit(slug, 5, 6, 7, 8)
-    _check_screenplay(slug)
+    if pg.todo('08'):
+        _stage(26, "Steps 05–08: Checking coverage, beats & screenplay…")
+        sp = _quiet("GET", f"/api/screenplay?{q}")
+        if not sp or not (sp.get("scenes") or []):
+            _say(f"  Writing coverage, beats & screenplay (target: {length})…")
+            _call("POST", "/api/read_it_in", {"project": slug, **w, **({"minutes": minutes} if minutes > 0 else {})})
+            _wait_for_studio_job()
+        else:
+            _say(f"  ✓ Screenplay ready ({len(sp['scenes'])} scenes).")
+        if rating in ("keep", "auto", ""):            # a project whose coverage came before this: its audience's rating
+            got = _quiet("POST", "/api/production_rating", {"project": slug, "rating": "keep"}) or {}
+            if got:
+                why = "your choice in Step 05" if got.get("from") == "user" else (got.get("story_why") or "the default")
+                _say(f"  ✓ Rating: {_rating_name(got.get('rating'))} ({why}).")
+        _audit(slug, 5, 6, 7, 8)
+        _check_screenplay(slug)
+        _check_sizes(slug)
+        pg.done('08')
 
     # 4. Step 09: continuity book
-    _stage(38, "Step 09: Building & approving continuity book…")
-    cb = _quiet("GET", f"/api/continuity_book?{q}")
-    if not cb or not (cb.get("book") or {}).get("characters"):
-        _call("POST", "/api/continuity_bootstrap", {"project": slug})
-    _audit(slug, 9)
-    _keep_input_facts(slug)
-    _approve_continuity(slug)
+    if pg.todo('09'):
+        _stage(38, "Step 09: Building & approving continuity book…")
+        cb = _quiet("GET", f"/api/continuity_book?{q}")
+        if not cb or not (cb.get("book") or {}).get("characters"):
+            _call("POST", "/api/continuity_bootstrap", {"project": slug})
+        _audit(slug, 9)
+        _keep_input_facts(slug)
+        _approve_continuity(slug)
+        pg.done('09')
 
-    # Step 10: the props and dynamic backdrops the script names, each with its picture (it was only audited, so a new
+        # Step 10: the props and dynamic backdrops the script names, each with its picture (it was only audited, so a new
     # film had none: the keyframes had no locked prop or sky to follow)
-    _stage(40, "Step 10: Pulling props & dynamic backdrops from the script…")
-    _props_and_backdrops(slug, q, visual)
+    if pg.todo('10'):
+        _stage(40, "Step 10: Pulling props & dynamic backdrops from the script…")
+        _props_and_backdrops(slug, q, visual)
+        pg.done('10')
 
-    _stage(42, "Step 11: Syncing cast dossiers…")
-    _quiet("GET", f"/api/characters?{q}")
-    _merge_cast(slug)
-    _audit(slug, 11, 12)
+    if pg.todo('11'):
+        _stage(42, "Step 11: Syncing cast dossiers…")
+        _quiet("GET", f"/api/characters?{q}")
+        _merge_cast(slug)
+        _audit(slug, 11, 12)
+        pg.done('11')
 
     # Step 12: every outfit of every character: its eight views (the front first: the others are turned from it), then its
     # 3-Panel Pro Sheet (close-up | front | back). Pictures that exist are kept. One that fails is noted and the run goes on.
-    _stage(44, "Step 12: Generating character turnarounds & 3-Panel Pro Sheets…")
-    try:
-        turn = _call("GET", f"/api/v2_turnarounds?{q}") or {}
-        for tc in turn.get("characters") or []:
-            if tc.get("name"):
-                _turnarounds_of(slug, tc, look, visual)
-    except StepFailed as e:
-        _say(f"  ⚠ Step 12 turnaround step note: {e}")
+    if pg.todo('12'):
+        _stage(44, "Step 12: Generating character turnarounds & 3-Panel Pro Sheets…")
+        try:
+            turn = _call("GET", f"/api/v2_turnarounds?{q}") or {}
+            for tc in turn.get("characters") or []:
+                if tc.get("name"):
+                    _turnarounds_of(slug, tc, look, visual)
+        except StepFailed as e:
+            _say(f"  ⚠ Step 12 turnaround step note: {e}")
+        _cast_lineup(slug)
+        pg.done('12')
 
     # Step 13: a plate for each place of the story
-    _stage(46, "Step 13: Generating static set plates…")
-    _audit(slug, 13)
-    try:
-        book = (_call("GET", f"/api/continuity_book?{q}") or {}).get("book") or {}
-        hidden = _quiet("GET", f"/api/v2_sets_hidden?{q}") or {}
-        have = hidden.get("set_images") or {}
-        gone = {str(x or "").lower() for x in hidden.get("deleted") or []}
-        seen: set[str] = set()
-        made = 0
-        for loc in book.get("locations") or []:
-            if MAX_SETS and made >= MAX_SETS:
-                break
-            name = (loc if isinstance(loc, str) else str(loc.get("name") or "")).strip()
-            low = name.lower()
-            if not name or low in gone or low in seen:
-                continue
-            seen.add(low)
-            stem = re.sub(r"^_+|_+$", "", re.sub(r"[^a-z0-9]+", "_", low))
-            if have.get(low) or have.get(stem):
-                continue
-            desc = str(loc.get("description") or loc.get("token") or "") if isinstance(loc, dict) else ""
-            light = str(loc.get("lighting") or "") if isinstance(loc, dict) else ""
-            _say(f"  Rendering Step 13 set plate for {name}…")
-            _call("POST", "/api/v2_set_render", {"project": slug, "name": name, "view_id": "main", "view_label": "Establishing View",
-                                                 "description": desc, "lighting": light, "engine": visual})
-            made += 1
-    except StepFailed as e:
-        _say(f"  ⚠ Step 13 set plate step note: {e}")
+    if pg.todo('13'):
+        _stage(46, "Step 13: Generating static set plates…")
+        _audit(slug, 13)
+        try:
+            book = (_call("GET", f"/api/continuity_book?{q}") or {}).get("book") or {}
+            hidden = _quiet("GET", f"/api/v2_sets_hidden?{q}") or {}
+            have = hidden.get("set_images") or {}
+            gone = {str(x or "").lower() for x in hidden.get("deleted") or []}
+            seen: set[str] = set()
+            made = 0
+            for loc in book.get("locations") or []:
+                if MAX_SETS and made >= MAX_SETS:
+                    break
+                name = (loc if isinstance(loc, str) else str(loc.get("name") or "")).strip()
+                low = name.lower()
+                if not name or low in gone or low in seen:
+                    continue
+                seen.add(low)
+                stem = re.sub(r"^_+|_+$", "", re.sub(r"[^a-z0-9]+", "_", low))
+                if have.get(low) or have.get(stem):
+                    continue
+                desc = str(loc.get("description") or loc.get("token") or "") if isinstance(loc, dict) else ""
+                light = str(loc.get("lighting") or "") if isinstance(loc, dict) else ""
+                _say(f"  Rendering Step 13 set plate for {name}…")
+                _call("POST", "/api/v2_set_render", {"project": slug, "name": name, "view_id": "main", "view_label": "Establishing View",
+                                                     "description": desc, "lighting": light, "engine": visual})
+                made += 1
+        except StepFailed as e:
+            _say(f"  ⚠ Step 13 set plate step note: {e}")
+        pg.done('13')
 
     # 5. Step 14: shot list
-    _stage(48, "Step 14: Checking & approving shot list…")
-    # Steps 10-13 change the book (audit fixes, cast dossiers, outfits, sets) and a change takes the Step 09 approval
-    # away; the shot list is written from the book as it is now, so the run approves it again first
-    _approve_continuity(slug, again=True)
-    sl = _quiet("GET", f"/api/shot_list?{q}")
-    if not sl or not ((sl.get("list") or {}).get("scenes") or []):
-        cur = _quiet("GET", "/api/log?since=0") or {}
-        if cur.get("running") or (cur.get("queued") or 0) > 0:
-            _say("  Waiting for active background job to finish before starting shot list…")
+    if pg.todo('14'):
+        _stage(48, "Step 14: Checking & approving shot list…")
+        # Steps 10-13 change the book (audit fixes, cast dossiers, outfits, sets) and a change takes the Step 09 approval
+        # away; the shot list is written from the book as it is now, so the run approves it again first
+        _approve_continuity(slug, again=True)
+        sl = _quiet("GET", f"/api/shot_list?{q}")
+        if not sl or not ((sl.get("list") or {}).get("scenes") or []):
+            cur = _quiet("GET", "/api/log?since=0") or {}
+            if cur.get("running") or (cur.get("queued") or 0) > 0:
+                _say("  Waiting for active background job to finish before starting shot list…")
+                _wait_for_studio_job()
+            _say("  Generating shot list…")
+            _call("POST", "/api/shot_list", {"project": slug, "queue": True, **w})
             _wait_for_studio_job()
-        _say("  Generating shot list…")
-        _call("POST", "/api/shot_list", {"project": slug, "queue": True, **w})
-        _wait_for_studio_job()
-    _merge_cast(slug)                            # the shot writer names CAPTAIN TOMMY as well as TOMMY
-    sync = (_quiet("POST", "/api/v2_shot_sync", {"project": slug}) or {}).get("issues") or []
-    if sync:                                     # written from an older screenplay, or it lost scenes or lines: written again
-        # first from the writer's saved scenes (a changed scene is written again; a line left out is put in a shot, a
-        # reference to another shot taken out: seconds, not the half hour of every scene again), then all of it, once
-        _say(f"  ↻ The shot list does not match the screenplay ({len(sync)} problem(s)); writing it again from the screenplay…")
-        for force in (False, True):
-            _call("POST", "/api/shot_list", {"project": slug, "queue": True, "force": force, **w})
-            _wait_for_studio_job()
-            _merge_cast(slug)
-            if not (_quiet("POST", "/api/v2_shot_sync", {"project": slug}) or {}).get("issues"):
-                break
-    _audit(slug, 14, 3)
-    _call("POST", "/api/shot_list_approve", {"project": slug})     # refused (the run stops) if it still does not film the screenplay
-    _say("  ✓ Shot list ready & approved.")
+        _merge_cast(slug)                            # the shot writer names CAPTAIN SAM as well as SAM
+        sync = (_quiet("POST", "/api/v2_shot_sync", {"project": slug}) or {}).get("issues") or []
+        if sync:                                     # written from an older screenplay, or it lost scenes or lines: written again
+            # first from the writer's saved scenes (a changed scene is written again; a line left out is put in a shot, a
+            # reference to another shot taken out: seconds, not the half hour of every scene again), then all of it, once
+            _say(f"  ↻ The shot list does not match the screenplay ({len(sync)} problem(s)); writing it again from the screenplay…")
+            for force in (False, True):
+                _call("POST", "/api/shot_list", {"project": slug, "queue": True, "force": force, **w})
+                _wait_for_studio_job()
+                _merge_cast(slug)
+                if not (_quiet("POST", "/api/v2_shot_sync", {"project": slug}) or {}).get("issues"):
+                    break
+        _audit(slug, 14, 3)
+        _call("POST", "/api/shot_list_approve", {"project": slug})     # refused (the run stops) if it still does not film the screenplay
+        _say("  ✓ Shot list ready & approved.")
+        pg.done('14')
 
     # 6. Steps 15-16: voices and the spoken lines (only the scenes of the shots this run draws)
-    _stage(58, f"Steps 15–16: Casting voices ({dialect}) & rendering dialogue via {voice}…")
-    _call("POST", "/api/redo_audio", {"project": slug, "mode": "dialogue", "dialect": dialect})
-    scenes: set[str] | None = None
-    if kf_limit < 9999:
-        kfs = _quiet("GET", f"/api/v2_keyframes?{q}")
-        if kfs:
-            shots = [{**sh, "_scene": sc.get("id") or sc.get("scene") or ""} for sc in kfs.get("scenes") or [] for sh in sc.get("shots") or []]
-            keep = [s for s in shots if _clip_ready(s) or s.get("locked")] + [s for s in shots if not _clip_ready(s) and not s.get("locked")][:kf_limit]
-            scenes = {_scene_key(s.get("_scene") or str(s.get("id") or "").split("-")[0]) for s in keep}
-    dlg = _call("GET", f"/api/v2_dialogue?{q}") or {}
-    lines = [ln for ln in dlg.get("lines") or [] if scenes is None or _scene_key(ln.get("scene") or str(ln.get("id") or "").split("-")[0]) in scenes]
-    todo = [ln for ln in lines if not ln.get("has_audio")]
-    per = 20 if voice == "indextts2" else 4                 # IndexTTS loads a large model once per request
-    for i in range(0, len(todo), per):
-        batch = todo[i:i + per]
-        _say(f"  Rendering dialogue lines {i + 1}–{min(i + per, len(todo))} of {len(todo)}…")
-        res = _call("POST", "/api/v2_dialogue_render", {"project": slug, "dialect": dialect, "engine": voice, "lines": batch}) or {}
-        for f in res.get("failed") or []:
-            _say(f"  ⚠ {f.get('id')} was not rendered: {f.get('error')}")
-    _say(f"  ✓ Spoken dialogue ready ({len(lines)} line(s) scoped to rendered shots).")
-    _audit(slug, 15, 16)
+    if pg.todo('16'):
+        _stage(58, f"Steps 15–16: Casting voices ({dialect}) & rendering dialogue via {voice}…")
+        _call("POST", "/api/redo_audio", {"project": slug, "mode": "dialogue", "dialect": dialect})
+        scenes: set[str] | None = None
+        if kf_limit < 9999:
+            kfs = _quiet("GET", f"/api/v2_keyframes?{q}")
+            if kfs:
+                shots = [{**sh, "_scene": sc.get("id") or sc.get("scene") or ""} for sc in kfs.get("scenes") or [] for sh in sc.get("shots") or []]
+                keep = [s for s in shots if _clip_ready(s) or s.get("locked")] + [s for s in shots if not _clip_ready(s) and not s.get("locked")][:kf_limit]
+                scenes = {_scene_key(s.get("_scene") or str(s.get("id") or "").split("-")[0]) for s in keep}
+        dlg = _call("GET", f"/api/v2_dialogue?{q}") or {}
+        lines = [ln for ln in dlg.get("lines") or [] if scenes is None or _scene_key(ln.get("scene") or str(ln.get("id") or "").split("-")[0]) in scenes]
+        todo = [ln for ln in lines if not ln.get("has_audio")]
+        per = 20 if voice == "indextts2" else 4                 # IndexTTS loads a large model once per request
+        for i in range(0, len(todo), per):
+            batch = todo[i:i + per]
+            _say(f"  Rendering dialogue lines {i + 1}–{min(i + per, len(todo))} of {len(todo)}…")
+            res = _call("POST", "/api/v2_dialogue_render", {"project": slug, "dialect": dialect, "engine": voice, "lines": batch}) or {}
+            for f in res.get("failed") or []:
+                _say(f"  ⚠ {f.get('id')} was not rendered: {f.get('error')}")
+        _say(f"  ✓ Spoken dialogue ready ({len(lines)} line(s) scoped to rendered shots).")
+        _audit(slug, 15, 16)
+        pg.done('16')
 
     # 7. Step 17: the score, by a music model, or none (#1: the preview synth is never the film's score). The effects
     # are made after the clips (MMAudio watches them).
-    if eng["score"] == "none":
-        _stage(70, "Step 17: No score (the film plays without music).")
-    elif eng["score"]:
-        _stage(70, f"Step 17: Scoring the film ({mood or 'cinematic'}) with {eng['score']}…")
-        _call("POST", "/api/v2_sound_design_render", {"project": slug, "kind": "score", "mood": mood,
-                                                      "engine": eng["score"], "prompt": _score_text(slug, mood)})
-        _say("  ✓ Score rendered.")
-    else:
-        _say("  ⚠ No music model is installed (ACE-Step or MusicGen in Models & Hardware): the film has no score.")
-    _audit(slug, 17)
+    if pg.todo('17'):
+        if eng["score"] == "none":
+            _stage(70, "Step 17: No score (the film plays without music).")
+        elif eng["score"]:
+            _stage(70, f"Step 17: Scoring the film ({mood or 'cinematic'}) with {eng['score']}…")
+            _call("POST", "/api/v2_sound_design_render", {"project": slug, "kind": "score", "mood": mood,
+                                                          "engine": eng["score"], "prompt": _score_text(slug, mood)})
+            _say("  ✓ Score rendered.")
+        else:
+            _say("  ⚠ No music model is installed (ACE-Step or MusicGen in Models & Hardware): the film has no score.")
+        _audit(slug, 17)
+        pg.done('17')
 
     # 8. Step 18: keyframes (skipping drawn, locked and From text shots)
-    _stage(80, f"Step 18: Rendering storyboard keyframes (up to {'all' if kf_limit == 9999 else kf_limit} shots)…")
-    _keyframe_audits(slug)                       # before the keyframes are asked for: their prompts carry the fixes
-    aspect = _aspect(slug)                       # the project's frame (Step 02), not always 16:9: a 9:16 short stays upright
-    kf = _call("GET", f"/api/v2_keyframes?{q}") or {}
-    shots = [sh for sc in kf.get("scenes") or [] for sh in sc.get("shots") or []]
-    todo_kf = [s for s in shots if not s.get("has_image") and not s.get("locked") and s.get("clip_source") != "text"][:kf_limit]
-    kf_failed = 0
-    for i, sh in enumerate(todo_kf, start=1):
-        _say(f"  Rendering keyframe {sh.get('id')} ({i}/{len(todo_kf)}) via {visual}…")
-        render_jobs.set_stage(80 + round(5 * (i - 1) / max(1, len(todo_kf))), f"Step 18: keyframe {i} of {len(todo_kf)} ({sh.get('id')})")
-        try:
-            _call("POST", "/api/v2_keyframe_render", {"project": slug, "id": sh.get("id"), "prompt": sh.get("prompt"), "aspect_ratio": aspect,
-                                                       "engine": visual, "fix_findings": True})
-        except StepFailed as e:
-            kf_failed += 1
-            _say(f"  ⚠ Keyframe {sh.get('id')} failed ({e}) — continuing queue.")
-    _say("  ✓ Keyframes ready" + (f" ({kf_failed} failed — re-run to resume)." if kf_failed else "."))
-    _plate_audit(slug)
-    _stop_on_attention(slug, "keyframes", "Step 18", "video")   # a wrong picture is never animated (#3)
+    kf_failed = nf = 0
+    kf_failed_ids: list[str] = []
+    aspect = _aspect(slug)                           # the project's frame (Step 02), not always 16:9: Steps 18 and 23 use it
+    if pg.todo('18'):
+        _stage(80, f"Step 18: Rendering storyboard keyframes (up to {'all' if kf_limit == 9999 else kf_limit} shots)…")
+        _keyframe_audits(slug)                       # before the keyframes are asked for: their prompts carry the fixes
+        kf = _call("GET", f"/api/v2_keyframes?{q}") or {}
+        shots = [sh for sc in kf.get("scenes") or [] for sh in sc.get("shots") or []]
+        todo_kf = [s for s in shots if not s.get("has_image") and not s.get("locked") and s.get("clip_source") != "text"][:kf_limit]
+        for i, sh in enumerate(todo_kf, start=1):
+            _say(f"  Rendering keyframe {sh.get('id')} ({i}/{len(todo_kf)}) via {visual}…")
+            render_jobs.set_stage(80 + round(5 * (i - 1) / max(1, len(todo_kf))), f"Step 18: keyframe {i} of {len(todo_kf)} ({sh.get('id')})")
+            try:
+                _call("POST", "/api/v2_keyframe_render", {"project": slug, "id": sh.get("id"), "prompt": sh.get("prompt"), "aspect_ratio": aspect,
+                                                           "engine": visual, "fix_findings": True})
+            except StepFailed as e:
+                kf_failed += 1
+                kf_failed_ids.append(str(sh.get("id")))
+                _say(f"  ⚠ Keyframe {sh.get('id')} failed ({e}) — continuing queue.")
+        _say("  ✓ Keyframes ready" + (f" ({kf_failed} failed — re-run to resume)." if kf_failed else "."))
+        _plate_audit(slug)
+        _stop_on_attention(slug, "keyframes", "Step 18", "video", kf_failed_ids)   # a wrong picture is never animated (#3)
+        pg.done('18')
 
     # 8b. Step 19: the clips
-    _stage(85, "Step 19: Making the video clips…")
-    _audit(slug, 19)
-    vids = clip_batch.render_all(slug, text_model, stage=(85, 88))
-    if vids.get("skipped"):
-        _say(f"  ↻ Resuming: skipping {vids['skipped']} already-rendered video clip(s).")
-    for f in vids.get("fallbacks") or []:
-        _say(f"    ↳ {f['id']}: used animatic ({f['reason']})")
-    for f in vids.get("failed") or []:
-        _say(f"  ⚠ Video clip {f['id']} failed ({f['error']})")
-    nf = len(vids.get("failed") or [])
-    _say(f"  ✓ Video clips ready: {len(vids.get('done') or [])} made" + (f" ({nf} failed — re-run to resume)." if nf else "."))
-    _stop_on_attention(slug, "clips", "Step 19", "the edit")     # a clip that failed its checks is not cut in (#19)
+    if pg.todo('19'):
+        _stage(85, "Step 19: Making the video clips…")
+        _audit(slug, 19)
+        vids = clip_batch.render_all(slug, text_model, stage=(85, 88))
+        if vids.get("skipped"):
+            _say(f"  ↻ Resuming: skipping {vids['skipped']} already-rendered video clip(s).")
+        for f in vids.get("fallbacks") or []:
+            _say(f"    ↳ {f['id']}: used animatic ({f['reason']})")
+        for f in vids.get("failed") or []:
+            _say(f"  ⚠ Video clip {f['id']} failed ({f['error']})")
+        nf = len(vids.get("failed") or [])
+        _say(f"  ✓ Video clips ready: {len(vids.get('done') or [])} made" + (f" ({nf} failed — re-run to resume)." if nf else "."))
+        _stop_on_attention(slug, "clips", "Step 19", "the edit",     # a clip that failed its checks is not cut in (#19)
+                           [str(f.get("id")) for f in vids.get("failed") or [] if f.get("id")])
+        pg.done('19')
 
     # 8c. Step 20: lip-sync, not fatal
-    _stage(88, "Step 20: Lip-syncing speaking shots (engine chosen by style)…")
-    try:
-        ls = _call("POST", "/api/v2_lipsync_run", {"project": slug, "mode": "auto"}) or {}
-        for f in ls.get("failed") or []:
-            _say(f"  ⚠ {f.get('shot_id')} was not lip-synced: {f.get('error')}")
-        for f in ls.get("prompt_driven") or []:
-            _say(f"  ↳ {f.get('shot_id')}: mouth driven by the motion prompt ({f.get('reason')})")
-        skipped = len(ls.get("skipped") or [])
-        _say(f"  ✓ Lip-sync: {len(ls.get('synced') or [])} shot(s) synced" + (f", {skipped} skipped (wide or unsuited shots)." if skipped else "."))
-    except StepFailed as e:
-        _say(f"  ⚠ Lip-sync skipped: {e}")
-    _audit(slug, 20, 21)
+    if pg.todo('20'):
+        _stage(88, "Step 20: Lip-syncing speaking shots (engine chosen by style)…")
+        try:
+            ls = _call("POST", "/api/v2_lipsync_run", {"project": slug, "mode": "auto"}) or {}
+            for f in ls.get("failed") or []:
+                _say(f"  ⚠ {f.get('shot_id')} was not lip-synced: {f.get('error')}")
+            for f in ls.get("prompt_driven") or []:
+                _say(f"  ↳ {f.get('shot_id')}: mouth driven by the motion prompt ({f.get('reason')})")
+            skipped = len(ls.get("skipped") or [])
+            _say(f"  ✓ Lip-sync: {len(ls.get('synced') or [])} shot(s) synced" + (f", {skipped} skipped (wide or unsuited shots)." if skipped else "."))
+        except StepFailed as e:
+            _say(f"  ⚠ Lip-sync skipped: {e}")
+        _audit(slug, 20, 21)
+        pg.done('20')
 
     # 8d. Step 17 effects: MMAudio listens to the clips themselves, so the sounds land on what is seen (#1)
-    if eng["foley"]:
-        _stage(89, f"Step 17: Sound effects from the clips ({eng['foley']})…")
-        try:
-            _call("POST", "/api/v2_sound_design_render", {"project": slug, "kind": "foley", "engine": eng["foley"],
-                                                          "prompt": "the sounds of what is on screen, no music, no voices"})
-            _say("  ✓ Effects track rendered.")
-        except StepFailed as e:
-            _say(f"  ⚠ Effects not made: {e}")
-    else:
-        _say("  ⚠ No effects model is installed (MMAudio in Models & Hardware): the film has no effects track.")
+    if pg.todo('17fx'):
+        if eng["foley"]:
+            _stage(89, f"Step 17: Sound effects from the clips ({eng['foley']})…")
+            try:
+                _call("POST", "/api/v2_sound_design_render", {"project": slug, "kind": "foley", "engine": eng["foley"],
+                                                              "prompt": "the sounds of what is on screen, no music, no voices"})
+                _say("  ✓ Effects track rendered.")
+            except StepFailed as e:
+                _say(f"  ⚠ Effects not made: {e}")
+        else:
+            _say("  ⚠ No effects model is installed (MMAudio in Models & Hardware): the film has no effects track.")
+        pg.done('17fx')
 
     # 8e. Step 21: the edit list, built again from this run's shot list, lines and sounds (Step 21 kept an old run's cut)
-    _stage(89, "Step 21: Assembling the edit…")
-    try:
-        _call("POST", "/api/edl_edit", {"project": slug, "op": "reassemble"})
-        _say("  ✓ Edit assembled from the shot list.")
-    except StepFailed as e:
-        _say(f"  ⚠ The edit was not assembled: {e}")
+    if pg.todo('21'):
+        _stage(89, "Step 21: Assembling the edit…")
+        try:
+            _call("POST", "/api/edl_edit", {"project": slug, "op": "reassemble"})
+            _say("  ✓ Edit assembled from the shot list.")
+        except StepFailed as e:
+            _say(f"  ⚠ The edit was not assembled: {e}")
+        pg.done('21')
 
     # 9. Step 22: the mix
-    _stage(90, "Step 22: Mixing Dialogue, Foley & Score stems…")
-    _call("POST", "/api/v2_audio_mix_render", {"project": slug, "dialogue_db": 0, "foley_db": -3, "score_db": -6, "ducking": True,
-                                                "normalize_lufs": True, "lufs": -16, "score": eng["score"] not in ("", "none")})
-    _say("  ✓ Master audio mixed.")
-    _audit(slug, 22)
+    if pg.todo('22'):
+        _stage(90, "Step 22: Mixing Dialogue, Foley & Score stems…")
+        _call("POST", "/api/v2_audio_mix_render", {"project": slug, "dialogue_db": 0, "foley_db": -3, "score_db": -6, "ducking": True,
+                                                    "normalize_lufs": True, "lufs": -16, "score": eng["score"] not in ("", "none")})
+        _say("  ✓ Master audio mixed.")
+        _audit(slug, 22)
+        pg.done('22')
 
     # 10. Step 23: the film, after the final check (#21): clips, lines in their shots, words on screen, loudness
-    _stage(94, "Final check: clips, lines, words on screen and loudness…")
-    pre = _call("POST", "/api/v2_preflight", {"project": slug}) or {}
-    if pre.get("problems"):
-        for p in pre["problems"][:15]:
-            _say(f"  ✗ {p.get('shot') or 'film'}: {p.get('text')}")
-        raise StepFailed(f"The final check found {len(pre['problems'])} problem(s) (listed above; all in qa/preflight.json). "
-                         "Fix them and run Make Full Film again; the film was not made.")
-    _say(f"  ✓ Final check passed ({(pre.get('checked') or {}).get('text_frames', 0)} frames read for words on screen, "
-         f"mix at {(pre.get('checked') or {}).get('lufs')} LUFS).")
-    _stage(96, f"Step 23: Assembling {aspect} Master Cinema MP4…")
-    _call("POST", "/api/v2_export_make", {"project": slug, "target": "master_mp4"})
-    _audit(slug, 23)
-    _stage(100, "🎉 Full Film Complete! Opening Cinema Premiere (Step 23)…")
+    if pg.todo('23'):
+        _stage(94, "Final check: clips, lines, words on screen and loudness…")
+        pre = _call("POST", "/api/v2_preflight", {"project": slug}) or {}
+        if pre.get("problems"):
+            for p in pre["problems"][:15]:
+                _say(f"  ✗ {p.get('shot') or 'film'}: {p.get('text')}")
+            raise StepFailed(f"The final check found {len(pre['problems'])} problem(s) (listed above; all in qa/preflight.json). "
+                             "Fix them and run Make Full Film again; the film was not made.")
+        _say(f"  ✓ Final check passed ({(pre.get('checked') or {}).get('text_frames', 0)} frames read for words on screen, "
+             f"mix at {(pre.get('checked') or {}).get('lufs')} LUFS).")
+        _stage(96, f"Step 23: Assembling {aspect} Master Cinema MP4…")
+        _call("POST", "/api/v2_export_make", {"project": slug, "target": "master_mp4"})
+        _audit(slug, 23)
+        _stage(100, "🎉 Full Film Complete! Opening Cinema Premiere (Step 23)…")
+        pg.done('23')
+
     return {"status": "ok", "project": slug, "keyframes_failed": kf_failed, "clips_failed": nf}
 
 
@@ -893,7 +1081,7 @@ def save_settings(slug: str, cfg: dict[str, Any]) -> dict[str, Any]:
 @route("GET", "/api/v2_autopilot_settings")
 def _settings_get(r: Request) -> dict[str, Any]:
     slug = r.q("project", "").strip()
-    return {"project": slug, "settings": load_settings(slug) if slug else {}}
+    return {"project": slug, "settings": load_settings(slug) if slug else {}, "progress": progress_summary(slug) if slug else {}}
 
 
 @route("POST", "/api/v2_autopilot_settings")

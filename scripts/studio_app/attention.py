@@ -3,9 +3,10 @@
 A film's keyframes failed the cast check (a grown soldier for Sam, a girl, Dad who is never on screen) and
 went on to video anyway: the check's result was written next to the picture and nothing read it. Now:
 
-- keyframes(pd): every keyframe whose last render failed the cast check (keyframes/<shot>.render.json), unless the
-  user accepted it or locked it.
-- clips(pd): every clip whose last check failed (qa/clip_checks.json, written by the video render).
+- keyframes(pd): every keyframe whose last render failed the cast check (keyframes/<shot>.render.json), or whose
+  check could not run (the picture checker was down: two copies of a boy went through as "passed"), unless the user
+  accepted it or locked it. A check turned off (STUDIO_CAST_CHECK=0) is not a fault.
+- clips(pd): every clip whose last check failed or could not run (qa/clip_checks.json, written by the video render).
 - accept(pd, id): the user keeps it as it is.
 
 Make Full Film stops before video while a keyframe needs attention, and before the edit while a clip does.
@@ -66,6 +67,9 @@ def _is_accepted(acc: dict[str, float], key: str, made: Path) -> bool:
     return key in acc and made.is_file() and acc[key] >= made.stat().st_mtime - 1
 
 
+UNCHECKED = "not checked: the picture checker (the vision model in Ollama) did not run; look at it yourself"
+
+
 def keyframes(pd: Path) -> list[dict[str, Any]]:
     """[{id, problems}] of the keyframes whose last render failed the cast check."""
     import step_layout
@@ -81,9 +85,12 @@ def keyframes(pd: Path) -> list[dict[str, Any]]:
         sid = rj.name[: -len(".render.json")]
         qa = _read(rj).get("cast_check") or {}
         png = kdir / f"{sid}.png"
-        if (qa.get("ran") and qa.get("passed") is False and png.is_file() and sid not in locked
-                and not _is_accepted(acc, sid, png)):
+        if not png.is_file() or sid in locked or _is_accepted(acc, sid, png) or not qa:
+            continue
+        if qa.get("ran") and qa.get("passed") is False:
             out.append({"id": sid, "problems": list(qa.get("problems") or [])})
+        elif qa.get("ran") is False and not qa.get("off"):
+            out.append({"id": sid, "problems": [UNCHECKED]})
     return out
 
 
@@ -104,8 +111,12 @@ def clips(pd: Path) -> list[dict[str, Any]]:
     out = []
     for sid, rec in sorted(_read(_clip_checks_path(root)).items()):
         mp4 = root / "videos" / f"{sid}.mp4"
-        if isinstance(rec, dict) and rec.get("problems") and mp4.is_file() and not _is_accepted(acc, f"clip:{sid}", mp4):
+        if not isinstance(rec, dict) or not mp4.is_file() or _is_accepted(acc, f"clip:{sid}", mp4):
+            continue
+        if rec.get("problems"):
             out.append({"id": sid, "problems": list(rec["problems"])})
+        elif rec.get("ran") is False:
+            out.append({"id": sid, "problems": [UNCHECKED.replace("picture checker", "clip checker")]})
     return out
 
 

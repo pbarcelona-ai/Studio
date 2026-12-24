@@ -75,12 +75,17 @@ _CHILD = re.compile(r"(?i)\b(?:girl|boy|child|kid|toddler|baby|(?:[1-9]|1[0-2])-
 _ADULT = re.compile(r"(?i)\b(?:man|woman|adult|lady|gentleman|old|elderly)\b")
 _HAIR_SAME = {"blonde": "blond", "golden": "blond", "yellow": "blond", "sandy": "blond", "chestnut": "brown",
               "auburn": "red", "ginger": "red", "copper": "red", "silver": "grey", "gray": "grey", "white": "grey",
-              "salt": "grey", "dark": "black", "raven": "black", "brunette": "brown"}
+              "salt": "grey", "raven": "black", "brunette": "brown"}
 _HAIR_WORDS = {"black", "brown", "blond", "red", "grey"}
 
 
 def _hair_colours(text: str) -> set[str]:
-    out = {_HAIR_SAME.get(w, w) for w in re.findall(r"[a-z]+", str(text or "").lower())}
+    """The hair colours a text names. "dark" is black or brown: a woman with "dark hair pulled back" drawn with dark
+    brown hair was stopped as "brown hair, not black"."""
+    words = re.findall(r"[a-z]+", str(text or "").lower())
+    out = {_HAIR_SAME.get(w, w) for w in words}
+    if "dark" in words:
+        out |= {"black", "brown"}
     return out & _HAIR_WORDS
 
 
@@ -288,10 +293,24 @@ def _describe_sure(png: Path, want: list[dict[str, Any]]) -> dict[str, Any] | No
     return d
 
 
+def _start_vision() -> bool:
+    """Start Ollama when it is not running (as Step 09's writer does): a cast check that cannot run let two copies of a
+    boy through as "passed". True when it was started now and answers."""
+    try:
+        from local_runners import ollama_lifecycle
+        st = ollama_lifecycle.ensure_ollama_started(wait_ready_s=60.0)
+    except Exception as e:  # noqa: BLE001
+        log.warning("cast check: Ollama could not be started: %s", e)
+        return False
+    return st.get("status") not in ("already_running", "autostart_off", "not_installed", "failed", "unreachable_remote")
+
+
 def check_picture(pd: Path, png: Path, names: list[str], *, part_shot: bool = False) -> dict[str, Any]:
     """{"ran", "passed", "problems", "figures", "model"} for one keyframe."""
     want = expected(pd, names)
     d = _describe_sure(png, want)
+    if d is None and _start_vision():
+        d = _describe_sure(png, want)            # Ollama was down: started, asked again
     if d is None:
         return {"ran": False, "passed": True, "problems": [], "figures": [], "model": ""}
     probs = compare(d, want, part_shot=part_shot, look=project_look(pd))

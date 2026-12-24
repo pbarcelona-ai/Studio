@@ -242,6 +242,39 @@ def _who(subject: str, names: list[str]) -> str:
     return words[-1] if words else ""
 
 
+# a still clause that gives its subject a body position: "Rex lies on the rug", "Sam and Dot are seated in the rows"
+_HELD = re.compile(r"(?i)\b(?:(?:is|are|remains?|stays?|sits?|lies?)\s+(?:still\s+)?(?:seated|standing|kneeling|lying|sitting|"
+                   r"crouched|crouching|perched|curled(?:\s+up)?|sprawled|slumped|hunched|huddled|propped|tucked|nestled)|"
+                   r"lies|lie|sits|sit|stands|stand|kneels|kneel|crouches|crouch|perches|perch|rests|rest|curls|sprawls|"
+                   r"leans|lean|lounges|squats|slumps|reclines|hunches|huddles|cowers|nestles|lay|"
+                   r"seated|kneeling|crouched|crouching|perched|sprawled|slumped|huddled)\b")
+
+
+def _subjects(subject: str, names: list[str]) -> list[str]:
+    """Every character a subject names ("Sam, Rex and Max" is three), lower case; [] when it names none."""
+    low = subject.lower()
+    return [n.lower() for n in names if re.search(rf"\b(?:{re.escape(n.lower())}|{re.escape(_short(n))})\b", low)]
+
+
+def _held(clause: str, names: list[str], posed: set[str]) -> str:
+    """A still clause: as it is, or '' when it poses a character that already has its pose in this picture (the dog
+    "lies on the rug" in the blocking and was "caught leaping up" in the action: two dogs were drawn). Its
+    characters are posed from here on."""
+    m = _HELD.search(clause)
+    if not m:
+        return clause
+    subject = clause[:m.start()].strip(" ,")
+    if not subject or len(subject.split()) > 10:
+        return clause
+    who = _subjects(subject, names)
+    if not who:
+        return clause
+    if all(w in posed for w in who):
+        return ""
+    posed.update(who)
+    return clause
+
+
 def _pose(clause: str, names: list[str], posed: set[str]) -> str:
     """A clause that moves, as one held pose: "The red fox trots in from screen right" -> "The red fox, caught
     trotting in from screen right". '' when it cannot be (a camera move, "then", no subject) or the character already
@@ -278,6 +311,7 @@ def _pose(clause: str, names: list[str], posed: set[str]) -> str:
     if who and who in posed:
         return ""
     posed.add(who)
+    posed.update(_subjects(subject, names))             # "Sam, Rex and Max lean left": all three are posed
     rest = clause[m.end():].strip()
     more = _moves(rest)
     if more:                                            # "trots in and veers to rub": the first stage only
@@ -313,6 +347,12 @@ def still_text(text: str, names: list[str] | None = None, *, posed: set[str] | N
         if GONE.search(s) or any(re.search(rf"\b{re.escape(a.lower())}\b", s.lower()) for a in gone):
             continue
         if not _moves(s):
+            if posed is not None and names and _HELD.search(s):
+                parts = [c for c in (_held(c.strip(), names, posed) for c in re.split(r"\s*;\s*", s.rstrip(".!?")))
+                         if c]
+                if parts:
+                    out.append("; ".join(parts) + (s[-1] if s[-1] in ".!?" else "."))
+                continue
             out.append(s)
             continue
         end = s[-1] if s[-1] in ".!?" else "."

@@ -16,12 +16,13 @@ JSDOM.fromURL(url, { beforeParse(w) { const N = class { observe() {} unobserve()
   const proj = d.getElementById("proj");
   for (let i = 0; i < 100 && ![...proj.options].some(o => o.value === "demo"); i++) await wait(100);   // the page fills its list first
   proj.value = "demo"; proj.dispatchEvent(new w.Event("change"));
-  await wait(1500);
   const rows = () => d.querySelectorAll("#chapTable tbody tr").length;
+  for (let i = 0; i < 150 && !rows(); i++) await wait(100);              // the table fills (slow when the machine is busy)
   const rows0 = rows();
   const joinBtn = [...d.querySelectorAll("#chapTable button")].find(b => b.textContent === "Join with next");
   joinBtn.click();
-  await wait(1500);
+  for (let i = 0; i < 150 && rows() === rows0; i++) await wait(100);     // until the merged table is drawn
+  await wait(300);
   const rows1 = rows();
   const title = d.querySelector("#chapTable tbody tr input[type=text]");
   title.value = "Renamed"; title.dispatchEvent(new w.Event("change"));

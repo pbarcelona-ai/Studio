@@ -102,6 +102,60 @@ def style_phrase(pd: Path) -> str:
     return ", ".join(out)
 
 
+# a sentence that only puts a character on a side: "Rex is to Sam's right.", "Rex sits at frame left."
+_SIDE_ONLY = re.compile(r"(?i)^\s*(?P<who>[a-z][\w' -]{0,40}?)\s+(?:is|are|stands?|sits?|waits?|stays?|lies)?\s*"
+                        r"(?:to|on|at)\s+(?:the\s+)?(?:[a-z][\w]*'s\s+)?(?:far\s+|frame\s+|screen\s+)?(?:left|right)"
+                        r"(?:\s+(?:side|of\s+(?:the\s+)?(?:frame|screen)))?\s*[.!]?\s*$")
+
+
+def placed_once(texts: list[str], names: list[str]) -> list[str]:
+    """The shot's texts with a side-only sentence about a character taken out when another sentence places that
+    character too. The shot list put a dog on the boy's right in one sentence ("Rex is to Sam's right.") and lying
+    at his side in another, and the model drew two dogs, one for each (same seed: one dog without the first)."""
+    sents = [re.split(r"(?<=[.!?])\s+", t) if t else [] for t in texts]
+    every = [s for group in sents for s in group]
+    out = []
+    for group in sents:
+        keep = []
+        for s in group:
+            m = _SIDE_ONLY.match(s)
+            who = m.group("who").strip() if m else ""
+            name = next((n for n in names if who and re.sub(r"\s*\([^)]*\)", "", n).strip().lower() == who.lower()), "")
+            again = name and any(o is not s and re.search(rf"(?i)\b{re.escape(who)}\b", o) for o in every)
+            if not again:
+                keep.append(s)
+        out.append(" ".join(keep))
+    return out
+
+
+# a group the shot list names instead of its members: the model fills it with more people ("the crew leans left"
+# drew two extra crewmen on a bridge of four)
+_GROUP = re.compile(r"(?i)\b(?:the\s+(?:whole\s+|entire\s+)?(?:crew|group|gang|team|kids|children|friends|party|"
+                    r"companions|passengers)|all\s+(?:the\s+)?characters|all\s+of\s+them|everyone|everybody|"
+                    r"all\s+(?:two|three|four|five|six)|the\s+(?:two|three|four|five|six)\s+of\s+them)\b")
+
+
+def name_groups(text: str, names: list[str]) -> str:
+    """`text` with a group word put as the names of the shot's characters ("The crew leans left" -> "Sam, Rex and
+    Max leans left"): the group is exactly them, and each one's pose is the one pose (prompt_review.still_text)."""
+    if len(names) < 2 or not text:
+        return text
+    who = ", ".join(names[:-1]) + " and " + names[-1]
+    return _GROUP.sub(lambda m: who, text)
+
+
+def from_behind(sh: dict[str, Any], name: str) -> bool:
+    """The shot looks over `name`'s shoulder ("over-the-shoulder from behind Mom", "Mom's head and shoulder soft in
+    the foreground"): only the back of their head is in it. Drawn "in full view" from their picture as well, the
+    mother came out twice (once in the foreground, once facing the boy)."""
+    text = " ".join(str(sh.get(k) or "") for k in ("type", "angle", "composition", "blocking"))
+    n = re.escape(re.sub(r"\s*\([^)]*\)", "", name).strip())
+    if not n or not re.search(r"(?i)over[- ]the[- ]shoulder|\bOTS\b", text):
+        return False
+    return bool(re.search(rf"(?i)(?:behind|over)\s+(?:the\s+)?{n}(?:['’]s)?\b|\b{n}['’]s\s+(?:right\s+|left\s+)?"
+                          rf"(?:head|back|shoulders?|hair)\b[^.]*\b(?:foreground|soft|blurred|out\s+of\s+focus)", text))
+
+
 def _style_for(pd: Path, people: list[str], cast: list[dict[str, Any]]) -> str:
     """The look for this shot: without its skin and hair phrases when nobody in the shot is human (an animal, a robot,
     a toy, an empty place); the whole look sent "subsurface-scattered skin, groomed hair" into a fox's shot, and a
@@ -232,6 +286,24 @@ def plan_for(pd: Path, slug: str, sc: dict[str, Any], sh: dict[str, Any], *,
     cast = [c for c in book.get("characters") or [] if isinstance(c, dict)]
     book_props = [p for p in book.get("props") or [] if isinstance(p, dict)]
 
+    # a shot list written before shot_list.keep_scene_cast can hold a character the scene does not have (the mother
+    # on the imagined starship): taken out here as well
+    import copy
+
+    import shot_list
+
+    sh = copy.deepcopy(sh)
+    if not str(sh.get("expression") or "").strip():
+        # the shot writer's notes on how the scene is acted (only shown before): the shot's expression when it has
+        # none of its own; the video writer reads the shot from here too
+        sh["expression"] = str((sc.get("breakdown") or {}).get("performance") or "").strip()
+    try:
+        not_here = {n.lower() for n in shot_list.keep_scene_cast([sh], shot_list.scene_by_id(pd, sc_id))}
+    except Exception as e:  # the check is a guard: a scene it cannot read is drawn as the shot list says
+        log.debug("scene cast %s: %s", sc_id, e)
+        not_here = set()
+    if not_here and resolved:
+        resolved = [r for r in resolved if str((r or {}).get("name") or "").lower() not in not_here]
     off = keyframe_context.offscreen_shot_characters(sh)
     offscreen = {n.lower() for n, _how in off}
     named = [re.sub(r"\s*\([^)]*\)", "", str(n)).strip() for n in sh.get("characters") or []]
@@ -296,7 +368,9 @@ def plan_for(pd: Path, slug: str, sc: dict[str, Any], sh: dict[str, Any], *,
         what = cast_records.clean_field(rec.get("who") or "", 60) if rec else ""
         if pic is not None:
             n = add_ref(pic, "character", disp, str(ent.get("id") or ""), view)
-            line = f"{disp} from image {n}, exactly as in image {n}, in full view"
+            line = (f"{disp} from image {n}, seen from behind in the near foreground: only the back of the head and "
+                    f"one shoulder, out of focus" if from_behind(sh, disp)
+                    else f"{disp} from image {n}, exactly as in image {n}, in full view")
             limbs = str(rec.get("limbs") or "").strip() if rec and rec.get("kind") in ("machine", "creature") else ""
             if limbs:
                 line += f", with exactly {cast_records._and(cast_records.limb_text(limbs))}"
@@ -378,7 +452,8 @@ def plan_for(pd: Path, slug: str, sc: dict[str, Any], sh: dict[str, Any], *,
     absent = keyframe_context.absent_characters(ctx, list(people) + [n for n, _h in off]) if named else []
 
     def still(text: str, limit: int) -> str:
-        return prompt_review.still_text(keyframe_context.still_moment(_sentences(text, limit)), list(people),
+        text = name_groups(_sentences(text, limit), [str(x) for x in people])
+        return prompt_review.still_text(keyframe_context.still_moment(text), list(people),
                                         posed=posed, absent=absent)
 
     composition = still(sh.get("composition") or "", 220)
@@ -397,6 +472,7 @@ def plan_for(pd: Path, slug: str, sc: dict[str, Any], sh: dict[str, Any], *,
         return " ".join(keep)
 
     composition, blocking, action = once(composition), once(blocking), once(action)
+    composition, blocking, action = placed_once([composition, blocking, action], [str(x) for x in people])
     if set_png is not None:
         # one locked set (#6): "the curved panoramic bridge", "the Saturn reveal set" made a second design of it
         composition, blocking, action = (_OTHER_SET_RE.sub("", t).strip() for t in (composition, blocking, action))

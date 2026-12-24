@@ -464,19 +464,33 @@ def worn_from_behind(wardrobe: str) -> str:
     return f"wearing {', '.join(worn)}{tail}"
 
 
+# a detail that says who or what the character is, not what it wears: an outfit row with one is a whole look
+_WHO_RE = re.compile(r"(?i)\b(?:boy|girl|man|woman|lady|child|kid|baby|toddler|teen\w*|adult|dog|puppy|cat|kitten|bird|horse|"
+                     r"animal|creature|robot|toy|doll|figure|year[- ]old|tall|feet|foot|inch(?:es)?|cm|build|proportions|"
+                     r"face|eyes|hair|fur|skin|beard)\b")
+_CLOTHES_RE = re.compile(r"(?i)\b(?:wearing|dressed|t-?shirts?|shirts?|blouse|jeans|trousers|pants|shorts|socks|shoes|boots|"
+                         r"sneakers|flats|slippers|sandals|dress|skirt|jacket|cardigan|sweater|jumper|hoodie|vest|uniform|"
+                         r"apron|hat|cap|collar|coat|scarf|gloves|belt|pyjamas|pajamas|overalls|costume|suit|tunic|cape)\b")
+
+
 def outfit_subject(desc: str, wardrobe: str) -> tuple[str, str]:
-    """(description, wardrobe) to draw one outfit card. An outfit row from Step 09 is a whole look (who, size, face,
-    clothes: the scene's cast-lock token); added to the character's main description it drew both outfits at once.
-    A whole look (2+ details shared with the description, or 4+ details) replaces the description; clothes alone
-    ("solid gold uniform") are still added to it."""
+    """(description, wardrobe) to draw one outfit card. An outfit row from Step 09 can be a whole look (who, size, face,
+    clothes: the scene's cast-lock token); added to the character's main description it drew both outfits at once, so a
+    whole look replaces the description. A row of clothes alone never does: the boy's "solid brown t-shirt, blue jeans,
+    white socks" (the clothes his description already wore) replaced "a five-year-old boy ... messy brown hair" and
+    his sheet came out with black hair. Clothes the description already wears add nothing; other clothes take the
+    place of the description's own."""
     desc, wardrobe = str(desc or "").strip(), str(wardrobe or "").strip()
     if not (desc and wardrobe):
         return desc, wardrobe
+    if _WHO_RE.search(wardrobe):
+        return wardrobe, ""
     import continuity_book
     w_parts, d_parts = continuity_book._outfit_parts(wardrobe), continuity_book._outfit_parts(desc)
-    if len(w_parts & d_parts) >= 2 or len(w_parts) >= 4:
-        return wardrobe, ""
-    return desc, wardrobe
+    if w_parts <= d_parts:
+        return desc, ""
+    kept = [p for p in re.split(r"\s*[,;]\s*", desc) if p.strip() and not _CLOTHES_RE.search(p)]
+    return (", ".join(kept).strip(" ,.") or desc), wardrobe
 
 
 def front_only_from_behind(desc: str) -> str:

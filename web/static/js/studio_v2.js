@@ -1471,6 +1471,7 @@
         <p style="margin:0 0 14px;font-size:13px;color:var(--c-text);line-height:1.45">
           Automatically runs <strong>${bookSlug}</strong> from book ingest through chapters, screenplay, continuity, shot list, spoken dialogue, score &amp; foley, keyframes, audio mix, and final MP4 premiere.
         </p>
+        <p id="v2AutoProgress" role="status" style="display:none;margin:0 0 14px;font-size:13px;color:var(--c-tungsten-soft);line-height:1.45"></p>
         <div style="display:flex;flex-direction:column;gap:10px;margin-bottom:18px">
           <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px">
             <div>
@@ -1565,6 +1566,7 @@
         </div>
         <div style="display:flex;justify-content:flex-end;gap:10px">
           <button type="button" class="btn btn--ghost" id="bV2AutoCancel">Cancel</button>
+          <button type="button" class="btn btn--ghost" id="bV2AutoRestart" hidden title="Run every step again, from Step 04">↻ Force restart</button>
           <button type="button" class="btn btn--primary" id="bV2AutoStart">🚀 OK — Make Full Film</button>
         </div>
       `;
@@ -1597,6 +1599,18 @@
       }
       rawCallApi(`/api/v2_autopilot_settings?project=${encodeURIComponent(bookSlug)}`).then((res) => {
         const saved = (res && res.settings) || {};
+        // where the last run left off (autopilot_progress.json): the main button resumes there, Force restart runs every step
+        const prog = (res && res.progress) || {};
+        if (prog.started) {
+          const note = box.querySelector("#v2AutoProgress");
+          const start = box.querySelector("#bV2AutoStart");
+          note.style.display = "";
+          note.textContent = prog.next
+            ? `An earlier run finished ${prog.done.length} step(s). Resume starts at ${prog.next} and does not redo the steps before it.`
+            : "An earlier run finished every step. Choose Force restart to make the film again.";
+          start.textContent = prog.next ? `▶ Resume from ${prog.next}` : "▶ Resume (nothing left to do)";
+          box.querySelector("#bV2AutoRestart").hidden = false;
+        }
         if (!touched.has("look")) savedLook = saved.look || "";
         for (const [k, q] of Object.entries(FIELDS)) if (!touched.has(k)) choose(box.querySelector(q), saved[k]);
       }).catch(() => {});
@@ -1611,19 +1625,98 @@
       const finish = (val) => { backdrop.remove(); resolve(val); };
       box.querySelector("#bV2AutoCancel").addEventListener("click", () => finish(null));
       backdrop.addEventListener("click", (e) => { if (e.target === backdrop) finish(null); });
-      box.querySelector("#bV2AutoStart").addEventListener("click", () => {
-        finish({
-          look: box.querySelector("#v2AutoLook").value,
-          lengthMin: parseFloat(box.querySelector("#v2AutoLength").value) || 0,
-          voiceEngine: box.querySelector("#v2AutoVoiceEng").value,
-          visualEngine: box.querySelector("#v2AutoVisualEng")?.value || "local",
-          dialect: box.querySelector("#v2AutoDialect").value,
-          scoreMood: box.querySelector("#v2AutoScoreMood").value,
-          kfLimit: parseInt(box.querySelector("#v2AutoKfLimit").value, 10) || 12,
-          rating: box.querySelector("#v2AutoRating")?.value || "keep",
-        });
+      const choices = (restart) => ({
+        look: box.querySelector("#v2AutoLook").value,
+        lengthMin: parseFloat(box.querySelector("#v2AutoLength").value) || 0,
+        voiceEngine: box.querySelector("#v2AutoVoiceEng").value,
+        visualEngine: box.querySelector("#v2AutoVisualEng")?.value || "local",
+        dialect: box.querySelector("#v2AutoDialect").value,
+        scoreMood: box.querySelector("#v2AutoScoreMood").value,
+        kfLimit: parseInt(box.querySelector("#v2AutoKfLimit").value, 10) || 12,
+        rating: box.querySelector("#v2AutoRating")?.value || "keep",
+        restart,
+      });
+      box.querySelector("#bV2AutoStart").addEventListener("click", () => finish(choices(false)));
+      box.querySelector("#bV2AutoRestart").addEventListener("click", () => {
+        if (!confirm("Force restart runs every step again, from Step 04: the score, sound effects, lip-sync, edit, mix and film are made again. "
+                     + "Pictures and clips that exist are kept (delete one in its step to have it made again). Restart?")) return;
+        finish(choices(true));
       });
     });
+  }
+
+  // Steps 18 and 19: the shots that failed their checks (or could not be checked or made) after the autopilot's own
+  // retries, each with Accept, and Continue autopilot when the run paused here. The user decides what is good enough.
+  async function refreshV2AutopilotReview(step) {
+    const panel = document.getElementById(`panel-step-${step}`);
+    const slug = ($("proj")?.value || "").trim();
+    if (!panel || !slug) return;
+    let box = panel.querySelector(".v2-autopilot-review");
+    if (!box) {
+      box = document.createElement("section");
+      box.className = "v2-autopilot-review";
+      box.setAttribute("aria-label", `Shots to check in Step ${step}`);
+      box.style.cssText = "border:1px solid var(--c-tungsten);border-radius:10px;padding:12px 14px;margin:10px 0;background:var(--c-field)";
+      panel.querySelector(".step-zone-header")?.after(box);
+    }
+    const kind = step === 18 ? "keyframes" : "clips";
+    const [att, st] = await Promise.all([
+      rawCallApi(`/api/v2_attention?project=${encodeURIComponent(slug)}`).catch(() => ({})),
+      rawCallApi(`/api/v2_autopilot_settings?project=${encodeURIComponent(slug)}`).catch(() => ({})),
+    ]);
+    const bad = (att && att[kind]) || [];
+    const prog = (st && st.progress) || {};
+    const pausedHere = !!prog.started && prog.next_key === String(step);
+    if (!bad.length && !pausedHere) { box.hidden = true; return; }
+    box.hidden = false;
+    box.replaceChildren();
+    const h = document.createElement("h3");
+    h.style.cssText = "margin:0 0 6px;font-size:15px;color:var(--c-tungsten)";
+    h.textContent = bad.length
+      ? `${bad.length} ${step === 18 ? "keyframe" : "clip"}${bad.length > 1 ? "s" : ""} to check`
+      : "Nothing left to check";
+    const p = document.createElement("p");
+    p.style.cssText = "margin:0 0 8px;font-size:12px;color:var(--c-text)";
+    p.textContent = bad.length
+      ? `Make each again below, or accept it if it is good enough.${pausedHere ? " Then continue the autopilot." : ""}`
+      : "The autopilot paused here. Continue it when you are happy with this step.";
+    box.append(h, p);
+    if (bad.length) {
+      const ul = document.createElement("ul");
+      ul.style.cssText = "list-style:none;margin:0 0 10px;padding:0;display:grid;gap:6px";
+      for (const b of bad) {
+        const li = document.createElement("li");
+        li.style.cssText = "display:flex;gap:10px;align-items:center;font-size:12px";
+        const what = document.createElement("span");
+        what.style.flex = "1";
+        what.textContent = `${b.id}: ${(b.problems || []).join("; ") || "failed its check"}`;
+        const acc = document.createElement("button");
+        acc.type = "button";
+        acc.className = "btn btn--ghost";
+        acc.style.cssText = "padding:4px 12px;min-height:32px";
+        acc.textContent = "Accept";
+        acc.setAttribute("aria-label", `Accept ${b.id} as it is`);
+        acc.addEventListener("click", async () => {
+          acc.disabled = true;
+          await rawCallApi("/api/v2_attention_accept", { project: slug, id: step === 18 ? b.id : `clip:${b.id}` }).catch(() => {});
+          refreshV2AutopilotReview(step);
+        });
+        li.append(what, acc);
+        ul.append(li);
+      }
+      box.append(ul);
+    }
+    if (pausedHere) {
+      const go = document.createElement("button");
+      go.type = "button";
+      go.className = "btn btn--primary";
+      go.textContent = "▶ Continue autopilot";
+      go.title = bad.length
+        ? "Shots still listed stop it here again: make them again or accept them first"
+        : `Run Step ${step} again (only what is missing is made) and go on`;
+      go.addEventListener("click", () => launchV2AutopilotFilm({ continueRun: true }));
+      box.append(go);
+    }
   }
 
   function _sleepAbortable(ms, signal) {
@@ -1643,7 +1736,7 @@
 
   let _v2AutopilotRunning = false;
 
-  async function launchV2AutopilotFilm() {
+  async function launchV2AutopilotFilm(opts = {}) {
     if (_v2AutopilotRunning) return;
     // If user typed a story in Step 01 but hasn't clicked Save yet, save & ingest it first!
     let slug = ($("proj")?.value || "").trim();
@@ -1660,7 +1753,11 @@
 
     // A run of this project going on already (the page was reloaded, or Make Full Film pressed again): show it, ask nothing.
     const going = await rawCallApi(`/api/v2_autopilot_run?project=${encodeURIComponent(slug)}`).catch(() => ({}));
-    const cfg = going && going.running ? null : await showAutopilotFilmModal(slug);
+    // Continue autopilot (Steps 18 and 19, after the user looked at what failed): the last run's choices, no window.
+    const cfg = going && going.running ? null
+      : opts.continueRun
+        ? { ...(((await rawCallApi(`/api/v2_autopilot_settings?project=${encodeURIComponent(slug)}`).catch(() => ({}))) || {}).settings || {}), restart: false }
+        : await showAutopilotFilmModal(slug);
     if (!cfg && !(going && going.running)) return;
 
     _v2AutopilotRunning = true;
@@ -1801,6 +1898,20 @@
       } else {
         if (!(rec.log || []).some(l => l.startsWith("❌"))) log("❌ Autopilot paused on error: " + (rec.error || "unknown error"));
         if (stageEl) stageEl.textContent = "⚠️ Autopilot paused — see log below";
+        // Paused for the user after the keyframes or the clips: a button to that step, where each is listed with
+        // Accept, and Continue autopilot goes on.
+        const review = /need you in Step (18|19)/.exec(rec.error || "");
+        if (review) {
+          if (stageEl) stageEl.textContent = `⏸ Paused for you in Step ${review[1]}: check the shots listed, then press Continue autopilot there`;
+          const go = document.createElement("button");
+          go.type = "button";
+          go.className = "btn btn--primary";
+          go.style.cssText = "margin-top:12px;width:100%";
+          go.textContent = `Open Step ${review[1]} to check the shots`;
+          go.addEventListener("click", () => { closeOverlay(); activateStep(Number(review[1])); });
+          logEl.after(go);
+          go.focus();
+        }
       }
       enableCloseButton();
     } catch (err) {
@@ -2101,6 +2212,120 @@
     }
   }
 
+  // Step 18's "Edit model" list: the model that changes a drawn keyframe (pass 2 of a crowded shot, the fix of a fault
+  // the check found). Kept in the project's step models under "18edit".
+  function fillV2KfEditModel(slug, choices) {
+    const sel = $("v2KfEditModel");
+    if (!sel || !choices) return;
+    const def = (choices.edit || []).find(o => o.id === choices.edit_default) || {};
+    sel.replaceChildren(new Option(`Auto (${def.label || "none installed"})`, "auto"), ...(choices.edit || []).map((o) => {
+      const opt = new Option(o.ready === false ? `${o.label} (not ready: start ComfyUI with it)` : o.label, o.id);
+      return opt;
+    }));
+    sel.value = choices.edit_step || "auto";
+    if (!sel.dataset.wired) {
+      sel.dataset.wired = "1";
+      sel.addEventListener("change", async () => {
+        const proj = v2KfState.project || slug;
+        await rawCallApi("/api/v2_step_models", { project: proj, step: "18edit", model_id: sel.value }).catch(() => {});
+        setV2KfStatus(`✓ Edit model for every shot: ${sel.selectedOptions[0]?.textContent || sel.value}`);
+        loadV2Keyframes();
+      });
+    }
+  }
+
+  // A shot's own models and what Step 18 does with it (crowded_passes.drawing_plan): on its card, with the pictures
+  // each pass used (the pass-1 picture and the line-ups), so they can be opened and checked.
+  function buildV2KfModelsBox(shot) {
+    const choices = v2KfState.model_choices;
+    const plan = shot.drawing_plan || {};
+    if (!choices && !(plan.steps || []).length) return null;
+    const box = document.createElement("section");
+    box.className = "v2-kf-models";
+    box.setAttribute("aria-label", `Models and plan of ${shot.id}`);
+    if (choices) {
+      const grid = document.createElement("div");
+      grid.className = "v2-kf-models__pick";
+      const pick = (kind, label, list, stepLabel) => {
+        const id = `v2KfShot${kind}-${shot.id}`;
+        const lab = document.createElement("label");
+        lab.htmlFor = id;
+        lab.textContent = label;
+        const sel = document.createElement("select");
+        sel.id = id;
+        sel.append(new Option(stepLabel, "step"), ...list.map(o => {
+          const opt = new Option(o.ready === false ? `${o.label} (not ready)` : o.label, o.id);
+          opt.disabled = o.ready === false && (shot.models || {})[kind] !== o.id;
+          return opt;
+        }));
+        sel.value = (shot.models || {})[kind] || "step";
+        sel.addEventListener("change", async () => {
+          sel.disabled = true;
+          try {
+            await callApi("/api/v2_keyframe_shot_model", { project: v2KfState.project, id: shot.id, kind, model: sel.value });
+            setV2KfStatus(`✓ ${shot.id}: ${label.toLowerCase()} ${sel.value === "step" ? "follows Step 18" : sel.selectedOptions[0].textContent}. Generate the shot to use it.`);
+            loadV2Keyframes();
+          } catch (e) {
+            setV2KfStatus(`Could not set the model of ${shot.id}: ${e.message || e}`, true);
+          } finally {
+            sel.disabled = false;
+          }
+        });
+        grid.append(lab, sel);
+      };
+      pick("draw", "Draw with", choices.draw || [], "Step 18's keyframe model");
+      pick("edit", "Edit with", choices.edit || [], "Step 18's edit model");
+      box.append(grid);
+    }
+    if ((plan.steps || []).length) {
+      const ol = document.createElement("ol");
+      for (const s of plan.steps) {
+        const li = document.createElement("li");
+        li.textContent = s;
+        ol.append(li);
+      }
+      box.append(ol);
+    }
+    if (shot.last_model) {
+      const m = document.createElement("div");
+      m.style.marginTop = "4px";
+      m.textContent = `Last drawn with: ${shot.last_model}`;
+      box.append(m);
+    }
+    for (const [key, title] of [["pass2_instruction", "Pass 2 instruction to the edit model"], ["fix_instruction", "Fix instruction to the edit model"]]) {
+      if (!plan[key]) continue;
+      const d = document.createElement("details");
+      const sm = document.createElement("summary");
+      sm.textContent = title;
+      const p = document.createElement("p");
+      p.textContent = plan[key];
+      d.append(sm, p);
+      box.append(d);
+    }
+    if ((plan.pictures || []).length) {
+      const pics = document.createElement("div");
+      pics.className = "v2-kf-models__pics";
+      for (const pic of plan.pictures) {
+        const a = document.createElement("a");
+        a.href = pic.url;
+        a.target = "_blank";
+        a.rel = "noopener noreferrer";
+        const img = document.createElement("img");
+        img.src = pic.url;
+        img.alt = `${shot.id} ${pic.what}`;
+        img.loading = "lazy";
+        img.width = 96;
+        img.height = 54;
+        const cap = document.createElement("span");
+        cap.textContent = pic.what;
+        a.append(img, cap);
+        pics.append(a);
+      }
+      box.append(pics);
+    }
+    return box;
+  }
+
   // Step 18's "Keyframe model" list: the same pick as the small list in the step's header, next to the Generate button.
   function fillV2KfModel(info) {
     const sel = $("v2KfModel"), note = $("v2KfModelNote");
@@ -2268,6 +2493,7 @@
 
     // Auto-refresh active step data on entry so upstream/downstream edits are always live
     reloadV2Step(currentStep);
+    if (currentStep === 18 || currentStep === 19) refreshV2AutopilotReview(currentStep);
 
     // Check for storyline drift, update the step bar, and load step autopilot
     checkStepStorylineDrift();
@@ -12521,6 +12747,8 @@
         }
         card.appendChild(refBar);
       }
+      const modelsBox = buildV2KfModelsBox(shot);
+      if (modelsBox) card.appendChild(modelsBox);
 
       // Editable visual prompt
       const ta = document.createElement("textarea");
@@ -13352,6 +13580,8 @@
       v2KfState.missing_set_plates = data.missing_set_plates || [];
       v2KfState.total_shots = data.total_shots || 0;
       v2KfState.rendered_shots = data.rendered_shots || 0;
+      v2KfState.model_choices = data.model_choices || null;
+      fillV2KfEditModel(slug, v2KfState.model_choices);
       if (!v2KfState.activeSceneId || !v2KfState.scenes.some(s => s.id === v2KfState.activeSceneId)) {
         v2KfState.activeSceneId = (v2KfState.scenes[0] && v2KfState.scenes[0].id) || "";
       }

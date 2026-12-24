@@ -103,3 +103,35 @@ def test_a_move_written_without_a_reason_gets_the_one_it_implies():
                                   "action": "A golden glow outlines the box."}) == "push in"                     # not about Sam: no guess
     assert shot_list.move_phrase({"movement": "handheld", "characters": ["Sam"], "action": "Sam grips the console."}) == "handheld"
     assert shot_list.move_phrase({"movement": "tilt", "characters": ["Rex"], "action": "Rex sits."}) == "tilt"  # a tilt implies no subject
+
+
+def test_a_character_the_scene_does_not_have_is_taken_out_of_its_shots():
+    """The shot writer put the mother on the imagined starship ("all characters on the command deck")."""
+    import shot_list
+    sc = {"block": {"characters": ["Sam", "Rex", "Max"]},
+          "elements": [{"type": "action", "text": "The ship threads through the rings."},
+                       {"type": "dialogue", "character": "SAM, REX", "text": "Wow!"}]}
+    shots = [{"characters": ["Sam", "Rex", "Mom"], "framing": {"Mom": "back only"},
+              "action": "The crew faces the viewscreen. Mom stands one step behind Sam.", "blocking": "Mom at left. Rex sits."},
+             {"characters": ["Captain Sam"], "action": "Captain Sam salutes."}]
+    assert shot_list.keep_scene_cast(shots, sc) == ["Mom"]
+    assert shots[0]["characters"] == ["Sam", "Rex"] and shots[0]["framing"] == {}
+    assert shots[0]["action"] == "The crew faces the viewscreen." and shots[0]["blocking"] == "Rex sits."
+    assert shots[1]["characters"] == ["Captain Sam"]                     # a role title of a cast member stays
+    assert shot_list.keep_scene_cast([{"characters": ["Mom"], "action": "x"}], {"block": {}, "elements": []}) == []
+
+
+def test_the_shot_writer_is_told_who_is_in_the_scene():
+    import shot_list
+    line = shot_list.in_scene_line({"block": {"characters": ["Sam", "Rex (a dog)", "Rex"]}})
+    assert line.startswith("IN THIS SCENE: only Sam, Rex.") and "the crew" in line
+    assert shot_list.in_scene_line({"block": {}}) == ""
+    assert "{in_scene}" in shot_list.SCENE_PROMPT
+
+
+def test_the_shot_writer_is_given_the_scenes_story():
+    """The plan's goal, conflict, turning point and outcome of each scene were only checked and shown."""
+    import shot_list
+    line = shot_list.story_line({"story": {"goal": "Sam wants to reach the moon", "turning_point": "Rex finds the map"}})
+    assert line.startswith("THE SCENE'S STORY: goal: Sam wants to reach the moon; turning point: Rex finds the map.")
+    assert "land the turning point" in line and shot_list.story_line({}) == "" and "{story}" in shot_list.SCENE_PROMPT

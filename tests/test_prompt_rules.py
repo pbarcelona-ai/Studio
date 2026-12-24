@@ -121,6 +121,41 @@ def test_step18_retry_without_patch_keeps_new_seeds(monkeypatch, tmp_path):
     assert calls == [1, 1] and not qa["passed"] and png.read_bytes() == b"x"
 
 
+def test_step18_a_fault_is_first_fixed_by_the_edit_model(monkeypatch, tmp_path):
+    """The keyframe model drew the picture; the edit model fixes it (the extra one out) before anything is drawn anew."""
+    from studio_app import cast_check, routes_post as rp
+
+    monkeypatch.setenv("STUDIO_CAST_CHECK", "1")
+    png = tmp_path / "S001-01.png"
+    png.write_bytes(b"first")
+    answers = [["1 extra person in the picture"], []]
+    monkeypatch.setattr(cast_check, "check_picture",
+                        lambda *_a, **_k: {"ran": True, "passed": not answers[0], "problems": answers.pop(0)})
+    monkeypatch.setattr(rp, "_log_lesson", lambda *a: None)
+    calls = []
+
+    def fix(faults):
+        calls.append(("edit", faults))
+        png.write_bytes(b"fixed")
+    qa = rp._cast_checked_picture(tmp_path, png, ["Fox"], part_shot=False, again=lambda: calls.append("seed"),
+                                  tries=3, edit_fix=fix)
+    assert calls == [("edit", ["1 extra person in the picture"])]
+    assert qa["passed"] and qa["fixed_by"] == "edit" and png.read_bytes() == b"fixed"
+
+
+def test_step18_a_shot_can_have_its_own_keyframe_model(tmp_path):
+    """A shot's pick on its card (keyframes_v2.json shot_models) wins over Step 18's for that shot's pictures."""
+    from studio_app import routes_post as rp
+    import json
+    kdir = tmp_path / "steps" / "18_keyframes"
+    (kdir / "keyframes").mkdir(parents=True)
+    (kdir / "keyframes_v2.json").write_text(json.dumps({"shot_models": {"S001-02": {"draw": "flux2-klein-9b"}}}))
+    (kdir / "step_models.json").write_text(json.dumps({"18": "flux2-klein-4b"}))
+    assert rp._infer_step_default_model(kdir / "keyframes" / "S001-02.png") == "flux2-klein-9b"
+    assert rp._infer_step_default_model(kdir / "keyframes" / "S001-02.end.png") == "flux2-klein-9b"
+    assert rp._infer_step_default_model(kdir / "keyframes" / "S001-01.png") == "flux2-klein-4b"
+
+
 def test_patch_for_a_cast_with_people():
     facts = [{"name": "Mom", "kind": "person"}]
     p = pr.patch("Mom waves.", ["1 extra person in the picture"], facts)

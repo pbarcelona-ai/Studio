@@ -41,6 +41,37 @@ def load(pd: Path) -> dict[str, Any]:
     return data if isinstance(data, dict) else {}
 
 
+SHOT_MODEL_KINDS = ("draw", "edit")
+
+
+def shot_models(pd: Path) -> dict[str, dict[str, str]]:
+    """{shot: {"draw": model, "edit": model}}: a shot's own picks on its card (the step's picks apply otherwise)."""
+    raw = load(pd).get("shot_models") or {}
+    return {str(s): {k: str(v) for k, v in m.items() if k in SHOT_MODEL_KINDS and v}
+            for s, m in raw.items() if isinstance(m, dict)} if isinstance(raw, dict) else {}
+
+
+def set_shot_model(pd: Path, sid: str, kind: str, model: str) -> dict[str, str]:
+    """Pick `model` for `sid` ("draw": the keyframe model, "edit": the model that fixes and adds); "" or "step" goes
+    back to the step's pick. Returns the shot's picks."""
+    if kind not in SHOT_MODEL_KINDS:
+        raise ValueError(f"kind is one of {', '.join(SHOT_MODEL_KINDS)}")
+    meta = load(pd)
+    allm = meta.get("shot_models") if isinstance(meta.get("shot_models"), dict) else {}
+    mine = dict(allm.get(sid) or {})
+    if model and model != "step":
+        mine[kind] = model
+    else:
+        mine.pop(kind, None)
+    if mine:
+        allm[sid] = mine
+    else:
+        allm.pop(sid, None)
+    meta["shot_models"] = allm
+    save(pd, meta)
+    return mine
+
+
 def kept(meta: dict[str, Any]) -> set[str]:
     """The shots whose prompt no automatic rebuild may replace: the locked ones and the ones you edited."""
     return {str(x) for x in (meta.get("locked") or [])} | {str(x) for x in (meta.get("user_edited") or [])}

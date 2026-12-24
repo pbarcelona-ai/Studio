@@ -674,6 +674,84 @@ def _scene_wardrobe_context(pdir: Path, sc: dict) -> str:
     return "\n".join(lines)
 
 
+def scene_cast(sc: dict) -> set[str]:
+    """The lower-case names that belong in a scene: its plan's cast, everyone who speaks in it ("SAM, REX" is two)
+    and every name its action mentions. Empty when the scene says nobody (an old project: nothing is checked)."""
+    names = {re.sub(r"\s*\([^)]*\)", "", str(n)).strip().lower() for n in (sc.get("block") or {}).get("characters") or []}
+    for e in sc.get("elements") or []:
+        if isinstance(e, dict) and e.get("type") == "dialogue":
+            names |= {re.sub(r"\s*\([^)]*\)", "", n).strip().lower() for n in str(e.get("character") or "").split(",")}
+    return {n for n in names if n}
+
+
+STORY_FIELDS = ("goal", "conflict", "turning_point", "outcome")
+
+
+def story_line(sc: dict) -> str:
+    """The scene's story for the shot writer, from the plan (Step 07): what the character wants, what stands in the
+    way, the turning point and what changes. Worked out for every scene and, before this, only checked and shown."""
+    st = sc.get("story") or {}
+    parts = [f"{k.replace('_', ' ')}: {st[k]}" for k in STORY_FIELDS if st.get(k)]
+    if not parts:
+        return ""
+    turn = " The shots must land the turning point: give it its own shot." if st.get("turning_point") else ""
+    return "THE SCENE'S STORY: " + "; ".join(parts) + "." + turn
+
+
+def in_scene_line(sc: dict) -> str:
+    """The line that tells the shot writer who is in this scene (it is shown the film's whole cast): "" when the scene
+    names nobody. Without it the mother was put on the imagined starship ("all characters on the command deck")."""
+    names = [re.sub(r"\s*\([^)]*\)", "", str(n)).strip() for n in (sc.get("block") or {}).get("characters") or []]
+    names = list(dict.fromkeys(n for n in names if n))
+    if not names:
+        return ""
+    return (f"IN THIS SCENE: only {', '.join(names)}. Put no other character in any shot of it, and write each one's name "
+            f"(never \"the crew\", \"everyone\" or \"all characters\").")
+
+
+def keep_scene_cast(shots: list[dict], sc: dict) -> list[str]:
+    """Take out of the shots a character the scene does not have, and the sentences that place them: the shot writer
+    put the mother on the imagined starship ("all characters on the command deck") in a scene she is not in. A name
+    whose word is a cast name ("Captain Sam" for Sam) stays. Returns the names taken out."""
+    cast = scene_cast(sc)
+    if not cast:
+        return []
+    action = " ".join(str(e.get("text") or "") for e in sc.get("elements") or [] if isinstance(e, dict)).lower()
+
+    def belongs(name: str) -> bool:
+        low = re.sub(r"\s*\([^)]*\)", "", name).strip().lower()
+        words = set(re.findall(r"[a-z][a-z'-]+", low))
+        return low in cast or bool(words & cast) or bool(low and re.search(rf"\b{re.escape(low)}\b", action))
+
+    gone: list[str] = []
+    for sh in shots:
+        out = [c for c in sh.get("characters") or [] if not belongs(str(c))]
+        if not out:
+            continue
+        sh["characters"] = [c for c in sh["characters"] if c not in out]
+        if isinstance(sh.get("framing"), dict):
+            sh["framing"] = {k: v for k, v in sh["framing"].items() if k not in out}
+        rx = re.compile("|".join(rf"\b{re.escape(re.sub(r'\s*\([^)]*\)', '', str(c)).strip())}\b" for c in out), re.I)
+        for k in ("composition", "blocking", "action", "end", "expression"):
+            sents = re.split(r"(?<=[.!?])\s+", str(sh.get(k) or ""))
+            kept = " ".join(s for s in sents if not rx.search(s))
+            if kept.strip() or k != "action":
+                sh[k] = kept.strip()
+        gone += [c for c in out if c not in gone]
+    return gone
+
+
+def scene_by_id(pdir: Path, sc_id: str) -> dict:
+    """One scene as scenes_of gives it ({"block": {"characters"}, "elements"}), or {} (no plan or no screenplay)."""
+    try:
+        plan = adaptation.load(pdir) or {}
+        s = next((x for x in plan.get("scenes") or [] if str(x.get("id") or "") == str(sc_id)), None)
+        sc = screenplay.load_scene(pdir, s["id"]) if s else None
+    except (OSError, ValueError, KeyError, TypeError):
+        return {}
+    return {"id": s["id"], "elements": sc.get("elements") or [], "block": {"characters": s.get("characters") or []}} if sc else {}
+
+
 def scenes_of(pdir: Path) -> list[dict]:
     plan = adaptation.load(pdir) or {}
     try:
@@ -694,7 +772,7 @@ def scenes_of(pdir: Path) -> list[dict]:
                 "time_of_day": s.get("time_of_day") or raw_blk.get("time_of_day") or "",
             }
             out.append({"id": s["id"], "heading": sc["heading"], "elements": sc["elements"], "seconds": float(s.get("seconds", 30)),
-                        "block": blk})
+                        "block": blk, "story": {k: str(s.get(k) or "").strip() for k in STORY_FIELDS if str(s.get(k) or "").strip()}})
     if not out:
         raise ShotListError("There is no screenplay yet: press Read it in first.")
     return out
@@ -791,6 +869,8 @@ Reply as JSON: {{"breakdown": {{"intent": "...", "emotional_beat": "...", "block
 
 THE CHARACTERS (from the continuity book):
 {people}
+{in_scene}
+{story}
 
 LOCKED SET & PROPS FOR THIS SCENE (match ONLY real furniture, windows, doors, and props listed here):
 {set_context}
@@ -857,7 +937,7 @@ def write(pdir: Path, ask: Ask, say: Callable[[str], None] = print, force: bool 
             text = sc["heading"] + "\n" + "\n".join((f"{e['character']}: " if e["type"] == "dialogue" else "") + e["text"] for e in sc["elements"])
             prompt = SCENE_PROMPT.format(n=i, of=len(scenes), types=", ".join(SHOT_TYPES), heights=", ".join(HEIGHTS), moves=", ".join(MOVES), motion_kinds=", ".join(MOTION_KINDS),
                                          transitions=", ".join(TRANSITIONS), seconds=round(sc_secs), shot_budget=shot_budget, rules=rules,
-                                         people=people(book, wardrobe_ctx),
+                                         people=people(book, wardrobe_ctx), in_scene=in_scene_line(sc), story=story_line(sc),
                                          set_context=set_ctx, scene=text + f"\nBLOCK: {json.dumps(sc['block'], ensure_ascii=False)}")
             roles, step = ["director", "cinematographer", "editor"], f"shot list: scene {i}"
             try:
@@ -868,6 +948,8 @@ def write(pdir: Path, ask: Ask, say: Callable[[str], None] = print, force: bool 
                 d = ask(prompt, roles, step, check_scene_reply)
             cache.write_text(json.dumps(d, ensure_ascii=False), encoding="utf-8")
         cleaned_shots = [clean_shot(s, n) for n, s in enumerate(d["shots"], 1)]
+        for name in keep_scene_cast(cleaned_shots, sc):
+            say(f"Scene {i}: {name} is not in this scene of the screenplay; taken out of its shots.")
         placed = place_missing_lines(cleaned_shots, spoken)       # a cached reply too: every line is filmed
         if placed:
             placed_lines.extend({"scene": sc["id"], **x} for x in placed)

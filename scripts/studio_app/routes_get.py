@@ -1423,6 +1423,7 @@ def _v2_keyframes(r: Request):
     user_edited_ids: set[str] = set()
     pending_edits_map: dict[str, Any] = {}
     anchors_map: dict[str, str] = {}
+    shot_models_map: dict[str, Any] = {}
     kf_meta = pd / "keyframes_v2.json"
     if kf_meta.is_file():
         try:
@@ -1431,11 +1432,24 @@ def _v2_keyframes(r: Request):
             locked_ids = {str(x) for x in (kf_doc.get("locked") or [])}
             user_edited_ids = {str(x) for x in (kf_doc.get("user_edited") or [])}
             pending_edits_map = kf_doc.get("pending_edits") or {}
+            if isinstance(kf_doc.get("shot_models"), dict):
+                shot_models_map = kf_doc["shot_models"]
             raw_anchors = kf_doc.get("anchors") or {}
             if isinstance(raw_anchors, dict):
                 anchors_map = {str(k): str(v) for k, v in raw_anchors.items() if str(k).strip() and str(v).strip()}
         except Exception as e:
             log.debug("keyframes_v2.json read failed: %s", e)
+
+    # the models of each shot: the keyframe model draws, the edit model changes (crowded shots' pass 2, fixes)
+    choices = _kf_model_choices(pd)
+    draw_labels = {o["id"]: o["label"] for o in choices["draw"]}
+    step_draw = choices["draw_step"]
+
+    def draw_label(own: str) -> str:
+        mid = own or step_draw
+        if not mid or mid == "auto":
+            return "the Step 18 keyframe model (Auto)"
+        return draw_labels.get(mid, mid)
 
     sl_path = pd / "shots" / "shotlist.json"
     saved_vid_prompts: dict[str, Any] = {}
@@ -1546,9 +1560,28 @@ def _v2_keyframes(r: Request):
             if has_img:
                 rendered_shots += 1
 
+            own_models = shot_models_map.get(sid) if isinstance(shot_models_map.get(sid), dict) else {}
+            last_render: dict[str, Any] = {}
+            if has_img:
+                try:
+                    last_render = json.loads((pd / "keyframes" / f"{sid}.render.json").read_text(encoding="utf-8")) or {}
+                except (OSError, ValueError):
+                    last_render = {}
+            d_plan: dict[str, Any] = {}
+            try:
+                from studio_app import crowd_passes
+                d_plan = crowd_passes.drawing_plan(pd, sid, [str(c) for c in (info.get("plan_cast") or [])],
+                                                   draw_label(str(own_models.get("draw") or "")), last=last_render)
+                d_plan["pictures"] = [{**x, "url": _picture_url(slug, pd, f"keyframes/_crowd/{x['name']}")}
+                                      for x in d_plan.get("pictures") or []]
+            except Exception as e:  # noqa: BLE001  the card shows no plan rather than no shot
+                log.debug("drawing plan of %s failed: %s", sid, e)
             shots_out.append({
                 "id": sid,
                 "scene": sc_id,
+                "models": {k: str(v) for k, v in own_models.items() if k in ("draw", "edit")},
+                "drawing_plan": d_plan,
+                "last_model": str(last_render.get("model") or ""),
                 "n": n,
                 "type": stype,
                 "lens_mm": lens,
@@ -1649,7 +1682,25 @@ def _v2_keyframes(r: Request):
         "total_shots": total_shots,
         "rendered_shots": rendered_shots,
         "gemini_ready": gemini_ready,
+        "model_choices": choices,
     }
+
+
+def _kf_model_choices(pd: Path) -> dict[str, Any]:
+    """The lists of Step 18's two pickers and of each shot's: the keyframe models (draw the first picture: the
+    installed sd-cli models that follow reference pictures, and ComfyUI) and the edit models (change a drawn one)."""
+    from studio_app import crowd_passes
+    draw: list[dict[str, Any]] = []
+    try:
+        from local_runners.sd_cli_runner import SdCliRunner
+        draw = [{"id": m["id"], "label": re.sub(r"\s*\((?:GGUF|Installed|12B GGUF)\)", "", str(m["label"])),
+                 "ready": bool(m["ready"])} for m in SdCliRunner().describe_consistency_models()]
+    except Exception as e:  # noqa: BLE001
+        log.debug("keyframe models not listed: %s", e)
+    draw.append({"id": "comfyui", "label": "FLUX.2 Klein through ComfyUI", "ready": True})
+    picks = _read_step_models(pd)
+    return {"draw": draw, "edit": crowd_passes.edit_choices(), "draw_step": picks.get("18", "auto"),
+            "edit_step": picks.get(crowd_passes.EDIT_STEP, "auto"), "edit_default": crowd_passes.DEFAULT_EDIT}
 
 
 def _merge_cast_spellings(pd: Path, chars: dict[str, dict[str, Any]], removed: set[str]) -> dict[str, dict[str, Any]]:

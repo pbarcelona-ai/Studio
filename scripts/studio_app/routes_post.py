@@ -4475,12 +4475,18 @@ def _render_compiled_keyframe(r: Request, slug: str, pd: Path, shot_id: str, pro
     picture's role and says only what the shot adds. No previous keyframe is chained in (a wrong leg was copied from
     shot to shot), the prompt is never cut, and the shot's end keyframe (`<shot>.end.png`) is rendered after it from
     the start keyframe, for Step 19. None when the shot is not in the shot list (the legacy builder takes it)."""
-    from studio_app import keyframe_context, keyframe_store, shot_compiler, shot_layout
+    from studio_app import crowd_passes, keyframe_context, keyframe_store, shot_compiler, shot_layout
 
     kf_ctx = keyframe_context.load_keyframe_project_context(slug, pd)
     plan = shot_compiler.plan_shot(pd, slug, shot_id, ctx=kf_ctx)
     if plan is None:
         return None
+    # three or more characters: drawn in two passes, the rest added at their true sizes (crowd_passes.py)
+    crowded = crowd_passes.applies(pd, list(plan["cast"]), r.body, shot_id)
+    # the keyframe model draws; the edit model (Step 18's Edit model, or the shot's own) fixes what the check finds
+    edit_id = crowd_passes.edit_model(pd, shot_id, r.body)
+    edit_ok = bool(edit_id) and crowd_passes.edit_ready(edit_id) and r.body.get("edit_fix") is not False
+    fix_note: dict[str, Any] = {}
     refs: list[Path] = list(plan["refs"])
     labels = " ".join(str(x.get("label") or "") for x in plan["roles"] if x.get("label"))
     # your own prompt keeps its words; the picture roles go in front when it does not name them
@@ -4494,7 +4500,7 @@ def _render_compiled_keyframe(r: Request, slug: str, pd: Path, shot_id: str, pro
         use_layout = os.environ.get("STUDIO_SHOT_LAYOUTS", "1").strip().lower() not in ("0", "false", "no", "off")
         # ...and off where the grey sketch does more harm than good (Gemini B2): FLUX.2 Klein 4B copies its blocks into
         # the picture, and with three or more pictures already (cast, props, set) one more crowds out the cast
-        if use_layout and (len(refs) >= 3 or _keyframe_model_is_klein4b(pd, out_png, str(r.body.get("engine") or ""))):
+        if use_layout and (crowded or len(refs) >= 3 or _keyframe_model_is_klein4b(pd, out_png, str(r.body.get("engine") or ""))):
             use_layout = False
     # the ComfyUI graph takes 4 pictures: there the layout goes in only when the plan leaves room
     room = len(refs) < 4 or "comfyui" not in (str(r.body.get("engine") or "auto").strip().lower(), _infer_step_default_model(out_png))
@@ -4519,13 +4525,49 @@ def _render_compiled_keyframe(r: Request, slug: str, pd: Path, shot_id: str, pro
                 text, out, aspect_ratio=aspect, ref_images=images, engine=req_engine, seed=sd, bypass_cache=fresh,
                 fresh_seed=fresh, extra_negative=style_negatives, max_prompt_chars=0)
 
-    model_used = draw(sent, out_png, refs, seed, fresh_seed)
     shot_entry = _shot_entry(pd, shot_id)
-    cast_qa = _cast_checked_picture(
-        pd, out_png, list(plan["cast"]), part_shot=_is_part_shot(shot_entry),
-        again=lambda: draw(sent, out_png, refs, -1, True),
-        again_patched=lambda faults: draw(_patched_prompt(pd, sent, faults), out_png, refs, -1, True),
-        tries=0 if r.body.get("cast_retry") is False else 2)
+    import random
+    pics = crowd_passes.pictures_of(plan, list(plan["cast"]))
+
+    def edit_fixer(png: Path, names: list[str]):
+        """The edit model's fix of `png` for the cast `names` (None without a ready edit model)."""
+        if not edit_ok:
+            return None
+
+        def fix(faults: list[str]) -> None:
+            fix_note.update(crowd_passes.fix(pd, png, names, faults, random.randint(0, 2**31 - 1), pictures=pics,
+                                             model=edit_id), faults=faults, model=edit_id)
+        return fix
+
+    def retries(n: int) -> int:                # the edit is one more try than the draws asked for
+        return 0 if r.body.get("cast_retry") is False else n + (1 if edit_ok else 0)
+
+    crowd: dict[str, Any] = {}
+    if crowded:
+        try:
+            crowd = crowd_passes.draw(
+                pd, slug, shot_id, out_png, list(plan["cast"]), ctx=kf_ctx, render=draw, plan=plan,
+                seed=seed if seed >= 0 else random.randint(0, 2**31 - 1),
+                check=lambda png, names, again, n: _cast_checked_picture(
+                    pd, png, names, part_shot=_is_part_shot(shot_entry), again=again, tries=retries(n),
+                    edit_fix=edit_fixer(png, names)))
+        except Exception as e:  # noqa: BLE001  the shot is drawn the usual way
+            log.warning("Step 18 %s: two-pass drawing failed: %s", shot_id, e)
+            crowd = {"passed": False, "why": str(e)[-300:]}
+    if crowd.get("passed"):
+        model_used, cast_qa = str(crowd["model"]), dict(crowd["qa"])
+    else:
+        if crowd:
+            log.info("Step 18 %s: two passes did not pass (%s); drawn in one", shot_id, crowd.get("why"))
+        model_used = draw(sent, out_png, refs, seed, fresh_seed)
+        cast_qa = _cast_checked_picture(
+            pd, out_png, list(plan["cast"]), part_shot=_is_part_shot(shot_entry),
+            again=lambda: draw(sent, out_png, refs, -1, True),
+            again_patched=lambda faults: draw(_patched_prompt(pd, sent, faults), out_png, refs, -1, True),
+            tries=retries(2), edit_fix=edit_fixer(out_png, list(plan["cast"])))
+    if cast_qa.get("fixed_by") == "edit" and edit_id:
+        model_used = f"{model_used} + {edit_id} (fix)"
+    crowd_note = ({k: crowd.get(k) for k in ("passed", "pass1", "added", "prompts", "lineup", "why")} if crowd else {})
 
     # the end keyframe: where the shot arrives (Step 19 animates from the start picture to it)
     end_info: dict[str, Any] = {"rendered": False}
@@ -4575,8 +4617,12 @@ def _render_compiled_keyframe(r: Request, slug: str, pd: Path, shot_id: str, pro
         "characters": plan["cast"],
         "layout": str(layout) if layout is not None else "",
         "rendered_with_findings": [p for p, _ in found],
-        "cast_check": {k: cast_qa.get(k) for k in ("ran", "passed", "problems", "figures", "rerenders", "model")},
+        "cast_check": {k: cast_qa.get(k) for k in ("ran", "off", "passed", "problems", "figures", "rerenders", "model",
+                                                   "fixed_by")},
         "end_frame": end_info,
+        "crowd_passes": crowd_note,
+        "edit_model": edit_id,
+        "edit_fix": fix_note,
     })
     if _is_monochrome_project(str(kf_ctx.get("look") or ""), str(kf_ctx.get("style_prefix") or ""), pd):
         _enforce_monochrome_png(out_png)
@@ -4587,8 +4633,11 @@ def _render_compiled_keyframe(r: Request, slug: str, pd: Path, shot_id: str, pro
         "sent_prompt": sent, "prompt_mode": "compiled", "refs_used": len(refs),
         "roles": [{k: v for k, v in x.items() if k != "path"} for x in plan["roles"]],
         "resolved_characters": plan["cast"], "seed_used": seed, "continuity_mode": "references",
-        "cast_check": {k: cast_qa.get(k) for k in ("ran", "passed", "problems", "rerenders")},
+        "cast_check": {k: cast_qa.get(k) for k in ("ran", "passed", "problems", "rerenders", "fixed_by")},
         "end_frame": end_info,
+        "crowd_passes": crowd_note,
+        "edit_model": edit_id,
+        "edit_fix": fix_note,
         "layout_url": f"/file/{slug}/{'/'.join(shot_layout.LAYOUT_DIR)}/{layout.name}" if layout is not None else "",
     }
 
@@ -4909,7 +4958,7 @@ def _v2_keyframe_render(r: Request):
         "references": [str(p) for p in ref_imgs],
         "characters": ref_pack["resolved_characters"],
         "rendered_with_findings": [p for p, _ in found],
-        "cast_check": {k: cast_qa.get(k) for k in ("ran", "passed", "problems", "figures", "rerenders", "model")},
+        "cast_check": {k: cast_qa.get(k) for k in ("ran", "off", "passed", "problems", "figures", "rerenders", "model")},
     })
     if _is_monochrome_project(str(ref_pack.get("look") or ""), str(ref_pack.get("style_prefix") or ""), pd):
         _enforce_monochrome_png(out_png)
@@ -5431,6 +5480,15 @@ def _infer_step_default_model(out_path: Path) -> str:
             break
     if not step_num:
         return ""
+    if step_num == str(step_numbers.KEYFRAMES):         # a shot's own pick on its card (keyframes_v2.json shot_models)
+        sid = out_path.name.split(".")[0]
+        try:
+            meta = json.loads((out_path.parent.parent / "keyframes_v2.json").read_text(encoding="utf-8"))
+            own = str((((meta.get("shot_models") or {}).get(sid) or {}).get("draw")) or "").strip()
+            if own and own != "auto":
+                return own
+        except (OSError, ValueError, AttributeError):
+            pass
     doc: Any = {}
     for parent in list(out_path.parents)[:4]:
         sm_path = parent / "step_models.json"
@@ -5466,6 +5524,27 @@ def _keyframe_engine(out_png: Path, engine: str) -> str:
 
 
 _STEP_MODELS_LOCK = threading.Lock()
+
+
+@route("POST", "/api/v2_keyframe_shot_model")
+def _v2_keyframe_shot_model(r: Request):
+    """A shot's own model on its Step 18 card: {project, id, kind: "draw" | "edit", model} ("" or "step": the step's
+    pick). Returns the shot's picks and what Step 18 will do with it."""
+    from studio_app import crowd_passes, keyframe_store
+    slug = str(r.body.get("project") or "").strip()
+    sid = "".join(c for c in str(r.body.get("id") or "") if c.isalnum() or c in "-_")
+    kind = str(r.body.get("kind") or "").strip()
+    model = str(r.body.get("model") or "").strip()
+    if not slug or not sid:
+        raise PlanError("project and id are required")
+    if kind == "edit" and model not in ("", "step", crowd_passes.OFF, *crowd_passes.EDIT_MODELS):
+        raise PlanError(f"unknown edit model {model}")
+    pd = pdir(slug, "book")
+    try:
+        picks = keyframe_store.set_shot_model(pd, sid, kind, model)
+    except ValueError as e:
+        raise PlanError(str(e)) from e
+    return {"status": "ok", "id": sid, "models": picks}
 
 
 @route("POST", "/api/v2_step_models")
@@ -7376,14 +7455,16 @@ def _is_part_shot(sh: dict[str, Any]) -> bool:
 
 
 def _cast_checked_picture(pd: Path, png: Path, names: list[str], *, part_shot: bool, again, tries: int = 2,
-                          again_patched=None) -> dict[str, Any]:
+                          again_patched=None, edit_fix=None) -> dict[str, Any]:
     """The cast check of a picture just rendered (studio_app.cast_check): when it finds a fault, the picture is made
     anew up to `tries` times and the one with the fewest faults is kept. The first retry is `again()` (a fresh seed);
     later ones are `again_patched(faults)` when given: the prompt with a line per fault (prompt_rules.patch): on film 2 a
     new seed fixed one of three faulty shots (two Bixes) and left the others. Each fault and what fixed it goes to
-    prompt_library/_lessons.jsonl. STUDIO_CAST_CHECK=0 turns it off."""
+    prompt_library/_lessons.jsonl. STUDIO_CAST_CHECK=0 turns it off.
+    `edit_fix(faults)`: the edit model fixes the picture itself (an extra figure out, a missing one in from the
+    cast's line-up); given, it is the first retry, before any drawing anew."""
     if os.environ.get("STUDIO_CAST_CHECK", "1").strip().lower() in ("0", "false", "no", "off"):
-        return {"ran": False, "passed": True, "problems": [], "rerenders": 0}
+        return {"ran": False, "off": True, "passed": True, "problems": [], "rerenders": 0}
     from studio_app import cast_check
     qa = cast_check.check_picture(pd, png, names, part_shot=part_shot)
     first_faults = list(qa.get("problems") or [])
@@ -7392,9 +7473,16 @@ def _cast_checked_picture(pd: Path, png: Path, names: list[str], *, part_shot: b
     done = 0
     while qa.get("ran") and not qa.get("passed") and done < tries:
         done += 1
-        how = "prompt patch" if (done >= 2 and again_patched is not None) else "new seed"
+        k = done - (1 if edit_fix is not None else 0)          # the draws after the edit
+        how = ("edit" if (edit_fix is not None and done == 1) else
+               "prompt patch" if (k >= 2 and again_patched is not None) else "new seed")
         try:
-            again_patched(list(dict.fromkeys(seen))) if how == "prompt patch" else again()
+            if how == "edit":
+                edit_fix(list(qa.get("problems") or []))
+            elif how == "prompt patch":
+                again_patched(list(dict.fromkeys(seen)))
+            else:
+                again()
         except Exception as e:  # noqa: BLE001 - a failed re-render keeps the first picture
             log.debug("cast check re-render failed: %s", e)
             break
@@ -7409,6 +7497,7 @@ def _cast_checked_picture(pd: Path, png: Path, names: list[str], *, part_shot: b
                     list(best[2].get("problems") or []), done)
     qa = dict(best[2])
     qa["rerenders"] = done
+    qa["fixed_by"] = best[3] if best[3] != "first" else ""
     return qa
 
 
@@ -11478,17 +11567,33 @@ def _v2_expression_sheet(r: Request):
 
 @route("POST", "/api/v2_cast_lineup")
 def _v2_cast_lineup(r: Request):
-    """Step 11: the scale line-up, the cast (up to 4, from their front views) side by side on one ground line at their
-    true relative size (`assets/turnarounds/cast_lineup.png`)."""
+    """Step 12: the scale line-up, the cast side by side on one ground line at their true relative size
+    (`assets/turnarounds/cast_lineup.png`). With the screenplay's sizes (Step 08, item_sizes.py) it is measured, not
+    drawn: every character's front view scaled to its real height (size_scale.lineup); {"names": [...]} makes the
+    line-up of a group (lineup_<names>.png). Without sizes, the image model draws it (up to 4)."""
     import cast_records
     import continuity_book
     import character_identity
+    import item_sizes
+    import size_scale
 
     slug = str(r.body.get("project") or "").strip()
     if not slug:
         raise PlanError("project is required")
     pd = pdir(slug, "book")
     t_dir = pd / "assets" / "turnarounds"
+    if item_sizes.load(pd).get("items"):
+        cast = [str(c.get("name")) for c in (continuity_book.load(pd) or {}).get("characters") or []
+                if isinstance(c, dict) and c.get("name")]
+        group = [str(n) for n in r.body.get("names") or [] if str(n).strip()]
+        got = size_scale.lineup(pd, group or cast, t_dir, None if group else t_dir / "cast_lineup.png")
+        if got.get("status") == "ok":
+            name = Path(got["path"]).name
+            return {"status": "ok", "scaled": True, "characters": [f["name"] for f in got["figures"]],
+                    "figures": len(got["figures"]), "sizes": got["figures"], "left_out": got["left_out"],
+                    "image_url": f"/file/{slug}/assets/turnarounds/{name}"}
+        if group:                                     # a group's line-up is never the whole cast drawn by a model
+            return {"status": "skipped", "scaled": False, "message": got.get("message") or "", "left_out": got.get("left_out") or []}
     names, heights, refs = [], [], []
     for c in (continuity_book.load(pd) or {}).get("characters") or []:
         if not isinstance(c, dict) or len(refs) >= 4:
@@ -12143,7 +12248,8 @@ def _beat_motion_prompt(pd: Path, shot_id: str, duration: Any = None, *, style_i
     char_str = (chars[0] if len(chars) == 1 else ", ".join(chars[:-1]) + " and " + chars[-1]) if chars else ""
     cam_move = str((target_shot or {}).get("movement") or "locked camera").strip()
     action = str(action or (target_shot or {}).get("action") or (target_shot or {}).get("composition") or "performs the key story beat smoothly").strip().rstrip(".")
-    expr = str((target_shot or {}).get("expression") or "a natural expressive reaction").strip().rstrip(".")
+    expr = str((target_shot or {}).get("expression") or ((target_scene or {}).get("breakdown") or {}).get("performance")
+               or "a natural expressive reaction").strip().rstrip(".")   # the scene's acting notes when the shot has none
     if re.match(r"(?i)^\s*(?:n/?a|none|no\s+one|nobody|no\s+characters?|[-—–]+)\b", expr) or (not chars and
                                                                                          expr == "a natural expressive reaction"):
         expr = ""

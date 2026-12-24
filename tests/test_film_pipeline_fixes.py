@@ -152,13 +152,15 @@ def test_whole_film_stems_default_to_planned_runtime(tmp_path, monkeypatch):
 
 @needs_ffmpeg
 def test_video_render_auto_uses_planned_length_and_runs_as_job(tmp_path, monkeypatch):
-    from local_runners import wan_diffusers_runner
+    from local_runners import comfyui_runner, wan_diffusers_runner
     from studio_app import render_jobs
 
     pd = _project(tmp_path, [("S001", 1, 2.5)])
     monkeypatch.setattr(rp, "pdir", lambda slug, kind="book": pd)
     monkeypatch.setattr(wan2gp_runner.Wan2GPRunner, "is_installed", lambda self: False)
     monkeypatch.setattr(wan_diffusers_runner.WanDiffusersRunner, "is_installed", lambda self: False)
+    # a ComfyUI running on this computer took the shot (a real render, and not the fallback this test is about)
+    monkeypatch.setattr(comfyui_runner.ComfyUIRunner, "is_installed", lambda self: False)
     kf = pd / "keyframes" / "S001-01.png"
     kf.parent.mkdir(parents=True)
     subprocess.run([FFMPEG, "-v", "error", "-y", "-f", "lavfi", "-i", "testsrc=size=640x360", "-frames:v", "1", str(kf)], check=True)
