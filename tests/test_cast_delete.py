@@ -90,7 +90,11 @@ def test_v2_cast_delete_removes_character_everywhere_and_hides_from_cast_and_tur
         "create_character_from_description",
         lambda s, n, d, t: {"series": s, "name": n, "description": d, "visual_token": t},
     )
-    monkeypatch.setattr(routes_post.character_tokens, "save_character", lambda ch: pd / "char.json")
+    def _save(ch):                                     # the dossier file, under the character's own name
+        f = pd / f"{routes_post.character_tokens.slugify(ch['name'])}.json"
+        f.write_text("{}", encoding="utf-8")
+        return f
+    monkeypatch.setattr(routes_post.character_tokens, "save_character", _save)
     routes_post._ch_create({"series": slug, "name": "Ghost Extra", "description": "Back again"})
     listed2 = routes_get._ch_list(Request(query={"action": ["list"], "series": [slug]}))
     assert "ghost extra" not in listed2["removed"]
@@ -159,46 +163,48 @@ def test_cast_sync_from_book_overwrites_description_and_preserves_refs(tmp_path:
 
     # Seed existing Step 11 dossier + role/costume variant dossiers with stale gold uniform
     character_tokens.save_character({
-        "name": "Tommy",
+        "name": "Sam",
         "series": slug,
         "visual_token": "old gold uniform",
         "description": "old gold shirt, black pants",
         "clothing": "old gold shirt",
         "archetype": "child_explorer",
-        "reference_images": ["ref_tommy.png"],
+        "reference_images": ["ref_sam.png"],
     })
     character_tokens.save_character({
-        "name": "CAPTAIN TOMMY",
+        "name": "CAPTAIN SAM",
         "series": slug,
-        "visual_token": "CAPTAIN TOMMY, solid gold tunic, solid black trousers",
+        "visual_token": "CAPTAIN SAM, solid gold tunic, solid black trousers",
         "description": "solid gold tunic",
     })
     character_tokens.save_character({
-        "name": "TOMMY (CAPTAIN)",
+        "name": "SAM (CAPTAIN)",
         "series": slug,
-        "visual_token": "TOMMY, solid gold tunic",
+        "visual_token": "SAM, solid gold tunic",
         "description": "",
     })
 
     # Seed updated Step 09 Continuity Book with new maroon Captain uniform
-    fresh_tok = 'Tommy, 5-year-old boy in solid brown t-shirt, blue jeans, white socks; as Captain wears solid maroon shirt with gold "C", solid black trousers, solid black boots.'
+    fresh_tok = 'Sam, 5-year-old boy in solid brown t-shirt, blue jeans, white socks; as Captain wears solid maroon shirt with gold "C", solid black trousers, solid black boots.'
     (book_dir / f"{slug}.json").write_text(
-        json.dumps({"characters": [{"name": "Tommy", "token": fresh_tok, "voice": "child", "personality": {}}]}),
+        json.dumps({"characters": [{"name": "Sam", "token": fresh_tok, "voice": "child", "personality": {}}]}),
         encoding="utf-8",
     )
 
     rep = character_tokens.sync_from_book(slug, slug, overwrite=True)
-    assert rep["updated"] == 3 and rep["added"] == 0
+    assert rep["updated"] == 2 and rep["added"] == 0             # the titled name is a character of its own (2026-12-24)
+    titled = character_tokens.get_series_dir(slug) / "captain_sam.json"
+    assert json.loads(titled.read_text(encoding="utf-8"))["description"] == "solid gold tunic"   # left as it was
 
-    for nm in ("Tommy", "CAPTAIN TOMMY", "TOMMY (CAPTAIN)"):
+    for nm in ("Sam", "SAM (CAPTAIN)"):
         ch = character_tokens.load_character(slug, nm)
         assert ch is not None
         assert ch["visual_token"] == fresh_tok
         assert ch["description"] == fresh_tok
         assert (ch.get("clothing") or "") == ""
-    tommy = character_tokens.load_character(slug, "Tommy")
-    assert tommy is not None
-    assert tommy["archetype"] == "child_explorer"
-    assert tommy["reference_images"] == ["ref_tommy.png"]
+    sam = character_tokens.load_character(slug, "Sam")
+    assert sam is not None
+    assert sam["archetype"] == "child_explorer"
+    assert sam["reference_images"] == ["ref_sam.png"]
 
 

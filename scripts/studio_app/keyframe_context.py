@@ -942,12 +942,20 @@ def resolve_shot_characters(
     ).lower()
     is_bridge = bool(_SPACE_BRIDGE_RE.search(heading))
 
-    # Build map of canonical_key -> list of cast profile names (variants)
+    # Build map of canonical_key -> list of cast profile names (variants): the same character's bracket and state
+    # names, plus its titled forms ("CAPTAIN SAM" for "SAM"), which are characters of their own (2026-12-24) but the
+    # one to draw when the shot lists "SAM" in a scene where Sam is in uniform.
     canon_variants: dict[str, list[str]] = {}
-    for rec in cast_profiles.values():
-        cn = rec["name"]
+    all_names = [rec["name"] for rec in cast_profiles.values()]
+    for cn in all_names:
         ck = character_identity.canonical_character_key(cn, known_names=known_names, overrides=overrides)
-        canon_variants.setdefault(ck, []).append(cn)
+        if cn not in canon_variants.setdefault(ck, []):
+            canon_variants[ck].append(cn)
+    for cn in all_names:
+        ck = character_identity.canonical_character_key(cn, known_names=known_names, overrides=overrides)
+        for other in all_names:
+            if other not in canon_variants[ck] and character_identity.is_titled_form(other, cn):
+                canon_variants[ck].append(other)
 
     resolved: list[str] = []
     seen_lower: set[str] = set()

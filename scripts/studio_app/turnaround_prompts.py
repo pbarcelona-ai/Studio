@@ -6,11 +6,17 @@ GET /api/v2_turnaround_prompts?project=&engine=
 <picture> is front, three_quarter, profile, back, canvas (all views in one picture), expressions or sheet (the 3-panel
 sheet). `used` is what the picture on the page was drawn with, kept in <project>/turnaround_prompts.json when it is
 drawn (an older picture: its saved prompt file). `next` is what the button would send now: the drawing routes work it
-out themselves with prompt_only, so the page never shows another text than the one sent."""
+out themselves with prompt_only, so the page never shows another text than the one sent. `editable`: the picture is
+drawn from one prompt, which the user may type (`hand`: the one typed is in use).
+
+POST /api/v2_turnaround_prompt_save {project, character, outfit_id, picture, text}
+    Keep a typed prompt for one picture (under "_hand" in the same file); the drawing routes send it as it is, its
+    "Negative:" paragraph as the negative prompt. An empty text goes back to the prompt Studio works out."""
 from __future__ import annotations
 
 import datetime as dt
 import json
+import re
 import threading
 from pathlib import Path
 from typing import Any
@@ -26,6 +32,11 @@ FILE = "turnaround_prompts.json"
 VIEWS = ("front", "three_quarter", "profile", "back_three_quarter", "back", "back_three_quarter_left", "profile_left",
          "three_quarter_left")   # the 360-degree ring (turnaround_sheet.RING_VIEWS)
 _LOCK = threading.Lock()
+HAND = "_hand"                      # the prompts typed on Step 12: {"<name>|<outfit>|<picture>": {text, when}}
+EDITABLE = (*VIEWS, "canvas", "expressions")   # the sheet is three prompts, one per panel: shown, not typed
+_NEG = re.compile(r"\n\s*Negative:[ \t]*", re.I)
+_TURN = re.compile(r"^Turned from the .*?\(Angles app\):\s*Rotate the camera 45 degrees to the (?:left|right)\.\s*",
+                   re.I | re.M)
 
 
 def as_text(prompts: list[dict[str, str]]) -> str:
@@ -63,6 +74,61 @@ def _change(pd: Path, name: str, entry: dict[str, str] | None) -> None:
         log.warning("could not keep the prompt of %s: %s", name, e)
 
 
+def _outfit(raw: Any) -> str:
+    """The outfit id as the drawing routes clean it ("Outfit2" -> "outfit2", none -> "default")."""
+    return "".join(c for c in str(raw or "").strip().lower() if c.isalnum() or c in "_-") or "default"
+
+
+def _hand_key(name: str, outfit: Any, picture: str) -> str:
+    return f"{str(name).strip().lower()}|{_outfit(outfit)}|{picture}"
+
+
+def hand(pd: Path, name: str, outfit: Any, picture: str) -> dict[str, str] | None:
+    """The prompt typed for this picture: {prompt, negative} (its "Negative:" paragraph split off), or None."""
+    row = (_load(pd).get(HAND) or {}).get(_hand_key(name, outfit, picture))
+    text = str((row or {}).get("text") or "").strip() if isinstance(row, dict) else ""
+    if not text:
+        return None
+    parts = _NEG.split(text, maxsplit=1)
+    return {"prompt": parts[0].strip(), "negative": parts[1].strip() if len(parts) > 1 else ""}
+
+
+def ring_details(text: str) -> str:
+    """A turned view's typed prompt without its "Turned from the ... (Angles app): Rotate the camera ..." heads: the
+    words the Angles app gets with its camera move (the move itself is fixed by the view)."""
+    lines = [ln.strip() for ln in _TURN.sub("", str(text or "")).splitlines() if ln.strip()]
+    return " ".join(dict.fromkeys(lines))         # a back turned twice repeats the same words on each line
+
+
+def split_turn(text: str) -> tuple[str, str]:
+    """A turned view's prompt as (camera moves, words): the moves are fixed by the view and shown above the box, the
+    box holds only the words, so a typed text reads back as typed (with the moves in it, it looked unsaved).
+    ("", text) when the text is not a turn."""
+    lines = [ln for ln in str(text or "").splitlines() if ln.strip()]
+    heads = [m.group(0).strip() for ln in lines if (m := _TURN.match(ln))]
+    if not lines or len(heads) != len(lines):
+        return "", text
+    return "\n".join(heads), ring_details(text)
+
+
+def set_hand(pd: Path, name: str, outfit: Any, picture: str, text: str) -> None:
+    with _LOCK:
+        data = _load(pd)
+        rows = data.get(HAND) if isinstance(data.get(HAND), dict) else {}
+        key = _hand_key(name, outfit, picture)
+        if text:
+            rows[key] = {"text": text, "when": dt.datetime.now().strftime("%Y-%m-%d %H:%M")}
+        else:
+            rows.pop(key, None)
+        if rows:
+            data[HAND] = rows
+        else:
+            data.pop(HAND, None)
+        tmp = pd / (FILE + ".tmp")
+        tmp.write_text(json.dumps(data, indent=1, ensure_ascii=False), encoding="utf-8")
+        tmp.replace(pd / FILE)
+
+
 def keep(pd: Path, picture: Path, prompts: list[dict[str, str]], model: str = "") -> None:
     _change(pd, picture.name, {"text": as_text(prompts), "model": str(model or ""),
                                "when": dt.datetime.now().strftime("%Y-%m-%d %H:%M")})
@@ -86,10 +152,12 @@ def _saved_file(pd: Path, name: str, view: str, outfit_id: str) -> dict[str, str
     return {"text": text, "model": "", "when": when, "saved_file": "1"} if text else None
 
 
-def _next(call: Any, body: dict[str, Any]) -> tuple[dict[str, str] | None, str]:
+def _next(call: Any, body: dict[str, Any]) -> tuple[dict[str, Any] | None, str]:
     try:
         res = call(Request(query={}, body={**body, "prompt_only": True}))
-        return {"text": as_text(res.get("prompts") or [])}, ""
+        prompts = res.get("prompts") or []
+        head, words = split_turn(as_text(prompts))
+        return {"text": words, "head": head, "count": len(prompts)}, ""
     except PlanError as e:                       # "Generate the Front View first"
         return None, str(e)
     except Exception as e:                       # one character's odd data must not hide every other prompt
@@ -107,6 +175,7 @@ def _v2_turnaround_prompts(r: Request):
     pd = routes_post.pdir(slug, "book")
     page = routes_get._v2_turnarounds(Request(query={"project": [slug]}, body={}))
     kept = _load(pd)
+    typed = kept.get(HAND) if isinstance(kept.get(HAND), dict) else {}
     out: dict[str, Any] = {}
     for c in page["characters"]:
         for of in c["outfits"]:
@@ -123,6 +192,36 @@ def _v2_turnaround_prompts(r: Request):
                 call = {"canvas": routes_post._v2_turnaround_views, "expressions": routes_post._v2_expression_sheet,
                         "sheet": routes_post._v2_turnaround_sheet}.get(key, routes_post._v2_turnaround_render)
                 nxt, note = _next(call, {**body, "view": key} if key in VIEWS else body)
-                rows[key] = {"used": used, "next": nxt, "note": note}
+                # one prompt that draws something (a mirrored view or a sheet built from the views draws nothing)
+                editable = (key in EDITABLE and nxt is not None and nxt.pop("count", 0) == 1
+                            and not nxt["text"].rstrip().endswith("nothing is drawn."))
+                rows[key] = {"used": used, "next": nxt, "note": note, "editable": editable,
+                             "hand": _hand_key(c["name"], of["id"], key) in typed}
             out.setdefault(c["name"], {})[of["id"]] = rows
     return {"characters": out}
+
+
+@route("POST", "/api/v2_turnaround_prompt_save")
+def _v2_turnaround_prompt_save(r: Request):
+    from . import routes_post
+
+    slug = str(r.body.get("project") or "").strip()
+    name = str(r.body.get("character") or "").strip()
+    picture = str(r.body.get("picture") or "").strip()
+    if not slug or not name:
+        raise PlanError("project and character are required")
+    if picture not in EDITABLE:
+        raise PlanError(f"the prompt of {picture or 'this picture'} cannot be typed: it is built from several prompts")
+    text = str(r.body.get("text") or "").replace("\r\n", "\n").strip()[:8000]
+    if text and not hand_text_ok(text):
+        raise PlanError("the prompt is only a Negative line: write what to draw above it")
+    pd = routes_post.pdir(slug, "book")
+    set_hand(pd, name, r.body.get("outfit_id"), picture, text)
+    log.info("Step 12 prompt of %s (%s, %s) %s", name, _outfit(r.body.get("outfit_id")), picture,
+             "typed by hand" if text else "back to automatic")
+    return {"status": "ok", "character": name, "picture": picture, "hand": bool(text)}
+
+
+def hand_text_ok(text: str) -> bool:
+    """A typed prompt says what to draw: not empty once its Negative paragraph is taken off."""
+    return bool(_NEG.split("\n" + text, maxsplit=1)[0].strip())

@@ -1,9 +1,10 @@
 """Character identity control for turnarounds, costume changes, and cast distinctness.
 
 Enforces three core rules across Step 12 (Turnarounds) and Step 18 (Keyframes):
-1. Same canonical character = same face/body regardless of outfit, title, or scene state
-   (e.g. ``TOMMY``, ``CAPTAIN TOMMY``, ``TOMMY (CRAYON-MARKED)`` all share identity ``tommy``;
-   ``JUDAH`` and ``FIRST OFFICER JUDAH`` share identity ``judah``).
+1. Same canonical character = same face/body regardless of a bracket note or scene state
+   (e.g. ``SAM``, ``SAM (CRAYON-MARKED)``, ``SAM - SPACESUIT`` all share identity ``sam``).
+   A title, rank or age in front of a name is a character of its own (2026-12-24): ``CAPTAIN SAM`` is not ``SAM``,
+   it gets its own cast sheet, as a change of form does.
 2. Whenever a generated picture already exists for a character (any outfit or variant),
    use it as the visual reference for subsequent costume/scene changes.
 3. Two characters with different canonical names must look visibly distinct UNLESS
@@ -25,7 +26,8 @@ _SUFFIX_STATE_RE = re.compile(r"\s+(?:[-–—]|::?)\s+.+$")
 # Explicit twin mention in character descriptions
 _TWIN_WORD_RE = re.compile(r"\b(?:identical\s+|fraternal\s+)?twins?\b", re.IGNORECASE)
 
-# Role, rank, costume, or age prefixes that describe a state/outfit of the same character
+# Role, rank, costume, or age titles. A name with one in front is a character of its own (2026-12-24): these only keep
+# "Captain Sam" from being matched to "Sam", and let a bare "HALE" find the book's "Inspector Hale".
 # (intentionally excludes gendered family/royalty nouns like mr/mrs/king/queen/prince/princess/mom/dad)
 _MULTI_WORD_PREFIXES: tuple[tuple[str, ...], ...] = (
     ("first", "officer"),
@@ -102,6 +104,7 @@ def auto_alias_links(full_names: list[str] | tuple[str, ...]) -> dict[str, str]:
     beside "Human Max") links to nobody. Possessive and family names ("Sam's Mom", "Mr. Smith") never link."""
     by_first: dict[str, set[str]] = {}
     by_last: dict[str, set[str]] = {}
+    by_titled: dict[str, set[str]] = {}         # "hale" -> {"Inspector Hale"}: a book name that is a title and one name
     singles: set[str] = set()
     for full in full_names:
         raw = str(full or "").strip()
@@ -109,26 +112,31 @@ def auto_alias_links(full_names: list[str] | tuple[str, ...]) -> dict[str, str]:
         if not raw or "'s " in low or "’s " in low:
             continue
         toks = _clean_tokens(_SUFFIX_STATE_RE.sub("", _PAREN_MOD_RE.sub(" ", raw)).strip())
+        titled = False
         while len(toks) > 1 and toks[0] in _SINGLE_WORD_PREFIXES:
             toks = toks[1:]
+            titled = True
         if any(t in _DISTINCT_RELATION_WORDS for t in toks):
             continue
         if len(toks) == 1:
-            singles.add(toks[0])
+            if titled:
+                by_titled.setdefault(toks[0], set()).add(raw)
+            else:
+                singles.add(toks[0])
             continue
         if len(toks) < 2:
             continue
         by_first.setdefault(toks[0], set()).add(raw)
         by_last.setdefault(toks[-1], set()).add(raw)
     links: dict[str, str] = {}
-    for table in (by_first, by_last):
+    for table in (by_titled, by_first, by_last):
         for short, owners in table.items():
             if len(owners) != 1 or short in _SINGLE_WORD_PREFIXES or len(short) < 2:
                 continue
             if short in singles:
                 continue                         # "Max" is a cast member of its own, not "Human Max" (two Johns)
-            other_table = by_last if table is by_first else by_first
-            if any(o not in owners for o in other_table.get(short, set())):
+            others = [by_last, by_titled] if table is by_first else [by_first, by_titled] if table is by_last else [by_first, by_last]
+            if any(o not in owners for t in others for o in t.get(short, set())):
                 continue                         # "Hale" is one person's first name and another's last: ambiguous
             target = next(iter(owners))
             if short.lower() != target.lower():
@@ -217,26 +225,15 @@ def canonical_character_key(
     if tokens[0] in _DISTINCT_RELATION_WORDS or (len(tokens) > 1 and tokens[-1] in _DISTINCT_RELATION_WORDS):
         return "_".join(tokens)
 
-    # Strip leading multi-word and single-word role/costume/rank prefixes while preserving >=1 name token
-    changed = True
-    while changed and len(tokens) > 1:
-        changed = False
-        for mp in _MULTI_WORD_PREFIXES:
-            n = len(mp)
-            if len(tokens) > n and tuple(tokens[:n]) == mp:
-                tokens = tokens[n:]
-                changed = True
-                break
-        if changed:
-            continue
-        if len(tokens) > 1 and tokens[0] in _SINGLE_WORD_PREFIXES:
-            tokens = tokens[1:]
-            changed = True
-
-    # If the remaining phrase matches a known standalone cast member's base name:
-    # 1) Suffix match: leading words are non-relational modifiers (e.g. "STARSHIP CAPTAIN TOMMY" with "TOMMY" in cast).
-    # 2) Prefix match (First + Last name): "Jack Marlowe" with standalone "Jack" in cast, provided no OTHER
-    #    distinct multi-word cast member shares that same first name (e.g. "Jack Marlowe" vs "Jack Vance" stay distinct).
+    # An article is not part of the name: "The Panther" is "Panther".
+    while len(tokens) > 1 and tokens[0] in ("the", "a", "an"):
+        tokens = tokens[1:]
+    # A title, rank or age in front of a name is not stripped: "CAPTAIN SAM" and "YOUNG SAM" are characters of their own
+    # (2026-12-24, the user's rule), each with its own cast sheet.
+    # If the phrase is a description and a known standalone cast member's name ("Thief B" with "B"), or that member's
+    # first name plus a last name: "Jack Marlowe" with standalone
+    # "Jack" in cast, provided no OTHER distinct multi-word cast member shares that same first name (e.g. "Jack Marlowe"
+    # vs "Jack Vance" stay distinct). A first word that is a title ("Captain") is never such a first name.
     if known_names and len(tokens) > 1:
         known_bases: set[str] = set()
         multi_by_first: dict[str, set[tuple[str, ...]]] = {}
@@ -250,40 +247,55 @@ def canonical_character_key(
             k_toks = _clean_tokens(_SUFFIX_STATE_RE.sub("", _PAREN_MOD_RE.sub(" ", k_raw)).strip())
             if not k_toks:
                 continue
-            # Strip leading role/rank prefixes when indexing multi-word names
-            k_stripped = list(k_toks)
-            k_ch = True
-            while k_ch and len(k_stripped) > 1:
-                k_ch = False
-                for mp in _MULTI_WORD_PREFIXES:
-                    n = len(mp)
-                    if len(k_stripped) > n and tuple(k_stripped[:n]) == mp:
-                        k_stripped = k_stripped[n:]
-                        k_ch = True
-                        break
-                if not k_ch and len(k_stripped) > 1 and k_stripped[0] in _SINGLE_WORD_PREFIXES:
-                    k_stripped = k_stripped[1:]
-                    k_ch = True
+            k_stripped = list(k_toks)                 # titles stay part of the name; an article does not
+            while len(k_stripped) > 1 and k_stripped[0] in ("the", "a", "an"):
+                k_stripped = k_stripped[1:]
             if len(k_stripped) == 1 and k_raw.lower() != low:
                 if k_stripped[0] not in _DISTINCT_RELATION_WORDS and k_stripped[0] not in _SINGLE_WORD_PREFIXES:
                     known_bases.add(k_stripped[0])
             elif len(k_stripped) > 1 and not any(t in _DISTINCT_RELATION_WORDS for t in k_stripped):
                 multi_by_first.setdefault(k_stripped[0], set()).add(tuple(k_stripped))
                 multi_by_last.setdefault(k_stripped[-1], set()).add(tuple(k_stripped))
+        lead = tokens[:-1]
+        titled = any(t in _SINGLE_WORD_PREFIXES for t in lead) or any(
+            tuple(lead[i:i + len(mp)]) == mp for mp in _MULTI_WORD_PREFIXES for i in range(len(lead)))
         if (
-            tokens[-1] in known_bases
-            and not any(t in _DISTINCT_RELATION_WORDS for t in tokens[:-1])
+            tokens[-1] in known_bases                 # "Thief B" with "B" in the cast: a description of B
+            and not titled                            # but "Captain Sam" is a character of its own (2026-12-24)
+            and not any(t in _DISTINCT_RELATION_WORDS for t in lead)
             and len(multi_by_last.get(tokens[-1], {tuple(tokens)})) <= 1
         ):
             tokens = [tokens[-1]]
         elif (
             tokens[0] in known_bases
+            and tokens[0] not in _SINGLE_WORD_PREFIXES
             and not any(t in _DISTINCT_RELATION_WORDS for t in tokens)
             and len(multi_by_first.get(tokens[0], {tuple(tokens)})) <= 1
         ):
             tokens = [tokens[0]]
 
     return "_".join(tokens) or safe_char_slug(raw)
+
+
+def is_titled_form(name: str, base: str) -> bool:
+    """True when `name` is `base` with a title, rank or age in front: "CAPTAIN SAM" and "STARSHIP CAPTAIN SAM" of "SAM".
+    They are different characters (canonical_character_key keeps them apart); this only lets a shot that lists "SAM"
+    find the uniformed character to use in a scene where Sam is in uniform (keyframe_context.resolve_shot_variants)."""
+    toks = _clean_tokens(_SUFFIX_STATE_RE.sub("", _PAREN_MOD_RE.sub(" ", str(name or ""))).strip())
+    btoks = _clean_tokens(_SUFFIX_STATE_RE.sub("", _PAREN_MOD_RE.sub(" ", str(base or ""))).strip())
+    if not btoks or len(toks) <= len(btoks) or toks[-len(btoks):] != btoks:
+        return False
+    lead = toks[:-len(btoks)]
+    i = 0
+    while i < len(lead):
+        mp = next((m for m in _MULTI_WORD_PREFIXES if tuple(lead[i:i + len(m)]) == m), None)
+        if mp:
+            i += len(mp)
+        elif lead[i] in _SINGLE_WORD_PREFIXES:
+            i += 1
+        else:
+            return False
+    return True
 
 
 def same_character(

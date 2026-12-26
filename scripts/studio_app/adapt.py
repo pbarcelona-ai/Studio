@@ -449,14 +449,69 @@ def cast_lock_data(slug) -> dict:
     }
 
 
+def cast_lock_remove(d: Path, plan: dict, sid: str, name: str) -> dict:
+    """Step 09: take a character out of one scene. It leaves the scene's cast in the film plan, its lock in that scene,
+    and the shots of that scene (when there is a shot list), so it is not drawn there; the continuity book and the
+    other scenes keep it. Names compare without case. Returns what changed."""
+    import shot_list
+
+    key = str(name or "").strip().lower()
+    if not key:
+        raise PlanError("say which character")
+    scene = next((s for s in plan.get("scenes") or [] if isinstance(s, dict) and s.get("id") == sid), None)
+    if scene is None:
+        raise PlanError(f"there is no scene {sid}")
+    changed: list[str] = []
+    before = list(scene.get("characters") or [])
+    kept = [c for c in before if str(c or "").strip().lower() != key]
+    if len(kept) != len(before):
+        scene["characters"] = kept
+        ad.save(d, plan)
+        changed.append("film plan")
+    locked = ((cast_lock.load(d, raw=True).get(sid) or {}).get("characters") or {})
+    for lname in [n for n in locked if str(n).strip().lower() == key]:
+        try:
+            cast_lock.set_lock(d, plan, sid, "character", lname, "", "")
+        except cast_lock.LockError as e:
+            raise PlanError(str(e)) from e
+        changed.append("scene lock")
+    sl_file = shot_list.path(d)
+    if sl_file.is_file():
+        doc = read_json(sl_file, {}) or {}
+        hit = False
+        for sc in doc.get("scenes") or []:
+            if not (isinstance(sc, dict) and sc.get("id") == sid):
+                continue
+            for sh in sc.get("shots") or []:
+                if isinstance(sh, dict) and isinstance(sh.get("characters"), list):
+                    left = [c for c in sh["characters"] if str(c or "").strip().lower() != key]
+                    if len(left) != len(sh["characters"]):
+                        sh["characters"] = left
+                        hit = True
+        if hit:
+            shot_list.save(d, doc)
+            changed.append("shot list")
+    if not changed:
+        raise PlanError(f"{name} is not in {sid}")
+    return {"removed": str(name).strip(), "scene": sid, "from": changed}
+
+
 def cast_lock_edit(b: dict) -> dict:
-    """POST body: {project, scene, kind: character|location, name?, token?, reference?}: lock (or, with no token and reference, unlock)."""
+    """POST body: {project, scene, kind: character|location, name?, token?, reference?}: lock (or, with no token and reference, unlock).
+    With remove: true (kind character), the character is taken out of that scene (cast_lock_remove)."""
     import continuity_sync
 
     d = _book(b.get("project"))
     plan = ad.load(d)
     if not plan:
         raise PlanError("this book has no film plan yet")
+    if b.get("remove"):
+        if str(b.get("kind") or "character") != "character":
+            raise PlanError("only a character can be removed from a scene")
+        report = cast_lock_remove(d, plan, str(b.get("scene", "")), str(b.get("name", "")))
+        res = cast_lock_data(b.get("project"))
+        res["removed"] = report
+        return res
     sid = str(b.get("scene", ""))
     kind = str(b.get("kind", ""))
     cname = str(b.get("name", ""))

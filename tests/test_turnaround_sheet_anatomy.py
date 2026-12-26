@@ -100,12 +100,24 @@ def test_v2_turnaround_sheet_renders_3_isolated_panels_and_composes_4x3(tmp_path
 
     # Portrait prompt must not mention lower-body jeans/boots; back prompt must not put front emblem on back
     assert "jeans" not in calls[0]["prompt"].lower() and "boots" not in calls[0]["prompt"].lower()
-    assert "plain solid back" in calls[1]["prompt"].lower()
+    # no back view drawn yet: the back panel is drawn with the back view's own prompt, word for word
+    back_body = {"project": slug, "character": res["character"], "outfit_id": "default", "view": "back",
+                 "desc": "", "wardrobe": "", "prompt_only": True}
+    assert "rotated 180 degrees" in calls[1]["prompt"]
+    assert calls[1]["prompt"] == routes_post._v2_turnaround_render(Request(body=back_body))["prompts"][0]["prompt"]
 
     sheet_path = t_dir / "tommy_sheet.png"
     assert sheet_path.is_file()
     with Image.open(sheet_path) as im:
         assert im.size == (1600, 1200)
+
+    # a back view drawn: the back panel is that picture, used as it is (a panel drawn on its own lost a pilot's cap)
+    Image.new("RGB", (512, 512), (90, 90, 160)).save(t_dir / f"{sheet_path.name.split('_sheet')[0]}_back.png")
+    calls.clear()
+    res = routes_post._v2_turnaround_sheet(Request(body={"project": slug, "character": res["character"], "look": "pixar_3d"}))
+    assert len(calls) == 1                                  # only the close-up portrait is drawn
+    with Image.open(sheet_path) as im:
+        assert im.getpixel((1600 * 5 // 6, 600))[2] > 140   # the right panel is the bluish back view
 
 
 def test_sanitize_drops_superseded_pre_transformation_outfit():

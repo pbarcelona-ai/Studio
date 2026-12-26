@@ -3162,6 +3162,7 @@
           const p = document.createElement("p");
           p.className = "deliverable-desc";
           p.style.marginBottom = "8px";
+          p.style.flexGrow = "0";        // .deliverable-desc grows: in a stretched act card it pushed the beats to the bottom
           p.textContent = act.purpose;
           card.appendChild(p);
         }
@@ -4589,7 +4590,7 @@
 
         const sendLock = async (payload, okMsg) => {
           sceneMsg.style.color = "var(--c-tungsten)";
-          sceneMsg.textContent = "Saving lock…";
+          sceneMsg.textContent = payload.remove ? "Removing…" : "Saving lock…";
           try {
             const updated = await callApi("/api/cast_lock", { project: slug, scene: s.id, ...payload });
             renderV2ContLocks(updated);
@@ -4678,10 +4679,26 @@
             sendLock({ kind: "character", name: c.name, token: "", reference: "" }, `✓ Unlocked ${c.name} in ${s.id}.`);
           });
 
+          // Take the character out of this scene: its place in the scene's cast (film plan), its lock here and the
+          // scene's shots. The continuity book and the other scenes keep it.
+          const btnRemove = document.createElement("button");
+          btnRemove.type = "button";
+          btnRemove.className = "btn btn--ghost";
+          btnRemove.style.cssText = "padding:4px 10px;font-size:11px;color:var(--c-red);margin-left:auto;";
+          btnRemove.textContent = "✕ Remove from scene";
+          btnRemove.title = `Take ${c.name} out of ${s.id}: the scene's cast, its lock here and its shots. Other scenes keep ${c.name}.`;
+          btnRemove.setAttribute("aria-label", `Remove ${c.name} from ${s.id}`);
+          btnRemove.addEventListener("click", () => {
+            if (c.pending) { card.remove(); return; }            // picked from the list, never saved: nothing to delete
+            if (!confirm(`Remove ${c.name} from ${s.id}?\n\nThey leave this scene's cast, its lock and its shots. The continuity book and other scenes keep them.`)) return;
+            sendLock({ kind: "character", name: c.name, remove: true }, `✓ Removed ${c.name} from ${s.id}.`);
+          });
+
           ctrlRow.appendChild(thumb);
           ctrlRow.appendChild(sel);
           ctrlRow.appendChild(btnLock);
           ctrlRow.appendChild(btnUnlock);
+          ctrlRow.appendChild(btnRemove);
           card.appendChild(ctrlRow);
           body.appendChild(card);
         };
@@ -4708,7 +4725,7 @@
           addSel.addEventListener("change", () => {
             const pick = extraChars.find(ec => ec.name === addSel.value);
             if (!pick) return;
-            addCharEditor({ name: pick.name, current: pick.token || "", locked: {}, references: pick.references || [] });
+            addCharEditor({ name: pick.name, current: pick.token || "", locked: {}, references: pick.references || [], pending: true });
             addSel.value = "";
           });
           addRow.appendChild(addSel);
@@ -14293,7 +14310,30 @@
         setTimeout(() => { copy.textContent = "📋 Copy"; }, 2000);
       });
       acts.appendChild(copy);
-      wrap.append(head, ta, acts);
+      // Edit: the prompt the next drawing sends can be typed (the "next" box; on the "used" box Edit opens it)
+      const mk = (text, cls, hint) => {
+        const b = document.createElement("button");
+        b.type = "button";
+        b.className = "btn " + cls;
+        b.textContent = text;
+        b.title = hint;
+        b.hidden = true;
+        acts.appendChild(b);
+        return b;
+      };
+      mk("✏️ Edit", "btn--ghost v2-turn-prompt__edit", `Type the prompt the next drawing of ${charName}, ${label} sends`)
+        .addEventListener("click", () => editV2TurnPrompt(box));
+      mk("💾 Save", "btn--primary v2-turn-prompt__save", "Keep this prompt: the next drawing sends it as written")
+        .addEventListener("click", () => saveV2TurnPrompt(box, ta.value));
+      mk("Cancel", "btn--ghost v2-turn-prompt__cancel", "Keep the prompt as it was")
+        .addEventListener("click", () => { delete box.dataset.editing; fillV2TurnPrompt(box); });
+      mk("↺ Use Studio's prompt", "btn--ghost v2-turn-prompt__auto", "Forget the typed prompt: Studio works it out from the description again")
+        .addEventListener("click", () => saveV2TurnPrompt(box, ""));
+      // a turned view: the camera move, fixed by the view, above the words the box holds
+      const move = document.createElement("p");
+      move.className = "ref-prompt-window__msg v2-turn-prompt__move";
+      move.hidden = true;
+      wrap.append(head, move, ta, acts);
       return wrap;
     };
     const note = document.createElement("div");
@@ -14303,15 +14343,60 @@
     fillV2TurnPrompt(box);
   }
 
+  function editV2TurnPrompt(box) {
+    const next = box.querySelector(".v2-turn-prompt__next");
+    const used = box.querySelector(".v2-turn-prompt__used");
+    const ta = next.querySelector("textarea");
+    if (next.hidden) ta.value = used.querySelector("textarea").value;   // the same text as drawn: start from it
+    box.dataset.editing = "1";
+    next.hidden = false;
+    next.querySelector(".ref-prompt-window__title").textContent = "📝 Prompt the next drawing sends (typed)";
+    ta.readOnly = false;
+    ta.rows = Math.max(6, Math.min(16, ta.value.split("\n").length + 2));
+    box.querySelectorAll(".v2-turn-prompt__edit").forEach(b => { b.hidden = true; });
+    next.querySelector(".v2-turn-prompt__save").hidden = false;
+    next.querySelector(".v2-turn-prompt__cancel").hidden = false;
+    box.querySelector(".ref-prompt-window__msg").textContent =
+      "Sent as written. A paragraph starting \"Negative:\" is the negative prompt.";
+    ta.focus();
+  }
+
+  async function saveV2TurnPrompt(box, text) {
+    const [name, outfit, key] = JSON.parse(box.dataset.turnPrompt);
+    const note = box.querySelector(".ref-prompt-window__msg");
+    const what = `the ${key.replace(/_/g, " ")} prompt of ${t11Name(name)}`;
+    box.querySelectorAll("button").forEach(b => { b.disabled = true; });
+    try {
+      await callApi("/api/v2_turnaround_prompt_save", { project: v2TurnState.project, character: name, outfit_id: outfit,
+                                                        picture: key, text: String(text || "").trim() });
+      delete box.dataset.editing;
+      setV2TurnStatus(text.trim() ? `Saved ${what}. Draw the picture again to use it.`
+                                  : `${what[0].toUpperCase()}${what.slice(1)} is Studio's own again.`);
+      await loadV2TurnPrompts();
+    } catch (err) {
+      note.textContent = `Could not save ${what}: ${err.message || err}`;
+    } finally {
+      box.querySelectorAll("button").forEach(b => { b.disabled = false; });
+    }
+  }
+
   function fillV2TurnPrompt(box) {
     const [name, outfit, key] = JSON.parse(box.dataset.turnPrompt);
     const used = box.querySelector(".v2-turn-prompt__used");
     const next = box.querySelector(".v2-turn-prompt__next");
     const note = box.querySelector(".ref-prompt-window__msg");
+    if (box.dataset.editing) return;                       // a prompt being typed is not written over by a reload
     const mine = _v2TurnPrompts.project === v2TurnState.project;
     const row = mine ? ((_v2TurnPrompts.characters[name] || {})[outfit] || {})[key] : null;
     used.hidden = !(row && row.used);
-    next.hidden = !(row && row.next) || Boolean(row.used && row.used.text === row.next.text);
+    next.hidden = !(row && row.next) || Boolean(row.used && row.used.text === row.next.text && !row.hand);
+    next.querySelector("textarea").readOnly = true;
+    box.querySelectorAll(".v2-turn-prompt__save, .v2-turn-prompt__cancel").forEach(b => { b.hidden = true; });
+    // Edit on the box that shows the prompt the next drawing sends ("next", or "used" when they are the same)
+    used.querySelector(".v2-turn-prompt__edit").hidden = !(row && row.editable) || !next.hidden;
+    next.querySelector(".v2-turn-prompt__edit").hidden = !(row && row.editable);
+    used.querySelector(".v2-turn-prompt__auto").hidden = true;
+    next.querySelector(".v2-turn-prompt__auto").hidden = !(row && row.hand);
     note.textContent = row ? (row.note || "") : (mine && _v2TurnPrompts.error ? _v2TurnPrompts.error : "Loading the prompt…");
     if (!used.hidden) {
       used.querySelector("textarea").value = row.used.text;
@@ -14320,7 +14405,14 @@
     }
     if (!next.hidden) {
       next.querySelector("textarea").value = row.next.text;
-      next.querySelector(".ref-prompt-window__title").textContent = row.used ? "📝 Next time it will use" : "📝 Prompt it will use";
+      const move = next.querySelector(".v2-turn-prompt__move");
+      move.textContent = row.next.head ? `${row.next.head}\nThe Angles app turns that picture; the words below go with the move.` : "";
+      move.hidden = !row.next.head;
+      move.style.whiteSpace = "pre-line";
+      next.querySelector("textarea").rows = row.hand ? Math.max(5, Math.min(12, Math.ceil(row.next.text.length / 90))) : 5;
+      next.querySelector(".ref-prompt-window__title").textContent = row.hand
+        ? (row.used && row.used.text === row.next.text ? "📝 Your typed prompt (this picture was drawn with it)" : "📝 Your typed prompt: the next drawing sends it")
+        : (row.used ? "📝 Next time it will use" : "📝 Prompt it will use");
     }
   }
 
@@ -14361,8 +14453,10 @@
     ["three_quarter_left", "3/4 315°", "3/4 view (left)"],
   ];
   // the view each one is turned from (the front is drawn from the description)
+  // drawn from the front picture with their angle stated; the rear 3/4 views are turned 45 degrees from the side views
+  const T11_DRAWN = ["three_quarter", "profile", "back", "three_quarter_left", "profile_left"];
   const T11_RING_FROM = {
-    three_quarter: "front", profile: "three_quarter", back_three_quarter: "profile", back: "back_three_quarter",
+    three_quarter: "front", profile: "three_quarter", back_three_quarter: "profile", back: "front",   // the back is drawn from the front at 180 degrees
     three_quarter_left: "front", profile_left: "three_quarter_left", back_three_quarter_left: "profile_left",
   };
 
@@ -14615,10 +14709,11 @@
           // the back before the rear 3/4: a four-legged animal's rear 3/4 is turned from its back
           const order = ["front", "three_quarter", "profile", "back", "back_three_quarter",
             "three_quarter_left", "profile_left", "back_three_quarter_left"];
+          const offAngle = [];                            // a back the vision check did not see from directly behind
           for (const vk of order) {
             const vname = (T11_RING.find((x) => x[0] === vk) || [, , vk])[2];
             if (vk === "front" || (of.views[vk] && of.views[vk].has_image)) continue;
-            setV2TurnStatus(`Drawing the ${vname} of ${display} (${ofName.toLowerCase()}), turned from the ${(T11_RING.find((x) => x[0] === T11_RING_FROM[vk]) || [, , ""])[2]}…`);
+            setV2TurnStatus(`Drawing the ${vname} of ${display} (${ofName.toLowerCase()}), ${T11_DRAWN.includes(vk) ? "drawn" : "turned"} from the ${(T11_RING.find((x) => x[0] === T11_RING_FROM[vk]) || [, , ""])[2]}…`);
             try {
               const res = await callApi("/api/v2_turnaround_render", {
                 project: v2TurnState.project, character: c.name, outfit_id: outfitId, view: vk,
@@ -14626,13 +14721,16 @@
               });
               of.views[vk] = { has_image: true, image_url: res.image_url + "?t=" + Date.now() };
               for (const extra of res.also_saved || []) of.views[extra] = { has_image: true, image_url: "" };
+              if (/NOT seen from directly behind/.test(res.model || "")) offAngle.push(vname);
             } catch (err) {
               setV2TurnStatus(`Stopped at the ${vname} of ${display}: ` + (err.message || err), true);
               renderV2Turnarounds();
               return;
             }
           }
-          setV2TurnStatus(`Drew the full 360° turnaround of ${display} (${ofName.toLowerCase()}).`);
+          setV2TurnStatus(offAngle.length
+            ? `Drew the full 360° turnaround of ${display} (${ofName.toLowerCase()}), but the ${offAngle.join(", ")} is not seen from directly behind after 3 tries: draw it again or upload one.`
+            : `Drew the full 360° turnaround of ${display} (${ofName.toLowerCase()}).`, offAngle.length > 0);
           renderV2Turnarounds();
         });
         ofHead.insertBefore(btnRing, ofHead.querySelector(".t11-danger"));
@@ -14646,7 +14744,7 @@
           const vinfo = (of.views && of.views[vk]) || {};
           const fromView = T11_RING_FROM[vk];
           // the views past the side are turned from their neighbour, which must be drawn first
-          const fromInfo = fromView && !["three_quarter", "profile", "back"].includes(vk) ? (of.views && of.views[fromView]) || {} : null;
+          const fromInfo = fromView && !T11_DRAWN.includes(vk) ? (of.views && of.views[fromView]) || {} : null;
           const needsFront = (vk !== "front" && !hasFrontRef) || Boolean(fromInfo && !fromInfo.has_image);
           const what = `the ${vname} of ${display} (${ofName.toLowerCase()})`;
 
@@ -14724,7 +14822,7 @@
               } else if (cc.distinctness && cc.distinctness.diversified_retry) {
                 refTag = `, redrawn with ${model} to look different from the rest of the cast`;
               }
-              setV2TurnStatus(`Drew ${what}${refTag}.`);
+              setV2TurnStatus(`Drew ${what}${refTag}.`, /NOT seen from directly behind/.test(model));
             } catch (err) {
               setV2TurnStatus(`Could not draw ${what}: ` + (err.message || err), true);
             } finally {

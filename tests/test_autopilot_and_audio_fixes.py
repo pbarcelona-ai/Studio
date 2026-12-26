@@ -1040,9 +1040,10 @@ def test_lightning_cfg_bare_noir_and_alias_dedup(tmp_path):
     (pd_noir / "production.json").write_text(json.dumps({"look": "noir"}), encoding="utf-8")
     assert rp._is_monochrome_project("", "", pd_noir) is True
 
-    # 4. Character alias deduplication: single Vance merges; two Vances stay distinct
+    # 4. Character alias deduplication: a first name joins its full name; a titled name is a character of its own
+    # (2026-12-24), so "DETECTIVE VANCE" is not "VERA VANCE"; two Vances stay distinct
     g_single = character_identity.group_cast_names(["DETECTIVE VANCE", "VERA VANCE", "ARTHUR", "ARTHUR PENN"])
-    assert len(g_single) == 2
+    assert sorted(g["key"] for g in g_single) == ["arthur", "detective_vance", "vera_vance"]
     g_two = character_identity.group_cast_names(["VERA VANCE", "MARCUS VANCE", "DETECTIVE VANCE"])
     keys_two = {g["key"] for g in g_two}
     assert "vera_vance" in keys_two and "marcus_vance" in keys_two

@@ -57,7 +57,7 @@ def test_cast_lock_data_includes_turnarounds_and_roundtrips_lock(tmp_path, monke
     (proj_dir / "adaptation" / "adaptation.json").write_text(
         json.dumps({
             "scenes": [
-                {"id": "S001", "title": "Kitchen Launch", "location": "Kitchen", "chapters": [1], "characters": ["Tommy"]},
+                {"id": "S001", "title": "Kitchen Launch", "location": "Kitchen", "chapters": [1], "characters": ["Sam"]},
             ],
         }),
         encoding="utf-8",
@@ -65,16 +65,18 @@ def test_cast_lock_data_includes_turnarounds_and_roundtrips_lock(tmp_path, monke
     (proj_dir / "demo_book.json").write_text(
         json.dumps({
             "characters": [
-                {"name": "Tommy", "token": "5-year-old boy in brown t-shirt", "voice": "af_sky", "personality": {}},
-                {"name": "Judah", "token": "big black labrador", "voice": "am_michael", "personality": {}},
+                {"name": "Sam", "token": "5-year-old boy in brown t-shirt", "voice": "af_sky", "personality": {}},
+                {"name": "Rex", "token": "big black labrador", "voice": "am_michael", "personality": {}},
             ],
             "locations": [{"name": "Kitchen", "token": "bright kitchen"}],
             "props": [],
         }),
         encoding="utf-8",
     )
-    cap_png = proj_dir / "assets" / "turnarounds" / "captain_tommy_front.png"
-    cap_png.write_bytes(b"\x89PNG\r\n\x1a\n" + b"captain" * 40)
+    cap_png = proj_dir / "assets" / "turnarounds" / "sam__crayon_marked_front.png"
+    cap_png.write_bytes(b"\x89PNG\r\n\x1a\n" + b"marked" * 40)
+    titled_png = proj_dir / "assets" / "turnarounds" / "captain_sam_front.png"         # a character of its own
+    titled_png.write_bytes(b"\x89PNG\r\n\x1a\n" + b"captain" * 40)
     set_png = proj_dir / "assets" / "sets" / "kitchen_wide.png"
     set_png.write_bytes(b"\x89PNG\r\n\x1a\n" + b"kitchen" * 40)
 
@@ -86,23 +88,24 @@ def test_cast_lock_data_includes_turnarounds_and_roundtrips_lock(tmp_path, monke
     assert len(data["scenes"]) == 1
     sc = data["scenes"][0]
     assert sc["location"] == "Kitchen"
-    # Canonical turnaround variant (captain_tommy_front.png) appears in Tommy's reference dropdown
-    assert "projects/books/demo_book/assets/turnarounds/captain_tommy_front.png" in sc["characters"][0]["references"]
+    # A bracket variant's turnaround (Sam (crayon-marked)) appears in Sam's reference dropdown; Captain Sam's does not
+    assert "projects/books/demo_book/assets/turnarounds/sam__crayon_marked_front.png" in sc["characters"][0]["references"]
+    assert "projects/books/demo_book/assets/turnarounds/captain_sam_front.png" not in sc["characters"][0]["references"]
     assert "projects/books/demo_book/assets/sets/kitchen_wide.png" in sc["place"]["references"]
     assert len(data["all_characters"]) == 2
 
-    # Lock Tommy's costume + Step 12 turnaround reference in S001
+    # Lock Sam's costume + Step 12 turnaround reference in S001
     updated = adapt.cast_lock_edit({
         "project": "demo_book",
         "scene": "S001",
         "kind": "character",
-        "name": "Tommy",
-        "token": "Tommy wearing gold captain tunic and black boots",
-        "reference": "projects/books/demo_book/assets/turnarounds/captain_tommy_front.png",
+        "name": "Sam",
+        "token": "Sam wearing gold captain tunic and black boots",
+        "reference": "projects/books/demo_book/assets/turnarounds/sam__crayon_marked_front.png",
     })
     assert updated["summary"]["characters"] == 1
-    assert updated["scenes"][0]["characters"][0]["locked"]["token"] == "Tommy wearing gold captain tunic and black boots"
+    assert updated["scenes"][0]["characters"][0]["locked"]["token"] == "Sam wearing gold captain tunic and black boots"
 
-    # Unlock Tommy in S001
-    unlocked = adapt.cast_lock_edit({"project": "demo_book", "scene": "S001", "kind": "character", "name": "Tommy"})
+    # Unlock Sam in S001
+    unlocked = adapt.cast_lock_edit({"project": "demo_book", "scene": "S001", "kind": "character", "name": "Sam"})
     assert unlocked["summary"]["characters"] == 0

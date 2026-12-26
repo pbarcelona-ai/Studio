@@ -412,8 +412,10 @@ def test_the_360_turnaround_turns_each_view_45_degrees_from_its_neighbour(tmp_pa
     assert all("45 degrees to the right" in v["move"] for v in runs)
     assert b"turn1" in (t_dir / "mom_outfit1_back_three_quarter.png").read_bytes() and b"turn2" in back.read_bytes()
     runs.clear()
-    rp._turn_ring_view(tmp_path, t_dir, "mom", "outfit1", "three_quarter_left", t_dir / "mom_outfit1_three_quarter_left.png", "MOM")
-    assert Path(runs[0]["image"]).name == "mom_outfit1_front.png" and "to the left" in runs[0]["move"]
+    # a person's left 3/4 and side are drawn by the caller from the front, like the right side (turned three times in a
+    # row, a woman's waves became a sleek bob); the rear 3/4 left is still one turn from the left side view
+    assert rp._turn_ring_view(tmp_path, t_dir, "mom", "outfit1", "three_quarter_left", t_dir / "mom_outfit1_three_quarter_left.png", "MOM") == ""
+    assert not runs
     with pytest.raises(rp.PlanError, match="270° side view"):
         rp._turn_ring_view(tmp_path, t_dir, "mom", "outfit1", "back_three_quarter_left", t_dir / "x.png", "MOM",
                            desc="a black apron with CHEF on front")         # lettering: turned, not mirrored
@@ -455,7 +457,8 @@ def test_a_dressed_animals_rear_views_are_turned_from_its_side_view(tmp_path):
 
 
 def test_a_figures_left_side_is_turned_not_mirrored(tmp_path):
-    """Mirrored, Kibble's 315 view swapped the patches on his sleeves: a person or figure is turned."""
+    """Mirrored, a figure's 315 view swapped the patches on its sleeves: a person or figure is never mirrored (its left
+    3/4 is drawn from the front by the caller)."""
     from studio_app import routes_post as rp
     from PIL import Image
     t_dir = tmp_path / "turnarounds"; t_dir.mkdir()
@@ -463,4 +466,4 @@ def test_a_figures_left_side_is_turned_not_mirrored(tmp_path):
     Image.new("RGB", (40, 20), (10, 10, 10)).save(t_dir / "kibble_front.png")
     plan = rp._turn_ring_view(tmp_path, t_dir, "kibble", "outfit1", "three_quarter_left", t_dir / "k.png", "KIBBLE",
                               desc="a soldier action figure, solid green fatigues", plan_only=True)
-    assert "mirrored" not in plan and "Rotate the camera 45 degrees to the left" in plan
+    assert plan == ""                                          # not mirrored: drawn by the caller

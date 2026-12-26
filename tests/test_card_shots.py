@@ -46,12 +46,14 @@ def test_a_card_shot_never_reaches_the_image_model(book, server, monkeypatch):
 
 
 def test_a_prompt_naming_someone_not_in_the_shot():
-    names = ["SECURITY OFFICER KIBBLE", "TOMMY", "JUDAH"]
-    p = "Cartoon still, medium shot. Tommy holds the toy. Security Officer Kibble stands at the far edge of the doorway."
-    assert prompt_review.outsiders(p, names, ["TOMMY", "JUDAH"]) == ["SECURITY OFFICER KIBBLE"]
-    assert prompt_review.outsiders(p, names, ["TOMMY", "KIBBLE"]) == []          # KIBBLE is Security Officer Kibble
-    fixed = prompt_review.drop_outsiders(p, ["SECURITY OFFICER KIBBLE"])
-    assert fixed == "Cartoon still, medium shot. Tommy holds the toy."
+    names = ["SECURITY OFFICER MAX", "SAM", "REX"]
+    p = "Cartoon still, medium shot. Sam holds the toy. Security Officer Max stands at the far edge of the doorway."
+    assert prompt_review.outsiders(p, names, ["SAM", "REX"]) == ["SECURITY OFFICER MAX"]
+    # a title makes a character of its own (2026-12-24): MAX in the shot is not Security Officer Max
+    assert prompt_review.outsiders(p, names, ["SAM", "MAX"]) == ["SECURITY OFFICER MAX"]
+    assert prompt_review.outsiders(p, names, ["SAM", "SECURITY OFFICER MAX"]) == []
+    fixed = prompt_review.drop_outsiders(p, ["SECURITY OFFICER MAX"])
+    assert fixed == "Cartoon still, medium shot. Sam holds the toy."
 
 
 def test_a_title_card_in_the_look(tmp_path):

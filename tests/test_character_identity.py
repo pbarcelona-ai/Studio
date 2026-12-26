@@ -8,37 +8,58 @@ import character_identity as ci
 from studio_app import routes_post as rp
 
 
-def test_canonical_character_key_groups_titles_and_scene_variants():
+def test_canonical_character_key_groups_scene_variants_but_not_titles():
     cast = [
-        "TOMMY",
-        "CAPTAIN TOMMY",
-        "TOMMY (CRAYON-MARKED)",
-        "JUDAH",
-        "FIRST OFFICER JUDAH",
+        "SAM",
+        "CAPTAIN SAM",
+        "SAM (CRAYON-MARKED)",
+        "REX",
+        "FIRST OFFICER REX",
         "Dad (offstage)",
         "Mom",
-        "Tommy's Mom",
+        "Sam's Mom",
         "Mr. Smith",
         "Mrs. Smith",
         "King Arthur",
         "Queen Guinevere",
     ]
-    assert ci.canonical_character_key("TOMMY", known_names=cast) == "tommy"
-    assert ci.canonical_character_key("CAPTAIN TOMMY", known_names=cast) == "tommy"
-    assert ci.canonical_character_key("TOMMY (CRAYON-MARKED)", known_names=cast) == "tommy"
-    assert ci.same_character("TOMMY", "CAPTAIN TOMMY", known_names=cast) is True
-    assert ci.same_character("TOMMY", "TOMMY (CRAYON-MARKED)", known_names=cast) is True
+    assert ci.canonical_character_key("SAM", known_names=cast) == "sam"
+    assert ci.canonical_character_key("SAM (CRAYON-MARKED)", known_names=cast) == "sam"
+    assert ci.same_character("SAM", "SAM (CRAYON-MARKED)", known_names=cast) is True
+    assert ci.same_character("SAM", "SAM - SPACESUIT", known_names=cast) is True
 
-    assert ci.canonical_character_key("JUDAH", known_names=cast) == "judah"
-    assert ci.canonical_character_key("FIRST OFFICER JUDAH", known_names=cast) == "judah"
-    assert ci.same_character("JUDAH", "FIRST OFFICER JUDAH", known_names=cast) is True
+    # A title, rank or age in front of a name is a character of its own (2026-12-24)
+    assert ci.canonical_character_key("CAPTAIN SAM", known_names=cast) == "captain_sam"
+    assert ci.same_character("SAM", "CAPTAIN SAM", known_names=cast) is False
+    assert ci.same_character("REX", "FIRST OFFICER REX", known_names=cast) is False
+    assert ci.same_character("SAM", "STARSHIP CAPTAIN SAM", known_names=cast) is False
+    assert ci.same_character("SAM", "Young Sam", known_names=cast) is False
+
+    # An article is not part of a name
+    assert ci.same_character("Panther", "The Panther", known_names=["Panther"]) is True
 
     # Must NEVER merge distinct people (possessives, gendered titles, family relations)
-    assert ci.same_character("TOMMY", "Tommy's Mom", known_names=cast) is False
-    assert ci.same_character("TOMMY", "Mom", known_names=cast) is False
+    assert ci.same_character("SAM", "Sam's Mom", known_names=cast) is False
+    assert ci.same_character("SAM", "Mom", known_names=cast) is False
     assert ci.same_character("Mr. Smith", "Mrs. Smith", known_names=cast) is False
     assert ci.same_character("King Arthur", "Queen Guinevere", known_names=cast) is False
-    assert ci.same_character("TOMMY", "JUDAH", known_names=cast) is False
+    assert ci.same_character("SAM", "REX", known_names=cast) is False
+
+
+def test_a_bare_name_still_finds_a_titled_book_name():
+    links = ci.auto_alias_links(["Inspector Hale", "Sam"])
+    assert links.get("hale") == "Inspector Hale"
+    assert ci.auto_alias_links(["Captain Sam", "Sam"]) == {}          # Sam is a character of his own
+
+
+def test_titled_forms_are_found_but_stay_their_own_character():
+    assert ci.is_titled_form("CAPTAIN SAM", "SAM") is True
+    assert ci.is_titled_form("STARSHIP CAPTAIN SAM", "Sam") is True
+    assert ci.is_titled_form("FIRST OFFICER REX (WET)", "REX") is True
+    assert ci.is_titled_form("Brave Sam", "SAM") is False          # a description, not a title
+    assert ci.is_titled_form("Sam's Mom", "SAM") is False
+    assert ci.is_titled_form("SAM", "SAM") is False
+    assert ci.same_character("CAPTAIN SAM", "SAM", known_names=["SAM", "CAPTAIN SAM"]) is False
 
 
 def test_manual_identity_overrides_link_and_unlink(tmp_path):
@@ -46,13 +67,19 @@ def test_manual_identity_overrides_link_and_unlink(tmp_path):
     links = ci.save_identity_override(tmp_path, "Batman", "Bruce Wayne")
     assert ci.same_character("Batman", "Bruce Wayne", overrides=links) is True
 
+    # Link a titled name back to its person by hand
+    links = ci.save_identity_override(tmp_path, "CAPTAIN SAM", "SAM")
+    assert ci.same_character("SAM", "CAPTAIN SAM", overrides=links) is True
+
     # Force two normally-linked names to stay independent via "__self__"
-    links = ci.save_identity_override(tmp_path, "CAPTAIN TOMMY", "__self__")
-    assert ci.same_character("TOMMY", "CAPTAIN TOMMY", overrides=links) is False
+    links = ci.save_identity_override(tmp_path, "SAM (CRAYON-MARKED)", "__self__")
+    assert ci.same_character("SAM", "SAM (CRAYON-MARKED)", overrides=links) is False
 
     # Reset back to Auto
-    links = ci.save_identity_override(tmp_path, "CAPTAIN TOMMY", "")
-    assert ci.same_character("TOMMY", "CAPTAIN TOMMY", overrides=links) is True
+    links = ci.save_identity_override(tmp_path, "SAM (CRAYON-MARKED)", "")
+    assert ci.same_character("SAM", "SAM (CRAYON-MARKED)", overrides=links) is True
+    links = ci.save_identity_override(tmp_path, "CAPTAIN SAM", "")
+    assert ci.same_character("SAM", "CAPTAIN SAM", overrides=links) is False
 
 
 def test_explicit_twin_relationship_requires_explicit_twin_text():
@@ -84,37 +111,38 @@ def test_explicit_twin_relationship_requires_explicit_twin_text():
 def test_find_canonical_character_refs_uses_existing_variant_picture(tmp_path):
     t_dir = tmp_path / "assets" / "turnarounds"
     t_dir.mkdir(parents=True)
-    cap_front = t_dir / "captain_tommy_front.png"
-    cap_front.write_bytes(b"\x89PNG\r\n\x1a\n" + b"captain-tommy" * 30)
-    bits_front = t_dir / "bits_front.png"
-    bits_front.write_bytes(b"\x89PNG\r\n\x1a\n" + b"bits" * 30)
+    marked_front = t_dir / f"{ci.safe_char_slug('SAM (CRAYON-MARKED)')}_front.png"
+    marked_front.write_bytes(b"\x89PNG\r\n\x1a\n" + b"sam-marked" * 30)
+    cap_front = t_dir / "captain_sam_front.png"
+    cap_front.write_bytes(b"\x89PNG\r\n\x1a\n" + b"captain-sam" * 30)
+    dot_front = t_dir / "dot_front.png"
+    dot_front.write_bytes(b"\x89PNG\r\n\x1a\n" + b"dot" * 30)
 
-    cast = ["TOMMY", "CAPTAIN TOMMY", "TOMMY (CRAYON-MARKED)", "BITS"]
-    refs = ci.find_canonical_character_refs(t_dir, "TOMMY", known_names=cast)
-    assert len(refs) == 1
-    assert refs[0][0] == cap_front
-    assert refs[0][1] == "CAPTAIN TOMMY"
+    cast = ["SAM", "CAPTAIN SAM", "SAM (CRAYON-MARKED)", "DOT"]
+    refs = ci.find_canonical_character_refs(t_dir, "SAM", known_names=cast)
+    assert [r[0] for r in refs] == [marked_front]                     # never Captain Sam's picture
 
     # Must NEVER leak another distinct character's picture
-    refs_judah = ci.find_canonical_character_refs(t_dir, "JUDAH", known_names=cast + ["JUDAH"])
-    assert refs_judah == []
+    refs_rex = ci.find_canonical_character_refs(t_dir, "REX", known_names=cast + ["REX"])
+    assert refs_rex == []
 
 
 def test_turnaround_render_uses_existing_character_picture_for_costume_change(tmp_path, monkeypatch):
-    proj_dir = tmp_path / "saturn_book"
+    proj_dir = tmp_path / "demo_book"
     t_dir = proj_dir / "assets" / "turnarounds"
     t_dir.mkdir(parents=True)
-    cap_front = t_dir / "captain_tommy_front.png"
-    cap_front.write_bytes(b"\x89PNG\r\n\x1a\n" + b"captain-tommy" * 40)
+    marked_front = t_dir / f"{ci.safe_char_slug('SAM (CRAYON-MARKED)')}_front.png"
+    marked_front.write_bytes(b"\x89PNG\r\n\x1a\n" + b"sam-marked" * 40)
+    (t_dir / "captain_sam_front.png").write_bytes(b"\x89PNG\r\n\x1a\n" + b"captain-sam" * 40)
 
     monkeypatch.setattr(rp, "pdir", lambda slug, kind="book": proj_dir)
     monkeypatch.setattr(
         rp,
         "_load_project_cast_profiles",
         lambda slug, pd: [
-            {"name": "CAPTAIN TOMMY", "desc": "5-year-old boy in gold tunic"},
-            {"name": "TOMMY", "desc": "5-year-old boy in brown t-shirt and jeans"},
-            {"name": "TOMMY (CRAYON-MARKED)", "desc": "5-year-old boy with red crayon smudge"},
+            {"name": "CAPTAIN SAM", "desc": "5-year-old boy in gold tunic"},
+            {"name": "SAM", "desc": "5-year-old boy in brown t-shirt and jeans"},
+            {"name": "SAM (CRAYON-MARKED)", "desc": "5-year-old boy with red crayon smudge"},
         ],
     )
 
@@ -122,24 +150,23 @@ def test_turnaround_render_uses_existing_character_picture_for_costume_change(tm
 
     def fake_render(prompt, out_png, aspect_ratio="1:1", ref_images=None, engine="auto", **kw):
         seen.append({"prompt": prompt, "ref_images": list(ref_images or []), **kw})
-        out_png.write_bytes(b"\x89PNG\r\n\x1a\n" + b"tommy-jeans" * 40)
+        out_png.write_bytes(b"\x89PNG\r\n\x1a\n" + b"sam-jeans" * 40)
         return "sd_cli:flux2-klein-4b"
 
     monkeypatch.setattr(rp, "_render_keyframe_local_or_gemini", fake_render)
 
     req = SimpleNamespace(body={
-        "project": "saturn_book",
-        "character": "TOMMY",
+        "project": "demo_book",
+        "character": "SAM",
         "view": "front",
         "desc": "5-year-old boy, brown t-shirt, blue jeans, white socks",
     })
     res = rp._v2_turnaround_render(req)  # type: ignore[arg-type]
     assert res["status"] == "ok"
     assert res["refs_used"] == 1
-    assert res["character_control"]["canonical_id"] == "tommy"
+    assert res["character_control"]["canonical_id"] == "sam"
     assert res["character_control"]["reference_reason"] == "same_character_costume_change"
-    assert res["character_control"]["reference_source"] == "CAPTAIN TOMMY"
-    assert seen[0]["ref_images"] == [cap_front]
+    assert seen[0]["ref_images"] == [marked_front]
     assert seen[0]["require_ref"] is True
 
 

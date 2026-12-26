@@ -14,6 +14,7 @@ os.environ["STUDIO_NO_STEP_MOVE"] = "1"   # a Studio started by a test (also as 
 os.environ["STUDIO_PATHS_FILE"] = os.path.join(tempfile.mkdtemp(prefix="studio-paths-"), "paths.json")
 for _v in ("STUDIO_PROJECTS_DIR", "STUDIO_BOOKS_DIR"):
     os.environ.pop(_v, None)
+os.environ["STUDIO_NO_VISION"] = "1"      # nor asks the local vision model (Ollama) about a test picture
 os.environ["STUDIO_ASK_FOLDERS"] = "0"     # nor does the folder chooser open over the page in the page tests
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "scripts"))

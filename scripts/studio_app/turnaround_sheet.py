@@ -13,6 +13,7 @@ from __future__ import annotations
 import base64
 import json
 import logging
+import os
 import re
 import urllib.request
 from pathlib import Path
@@ -533,6 +534,120 @@ def back_view_prompt(char_name: str, desc: str = "", archetype: str = "", *, sty
         f"Keep the exact same {who} ({char_name}) from the reference image — identical {same}, and {look} — "
         f"rotated 180 degrees to show {pos_back}.{tail} Soft even studio lighting."
     )
+
+
+# Where the camera is, asked of the local vision model: the back view is often not 180 degrees from the front (each
+# 45-degree turn of the Angles app goes a little short or far, and four turns add up: a dog's back came out as a
+# rear 3/4). Tried on Step 12 pictures, qwen2.5vl:7b told the straight backs (E) from the turned ones (D), in 1 s.
+CAMERA_SIDES = {"A": "front", "B": "front 3/4", "C": "side", "D": "rear 3/4", "E": "directly behind"}
+_CAMERA_Q = (
+    "This is a character turnaround picture. Where is the camera relative to the character's body? Answer with one letter:\n"
+    "A) directly in front (face fully visible)\n"
+    "B) front three-quarter (face visible, body turned)\n"
+    "C) exact side view (profile)\n"
+    "D) rear three-quarter (back seen, body turned, side of head or face partly visible, body seen at an angle)\n"
+    "E) directly behind (only the back, body straight away from camera, left and right sides look balanced)\n"
+    "Answer with the letter only."
+)
+_VISION_KEYS = ("qwen2.5vl", "qwen2-vl", "llava", "llama3.2-vision", "minicpm-v")
+
+
+def camera_side(image_path: Path, timeout: float = 60.0) -> str | None:
+    """The letter of CAMERA_SIDES the local vision model sees, or None when it cannot be asked (Ollama not running, no
+    vision model, an unreadable picture or answer): the caller then keeps the picture as drawn."""
+    if not image_path.is_file() or image_path.stat().st_size < 100:
+        return None
+    raw = _ask_vision(image_path, _CAMERA_Q, 4, timeout=timeout)
+    if raw is None:
+        return None
+    m = re.search(r"\b([A-E])\b", raw.strip().upper())
+    return m.group(1) if m else None
+
+
+# The hair as the front picture shows it, in words for every other view: told only "the same character", the turns
+# restyled a woman's loose shoulder-length waves into a side sweep at 315 degrees, and her cast record said "hair
+# pulled back", which the picture does not show. Asked once per front picture (kept in _hair.json beside it).
+_HAIR_Q = ("Describe only this character's hair as it looks in the picture, in one short phrase of 8 to 16 words: length, "
+           "colour, texture (straight, wavy, curly), how it falls or is styled, the parting, and any hat or cap worn on it. "
+           "No other words.")
+_NOT_THERE = re.compile(r"(?i),?\s*\b(?:no|without)\s+(?:hat|cap|hats|caps|parting|part|headwear)\b(?:\s+or\s+(?:hat|cap))?[^,.]*")
+HAIR_FILE = "_hair.json"
+
+
+def front_hair(front_png: Path) -> str:
+    """The hair of the front picture in words ("dark brown, wavy, falls to shoulders, parted center"), or "" when it
+    cannot be asked. What is not there ("no hat") is left out: a named thing is drawn."""
+    if not front_png or not front_png.is_file() or front_png.stat().st_size < 100:
+        return ""
+    import hashlib
+    key = hashlib.sha256(front_png.read_bytes()).hexdigest()[:16]
+    store = front_png.parent / HAIR_FILE
+    try:
+        seen = json.loads(store.read_text(encoding="utf-8"))
+        seen = seen if isinstance(seen, dict) else {}
+    except (OSError, ValueError):
+        seen = {}
+    row = seen.get(front_png.name)
+    if isinstance(row, dict) and row.get("key") == key:
+        return str(row.get("hair") or "")
+    raw = _ask_vision(front_png, _HAIR_Q, 60, size=768)
+    hair = _NOT_THERE.sub("", raw or "").strip(" .,;")
+    hair = re.sub(r"\s+", " ", hair)[:200]
+    if hair:
+        seen[front_png.name] = {"key": key, "hair": hair}
+        try:
+            store.write_text(json.dumps(seen, indent=1, ensure_ascii=False), encoding="utf-8")
+        except OSError as e:
+            log.warning("could not keep the hair of %s: %s", front_png.name, e)
+    return hair
+
+
+def without_hair(desc: str) -> str:
+    """The description without its hair words ("..., hair pulled back, warm eyes" -> "..., warm eyes"): used where the
+    front picture's hair is said instead."""
+    parts = [p for p in re.split(r"(?<=[,;])\s*", str(desc or ""))]
+    kept = [p for p in parts if not re.search(r"(?i)\b(?:hair|bangs|fringe|ponytail|pony tail|bun|braids?|curls|locks|bob)\b", p)]
+    return re.sub(r"[,;]\s*$", "", " ".join(kept).strip()).strip()
+
+
+def _ask_vision(image_path: Path, question: str, num_predict: int, *, size: int = 512, timeout: float = 60.0) -> str | None:
+    """One answer of the local vision model about a picture, or None (no Ollama, no vision model, an error, or
+    STUDIO_NO_VISION set: the tests never ask the real model)."""
+    if os.environ.get("STUDIO_NO_VISION"):
+        return None
+    try:
+        import io
+        from PIL import Image
+        with urllib.request.urlopen("http://127.0.0.1:11434/api/tags", timeout=1.5) as r:
+            tags = json.loads(r.read().decode("utf-8", errors="replace"))
+        models = [str(m.get("name") or "") for m in (tags.get("models") or []) if isinstance(m, dict)]
+        vmodel = next((m for m in models if any(k in m.lower() for k in _VISION_KEYS)), "")
+        if not vmodel:
+            return None
+        with Image.open(image_path) as im:
+            small = im.convert("RGB")
+            small.thumbnail((size, size))
+        buf = io.BytesIO()
+        small.save(buf, "PNG")
+        payload = json.dumps({"model": vmodel, "prompt": question, "images": [base64.b64encode(buf.getvalue()).decode("ascii")],
+                              "stream": False, "options": {"temperature": 0.0, "num_predict": num_predict}}).encode("utf-8")
+        req = urllib.request.Request("http://127.0.0.1:11434/api/generate", data=payload, method="POST",
+                                     headers={"Content-Type": "application/json"})
+        with urllib.request.urlopen(req, timeout=timeout) as resp:
+            return str(json.loads(resp.read().decode("utf-8", errors="replace")).get("response") or "").strip()
+    except Exception as e:  # noqa: BLE001 - no answer is never a reason to stop drawing
+        log.debug("vision question skipped for %s: %s", image_path.name, e)
+        return None
+
+
+def is_straight_back(image_path: Path) -> bool | None:
+    """True: seen from directly behind; False: another angle (the vision model's letter is logged); None: not checked."""
+    side = camera_side(image_path)
+    if side is None:
+        return None
+    if side != "E":
+        log.info("%s is not seen from directly behind: the vision model sees the %s", image_path.name, CAMERA_SIDES[side])
+    return side == "E"
 
 
 def check_panel_anatomy_ollama(

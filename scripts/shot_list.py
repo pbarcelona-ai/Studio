@@ -64,8 +64,9 @@ def load(pdir: Path) -> dict:
 
 
 def cast_names_merged(pdir: Path, d: dict) -> dict:
-    """Each shot's characters as the continuity book's cast: a role title or bracket note is the same person
-    ("CAPTAIN TOMMY" -> "TOMMY", "KIBBLE (TOY)" -> "KIBBLE"), an off-screen cue ("DAD (OFFSTAGE)") is not drawn.
+    """Each shot's characters as the continuity book's cast: a bracket note is the same person ("MAX (TOY)" -> "MAX"),
+    an off-screen cue ("DAD (OFFSTAGE)") is not drawn. A title in front of a name ("CAPTAIN SAM") is a character of its
+    own since 2026-12-24 and keeps its name.
     Before, a film's shot list named SAM 79 times and CAPTAIN SAM 41: each variant got its own cast sheet,
     its own face and outfit, and the cast check did not know who CAPTAIN TOMMY was. A name the book does not have
     stays (a new character, a crowd). A bracket note that frames the shot ("hand only") was moved to `framing` already."""
