@@ -16,7 +16,7 @@
     .part { display: block; margin: 8px 0; } .size { opacity: .75; }
     button { font: inherit; min-height: 44px; padding: 0 18px; border-radius: 8px; border: 1px solid var(--accent); background: var(--accent); color: #fff; cursor: pointer; }
     button:focus-visible, input:focus-visible { outline: 3px solid #ffd166; outline-offset: 2px; }
-    .sp-row button:not(#spRetry) { background: transparent; color: var(--fg); }
+    .sp-row button:not(#spRetry), #cancel { background: transparent; color: var(--fg); }
   </style>
 </head>
 <body>
@@ -26,10 +26,14 @@
       <p class="ver" id="ver"></p>
       <noscript><p>This page needs JavaScript to show the install. You can also install in a terminal: python scripts/install_studio.py --cli</p></noscript>
       <div id="choose" hidden>
-        <p>Everything the Studio needs is installed into its own folder; nothing else on this computer changes. Optional parts can be added later from the Studio's Setup window.</p>
-        <fieldset><legend>Optional parts</legend><div id="parts"></div></fieldset>
-        <p><button type="button" id="start">Start installing</button></p>
+        <p>The Studio needs to download and install the following:</p>
+        <ul id="needs"></ul>
+        <p>Everything goes into its own folder; nothing else on this computer changes: <code id="home"></code></p>
+        <fieldset id="optional"><legend>Optional parts</legend><div id="parts"></div><p class="size">They can also be added later from the Studio's Setup window.</p></fieldset>
+        <p>Press OK to go ahead, or Cancel to stop without changing anything.</p>
+        <p class="ask"><button type="button" id="start">OK</button> <button type="button" id="cancel">Cancel</button></p>
       </div>
+      <p id="stopped" hidden role="status">Cancelled. Nothing was changed. You can close this tab; start the installer again whenever you are ready.</p>
       <div id="progress"></div>
       <p><button type="button" id="openStudio" hidden>Open the Studio</button></p>
       <p id="bye" hidden role="status">The Studio is starting in a new tab. You can close this one.</p>

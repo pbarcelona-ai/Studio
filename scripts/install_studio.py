@@ -1,12 +1,13 @@
 #!/usr/bin/env python3
 """Install, update and start Pistachio's Studio: what the Windows installer's shortcuts and the macOS app run (milestone MI, rule 12).
 
-  python scripts/install_studio.py [--launch] [--cli] [--3d] [--home DIR] [--payload DIR]
+  python scripts/install_studio.py [--launch] [--cli] [--yes] [--3d] [--home DIR] [--payload DIR]
 
-    (no option)  open the install page in the browser: a bar for the whole install and one for the current task, named in plain words,
+    (no option)  open the install page in the browser: what will be downloaded and installed, with OK and Cancel; then a bar for the whole install and one for the current task, named in plain words,
                  a details log with "Copy the log", Cancel, Retry, and tick boxes for the optional parts (off by default)
     --launch     what the shortcuts and the app do: if the Studio is installed and up to date, start it; else show the install page
     --cli        install in this terminal instead (progress as text lines; used by CI and by people who prefer a terminal)
+    --yes        with --cli: do not ask before downloading (it asks only when a person is at the terminal)
     --3d         also install the optional 3D depth view (about 2 GB)
     --home DIR   where the Studio lives (default: the folder this script is in). The macOS app uses ~/Library/Application Support/Pistachios Studio
     --payload DIR  copy the Studio's files from DIR into --home first (the macOS app passes the copy inside the app). Never touches projects/,
@@ -232,6 +233,12 @@ def plan(options: dict, payload: Path | None = None) -> list[Task]:
     return tasks + [put_in_place(), check_ffmpeg(), check_kaggle(), check_all()]
 
 
+def needs(home: Path) -> list[str]:
+    """What an install downloads and installs, in plain words: shown before anything starts, for the person to accept or cancel."""
+    env = "A new private Python environment, in place of the one here" if (home / ".venv").exists() else "A private Python environment"
+    return [env, "The Studio's packages: Kaggle, ffmpeg, Pillow and others (about 70 MB to download, 180 MB on disk)"]
+
+
 def saved_state(home: Path) -> dict:
     try:
         s = json.loads((home / STATE_DIR / "state.json").read_text(encoding="utf-8"))
@@ -268,6 +275,7 @@ class Installer:
         self.engine = self._engine()
         self.thread: threading.Thread | None = None
         self.opened = False
+        self.closed = False                                   # Cancel before the start: nothing was changed
 
     def _engine(self) -> Engine:
         return Engine(plan(self.options, self.payload), self.home, stamp_of(self.payload or self.home, self.options), self.options)
@@ -282,6 +290,7 @@ class Installer:
 
     def state(self) -> dict:
         return {**self.engine.status(), "first": self.first, "options": self.options,
+                "needs": needs(self.home), "home": str(self.home),
                 "parts": [{"id": k, "title": p["title"], "size": p["size"]} for k, p in OPTIONAL.items()],
                 "version": version_of(self.payload or self.home)}
 
@@ -340,6 +349,10 @@ def make_handler(inst: Installer, web: Path):
                 inst.begin(body.get("options") if isinstance(body.get("options"), dict) and inst.first else None)
             elif path == "/api/cancel":
                 inst.engine.cancel()
+            elif path == "/api/close":
+                if inst.engine.status()["state"] == "running":
+                    return self._json({"error": "the install is running: cancel it first"}, 409)
+                inst.closed = True
             elif path == "/api/open":
                 if inst.engine.status()["state"] != "done":
                     return self._json({"error": "not installed yet"}, 409)
@@ -357,18 +370,29 @@ def serve(inst: Installer, open_browser: bool = True, idle_minutes: float = 30) 
     srv = http.server.ThreadingHTTPServer(("127.0.0.1", 0), make_handler(inst, HERE / "web"))
     url = f"http://127.0.0.1:{srv.server_address[1]}/?t={inst.token}"
     print(f"Install page: {url}", flush=True)
-    if not inst.first:
-        inst.begin()                                          # an update or a resume: carry on with the parts chosen before
     threading.Thread(target=srv.serve_forever, daemon=True).start()
     if open_browser:
         webbrowser.open(url)
     end = time.monotonic() + idle_minutes * 60
-    while not inst.opened and time.monotonic() < end:
+    while not (inst.opened or inst.closed) and time.monotonic() < end:
         time.sleep(0.5)
         if inst.engine.status()["state"] == "running":
             end = time.monotonic() + idle_minutes * 60
     time.sleep(1.0)                                           # let the page get its last answer
     srv.shutdown()
+
+
+def confirm_cli(inst: Installer) -> bool:
+    """Say what will be downloaded and installed; at a terminal, wait for OK."""
+    print("Pistachio's Studio will download and install, into " + str(inst.home) + ":")
+    for line in needs(inst.home) + [f"{p['title']} ({p['size']})" for k, p in OPTIONAL.items() if inst.options.get(k)]:
+        print("  - " + line)
+    if not sys.stdin or not sys.stdin.isatty():
+        return True                                           # a script or CI started it on purpose
+    try:
+        return input("Type OK to go ahead, or press Enter to cancel: ").strip().lower() in ("ok", "y", "yes")
+    except (EOFError, KeyboardInterrupt):
+        return False
 
 
 def run_cli(inst: Installer) -> int:
@@ -399,6 +423,7 @@ def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--launch", action="store_true")
     ap.add_argument("--cli", action="store_true")
+    ap.add_argument("--yes", action="store_true")
     ap.add_argument("--3d", dest="three_d", action="store_true")
     ap.add_argument("--home", type=Path, default=HERE)
     ap.add_argument("--payload", type=Path)
@@ -413,6 +438,9 @@ def main(argv: list[str] | None = None) -> int:
         return 0
     inst = Installer(home, payload, options)
     if a.cli:
+        if not a.yes and not confirm_cli(inst):
+            print("Cancelled. Nothing was changed.")
+            return 2
         return run_cli(inst)
     serve(inst, open_browser=not a.no_open)
     return 0

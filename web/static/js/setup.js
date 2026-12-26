@@ -46,6 +46,7 @@
     const show = () => { if (!prog) prog = StudioProgress.mount(document.getElementById("setupProg"), io); };
     api("/api/setup_install").then(P => { if (P.state !== "ready") show(); }).catch(() => {});
     b.addEventListener("click", async () => {
+      if (!confirm("The 3D depth view needs to be downloaded and installed (about 2 GB, into the Studio's own folder only).\n\nPress OK to go ahead, or Cancel to stop.")) return;
       try { await api("/api/setup_install", { part: "3d" }); show(); } catch (e) { alert(e.message); }
     });
   }

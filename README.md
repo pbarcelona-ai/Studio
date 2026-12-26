@@ -6,7 +6,7 @@ The Studio itself always runs on your computer; nothing is hosted for you.
 
 ## What you need
 
-- A Mac, Windows 10/11 or Linux computer with **Python 3.11 or newer** (the Kaggle program needs it). One-click installers for Windows and macOS are being built (milestone MI in `BOOK_TO_SCREEN_BUILD.md`).
+- A Mac, Windows 10/11 or Linux computer with **Python 3.11 to 3.14** (the Kaggle program needs 3.11; some packages are not ready for 3.15 yet). On Windows, `install.bat` gets its own Python 3.12 if you only have a newer one. One-click installers for Windows and macOS are being built (milestone MI in `BOOK_TO_SCREEN_BUILD.md`).
 - Either a free **Kaggle account** (kaggle.com): verify your phone number in Kaggle's settings, as Kaggle only gives GPUs to verified accounts.
   Free accounts get roughly 30 GPU hours a week and two GPU sessions at a time.
 - Or a **GPU in this computer** (Linux, or Windows through WSL 2): NVIDIA, or AMD with ROCm (experimental). Then no Kaggle account is needed.
@@ -34,7 +34,7 @@ cd Studio
 ./run_studio.sh       # starts the Studio and opens it in your browser
 ```
 
-On **Windows**: download or clone the folder, double-click `install.bat` once, then double-click `run_studio.bat` (the page opens in your browser; close the window to stop the Studio). The Kaggle runs, the job queue and Stop work the same as on a Mac: they are Python programs (`scripts/run_kaggle_model.py`, `run_colab_model.py`, `fetch_kaggle_run.py`, `run_step.py`); the old `.sh` names still work on a Mac and only call them.
+On **Windows**: download or clone the folder, double-click `install.bat` once (it lists what it will download and install, and waits for OK), then double-click `run_studio.bat` (the page opens in your browser; close the window to stop the Studio). The Kaggle runs, the job queue and Stop work the same as on a Mac: they are Python programs (`scripts/run_kaggle_model.py`, `run_colab_model.py`, `fetch_kaggle_run.py`, `run_step.py`); the old `.sh` names still work on a Mac and only call them.
 
 On a Mac you can also run `./create_app_bundle.sh` once to get a double-clickable **Pistachio's Studio** app in Applications.
 

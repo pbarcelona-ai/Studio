@@ -1,6 +1,8 @@
 """MI: the install engine (progress, cancel, retry, resume, downloads), the Studio's install plan and the install page's server."""
 import http.server
+import importlib.util
 import json
+import subprocess
 import sys
 import threading
 import time
@@ -222,6 +224,24 @@ class TestPage:
         assert "StudioProgress" in self.call(base + "/static/js/progress.js", "")      # the scripts are not secret
         assert "Installing Pistachio" in self.call(base + "/?t=" + inst.token, "")
 
+    def test_says_what_it_installs_and_cancel_changes_nothing(self, page):
+        inst, base = page
+        s = json.loads(self.call(base + "/api/state", inst.token))
+        assert any("MB" in n for n in s["needs"]) and s["home"] == str(inst.home)
+        self.call(base + "/api/close", inst.token, {})
+        assert inst.closed and inst.thread is None and not (inst.home / ".install").exists()
+
+    def test_an_update_waits_for_ok(self, page):
+        inst, _ = page
+        inst.first = False
+        th = threading.Thread(target=ins.serve, args=(inst, False), daemon=True)
+        th.start()
+        time.sleep(0.7)
+        assert inst.thread is None and inst.engine.status()["state"] == "ready"
+        inst.closed = True
+        th.join(10)
+        assert not th.is_alive()
+
     def test_start_state_log_open(self, page, monkeypatch):
         inst, base = page
         s = json.loads(self.call(base + "/api/state", inst.token))
@@ -236,11 +256,46 @@ class TestPage:
         assert started == [inst.home] and inst.opened
 
 
+class TestBuild:
+    @pytest.fixture
+    def build(self):
+        spec = importlib.util.spec_from_file_location("installer_build", ROOT / "installer" / "build.py")
+        mod = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(mod)
+        return mod
+
+    def test_payload_reads_file_names_that_are_not_ascii(self, build, tmp_path, monkeypatch):
+        name = "\u98ce\u683c\u914d\u65b9.md"                      # UTF-8 bytes that Windows' own code page cannot decode
+        (tmp_path / name).write_text("x")
+        subprocess.run(["git", "init", "-q"], cwd=tmp_path, check=True)
+        subprocess.run(["git", "add", "."], cwd=tmp_path, check=True)
+        monkeypatch.setattr(build, "ROOT", tmp_path)
+        assert build.payload_files() == [name]
+
+    def test_finds_inno_setup_installed_for_one_person(self, build, tmp_path, monkeypatch):
+        exe = tmp_path / "Programs" / "Inno Setup 6" / "ISCC.exe"
+        exe.parent.mkdir(parents=True)
+        exe.write_text("")
+        monkeypatch.setenv("LOCALAPPDATA", str(tmp_path))
+        monkeypatch.setattr(build.shutil, "which", lambda name: None)
+        assert build.iscc() == str(exe)
+
+
 def test_cli_install_with_a_failing_step(tmp_path, monkeypatch, capsys):
     monkeypatch.setattr(ins, "plan", lambda options, payload=None: [task("a", lambda c: (_ for _ in ()).throw(se.StepFailed("no disk space")))])
     assert ins.main(["--cli", "--home", str(tmp_path)]) == 1
     out = capsys.readouterr().out
     assert "no disk space" in out and "install.log" in out
+
+
+@pytest.mark.parametrize("answer,code", [("", 2), ("ok", 0)])
+def test_cli_asks_a_person_first(tmp_path, monkeypatch, capsys, answer, code):
+    ran = []
+    monkeypatch.setattr(ins, "plan", lambda options, payload=None: [task("a", lambda c: ran.append(1))])
+    monkeypatch.setattr(sys, "stdin", type("Tty", (), {"isatty": lambda self: True})())
+    monkeypatch.setattr("builtins.input", lambda prompt: answer)
+    assert ins.main(["--cli", "--home", str(tmp_path)]) == code
+    assert bool(ran) == (code == 0) and "MB" in capsys.readouterr().out
 
 
 def test_launch_starts_an_installed_studio(tmp_path, monkeypatch):

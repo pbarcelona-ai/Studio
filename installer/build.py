@@ -42,7 +42,7 @@ def version() -> str:
 
 
 def payload_files() -> list[str]:
-    out = subprocess.run(["git", "ls-files", "-z"], cwd=ROOT, capture_output=True, text=True, check=True).stdout
+    out = subprocess.run(["git", "ls-files", "-z"], cwd=ROOT, capture_output=True, encoding="utf-8", check=True).stdout
     return [f for f in out.split("\0") if f and not f.startswith(SKIP) and not f.endswith(".pdf") and (ROOT / f).is_file()]
 
 
@@ -117,7 +117,8 @@ def icon(dest: Path, kind: str) -> Path | None:
 
 
 def iscc() -> str:
-    for c in (shutil.which("iscc"), r"C:\Program Files (x86)\Inno Setup 6\ISCC.exe", r"C:\Program Files\Inno Setup 6\ISCC.exe"):
+    per_user = Path(os.environ.get("LOCALAPPDATA", "")) / "Programs" / "Inno Setup 6" / "ISCC.exe"      # where winget puts it without admin rights
+    for c in (shutil.which("iscc"), str(per_user), r"C:\Program Files (x86)\Inno Setup 6\ISCC.exe", r"C:\Program Files\Inno Setup 6\ISCC.exe"):
         if c and Path(c).is_file():
             return c
     sys.exit("Inno Setup 6 is needed (choco install innosetup, or https://jrsoftware.org/isdl.php)")
