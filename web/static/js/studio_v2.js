@@ -6707,7 +6707,8 @@
 
       // Character Type (42+ archetypes + custom) & Visual Style Override (30+ styles for mixed-media films)
       const typeRow = document.createElement("div");
-      typeRow.style.cssText = "display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-bottom:4px;";
+      typeRow.className = "v2-cast-types";
+      typeRow.style.cssText = "display:grid;grid-template-columns:repeat(2,minmax(0,1fr));align-items:end;gap:6px;margin-bottom:4px;";   // end: the lists line up when one label wraps
       const archWrap = document.createElement("div");
       const archLbl = document.createElement("label");
       archLbl.className = "f";

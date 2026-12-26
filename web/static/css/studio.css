@@ -3138,8 +3138,11 @@
     font-size: var(--text-xs);
     color: var(--c-text);
   }
-  .v2-kf-models__pick { display: grid; grid-template-columns: auto 1fr; gap: 4px 8px; align-items: center; }
+  /* minmax(0, …): a list is as wide as its card, not as its longest model name */
+  .v2-kf-models__pick { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 4px 8px; align-items: center; }
   .v2-kf-models__pick select {
+    width: 100%;
+    min-width: 0;
     min-height: 32px;
     padding: 4px;
     background: var(--c-field);
