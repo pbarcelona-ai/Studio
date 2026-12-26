@@ -2423,6 +2423,7 @@
       });
       wrap.append(badge, sel);
       header.appendChild(wrap);
+      if (window.studioAuditModels) window.studioAuditModels.place();   // the step's audit model goes under it (audit_models.js)
     }
 
     const badge = wrap.querySelector(".v2-step-hw-badge");

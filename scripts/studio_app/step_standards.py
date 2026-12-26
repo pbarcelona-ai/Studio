@@ -1577,6 +1577,8 @@ def _step13(pd: Path, slug: str, run: _Run) -> None:
 def _step14(pd: Path, slug: str, run: _Run) -> None:
     d = _read_json(_p(pd, "step_models.json"))
     for k, v in (d.items() if isinstance(d, dict) else []):
+        if str(k).endswith("audit"):                       # a step's audit model (audit_models.py), not a render engine
+            continue
         eng = str(v.get("engine") if isinstance(v, dict) else v or "").strip().lower().split("|")[0]   # "claude|sonnet": the engine
         if eng and eng not in KNOWN_ENGINES and not any(eng.startswith(x) for x in KNOWN_ENGINES):
             run.flag(f"step {k}", f"Step {k} is set to the engine \"{eng}\", which Studio does not know.")

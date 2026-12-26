@@ -5769,20 +5769,22 @@ def _v2_prompt_fix(r: Request):
 @route("POST", "/api/v2_shot_continuity_audit")
 def _v2_shot_continuity_audit(r: Request):
     """Audit shot-to-shot continuity, prop persistence, grounded surfaces, and character/prop scale; feed fixes to Step 18 and the sync queue."""
-    from studio_app import early_prompt_audit, shot_continuity_audit
+    from studio_app import audit_models, early_prompt_audit, shot_continuity_audit
 
     slug = str(r.body.get("project") or "").strip()
     if not slug:
         raise PlanError("project is required")
     pd = pdir(slug, "book")
-    with audit_log.running(r.body.get("audit_run"), "Shot continuity audit"):
+    asked_from = upstream_policy.step_number(r.body.get("source_step"))     # its audit model is that step's
+    with (audit_log.running(r.body.get("audit_run"), "Shot continuity audit"),
+          audit_models.using(pd, asked_from or step_numbers.SHOTS)):
         res = shot_continuity_audit.run_project_shot_continuity_audit(
             pd,
             slug,
             target_scene=str(r.body.get("scene") or "").strip(),
             use_llm=bool(r.body.get("use_llm", True)),
             record_sync=bool(r.body.get("record_sync", True)),
-            source_step=upstream_policy.step_number(r.body.get("source_step")),
+            source_step=asked_from,
         )
         if not res.get("ok"):
             audit_log.say(str(res.get("error") or "Shot continuity audit failed."))

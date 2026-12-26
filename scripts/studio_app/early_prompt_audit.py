@@ -32,6 +32,7 @@ import time
 from pathlib import Path
 from typing import Any
 
+from studio_app import audit_models
 from studio_app import upstream_policy
 from studio_app import step_home
 from studio_app import step_numbers
@@ -279,6 +280,21 @@ def save_step_report(pd: Path, step_num: int, report: dict[str, Any]) -> None:
     tmp.replace(p)
 
 
+def _ask_local(prompt: str, model: str, timeout: float) -> dict[str, Any]:
+    """The JSON object a language model on this computer answers with; {} when it does not."""
+    import bookkit
+    msgs = [{"role": "system", "content": "You reply with one JSON object and nothing else."},
+            {"role": "user", "content": prompt}]
+    try:
+        parsed = bookkit.hf_json(msgs, model, None, retries=1,
+                                 chat=lambda m, md: bookkit.local_chat(m, md, temperature=0.2,
+                                                                       timeout=max(120, int(timeout * 6))))
+    except Exception as e:  # noqa: BLE001 - the caller asks the next model
+        log.debug("audit model %s did not answer: %s", model, e)
+        return {}
+    return parsed if isinstance(parsed, dict) else {}
+
+
 def _call_ai_json(prompt: str, *, use_llm: bool = True, timeout: float = 40.0) -> tuple[dict[str, Any], str]:
     if not use_llm or os.environ.get("NEON_SKIP_EARLY_AUDIT_LLM", "").strip() in ("1", "true", "yes"):
         return {}, "deterministic"
@@ -291,17 +307,22 @@ def _call_ai_json(prompt: str, *, use_llm: bool = True, timeout: float = 40.0) -
     # The text is audited by the local writer (the model that wrote it, Qwen 27B), not by the small vision model: with
     # no picture, qwen2.5vl:7b audited Step 09 and auto-applied person rules to a robot ("not a singular solid colour":
     # its flaked paint and cable taken out) after the book was approved (2026-12-10). The vision model is the fallback.
+    # The step's own audit model (picked under its model pull-down) goes first; the writer still answers when it cannot.
+    picked = audit_models.current()
+    if picked:
+        say(f"Asking this step's audit model ({picked})…")
+        parsed = _ask_local(prompt, picked, timeout)
+        if parsed:
+            say(f"The audit model answered in {time.time() - t0:.0f}s ({picked}).")
+            return parsed, f"ollama:{picked}"
+        say(f"No answer from {picked}.")
     say("Asking the local writer (Ollama)…")
     with contextlib.suppress(Exception):
         import bookkit
         model = bookkit.default_local_model()
-        if model:
-            msgs = [{"role": "system", "content": "You reply with one JSON object and nothing else."},
-                    {"role": "user", "content": prompt}]
-            parsed = bookkit.hf_json(msgs, model, None, retries=1,
-                                     chat=lambda m, md: bookkit.local_chat(m, md, temperature=0.2,
-                                                                           timeout=max(120, int(timeout * 6))))
-            if isinstance(parsed, dict) and parsed:
+        if model and model != picked:
+            parsed = _ask_local(prompt, model, timeout)
+            if parsed:
                 say(f"The writer answered in {time.time() - t0:.0f}s ({model}).")
                 return parsed, f"ollama:{model}"
     say("No answer from the local writer; asking the local vision model…")
@@ -2337,8 +2358,16 @@ def audit_step(
 ) -> dict[str, Any]:
     """Run the prompt continuity audit for a single pipeline step (5, 6, 7, 8, 9, 12 or 14) and persist its report.
     Once the story is locked (the input is a screenplay, or the screenplay is approved: story_lock.py) the Steps 05-08
-    audits only report: a model no longer rewrites the user's story."""
+    audits only report: a model no longer rewrites the user's story. Its AI checks use the step's audit model
+    (audit_models.py)."""
     step = int(step_num)
+    with audit_models.using(pd, step):
+        return _run_audit_step(pd, slug, step, target_scene=target_scene, use_llm=use_llm, auto_apply=auto_apply,
+                               record_sync=record_sync)
+
+
+def _run_audit_step(pd: Path, slug: str, step: int, *, target_scene: str, use_llm: bool, auto_apply: bool,
+                    record_sync: bool) -> dict[str, Any]:
     t0 = time.time()
     import story_lock
     story_locked = step in story_lock.STORY_STEPS and story_lock.locked(pd)
@@ -2381,6 +2410,8 @@ def audit_step(
 
     add_standards_review(pd, slug, step, rep, auto_apply=auto_apply)
     add_prompt_review(pd, slug, step, rep, use_llm=use_llm)
+    if use_llm and step not in audit_models.AI_STEPS and audit_models.current():
+        add_ai_review(pd, step, rep)
     n_issues = len(rep.get("issues") or [])
     n_dec = sum(1 for i in rep.get("issues") or [] if isinstance(i, dict) and i.get("needs_user_decision"))
     say(f"Step {step:02d} done in {time.time() - t0:.0f}s: {n_issues} finding(s)"
@@ -2424,6 +2455,26 @@ def _prompt_key(field: Any) -> str:
     is not a prompt file."""
     m = re.match(r"^(S\d+-\d+|.+?)(?:\s+-\s+.*)?\.txt$", str(field or ""))
     return m.group(1) if m else ""
+
+
+def add_ai_review(pd: Path, step: int, rep: dict[str, Any]) -> None:
+    """A step with only built-in checks is also read by the model picked in its Auditor pull-down (audit_ai_review.py)."""
+    from . import audit_ai_review
+    try:
+        ai = audit_ai_review.review(pd, step)
+    except Exception as e:  # noqa: BLE001 - the step's own audit is still reported
+        log.warning("AI review of step %s failed: %s", step, e)
+        rep["blind_spots"] = [*(rep.get("blind_spots") or []), f"AI review: it failed ({e})."]
+        return
+    rep["blind_spots"] = [*ai["blind_spots"], *(rep.get("blind_spots") or [])]
+    if not ai["engine"]:
+        return
+    rep["engine"] = ai["engine"]
+    rep["issues"] = _sort_issues(list(rep.get("issues") or []) + ai["issues"])
+    rep["issues_count"] = len(rep["issues"])
+    note = f"AI review ({ai['engine'].split(':', 1)[-1]}): {len(ai['issues'])} finding(s)."
+    rep["summary"] = (str(rep.get("summary") or "").rstrip(". ") + ". " + note).lstrip(". ")
+    rep["message"] = (str(rep.get("message") or f"Step {step:02d} audited").rstrip(". ") + ". " + note)
 
 
 def add_prompt_review(pd: Path, slug: str, step: int, rep: dict[str, Any], *, use_llm: bool) -> None:
