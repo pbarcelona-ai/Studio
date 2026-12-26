@@ -5,6 +5,8 @@ cd /d "%~dp0"
 set "PY=.venv\Scripts\python.exe"
 set "PYTHONUTF8=1"
 set "STUDIO_PAUSE_ON_ERROR=1"
+rem The local writer and text auditor. qwen3.8:27b (17 GB) fits a 24 GB card; without this line the Studio picks qwen4 (37 GB).
+if not defined STUDIO_LOCAL_MODEL set "STUDIO_LOCAL_MODEL=qwen3.8:27b"
 if not exist "%PY%" (
   echo The Studio is not installed yet: double-click install.bat first.
   pause
