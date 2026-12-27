@@ -139,7 +139,7 @@ def scene_book(book):
 class TestNewScene:
     base = {"project": "demo", "chapter": "1", "description": "a cat jumps on a table"}
 
-    @pytest.mark.parametrize("patch,msg", [({"description": ""}, "describe the new scene"), ({"description": "x" * 1501}, "describe"), ({"chapter": "x"}, "choose a chapter"),
+    @pytest.mark.parametrize("patch,msg", [({"description": ""}, "describe the new scene"), ({"chapter": "x"}, "choose a chapter"),
                                            ({"position": "middle"}, "before or after"), ({"chapter": "9"}, "has no shots"), ({"series": "no-such-series"}, "unknown character series")])
     def test_refused(self, scene_book, llm, patch, msg):
         with pytest.raises(PlanError, match=msg):

@@ -27,7 +27,6 @@ ROOT = Path(__file__).resolve().parent.parent
 CREW_DIR = ROOT / "prompts" / "crew"
 RECIPES_DIR = ROOT / "recipes"
 ROLE_RE = re.compile(r"^[a-z][a-z_]{1,40}$")
-RULES_MAX = 20_000
 JSON_REPLY = "You reply with a single JSON object and nothing else."
 STUDIO_CRAFT_STANDARDS = (
     "## Studio Craft & Narrative Flow Standards (apply to every department)\n"
@@ -105,8 +104,6 @@ def write_rules(book_dir: Path, body: str, rev: int) -> dict:
     """Save the project rules. `rev` is the version the page read; if the file has moved on since, RevConflict (nothing is written)."""
     if not isinstance(body, str):
         raise ValueError("rules must be text")
-    if len(body) > RULES_MAX:
-        raise ValueError(f"the project rules are too long (at most {RULES_MAX} characters)")
     with _RULES_LOCK:
         cur = read_rules(book_dir)
         if int(rev) != cur["rev"]:

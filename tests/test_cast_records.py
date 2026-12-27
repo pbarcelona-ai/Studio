@@ -1,6 +1,7 @@
 """Cast records (scripts/cast_records.py) and the cast check (scripts/studio_app/cast_check.py): one record per
 character, set and prop, the look text built from its fields, and a picture check that compares a vision model's
 description with those records."""
+import json
 import sys
 from pathlib import Path
 
@@ -65,7 +66,7 @@ def test_apply_without_the_writer_gives_every_entry_an_id_and_a_clean_look():
     assert book["locations"][0]["id"] == "set_snowy_forest" and book["props"][0]["id"] == "prop_sunflower"
     assert girl["token"].startswith("a girl") and "chestnut-brown hair" in girl["token"]
     assert "crunch" not in girl["token"] and "sprays" not in girl["token"]
-    assert "wearing" in girl["token"]                       # boots are no outfit: a body garment is added
+    assert "wearing" not in girl["token"]                   # the story gives no clothes: none are made up
     assert "white fox" in fox["token"] and "agent of change" not in fox["token"]
     assert "GIRL" not in book["locations"][0]["token"]      # the set holds no one
     assert book["props"][0]["token"].lower().startswith("the sunflower")
@@ -80,7 +81,10 @@ def test_apply_uses_the_writers_fields():
                              "outfit": "solid dark navy wool overcoat", "features": "no hat"}]}
         check(d)
         return d
-    cr.apply(book, {}, ask=ask)
+    made_up = json.loads(json.dumps(book))
+    cr.apply(made_up, {}, ask=ask)                   # the script names no hair and no clothes: the writer's are not kept
+    assert made_up["characters"][0]["token"] == "a man in his mid fifties, tall, lean, deep-set eyes"
+    cr.apply(book, {"the keeper": "THE KEEPER, mid-fifties, short grey hair, navy wool overcoat"}, ask=ask)
     k = book["characters"][0]
     assert k["record"]["source"] == "writer"
     assert k["token"] == ("a man in his mid fifties, tall, lean, short grey hair, deep-set eyes, wearing solid dark "

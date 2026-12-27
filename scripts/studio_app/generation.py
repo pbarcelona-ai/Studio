@@ -349,8 +349,8 @@ def clean_stages(stages):
             raise PlanError(f"life stage {label!r}: give it a short name with letters or digits")
         if not re.fullmatch(r"\d{1,4}(-\d{0,4})?", chapters):
             raise PlanError(f"life stage {label}: chapters must look like 5, 5-12 or 13-")
-        if not token or len(token) > 400:
-            raise PlanError(f"life stage {label}: the description must be 1-400 characters")
+        if not token:
+            raise PlanError(f"life stage {label}: write its description")
         out.append({"label": label, "chapters": chapters, "token": token})
     return out[:8]
 

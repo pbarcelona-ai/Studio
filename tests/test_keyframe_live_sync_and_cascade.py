@@ -199,7 +199,7 @@ def test_empty_room_first_shot_locks_init_image_to_static_set_plate(tmp_path: Pa
     assert refs["init_strength"] == 0.35
 
 
-def test_keyframe_prompt_is_succinct_no_camera_movement_and_attaches_3d_angle_view(tmp_path: Path) -> None:
+def test_keyframe_prompt_is_succinct_no_camera_movement_and_uses_the_picked_set_view(tmp_path: Path) -> None:
     pd = _seed_kf_project(tmp_path)
     (pd / "assets" / "sets").mkdir(parents=True)
     main_plate = pd / "assets" / "sets" / "kitchen.png"
@@ -240,8 +240,13 @@ def test_keyframe_prompt_is_succinct_no_camera_movement_and_attaches_3d_angle_vi
 
         sl_data = {"scenes": [{"id": "S001", "heading": "INT. KITCHEN - MORNING", "shots": [shot]}]}
         refs = keyframe_context.collect_render_references(ctx, "S001-02", p, sl_data, pd / "keyframes", {})
-        assert main_plate in refs["ref_imgs"]
-        assert angle_plate in refs["ref_imgs"]
+        assert main_plate in refs["ref_imgs"] and angle_plate not in refs["ref_imgs"]       # never a view nobody asked for
+        (pd / "sets_views.json").write_text(json.dumps({"sets": {"kitchen": {"name": "Kitchen", "views": [
+            {"id": "corner", "label": "Corner", "converted_image": "assets/sets/kitchen__view_corner.png"}]}}}), encoding="utf-8")
+        ctx.pop("_set_view_options", None)
+        shot["set_view"] = "kitchen/corner"
+        refs = keyframe_context.collect_render_references(ctx, "S001-02", p, sl_data, pd / "keyframes", {})
+        assert angle_plate in refs["ref_imgs"] and main_plate not in refs["ref_imgs"]
         assert "TV stand" not in refs["continuity_prefix"]
 
 
@@ -254,10 +259,10 @@ def test_succinct_image_prompt_deduplicates_and_strips_camera_motion() -> None:
         "Tommy holds a blue mug. "
         + ("Extra filler word " * 40)
     )
-    out = routes_post._succinct_image_prompt(raw, max_chars=240)
+    out = routes_post._succinct_image_prompt(raw)
     assert "camera movement" not in out.lower()
     assert out.count("Tommy holds a blue mug.") == 1
-    assert len(out) <= 240
+    assert out.count("Extra filler word") == 40
 
 
 def test_sync_beats_from_screenplay_populates_act_beat_names_and_descriptions(tmp_path: Path) -> None:
@@ -400,7 +405,7 @@ def test_animal_and_empty_shots_keep_subjects_first_and_strip_human_skin_boilerp
     assert "The Fox" in p and "meadow" in p.lower()
     legacy = info["legacy_prompt"]              # the old builder (prompt_mode "legacy") keeps its own order
     assert legacy.index("Characters: The Fox") < legacy.index("Set (Meadow):")
-    assert "Sentence three extra far ridge" not in legacy
+    assert "Sentence three extra far ridge" in legacy         # the whole set text
 
 
 def test_empty_pov_shot_says_nobody_is_in_frame(tmp_path: Path) -> None:

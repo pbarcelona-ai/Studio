@@ -3,7 +3,7 @@
     steps/11_cast/
         characters/<character>.json, character_index.json, references/   the character dossiers
         cast_removed.json, character_identity.json,                       the cast's data files
-        step10_appearance_locks.json, wardrobe_states.json
+        character_links.json, step10_appearance_locks.json, wardrobe_states.json
         pictures/<character>_ref.png, ...                                 the cast's reference pictures
         prompts/<CHARACTER> - character prompt.txt                        every Step 11 prompt, one text file each,
                 <CHARACTER> - appearance lock.txt                         named after the character (and the scenes
@@ -27,7 +27,7 @@ from . import step_files, step_numbers
 
 log = logging.getLogger(__name__)
 
-CAST_DATA_FILES = ("cast_removed.json", "character_identity.json", "step10_appearance_locks.json", "wardrobe_states.json")
+CAST_DATA_FILES = ("cast_removed.json", "character_identity.json", "character_links.json", "step10_appearance_locks.json", "wardrobe_states.json")
 CAST_FOLDER = f"steps/{step_files.step_folder_name(step_numbers.CAST)}"
 CAST_PICTURES = f"{CAST_FOLDER}/pictures"                 # served as /file/<project>/steps/11_cast/pictures/<file>
 

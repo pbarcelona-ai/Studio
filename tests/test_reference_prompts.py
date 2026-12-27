@@ -141,8 +141,7 @@ def test_routes(tmp_path, monkeypatch, vision):
     assert (saved["item"]["prompt"], saved["item"]["edited"]) == ("my edit", True)
     assert step_files.read_prompt(pd, 18, "S001-04 (reference).txt") == "my edit\n"
     for bad in ({"project": "demo", "step": 18, "name": "nope", "prompt": "x"}, {"project": "demo", "step": 18, "name": "S001-04", "prompt": " "},
-                {"project": "../x", "step": 18, "name": "S001-04", "prompt": "x"}, {"project": "demo", "step": 40, "name": "S001-04", "prompt": "x"},
-                {"project": "demo", "step": 18, "name": "S001-04", "prompt": "x" * 8001}):
+                {"project": "../x", "step": 18, "name": "S001-04", "prompt": "x"}, {"project": "demo", "step": 40, "name": "S001-04", "prompt": "x"}):
         with pytest.raises(PlanError):
             reference_prompts_routes._reference_prompt_save(Request(body=bad))
     # a record whose file points outside the project cannot be regenerated

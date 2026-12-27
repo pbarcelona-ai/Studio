@@ -69,7 +69,8 @@ def export_pitch_deck_pptx(slug: str, pd: Path) -> dict[str, Any]:
         p = tf.paragraphs[0]
         run = p.add_run()
         run.text = text
-        run.font.size = Pt(size)
+        fits = max(1, int(w * h * 14400 / (size * size)))     # about how many letters of this size the box holds
+        run.font.size = Pt(max(5, int(size * (fits / len(text)) ** 0.5)) if len(text) > fits else size)
         run.font.bold = bold
         run.font.color.rgb = color
         return tb
@@ -98,7 +99,7 @@ def export_pitch_deck_pptx(slug: str, pd: Path) -> dict[str, Any]:
     s1 = _new_dark_slide()
     _add_text(s1, 0.8, 0.7, 11.7, 0.5, "PISTACHIO'S STUDIO · FILM PITCH DECK", size=12, bold=True, color=gold)
     _add_text(s1, 0.8, 1.3, 6.2, 1.6, title_str, size=40, bold=True, color=text_light)
-    _add_text(s1, 0.8, 3.1, 6.0, 2.2, logline[:420], size=16, color=text_muted)
+    _add_text(s1, 0.8, 3.1, 6.0, 2.2, logline, size=16, color=text_muted)
     stats_line = f"{len(scenes)} Scenes  ·  {total_shots} Shots  ·  ~{int(round(total_sec))}s Runtime  ·  Look: {ctx['look']}"
     _add_text(s1, 0.8, 6.4, 11.5, 0.5, stats_line, size=14, bold=True, color=gold)
 
@@ -114,9 +115,9 @@ def export_pitch_deck_pptx(slug: str, pd: Path) -> dict[str, Any]:
     s2 = _new_dark_slide()
     _add_text(s2, 0.8, 0.6, 11.7, 0.6, "VISUAL DIRECTION & ART STYLE", size=24, bold=True, color=gold)
     _add_text(s2, 0.8, 1.4, 11.7, 0.5, f"Active Visual Look: {ctx['look']}", size=18, bold=True, color=text_light)
-    _add_text(s2, 0.8, 2.1, 11.7, 2.0, f"Style Positives:\n{ctx['style_prefix'][:600]}", size=14, color=text_muted)
+    _add_text(s2, 0.8, 2.1, 11.7, 2.0, f"Style Positives:\n{ctx['style_prefix']}", size=14, color=text_muted)
     if ctx["style_negatives"]:
-        _add_text(s2, 0.8, 4.4, 11.7, 1.4, f"Style Guardrails (Avoid):\n{ctx['style_negatives'][:400]}", size=13, color=text_muted)
+        _add_text(s2, 0.8, 4.4, 11.7, 1.4, f"Style Guardrails (Avoid):\n{ctx['style_negatives']}", size=13, color=text_muted)
 
     # --- Slide 3+: Cast & Character Sheets (up to 3 per slide, max 9 cast) ---
     cast_items = list(ctx["cast_profiles"].values())[:9]
@@ -133,7 +134,7 @@ def export_pitch_deck_pptx(slug: str, pd: Path) -> dict[str, Any]:
             rp, _rurl, _rsrc = kfc.find_character_visual_ref(ctx, rec["name"])
             _safe_add_pic(sc_slide, rp, x + 0.15, 1.45, 3.5, 3.1)
             _add_text(sc_slide, x + 0.15, 4.65, 3.5, 0.45, rec["name"], size=16, bold=True, color=text_light)
-            _add_text(sc_slide, x + 0.15, 5.1, 3.5, 1.7, str(rec.get("token") or "")[:190], size=11, color=text_muted)
+            _add_text(sc_slide, x + 0.15, 5.1, 3.5, 1.7, str(rec.get("token") or ""), size=11, color=text_muted)
 
     # --- World & Step 13 Set Plates (2 per slide, max 6 sets) ---
     set_entries = list(ctx["set_images"].items())[:6]
@@ -147,7 +148,7 @@ def export_pitch_deck_pptx(slug: str, pd: Path) -> dict[str, Any]:
             lbl = str(loc_meta.get("name") or nk.title())
             _safe_add_pic(st_slide, spath, x, 1.35, 5.7, 3.6)
             _add_text(st_slide, x, 5.1, 5.7, 0.45, lbl, size=16, bold=True, color=text_light)
-            _add_text(st_slide, x, 5.55, 5.7, 1.4, str(loc_meta.get("token") or "")[:240], size=11, color=text_muted)
+            _add_text(st_slide, x, 5.55, 5.7, 1.4, str(loc_meta.get("token") or ""), size=11, color=text_muted)
 
     # --- Storyboard Showcase (up to 8 keyframes, 4 per slide) ---
     for i in range(0, min(8, len(kf_files)), 4):

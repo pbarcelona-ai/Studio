@@ -347,7 +347,7 @@ def _saved_report(slug: str, step: int) -> dict[str, Any]:
 # the checks themselves: an audit made before they changed (a new cast check) has not looked for what they look for now
 _AUDIT_CODE = ("studio_app/early_prompt_audit.py", "studio_app/step_standards.py", "studio_app/prompt_review.py",
                "studio_app/shot_continuity_audit.py", "studio_app/turnaround_sheet.py", "continuity_book.py",
-               "story_standards.py")
+               "story_standards.py", "look_guard.py")
 
 
 def _audit_code_changed() -> float:
@@ -409,9 +409,15 @@ def _pending(it: dict[str, Any]) -> bool:
 
 def _apply_recommended(slug: str, step: int, rep: dict[str, Any]) -> tuple[int, int]:
     """Each pending finding resolved with its recommended fix, through the route ⚖️ Resolve Decisions uses. A finding
-    whose fix cannot be applied is noted. Returns (applied, failed)."""
+    whose fix cannot be applied is noted. How a character, a prop or a set looks is the user's: those findings are left
+    waiting (look_guard). Returns (applied, failed)."""
+    import look_guard
     applied = failed = 0
+    waiting: list[str] = []
     for it in [i for i in rep.get("issues") or [] if isinstance(i, dict) and _pending(i)]:
+        if it.get("look") or look_guard.waits(step, it.get("field")):
+            waiting.append(str(it.get("character") or it.get("target") or it.get("field") or "?").split(":", 1)[-1])
+            continue
         opts = [o for o in it.get("options") or [] if isinstance(o, dict)]
         best = opts[0] if opts else {}
         text = str(best.get("replacement_text") or "").strip()
@@ -426,6 +432,9 @@ def _apply_recommended(slug: str, step: int, rep: dict[str, Any]) -> tuple[int, 
         except StepFailed as e:
             failed += 1
             _say(f"    ⚠ Step {step:02d}: fix for \"{str(it.get('issue') or '')[:80]}\" not applied: {e}")
+    if waiting:
+        _say(f"    ⚖ Step {step:02d}: {len(waiting)} suggested description change(s) wait for you, nothing was changed "
+             f"({', '.join(dict.fromkeys(waiting))}). Open Step {step:02d} and press Resolve Decisions.")
     return applied, failed
 
 
@@ -530,11 +539,10 @@ def _check_screenplay(slug: str) -> dict[str, Any]:
 
 
 def _keep_input_facts(slug: str) -> None:
-    """The input's facts (how each character looks and dresses) win over the continuity book (story_facts.py)."""
-    rep = _quiet("POST", "/api/v2_story_facts_restore", {"project": slug}) or {}
-    for x in rep.get("fixed") or []:
-        _say(f"  ✓ {x.get('character')}: {x.get('book')} {x.get('garment')} back to the input's {x.get('input')} {x.get('garment')}.")
-    for x in rep.get("left") or []:
+    """Where the continuity book differs from the input's facts (how each character looks and dresses: story_facts.py).
+    Only said: the Step 09 audit suggests the input's words, and the user accepts them."""
+    rep = _quiet("POST", "/api/v2_story_facts", {"project": slug}) or {}
+    for x in rep.get("conflicts") or []:
         _say(f"  ⚠ {x.get('character')}: the book has {x.get('book')} where the input says {x.get('input')} (\"{x.get('quote')}\").")
 
 
@@ -748,8 +756,8 @@ def run(slug: str, cfg: dict[str, Any], look_recipe: dict[str, Any] | None = Non
         cb = _quiet("GET", f"/api/continuity_book?{q}")
         if not cb or not (cb.get("book") or {}).get("characters"):
             _call("POST", "/api/continuity_bootstrap", {"project": slug})
+        _keep_input_facts(slug)               # first: the audit suggests the input's words from the facts read here
         _audit(slug, 9)
-        _keep_input_facts(slug)
         _approve_continuity(slug)
         pg.done('09')
 

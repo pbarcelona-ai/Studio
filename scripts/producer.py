@@ -97,8 +97,8 @@ def state(pdir: Path) -> str:
 
 def ask_producer(pdir: Path, text: str, ask: Ask) -> dict:
     text = " ".join(text.split())
-    if not text or len(text) > 4000:
-        raise ChatError("write a request of 1-4000 characters")
+    if not text:
+        raise ChatError("write a request first")
     _add(pdir, {"who": "owner", "text": text})
     d = ask(PROMPT.format(text=text, steps=", ".join(STEPS), kinds=", ".join(notes.KINDS), roles=", ".join(notes._roles_sorted()), settings=", ".join(SETTINGS), state=state(pdir)),
             "producer", "producer chat", check_plan)

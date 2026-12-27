@@ -770,8 +770,8 @@ def save_custom_style(payload: dict[str, Any], custom_path: Path = CUSTOM_REGIST
         "summary": str(payload.get("summary") or positives)[:180],
         "positives": positives[:1200],
         "negatives": str(payload.get("negatives") or "")[:800],
-        "motion_cadence": str(payload.get("motion_cadence") or "")[:600],
-        "restyle_prompt": str(payload.get("restyle_prompt") or f"Turn this image into {name} style: {positives}")[:1000],
+        "motion_cadence": str(payload.get("motion_cadence") or ""),
+        "restyle_prompt": str(payload.get("restyle_prompt") or f"Turn this image into {name} style: {positives}"),
     }
     reg = load_custom_registry(custom_path)
     reg["styles"] = [s for s in reg["styles"] if s.get("id") != sid] + [entry]

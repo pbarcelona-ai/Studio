@@ -13,6 +13,7 @@ from typing import Any
 
 import character_tokens
 import detect_scene_changes
+import look_guard
 import redo_audio
 import setup_check
 from bookkit import SLUG_RE
@@ -3170,7 +3171,7 @@ def _sfx_library_load() -> list[dict[str, str]]:
 def _sfx_library_save(label: str, prompt: str, source_project: str = "") -> dict[str, str]:
     """Save or update a reusable cross-story SFX preset in the shared library."""
     clean_lbl = str(label or "").strip()[:60]
-    clean_prompt = str(prompt or "").strip()[:400]
+    clean_prompt = str(prompt or "").strip()
     if not clean_prompt:
         raise PlanError("Enter an SFX description first.")
     if not clean_lbl:
@@ -3427,7 +3428,7 @@ def _inspect_keyframe_physics(png_path: Path, shot_prompt: str, api_key: str) ->
         "2. Fused or merged anatomy/objects (toys merged into arms/hands, extra limbs, duplicate tails, deformed fingers/paws).\n"
         "3. Gravity / contact violations (people, dogs, furniture, or props floating above the floor/rug without support, unless explicitly in zero-gravity space).\n"
         "Ignore intentional ghosts/holograms if mentioned in the prompt.\n"
-        f"Shot context: {shot_prompt[:300]}\n\n"
+        f"Shot context: {shot_prompt}\n\n"
         'Reply ONLY with strict JSON: {"passed": true, "issues": []} or {"passed": false, "issues": ["short specific description of each physics/clipping error"]}.'
     )
     b64 = base64.b64encode(png_path.read_bytes()).decode("ascii")
@@ -3638,7 +3639,7 @@ def _try_comfyui_image(
             with tempfile.TemporaryDirectory(prefix="studio-comfy-angle-") as tmp_:
                 res = runner.run({
                     "app_dir": str(ad),
-                    "values": {"image": str(valid_refs[0]), "move": move_val, "details": prompt[:320], "seed": seed},
+                    "values": {"image": str(valid_refs[0]), "move": move_val, "details": prompt, "seed": seed},
                     "output_dir": tmp_,
                 })
                 produced = Path(str(res.get("output_path") or ""))
@@ -3966,14 +3967,9 @@ def _try_sd_cli_image(
     return ""
 
 
-# Step 18 prompt budget: the whole text sent to the image model, and the share reserved for the shot description.
-# ~2000 chars of English is ~450 tokens, inside the 512-token T5 (FLUX.1 Kontext) / Qwen (FLUX.2 Klein) windows.
-KEYFRAME_PROMPT_CHARS = 2000
-KEYFRAME_SHOT_CHARS = 1500
-
-
-def _succinct_image_prompt(prompt: str, max_chars: int = 950) -> str:
-    """Keep all still-image generation prompts succinct, deduplicated, and free of video camera-motion phrases."""
+def _succinct_image_prompt(prompt: str) -> str:
+    """A still picture's prompt without repeated sentences and video camera-motion phrases. Never cut for its length: a
+    950-character limit here took the end off the cast sheets' prompts (2026-12-26)."""
     text = re.sub(r"\s+", " ", str(prompt or "")).strip()
     if not text:
         return ""
@@ -3991,11 +3987,7 @@ def _succinct_image_prompt(prompt: str, max_chars: int = 950) -> str:
             continue
         seen.add(norm)
         kept.append(s)
-    out = " ".join(kept)
-    if len(out) <= max_chars:
-        return out
-    cut = out[:max_chars].rsplit(" ", 1)[0].rstrip(" ,;:")
-    return cut
+    return " ".join(kept)
 
 
 def _render_keyframe_local_or_gemini(
@@ -4016,7 +4008,7 @@ def _render_keyframe_local_or_gemini(
     bypass_cache: bool = False,
     fresh_seed: bool = False,
     extra_negative: str = "",
-    max_prompt_chars: int = 950,
+    as_typed: bool = False,
     formula: str = "",
     model: str = "",  # Explicit model override (e.g., "flux2_klein_4b", "sdxl", "qwen_image_21", etc.)
 ) -> str:
@@ -4025,9 +4017,9 @@ def _render_keyframe_local_or_gemini(
     from local_runners.asset_cache import asset_cache_enabled, compute_cache_key, get_default_asset_cache
     import run_gemini_omni
 
-    # max_prompt_chars <= 0 (Single Prompts): the prompt goes to the model as typed, only its spacing tidied: no cut,
-    # no sentences dropped as repeats, no camera words removed
-    prompt = (_succinct_image_prompt(prompt, max_chars=max_prompt_chars) if max_prompt_chars > 0
+    # as_typed (Single Prompts): the prompt goes to the model as typed, only its spacing tidied: no sentences dropped as
+    # repeats, no camera words removed
+    prompt = (_succinct_image_prompt(prompt) if not as_typed
               else re.sub(r"\s+", " ", str(prompt or "")).strip())
     # Every picture prompt is held to its Prompt Library formula here, as it is sent: an edit of a picture to Image to
     # Image, everything else to Text to Image (`formula` says so when the arguments do not). Recorded, not changed.
@@ -4461,7 +4453,7 @@ def _find_character_turnaround_refs(
     return [p for p, _src in refs]
 
 
-END_FRAME_ENGINES = ("wan2gp",)        # the Step 19 engines that animate from a start to an end keyframe
+END_FRAME_ENGINES = ("wan2gp", "wan2gp_standard")        # the Step 19 engines that animate from a start to an end keyframe
 
 
 def _video_uses_end_frame(pd: Path) -> bool:
@@ -4538,7 +4530,7 @@ def _render_compiled_keyframe(r: Request, slug: str, pd: Path, shot_id: str, pro
         with _ref_limit(max(4, len(images))):
             return _render_keyframe_local_or_gemini(
                 text, out, aspect_ratio=aspect, ref_images=images, engine=req_engine, seed=sd, bypass_cache=fresh,
-                fresh_seed=fresh, extra_negative=style_negatives, max_prompt_chars=0)
+                fresh_seed=fresh, extra_negative=style_negatives, as_typed=True)
 
     shot_entry = _shot_entry(pd, shot_id)
     import random
@@ -4855,12 +4847,9 @@ def _v2_keyframe_render(r: Request):
 
     # The shot description goes FIRST with its own budget, the reference / continuity guidance after it. The old
     # order (guidance + shot, then cut to 950 chars) meant the model received only the reference legend and never the
-    # shot's style, composition, action or blocking. KEYFRAME_PROMPT_CHARS stays inside a 512-token T5 / Qwen window.
-    shot_txt = _succinct_image_prompt(prompt, max_chars=KEYFRAME_SHOT_CHARS)
-    guide_txt = _succinct_image_prompt(
-        f"{ref_legend}{blender_guide_note}{continuity_prefix}",
-        max_chars=max(0, KEYFRAME_PROMPT_CHARS - len(shot_txt) - 1),
-    )
+    # shot's style, composition, action or blocking.
+    shot_txt = _succinct_image_prompt(prompt)
+    guide_txt = _succinct_image_prompt(f"{ref_legend}{blender_guide_note}{continuity_prefix}")
     final_prompt = f"{shot_txt}\n{guide_txt}" if guide_txt else shot_txt
     # On interior shots mentioning rain/streaks/rivulets, collapse repeated rain-streak tokens
     # so CFG=1 models (FLUX.2 Klein) do NOT bleed droplets onto the camera lens, TV, or floor
@@ -4903,7 +4892,6 @@ def _v2_keyframe_render(r: Request):
         # repeated the same image.
         fresh_seed=fresh_seed,
         extra_negative=style_negatives,
-        max_prompt_chars=KEYFRAME_PROMPT_CHARS,
         formula="t2i",               # a keyframe, also when it starts from the shot before it
     )
 
@@ -4935,7 +4923,6 @@ def _v2_keyframe_render(r: Request):
                 init_image=out_png,
                 prefer_edit=True,
                 extra_negative=style_negatives,
-                max_prompt_chars=KEYFRAME_PROMPT_CHARS,
             )
             physics_repaired = True
             qa = _inspect_keyframe_free_first(out_png, prompt, req_engine, api_key, ref_image=qa_ref_img)
@@ -4951,12 +4938,12 @@ def _v2_keyframe_render(r: Request):
             final_prompt, out_png, aspect_ratio=str(r.body.get("aspect_ratio") or "16:9"), ref_images=ref_imgs,
             engine=req_engine, angle_move=suggested_angle_move, seed=-1, init_strength=init_strength,
             init_image=init_image, prefer_edit=use_edit_model, bypass_cache=True, fresh_seed=True,
-            extra_negative=style_negatives, max_prompt_chars=KEYFRAME_PROMPT_CHARS, formula="t2i"),
+            extra_negative=style_negatives, formula="t2i"),
         again_patched=lambda faults: _render_keyframe_local_or_gemini(
             _patched_prompt(pd, final_prompt, faults), out_png, aspect_ratio=str(r.body.get("aspect_ratio") or "16:9"),
             ref_images=ref_imgs, engine=req_engine, angle_move=suggested_angle_move, seed=-1, init_strength=init_strength,
             init_image=init_image, prefer_edit=use_edit_model, bypass_cache=True, fresh_seed=True,
-            extra_negative=style_negatives, max_prompt_chars=KEYFRAME_PROMPT_CHARS, formula="t2i"),
+            extra_negative=style_negatives, formula="t2i"),
         tries=0 if r.body.get("cast_retry") is False else 2)
 
     keyframe_store.record_render(pd, shot_id, {     # keyframes/<shot>.render.json: what made this picture
@@ -5868,6 +5855,8 @@ def _v2_early_audit_resolve(r: Request):
     if r.body.get("auto") and step_num in story_lock.STORY_STEPS and story_lock.locked(pd):
         # the autopilot never applies a story fix to a locked story; the user can still choose one by hand
         return {"status": "ok", "ok": True, "skipped": "the story is locked (the user's screenplay, or an approved one)"}
+    if r.body.get("auto") and look_guard.waits(step_num, r.body.get("field")):
+        return {"status": "ok", "ok": True, "skipped": "how a character, prop or set looks waits for the user"}
     res = early_prompt_audit.resolve_audit_decision(
         pd,
         slug,
@@ -5881,6 +5870,7 @@ def _v2_early_audit_resolve(r: Request):
         keep_original=bool(r.body.get("keep_original", False)),
         option_label=str(r.body.get("option_label") or "").strip(),
         record_sync=bool(r.body.get("record_sync", True)),
+        auto=bool(r.body.get("auto")),
     )
     if not res.get("ok"):
         raise PlanError(str(res.get("error") or "Could not apply resolution."))
@@ -6217,7 +6207,7 @@ def _v2_turnaround_text_save(r: Request):
     import continuity_book
     slug = str(r.body.get("project") or "").strip()
     character = str(r.body.get("character") or "").strip()
-    text = re.sub(r"\s+", " ", str(r.body.get("text") or "")).strip()[:1000]
+    text = re.sub(r"\s+", " ", str(r.body.get("text") or "")).strip()
     raw_idx = r.body.get("outfit_index")
     if not slug or not character or not text:
         raise PlanError("project, character and text are required")
@@ -6600,6 +6590,7 @@ def _v2_turnaround_render(r: Request):
     ref_source = ""
     ref_reason = "new_distinct_character"
     twin_allowed_with: list[str] = []
+    likeness = "is explicitly described as a twin of"
     other_non_twin: list[dict[str, str]] = []
     other_front_pngs: list[tuple[str, Path]] = []
 
@@ -6683,7 +6674,8 @@ def _v2_turnaround_render(r: Request):
                 ocanon = character_identity.canonical_character_key(oname, known_names=cast_names, overrides=overrides)
                 if ocanon == canon_id:
                     continue
-                is_twin = character_identity.explicit_twin_relationship(char_name, desc, oname, other.get("desc", ""))
+                alike = character_identity.said_to_look_like(desc, oname, cast_names)     # "identical to JUDAH except ..."
+                is_twin = alike or character_identity.explicit_twin_relationship(char_name, desc, oname, other.get("desc", ""))
                 if is_twin:
                     twin_allowed_with.append(oname)
                     if twin_ref_path is None:
@@ -6692,6 +6684,8 @@ def _v2_turnaround_render(r: Request):
                         )
                         if t_refs:
                             twin_ref_path, twin_ref_name = t_refs[0]
+                            if alike:
+                                likeness = "is described on the character's card as looking like"
                 elif ocanon not in seen_other_canon:
                     seen_other_canon.add(ocanon)
                     other_non_twin.append(other)
@@ -6703,7 +6697,7 @@ def _v2_turnaround_render(r: Request):
 
             if twin_ref_path is not None:
                 ref_imgs = [twin_ref_path]
-                ref_source = f"{twin_ref_name} (explicit twin)"
+                ref_source = f"{twin_ref_name} (explicit twin)" if "twin" in likeness else twin_ref_name
                 ref_reason = "explicit_twin"
 
 
@@ -6802,7 +6796,7 @@ def _v2_turnaround_render(r: Request):
                 )
             elif ref_imgs and ref_reason == "explicit_twin":
                 ref_note = (
-                    f" EXPLICIT TWIN LIKENESS: {char_name} is explicitly described as a twin of {ref_source}. "
+                    f" EXPLICIT TWIN LIKENESS: {char_name} {likeness} {ref_source}. "
                     f"Preserve the twin facial likeness from the attached reference image while applying {char_name}'s exact described outfit and details, rendered as ONE single figure from a {view_desc}."
                 )
             elif other_names_txt:
@@ -7838,6 +7832,13 @@ def _v2_set_render(r: Request):
         raise PlanError("project and set name are required")
     pd = pdir(slug, "book")
     pd.mkdir(parents=True, exist_ok=True)
+    from studio_app import set_views
+    angle = str(r.body.get("view_id") or "").strip()
+    if angle in set_views.ANGLES and not set_views._view(pd, name, angle).get("ref_image"):     # a camera angle is made
+        made = set_views.make(pd, name, angle)                                                  # from the set's picture
+        url = f"/file/{slug}/{made['rel']}"
+        return {"status": "ok", "name": name, "view_id": angle, "view_label": made["label"], "image_url": url,
+                "converted_url": url, "model": made["model"]}
     raw_ss = r.body.get("style_strength")
     style_strength: float | None = None
     if raw_ss is not None and str(raw_ss).strip() != "":
@@ -8313,7 +8314,7 @@ def _v2_turnarounds_sync_descriptions(r: Request):
         else:
             best_desc = cb_tok or script_tok or dos_best
 
-        if not best_desc:
+        if not best_desc or look_guard.is_advice(best_desc):       # an instruction is never copied to a cast card
             continue
 
         # Sync Step 11 dossier (both visual_token & description, clearing stale clothing so Step 12 never concatenates old outfits)
@@ -8336,7 +8337,7 @@ def _v2_turnarounds_sync_descriptions(r: Request):
 
         # Keep Step 09 Continuity Book aligned if Step 11 exact dossier was newer
         if is_exact_cb and cb_entry is not None and cb_tok != best_desc:
-            cb_entry["token"] = best_desc[:1000]
+            cb_entry["token"] = best_desc
             cb_changed = True
 
     held: dict[str, Any] = {}
@@ -10018,8 +10019,6 @@ def _hero_prop_motion_clause(pd: Path, text: str, *, limit: int = 2) -> tuple[st
         desc = re.sub(r"\s{2,}", " ", desc).strip(" ,.")
         if desc.lower().startswith(name.lower()):
             desc = desc[len(name):].strip(" ,.:-")
-        if len(desc) > 160:
-            desc = desc[:160].rsplit(" ", 1)[0]
         clauses.append(f"the {words[-1]} stays the same {name}" + (f" ({desc})" if desc and desc.lower() != name.lower() else "")
                        + ", unchanged in shape and design for the whole clip")
         names.append(name)
@@ -11218,7 +11217,7 @@ def _v2_single_prompt_render(r: Request):
             require_ref=bool(ref_pngs),
             bypass_cache=True,
             extra_negative=full_neg,
-            max_prompt_chars=0,                 # Single Prompts: never cut or shorten what was typed
+            as_typed=True,                 # Single Prompts: never cut or shorten what was typed
             formula="i2i" if ref_pngs else "t2i",
             model=model_id,  # Pass explicit model from request
         )
@@ -11283,7 +11282,7 @@ def _v2_single_prompt_render(r: Request):
             require_ref=bool(ref_pngs),
             bypass_cache=True,
             extra_negative=full_neg,
-            max_prompt_chars=0,                 # Single Prompts: never cut or shorten what was typed
+            as_typed=True,                 # Single Prompts: never cut or shorten what was typed
         )
         start_frame = out_img
         start_frame_url = img_url
@@ -11472,7 +11471,7 @@ def _one_canvas(prompt: str, refs: list[Path], out_png: Path, *, engine: str, se
     for i in range(tries):
         seed = (int.from_bytes(hashlib.sha256(f"{seed_key}:{i}".encode()).digest()[:4], "little") % 2_000_000_000) + 1
         model = _render_keyframe_local_or_gemini(prompt, out_png, aspect_ratio="21:9", ref_images=refs, engine=engine,
-                                                 seed=seed, bypass_cache=True, require_ref=True, max_prompt_chars=0)
+                                                 seed=seed, bypass_cache=True, require_ref=True, as_typed=True)
         spans = turnaround_sheet.split_views(out_png, want)
         if len(spans) >= want:
             return model, spans, i + 1
@@ -11633,7 +11632,7 @@ def _v2_expression_sheet(r: Request):
                 model = _render_keyframe_local_or_gemini(one_prompt, one,
                                                          aspect_ratio="1:1" if kind == "quadruped" else "3:4", ref_images=[ref],
                                                          engine=str(r.body.get("engine") or "auto").lower(), seed=seed,
-                                                         bypass_cache=True, require_ref=True, max_prompt_chars=0)
+                                                         bypass_cache=True, require_ref=True, as_typed=True)
                 if one.is_file() and one.stat().st_size > 100:
                     pieces.append(one)
             if pieces:
@@ -11689,7 +11688,7 @@ def _v2_cast_lineup(r: Request):
             continue
         rec = c.get("record") if isinstance(c.get("record"), dict) else {}
         names.append(str(c.get("name")))
-        heights.append(cast_records.clean_field(rec.get("build") or "", 50))
+        heights.append(cast_records.clean_field(rec.get("build") or ""))
         refs.append(front)
     if len(refs) < 2:
         return {"status": "skipped", "message": "A line-up needs the front views of at least 2 characters."}
@@ -12340,7 +12339,8 @@ def _beat_motion_prompt(pd: Path, shot_id: str, duration: Any = None, *, style_i
     chars = [str(c) for c in ((target_shot or {}).get("characters") or []) if c]
     try:
         from studio_app.keyframe_context import offscreen_in_shot
-        chars = [c for c in chars if not offscreen_in_shot(target_shot, c)]   # kept out of frame by the shot itself
+        if not (target_shot or {}).get("cast_by_user"):                       # the user's own pick stays
+            chars = [c for c in chars if not offscreen_in_shot(target_shot, c)]   # kept out of frame by the shot itself
     except Exception as e:  # noqa: BLE001
         log.debug("offscreen check skipped: %s", e)
     try:

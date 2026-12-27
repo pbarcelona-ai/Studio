@@ -18,7 +18,6 @@ import step_layout  # noqa: E402  (a project folder keeps its step folders)
 FILE = "feedback.json"
 # The steps visited again, in order, after the storyboard changed (the screenplay is the first one: it must be updated and approved).
 REVISIT = ["screenplay", "continuity", "cast", "look", "write", "build", "where", "keyframes", "storyboard"]
-TEXT_MAX = 300
 
 
 def _path(pdir: Path) -> Path:
@@ -66,7 +65,7 @@ def record(pdir: Path, rows: list[dict], n: int, kind: str, field: str = "", old
     d = load(pdir)
     r = rows[n - 1]
     d["open"].append({"scene": scene, "shot": f"{r.get('chapter', '')}#{r.get('shot', '')}", "n": n, "kind": kind, "field": field,
-                      "old": str(old)[:TEXT_MAX], "new": str(new)[:TEXT_MAX], "at": time.strftime("%Y-%m-%d %H:%M:%S")})
+                      "old": str(old), "new": str(new), "at": time.strftime("%Y-%m-%d %H:%M:%S")})
     d["revisit"] = list(REVISIT)
     _save(pdir, d)
     return True

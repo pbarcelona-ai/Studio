@@ -369,9 +369,7 @@ def test_continuity_book_does_not_chop_full_character_descriptions(tmp_path):
         assert fact in tok, tok
     # story notes are not drawn (Hollywood test: a robot's "core directive" in its token)
     assert "speaks to camera" not in book["characters"][0]["token"]
-    # Word-boundary clipping when over max_len never chops mid-word
-    clipped = cb._clean_token("alpha beta gamma delta epsilon", "fallback", max_len=15)
-    assert clipped == "alpha beta"
+    assert cb._clean_token("alpha beta " * 500, "fallback") == ("alpha beta " * 500).strip()      # never cut
 
 
 def test_continuity_book_follows_edited_screenplay_over_stale_readin(tmp_path):

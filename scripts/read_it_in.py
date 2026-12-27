@@ -753,7 +753,7 @@ class ReadItIn:
                         note = ""
                     els.append(d)
                 elif e["type"] == "parenthetical":
-                    note = str(e.get("text") or "").strip().strip("()").strip()[:120]
+                    note = str(e.get("text") or "").strip().strip("()").strip()
                     nxt = src_els[i + 1] if i + 1 < len(src_els) else {}
                     if note and nxt.get("type") != "dialogue" and els and els[-1]["type"] == "dialogue":
                         els[-1].setdefault("note", note)      # one that closes a speech belongs to the line before it

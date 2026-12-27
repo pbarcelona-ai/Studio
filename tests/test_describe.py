@@ -124,7 +124,7 @@ def test_a_video_can_be_uploaded_and_old_ones_go(server, tmp_path, monkeypatch, 
     ({"kind": "image"}, "Choose or drop a picture"), ({"kind": "video"}, "Choose or drop a video"), ({"kind": "x"}, "unknown"), ({"kind": "image", "task": "speech"}, "unknown"),
     ({"kind": "image", "picture": "data:,%%%"}, "could not be read"), ({"kind": "image", "picture": base64.b64encode(b"not a picture").decode()}, "could not be read"),
     ({"kind": "video", "upload": "../../secret.mp4"}, "not here any more"), ({"kind": "image", "picture": base64.b64encode(_png((9, 9))).decode(), "model": "nope"}, "not installed"),
-    ({"kind": "image", "focus": "x" * 601}, "at most 600")])
+    ({"kind": "image", "length": "epic"}, "unknown kind")])
 def test_what_is_wrong_is_said(ollama, sets, body, says):
     with pytest.raises(PlanError, match=says):
         _do(**body)

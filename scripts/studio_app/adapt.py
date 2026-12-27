@@ -86,7 +86,7 @@ def adaptation_edit(b: dict) -> dict:
             if "story_beats" in row and isinstance(row.get("story_beats"), list):
                 sc["story_beats"] = [str(x or "").strip()[:200] for x in row["story_beats"] if str(x or "").strip()]
             if "location" in row:
-                sc["location"] = str(row.get("location") or "").strip()[:120]
+                sc["location"] = str(row.get("location") or "").strip()
             if "time_of_day" in row:
                 sc["time_of_day"] = str(row.get("time_of_day") or "").strip()[:60]
             if "clips" in row:

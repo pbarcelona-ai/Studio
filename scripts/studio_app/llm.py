@@ -153,7 +153,7 @@ def describe_image(opt):
     if not re.fullmatch(r"[A-Za-z0-9_.-]{1,60}", target):
         target = ""
     rules, words = prompt_guides.guide_for(kind, target)
-    extra = str(opt.get("note") or "").strip()[:400]
+    extra = str(opt.get("note") or "").strip()
     task = ("Write ONE prompt for an image-to-video model that brings this exact picture to life: keep the subject, setting and look you can see, "
             f"then add natural motion and a camera move. {words}.") if kind == "video" else (
             f"Write ONE prompt for a text-to-image model that would recreate this picture closely. {words}.")
@@ -167,7 +167,7 @@ def describe_image(opt):
 
 def review_result(opt):
     """Compare a result with the prompt that made it: a score from 1 to 10, a one-line summary and up to three problems."""
-    prompt = " ".join(str(opt.get("prompt") or "").split())[:1500]
+    prompt = " ".join(str(opt.get("prompt") or "").split())
     if not prompt:
         raise PlanError("no prompt to compare with")
     text = (f'This picture (or frame of a clip) was made from this prompt:\n"{prompt}"\n\nJudge how well it matches the prompt and how good it looks: '
@@ -326,7 +326,7 @@ def gallery(slug, limit=60):
             csv_name = "all_images.csv" if kind == "image" else "all_chapters.csv" if model.endswith("_chapters") else "all_shots.csv"
             rows = prompts.get(csv_name, [])
             text = rows[n - 1]["prompt"] if kind != "film" and 0 < n <= len(rows) else ""
-            items.append({"kind": kind, "model": model, "row": n, "name": f.name, "prompt": text[:600],
+            items.append({"kind": kind, "model": model, "row": n, "name": f.name, "prompt": text,
                           "path": f.relative_to(d).as_posix(), "mtime": f.stat().st_mtime})
     # Single Prompts results (projects/prompts/<set>/images|videos/single_*.png|mp4): their prompt, model, style and seed
     # are in the .render.json beside each file. Without these the Results card said "Nothing generated here yet".
@@ -341,7 +341,7 @@ def gallery(slug, limit=60):
                 except (OSError, ValueError):
                     prov = {}
             items.append({"kind": kind, "model": str(prov.get("model") or "single prompt"), "row": 0, "name": f.name,
-                          "prompt": str(prov.get("prompt") or "")[:600], "style_id": str(prov.get("style_id") or ""),
+                          "prompt": str(prov.get("prompt") or ""), "style_id": str(prov.get("style_id") or ""),
                           "seed": prov.get("seed"), "path": f.relative_to(d).as_posix(), "mtime": f.stat().st_mtime})
     items.sort(key=lambda x: -x["mtime"])
     return items[:limit]

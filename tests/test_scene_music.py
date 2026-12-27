@@ -14,12 +14,12 @@ from test_mix_film import film, media, mix, seconds  # noqa: E402,F401  (fixture
 class TestPrompt:
     SCENE = {"summary": "Eve and Adam walk out of the garden at dusk and the gate closes behind them for the last time", "time_of_day": "dusk", "keep": "full"}
 
-    def test_parts_and_limit(self):
+    def test_parts_and_no_limit(self):
         p = ad.scene_music_prompt(self.SCENE, "slow strings and low harp.", ["solemn cello", "Solemn cello.", "distant choir", "ignored third"])
         assert p.startswith("cinematic score, slow strings and low harp; dusk scene; played out, building; Eve and Adam walk")
         assert p.count("solemn cello") + p.count("Solemn cello") == 1 and "distant choir" in p and "ignored third" not in p
-        long = ad.scene_music_prompt({**self.SCENE, "summary": "word " * 100}, "t", ["m " * 200], limit=100)
-        assert len(long) <= 100
+        long = ad.scene_music_prompt({**self.SCENE, "summary": "word " * 100}, "t", ["m " * 200])
+        assert long.count("m") >= 200
 
     def test_unknown_time_and_no_theme(self):
         assert ad.scene_music_prompt({"summary": "A man walks", "time_of_day": "unknown"}, "", []) == "cinematic score; steady; A man walks"

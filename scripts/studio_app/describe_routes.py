@@ -39,7 +39,6 @@ MAX_VIDEO = 500 * 2**20
 MAX_PICTURE = 20 * 2**20
 KEEP_SECONDS = 24 * 3600
 MAX_FRAMES = 12
-MAX_FOCUS = 600
 LENGTHS = {"short": "one or two sentences", "medium": "one paragraph of about 80 words", "long": "three or four paragraphs with every detail you can see"}
 TASKS = {"image": ("describe", "image", "video", "read"), "video": ("describe", "video", "speech")}
 
@@ -213,7 +212,7 @@ def question(kind: str, task: str, length: str, focus: str, *, times: list[float
     if times:
         ask = f"These {len(times)} pictures are from one video, in order, at {', '.join(f'{t:g}' for t in times)} seconds. Treat them as one moving clip, not as separate pictures.\n" + ask
     if speech:
-        ask += f'\nThis is said in the video: "{speech[:2000]}"'
+        ask += f'\nThis is said in the video: "{speech}"'
     if focus:
         ask += f"\nAlso follow this from the user: {focus}"
     return ask + "\nOnly say what you can see. Reply with the text alone: no heading, no introduction, no quotation marks around it."
@@ -267,8 +266,6 @@ def _describe(r: Request) -> dict[str, Any]:
     if kind not in TASKS or task not in TASKS[kind] or length not in LENGTHS:
         raise PlanError("unknown kind, task or length")
     focus = " ".join(str(b.get("focus") or "").split())
-    if len(focus) > MAX_FOCUS:
-        raise PlanError(f"The focus box takes at most {MAX_FOCUS} characters")
     clip = _clip(b) if kind == "video" else None
     raw = b"" if clip else _picture_bytes(b)
     model: dict[str, Any] = {}

@@ -81,8 +81,8 @@ def prompt_rows(opt, slug, kind, model, first_row):
     prompts = [ln.strip() for ln in str(opt.get("prompts", "")).splitlines() if ln.strip()]
     if not prompts:
         raise PlanError("type at least one prompt (one per line)")
-    if len(prompts) > 100 or any(len(p) > 2000 for p in prompts):
-        raise PlanError("up to 100 prompts at a time, 2000 characters each")
+    if len(prompts) > 100:
+        raise PlanError("up to 100 prompts at a time")
     o = opt.get("opts", {}) or {}
     variations = num(o, "variations", 1, int, 1, 8)
     w = num(o, "width", 0, int, 0, 4096) or None
@@ -95,8 +95,6 @@ def prompt_rows(opt, slug, kind, model, first_row):
     seed = o.get("seed")
     seed = None if seed in (None, "") else num(o, "seed", 0, int, 0, 2**31 - 1)
     negative = str(o.get("negative") or "").strip()
-    if len(negative) > 2000:                     # refused, never cut: a cut prompt makes a different picture without saying so
-        raise PlanError(f"the negative prompt is {len(negative)} characters; at most 2000")
     if kind == "video":
         if model == "ltx_video":
             w = snap(w, 32, 256, 1280) if w else None; h = snap(h, 32, 256, 1280) if h else None
@@ -373,8 +371,8 @@ def expand_idea(opt):
     if kind not in ("video", "image"):
         raise PlanError("choose video or image")
     idea = str(opt.get("idea") or "").strip()
-    if not idea or len(idea) > 1000:
-        raise PlanError("write a short idea (up to 1000 characters)")
+    if not idea:
+        raise PlanError("write a short idea")
     count = num(opt, "count", 3, int, 1, 4)
     args = engine_args(opt)
     engine = args[1]
@@ -455,8 +453,6 @@ def build_story_prompt(opt: dict) -> dict:
     tone = str(opt.get("tone") or "Cinematic & Grounded").strip()[:80]
     length = str(opt.get("length") or "Short (2-5 min)").strip()[:60]
     topic = str(opt.get("topic") or "").strip()
-    if len(topic) > 4000:                        # refused, never cut
-        raise PlanError(f"the idea is {len(topic)} characters; at most 4000")
     engine_raw = str(opt.get("engine") or "").strip().lower()
 
     f_rule, g_rule, t_rule, _ = prompt_guides.match_story_conventions(fmt, genre, tone)

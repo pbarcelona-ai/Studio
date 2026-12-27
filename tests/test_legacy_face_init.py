@@ -42,7 +42,7 @@ class TestParsing:
         assert per == {1: "birds", 2: "wind", 3: "wind"} and chap == "low drone"
 
     def test_prompts_are_capped(self):
-        assert len(le.music_prompt("x" * 500)) == 330 and le.sfx_prompt("", "") == le.GENERIC_SFX and le.sfx_prompt("a", "b") == "a" and le.sfx_prompt("", "b") == "b"
+        assert le.music_prompt("x" * 500).endswith("x" * 500) and le.sfx_prompt("", "") == le.GENERIC_SFX and le.sfx_prompt("a", "b") == "a" and le.sfx_prompt("", "b") == "b"
 
     def test_section(self):
         assert le.section("## A\nx\n## B\ny", "A").strip() == "x" and le.section("nothing", "A") == ""

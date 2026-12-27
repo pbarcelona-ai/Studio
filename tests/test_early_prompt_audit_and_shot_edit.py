@@ -320,11 +320,13 @@ def test_early_prompt_audit_deterministic_all_steps(tmp_path: Path):
     assert s1 is not None
     assert "coat hanging on it" not in s1["elements"][0]["text"].lower()
     assert "fills the frame" not in s1["elements"][1]["text"].lower()
-    # Step 09 strips "3D Pixar" and appends dog/child relative height cues + flags "striped"
-    assert steps["9"]["fixes_applied"] >= 3
+    # Step 09 suggests taking "3D Pixar" out and dog/child relative height cues, and saves none of it
+    looks = {i["target"]: i for i in steps["9"]["issues"] if i.get("look")}
     book = continuity_book.load(pd)
-    tommy_tok = next(c["token"] for c in book["characters"] if c["name"] == "TOMMY")
-    judah_tok = next(c["token"] for c in book["characters"] if c["name"] == "JUDAH")
+    assert all(next(c["token"] for c in book["characters"] if c["name"] == n) == looks[f"character:{n}"]["current_text"]
+               for n in ("TOMMY", "JUDAH"))
+    tommy_tok = looks["character:TOMMY"]["options"][0]["replacement_text"]
+    judah_tok = looks["character:JUDAH"]["options"][0]["replacement_text"]
     assert "pixar" not in tommy_tok.lower()
     assert "waist-high" in tommy_tok.lower()
     assert "knee-high" in judah_tok.lower()
@@ -380,14 +382,18 @@ def test_early_prompt_audit_ai_fixes_applied_and_persisted(tmp_path: Path):
 
     assert r3["engine"] == "gemini:gemini-3.8-flash"
     # The AI's fix, plus whatever the step's standards auditor completed (header format, page count, ...).
-    assert r3["fixes_applied"] - r3["standards"]["fixes"] == 1
+    assert r3["fixes_applied"] - r3["standards"]["fixes"] == 0
     cov = json.loads((pd / "readin" / "coverage.json").read_text(encoding="utf-8"))
-    assert "5-year-old human boy" in cov["characters"][0]["description"]
+    assert "5-year-old human boy" not in cov["characters"][0]["description"]          # suggested, not saved
+    it3 = next(i for i in r3["issues"] if i.get("look"))
+    assert it3["target"] == "TOMMY" and "5-year-old human boy" in it3["options"][0]["replacement_text"]
 
     assert r8["engine"] == "gemini:gemini-3.8-flash"
     book = continuity_book.load(pd)
     tommy_tok = next(c["token"] for c in book["characters"] if c["name"] == "TOMMY")
-    assert "solid red t-shirt" in tommy_tok
+    assert "solid red t-shirt" not in tommy_tok
+    it9 = next(i for i in r8["issues"] if i["target"] == "character:TOMMY" and i.get("look"))
+    assert it9["current_text"] == tommy_tok and any("solid red t-shirt" in o["replacement_text"] for o in it9["options"])
 
 
 def test_auditor_scorecard_severity_ambiguity_guard_and_blind_spots(tmp_path: Path):
@@ -665,7 +671,8 @@ def test_all_audit_steps_have_conflict_options_and_resolve_across_steps(tmp_path
 
     # Step 09 Continuity Book: striped shirt triggers [Needs Decision] and updates continuity book token
     r8 = early_prompt_audit.audit_step(pd, "test_book", 9, use_llm=False, auto_apply=True, record_sync=False)
-    it8 = next(it for it in r8["issues"] if it.get("ambiguous"))
+    it8 = next(it for it in r8["issues"] if it.get("ambiguous") and it.get("highlight"))
+    it8["options"] = [o for o in it8["options"] if "solid" in o["replacement_text"].lower()]
     assert it8["highlight"].lower() == "striped"
     res8 = early_prompt_audit.resolve_audit_decision(
         pd,

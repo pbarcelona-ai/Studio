@@ -72,8 +72,6 @@ def _reference_prompt_save(r: Request):
     prompt = str(r.body.get("prompt") or "").strip()
     if not prompt:
         raise PlanError("the prompt is empty")
-    if len(prompt) > 8000:
-        raise PlanError("the prompt is too long (8000 characters at most)")
     item = reference_prompts.record(pd, step, rec["name"], source=rec.get("source") or "", prompt=prompt,
                                     engine=rec.get("engine") or "", edited=True)
     return {"status": "ok", "item": item}

@@ -71,8 +71,8 @@ def add(pdir: Path, kind: str, ref: str, text: str, role: str = "", who: str = "
     if kind not in KINDS:
         raise NoteError(f"a note is on one of: {', '.join(KINDS)}")
     text = " ".join(text.split())
-    if not text or len(text) > 4000:
-        raise NoteError("a note is 1-4000 characters")
+    if not text:
+        raise NoteError("a note needs some text")
     role = role or KINDS[kind]
     if role not in _roles():
         raise NoteError(f"unknown crew role {role!r}")
@@ -95,8 +95,8 @@ def reply(pdir: Path, nid: str, text: str, who: str = "owner") -> dict:
     notes = load(pdir)
     n = _find(notes, nid)
     text = " ".join(text.split())
-    if not text or len(text) > 4000:
-        raise NoteError("a reply is 1-4000 characters")
+    if not text:
+        raise NoteError("a reply needs some text")
     n["messages"].append({"who": who, "text": text, "at": time.strftime("%Y-%m-%dT%H:%M:%S")})
     n["status"] = "open"
     _save(pdir, notes)

@@ -41,7 +41,6 @@ from .log import get_logger
 
 log = get_logger("clip_audio")
 
-MAX_TEXT = 1000
 _ACCENTS = {"a": "American", "b": "British"}
 GEMINI_VOICES = ("Aoede", "Kore", "Leda", "Zephyr", "Puck", "Charon", "Fenrir", "Orus")
 SFX_ENGINES = {
@@ -148,8 +147,6 @@ def _text(r: Request, what: str) -> str:
     text = str(r.body.get("text") or "").strip()
     if not text:
         raise PlanError(f"Type the {what} first.")
-    if len(text) > MAX_TEXT:
-        raise PlanError(f"The {what} is {len(text)} characters; at most {MAX_TEXT}.")
     return text
 
 

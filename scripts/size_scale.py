@@ -56,12 +56,97 @@ def _row_background(im: Image.Image) -> Image.Image:
     return bg.resize((w, h), Image.NEAREST)
 
 
+def _figure_mask(im: Image.Image) -> Image.Image | None:
+    """The figure of a plain-background picture as a mask (OpenCV), or None when it finds none or OpenCV is missing.
+    What differs from the backdrop in colour or strongly in light is the figure; then what is paler than the backdrop
+    beside it (a white blouse), then what sharp edges enclose under the legs (white shoes on a white floor: a shadow
+    there has soft edges). GrabCut finds the exact outline from that."""
+    try:
+        import cv2
+        import numpy as np
+    except ImportError:
+        return None
+
+    def parts(m: Any, connectivity: int = 8) -> tuple[int, Any, Any]:
+        n, lab, st, _ = cv2.connectedComponentsWithStats(m.astype(np.uint8), connectivity=connectivity)
+        return n, lab, st[:, cv2.CC_STAT_AREA]
+
+    def grow(m: Any, w: int, h: int) -> Any:
+        return cv2.dilate(m.astype(np.uint8), np.ones((h, w), np.uint8)) > 0
+
+    rgb = np.asarray(im)
+    h, w = rgb.shape[:2]
+    diff = rgb.astype(np.int16) - np.asarray(_row_background(im)).astype(np.int16)
+    light = diff.mean(2)
+    strong = (np.abs(diff - light[..., None]).max(2) > 22) | (np.abs(light) > 75)
+    n, lab, area = parts(cv2.morphologyEx(strong.astype(np.uint8), cv2.MORPH_OPEN, np.ones((3, 3), np.uint8)))
+    if n < 2 or area[1:].max() < 0.002 * w * h:
+        return None
+    keep = np.isin(lab, [i for i in range(1, n) if area[i] >= 0.02 * area[1:].max()])
+
+    # the backdrop beside the figure, row by row, drawn across behind it
+    k = max(3, int(0.05 * h))
+    far = ~grow(keep, 2 * k + 1, k)
+    soft = cv2.GaussianBlur(rgb.astype(np.float32), (0, 0), 4).mean(2)
+    behind, xs = np.empty_like(soft), np.arange(w)
+    for y in range(h):
+        g = far[y]
+        behind[y] = np.interp(xs, xs[g], soft[y, g]) if g.sum() > 8 else soft[y, [0, -1]].mean()
+    paler = rgb.astype(np.float32).mean(2) - cv2.GaussianBlur(behind, (0, 0), 9)
+    touch, size = grow(keep, 9, 9), keep.sum()
+    n, lab, area = parts(cv2.morphologyEx((paler > 13).astype(np.uint8), cv2.MORPH_OPEN, np.ones((5, 5), np.uint8)))
+    for i in range(1, n):
+        if 60 < area[i] < 0.25 * size and touch[lab == i].any():
+            keep |= lab == i
+
+    rows = np.where(keep.any(1))[0]
+    low, tall = int(rows.max()), int(rows.max() - rows.min())
+    top, reach = max(0, low - int(0.06 * tall)), int(0.05 * tall)
+    cols = np.where(keep[top:low + 1].any(0))[0]
+    feet = np.zeros((h, w), bool)
+    feet[top:low + int(0.09 * tall), max(0, int(cols.min()) - reach):int(cols.max()) + reach] = True
+    edges = cv2.Canny(cv2.GaussianBlur(rgb, (0, 0), 1.2), 12, 30) > 0
+    q = max(5, int(0.012 * tall) | 1)
+    dot = cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (q, q))
+    closed = cv2.morphologyEx(((edges | keep) & feet).astype(np.uint8), cv2.MORPH_CLOSE, dot)
+    shoes = np.zeros((h, w), np.uint8)
+    cv2.drawContours(shoes, cv2.findContours(closed, cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_NONE)[0], -1, 1, -1)
+    n, lab, _area = parts(cv2.morphologyEx(shoes, cv2.MORPH_OPEN, dot))
+    for i in range(1, n):
+        if touch[lab == i].any():
+            keep |= (lab == i) & (np.abs(paler) < 60)
+
+    m = 2 * int(0.03 * h) + 1
+    seeds = np.full((h, w), cv2.GC_BGD, np.uint8)
+    seeds[grow(keep, m, m)] = cv2.GC_PR_BGD
+    seeds[keep] = cv2.GC_PR_FGD
+    seeds[cv2.erode(keep.astype(np.uint8), np.ones((5, 5), np.uint8)) > 0] = cv2.GC_FGD
+    cv2.setRNGSeed(1)                                            # the same picture gives the same outline
+    cv2.grabCut(rgb[:, :, ::-1].copy(), seeds, None, np.zeros((1, 65)), np.zeros((1, 65)), 4, cv2.GC_INIT_WITH_MASK)
+    n, lab, area = parts((seeds == cv2.GC_FGD) | (seeds == cv2.GC_PR_FGD))
+    if n < 2:
+        return None
+    big = area[1:].max()
+    figure = np.isin(lab, [i for i in range(1, n) if area[i] >= 0.02 * big])
+    n, lab, area = parts(~figure, connectivity=4)                # a small hole, or a pale one (a white letter), is figure
+    for i in range(1, n):
+        if area[i] < 0.004 * big or (area[i] < 0.05 * big and np.median(paler[lab == i]) > 10):
+            figure |= lab == i
+    return Image.fromarray(figure.astype(np.uint8) * 255)
+
+
 def cutout(png: Path) -> Image.Image | None:
     """The figure of a plain-background picture, cropped to it, with the backdrop transparent; None when the picture
     is blank. Backdrop: each row's edge colour (_row_background). Only backdrop that joins the border is taken out,
-    after the figure's outline is sealed, so a white sock or a light cheek stays."""
+    after the figure's outline is sealed, so a white sock or a light cheek stays. That is the way without OpenCV; with it,
+    _figure_mask finds the figure."""
     im = Image.open(png).convert("RGB")
     w, h = im.size
+    found = _figure_mask(im)
+    if found is not None:
+        out = im.convert("RGBA")
+        out.putalpha(found.filter(ImageFilter.GaussianBlur(0.9)))
+        return out.crop(found.getbbox())
     near = ImageChops.difference(im, _row_background(im)).convert("L").point(lambda v: 0 if v <= _BG_TOL else 255)
     sealed = near.filter(ImageFilter.MaxFilter(7))               # close gaps of a few pixels in the outline
     for x, y in ((0, 0), (w - 1, 0), (0, h - 1), (w - 1, h - 1), (w // 2, 0), (0, h // 2), (w - 1, h // 2)):

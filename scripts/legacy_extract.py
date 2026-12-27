@@ -111,11 +111,11 @@ def parse_sound(body):
 
 def music_prompt(*parts):
     text = " ".join(p for p in parts if p)
-    return (MUSIC_PREFIX + text)[:330]
+    return MUSIC_PREFIX + text
 
 
 def sfx_prompt(shot_text, chapter_text):
-    return (shot_text or chapter_text or GENERIC_SFX)[:300]
+    return shot_text or chapter_text or GENERIC_SFX
 
 
 def excerpt(verses, limit):

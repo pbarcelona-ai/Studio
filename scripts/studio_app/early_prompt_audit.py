@@ -32,6 +32,7 @@ import time
 from pathlib import Path
 from typing import Any
 
+import look_guard
 from studio_app import audit_models
 from studio_app import upstream_policy
 from studio_app import step_home
@@ -156,6 +157,8 @@ def _make_issue(
             lbl = str(opt.get("label") or "").strip()
             rep = str(opt.get("replacement_text") or opt.get("text") or opt.get("value") or "").strip()
             summ = str(opt.get("summary") or opt.get("description") or "").strip()
+            if str(field or "").strip().lower() in ("token", "description", "appearance") and look_guard.is_advice(rep):
+                continue                                 # what to do about a description is not a description
             if lbl and (rep or opt.get("keep_original")):
                 clean_opts.append({
                     "label": lbl,
@@ -263,6 +266,50 @@ def load_reports(pd: Path) -> dict[str, Any]:
     except (OSError, ValueError):
         pass
     return {"steps": {}, "updated_at": 0.0}
+
+
+# --------------------------------------------------------------------------- findings the user dismissed
+DISMISSED_FILE = "audit_dismissed.json"
+
+
+def _finding_key(it: dict[str, Any]) -> str:
+    """What makes a finding the same one in the next audit: what it is about and what it says. A screenplay line also
+    counts with its text, since the same words can be said of two lines of one scene."""
+    parts = [it.get("target"), it.get("field") or it.get("element_type"), it.get("scene_id"), it.get("issue")]
+    line = it.get("line_index")
+    if isinstance(line, int) and line >= 0:
+        parts.append(it.get("current_text"))
+    return "|".join(" ".join(str(p or "").lower().split()) for p in parts)
+
+
+def _dismissed(pd: Path) -> dict[str, Any]:
+    d = _read_json(pd / DISMISSED_FILE)
+    return d if isinstance(d, dict) else {}
+
+
+def _remember_dismissal(pd: Path, it: dict[str, Any], keep: bool) -> None:
+    """The user kept the text as it is (keep), or changed their mind and applied a fix to a dismissed finding."""
+    d, key = _dismissed(pd), _finding_key(it)
+    if keep:
+        d[key] = round(time.time(), 2)
+    elif d.pop(key, None) is None:
+        return
+    _write_json(pd / DISMISSED_FILE, d)
+
+
+def apply_dismissals(pd: Path, rep: dict[str, Any]) -> None:
+    """A finding the user dismissed stays dismissed in every later audit: it is listed as such and asks nothing."""
+    d = _dismissed(pd)
+    n = 0
+    for it in (rep.get("issues") or []) if d else []:
+        if isinstance(it, dict) and not it.get("fixed") and _finding_key(it) in d:
+            it.update(ambiguous=False, needs_user_decision=False, fixed=True, dismissed=True, resolved_by="user",
+                      resolution_label="Dismissed")
+            n += 1
+    if n:
+        rep["dismissed_count"] = n
+        rep["ambiguous_count"] = sum(1 for i in rep["issues"] if isinstance(i, dict) and i.get("ambiguous"))
+        rep["message"] = str(rep.get("message") or "").rstrip(". ") + f". {n} you dismissed earlier."
 
 
 def save_step_report(pd: Path, step_num: int, report: dict[str, Any]) -> None:
@@ -392,6 +439,7 @@ def _audit_step3(pd: Path, slug: str, *, use_llm: bool, auto_apply: bool, record
     changed = False
     raw_chars = cov.get("characters")
     chars: list[Any] = raw_chars if isinstance(raw_chars, list) else []
+    looks_before = look_guard.take(cov, ("characters",))
 
     # Deterministic check: ensure every character has non-empty description & clean identity
     for c in chars:
@@ -566,12 +614,12 @@ def _audit_step3(pd: Path, slug: str, *, use_llm: bool, auto_apply: bool, record
             fixed = False
             if auto_apply and val and not is_amb:
                 if field == "logline":
-                    cov["logline"] = val[:500]
+                    cov["logline"] = val
                     fixed = True
                     changed = True
                     fixes_applied += 1
                 elif field == "synopsis":
-                    cov["synopsis"] = val[:1500]
+                    cov["synopsis"] = val
                     fixed = True
                     changed = True
                     fixes_applied += 1
@@ -581,7 +629,7 @@ def _audit_step3(pd: Path, slug: str, *, use_llm: bool, auto_apply: bool, record
                     changed = True
                     fixes_applied += 1
                 elif field == "verdict_reason":
-                    cov["verdict_reason"] = val[:400]
+                    cov["verdict_reason"] = val
                     fixed = True
                     changed = True
                     fixes_applied += 1
@@ -590,19 +638,19 @@ def _audit_step3(pd: Path, slug: str, *, use_llm: bool, auto_apply: bool, record
                     if subk in ("premise", "structure", "characters", "dialogue"):
                         if not isinstance(cov.get("coverage_notes"), dict):
                             cov["coverage_notes"] = {}
-                        cov["coverage_notes"][subk] = val[:600]
+                        cov["coverage_notes"][subk] = val
                         fixed = True
                         changed = True
                         fixes_applied += 1
                 elif field == "notes":
-                    cov["notes"] = val[:1200]
+                    cov["notes"] = val
                     fixed = True
                     changed = True
                     fixes_applied += 1
-                elif field == "description" and target:
+                elif field == "description" and target and not look_guard.is_advice(val):
                     for c in chars:
                         if isinstance(c, dict) and str(c.get("name") or "").strip().lower() == target.lower():
-                            c["description"] = val[:400]
+                            c["description"] = val
                             fixed = True
                             changed = True
                             fixes_applied += 1
@@ -628,6 +676,9 @@ def _audit_step3(pd: Path, slug: str, *, use_llm: bool, auto_apply: bool, record
     if engine == "deterministic":
         blind_spots.append("Offline deterministic check only — AI semantic review did not run.")
 
+    issues, uncounted = look_guard.hold(pd, 5, cov, looks_before, issues, main="description", plain_target=True)
+    fixes_applied -= uncounted
+    changed = changed and fixes_applied > 0
     if changed and auto_apply:
         _write_json(cov_path, cov)
         if record_sync:
@@ -1115,7 +1166,7 @@ def _audit_step5(pd: Path, slug: str, *, use_llm: bool, auto_apply: bool, record
             "turning_point": str(s.get("turning_point") or ""),
             "outcome": str(s.get("outcome") or ""),
             "story_beats": list(s.get("story_beats") or []),
-            "summary": str(s.get("summary") or "")[:600],
+            "summary": str(s.get("summary") or ""),
         }
         for s in scenes
     ]
@@ -1170,7 +1221,7 @@ def _audit_step5(pd: Path, slug: str, *, use_llm: bool, auto_apply: bool, record
                         fixes_applied += 1
                 elif field in ("location", "time_of_day", "summary", "scene_type", "purpose", "sequence", "goal", "conflict", "turning_point", "outcome") and val:
                     if cur_val.strip() != val:
-                        sc_obj[field] = val[:1000]
+                        sc_obj[field] = val
                         fixed = True
                         changed = True
                         fixes_applied += 1
@@ -1494,7 +1545,7 @@ def _audit_step6(
                                   {"label": "Keep the line as written", "summary": "no wardrobe change", "replacement_text": cur_txt}]}
                     if auto_apply and not is_amb and 0 <= idx < len(els) and isinstance(els[idx], dict) and new_txt:
                         if cur_txt.strip() != new_txt:
-                            els[idx]["text"] = new_txt[:1200]
+                            els[idx]["text"] = new_txt
                             fixed = True
                             sc_changed = True
                     raw_opts = fx.get("options") if isinstance(fx.get("options"), list) else None
@@ -1624,6 +1675,32 @@ def _audit_step8(pd: Path, slug: str, *, use_llm: bool, auto_apply: bool, record
     fixes_applied = 0
     changed = False
 
+    looks_before = look_guard.take(book)
+
+    # 0. A description that is advice (an earlier audit saved it so), and the input's facts the book changed
+    import cast_records
+    import story_facts
+    for kind, one in look_guard.KINDS.items():
+        for item in book.get(kind) if isinstance(book.get(kind), list) else []:
+            if not isinstance(item, dict) or not look_guard.is_advice(item.get("token")):
+                continue
+            name, bad = str(item.get("name") or "").strip(), str(item.get("token") or "")
+            rec = item.get("record") if isinstance(item.get("record"), dict) else {}
+            better = cast_records.compile_token(rec, one) if rec else ""
+            opts = [{"label": "Use the description from its record", "summary": "", "replacement_text": better}] \
+                if better and not look_guard.is_advice(better) else \
+                [{"label": "Write it yourself (replace the text below)", "summary": "", "replacement_text": bad}]
+            issues.append(look_guard.suggestion(f"{one}:{name}", name, bad, opts, "the text saved now is an instruction, not "
+                                                "a description, so its pictures are drawn from an instruction.",
+                                                severity="critical"))
+    if auto_apply:
+        facts_back, _left = story_facts.put_back(pd, book)
+        for x in facts_back:
+            issues.append(_make_issue(f"character:{x['character']}", "token",
+                                      f"Your own story says \"{x['input']}\" ({x['garment']}): \"{x['quote']}\".", fixed=True))
+        fixes_applied += len(facts_back)
+        changed = bool(facts_back)
+
     # 1. Deterministic token checks: style-neutrality, vague patterns, dog/child/toy scale cues
     for kind in ("characters", "locations", "props"):
         items = book.get(kind)
@@ -1634,7 +1711,7 @@ def _audit_step8(pd: Path, slug: str, *, use_llm: bool, auto_apply: bool, record
                 continue
             name = str(item.get("name") or "").strip()
             tok = str(item.get("token") or "").strip()
-            if not name or not tok:
+            if not name or not tok or look_guard.is_advice(tok):
                 continue
 
             bad_style = _STYLE_BUZZ_RE.findall(tok)
@@ -1643,7 +1720,7 @@ def _audit_step8(pd: Path, slug: str, *, use_llm: bool, auto_apply: bool, record
                 if auto_apply:
                     cleaned = re.sub(r"\s{2,}", " ", _STYLE_BUZZ_RE.sub("", tok)).strip(" ,;:-")
                     if cleaned:
-                        item["token"] = cleaned[:250]
+                        item["token"] = cleaned
                         tok = item["token"]
                         fixed = True
                         changed = True
@@ -1695,7 +1772,7 @@ def _audit_step8(pd: Path, slug: str, *, use_llm: bool, auto_apply: bool, record
                     if auto_apply:
                         cleaned_char = continuity_book.sanitize_character_token(tok, fallback=f"{name}, recurring character")
                         if cleaned_char and cleaned_char != tok:
-                            item["token"] = cleaned_char[:250]
+                            item["token"] = cleaned_char
                             tok = item["token"]
                             fixed = True
                             changed = True
@@ -1758,14 +1835,14 @@ def _audit_step8(pd: Path, slug: str, *, use_llm: bool, auto_apply: bool, record
         "1. CHARACTERS: must be described using ONLY text about the character (species, age, relative size vs adults [~5'4\"-5'10\" adult, ~3'6\" waist-high child, ~2 ft knee-high dog, ~12-in toy], face, hair, eyes, skin/fur, and SINGULAR SOLID-COLOR worn wardrobe) — NO held props, NO distances or camera framing, NO furniture/room backgrounds, NO vague stripes/patterns, NO rendering style words like 3D/Pixar/photorealistic. These wardrobe rules are for PEOPLE: a machine, creature or animal (record kind machine/creature/animal) keeps its materials, wear, markings and parts (\"flaked paint\", \"a cable at its neck\"), which are its look, not clothes.\n"
         "2. LOCATIONS: must state concrete architectural features & real furniture surfaces .\n"
         "3. PROPS: must state realistic physical size (e.g., ~4-inch mug, ~8-inch dog bowl) and home room so props never teleport rooms or change size.\n"
-        "Every replacement token MUST be style-neutral and under 220 characters.\n"
+        "Every replacement token MUST be style-neutral and complete.\n"
         + _AUDITOR_RULES_BLOCK
-        + "When '\"ambiguous\": true', include 'highlight' (verbatim offending substring from the token) and 'options' (2-3 concrete style-neutral choices under 220 chars).\n"
+        + "When '\"ambiguous\": true', include 'highlight' (verbatim offending substring from the token) and 'options' (2-3 concrete complete style-neutral choices).\n"
         + "Return ONLY valid JSON:\n"
         '{"fixes": [{"kind": "characters|locations|props", "name": "exact name", "severity": "critical|major|minor", '
         '"issue": "brief reason", "risk": "downstream impact", "ambiguous": false, "highlight": "...", '
         '"options": [{"label": "Option A", "summary": "...", "replacement_text": "..."}], '
-        '"token": "corrected style-neutral token under 220 chars (empty if ambiguous)"}], '
+        '"token": "corrected complete style-neutral token (empty if ambiguous)"}], '
         '"blind_spots": ["optional missing context"]}\n'
         "If all tokens are already rock-solid, return {\"fixes\": [], \"blind_spots\": []}.\n\n"
         + f"CONTINUITY BOOK:\n{json.dumps({'characters': book.get('characters', []), 'locations': book.get('locations', []), 'props': book.get('props', [])}, ensure_ascii=False)[:14000]}"
@@ -1780,8 +1857,10 @@ def _audit_step8(pd: Path, slug: str, *, use_llm: bool, auto_apply: bool, record
                 continue
             kind = str(fx.get("kind") or "").strip().lower()
             name = str(fx.get("name") or "").strip()
-            new_tok = re.sub(r"\s{2,}", " ", _STYLE_BUZZ_RE.sub("", str(fx.get("token") or ""))).strip(" ,;:-")[:240]
+            new_tok = re.sub(r"\s{2,}", " ", _STYLE_BUZZ_RE.sub("", str(fx.get("token") or ""))).strip(" ,;:-")
             is_amb = bool(fx.get("ambiguous") or fx.get("needs_user_decision"))
+            if look_guard.is_advice(new_tok):            # "Consolidate: use a single canonical token…" is no description:
+                new_tok, is_amb = "", True               # the user is asked instead
             cur_tok = ""
             matched_item: dict[str, Any] | None = None
             if kind in ("characters", "locations", "props") and name:
@@ -1820,6 +1899,9 @@ def _audit_step8(pd: Path, slug: str, *, use_llm: bool, auto_apply: bool, record
     if engine == "deterministic":
         blind_spots.append("Offline deterministic check only — AI token semantic review did not run.")
 
+    issues, uncounted = look_guard.hold(pd, 9, book, looks_before, issues)
+    fixes_applied -= uncounted
+    changed = changed and fixes_applied > 0
     if changed and auto_apply:
         _write_json(continuity_file(pd), book)
         if record_sync:
@@ -2409,9 +2491,14 @@ def _run_audit_step(pd: Path, slug: str, step: int, *, target_scene: str, use_ll
         return {"ok": False, "error": f"Unsupported early prompt audit step: {step}. Valid steps: 1-{step_numbers.LAST}."}
 
     add_standards_review(pd, slug, step, rep, auto_apply=auto_apply)
+    if step == 9 and rep.get("issues"):                    # one decision per character, prop or set
+        rep["issues"] = look_guard.merge(rep["issues"])
+        rep["issues_count"] = len(rep["issues"])
+        rep["ambiguous_count"] = sum(1 for i in rep["issues"] if i.get("ambiguous"))
     add_prompt_review(pd, slug, step, rep, use_llm=use_llm)
     if use_llm and step not in audit_models.AI_STEPS and audit_models.current():
         add_ai_review(pd, step, rep)
+    apply_dismissals(pd, rep)
     n_issues = len(rep.get("issues") or [])
     n_dec = sum(1 for i in rep.get("issues") or [] if isinstance(i, dict) and i.get("needs_user_decision"))
     say(f"Step {step:02d} done in {time.time() - t0:.0f}s: {n_issues} finding(s)"
@@ -2560,6 +2647,7 @@ def resolve_audit_decision(
     keep_original: bool = False,
     option_label: str = "",
     record_sync: bool = True,
+    auto: bool = False,
 ) -> dict[str, Any]:
     """Apply a user's resolution for a `[Needs Decision]` audit finding directly to the source artifact and update saved audit reports."""
     step = int(step_num)
@@ -2582,6 +2670,8 @@ def resolve_audit_decision(
             applied_file = prompt_review.apply_fix(pd, prompt_fix_step, field, new_txt)
         except (OSError, ValueError) as e:
             return {"ok": False, "error": f"Could not fix {field}: {e}"}
+    elif not keep_original and look_guard.waits(step, field or "token") and look_guard.is_advice(new_txt):
+        return {"ok": False, "error": look_guard.ADVICE_ERROR}
     elif not keep_original:
         if step == 5:
             cov_path = pd / "readin" / "coverage.json"
@@ -2592,7 +2682,7 @@ def resolve_audit_decision(
                 return {"ok": False, "error": "replacement_text cannot be empty unless keep_original=True."}
             fld = (field or "description").strip().lower()
             if fld == "logline":
-                cov["logline"] = new_txt[:500]
+                cov["logline"] = new_txt
             elif fld == "key_events":
                 cov["key_events"] = [ln.strip("•- \t") for ln in new_txt.splitlines() if ln.strip()]
             else:
@@ -2602,7 +2692,7 @@ def resolve_audit_decision(
                 updated_char = False
                 for c in chars:
                     if isinstance(c, dict) and str(c.get("name") or "").strip().lower() == target.strip().lower():
-                        c["description"] = new_txt[:400]
+                        c["description"] = new_txt
                         updated_char = True
                         break
                 if not updated_char:
@@ -2633,7 +2723,7 @@ def resolve_audit_decision(
                 if fld == "rating":
                     settings["rating_from"] = "story"     # the audit's reading of the story, not a choice of the user
             else:
-                settings[fld] = new_txt[:200]
+                settings[fld] = new_txt
             try:                                 # checked as the settings card checks it ("All" is kept as "all")
                 production.save(pd, settings)
             except ValueError as e:
@@ -2662,7 +2752,7 @@ def resolve_audit_decision(
                 return {"ok": False, "error": f"Line {idx + 1} not found in scene {sid}."}
             if not new_txt:
                 return {"ok": False, "error": "replacement_text cannot be empty unless keep_original=True."}
-            els[idx]["text"] = new_txt[:1200]
+            els[idx]["text"] = new_txt
             sp.save_scene(pd, sid, {"heading": sc.get("heading", ""), "elements": els}, edited=True)
             applied_file = f"screenplay/scene-{sid}.json"
 
@@ -2694,7 +2784,7 @@ def resolve_audit_decision(
             items = book.get(kind)
             if not isinstance(items, list):
                 return {"ok": False, "error": f"Section '{kind}' not found in continuity book."}
-            cleaned = re.sub(r"\s{2,}", " ", _STYLE_BUZZ_RE.sub("", new_txt)).strip(" ,;:-")[:250]
+            cleaned = re.sub(r"\s{2,}", " ", _STYLE_BUZZ_RE.sub("", new_txt)).strip(" ,;:-")
             updated_item = False
             for it in items:
                 if isinstance(it, dict) and str(it.get("name") or "").strip().lower() == item_name.strip().lower():
@@ -2711,6 +2801,26 @@ def resolve_audit_decision(
             applied_file = continuity_file(pd).name
             if record_sync:
                 _record_sync_if_needed(pd, slug, 9, f"User resolved Step 09 continuity decision for {target}")
+        elif step in (11, 12) and str(target or "").startswith("outfit:"):       # outfit:<character>:<number>
+            _o, who, num = str(target).split(":", 2)
+            ws_path = step_home.data_file(pd, "wardrobe_states.json")
+            ws = _read_json(ws_path)
+            states = ws.get(who) if isinstance(ws, dict) else None
+            if not new_txt or not isinstance(states, list) or not num.isdigit() or not 1 <= int(num) <= len(states):
+                return {"ok": False, "error": f"Outfit {num} of {who} not found."}
+            states[int(num) - 1]["wardrobe"] = new_txt
+            _write_json(ws_path, ws)
+            applied_file = "wardrobe_states.json"
+        elif step == 11:                                     # one text of a cast card
+            import character_tokens
+            who = target.split(":", 1)[1].strip() if ":" in target else target.strip()
+            card = character_tokens.load_character(slug, who)
+            if not new_txt or not isinstance(card, dict) or field not in card:
+                return {"ok": False, "error": f"Cast card of '{who}' not found."}
+            card[field] = new_txt
+            card.setdefault("series", slug)
+            character_tokens.save_character(card)
+            applied_file = f"Step 11 Cast ({who})"
         elif step == 12:
             import character_tokens
             import continuity_book
@@ -2721,7 +2831,7 @@ def resolve_audit_decision(
                 return {"ok": False, "error": "Character target is required to resolve a Step 12 appearance decision."}
             if not new_txt:
                 return {"ok": False, "error": "replacement_text cannot be empty unless keep_original=True."}
-            cleaned = re.sub(r"\s{2,}", " ", _STYLE_BUZZ_RE.sub("", new_txt)).strip(" ,;:-")[:1000]
+            cleaned = re.sub(r"\s{2,}", " ", _STYLE_BUZZ_RE.sub("", new_txt)).strip(" ,;:-")
 
             # 1. Update Step 11 Cast dossier (both visual_token & description; clear stale clothing)
             existing_ch = character_tokens.load_character(slug, item_name)
@@ -2769,7 +2879,7 @@ def resolve_audit_decision(
                     return {"ok": False, "error": f"{fld} needs at least one entry."}
                 found_sc[fld] = got
             else:
-                found_sc[fld] = new_txt[:500]
+                found_sc[fld] = new_txt
             try:
                 ad.save(pd, plan)
             except Exception:
@@ -2809,7 +2919,7 @@ def resolve_audit_decision(
             if fld == "props":
                 target_sh["props"] = [p.strip()[:60] for p in new_txt.split(",") if p.strip()]
             else:
-                target_sh[fld] = new_txt[:600]
+                target_sh[fld] = new_txt
             _write_json(sl_path, sl_data)
             applied_file = "shots/shotlist.json"
 
@@ -2832,6 +2942,11 @@ def resolve_audit_decision(
                 _record_sync_if_needed(pd, slug, 14, f"User resolved Step 14/18 shot continuity decision in {sid}-{shot_n:02d}.{fld}")
 
     # Update persisted report so this finding is marked resolved
+    if keep_original and look_guard.waits(step, field) and not prompt_fix_step:
+        was = next((str(i.get("current_text") or "") for i in (load_reports(pd).get("steps", {}).get(str(step)) or {}).get("issues") or []
+                    if isinstance(i, dict) and i.get("target") == target and i.get("issue") == issue_text), "")
+        if was:
+            look_guard.keep(pd, step, target, was)
     reports = load_reports(pd)
     rep_step = step
     if prompt_fix_step and prompt_fix_step != step:     # a Step 18 prompt finding: in the shot audit's report (13), or
@@ -2866,6 +2981,9 @@ def resolve_audit_decision(
                 None,
             )
         if matched_it is not None:
+            if not auto:                                 # Autopilot moving on is not the user dismissing it
+                _remember_dismissal(pd, matched_it, keep_original)
+            matched_it["dismissed"] = bool(keep_original)
             matched_it["ambiguous"] = False
             matched_it["needs_user_decision"] = False
             matched_it["fixed"] = True

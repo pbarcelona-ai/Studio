@@ -105,7 +105,6 @@ AI_NEGATIVES = ("morphing objects", "extra fingers", "warping background lines",
 
 # ------------------------------------------------------------------------------------------------- Steps 09-11
 TOKEN_WORDS = (15, 25)
-TOKEN_MAX_WORDS = 40
 HAIR = re.compile(r"\b(?:hair|bald|shaved\s+head|braids?|ponytail|bun|curls|fur|mane|crest|feathers?|scales?)\b", re.I)
 EYES = re.compile(r"\beyes?\b|\bgoggles\b|\bglasses\b", re.IGNORECASE)
 AGE = re.compile(r"\b(?:\d{1,3}[- ]?(?:year[- ]old|yo|s)\b|teen\w*|child|kid|toddler|baby|young|elderly|old|aged|"
@@ -115,7 +114,9 @@ AGE = re.compile(r"\b(?:\d{1,3}[- ]?(?:year[- ]old|yo|s)\b|teen\w*|child|kid|tod
                  re.IGNORECASE)
 WARDROBE = re.compile(r"\b(?:wears?|wearing|dressed|coat|jacket|shirt|t-shirt|dress|suit|trousers|pants|jeans|skirt|"
                       r"boots|shoes|sneakers|hat|cap|uniform|robe|cloak|sweater|hoodie|vest|scarf|apron|gown|armou?r|"
-                      r"overalls|tunic|blouse|collar|harness|fedora|trench)\b", re.IGNORECASE)
+                      r"overalls|fatigues|camouflage|jumpsuit|spacesuit|coveralls|shorts|leggings|stockings|socks|tights|gloves|helmet|"
+                      r"beret|cape|poncho|pyjamas|pajamas|kimono|sari|toga|cardigan|jumper|waistcoat|blazer|tuxedo|sandals|slippers|flats|"
+                      r"tunic|blouse|collar|harness|fedora|trench)\b", re.IGNORECASE)
 MICRO_DETAIL = re.compile(r"\b(?:intricate|filigree|ornate|lace|embroider(?:ed|y)|tiny\s+text|small\s+text|lettering|"
                           r"logo|brand\s+name|fine\s+print|complex\s+jewel\w*|delicate\s+(?:jewel\w*|chain|wires?)|"
                           r"thin\s+wires?|paisley|houndstooth|pinstripes?|tartan|plaid|checkered|polka[- ]dots?|"

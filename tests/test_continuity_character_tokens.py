@@ -102,9 +102,11 @@ def test_continuity_edit_and_book_audit_clean_character_clutter(tmp_path):
 
     report = early_prompt_audit.audit_step(pdir, pdir.name, 9, use_llm=False, auto_apply=True, record_sync=False)
     assert report["ok"] is True
-    assert report["fixes_applied"] >= 1
-    reloaded = continuity_book.load(pdir)
-    tok = reloaded["characters"][0]["token"].lower()
+    # the audit suggests; the book is as it was until the user accepts
+    assert "silver briefcase" in continuity_book.load(pdir)["characters"][0]["token"]
+    (it,) = [i for i in report["issues"] if i.get("look")]
+    assert it["target"] == "character:MARA" and "silver briefcase" in it["current_text"]
+    tok = it["options"][0]["replacement_text"].lower()
     assert "auburn hair" in tok
     assert "navy coat" in tok
     assert "briefcase" not in tok
@@ -326,7 +328,8 @@ def test_heist_cast_sound_cues_device_voices_pov_notes_and_an_undescribed_hero(t
     cast = {c["name"]: c for c in cb.load(pd)["characters"]}
     assert set(cast) == {"Thief A", "Thief B"}, cast
     a = cast["Thief A"]["token"]
-    assert "flaw" not in a and "protagonist" not in a and "navy" not in a and "olive" not in a and "solid" in a
+    assert "flaw" not in a and "protagonist" not in a and "navy" not in a and "olive" not in a
+    assert "wearing" not in a and "hair" not in a                # the story gives him none: the user is asked
     assert cb.default_look("Wren", "narrator") == "" and "a woman" in cb.default_look("Ada", "female")
 
 

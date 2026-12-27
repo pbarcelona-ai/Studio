@@ -236,12 +236,19 @@ def _setup_mock_project(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> tupl
 def test_keyframe_prompt_uses_full_cast_dossiers_sets_props_style_and_turnarounds(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    slug, _pd = _setup_mock_project(tmp_path, monkeypatch)
+    slug, pd = _setup_mock_project(tmp_path, monkeypatch)
+    import cast_ids
     from studio_app import routes_get
 
     class _FakeReq:
         def q(self, key: str) -> str:
             return slug if key == "project" else ""
+
+    # every character is separate until the user links two (2026-12-26): a title alone promotes nobody
+    apart = routes_get._v2_keyframes(_FakeReq())  # type: ignore[arg-type]
+    assert next(sc for sc in apart["scenes"] if sc["id"] == "S010")["shots"][0]["characters"] == ["TOMMY", "JUDAH"]
+    cast_ids.set_link(pd, "CAPTAIN TOMMY", "TOMMY")
+    cast_ids.set_link(pd, "FIRST OFFICER JUDAH", "JUDAH")
 
     res = routes_get._v2_keyframes(_FakeReq())  # type: ignore[arg-type]
     scenes_by_id = {sc["id"]: sc for sc in res["scenes"]}
@@ -285,7 +292,7 @@ def test_keyframe_prompt_uses_full_cast_dossiers_sets_props_style_and_turnaround
     assert "CAPTAIN TOMMY" not in s7_shot["characters"]
     assert "solid brown t-shirt" in s7_shot["legacy_prompt"]
 
-    # 3. S010-01: starship bridge Moon flyby promotes TOMMY -> CAPTAIN TOMMY and JUDAH -> FIRST OFFICER JUDAH,
+    # 3. S010-01: starship bridge Moon flyby promotes the linked TOMMY -> CAPTAIN TOMMY and JUDAH -> FIRST OFFICER JUDAH,
     # attaches captain_tommy_front.png + first_officer_judah_front.png, AND matches BOTH starship bridge & Moon flyby!
     s10_shot = scenes_by_id["S010"]["shots"][0]
     assert s10_shot["characters"] == ["CAPTAIN TOMMY", "FIRST OFFICER JUDAH"]
@@ -380,7 +387,6 @@ def test_keyframe_render_attaches_turnarounds_prefers_ref_runner_and_allows_mult
     # (It used to be prefixed and then cut to 950 chars, so the model never saw the shot itself.)
     assert captured["prompt"].startswith("MS shot of Mom and Judah in the living room.")
     assert captured["prompt"].index("ATTACHED VISUAL REFERENCES") > 0
-    assert len(captured["prompt"]) <= routes_post.KEYFRAME_PROMPT_CHARS
     assert "JUDAH character turnaround" in captured["prompt"]
     assert "photorealistic" in captured["extra_negative"]
     assert captured["single_subject"] is False
@@ -392,6 +398,9 @@ def test_keyframe_sync_prompts_updates_unlocked_and_preserves_locked(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     slug, pd = _setup_mock_project(tmp_path, monkeypatch)
+    import cast_ids
+    cast_ids.set_link(pd, "CAPTAIN TOMMY", "TOMMY")
+    cast_ids.set_link(pd, "FIRST OFFICER JUDAH", "JUDAH")
     from studio_app import routes_post
 
     # Lock S001-01 so sync must preserve it while updating S007-02 and S010-01
@@ -919,3 +928,21 @@ def test_empty_shot_with_props_is_rendered_not_re_angled(tmp_path: Path):
     assert bare["continuity_mode"] == "scene_cut" and bare["ref_imgs"][0].name == "meadow_baseline.png"
     assert bare["suggested_angle_move"] != ""
     assert with_prop["suggested_angle_move"] == ""
+
+
+def test_the_card_does_not_show_a_character_the_scene_leaves_out(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    slug, _pd = _setup_mock_project(tmp_path, monkeypatch)
+    from studio_app import keyframe_context, routes_get
+    build = keyframe_context.build_shot_keyframe_info
+
+    def with_note(*a: Any, **k: Any) -> dict[str, Any]:
+        info = build(*a, **k)
+        return {**info, "cast_notes": [f"{info['characters'][0]} is not in this scene, so they are left out."] if info["characters"] else []}
+    monkeypatch.setattr(keyframe_context, "build_shot_keyframe_info", with_note)
+
+    class _FakeReq:
+        def q(self, key: str) -> str:
+            return slug if key == "project" else ""
+    shot = routes_get._v2_keyframes(_FakeReq())["scenes"][0]["shots"][0]  # type: ignore[arg-type]
+    assert shot["characters"] == ["JUDAH"] and [c["name"] for c in shot["char_refs"]] == ["JUDAH"]
+    assert "MOM" in shot["cast_notes"][0]

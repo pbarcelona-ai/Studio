@@ -212,7 +212,7 @@ def _v2_turnaround_prompt_save(r: Request):
         raise PlanError("project and character are required")
     if picture not in EDITABLE:
         raise PlanError(f"the prompt of {picture or 'this picture'} cannot be typed: it is built from several prompts")
-    text = str(r.body.get("text") or "").replace("\r\n", "\n").strip()[:8000]
+    text = str(r.body.get("text") or "").replace("\r\n", "\n").strip()
     if text and not hand_text_ok(text):
         raise PlanError("the prompt is only a Negative line: write what to draw above it")
     pd = routes_post.pdir(slug, "book")

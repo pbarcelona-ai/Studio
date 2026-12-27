@@ -75,8 +75,7 @@ class TestRules:
         assert crew.write_rules(tmp_path, "two", 1)["rev"] == 2
 
     def test_limits(self, tmp_path):
-        with pytest.raises(ValueError):
-            crew.write_rules(tmp_path, "x" * (crew.RULES_MAX + 1), 0)
+        assert crew.write_rules(tmp_path / "long", "x" * 50_000, 0)["body"] == "x" * 50_000      # any length
         with pytest.raises(ValueError):
             crew.write_rules(tmp_path, ["not text"], 0)           # type: ignore[arg-type]
 

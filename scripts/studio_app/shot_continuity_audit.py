@@ -373,7 +373,7 @@ def audit_scene_shots_llm(
             val = str(fx.get(field) or "").strip()
             if val and val != str(sh.get(field) or "").strip():
                 if is_change_note(val) or len(val) < 0.4 * len(str(sh.get(field) or "")):
-                    refused[field] = val[:600]            # a note about the change, or a stub: never written into the shot
+                    refused[field] = val            # a note about the change, or a stub: never written into the shot
                     continue
                 before[field], after[field] = sh.get(field, ""), val[:600]
                 sh[field] = val[:600]

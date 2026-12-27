@@ -108,18 +108,13 @@ def _wiki_summary(term: str, kind: str = "general") -> str:
 
     if not extract:
         return ""
-    # Strip parenthetical pronunciation/taxonomy clutter and keep first 1-2 sentences (<= 220 chars)
+    # Strip parenthetical pronunciation/taxonomy clutter and keep the first 2 sentences
     extract = re.sub(r"\s*\([^)]{1,120}\)", "", extract)
     extract = re.sub(r"\s+", " ", extract).strip()
     sentences = re.split(r"(?<=[.!?])\s+", extract)
     out = ""
     for sent in sentences[:2]:
-        cand = f"{out} {sent}".strip() if out else sent
-        if len(cand) <= 220:
-            out = cand
-        elif not out:
-            out = sent[:217].rsplit(" ", 1)[0].rstrip(",;:") + "."
-            break
+        out = f"{out} {sent}".strip()
     return out
 
 

@@ -1525,7 +1525,10 @@ def _v2_keyframes(r: Request):
             info = keyframe_context.build_shot_keyframe_info(sh, sc_id, heading, ctx)
             default_prompt = info["default_prompt"]
             attention_notes = list(info["attention_notes"])
-            chars = list(info["characters"])
+            # the card shows who is drawn: a character the scene check leaves out is only in its note, not a chip or a tick
+            left_out = {c for c in info["characters"]
+                        if any(n.startswith(f"{c} is not in this scene") for n in info.get("cast_notes") or [])}
+            chars = [c for c in info["characters"] if c not in left_out]
 
             raw_saved = str(saved_prompts.get(sid) or "").strip()
             is_locked = sid in locked_ids
@@ -1590,12 +1593,15 @@ def _v2_keyframes(r: Request):
                 "timeline_start": tc_start,
                 "timeline_end": tc_end,
                 "timeline_range": f"{_fmt_tc(tc_start)} – {_fmt_tc(tc_end)}",
-                "action": act or comp[:120],
+                "action": act or comp,
                 "expression": str(sh.get("expression") or "").strip(),
                 "characters": chars,
-                "char_refs": info["char_refs"],
+                "cast_notes": info.get("cast_notes") or [],
+                "cast_by_user": bool(sh.get("cast_by_user")),
+                "char_refs": [c for c in info["char_refs"] if c["name"] not in left_out],
                 "matched_locations": info["matched_locations"],
                 "set_ref_url": info["set_ref_url"],
+                "set_view": info["set_view"],
                 "default_prompt": default_prompt,
                 "legacy_prompt": info.get("legacy_prompt", ""),   # the old builder's text (prompt_mode "legacy")
                 "prompt": effective_prompt,
@@ -1677,6 +1683,8 @@ def _v2_keyframes(r: Request):
         "look": look,
         "hybrid_mode": hybrid_mode,
         "cast_sheets": cast_sheets,
+        "end_views_used": _uses_end_view(pd),
+        "cast_names": sorted({str(rec["name"]) for rec in ctx["cast_profiles"].values() if rec.get("name")}),
         "set_plates_count": ctx["set_plates_count"],
         "missing_set_plates": missing_set_plates,
         "total_shots": total_shots,
@@ -1684,6 +1692,12 @@ def _v2_keyframes(r: Request):
         "gemini_ready": gemini_ready,
         "model_choices": choices,
     }
+
+
+def _uses_end_view(pd: Path) -> bool:
+    """The project's Step 19 model animates to an end picture, so a shot's end view is used."""
+    from . import routes_post
+    return routes_post._video_uses_end_frame(pd)
 
 
 def _kf_model_choices(pd: Path) -> dict[str, Any]:

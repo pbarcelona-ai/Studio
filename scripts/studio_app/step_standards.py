@@ -71,6 +71,7 @@ from pathlib import Path
 from typing import Any
 
 import step_layout
+import look_guard
 import story_standards as std
 
 from . import prompt_formulas, step_files, step_numbers
@@ -344,7 +345,7 @@ class _Run:
         from . import prompt_review
         m = re.match(r"^(S\d+)-\d+\b", fname)
         scene = m.group(1) if m else ""
-        if self.auto and _safe_fix(old, new):
+        if self.auto and _safe_fix(old, new) and self.step not in look_guard.PICTURE_STEPS:   # a look is only suggested
             try:
                 prompt_review.apply_fix(pd, self.step, fname, new)
                 self.fixed(fname, f"{fname[:-4]}: {why} (fixed)", severity=severity, scene_id=scene, current_text=new)
@@ -811,7 +812,7 @@ def _step7(pd: Path, slug: str, run: _Run) -> None:
 
 # a garment on the body (boots alone are not an outfit: the fox short's girl wore a t-shirt and shorts in the snow)
 _BODY_GARMENT = re.compile(r"(?i)\b(?:coat|overcoat|jacket|parka|anorak|sweater|jumper|cardigan|hoodie|sweatshirt|shirt|"
-                           r"t-shirt|blouse|top|tunic|dress|gown|robe|kimono|uniform|suit|overalls|dungarees|vest|"
+                           r"t-shirt|blouse|top|tunic|fatigues|dress|gown|robe|kimono|uniform|suit|overalls|dungarees|vest|"
                            r"waistcoat|cloak|cape|poncho|turtleneck|henley|smock|apron|armou?r|onesie|pyjamas|pajamas)\b")
 _MOMENT_VERB = re.compile(r"(?i)\b(?:spray|sprays|sprayed|crunch\w*|kick\w*|swirl\w*|splash\w*|drips?|drift\w*|blows?|"
                           r"flies|flutters?|settles?|appears?|fades?|vanish\w*|leads?|scans?|runs?|walks?|turns?|"
@@ -860,13 +861,15 @@ def _step8_record(c: dict, chars: list[dict], design_voice: str, run: "_Run") ->
     if gaps:
         others = " ".join(str(o.get("token") or "") for o in chars if o is not c)
         base = cast_records.fallback_character(name, str(c.get("token") or ""), design_voice, "", others)
-        for g in gaps:
-            if base.get(g):
-                rec[g] = base[g]
-        if run.auto:
-            run.fixed(f"{name} record", f"{name}: the record had no {', '.join(gaps)}; filled so every picture shows the "
+        filled = [g for g in gaps if base.get(g)]          # hair or clothes the story does not say stay empty: _step8 asks
+        for g in filled:
+            rec[g] = base[g]
+        if run.auto and filled:
+            run.fixed(f"{name} record", f"{name}: the record had no {', '.join(filled)}; filled so every picture shows the "
                       "same one.", severity="major", character=name)
             changed = True
+        elif run.auto:
+            pass
         else:
             run.flag(f"{name} record", f"{name}: the record has no {', '.join(gaps)}.", severity="major", character=name)
     who = str(rec.get("who") or "")
@@ -908,12 +911,18 @@ def _step8(pd: Path, slug: str, run: _Run) -> None:
         return
     cov = _read_json(_p(pd, "readin", "coverage.json"))
     cov_chars = [c for c in (cov.get("characters") or []) if isinstance(c, dict)] if isinstance(cov, dict) else []
-    story_text = " ".join(str(e.get("text") or "") for d in _screenplay(pd).values() for e in _elements(d))
     changed = False
+    import cast_records
+    whole = json.dumps(book, sort_keys=True)
+    looks_before = look_guard.take(book)
+    asks: list[dict[str, Any]] = []
     chars = [c for c in (book.get("characters") or []) if isinstance(c, dict)]
     for c in chars:
         name = str(c.get("name") or "").strip()
         tok = str(c.get("token") or "").strip()
+        if look_guard.is_advice(tok):                    # the audit's own finding asks for a description
+            continue
+        saved = tok
         # the story's sex first: a look designed from a wrong stored voice ("a woman" for Jack, whose voice was
         # then corrected to male) would contradict the voice
         import continuity_book as _cbk0
@@ -928,6 +937,13 @@ def _step8(pd: Path, slug: str, run: _Run) -> None:
             if _step8_record(c, chars, design_voice, run):
                 changed = True
             tok = str(c.get("token") or "")
+            rec = c["record"]
+            if rec.get("kind", "person") == "person":
+                gaps = [w for w, f in (("their hair", "hair"), ("what they wear", "outfit")) if not str(rec.get(f) or "").strip()]
+                if "what they wear" not in gaps and not _BODY_GARMENT.search(str(rec.get("outfit") or "")):
+                    gaps.append("what they wear besides that")          # boots alone are no outfit
+                if gaps:
+                    asks.append(look_guard.ask(f"character:{name}", name, saved, " or ".join(gaps)))
         if not rec_mode:
             vis = visual_only(tok)
             if vis != tok:
@@ -973,65 +989,25 @@ def _step8(pd: Path, slug: str, run: _Run) -> None:
             # a look says something a picture shows: "The meticulous one. No backstory beyond the rivalry." does not
             locks = [rx for rx in (std.AGE, std.HAIR, std.EYES, std.WARDROBE) if rx.search(tok)]
             bare = len(words) < 6 or re.match(r"^\s*an?\s+normal\b", tok, re.IGNORECASE) or not locks
-            if (vis != tok and not vis) or bare:
-                # Nothing a picture can show (a point-of-view hero the script never describes: "Thief A" was "protagonist",
-                # drawn as a copy of the other thief). Autopilot designs a plain look, distinct from the rest of the cast,
-                # that the Step 09 page can change; a person only (a voice marked narrator/creature is left alone).
-                import continuity_book
-                others = " ".join(str(o.get("token") or "") for o in chars if o is not c)
-                looks = continuity_book.default_look(name, design_voice,
-                                                     " ".join([tok, story_text[:4000]]), others)
-                if run.auto and looks:
-                    c["token"] = looks
-                    tok = looks
-                    changed = True
-                    run.fixed(f"{name} token", f"{name}: the story never says what they look like; a plain, distinct look "
-                              f"was designed so every picture shows the same person: \"{looks}\". Change it here to "
-                              "your own.", severity="major", character=name)
-                    words = re.findall(r"[A-Za-z]+", tok)
-                    bare = False
-            elif run.auto and len(locks) == 1 and std.WARDROBE in locks and not std.AGE.search(tok):
-                # the script names only clothes ("Thief A's black low-cut boots strike in sharp beats"): who wears them
-                # (sex, age, build, hair) is designed; the script's own clothes stay
-                import continuity_book
-                others = " ".join(str(o.get("token") or "") for o in chars if o is not c)
-                who = continuity_book.default_look(name, design_voice, " ".join([tok, story_text[:4000]]),
-                                                   others, outfit=False)
-                if who:
-                    c["token"] = f"{who.rstrip('.')}; {tok}"
-                    tok = c["token"]
-                    changed = True
-                    words = re.findall(r"[A-Za-z]+", tok)
-                    run.fixed(f"{name} token", f"{name}: the story names only their clothes; age, build and hair were "
-                              f"added so every picture shows the same person: \"{tok}\".", severity="major",
-                              character=name)
-            elif (run.auto and str(c.get("voice") or "").lower() in ("male", "female", "child") and not std.HAIR.search(tok)
-                  and not _not_a_person(name, tok)
-                  and not re.search(r"(?i)\b(?:bald|shaved head|hood(?:ed)?|helmet|hat|cap|beanie|hijab|turban|veil|fedora|beret|"
-                                    r"bowler|stetson|trilby|bonnet|headscarf|balaclava|wig|top hat|sombrero)\b", tok)):
-                # a person with no hairstyle: each shot gave the fox short's girl a different one (ponytail, headband,
-                # white hair). A fixed one is added, distinct from the cast's.
-                import continuity_book
-                others = " ".join(str(o.get("token") or "") for o in chars if o is not c)
-                older = bool(re.search(r"(?i)\b(?:old|elderly|grand\w+|sixties|seventies|eighties)\b", f"{name} {tok}"))
-                hair = continuity_book.default_hair(name, others, older=older)
-                c["token"] = f"{tok.rstrip('. ')}; {hair}"
-                tok = c["token"]
-                changed = True
-                words = re.findall(r"[A-Za-z]+", tok)
-                run.fixed(f"{name} token", f"{name}: the story never gives their hair; \"{hair}\" was added so it stays the "
-                          "same in every shot.", severity="major", character=name)
-            if (run.auto and tok and str(c.get("voice") or "").lower() in ("male", "female", "child")
-                    and not _BODY_GARMENT.search(tok) and not _not_a_person(name, tok)):
-                # a person with no clothes in their look: the fox short's girl wore a blue top, a brown dress, a coat
-                import continuity_book
-                others = " ".join(str(o.get("token") or "") for o in chars if o is not c)
-                outfit = continuity_book.default_outfit(name, others)
-                c["token"] = tok = f"{tok.rstrip('. ')}; {outfit}"
-                changed = True
-                words = re.findall(r"[A-Za-z]+", tok)
-                run.fixed(f"{name} token", f"{name}: the story never says what they wear; \"{outfit}\" was added so it "
-                          "stays the same in every shot.", severity="major", character=name)
+            # What the story does not say is asked for, never made up: a fixed list of hair and clothes dressed a toy
+            # soldier in a sweatshirt and gave a brown-haired boy black hair.
+            person = str(c.get("voice") or "").lower() in ("male", "female", "child") and not _not_a_person(name, tok) \
+                and not cast_records.is_toy(tok)
+            lack = []
+            if person and ((vis != tok and not vis) or bare):
+                lack = ["what they look like (age, build, hair, clothes)"]
+                bare = False                              # asked for: not flagged a second time below
+            elif person:
+                if not std.AGE.search(tok):
+                    lack.append("how old they are")
+                if not std.HAIR.search(tok) and not re.search(
+                        r"(?i)\b(?:bald|shaved head|hood(?:ed)?|helmet|hat|cap|beanie|hijab|turban|veil|fedora|beret|"
+                        r"bowler|stetson|trilby|bonnet|headscarf|balaclava|wig|top hat|sombrero)\b", tok):
+                    lack.append("their hair")
+                if not _BODY_GARMENT.search(tok):
+                    lack.append("what they wear")
+            if lack:
+                asks.append(look_guard.ask(f"character:{name}", name, saved, " or ".join(lack)))
             head = (re.findall(r"[a-z]+", re.sub(r"\s*\([^)]*\)", "", name).lower()) or [""])[-1]
             if run.auto and tok and head and _not_a_person(name, f"{name} {tok}") and not re.search(rf"(?i)\b{re.escape(head)}", tok):
                 # "Its white fur carries a soft warm amber glow" (The White Fox) never says fox: one shot drew a red fox
@@ -1111,7 +1087,10 @@ def _step8(pd: Path, slug: str, run: _Run) -> None:
         if place and locs and not any(_same(place, x) or place.lower() in x.lower() or x.lower() in place.lower()
                                       for x in locs if x):
             run.flag(f"{sid} location", f"{sid}: {place} has no continuity location entry.", scene_id=sid)
-    if changed:
+    run.issues, uncounted = look_guard.hold(pd, 9, book, looks_before, run.issues)
+    run.fixes -= uncounted
+    run.issues += [a for a in asks if not look_guard.is_kept(pd, 9, a["target"], a["current_text"])]
+    if changed and json.dumps(book, sort_keys=True) != whole:
         _write_json(path, book)
 
 
@@ -1272,7 +1251,7 @@ def _still_clean(text: str) -> tuple[str, str]:
 _DOSSIER_LOOK_FIELDS = ("visual_token", "token", "description", "clothing", "consistency_notes")
 
 
-def _step10_dossiers(slug: str, run: _Run) -> None:
+def _step10_dossiers(pd: Path, slug: str, run: _Run) -> None:
     """Each cast dossier's look (the text its pictures and Step 12 are drawn from): no action, nothing behind them."""
     try:
         import character_tokens
@@ -1283,30 +1262,23 @@ def _step10_dossiers(slug: str, run: _Run) -> None:
     for ch in [c for c in listed if isinstance(c, dict) and c.get("name")]:
         name = str(ch["name"])
         full = character_tokens.load_character(slug, name) or dict(ch)
-        fixes: list[str] = []
         for fld in _DOSSIER_LOOK_FIELDS:
             text = str(full.get(fld) or "")
             new, why = _still_clean(text)
             if not why:
                 continue
-            if run.auto and new.strip():
-                full[fld] = new
-                fixes.append(why)
-            else:
-                run.flag(f"{name} {fld}", f"{name}: the cast {fld.replace('_', ' ')} shows the character doing something or "
-                         f"puts something behind them: {why}. A cast picture shows the character standing still with "
-                         "nothing behind them.", severity="major", character=name, current_text=text,
-                         options=[{"label": "Take them out", "summary": why, "replacement_text": new}] if new.strip() else None)
-        if fixes:
-            full.setdefault("series", slug)
-            character_tokens.save_character(full)
-            run.fixed(f"{name} dossier", f"{name}: {'; '.join(dict.fromkeys(fixes))} — a cast picture shows the character "
-                      "standing still with nothing behind them (fixed in the cast dossier).", severity="major", character=name)
+            if look_guard.is_kept(pd, 11, f"character:{name}", text):
+                continue
+            opts = [{"label": "Take them out", "summary": why, "replacement_text": new}] if new.strip() else []
+            it = look_guard.suggestion(f"character:{name}", name, text, opts, f"the cast {fld.replace('_', ' ')} shows the "
+                                       f"character doing something or puts something behind them: {why}. A cast picture "
+                                       "shows the character standing still with nothing behind them.", field=fld)
+            run.issues.append(it)
 
 
 def _step10(pd: Path, slug: str, run: _Run) -> None:
     names = _names(pd, slug)
-    _step10_dossiers(slug, run)
+    _step10_dossiers(pd, slug, run)
     for fname, text in _prompt_files(pd, slug, step_numbers.CAST):
         own = re.sub(r"\s*\([^)]*\)", "", fname[:-4].split(" - ", 1)[0]).strip()
         new = _drop(text, lambda s, own=own: bool(NON_VISUAL.match(s)) or bool(_others_in(s, names, own)))
@@ -1328,9 +1300,9 @@ def _step10(pd: Path, slug: str, run: _Run) -> None:
     for c in chars:
         name, tok = str(c.get("name") or "").strip(), visual_only(str(c.get("token") or ""))
         n = len(tok.split())
-        if tok and not std.TOKEN_WORDS[0] <= n <= std.TOKEN_MAX_WORDS:
+        if tok and n < std.TOKEN_WORDS[0]:
             run.flag(f"{name} token", f"{name}: the character token is {n} words: the standard is a fixed "
-                     f"{std.TOKEN_WORDS[0]}-{std.TOKEN_WORDS[1]} word physical + wardrobe description reused verbatim "
+                     f"physical + wardrobe description of {std.TOKEN_WORDS[0]} words or more, reused verbatim "
                      "in every shot.", character=name, current_text=tok)
     for i, a in enumerate(chars):
         for b in chars[i + 1:]:
@@ -1407,24 +1379,21 @@ def _step11_outfits(pd: Path, run: _Run) -> None:
     data = _read_json(path)
     if not isinstance(data, dict):
         return
-    changed = False
     for who, states in data.items():
         for i, st in enumerate(states if isinstance(states, list) else [], start=1):
             text = str(st.get("wardrobe") or "") if isinstance(st, dict) else ""
             new, why = _still_clean(text)
             if not why:
                 continue
-            if run.auto and new.strip():
-                st["wardrobe"] = new
-                changed = True
-                run.fixed(f"{who} outfit {i}", f"{who} (outfit {i}): {why} — a turnaround shows what is worn, standing "
-                          "still with nothing behind them.", severity="major", character=str(who))
-            else:
-                run.flag(f"{who} outfit {i}", f"{who} (outfit {i}): the outfit holds an action or a place: {why}.",
-                         severity="major", character=str(who), current_text=text,
-                         options=[{"label": "Take them out", "summary": why, "replacement_text": new}] if new.strip() else None)
-    if changed:
-        _write_json(path, data)
+            target = f"outfit:{who}:{i}"
+            if look_guard.is_kept(pd, 12, target, text):
+                continue
+            opts = [{"label": "Take them out", "summary": why, "replacement_text": new}] if new.strip() else []
+            it = look_guard.suggestion(target, f"{who} (outfit {i})", text, opts, f"the outfit holds an action or a place: "
+                                       f"{why}. A turnaround shows what is worn, standing still with nothing behind them.",
+                                       field="wardrobe")
+            it["character"] = str(who)
+            run.issues.append(it)
 
 
 def _step12(pd: Path, slug: str, run: _Run) -> None:

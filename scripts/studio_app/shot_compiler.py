@@ -50,9 +50,11 @@ def _read(path: Path) -> dict[str, Any]:
     return d if isinstance(d, dict) else {}
 
 
-def _sentences(text: str, limit: int) -> str:
-    """Whole sentences of `text` up to `limit` characters (never a cut word: the old cap cut prompts mid-word), without
-    the sentences about the camera or the look; "Camera passes the island" is the framing of a still: "Framing
+NO_LIMIT = 100_000     # what the user wrote for a shot is never cut for its length (2026-12-26)
+
+
+def _sentences(text: str, limit: int = NO_LIMIT) -> str:
+    """Whole sentences of `text`, all of them unless a `limit` in characters is given, without the sentences about the camera or the look; "Camera passes the island" is the framing of a still: "Framing
     includes the island"."""
     import cast_records
 
@@ -222,15 +224,17 @@ def turnaround_view(pd: Path, name: str, shot: dict[str, Any], outfit: str = "")
 
 
 # ------------------------------------------------------------------------------------------------- the plan
-def plan_shot(pd: Path, slug: str, shot_id: str, *, ctx: dict[str, Any] | None = None) -> dict[str, Any] | None:
+def plan_shot(pd: Path, slug: str, shot_id: str, *, ctx: dict[str, Any] | None = None,
+              changes: dict[str, Any] | None = None) -> dict[str, Any] | None:
     """The start keyframe of one shot: {"prompt", "refs": [Path], "roles": [...], "cast", "props", "set"}. None when the
-    shot is not in the shot list."""
+    shot is not in the shot list. `changes`: fields of the shot to read differently, for this plan only."""
     from studio_app import keyframe_context
 
     found = _shot(pd, shot_id)
     if found is None:
         return None
     sc, sh = found
+    sh = {**sh, **(changes or {})}
     ctx = ctx or keyframe_context.load_keyframe_project_context(slug, pd)
     sc_id = str(sc.get("id") or sc.get("scene") or "")
     resolved = None
@@ -298,7 +302,8 @@ def plan_for(pd: Path, slug: str, sc: dict[str, Any], sh: dict[str, Any], *,
         # none of its own; the video writer reads the shot from here too
         sh["expression"] = str((sc.get("breakdown") or {}).get("performance") or "").strip()
     try:
-        not_here = {n.lower() for n in shot_list.keep_scene_cast([sh], shot_list.scene_by_id(pd, sc_id))}
+        not_here = {n.lower() for n in shot_list.keep_scene_cast([sh], shot_list.scene_by_id(pd, sc_id),
+                                                                    ctx.get("character_links") or {})}
     except Exception as e:  # the check is a guard: a scene it cannot read is drawn as the shot list says
         log.debug("scene cast %s: %s", sc_id, e)
         not_here = set()
@@ -365,7 +370,7 @@ def plan_for(pd: Path, slug: str, sc: dict[str, Any], sh: dict[str, Any], *,
         if pic is None and slot:
             p2, _url, _src = keyframe_context.find_character_visual_ref(ctx, disp, prefer_outfit=oid, prefer_single_view=True)
             pic, view = (p2, "reference") if p2 is not None else (None, "")
-        what = cast_records.clean_field(rec.get("who") or "", 60) if rec else ""
+        what = cast_records.clean_field(rec.get("who") or "") if rec else ""
         if pic is not None:
             n = add_ref(pic, "character", disp, str(ent.get("id") or ""), view)
             line = (f"{disp} from image {n}, seen from behind in the near foreground: only the back of the head and "
@@ -381,11 +386,14 @@ def plan_for(pd: Path, slug: str, sc: dict[str, Any], sh: dict[str, Any], *,
         else:
             look = (cast_records.compile_token({**rec, "outfit": outfit or first_outfit}) if rec
                     else str(h.get("look") or ent.get("token") or ""))
-            cast_lines.append(f"{disp}: {cast_records.clean_field(look, 220)}." if look else f"{disp}.")
+            cast_lines.append(f"{disp}: {cast_records.clean_field(look)}." if look else f"{disp}.")
 
     # 2. the set: its Step 13 plate
     heading = str(sc.get("heading") or "")
     set_key, set_png, _hits = keyframe_context.match_location_context(ctx, heading)
+    from studio_app import set_views
+    seen_from = set_views.for_shot(ctx, set_png, sh)          # the set as this shot's camera sees it
+    set_png = seen_from["path"]
     # match_location_context answers with the location's description: name the set by its record name ("ROOFTOP")
     loc_rec = next((v for v in (ctx.get("locations") or {}).values()
                     if set_key and set_key in (str(v.get("token") or ""), str(v.get("name") or ""))), None)
@@ -398,7 +406,7 @@ def plan_for(pd: Path, slug: str, sc: dict[str, Any], sh: dict[str, Any], *,
         set_line = f"in the {place.lower()} from image {n}, keeping its layout, landmarks and light"
     else:
         loc = loc_rec or (ctx.get("locations") or {}).get(keyframe_context._norm_key(place)) or {}
-        tok = cast_records.clean_field(loc.get("token") or "", 200) if loc else ""
+        tok = cast_records.clean_field(loc.get("token") or "") if loc else ""
         set_line = f"in the {place.lower()}" + (f": {tok}" if tok else "")
 
     # 3. the props: a Step 10 plate when there is room, else the book's words
@@ -433,11 +441,11 @@ def plan_for(pd: Path, slug: str, sc: dict[str, Any], sh: dict[str, Any], *,
             else:
                 prop_lines.append(f"{disp} from image {n}, exactly as in image {n}.")
         else:
-            tok = cast_records.clean_field((bp or {}).get("token") or "", 140) if bp else ""
+            tok = cast_records.clean_field((bp or {}).get("token") or "") if bp else ""
             # no picture slot left (three of the cast and the set): its Step 10 description, so it is the same object
             # as in the shot before (a toybox drawn from its name alone came out another box)
             tok = tok or cast_records.clean_field(re.sub(r"(?i),?\s*(?:clean\s+)?neutral framing.*$|,?\s*with no characters.*$",
-                                                         "", str((ent or {}).get("prompt") or "")), 140)
+                                                         "", str((ent or {}).get("prompt") or "")), NO_LIMIT)
             prop_lines.append(f"{disp}: {tok}." if tok else f"{disp}.")
 
     size = str(sh.get("type") or "").upper()
@@ -449,16 +457,16 @@ def plan_for(pd: Path, slug: str, sc: dict[str, Any], sh: dict[str, Any], *,
     from studio_app import prompt_review
 
     posed: set[str] = set()
-    absent = keyframe_context.absent_characters(ctx, list(people) + [n for n, _h in off]) if named else []
+    absent = keyframe_context.absent_characters(ctx, list(people) + [n for n, _h in off]) if named or sh.get("cast_by_user") else []
 
-    def still(text: str, limit: int) -> str:
-        text = name_groups(_sentences(text, limit), [str(x) for x in people])
+    def still(text: str) -> str:
+        text = name_groups(_sentences(text), [str(x) for x in people])
         return prompt_review.still_text(keyframe_context.still_moment(text), list(people),
                                         posed=posed, absent=absent)
 
-    composition = still(sh.get("composition") or "", 220)
-    action = still(sh.get("action") or "", 360)
-    blocking = still(sh.get("blocking") or "", 260)
+    composition = still(sh.get("composition") or "")
+    action = still(sh.get("action") or "")
+    blocking = still(sh.get("blocking") or "")
     # the shot list often repeats one sentence in composition, blocking and action: it is said once
     said: set[str] = set()
 
@@ -484,8 +492,8 @@ def plan_for(pd: Path, slug: str, sc: dict[str, Any], sh: dict[str, Any], *,
     pictured = [r["name"] for r in roles if r["role"] == "character"]
     blocking, _ = prompt_rules.unhide(blocking, pictured)
     action, _ = prompt_rules.unhide(action, pictured)
-    light = _sentences(sh.get("lighting") or "", 160).split(". ")[0].rstrip(".")
-    expression = still(sh.get("expression") or "", 120)
+    light = _sentences(sh.get("lighting") or "").rstrip(".")
+    expression = still(sh.get("expression") or "")
     style = _style_for(pd, list(people), cast)
     names = cast_names or [str(x) for x in people]
 
@@ -522,6 +530,7 @@ def plan_for(pd: Path, slug: str, sc: dict[str, Any], sh: dict[str, Any], *,
     if style:
         prompt += f" Style: {style}."
     return {"prompt": prompt, "refs": refs, "roles": roles, "cast": names, "props": prop_names, "set": place, "style": style,
+            "end_view": seen_from["end"],
             "scene_id": sc_id, "shot": sh, "heading": heading,
             "shot_id": f"{sc_id}-{int(sh.get('n') or 0):02d}" if str(sh.get('n') or '').isdigit() else sc_id}
 
@@ -569,12 +578,24 @@ def plan_end(pd: Path, slug: str, shot_id: str, start_png: Path, *, ctx: dict[st
     if base is None or _png(start_png) is None:
         return None
     sh = base["shot"]
-    end_txt = _sentences(sh.get("end") or "", 300)
+    end_txt = _sentences(sh.get("end") or "")
     if not end_txt:
-        act = _sentences(sh.get("action") or "", 300)
+        act = _sentences(sh.get("action") or "")
         if not act:
             return None
         end_txt = f"The moment this has just finished: {act}"
+    end_view = base.get("end_view")
+    if end_view:
+        # a pan or a zoom: the same people in the set as seen from where the camera ends. Drawn as a shot of its own; with
+        # the start picture as image 1 the model drew the start picture again (0.1% of it changed)
+        there = {"set_view": end_view["id"], "set_view_end": ""}
+        said = {**there, "action": end_txt, "composition": "", "blocking": ""}
+        end = plan_shot(pd, slug, shot_id, ctx=ctx, changes=said)
+        silent = plan_shot(pd, slug, shot_id, ctx=ctx, changes={**said, "action": ""})
+        if end and silent and end["prompt"] == silent["prompt"]:
+            # nothing of the end was left (it names somebody who is not in the shot): they stay as the shot begins
+            return plan_shot(pd, slug, shot_id, ctx=ctx, changes=there)
+        return end
     refs: list[Path] = [start_png]
     roles: list[dict[str, Any]] = [{"image": 1, "role": "start", "name": shot_id, "path": str(start_png)}]
     lines: list[str] = []

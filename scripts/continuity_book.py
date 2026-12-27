@@ -30,7 +30,6 @@ import cast_records  # noqa: E402  (cue_names: a line said together names each s
 from bookkit import VOICE_MAP, continuity_file  # noqa: E402
 from studio_app import step_home
 
-TOKEN_MAX = 1200
 PERSONALITY = ("temperament", "motivation", "speech", "mannerisms", "movement")
 STYLE_WORDS = re.compile(r"(?i)\b(photo-?realistic|photoreal|hyper-?realistic|claymation|plasticine|3d|cgi|pixar|anime|manga|cartoon\w*|"
                          r"watercolou?r|oil[- ]painting|illustrat\w*|render\w*|cel[- ]shad\w*|stop[- ]motion|noir|black[- ]and[- ]white|comic[- ]book|"
@@ -56,8 +55,6 @@ def check(d) -> None:
         for c in d.get(kind, []) or []:
             if not isinstance(c, dict) or not str(c.get("name", "")).strip() or not str(c.get("token", "")).strip():
                 raise ValueError(f"every item of '{kind}' needs a name and a token")
-            if len(c["token"]) > TOKEN_MAX:
-                raise ValueError(f"the token of {c['name']} is too long ({len(c['token'])} characters; keep it under {TOKEN_MAX})")
             bad = style_words(c["token"])
             if bad:
                 raise ValueError(f"the token of {c['name']} uses rendering words ({', '.join(bad)}): describe identity only, the style is added later")
@@ -73,7 +70,7 @@ _WARDROBE_CUE_RE = re.compile(
     r"(?i)\b(wears?|wearing|in\s+(?:a|an|his|her|their)\s+|becomes?|turns?\s+into|shimmers?|"
     r"hair|coat|collar|t-?shirt|shirt|jeans|trousers|pants|boots?|shoes?|socks?|hat|vest|apron|"
     r"badge|fatigues|tunic|cardigan|slippers|jacket|uniform|dress|skirt|hoodie|scarf|glasses|"
-    r"overalls|suit|veil|gown|robe|cloak|cape|sweater|jumper|coveralls|kimono|helmet|gloves|beard|stubble|"
+    r"overalls|fatigues|suit|veil|gown|robe|cloak|cape|sweater|jumper|coveralls|kimono|helmet|gloves|beard|stubble|"
     r"moustache|mustache|braids?|ponytail|bun|freckles|scar|tattoo|bald|cap|beanie|raincoat|oilskin|weathered|"
     r"doll|action\s+figure|figure|dog|labrador|boy|girl|woman|man|year-old|five|"
     r"fur|feathers|scales|mane|whiskers|muzzle|snout|tail|markings|spots|stripes|antlers|beak|hooves)\b"
@@ -160,7 +157,7 @@ def _load_authoritative_scenes(pdir: Path) -> tuple[list[dict], bool]:
 _CLOTHING_ONLY_RE = re.compile(
     r"(?i)\b(collar|t-?shirt|shirt|jeans|trousers|pants|boots?|shoes?|socks?|hat|vest|apron|"
     r"badge|fatigues|tunic|cardigan|slippers|jacket|uniform|dress|skirt|hoodie|scarf|glasses|cape|helmet|"
-    r"overalls|suit|veil|gown|robe|cloak|sweater|jumper|coveralls|kimono|gloves|cap|beanie|raincoat|oilskin)\b"
+    r"overalls|fatigues|suit|veil|gown|robe|cloak|sweater|jumper|coveralls|kimono|gloves|cap|beanie|raincoat|oilskin)\b"
 )
 # a sentence ends at . ! ? before a capital, but not after a title ("MR. PIKE (40s…)" is one sentence)
 _SENTENCE_SPLIT_RE = re.compile(r"(?<![Mm][Rr]\.)(?<![Mm][Rr][Ss]\.)(?<![Mm][Ss]\.)(?<![Dd][Rr]\.)(?<![Ss][Tt]\.)"
@@ -340,10 +337,11 @@ Character tokens MUST use ONLY text describing the character's own physical iden
 face shape, hair shape and colour, eye colour, skin/fur tone, and exact worn clothing/costume). NEVER include held props/objects (toys, bowls, books,
 tools, bags, weapons), NEVER include distances or camera framing (e.g. "10 feet away", "in the distance", "foreground", "close-up", "wide shot"),
 and NEVER include room furniture, backgrounds, or stage-direction actions (put props in "props" and sets in "locations").
+NEVER make up a person's hair or clothes: leave out what the screenplay does not say (the user is asked for it).
 Location tokens must lock concrete spatial landmarks, wall/ground colours, and key furniture from the screenplay.
 CRITICAL for "locations": Include ONLY actual scenes / physical sets / environments where action takes place (rooms, buildings, streets, forests, clearings, courtyards, caves). NEVER list standalone objects or props (such as a stone, rock, stick, leaf, bowl, lamp, chair, or key) as a location — put those in "props". Deduplicate locations whose wording differs only slightly (e.g. "kitchen" vs "the kitchen", "clearing" vs "the clearing", "INT. KITCHEN - DAY" vs "Kitchen") into ONE single canonical entry per physical set.
-Never use words such as photorealistic, clay, 3D, anime, cartoon, painted: the style is added later. Keep each token concise and self-contained
-(under 260 characters) and avoid double-quote marks inside string values.
+Never use words such as photorealistic, clay, 3D, anime, cartoon, painted: the style is added later. Keep each token self-contained and complete
+and avoid double-quote marks inside string values.
 Every character also gets a concise personality profile (short 4-8 word phrases for temperament, motivation, speech, mannerisms, movement) for
 the director, actors and voice director, and a narration voice: one of {voices}. Add "stages" only for a character who visibly ages.
 Reply ONLY with one complete, valid JSON object (no markdown commentary):
@@ -359,7 +357,7 @@ PROMPT_CHARS = """Write ONLY the film metadata and character continuity entries 
 Character tokens MUST use ONLY text describing the character's own physical identity and worn wardrobe (species, age, build, relative height, face,
 hair, eyes, skin/fur tone, and solid-colour worn outfit) — NEVER include rendering words (no photorealistic, clay, 3D, anime, cartoon, painted),
 NEVER include held props/objects, NEVER include distances or camera framing, and NEVER include room furniture or stage actions.
-Keep each token under 180 characters and each personality field to a short 4-8 word phrase. Voice must be one of {voices}. Add "stages" only for a character who visibly ages.
+Keep each token complete and each personality field to a short 4-8 word phrase. Voice must be one of {voices}. Add "stages" only for a character who visibly ages.
 Reply ONLY with one valid JSON object:
 {{"title": "...", "setting": "era, region, world", "music_theme": "instruments, mood, tempo",
  "characters": [{{"name": "MARA", "token": "...", "voice": "female", "personality": {{"temperament": "...", "motivation": "...", "speech": "...",
@@ -378,7 +376,7 @@ PROMPT_CHARS = PROMPT_CHARS.replace("Reply ONLY with", _STANDARDS + "\nReply ONL
 PROMPT_LOCS_PROPS = """Write ONLY the distinct locations (actual scenes / physical sets / environments) and key recurring/hero props (at most 20 props) from this screenplay.
 Tokens describe IDENTITY, never rendering (no photorealistic, clay, 3D, anime, cartoon, painted). Lock spatial landmarks, wall/ground colours,
 and key furniture for locations. NEVER list standalone objects or props (e.g. a stone, rock, stick, bowl, lamp, chair, key) as a location — put them in "props".
-Deduplicate locations with slightly different wording (e.g. "kitchen" vs "the kitchen") into ONE single canonical entry per physical set. Keep each token concise and under 180 characters.
+Deduplicate locations with slightly different wording (e.g. "kitchen" vs "the kitchen") into ONE single canonical entry per physical set. Keep each token concise and complete.
 Each location token locks 2-3 persistent landmarks and one fixed light source (direction and colour temperature); each prop token
 names its material and surface (e.g. scratched matte leather) and avoids tiny, intricate or thin details.
 Reply ONLY with one valid JSON object:
@@ -524,8 +522,6 @@ def _check_locs_props(d: dict) -> None:
         for c in d.get(kind, []) or []:
             if not isinstance(c, dict) or not str(c.get("name", "")).strip() or not str(c.get("token", "")).strip():
                 raise ValueError(f"every item of '{kind}' needs a name and a token")
-            if len(c["token"]) > TOKEN_MAX:
-                raise ValueError(f"the token of {c['name']} is too long ({len(c['token'])} characters; keep it under {TOKEN_MAX})")
             bad = style_words(c["token"])
             if bad:
                 raise ValueError(f"the token of {c['name']} uses rendering words ({', '.join(bad)}): describe identity only, the style is added later")
@@ -587,6 +583,71 @@ def _unload_models(kobold_was_open: bool) -> None:
             mgr.evict_ollama(names)
 
 
+def _add_script_cast(pdir: Path, book: dict, old: dict, scenes: list[dict]) -> list[str]:
+    """Everyone who speaks in the screenplay is in the book, each under their own name: the AI answered with the five
+    characters of a film that also had their costumed forms (Captain Tommy, Pilot Bits), and those were lost."""
+    import cast_records
+    import character_identity as ci
+    removed = _load_cast_removed(pdir)
+    overrides = ci.load_identity_overrides(pdir)
+    had = {str(c.get("name") or "").lower(): c for c in old.get("characters") or [] if isinstance(c, dict)}
+    added: list[str] = []
+    for s in scenes:
+        for el in s.get("elements") or []:
+            if not isinstance(el, dict) or el.get("type") != "dialogue":
+                continue
+            for who in cast_records.cue_names(str(el.get("character") or "")):
+                name = _cast_name(who)
+                if not name or name.lower() in removed or _OFFSCREEN_NAME_RE.search(name) or _DEVICE_VOICE_RE.match(name):
+                    continue
+                names = [str(c.get("name") or "") for c in book["characters"]]
+                if name.lower() in {n.lower() for n in names}:
+                    continue
+                key = ci.canonical_character_key(name, known_names=[*names, name, *sorted(removed)], overrides=overrides)
+                if any(ci.canonical_character_key(n, known_names=[*names, name, *sorted(removed)], overrides=overrides) == key
+                       for n in [*names, *removed]):
+                    continue                             # another spelling of someone already there, or of someone removed
+                shown = _name_case(name) if name.isupper() and len(name) > 2 else name
+                entry = dict(had.get(name.lower()) or {})
+                if not entry:
+                    told = _extract_script_descriptions(scenes, [shown], {}).get(shown.lower(), "")
+                    voice = _voice_from_text(told, _lines_about(shown, scenes, names), shown)
+                    entry = {"name": shown, "voice": voice if voice in VOICE_MAP else "narrator", "personality": {},
+                             "token": sanitize_character_token(_visual_sentences(told), fallback=f"{shown}, recurring character")}
+                book["characters"].append(entry)
+                added.append(shown)
+    return added
+
+
+def _keep_own(pdir: Path, book: dict, old: dict, *, records: bool = True) -> None:
+    """A rebuild keeps what is the user's: every entry keeps its id; a look written or chosen by hand stays as written
+    (the quick build used to replace it), also when the build does not find its entry. A character who was not in the
+    book but has a Step 11 card keeps the look of the card, which the pictures were made from."""
+    import character_tokens
+    import look_guard
+    removed = _load_cast_removed(pdir)
+    for key in ("characters", "locations", "props"):
+        prev = {str(e.get("name") or "").lower(): e for e in old.get(key) or [] if isinstance(e, dict)}
+        for e in book[key]:
+            name = str(e.get("name") or "")
+            o = prev.pop(name.lower(), None)
+            if o is None:
+                card = character_tokens.load_character(pdir.name, name) if key == "characters" else None
+                look = str((card or {}).get("visual_token") or "").strip() if isinstance(card, dict) else ""
+                if look and not look_guard.is_advice(look) and not style_words(look):
+                    e.update(token=look, manual=True)
+                    e.pop("record", None)
+                continue
+            own = bool(o.get("manual") and str(o.get("token") or "").strip() and not look_guard.is_advice(str(o.get("token"))))
+            for fld in ("id", "aliases", *(("record",) if records or own else ())):
+                if fld in o:
+                    e[fld] = o[fld]
+            if own:
+                e.update(token=o["token"], manual=True, **({"voice": o["voice"]} if o.get("voice") else {}))
+        book[key] += [o for n, o in prev.items() if o.get("manual") and n not in removed
+                      and not look_guard.is_advice(str(o.get("token") or ""))]
+
+
 def write(pdir: Path, ask: Ask, *, run_ai_audit: bool = False, written: Callable[[], None] | None = None) -> dict:
     """written: called when the chosen model has written the book, before the local writer fills in the cast records."""
     voices = ", ".join(sorted(VOICE_MAP))
@@ -627,20 +688,15 @@ def write(pdir: Path, ask: Ask, *, run_ai_audit: bool = False, written: Callable
             ],
             "locations": sanitize_and_dedupe_locations([{"name": c["name"], "token": c["token"]} for c in d.get("locations", [])]),
             "props": [{"name": c["name"], "token": c["token"]} for c in d.get("props", [])], "style_neutral": True}
+    scenes_w, _ = _load_authoritative_scenes(pdir)
+    more = _add_script_cast(pdir, book, old, scenes_w)
+    if more:
+        print(f"Added from the screenplay (they speak, and the AI left them out): {', '.join(more)}", flush=True)
     book["props"], not_props = clean_props(book["props"], [str(c.get("name") or "") for c in book["characters"]])
     if not_props:
         print(f"Left out of the props (a character, or something worn: it is in the cast): {', '.join(not_props)}", flush=True)
     import cast_records
-    for key in ("characters", "locations", "props"):         # what the book had before keeps its id and record
-        prev = {str(e.get("name") or "").lower(): e for e in old.get(key) or [] if isinstance(e, dict)}
-        for e in book[key]:
-            o = prev.get(str(e.get("name") or "").lower()) or {}
-            for fld in ("id", "record", "aliases", "manual"):
-                if fld in o:
-                    e[fld] = o[fld]
-            if o.get("manual") and str(o.get("token") or "").strip():
-                e["token"] = o["token"]                      # a look written or chosen by hand stays as written
-    scenes_w, _ = _load_authoritative_scenes(pdir)
+    _keep_own(pdir, book, old)
     names_w = [str(e.get("name") or "") for e in book["characters"]]
     evidence_w = {n.lower(): "\n".join(x for x in (_lines_about(n, scenes_w, names_w)[:600],
                                                    _scene_marked_lines(n, [], scenes_w)) if x) for n in names_w}
@@ -759,20 +815,12 @@ def _dummy() -> dict:
     return {"name": "x", "token": "x", "voice": "narrator", "personality": dict.fromkeys(PERSONALITY, "x")}
 
 
-def _clean_token(text: str, fallback: str, max_len: int = 1000) -> str:
+def _clean_token(text: str, fallback: str) -> str:
     cleaned = STYLE_WORDS.sub("", str(text or "")).strip()
     cleaned = re.sub(r"\s+", " ", cleaned).strip(" ,;:-")
     if not cleaned:
         cleaned = fallback
-    if len(cleaned) <= max_len:
-        return cleaned
-    # Trim cleanly at the last sentence or word boundary so descriptions are never chopped mid-word.
-    clipped = cleaned[:max_len]
-    for sep in (". ", "! ", "? ", "; ", ", ", " "):
-        cut = clipped.rfind(sep)
-        if cut >= max_len // 2:
-            return clipped[: cut + (1 if sep in (". ", "! ", "? ") else 0)].rstrip(" ,;:-")
-    return clipped.rstrip(" ,;:-")
+    return cleaned
 
 
 # Patterns for stripping held props, distances/camera framing, and room/stage-action clutter from character tokens.
@@ -890,11 +938,11 @@ def detect_character_token_clutter(text: str) -> list[str]:
     return found
 
 
-def sanitize_character_token(text: str, fallback: str = "", max_len: int = 1000) -> str:
+def sanitize_character_token(text: str, fallback: str = "") -> str:
     """Keep ONLY pure text describing the character (identity, physical traits, worn wardrobe); strip props, distances, and stage/room clauses."""
     raw = strip_cast_clutter(str(text or "").strip()).strip()
     if not raw:
-        return _clean_token("", fallback, max_len=max_len)
+        return _clean_token("", fallback)
 
     cleaned_sents: list[str] = []
     for sent in re.split(r"(?<=[.!?])\s+", raw):
@@ -912,7 +960,7 @@ def sanitize_character_token(text: str, fallback: str = "", max_len: int = 1000)
     out = ". ".join(cleaned_sents)
     if out and raw.endswith((".", "!", "?")) and not out.endswith((".", "!", "?")):
         out += "."                       # each sentence lost its own stop above; keep the description's last one
-    return _clean_token(out, fallback or raw, max_len=max_len)
+    return _clean_token(out, fallback or raw)
 
 
 _ERA_RULES: tuple[tuple[re.Pattern[str], str, str, str], ...] = (
@@ -1878,6 +1926,10 @@ def bootstrap_from_readin(pdir: Path) -> dict:
         "props": list(props_by_key.values()) if props_by_key else (old.get("props") if isinstance(old.get("props"), list) else []),
         "style_neutral": True,
     }
+    for k in ("title", "music_theme"):                       # said better by the user or the writer than by this build
+        if str(old.get(k) or "").strip():
+            book[k] = old[k]
+    _keep_own(pdir, book, old, records=False)
     cast_records.apply(book, evidence, cast_records.default_ask(),
                        aliases={k: v for k, v in script_aliases.items()})
     sync_record_wardrobe(pdir, book)

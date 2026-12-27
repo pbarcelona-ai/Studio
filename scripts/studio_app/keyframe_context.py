@@ -296,6 +296,8 @@ def load_keyframe_project_context(slug: str, pd: Path) -> dict[str, Any]:
     # --- Step 12: Identity overrides & known cast names ---
     identity_overrides = character_identity.load_identity_overrides(pd)
     known_names = [rec["name"] for rec in cast_profiles.values()]
+    import cast_ids
+    character_links = cast_ids.links(pd)                    # the forms the user linked in Step 11 ({} unless set)
 
     # Register unambiguous first-name aliases (e.g. "ARTHUR" <-> "ARTHUR PENN") so Step 18 auto-attaches
     # turnarounds and cast profiles whether the shot lists the full name or first name only.
@@ -490,6 +492,7 @@ def load_keyframe_project_context(slug: str, pd: Path) -> dict[str, Any]:
         "cast_lock_scenes": cast_lock_scenes,
         "wardrobe_states": wardrobe_states,
         "identity_overrides": identity_overrides,
+        "character_links": character_links,
         "known_names": known_names,
         "locations": locations,
         "set_images": set_images,
@@ -914,14 +917,12 @@ def resolve_shot_characters(
 ) -> list[str]:
     """Resolve shot characters to the most accurate Step 11/12 cast variant for this scene.
 
-    For example, when a starship bridge shot lists ``TOMMY`` or ``JUDAH`` while
-    ``CAPTAIN TOMMY`` / ``FIRST OFFICER JUDAH`` exist in the cast and the shot
-    mentions their uniform/rank (or takes place on the starship bridge without
-    explicitly wearing their home clothes), promote to the exact uniformed variant
-    so both the Step 18 prompt and Step 12 turnaround reference match!
+    A shot that names a character with several state names ("SAM" with a "SAM (CRAYON-MARKED)" in the cast) gets the one its
+    words describe; characters linked in Step 11 come in the form their scene names (scene_forms).
     """
     import character_identity
 
+    sh = scene_forms(sh, sc_id, ctx)[0]
     # Only characters seen on screen: a "(shadow only)" / "(O.S.)" entry got its full turnaround and description, and
     # the model drew it in full (S007-01 fused the panther onto the fox).
     # "THE GIRL (hand only)" / "WHITE FOX (distant glow)": a framing note, not a name (the fox short made a new face
@@ -934,6 +935,8 @@ def resolve_shot_characters(
         return []
 
     cast_profiles: dict[str, dict[str, Any]] = ctx["cast_profiles"]
+    if sh.get("cast_by_user"):                   # picked on the Step 18 card: exactly these
+        return list(dict.fromkeys(str((cast_profiles.get(c.lower()) or {}).get("name") or c) for c in raw_chars))
     known_names: list[str] = ctx["known_names"]
     overrides: dict[str, str] = ctx["identity_overrides"]
 
@@ -943,19 +946,20 @@ def resolve_shot_characters(
     is_bridge = bool(_SPACE_BRIDGE_RE.search(heading))
 
     # Build map of canonical_key -> list of cast profile names (variants): the same character's bracket and state
-    # names, plus its titled forms ("CAPTAIN SAM" for "SAM"), which are characters of their own (2026-12-24) but the
-    # one to draw when the shot lists "SAM" in a scene where Sam is in uniform.
+    # names. A titled character ("CAPTAIN SAM") is another one: only a link the user set makes the two forms of one
+    # character, and scene_forms (above) has then already picked the scene's.
     canon_variants: dict[str, list[str]] = {}
     all_names = [rec["name"] for rec in cast_profiles.values()]
     for cn in all_names:
         ck = character_identity.canonical_character_key(cn, known_names=known_names, overrides=overrides)
         if cn not in canon_variants.setdefault(ck, []):
             canon_variants[ck].append(cn)
-    for cn in all_names:
-        ck = character_identity.canonical_character_key(cn, known_names=known_names, overrides=overrides)
-        for other in all_names:
-            if other not in canon_variants[ck] and character_identity.is_titled_form(other, cn):
-                canon_variants[ck].append(other)
+    if not (ctx.get("_scene_plans") or {}).get(sc_id):         # no screenplay scene to say which form: the shot's words do
+        linked: dict[str, list[str]] = ctx.get("character_links") or {}
+        for cn in all_names:
+            ck = character_identity.canonical_character_key(cn, known_names=known_names, overrides=overrides)
+            canon_variants[ck] += [o for o in linked.get(cn.lower()) or []
+                                   if o not in canon_variants[ck] and character_identity.is_titled_form(o, cn)]
 
     resolved: list[str] = []
     seen_lower: set[str] = set()
@@ -1177,6 +1181,45 @@ def find_character_visual_ref(
     return None, "", ""
 
 
+def scene_forms(sh: dict[str, Any], sc_id: str, ctx: dict[str, Any]) -> tuple[dict[str, Any], list[str]]:
+    """The shot with each linked character in the form its scene has, and what the Step 18 card says about it: a form that was
+    changed, and a character left out because the scene does not have them (shot_compiler.plan_for takes those out)."""
+    import copy
+
+    import character_identity
+    import shot_list
+    pd = ctx.get("pd")
+    if not isinstance(pd, Path) or not sh.get("characters") or sh.get("cast_by_user"):
+        return sh, []
+    scenes = ctx.setdefault("_scene_plans", {})
+    try:
+        if sc_id not in scenes:
+            scenes[sc_id] = shot_list.scene_by_id(pd, sc_id)
+        links = ctx.get("character_links") or {}
+        fixed, swaps = copy.deepcopy(sh), []
+        gone = shot_list.keep_scene_cast([fixed], scenes[sc_id], links, swaps)
+    except Exception as e:  # noqa: BLE001  the check is a guard: a scene it cannot read is drawn as the shot list says
+        log.debug("scene forms %s: %s", sc_id, e)
+        return sh, []
+    notes = [f"{s['from']} is {s['to']} in this scene, so {s['to']} is used." for s in swaps]
+    names = [str(n) for n in ctx.get("known_names") or []]
+    text = " ".join(str(e.get("text") or "") for e in scenes[sc_id].get("elements") or [] if isinstance(e, dict)).lower()
+    for g in gone:
+        note = f"{g} is not in this scene, so they are left out."
+        base = next((n for n in names if character_identity.is_titled_form(g, n)
+                     and re.search(rf"\b{re.escape(n.lower())}\b", text)), "")
+        if base and base.lower() not in {x.lower() for x in links.get(g.lower()) or []}:
+            note += f" {base} is: if they are the same character, link the two in Step 11."
+        notes.append(note)
+    if not swaps:
+        return sh, notes
+    out = copy.deepcopy(sh)
+    for s in swaps:
+        for c in [c for c in out["characters"] if shot_list._plain(c) == s["from"]]:
+            shot_list._use_form(out, str(c), s["to"])
+    return out, notes
+
+
 def build_shot_keyframe_info(
     sh: dict[str, Any],
     sc_id: str,
@@ -1186,6 +1229,7 @@ def build_shot_keyframe_info(
     """Build accurate default prompt, cast tokens, turnaround refs, and set lock for one Step 18 shot."""
     import character_types_registry as ctr
 
+    sh, cast_notes = scene_forms(sh, sc_id, ctx)
     stype = str(sh.get("type") or "MS")
     lens = sh.get("lens_mm") or 35
     height = str(sh.get("height") or "").strip()
@@ -1204,7 +1248,7 @@ def build_shot_keyframe_info(
     from studio_app import prompt_review
     # Only a shot that lists its cast says who is not in it; without a list, a name in its text is its character.
     absent = (absent_characters(ctx, resolved_chars + [n for n, _how in offscreen_shot_characters(sh)])
-              if (sh.get("characters") or sh.get("cast")) else [])
+              if (sh.get("characters") or sh.get("cast") or sh.get("cast_by_user")) else [])
     posed: set[str] = set()
 
     def _still(field: str) -> str:
@@ -1279,6 +1323,10 @@ def build_shot_keyframe_info(
         })
 
     loc_tok, set_img_path, matched_loc_names = match_location_context(ctx, heading)
+    from studio_app import set_views
+    set_plate = set_img_path
+    set_view = set_views.for_shot(ctx, set_plate, sh)
+    set_img_path = set_view["path"]
     prop_toks = match_props_tokens(ctx, shot_props)
 
     # Strip any previously baked style/shot/LOCKED LOCATION prefix from `comp` so it never duplicates
@@ -1371,9 +1419,8 @@ def build_shot_keyframe_info(
         if loc_label:
             bits.append(f"Set: {loc_label} (match attached reference)")
     elif loc_tok:
-        loc_sents = [s.strip() for s in re.split(r"(?<=[.!?])\s+", loc_tok) if s.strip()]
-        short_loc = " ".join(loc_sents[:2])[:220].strip()
-        bits.append(f"Set ({loc_label}): {short_loc}" if loc_label else f"Set: {short_loc}")
+        whole_loc = " ".join(loc_tok.split())
+        bits.append(f"Set ({loc_label}): {whole_loc}" if loc_label else f"Set: {whole_loc}")
     elif heading:
         bits.append(f"Set: {_plain_place(heading)}")
 
@@ -1399,6 +1446,9 @@ def build_shot_keyframe_info(
         "matched_locations": matched_loc_names,
         "set_ref_path": str(set_img_path) if set_img_path else "",
         "set_ref_url": set_ref_url,
+        "set_view": {"id": set_view["id"], "label": set_view["label"], "by": set_view["by"],
+                     "end": (set_view["end"] or {}).get("id", ""),
+                     "options": [{"id": v["id"], "label": v["label"]} for v in set_views.options(ctx, set_plate)]},
         # shot_compiler's prompt (reference pictures by role, no re-description), else the one built here
         "default_prompt": plan.get("prompt") or default_prompt,
         "plan_cast": plan.get("cast"),                    # who is in frame; None when the plan could not be made
@@ -1406,6 +1456,7 @@ def build_shot_keyframe_info(
         "compiled_cast": compiled_cast,
         "legacy_prompt": default_prompt,
         "attention_notes": attention_notes,
+        "cast_notes": cast_notes,
     }
 
 
@@ -1520,7 +1571,8 @@ def collect_render_references(
     seen_low = {c.lower() for c in resolved_chars}
     # Shadow-only / off-screen cast is named in the prompt on purpose ("only its shadow ...") but is not on screen.
     offscreen_low = {n.lower() for n, _how in offscreen_shot_characters(target_shot)}
-    for cn in sorted(ctx["known_names"], key=len, reverse=True):
+    by_user = bool((target_shot or {}).get("cast_by_user"))       # the user's pick: a name in the prompt adds nobody
+    for cn in [] if by_user else sorted(ctx["known_names"], key=len, reverse=True):
         cnl = cn.lower()
         if cnl in seen_low or cnl in offscreen_low or len(cnl) < 3 or "offstage" in cnl:
             continue
@@ -1657,6 +1709,8 @@ def collect_render_references(
     set_ref_url = ""
     if heading:
         _loc_tok, cand_set_img, matched_locs = match_location_context(ctx, heading)
+        from studio_app import set_views
+        cand_set_img = set_views.for_shot(ctx, cand_set_img, target_shot)["path"]      # the view this shot's camera sees
         if cand_set_img and cand_set_img.is_file() and cand_set_img.stat().st_size > 100:
             set_img_path = cand_set_img
             set_loc_lbl = matched_locs[0] if matched_locs else heading
@@ -1730,22 +1784,6 @@ def collect_render_references(
                 f"Image {len(ref_imgs)} = Set plate ({set_loc_lbl}) — match room architecture & lighting"
             )
             set_ref_used = {"name": set_loc_lbl, "url": set_ref_url, "file": set_img_path.name}
-        # On camera movement or angle-change shots, also attach a multi-angle 3D set view if available
-        sh_move = str((target_shot or {}).get("movement") or "").strip().lower()
-        sh_angle = str((target_shot or {}).get("angle") or "").strip().lower()
-        if (sh_move and sh_move != "static") or (sh_angle and sh_angle != "straight") or continuity_mode == "scene_cut":
-            stem_base = re.sub(r"_baseline$", "", set_img_path.stem)
-            sets_dir = set_img_path.parent
-            for view_p in sorted(sets_dir.glob(f"{stem_base}__view_*.png")):
-                if len(ref_imgs) >= max_refs:
-                    break
-                if view_p.is_file() and view_p.stat().st_size > 100 and view_p.resolve() not in seen_paths:
-                    ref_imgs.append(view_p)
-                    seen_paths.add(view_p.resolve())
-                    legend_parts.append(
-                        f"Image {len(ref_imgs)} = Alternate 3D angle of {set_loc_lbl} (full 3D layout)"
-                    )
-                    break
 
     if is_cu and char_ref_items and char_ref_items[0][4]:
         rp0, cname0, rurl0, rsrc0, _ = char_ref_items[0]

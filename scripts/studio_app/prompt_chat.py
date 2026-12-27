@@ -25,9 +25,7 @@ from studio_app import step_numbers
 STEPS = (step_numbers.SHOTS, step_numbers.KEYFRAMES)
 SHOT_ID_RE = re.compile(r"^\s*(?:[-*>•]\s*)?\**\[?\s*(S\d{3,}-\d{2,})\s*\]?\**\s*[:.\-–—]?\s*(.*)$", re.I)
 SHOT_FIELDS = ("composition", "lighting", "action", "blocking", "expression", "angle")   # what Step 14 lines may change
-PROMPT_MAX = 2000                                           # one keyframe prompt (Studio's own are about 1-1.5 k)
 REPLY_MAX = 200_000                                         # a pasted reply
-_TRIM = {"action": 220, "composition": 220, "lighting": 140}
 
 
 def shot_id(scene_id: str, n: int) -> str:
@@ -35,9 +33,9 @@ def shot_id(scene_id: str, n: int) -> str:
     return f"{scene_id}-{int(n):02d}"
 
 
-def _cut(text: Any, n: int) -> str:
-    t = " ".join(str(text or "").split())
-    return t if len(t) <= n else t[: n - 3].rsplit(" ", 1)[0] + "..."
+def _line(text: Any) -> str:
+    """The whole text on one line."""
+    return " ".join(str(text or "").split())
 
 
 def _shots(pd: Path) -> list[tuple[str, dict, dict]]:
@@ -77,21 +75,21 @@ def brief(slug: str, pd: Path, step: int, title: str = "") -> str:
              + ("the keyframe image prompts (Step 18): each prompt becomes one still picture that is later animated."
                 if step == step_numbers.KEYFRAMES else "the shot descriptions of the shot list (Step 14): composition, lighting and action of each shot."),
              "", "STYLE (Studio adds these words to every picture itself, so do not repeat them):",
-             _cut(ctx.get("style_prefix"), 400)]
+             _line(ctx.get("style_prefix"))]
     if ctx.get("style_negatives"):
-        lines.append("Never show: " + _cut(ctx["style_negatives"], 200))
+        lines.append("Never show: " + _line(ctx["style_negatives"]))
     if rules:
-        lines += ["", "WORLD RULES:", _cut(rules, 1200)]
+        lines += ["", "WORLD RULES:", _line(rules)]
     cast = ctx.get("cast_profiles") or {}
     if cast:
         lines += ["", "CHARACTERS (describe each one exactly like this, every time they appear):"]
-        lines += [f"- {p.get('name') or k}: {_cut(p.get('token'), 320)}" for k, p in cast.items() if isinstance(p, dict)]
+        lines += [f"- {p.get('name') or k}: {_line(p.get('token'))}" for k, p in cast.items() if isinstance(p, dict)]
     sets = ctx.get("locations") or {}
     if sets:
-        lines += ["", "SETS:"] + [f"- {p.get('name') or k}: {_cut(p.get('token'), 220)}" for k, p in sets.items() if isinstance(p, dict)]
+        lines += ["", "SETS:"] + [f"- {p.get('name') or k}: {_line(p.get('token'))}" for k, p in sets.items() if isinstance(p, dict)]
     props = ctx.get("props_map") or {}
     if props:
-        lines += ["", "PROPS:"] + [f"- {p.get('name') or k}: {_cut(p.get('token'), 140)}" for k, p in list(props.items())[:30] if isinstance(p, dict)]
+        lines += ["", "PROPS:"] + [f"- {p.get('name') or k}: {_line(p.get('token'))}" for k, p in props.items() if isinstance(p, dict)]
     lines += ["", f"SHOTS ({len(shots)} in {len({s[1].get('id') for s in shots})} scenes). Each line: [id] camera, length | who | props | what happens | framing"]
     last_scene = None
     for sid, sc, sh in shots:
@@ -100,7 +98,7 @@ def brief(slug: str, pd: Path, step: int, title: str = "") -> str:
             lines.append(f"{sc.get('id')}: {sc.get('heading', '')}")
         cam = f"{sh.get('type', '')} {sh.get('lens_mm', '')}mm {sh.get('height', '')} {sh.get('movement', '')}, {sh.get('seconds', '')}s"
         lines.append(f"[{sid}] {cam} | {', '.join(sh.get('characters') or []) or 'nobody'} | {', '.join(sh.get('props') or []) or '-'}"
-                     f" | {_cut(sh.get('action'), _TRIM['action'])} | {_cut(sh.get('composition'), _TRIM['composition'])}")
+                     f" | {_line(sh.get('action'))} | {_line(sh.get('composition'))}")
     lines += ["", "HOW TO ANSWER: whenever I ask for " + ("prompts" if step == step_numbers.KEYFRAMES else "shot descriptions")
               + ", write one line per shot in exactly this form, with nothing else on the line, so Studio can read it back:"]
     if step == step_numbers.KEYFRAMES:
@@ -119,7 +117,7 @@ def _parse_fields(text: str) -> dict[str, str]:
     for part in re.split(r"\s+\|\s+", text.replace("**", "")):     # markdown bold around a label ("**Lighting:**")
         m = re.match(r"\s*([A-Za-z]+)\s*:\s*(.+)$", part.strip())
         if m and m.group(1).lower() in SHOT_FIELDS and m.group(2).strip():
-            out[m.group(1).lower()] = " ".join(m.group(2).split())[:600]
+            out[m.group(1).lower()] = " ".join(m.group(2).split())
     return out
 
 
@@ -135,7 +133,7 @@ def parse_reply(text: str, step: int) -> list[tuple[str, Any]]:
         if not body:
             continue
         if step == step_numbers.KEYFRAMES:
-            found[sid] = " ".join(body.split())[:PROMPT_MAX]
+            found[sid] = " ".join(body.split())
         else:
             fields = _parse_fields(body)
             if fields:

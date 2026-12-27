@@ -45,7 +45,7 @@ OWNED: tuple[tuple[str, int, str], ...] = (
     ("cast_lock.json", 9, "{name}"), ("project_rules.json", 9, "{name}"),
     ("{project}.json", 9, "{name}"), ("{project}.json.bak", 9, "{name}"),
     ("props_backdrops.json", 10, "{name}"), ("assets/props", 10, "props"),
-    ("cast_removed.json", 11, "{name}"), ("character_identity.json", 11, "{name}"),
+    ("cast_removed.json", 11, "{name}"), ("character_identity.json", 11, "{name}"), ("character_links.json", 11, "{name}"),
     ("step10_appearance_locks.json", 11, "{name}"), ("wardrobe_states.json", 11, "{name}"),
     ("assets/cast_refs", 11, "pictures"),
     ("assets/turnarounds", 12, "turnarounds"),

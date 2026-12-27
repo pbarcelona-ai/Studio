@@ -91,8 +91,6 @@ def check_card(d) -> None:
     for k in CARD_KEYS:
         if not isinstance(d.get(k), str) or not d[k].strip():
             raise ValueError(f"the style card needs '{k}'")
-        if len(d[k]) > 400:
-            raise ValueError(f"'{k}' is too long (keep it under 300 characters)")
 
 
 def translation_checker(book: dict) -> Callable[[dict], None]:
@@ -108,8 +106,8 @@ def translation_checker(book: dict) -> Callable[[dict], None]:
             if missing:
                 raise ValueError(f"translate every {kind[:-1]}: missing {', '.join(missing)}")
             for name, t in got.items():
-                if not isinstance(t, str) or not t.strip() or len(t) > 300:
-                    raise ValueError(f"the translation of {name} must be a short text (under 250 characters)")
+                if not isinstance(t, str) or not t.strip():
+                    raise ValueError(f"the translation of {name} must be text")
     return check
 
 
@@ -133,7 +131,7 @@ def write_translations(pdir: Path, sid: str, ask: Ask) -> dict:
     listing = "\n".join(f"{kind}: {c['name']}: {c['token']}" for kind in ("characters", "locations", "props") for c in book.get(kind, []))
     d = ask(f"Write the STYLE TRANSLATION of every character, location and prop for the style '{card['name']}' ({card['medium']}; {card['materials']}; "
             f"{card['rendering']}). Keep identity exactly as the token says (age, build, face, hair, colours, outfit); say only how it is MADE in this "
-            "style, e.g. 'in Claymation: plasticine skin with faint fingerprints, oversized hands, felt coat'. Each under 200 characters. "
+            "style, e.g. 'in Claymation: plasticine skin with faint fingerprints, oversized hands, felt coat'. "
             'Reply as JSON: {"characters": {"NAME": "..."}, "locations": {"name": "..."}, "props": {"name": "..."}}\n\n' + listing,
             ["casting_director", "production_designer"], f"style translations: {sid}", translation_checker(book))
     tr = {kind: {name: " ".join(str(t).split()) for name, t in d.get(kind, {}).items()} for kind in ("characters", "locations", "props")}
@@ -163,8 +161,8 @@ def edit_translation(pdir: Path, sid: str, kind: str, name: str, text: str) -> d
     tr = translations_of(pdir, sid)
     if kind not in ("characters", "locations", "props") or name not in tr.get(kind, {}):
         raise StyleError(f"no {kind} translation for {name!r}")
-    if not text.strip() or len(text) > 300:
-        raise StyleError("a translation is a short text (under 250 characters)")
+    if not text.strip():
+        raise StyleError("a translation needs some text")
     tr[kind][name] = " ".join(text.split())
     _write(sdir(pdir, sid) / "translations.json", tr)
     return tr

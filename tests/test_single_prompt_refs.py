@@ -137,7 +137,7 @@ def test_the_generate_buttons_send_the_whole_prompt_to_the_model(tmp_path, monke
     """The renderer cut every prompt to 950 characters and dropped sentences it took for repeats."""
     real = routes_post._render_keyframe_local_or_gemini
     _res, calls = _render(monkeypatch, tmp_path, {"prompt": LONG + " Ends with a tiny green umbrella."})
-    assert calls[0]["max_prompt_chars"] == 0
+    assert calls[0]["as_typed"] is True
     seen = []
     text = "A fox.  A fox.\n" + LONG + " Ends with a tiny green umbrella."
     rp = routes_post
@@ -146,7 +146,7 @@ def test_the_generate_buttons_send_the_whole_prompt_to_the_model(tmp_path, monke
     monkeypatch.setattr(rp, "_try_sd_cli_image", lambda *a, **k: (_ for _ in ()).throw(RuntimeError("stop here")))
     monkeypatch.setattr("run_gemini_omni.get_gemini_api_key", lambda: "")
     with pytest.raises(Exception):
-        real(text, tmp_path / "x.png", engine="local", bypass_cache=True, max_prompt_chars=0)
+        real(text, tmp_path / "x.png", engine="local", bypass_cache=True, as_typed=True)
     assert seen and seen[0] == " ".join(text.split())          # every word, the repeated sentence too; only spacing tidied
 
 
@@ -154,11 +154,9 @@ def test_run_batch_never_cuts_a_prompt(fake_root):
     from studio_app import single_prompts
     src = Path(single_prompts.__file__).read_text(encoding="utf-8")
     assert '[:2000]' not in src and '[:700]' not in src and '.strip()[:500]' not in src
-    from studio_app.routes_post import build_plan
-    with pytest.raises(PlanError) as e:
-        build_plan({"mode": "prompts", "set": "probe", "kind": "image", "model": "sdxl_turbo", "prompts": "a fox",
-                    "opts": {"negative": "x" * 2001}, "service": "computer", "gpu": "local"})
-    assert "at most 2000" in str(e.value)
+    long = "a red fox in deep snow, " * 200
+    rows = single_prompts.prompt_rows({"prompts": long, "opts": {"negative": "blurry, " * 400}}, "probe", "image", "sdxl_turbo", 1)
+    assert long.strip() in str(rows)
 
 
 def test_a_prompt_longer_than_the_video_model_reads_is_named_in_the_plan(fake_root):

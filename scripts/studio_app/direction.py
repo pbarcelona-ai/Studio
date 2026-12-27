@@ -57,7 +57,7 @@ def creative_direction(opt):
     if clean[-1]["role"] != "user" or not clean[-1]["content"].strip():
         raise PlanError("write something first")
     book = read_json(continuity_file(d), {}) or {}
-    chars = "; ".join(f"{c.get('name')}: {c.get('token')}" for c in book.get("characters", []))[:1500]
+    chars = "; ".join(f"{c.get('name')}: {c.get('token')}" for c in book.get("characters", []))
     transcript = "\n\n".join(f"{'DIRECTOR' if m['role'] == 'user' else 'YOU'}: {m['content']}" for m in clean)
     prompt = (f"Book: {d.name}.\n" + (f"Characters: {chars}\n" if chars else "") + (f"Current direction: {book['creative_direction']}\n" if book.get("creative_direction") else "")
               + f"\nTHE CONVERSATION SO FAR:\n{transcript}\n\n"
@@ -183,8 +183,8 @@ def new_scene(opt):
     slug = str(opt.get("project", ""))
     d, shots, audio = _scene_tables(slug)
     desc = " ".join(str(opt.get("description") or "").split())
-    if not desc or len(desc) > 1500:
-        raise PlanError("describe the new scene (up to 1500 characters)")
+    if not desc:
+        raise PlanError("describe the new scene")
     ch = str(opt.get("chapter", ""))
     if not ch.isdigit():
         raise PlanError("choose a chapter")
@@ -200,17 +200,17 @@ def new_scene(opt):
     if series:
         if series not in character_tokens.list_series():
             raise PlanError("unknown character series")
-        chars = character_tokens.get_all_character_tokens(series)[:1800]
+        chars = character_tokens.get_all_character_tokens(series)
     near = shots[idxs[0]] if pos == "before" else shots[idxs[-1]]
-    prompt = (f"A director wants to add ONE new shot {pos} the shot below, in a film adapted from a book.\n\nTHE NEIGHBOURING SHOT: {near['prompt'][:600]}\n"
+    prompt = (f"A director wants to add ONE new shot {pos} the shot below, in a film adapted from a book.\n\nTHE NEIGHBOURING SHOT: {near['prompt']}\n"
               + (f"\nCHARACTERS (keep their descriptions unchanged): {chars}\n" if chars else "")
               + f"\nWHAT THE NEW SHOT SHOULD SHOW: {desc}\n\n"
               "Write a text-to-video prompt for one continuous shot of about 4 seconds (shot size, camera movement, subject, action, setting, light; no on-screen text) "
-              "at most 900 characters, and one line of narration of at most 14 words.\n"
+              "and one line of narration of at most 14 words.\n"
               'Reply with one JSON object: {"prompt": "...", "narration": "..."}')
 
     def check(data):
-        if not all(isinstance(data.get(k), str) and 10 < len(data[k].strip()) <= 1000 for k in ("prompt", "narration")):
+        if not all(isinstance(data.get(k), str) and 10 < len(data[k].strip()) for k in ("prompt", "narration")):
             raise ValueError("'prompt' and 'narration' must be text")
 
     if opt.get("preview_only"):

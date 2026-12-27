@@ -2412,8 +2412,9 @@
   /* The save sits beside the picture, in a strip on its right, so it never covers what is being judged */
   .studio-media-save-host--side {
     box-sizing: border-box;
-    padding-right: 30px;
+    padding-right: 30px !important;      /* a frame's own padding (Step 13's view boxes) must not take the strip away */
   }
+  .v2-set-img-slot__box.studio-media-save-host--side img { object-fit: contain; }      /* all of it, in the narrower space */
   .studio-media-save-host--side > .studio-save-as-btn {
     top: 0;
     right: 0;
@@ -3048,8 +3049,6 @@
     color: var(--c-text);
     white-space: normal;
     word-break: break-word;
-    max-height: 112px;
-    overflow-y: auto;
   }
   .v2-sc-controls {
     display: flex;
@@ -3930,3 +3929,6 @@ fieldset.model-frame > small { margin-top: var(--space-3, 12px); padding-top: 0;
 .dl-pick-project label { font-weight: 600; font-size: var(--text-sm); }
 .dl-pick-project select { min-width: 240px; min-height: 36px; padding: 4px 8px; background: var(--c-field, var(--bg)); color: var(--c-strong, inherit); border: 1px solid var(--c-line, var(--border)); border-radius: 6px; font: inherit; }
 .dl-pick-project small { flex-basis: 100%; color: var(--fg-muted); font-size: var(--text-xs); }
+/* a text box is as tall as its text: none of it is hidden (its handle still makes it taller or shorter) */
+.step-panel textarea { field-sizing: content; min-height: 2.6em; min-width: 0; max-width: 100%; }
+.step-panel textarea.v2-whole-text { min-height: 0; line-height: 1.4; font-family: inherit; overflow-wrap: anywhere; }

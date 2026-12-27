@@ -83,6 +83,17 @@ def test_step18_fixes_built_prompts_and_only_offers_fixes_for_yours(tmp_path, mo
     assert rep["fixes"] >= 1
 
 
+def _suggested(rep, name):
+    """The new description an audit offers for a character (it saves none)."""
+    return next(i for i in rep["issues"] if i["target"] == f"character:{name}" and i["options"][0]["replacement_text"]
+                != i["current_text"])["options"][0]["replacement_text"]
+
+
+def _offered(rep, fname):
+    """The corrected prompt an audit offers for a prop's or set's prompt file."""
+    return next(i for i in rep["issues"] if i["field"] == fname and i.get("options"))["options"][0]["replacement_text"]
+
+
 def test_step13_story_cast_and_heading(tmp_path, monkeypatch):
     pd = _project(tmp_path, monkeypatch)
     sl = json.loads((pd / "shots" / "shotlist.json").read_text(encoding="utf-8"))
@@ -118,12 +129,11 @@ def test_step8_token_and_voice_follow_the_story(tmp_path, monkeypatch):
     rep = ss.audit(pd, "noir", 9)
     book = json.loads(bookkit.continuity_file(pd).read_text(encoding="utf-8"))
     assert book["characters"][0]["voice"] == "male"
-    assert "Core motivation" not in book["characters"][0]["token"]
+    assert "Core motivation" in book["characters"][0]["token"]                # suggested, never saved by the audit
+    new = _suggested(rep, "Jack Marlowe")
+    assert "Core motivation" not in new and "trench coat" in new and "woman" not in new
     assert book["scene_log"][0]["location"] == "HOTEL ASTORIA" and book["scene_log"][0]["time"] == "MIDNIGHT"
-    # token notes out, age/build/hair added to a clothes-only look (as a man: the story's sex, not the wrong stored
-    # voice), voice, scene log
-    assert rep["fixes"] == 4
-    assert "a man" in book["characters"][0]["token"] and "woman" not in book["characters"][0]["token"]
+    assert rep["fixes"] == 2                                               # the voice and the scene log
     msgs = " | ".join(i["issue"] for i in rep["issues"])
     assert "landmark" in msgs                                              # a location locks 2-3 landmarks
 
@@ -134,8 +144,9 @@ def test_step12_set_is_an_empty_plate(tmp_path, monkeypatch):
     folder = step_files.folder(pd, 13, "prompts", create=True)
     (folder / "HOTEL ASTORIA.txt").write_text("A hotel entrance under red neon at midnight. Jack waits by the door. "
                                               "Wet pavement reflects the sign.", encoding="utf-8")
-    ss.audit(pd, "noir", 13)
-    text = (folder / "HOTEL ASTORIA.txt").read_text(encoding="utf-8")
+    saved = (folder / "HOTEL ASTORIA.txt").read_text(encoding="utf-8")
+    text = _offered(ss.audit(pd, "noir", 13), "HOTEL ASTORIA.txt")
+    assert (folder / "HOTEL ASTORIA.txt").read_text(encoding="utf-8") == saved
     assert "Jack" not in text and "no people" in text.lower()
 
 
@@ -239,8 +250,9 @@ def test_step9_backdrop_depth_and_prop_tiers(tmp_path, monkeypatch):
     folder = step_files.folder(pd, 10, "prompts", create=True)
     (folder / "city skyline.txt").write_text("A rain-soaked city skyline at night under neon glow, empty of people.",
                                              encoding="utf-8")
-    ss.audit(pd, "noir", 10)
-    assert "midground" in (folder / "city skyline.txt").read_text(encoding="utf-8")
+    rep = ss.audit(pd, "noir", 10)
+    assert "midground" in _offered(rep, "city skyline.txt")
+    assert "midground" not in (folder / "city skyline.txt").read_text(encoding="utf-8")
     items = json.loads((pd / "props_backdrops.json").read_text(encoding="utf-8"))["items"]
     assert items[0]["tier"] == "hero"                                      # Jack picks up the key: handled on screen
 
@@ -252,7 +264,7 @@ def test_step12_set_gets_lens_and_depth_and_light_flag(tmp_path, monkeypatch):
     (folder / "OFFICE.txt").write_text("A cramped detective office with a desk and a window. Empty, no people.",
                                        encoding="utf-8")
     rep = ss.audit(pd, "noir", 13)
-    text = (folder / "OFFICE.txt").read_text(encoding="utf-8")
+    text = _offered(rep, "OFFICE.txt")
     assert "35mm" in text and "midground" in text
     assert "light source" in " | ".join(i["issue"] for i in rep["issues"])
 
@@ -335,7 +347,7 @@ def test_negated_look_items_are_dropped():
     assert d("A tall woman with no makeup and red hair.") == "A tall woman with no makeup and red hair."
 
 
-def test_step8_dresses_an_undressed_person_and_names_a_creature(tmp_path, monkeypatch):
+def test_step8_asks_for_missing_clothes_and_names_a_creature(tmp_path, monkeypatch):
     """Fox short run 3: the girl's look gave no clothes (a blue top, then a brown dress), and the fox's look ("Its
     white fur carries a soft warm amber glow") never said fox (one shot drew a red fox)."""
     import bookkit
@@ -344,11 +356,12 @@ def test_step8_dresses_an_undressed_person_and_names_a_creature(tmp_path, monkey
         {"name": "The Girl", "voice": "child", "token": "THE GIRL, seven, waist-high to an adult; short chestnut-brown hair"},
         {"name": "The White Fox", "voice": "female", "token": "Its white fur carries a soft warm amber glow."}],
         "locations": [{"name": "FOREST", "token": "FOREST, NIGHT"}]})
-    ss.audit(pd, "anime", 9)
-    book = json.loads(bookkit.continuity_file(pd).read_text(encoding="utf-8"))
-    girl, fox = book["characters"]
-    assert "solid" in girl["token"] and "chestnut-brown hair" in girl["token"]
-    assert fox["token"].startswith("White Fox: Its white fur") and "solid" not in fox["token"]
+    rep = ss.audit(pd, "anime", 9)
+    girl, fox = json.loads(bookkit.continuity_file(pd).read_text(encoding="utf-8"))["characters"]
+    assert girl["token"].endswith("short chestnut-brown hair") and fox["token"].startswith("Its white fur")
+    asked = next(i for i in rep["issues"] if i["target"] == "character:The Girl")
+    assert "never says what they wear" in asked["issue"] and "solid" not in asked["options"][0]["replacement_text"]
+    assert _suggested(rep, "The White Fox").startswith("White Fox: Its white fur")
 
 
 def test_step8_moments_out_and_boots_are_no_outfit(tmp_path, monkeypatch):
@@ -363,10 +376,11 @@ def test_step8_moments_out_and_boots_are_no_outfit(tmp_path, monkeypatch):
                                                          "or eleven. Her boots crunch; waist-high to an adult; short "
                                                          "chestnut-brown hair"}],
         "locations": [{"name": "FOREST", "token": "FOREST, NIGHT"}]})
-    ss.audit(pd, "anime", 9)
-    tok = json.loads(bookkit.continuity_file(pd).read_text(encoding="utf-8"))["characters"][0]["token"]
+    rep = ss.audit(pd, "anime", 9)
+    tok = _suggested(rep, "The Girl")
     assert "sprays" not in tok and "crunch" not in tok and "chestnut-brown hair" in tok
-    assert re.search(r"\b(?:coat|jacket|sweater|sweatshirt|shirt)\b", tok), tok
+    assert not re.search(r"\b(?:coat|jacket|sweater|sweatshirt|shirt)\b", tok), tok      # none is made up: she is asked for
+    assert any("what they wear" in i["issue"] for i in rep["issues"])
 
 
 JUDAH = ("a large black dog, large, sturdy, shiny black fur, dark eyes, black nose, solid blue bandana, the viewscreen "
@@ -399,9 +413,10 @@ def test_step8_takes_actions_and_scenery_out_of_the_look(tmp_path, monkeypatch):
     pd = _project(tmp_path, monkeypatch)
     _w(bookkit.continuity_file(pd), {"characters": [{"name": "Judah", "voice": "male", "token": JUDAH}]})
     rep = ss.audit(pd, "noir", 9)
-    tok = json.loads(bookkit.continuity_file(pd).read_text(encoding="utf-8"))["characters"][0]["token"]
+    assert json.loads(bookkit.continuity_file(pd).read_text(encoding="utf-8"))["characters"][0]["token"] == JUDAH
+    tok = _suggested(rep, "Judah")
     assert "viewscreen" not in tok and "console" not in tok and "solid blue bandana" in tok
-    assert any("action taken out (paws on the console)" in i["issue"] and i["fixed"] for i in rep["issues"])
+    assert any("action taken out (paws on the console)" in i["issue"] and not i["fixed"] for i in rep["issues"])
 
 
 def test_step11_outfits_and_turnaround_prompts_are_still_and_on_nothing(tmp_path, monkeypatch):
@@ -410,8 +425,14 @@ def test_step11_outfits_and_turnaround_prompts_are_still_and_on_nothing(tmp_path
     ws = step_home.data_file(pd, "wardrobe_states.json")
     _w(ws, {"Mom": [{"scenes": "S001", "wardrobe": "solid beige cardigan, wiping her hands on a towel, in the kitchen"}]})
     rep = ss.audit(pd, "noir", 12)
+    assert "towel" in json.loads(ws.read_text(encoding="utf-8"))["Mom"][0]["wardrobe"]        # suggested, not saved
+    it = next(i for i in rep["issues"] if i["target"] == "outfit:Mom:1")
+    assert it["options"][0]["replacement_text"] == "solid beige cardigan" and "Mom (outfit 1)" in it["issue"]
+    from studio_app import early_prompt_audit
+    assert early_prompt_audit.resolve_audit_decision(pd, "noir", step_num=12, target=it["target"], field=it["field"],
+                                                     issue_text=it["issue"], replacement_text="solid beige cardigan",
+                                                     record_sync=False)["ok"]
     assert json.loads(ws.read_text(encoding="utf-8"))["Mom"][0]["wardrobe"] == "solid beige cardigan"
-    assert any(i["fixed"] and "Mom (outfit 1)" in i["issue"] for i in rep["issues"])
     # the turnaround is drawn from a still look, whatever the description says
     assert "towel" not in turnaround_sheet.sanitize_turnaround_subject(MOM)
     assert "console" not in turnaround_sheet.sanitize_turnaround_subject(JUDAH)

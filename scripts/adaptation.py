@@ -330,7 +330,7 @@ def edit(plan: dict, action: str, body: dict) -> dict:
         if i + 1 >= len(scenes):
             raise AdaptationError("the last scene has no next scene to join")
         a, b = scenes[i], scenes.pop(i + 1)
-        a["title"] = f"{a['title']} / {b['title']}"[:100]
+        a["title"] = f"{a['title']} / {b['title']}"
         a["summary"] = f"{a['summary']} {b['summary']}".strip()
         a["chapters"] = sorted(set(a["chapters"]) | set(b["chapters"]))
         a["clips"] = int(a["clips"]) + int(b["clips"])
@@ -343,12 +343,12 @@ def edit(plan: dict, action: str, body: dict) -> dict:
             raise AdaptationError("that scene cannot move that way")
         scenes[i], scenes[i + d] = scenes[i + d], scenes[i]
     elif action == "rename":
-        title = " ".join(str(body.get("title", "")).split())[:100]
+        title = " ".join(str(body.get("title", "")).split())
         if not title:
             raise AdaptationError("a scene needs a title")
         scenes[i]["title"] = title
         if body.get("summary"):
-            scenes[i]["summary"] = " ".join(str(body["summary"]).split())[:1500]
+            scenes[i]["summary"] = " ".join(str(body["summary"]).split())
     else:
         raise AdaptationError(f"unknown action {action!r}")
     _renumber(plan)
@@ -365,7 +365,7 @@ def plan_runtime(plan: dict) -> dict:
     return {"seconds": secs, "target_seconds": target, "minutes": round(secs / 60, 2), "difference_seconds": round(secs - target, 1)}
 
 
-def scene_music_prompt(scene: dict, theme: str, shot_music: list[str], limit: int = 330) -> str:
+def scene_music_prompt(scene: dict, theme: str, shot_music: list[str]) -> str:
     """The MusicGen prompt for one scene's cue: the book's theme, the time of day and treatment, the scene's own words, then what its shots asked for."""
     mood = {"full": "played out, building", "condensed": "steady", "montage": "flowing, passing time"}.get(scene.get("keep", "condensed"), "steady")
     parts = [f"cinematic score, {theme.strip().rstrip('.')}" if theme else "cinematic score"]
@@ -383,7 +383,7 @@ def scene_music_prompt(scene: dict, theme: str, shot_music: list[str], limit: in
             break
     parts += seen
     text = "; ".join(p for p in parts if p)
-    return text[:limit].rsplit(" ", 1)[0] if len(text) > limit else text
+    return text
 
 
 # ------------------------------------------------------------------------------------------ the treatment as prose

@@ -18,7 +18,7 @@ from bookkit import read_json, words
 import step_layout  # noqa: E402  (a project folder keeps its step folders)
 
 TYPES = ("action", "dialogue", "transition")
-HEADING_MAX, TEXT_MAX, NAME_MAX = 120, 2000, 60
+NAME_MAX = 60
 
 
 class ScreenplayError(ValueError):
@@ -36,8 +36,8 @@ def scene_file(pdir: Path, sid: str) -> Path:
 
 
 def check_scene(d) -> None:
-    if not isinstance(d, dict) or not isinstance(d.get("heading"), str) or not d["heading"].strip() or len(d["heading"]) > HEADING_MAX:
-        raise ValueError(f"'heading' must be a scene heading of up to {HEADING_MAX} characters, such as 'INT. CAVE - NIGHT'")
+    if not isinstance(d, dict) or not isinstance(d.get("heading"), str) or not d["heading"].strip():
+        raise ValueError("'heading' must be a scene heading, such as 'INT. CAVE - NIGHT'")
     els = d.get("elements")
     if not isinstance(els, list) or not els:
         raise ValueError("'elements' must be a list with at least one element")
@@ -45,13 +45,13 @@ def check_scene(d) -> None:
         if not isinstance(e, dict) or e.get("type") not in TYPES:
             raise ValueError(f"every element needs a 'type' of {', '.join(TYPES)}")
         t = e.get("text")
-        if not isinstance(t, str) or not t.strip() or len(t) > TEXT_MAX:
-            raise ValueError(f"every element needs 'text' of up to {TEXT_MAX} characters")
+        if not isinstance(t, str) or not t.strip():
+            raise ValueError("every element needs 'text'")
         if e["type"] == "dialogue":
             c = e.get("character")
             if not isinstance(c, str) or not c.strip() or len(c) > NAME_MAX:
                 raise ValueError("every dialogue element needs a 'character' name")
-            if e.get("note") is not None and (not isinstance(e["note"], str) or len(e["note"]) > 120):
+            if e.get("note") is not None and not isinstance(e["note"], str):
                 raise ValueError("'note' (the parenthetical, e.g. 'whispering') must be short text")
 
 
@@ -123,11 +123,11 @@ def clean_scene(d: dict) -> dict:
             spoken = strip_stage_directions(raw_text) or raw_text
             item: dict = {"type": "dialogue", "character": char_up, "text": spoken}
             if e.get("note"):
-                item["note"] = " ".join(e["note"].split())[:120]
+                item["note"] = " ".join(e["note"].split())
             els.append(item)
         else:
             els.append({"type": e["type"], "text": raw_text})
-    return {"heading": " ".join(d["heading"].split()).upper()[:HEADING_MAX], "elements": els}
+    return {"heading": " ".join(d["heading"].split()).upper(), "elements": els}
 
 
 def content_hash(scene: dict) -> str:
@@ -149,7 +149,14 @@ def save_scene(pdir: Path, sid: str, d: dict, edited: bool) -> dict:
     f.parent.mkdir(parents=True, exist_ok=True)
     tmp = f.with_suffix(".json.tmp")
     tmp.write_text(json.dumps(scene, indent=1, ensure_ascii=False))
-    os.replace(tmp, f)
+    for wait in (0.05, 0.1, 0.2, 0.4, 0.8, None):      # Windows refuses while another request reads the file: try again
+        try:
+            os.replace(tmp, f)
+            break
+        except PermissionError:
+            if wait is None:
+                raise
+            time.sleep(wait)
     return scene
 
 

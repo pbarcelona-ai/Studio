@@ -146,7 +146,7 @@ def _keep_quoted(items: Any, src: str) -> list[dict]:
     for it in items if isinstance(items, list) else []:
         if not isinstance(it, dict) or not str(it.get("name") or "").strip():
             continue
-        facts = [{"text": " ".join(str(f.get("text") or "").split())[:120], "quote": " ".join(str(f.get("quote") or "").split())[:300]}
+        facts = [{"text": " ".join(str(f.get("text") or "").split()), "quote": " ".join(str(f.get("quote") or "").split())}
                  for f in it.get("facts") or [] if isinstance(f, dict)]
         facts = [f for f in facts if f["text"] and f["quote"] and _norm(f["quote"]) in src]
         out.append({"name": " ".join(str(it["name"]).split())[:60], "facts": facts})
@@ -184,7 +184,7 @@ def build(pd: Path, ask=None, *, force: bool = False) -> dict:
             doc[k] = _keep_quoted(data.get(k), src)
         end = data.get("ending") if isinstance(data.get("ending"), dict) else {}
         if end.get("quote") and _norm(end["quote"]) in src:
-            doc["ending"] = {"text": " ".join(str(end.get("text") or "").split())[:300], "quote": " ".join(str(end["quote"]).split())[:300]}
+            doc["ending"] = {"text": " ".join(str(end.get("text") or "").split()), "quote": " ".join(str(end["quote"]).split())}
     fp.parent.mkdir(parents=True, exist_ok=True)
     fp.write_text(json.dumps(doc, indent=1, ensure_ascii=False), encoding="utf-8")
     return doc
@@ -250,12 +250,9 @@ def check_book(pd: Path, book: dict | None = None, facts: dict | None = None) ->
     return out
 
 
-def restore_book(pd: Path) -> dict:
-    """Put the input's facts back into the continuity book where it changed them: a changed colour gets the input's
-    colour back; something the input says is not there is taken out of the description. Returns {fixed, left}."""
-    import continuity_book
-    from bookkit import continuity_file
-    book = continuity_book.load(pd) or {}
+def put_back(pd: Path, book: dict) -> tuple[list[dict], list[dict]]:
+    """Put the input's facts back into `book` (in memory) where it changed them: a changed colour gets the input's
+    colour back; something the input says is not there is taken out of the description. Returns (fixed, left)."""
     found = check_book(pd, book)
     fixed, left = [], []
     for x in found:
@@ -282,6 +279,15 @@ def restore_book(pd: Path) -> dict:
             fixed.append(x)
         else:
             left.append(x)
+    return fixed, left
+
+
+def restore_book(pd: Path) -> dict:
+    """put_back() on the saved continuity book, when the user asks for it. Returns {fixed, left}."""
+    import continuity_book
+    from bookkit import continuity_file
+    book = continuity_book.load(pd) or {}
+    fixed, left = put_back(pd, book)
     if fixed:
         p = continuity_file(pd)
         p.write_text(json.dumps(book, indent=1, ensure_ascii=False), encoding="utf-8")

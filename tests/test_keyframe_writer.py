@@ -112,7 +112,7 @@ def test_an_unchanged_text_is_not_a_change(ai):
 
 
 @pytest.mark.parametrize("body, why", [({"prompt": GOOD, "change": " "}, "what should change"), ({"prompt": "", "change": "night"}, "no prompt"),
-                                       ({"prompt": GOOD, "change": "x" * 501}, "at most 500"), ({"prompt": GOOD, "change": "night", "shot": "S9"}, "shot list")])
+                                       ({"prompt": GOOD, "change": "night", "shot": "S9"}, "shot list")])
 def test_what_cannot_be_done_is_said(ai, body, why):
     ai.answers = [GOOD]
     with pytest.raises(PlanError, match=why):

@@ -54,7 +54,7 @@ function adaptScenes(plan) {
   const pilotOn = plan.pilot && plan.pilot.kind !== "none";
   plan.scenes.forEach((s, i) => {
     const tr = aEl("tr"); if (pilotOn && !inPilot.has(s.id)) tr.style.opacity = "0.5";
-    const title = aEl("input"); title.type = "text"; title.value = s.title; title.maxLength = 100; title.style.width = "100%"; title.setAttribute("aria-label", `Title of scene ${s.id}`);
+    const title = aEl("input"); title.type = "text"; title.value = s.title; title.style.width = "100%"; title.setAttribute("aria-label", `Title of scene ${s.id}`);
     title.addEventListener("change", () => adaptDo({ action: "rename", id: s.id, title: title.value }));
     const clips = aEl("input"); clips.type = "number"; clips.min = 1; clips.max = 10000; clips.value = s.clips; clips.style.width = "70px"; clips.setAttribute("aria-label", `Clips in scene ${s.id}`);
     clips.addEventListener("change", () => adaptDo({ action: "set_clips", id: s.id, clips: Number(clips.value) }));
@@ -141,7 +141,7 @@ async function spLoad() {
       }, "btn btn--ghost"));
       det.appendChild(box);
     }
-    const head = aEl("input"); head.type = "text"; head.maxLength = 120; head.style.width = "100%"; head.value = s.screenplay ? s.screenplay.heading : ""; head.placeholder = "INT. PLACE - TIME";
+    const head = aEl("input"); head.type = "text"; head.style.width = "100%"; head.value = s.screenplay ? s.screenplay.heading : ""; head.placeholder = "INT. PLACE - TIME";
     head.setAttribute("aria-label", `Scene heading of ${s.id}`);
     const ta = aEl("textarea"); ta.rows = 8; ta.style.width = "100%"; ta.spellcheck = false; ta.value = s.screenplay ? spToLines(s.screenplay.elements) : ""; ta.setAttribute("aria-label", `Screenplay of ${s.id}`);
     const msg = aEl("small", "", "warn");
@@ -184,7 +184,7 @@ async function lockLoad() {
     if (!s.characters.length) det.appendChild(aEl("p", "No character of the continuity book is named in this scene.", "warn"));
     s.characters.forEach(c => {
       det.appendChild(aEl("strong", c.name));
-      const ta = aEl("textarea"); ta.rows = 3; ta.style.width = "100%"; ta.maxLength = 400; ta.value = c.locked.token || c.current; ta.setAttribute("aria-label", `Description of ${c.name} in scene ${s.id}`);
+      const ta = aEl("textarea"); ta.rows = 3; ta.style.width = "100%"; ta.value = c.locked.token || c.current; ta.setAttribute("aria-label", `Description of ${c.name} in scene ${s.id}`);
       const sel = aEl("select"); sel.setAttribute("aria-label", `Reference picture of ${c.name} in scene ${s.id}`);
       sel.appendChild(new Option("(usual picture)", ""));
       c.references.forEach(ref => sel.appendChild(new Option(ref.split("/").slice(-2).join("/"), ref)));

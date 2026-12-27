@@ -228,15 +228,13 @@ def test_mix_and_master_cover_the_whole_film(tmp_path, monkeypatch):
 
 
 def test_long_shot_description_survives_the_prompt_budget():
-    """A long shot plus long reference guidance: the shot's blocking must reach the model, guidance fills what is left."""
+    """A long shot plus long reference guidance: the shot's blocking must reach the model, all of the guidance follows."""
     shot = "WS shot. " + " ".join(f"Detail {i} of the field." for i in range(40)) + " The panther lies flat in the dip."
     guide = "ATTACHED VISUAL REFERENCES: " + "x " * 1500
-    shot_txt = rp._succinct_image_prompt(shot, max_chars=rp.KEYFRAME_SHOT_CHARS)
-    guide_txt = rp._succinct_image_prompt(guide, max_chars=rp.KEYFRAME_PROMPT_CHARS - len(shot_txt) - 1)
-    final = rp._succinct_image_prompt(f"{shot_txt}\n{guide_txt}", max_chars=rp.KEYFRAME_PROMPT_CHARS)
+    final = rp._succinct_image_prompt(f"{rp._succinct_image_prompt(shot)}\n{rp._succinct_image_prompt(guide)}")
     assert "The panther lies flat in the dip." in final
     assert "ATTACHED VISUAL REFERENCES" in final
-    assert len(final) <= rp.KEYFRAME_PROMPT_CHARS
+    assert final.count("x ") >= 1499                        # nothing is cut
 
 
 def test_character_token_keeps_one_full_description(tmp_path):

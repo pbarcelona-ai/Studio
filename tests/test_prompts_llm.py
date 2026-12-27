@@ -61,8 +61,6 @@ class TestPromptRows:
     def test_limits(self, fake_root):
         with pytest.raises(PlanError, match="up to 100"):
             sp.prompt_rows({"prompts": "\n".join(["x"] * 101)}, "s", "image", "flux2_klein_4b", 1)
-        with pytest.raises(PlanError, match="up to 100"):
-            sp.prompt_rows({"prompts": "x" * 2001}, "s", "image", "flux2_klein_4b", 1)
 
     def test_variations_multiply_rows(self, fake_root):
         rows = sp.prompt_rows({"prompts": "a cat\na dog", "opts": {"variations": 3}}, "s", "image", "flux2_klein_4b", 1)

@@ -141,8 +141,7 @@ def test_keyframe_size_follows_the_film_shape():
 def test_clean_stages():
     ok = generation.clean_stages([{"label": "young", "chapters": "1-12", "token": "x"}, {"label": "old", "chapters": "13-", "token": "y"}])
     assert [s["label"] for s in ok] == ["young", "old"]
-    for bad in ({"label": "", "chapters": "1", "token": "x"}, {"label": "a", "chapters": "x", "token": "x"}, {"label": "a", "chapters": "1", "token": ""},
-                {"label": "a", "chapters": "1", "token": "z" * 401}):
+    for bad in ({"label": "", "chapters": "1", "token": "x"}, {"label": "a", "chapters": "x", "token": "x"}, {"label": "a", "chapters": "1", "token": ""}):
         with pytest.raises(PlanError):
             generation.clean_stages([bad])
     assert len(generation.clean_stages([{"label": f"s{i}", "chapters": "1", "token": "x"} for i in range(12)])) == 8

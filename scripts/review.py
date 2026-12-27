@@ -48,7 +48,7 @@ def set_status(pdir: Path, keys: list[str], status: str, note: str = "", valid: 
         raise ReviewError("say which shots")
     if valid is not None and not set(keys) <= valid:
         raise ReviewError(f"unknown shot: {sorted(set(keys) - valid)[0]}")
-    note = " ".join(str(note or "").split())[:300]
+    note = " ".join(str(note or "").split())
     shots = load(pdir)
     for k in keys:
         if status == "pending":

@@ -170,7 +170,7 @@ def inspect_keyframe_with_ollama(
         "Respond ONLY with valid JSON: "
         '{"passed": true/false, "issues": ["short specific issue"], "continuity_issues": ["short room/wardrobe drift"]}. '
         "Set passed=false ONLY for clear visible errors (ignore tiny stylistic quirks).\n\n"
-        f"Shot description: {prompt[:500]}"
+        f"Shot description: {prompt}"
     )
 
     payload = json.dumps(

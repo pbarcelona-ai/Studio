@@ -195,7 +195,7 @@ def normalise(d: dict) -> tuple[dict, list[str]]:
         if sid in STYLES:
             styles.append({"id": sid})
         elif ID_RE.match(sid) and str(st.get("text", "")).strip():
-            styles.append({"id": sid, "name": str(st.get("name") or sid)[:60], "text": str(st["text"]).strip()[:1500],
+            styles.append({"id": sid, "name": str(st.get("name") or sid)[:60], "text": str(st["text"]).strip(),
                            **({"image": str(st["image"])[:200]} if st.get("image") else {})})
         else:
             raise ValueError(f"unknown style {sid!r}: pick a preset or describe a custom style in words")

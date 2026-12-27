@@ -144,14 +144,14 @@ def prompt_revert(opt):
 def prompt_suggest(opt):
     slug, d, shots, audio, idx, chapter, shot, field = _check_scene_args(opt)
     hint = " ".join(str(opt.get("hint") or "").split())
-    if not hint or len(hint) > 1500:
-        raise PlanError("write your idea or hint first (up to 1500 characters)")
+    if not hint:
+        raise PlanError("write your idea or hint first")
     count = num(opt, "count", 3, int, 1, 4)
     current = " ".join(str(opt.get("current") or "").split()) or _current(shots, audio, idx, field)
     a = _audio_row(shots, audio, idx)
     same = [i for i, r in enumerate(shots) if r["chapter"] == chapter]
-    before = shots[idx - 1]["prompt"][:350] if idx - 1 in same else ""
-    after = shots[idx + 1]["prompt"][:350] if idx + 1 in same else ""
+    before = shots[idx - 1]["prompt"] if idx - 1 in same else ""
+    after = shots[idx + 1]["prompt"] if idx + 1 in same else ""
     source = ""
     mm = re.match(rf"^{re.escape(slug)}-(\d+)$", chapter)
     if mm:
@@ -159,16 +159,16 @@ def prompt_suggest(opt):
         sh = (sc.get("shots") or [])
         source = (sh[shot - 1].get("slice") or "")[:900] if 0 < shot <= len(sh) else ""
     continuity = read_json(continuity_file(d), {})
-    chars = "; ".join(f"{c['name']}: {c['token']}" for c in continuity.get("characters", []))[:1800]
+    chars = "; ".join(f"{c['name']}: {c['token']}" for c in continuity.get("characters", []))
     rules = {
         "prompt": ("a text-to-video prompt for ONE continuous shot of about 4 seconds: shot size, camera movement, subject, action, setting, light. "
                    "No on-screen text, nothing out of place for the book's era and world. When a face shows, frame the person from a medium shot to a close-up, because video models garble small faces. Keep any fixed character descriptions (like NAME: description) and any trailing style/quality "
-                   "phrases exactly as they are in the current prompt. At most 900 characters.", 900),
-        "narration": ("one line the narrator speaks over the shot, at most 14 words, in the same voice as the current line.", 200),
-        "sfx": ("a description of ambience and sound effects to hear in the shot, at most 25 words, no speech or music.", 300),
-        "music": ("a description of the score for the shot (instruments, mood, tempo), at most 25 words.", 300),
+                   "phrases exactly as they are in the current prompt."),
+        "narration": ("one line the narrator speaks over the shot, at most 14 words, in the same voice as the current line."),
+        "sfx": ("a description of ambience and sound effects to hear in the shot, at most 25 words, no speech or music."),
+        "music": ("a description of the score for the shot (instruments, mood, tempo), at most 25 words."),
     }
-    rule, limit = rules[field]
+    rule = rules[field]
     prompt = (f"A director is refining ONE scene of a film adapted from a book. They want to change the {FIELD_TITLES[field]}.\n\n"
               f"CURRENT {FIELD_TITLES[field].upper()}:\n{current}\n\n"
               + (f"THE BOOK TEXT FOR THIS SHOT:\n{source}\n\n" if source else "")
@@ -181,8 +181,8 @@ def prompt_suggest(opt):
 
     def check(data):
         sug = data.get("suggestions")
-        if not isinstance(sug, list) or len(sug) != count or not all(isinstance(x, str) and 10 < len(x.strip()) <= limit + 100 for x in sug):
-            raise ValueError(f"'suggestions' must be {count} strings, each at most {limit} characters")
+        if not isinstance(sug, list) or len(sug) != count or not all(isinstance(x, str) and 10 < len(x.strip()) for x in sug):
+            raise ValueError(f"'suggestions' must be {count} strings")
 
     args = engine_args(opt)
     data = llm_json(prompt, crew.system(["director", "storyboard_artist"], d, "prompt-suggest", "Suggest new wording for one shot."),

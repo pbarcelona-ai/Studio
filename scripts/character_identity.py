@@ -388,6 +388,20 @@ def explicit_twin_relationship(
     return bool(a_has_twin and b_has_twin)
 
 
+_LIKE_RE = r"(?:identical\s+to|(?:looks?|looking)\s+(?:exactly\s+|just\s+)?like|(?:the\s+)?same\s+as|look-?alike\s+of)\s+(?:the\s+)?"
+
+
+def said_to_look_like(desc: str, other: str, names: list[str] | tuple[str, ...] = ()) -> bool:
+    """The card's own words say this character looks like `other`: "identical to JUDAH except for a blue vest", "looks like
+    JUDAH". `names`: the whole cast, so "identical to JUDAH SMITH" is not read as JUDAH."""
+    m = re.search(_LIKE_RE + r"(?P<who>.+)", str(desc or ""), re.IGNORECASE)
+    if not m or not str(other or "").strip():
+        return False
+    who = m.group("who").lower()
+    hits = [n for n in {str(x).strip() for x in [*names, other]} if n and re.match(rf"{re.escape(n.lower())}\b", who)]
+    return bool(hits) and max(hits, key=len).lower() == str(other).strip().lower()
+
+
 def _iter_turnaround_candidates_for_slug(t_dir: Path, slug: str, prefer_outfit: str = "") -> list[Path]:
     """Yield turnaround PNGs for one filename slug, prioritizing Front Views first."""
     ordered: list[Path] = []

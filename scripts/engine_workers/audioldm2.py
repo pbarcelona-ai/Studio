@@ -7,7 +7,7 @@ from diffusers import AudioLDM2Pipeline
 
 def make(pipe, item, _job):
     seconds = max(2.0, min(30.0, float(item["seconds"])))
-    audio = pipe(item["text"][:300], negative_prompt="Low quality, music, speech, voice.", num_inference_steps=100, audio_length_in_s=seconds,
+    audio = pipe(item["text"], negative_prompt="Low quality, music, speech, voice.", num_inference_steps=100, audio_length_in_s=seconds,
                  generator=torch.Generator("cuda").manual_seed(seed_of(item))).audios[0]
     sf.write(item["out"], audio.astype("float32"), 16000)
 

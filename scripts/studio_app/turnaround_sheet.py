@@ -471,7 +471,7 @@ _WHO_RE = re.compile(r"(?i)\b(?:boy|girl|man|woman|lady|child|kid|baby|toddler|t
                      r"face|eyes|hair|fur|skin|beard)\b")
 _CLOTHES_RE = re.compile(r"(?i)\b(?:wearing|dressed|t-?shirts?|shirts?|blouse|jeans|trousers|pants|shorts|socks|shoes|boots|"
                          r"sneakers|flats|slippers|sandals|dress|skirt|jacket|cardigan|sweater|jumper|hoodie|vest|uniform|"
-                         r"apron|hat|cap|collar|coat|scarf|gloves|belt|pyjamas|pajamas|overalls|costume|suit|tunic|cape)\b")
+                         r"apron|fatigues|hat|cap|collar|coat|scarf|gloves|belt|pyjamas|pajamas|overalls|costume|suit|tunic|cape)\b")
 
 
 def outfit_subject(desc: str, wardrobe: str) -> tuple[str, str]:

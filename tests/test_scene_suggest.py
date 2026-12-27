@@ -51,7 +51,7 @@ def test_engine_is_passed_through(scene_book, llm):
     assert llm["engine"] == "codex"
 
 
-@pytest.mark.parametrize("patch,msg", [({"hint": ""}, "write your idea"), ({"hint": "x" * 1501}, "write your idea"), ({"shot": "x"}, "choose a shot"),
+@pytest.mark.parametrize("patch,msg", [({"hint": ""}, "write your idea"), ({"shot": "x"}, "choose a shot"),
                                        ({"field": "bogus"}, "unknown field"), ({"shot": 9}, "does not exist")])
 def test_refused(scene_book, llm, patch, msg):
     with pytest.raises(PlanError, match=msg):

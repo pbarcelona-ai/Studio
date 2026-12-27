@@ -617,10 +617,10 @@
     [/\/api\/v2_beats_save|\/api\/v2_story_breakdown|\/api\/adaptation/, { step: 7, label: "Updated story structure & beats", isEdit: true }],
     [/\/api\/v2_screenplay_save|\/api\/screenplay|\/api\/v2_humanize_script/, { step: 8, label: "Updated screenplay", isEdit: true }],
     [/\/api\/v2_continuity_save|\/api\/continuity_book|\/api\/continuity_bootstrap|\/api\/continuity_edit|\/api\/continuity_approve|\/api\/project_rules/, { step: 9, label: "Updated continuity book", isEdit: true }],
-    [/\/api\/characters(?:\?|$)|\/api\/cast_lock|\/api\/v2_cast_save|\/api\/v2_cast_delete|\/api\/v2_character_ref_upload|\/api\/v2_character_identity_link|\/api\/v2_wardrobe_states_save|\/api\/v2_wardrobe_save|\/api\/character_token/, { step: 11, label: "Updated cast / wardrobe", isEdit: true }],
+    [/\/api\/characters(?:\?|$)|\/api\/cast_lock|\/api\/v2_cast_save|\/api\/v2_cast_delete|\/api\/v2_character_ref_upload|\/api\/v2_character_identity_link|\/api\/character_links|\/api\/v2_wardrobe_states_save|\/api\/v2_wardrobe_save|\/api\/character_token/, { step: 11, label: "Updated cast / wardrobe", isEdit: true }],
     [/\/api\/global_params|\/api\/v2_style_apply/, { step: 2, label: "Updated visual style recipe", isEdit: true }],
     [/\/api\/v2_turnaround_render|\/api\/v2_turnaround_sheet|\/api\/v2_turnaround_restyle/, { step: 12, label: "Updated character turnaround", isEdit: true }],
-    [/\/api\/v2_set_render|\/api\/v2_set_ref_upload|\/api\/v2_set_baseline|\/api\/v2_set_analyze_sync|\/api\/v2_set_save|\/api\/v2_set_view_save|\/api\/v2_set_order/, { step: 13, label: "Updated location / set plate", isEdit: true }],
+    [/\/api\/v2_set_render|\/api\/v2_set_ref_upload|\/api\/v2_set_baseline|\/api\/v2_set_analyze_sync|\/api\/v2_set_save|\/api\/v2_set_view_save|\/api\/v2_set_angle|\/api\/v2_set_order/, { step: 13, label: "Updated location / set plate", isEdit: true }],
     [/\/api\/shot_list|\/api\/shot_list_approve|\/api\/shot_edit|\/api\/v2_shots_save|\/api\/v2_shot_continuity_audit/, { step: 14, label: "Updated shot list", isEdit: true }],
     [/\/api\/v2_voice_cast_save|\/api\/redo_audio|\/api\/v2_voice_profile_apply/, { step: 15, label: "Updated voice casting", isEdit: true }],
     [/\/api\/v2_dialogue_render|\/api\/v2_dialogue_upload|\/api\/v2_dialogue_save|\/api\/v2_voice_baseline_set/, { step: 16, label: "Updated spoken dialogue", isEdit: true }],
@@ -1431,7 +1431,7 @@
           <div style="margin-bottom:12px;padding:10px;background:var(--c-sunk);border:1px solid var(--c-line-soft);border-radius:6px">
             <div style="font-weight:600;color:var(--c-tungsten);margin-bottom:4px">${escapeHtml(item.title || item.url || "Result")}</div>
             <div style="font-size:var(--text-xs);color:var(--c-muted);margin-bottom:4px">${escapeHtml(item.url || "")}</div>
-            <div style="color:var(--c-text);font-size:var(--text-sm)">${escapeHtml(item.description || item.content || item.markdown || JSON.stringify(item)).slice(0, 500)}</div>
+            <div style="color:var(--c-text);font-size:var(--text-sm)">${escapeHtml(item.description || item.content || item.markdown || JSON.stringify(item))}</div>
           </div>
         `).join("");
       }
@@ -1440,7 +1440,7 @@
           <div style="margin-bottom:12px;padding:10px;background:var(--c-sunk);border:1px solid var(--c-line-soft);border-radius:6px">
             <div style="font-weight:600;color:var(--c-tungsten);margin-bottom:4px">${escapeHtml(item.title || item.url || "Result")}</div>
             <div style="font-size:var(--text-xs);color:var(--c-muted);margin-bottom:4px">${escapeHtml(item.url || "")}</div>
-            <div style="color:var(--c-text);font-size:var(--text-sm)">${escapeHtml(item.description || item.content || item.snippet || JSON.stringify(item)).slice(0, 500)}</div>
+            <div style="color:var(--c-text);font-size:var(--text-sm)">${escapeHtml(item.description || item.content || item.snippet || JSON.stringify(item))}</div>
           </div>
         `).join("");
       }
@@ -2583,7 +2583,7 @@
         synParts.push(`Ending: ${plan.ending}`);
       }
       if (!synParts.length && readin && readin.treatment && readin.treatment.trim()) {
-        synParts.push(readin.treatment.trim().slice(0, 600));
+        synParts.push(readin.treatment.trim());
       }
       synopsisEl.value = synParts.join("\n\n");
 
@@ -3266,10 +3266,8 @@
 
         const tdTitle = document.createElement("td");
         tdTitle.style.padding = "8px";
-        const inpTitle = document.createElement("input");
-        inpTitle.type = "text";
+        const inpTitle = _v2WholeTextBox();
         inpTitle.value = s.title || "";
-        inpTitle.maxLength = 100;
         inpTitle.dataset.beatField = "title";
         inpTitle.setAttribute("aria-label", `Scene ${s.id} title`);
         inpTitle.style.cssText = "width:100%;min-width:140px;padding:4px 6px;background:var(--c-sunk);color:var(--c-strong);border:1px solid var(--c-line);border-radius:4px;";
@@ -4628,9 +4626,8 @@
 
           const ta = document.createElement("textarea");
           ta.rows = 2;
-          ta.maxLength = 400;
           ta.value = (c.locked && c.locked.token) || c.current || "";
-          ta.placeholder = `Scene-specific costume, prop, or appearance for ${c.name} in ${s.id} (max 400 chars)…`;
+          ta.placeholder = `Scene-specific costume, prop, or appearance for ${c.name} in ${s.id}…`;
           ta.setAttribute("aria-label", `${c.name} in ${s.id} continuity`);
           ta.style.cssText = "width:100%;padding:6px 8px;background:var(--c-sunk);color:var(--c-strong);border:1px solid var(--c-line);border-radius:5px;font:inherit;font-size:11px;";
           card.appendChild(ta);
@@ -4791,6 +4788,50 @@
     });
   }
 
+  // Step 11: the character's id, and the other character it can be linked to by hand (off unless picked)
+  function castLinkRow(c, rows, slug) {
+    const names = [c.name, ...(c.aliases || [])].map(n => n.toLowerCase());
+    const me = rows.find(r => names.includes(r.name.toLowerCase()));
+    const box = document.createElement("div");
+    box.className = "v2-cast-link";
+    box.style.cssText = "margin-bottom:6px;";
+    const lbl = document.createElement("label");
+    lbl.className = "f";
+    lbl.textContent = "Linked to";
+    const sel = document.createElement("select");
+    sel.id = `v2CastLink_${c.name.toLowerCase().replace(/[^a-z0-9]+/g, "_")}`;
+    lbl.htmlFor = sel.id;
+    sel.style.cssText = "width:100%;padding:5px 7px;background:var(--c-sunk);color:var(--c-strong);border:1px solid var(--c-line);border-radius:6px;font-size:11px;";
+    sel.appendChild(new Option("Not linked", ""));
+    rows.filter(r => r !== me).forEach(r => sel.appendChild(new Option(r.name, r.name)));
+    sel.value = (me && me.link) || "";
+    sel.disabled = !me;
+    const hint = document.createElement("div");
+    hint.style.cssText = "font-size:10px;line-height:15px;min-height:30px;color:var(--c-muted);margin-top:2px;";   // two lines on every card: the fields below line up
+    hint.setAttribute("role", "status");
+    const say = () => {
+      const from = me ? rows.filter(r => r.link === me.name).map(r => r.name) : [];
+      hint.textContent = !me ? "Save this character first to give it an ID."
+        : `ID: ${me.id}` + (from.length ? ` · ${from.join(", ")} linked to this character` : "")
+          + (sel.value ? " · each scene uses the one it names; looks are not shared" : "");
+    };
+    say();
+    sel.addEventListener("change", async () => {
+      const before = me.link || "";
+      sel.disabled = true;
+      try {
+        await callApi("/api/character_links", { project: slug, character: me.name, target: sel.value });
+        await loadV2Cast();
+      } catch (err) {
+        sel.value = before;
+        sel.disabled = false;
+        hint.textContent = "The link was not saved: " + (err.message || err);
+      }
+    });
+    box.append(lbl, sel, hint);
+    return box;
+  }
+
   // The reference image / video prompt window (reference_prompts.js): what a vision model wrote from the imported reference
   function mountRefPrompt(container, step, name, textarea) {
     if (!window.studioRefPrompt || !container || !name) return null;
@@ -4799,6 +4840,17 @@
       name,
       onUse: textarea ? (txt) => { textarea.value = txt; textarea.dispatchEvent(new Event("input", { bubbles: true })); } : null,
     });
+  }
+
+  // A text box that shows all of its text (studio.css makes it as tall as it) but holds one paragraph, as a
+  // one-line box does: Enter finishes the edit, pasted line breaks become spaces.
+  function _v2WholeTextBox() {
+    const ta = document.createElement("textarea");
+    ta.rows = 1;
+    ta.classList.add("v2-whole-text");
+    ta.addEventListener("keydown", e => { if (e.key === "Enter" && !e.isComposing) { e.preventDefault(); ta.blur(); } });
+    ta.addEventListener("input", () => { if (/[\r\n]/.test(ta.value)) ta.value = ta.value.replace(/\s*[\r\n]+\s*/g, " "); });
+    return ta;
   }
 
   function attachPromptGenAndImportTools({ container, textarea, getProject, kind, getName, getContext, getShot, setStatus, compact }) {
@@ -6401,7 +6453,14 @@
     // 5. Load per-character scene/location wardrobe states & cast reference pictures
     let wardrobeStatesMap = {};
     let castRefsList = [];
+    let castLinks = [];                                   // each character's id and the one it is linked to (cast_ids.py)
     await Promise.all([
+      (async () => {
+        try {
+          const cl = await callApi(`/api/character_links?project=${encodeURIComponent(slug)}`);
+          castLinks = (cl && cl.characters) || [];
+        } catch (e) {}
+      })(),
       (async () => {
         try {
           const ws = await callApi(`/api/v2_wardrobe_states?project=${encodeURIComponent(slug)}`);
@@ -6708,7 +6767,7 @@
       // Character Type (42+ archetypes + custom) & Visual Style Override (30+ styles for mixed-media films)
       const typeRow = document.createElement("div");
       typeRow.className = "v2-cast-types";
-      typeRow.style.cssText = "display:grid;grid-template-columns:repeat(2,minmax(0,1fr));align-items:end;gap:6px;margin-bottom:4px;";   // end: the lists line up when one label wraps
+      typeRow.style.cssText = "display:grid;grid-template-columns:minmax(0,1fr);gap:6px;margin-bottom:4px;";   // one under the other: side by side their text was cut off
       const archWrap = document.createElement("div");
       const archLbl = document.createElement("label");
       archLbl.className = "f";
@@ -6744,12 +6803,14 @@
       updateArchHint();
       archSel.addEventListener("change", updateArchHint);
       card.appendChild(archHint);
+      card.appendChild(castLinkRow(c, castLinks, slug));
 
       const tokLabel = document.createElement("label");
       tokLabel.className = "f";
       tokLabel.textContent = "Visual Consistency Token";
-      const tokInput = document.createElement("input");
-      tokInput.type = "text";
+      const tokInput = document.createElement("textarea");     // grows to show all of it (studio.css)
+      tokInput.rows = 1;
+      tokInput.addEventListener("keydown", e => { if (e.key === "Enter") e.preventDefault(); });   // it is one line of text
       tokInput.value = c.visual_token || c.name.toLowerCase().replace(/[^a-z0-9]+/g, "_");
       tokInput.style.cssText = "width:100%;padding:6px 8px;background:var(--c-sunk);color:var(--c-tungsten);border:1px solid var(--c-line);border-radius:6px;font-family:var(--font-mono);font-size:var(--text-xs);";
       card.appendChild(tokLabel);
@@ -6806,11 +6867,11 @@
 
         const topLine = document.createElement("div");
         topLine.style.cssText = "display:flex;gap:5px;align-items:center;width:100%;min-width:0;";
-        const inSc = document.createElement("input");
-        inSc.type = "text"; inSc.className = "v2-ws-scenes"; inSc.placeholder = "S001-S003"; inSc.value = st.scenes || "";
+        const inSc = _v2WholeTextBox();
+        inSc.classList.add("v2-ws-scenes"); inSc.setAttribute("aria-label", `Scenes of this outfit of ${c.name}`); inSc.placeholder = "S001-S003"; inSc.value = st.scenes || "";
         inSc.style.cssText = "width:96px;min-width:0;padding:5px 6px;background:var(--c-sunk);color:var(--c-tungsten);border:1px solid var(--c-line);border-radius:4px;font-size:11px;box-sizing:border-box;";
-        const inLoc = document.createElement("input");
-        inLoc.type = "text"; inLoc.className = "v2-ws-loc"; inLoc.placeholder = "Location (e.g. Living Room)"; inLoc.value = st.location || "";
+        const inLoc = _v2WholeTextBox();
+        inLoc.classList.add("v2-ws-loc"); inLoc.setAttribute("aria-label", `Location of this outfit of ${c.name}`); inLoc.placeholder = "Location (e.g. Living Room)"; inLoc.value = st.location || "";
         inLoc.style.cssText = "flex:1;min-width:0;padding:5px 6px;background:var(--c-sunk);color:var(--c-text);border:1px solid var(--c-line);border-radius:4px;font-size:11px;box-sizing:border-box;";
         const bRm = document.createElement("button");
         bRm.type = "button"; bRm.className = "btn btn--ghost"; bRm.style.cssText = "padding:3px 7px;font-size:11px;color:var(--c-red);flex-shrink:0;"; bRm.textContent = "✕";
@@ -6818,8 +6879,8 @@
         bRm.addEventListener("click", () => r.remove());
         topLine.appendChild(inSc); topLine.appendChild(inLoc); topLine.appendChild(bRm);
 
-        const inW = document.createElement("input");
-        inW.type = "text"; inW.className = "v2-ws-wardrobe"; inW.placeholder = "Exact outfit (e.g. solid brown t-shirt, blue jeans, white socks)"; inW.value = st.wardrobe || "";
+        const inW = _v2WholeTextBox();
+        inW.classList.add("v2-ws-wardrobe"); inW.setAttribute("aria-label", `Outfit of ${c.name}`); inW.placeholder = "Exact outfit (e.g. solid brown t-shirt, blue jeans, white socks)"; inW.value = st.wardrobe || "";
         inW.style.cssText = "width:100%;min-width:0;padding:6px 8px;background:var(--c-sunk);color:var(--c-strong);border:1px solid var(--c-line);border-radius:4px;font-size:12px;box-sizing:border-box;";
 
         r.appendChild(topLine);
@@ -6877,7 +6938,7 @@
         msg.textContent = "Saving…";
         try {
           const newDesc = descTa.value.trim();
-          const newTok = tokInput.value.trim();
+          const newTok = tokInput.value.replace(/\s+/g, " ").trim();
           const newStyle = styleSel.value || "";
           const newArch = archSel.value || (c.rawChar && c.rawChar.archetype) || "";
           const prev = c.rawChar || {};
@@ -7850,6 +7911,7 @@
         const url = (pick && pick.converted_url) || legacy;
         return url ? `${url}?t=${stamp}` : "";
       };
+      v2LocCurrentList.forEach((l, i) => { l.url = plateOf(allLocs[i]); });      // the 3D set picker shows them too
       window.StudioCentre.plates($("v2LocPlates"), allLocs.map((loc, i) => {
         const key = loc.name.toLowerCase();
         return {
@@ -8017,8 +8079,8 @@
       const lightLabel = document.createElement("label");
       lightLabel.className = "f";
       lightLabel.textContent = "Lighting / Time / Atmosphere";
-      const lightInput = document.createElement("input");
-      lightInput.type = "text";
+      const lightInput = _v2WholeTextBox();
+      lightInput.setAttribute("aria-label", `Lighting of ${loc.name}`);
       lightInput.value = loc.lighting || "";
       lightInput.placeholder = "e.g. Warm golden hour, foggy twilight, soft interior glow…";
       lightInput.style.cssText = "width:100%;padding:6px 8px;background:var(--c-sunk);color:var(--c-tungsten);border:1px solid var(--c-line);border-radius:6px;font-size:var(--text-xs);";
@@ -8140,7 +8202,41 @@
       btnAddView.className = "btn btn--ghost";
       btnAddView.style.cssText = "padding:3px 8px;font-size:11px;color:var(--c-blue);";
       btnAddView.textContent = "➕ Add View";
+      // the set from other camera places, drawn from its own picture (set_views.py): Step 18 uses them
+      const btnAngles = document.createElement("button");
+      btnAngles.type = "button";
+      btnAngles.className = "btn btn--secondary v2-set-angles";
+      btnAngles.style.cssText = "padding:3px 8px;font-size:11px;";
+      btnAngles.textContent = "🎥 Make Camera Angles";
+      btnAngles.title = "Draw this set from 7 other camera places, from its own picture (about 20 seconds each). Step 18 uses them.";
+      btnAngles.disabled = !viewsList.some(v => v.id === "main" && v.has_converted);
+      btnAngles.addEventListener("click", async () => {
+        const all = [["angle_left", "45° left"], ["angle_right", "45° right"], ["angle_far_left", "90° left"], ["angle_far_right", "90° right"],
+          ["angle_close", "closer"], ["angle_top", "from above"], ["angle_low", "low angle"]];
+        let todo = all.filter(([id]) => !viewsList.some(v => v.id === id && v.has_converted));
+        if (!todo.length) {
+          if (!confirm(`${loc.name} already has every camera angle. Draw them all again?`)) return;
+          todo = all;
+        }
+        btnAngles.disabled = true;
+        let made = 0;
+        try {
+          for (const [id, words] of todo) {
+            btnAngles.textContent = `⏳ ${made + 1} of ${todo.length}: ${words}…`;
+            await callApi("/api/v2_set_angle", { project: slug, name: loc.name, angle: id });
+            made += 1;
+          }
+          await loadV2Locations();
+        } catch (err) {
+          if (made) await loadV2Locations();
+          alert(`Camera angles of ${loc.name}: ${made} of ${todo.length} made. ${err.message || err}`);
+        } finally {
+          btnAngles.disabled = false;
+          btnAngles.textContent = "🎥 Make Camera Angles";
+        }
+      });
       viewsHdr.appendChild(vCountLbl);
+      viewsHdr.appendChild(btnAngles);
       viewsHdr.appendChild(btnAddView);
       setPlateWrap.appendChild(viewsHdr);
 
@@ -9206,68 +9302,118 @@
     const bSetAng = $("bV2LocBlenderAngles");
     if (bSetAng && !bSetAng.dataset.blBound) {
       bSetAng.dataset.blBound = "1";
-      bSetAng.addEventListener("click", async () => {
-        const slug = _slug();
-        if (!slug) { alert("Pick a book in Step 01 first."); return; }
-        const selSet = $("v2LocImportSet");
-        const out = $("v2LocBlenderOut");
-        const say = (text, bad) => { if (out) { out.classList.remove("hidden"); out.style.color = bad ? "var(--c-red)" : ""; out.textContent = text; } };
-        if (!v2LocCurrentList.length) { say("This project has no sets yet. Add one with ➕ Add Set first.", true); return; }
-        const listed = v2LocCurrentList.map((l, i) => `${i + 1}. ${l.name}`).join("\n");
-        const defaultName = (selSet && selSet.value) || v2LocCurrentList[0].name;
-        const typed = prompt(`Which set should Blender build and render from 5 angles? Type its name or number.\n\n${listed}`, defaultName);
-        if (!typed || !typed.trim()) return;
-        // the set's own card decides what is built: its description and light, as they are in the boxes now
-        const want = typed.trim().toLowerCase();
-        const plain = (n) => String(n).toLowerCase().replace(/^(the|a|an)\s+/, "").trim();
-        const set = v2LocCurrentList.find(l => l.key === want) || v2LocCurrentList[Number(want) - 1]
-          || v2LocCurrentList.find(l => plain(l.name) === plain(want));
-        if (!set) { say(`There is no set called "${typed.trim()}" in this project. The sets are: ${v2LocCurrentList.map(l => l.name).join(", ")}.`, true); return; }
-        const setName = set.name;
-        const card = [...document.querySelectorAll("[data-loc-key]")].find(c => c.dataset.locKey === set.key);
+      const out = $("v2LocBlenderOut");
+      const say = (text, bad) => { out.classList.remove("hidden"); out.style.color = bad ? "var(--c-red)" : ""; out.textContent = text; };
+      // one set, built by itself from its own card: its description and light, as they are in the boxes now
+      const build = async (slug, set) => {
+        const card = [...document.querySelectorAll("[data-loc-key]")].find(x => x.dataset.locKey === set.key);
         const boxText = (sel) => { const e = card && card.querySelector(sel); return e ? e.value.trim() : ""; };
+        const res = await callApi("/api/v2_blender_set_angles", { project: slug, set_name: set.name, description: boxText("[data-set-desc]"), lighting: boxText("[data-set-light]") });
+        const block = document.createElement("div");
+        block.style.cssText = "margin-top:10px;color:var(--c-text)";
+        const hdr = document.createElement("div");
+        hdr.style.cssText = "font-weight:700;color:var(--c-ok);margin-bottom:6px;display:flex;gap:10px;flex-wrap:wrap";
+        hdr.textContent = `✓ ${res.set_name}: ${res.views_rendered || 0} views made (on its card below)`;
+        if (res.glb_url) { const a = document.createElement("a"); a.href = res.glb_url; a.download = ""; a.textContent = "⬇ Download 3D Set .glb"; a.style.color = "var(--c-blue)"; hdr.appendChild(a); }
+        const builtEl = document.createElement("div");
+        builtEl.style.marginBottom = "6px";
+        builtEl.textContent = `Built from its description: ${res.built || ""}. To change it, edit the set's description or lighting and render again.`;
+        const grid = document.createElement("div");
+        grid.style.cssText = "display:grid;grid-template-columns:repeat(auto-fill, minmax(160px, 1fr));gap:8px";
+        (res.views || []).forEach(v => {
+          const box = document.createElement("div");
+          box.style.cssText = "background:var(--c-sunk);border:1px solid var(--c-line-soft);border-radius:6px;padding:4px";
+          const img = document.createElement("img");
+          img.src = v.image_url + "?t=" + Date.now();
+          img.alt = v.label || v.angle;
+          img.style.cssText = "width:100%;aspect-ratio:16/9;object-fit:cover;border-radius:4px;display:block";
+          const cap = document.createElement("div");
+          cap.style.cssText = "font-size:10px;color:var(--c-muted);margin-top:3px;text-align:center";
+          cap.textContent = v.label || v.angle;
+          box.append(img, cap);
+          grid.appendChild(box);
+        });
+        block.append(hdr, builtEl, grid);
+        return block;
+      };
+      const buildAll = async (slug, sets) => {
         const orig = bSetAng.textContent;
         bSetAng.disabled = true;
-        bSetAng.textContent = "⏳ Rendering 5 Angles…";
-        say(`Rendering Wide, Reverse, Corner, OTS & Top-Down 3D plates for "${setName}"…`);
-        try {
-          const res = await callApi("/api/v2_blender_set_angles", { project: slug, set_name: setName, description: boxText("[data-set-desc]"), lighting: boxText("[data-set-light]") });
-          if (out) {
-            out.textContent = "";
-            const hdr = document.createElement("div");
-            hdr.style.cssText = "font-weight:700;color:var(--c-ok);margin-bottom:6px;display:flex;gap:10px;flex-wrap:wrap";
-            hdr.textContent = `✓ Rendered ${res.views_rendered || 0} consistent 3D set angles for "${res.set_name}" (on its card below, as views)`;
-            const builtEl = document.createElement("div");
-            builtEl.style.cssText = "margin-bottom:6px;color:var(--c-text)";
-            builtEl.textContent = `Built from its description: ${res.built || ""}. To change it, edit the set's description or lighting and render again.`;
-            if (res.glb_url) { const a = document.createElement("a"); a.href = res.glb_url; a.download = ""; a.textContent = "⬇ Download 3D Set .glb"; a.style.color = "var(--c-blue)"; hdr.appendChild(a); }
-            out.appendChild(hdr);
-            out.appendChild(builtEl);
-            const grid = document.createElement("div");
-            grid.style.cssText = "display:grid;grid-template-columns:repeat(auto-fill, minmax(160px, 1fr));gap:8px";
-            (res.views || []).forEach(v => {
-              const box = document.createElement("div");
-              box.style.cssText = "background:var(--c-sunk);border:1px solid var(--c-line-soft);border-radius:6px;padding:4px";
-              const img = document.createElement("img");
-              img.src = v.image_url + "?t=" + Date.now();
-              img.alt = v.label || v.angle;
-              img.style.cssText = "width:100%;aspect-ratio:16/9;object-fit:cover;border-radius:4px;display:block";
-              const cap = document.createElement("div");
-              cap.style.cssText = "font-size:10px;color:var(--c-muted);margin-top:3px;text-align:center";
-              cap.textContent = v.label || v.angle;
-              box.appendChild(img);
-              box.appendChild(cap);
-              grid.appendChild(box);
-            });
-            out.appendChild(grid);
+        const results = [];
+        let made = 0;
+        for (const [i, set] of sets.entries()) {
+          bSetAng.textContent = `⏳ ${set.name} (${i + 1} of ${sets.length})…`;
+          say(`Blender is building ${set.name} (${i + 1} of ${sets.length})…`);
+          try { results.push(await build(slug, set)); made += 1; }
+          catch (err) {
+            const bad = document.createElement("div");
+            bad.style.cssText = "margin-top:10px;color:var(--c-red)";
+            bad.textContent = `✕ ${set.name} was not made: ${err.message || err}`;
+            results.push(bad);
           }
-          if (typeof loadV2Locations === "function") await loadV2Locations();
-        } catch (err) {
-          if (out) { out.classList.remove("hidden"); out.style.color = "var(--c-red)"; out.textContent = `3D set render failed: ${err.message || err}`; }
-        } finally {
-          bSetAng.disabled = false;
-          bSetAng.textContent = orig;
         }
+        say(`${made} of ${sets.length} sets made.`);
+        out.append(...results);
+        bSetAng.disabled = false;
+        bSetAng.textContent = orig;
+        if (made && typeof loadV2Locations === "function") await loadV2Locations();
+      };
+      bSetAng.addEventListener("click", () => {
+        const slug = _slug();
+        if (!slug) { alert("Pick a book in Step 01 first."); return; }
+        if (!v2LocCurrentList.length) { say("This project has no sets yet. Add one with ➕ Add Set first.", true); return; }
+        if (!out.classList.contains("hidden") && out.querySelector(".v2-set-picker")) { out.classList.add("hidden"); return; }
+        say("");
+        const sets = v2LocCurrentList.slice();
+        const panel = document.createElement("fieldset");
+        panel.className = "v2-set-picker";
+        panel.style.cssText = "border:0;margin:0;padding:0;min-width:0";
+        const legend = document.createElement("legend");
+        legend.style.cssText = "font-weight:700;margin-bottom:4px";
+        legend.textContent = "Which sets should Blender build?";
+        const note = document.createElement("div");
+        note.style.cssText = "margin-bottom:8px;color:var(--c-muted)";
+        note.textContent = "Each set you tick is built by itself, from its own description only. Nothing is shared between sets, and sets you leave out are not changed. "
+          + "Blender's room will not match the set's picture. For other views of the picture, use 🎥 Make Camera Angles on the set's card.";
+        const grid = document.createElement("div");
+        grid.style.cssText = "display:grid;grid-template-columns:repeat(auto-fill, minmax(170px, 1fr));gap:8px";
+        const go = document.createElement("button");
+        const boxes = sets.map(set => {
+          const label = document.createElement("label");
+          label.style.cssText = "display:block;padding:6px;border:1px solid var(--c-line);border-radius:6px;cursor:pointer;overflow-wrap:anywhere";
+          if (set.url) {
+            const img = document.createElement("img");
+            img.src = set.url;
+            img.dataset.noSaveAs = "1";
+            img.alt = "";
+            img.style.cssText = "width:100%;aspect-ratio:16/9;object-fit:cover;border-radius:4px;display:block;margin-bottom:4px";
+            label.appendChild(img);
+          }
+          const box = document.createElement("input");
+          box.type = "checkbox";
+          box.value = set.key;
+          box.style.marginRight = "6px";
+          box.addEventListener("change", () => { go.disabled = !boxes.some(x => x.checked); });
+          label.append(box, set.name + (set.url ? "" : " (no picture yet)"));
+          grid.appendChild(label);
+          return box;
+        });
+        const row = document.createElement("div");
+        row.style.cssText = "display:flex;gap:8px;margin-top:8px";
+        go.type = "button";
+        go.className = "btn btn--primary";
+        go.textContent = "Build ticked sets";
+        go.disabled = true;
+        go.addEventListener("click", () => buildAll(slug, sets.filter((_s, i) => boxes[i].checked)));
+        const cancel = document.createElement("button");
+        cancel.type = "button";
+        cancel.className = "btn btn--ghost";
+        cancel.textContent = "Cancel";
+        cancel.addEventListener("click", () => { out.classList.add("hidden"); bSetAng.focus(); });
+        row.append(go, cancel);
+        panel.append(legend, note, grid, row);
+        out.appendChild(panel);
+        boxes[0].focus();
       });
     }
 
@@ -9383,11 +9529,19 @@
             hdr.appendChild(a);
           }
           outEl.appendChild(hdr);
+          const sizes = document.createElement("div");
+          sizes.style.cssText = "margin-bottom:8px;color:var(--c-text)";
+          sizes.textContent = (res.characters || []).map(c => `${c.name}: ${c.height_ft >= 1 ? c.height_ft + " ft" : Math.round(c.height_m / 0.0254) + " in"} (${c.kind})`).join(" · ")
+            + ". If one is wrong, write its size in its Step 11 description, for example \"six inches tall\", save it and render again."
+            + ((res.left_out || []).length ? ` Left out because they are never seen: ${res.left_out.join(", ")}.` : "")
+            + ((res.no_picture || []).length ? ` Shown as a block figure, because Step 12 has no front view yet: ${res.no_picture.join(", ")}.` : "");
+          outEl.appendChild(sizes);
           if (res.lineup_url) {
             const img = document.createElement("img");
             img.src = res.lineup_url + "?t=" + Date.now();
             img.alt = "True-scale 3D Cast Height Lineup";
             img.style.cssText = "width:100%;max-width:720px;border-radius:6px;border:1px solid var(--c-line);display:block;margin-bottom:8px";
+            img.style.maxWidth = "100%";
             outEl.appendChild(img);
           }
           if (Array.isArray(res.turnarounds) && res.turnarounds.length) {
@@ -9551,6 +9705,36 @@
     bound: false,
   };
 
+  // How a character, prop or set looks: the text now and the suggested one side by side (the new one can be edited).
+  function _v2ShowLookSideBySide(isLook) {
+    const now = $("v2DecisionNow");
+    const next = $("v2DecisionNew");
+    const choices = $("v2DecisionChoices");
+    if (!now || !next || !choices) return;
+    let pair = $("v2DecisionPair");
+    if (isLook && !pair) {
+      pair = document.createElement("div");
+      pair.id = "v2DecisionPair";
+      pair.style.cssText = "display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:12px;align-items:stretch;";
+      now.before(pair);
+      pair.append(now, next);
+    } else if (!isLook && pair) {
+      pair.before(now);
+      choices.after(next);
+      pair.remove();
+    }
+    const nowLabel = $("v2DecisionNowLabel");
+    const newLabel = $("v2DecisionNewLabel");
+    const keep = $("bV2DecisionKeep");
+    const apply = $("bV2DecisionApply");
+    if (nowLabel) nowLabel.textContent = isLook ? "Now (stays unless you accept)" : "Current Line on Disk (Area of Concern Highlighted)";
+    if (newLabel) newLabel.textContent = isLook ? "New (you can edit it)" : "Resulting Line to Save (Editable)";
+    if (keep) keep.textContent = isLook ? "Keep it as it is now" : "Keep Current Line (Dismiss)";
+    if (apply) apply.textContent = isLook ? "✓ Use the new text" : "✓ Apply Resolution";
+    const box = $("v2DecisionCustomText");
+    if (box) box.style.minHeight = isLook ? "120px" : "";
+  }
+
   function _closeV2AuditDecisionModal() {
     const modal = $("v2AuditDecisionModal");
     if (modal) modal.classList.remove("open");
@@ -9634,6 +9818,7 @@
     if (lineEl) {
       _v2RenderHighlightedLine(lineEl, item.current_text || "", item.highlight || "");
     }
+    _v2ShowLookSideBySide(!!item.look);
 
     const opts = Array.isArray(item.options) && item.options.length
       ? item.options
@@ -9850,7 +10035,9 @@
 
   function openV2AuditDecisionModal(stepNum, reportData, initialIdx = 0) {
     _bindV2AuditDecisionModal();
-    const pending = _v2GetPendingDecisions(reportData);
+    let pending = _v2GetPendingDecisions(reportData);
+    // nothing waits, but the user asked: what they dismissed before can be looked at again
+    if (!pending.length) pending = ((reportData && reportData.issues) || []).filter((it) => it && it.dismissed);
     if (!pending.length) return false;
     const sNum = Number(stepNum || 8);
     _v2DecisionState.stepNum = sNum;
@@ -10107,7 +10294,6 @@
           }
           else if (stepNum === 12) {
             if (typeof loadV2Turnarounds === "function") await loadV2Turnarounds({ skipAutoAudit: true });
-            if (_v2GetPendingDecisions(res).length > 0) openV2AuditDecisionModal(12, res, 0);
           }
           else if (stepNum === 9 && typeof loadV2Continuity === "function") await loadV2Continuity();
           else if (stepNum === 8 && typeof loadV2Screenplay === "function") await loadV2Screenplay();
@@ -10115,7 +10301,7 @@
           else if (stepNum === 6 && typeof loadV2Scope === "function") await loadV2Scope();
           else if (stepNum === 5 && typeof loadV2Coverage === "function") await loadV2Coverage();
           else {
-            // The other steps: show what the auditor fixed, then open its decisions (a fix it would not apply alone).
+            // The other steps: show what the auditor fixed; its decisions wait behind Resolve Decisions.
             const reloaders = {
               7: typeof loadV2Style === "function" ? loadV2Style : null,
               9: typeof loadV2PropsBackdrops === "function" ? loadV2PropsBackdrops : null,
@@ -10132,7 +10318,6 @@
             if (reloaders[stepNum]) {
               try { await reloaders[stepNum](); } catch (e) { console.warn(`Step ${stepNum} reload after audit:`, e); }
             }
-            if (_v2GetPendingDecisions(res).length > 0) openV2AuditDecisionModal(stepNum, res, 0);
           }
         } catch (err) {
           if (outEl) {
@@ -12020,7 +12205,6 @@
     row.style.cssText = "display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin-top:4px";
     const inp = document.createElement("input");
     inp.type = "text";
-    inp.maxLength = 500;
     inp.autocomplete = "off";
     inp.className = "v2-kf-change__text";
     inp.placeholder = o.example;
@@ -12725,7 +12909,8 @@
       // Attached Step 12 Turnaround & Step 13 Set Reference Strip
       const charRefs = Array.isArray(shot.char_refs) ? shot.char_refs : [];
       const matchedLocs = Array.isArray(shot.matched_locations) ? shot.matched_locations : [];
-      if (charRefs.length || matchedLocs.length || shot.prompt_outdated) {
+      const castEdit = v2KfCastEditor(sc, shot);
+      {
         const refBar = document.createElement("div");
         refBar.className = "v2-kf-refs";
         charRefs.forEach(cr => {
@@ -12748,6 +12933,7 @@
           }
           refBar.appendChild(chip);
         });
+        refBar.appendChild(castEdit.button);
         if (matchedLocs.length || shot.set_ref_url) {
           const locChip = document.createElement("span");
           locChip.className = "v2-kf-ref-chip v2-kf-ref-chip--set";
@@ -12785,7 +12971,17 @@
           refBar.appendChild(syncChip);
         }
         card.appendChild(refBar);
+        card.appendChild(castEdit.panel);
+        const viewRow = v2KfSetViewRow(sc, shot);
+        if (viewRow) card.appendChild(viewRow);
       }
+      (shot.cast_notes || []).forEach(t => {              // who the scene check changed or left out (keyframe_context.scene_forms)
+        const note = document.createElement("div");
+        note.className = "v2-kf-cast-note";
+        note.style.cssText = "font-size:11px;color:var(--c-tungsten-soft);margin:4px 0;";
+        note.textContent = "👥 " + t;
+        card.appendChild(note);
+      });
       const modelsBox = buildV2KfModelsBox(shot);
       if (modelsBox) card.appendChild(modelsBox);
 
@@ -13591,6 +13787,122 @@
     }
   }
 
+  // "✎ Characters" on a Step 18 card: who is in this shot, ticked by the user. Saved in the shot list (Step 14), and
+  // from then on no check of Studio's changes it; "Use Studio's choice" gives it back.
+  function v2KfCastEditor(sc, shot) {
+    const inShot = Array.isArray(shot.characters) ? shot.characters : [];
+    const names = [...new Set([...(v2KfState.cast_names || []), ...inShot])];
+    const panelId = `v2KfCast_${shot.id}`;
+    const button = document.createElement("button");
+    button.type = "button";
+    button.className = "v2-kf-ref-chip v2-kf-ref-chip--set v2-kf-cast-edit";
+    button.textContent = shot.cast_by_user ? "✎ Characters (your choice)" : "✎ Characters";
+    button.title = "Choose who is in this shot";
+    button.style.cursor = "pointer";
+    button.setAttribute("aria-expanded", "false");
+    button.setAttribute("aria-controls", panelId);
+    const panel = document.createElement("fieldset");
+    panel.id = panelId;
+    panel.className = "v2-kf-cast-panel";
+    panel.hidden = true;
+    panel.style.cssText = "margin:4px 0;padding:8px;border:1px solid var(--c-line);border-radius:6px;min-width:0;font-size:11px;color:var(--c-text)";
+    const legend = document.createElement("legend");
+    legend.textContent = `Who is in ${shot.id}?`;
+    panel.appendChild(legend);
+    const boxes = names.map(name => {
+      const label = document.createElement("label");
+      label.style.cssText = "display:flex;align-items:center;gap:6px;padding:2px 0;overflow-wrap:anywhere";
+      const box = document.createElement("input");
+      box.type = "checkbox";
+      box.value = name;
+      box.checked = inShot.some(c => c.toLowerCase() === name.toLowerCase());
+      label.append(box, name);
+      panel.appendChild(label);
+      return box;
+    });
+    if (!names.length) panel.append("There are no characters yet. Add them in Step 11.");
+    const row = document.createElement("div");
+    row.style.cssText = "display:flex;gap:6px;flex-wrap:wrap;margin-top:6px";
+    const save = async (cast) => {
+      const slug = v2KfState.project;
+      const buttons = [...row.querySelectorAll("button")];
+      buttons.forEach(b => { b.disabled = true; });
+      try {
+        await callApi("/api/shot_edit", { project: slug, scene: sc.id, n: Number(shot.n), action: "edit", fields: { cast } });
+        await loadV2Keyframes();
+        const now = v2KfState.scenes.flatMap(s => s.shots || []).find(s => s.id === shot.id) || {};
+        const who = (now.characters || []).join(", ") || "nobody";
+        setV2KfStatus(`✓ ${shot.id} now has: ${who}. ` + (now.locked ? "Its prompt is locked: unlock it to update it."
+          : now.prompt_outdated ? "You edited its prompt, so it was kept: click 🔄 Sync Prompt to use the new characters."
+            : "Its prompt is updated: generate the picture again."));
+      } catch (err) {
+        buttons.forEach(b => { b.disabled = false; });
+        setV2KfStatus("Could not change the characters: " + (err.message || err), true);
+      }
+    };
+    const add = (text, cls, onClick) => {
+      const b = document.createElement("button");
+      b.type = "button";
+      b.className = "btn " + cls;
+      b.style.cssText = "padding:3px 9px;font-size:11px";
+      b.textContent = text;
+      b.addEventListener("click", onClick);
+      row.appendChild(b);
+    };
+    if (names.length) add("Save characters", "btn--primary", () => save(boxes.filter(b => b.checked).map(b => b.value)));
+    if (shot.cast_by_user) add("Use Studio's choice", "btn--ghost", () => save(null));
+    panel.appendChild(row);
+    button.addEventListener("click", () => {
+      panel.hidden = !panel.hidden;
+      button.setAttribute("aria-expanded", String(!panel.hidden));
+    });
+    return { button, panel };
+  }
+
+  // Where the camera is in the set, and where it ends for a pan or a zoom: the set's finished views from Step 13.
+  function v2KfSetViewRow(sc, shot) {
+    const sv = shot.set_view || {};
+    if (!shot.set_ref_url) return null;
+    const row = document.createElement("div");
+    row.className = "v2-kf-set-view";
+    row.style.cssText = "display:grid;grid-template-columns:minmax(0,1fr);gap:6px;margin:4px 0;font-size:11px;color:var(--c-text)";
+    if (!(sv.options || []).length) {
+      row.style.display = "block";
+      row.style.color = "var(--c-muted)";
+      row.textContent = "🎥 One view of this set. For others, click Make Camera Angles on its card in Step 13.";
+      return row;
+    }
+    const list = (text, key, first, value) => {
+      const label = document.createElement("label");
+      label.style.cssText = "display:flex;flex-direction:column;gap:2px;min-width:0";
+      label.append(text);
+      const sel = document.createElement("select");
+      sel.dataset.setView = key;
+      sel.style.cssText = "width:100%;min-width:0;padding:3px 5px;background:var(--c-sunk);color:var(--c-strong);border:1px solid var(--c-line);border-radius:4px;font-size:11px";
+      [["", first], ["main", "Main view"], ...sv.options.map(o => [o.id, o.label])].forEach(([v, t]) => sel.add(new Option(t, v)));
+      sel.value = value;
+      sel.addEventListener("change", async () => {
+        sel.disabled = true;
+        const words = sel.selectedOptions[0].textContent;
+        try {
+          await callApi("/api/shot_edit", { project: v2KfState.project, scene: sc.id, n: Number(shot.n), action: "edit", fields: { [key]: sel.value } });
+          await loadV2Keyframes();
+          setV2KfStatus(`✓ ${shot.id}, ${text.toLowerCase()}: ${words}. Generate the picture again to use it.`
+            + (key === "set_view_end" && sel.value && !v2KfState.end_views_used ? " The end view is used only when Step 19's video model is Wan2GP." : ""));
+        } catch (err) {
+          sel.disabled = false;
+          sel.value = value;
+          setV2KfStatus("Could not change the set view: " + (err.message || err), true);
+        }
+      });
+      label.appendChild(sel);
+      row.appendChild(label);
+    };
+    list("Set view", "set_view", sv.by === "user" ? "Automatic" : `Automatic (${sv.label || "Main view"})`, sv.by === "user" ? sv.id : "");
+    list("Camera ends on", "set_view_end", "Same view", sv.end || "");
+    return row;
+  }
+
   async function loadV2Keyframes() {
     const selProj = $("proj");
     const slug = selProj ? (selProj.value || "").trim() : "";
@@ -13615,6 +13927,8 @@
       v2KfState.look = data.look || "";
       v2KfState.hybrid_mode = data.hybrid_mode || {};
       v2KfState.cast_sheets = data.cast_sheets || [];
+      v2KfState.cast_names = data.cast_names || [];
+      v2KfState.end_views_used = Boolean(data.end_views_used);
       v2KfState.set_plates_count = Number(data.set_plates_count || 0);
       v2KfState.missing_set_plates = data.missing_set_plates || [];
       v2KfState.total_shots = data.total_shots || 0;
@@ -15130,9 +15444,8 @@
     }
   }
 
-  let _v2Step10LastAutoAuditSig = "";
-
-  async function runV2Step10AutoAppearanceAudit(slug, { autoOpen = true } = {}) {
+  // Checks the cast when Step 12 opens. It fills the count on Resolve Decisions and never opens that window by itself.
+  async function runV2Step10AutoAppearanceAudit(slug) {
     if (!slug) return;
     const outEl = $("v2EarlyAuditOut12");
     try {
@@ -15145,7 +15458,7 @@
         audit_run: runId,
       }));
       window._v2EarlyAuditCache = window._v2EarlyAuditCache || {};
-      window._v2EarlyAuditCache[`${slug}:11`] = res;
+      window._v2EarlyAuditCache[`${slug}:12`] = res;
       updateResolveBtnCount(12, res);
       const pending = _v2GetPendingDecisions(res);
       if (outEl) {
@@ -15153,15 +15466,6 @@
           renderV2EarlyAuditPanel(12, outEl, res);
         } else {
           outEl.classList.add("hidden");
-        }
-      }
-      if (autoOpen && pending.length > 0 && currentStep === 12) {
-        const sig = slug + "|" + pending.map(it => `${it.target}:${it.fingerprint || it.issue || ""}`).join(";");
-        const modal = $("v2AuditDecisionModal");
-        const alreadyOpen = modal && modal.classList.contains("open");
-        if (!alreadyOpen && sig !== _v2Step10LastAutoAuditSig) {
-          _v2Step10LastAutoAuditSig = sig;
-          openV2AuditDecisionModal(12, res, 0);
         }
       }
     } catch (e) {
@@ -15178,7 +15482,7 @@
       v2TurnState = { project: slug, look: data.look || "pixar_3d", characters: data.characters || [] };
       renderV2Turnarounds();
       if (!opts.skipAutoAudit) {
-        await runV2Step10AutoAppearanceAudit(slug, { autoOpen: true });
+        await runV2Step10AutoAppearanceAudit(slug);
       }
     } catch (e) {
       setV2TurnStatus("Could not load turnarounds: " + (e.message || e), true);

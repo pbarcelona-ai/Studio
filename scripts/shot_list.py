@@ -16,6 +16,7 @@ from __future__ import annotations
 
 import argparse
 import hashlib
+import copy
 import json
 import re
 import sys
@@ -41,7 +42,8 @@ TRANSITIONS = ("cut", "dissolve", "match cut", "smash cut", "fade in", "fade out
 MOTION_KINDS = ("still", "walk", "run", "jump", "fall", "sit", "hold", "throw", "door", "fly", "animal", "vehicle",
                 "rail_train", "liquid", "fire", "hair", "cloth")
 TEXT_FIELDS = ("composition", "lighting", "blocking", "action", "end", "expression", "dialogue", "sound", "angle")
-EDITABLE = (*TEXT_FIELDS, "type", "lens_mm", "height", "movement", "seconds", "transition", "priority", "characters", "props", "source", "camera_notes", "move_why")
+EDITABLE = (*TEXT_FIELDS, "type", "lens_mm", "height", "movement", "seconds", "transition", "priority", "characters", "props", "source", "camera_notes", "move_why",
+            "set_view", "set_view_end")
 MIN_SECONDS, MAX_SECONDS = 1.5, 12.0
 PACE_TOLERANCE = 0.10
 Ask = Callable[[str, str | list[str], str, Callable[[dict], None]], dict]
@@ -333,19 +335,26 @@ def clean_shot(s: dict, n: int) -> dict:
         raise ValueError("source is ai or footage")
     lists = {k: [str(x)[:60] for x in s.get(k, []) if str(x).strip()] if isinstance(s.get(k, []), list) else [] for k in ("characters", "props")}
     out = {"n": n, "type": t, "lens_mm": lens, "height": h, "angle": str(s.get("angle", "straight"))[:60], "movement": mv,
-           **{k: _strip_notes(" ".join((end_whole(drop_shot_refs(s.get(k, ""))) if k in _DESCRIBED_FIELDS else str(s.get(k, ""))).split()))[:600]
+           **{k: _strip_notes(" ".join((end_whole(drop_shot_refs(s.get(k, ""))) if k in _DESCRIBED_FIELDS else str(s.get(k, ""))).split()))
               for k in TEXT_FIELDS if k != "angle"}, "seconds": round(secs, 1), "transition": tr,
            "priority": prio, **lists, "source": src}
     if _NOT_SPOKEN_RE.match(out["dialogue"]):
         out["dialogue"] = ""                      # a note about speech is not speech (lip-sync and the mix read this field)
-    cam_notes = " ".join(str(s.get("camera_notes", "")).split())[:600]
+    cam_notes = " ".join(str(s.get("camera_notes", "")).split())
     if cam_notes:
         out["camera_notes"] = cam_notes
-    why = end_whole(" ".join(str(s.get("move_why", "")).split())).strip(" .;,")[:120]
+    why = end_whole(" ".join(str(s.get("move_why", "")).split())).strip(" .;,")
     if why and mv != "static":                    # a locked camera has no move to give a reason for
         out["move_why"] = why
     seen = " ".join(str(out.get(k) or "") for k in ("composition", "blocking", "action"))
-    out["characters"] = [c for c in out["characters"] if not off_screen(c, seen)]
+    for k in ("set_view", "set_view_end"):       # the set's views the user picked in Step 18 (studio_app.set_views)
+        if str(s.get(k) or "").strip():
+            out[k] = str(s[k]).strip()
+    if s.get("cast_by_user") is True:             # who is in the shot is the user's own pick (set_cast): no check changes it
+        out["cast_by_user"] = True
+        out["cast_auto"] = [str(x)[:60] for x in s.get("cast_auto") or [] if str(x).strip()]
+    else:
+        out["characters"] = [c for c in out["characters"] if not off_screen(c, seen)]
     # motion: only the fixed kinds; framing: a partial view, kept out of the names ("THE GIRL (hand only)" became a
     # new character with its own face)
     raw_motion = s.get("motion")
@@ -710,11 +719,70 @@ def in_scene_line(sc: dict) -> str:
             f"(never \"the crew\", \"everyone\" or \"all characters\").")
 
 
-def keep_scene_cast(shots: list[dict], sc: dict) -> list[str]:
+def _plain(name: object) -> str:
+    """A shot's name without its framing note: "THE GIRL (hand only)" -> "THE GIRL"."""
+    return re.sub(r"\s*\([^)]*\)", "", str(name)).strip()
+
+
+def _use_form(sh: dict, old: str, new: str) -> None:
+    """Name the character `new` instead of `old` in one shot: its cast, its framing and its words."""
+    rx = re.compile(rf"\b{re.escape(_plain(old))}\b", re.I)
+    words = re.compile(rf"\b(?:{re.escape(new)}|{re.escape(_plain(old))})\b", re.I)      # "Captain Sam" is not "Captain Captain Sam"
+    names = [rx.sub(lambda _m: new, str(c)) if str(c) == old else c for c in sh.get("characters") or []]
+    sh["characters"] = list(dict.fromkeys(names))
+    if isinstance(sh.get("framing"), dict):
+        sh["framing"] = {(rx.sub(lambda _m: new, k) if k == old else k): v for k, v in sh["framing"].items()}
+    for k in ("composition", "blocking", "action", "end", "expression"):
+        if sh.get(k):
+            sh[k] = words.sub(lambda _m: new, str(sh[k]))
+
+
+def set_cast(sh: dict, names: list[str] | None) -> dict:
+    """The shot with the characters the user picked in Step 18; None goes back to the list it had before. The pick is
+    marked (`cast_by_user`), so no check changes it, and the list before it is kept (`cast_auto`). A character swapped for
+    their other form (FIRST OFFICER REX for REX) is swapped in the shot's words too."""
+    import character_identity
+    out = copy.deepcopy(sh)
+    before = [str(c) for c in out.get("characters") or []]
+    if names is None:
+        if not out.get("cast_by_user"):
+            return out
+        want = [str(c) for c in out.get("cast_auto") or []]
+    else:
+        want = list(dict.fromkeys(" ".join(str(n).split())[:60] for n in names if str(n).strip()))
+        if not out.get("cast_by_user"):
+            out["cast_auto"] = before
+        picked = {_plain(n).lower() for n in want}
+        # only heard, or only a shadow: not in the picture, so not on the user's list, and still in the shot
+        want += [c for c in before if _NOT_SHOWN_NOTE.search(c) and _plain(c).lower() not in picked]
+    now, had = {_plain(n).lower() for n in want}, {_plain(n).lower() for n in before}
+    added = [_plain(n) for n in want if _plain(n).lower() not in had]
+    place = {_plain(c).lower(): i for i, c in enumerate(before)}               # the shot's order stays: its first character leads
+    for old in [c for c in before if _plain(c).lower() not in now]:
+        forms = [a for a in added if character_identity.is_titled_form(a, _plain(old)) or character_identity.is_titled_form(_plain(old), a)]
+        if len(forms) == 1:
+            _use_form(out, old, forms[0])
+            place.setdefault(forms[0].lower(), place[_plain(old).lower()])
+    out["characters"] = want if names is None else sorted(want, key=lambda n: place.get(_plain(n).lower(), len(before)))
+    if isinstance(out.get("framing"), dict):
+        out["framing"] = {k: v for k, v in out["framing"].items() if _plain(k).lower() in now}
+    if names is None:
+        out.pop("cast_auto", None)
+        out.pop("cast_by_user", None)
+    else:
+        out["cast_by_user"] = True
+    return out
+
+
+def keep_scene_cast(shots: list[dict], sc: dict, links: dict[str, list[str]] | None = None,
+                    swaps: list[dict[str, str]] | None = None) -> list[str]:
     """Take out of the shots a character the scene does not have, and the sentences that place them: the shot writer
     put the mother on the imagined starship ("all characters on the command deck") in a scene she is not in. A name
-    whose word is a cast name ("Captain Sam" for Sam) stays. Returns the names taken out."""
+    whose word is a cast name ("Captain Sam" for Sam) stays. Returns the names taken out.
+    `links` (cast_ids.links): characters the user linked as one in two forms. A shot that names the form its scene does not
+    have gets the scene's own form instead, and `swaps` collects {"from", "to"}."""
     cast = scene_cast(sc)
+    shots = [sh for sh in shots if not sh.get("cast_by_user")]                 # the user's own pick stays
     if not cast:
         return []
     action = " ".join(str(e.get("text") or "") for e in sc.get("elements") or [] if isinstance(e, dict)).lower()
@@ -724,6 +792,25 @@ def keep_scene_cast(shots: list[dict], sc: dict) -> list[str]:
         words = set(re.findall(r"[a-z][a-z'-]+", low))
         return low in cast or bool(words & cast) or bool(low and re.search(rf"\b{re.escape(low)}\b", action))
 
+    def in_scene(name: str, others: list[str]) -> bool:
+        """The scene names exactly this one: "JUDAH" is not named by "FIRST OFFICER JUDAH", when they are linked."""
+        low, text = name.lower(), action
+        for o in sorted((o.lower() for o in others if low in o.lower() and o.lower() != low), key=len, reverse=True):
+            text = re.sub(rf"\b{re.escape(o)}\b", " ", text)
+        return low in cast or bool(re.search(rf"\b{re.escape(low)}\b", text))
+
+    for sh in shots if links else []:
+        for c in list(sh.get("characters") or []):
+            name = _plain(c)
+            forms = (links or {}).get(name.lower()) or []
+            if not forms or in_scene(name, forms):
+                continue
+            here = [f for f in forms if in_scene(f, [name, *forms])]
+            if len(here) == 1:                                 # two forms in the scene: no guess
+                _use_form(sh, str(c), here[0])
+                if swaps is not None:
+                    swaps.append({"from": name, "to": here[0]})
+
     gone: list[str] = []
     for sh in shots:
         out = [c for c in sh.get("characters") or [] if not belongs(str(c))]
@@ -732,7 +819,7 @@ def keep_scene_cast(shots: list[dict], sc: dict) -> list[str]:
         sh["characters"] = [c for c in sh["characters"] if c not in out]
         if isinstance(sh.get("framing"), dict):
             sh["framing"] = {k: v for k, v in sh["framing"].items() if k not in out}
-        rx = re.compile("|".join(rf"\b{re.escape(re.sub(r'\s*\([^)]*\)', '', str(c)).strip())}\b" for c in out), re.I)
+        rx = re.compile("|".join(rf"\b{re.escape(_plain(c))}\b" for c in out), re.I)
         for k in ("composition", "blocking", "action", "end", "expression"):
             sents = re.split(r"(?<=[.!?])\s+", str(sh.get(k) or ""))
             kept = " ".join(s for s in sents if not rx.search(s))
@@ -840,7 +927,7 @@ def scene_set_and_props_context(pdir: Path, sc: dict, book: dict) -> str:
             merged_props[nk] = {"name": p["name"], "token": p.get("token") or prev.get("token", "")}
     props = list(merged_props.values())
     if props:
-        lines.append("- LOCKED PROPS: " + "; ".join(f"{p['name']}: {p.get('token', '')}" for p in props[:14]))
+        lines.append("- LOCKED PROPS: " + "; ".join(f"{p['name']}: {p.get('token', '')}" for p in props))
 
     return "\n".join(lines) if lines else "- Follow the screenplay heading and continuity book strictly; do not invent missing furniture or windows."
 
@@ -912,6 +999,8 @@ def write(pdir: Path, ask: Ask, say: Callable[[str], None] = print, force: bool 
         scale = target_total_sec / raw_total_sec
         for sc in scenes:
             sc["seconds"] = max(4.0, round(float(sc.get("seconds", 30)) * scale, 1))
+    import cast_ids
+    cast_links = cast_ids.links(pdir)
     cache_dir = pdir / "shots" / "cache"
     cache_dir.mkdir(parents=True, exist_ok=True)
     out_scenes = []
@@ -949,7 +1038,11 @@ def write(pdir: Path, ask: Ask, say: Callable[[str], None] = print, force: bool 
                 d = ask(prompt, roles, step, check_scene_reply)
             cache.write_text(json.dumps(d, ensure_ascii=False), encoding="utf-8")
         cleaned_shots = [clean_shot(s, n) for n, s in enumerate(d["shots"], 1)]
-        for name in keep_scene_cast(cleaned_shots, sc):
+        swaps: list[dict[str, str]] = []
+        gone = keep_scene_cast(cleaned_shots, sc, cast_links, swaps)
+        for a, b in dict.fromkeys((s["from"], s["to"]) for s in swaps):
+            say(f"Scene {i}: {a} is {b} in this scene; its shots now say {b}.")
+        for name in gone:
             say(f"Scene {i}: {name} is not in this scene of the screenplay; taken out of its shots.")
         placed = place_missing_lines(cleaned_shots, spoken)       # a cached reply too: every line is filmed
         if placed:
@@ -1072,7 +1165,7 @@ def continuity_check(data: dict, book: dict, ask: Ask) -> list[dict]:
         if shot is not None and i.get("field") in TEXT_FIELDS and str(i.get("value", "")).strip():
             new = resolve_edit(str(shot.get(i["field"]) or ""), str(i["value"]))
             if new:
-                shot[i["field"]] = " ".join(new.split())[:600]
+                shot[i["field"]] = " ".join(new.split())
                 fixed = True
         notes.append({"scene": i.get("scene", ""), "shot": i.get("shot", 0), "issue": str(i["issue"]), "fixed": fixed})
     return notes
@@ -1155,15 +1248,15 @@ def parse_subject_action_fields(raw_text: str, existing: dict) -> dict:
     if comp_m or act_m:
         out: dict[str, str] = {}
         if comp_m:
-            out["composition"] = " ".join(comp_m.group(1).split())[:600]
+            out["composition"] = " ".join(comp_m.group(1).split())
         if act_m:
-            act_val = " ".join(act_m.group(1).split())[:600]
+            act_val = " ".join(act_m.group(1).split())
             if act_val:
                 out["action"] = act_val
         if "action" not in out:
-            out["action"] = str(existing.get("action") or out.get("composition") or "").strip()[:600]
+            out["action"] = str(existing.get("action") or out.get("composition") or "").strip()
         return out
-    return {"action": " ".join(raw.split())[:600]}
+    return {"action": " ".join(raw.split())}
 
 
 def edit_shot(pdir: Path, sid: str, n: int, fields: dict) -> dict:
@@ -1179,6 +1272,11 @@ def edit_shot(pdir: Path, sid: str, n: int, fields: dict) -> dict:
     if "subject_action" in expanded:
         parsed_sa = parse_subject_action_fields(str(expanded.pop("subject_action") or ""), cur)
         expanded.update(parsed_sa)
+    if "cast" in expanded:                        # Step 18: who is in the shot, picked by the user (null: Studio's own again)
+        pick = expanded.pop("cast")
+        if pick is not None and not isinstance(pick, list):
+            raise ShotListError("cast is a list of names, or null for Studio's choice")
+        cur = set_cast(cur, pick)
     new = {**cur, **{k: v for k, v in expanded.items() if k in EDITABLE}}
     try:
         sc["shots"][n - 1] = clean_shot(new, n)

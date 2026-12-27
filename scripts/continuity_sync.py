@@ -224,7 +224,7 @@ def sync_scene_wardrobe(
                 continue
             existing_entry = ((lock.get(sid) or {}).get("characters") or {}).get(char) or {}
             existing_ref = str(reference or existing_entry.get("reference") or "")
-            tok = new_w[: cast_lock.TOKEN_MAX]
+            tok = new_w
             try:
                 cast_lock.set_lock(pd, plan, sid, "character", char, tok, existing_ref)
                 locked_count += 1
@@ -362,7 +362,7 @@ def sync_character_profile(
                 continue
             changed_this = False
             if tok_changed:
-                clean_tok = new_token.strip()[:1000]
+                clean_tok = new_token.strip()
                 if hit.get("token") != clean_tok:
                     hit["token"] = clean_tok
                     changed_this = True
@@ -495,7 +495,7 @@ def sync_location_change(
                 (x for x in locs if isinstance(x, dict) and str(x.get("name") or x.get("location") or "").strip().lower() == lname.lower()),
                 None,
             )
-            short_tok = combined_tok[:198]
+            short_tok = combined_tok
             if hit is not None:
                 if hit.get("token") != short_tok or hit.get("description") != new_desc.strip() or hit.get("lighting") != lighting.strip():
                     hit["token"] = short_tok
@@ -802,6 +802,7 @@ def sync_shot_edit(
             "camera_motion",
             "camera_notes",
             "subject_action",
+            "cast",
         )
     ):
         new_prompt = ""

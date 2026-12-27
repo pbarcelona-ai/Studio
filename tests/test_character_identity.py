@@ -275,3 +275,24 @@ def test_turnaround_render_allows_explicit_twin_likeness(tmp_path, monkeypatch):
     assert res["character_control"]["twin_allowed_with"] == ["ALEX"]
     assert seen[0]["ref_images"] == [alex_front]
     assert seen[0]["require_ref"] is True
+
+
+def test_a_card_that_says_identical_to_another_is_drawn_from_its_picture(tmp_path, monkeypatch):
+    t_dir = tmp_path / "book" / "assets" / "turnarounds"
+    t_dir.mkdir(parents=True)
+    rex = t_dir / "rex_front.png"
+    rex.write_bytes(b"\x89PNG\r\n\x1a\n" + b"rex" * 80)
+    card = "a black dog, identical to REX except for a solid blue vest"
+    monkeypatch.setattr(rp, "pdir", lambda slug, kind="book": tmp_path / "book")
+    monkeypatch.setattr(rp, "_load_project_cast_profiles",
+                        lambda slug, pd: [{"name": "REX", "desc": "a black dog, red collar"}, {"name": "FIRST OFFICER REX", "desc": card}])
+    seen: list[list] = []
+
+    def fake_render(prompt, out_png, aspect_ratio="1:1", ref_images=None, engine="auto", **kw):
+        seen.append(list(ref_images or []))
+        out_png.write_bytes(b"\x89PNG\r\n\x1a\n" + b"officer" * 40)
+        return "sd_cli:flux2-klein-4b"
+
+    monkeypatch.setattr(rp, "_render_keyframe_local_or_gemini", fake_render)
+    rp._v2_turnaround_render(SimpleNamespace(body={"project": "book", "character": "FIRST OFFICER REX", "view": "front", "desc": card}))
+    assert seen[0] == [rex]

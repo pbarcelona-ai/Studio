@@ -143,7 +143,7 @@ class TestExpandIdea:
         monkeypatch.setattr(sp, "llm_json", fake)
         return seen
 
-    @pytest.mark.parametrize("patch,msg", [({"kind": "x"}, "choose video or image"), ({"idea": ""}, "short idea"), ({"idea": "x" * 1001}, "short idea")])
+    @pytest.mark.parametrize("patch,msg", [({"kind": "x"}, "choose video or image"), ({"idea": ""}, "short idea")])
     def test_refused(self, fake_root, llm, patch, msg):
         with pytest.raises(PlanError, match=msg):
             sp.expand_idea({"kind": "video", "idea": "rain", **patch})
@@ -273,7 +273,7 @@ class TestSizeRules:
         r = sp.prompt_rows({"prompts": "a", "opts": {}}, "myset", "image", "flux2_klein_4b", 1)[0]
         assert (r["width"], r["height"], r["steps"], r["guidance"], r["seed"]) == ("", "", "", "", "")
 
-    @pytest.mark.parametrize("prompts,msg", [("", "type at least one prompt"), ("\n".join(["x"] * 101), "up to 100 prompts"), ("y" * 2001, "up to 100 prompts")])
+    @pytest.mark.parametrize("prompts,msg", [("", "type at least one prompt"), ("\n".join(["x"] * 101), "up to 100 prompts")])
     def test_prompt_limits(self, prompts, msg):
         with pytest.raises(PlanError, match=msg):
             sp.prompt_rows({"prompts": prompts}, "myset", "image", "flux2_klein_4b", 1)

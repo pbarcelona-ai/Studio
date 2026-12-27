@@ -17,7 +17,6 @@ from . import clip_audio_routes, clip_source, keyframe_writer as kw, prompt_form
 from .api import Request, route
 from .common import PlanError
 
-MAX_TEXT = 2000                                              # what the text to video models' rows take (single_prompts.prompt_rows)
 FACTS = ("type", "height", "angle", "lens_mm", "composition", "blocking", "action", "expression", "lighting", "movement", "seconds")
 _JSON = "Reply as JSON: prompt is the text, changed is an empty string."
 
@@ -55,8 +54,6 @@ def _wrong(body: str, source: str, *, cast: list[str], everyone: list[str], allo
     if not body:
         return ["the prompt is empty"], []
     hard = [f"it names {n}, who is not in this shot" for n in kw.outsiders(body, cast, everyone, allowed)]
-    if source == "text" and len(body) > MAX_TEXT:
-        hard.append(f"it is longer than {MAX_TEXT} characters")
     soft = []
     sound = video_prompt_audit._AUDIO.search(body)
     if sound:
@@ -84,7 +81,7 @@ def built_text(plan: dict[str, Any], pd: Path) -> str:
     place = re.sub(r"^\s*(?:INT|EXT|I/E)[./ ]+", "", str(plan["heading"] or ""), flags=re.I).replace(" - ", ", ").strip().lower()
     parts = [said("action"), said("composition"), f"Setting: {place}." if place else "", camera, "The motion builds gently from the start of the clip to its end.",
              said("lighting", "Light: "), f"Style: {shot_compiler.style_phrase(pd)}.", "The place and everything in it stay the same throughout."]
-    return " ".join(p for p in parts if p)[:MAX_TEXT]
+    return " ".join(p for p in parts if p)
 
 
 def write_text(slug: str, pd: Path, shot: str, plan: dict[str, Any]) -> dict[str, Any]:
@@ -117,8 +114,6 @@ def _clip_prompt(r: Request) -> Any:
 def clip_prompt(r: Request) -> dict[str, Any]:
     change = " ".join(str(r.body.get("change") or "").split())
     before = " ".join(str(r.body.get("prompt") or "").split())
-    if len(change) > kw.MAX_CHANGE or len(before) > kw.MAX_PROMPT:
-        raise PlanError(f"The change takes at most {kw.MAX_CHANGE} characters, and the prompt {kw.MAX_PROMPT}")
     slug, pd, shot = clip_source.shot_of(r)
     plan = clip_source.plan_of(slug, pd, shot)
     source = clip_source.chosen(slug, pd, shot, r.body.get("source"))

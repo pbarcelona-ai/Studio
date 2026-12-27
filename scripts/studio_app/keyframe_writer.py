@@ -32,7 +32,7 @@ log = logging.getLogger(__name__)
 
 PREFERRED = ("qwen3.8", "gemma4", "qwen3", "gpt-oss", "gemma3", "qwen2.5", "llama3")      # best first; compared on real shots 2026-12-13
 NOT_WRITERS = ("embed", "coder", "-vl", "vl:", "llava", "moondream", "guard")
-MAX_CHANGE, MAX_PROMPT, TRIES = 500, 6000, 3
+TRIES = 3
 FACTS = ("type", "height", "angle", "lens_mm", "composition", "blocking", "action", "expression", "lighting")
 
 _LABELS = re.compile(r"(?:Image \d+ is (?:(?!Image \d+ is ).)+?\.\s+(?=[A-Z]|$))+", re.S)
@@ -126,7 +126,7 @@ def answer(model: dict[str, Any], messages: list[dict[str, str]], schema: dict[s
 
 def _chat(model: dict[str, Any], messages: list[dict[str, str]]) -> dict[str, str]:
     data = answer(model, messages, _ANSWER)
-    return {"prompt": " ".join(str(data.get("prompt") or "").split()), "changed": " ".join(str(data.get("changed") or "").split())[:300]}
+    return {"prompt": " ".join(str(data.get("prompt") or "").split()), "changed": " ".join(str(data.get("changed") or "").split())}
 
 
 # ---------------------------------------------------------------- the text
@@ -267,8 +267,6 @@ def revise(r: Request) -> dict[str, Any]:
     before = " ".join(str(r.body.get("prompt") or "").split())
     if not change:
         raise PlanError("Write what should change first")
-    if len(change) > MAX_CHANGE or len(before) > MAX_PROMPT:
-        raise PlanError(f"The change takes at most {MAX_CHANGE} characters, and the prompt {MAX_PROMPT}")
     if not before:
         raise PlanError("There is no prompt to change yet: generate one first")
     slug, pd, shot, plan = _shot(r)

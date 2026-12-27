@@ -156,7 +156,14 @@ _PEOPLE = re.compile(r"(?i)\b(?:he|she|they|him|her|his|their|man|woman|girl|boy
                      r"crowd)\b")
 
 
-def clean_field(text: Any, limit: int = 160, kind: str = "character") -> str:
+# what someone does with their body is not how they look ("wiping her hands", "chasing his tail" were saved as looks)
+_GESTURE = re.compile(r"(?i)\b(?:press|rest|wip|chas|hold|rais|wav|lift|lower|grip|clutch|turn|nod|shak|tilt|cross|plac|put|"
+                      r"point|wag|push|pull|rub|scratch|stretch|clap|tap|reach|open|clos|blink|adjust|straighten)"
+                      r"(?:s|es|ing|ting|ping|ging|bing)?\s+(?:his|her|its|their)\s+(?:\w+\s+)?(?:hands?|arms?|fingers?|paws?|tail|head|"
+                      r"legs?|feet|foot|eyes|shoulders?|chest|chin|palms?|fists?|ears?|wings?|mouth)\b")
+
+
+def clean_field(text: Any, kind: str = "character") -> str:
     """Only what a camera sees: clauses holding a sound, a negation, a story note or an action go (for a set or prop:
     a moving thing or a person goes; a fixture stays)."""
     t = re.sub(r"\s+", " ", str(text or "")).strip().strip(".;, ")
@@ -167,16 +174,16 @@ def clean_field(text: Any, limit: int = 160, kind: str = "character") -> str:
         c = clause.strip(" ,;.")
         if not c or _SOUND.search(c) or _NEGATION.search(c) or _STORY.search(c):
             continue
-        if kind == "character" and _ACTION.search(c):
-            continue
+        if kind == "character":
+            c = ", ".join(x for x in re.split(r",\s*", c) if not _GESTURE.search(x))
+            if not c or _ACTION.search(c):
+                continue
         if kind != "character" and (_SET_ACTION.search(c) or _PEOPLE.search(c)):
             continue
         keep.append(c)
     out = ", ".join(keep)
     while out.count("(") != out.count(")"):            # a bracket cut in half ("STORM (")
         out = re.sub(r"\s*\([^)]*$", "", out) if out.count("(") > out.count(")") else out.replace(")", "", 1)
-    if len(out) > limit:
-        out = out[:limit].rsplit(",", 1)[0].rsplit(" ", 1)[0]
     return out.strip(" ,;.")
 
 
@@ -264,7 +271,14 @@ def compile_token(rec: dict, kind: str = "character") -> str:
         parts.append(f"wearing {f('outfit')}" if k in ("person", "toy") and not f("outfit").lower().startswith("wearing")
                      else f("outfit"))
     parts.append(f("features"))
-    return ", ".join(x for x in parts if x)
+    out: list[str] = []
+    said: set[str] = set()
+    for item in ", ".join(x for x in parts if x).split(", "):      # "solid red collar" as an outfit and again as a feature
+        same = re.sub(r"^wearing\s+", "", item.strip().lower())
+        if same not in said or "(" in item or ")" in item:
+            out.append(item)
+        said.add(same)
+    return ", ".join(out)
 
 
 def short_identity(rec: dict) -> str:
@@ -326,7 +340,8 @@ def design_hold(rec: dict) -> str:
         return (f"keeping exactly the head with only {face} (never two eyes), the body and {limbs} it has in the "
                 f"start picture, in every frame")
     if face:
-        return f"keeping exactly the head with {re.sub(r'(?i)^a head with\s+', '', face)}, the body and {limbs} it has in the start picture, in every frame"
+        head = re.sub(r"(?i)^a head with\s+", "", face)
+        return f"keeping exactly the head with {head}, the body and {limbs} it has in the start picture, in every frame"
     return f"keeping exactly the head, body and {limbs} it has in the start picture, in every frame"
 
 
@@ -338,10 +353,10 @@ def _clauses(text: str) -> list[str]:
 
 
 _GARMENT = re.compile(r"(?i)\b(?:coat|overcoat|jacket|parka|sweater|jumper|cardigan|hoodie|sweatshirt|shirt|t-shirt|"
-                      r"blouse|top|tunic|dress|gown|robe|uniform|suit|overalls|dungarees|vest|waistcoat|cloak|cape|"
+                      r"blouse|top|tunic|dress|gown|robe|uniform|suit|overalls|fatigues|dungarees|vest|waistcoat|cloak|cape|"
                       r"poncho|trousers|jeans|skirt|shorts|boots|shoes|sneakers|scarf|hat|cap|gloves|mittens|apron)\b")
 _BODY = re.compile(r"(?i)\b(?:coat|overcoat|jacket|parka|sweater|jumper|cardigan|hoodie|sweatshirt|shirt|t-shirt|"
-                   r"blouse|top|tunic|dress|gown|robe|uniform|suit|overalls|dungarees|vest|waistcoat|cloak|cape|"
+                   r"blouse|top|tunic|dress|gown|robe|uniform|suit|overalls|fatigues|dungarees|vest|waistcoat|cloak|cape|"
                    r"poncho|turtleneck|smock|apron)\b")
 _BUILD = re.compile(r"(?i)\b(?:build|tall|stocky|slim|thin|lean|heavy|broad|slight|wiry|small|large|tiny|huge|height|"
                     r"body|torso|frame|base|chassis)\b")
@@ -366,7 +381,7 @@ _HAIR_PHRASE = re.compile(r"(?i)\b((?:[a-z][\w-]*\s+){0,3}(?:hair|ponytail|braid
 _FUR_PHRASE = re.compile(r"(?i)\b((?:[a-z][\w-]*\s+){0,3}(?:fur|feathers|plumage|coat|scales|hide|mane|pelt))\b")
 _WEARS = re.compile(r"(?i)\b(?:in|wears?|wearing|dressed\s+in)\s+((?:an?\s+)?[^.;]*?\b(?:coat|overcoat|jacket|parka|"
                     r"sweater|jumper|cardigan|hoodie|sweatshirt|shirt|t-shirt|blouse|top|tunic|dress|gown|robe|uniform|"
-                    r"suit|overalls|dungarees|vest|waistcoat|cloak|cape|poncho|trousers|jeans|skirt|shorts|turtleneck)\b"
+                    r"suit|overalls|fatigues|dungarees|vest|waistcoat|cloak|cape|poncho|trousers|jeans|skirt|shorts|turtleneck)\b"
                     r"[^.;]*)")
 _SIZE_PHRASE = re.compile(r"(?i)\b((?:child-sized|[\d.]+\s*(?:feet|foot|ft)\s+tall|~?\d'\d+\"?\s*tall|"
                           r"waist-high\s+to\s+an\s+adult|(?:tall|short|stocky|slim|thin|lean|heavy|broad|slight|wiry|"
@@ -431,18 +446,18 @@ def fallback_character(name: str, text: str, voice: str = "", context: str = "",
         said = next((clean_field(m.group(1)) for m in _WHO.finditer(flat) if clean_field(m.group(1))
                      and not re.search(r"\b[A-Z]{3,}\b", m.group(1))), "")
         who = said.lower() if said else (dl[0] if dl else "a person")
-        older = bool(re.search(r"(?i)\b(?:older|elderly|sixties|seventies|eighties)\b", who))
-        body = [w for w in wear if _BODY.search(w) or re.search(r"(?i)\b(?:jeans|trousers|skirt|shorts)\b", w)]
         rec.update(who=who, build=build or "average build",
-                   hair=hair or cb.default_hair(name, taken, older=older), face=face or "a calm, natural face",
-                   # a body garment or the plain outfit: boots alone dressed the fox short's girl in a t-shirt
-                   outfit=", ".join(wear) if body else cb.default_outfit(name, taken), features="")
+                   # hair and clothes the story does not give stay empty: the Step 09 audit asks the user for them
+                   hair=hair, face=face or "a calm, natural face", outfit=", ".join(wear), features="")
         rest = [c for c in cl if c not in (hair, face, build, *wear) and not _WHO.search(c)
                 and not _GARMENT.search(c) and not std.HAIR.search(c) and not std.AGE.search(c)
                 and not _SIZE_PHRASE.search(c) and not _ONLY_NUMBERS.match(c) and _FEATURE.search(c)]
         rec["features"] = ", ".join(rest[:2])
     else:
-        who = with_colours(f"a {noun.split()[-1] if noun else 'creature'}", name)
+        # "Judah, a big black dog" is a dog, not "a judah"
+        said_kind = _ANIMAL.search(str(text or "")) if kind == "animal" and not _ANIMAL.search(noun) else None
+        head = said_kind.group(0).lower() if said_kind else noun.split()[-1] if noun else "creature"
+        who = with_colours(f"a {head}", name)
         who = re.sub(r"^a (?=[aeiou])", "an ", who)
         rest = [c for c in cl if c not in (hair, face, build, *wear) and _FEATURE.search(c)]
         rec.update(who=who, build=build or f"the body of {who}",
@@ -481,8 +496,9 @@ def fallback_prop(name: str, token: str = "") -> dict:
 
 # ---------------------------------------------------------------------------------------------------- the local writer
 _CHAR_PROMPT = """You are the costume designer and script supervisor of a film. For each character below, write the
-fields a camera can see, from the script evidence. Fill gaps with a plain, specific choice that fits the story (solid
-colours; one outfit). Never write sounds, actions, feelings, story notes, or "no ..." / "without ..." phrases: write
+fields a camera can see, from the script evidence. Fill gaps in the build and the face with a plain, specific choice that
+fits the story. NEVER make up a person's hair or clothes: when the evidence does not give them, "hair" or "outfit" is ""
+(the user is asked). Clothes it does give are solid colours, one outfit. Never write sounds, actions, feelings, story notes, or "no ..." / "without ..." phrases: write
 only what IS there. Keep each field under 15 words.
 
 Fields: "kind" (person / animal / machine / creature / toy: a toy, doll, puppet, plush or action figure, also one that
@@ -576,7 +592,7 @@ def _check_chars(names: list[str]) -> Callable[[dict], None]:
                 raise ValueError("each character is an object")
             if str(c.get("kind") or "") not in KINDS:
                 raise ValueError(f"{c.get('name')}: kind is one of {', '.join(KINDS)}")
-            gap = missing(c)
+            gap = [g for g in missing(c) if g not in ("hair", "outfit")]     # not in the script: the user is asked
             if gap:
                 raise ValueError(f"{c.get('name')}: fill {', '.join(gap)}")
     return check
@@ -633,7 +649,7 @@ def apply(book: dict, evidence: dict[str, str] | None = None, ask: Ask | None = 
 
     todo = [c for c in chars if not c.get("record") and not c.get("manual")]
     if todo:
-        ev = "\n".join(f"- {c['name']}: {(evidence.get(str(c['name']).lower()) or c.get('token') or '')[:2500]}"
+        ev = "\n".join(f"- {c['name']}: {(evidence.get(str(c['name']).lower()) or '')[:2500] or c.get('token') or ''}"
                        for c in todo)
         try:
             got = _llm_fields(ask, _CHAR_PROMPT.format(evidence=ev), _check_chars([c["name"] for c in todo]))
@@ -643,7 +659,7 @@ def apply(book: dict, evidence: dict[str, str] | None = None, ask: Ask | None = 
             # a big cast in one reply failed: one character per call
             got = {"characters": []}
             for c in todo:
-                one = f"- {c['name']}: {(evidence.get(str(c['name']).lower()) or c.get('token') or '')[:2500]}"
+                one = f"- {c['name']}: {(evidence.get(str(c['name']).lower()) or '')[:2500] or c.get('token') or ''}"
                 got["characters"] += _llm_fields(ask, _CHAR_PROMPT.format(evidence=one),
                                                  _check_chars([c["name"]])).get("characters") or []
         by = {bare_name(str(x.get("name") or "")): x for x in got.get("characters") or [] if isinstance(x, dict)}
@@ -656,6 +672,13 @@ def apply(book: dict, evidence: dict[str, str] | None = None, ask: Ask | None = 
             if rec.get("kind") not in KINDS:
                 rec["kind"] = base["kind"]
             rec = toy_kind(rec)
+            if rec["kind"] == "person":               # hair or clothes the writer made up: the story names none
+                import story_standards as std
+                told = f"{evidence.get(str(c['name']).lower()) or ''} {c.get('token') or ''}"
+                if not std.HAIR.search(told):
+                    rec["hair"] = ""
+                if not (_GARMENT.search(told) or _BODY.search(told) or re.search(r"(?i)\b(?:wear\w*|dressed|costume)\b", told)):
+                    rec["outfit"] = ""
             for k in CHAR_FIELDS:                     # a field the writer left empty (or that held no look) is filled
                 if not rec.get(k) and base.get(k) and (k in REQUIRED[rec["kind"]] or k == "features"):
                     rec[k] = base[k]
@@ -677,9 +700,9 @@ def apply(book: dict, evidence: dict[str, str] | None = None, ask: Ask | None = 
     todo_l = [c for c in locs if not c.get("record") and not c.get("manual")]
     todo_p = [c for c in props if not c.get("record") and not c.get("manual")]
     if todo_l or todo_p:
-        sets_ev = "\n".join(f"- {c['name']}: {(evidence.get(str(c['name']).lower()) or c.get('description') or c.get('token') or '')[:500]}"
+        sets_ev = "\n".join(f"- {c['name']}: {(evidence.get(str(c['name']).lower()) or '')[:2500] or c.get('description') or c.get('token') or ''}"
                             for c in todo_l) or "(none)"
-        props_ev = "\n".join(f"- {c['name']}: {(evidence.get(str(c['name']).lower()) or c.get('token') or '')[:300]}"
+        props_ev = "\n".join(f"- {c['name']}: {(evidence.get(str(c['name']).lower()) or '')[:2500] or c.get('token') or ''}"
                              for c in todo_p) or "(none)"
         got = _llm_fields(ask, _SET_PROMPT.format(sets=sets_ev, props=props_ev),
                           _check_sets([c["name"] for c in todo_l], [c["name"] for c in todo_p]))
@@ -754,7 +777,7 @@ def clean_outfits(raw: Any) -> list[dict[str, str]]:
 _CHANGE = re.compile(r"(?i)\b(?:becomes?|changes?\s+into|now\s+(?:wears?|in)|puts?\s+on|dressed\s+in|"
                      r"changed\s+into|wearing)\s+((?:an?\s+)?[^.;]*?\b(?:coat|overcoat|jacket|parka|sweater|"
                      r"jumper|cardigan|hoodie|sweatshirt|shirt|t-shirt|blouse|top|tunic|dress|gown|robe|uniform|"
-                     r"suit|overalls|vest|waistcoat|cloak|cape|poncho|trousers|jeans|skirt|armou?r|costume)\b[^.;]*)")
+                     r"suit|overalls|fatigues|vest|waistcoat|cloak|cape|poncho|trousers|jeans|skirt|armou?r|costume)\b[^.;]*)")
 
 
 def fallback_outfits(evidence: str) -> list[dict[str, str]]:
@@ -878,12 +901,12 @@ def detect_forms(scenes: list[tuple[str, str, str]], name: str, base_kind: str) 
             forms.append(cur["form"])
             cur = None
         if cur is None and base and other is not None:
-            cur = {"form": {"scenes": sid, "kind": other[0], "look": clean_field(other[1], 200)},
+            cur = {"form": {"scenes": sid, "kind": other[0], "look": clean_field(other[1])},
                    "before": set(seen_places), "said_as_change": other[2]}
         elif cur is not None:
             cur["form"]["scenes"] = f"{cur['form']['scenes'].split('-')[0]}-{sid}"
             if other is not None and other[0] == cur["form"]["kind"] and cur["said_as_change"] and not other[2]:
-                cur["form"]["look"] = clean_field(other[1], 200)     # "a tall man in a red uniform" over
+                cur["form"]["look"] = clean_field(other[1])     # "a tall man in a red uniform" over
                 cur["said_as_change"] = False                         # "a real crew member with real muscles"
         if place:
             seen_places.add(place)
@@ -997,9 +1020,11 @@ def resolve_look(entry: dict, text: str) -> dict:
             rec["kind"] = old.get("kind") or got.get("kind") or "person"
         elif got.get(k) and said(got[k]):
             rec[k] = got[k]
+    if rec["kind"] == "animal" and not said(rec.get("outfit") or ""):
+        rec["outfit"] = ""                          # a person's clothes left on a dog
     rec["source"] = "user"
     entry["record"] = rec
-    entry["token"] = re.sub(r"\s+", " ", text)[:1000]     # the user's words as chosen ("no vest" stays)
+    entry["token"] = re.sub(r"\s+", " ", text)     # the user's words as chosen ("no vest" stays)
     entry["manual"] = True
     return entry
 

@@ -208,7 +208,7 @@ def approve(pdir: Path, sid: str, row: int, yes: bool = True) -> dict:
 
 def note(pdir: Path, sid: str, row: int, text: str) -> dict:
     review, rv = _review(pdir, sid, row)
-    rv["note"] = " ".join(text.split())[:1000]
+    rv["note"] = " ".join(text.split())
     _write(pdir_of(pdir, sid) / "review.json", review)
     return rv
 
@@ -217,8 +217,6 @@ def set_prompt(pdir: Path, sid: str, row: int, text: str) -> dict:
     """The owner's own wording for one picture ("" goes back to the assembled prompt). The next render uses it."""
     review, rv = _review(pdir, sid, row)
     text = " ".join(text.split())
-    if len(text) > 2000:
-        raise PictureError("a prompt is at most 2000 characters")
     rv["prompt"] = text
     rv["approved"] = False
     _write(pdir_of(pdir, sid) / "review.json", review)

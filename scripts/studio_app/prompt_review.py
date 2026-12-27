@@ -175,6 +175,9 @@ STILL = re.compile(r"(?:" + "|".join((                   # wording that describe
     r"track|rail|beam|cable|wire|hedge|row|scar|vein|crease|fold)s?\s+(?:\w+\s+)?(?:runs?|running|falls?)\b",
     r"falls?\s+(?:into|in|across|on|onto|over)\s+(?:[\w-]+\s+){0,3}(?:shadow|shade|darkness|mid-?tones?|silhouette|"
     r"light|halftone|crosshatch\w*)",
+    # how hair or cloth hangs ("falls neatly over shoulders": Studio's own hair sentence on the turnaround prompts)
+    r"falls?\s+(?:\w+ly\s+)?(?:over|to|past|around|down|below|across|onto|on)\s+(?:(?:the|her|his|their|its|one|both)\s+)?"
+    r"(?:shoulders?|back|neck|nape|ears?|eyes?|face|forehead|brows?|chin|jaw|collar|chest|waist|knees?|ankles?)\b",
 )) + r")", re.IGNORECASE)
 
 

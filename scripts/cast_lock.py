@@ -19,7 +19,6 @@ from bookkit import read_json
 import step_layout  # noqa: E402  (a project folder keeps its step folders)
 
 PICTURE = (".png", ".jpg", ".jpeg", ".webp")
-TOKEN_MAX = 400
 
 
 class LockError(ValueError):
@@ -123,8 +122,6 @@ def set_lock(pdir: Path, plan: dict, scene: str, kind: str, name: str = "", toke
     if kind == "character" and not str(name).strip():
         raise LockError("say which character")
     token = " ".join(str(token or "").split())
-    if len(token) > TOKEN_MAX:
-        raise LockError(f"a costume description is at most {TOKEN_MAX} characters")
     entry: dict = {}
     if token:
         entry["token"] = token

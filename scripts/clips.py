@@ -182,7 +182,7 @@ def review(pdir: Path, sid: str, row: int, approved: bool | None = None, note: s
             raise ClipError("that shot has no clip yet: render it first")
         r["approved"] = approved
     if note is not None:
-        r["note"] = " ".join(note.split())[:1000]
+        r["note"] = " ".join(note.split())
     pictures._write(_review_file(pdir, sid), rv)
     return r
 

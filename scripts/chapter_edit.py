@@ -5,6 +5,9 @@ chapters/chapter-NNN.txt and chapters.json so the numbers stay 1..N with no gaps
 dropped_text.txt so nothing is lost. Merging, splitting and dropping change the chapter numbers, which everything written later
 (shots, scripts, the continuity book's stage ranges) refers to, so they are refused once any of that exists unless `force=True`.
 """
+import functools
+import threading
+from typing import Any, Callable
 import shutil
 from pathlib import Path
 
@@ -13,6 +16,19 @@ from bookkit import read_json, words, write_json
 TITLE_MAX = 80
 PREVIEW_CHARS = 160
 
+
+
+_LOCK = threading.RLock()
+
+
+def _one_at_a_time(fn: Callable) -> Callable:
+    """A read waits for the edit under way: the page asked for the list between the old chapters folder and the new one
+    and was told there were none."""
+    @functools.wraps(fn)
+    def run(*a: Any, **k: Any) -> Any:
+        with _LOCK:
+            return fn(*a, **k)
+    return run
 
 class ChapterEditError(ValueError):
     """A readable reason an edit was not made (shown to the person as it is)."""
@@ -42,6 +58,7 @@ def written_downstream(pdir: Path) -> dict:
     return {"scripts": scripts, "built": (pdir / "all_shots.csv").exists()}
 
 
+@_one_at_a_time
 def load(pdir: Path) -> dict:
     """{"chapters": [{n, title, words, preview}], "method", "format", "front_words", "downstream"}"""
     idx = _index(pdir)
@@ -55,6 +72,7 @@ def load(pdir: Path) -> dict:
             "downstream": written_downstream(pdir)}
 
 
+@_one_at_a_time
 def read_chapter(pdir: Path, n: int) -> dict:
     idx = _index(pdir)
     c = next((c for c in idx["chapters"] if c["n"] == n), None)
@@ -121,12 +139,14 @@ def _check_n(items: list[dict], n) -> int:
     return n
 
 
+@_one_at_a_time
 def rename(pdir: Path, n: int, title: str) -> dict:
     items = _items(pdir)
     items[_check_n(items, n) - 1]["title"] = _clean_title(title)
     return _save(pdir, items)
 
 
+@_one_at_a_time
 def merge(pdir: Path, n: int, force: bool = False) -> dict:
     """Join chapter n and the one after it. The result keeps chapter n's title."""
     items = _items(pdir)
@@ -139,6 +159,7 @@ def merge(pdir: Path, n: int, force: bool = False) -> dict:
     return _save(pdir, items)
 
 
+@_one_at_a_time
 def split(pdir: Path, n: int, at: int, title: str | None = None, force: bool = False) -> dict:
     """Cut chapter n in two at character position `at` of its text (as read_chapter returns it). The cut moves back to the start of the
     word it falls in. The second part gets `title`, or "<title> (part 2)"."""
@@ -161,6 +182,7 @@ def split(pdir: Path, n: int, at: int, title: str | None = None, force: bool = F
     return _save(pdir, items)
 
 
+@_one_at_a_time
 def drop(pdir: Path, ns: list[int], force: bool = False) -> dict:
     """Remove chapters (front matter, contents, notes ...). Their text is appended to dropped_text.txt."""
     items = _items(pdir)

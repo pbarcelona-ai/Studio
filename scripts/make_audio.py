@@ -211,7 +211,7 @@ for i in range(START, END + 1):
         continue
     t = time.time()
     try:
-        prompt = " ".join(rows[i - 1]["sfx"].split())[:300] or "quiet ambient room tone"
+        prompt = " ".join(rows[i - 1]["sfx"].split()) or "quiet ambient room tone"
         audio = pipe(prompt, negative_prompt="Low quality, music, speech, voice.", num_inference_steps=100, audio_length_in_s=SECONDS,
                      num_waveforms_per_prompt=1, generator=torch.Generator(dev).manual_seed(i)).audios[0]
         wavfile.write(str(out), 16000, audio.astype(np.float32))

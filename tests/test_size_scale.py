@@ -79,3 +79,23 @@ def test_characters_without_a_size_or_a_picture_are_left_out(tmp_path):
     got = ss.lineup(pd, ["Sam", "Max", "Dot"], t)
     assert got["status"] == "skipped"
     assert {x["name"]: x["why"] for x in got["left_out"]} == {"Max": "no front view in Step 12", "Dot": "no size in Step 08"}
+
+
+def test_white_clothes_and_a_letter_stay_and_the_floor_shadow_goes(tmp_path):
+    pytest.importorskip("cv2")
+    from PIL import ImageFilter
+    im = Image.new("RGB", (600, 600), (190, 190, 192))
+    shade = Image.new("L", im.size, 0)
+    ImageDraw.Draw(shade).ellipse((60, 520, 330, 560), fill=90)
+    im.paste((120, 120, 125), (0, 0), shade.filter(ImageFilter.GaussianBlur(14)))
+    d = ImageDraw.Draw(im)
+    d.rectangle((250, 100, 350, 200), fill=(225, 170, 140))      # head
+    d.rectangle((230, 200, 370, 360), fill=(150, 30, 40))        # red jumper
+    d.rectangle((280, 250, 320, 300), fill=(245, 245, 245))      # with a white letter
+    d.rectangle((195, 200, 230, 330), fill=(245, 245, 245))      # a white sleeve
+    d.rectangle((240, 360, 360, 540), fill=(30, 40, 90))         # trousers
+    im.save(tmp_path / "a.png")
+    cut = ss.cutout(tmp_path / "a.png")
+    assert abs(cut.width - 176) <= 8 and abs(cut.height - 441) <= 8       # the shadow at the left is not in it
+    alpha = cut.getchannel("A")
+    assert alpha.getpixel((105, 175)) > 200 and alpha.getpixel((15, 160)) > 200

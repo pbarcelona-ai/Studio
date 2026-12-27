@@ -49,8 +49,7 @@ class TestContinuity:
     def test_identity_words_are_fine(self):
         cb.check({"characters": [good_char()], "props": [{"name": "pot", "token": "a clay pot with a felt lid and ink stains"}]})
 
-    @pytest.mark.parametrize("bad", [{"characters": []}, {"characters": [good_char(voice="robot")]}, {"characters": [good_char(personality={"temperament": "x"})]},
-                                     {"characters": [good_char(token="x" * (cb.TOKEN_MAX + 1))]}])
+    @pytest.mark.parametrize("bad", [{"characters": []}, {"characters": [good_char(voice="robot")]}, {"characters": [good_char(personality={"temperament": "x"})]}])
     def test_bad_books(self, bad):
         with pytest.raises(ValueError):
             cb.check(bad)

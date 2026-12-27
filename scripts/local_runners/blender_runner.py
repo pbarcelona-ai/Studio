@@ -19,6 +19,7 @@ import re
 import shutil
 import subprocess
 import sys
+import textwrap
 import tempfile
 from pathlib import Path
 from typing import Any
@@ -251,8 +252,8 @@ def _load_project_scene_context(pd: Path, scene_id: str) -> dict[str, Any]:
             "height": "eye",
             "angle": "straight",
             "movement": "static",
-            "composition": action_txt[:240] or heading,
-            "action": action_txt[:240] or heading,
+            "composition": action_txt or heading,
+            "action": action_txt or heading,
             "characters": chars_sp,
             "props": [],
             "seconds": 4.0,
@@ -1304,6 +1305,82 @@ if TOTAL_FRAMES > 1:
 # ==============================================================================
 # 5. STEP 11 & 12: TRUE-SCALE CAST LINEUP & 4-ANGLE 3D TURNAROUND GUIDES
 # ==============================================================================
+_NUMBER_WORDS = {w: i for i, w in enumerate("one two three four five six seven eight nine ten eleven twelve".split(), 1)}
+
+
+def stated_height(text: str) -> float | None:
+    """The height in metres that a description states ("eight inches tall", "3-foot 6-inches tall", "1.7 m tall"), or None."""
+    num = r"(\d+(?:\.\d+)?|" + "|".join(_NUMBER_WORDS) + ")"
+    low = str(text or "").lower()
+
+    def val(w: str | None) -> float:
+        return 0.0 if not w else float(_NUMBER_WORDS.get(w) or w)
+    m = re.search(rf"\b{num}[\s-]*(?:foot|feet|ft)\b[\s,-]*(?:and\s+)?(?:{num}[\s-]*(?:inch(?:es)?|in)\b[\s-]*)?(?:tall|high)\b", low)
+    h = val(m[1]) * 0.3048 + val(m[2]) * 0.0254 if m else 0.0
+    if not m and (m := re.search(rf"\b{num}[\s-]*(inch(?:es)?|in|cm|centimet(?:er|re)s?|m|met(?:er|re)s?)\b[\s-]*(?:tall|high)\b", low)):
+        h = val(m[1]) * (0.0254 if m[2].startswith("in") else 0.01 if m[2].startswith("c") else 1.0)
+    return round(h, 3) if 0.02 <= h <= 12 else None
+
+
+def cast_specs(pd: Path) -> tuple[list[dict[str, Any]], list[str]]:
+    """(the figure of every character of Step 11, the names left out because they are never seen). The look on the Step 11
+    card decides; the continuity book's words are used for a character without a card."""
+    import cast_ids
+    import continuity_book
+    from studio_app import step_home
+
+    looks = {str(c.get("name") or "").strip().lower(): str(c.get("token") or "")
+             for c in (continuity_book.load(pd) or {}).get("characters") or [] if isinstance(c, dict)}
+    folder = step_home.cast_characters(pd)
+    for f in sorted(folder.glob("*.json")) if folder.is_dir() else []:
+        with contextlib.suppress(OSError, ValueError):
+            card = json.loads(f.read_text(encoding="utf-8"))
+            if isinstance(card, dict) and f.name != "character_index.json":
+                look = str(card.get("description") or card.get("visual_token") or "").strip()
+                if look:
+                    looks[str(card.get("name") or "").strip().lower()] = look
+    names = [c["name"] for c in cast_ids.characters(pd)]
+    if not names and (pd / "readin" / "coverage.json").is_file():
+        with contextlib.suppress(OSError, ValueError):
+            for c in (json.loads((pd / "readin" / "coverage.json").read_text(encoding="utf-8")) or {}).get("characters") or []:
+                n = str(c.get("name") or "").strip() if isinstance(c, dict) else ""
+                if n and n.lower() not in looks:
+                    names.append(n)
+                    looks[n.lower()] = str(c.get("description") or "")
+    specs, left_out = [], []
+    for n in names:
+        look = looks.get(n.lower(), "")
+        if "offstage" in n.lower() or "never appears" in look.lower():
+            left_out.append(n)
+            continue
+        spec = _classify_character_spec(n, look)
+        specs.append({**spec, "height_m": stated_height(look) or spec["height_m"]})
+    return specs, left_out
+
+
+def _lineup_pictures(pd: Path, specs: list[dict[str, Any]], work: Path) -> list[dict[str, Any]]:
+    """The specs with "picture" (the Step 12 front view without its backdrop) and "stands_m" (how high it reaches: an
+    animal's head is above its shoulder) for every character that has a front view."""
+    import size_scale
+
+    out = []
+    for i, sp in enumerate(specs):
+        front = size_scale.front_picture(pd / "assets" / "turnarounds", sp["name"])
+        cut = None
+        if front is not None:
+            with contextlib.suppress(OSError, ValueError):
+                cut = size_scale.cutout(front)
+        if cut is None:
+            out.append(sp)
+            continue
+        png = work / f"_cut_{i}.png"
+        cut.save(png)
+        animal = "animal" if sp["kind"] in ("dog", "quadruped") else sp["kind"]
+        h = size_scale.picture_height({"h": sp["height_m"]}, animal)
+        out.append({**sp, "picture": str(png), "stands_m": h, "wide_m": h * cut.width / cut.height})
+    return out
+
+
 def render_cast_scale_turnaround_guides(
     pd: Path,
     slug: str,
@@ -1314,30 +1391,7 @@ def render_cast_scale_turnaround_guides(
     height: int = 540,
 ) -> dict[str, Any]:
     """Render true-scale Cast Height Lineup PNG + optional 4-angle 3D Turnaround sheets (.png/.blend/.glb) in Blender."""
-    import continuity_book
-
-    book = continuity_book.load(pd) or {}
-    raw_chars: list[dict[str, Any]] = []
-    if isinstance(book.get("characters"), list):
-        raw_chars.extend(c for c in book["characters"] if isinstance(c, dict) and str(c.get("name") or "").strip())
-    if not raw_chars and (pd / "readin" / "coverage.json").is_file():
-        with contextlib.suppress(OSError, ValueError):
-            cov = json.loads((pd / "readin" / "coverage.json").read_text(encoding="utf-8")) or {}
-            for c in cov.get("characters") or []:
-                if isinstance(c, dict) and str(c.get("name") or "").strip():
-                    raw_chars.append({"name": c["name"], "token": str(c.get("description") or "")})
-
-    # Deduplicate by lowercase name and classify metric scale
-    specs: list[dict[str, Any]] = []
-    seen: set[str] = set()
-    for ch in raw_chars:
-        cname = str(ch.get("name") or "").strip()
-        if not cname or cname.lower() in seen:
-            continue
-        if "offstage" in cname.lower() or "never appears" in str(ch.get("token") or "").lower():
-            continue
-        seen.add(cname.lower())
-        specs.append(_classify_character_spec(cname, str(ch.get("token") or "")))
+    specs, left_out = cast_specs(pd)
     if not specs:
         specs = [_classify_character_spec("PROTAGONIST", "adult human ~5'7\"")]
 
@@ -1345,7 +1399,7 @@ def render_cast_scale_turnaround_guides(
         filtered = [s for s in specs if s["name"].lower() == character_name.strip().lower()]
         turn_specs = filtered or specs[:1]
     else:
-        turn_specs = specs[:6]
+        turn_specs = specs
 
     out_dir = pd / "assets" / "blender_cast"
     exp_dir = pd / "exports"
@@ -1353,6 +1407,8 @@ def render_cast_scale_turnaround_guides(
     exp_dir.mkdir(parents=True, exist_ok=True)
 
     lineup_png = out_dir / "cast_scale_lineup.png"
+    shown = _lineup_pictures(pd, specs, out_dir)
+    line_w = max(int(width), int(height * 0.42 * len(specs)))       # a bigger cast gets a wider picture, not smaller figures
     lineup_blend = exp_dir / "cast_scale_lineup.blend"
     lineup_glb = exp_dir / "cast_scale_lineup.glb"
     turn_targets = [
@@ -1373,13 +1429,13 @@ def render_cast_scale_turnaround_guides(
         _BPY_COMMON_HELPERS
         + f"""
 import os
-SPECS = {repr(specs[:8])}
+SPECS = {repr([{**s, 'label': textwrap.fill(s['name'], 14)} for s in shown])}
 TURN_TARGETS = {repr(turn_targets if include_turnarounds else [])}
 OUT_DIR = {repr(str(out_dir))}
 LINEUP_PNG = {repr(str(lineup_png))}
 LINEUP_BLEND = {repr(str(lineup_blend))}
 LINEUP_GLB = {repr(str(lineup_glb))}
-WIDTH = {int(width)}
+WIDTH = {line_w}
 HEIGHT = {int(height)}
 
 def _add_arm_silhouette(spec, loc_xy):
@@ -1401,43 +1457,83 @@ scene = bpy.context.scene
 _configure_render(scene, WIDTH, HEIGHT, samples=16)
 _setup_lighting(is_space=False)
 
-n_cast = len(SPECS)
-spacing = 0.95
-total_w = max(2.6, (n_cast + 1) * spacing)
-_add_box("Studio_Floor", (0.0, 0.0, -0.04), (total_w + 2.0, 4.0, 0.08), _make_mat("FloorMat", (0.14, 0.16, 0.20), roughness=0.85))
-_add_box("Height_Chart_Wall", (0.0, 0.65, 1.15), (total_w + 1.6, 0.05, 2.35), _make_mat("ChartWall", (0.18, 0.21, 0.27), roughness=0.9))
+tallest = max(float(s.get("stands_m") or s["height_m"]) for s in SPECS)
+WIDE = [max(1.1, float(s["wide_m"]) + 0.2 if "picture" in s else float(s["height_m"]) * 0.6) for s in SPECS]
+view_h = max(2.4, tallest + 0.75)                                # floor to above the tallest one's label
+view_w = max(sum(WIDE) + 1.1, view_h * WIDTH / HEIGHT)    # everyone, with room at both ends
+view_h = view_w * HEIGHT / WIDTH
+total_w = view_w + 1.0
+_add_box("Studio_Floor", (0.0, 0.0, -0.04), (total_w + 4.0, 4.0, 0.08), _make_mat("FloorMat", (0.14, 0.16, 0.20), roughness=0.85))
+_add_box("Height_Chart_Wall", (0.0, 0.65, view_h * 0.5), (total_w + 4.0, 0.05, view_h + 1.0), _make_mat("ChartWall", (0.18, 0.21, 0.27), roughness=0.9))
 
 m_rule = _make_mat("RulerBar", (0.45, 0.62, 0.85), roughness=0.4, emission=0.25)
 m_lbl = _make_mat("LabelMat", (0.95, 0.82, 0.36), roughness=0.3, emission=0.35)
-for ft in range(1, 7):
+for ft in range(1, max(6, math.ceil(tallest / 0.3048)) + 1):
     z_m = ft * 0.3048
-    _add_box(f"Ruler_{{ft}}ft", (0.0, 0.61, z_m), (total_w + 1.4, 0.015, 0.012), m_rule)
-    bpy.ops.object.text_add(location=(-total_w * 0.5 - 0.55, 0.58, z_m - 0.04), rotation=(math.radians(90), 0.0, 0.0))
+    _add_box(f"Ruler_{{ft}}ft", (0.0, 0.61, z_m), (total_w + 4.0, 0.015, 0.012), m_rule)
+    bpy.ops.object.text_add(location=(-view_w * 0.5 + 0.06, 0.58, z_m + 0.03), rotation=(math.radians(90), 0.0, 0.0))
     t_ft = bpy.context.active_object
     t_ft.data.body = f"{{ft}}ft"
     t_ft.data.size = 0.14
     _assign_mat(t_ft, m_rule)
 
+def _stand_picture(sp, cx):
+    # its own picture, standing on the floor at its real height, in its own colours (no light on it)
+    h, w = float(sp["stands_m"]), float(sp["wide_m"])
+    me = bpy.data.meshes.new(sp["name"] + "_Picture")
+    me.from_pydata([(cx - w / 2, 0, 0), (cx + w / 2, 0, 0), (cx + w / 2, 0, h), (cx - w / 2, 0, h)], [], [(0, 1, 2, 3)])
+    uv = me.uv_layers.new(name="UVMap")
+    for i, at in enumerate(((0, 0), (1, 0), (1, 1), (0, 1))):
+        uv.data[i].uv = at
+    m = bpy.data.materials.new(sp["name"] + "_Picture")
+    m.use_nodes = True
+    nt = m.node_tree
+    nt.nodes.clear()
+    tex, emit, clear, mix, out = (nt.nodes.new(t) for t in ("ShaderNodeTexImage", "ShaderNodeEmission", "ShaderNodeBsdfTransparent",
+                                                           "ShaderNodeMixShader", "ShaderNodeOutputMaterial"))
+    tex.image = bpy.data.images.load(sp["picture"])
+    nt.links.new(tex.outputs["Color"], emit.inputs["Color"])
+    nt.links.new(tex.outputs["Alpha"], mix.inputs[0])
+    nt.links.new(clear.outputs[0], mix.inputs[1])
+    nt.links.new(emit.outputs[0], mix.inputs[2])
+    nt.links.new(mix.outputs[0], out.inputs["Surface"])
+    me.materials.append(m)
+    bpy.context.collection.objects.link(bpy.data.objects.new(sp["name"] + "_Picture", me))
+
+scene.view_settings.view_transform = "Standard"      # the pictures keep their colours
+scene.view_settings.look = "None"
+scene.view_settings.exposure = 0.0
+m_plate = _make_mat("LabelPlate", (0.05, 0.06, 0.08), roughness=1.0)
+left_edge = -sum(WIDE) / 2.0
 for idx, sp in enumerate(SPECS):
-    cx = (idx - (n_cast - 1) / 2.0) * spacing
-    _build_character(sp, (cx, 0.0))
-    _add_arm_silhouette(sp, (cx, 0.0))
+    cx = left_edge + WIDE[idx] / 2.0
+    left_edge += WIDE[idx]
+    top = float(sp.get("stands_m") or sp["height_m"])
+    if "picture" in sp:
+        _stand_picture(sp, cx)
+    else:
+        _build_character(sp, (cx, 0.0))
+        _add_arm_silhouette(sp, (cx, 0.0))
     ft_val = float(sp["height_m"]) / 0.3048
-    bpy.ops.object.text_add(location=(cx, -0.45, 0.03), rotation=(math.radians(78), 0.0, 0.0))
+    size_txt = f"{{ft_val:.1f}} ft" if ft_val >= 1.0 else f"{{ft_val * 12:.0f}} in"
+    lines = sp["label"].count("\\n") + 2
+    bpy.ops.object.text_add(location=(cx, -0.2, top + 0.13 * lines), rotation=(math.radians(90), 0.0, 0.0))
     lbl = bpy.context.active_object
-    lbl.data.body = f"{{sp['name'][:12]}} ({{ft_val:.1f}}ft)"
+    lbl.data.body = sp["label"] + "\\n" + size_txt
     lbl.data.align_x = "CENTER"
     lbl.data.size = 0.11
+    _add_box("LabelPlate_" + sp["name"], (cx, -0.15, top + 0.085 + 0.065 * lines), (0.98, 0.01, 0.13 * lines + 0.03), m_plate)
     _assign_mat(lbl, m_lbl)
 
 bpy.ops.object.camera_add(location=(0.0, -5.8, 1.05))
 cam = bpy.context.active_object
 scene.camera = cam
-cam_dist = max(4.2, total_w * 1.35)
-_aim_camera(cam, (0.0, -cam_dist, 0.98), (0.0, 0.0, 0.95), lens_mm=65.0)
+cam_z = view_h * 0.5 - 0.15
+_aim_camera(cam, (0.0, -view_w * 65.0 / 36.0, cam_z), (0.0, 0.0, cam_z), lens_mm=65.0)      # 36 mm wide sensor: view_w fills it
 scene.render.filepath = LINEUP_PNG
 bpy.ops.render.render(write_still=True)
 
+bpy.ops.file.pack_all()                               # the .blend carries the pictures: the cut-outs are deleted after this
 bpy.ops.wm.save_as_mainfile(filepath=LINEUP_BLEND)
 try:
     bpy.ops.export_scene.gltf(filepath=LINEUP_GLB, export_format="GLB")
@@ -1469,7 +1565,12 @@ for t_sp in TURN_TARGETS:
 """
     )
 
-    _run_blender_python(script_src, work_dir=out_dir, timeout=240.0)
+    try:
+        _run_blender_python(script_src, work_dir=out_dir, timeout=240.0 + (40.0 * len(turn_targets) if include_turnarounds else 0.0))
+    finally:
+        for sp in shown:
+            if sp.get("picture"):
+                Path(sp["picture"]).unlink(missing_ok=True)
 
     # Composite 4-angle turnaround sheets side-by-side via Pillow (if installed)
     turnaround_sheets: list[dict[str, Any]] = []
@@ -1515,6 +1616,8 @@ for t_sp in TURN_TARGETS:
     return {
         "ok": True,
         "characters_count": len(specs),
+        "left_out": left_out,
+        "no_picture": [s["name"] for s in shown if not s.get("picture")],
         "characters": [
             {
                 "name": s["name"],

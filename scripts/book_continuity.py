@@ -53,11 +53,11 @@ Return ONE JSON object with exactly these keys:
  "visual_style": "one sentence of film look to append to every shot: lighting, palette, lens, mood (no people)",
  "music_theme": "one sentence describing the score: instruments, mood, tempo",
  "characters": [
-   {{"name": "Adam", "token": "a COMPLETE, fixed visual description under 200 characters: apparent age, build, skin, hair, beard, bearing, and exact worn clothing including sleeve length, hem length and colour (ONLY text describing the character — NO held props, NO distances or camera framing, NO room/furniture background)",
+   {{"name": "Adam", "token": "a COMPLETE, fixed visual description: apparent age, build, skin, hair, beard, bearing, and exact worn clothing including sleeve length, hem length and colour (ONLY text describing the character — NO held props, NO distances or camera framing, NO room/furniture background)",
      "voice": "one of: {', '.join(sorted(VOICE_MAP))}",
      "stages": [{{"label": "young", "chapters": "1-12", "token": "the same person at this age: same face, build and skin, with the age, hair and clothing of this time"}}]}}
  ],
- "locations": [{{"name": "Cave of Treasures", "token": "a fixed visual description under 200 characters"}}]
+ "locations": [{{"name": "Cave of Treasures", "token": "a complete, fixed visual description"}}]
 }}
 Rules: at most 12 characters (only those who recur or matter most; include groups such as "the Watchers" if they recur);
 descriptions must be consistent with the text, and where the text is silent make a sensible cinematic choice;
@@ -79,8 +79,6 @@ def check(d):
     for c in chars:
         if not c.get("name") or not c.get("token"):
             raise ValueError("every character needs a name and a token")
-        if len(c["token"]) > 260:
-            raise ValueError(f"token for {c['name']} is too long ({len(c['token'])} characters, keep it under 200)")
         if c.get("voice") not in VOICE_MAP:
             raise ValueError(f"voice for {c['name']} must be one of {sorted(VOICE_MAP)}")
         stages = c.get("stages") or []
@@ -89,8 +87,6 @@ def check(d):
         for st in stages:
             if not isinstance(st, dict) or not st.get("label") or not re.fullmatch(r"\d+(-\d*)?", str(st.get("chapters") or "")) or not st.get("token"):
                 raise ValueError(f"each stage of {c['name']} needs a label, chapters (like 5, 5-12 or 13-) and a token")
-            if len(st["token"]) > 260:
-                raise ValueError(f"stage {st['label']} of {c['name']} is too long ({len(st['token'])} characters, keep it under 200)")
 
 
 continuity = llm_json(PROMPT, SYSTEM, model=args.model, engine=args.engine, validate=check)

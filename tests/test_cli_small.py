@@ -123,10 +123,9 @@ class TestBookContinuity:
 
         def fake(prompt, system, validate=None, **kw):
             for bad in ({**GOOD, "title": ""}, {**GOOD, "characters": "x"}, {**GOOD, "characters": [{"name": "A"}]},
-                        {**GOOD, "characters": [{"name": "A", "token": "x" * 300, "voice": "female"}]},
                         {**GOOD, "characters": [{"name": "A", "token": "x", "voice": "robot"}]},
                         {**GOOD, "characters": [{"name": "A", "token": "x", "voice": "female", "stages": [{"label": "l", "chapters": "x", "token": "t"}]}]},
-                        {**GOOD, "characters": [{"name": "A", "token": "x", "voice": "female", "stages": [{"label": "l", "chapters": "1-", "token": "t" * 300}]}]},
+                        {**GOOD, "characters": [{"name": "A", "token": "x", "voice": "female", "stages": [{"label": "l", "chapters": "1-", "token": ""}]}]},
                         {**GOOD, "characters": [{"name": "A", "token": "x", "voice": "female", "stages": [{}] * 6}]}):
                 with pytest.raises(ValueError):
                     validate(bad)
@@ -136,7 +135,7 @@ class TestBookContinuity:
             return ok
         monkeypatch.setattr(bookkit, "llm_json", fake)
         run_script("book_continuity.py", "demo")
-        assert len(checks) == 8
+        assert len(checks) == 7
 
     def test_long_books_are_sampled(self, fresh, run_script, monkeypatch):
         n = 30

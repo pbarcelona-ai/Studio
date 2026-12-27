@@ -631,7 +631,7 @@ def describe_character_image(
         "{\n"
         '  "description": "1 to 2 crisp sentences describing the exact visible subject: species/type, approximate age and build, '
         'skin/fur/material tone, hair/ears/eyes/facial features, and exact visible clothing, colors, and accessories.",\n'
-        '  "token": "Compact comma-separated style-neutral visual consistency token under 210 characters covering species/age/build, face/hair/eyes, and exact solid outfit colors."\n'
+        '  "token": "Compact comma-separated style-neutral visual consistency token covering species/age/build, face/hair/eyes, and exact solid outfit colors."\n'
         "}"
     )
 
@@ -640,9 +640,9 @@ def describe_character_image(
         parsed, engine = _call_gemini_vision_json(prompt, image_path, timeout=timeout)
 
     desc = re.sub(r"\s{2,}", " ", _STYLE_WORDS_RE.sub("", str(parsed.get("description") or ""))).strip(" ,;:-")
-    tok = re.sub(r"\s{2,}", " ", _STYLE_WORDS_RE.sub("", str(parsed.get("token") or ""))).strip(" ,;:-")[:240]
+    tok = re.sub(r"\s{2,}", " ", _STYLE_WORDS_RE.sub("", str(parsed.get("token") or ""))).strip(" ,;:-")
     if desc and not tok:
-        tok = desc[:220]
+        tok = desc
     if tok and not desc:
         desc = tok
 
@@ -652,7 +652,7 @@ def describe_character_image(
             "engine": engine or "unavailable",
             "error": "No local vision model answered. Start Ollama and pull a vision model (for example qwen3.8:27b), then try again.",
             "description": existing_description,
-            "token": existing_description[:220],
+            "token": existing_description,
         }
     return {
         "ok": True,
@@ -685,14 +685,14 @@ def sync_character_from_imported_image(
             "engine": vision.get("engine") or "unavailable",
             "error": vision.get("error") or "Vision analysis unavailable",
             "description": old_desc,
-            "token": old_desc[:220],
+            "token": old_desc,
             "updated_steps": [],
             "keyframes_updated": 0,
             "keyframes_skipped_locked": 0,
         }
 
     new_desc = str(vision["description"]).strip()
-    new_tok = str(vision["token"]).strip()[:240]
+    new_tok = str(vision["token"]).strip()
     engine = str(vision.get("engine") or "")
     updated_steps: list[str] = []
     target_low = char_name.strip().lower()
@@ -869,7 +869,7 @@ def describe_prop_or_backdrop_image(
         "Respond ONLY with valid JSON in this exact schema:\n"
         "{\n"
         f'  "description": "{schema_desc}",\n'
-        '  "token": "Compact comma-separated style-neutral visual prompt under 240 characters capturing the exact visible colors, materials, shape, and state."\n'
+        '  "token": "Compact comma-separated style-neutral visual prompt capturing the exact visible colors, materials, shape, and state."\n'
         "}"
     )
 
@@ -878,9 +878,9 @@ def describe_prop_or_backdrop_image(
         parsed, engine = _call_gemini_vision_json(prompt, image_path, timeout=timeout)
 
     desc = re.sub(r"\s{2,}", " ", _STYLE_WORDS_RE.sub("", str(parsed.get("description") or ""))).strip(" ,;:-")
-    tok = re.sub(r"\s{2,}", " ", _STYLE_WORDS_RE.sub("", str(parsed.get("token") or ""))).strip(" ,;:-")[:260]
+    tok = re.sub(r"\s{2,}", " ", _STYLE_WORDS_RE.sub("", str(parsed.get("token") or ""))).strip(" ,;:-")
     if desc and not tok:
-        tok = desc[:240]
+        tok = desc
     if tok and not desc:
         desc = tok
 
@@ -890,7 +890,7 @@ def describe_prop_or_backdrop_image(
             "engine": engine or "unavailable",
             "error": "No local vision model answered. Start Ollama and pull a vision model (for example qwen3.8:27b), then try again.",
             "description": existing_prompt,
-            "token": existing_prompt[:240],
+            "token": existing_prompt,
         }
     return {
         "ok": True,
@@ -972,7 +972,7 @@ def sync_prop_or_backdrop_from_imported_image(
         "engine": engine,
         "prompt": new_prompt,
         "description": new_prompt,
-        "token": str(vision.get("token") or new_prompt[:240]),
+        "token": str(vision.get("token") or new_prompt),
         "updated_steps": updated_steps,
         "held_back": list(sync_res.get("held_back") or []),
         "keyframes_updated": int(sync_res.get("keyframes_updated") or 0),

@@ -70,8 +70,6 @@ class TestLockFile:
             cl.set_lock(tmp_path, plan, "S001", "character", "Eve", reference="projects/../secret.png")
         with pytest.raises(cl.LockError, match="not a picture"):
             cl.set_lock(tmp_path, plan, "S001", "character", "Eve", reference="projects/nothing.png")
-        with pytest.raises(cl.LockError, match="at most"):
-            cl.set_lock(tmp_path, plan, "S001", "character", "Eve", token="x" * 500)
         (tmp_path / "cast_lock.json").write_text("[]")
         assert cl.load(tmp_path) == {} and cl.summary({"S404": {}}, plan)["orphans"] == ["S404"]
 

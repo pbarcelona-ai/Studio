@@ -18,7 +18,7 @@ import shares
 from bookkit import SLUG_RE, slugify
 from layout import project_dir as pdir     # a name -> its folder (books/, characters/ or prompts/); see layout.py
 
-from . import audit_log, audit_models, attention, autopilot_run, breakdown_routes, cast_merge, fidelity_routes, card_shots, preflight, clip_audio_routes, clip_batch, clip_sound, clip_source, clip_writer, clips_routes, collab_routes, crew_routes, describe_routes, edit_routes, engines, film_tools, inventory_check, keyframe_writer, library_routes, marketing_hooks, media_routes, mcp_routes, menu_routes, data_folders, model_add, model_inventory, pictures_routes, pipeline_engines, prompt_set_routes, readin_routes, reference_prompts_routes, routes_get, routes_post, series_routes, setup_install, sound_routes, sources_routes, step_files_routes, styles_routes, upstream_policy_routes, v1_routes, lora_routes  # noqa: F401  (importing them registers the routes)
+from . import audit_log, audit_models, attention, autopilot_run, breakdown_routes, cast_merge, character_links, fidelity_routes, card_shots, preflight, clip_audio_routes, clip_batch, clip_sound, clip_source, clip_writer, clips_routes, collab_routes, crew_routes, describe_routes, edit_routes, engines, film_tools, inventory_check, keyframe_writer, library_routes, marketing_hooks, media_routes, mcp_routes, menu_routes, data_folders, model_add, model_inventory, pictures_routes, pipeline_engines, prompt_set_routes, readin_routes, reference_prompts_routes, routes_get, routes_post, series_routes, set_views, setup_install, sound_routes, sources_routes, step_files_routes, styles_routes, upstream_policy_routes, v1_routes, lora_routes  # noqa: F401  (importing them registers the routes)
 import step_layout
 from .api import ROUTES, Request, dispatch, has_route  # noqa: F401  (ROUTES kept for legacy callers/tests)
 
@@ -562,7 +562,7 @@ class Handler(BaseHTTPRequestHandler):
                 return self._json(400, {"error": "the upload stopped before the end; try again"})
             from .sources_routes import upload
             try:
-                entry = upload(book, tmp, fname, True, one("comic") == "1", one("title")[:120], one("note")[:500])
+                entry = upload(book, tmp, fname, True, one("comic") == "1", one("title")[:120], one("note"))
             except sources.SourceError as e:
                 return self._json(400, {"error": str(e)})
         return self._json(200, {"added": entry, **sources.summary(book)})
