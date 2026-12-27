@@ -1684,8 +1684,8 @@
             <li><span>Click <strong>Extract Sets from Script</strong> (or <strong>Add Set</strong>) to list every fixed room and permanent environment.</span></li>
             <li><span>Give each set its picture: use <strong>Import Reference Photo</strong>, or make one with <strong>Generate Set Plate</strong>.</span></li>
             <li><span>Check lighting, layout, and atmosphere consistency across all set plates.</span></li>
-            <li><span>When a set's picture is right, click <strong>Make Camera Angles</strong> on its card. It draws the same place from 7 other camera positions (about 20 seconds each) for Step 18's shots, pans and zooms. If you change the set's picture later, make the angles again.</span></li>
-            <li><span><em>(Optional)</em> <strong>Render 3D Multi-Angle Set</strong>: tick the sets to build, then click <strong>Build ticked sets</strong>. Each is a simple Blender room made from that set's own description. It will not match the set's picture, so use it only for a set that has no picture.</span></li>
+            <li><span>When the pictures are right, click <strong>Make Camera Angles</strong> above for every set, or on one set's card. It draws the same place from 7 other camera positions (about 20 seconds each) for Step 18's shots, pans and zooms. If you change the set's picture later, make the angles again.</span></li>
+            <li><span><em>(Optional)</em> <strong>Render 3D Multi-Angle Set</strong>: tick the sets to build, then click <strong>Build ticked sets</strong>. Each is a simple Blender room made from that set's own description. The button is shown only while a set has no picture.</span></li>
             <li><span>Click <strong>Approve &amp; Next: Shot List</strong>.</span></li>
           </ol>
         </div>
@@ -1698,7 +1698,8 @@
             <div class="card-head" style="gap:8px">
               <div class="card-head__title" id="v2LocSummary" style="font-size:var(--text-sm);color:var(--c-text)">Loading static sets for this book…</div>
               <div class="card-head__actions" style="gap:8px">
-                <button type="button" class="btn btn--primary" id="bV2LocImportToggle" style="padding:5px 12px;font-size:var(--text-xs)">📷 Import Reference Photo</button>
+                <button type="button" class="btn btn--primary" id="bV2LocAngles" style="padding:5px 12px;font-size:var(--text-xs)" title="Draw every set that has a picture from 7 other camera places, from that picture (about 20 seconds each). Step 18 uses them.">🎥 Make Camera Angles</button>
+                <button type="button" class="btn btn--secondary" id="bV2LocImportToggle" style="padding:5px 12px;font-size:var(--text-xs)">📷 Import Reference Photo</button>
                 <button type="button" class="btn btn--secondary" id="bV2LocBlenderAngles" style="padding:5px 12px;font-size:var(--text-xs)" title="Render 5 consistent true-scale camera angles (Wide, Reverse, Corner, OTS, Top-Down) from one 3D room in standalone Blender">🧊 Render 3D Multi-Angle Set</button>
                 <button type="button" class="btn btn--ghost v2-blender-live-btn" data-blender-context="set" style="padding:5px 12px;font-size:var(--text-xs)" title="Launch standalone Blender 5.4 GUI with Live MCP Bridge on 127.0.0.1:9876 to adjust 3D sets directly">🖥️ Launch Blender Live</button>
                 <button type="button" class="btn btn--secondary" id="bV2LocAddToggle" style="padding:5px 12px;font-size:var(--text-xs)">➕ Add Set</button>

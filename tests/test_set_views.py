@@ -41,6 +41,8 @@ def test_a_far_angle_is_made_from_the_near_one_and_listed(pd):
 
 
 def test_a_failed_drawing_keeps_the_old_view(pd, monkeypatch):
+    monkeypatch.setattr("local_runners.comfyui_lifecycle.lost_the_card", lambda *a, **k: False)      # not the real one
+    monkeypatch.setattr("local_runners.comfyui_lifecycle.is_comfyui_reachable", lambda *a, **k: False)
     set_views.make(pd.path, "Den", "angle_top")
     old = (pd.path / "assets/sets/den__view_angle_top.png").read_bytes()
     monkeypatch.setattr(routes_post, "_try_comfyui_image", lambda *a, **k: "")

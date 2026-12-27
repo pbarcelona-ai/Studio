@@ -4,20 +4,25 @@ from __future__ import annotations
 import atexit
 import contextlib
 import json
+import logging
 import os
 import re
+import signal
 from pathlib import Path
 import subprocess
 import sys
 import threading
 import time
+import urllib.error
 import urllib.parse
 import urllib.request
 from typing import Any
 
 ROOT = Path(__file__).resolve().parents[2]
 
+log = logging.getLogger("studio.comfyui")
 _LOCK = threading.Lock()
+_RESTART_LOCK = threading.Lock()
 _MANAGED_PROC: subprocess.Popen[Any] | None = None
 _MANAGED_LOG_HANDLE: Any = None
 _ATEXIT_REGISTERED = False
@@ -39,6 +44,49 @@ def is_comfyui_reachable(base_url: str | None = None, *, timeout: float = 0.8) -
             return 200 <= resp.status < 300
     except Exception:
         return False
+
+
+def lost_the_card(base_url: str | None = None, *, timeout: float = 3.0) -> bool:
+    """True when ComfyUI runs but answers with an internal error: after a graphics driver reset it cannot use the card
+    any more and never recovers by itself. (Still starting, or not there: the connection is refused instead.)"""
+    url = (base_url or _default_base_url()).rstrip("/")
+    try:
+        with urllib.request.urlopen(f"{url}/system_stats", timeout=timeout):
+            return False
+    except urllib.error.HTTPError as e:
+        return e.code >= 500
+    except Exception:
+        return False
+
+
+def _python_processes() -> list[tuple[int, str]]:
+    """(process id, command line) of the Python programs running now."""
+    if os.name == "nt":
+        cmd = ["powershell", "-NoProfile", "-Command", "Get-CimInstance Win32_Process -Filter \"name like 'python%'\" | "
+               "ForEach-Object { \"$($_.ProcessId) $($_.CommandLine)\" }"]
+        flags = int(getattr(subprocess, "CREATE_NO_WINDOW", 0x08000000))
+    else:
+        cmd, flags = ["ps", "-eo", "pid=,args="], 0
+    try:
+        out = subprocess.run(cmd, capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=20,
+                             creationflags=flags, check=False).stdout
+    except (OSError, subprocess.SubprocessError):
+        return []
+    rows = (ln.strip().partition(" ") for ln in out.splitlines())
+    return [(int(pid), args) for pid, _, args in rows if pid.isdigit() and args]
+
+
+def _stop_left_over(main_py: Path, port: int) -> bool:
+    """Stop Studio's own ComfyUI left from an earlier Studio on this port. Another ComfyUI is never touched."""
+    want = str(main_py).replace("\\", "/").lower()
+    ours = [pid for pid, args in _python_processes()
+            if want in args.replace("\\", "/").lower() and re.search(rf"--port\s+{port}\b", args)]
+    for pid in ours:
+        with contextlib.suppress(OSError):
+            os.kill(pid, signal.SIGTERM)                  # on Windows this ends it at once
+    if ours:
+        time.sleep(1.0)
+    return bool(ours)
 
 
 def _resolve_comfyui_python(root: Path) -> Path | None:
@@ -210,6 +258,13 @@ def ensure_comfyui_started(
         return {"status": "no_python", "url": url, "ready": False}
 
     log_path = comfy_dir / "comfyui_autostart.log"
+
+    with _RESTART_LOCK:                                   # a second caller finds it starting, and waits for it below
+        if lost_the_card(url):
+            log.warning("ComfyUI lost the graphics card (the driver was reset): starting it again")
+            stop_managed_comfyui()
+            if lost_the_card(url) and not _stop_left_over(main_py, port):
+                return {"status": "lost_the_card", "url": url, "ready": False}
 
     with _LOCK:
         if _MANAGED_PROC is not None and _MANAGED_PROC.poll() is None:

@@ -999,6 +999,12 @@ SET_ANGLES: dict[str, tuple[tuple[float, float, float], tuple[float, float, floa
 
 
 def _register_set_views(pd: Path, set_name: str, rendered_views: list[dict[str, Any]]) -> None:
+    from studio_app.common import SETS_VIEWS_LOCK
+    with SETS_VIEWS_LOCK:
+        _list_set_views(pd, set_name, rendered_views)
+
+
+def _list_set_views(pd: Path, set_name: str, rendered_views: list[dict[str, Any]]) -> None:
     """List the plates as views of the set's Step 13 card (sets_views.json, under "sets"). Each is the view's reference
     picture: "Convert to Film Style" draws the finished plate from it. A plate already converted is kept."""
     sv_path = pd / "sets_views.json"
@@ -1024,7 +1030,8 @@ def _register_set_views(pd: Path, set_name: str, rendered_views: list[dict[str, 
             view = {"id": vid, "notes": "", "converted_image": ""}
             views_list.append(view)
         view.update({"label": f"3D {rv['label']}", "ref_image": rv["rel"], "source": "blender_3d"})
-    sv_path.write_text(json.dumps(sv_doc, indent=2, ensure_ascii=False), encoding="utf-8")
+    from studio_app.common import write_whole
+    write_whole(sv_path, json.dumps(sv_doc, indent=2, ensure_ascii=False))
 
 
 def render_set_multi_angle(

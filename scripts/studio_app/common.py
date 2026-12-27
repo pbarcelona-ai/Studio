@@ -3,10 +3,30 @@ from pathlib import Path
 from typing import Any
 
 from bookkit import SLUG_RE
+import time
+import threading
 import layout
 
 from .config import ROOT
 import studio_paths  # noqa: E402  (the projects and books folders the user chose)
+
+
+SETS_VIEWS_LOCK = threading.RLock()         # around every read-change-save of a project's sets_views.json
+
+
+def write_whole(path: Path, text: str) -> None:
+    """Replace a file in one go: a reader sees the old text or the new one, never half of it."""
+    tmp = path.with_name(f"{path.name}.{threading.get_ident()}.tmp")
+    tmp.write_text(text, encoding="utf-8")
+    for wait in (0.05, 0.1, 0.2, 0.4, 0.8, None):
+        try:
+            tmp.replace(path)
+            return
+        except PermissionError:                           # Windows: somebody is reading it this moment
+            if wait is None:
+                tmp.unlink(missing_ok=True)
+                raise
+            time.sleep(wait)
 
 
 class PlanError(ValueError):

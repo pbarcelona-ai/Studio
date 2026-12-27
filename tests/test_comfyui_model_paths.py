@@ -42,6 +42,7 @@ def test_written_file(tmp_path: Path) -> None:
 
 
 def test_start_passes_the_file(tmp_path: Path, monkeypatch) -> None:
+    monkeypatch.setattr("local_runners.comfyui_lifecycle.lost_the_card", lambda *a, **k: False)   # not the real one running here
     root = _root(tmp_path)
     comfy = root / ".local_ai" / "ComfyUI"
     comfy.mkdir(parents=True)

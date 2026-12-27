@@ -505,6 +505,16 @@ def _v2_blender_status(r: Request):
     return {"status": "ok", **st, "mcp_configured": get_bm().is_configured()}
 
 
+def _blend_to_open(pd: Path, context: str, scene_id: str) -> Path | None:
+    """The 3D file the step's Open Blender button is about: the scene's previs, the cast line-up, or the set built last."""
+    exports = pd / "exports"
+    safe_sid = "".join(c for c in scene_id.lower() if c.isalnum() or c in "_-")
+    names = {"cast": "cast_scale_lineup.blend", "set": "set_*.blend"}
+    pattern = f"previs_{safe_sid}.blend" if safe_sid else names.get(context, "previs_*.blend")
+    found = [p for p in exports.glob(pattern) if p.is_file()] if exports.is_dir() else []
+    return max(found, key=lambda p: p.stat().st_mtime, default=None)
+
+
 @route("POST", "/api/mcp/blender/launch_live")
 def _mcp_blender_launch_live(r: Request):
     """Launch standalone portable Blender GUI with the Studio live MCP bridge addon pre-loaded."""
@@ -514,17 +524,15 @@ def _mcp_blender_launch_live(r: Request):
     project = str(r.body.get("project") or "").strip()
     scene_id = str(r.body.get("scene_id") or "").strip()
     blend_path: Path | None = None
-    if project and scene_id:
-        pd = pdir(project, "book")
-        safe_sid = "".join(c for c in scene_id.lower() if c.isalnum() or c in "_-") or "scene"
-        cand = pd / "exports" / f"previs_{safe_sid}.blend"
-        if cand.is_file():
-            blend_path = cand
+    if project:
+        blend_path = _blend_to_open(pdir(project, "book"), str(r.body.get("context") or ""), scene_id)
     try:
         res = blender_runner.launch_blender_live(blend_path)
     except RuntimeError as e:
         raise HttpError(400, str(e)) from e
-    return {"status": "ok", **res, "message": f"Launched standalone Blender GUI (PID {res['pid']}) with Live MCP Bridge on 127.0.0.1:{res['port']}."}
+    return {"status": "ok", **res, "file": blend_path.name if blend_path else "",
+            "message": "Blender is opening" + (f" with {blend_path.name}." if blend_path else
+                                               ", empty: this step has no 3D file yet.")}
 
 
 @route("POST", "/api/mcp/blender/export_gltf")

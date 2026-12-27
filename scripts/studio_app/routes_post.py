@@ -1,4 +1,5 @@
 """POST routes of the JSON API (uploads are streamed by handler.py instead)."""
+import functools
 import contextlib
 import json
 import os
@@ -9,7 +10,7 @@ import sys
 import time
 import threading
 from pathlib import Path
-from typing import Any
+from typing import Callable, Any
 
 import character_tokens
 import detect_scene_changes
@@ -28,7 +29,7 @@ from .adapt import adaptation_edit, budget_data, cast_lock_edit, grading_edit, s
 from .chapters import chapter_edit_action
 from .export import credits_set, export_step, share_create, share_revoke
 from .cleanup import cleanup_delete, trash_files
-from .common import PlanError, resolve_project_file
+from .common import SETS_VIEWS_LOCK, write_whole, PlanError, resolve_project_file
 from .config import ADULT_FLAG, ENV_PATH, PROJECTS, ROOT
 import studio_paths  # noqa: E402  (the projects and books folders the user chose)
 from .direction import animatic_step, creative_direction, creative_direction_get, new_scene, upscale_step, voice_cast
@@ -7236,6 +7237,15 @@ def _safe_view_id(raw_id: str) -> str:
     return "".join(c if c.isalnum() else "_" for c in str(raw_id or "").lower()).strip("_") or "main"
 
 
+def _one_list_change_at_a_time(fn: Callable[..., Any]) -> Callable[..., Any]:
+    """A route that reads sets_views.json, changes it and saves it, with no other change in between."""
+    @functools.wraps(fn)
+    def run(*a: Any, **k: Any) -> Any:
+        with SETS_VIEWS_LOCK:
+            return fn(*a, **k)
+    return run
+
+
 def _load_sets_views_doc(pd: Path) -> dict[str, Any]:
     vp = pd / "sets_views.json"
     if vp.is_file():
@@ -7250,7 +7260,28 @@ def _load_sets_views_doc(pd: Path) -> dict[str, Any]:
 
 def _save_sets_views_doc(pd: Path, doc: dict[str, Any]) -> None:
     pd.mkdir(parents=True, exist_ok=True)
-    (pd / "sets_views.json").write_text(json.dumps(doc, indent=2, ensure_ascii=False), encoding="utf-8")
+    write_whole(pd / "sets_views.json", json.dumps(doc, indent=2, ensure_ascii=False))
+
+
+def list_lost_set_pictures(pd: Path) -> list[str]:
+    """Pictures of set views that are on disc while the list says the view has none: conversions running at the same time
+    each saved the list as it was when they began, and dropped each other's (2026-12-26). They are listed again.
+    A picture the user deleted has no file, so it never comes back."""
+    found: list[str] = []
+    with SETS_VIEWS_LOCK:
+        doc = _load_sets_views_doc(pd)
+        for key, rec in doc["sets"].items():
+            for v in (rec.get("views") or []) if isinstance(rec, dict) else []:
+                if not isinstance(v, dict) or v.get("converted_image") or v.get("id") in (None, "", "main"):
+                    continue
+                rel = f"assets/sets/{_safe_set_slug(str(rec.get('name') or key))}__view_{v['id']}.png"
+                if (pd / rel).is_file() and (pd / rel).stat().st_size > 100:
+                    v["converted_image"] = rel
+                    found.append(rel)
+        if found:
+            _save_sets_views_doc(pd, doc)
+            log.info("set pictures on disc listed again: %s", ", ".join(found))
+    return found
 
 
 def _ensure_set_view_entry(doc: dict[str, Any], set_name: str, view_id: str = "main", view_label: str = "") -> tuple[dict[str, Any], dict[str, Any]]:
@@ -7804,7 +7835,11 @@ def _render_set_view_plate(
         _enforce_monochrome_png(out_png)
 
     vrec["converted_image"] = out_rel
-    _save_sets_views_doc(pd, doc)
+    with SETS_VIEWS_LOCK:                                 # drawing took a while: other views were saved meanwhile
+        doc = _load_sets_views_doc(pd)
+        _srec, now = _ensure_set_view_entry(doc, name, vid, view_label=view_label)
+        now.update({"converted_image": out_rel, "cast_check": vrec["cast_check"], **({"notes": view_notes} if view_notes else {})})
+        _save_sets_views_doc(pd, doc)
 
     return {
         "status": "ok",
@@ -7865,6 +7900,7 @@ def _v2_set_render(r: Request):
 
 
 @route("POST", "/api/v2_set_view_save")
+@_one_list_change_at_a_time
 def _v2_set_view_save(r: Request):
     """Add, update, or delete a named view on a Step 13 location (for multi-view sets like living room / kitchen)."""
     slug = str(r.body.get("project") or "").strip()
@@ -7935,12 +7971,13 @@ def _v2_set_ref_upload(r: Request):
     from studio_app import reference_clean        # caption bars and credits cut off, published art reported (#7)
     ref_check = reference_clean.clean(pd / ref_rel, str(r.body.get("file_name") or ""))
 
-    doc = _load_sets_views_doc(pd)
-    _srec, vrec = _ensure_set_view_entry(doc, name, vid, view_label=view_label)
-    vrec["ref_image"] = ref_rel
-    if r.body.get("view_notes"):
-        vrec["notes"] = str(r.body.get("view_notes") or "").strip()
-    _save_sets_views_doc(pd, doc)
+    with SETS_VIEWS_LOCK:
+        doc = _load_sets_views_doc(pd)
+        _srec, vrec = _ensure_set_view_entry(doc, name, vid, view_label=view_label)
+        vrec["ref_image"] = ref_rel
+        if r.body.get("view_notes"):
+            vrec["notes"] = str(r.body.get("view_notes") or "").strip()
+        _save_sets_views_doc(pd, doc)
 
     out: dict[str, Any] = {
         "status": "ok",
@@ -8020,6 +8057,7 @@ def set_reference_name(name: str, view_id: str, view_label: str = "") -> str:
 
 
 @route("POST", "/api/v2_set_ref_delete")
+@_one_list_change_at_a_time
 def _v2_set_ref_delete(r: Request):
     """Remove the imported reference photo from a Step 13 location view without deleting the view."""
     slug = str(r.body.get("project") or "").strip()
@@ -8040,6 +8078,7 @@ def _v2_set_ref_delete(r: Request):
 
 
 @route("POST", "/api/v2_set_image_delete")
+@_one_list_change_at_a_time
 def _v2_set_image_delete(r: Request):
     """Delete ONLY the generated/converted set plate image for one Step 13 view without deleting the set, view, or imported reference photo."""
     slug = str(r.body.get("project") or "").strip()
@@ -8109,46 +8148,47 @@ def _v2_set_baseline(r: Request):
 
     pd = pdir(slug, "book")
     safe = _safe_set_slug(name)
-    doc = _load_sets_views_doc(pd)
-    srec, _main = _ensure_set_view_entry(doc, name, "main")
+    with SETS_VIEWS_LOCK:
+        doc = _load_sets_views_doc(pd)
+        srec, _main = _ensure_set_view_entry(doc, name, "main")
 
-    # Clear baseline when view_id is empty
-    if not raw_vid:
-        old_snap = str(srec.get("baseline_snapshot") or "").strip()
-        if old_snap:
-            (pd / old_snap).unlink(missing_ok=True)
-        srec["baseline_view_id"] = ""
-        srec["baseline_snapshot"] = ""
+        # Clear baseline when view_id is empty
+        if not raw_vid:
+            old_snap = str(srec.get("baseline_snapshot") or "").strip()
+            if old_snap:
+                (pd / old_snap).unlink(missing_ok=True)
+            srec["baseline_view_id"] = ""
+            srec["baseline_snapshot"] = ""
+            _save_sets_views_doc(pd, doc)
+            return {"status": "ok", "name": name, "baseline_view_id": "", "baseline_url": ""}
+
+        vid = _safe_view_id(raw_vid)
+        srec, vrec = _ensure_set_view_entry(doc, name, vid)
+
+        # Prefer the view's converted film-style plate (fallback to legacy assets/sets/<safe>.png for main, or imported ref)
+        src_path: Path | None = None
+        for cand_rel in (
+            str(vrec.get("converted_image") or "").strip(),
+            f"assets/sets/{safe}.png" if vid == "main" else f"assets/sets/{safe}__view_{vid}.png",
+            str(vrec.get("ref_image") or "").strip(),
+        ):
+            if cand_rel:
+                p = pd / cand_rel
+                if p.is_file() and p.stat().st_size > 100:
+                    src_path = p
+                    break
+
+        if src_path is None:
+            raise PlanError(f"Generate or import an image for view '{vrec.get('label') or vid}' before setting it as baseline.")
+
+        snap_rel = f"assets/sets/{safe}_baseline.png"
+        snap_path = pd / snap_rel
+        snap_path.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copy2(src_path, snap_path)
+
+        srec["baseline_view_id"] = vid
+        srec["baseline_snapshot"] = snap_rel
         _save_sets_views_doc(pd, doc)
-        return {"status": "ok", "name": name, "baseline_view_id": "", "baseline_url": ""}
-
-    vid = _safe_view_id(raw_vid)
-    srec, vrec = _ensure_set_view_entry(doc, name, vid)
-
-    # Prefer the view's converted film-style plate (fallback to legacy assets/sets/<safe>.png for main, or imported ref)
-    src_path: Path | None = None
-    for cand_rel in (
-        str(vrec.get("converted_image") or "").strip(),
-        f"assets/sets/{safe}.png" if vid == "main" else f"assets/sets/{safe}__view_{vid}.png",
-        str(vrec.get("ref_image") or "").strip(),
-    ):
-        if cand_rel:
-            p = pd / cand_rel
-            if p.is_file() and p.stat().st_size > 100:
-                src_path = p
-                break
-
-    if src_path is None:
-        raise PlanError(f"Generate or import an image for view '{vrec.get('label') or vid}' before setting it as baseline.")
-
-    snap_rel = f"assets/sets/{safe}_baseline.png"
-    snap_path = pd / snap_rel
-    snap_path.parent.mkdir(parents=True, exist_ok=True)
-    shutil.copy2(src_path, snap_path)
-
-    srec["baseline_view_id"] = vid
-    srec["baseline_snapshot"] = snap_rel
-    _save_sets_views_doc(pd, doc)
 
     vision_sync: dict[str, Any] = {"ok": False, "updated_steps": []}
     if bool(r.body.get("auto_analyze", True)):

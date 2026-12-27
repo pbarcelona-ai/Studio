@@ -2237,6 +2237,8 @@ def _v2_sets_hidden(r: Request):
     views_path = pd / "sets_views.json"
     if views_path.is_file():
         try:
+            from . import routes_post
+            routes_post.list_lost_set_pictures(pd)
             raw_v = json.loads(views_path.read_text(encoding="utf-8")) or {}
             raw_sets = raw_v.get("sets") if isinstance(raw_v, dict) else {}
             if isinstance(raw_sets, dict):

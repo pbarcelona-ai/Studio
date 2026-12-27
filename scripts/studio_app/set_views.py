@@ -18,7 +18,7 @@ from pathlib import Path
 from typing import Any
 
 from .api import Request, route
-from .common import PlanError
+from .common import SETS_VIEWS_LOCK, PlanError
 
 log = logging.getLogger("studio.set_views")
 
@@ -55,6 +55,28 @@ def main_picture(pd: Path, name: str) -> Path | None:
     return None
 
 
+def _draw(out: Path, source: Path, camera: str) -> str:
+    """One angle by the Angles app. ComfyUI that lost the graphics card on the way is started again, once."""
+    from local_runners import comfyui_lifecycle
+    from . import routes_post
+    why = ""
+    for _ in range(2):
+        try:
+            model = routes_post._try_comfyui_image(_KEEP, out, "16:9", ref_images=[source], angle_move=camera, seed=7)
+        except (RuntimeError, OSError, ValueError) as e:
+            log.warning("camera angle not drawn: %s", e)
+            model, why = "", str(e)
+        if model and _ok(out):
+            return model
+        if not comfyui_lifecycle.lost_the_card():
+            break
+    if comfyui_lifecycle.is_comfyui_reachable(timeout=3.0):
+        raise PlanError(f"ComfyUI could not draw it: {why[:300]}" if why else
+                        "the Angles app's models (Qwen-Image-Edit) are not all here: download them on Models & Hardware")
+    raise PlanError("ComfyUI, which draws the camera angles, is not answering. Exit and Restart the Server, then try again. "
+                    "If it still fails, restart the computer: the graphics driver may have stopped")
+
+
 def make(pd: Path, name: str, angle: str) -> dict[str, Any]:
     """Draw one view of the set and list it on its card. A 90° view is made from the 45° one, which is made first."""
     from . import keyframe_context, routes_post
@@ -76,17 +98,15 @@ def make(pd: Path, name: str, angle: str) -> dict[str, Any]:
     tmp = out.with_name(f"{out.stem}.new.png")               # the view there is stays until the new one is drawn
     out.parent.mkdir(parents=True, exist_ok=True)
     try:
-        model = routes_post._try_comfyui_image(_KEEP, tmp, "16:9", ref_images=[source],
-                                               angle_move=keyframe_context.ANGLES_CAMERA_MOVES[move][1], seed=7)
-        if not model or not _ok(tmp):
-            raise PlanError("the camera angles need ComfyUI and the Angles app's models (Qwen-Image-Edit): check Models & Hardware")
+        model = _draw(tmp, source, keyframe_context.ANGLES_CAMERA_MOVES[move][1])
         tmp.replace(out)
     finally:
         tmp.unlink(missing_ok=True)
-    doc = routes_post._load_sets_views_doc(pd)               # read again: another view may have been saved meanwhile
-    _srec, view = routes_post._ensure_set_view_entry(doc, name, angle, view_label=label)
-    view.update({"converted_image": rel, "source": "angle", "made_from": made_from})
-    routes_post._save_sets_views_doc(pd, doc)
+    with SETS_VIEWS_LOCK:                                    # read again: another view may have been saved meanwhile
+        doc = routes_post._load_sets_views_doc(pd)
+        _srec, view = routes_post._ensure_set_view_entry(doc, name, angle, view_label=label)
+        view.update({"converted_image": rel, "source": "angle", "made_from": made_from})
+        routes_post._save_sets_views_doc(pd, doc)
     return {"id": angle, "label": label, "rel": rel, "model": model}
 
 

@@ -18,7 +18,7 @@ import uuid
 from typing import Any
 
 from .base import LocalRunner, ProgressCallback
-from .gpu_lease import acquire_media_lease
+from .gpu_lease import acquire_media_lease, one_at_a_time
 from .pantry import Meter, Pantry, apply_inputs, model_key, pick_outputs, resolve_values
 
 
@@ -289,6 +289,7 @@ class ComfyUIRunner(LocalRunner):
             on_progress=on_progress,
         )
 
+    @one_at_a_time
     def _execute_workflow(
         self,
         bound_wf: dict[str, Any],

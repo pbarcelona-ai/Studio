@@ -442,23 +442,25 @@ def sync_baselined_set_from_image(
     views_path = pd / "sets_views.json"
     if views_path.is_file():
         try:
-            vdoc = json.loads(views_path.read_text(encoding="utf-8"))
-            vsets = vdoc.get("sets") if isinstance(vdoc, dict) and isinstance(vdoc.get("sets"), dict) else None
-            if vsets is not None:
-                for sk, srec in vsets.items():
-                    if isinstance(srec, dict) and _norm_loc(str(srec.get("name") or sk)) == norm_target:
-                        srec["vision_description"] = new_desc
-                        if new_light:
-                            srec["vision_lighting"] = new_light
-                        srec["vision_engine"] = engine
-                        for vrec in srec.get("views") or []:
-                            if isinstance(vrec, dict) and str(vrec.get("id") or "main") == str(view_id or "main"):
-                                vrec["vision_description"] = new_desc
-                                if new_light:
-                                    vrec["vision_lighting"] = new_light
-                                if not str(vrec.get("notes") or "").strip() or str(view_id or "main") != "main":
-                                    vrec["notes"] = new_desc
-                views_path.write_text(json.dumps(vdoc, indent=2, ensure_ascii=False), encoding="utf-8")
+            from .common import SETS_VIEWS_LOCK, write_whole
+            with SETS_VIEWS_LOCK:
+                vdoc = json.loads(views_path.read_text(encoding="utf-8"))
+                vsets = vdoc.get("sets") if isinstance(vdoc, dict) and isinstance(vdoc.get("sets"), dict) else None
+                if vsets is not None:
+                    for sk, srec in vsets.items():
+                        if isinstance(srec, dict) and _norm_loc(str(srec.get("name") or sk)) == norm_target:
+                            srec["vision_description"] = new_desc
+                            if new_light:
+                                srec["vision_lighting"] = new_light
+                            srec["vision_engine"] = engine
+                            for vrec in srec.get("views") or []:
+                                if isinstance(vrec, dict) and str(vrec.get("id") or "main") == str(view_id or "main"):
+                                    vrec["vision_description"] = new_desc
+                                    if new_light:
+                                        vrec["vision_lighting"] = new_light
+                                    if not str(vrec.get("notes") or "").strip() or str(view_id or "main") != "main":
+                                        vrec["notes"] = new_desc
+                    write_whole(views_path, json.dumps(vdoc, indent=2, ensure_ascii=False))
         except (OSError, ValueError):
             pass
     updated_steps.append("Step 13 (Static Sets)")

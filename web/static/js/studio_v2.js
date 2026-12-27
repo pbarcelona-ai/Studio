@@ -7591,6 +7591,8 @@
 
   // ===== STEP 13: LOCATIONS & SETS =====
   let v2LocCurrentList = [];
+  const V2_SET_ANGLES = [["angle_left", "45° left"], ["angle_right", "45° right"], ["angle_far_left", "90° left"], ["angle_far_right", "90° right"],
+    ["angle_close", "closer"], ["angle_top", "from above"], ["angle_low", "low angle"]];      // set_views.ANGLES
 
   function getCustomSets(slug) {
     try {
@@ -7873,7 +7875,8 @@
         })
         .map(x => x.loc);
     }
-    v2LocCurrentList = allLocs.map(l => ({ name: l.name, key: l.name.toLowerCase() }));
+    v2LocCurrentList = allLocs.map(l => ({ name: l.name, key: l.name.toLowerCase(),
+      angles: ((diskSetViews[l.name.toLowerCase()] || {}).views || []).filter(v => v.converted_url).map(v => v.id) }));
     const numIn = $("v2LocNewNumber");
     if (numIn && $("v2LocAddForm") && $("v2LocAddForm").classList.contains("hidden")) {
       numIn.value = String(allLocs.length + 1);
@@ -7911,7 +7914,11 @@
         const url = (pick && pick.converted_url) || legacy;
         return url ? `${url}?t=${stamp}` : "";
       };
-      v2LocCurrentList.forEach((l, i) => { l.url = plateOf(allLocs[i]); });      // the 3D set picker shows them too
+      v2LocCurrentList.forEach((l, i) => { l.url = plateOf(allLocs[i]); });
+      const with3d = v2LocCurrentList.some(l => !l.url);         // the 3D rooms are for sets with no picture
+      if ($("bV2LocBlenderAngles")) $("bV2LocBlenderAngles").classList.toggle("hidden", !with3d);
+      const ready = v2LocCurrentList.filter(l => l.url).length;
+      if ($("bV2LocAngles") && !$("bV2LocAngles").dataset.busy) $("bV2LocAngles").disabled = !ready;
       window.StudioCentre.plates($("v2LocPlates"), allLocs.map((loc, i) => {
         const key = loc.name.toLowerCase();
         return {
@@ -8205,14 +8212,13 @@
       // the set from other camera places, drawn from its own picture (set_views.py): Step 18 uses them
       const btnAngles = document.createElement("button");
       btnAngles.type = "button";
-      btnAngles.className = "btn btn--secondary v2-set-angles";
+      btnAngles.className = "btn btn--primary v2-set-angles";
       btnAngles.style.cssText = "padding:3px 8px;font-size:11px;";
       btnAngles.textContent = "🎥 Make Camera Angles";
       btnAngles.title = "Draw this set from 7 other camera places, from its own picture (about 20 seconds each). Step 18 uses them.";
       btnAngles.disabled = !viewsList.some(v => v.id === "main" && v.has_converted);
       btnAngles.addEventListener("click", async () => {
-        const all = [["angle_left", "45° left"], ["angle_right", "45° right"], ["angle_far_left", "90° left"], ["angle_far_right", "90° right"],
-          ["angle_close", "closer"], ["angle_top", "from above"], ["angle_low", "low angle"]];
+        const all = V2_SET_ANGLES;
         let todo = all.filter(([id]) => !viewsList.some(v => v.id === id && v.has_converted));
         if (!todo.length) {
           if (!confirm(`${loc.name} already has every camera angle. Draw them all again?`)) return;
@@ -9298,6 +9304,42 @@
     const bAnim = $("bV2ShotsBlenderAnimatic");
     if (bAnim && !bAnim.dataset.blBound) { bAnim.dataset.blBound = "1"; bAnim.addEventListener("click", () => runShotsBlender(true, bAnim)); }
 
+    // Step 13: the camera angles of every set that has a picture, one after the other
+    const bAllAng = $("bV2LocAngles");
+    if (bAllAng && !bAllAng.dataset.blBound) {
+      bAllAng.dataset.blBound = "1";
+      bAllAng.addEventListener("click", async () => {
+        const slug = _slug();
+        const out = $("v2LocBlenderOut");
+        const say = (text, bad) => { out.classList.remove("hidden"); out.style.color = bad ? "var(--c-red)" : ""; out.textContent = text; };
+        if (!slug) { alert("Pick a book in Step 01 first."); return; }
+        const todo = v2LocCurrentList.filter(s => s.url).map(s => ({ ...s, angles: V2_SET_ANGLES.filter(([id]) => !(s.angles || []).includes(id)) }))
+          .filter(s => s.angles.length);
+        const total = todo.reduce((n, s) => n + s.angles.length, 0);
+        if (!total) { say("Every set with a picture already has its camera angles. To draw a set's again, use the button on its card."); return; }
+        if (!confirm(`Draw ${total} camera angles of ${todo.length} set(s): ${todo.map(s => s.name).join(", ")}?\n\nAbout ${Math.max(1, Math.round(total / 3))} minutes. Your sets' pictures are not changed.`)) return;
+        const orig = bAllAng.textContent;
+        bAllAng.dataset.busy = "1";
+        bAllAng.disabled = true;
+        let made = 0;
+        const failed = [];
+        for (const s of todo) {
+          try {
+            for (const [id, words] of s.angles) {
+              say(`🎥 ${s.name}: ${words} (${made + 1} of ${total})…`);
+              await callApi("/api/v2_set_angle", { project: slug, name: s.name, angle: id });
+              made += 1;
+            }
+          } catch (err) { failed.push(`${s.name}: ${err.message || err}`); }
+        }
+        delete bAllAng.dataset.busy;
+        bAllAng.disabled = false;
+        bAllAng.textContent = orig;
+        await loadV2Locations();
+        say(`${made} of ${total} camera angles made (on the set cards below).` + (failed.length ? ` Not made: ${failed.join(" · ")}` : ""), failed.length > 0);
+      });
+    }
+
     // 2. Step 13: Multi-Angle Consistent 3D Set Plates
     const bSetAng = $("bV2LocBlenderAngles");
     if (bSetAng && !bSetAng.dataset.blBound) {
@@ -9364,7 +9406,8 @@
         if (!v2LocCurrentList.length) { say("This project has no sets yet. Add one with ➕ Add Set first.", true); return; }
         if (!out.classList.contains("hidden") && out.querySelector(".v2-set-picker")) { out.classList.add("hidden"); return; }
         say("");
-        const sets = v2LocCurrentList.slice();
+        const sets = v2LocCurrentList.filter(s => !s.url);        // a set with a picture has its camera angles instead
+        if (!sets.length) { say("Every set has a picture. Use 🎥 Make Camera Angles for other views of them."); return; }
         const panel = document.createElement("fieldset");
         panel.className = "v2-set-picker";
         panel.style.cssText = "border:0;margin:0;padding:0;min-width:0";
@@ -9374,7 +9417,7 @@
         const note = document.createElement("div");
         note.style.cssText = "margin-bottom:8px;color:var(--c-muted)";
         note.textContent = "Each set you tick is built by itself, from its own description only. Nothing is shared between sets, and sets you leave out are not changed. "
-          + "Blender's room will not match the set's picture. For other views of the picture, use 🎥 Make Camera Angles on the set's card.";
+          + "Only sets with no picture are listed: a set that has one gets its other views from 🎥 Make Camera Angles.";
         const grid = document.createElement("div");
         grid.style.cssText = "display:grid;grid-template-columns:repeat(auto-fill, minmax(170px, 1fr));gap:8px";
         const go = document.createElement("button");
@@ -9598,12 +9641,12 @@
         liveBtn.disabled = true;
         liveBtn.textContent = "⏳ Launching Blender…";
         try {
-          const payload = { project: slug };
+          const payload = { project: slug, context: ctxKind };
           if (ctxKind === "keyframe" && typeof v2KfState !== "undefined" && v2KfState.activeScene && v2KfState.activeScene !== "ALL") {
-            payload.scene = v2KfState.activeScene;
+            payload.scene_id = v2KfState.activeScene;
           }
-          const res = await callApi("/api/v2_blender_live_launch", payload);
-          const msg = `✓ Launched standalone Blender 5.4 (PID ${res.pid || "?"}) with Live MCP Bridge on port ${res.port || 9876}.`;
+          const res = await callApi("/api/mcp/blender/launch_live", payload);
+          const msg = `✓ ${res.message}`;
           if (ctxKind === "cast" && $("v2TurnStatus")) $("v2TurnStatus").textContent = msg;
           else if (ctxKind === "keyframe" && $("v2KfStatus")) $("v2KfStatus").textContent = msg;
           else if ($("v2LocBlenderOut")) {

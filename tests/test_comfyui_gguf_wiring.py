@@ -165,6 +165,7 @@ def test_sd_cli_winerror_4551_falls_back_to_comfyui_and_raises_clear_error_when_
 
 
 def test_comfyui_lifecycle_autostart_and_clean_stop(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr("local_runners.comfyui_lifecycle.lost_the_card", lambda *a, **k: False)   # not the real one running here
     import subprocess
     from local_runners import comfyui_lifecycle as lc
 
