@@ -4477,6 +4477,16 @@ def _keyframe_model_is_klein4b(pd: Path, out_png: Path, engine: str) -> bool:
     return pick in ("flux2-klein-4b", "pack:image-flux2-klein") or "klein-4b" in pick or "klein_4b" in pick
 
 
+def _size_guide_model_ok(pd: Path, shot_id: str, engine: str = "") -> bool:
+    """The model that draws this shot follows the size guide: FLUX.2 Klein 4B does not (it put the boy behind the ottoman,
+    2026-12-27), and it is the one that draws when nothing is picked."""
+    out_png = pd / "keyframes" / f"{shot_id}.png"
+    pick = engine.strip().lower()
+    if pick in ("", "auto", "local", "computer"):
+        pick = _infer_step_default_model(out_png).lower() or "flux2-klein-4b"
+    return "klein-4b" not in pick and "klein_4b" not in pick
+
+
 def _render_compiled_keyframe(r: Request, slug: str, pd: Path, shot_id: str, prompt: str, out_png: Path,
                               rel_url: str, found: list[Any]) -> dict[str, Any] | None:
     """Step 18 with the compiled prompt (shot_compiler): the approved pictures carry identity, the prompt names each
@@ -4503,7 +4513,19 @@ def _render_compiled_keyframe(r: Request, slug: str, pd: Path, shot_id: str, pro
     # the shot laid out in 3D (Blender): where each one stands, how big, sitting or standing, the camera. It goes in
     # as the last picture, named as a sketch to copy places and sizes from only (as the start image it was ignored
     # with reference pictures, and without them FLUX.2 klein painted its grey blocks; robot film 2026-12-11)
-    use_layout = r.body.get("use_blender_layout")
+    # the set's picture with the cast in it at their true sizes (size_guide.py) instead of the empty set, once the user
+    # has given the set its scale in Step 13
+    guide = None
+    if r.body.get("size_guide") is not False and _size_guide_model_ok(pd, shot_id, str(r.body.get("engine") or "")):
+        from studio_app import size_guide
+        try:
+            guide = size_guide.make(pd, plan, shot_id)
+        except Exception as e:  # noqa: BLE001  the shot is drawn without it
+            log.warning("Step 18 %s: no size guide: %s", shot_id, e)
+        if guide is not None:
+            sent, refs = size_guide.apply(sent, refs, plan["roles"], guide, str(plan.get("set") or "set"))
+            crowded = False                 # everyone is in the guide already: one drawing, not the two passes
+    use_layout = r.body.get("use_blender_layout") if guide is None else False      # one guide, not two
     if use_layout is None:      # on unless turned off for this render or for the Studio (STUDIO_SHOT_LAYOUTS=0)
         use_layout = os.environ.get("STUDIO_SHOT_LAYOUTS", "1").strip().lower() not in ("0", "false", "no", "off")
         # ...and off where the grey sketch does more harm than good (Gemini B2): FLUX.2 Klein 4B copies its blocks into
@@ -4624,6 +4646,7 @@ def _render_compiled_keyframe(r: Request, slug: str, pd: Path, shot_id: str, pro
         "roles": [{k: v for k, v in x.items() if k != "path"} for x in plan["roles"]],
         "characters": plan["cast"],
         "layout": str(layout) if layout is not None else "",
+        "size_guide": str(guide["path"]) if guide is not None else "",
         "rendered_with_findings": [p for p, _ in found],
         "cast_check": {k: cast_qa.get(k) for k in ("ran", "off", "passed", "problems", "figures", "rerenders", "model",
                                                    "fixed_by")},
@@ -5350,10 +5373,15 @@ def _v2_keyframe_angle_shift(r: Request):
 
     kf_ctx = keyframe_context.load_keyframe_project_context(slug, pd)
     heading = ""
+    shots: dict[str, dict[str, Any]] = {}
     for sc in sl_data.get("scenes") or []:
         if str(sc.get("id") or sc.get("scene") or "") == sc_id:
             heading = str(sc.get("heading") or "")
+            shots = {f"{sc_id}-{int(x.get('n') or i):02d}": x for i, x in enumerate(sc.get("shots") or [], 1) if isinstance(x, dict)}
             break
+
+    def _set_of(sid: str) -> Path | None:
+        return keyframe_context.match_location_context(kf_ctx, heading, shots.get(sid))[1]
 
     # Pick source room/frame: explicit source_id -> pinned Scene Anchor -> previous rendered shot -> Step 13 Set Plate
     src_png: Path | None = None
@@ -5366,7 +5394,7 @@ def _v2_keyframe_angle_shift(r: Request):
         raw_anchors = meta.get("anchors")
         if isinstance(raw_anchors, dict):
             aid = str(raw_anchors.get(sc_id) or "").strip()
-            if aid and aid != shot_id:
+            if aid and aid != shot_id and _set_of(aid) == _set_of(shot_id):
                 cand = kf_dir / f"{aid}.png"
                 if cand.is_file() and cand.stat().st_size > 200:
                     src_png, src_label = cand, f"Anchor {aid}"
@@ -5374,11 +5402,11 @@ def _v2_keyframe_angle_shift(r: Request):
         for pn in range(sh_num - 1, 0, -1):
             cid = f"{sc_id}-{pn:02d}"
             cand = kf_dir / f"{cid}.png"
-            if cand.is_file() and cand.stat().st_size > 200:
+            if cand.is_file() and cand.stat().st_size > 200 and _set_of(cid) == _set_of(shot_id):
                 src_png, src_label = cand, cid
                 break
     if src_png is None and heading:
-        _ltok, set_p, _lnames = keyframe_context.match_location_context(kf_ctx, heading)
+        set_p = _set_of(shot_id)
         if set_p and set_p.is_file():
             src_png, src_label = set_p, f"Set Plate ({set_p.stem})"
     if src_png is None:
@@ -5481,6 +5509,10 @@ def _infer_step_default_model(out_path: Path) -> str:
         if part in low:
             step_num = str(step)
             break
+    folder = re.search(r"/steps/(\d\d)_[^/]+/", low)          # the picture's own step folder: steps/13_static_sets/sets/den.png
+    if not step_num and folder and int(folder.group(1)) in (step_numbers.PROPS, step_numbers.CAST, step_numbers.TURNAROUNDS,
+                                                            step_numbers.SETS, step_numbers.KEYFRAMES, step_numbers.VIDEO):
+        step_num = str(int(folder.group(1)))
     if not step_num:
         return ""
     if step_num == str(step_numbers.KEYFRAMES):         # a shot's own pick on its card (keyframes_v2.json shot_models)
@@ -5493,8 +5525,11 @@ def _infer_step_default_model(out_path: Path) -> str:
         except (OSError, ValueError, AttributeError):
             pass
     doc: Any = {}
+    import step_layout
     for parent in list(out_path.parents)[:4]:
-        sm_path = parent / "step_models.json"
+        # the picks are in steps/03_hardware: beside the project folder they were never found, and the picked model
+        # (FLUX.2 Klein 9B) was shown on the page while 4B drew every keyframe (2026-12-27)
+        sm_path = step_layout.project_path(parent) / "step_models.json"
         if sm_path.is_file():
             try:
                 doc = json.loads(sm_path.read_text(encoding="utf-8"))

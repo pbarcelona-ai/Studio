@@ -432,10 +432,8 @@ def run_deterministic_shot_sanity(data: dict[str, Any], pd: Path) -> list[dict[s
             sets_custom = {}
 
     all_fixes: list[dict[str, Any]] = []
-    for sc in data.get("scenes") or []:
-        if not isinstance(sc, dict):
-            continue
-        heading = str(sc.get("heading") or "").lower()
+    for sc in [part for x in data.get("scenes") or [] if isinstance(x, dict) for part in scenes_by_set(x)]:
+        heading = str(sc.get("set_name") or sc.get("heading") or "").lower()
         set_desc = str(sc.get("set_visual_description") or "")
         if not set_desc:
             for sk, sv in sets_custom.items():
@@ -444,6 +442,17 @@ def run_deterministic_shot_sanity(data: dict[str, Any], pd: Path) -> list[dict[s
                     break
         all_fixes.extend(apply_deterministic_shot_fixes(sc, set_description=set_desc))
     return all_fixes
+
+
+def scenes_by_set(sc: dict[str, Any]) -> list[dict[str, Any]]:
+    """The scene in parts, one for each set its shots play in (Step 18's Set list), so a shot is checked against its own
+    room. The shots are the same objects: a fix made in a part is in the scene. One set: the scene itself."""
+    shots = [sh for sh in sc.get("shots") or [] if isinstance(sh, dict)]
+    names = list(dict.fromkeys(str(sh.get("set_name") or "") for sh in shots))
+    if names in ([], [""]):
+        return [sc]
+    return [{**sc, "shots": [sh for sh in shots if str(sh.get("set_name") or "") == n],
+             **({"set_name": n, "set_visual_description": "", "set_lighting": ""} if n else {})} for n in names]
 
 
 def run_project_shot_continuity_audit(
@@ -492,7 +501,7 @@ def run_project_shot_continuity_audit(
         if desc:
             return desc, light
         heading = str(sc_obj.get("heading") or "")
-        loc_tok, _img, _names = keyframe_context.match_location_context(ctx, heading)
+        loc_tok, _img, _names = keyframe_context.match_location_context(ctx, heading, sc_obj)
         if loc_tok:
             return loc_tok, light
         for nk, rec in locations.items():
@@ -508,8 +517,9 @@ def run_project_shot_continuity_audit(
     engine_used = "deterministic"
 
     say(f"Shot continuity: {len(target_scenes)} scene(s) to check (props, surfaces, scale).")
+    parts = [part for sc in target_scenes for part in scenes_by_set(sc)]
     # 1. Deterministic pass first across all target scenes + collect set/cast blind spots
-    for sc in target_scenes:
+    for sc in parts:
         sc_id = str(sc.get("id") or sc.get("scene") or "")
         say(f"Scene {sc_id}: built-in checks")
         s_desc, _s_light = _resolve_scene_set(sc)
@@ -537,11 +547,11 @@ def run_project_shot_continuity_audit(
             )
             return sc_id, fx, eng
 
-        if len(target_scenes) == 1:
-            llm_results = [_audit_one(target_scenes[0])]
+        if len(parts) == 1:
+            llm_results = [_audit_one(parts[0])]
         else:
-            with ThreadPoolExecutor(max_workers=min(4, len(target_scenes))) as pool:
-                llm_results = map_in_run(pool, _audit_one, target_scenes)
+            with ThreadPoolExecutor(max_workers=min(4, len(parts))) as pool:
+                llm_results = map_in_run(pool, _audit_one, parts)
 
         for sc_id, fx_list, eng in llm_results:
             if eng:
@@ -553,7 +563,7 @@ def run_project_shot_continuity_audit(
                     all_fixes.append(fx)
                     touched_scene_ids.add(sc_id)
 
-        for sc in target_scenes:
+        for sc in parts:
             raw_bs = sc.pop("_audit_blind_spots", None)
             if isinstance(raw_bs, list):
                 for b in raw_bs:

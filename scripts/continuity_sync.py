@@ -803,6 +803,8 @@ def sync_shot_edit(
             "camera_notes",
             "subject_action",
             "cast",
+            "set_name",
+            "set_view",
         )
     ):
         new_prompt = ""

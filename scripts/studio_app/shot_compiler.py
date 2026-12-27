@@ -390,13 +390,16 @@ def plan_for(pd: Path, slug: str, sc: dict[str, Any], sh: dict[str, Any], *,
 
     # 2. the set: its Step 13 plate
     heading = str(sc.get("heading") or "")
-    set_key, set_png, _hits = keyframe_context.match_location_context(ctx, heading)
+    own_set = keyframe_context.picked_set(ctx, sh)            # the set the user gave this shot in Step 18
+    set_key, set_png, _hits = keyframe_context.match_location_context(ctx, heading, sh)
+    heading = keyframe_context.shot_heading(ctx, heading, sh)
     from studio_app import set_views
     seen_from = set_views.for_shot(ctx, set_png, sh)          # the set as this shot's camera sees it
     set_png = seen_from["path"]
     # match_location_context answers with the location's description: name the set by its record name ("ROOFTOP")
-    loc_rec = next((v for v in (ctx.get("locations") or {}).values()
-                    if set_key and set_key in (str(v.get("token") or ""), str(v.get("name") or ""))), None)
+    loc_rec = ({"token": "", **((ctx.get("locations") or {}).get(own_set) or {}), "name": _hits[0]} if own_set else
+               next((v for v in (ctx.get("locations") or {}).values()
+                    if set_key and set_key in (str(v.get("token") or ""), str(v.get("name") or ""))), None))
     place = str((loc_rec or {}).get("name") or keyframe_context._plain_place(heading) or "the location")
     place = re.sub(r"^(?:the|a|an)\s+", "", place.strip(), flags=re.IGNORECASE) or "location"
     set_line = ""

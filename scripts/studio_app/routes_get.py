@@ -1497,7 +1497,7 @@ def _v2_keyframes(r: Request):
                 sc_set_plate_url = f"/file/{slug}/{sc_set_img.relative_to(pd).as_posix()}"
             except ValueError:
                 sc_set_plate_url = ""
-        elif heading or sc_loc_names:
+        elif (heading or sc_loc_names) and not all(keyframe_context.picked_set(ctx, x) for x in sc.get("shots") or [{}]):
             loc_label = sc_loc_names[0] if sc_loc_names else heading
             loc_key = loc_label.lower()
             if loc_key not in seen_missing_locs:
@@ -1544,7 +1544,8 @@ def _v2_keyframes(r: Request):
 
             cam_mode = "none"
             rec_strength: float | None = None
-            if prev_sh_raw is not None:
+            if prev_sh_raw is not None and (keyframe_context.match_location_context(ctx, heading, prev_sh_raw)[1]
+                                            == keyframe_context.match_location_context(ctx, heading, sh)[1]):
                 cam_mode, rec_strength = keyframe_context.detect_camera_continuity(
                     sh, prev_sh_raw, effective_prompt, prev_prompt_eff
                 )
@@ -1601,6 +1602,7 @@ def _v2_keyframes(r: Request):
                 "char_refs": [c for c in info["char_refs"] if c["name"] not in left_out],
                 "matched_locations": info["matched_locations"],
                 "set_ref_url": info["set_ref_url"],
+                "set_name": info["set_name"],
                 "set_view": info["set_view"],
                 "default_prompt": default_prompt,
                 "legacy_prompt": info.get("legacy_prompt", ""),   # the old builder's text (prompt_mode "legacy")
@@ -1639,6 +1641,7 @@ def _v2_keyframes(r: Request):
         scenes.append({
             "id": sc_id,
             "heading": heading,
+            "set_label": sc_loc_names[0] if sc_loc_names else "",
             "timeline_start": sc_tc_start,
             "timeline_end": sc_tc_end,
             "timeline_range": f"{_fmt_tc(sc_tc_start)} – {_fmt_tc(sc_tc_end)}",
@@ -1685,6 +1688,7 @@ def _v2_keyframes(r: Request):
         "cast_sheets": cast_sheets,
         "end_views_used": _uses_end_view(pd),
         "cast_names": sorted({str(rec["name"]) for rec in ctx["cast_profiles"].values() if rec.get("name")}),
+        "set_choices": [{"id": k, "label": keyframe_context.set_label(ctx, k)} for k in sorted(ctx["set_images"])],
         "set_plates_count": ctx["set_plates_count"],
         "missing_set_plates": missing_set_plates,
         "total_shots": total_shots,
@@ -2237,7 +2241,7 @@ def _v2_sets_hidden(r: Request):
     views_path = pd / "sets_views.json"
     if views_path.is_file():
         try:
-            from . import routes_post
+            from . import routes_post, size_guide
             routes_post.list_lost_set_pictures(pd)
             raw_v = json.loads(views_path.read_text(encoding="utf-8")) or {}
             raw_sets = raw_v.get("sets") if isinstance(raw_v, dict) else {}
@@ -2275,6 +2279,7 @@ def _v2_sets_hidden(r: Request):
                             "has_converted": conv_ok,
                             "converted_url": f"/file/{slug}/{conv_rel}" if conv_ok else "",
                             "converted_rel": conv_rel if conv_ok else "",
+                            "scale": size_guide.state(pd / conv_rel, vw) if conv_ok else "",
                             "is_baseline": bool(b_vid and vid == b_vid and b_url),
                         })
                     set_views[sk_low] = {

@@ -475,6 +475,12 @@ def sync_baselined_set_from_image(
     sl_path = pd / "shots" / "shotlist.json"
     shots_reconciled = 0
     matching_scene_ids: set[str] = set()
+
+    def _plays_here(sh: dict[str, Any], sc_id: str) -> bool:
+        """The shot is in this set: by its own pick in Step 18, else by its scene's heading."""
+        own = _norm_loc(str(sh.get("set_name") or ""))
+        return own == norm_target if own else sc_id in matching_scene_ids
+
     sl_data: dict[str, Any] = {}
     if sl_path.is_file():
         try:
@@ -502,7 +508,7 @@ def sync_baselined_set_from_image(
                 sc["set_lighting"] = new_light
             scene_touched = True
             for idx, sh in enumerate(sc.get("shots") or [], start=1):
-                if not isinstance(sh, dict):
+                if not isinstance(sh, dict) or not _plays_here(sh, sc_id):
                     continue
                 n = int(sh.get("n") or idx)
                 sid = f"{sc_id}-{n:02d}"
@@ -554,7 +560,7 @@ def sync_baselined_set_from_image(
     # 4. Step 18 (`keyframes_v2.json`) — rebuild unlocked prompts for all scenes at this location
     keyframes_updated = 0
     keyframes_skipped_locked = 0
-    if matching_scene_ids and sl_data:
+    if sl_data:
         meta_path = pd / "keyframes_v2.json"
         meta: dict[str, Any] = {}
         if meta_path.is_file():
@@ -573,11 +579,9 @@ def sync_baselined_set_from_image(
             if not isinstance(sc, dict):
                 continue
             sc_id = str(sc.get("id") or sc.get("scene") or "").strip()
-            if sc_id not in matching_scene_ids:
-                continue
             heading = str(sc.get("heading") or "")
             for idx, sh in enumerate(sc.get("shots") or [], start=1):
-                if not isinstance(sh, dict):
+                if not isinstance(sh, dict) or not _plays_here(sh, sc_id):
                     continue
                 n = int(sh.get("n") or idx)
                 sid = f"{sc_id}-{n:02d}"

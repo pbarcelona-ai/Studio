@@ -3727,6 +3727,26 @@
   border: 1px solid var(--c-line);
   border-radius: 10px;
 }
+.size-guide { width: min(1180px, 96vw); max-width: 96vw; max-height: 96vh; overflow: auto; }
+.size-guide__stage { position: relative; width: min(100%, calc(62vh * 1.75)); margin: 8px auto; line-height: 0; overflow: hidden; touch-action: none; user-select: none; }
+.size-guide__stage > img { width: 100%; height: auto; display: block; }
+.size-guide__layer { position: absolute; inset: 0; line-height: 1.3; }
+.size-guide__line { position: absolute; width: 4px; margin-left: -2px; background: #f59e0b; box-shadow: 0 0 0 1px #000; pointer-events: none; }
+.size-guide__floor { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; overflow: visible; }
+.size-guide__floor line { stroke: #22c55e; stroke-width: 6; }
+.size-guide__tag { position: absolute; transform: translate(10px, -4px); padding: 1px 6px; border-radius: 4px; background: #000c; color: #fff; font-size: 12px; pointer-events: none; }
+.size-guide__dot { position: absolute; width: 20px; height: 20px; margin: -10px 0 0 -10px; padding: 0; border: 2px solid #000; border-radius: 50%; background: #f59e0b; cursor: grab; z-index: 2; }
+.size-guide__dot--floor { background: #22c55e; }
+.size-guide__dot:focus-visible, .size-guide__figure:focus-visible { outline: 3px solid #fff; outline-offset: 2px; }
+.size-guide__ghost { position: absolute; aspect-ratio: 0.32; transform: translateX(-50%); background: #cbd5e1b3; border: 1px solid #000; border-radius: 45% 45% 12% 12% / 18% 18% 4% 4%; pointer-events: none; }
+.size-guide__figure { position: absolute; transform: translateX(-50%); padding: 0; border: 0; background: none; cursor: grab; overflow: visible; }
+.size-guide__figure img { width: 100%; display: block; object-fit: fill; clip-path: none; }
+.size-guide__figure { clip-path: inset(-40px -80px 0 -80px); }
+.size-guide__figure span { position: absolute; left: 50%; top: -20px; transform: translateX(-50%); padding: 1px 6px; border-radius: 4px; background: #000c; color: #fff; font-size: 11px; white-space: nowrap; }
+.size-guide__row { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin: 4px 0; font-size: 13px; }
+.size-guide__row input { width: 4.5em; }
+.size-guide__say { min-height: 1.4em; font-size: 13px; }
+.size-guide__buttons { display: flex; flex-wrap: wrap; gap: 8px; justify-content: flex-end; }
 .step-files-dialog::backdrop { background: color-mix(in srgb, var(--c-sunk) 70%, transparent); }
 .step-files-dialog h2 { margin: 0 0 10px; font-size: 16px; }
 .step-files-dialog h3 { margin: 12px 0 6px; font-size: 12px; color: var(--c-muted); font-weight: 600; }

@@ -8464,6 +8464,18 @@
         });
         vAct.appendChild(btnConvView);
 
+        if (vw.has_converted) {
+          const btnScale = document.createElement("button");
+          btnScale.type = "button";
+          btnScale.className = "btn btn--secondary v2-set-scale";
+          btnScale.textContent = vw.scale === "ok" ? "📏 Scale set ✓" : vw.scale === "older" ? "📏 Set scale again (new picture)" : "📏 Set scale";
+          btnScale.title = "Mark something of known height, so Step 18 draws the characters at their true size in this set";
+          btnScale.addEventListener("click", () => window.V2SizeGuide.setScale({ project: slug, name: loc.name, view: vw.id, label: vw.label, callApi,
+            done: async (kept) => { await loadV2Locations(); msg.textContent = kept ? "✓ Scale saved. Step 18 uses it for this picture." : "✓ Scale removed."; } })
+            .catch(err => { msg.textContent = "Could not open the scale: " + (err.message || err); }));
+          vAct.appendChild(btnScale);
+        }
+
         if (vw.has_converted || vw.has_ref) {
           const btnBase = document.createElement("button");
           btnBase.type = "button";
@@ -13015,8 +13027,29 @@
         }
         card.appendChild(refBar);
         card.appendChild(castEdit.panel);
+        const setRow = v2KfSetRow(sc, shot);
+        if (setRow) card.appendChild(setRow);
         const viewRow = v2KfSetViewRow(sc, shot);
         if (viewRow) card.appendChild(viewRow);
+        if (shot.set_ref_url && (shot.characters || []).length) {
+          const guide = document.createElement("button");
+          guide.type = "button";
+          guide.className = "btn btn--secondary v2-kf-size-guide";
+          guide.style.cssText = "font-size:11px;padding:3px 8px;margin:4px 0";
+          guide.textContent = "📏 Size guide";
+          guide.title = "See the characters at their true size in this set, and move them";
+          guide.addEventListener("click", async () => {
+            guide.disabled = true;
+            try {
+              const why = await window.V2SizeGuide.shotGuide({ project: v2KfState.project, scene: sc.id, shot, callApi,
+                done: async () => { await loadV2Keyframes(); setV2KfStatus(`✓ ${shot.id}: places saved. Generate the picture again to use them.`); } });
+              if (why) setV2KfStatus(`${shot.id}: ${why}`, true);
+            } catch (err) {
+              setV2KfStatus("Could not open the size guide: " + (err.message || err), true);
+            } finally { guide.disabled = false; }
+          });
+          card.appendChild(guide);
+        }
       }
       (shot.cast_notes || []).forEach(t => {              // who the scene check changed or left out (keyframe_context.scene_forms)
         const note = document.createElement("div");
@@ -13902,6 +13935,50 @@
     return { button, panel };
   }
 
+  // Which Step 13 set the shot plays in: the one of the scene heading, or the user's own pick for this shot or the scene.
+  function v2KfSetRow(sc, shot) {
+    const sets = v2KfState.set_choices || [];
+    if (!sets.length) return null;
+    const row = document.createElement("div");
+    row.className = "v2-kf-set";
+    row.style.cssText = "display:grid;grid-template-columns:minmax(0,1fr);gap:4px;margin:4px 0;font-size:11px;color:var(--c-text)";
+    const label = document.createElement("label");
+    label.style.cssText = "display:flex;flex-direction:column;gap:2px;min-width:0";
+    label.append("Set");
+    const sel = document.createElement("select");
+    sel.dataset.setName = shot.id;
+    sel.style.cssText = "width:100%;min-width:0;padding:3px 5px;background:var(--c-sunk);color:var(--c-strong);border:1px solid var(--c-line);border-radius:4px;font-size:11px";
+    [["", `From the scene heading (${sc.set_label || "no set found"})`], ...sets.map(s => [s.id, s.label])]
+      .forEach(([v, t]) => sel.add(new Option(t, v)));
+    sel.value = shot.set_name || "";
+    label.appendChild(sel);
+    const all = document.createElement("button");
+    all.type = "button";
+    all.className = "btn btn--secondary";
+    all.style.cssText = "font-size:11px;padding:3px 8px;justify-self:start";
+    all.textContent = "Use this set for the whole scene";
+    all.title = `Give every shot of ${sc.id} the set shown here`;
+    all.hidden = (sc.shots || []).every(s => (s.set_name || "") === sel.value);
+    const send = async (body, done) => {
+      sel.disabled = all.disabled = true;
+      try {
+        await callApi("/api/shot_edit", { project: v2KfState.project, scene: sc.id, n: Number(shot.n), ...body });
+        await loadV2Keyframes();
+        setV2KfStatus(done);
+      } catch (err) {
+        sel.disabled = all.disabled = false;
+        sel.value = shot.set_name || "";
+        setV2KfStatus("Could not change the set: " + (err.message || err), true);
+      }
+    };
+    const words = () => sel.selectedOptions[0].textContent;
+    const next = "Click Sync Prompt if the card shows it, then generate the picture again.";
+    sel.addEventListener("change", () => send({ action: "edit", fields: { set_name: sel.value } }, `✓ ${shot.id}, set: ${words()}. ${next}`));
+    all.addEventListener("click", () => send({ action: "scene_set", set_name: sel.value }, `✓ Every shot of ${sc.id}, set: ${words()}. ${next}`));
+    row.append(label, all);
+    return row;
+  }
+
   // Where the camera is in the set, and where it ends for a pan or a zoom: the set's finished views from Step 13.
   function v2KfSetViewRow(sc, shot) {
     const sv = shot.set_view || {};
@@ -13972,6 +14049,7 @@
       v2KfState.cast_sheets = data.cast_sheets || [];
       v2KfState.cast_names = data.cast_names || [];
       v2KfState.end_views_used = Boolean(data.end_views_used);
+      v2KfState.set_choices = data.set_choices || [];
       v2KfState.set_plates_count = Number(data.set_plates_count || 0);
       v2KfState.missing_set_plates = data.missing_set_plates || [];
       v2KfState.total_shots = data.total_shots || 0;

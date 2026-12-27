@@ -43,7 +43,7 @@ MOTION_KINDS = ("still", "walk", "run", "jump", "fall", "sit", "hold", "throw", 
                 "rail_train", "liquid", "fire", "hair", "cloth")
 TEXT_FIELDS = ("composition", "lighting", "blocking", "action", "end", "expression", "dialogue", "sound", "angle")
 EDITABLE = (*TEXT_FIELDS, "type", "lens_mm", "height", "movement", "seconds", "transition", "priority", "characters", "props", "source", "camera_notes", "move_why",
-            "set_view", "set_view_end")
+            "set_name", "set_view", "set_view_end", "size_spots")
 MIN_SECONDS, MAX_SECONDS = 1.5, 12.0
 PACE_TOLERANCE = 0.10
 Ask = Callable[[str, str | list[str], str, Callable[[dict], None]], dict]
@@ -347,9 +347,19 @@ def clean_shot(s: dict, n: int) -> dict:
     if why and mv != "static":                    # a locked camera has no move to give a reason for
         out["move_why"] = why
     seen = " ".join(str(out.get(k) or "") for k in ("composition", "blocking", "action"))
-    for k in ("set_view", "set_view_end"):       # the set's views the user picked in Step 18 (studio_app.set_views)
+    for k in ("set_name", "set_view", "set_view_end"):       # the set and its views the user picked in Step 18 (set_views)
         if str(s.get(k) or "").strip():
             out[k] = str(s[k]).strip()
+    spots = s.get("size_spots")                   # where the user put each one in the size guide (studio_app.size_guide)
+    if isinstance(spots, dict) and spots.get("off") is True:
+        out["size_spots"] = {"off": True}         # this shot is drawn without it
+    elif isinstance(spots, dict) and isinstance(spots.get("at"), dict):
+        try:
+            at = {str(n)[:60]: [round(min(1.0, max(0.0, float(v))), 4) for v in xy][:2] for n, xy in spots["at"].items()}
+        except (TypeError, ValueError):
+            raise ValueError("a place in the size guide is two numbers") from None
+        if at and all(len(xy) == 2 for xy in at.values()):
+            out["size_spots"] = {"pic": str(spots.get("pic") or "")[:16], "at": at}
     if s.get("cast_by_user") is True:             # who is in the shot is the user's own pick (set_cast): no check changes it
         out["cast_by_user"] = True
         out["cast_auto"] = [str(x)[:60] for x in s.get("cast_auto") or [] if str(x).strip()]
@@ -1284,6 +1294,21 @@ def edit_shot(pdir: Path, sid: str, n: int, fields: dict) -> dict:
         raise ShotListError(str(e)) from e
     save(pdir, d)
     return sc["shots"][n - 1]
+
+
+def set_scene_place(pdir: Path, sid: str, name: str) -> list[int]:
+    """Every shot of the scene in the set `name` ("": the set of the scene heading). The numbers of the shots changed."""
+    d = load(pdir)
+    changed = []
+    for sh in _scene(d, sid)["shots"]:
+        if str(sh.get("set_name") or "") != name:
+            sh.pop("set_name", None)
+            if name:
+                sh["set_name"] = name
+            changed.append(int(sh["n"]))
+    if changed:
+        save(pdir, d)
+    return changed
 
 
 def move_shot(pdir: Path, sid: str, n: int, to: int) -> list[dict]:

@@ -138,12 +138,16 @@ def duplicate_characters(text: str, names: list[str], *, views: bool = True) -> 
     for name in names:
         n = re.escape(name.lower())
         p = re.escape(_plural(name))
+        twice = rf"\b{n}\s*(?:,|and|&)\s*{n}\b(?!-)"
         if " " in name.strip():                              # "two foxes" is two of the RED FOX
-            n = f"(?:{n}|{re.escape(_short(name))})"
+            # "TOMMY, CAPTAIN TOMMY" are two characters; "Tommy and Tommy" is one twice
+            s, first = re.escape(_short(name)), re.escape(name.lower()[:-len(_short(name))])
+            twice += rf"|(?<!{first})\b{s}\s*(?:,|and|&)\s*{s}\b(?!-)"
+            n = f"(?:{n}|{s})"
             p = f"(?:{p}|{re.escape(_plural(_short(name)))})"
         # (?!-): "several fox-lengths away" is a distance, not foxes
         for rx in (rf"\b{COUNT}\s+(?:\w+\s+)?(?:{n}|{p})\b(?!-)", rf"\b{OTHER}\s+(?:\w+\s+)?{n}\b(?!-)",
-                   rf"\b{n}\s*(?:,|and|&)\s*{n}\b(?!-)"):
+                   twice):
             hits += [m.group(0) for m in re.finditer(rx, low, re.IGNORECASE)]
     if views:
         hits += [m.group(0) for m in MANY_VIEWS.finditer(low)]

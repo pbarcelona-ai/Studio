@@ -221,7 +221,7 @@ def audit_project_plates(slug: str, pd: Path) -> dict[str, Any]:
 
             # Location / Set plate for this shot
             if heading:
-                _loc_tok, set_img, matched_locs = match_location_context(ctx, heading)
+                _loc_tok, set_img, matched_locs = match_location_context(ctx, heading, sh)
                 loc_label = matched_locs[0] if matched_locs else heading
                 pkey = f"set_{_safe_id(loc_label)}"
                 if set_img and set_img.is_file():

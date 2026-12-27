@@ -1685,6 +1685,7 @@
             <li><span>Give each set its picture: use <strong>Import Reference Photo</strong>, or make one with <strong>Generate Set Plate</strong>.</span></li>
             <li><span>Check lighting, layout, and atmosphere consistency across all set plates.</span></li>
             <li><span>When the pictures are right, click <strong>Make Camera Angles</strong> above for every set, or on one set's card. It draws the same place from 7 other camera positions (about 20 seconds each) for Step 18's shots, pans and zooms. If you change the set's picture later, make the angles again.</span></li>
+            <li><span>Click <strong>Set scale</strong> on each set picture you will use. Mark something near and something far whose heights you know, and the open floor where people stand. Step 18 then draws the characters at their true size. Each camera angle needs its own scale.</span></li>
             <li><span><em>(Optional)</em> <strong>Render 3D Multi-Angle Set</strong>: tick the sets to build, then click <strong>Build ticked sets</strong>. Each is a simple Blender room made from that set's own description. The button is shown only while a set has no picture.</span></li>
             <li><span>Click <strong>Approve &amp; Next: Shot List</strong>.</span></li>
           </ol>
@@ -2186,7 +2187,9 @@
           <ol class="step-flow-guide__list">
             <li><span>Select a scene pill (click <strong>Sync Scene Prompts</strong> if you edited Steps 02–14, or render <strong>3D Shot Layouts (Blender)</strong>).</span></li>
             <li><span>Check who is in each shot. To change it, click <strong>Characters</strong> on the shot's card, tick who belongs, and click <strong>Save characters</strong>. <strong>Use Studio's choice</strong> undoes it. If a note says a character was left out, link the two forms in Step 11 or tick the right one here.</span></li>
+            <li><span>To film a shot in another set, choose it in <strong>Set</strong> on the shot's card. <strong>Use this set for the whole scene</strong> gives it to every shot of the scene. The list has every Step 13 set with a picture. If the shot's action or composition names things of the old room, change that text in Step 14.</span></li>
             <li><span>Choose the camera's place in <strong>Set view</strong>. Automatic follows the shot's camera height and angle. The views come from <strong>Make Camera Angles</strong> in Step 13.</span></li>
+            <li><span>Click <strong>Size guide</strong> on a shot's card to see the characters at their true size in the set, and drag them to where they stand. It needs the set's <strong>Set scale</strong> from Step 13 and the <strong>FLUX.2 Klein 9B</strong> model. Close-ups and over-the-shoulder shots do not use it.</span></li>
             <li><span><em>(Optional)</em> For a pan or zoom, choose where the camera stops in <strong>Camera ends on</strong>. First pick a <strong>Wan2GP</strong> model at the top of Step 19: only Wan2GP uses the end picture, and it is drawn together with the keyframe.</span></li>
             <li><span>If a card shows <strong>Sync Prompt</strong>, its saved prompt is older than your latest changes: click it, then <strong>Save Prompts Only</strong>.</span></li>
             <li><span>Click <strong>Generate Scene Keyframes</strong> to render the scene filmstrip, then re-roll, edit, or upload individual shot stills as needed.</span></li>
@@ -5495,6 +5498,7 @@ projects/characters/main/references/adam/ref_02.png" autocomplete="off"></textar
 <script src="/static/js/media_live.js" defer></script>
 <script src="/static/js/step_apps.js" defer></script>
 <script src="/static/js/prompt_chat.js" defer></script>
+<script src="/static/js/size_guide.js" defer></script>
 <script src="/static/js/home.js" defer></script>
 </body>
 </html>

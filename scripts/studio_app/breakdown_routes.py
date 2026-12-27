@@ -153,6 +153,17 @@ def _sl_get(r: Request):
         return {"list": None, "gate": {"approved": False, "approved_at": "", "changed_since": False}}
 
 
+def _known_set(d, r: Request, name: object) -> str:
+    """The Step 13 set the page names, checked: it has a picture. "" is the set of the scene heading."""
+    key = str(name or "").strip()
+    if key:
+        from . import keyframe_context
+        ctx = keyframe_context.load_keyframe_project_context(str(r.body.get("project") or d.name), d)
+        if not keyframe_context.picked_set(ctx, {"set_name": key}):
+            raise PlanError(f"The set '{key}' has no picture in Step 13. Make one there first.")
+    return key
+
+
 @route("POST", "/api/shot_edit")
 def _sl_edit(r: Request):
     import continuity_sync
@@ -167,10 +178,18 @@ def _sl_edit(r: Request):
             fields = r.body.get("fields")
             if not isinstance(fields, dict):
                 raise PlanError("fields must be an object")
+            _known_set(d, r, fields.get("set_name"))
             shot_list.edit_shot(d, sid, n, fields)
             sync_report = continuity_sync.sync_shot_edit(
                 d, str(r.body.get("project") or d.name), scene_id=sid, shot_n=n, fields=fields,
             )
+        elif action == "scene_set":                          # Step 18: the whole scene in one set
+            name = _known_set(d, r, r.body.get("set_name"))
+            for k in shot_list.set_scene_place(d, sid, name):
+                one = continuity_sync.sync_shot_edit(d, str(r.body.get("project") or d.name), scene_id=sid, shot_n=k,
+                                                     fields={"set_name": name})
+                for part in ("updated_steps", "changes", "preserved"):
+                    sync_report[part] += [x for x in one.get(part) or [] if x not in sync_report[part]]
         elif action == "move":
             shot_list.move_shot(d, sid, n, int(r.body.get("to", 0)))
         elif action == "delete":
@@ -178,7 +197,7 @@ def _sl_edit(r: Request):
         elif action == "add":
             shot_list.add_shot(d, sid, n)
         else:
-            raise PlanError("action is edit, move, delete or add")
+            raise PlanError("action is edit, scene_set, move, delete or add")
     except (TypeError, ValueError, shot_list.ShotListError) as e:
         raise PlanError(str(e)) from e
     res = _sl_view(d)

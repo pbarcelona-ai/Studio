@@ -161,6 +161,14 @@ def test_render_holds_a_prompt_with_findings_until_you_choose(tmp_path, monkeypa
     assert record["prompt"] == res["prompt"] and record["rendered_with_findings"] == []
 
 
+def test_a_name_inside_a_longer_name_is_another_character():
+    names = ["CAPTAIN TOMMY", "PILOT BITS"]                     # TOMMY and BITS have cards of their own
+    dup = prompt_review.duplicate_characters
+    assert dup("TOMMY, CAPTAIN TOMMY and PILOT BITS. CAPTAIN TOMMY, TOMMY. Tommy and Captain Tommy.", names) == []
+    assert dup("CAPTAIN TOMMY and CAPTAIN TOMMY", names) == ["CAPTAIN TOMMY and CAPTAIN TOMMY"]
+    assert dup("Tommy and Tommy", names) == ["Tommy and Tommy"] and dup("two Tommys", names) == ["two Tommys"]
+
+
 def test_names_with_a_note_are_matched_by_the_name(tmp_path):
     pd = step_layout.project_path(tmp_path / "p")
     (tmp_path / "p").mkdir()

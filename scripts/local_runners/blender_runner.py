@@ -1361,7 +1361,8 @@ def cast_specs(pd: Path) -> tuple[list[dict[str, Any]], list[str]]:
             left_out.append(n)
             continue
         spec = _classify_character_spec(n, look)
-        specs.append({**spec, "height_m": stated_height(look) or spec["height_m"]})
+        said = stated_height(look)
+        specs.append({**spec, "height_m": said or spec["height_m"], "stated": bool(said)})
     return specs, left_out
 
 

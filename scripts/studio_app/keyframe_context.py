@@ -718,13 +718,39 @@ def match_wardrobe_state(
     return "", ""
 
 
-def match_location_context(ctx: dict[str, Any], heading_text: str) -> tuple[str, Path | None, list[str]]:
+def picked_set(ctx: dict[str, Any], sh: dict[str, Any] | None) -> str:
+    """The set the user gave this shot in Step 18 (its key in ctx["set_images"]); "" for the set of the scene heading,
+    also when the picked set has no picture any more."""
+    key = _norm_key(str((sh or {}).get("set_name") or ""))
+    return key if key in (ctx.get("set_images") or {}) else ""
+
+
+def set_label(ctx: dict[str, Any], key: str) -> str:
+    return str(((ctx.get("locations") or {}).get(key) or {}).get("name") or key)
+
+
+def shot_heading(ctx: dict[str, Any], heading: str, sh: dict[str, Any] | None) -> str:
+    """The scene heading with the shot's own set in it: "INT. LIVING ROOM - DAY" -> "INT. KITCHEN - DAY"."""
+    key = picked_set(ctx, sh)
+    if not key:
+        return heading
+    prefix = _SLUGLINE_PREFIX_RE.match(heading.strip())
+    _place, dash, when = heading.partition(" - ")
+    return f"{prefix.group(0).strip() + ' ' if prefix else ''}{set_label(ctx, key).upper()}{dash}{when}"
+
+
+def match_location_context(ctx: dict[str, Any], heading_text: str,
+                           sh: dict[str, Any] | None = None) -> tuple[str, Path | None, list[str]]:
     """Match a scene heading against Step 13 / continuity locations and rendered set images.
 
     Strips leading `"the "`/`"a "`/`"INT."`/`"EXT."` so `"the living room"` matches
     `"INT. LIVING ROOM - DAY"` and `"the starship bridge"` + `"the Moon flyby"` both
-    match `"INT. STARSHIP BRIDGE - MOON FLYBY"`.
+    match `"INT. STARSHIP BRIDGE - MOON FLYBY"`. The set the user picked for the shot `sh` goes before the heading.
     """
+    key = picked_set(ctx, sh)
+    if key:
+        rec = (ctx.get("locations") or {}).get(key) or {}
+        return str(rec.get("token") or "").strip(), ctx["set_images"][key], [set_label(ctx, key)]
     norm_h = _norm_key(heading_text)
     if not norm_h:
         return "", None, []
@@ -1322,7 +1348,7 @@ def build_shot_keyframe_info(
             "has_profile": bool(base_tok and base_tok.lower() != c.lower()),
         })
 
-    loc_tok, set_img_path, matched_loc_names = match_location_context(ctx, heading)
+    loc_tok, set_img_path, matched_loc_names = match_location_context(ctx, heading, sh)
     from studio_app import set_views
     set_plate = set_img_path
     set_view = set_views.for_shot(ctx, set_plate, sh)
@@ -1446,6 +1472,7 @@ def build_shot_keyframe_info(
         "matched_locations": matched_loc_names,
         "set_ref_path": str(set_img_path) if set_img_path else "",
         "set_ref_url": set_ref_url,
+        "set_name": picked_set(ctx, sh),
         "set_view": {"id": set_view["id"], "label": set_view["label"], "by": set_view["by"],
                      "end": (set_view["end"] or {}).get("id", ""),
                      "options": [{"id": v["id"], "label": v["label"]} for v in set_views.options(ctx, set_plate)]},
@@ -1596,12 +1623,17 @@ def collect_render_references(
             return f"{sh_obj.get('type', '')} {sh_obj.get('composition', '')} {sh_obj.get('action', '')}".strip()
         return ""
 
+    def _elsewhere(sid_key: str) -> bool:
+        """That shot plays in another set (Step 18's Set list): its picture must not lend this shot its room."""
+        here, there = (match_location_context(ctx, heading, s)[1] for s in (target_shot, shots_by_id.get(sid_key)))
+        return here != there
+
     # 2. Check pinned Scene Anchor first (prevents chain drift across long scenes)
     anchor_ref = ""
     anchor_png: Path | None = None
     if anchor_shot_id and anchor_shot_id != shot_id:
         cand_a = kf_dir / f"{anchor_shot_id}.png"
-        if cand_a.is_file() and cand_a.stat().st_size > 200:
+        if cand_a.is_file() and cand_a.stat().st_size > 200 and not _elsewhere(anchor_shot_id):
             anchor_ref = anchor_shot_id
             anchor_png = cand_a
 
@@ -1612,7 +1644,7 @@ def collect_render_references(
         for prev_n in range(sh_num - 1, 0, -1):
             cand_id = f"{sc_id}-{prev_n:02d}"
             cand_png = kf_dir / f"{cand_id}.png"
-            if cand_png.is_file() and cand_png.stat().st_size > 200:
+            if cand_png.is_file() and cand_png.stat().st_size > 200 and not _elsewhere(cand_id):
                 prev_shot_ref = cand_id
                 prev_png = cand_png
                 break
@@ -1650,7 +1682,8 @@ def collect_render_references(
     # so we never feed a 4th/5th-generation VAE-degraded mid-scene keyframe as the primary spatial reference.
     scene_first_id = f"{sc_id}-01" if (sc_id and sh_num >= 3) else ""
     scene_first_png = (kf_dir / f"{scene_first_id}.png") if scene_first_id else None
-    if scene_first_png is not None and not (scene_first_png.is_file() and scene_first_png.stat().st_size > 200):
+    if scene_first_png is not None and not (scene_first_png.is_file() and scene_first_png.stat().st_size > 200
+                                            and not _elsewhere(scene_first_id)):
         scene_first_id = ""
         scene_first_png = None
 
@@ -1708,7 +1741,7 @@ def collect_render_references(
     set_loc_lbl = ""
     set_ref_url = ""
     if heading:
-        _loc_tok, cand_set_img, matched_locs = match_location_context(ctx, heading)
+        _loc_tok, cand_set_img, matched_locs = match_location_context(ctx, heading, target_shot)
         from studio_app import set_views
         cand_set_img = set_views.for_shot(ctx, cand_set_img, target_shot)["path"]      # the view this shot's camera sees
         if cand_set_img and cand_set_img.is_file() and cand_set_img.stat().st_size > 100:

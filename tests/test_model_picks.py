@@ -88,3 +88,17 @@ def test_a_project_chosen_on_the_models_page_takes_the_picks_without_opening_it(
     assert out["options"] == ["", "demo"] and not out["disabled"]
     assert out["afterPick"] == {"19": "pika_h3_flex"}
     assert {"project": "demo", "step": "19", "model_id": "pika_h3_flex"} in out["saved"]
+
+
+def test_a_pick_in_the_steps_folder_is_the_one_that_draws(tmp_path):
+    import step_layout
+    pd = step_layout.project_path(tmp_path / "film")
+    (tmp_path / "film/steps/03_hardware").mkdir(parents=True)
+    (tmp_path / "film/steps/03_hardware/step_models.json").write_text('{"18": "flux2-klein-9b", "13": "flux1-dev", "10": "z-image-turbo", '
+                                                                 '"11": "flux1-schnell"}')
+    assert "13_static_sets" in (pd / "assets/sets/den.png").as_posix()
+    assert routes_post._infer_step_default_model(pd / "assets/props/watch.png") == "z-image-turbo"
+    assert routes_post._infer_step_default_model(pd / "assets/cast_refs/fox.png") == "flux1-schnell"
+    assert routes_post._infer_step_default_model(pd / "assets/turnarounds/fox_front.png") == "flux1-schnell"     # the cast's
+    assert routes_post._infer_step_default_model(pd / "keyframes/S001-01.png") == "flux2-klein-9b"
+    assert routes_post._infer_step_default_model(pd / "assets/sets/den.png") == "flux1-dev"

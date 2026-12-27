@@ -55,7 +55,7 @@
     if (el.dataset && el.dataset.noSaveAs === "1") return true;
     if (!el.closest) return false;
     // not on the Prompt Library's tiles: they are reduced samples of a prompt, not results to keep
-    if (el.closest(".studio-save-as-btn, #studioMenuBar, #panel-library .pz-tile")) return true;
+    if (el.closest(".studio-save-as-btn, #studioMenuBar, .size-guide, #panel-library .pz-tile")) return true;
     // not in Step 02 (Art Direction & Style): its pictures are style samples to choose from, not results to keep
     if (el.closest('section.step-panel[data-step="2"]')) return true;
     // not on the centrepieces (the Step 18 contact sheet and the others): each picture opens the card below it, and the
