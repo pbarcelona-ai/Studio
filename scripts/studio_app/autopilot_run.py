@@ -1,50 +1,50 @@
-"""Make Full Film (1-Click Autopilot): every step from Step 04 to Step 23 run by one background job of the Studio.
+"""Make Full Film: the 23 steps made in order by one background job of the Studio, and each step on its own.
 
 POST /api/v2_autopilot_run  {project, cfg, look_recipe?, writer?, text_model?}   starts it (or returns the run of that project)
 GET  /api/v2_autopilot_run?project=                                              the run of that project, if there is one
-
-The page used to run these steps itself: it asked for one picture, clip or step, waited, then asked for the next. When its tab
-was in the background, Edge slowed it down or put it to sleep, and nothing new started until the user looked at the tab again
-(gaps of 30 to 50 minutes between clips that take 2 to 4). Now the Studio goes through the steps, so the film keeps being made
-whatever the page does. The page only shows the job: its stage (stage: {pct, text}) and its log (log: [lines]).
-
-The steps and their rules are those of the page before (studio_v2.js launchV2AutopilotFilm), unchanged: each step calls the
-same route with the same request, and what was not fatal there is not fatal here. Stop (the job's cancel) ends it between
-steps and stops what runs now.
-
-Each step is audited as its 🔍 Audit button does, with its fixes applied (auto_apply). Nothing waits for the user: every
-finding the audit did not fix itself gets its recommended fix, the first option, the one ⚖️ Resolve Decisions selects
-(a decision with no option keeps its text, as that window's first choice does). A step's text is audited once it is written and before anything is drawn
-from it (Steps 12, 13, 18 and 19 are audited before their pictures and clips are made, so the fixes reach them). An audit
-that fails is noted and the run goes on. After the audits the local writer is unloaded, so the renders have the GPU.
-A step is not audited again when its saved audit is newer than every text file of that step and of the steps before it
-(the audit checks a step against them) and than the audit code: its findings were already found and fixed. Pictures and
-clips do not count.
-
 GET  /api/v2_autopilot_settings?project=                                         the window's choices this project saved
 POST /api/v2_autopilot_settings  {project, cfg}                                  saves them (each change, and at start)
+film_run.py has the other buttons: pause, redo or check one step, accept it as it is, the log.
 
-cfg: {look, lengthMin, voiceEngine, visualEngine, dialect, scoreMood, kfLimit, rating, restart} from the Make Full Film window.
-A run records each step it finished without a warning (<project>/autopilot_progress.json); the next run resumes at the
-first step not recorded and does not do a recorded one again. restart: true (Force restart, never saved) clears the record
-and runs every step. GET /api/v2_autopilot_settings also returns progress: {done, next, started}. The project
-keeps the last choices (<project>/autopilot_settings.json), so the window opens with them.
+One function makes a step (PHASES), whoever asks for it: Make Full Film or "Redo this step". It calls the same routes as
+the step's own buttons and makes only what is missing. After it the step is checked (film_checks.py) and its report is
+written (step_reports.py): what it made, what is missing, warnings, time, and the version of all it was made from.
+
+The run starts at the first step that is not passed:
+  passed, and nothing it was made from changed      left as it is
+  its own files or a setting changed since          checked; gone through again only when something is missing
+  a step it reads changed since                     gone through again: what is missing is made, what is there is kept
+  locked by the user (step_lock.py)                 checked only
+A step that ends with an error stops the run for the user, who fixes it, makes it again or accepts it. The setting
+"When a step ends with an error" (make_film.after_error) can let the run go on with the steps that do not need it.
+
+Each step is audited as its Audit button does, with its fixes applied (auto_apply), before anything is drawn from it. A
+finding the audit did not fix gets its recommended fix; how somebody or something looks waits for the user. An audit that
+cannot run is a warning. A step is not audited again when its saved audit is newer than every text file of that step and
+of the steps before it and than the audit code. After the audits the local writer is unloaded, so the renders have the GPU.
+
+cfg: {look, lengthMin, voiceEngine, visualEngine, dialect, scoreMood, kfLimit, rating, afterError, restart} from the Make
+Full Film window. restart: true (never saved) goes through every step again; pictures and clips that exist are kept.
 look_recipe: {positives, negatives, motion_cadence} of the look (V2_STYLE_RECIPES in the page). writer: {engine, claude_model}.
 """
 from __future__ import annotations
 
+import contextlib
 import logging
 import os
 import re
 import threading
 import time
+from collections.abc import Callable
+from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 from urllib.parse import parse_qs, urlsplit
 
 import film_settings
+import step_reports
 
-from . import clip_batch, render_jobs
+from . import clip_batch, film_checks, render_jobs, step_numbers
 from .api import Request, dispatch, route
 from .common import PlanError
 
@@ -60,108 +60,94 @@ class StepFailed(RuntimeError):
     """A route answered with an error; the run stops here (the page showed "Autopilot paused on error")."""
 
 
-# ---------------------------------------------------------------- the job's own record: stage and log
-_WARNED = threading.local()                  # warnings said in this run's thread (a step with one is not recorded as done)
+# ---------------------------------------------------------------- what the run is making now
+_NOW = threading.local()                     # .doing: the _Doing of this run's thread
+
+
+class _Doing:
+    """A step (or the steps made together) being made: its lines, what was not made, its warnings and its time."""
+
+    def __init__(self, pd: Path, keys: tuple[str, ...], tries: dict[str, int]) -> None:
+        self.pd, self.keys, self.key, self.tries = pd, keys, keys[0], tries
+        self.not_made: dict[str, list[dict[str, str]]] = {k: [] for k in keys}
+        self.warnings: dict[str, list[str]] = {k: [] for k in keys}
+        self.seconds = dict.fromkeys(keys, 0.0)
+        self.before = {k: step_reports.files(pd, step_reports.step_of(k)) for k in keys}
+        self._since = time.monotonic()
+
+    def on(self, key: str) -> None:
+        now = time.monotonic()
+        self.seconds[self.key] += now - self._since
+        self._since = now
+        if key in self.keys:
+            self.key = key
+
+    def products(self, key: str) -> list[str]:
+        now = step_reports._part(key, step_reports.files(self.pd, step_reports.step_of(key)))
+        return sorted(f for f, h in now.items() if self.before[key].get(f) != h)
+
+
+def _doing() -> _Doing | None:
+    return getattr(_NOW, "doing", None)
+
+
+def _keep_line(text: str) -> None:
+    """Every line of the run also goes into the film's own log, under its step."""
+    pd, d = getattr(_NOW, "pd", None), _doing()
+    if pd is None or not text.strip():
+        return
+    level = "problem" if "✗" in text or "❌" in text else "note" if "⚠" in text else "info"
+    if level == "note" and d:
+        d.warnings[d.key].append(text.strip().lstrip("⚠ "))
+    step_reports.add_log(pd, text.strip(), d.key if d else "", level, **({"try": d.tries.get(d.key, 1)} if d else {}))
 
 
 def _say(text: str) -> None:
-    if "⚠" in text or "✗" in text:
-        _WARNED.n = getattr(_WARNED, "n", 0) + 1
     render_jobs.log_line(text)
 
 
-# ---------------------------------------------------------------- where a run left off
-PROGRESS_FILE = "autopilot_progress.json"
-# the run's steps, in order: a step finished without a warning is recorded, and the next run (Resume) skips it
-STEPS: tuple[tuple[str, str], ...] = (
-    ("04", "Step 04: book & chapters"), ("02", "Step 02: style & length"), ("08", "Steps 05–08: screenplay"),
-    ("09", "Step 09: continuity book"), ("10", "Step 10: props & backdrops"), ("11", "Step 11: cast"),
-    ("12", "Step 12: character turnarounds"), ("13", "Step 13: set plates"), ("14", "Step 14: shot list"),
-    ("16", "Steps 15–16: voices & dialogue"), ("17", "Step 17: score"), ("18", "Step 18: keyframes"),
-    ("19", "Step 19: video clips"), ("20", "Step 20: lip-sync"), ("17fx", "Step 17: sound effects"),
-    ("21", "Step 21: edit"), ("22", "Step 22: mix"), ("23", "Final check & Step 23: the film"))
-_LABEL = dict(STEPS)
+def _on(key: str) -> None:
+    """What follows belongs to this step (Steps 05-08 and 15-16 are made together)."""
+    d = _doing()
+    if d:
+        d.on(key)
 
 
-def load_progress(slug: str) -> dict[str, str]:
-    """{step key: when it finished} of this project's runs; {} when none was recorded (or it cannot be read)."""
-    import json
-    try:
-        doc = json.loads((_project(slug) / PROGRESS_FILE).read_text(encoding="utf-8"))
-    except (OSError, ValueError):
-        return {}
-    done = doc.get("done") if isinstance(doc, dict) else None
-    return {str(k): str(v) for k, v in done.items() if k in _LABEL} if isinstance(done, dict) else {}
-
-
-def _save_progress(slug: str, done: dict[str, str]) -> None:
-    import json
-    path = _project(slug) / PROGRESS_FILE
-    tmp = path.with_suffix(".json.tmp")
-    tmp.write_text(json.dumps({"done": done}, indent=1), encoding="utf-8")
-    tmp.replace(path)
+def _not_made(ident: str, text: str) -> None:
+    """A thing the step should have made and did not: the step is completed with an error."""
+    d = _doing()
+    if d:
+        d.not_made[d.key].append({"id": ident, "text": text})
+    _say(f"  ✗ {text}")
 
 
 def progress_summary(slug: str) -> dict[str, Any]:
-    """What the window shows: the steps done, and the step a Resume starts at ("" when every step is done)."""
-    done = load_progress(slug)
-    nxt_key, nxt = next(((key, label) for key, label in STEPS if key not in done), ("", ""))
-    return {"done": [k for k, _ in STEPS if k in done], "next": nxt, "next_key": nxt_key, "started": bool(done)}
+    """What the window shows: the steps done, and the step the run goes on at ("" when every step is done)."""
+    pd = _project(slug)
+    steps, now = step_reports.load(pd), {}
+    done = [k for k in step_reports.KEYS if steps.get(k, {}).get("state") in step_reports.DONE
+            and not step_reports.stale(pd, k, steps[k], now)[0]]
+    nxt = next((k for k in step_reports.KEYS if k not in done), "")
+    return {"done": done, "next": title(nxt) if nxt else "", "next_key": nxt, "started": bool(steps)}
 
 
-class _Progress:
-    """The record of one run. todo(key): False (and says so) for a step an earlier run finished; done(key): records it,
-    unless a warning was said since its todo (a failed picture or clip: the next run does that step again, and the
-    step itself skips what it already made)."""
-
-    def __init__(self, slug: str, restart: bool) -> None:
-        self.slug = slug
-        if restart:
-            try:
-                _save_progress(slug, {})
-            except OSError as e:
-                log.warning("autopilot progress of %s not cleared: %s", slug, e)
-            _say("↻ Force restart: every step runs again.")
-        self.done_map = load_progress(slug)
-        self._warns = 0
-        if self.done_map and not restart:
-            nxt = next((label for key, label in STEPS if key not in self.done_map), "")
-            _say(f"↻ Resuming where the last run left off: {nxt}." if nxt else
-                 "↻ Every step was done in an earlier run: nothing to make again (choose Force restart to make the film again).")
-
-    def todo(self, key: str) -> bool:
-        step = _WHOLE.get(key)
-        if step and _locked(self.slug, step):
-            _say(f"  🔒 {_LABEL[key]}: approved by you, left as it is.")
-            _apply_waiting(self.slug, key)
-            return False
-        if key in self.done_map:
-            _say(f"  ✓ {_LABEL[key]}: done in an earlier run, skipped.")
-            _apply_waiting(self.slug, key)
-            return False
-        self._warns = getattr(_WARNED, "n", 0)
-        return True
-
-    def done(self, key: str) -> None:
-        if getattr(_WARNED, "n", 0) != self._warns:
-            _say(f"  ↻ {_LABEL[key]} had a problem (above): the next run does it again.")
-            return
-        self.done_map[key] = time.strftime("%Y-%m-%dT%H:%M:%S")
-        try:
-            _save_progress(self.slug, self.done_map)
-        except OSError as e:
-            log.warning("autopilot progress of %s not saved: %s", self.slug, e)
-        _apply_waiting(self.slug, key)
+def title(key: str) -> str:
+    n = step_reports.step_of(key)
+    return f"Step {n:02d}: " + {"17": "score", "17fx": "sound effects"}.get(key, step_numbers.STEPS[n - 1][3])
 
 
-# a phase that only changes its own step: skipped once the user approved it. The others are gone through (a missing line,
-# keyframe or clip is still made), with nothing already there rewritten: the routes refuse it (step_lock_routes).
-_WHOLE = {"02": 2, "10": 10, "11": 11, "12": 12, "13": 13, "17": 17, "17fx": 17, "20": 20, "21": 21, "22": 22}
+# steps left alone once the user approved them. The others are gone through (a missing line, keyframe or clip is still
+# made), with nothing already there rewritten: the routes refuse it (step_lock_routes).
+_WHOLE = ("02", "10", "11", "12", "13", "17", "17fx", "20", "21", "22")
 
 
 def _locked(slug: str, step: int) -> bool:
     import step_lock
     return step_lock.is_locked(_project(slug), step)
+
+
+def _left_alone(slug: str, key: str) -> bool:
+    return key in _WHOLE and _locked(slug, step_reports.step_of(key))
 
 
 def _apply_waiting(slug: str, key: str) -> None:
@@ -185,16 +171,22 @@ def _apply_waiting(slug: str, key: str) -> None:
 
 
 def _stage(pct: int, text: str) -> None:
+    render_jobs.check_paused()
     render_jobs.set_stage(pct, text)
     render_jobs.log_line("▸ " + text)
 
 
 def _call(method: str, path: str, body: dict[str, Any] | None = None) -> Any:
-    """One route of the Studio, in this process. Raises StepFailed with the route's error; Cancelled when Stop came."""
+    """One route of the Studio, in this process. Raises StepFailed with the route's error; Cancelled when Stop came, Paused
+    before the next thing is made when Pause was pressed."""
     render_jobs.check_cancelled()
+    if method == "POST":
+        render_jobs.check_paused()
     parts = urlsplit(path)
     req = Request(query=parse_qs(parts.query), body=dict(body or {}))
-    code, out = dispatch(method, parts.path, req)
+    import step_lock
+    with step_lock.automatic():                     # nobody is at the page: what the user approved is left as it is
+        code, out = dispatch(method, parts.path, req)
     render_jobs.check_cancelled()
     if code == 423:                                 # approved by the user: left as it is (step_lock_routes)
         _say(f"  🔒 {out.get('error') or 'approved and locked'} Left as it is.")
@@ -219,7 +211,7 @@ def _wait_for_studio_job() -> None:
     seen = 0
     while True:
         if render_jobs.is_cancelled():
-            _quiet("POST", "/api/stop", {})
+            dispatch("POST", "/api/stop", Request(body={}))
             raise render_jobs.Cancelled("Cancelled")
         time.sleep(1.2)
         lg = _quiet("GET", f"/api/log?since={seen}") or {}
@@ -239,15 +231,6 @@ def _wait_for_studio_job() -> None:
                 return
         else:
             idle = 0
-
-
-def _scene_key(x: Any) -> str:
-    m = re.search(r"(\d+)", str(x or ""))
-    return str(int(m.group(1))) if m else str(x or "").lower()
-
-
-def _clip_ready(s: dict[str, Any]) -> bool:
-    return bool(s.get("has_image") or s.get("clip_source") == "text")
 
 
 def _round_half(n: float) -> float:
@@ -286,7 +269,7 @@ def _turnarounds_of(slug: str, tc: dict[str, Any], look: str, visual: str) -> No
                                                                   "engine": visual}) or {}
             except StepFailed as e:
                 # the views after it are turned from it (as the page, the ring of this outfit stops here)
-                _say(f"  ⚠ {vlabel} of {label} not made: {e}")
+                _not_made(f"view:{name}/{oid}/{vk}", f"{vlabel} of {label} not made: {e}")
                 left = [lb for v, lb in TURN_VIEWS if v not in drawn and v != vk]
                 if left:
                     _say(f"    ↳ not drawn either (turned from it): {', '.join(left)}")
@@ -302,7 +285,7 @@ def _turnarounds_of(slug: str, tc: dict[str, Any], look: str, visual: str) -> No
                                                        "desc": desc, "wardrobe": of.get("wardrobe") or "", "look": look,
                                                        "engine": visual})
         except StepFailed as e:
-            _say(f"  ⚠ 3-Panel Pro Sheet of {label} not made: {e}")
+            _not_made(f"view:{name}/{oid}/sheet", f"3-Panel Pro Sheet of {label} not made: {e}")
 
 
 # ---------------------------------------------------------------- the audits of each step
@@ -398,6 +381,7 @@ def _audit(slug: str, *steps: int) -> bool:
     A step whose saved audit is still current is not audited again. True when an audit ran."""
     ran = False
     for step in steps:
+        _on(f"{step:02d}")
         saved = _fresh_report(slug, step)
         if saved is not None:
             applied, _failed = _apply_recommended(slug, step, saved)    # one left waiting by an earlier audit
@@ -491,7 +475,7 @@ def _props_and_backdrops(slug: str, q: str, visual: str) -> None:
         c = got.get("counts") or {}
         _say(f"  ✓ {int(c.get('props') or 0)} prop(s) and {int(c.get('backdrops') or 0)} backdrop(s) listed from the script.")
     except StepFailed as e:
-        _say(f"  ⚠ Step 10 props & backdrops not pulled from the script: {e}")
+        _not_made("list", f"props & backdrops not pulled from the script: {e}")
     _audit(slug, 10)
     items = (_quiet("GET", f"/api/v2_props_backdrops?{q}") or {}).get("items") or []
     for it in [i for i in items if isinstance(i, dict) and i.get("name") and not i.get("image_url")]:
@@ -501,7 +485,7 @@ def _props_and_backdrops(slug: str, q: str, visual: str) -> None:
             _call("POST", "/api/v2_prop_backdrop_render", {"project": slug, "id": it.get("id") or "", "name": it["name"],
                                                             "kind": kind, "use_ref": bool(it.get("ref_url")), "engine": visual})
         except StepFailed as e:
-            _say(f"  ⚠ {it['name']} not made: {e}")
+            _not_made(f"prop:{it['name']}", f"{it['name']} not made: {e}")
 
 
 def _rating_name(r: Any) -> str:
@@ -535,7 +519,6 @@ def _check_sizes(slug: str) -> dict[str, Any]:
         return rep
     _say(f"  ✓ Step 08: sizes for {len(items)} characters, props and places (web: {', '.join(rep.get('web') or []) or 'not reached'}).")
     for f in rep.get("findings") or []:
-        # ℹ, not ⚠: a size note does not make the step run again (_Progress.done)
         _say(f"  {'✓' if f.get('fixed') else 'ℹ'} Step 08 sizes: {f['issue']}")
     return rep
 
@@ -558,16 +541,16 @@ def _check_screenplay(slug: str) -> dict[str, Any]:
     missing = [m for m in rep.get("missing_lines") or [] if not m.get("reworded")]
     if missing:
         _say(f"  ⚠ Step 08: {len(missing)} line(s) of the input are not in the screenplay: " + "; ".join(f"\"{m['text'][:50]}\"" for m in missing[:6]))
-    # the gate (#22): a heading still buried, the end still missing, or new scenes nobody has read stop the run
+    # the gate (#22): a heading still buried, the end still missing, or new scenes nobody has read need the user
     written = (rep.get("written") or {}).get("added") or []
     left_end = [g for g in (rep.get("written") or {}).get("left") or [] if g.get("ending")]
     if not rep.get("step_locked") and (rep.get("buried_headings") or written or left_end):
-        why = (["scene headings are still inside other scenes: " + ", ".join(b["scene"] for b in rep["buried_headings"])]
-               if rep.get("buried_headings") else [])
-        why += [f"the end of the story was written as {', '.join(x['scenes'])}: read it" for x in written]
-        why += ["the end of the story is missing and could not be written: " + "; ".join(f"\"{ln['text'][:40]}\"" for ln in g["lines"][:3])
-                for g in left_end]
-        raise StepFailed("Step 08 needs you: " + "; ".join(why) + ". Approve the screenplay in Step 08, then run Make Full Film again.")
+        for b in rep.get("buried_headings") or []:
+            _not_made(f"buried:{b['scene']}", f"a scene heading is still inside scene {b['scene']}")
+        for x in written:
+            _not_made(f"written:{'+'.join(x['scenes'])}", f"the end of the story was missing and was written as {', '.join(x['scenes'])}: read it")
+        for g in left_end:
+            _not_made("ending", "the end of the story is missing and could not be written: " + "; ".join(f"\"{ln['text'][:40]}\"" for ln in g["lines"][:3]))
     return rep
 
 
@@ -616,23 +599,6 @@ def _keyframe_audits(slug: str) -> None:
     except StepFailed as e:
         _say(f"  ⚠ Shot continuity audit not run: {e}")
     _free_gpu()
-
-
-def _stop_on_attention(slug: str, kind: str, step: str, before: str, failed: list[str] | None = None) -> None:
-    """Stop the run after the keyframes (or clips) when one still fails its checks after the automatic retries, could
-    not be checked, or could not be made (`failed`): these steps go wrong most, and a wrong picture is never animated.
-    The user looks at each in the step, makes it again or accepts it (the step's attention panel), and presses
-    Continue autopilot: the step runs again (only what is missing is made) and the run goes on."""
-    bad = ((_quiet("GET", f"/api/v2_attention?project={slug}") or {}).get(kind)) or []
-    bad += [{"id": i, "problems": ["could not be made"]} for i in failed or [] if i not in {b["id"] for b in bad}]
-    if not bad:
-        return
-    for b in bad[:12]:
-        _say(f"  ✗ {b['id']}: " + "; ".join(b.get("problems") or ["failed its check"]))
-    if len(bad) > 12:
-        _say(f"  … and {len(bad) - 12} more (all listed in {step}).")
-    raise StepFailed(f"{len(bad)} {kind[:-1]}(s) need you in {step} (listed above): open {step}, make each again or "
-                     f"accept it, then press Continue autopilot. Stopped before {before}.")
 
 
 def _plate_audit(slug: str) -> None:
@@ -696,10 +662,10 @@ def _finish_clips(slug: str) -> None:
     try:
         up = _call("POST", "/api/v2_upscale_run", body) or {}
         for f in up.get("failed") or []:
-            _say(f"  ⚠ {f.get('shot_id')} was not finished: {f.get('error')}")
+            _not_made(f"finish:{f.get('shot_id')}", f"{f.get('shot_id')} was not finished: {f.get('error')}")
         _say(f"  ✓ {len(up.get('upscaled') or [])} clip(s) finished.")
     except StepFailed as e:
-        _say(f"  ⚠ The clips were not enlarged: {e}")
+        _not_made("finish", f"the clips were not enlarged: {e}")
 
 
 def pick_engines(slug: str, cfg: dict[str, Any], *, picks: dict[str, str] | None = None,
@@ -745,356 +711,608 @@ def _score_text(slug: str, mood: str) -> str:
 
 
 # ---------------------------------------------------------------- the steps
+@dataclass
+class _Film:
+    """What a run knows: the project, the window's choices and the engines picked for it."""
+    slug: str
+    cfg: dict[str, Any]
+    recipe: dict[str, Any] = field(default_factory=dict)
+    writer: dict[str, Any] = field(default_factory=dict)
+    text_model: str = ""
+    again: bool = False                              # the step was asked for again (Redo, Force restart)
+    changed: str = ""                                # why a finished step is gone through again ("inputs", ...)
+    _shots: list[str] | None = None
+    _kept: bool = False
+
+    def __post_init__(self) -> None:
+        self.cfg = _with_step17_music(self.slug, self.cfg)
+        self.pd = _project(self.slug)
+        self.q = f"project={self.slug}"
+        self.look = str(self.cfg.get("look") or "")
+        self.visual = str(self.cfg.get("visualEngine") or "local")
+        self.limit = int(self.cfg.get("kfLimit") or 12)
+        self.dialect, self.mood = str(self.cfg.get("dialect") or ""), str(self.cfg.get("scoreMood") or "")
+        self.rating = str(self.cfg.get("rating") or "keep").strip().lower()
+        self.engines = pick_engines(self.slug, self.cfg)
+        w = {k: v for k, v in (self.writer or {}).items() if k in ("engine", "claude_model") and v}
+        self.writer = w if w.get("engine") else {}
+        self.aspect = _aspect(self.slug)             # the project's frame (Step 02): Steps 18 and 23 use it
+
+    def shots(self, keep: bool = False) -> list[str]:
+        """The shots this film draws now, at most the window's limit: chosen once and kept in Step 18's report (keep), so
+        a run that was stopped goes on with the same shots. Redo and Force restart choose the next ones."""
+        if self._shots is None:
+            shots = film_checks.shots_of(_quiet("GET", f"/api/v2_keyframes?{self.q}") or {})
+            if not shots:
+                return []
+            rec = step_reports.load(self.pd).get("18") or {}
+            was = rec.get("shots") if isinstance(rec.get("shots"), dict) else None
+            ready = [s for s in shots if film_checks.drawn(s) or s.get("locked")]
+            left = [str(s.get("id")) for s in shots if s not in ready]
+            if was and was.get("limit") == self.limit:
+                here = {str(s.get("id")) for s in shots}
+                self._shots = [i for i in was.get("ids") or [] if i in here]
+            elif was or (rec.get("state", "waiting") != "waiting" and not rec.get("again")):     # the limit was changed, or a film from before this
+                self._shots = left[:max(0, min(self.limit, len(shots)) - len(ready))]
+            else:
+                self._shots = left[:self.limit]
+        if keep and not self._kept:
+            step_reports.update(self.pd, "18", shots={"limit": self.limit, "ids": self._shots})
+            self._kept = True
+        return self._shots
+
+    def want(self) -> dict[str, Any]:
+        return {"shots": self.shots, "score": self.engines["score"], "foley": self.engines["foley"]}
+
+    def accepted(self, key: str) -> set[str]:
+        return set((step_reports.load(self.pd).get(key) or {}).get("accepted") or {})
+
+    def minutes(self) -> float:
+        """The film's length (Step 06): the window's, else the user's, else worked out from the story."""
+        m = float(self.cfg.get("lengthMin") or 0)
+        if m <= 0 and film_settings.set_by(self.pd, "film.length_minutes") == "user":
+            m = float(film_settings.value(self.pd, "film.length_minutes"))
+            _say(f"  ✓ Length: {m:g} min, as you set it.")
+        if m <= 0:
+            chapters = (_quiet("GET", f"/api/chapters?{self.q}") or {}).get("chapters") or []
+            words = sum(float(c.get("words") or 0) for c in chapters if isinstance(c, dict))
+            if words > 0:
+                m = min(180.0, _round_half(_round_half(words / 145) * 0.7))
+                _say(f"  ✓ Auto length matched book ({int(words):,} words → ~{m:g} min).")
+        return m
+
+
+def _p01_story(f: _Film) -> None:
+    _stage(2, "Step 01: The story…")
+
+
+def _p02_style(f: _Film) -> None:
+    _stage(4, f"Step 02: Locking visual style ({f.look})…")
+    _call("POST", "/api/global_params", {"project": f.slug, "look": f.look, "words_from": "look",
+                                         **{k: f.recipe[k] for k in ("positives", "negatives", "motion_cadence") if f.recipe.get(k)}})
+    _audit(f.slug, 2)
+
+
+def _p03_hardware(f: _Film) -> None:
+    _stage(6, "Step 03: Models of this film…")
+    e = f.engines
+    _say(f"  ✓ Pictures: {f.visual}. Voices: {e['voice'] or 'the default'}. Music: {e['score'] or 'no model installed'}. "
+         f"Effects: {e['foley'] or 'no model installed'}.")
+
+
+def _p04_chapters(f: _Film) -> None:
+    _stage(8, "Step 04: Reading book & splitting chapters…")
+    have = (_quiet("GET", f"/api/chapters?{f.q}") or {}).get("chapters") or []
+    if have:
+        _say(f"  ✓ {len(have)} chapter(s) already ready.")
+    else:
+        ing = _call("POST", "/api/v2_ingest_book", {"project": f.slug})
+        _say(f"  ✓ Book read & split into {(ing or {}).get('chapters') or 1} chapter(s).")
+    _audit(f.slug, 4)
+
+
+def _p05_script(f: _Film) -> None:
+    """Steps 05-08, made together by "Read it in"."""
+    _stage(26, "Steps 05–08: Checking coverage, beats & screenplay…")
+    _on("06")
+    minutes = f.minutes()
+    if minutes > 0:                               # the length belongs to Step 06; Step 07 and the writer work to it
+        _call("POST", "/api/global_params", {"project": f.slug, "target_minutes": minutes})
+    if f.rating not in ("keep", "auto", ""):      # the window's rating overrides Step 05 and the story's audience
+        got = _call("POST", "/api/production_rating", {"project": f.slug, "rating": f.rating}) or {}
+        _say(f"  ✓ Rating: {_rating_name(got.get('rating'))} (chosen in this window; the Step 06 audit does not change it).")
+    _on("05")
+    sp = _quiet("GET", f"/api/screenplay?{f.q}")
+    if not sp or not (sp.get("scenes") or []):
+        _say(f"  Writing coverage, beats & screenplay (target: {f'{minutes:g} min' if minutes > 0 else 'auto'})…")
+        _call("POST", "/api/read_it_in", {"project": f.slug, **f.writer, **({"minutes": minutes} if minutes > 0 else {})})
+        _wait_for_studio_job()
+    else:
+        _say(f"  ✓ Screenplay ready ({len(sp['scenes'])} scenes).")
+    if f.rating in ("keep", "auto", ""):          # a project whose coverage came before this: its audience's rating
+        got = _quiet("POST", "/api/production_rating", {"project": f.slug, "rating": "keep"}) or {}
+        if got:
+            why = "your choice in Step 05" if got.get("from") == "user" else (got.get("story_why") or "the default")
+            _say(f"  ✓ Rating: {_rating_name(got.get('rating'))} ({why}).")
+    _audit(f.slug, 5, 6, 7, 8)
+    _on("08")
+    _check_screenplay(f.slug)
+    _check_sizes(f.slug)
+
+
+def _p09_continuity(f: _Film) -> None:
+    _stage(38, "Step 09: Building & approving continuity book…")
+    cb = _quiet("GET", f"/api/continuity_book?{f.q}")
+    if not cb or not (cb.get("book") or {}).get("characters"):
+        _call("POST", "/api/continuity_bootstrap", {"project": f.slug})
+    _keep_input_facts(f.slug)                     # first: the audit suggests the input's words from the facts read here
+    _audit(f.slug, 9)
+    _approve_continuity(f.slug)
+
+
+def _p10_props(f: _Film) -> None:
+    _stage(40, "Step 10: Pulling props & dynamic backdrops from the script…")
+    _props_and_backdrops(f.slug, f.q, f.visual)
+
+
+def _p11_cast(f: _Film) -> None:
+    _stage(42, "Step 11: Syncing cast dossiers…")
+    _quiet("GET", f"/api/characters?{f.q}")
+    _merge_cast(f.slug)
+    _audit(f.slug, 11, 12)
+
+
+def _p12_turnarounds(f: _Film) -> None:
+    """Every outfit of every character: its eight views (the front first: the others are turned from it), then its 3-Panel
+    Pro Sheet (close-up | front | back)."""
+    _stage(44, "Step 12: Generating character turnarounds & 3-Panel Pro Sheets…")
+    turn = _call("GET", f"/api/v2_turnarounds?{f.q}") or {}
+    for tc in turn.get("characters") or []:
+        if tc.get("name"):
+            _turnarounds_of(f.slug, tc, f.look, f.visual)
+    _cast_lineup(f.slug)
+
+
+def _p13_sets(f: _Film) -> None:
+    _stage(46, "Step 13: Generating static set plates…")
+    _audit(f.slug, 13)
+    book = (_call("GET", f"/api/continuity_book?{f.q}") or {}).get("book") or {}
+    todo = film_checks.places_without_a_set(book, _quiet("GET", f"/api/v2_sets_hidden?{f.q}") or {})
+    for p in todo[:MAX_SETS or None]:
+        _say(f"  Rendering Step 13 set plate for {p['name']}…")
+        try:
+            _call("POST", "/api/v2_set_render", {"project": f.slug, "name": p["name"], "view_id": "main", "view_label": "Establishing View",
+                                                 "description": p["description"], "lighting": p["lighting"], "engine": f.visual})
+        except StepFailed as e:
+            _not_made(f"set:{p['name']}", f"{p['name']} not made: {e}")
+
+
+def _p14_shots(f: _Film) -> None:
+    slug = f.slug
+    _stage(48, "Step 14: Checking & approving shot list…")
+    # Steps 10-13 change the book (audit fixes, cast dossiers, outfits, sets) and a change takes the Step 09 approval
+    # away; the shot list is written from the book as it is now, so the run approves it again first
+    _approve_continuity(slug, again=True)
+    sl = _quiet("GET", f"/api/shot_list?{f.q}")
+    if not sl or not ((sl.get("list") or {}).get("scenes") or []):
+        cur = _quiet("GET", "/api/log?since=0") or {}
+        if cur.get("running") or (cur.get("queued") or 0) > 0:
+            _say("  Waiting for active background job to finish before starting shot list…")
+            _wait_for_studio_job()
+        _say("  Generating shot list…")
+        _call("POST", "/api/shot_list", {"project": slug, "queue": True, **f.writer})
+        _wait_for_studio_job()
+    _merge_cast(slug)                            # the shot writer names CAPTAIN SAM as well as SAM
+    sync = (_quiet("POST", "/api/v2_shot_sync", {"project": slug}) or {}).get("issues") or []
+    if sync and _locked(slug, 14):
+        _say(f"  🔒 Step 14 is approved, but it does not match the screenplay ({len(sync)} problem(s)): it is not written again.")
+    elif sync:                                   # written from an older screenplay, or it lost scenes or lines: written again
+        # first from the writer's saved scenes (a changed scene is written again; a line left out is put in a shot, a
+        # reference to another shot taken out: seconds, not the half hour of every scene again), then all of it, once
+        _say(f"  ↻ The shot list does not match the screenplay ({len(sync)} problem(s)); writing it again from the screenplay…")
+        for force in (False, True):
+            _call("POST", "/api/shot_list", {"project": slug, "queue": True, "force": force, **f.writer})
+            _wait_for_studio_job()
+            _merge_cast(slug)
+            if not (_quiet("POST", "/api/v2_shot_sync", {"project": slug}) or {}).get("issues"):
+                break
+    _audit(slug, 14, 3)
+    _call("POST", "/api/shot_list_approve", {"project": slug})     # refused (the run stops) if it still does not film the screenplay
+    _say("  ✓ Shot list ready & approved.")
+
+
+def _p15_voices(f: _Film) -> None:
+    """Steps 15-16: voices and the spoken lines (only the scenes of the shots this run draws)."""
+    slug, voice = f.slug, f.engines["voice"]
+    _stage(58, f"Steps 15–16: Casting voices ({f.dialect}) & rendering dialogue via {voice}…")
+    _call("POST", "/api/redo_audio", {"project": slug, "mode": "dialogue", "dialect": f.dialect})
+    _on("16")
+    lines = film_checks.lines_wanted(_quiet("GET", f"/api/v2_keyframes?{f.q}"), _call("GET", f"/api/v2_dialogue?{f.q}") or {}, f.shots(keep=True))
+    todo = [ln for ln in lines if not ln.get("has_audio")]
+    per = 20 if voice == "indextts2" else 4                 # IndexTTS loads a large model once per request
+    for i in range(0, len(todo), per):
+        batch = todo[i:i + per]
+        _say(f"  Rendering dialogue lines {i + 1}–{min(i + per, len(todo))} of {len(todo)}…")
+        res = _call("POST", "/api/v2_dialogue_render", {"project": slug, "dialect": f.dialect, "engine": voice, "lines": batch}) or {}
+        for x in res.get("failed") or []:
+            _not_made(f"line:{x.get('id')}", f"{x.get('id')} was not rendered: {x.get('error')}")
+    _say(f"  ✓ Spoken dialogue: {len(lines)} line(s) scoped to rendered shots.")
+    _audit(slug, 15, 16)
+
+
+def _p17_score(f: _Film) -> None:
+    """The music by a music model, or none (#1: the preview synth is never the film's score)."""
+    engine = f.engines["score"]
+    if engine == "none":
+        _stage(70, "Step 17: No score (the film plays without music).")
+    elif not engine:
+        _stage(70, "Step 17: Score…")
+        _not_made("score", "no music model is installed (ACE-Step or MusicGen in Models & Hardware): the film has no score")
+    elif not f.again and not film_checks.check("17", f.slug, f.pd, _ask, f.want()):
+        _stage(70, "Step 17: Score…")
+        _say("  ✓ The score that is there is kept (Redo this step makes a new one).")
+    else:
+        _stage(70, f"Step 17: Scoring the film ({f.mood or 'cinematic'}) with {engine}…")
+        _call("POST", "/api/v2_sound_design_render", {"project": f.slug, "kind": "score", "mood": f.mood,
+                                                      "engine": engine, "prompt": _score_text(f.slug, f.mood)})
+        _say("  ✓ Score rendered.")
+    _audit(f.slug, 17)
+
+
+def _p18_keyframes(f: _Film) -> None:
+    _stage(80, f"Step 18: Rendering storyboard keyframes (up to {'all' if f.limit == 9999 else f.limit} shots)…")
+    _keyframe_audits(f.slug)                     # before the keyframes are asked for: their prompts carry the fixes
+    shots = film_checks.shots_of(_call("GET", f"/api/v2_keyframes?{f.q}") or {})
+    left = [s for s in shots if not film_checks.drawn(s) and not s.get("locked")]
+    ids = set(f.shots(keep=True))
+    todo = [s for s in left if str(s.get("id")) in ids]
+    failed = 0
+    for i, sh in enumerate(todo, start=1):
+        render_jobs.check_paused()
+        _say(f"  Rendering keyframe {sh.get('id')} ({i}/{len(todo)}) via {f.visual}…")
+        render_jobs.set_stage(80 + round(5 * (i - 1) / max(1, len(todo))), f"Step 18: keyframe {i} of {len(todo)} ({sh.get('id')})")
+        try:
+            _call("POST", "/api/v2_keyframe_render", {"project": f.slug, "id": sh.get("id"), "prompt": sh.get("prompt"),
+                                                      "aspect_ratio": f.aspect, "engine": f.visual, "fix_findings": True})
+        except StepFailed as e:
+            failed += 1
+            _not_made(f"keyframe:{sh.get('id')}", f"Keyframe {sh.get('id')} failed: {e}")
+    _say(f"  ✓ {len(todo) - failed} of {len(todo)} keyframe(s) made.")
+    if len(left) > len(todo):
+        _say(f"  ⚠ {len(left) - len(todo)} shot(s) have no keyframe yet: at most {f.limit} are drawn at a time (Redo this step draws the next ones).")
+    _plate_audit(f.slug)
+
+
+def _p19_clips(f: _Film) -> None:
+    _stage(85, "Step 19: Making the video clips…")
+    _audit(f.slug, 19)
+    vids = clip_batch.render_all(f.slug, f.text_model, stage=(85, 88))
+    if vids.get("skipped"):
+        _say(f"  ↻ Resuming: skipping {vids['skipped']} already-rendered video clip(s).")
+    for x in vids.get("fallbacks") or []:
+        _say(f"    ⚠ {x['id']}: used animatic ({x['reason']})")
+    for x in vids.get("failed") or []:
+        _not_made(f"clip:{x.get('id')}", f"Video clip {x.get('id')} failed: {x.get('error')}")
+    _say(f"  ✓ {len(vids.get('done') or [])} clip(s) made.")
+
+
+def _p20_polish(f: _Film) -> None:
+    _stage(88, "Step 20: Lip-syncing speaking shots (engine chosen by style)…")
+    try:
+        ls = _call("POST", "/api/v2_lipsync_run", {"project": f.slug, "mode": str(_yours(f.slug, "polish.lipsync") or "auto")}) or {}
+        for x in ls.get("failed") or []:
+            _not_made(f"lips:{x.get('shot_id')}", f"{x.get('shot_id')} was not lip-synced: {x.get('error')}")
+        for x in ls.get("prompt_driven") or []:
+            _say(f"  ↳ {x.get('shot_id')}: mouth driven by the motion prompt ({x.get('reason')})")
+        skipped = len(ls.get("skipped") or [])
+        _say(f"  ✓ Lip-sync: {len(ls.get('synced') or [])} shot(s) synced" + (f", {skipped} skipped (wide or unsuited shots)." if skipped else "."))
+    except StepFailed as e:
+        _not_made("lips", f"lip-sync not made: {e}")
+    _finish_clips(f.slug)
+    _audit(f.slug, 20, 21)
+
+
+def _p17_effects(f: _Film) -> None:
+    """MMAudio listens to the clips themselves, so the sounds land on what is seen (#1)."""
+    engine = f.engines["foley"]
+    _stage(89, f"Step 17: Sound effects from the clips{f' ({engine})' if engine else ''}…")
+    if engine:
+        _call("POST", "/api/v2_sound_design_render", {"project": f.slug, "kind": "foley", "engine": engine,
+                                                      "prompt": "the sounds of what is on screen, no music, no voices"})
+        _say("  ✓ Effects track rendered.")
+    elif _yours(f.slug, "sound.foley_model"):
+        _not_made("foley", "the effects model you picked is not installed: the film has no effects track")
+    else:
+        _say("  ⚠ No effects model is installed (MMAudio in Models & Hardware): the film has no effects track.")
+
+
+def _p21_edit(f: _Film) -> None:
+    """The cut on this run's shots, lines and sounds. What the user changed in it stays (edl.update)."""
+    _stage(89, "Step 21: Assembling the edit…")
+    _call("POST", "/api/edl_edit", {"project": f.slug, "op": "update"})
+    _say("  ✓ Edit up to date with the shot list; your own cuts are kept.")
+
+
+def _p22_mix(f: _Film) -> None:
+    _stage(90, "Step 22: Mixing Dialogue, Foley & Score stems…")
+    _call("POST", "/api/v2_audio_mix_render", {"project": f.slug, "normalize_lufs": True,         # the film's own levels
+                                               "score": f.engines["score"] not in ("", "none")})
+    _say("  ✓ Master audio mixed.")
+    _audit(f.slug, 22)
+
+
+def _p23_film(f: _Film) -> None:
+    """The film, after the final check (#21): clips, lines in their shots, words on screen, loudness."""
+    _stage(94, "Final check: clips, lines, words on screen and loudness…")
+    pre = _call("POST", "/api/v2_preflight", {"project": f.slug}) or {}
+    ok, stop = f.accepted("23"), 0
+    for p in pre.get("problems") or []:
+        ident = f"final:{p.get('kind') or ''}:{p.get('shot') or 'film'}"
+        _not_made(ident, f"{p.get('shot') or 'film'}: {p.get('text')}")
+        stop += ident not in ok
+    if stop:
+        _not_made("film", f"The final check found {stop} problem(s) (all in qa/preflight.json): the film was not made")
+        return
+    _say(f"  ✓ Final check done ({(pre.get('checked') or {}).get('text_frames', 0)} frames read for words on screen, "
+         f"mix at {(pre.get('checked') or {}).get('lufs')} LUFS).")
+    _stage(96, f"Step 23: Assembling {f.aspect} Master Cinema MP4…")
+    _call("POST", "/api/v2_export_make", {"project": f.slug, "target": "master_mp4"})
+    _audit(f.slug, 23)
+
+
+# The film's steps in the order they are made: (the steps made together, what makes them). The sound effects are Step 17's
+# second part, made from the clips.
+PHASES: tuple[tuple[tuple[str, ...], Callable[[_Film], None]], ...] = (
+    (("01",), _p01_story), (("02",), _p02_style), (("03",), _p03_hardware), (("04",), _p04_chapters),
+    (("05", "06", "07", "08"), _p05_script), (("09",), _p09_continuity), (("10",), _p10_props), (("11",), _p11_cast),
+    (("12",), _p12_turnarounds), (("13",), _p13_sets), (("14",), _p14_shots), (("15", "16"), _p15_voices), (("17",), _p17_score),
+    (("18",), _p18_keyframes), (("19",), _p19_clips), (("20",), _p20_polish), (("17fx",), _p17_effects), (("21",), _p21_edit),
+    (("22",), _p22_mix), (("23",), _p23_film))
+_MADE_AGAIN = ("21", "22", "23")               # made by Studio alone and quick: a changed setting makes them again
+
+
+# ---------------------------------------------------------------- one step: made, checked, reported
+def _ask(path: str) -> Any:
+    return _quiet("GET", path)
+
+
+def _plan(f: _Film, keys: tuple[str, ...]) -> tuple[str, str]:
+    """What to do with a step now: ("skip" | "check" | "run", why)."""
+    steps, versions = step_reports.load(f.pd), {}
+    do, why = "skip", ""
+    for k in keys:
+        rec = steps.get(k) or {}
+        if rec.get("state") == "check":
+            got = ("run" if rec.get("again") else "check", str(rec.get("reason") or ""))
+        elif rec.get("state") not in step_reports.DONE:
+            got = ("run", {"error": "it was completed with an error", "stopped": "it was stopped", "running": "it was stopped"}.get(str(rec.get("state")), ""))
+        else:
+            what, words = step_reports.stale(f.pd, k, rec, versions)
+            again = what == "inputs" or (what == "settings" and k in _MADE_AGAIN)
+            got = ("run" if again else "check" if what else "skip", words)
+        if ("skip", "check", "run").index(got[0]) > ("skip", "check", "run").index(do):
+            do, why = got
+    if do == "run" and _left_alone(f.slug, keys[0]):
+        return "check", "approved by you"
+    return do, why
+
+
+def _found(f: _Film, d: _Doing) -> None:
+    """The check after the step: what is missing that the step did not say itself."""
+    for k in d.keys:
+        d.on(k)
+        try:
+            found = film_checks.check(k, f.slug, f.pd, _ask, f.want())
+        except film_checks.Unknown as e:
+            _say(f"  ⚠ {title(k)} could not be checked: {e}")
+            continue
+        if k not in film_checks.CHECKS and not (step_reports.load(f.pd).get(k) or {}).get("finished"):
+            _say(f"  ⚠ {title(k)}: Studio has no check of its own for this step.")
+        said = " ".join(p["text"] for p in d.not_made[k])
+        for p in found:
+            thing = p["id"].split(":", 1)[-1].split("/")[0]
+            if not any(p["id"] == q["id"] for q in d.not_made[k]) and not (":" in p["id"] and re.search(rf"(?<!\w){re.escape(thing)}(?!\w)", said)):
+                _not_made(p["id"], p["text"])
+
+
+def _report(f: _Film, d: _Doing, how: str, finished: bool) -> list[str]:
+    """Write each step's report; returns the steps completed with an error."""
+    bad, d_steps = [], step_reports.load(f.pd)
+    d.on(d.key)
+    for k in d.keys:
+        rec = d_steps.get(k) or {}
+        ok = rec.get("accepted") or {}
+        locked = how == "check" and _left_alone(f.slug, k)
+        new = [] if locked else [p for p in d.not_made[k] if p["id"] not in ok]
+        state = "error" if new else "accepted" if ok and d.not_made[k] else "passed"
+        if not finished and not new and any(d.not_made[x] for x in d.keys if x != k):
+            state = "stopped"                         # made together with the step that failed
+        made = d.products(k)
+        step_reports.finish(
+            f.pd, k, state, finished=finished, again=False, seconds=round(d.seconds[k], 1), not_made=d.not_made[k], warnings=d.warnings[k],
+            products=made or (rec.get("products") or []), made_now=len(made), how=how,
+            used={"steps": {x: step_reports.version(f.pd, x) for x in step_reports.NEEDS[k]},
+                  "settings": step_reports.settings_of(f.pd, k),
+                  "models": {"pictures": f.visual, **f.engines}},
+            **({"reason": "approved by you"} if locked else {"reason": "", "accepted": {}} if state == "passed" else {}))
+        n_bad, n_warn = len(new), len(d.warnings[k])
+        words = {"passed": "passed", "accepted": "accepted by you", "stopped": "not finished",
+                 "error": f"completed with {n_bad} error{'s' if n_bad > 1 else ''}"}[state]
+        step_reports.add_log(f.pd, f"{title(k)}: {words}" + (f", {n_warn} warning(s)" if n_warn else "") + f". {len(made)} file(s) made or changed.",
+                             k, "problem" if state == "error" else "step", **{"try": d.tries.get(k, 1)})
+        if state == "error":
+            bad.append(k)
+    return bad
+
+
+def make_step(f: _Film, keys: tuple[str, ...], how: str = "run", why: str = "") -> list[str]:
+    """Make (how="run") or only check (how="check") a step and write its report. Returns the steps with an error. A check
+    that finds something missing goes on to make it, unless the user approved the step."""
+    fn = dict(PHASES)[keys]
+    steps = step_reports.load(f.pd)
+    f.again, f.changed = any((steps.get(k) or {}).get("again") for k in keys), why
+    tries = {k: int((steps.get(k) or {}).get("try") or 0) + (how == "run") for k in keys}
+    d = _NOW.doing = _Doing(f.pd, keys, tries)
+    finished = broke = False
+    try:
+        for k in keys:
+            step_reports.update(f.pd, k, state="running", doing="check" if how == "check" else "make", started=time.time(), changed_by_user=False, **{"try": tries[k]})
+            step_reports.add_log(f.pd, f"{title(k)}: {'checked' if how == 'check' else 'made again' if tries[k] > 1 else 'started'}"
+                                 + (f" ({why})" if why else ""), k, "step", **{"try": tries[k]})
+        if how == "check":
+            _say(f"  ↻ {title(keys[0])}: checked again ({why}).")
+            finished = all((steps.get(k) or {}).get("finished", True) for k in keys)
+        else:
+            try:
+                fn(f)
+                finished = not any(p["id"] == "film" for p in d.not_made.get("23", []))
+            except StepFailed as e:
+                _not_made("stopped", str(e))
+                broke = True
+        if not broke:                            # what a step that broke off lacks is said by its error
+            _found(f, d)
+        if how == "check" and any(d.not_made.values()) and not _left_alone(f.slug, keys[0]):
+            ok = {k: (steps.get(k) or {}).get("accepted") or {} for k in keys}
+            if any(p["id"] not in ok[k] for k in keys for p in d.not_made[k]):
+                return make_step(f, keys, "run", "something is missing")
+        bad = _report(f, d, how, finished)
+        if how == "check" and "changed from" in why and not bad:
+            _say(f"  ⚠ {why}. What was made before is kept: use Redo this step to make it with the new value.")
+            step_reports.update(f.pd, keys[-1], warnings=d.warnings[keys[-1]])
+        if finished:
+            _apply_waiting(f.slug, keys[-1])
+        step_reports.restamp(f.pd)
+        return bad
+    except render_jobs.Cancelled:
+        for k in keys:
+            step_reports.update(f.pd, k, state="stopped", at=time.strftime("%Y-%m-%dT%H:%M:%S"), seconds=round(d.seconds[k], 1),
+                                products=d.products(k), not_made=d.not_made[k], warnings=d.warnings[k])
+        raise
+    except Exception as e:                       # a fault in Studio: the step must not be left "running"
+        log.exception("step %s of %s", keys, f.slug)
+        for k in keys:
+            step_reports.finish(f.pd, k, "error", finished=False, not_made=[{"id": "fault", "text": f"a fault in Studio: {e}"}])
+        raise
+    finally:
+        _NOW.doing = None
+
+
+@contextlib.contextmanager
+def _logged(slug: str) -> Any:
+    _NOW.pd = _project(slug)
+    try:
+        with render_jobs.tee(_keep_line):
+            yield
+    finally:
+        _NOW.pd = None
+
+
 def run(slug: str, cfg: dict[str, Any], look_recipe: dict[str, Any] | None = None, writer: dict[str, Any] | None = None,
         text_model: str = "") -> dict[str, Any]:
-    q = f"project={slug}"
-    look = str(cfg.get("look") or "")
-    visual = str(cfg.get("visualEngine") or "local")
-    kf_limit = int(cfg.get("kfLimit") or 12)
-    cfg = _with_step17_music(slug, cfg)
-    dialect, mood = str(cfg.get("dialect") or ""), str(cfg.get("scoreMood") or "")
-    eng = pick_engines(slug, cfg)
-    voice = eng["voice"]
-    w = {k: v for k, v in (writer or {}).items() if k in ("engine", "claude_model") and v}
-    w = w if w.get("engine") else {}
-
-    # 1. Step 04: the book read and split. A step an earlier run finished is skipped (Resume); Force restart runs them all.
-    pg = _Progress(slug, bool(cfg.get("restart")))
-    chapters: list[dict[str, Any]] = []
-    if pg.todo('04'):
-        _stage(8, "Step 04: Reading book & splitting chapters…")
-        ch = _quiet("GET", f"/api/chapters?{q}")
-        if ch and (ch.get("chapters") or []):
-            chapters = ch["chapters"]
-            _say(f"  ✓ {len(chapters)} chapter(s) already ready.")
-        else:
-            ing = _call("POST", "/api/v2_ingest_book", {"project": slug})
-            _say(f"  ✓ Book read & split into {(ing or {}).get('chapters') or 1} chapter(s).")
-            ch2 = _quiet("GET", f"/api/chapters?{q}")
-            if ch2 and isinstance(ch2.get("chapters"), list):
-                chapters = ch2["chapters"]
-        _audit(slug, 4)
-        pg.done('04')
-    else:
-        chapters = list(((_quiet("GET", f"/api/chapters?{q}") or {}).get("chapters")) or [])
-
-    minutes = float(cfg.get("lengthMin") or 0)
-    pd = _project(slug)
-    if minutes <= 0 and film_settings.set_by(pd, "film.length_minutes") == "user":
-        minutes = float(film_settings.value(pd, "film.length_minutes"))
-        _say(f"  ✓ Length: {minutes:g} min, as you set it.")
-    if minutes <= 0:
-        words = sum(float(c.get("words") or 0) for c in chapters if isinstance(c, dict))
-        if words > 0:
-            minutes = min(180.0, _round_half(_round_half(words / 145) * 0.7))
-            _say(f"  ✓ Auto length matched book ({int(words):,} words → ~{minutes:g} min).")
-
-    # 2. Step 02: style and length
-    length = f"{minutes:g} min" if minutes > 0 else "auto"
-    if pg.todo('02'):
-        _stage(16, f"Step 02: Locking visual style ({look}) & target length ({length})…")
-        recipe = look_recipe or {}
-        _call("POST", "/api/global_params", {"project": slug, "look": look,
-                                             "words_from": "look",
-                                             **{k: recipe[k] for k in ("positives", "negatives", "motion_cadence") if recipe.get(k)},
-                                             **({"target_minutes": minutes} if minutes > 0 else {})})
-        _audit(slug, 2)
-        pg.done('02')
-    rating = str(cfg.get("rating") or "keep").strip().lower()
-    if rating not in ("keep", "auto", ""):        # the window's rating overrides Step 05 and the story's audience
-        got = _call("POST", "/api/production_rating", {"project": slug, "rating": rating}) or {}
-        _say(f"  ✓ Rating: {_rating_name(got.get('rating'))} (chosen in this window; the Step 06 audit does not change it).")
-
-    # 3. Steps 05-08
-    if pg.todo('08'):
-        _stage(26, "Steps 05–08: Checking coverage, beats & screenplay…")
-        sp = _quiet("GET", f"/api/screenplay?{q}")
-        if not sp or not (sp.get("scenes") or []):
-            _say(f"  Writing coverage, beats & screenplay (target: {length})…")
-            _call("POST", "/api/read_it_in", {"project": slug, **w, **({"minutes": minutes} if minutes > 0 else {})})
-            _wait_for_studio_job()
-        else:
-            _say(f"  ✓ Screenplay ready ({len(sp['scenes'])} scenes).")
-        if rating in ("keep", "auto", ""):            # a project whose coverage came before this: its audience's rating
-            got = _quiet("POST", "/api/production_rating", {"project": slug, "rating": "keep"}) or {}
-            if got:
-                why = "your choice in Step 05" if got.get("from") == "user" else (got.get("story_why") or "the default")
-                _say(f"  ✓ Rating: {_rating_name(got.get('rating'))} ({why}).")
-        _audit(slug, 5, 6, 7, 8)
-        _check_screenplay(slug)
-        _check_sizes(slug)
-        pg.done('08')
-
-    # 4. Step 09: continuity book
-    if pg.todo('09'):
-        _stage(38, "Step 09: Building & approving continuity book…")
-        cb = _quiet("GET", f"/api/continuity_book?{q}")
-        if not cb or not (cb.get("book") or {}).get("characters"):
-            _call("POST", "/api/continuity_bootstrap", {"project": slug})
-        _keep_input_facts(slug)               # first: the audit suggests the input's words from the facts read here
-        _audit(slug, 9)
-        _approve_continuity(slug)
-        pg.done('09')
-
-        # Step 10: the props and dynamic backdrops the script names, each with its picture (it was only audited, so a new
-    # film had none: the keyframes had no locked prop or sky to follow)
-    if pg.todo('10'):
-        _stage(40, "Step 10: Pulling props & dynamic backdrops from the script…")
-        _props_and_backdrops(slug, q, visual)
-        pg.done('10')
-
-    if pg.todo('11'):
-        _stage(42, "Step 11: Syncing cast dossiers…")
-        _quiet("GET", f"/api/characters?{q}")
-        _merge_cast(slug)
-        _audit(slug, 11, 12)
-        pg.done('11')
-
-    # Step 12: every outfit of every character: its eight views (the front first: the others are turned from it), then its
-    # 3-Panel Pro Sheet (close-up | front | back). Pictures that exist are kept. One that fails is noted and the run goes on.
-    if pg.todo('12'):
-        _stage(44, "Step 12: Generating character turnarounds & 3-Panel Pro Sheets…")
-        try:
-            turn = _call("GET", f"/api/v2_turnarounds?{q}") or {}
-            for tc in turn.get("characters") or []:
-                if tc.get("name"):
-                    _turnarounds_of(slug, tc, look, visual)
-        except StepFailed as e:
-            _say(f"  ⚠ Step 12 turnaround step note: {e}")
-        _cast_lineup(slug)
-        pg.done('12')
-
-    # Step 13: a plate for each place of the story
-    if pg.todo('13'):
-        _stage(46, "Step 13: Generating static set plates…")
-        _audit(slug, 13)
-        try:
-            book = (_call("GET", f"/api/continuity_book?{q}") or {}).get("book") or {}
-            hidden = _quiet("GET", f"/api/v2_sets_hidden?{q}") or {}
-            have = hidden.get("set_images") or {}
-            gone = {str(x or "").lower() for x in hidden.get("deleted") or []}
-            seen: set[str] = set()
-            made = 0
-            for loc in book.get("locations") or []:
-                if MAX_SETS and made >= MAX_SETS:
+    """Every step from the first that is not passed. Raises StepFailed when a step needs the user."""
+    with _logged(slug):
+        f = _Film(slug, cfg, look_recipe or {}, writer or {}, text_model)
+        if cfg.get("restart"):
+            step_reports.reset(f.pd)
+            _say("↻ Force restart: every step runs again.")
+        go_on = _setting(f.pd, "make_film.after_error", str(cfg.get("afterError") or "pause")) == "go_on"
+        first = True
+        bad: list[str] = []
+        waiting: set[str] = set()
+        for keys, _fn in PHASES:
+            render_jobs.check_cancelled()
+            render_jobs.check_paused()
+            needs = sorted({n for k in keys for n in step_reports.NEEDS[k] if n in waiting}, key=step_reports.KEYS.index)
+            if needs:
+                _say(f"⏭ {title(keys[-1])}: waits for {title(needs[0])}.")
+                waiting.update(keys)
+                continue
+            do, why = _plan(f, keys)
+            if do == "skip":
+                _apply_waiting(slug, keys[-1])
+                continue
+            if first:
+                first = False
+                _say(f"↻ Starting at {title(keys[0])}" + (f": {why}." if why else "."))
+            failed = make_step(f, keys, do, why)
+            if failed:
+                bad += failed
+                waiting.update(keys)
+                if not go_on:
                     break
-                name = (loc if isinstance(loc, str) else str(loc.get("name") or "")).strip()
-                low = name.lower()
-                if not name or low in gone or low in seen:
-                    continue
-                seen.add(low)
-                stem = re.sub(r"^_+|_+$", "", re.sub(r"[^a-z0-9]+", "_", low))
-                if have.get(low) or have.get(stem):
-                    continue
-                desc = str(loc.get("description") or loc.get("token") or "") if isinstance(loc, dict) else ""
-                light = str(loc.get("lighting") or "") if isinstance(loc, dict) else ""
-                _say(f"  Rendering Step 13 set plate for {name}…")
-                _call("POST", "/api/v2_set_render", {"project": slug, "name": name, "view_id": "main", "view_label": "Establishing View",
-                                                     "description": desc, "lighting": light, "engine": visual})
-                made += 1
-        except StepFailed as e:
-            _say(f"  ⚠ Step 13 set plate step note: {e}")
-        pg.done('13')
-
-    # 5. Step 14: shot list
-    if pg.todo('14'):
-        _stage(48, "Step 14: Checking & approving shot list…")
-        # Steps 10-13 change the book (audit fixes, cast dossiers, outfits, sets) and a change takes the Step 09 approval
-        # away; the shot list is written from the book as it is now, so the run approves it again first
-        _approve_continuity(slug, again=True)
-        sl = _quiet("GET", f"/api/shot_list?{q}")
-        if not sl or not ((sl.get("list") or {}).get("scenes") or []):
-            cur = _quiet("GET", "/api/log?since=0") or {}
-            if cur.get("running") or (cur.get("queued") or 0) > 0:
-                _say("  Waiting for active background job to finish before starting shot list…")
-                _wait_for_studio_job()
-            _say("  Generating shot list…")
-            _call("POST", "/api/shot_list", {"project": slug, "queue": True, **w})
-            _wait_for_studio_job()
-        _merge_cast(slug)                            # the shot writer names CAPTAIN SAM as well as SAM
-        sync = (_quiet("POST", "/api/v2_shot_sync", {"project": slug}) or {}).get("issues") or []
-        if sync and _locked(slug, 14):
-            _say(f"  🔒 Step 14 is approved, but it does not match the screenplay ({len(sync)} problem(s)): it is not written again.")
-        elif sync:                                   # written from an older screenplay, or it lost scenes or lines: written again
-            # first from the writer's saved scenes (a changed scene is written again; a line left out is put in a shot, a
-            # reference to another shot taken out: seconds, not the half hour of every scene again), then all of it, once
-            _say(f"  ↻ The shot list does not match the screenplay ({len(sync)} problem(s)); writing it again from the screenplay…")
-            for force in (False, True):
-                _call("POST", "/api/shot_list", {"project": slug, "queue": True, "force": force, **w})
-                _wait_for_studio_job()
-                _merge_cast(slug)
-                if not (_quiet("POST", "/api/v2_shot_sync", {"project": slug}) or {}).get("issues"):
-                    break
-        _audit(slug, 14, 3)
-        _call("POST", "/api/shot_list_approve", {"project": slug})     # refused (the run stops) if it still does not film the screenplay
-        _say("  ✓ Shot list ready & approved.")
-        pg.done('14')
-
-    # 6. Steps 15-16: voices and the spoken lines (only the scenes of the shots this run draws)
-    if pg.todo('16'):
-        _stage(58, f"Steps 15–16: Casting voices ({dialect}) & rendering dialogue via {voice}…")
-        _call("POST", "/api/redo_audio", {"project": slug, "mode": "dialogue", "dialect": dialect})
-        scenes: set[str] | None = None
-        if kf_limit < 9999:
-            kfs = _quiet("GET", f"/api/v2_keyframes?{q}")
-            if kfs:
-                shots = [{**sh, "_scene": sc.get("id") or sc.get("scene") or ""} for sc in kfs.get("scenes") or [] for sh in sc.get("shots") or []]
-                keep = [s for s in shots if _clip_ready(s) or s.get("locked")] + [s for s in shots if not _clip_ready(s) and not s.get("locked")][:kf_limit]
-                scenes = {_scene_key(s.get("_scene") or str(s.get("id") or "").split("-")[0]) for s in keep}
-        dlg = _call("GET", f"/api/v2_dialogue?{q}") or {}
-        lines = [ln for ln in dlg.get("lines") or [] if scenes is None or _scene_key(ln.get("scene") or str(ln.get("id") or "").split("-")[0]) in scenes]
-        todo = [ln for ln in lines if not ln.get("has_audio")]
-        per = 20 if voice == "indextts2" else 4                 # IndexTTS loads a large model once per request
-        for i in range(0, len(todo), per):
-            batch = todo[i:i + per]
-            _say(f"  Rendering dialogue lines {i + 1}–{min(i + per, len(todo))} of {len(todo)}…")
-            res = _call("POST", "/api/v2_dialogue_render", {"project": slug, "dialect": dialect, "engine": voice, "lines": batch}) or {}
-            for f in res.get("failed") or []:
-                _say(f"  ⚠ {f.get('id')} was not rendered: {f.get('error')}")
-        _say(f"  ✓ Spoken dialogue ready ({len(lines)} line(s) scoped to rendered shots).")
-        _audit(slug, 15, 16)
-        pg.done('16')
-
-    # 7. Step 17: the score, by a music model, or none (#1: the preview synth is never the film's score). The effects
-    # are made after the clips (MMAudio watches them).
-    if pg.todo('17'):
-        if eng["score"] == "none":
-            _stage(70, "Step 17: No score (the film plays without music).")
-        elif eng["score"]:
-            _stage(70, f"Step 17: Scoring the film ({mood or 'cinematic'}) with {eng['score']}…")
-            _call("POST", "/api/v2_sound_design_render", {"project": slug, "kind": "score", "mood": mood,
-                                                          "engine": eng["score"], "prompt": _score_text(slug, mood)})
-            _say("  ✓ Score rendered.")
-        else:
-            _say("  ⚠ No music model is installed (ACE-Step or MusicGen in Models & Hardware): the film has no score.")
-        _audit(slug, 17)
-        pg.done('17')
-
-    # 8. Step 18: keyframes (skipping drawn, locked and From text shots)
-    kf_failed = nf = 0
-    kf_failed_ids: list[str] = []
-    aspect = _aspect(slug)                           # the project's frame (Step 02), not always 16:9: Steps 18 and 23 use it
-    if pg.todo('18'):
-        _stage(80, f"Step 18: Rendering storyboard keyframes (up to {'all' if kf_limit == 9999 else kf_limit} shots)…")
-        _keyframe_audits(slug)                       # before the keyframes are asked for: their prompts carry the fixes
-        kf = _call("GET", f"/api/v2_keyframes?{q}") or {}
-        shots = [sh for sc in kf.get("scenes") or [] for sh in sc.get("shots") or []]
-        todo_kf = [s for s in shots if not s.get("has_image") and not s.get("locked") and s.get("clip_source") != "text"][:kf_limit]
-        for i, sh in enumerate(todo_kf, start=1):
-            _say(f"  Rendering keyframe {sh.get('id')} ({i}/{len(todo_kf)}) via {visual}…")
-            render_jobs.set_stage(80 + round(5 * (i - 1) / max(1, len(todo_kf))), f"Step 18: keyframe {i} of {len(todo_kf)} ({sh.get('id')})")
-            try:
-                _call("POST", "/api/v2_keyframe_render", {"project": slug, "id": sh.get("id"), "prompt": sh.get("prompt"), "aspect_ratio": aspect,
-                                                           "engine": visual, "fix_findings": True})
-            except StepFailed as e:
-                kf_failed += 1
-                kf_failed_ids.append(str(sh.get("id")))
-                _say(f"  ⚠ Keyframe {sh.get('id')} failed ({e}) — continuing queue.")
-        _say("  ✓ Keyframes ready" + (f" ({kf_failed} failed — re-run to resume)." if kf_failed else "."))
-        _plate_audit(slug)
-        _stop_on_attention(slug, "keyframes", "Step 18", "video", kf_failed_ids)   # a wrong picture is never animated (#3)
-        pg.done('18')
-
-    # 8b. Step 19: the clips
-    if pg.todo('19'):
-        _stage(85, "Step 19: Making the video clips…")
-        _audit(slug, 19)
-        vids = clip_batch.render_all(slug, text_model, stage=(85, 88))
-        if vids.get("skipped"):
-            _say(f"  ↻ Resuming: skipping {vids['skipped']} already-rendered video clip(s).")
-        for f in vids.get("fallbacks") or []:
-            _say(f"    ↳ {f['id']}: used animatic ({f['reason']})")
-        for f in vids.get("failed") or []:
-            _say(f"  ⚠ Video clip {f['id']} failed ({f['error']})")
-        nf = len(vids.get("failed") or [])
-        _say(f"  ✓ Video clips ready: {len(vids.get('done') or [])} made" + (f" ({nf} failed — re-run to resume)." if nf else "."))
-        _stop_on_attention(slug, "clips", "Step 19", "the edit",     # a clip that failed its checks is not cut in (#19)
-                           [str(f.get("id")) for f in vids.get("failed") or [] if f.get("id")])
-        pg.done('19')
-
-    # 8c. Step 20: lip-sync, not fatal
-    if pg.todo('20'):
-        _stage(88, "Step 20: Lip-syncing speaking shots (engine chosen by style)…")
-        try:
-            ls = _call("POST", "/api/v2_lipsync_run", {"project": slug, "mode": str(_yours(slug, "polish.lipsync") or "auto")}) or {}
-            for f in ls.get("failed") or []:
-                _say(f"  ⚠ {f.get('shot_id')} was not lip-synced: {f.get('error')}")
-            for f in ls.get("prompt_driven") or []:
-                _say(f"  ↳ {f.get('shot_id')}: mouth driven by the motion prompt ({f.get('reason')})")
-            skipped = len(ls.get("skipped") or [])
-            _say(f"  ✓ Lip-sync: {len(ls.get('synced') or [])} shot(s) synced" + (f", {skipped} skipped (wide or unsuited shots)." if skipped else "."))
-        except StepFailed as e:
-            _say(f"  ⚠ Lip-sync skipped: {e}")
-        _finish_clips(slug)
-        _audit(slug, 20, 21)
-        pg.done('20')
-
-    # 8d. Step 17 effects: MMAudio listens to the clips themselves, so the sounds land on what is seen (#1)
-    if pg.todo('17fx'):
-        if eng["foley"]:
-            _stage(89, f"Step 17: Sound effects from the clips ({eng['foley']})…")
-            try:
-                _call("POST", "/api/v2_sound_design_render", {"project": slug, "kind": "foley", "engine": eng["foley"],
-                                                              "prompt": "the sounds of what is on screen, no music, no voices"})
-                _say("  ✓ Effects track rendered.")
-            except StepFailed as e:
-                _say(f"  ⚠ Effects not made: {e}")
-        else:
-            _say("  ⚠ No effects model is installed (MMAudio in Models & Hardware): the film has no effects track.")
-        pg.done('17fx')
-
-    # 8e. Step 21: the edit list, built again from this run's shot list, lines and sounds (Step 21 kept an old run's cut)
-    if pg.todo('21'):
-        _stage(89, "Step 21: Assembling the edit…")
-        try:
-            _call("POST", "/api/edl_edit", {"project": slug, "op": "reassemble"})
-            _say("  ✓ Edit assembled from the shot list.")
-        except StepFailed as e:
-            _say(f"  ⚠ The edit was not assembled: {e}")
-        pg.done('21')
-
-    # 9. Step 22: the mix
-    if pg.todo('22'):
-        _stage(90, "Step 22: Mixing Dialogue, Foley & Score stems…")
-        _call("POST", "/api/v2_audio_mix_render", {"project": slug, "normalize_lufs": True,         # the film's own levels
-                                                    "score": eng["score"] not in ("", "none")})
-        _say("  ✓ Master audio mixed.")
-        _audit(slug, 22)
-        pg.done('22')
-
-    # 10. Step 23: the film, after the final check (#21): clips, lines in their shots, words on screen, loudness
-    if pg.todo('23'):
-        _stage(94, "Final check: clips, lines, words on screen and loudness…")
-        pre = _call("POST", "/api/v2_preflight", {"project": slug}) or {}
-        if pre.get("problems"):
-            for p in pre["problems"][:15]:
-                _say(f"  ✗ {p.get('shot') or 'film'}: {p.get('text')}")
-            raise StepFailed(f"The final check found {len(pre['problems'])} problem(s) (listed above; all in qa/preflight.json). "
-                             "Fix them and run Make Full Film again; the film was not made.")
-        _say(f"  ✓ Final check passed ({(pre.get('checked') or {}).get('text_frames', 0)} frames read for words on screen, "
-             f"mix at {(pre.get('checked') or {}).get('lufs')} LUFS).")
-        _stage(96, f"Step 23: Assembling {aspect} Master Cinema MP4…")
-        _call("POST", "/api/v2_export_make", {"project": slug, "target": "master_mp4"})
-        _audit(slug, 23)
+        if first:
+            _say("↻ Every step is done and nothing changed since: nothing to make again (choose Force restart to make the film again).")
+        if bad:
+            steps = step_reports.load(f.pd)
+            faults = [p for k in bad for p in steps[k].get("not_made") or [] if p["id"] not in (steps[k].get("accepted") or {})]
+            raise StepFailed(f"{', '.join(title(k) for k in bad)}: completed with {len(faults)} error(s): {faults[0]['text']}"
+                             + (" (all are listed above)" if len(faults) > 1 else "")
+                             + ". Fix it, make the step again or accept it as it is, then press Continue.")
         _stage(100, "🎉 Full Film Complete! Opening Cinema Premiere (Step 23)…")
-        pg.done('23')
-
-    return {"status": "ok", "project": slug, "keyframes_failed": kf_failed, "clips_failed": nf}
+        return {"status": "ok", "project": slug}
 
 
-def _run_safely(slug: str, *args: Any) -> dict[str, Any]:
-    """run(), with a route's error logged as the page did ("Autopilot paused on error") before the job ends as an error."""
+def _setting(pd: Path, key: str, default: str) -> str:
+    """A setting of the film, or `default` when the film has no settings yet."""
+    try:
+        return str(film_settings.value(pd, key) if film_settings.set_by(pd, key) != "default" else default)
+    except (OSError, ValueError, KeyError):
+        return default
+
+
+def run_step(slug: str, key: str, cfg: dict[str, Any], *args: Any) -> dict[str, Any]:
+    """Redo this step: the same function as in Make Full Film, for one step. What exists is kept, what is missing is made."""
+    keys = next(ks for ks, _fn in PHASES if key in ks)
+    with _logged(slug):
+        f = _Film(slug, cfg, *args)
+        step_reports.reset(f.pd, keys)
+        for k in keys:
+            if k not in step_reports.load(f.pd):
+                step_reports.update(f.pd, k, state="check", again=True)
+        bad = make_step(f, keys, "run", "you asked for it")
+        if bad:
+            raise StepFailed(f"{', '.join(title(k) for k in bad)}: completed with errors, listed above.")
+        _stage(100, f"✓ {title(keys[-1])}: done.")
+        return {"status": "ok", "project": slug, "step": key}
+
+
+def check_step(slug: str, step: int, cfg: dict[str, Any]) -> dict[str, Any]:
+    """Only look at a step (Approve & Next, Check): its report, with nothing made."""
+    with _logged(slug):
+        f = _Film(slug, cfg)
+        out: list[str] = []
+        for k in step_reports.keys_of(step):
+            old = step_reports.load(f.pd).get(k) or {}
+            d = _NOW.doing = _Doing(f.pd, (k,), {k: int(old.get("try") or 0)})
+            try:
+                _found(f, d)
+                out += _report(f, d, "check", finished=bool(old.get("finished", True)))
+            finally:
+                _NOW.doing = None
+        return {"errors": out}
+
+
+def _run_safely(slug: str, *args: Any, one: str = "") -> dict[str, Any]:
+    """run(), or run_step() for the step `one`, with its end said in the log before the job ends."""
     import step_lock
+
+    def end(text: str, stage: str) -> None:
+        with _logged(slug):
+            _say(text)
+        render_jobs.set_stage(-1, stage)
+
     try:
         with step_lock.automatic():                 # nobody is at the page: a step the user approved is left as it is
-            return run(slug, *args)
+            return run_step(slug, one, *args) if one else run(slug, *args)
     except StepFailed as e:
-        _say(f"❌ Autopilot paused on error: {e}")
-        render_jobs.set_stage(-1, "⚠️ Autopilot paused — see log below")
+        end(f"❌ Paused, a step needs you: {e}", "⏸ Paused: a step needs you")
+        raise
+    except render_jobs.Paused:
+        end("⏸ Paused. Change anything you like, then press Continue.", "⏸ Paused")
         raise
     except render_jobs.Cancelled:
-        _say("✓ Stopped cleanly. All completed steps were saved — you can edit or resume from any step.")
-        render_jobs.set_stage(-1, "⏹ Autopilot stopped cleanly — completed work saved")
+        end("✓ Stopped cleanly. Everything made so far is kept: change anything you like, then press Continue.",
+            "⏹ Stopped: what was made is kept")
         raise
 
 
@@ -1115,13 +1333,13 @@ def _status(r: Request) -> dict[str, Any]:
 SETTINGS_FILE = "autopilot_settings.json"
 # the window's fields: name -> type the value is kept as (anything else is not saved)
 _SETTINGS = {"look": str, "lengthMin": float, "voiceEngine": str, "visualEngine": str, "dialect": str, "scoreMood": str,
-             "kfLimit": int, "rating": str}
+             "kfLimit": int, "rating": str, "afterError": str}
 
 
 # the window's fields that are settings of the film
 _FILM_KEYS = {"look": "style.look", "lengthMin": "film.length_minutes", "voiceEngine": "make_film.voice_model",
               "visualEngine": "make_film.picture_model", "dialect": "voices.dialect", "scoreMood": "make_film.music",
-              "kfLimit": "make_film.keyframes"}
+              "kfLimit": "make_film.keyframes", "afterError": "make_film.after_error"}
 
 
 def _settings_path(slug: str) -> Path:
@@ -1164,10 +1382,10 @@ def load_settings(slug: str) -> dict[str, Any]:
         film = film_settings.entries(pd)
     except PlanError:
         return out
-    for field, key in _FILM_KEYS.items():
+    for name, key in _FILM_KEYS.items():
         e = film.get(key)
         if isinstance(e, dict) and e.get("set_by") != "default":
-            out.update(clean_settings({field: e.get("value")}))
+            out.update(clean_settings({name: e.get("value")}))
     return out
 
 
@@ -1216,14 +1434,26 @@ def _start(r: Request) -> dict[str, Any]:
         log.warning("autopilot settings of %s not saved: %s", slug, e)
     args = (cfg, r.body.get("look_recipe") if isinstance(r.body.get("look_recipe"), dict) else {},
             r.body.get("writer") if isinstance(r.body.get("writer"), dict) else {}, str(r.body.get("text_model") or ""))
+    return start_job(slug, lambda: _run_safely(slug, *args))
+
+
+def current_job(slug: str) -> dict[str, Any] | None:
+    """The run (or the one step) being made for this project now."""
     with _LOCK:
         rec = render_jobs.get_render_job(_RUNNING.get(slug, ""))
-        if rec and rec["status"] in ("queued", "running"):            # one run per project: the page joins it
+    return rec if rec and rec["status"] in ("queued", "running") else None
+
+
+def start_job(slug: str, work: Callable[[], dict[str, Any]]) -> dict[str, Any]:
+    """One run per project: a second one is answered with the first."""
+    with _LOCK:
+        rec = render_jobs.get_render_job(_RUNNING.get(slug, ""))
+        if rec and rec["status"] in ("queued", "running"):
             return _descriptor(rec, already_running=True)
 
         def job() -> dict[str, Any]:
             try:
-                return _run_safely(slug, *args)
+                return work()
             finally:
                 with _LOCK:
                     if _RUNNING.get(slug) == desc["job_id"]:

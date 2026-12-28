@@ -6909,7 +6909,11 @@ def _v2_turnaround_render(r: Request):
     prompt = _build_turnaround_prompt(distinct_cues)
     if picture_hair:
         prompt = f"{prompt.rstrip()} Exactly the same hair as the reference image: {picture_hair}."
-    combined_neg = ", ".join(x for x in (distinct_neg, style_neg, anat_neg) if x)
+    import world_rules
+    mine = world_rules.quietly(pd, world_rules.TURNAROUNDS, names=[char_name])       # the user's rules about this character
+    if mine["say"]:
+        prompt = f"{prompt.rstrip()} {mine['say']}."
+    combined_neg = ", ".join(x for x in (distinct_neg, style_neg, anat_neg, mine["avoid"]) if x)
     if hand:                                     # typed on Step 12: its words and its Negative line, nothing added
         prompt, combined_neg = hand["prompt"], hand["negative"]
     if r.body.get("prompt_only"):                # Step 12 shows it under the picture (turnaround_prompts.py)
@@ -6966,6 +6970,8 @@ def _v2_turnaround_render(r: Request):
             first_sim = float(distinctness.get("max_similarity", 1.0))
             retry_cues, retry_neg = character_identity.build_distinct_character_cues(char_name, desc, other_non_twin, attempt=1)
             retry_prompt = _build_turnaround_prompt(retry_cues)
+            if mine["say"]:
+                retry_prompt = f"{retry_prompt.rstrip()} {mine['say']}."
             retry_seed = (char_seed + 7919) % 2_000_000_000 if char_seed >= 0 else -1
             with tempfile.TemporaryDirectory(prefix="neon-distinct-") as tmp_dir:
                 retry_png = Path(tmp_dir) / out_png.name
@@ -7737,6 +7743,10 @@ def _render_set_view_plate(
         world_rules = _cb_mod.infer_era_and_time_world_rules(pd, scene_heading=name, shot_prompt=f"{desc} {lighting}")
     except Exception:
         world_rules = {}
+    import world_rules as user_rules                       # the user's own rules, those that apply to this place
+    mine = user_rules.quietly(pd, user_rules.SETS, place=name)
+    if mine["avoid"]:
+        style_neg = _dedupe_csv(", ".join(x for x in (style_neg, mine["avoid"]) if x))
     if not lighting and world_rules.get("tod_positive"):
         lighting = world_rules["tod_positive"]
     if world_rules.get("negative_rules"):
@@ -7834,6 +7844,7 @@ def _render_set_view_plate(
             _without_people(desc),
             "A deserted, unoccupied set, as before anyone arrives",
             f"Period accuracy: {world_rules['era_positive']}" if world_rules.get("era_positive") else "",
+            mine["say"],
             f"Real-world reference: {ref_facts}" if ref_facts else "",
             f"Lighting: {lighting}" if lighting else "",
         ]
@@ -9236,7 +9247,7 @@ def _load_screenplay_dialogue_texts(pd: Path) -> dict[tuple[str, int], str]:
 
 def _rendered_timeline_slots(pd: Path) -> list[dict[str, Any]]:
     """Return rendered shots in exact cut order with [start, end] timecodes and shotlist dialogue metadata."""
-    timeline = _film_timeline(pd)
+    timeline = _film_cut(pd)
     if not timeline:
         return []
     shot_meta: dict[str, dict[str, Any]] = {}
@@ -9267,8 +9278,14 @@ def _rendered_timeline_slots(pd: Path) -> list[dict[str, Any]]:
 
     slots: list[dict[str, Any]] = []
     cur = 0.0
-    for path, secs in timeline:
-        sid = path.stem.upper()
+    for c in timeline:
+        secs = c["seconds"]
+        sid = c["path"].stem.upper()
+        if slots and slots[-1]["shot_id"] == sid:            # a shot split in two and still in one piece: one slot
+            slots[-1]["end"] += secs
+            slots[-1]["seconds"] += secs
+            cur += secs
+            continue
         meta = shot_meta.get(sid) or {}
         sc_key = meta.get("scene_key") or _norm_scene_key(sid.split("-", 1)[0])
         slots.append({
@@ -9277,6 +9294,7 @@ def _rendered_timeline_slots(pd: Path) -> list[dict[str, Any]]:
             "start": cur,
             "end": cur + secs,
             "seconds": secs,
+            "trim_in": c["trim_in"],
             "dialogue": str(meta.get("dialogue") or ""),
             "scene_total_shots": scene_shot_counts.get(sc_key, 0),
         })
@@ -9324,7 +9342,7 @@ def _schedule_dialogue_for_timeline(pd: Path, dlg_files: list[Path]) -> list[tup
         except (OSError, ValueError):
             pass
 
-    rendered_by_id = {sl["shot_id"]: sl for sl in slots}
+    rendered_by_id = {sl["shot_id"]: sl for sl in reversed(slots)}        # a split shot's line is in its first part
     line_texts = _load_screenplay_dialogue_texts(pd)
     # each line's own shot (#9): the shot it was recorded for, else the shot that speaks it now (shot_sync.line_shots);
     # the fuzzy matching below is only for a line neither knows
@@ -9509,6 +9527,17 @@ def _mix_stems_to_wav(
         film_secs = sum(_shotlist_seconds(pd).values())
     film_len = int(round(film_secs * _MIX_RATE))
 
+    import edl
+    try:
+        cut_gain = edl.gains(pd) if timeline else {}               # the timeline editor's volumes, on top of Step 22's
+    except (edl.EditError, KeyError, TypeError, ValueError):
+        cut_gain = {}
+    cut_slots = _rendered_timeline_slots(pd) if cut_gain else []
+
+    def _shot_gain(track: str, at: float) -> float:
+        sl = next((x for x in reversed(cut_slots) if x["start"] <= at + 1e-6), None)
+        return float((cut_gain.get(track) or {}).get(sl["shot_id"], 1.0)) if sl else 1.0
+
     # Build dialogue mono track (centered in stereo mix) at exact timecodes or sequential preview
     dlg_len_est = max(film_len, _MIX_RATE * 4)
     if timeline and scheduled:
@@ -9524,6 +9553,9 @@ def _mix_stems_to_wav(
                 continue
             if not mono:
                 continue
+            louder = _shot_gain("voice", start_sec)
+            if louder != 1.0:
+                mono = [v * louder for v in mono]
             start_samp = max(int(round(start_sec * _MIX_RATE)), cursor)
             if film_len > 0 and start_samp >= film_len:
                 continue  # never spill dialogue past the end of the rendered cut
@@ -9575,7 +9607,7 @@ def _mix_stems_to_wav(
     own_sound = clip_sound.of_timeline(pd, timeline)
 
     # Build scene-aligned stereo foley bus when per-scene custom SFX exist and a timeline is present
-    if timeline and (scene_sfx_files or own_sound) and total_len > 0:
+    if timeline and (scene_sfx_files or own_sound or cut_gain) and total_len > 0:
         foley_l = [0.0] * total_len
         foley_r = [0.0] * total_len
         slots = _rendered_timeline_slots(pd)
@@ -9591,11 +9623,15 @@ def _mix_stems_to_wav(
                 except Exception as e:
                     log.warning("Step 22: the kept sound of %s cannot be read: %s", sl["shot_id"], e)
                     own_l, own_r = [], []
+                skip = int(round(sl["trim_in"] * _MIX_RATE))     # a clip trimmed at its start: its sound too
+                own_l, own_r = own_l[skip:], own_r[skip:]
                 if own_l:
                     n_own = min(len(own_l), s1 - s0)       # once, not looped: silence if the shot was made longer since
-                    foley_l[s0:s0 + n_own] = own_l[:n_own]
-                    foley_r[s0:s0 + n_own] = own_r[:n_own]
+                    g_own = float((cut_gain.get("video") or {}).get(sl["shot_id"], 1.0))
+                    foley_l[s0:s0 + n_own] = [v * g_own for v in own_l[:n_own]]
+                    foley_r[s0:s0 + n_own] = [v * g_own for v in own_r[:n_own]]
                     continue
+            g_fx = float((cut_gain.get("effects") or {}).get(sl["shot_id"], 1.0))
             if sc_k in scene_sfx_files:
                 if sc_k not in scene_audio_cache:
                     try:
@@ -9611,8 +9647,8 @@ def _mix_stems_to_wav(
                 n_src = len(src_l)
                 for idx_s in range(s0, s1):
                     si = (idx_s - loop_from) % n_src
-                    foley_l[idx_s] = src_l[si]
-                    foley_r[idx_s] = src_r[si]
+                    foley_l[idx_s] = src_l[si] * g_fx
+                    foley_r[idx_s] = src_r[si] * g_fx
     else:
         foley_l, foley_r = master_fol_l, master_fol_r
 
@@ -9625,9 +9661,16 @@ def _mix_stems_to_wav(
     n_dlg = len(dlg_track)
     n_fol = len(foley_l)
     n_sco = len(score_l)
+    duck_to = 10.0 ** (-cut_gain["duck_db"] / 20.0) if "duck_db" in cut_gain else 0.45
+    music_gain = cut_gain.get("music") or {}
+    spans = [(int(round(x["start"] * _MIX_RATE)), float(music_gain.get(x["shot_id"].split("-")[0], 1.0))) for x in cut_slots]
+    span, g_mus = 0, 1.0
     for i in range(total_len):
+        while span < len(spans) and i >= spans[span][0]:
+            g_mus = spans[span][1]
+            span += 1
         d = dlg_track[i] * g_dlg if i < n_dlg else 0.0
-        duck = 0.45 if (ducking and (d > 0.02 or d < -0.02)) else 1.0
+        duck = duck_to if (ducking and (d > 0.02 or d < -0.02)) else 1.0
         if n_fol:
             fi = i % n_fol
             fg = g_fol * (0.75 if duck < 1.0 else 1.0)
@@ -9637,7 +9680,7 @@ def _mix_stems_to_wav(
             fl = fr = 0.0
         if n_sco:
             si = i % n_sco
-            sg = g_sco * duck
+            sg = g_sco * duck * g_mus
             sl_v = score_l[si] * sg
             sr_v = score_r[si] * sg
         else:
@@ -9795,23 +9838,18 @@ def _v2_export_make(r: Request):
         return {"status": "ok", "target": target, "download_url": f"/download/{slug}/exports/{slug}.fountain"}
 
     if target == "edl":
-        sl_path = pd / "shots" / "shotlist.json"
+        def _tc(s: float) -> str:
+            f = int(round(s * 24))
+            return f"{f // 86400:02d}:{f // 1440 % 60:02d}:{f // 24 % 60:02d}:{f % 24:02d}"
+
         edl_lines = [f"TITLE: {slug.upper()}", "FCM: NON-DROP FRAME", ""]
-        idx = 1
+        planned = _shotlist_seconds(pd)
         cur_sec = 0.0
-        if sl_path.is_file():
-            sl = json.loads(sl_path.read_text(encoding="utf-8")) or {}
-            for sc in sl.get("scenes") or []:
-                for sh in sc.get("shots") or []:
-                    dur = float(sh.get("seconds") or 4.0)
-                    def _tc(s):
-                        h, rem = divmod(int(s), 3600)
-                        m, sec = divmod(rem, 60)
-                        return f"{h:02d}:{m:02d}:{sec:02d}:00"
-                    edl_lines.append(f"{idx:03d}  AX       V     C        00:00:00:00 {_tc(dur)} {_tc(cur_sec)} {_tc(cur_sec + dur)}")
-                    edl_lines.append(f"* FROM CLIP NAME: {sc.get('id', 'S001')}-{int(sh.get('n') or idx):02d}")
-                    cur_sec += dur
-                    idx += 1
+        for idx, c in enumerate(_the_cut(pd, planned) or [{"shot": s, "seconds": n, "trim_in": 0.0, "fade": 0.0} for s, n in planned.items()], start=1):
+            dur, t_in = c["seconds"] - c["fade"], c["trim_in"]
+            edl_lines.append(f"{idx:03d}  AX       V     C        {_tc(t_in)} {_tc(t_in + dur)} {_tc(cur_sec)} {_tc(cur_sec + dur)}")
+            edl_lines.append(f"* FROM CLIP NAME: {c['shot']}")
+            cur_sec += dur
         out = exp_dir / "timeline.edl"
         out.write_text("\n".join(edl_lines), encoding="utf-8")
         return {"status": "ok", "target": target, "download_url": f"/download/{slug}/exports/timeline.edl"}
@@ -9870,7 +9908,9 @@ def _v2_export_make(r: Request):
         out_mp4 = films_dir / ("shorts_9x16.mp4" if target == "shorts_9x16" else "master_cut.mp4")
 
         mix_wav = pd / "audio" / "mix" / "master_mix.wav"
-        timeline = _film_timeline(pd)
+        film = _film_cut(pd)
+        timeline = [(c["path"], c["seconds"]) for c in film]
+        as_cut = {"starts": [c["trim_in"] for c in film], "fades": [c["fade"] for c in film]}
         if not timeline:
             raise PlanError("No video clips (Step 19) or storyboard keyframes (Step 18) rendered yet to assemble.")
 
@@ -9921,8 +9961,9 @@ def _v2_export_make(r: Request):
         tmp_mp4 = films_dir / f".tmp_{out_mp4.name}"
         cmd.extend(["-c:v", "libx264", "-pix_fmt", "yuv420p", "-r", "24", "-movflags", "+faststart", _arg(tmp_mp4)])
         try:
-            if runtime != "ffmpeg" or crossfade:
-                film_assembly.assemble(runtime, timeline, tmp_mp4, size=(width, height), norm=norm, crossfade=crossfade, mix=mix_wav if has_mix else None)
+            if runtime != "ffmpeg" or crossfade or any(as_cut["starts"]) or any(as_cut["fades"]):
+                film_assembly.assemble(runtime, timeline, tmp_mp4, size=(width, height), norm=norm, crossfade=crossfade,
+                                       mix=mix_wav if has_mix else None, **as_cut)
             else:
                 try:
                     proc = subprocess.run(cmd, cwd=pd, stdin=subprocess.DEVNULL, capture_output=True, text=True, encoding="utf-8", errors="replace",
@@ -10223,8 +10264,16 @@ _SHOT_ID_RE = re.compile(r"^S\d+-\d+$", re.IGNORECASE)
 
 
 def _film_timeline(pd: Path) -> list[tuple[Path, float]]:
-    """The film's shots in Step 14 order: `(media, seconds)` per shot, using its Step 19 clip when rendered,
-    else its Step 18 keyframe held for the planned seconds. Files that are not `<shot id>.mp4/.png` are ignored."""
+    """The film's shots in the order of the Step 21 cut: `(media, seconds on screen)`; see _film_cut."""
+    return [(c["path"], c["seconds"]) for c in _film_cut(pd)]
+
+
+def _film_cut(pd: Path) -> list[dict[str, Any]]:
+    """The film as it is cut: {"path", "seconds", "trim_in", "fade"} per clip, its Step 19 clip when rendered, else its
+    Step 18 keyframe held for the time. The order, lengths, trims, splits, deleted shots and dissolves are those of the
+    timeline editor's current cut (edl.film_cut; the film used to ignore it); without one, the shots in Step 14 order.
+    `seconds` run until the next clip starts, `fade` is how long this clip still lies under the next one. Files that are
+    not `<shot id>.mp4/.png` are ignored."""
     clips: dict[str, Path] = {}
     for vdir in (pd / "videos" / "gemini_omni_12_flash", pd / "videos"):  # cloud takes win over local ones
         if vdir.is_dir():
@@ -10238,15 +10287,27 @@ def _film_timeline(pd: Path) -> list[tuple[Path, float]]:
             if _SHOT_ID_RE.match(k.stem) and k.stat().st_size > 100:
                 stills[k.stem.upper()] = k
     planned = _shotlist_seconds(pd)
-    order = list(planned) or sorted(set(clips) | set(stills))
-    timeline: list[tuple[Path, float]] = []
-    for sid in order:
-        secs = planned.get(sid, 3.0)
-        if sid in clips:
-            timeline.append((clips[sid], secs))
-        elif sid in stills:
-            timeline.append((stills[sid], secs))
-    return timeline
+    cut = _the_cut(pd, planned) if planned else None
+    if cut is None:
+        cut = [{"shot": sid, "seconds": planned.get(sid, 3.0), "trim_in": 0.0, "fade": 0.0}
+               for sid in list(planned) or sorted(set(clips) | set(stills))]
+    media = {**stills, **clips}
+    out = [{**c, "path": media[c["shot"]]} for c in cut if c["shot"] in media]
+    for c, nxt in zip(out, [*out[1:], None]):
+        c["fade"] = min(c["fade"], c["seconds"] / 2, nxt["seconds"] / 2) if nxt else 0.0
+    for c in out:
+        c["seconds"] = round(c["seconds"] - c["fade"], 3)
+    return out
+
+
+def _the_cut(pd: Path, planned: dict[str, float]) -> list[dict[str, Any]] | None:
+    """The timeline editor's current cut, or None when there is none (or it cannot be used: the shot list is then the cut)."""
+    import edl
+    try:
+        return edl.film_cut(pd, planned)
+    except (edl.EditError, KeyError, TypeError, ValueError) as e:
+        log.warning("the cut of %s cannot be used, the film follows the shot list: %s", pd.name, e)
+        return None
 
 
 _WAN_TECH_PHRASES: tuple[tuple[re.Pattern[str], str], ...] = (
@@ -11889,7 +11950,9 @@ def _v2_turnaround_sheet(r: Request):
     insect = turnaround_sheet.is_insect(char_name, clean_subject or desc, archetype_str)
     pos_front_anat, _pos_back_anat, anat_neg = turnaround_sheet.anatomy_clauses(char_name, clean_subject or desc, archetype_str)
     insect_extra_neg = "8 legs, 4 pairs of legs, spider legs, extra legs, 4 antennae, extra antennae" if insect else ""
-    panel_neg = ", ".join(x for x in (style_neg, anat_neg, insect_extra_neg) if x)
+    import world_rules
+    mine = world_rules.quietly(pd, world_rules.TURNAROUNDS, names=[char_name])       # the user's rules about this character
+    panel_neg = ", ".join(x for x in (style_neg, anat_neg, insect_extra_neg, mine["avoid"]) if x)
 
     fresh_seed = bool(r.body.get("fresh_seed", False))
     canon_key = character_identity.canonical_character_key(char_name, overrides=character_identity.load_identity_overrides(pd))
@@ -11910,6 +11973,8 @@ def _v2_turnaround_sheet(r: Request):
         check_qa: bool,
         panel_aspect: str = "9:16",
     ) -> tuple[str, str]:
+        if mine["say"] and mine["say"] not in panel_prompt:
+            panel_prompt = f"{panel_prompt.rstrip()} {mine['say']}."
         shown = {"label": panel_label, "prompt": _succinct_image_prompt(panel_prompt), "negative": panel_neg}
         panel_prompts.append(shown)
         if prompt_only:
@@ -13170,10 +13235,16 @@ def _render_prop_or_backdrop_plate(
                 extra_neg_parts.append("starburst, explosion, comic burst, animal, fox, cat, tail, body, creature, flower, coral, feather, quill, bird, leaf, yarn, string")
             if "stalk" in low_nm:
                 extra_neg_parts.append("broad green leaves, leafy branch, branched twig, oval leaves, multiple stems, tree, bush, flower")
+        import world_rules
+        mine = world_rules.quietly(pd, world_rules.PROPS, names=[name]) if resolved_kind == "prop" \
+            else world_rules.quietly(pd, world_rules.SETS, place=name)
+        if mine["say"]:
+            prompt = f"{prompt.rstrip(' .')}. {mine['say']}."
         eff_neg = ", ".join(
             x
             for x in (
                 style_neg,
+                mine["avoid"],
                 "people, characters, person, crowd, hands, eyes, googly eyes, faces, anthropomorphic, watermark, text",
                 *extra_neg_parts,
             )

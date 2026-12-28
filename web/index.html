@@ -234,6 +234,7 @@
           <button type="button" class="mb-action" role="menuitem" data-mb-action="file:close"><span>Close Project</span></button>
           <button type="button" class="mb-action" role="menuitem" data-mb-action="file:folders"><span>Data Folders…</span></button>
           <button type="button" class="mb-action" role="menuitem" data-mb-action="file:film-settings"><span>Film Settings…</span></button>
+          <button type="button" class="mb-action" role="menuitem" data-mb-action="file:film-run"><span>Film Steps and Log…</span></button>
           <input type="file" id="mbOpenFileInput" aria-label="Open a project or book file" accept=".pstudio,.pdf,.epub,.docx,.odt,.rtf,.txt,.md,.html,.htm,.fountain,.fdx,.trelby" style="display:none">
           <div class="mb-sep" role="separator"></div>
           <button type="button" class="mb-action" role="menuitem" data-mb-action="file:save"><span>Save</span><kbd>Ctrl+S</kbd></button>
@@ -1340,7 +1341,7 @@
               <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap">
                 <h3 style="margin:0;font-size:var(--text-base);color:var(--c-tungsten)">Wardrobe, Props &amp; World Rules</h3>
               </div>
-              <p style="margin:0;font-size:var(--text-xs);color:var(--c-muted)">Rules saved here are enforced by the crew across every scene (costumes, key props, historical era, physics, tone).</p>
+              <p style="margin:0;font-size:var(--text-xs);color:var(--c-muted)">One rule on each line. The writers and audits read them all. A rule that names a character, a place or a prop goes into the pictures that show it; any other rule goes into every set and keyframe.</p>
               <div style="display:flex;gap:6px;flex-wrap:wrap">
                 <button type="button" class="btn btn--ghost v2-cont-chip" data-snippet="- Wardrobe: Keep every character's primary outfit consistent unless a scene explicitly changes it." style="padding:3px 8px;font-size:var(--text-xs)">+ Wardrobe Rule</button>
                 <button type="button" class="btn btn--ghost v2-cont-chip" data-snippet="- Props: Track handheld items and vehicles across consecutive cuts." style="padding:3px 8px;font-size:var(--text-xs)">+ Prop Tracking</button>
@@ -1351,6 +1352,7 @@
                 <button type="button" class="btn btn--primary" id="v2ContRulesSave" style="padding:6px 14px">💾 Save World Rules</button>
                 <span id="v2ContRulesMsg" style="font-size:var(--text-xs);color:var(--c-muted)" aria-live="polite"></span>
               </div>
+              <ul id="v2ContRulesUse" aria-label="Where each rule is used" style="margin:0;padding-left:18px;font-size:var(--text-xs);color:var(--c-text)" hidden></ul>
             </div>
 
             <!-- Editable global lighting, palette & visual continuity -->
@@ -5469,6 +5471,32 @@ projects/characters/main/references/adam/ref_02.png" autocomplete="off"></textar
   <div class="fs-foot"><p id="fsFile"></p>
     <button type="button" class="btn btn--primary" id="fsClose">Close</button></div>
 </dialog>
+<dialog id="filmRunDlg" class="step-files-dialog film-run" aria-labelledby="frTitle" aria-describedby="frStage">
+  <h2 id="frTitle">Making the film</h2>
+  <p id="frStage" role="status" aria-live="polite"></p>
+  <progress id="frBar" max="23" value="0" aria-label="Steps done"></progress>
+  <div class="fr-bar">
+    <button type="button" class="btn btn--primary" id="frGo">Continue</button>
+    <button type="button" class="btn btn--primary" id="frWatch" hidden>Watch the film</button>
+    <button type="button" class="btn btn--secondary" id="frPause" hidden>Pause after this item</button>
+    <button type="button" class="btn btn--ghost" id="frStop" hidden>Stop now</button>
+    <p id="frMsg" role="status" aria-live="polite"></p>
+  </div>
+  <div class="fr-cols">
+    <section aria-labelledby="frStepsTitle"><h3 id="frStepsTitle">Steps</h3><div id="frSteps"></div></section>
+    <section aria-labelledby="frLogTitle"><h3 id="frLogTitle">Running log</h3>
+      <div class="fr-filter">
+        <label for="frWhat">Show</label>
+        <select id="frWhat"><option value="all">Everything</option><option value="notes">Problems and warnings</option><option value="problems">Problems only</option></select>
+        <label for="frStep">Step</label>
+        <select id="frStep"><option value="">All steps</option></select>
+      </div>
+      <ol id="frLog" tabindex="0" aria-label="Running log"></ol>
+    </section>
+  </div>
+  <div class="fs-foot"><button type="button" class="btn btn--ghost" id="frSave">Save the log as text</button>
+    <button type="button" class="btn btn--primary" id="frClose">Close</button></div>
+</dialog>
 <dialog id="invCheckDlg" class="step-files-dialog inv-check" aria-labelledby="invCheckTitle" aria-describedby="invCheckIntro">
   <form method="dialog">
     <h2 id="invCheckTitle">Your models changed</h2>
@@ -5498,6 +5526,7 @@ projects/characters/main/references/adam/ref_02.png" autocomplete="off"></textar
 <script src="/static/js/model_add.js" defer></script>
 <script src="/static/js/data_folders.js" defer></script>
 <script src="/static/js/film_settings.js" defer></script>
+<script src="/static/js/film_run.js" defer></script>
 <script src="/static/js/canvas_studio.js" defer></script>
 <script src="/static/js/draggable_popups.js" defer></script>
 <script src="/static/js/menubar.js" defer></script>

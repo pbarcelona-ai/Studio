@@ -3,7 +3,7 @@
 GET  /api/edl?project=                         {cut, timeline, cuts, current, notes, gate, exports}   (assembled from the shot list the first time)
 POST /api/edl_edit {project, op, ...}          op: move {id, to} | trim {id, seconds, trim_in?} | volume {target, volume} | split {id, at} |
                                                delete {id} | snap {scene?} | transition {id, kind, seconds?} | duck {db} | copy_cut {name, from?} |
-                                               use_cut {name} | reassemble
+                                               use_cut {name} | update (today's shot list, your edits kept) | reassemble (start again)
 POST /api/edl_suggest {project, engine, claude_model}   the Editor's notes (one AI call)
 POST /api/edl_note {project, nid, accept}               accept a note in one click (or dismiss it)
 POST /api/edl_approve {project}                         the REVIEW GATE of the edit
@@ -36,19 +36,29 @@ def _book(slug) -> Path:
     return d
 
 
+def _lengths(d: Path) -> dict[str, float]:
+    """Seconds per shot as the film shows them (a shot is as long as its recorded lines), so the editor shows the film."""
+    from .routes_post import _shotlist_seconds
+    return _shotlist_seconds(d)
+
+
 def _view(d: Path) -> dict:
-    e = edl.load(d)
-    if not e:
+    saved = edl.load(d)
+    if not saved:
         try:
-            e = edl.assemble(d)
+            saved = edl.assemble(d)
         except edl.EditError:
             return {"cut": None, "timeline": None, "cuts": [], "current": "", "notes": [], "gate": {"approved": False, "approved_at": "", "changed_since": False},
                     "exports": [], "styles": []}
+    try:
+        e = edl.fitted(d, _lengths(d))                         # what the film shows: the saved cut on today's shot list
+    except edl.EditError:
+        e = saved
     c = edl.cut(e)
     ex = d / "exports"
     files = sorted(p.name for p in ex.glob("animatic_*.mp4")) + sorted(p.name for p in ex.glob("film_*.mp4")) if ex.is_dir() else []
     return {"cut": c, "timeline": edl.timeline(c), "cuts": sorted(e["cuts"]), "current": e["current"], "notes": edl.notes(d),
-            "gate": gates.status(d, "edit", e["cuts"]), "exports": [{"name": n, "url": f"/file/{d.name}/exports/{n}"} for n in files],
+            "gate": gates.status(d, "edit", saved["cuts"]), "exports": [{"name": n, "url": f"/file/{d.name}/exports/{n}"} for n in files],
             "styles": [s["id"] for s in production.load(d)["styles"]]}
 
 
@@ -69,8 +79,10 @@ def _edit(r: Request):
     try:
         if op == "reassemble":
             edl.assemble(d)
+        elif op == "update":                                   # today's shot list, the user's edits kept
+            edl.update(d, _lengths(d))
         else:
-            edl.apply(d, op, {k: v for k, v in r.body.items() if k not in ("project", "op")})
+            edl.apply(d, op, {k: v for k, v in r.body.items() if k not in ("project", "op")}, _lengths(d))
     except edl.EditError as e:
         raise PlanError(str(e)) from e
     return _view(d)
@@ -108,9 +120,12 @@ def _note(r: Request):
 @route("POST", "/api/edl_approve")
 def _approve(r: Request):
     d = _book(r.body.get("project"))
-    e = edl.load(d)
-    if not e:
+    if not edl.load(d):
         raise PlanError("there is no edit yet")
+    try:
+        e = edl.update(d, _lengths(d))                         # approved as it is shown
+    except edl.EditError as x:
+        raise PlanError(str(x)) from x
     gates.approve(d, "edit", e["cuts"])
     return _view(d)
 

@@ -3,10 +3,10 @@ Make Full Film stops before animating it."""
 import json
 import os
 import time
+from pathlib import Path
 
-import pytest
 
-from studio_app import attention, autopilot_run
+from studio_app import attention
 
 
 def _kf(book, sid, passed, problems=()):
@@ -36,13 +36,17 @@ def test_failed_clips_are_listed(book):
     assert attention.clips(book) == []
 
 
-def test_the_run_stops_before_video(monkeypatch):
-    monkeypatch.setattr(autopilot_run, "_quiet", lambda *a, **k: {"keyframes": [{"id": "S004-07", "problems": ["a policeman"]}]})
-    monkeypatch.setattr(autopilot_run, "_say", lambda *a, **k: None)
-    with pytest.raises(autopilot_run.StepFailed, match="Stopped before video"):
-        autopilot_run._stop_on_attention("demo", "keyframes", "Step 18", "video")
-    monkeypatch.setattr(autopilot_run, "_quiet", lambda *a, **k: {"keyframes": []})
-    autopilot_run._stop_on_attention("demo", "keyframes", "Step 18", "video")
+def test_step_18_is_not_passed_while_a_keyframe_needs_the_user():
+    """The run stops there, before the clips (test_film_run.py has the whole run)."""
+    from studio_app import film_checks
+    bad = [{"id": "S004-07", "problems": ["a policeman"]}]
+
+    def ask(path):
+        return {"keyframes": bad} if "attention" in path else {"scenes": [{"id": "S004", "shots": [{"id": "S004-07", "has_image": True}]}]}
+    want = {"shots": list, "score": "", "foley": ""}
+    assert film_checks.check("18", "demo", Path(), ask, want) == [{"id": "keyframe:S004-07", "text": "S004-07: a policeman"}]
+    bad.clear()
+    assert film_checks.check("18", "demo", Path(), ask, want) == []
 
 
 def test_a_keyframe_that_was_not_checked_is_listed(book):
@@ -62,13 +66,3 @@ def test_a_clip_that_was_not_checked_is_listed(book):
     attention.record_clip(book, "S002-01", [], ran=False)
     assert [c["id"] for c in attention.clips(book)] == ["S002-01"]
     assert "clip checker" in attention.clips(book)[0]["problems"][0]
-
-
-def test_the_run_pauses_for_shots_that_could_not_be_made(monkeypatch):
-    """A keyframe that failed to render stops the run too, and the user is told to press Continue autopilot."""
-    said = []
-    monkeypatch.setattr(autopilot_run, "_quiet", lambda *a, **k: {"keyframes": []})
-    monkeypatch.setattr(autopilot_run, "_say", said.append)
-    with pytest.raises(autopilot_run.StepFailed, match="need you in Step 18.*Continue autopilot"):
-        autopilot_run._stop_on_attention("demo", "keyframes", "Step 18", "video", ["S005-12"])
-    assert any("S005-12: could not be made" in s for s in said)

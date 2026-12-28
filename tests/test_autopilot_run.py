@@ -1,6 +1,7 @@
 """Make Full Film runs in the Studio (autopilot_run.py), step by step as the page did, so a sleeping tab cannot pause it."""
 from __future__ import annotations
 
+import threading
 import time
 from pathlib import Path
 
@@ -8,6 +9,7 @@ import pytest
 
 from studio_app import api, autopilot_run, clip_batch, render_jobs
 from studio_app.api import Request
+import step_reports
 
 CFG = {"look": "pixar3d", "lengthMin": 0, "voiceEngine": "kokoro", "visualEngine": "local", "dialect": "en-us", "scoreMood": "warm", "kfLimit": 2}
 
@@ -27,6 +29,38 @@ class Studio:
         self.job_exit = kw.pop("job_exit", 0)
         self.has_screenplay = kw.pop("has_screenplay", False)
         self.studio_job_polls = 0
+        self.root: Path | None = None
+        self.made: set[tuple] = {("view", "Judah", "front"), ("shot", "S001-01"), ("line", "S002-L1"), ("prop", "saturn"), ("set", "kitchen")}
+        self.approved = False
+        self.chapters = [{"words": 14500}, {"words": 14500}]
+
+    def _keep(self, path, b):
+        """What a POST made is there afterwards, as in the real Studio."""
+        pd = self.root / str(b.get("project") or "demo")
+        if path == "/api/v2_turnaround_render":
+            self.made.add(("view", b["character"], b["view"]))
+        elif path == "/api/v2_turnaround_sheet":
+            self.made.add(("view", b["character"], "sheet"))
+        elif path == "/api/v2_set_render":
+            self.made.add(("set", b["name"].lower()))
+        elif path == "/api/v2_prop_backdrop_render":
+            self.made.add(("prop", b["id"]))
+        elif path == "/api/v2_keyframe_render":
+            self.made.add(("shot", b["id"]))
+        elif path == "/api/v2_dialogue_render":
+            self.made |= {("line", ln["id"]) for ln in b["lines"]}
+        elif path == "/api/read_it_in":
+            self.has_screenplay = True
+        elif path == "/api/shot_list_approve":
+            self.approved = True
+        name = {"/api/global_params": "global_params.json", "/api/edl_edit": "edit/edl.json",
+                "/api/v2_audio_mix_render": "audio/mix/master_mix.wav", "/api/v2_export_make": "films/master_cut.mp4",
+                "/api/v2_sound_design_render": "audio/foley/f.wav" if b.get("kind") == "foley" else "audio/score/s.wav"}.get(path)
+        if name:
+            import step_layout
+            f = step_layout.project_path(pd) / name
+            f.parent.mkdir(parents=True, exist_ok=True)
+            f.write_bytes(b"x" * 200)
 
     def __call__(self, method, path, req):
         body = dict(req.body or {})
@@ -38,48 +72,70 @@ class Studio:
             running = self.studio_job_polls < 3
             return 200, {"lines": self.job_lines if self.studio_job_polls == 1 else [], "next": len(self.job_lines), "running": running,
                          "queued": 0, "exit_code": None if running else self.job_exit}
+        if method == "POST":
+            self._keep(path, body)
+
+        def view(who, v):
+            return {"has_image": ("view", who, v) in self.made}
+
+        def shot(i, **k):
+            return {"id": i, "has_image": ("shot", i) in self.made, "has_video": ("clip", i) in self.made, **k}
+
+        def line(i):
+            return {"id": i, "scene": i[:4], "has_audio": ("line", i) in self.made}
         return 200, {
-            "/api/chapters": {"chapters": [{"words": 14500}, {"words": 14500}]},
+            "/api/global_params": {"look": "pixar3d"},
+            "/api/chapters": {"chapters": self.chapters},
             "/api/screenplay": {"scenes": [1, 2]} if self.has_screenplay else {},
             "/api/continuity_book": {"book": {"characters": ["Tommy"], "locations": [
                 {"name": "Living Room", "description": "a cosy room"}, "Kitchen", {"name": "living room"}, "Bridge"]}},
-            "/api/v2_sets_hidden": {"set_images": {"kitchen": "x.png"}, "deleted": ["bridge"]},
+            "/api/v2_sets_hidden": {"set_images": {k[1]: "x.png" for k in self.made if k[0] == "set"}, "deleted": ["bridge"]},
             "/api/v2_turnarounds": {"characters": [
-                {"name": "Tommy", "desc": "a boy", "outfits": [{"id": "pj", "wardrobe": "pyjamas", "views": {"front": {"has_image": False}}}]},
-                {"name": "Judah", "outfits": [{"id": "default", "views": {"front": {"has_image": True}}}]}]},
-            "/api/shot_list": {"list": {"scenes": [1]}},
+                {"name": "Tommy", "desc": "a boy", "outfits": [{"id": "pj", "wardrobe": "pyjamas", "views": {v: view("Tommy", v) for v in RING}, "sheet": view("Tommy", "sheet")}]},
+                {"name": "Judah", "outfits": [{"id": "default", "views": {v: view("Judah", v) for v in RING}, "sheet": view("Judah", "sheet")}]}]},
+            "/api/shot_list": {"list": {"scenes": [1]}, "gate": {"approved": self.approved}},
             "/api/v2_keyframes": {"scenes": [
-                {"id": "S001", "shots": [{"id": "S001-01", "has_image": True}, {"id": "S001-02", "prompt": "p2"}]},
-                {"id": "S002", "shots": [{"id": "S002-01", "prompt": "p3"}, {"id": "S002-02", "clip_source": "text"}]},
-                {"id": "S003", "shots": [{"id": "S003-01", "prompt": "p4"}]}]},
-            "/api/v2_dialogue": {"lines": [{"id": "S001-L1", "scene": "S001"}, {"id": "S002-L1", "scene": "S002", "has_audio": True},
-                                           {"id": "S003-L1", "scene": "S003"}]},
+                {"id": "S001", "shots": [shot("S001-01"), shot("S001-02", prompt="p2")]},
+                {"id": "S002", "shots": [shot("S002-01", prompt="p3"), shot("S002-02", clip_source="text")]},
+                {"id": "S003", "shots": [shot("S003-01", prompt="p4")]}]},
+            "/api/v2_dialogue": {"lines": [line("S001-L1"), line("S002-L1"), line("S003-L1")]},
             "/api/v2_lipsync_run": {"synced": [{"shot_id": "S001-01"}], "skipped": []},
             "/api/v2_props_backdrops_extract": {"counts": {"props": 1, "backdrops": 1}},
             "/api/v2_props_backdrops": {"items": [
-                {"id": "gray_stone", "name": "Gray Stone", "kind": "prop"},
+                {"id": "gray_stone", "name": "Gray Stone", "kind": "prop", "image_url": "x" if ("prop", "gray_stone") in self.made else ""},
                 {"id": "saturn", "name": "Saturn", "kind": "backdrop", "image_url": "/file/demo/assets/props/saturn.png"},
-                {"id": "kite", "name": "Kite", "kind": "prop", "ref_url": "/file/demo/assets/props/refs/kite.jpg"}]},
+                {"id": "kite", "name": "Kite", "kind": "prop", "ref_url": "/file/demo/assets/props/refs/kite.jpg",
+                 "image_url": "x" if ("prop", "kite") in self.made else ""}]},
         }.get(path, {"status": "ok"})
 
     def paths(self, method=None):
         return [p for m, p, _ in self.calls if method is None or m == method]
 
     def bodies(self, path):
-        return [b for _, p, b in self.calls if p == path]
+        return [b for m, p, b in self.calls if p == path and m == "POST"]
 
 
 @pytest.fixture
 def studio(monkeypatch, tmp_path):
     s = Studio()
+    s.root = tmp_path
+    for name in ("demo", "runonce", "logme"):
+        (tmp_path / name).mkdir()
+        (tmp_path / name / "source_text.txt").write_text("a story", encoding="utf-8")
+    monkeypatch.setattr(autopilot_run, "pick_engines", lambda slug, cfg, **k: {
+        "voice": "kokoro", "score": "none" if cfg.get("scoreMood") == "none" else "ace_step", "foley": "mmaudio_video"})
     monkeypatch.setattr(autopilot_run, "dispatch", s)
     monkeypatch.setattr(autopilot_run.time, "sleep", lambda _s: None)
     monkeypatch.setattr(autopilot_run, "_free_gpu", lambda: s.calls.append(("GPU", "free", {})))
     monkeypatch.setattr(autopilot_run, "_project", lambda slug: Path(str(tmp_path / slug)))   # never a real project
     monkeypatch.setattr(autopilot_run, "_audit_code_changed", lambda: 0.0)
     clips: list[str] = []
-    monkeypatch.setattr(clip_batch, "render_all", lambda slug, text_model="", stage=None: clips.append(text_model) or
-                        {"done": ["S001-01"], "failed": [], "fallbacks": [], "skipped": 0, "total": 1})
+
+    def render_all(slug, text_model="", stage=None):
+        clips.append(text_model)
+        s.made |= {("clip", k[1]) for k in s.made if k[0] == "shot"} | {("clip", "S002-02")}
+        return {"done": ["S001-01"], "failed": [], "fallbacks": [], "skipped": 0, "total": 1}
+    monkeypatch.setattr(clip_batch, "render_all", render_all)
     s.clips = clips
     return s
 
@@ -95,7 +151,7 @@ def test_every_step_runs_in_order_with_the_requests_of_the_page(studio) -> None:
     assert firsts == sorted(firsts, key=order.index)
     # Step 02: 29,000 words read in about 200 minutes, filmed at 70%: 140 minutes, and the look's recipe
     assert studio.bodies("/api/global_params") == [{"project": "demo", "look": "pixar3d", "words_from": "look", "positives": "soft light",
-                                                    "target_minutes": 140.0}]
+                                                    }, {"project": "demo", "target_minutes": 140.0}]      # the length is Step 06's
     assert studio.bodies("/api/read_it_in") == [{"project": "demo", "engine": "local", "claude_model": "qwen", "minutes": 140.0}]
     # Step 12: every missing view of every outfit, the front first, then each outfit's 3-Panel Pro Sheet
     assert studio.bodies("/api/v2_turnaround_render")[0] == {"project": "demo", "character": "Tommy", "outfit_id": "pj", "view": "front",
@@ -116,18 +172,20 @@ def test_every_step_runs_in_order_with_the_requests_of_the_page(studio) -> None:
 def test_a_failure_the_page_ignored_is_noted_and_one_it_stopped_on_stops_the_run(studio) -> None:
     studio.fail = {"/api/v2_turnaround_render": "no GPU", "/api/v2_keyframe_render": "bad prompt"}
     with _job():
-        # keyframes that could not be made pause the run after Step 18 for the user (Continue autopilot goes on)
-        with pytest.raises(autopilot_run.StepFailed, match="2 keyframe\\(s\\) need you in Step 18"):
+        with pytest.raises(autopilot_run.StepFailed, match="Step 12: Look Development & Turnarounds: completed with 2 error"):
             autopilot_run.run("demo", CFG)
         log = render_jobs.get_render_job(render_jobs.current_job_id())["log"]
-    assert "/api/v2_clip_render" not in studio.paths() and not any("Step 19" in ln for ln in log)
+    assert "/api/v2_set_render" not in studio.paths()                      # the run waits for the user after Step 12
     # Tommy has no front view: his other views and his sheet wait for it; Judah's views are each noted, his sheet still made
-    assert "  ⚠ Front View of Tommy not made: no GPU" in log and "  ⚠ 3/4 Angle of Judah not made: no GPU" in log
+    assert "  ✗ Front View of Tommy not made: no GPU" in log and "  ✗ 3/4 Angle of Judah not made: no GPU" in log
     assert not any("3/4 Angle for Tommy" in ln for ln in log)
     # the ring stops at the view that failed: the others are turned from it
     assert not any("Profile for Judah" in ln for ln in log) and any("not drawn either" in ln and "Back View" in ln for ln in log)
     assert [b["character"] for b in studio.bodies("/api/v2_turnaround_sheet")] == ["Judah"]
-    assert sum("failed (bad prompt) — continuing queue" in ln for ln in log) == 2
+    studio.fail = {"/api/v2_keyframe_render": "bad prompt"}                 # every keyframe is tried, then the run waits
+    with pytest.raises(autopilot_run.StepFailed, match="Step 18: Storyboard Keyframes: completed with 2 error"):
+        autopilot_run.run("demo", CFG)
+    assert len(studio.bodies("/api/v2_keyframe_render")) == 2 and studio.clips == []
     studio.fail, studio.calls = {"/api/v2_audio_mix_render": "ffmpeg is missing"}, []
     with pytest.raises(autopilot_run.StepFailed, match="ffmpeg is missing"):
         autopilot_run.run("demo", CFG)
@@ -137,7 +195,7 @@ def test_a_failure_the_page_ignored_is_noted_and_one_it_stopped_on_stops_the_run
 def test_every_step_is_audited_with_its_fixes_applied_before_anything_is_drawn_from_it(studio) -> None:
     autopilot_run.run("demo", CFG)
     audited = [b["step"] for b in studio.bodies("/api/v2_early_prompt_audit")]
-    assert audited == [4, 2, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 3, 15, 16, 17, 18, 19, 20, 21, 22, 23]
+    assert audited == [2, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 3, 15, 16, 17, 18, 19, 20, 21, 22, 23]
     assert all(b["auto_apply"] and b["use_llm"] and b["record_sync"] for b in studio.bodies("/api/v2_early_prompt_audit"))
     seq = [(p, b.get("step")) for _, p, b in studio.calls]
     def at(path, step=None):
@@ -280,6 +338,7 @@ def test_a_studio_job_that_failed_stops_the_run(studio) -> None:
     with pytest.raises(autopilot_run.StepFailed, match="the writer did not answer"):
         autopilot_run.run("demo", CFG)
     assert "/api/continuity_bootstrap" not in studio.paths() and "/api/continuity_approve" not in studio.paths()
+    assert step_reports.load(studio.root / "demo")["05"]["state"] in ("error", "stopped")
 
 
 def test_a_film_with_a_screenplay_does_not_write_it_again(studio) -> None:
@@ -309,13 +368,11 @@ def _wait(jid: str) -> dict:
         rec = render_jobs.get_render_job(jid) or {}
         if rec.get("status") in ("done", "error", "cancelled"):
             return rec
-        time.sleep(0.02)
+        threading.Event().wait(0.02)                          # time.sleep does nothing in these tests
     raise AssertionError("the run did not end")
 
 
 def test_the_route_starts_one_run_per_project_and_stop_ends_it_between_steps(studio, monkeypatch) -> None:
-    import threading
-
     go, there = threading.Event(), threading.Event()
     real = studio.__call__
 
@@ -337,6 +394,7 @@ def test_the_route_starts_one_run_per_project_and_stop_ends_it_between_steps(stu
     go.set()
     rec = _wait(job["job_id"])
     assert rec["status"] == "cancelled" and "/api/read_it_in" not in studio.paths()
+    assert step_reports.load(studio.root / "runonce")["02"]["state"] == "stopped"
     assert rec["log"][-1].startswith("✓ Stopped cleanly") and rec["stage"]["pct"] == -1
     _, st = api.dispatch("GET", "/api/v2_autopilot_run", Request(query={"project": ["runonce"]}))
     assert not st["running"]
@@ -353,7 +411,7 @@ def test_the_page_only_starts_and_shows_the_run() -> None:
     js = Path(__file__).resolve().parents[1].joinpath("web", "static", "js", "studio_v2.js").read_text(encoding="utf-8")
     auto = js[js.index("async function launchV2AutopilotFilm"):]
     auto = auto[:auto.index("SCROLL POSITION PRESERVATION")]
-    assert '"/api/v2_autopilot_run"' in auto and "rec.log" in auto
+    assert '"/api/v2_autopilot_run"' in auto and "FilmRun.open" in auto
     for per_item in ("/api/v2_keyframe_render", "/api/v2_video_render", "/api/v2_turnaround_render", "/api/v2_set_render", "/api/v2_dialogue_render"):
         assert per_item not in auto, per_item
 
@@ -406,7 +464,7 @@ def test_every_place_gets_a_set_and_the_frame_is_the_projects(studio, monkeypatc
     assert {b["aspect_ratio"] for b in studio.bodies("/api/v2_keyframe_render")} == {"9:16"}
     posts = studio.paths("POST")
     assert "/api/edl_edit" in posts and posts.index("/api/edl_edit") < posts.index("/api/v2_audio_mix_render")
-    assert studio.bodies("/api/edl_edit") == [{"project": "demo", "op": "reassemble"}]
+    assert studio.bodies("/api/edl_edit") == [{"project": "demo", "op": "update"}]            # the user's own cut stays
     assert studio.bodies("/api/v2_audio_mix_render")[0]["score"] is False
 
 
@@ -420,16 +478,15 @@ def _log_of(fn):
 
 
 def test_a_run_resumes_where_the_last_one_stopped_and_redoes_nothing(studio, tmp_path) -> None:
-    (tmp_path / "demo").mkdir()
     studio.fail = {"/api/v2_audio_mix_render": "ffmpeg is missing"}
     with pytest.raises(autopilot_run.StepFailed):
         autopilot_run.run("demo", CFG)
-    assert autopilot_run.progress_summary("demo")["next"] == "Step 22: mix"
+    assert autopilot_run.progress_summary("demo")["next"] == "Step 22: Stem Audio Mix"
     assert autopilot_run.progress_summary("demo")["next_key"] == "22"      # the page's Continue autopilot finds its step
     studio.fail, studio.calls = {}, []
     studio.clips.clear()
     log = _log_of(lambda: autopilot_run.run("demo", CFG))
-    assert "↻ Resuming where the last run left off: Step 22: mix." in log
+    assert "↻ Starting at Step 22: Stem Audio Mix: it was completed with an error." in log
     posts = studio.paths("POST")
     for done_before in ("/api/global_params", "/api/read_it_in", "/api/continuity_approve", "/api/v2_turnaround_render",
                         "/api/shot_list_approve", "/api/redo_audio", "/api/v2_sound_design_render", "/api/v2_keyframe_render",
@@ -440,7 +497,6 @@ def test_a_run_resumes_where_the_last_one_stopped_and_redoes_nothing(studio, tmp
 
 
 def test_force_restart_runs_every_step_again(studio, tmp_path) -> None:
-    (tmp_path / "demo").mkdir()
     autopilot_run.run("demo", CFG)
     studio.calls = []
     autopilot_run.run("demo", CFG)                                        # resume: nothing left to do
@@ -451,10 +507,12 @@ def test_force_restart_runs_every_step_again(studio, tmp_path) -> None:
 
 
 def test_a_step_with_a_failure_is_done_again_but_not_the_steps_before_it(studio, tmp_path) -> None:
-    (tmp_path / "demo").mkdir()
+    """The setting "go on": the steps that do not need Step 12 are made, the others wait."""
     studio.fail = {"/api/v2_turnaround_render": "no GPU"}
-    autopilot_run.run("demo", CFG)
-    assert "12" not in autopilot_run.load_progress("demo") and "13" in autopilot_run.load_progress("demo")
+    with pytest.raises(autopilot_run.StepFailed):
+        autopilot_run.run("demo", {**CFG, "afterError": "go_on"})
+    states = {k: r["state"] for k, r in step_reports.load(tmp_path / "demo").items()}
+    assert states["12"] == "error" and states["13"] == states["16"] == states["17"] == "passed" and states["18"] == "waiting" and "23" not in states
     studio.fail, studio.calls = {}, []
     autopilot_run.run("demo", CFG)
     assert "/api/v2_turnaround_render" in studio.paths() and "/api/global_params" not in studio.paths()

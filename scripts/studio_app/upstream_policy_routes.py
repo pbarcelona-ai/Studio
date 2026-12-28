@@ -55,6 +55,8 @@ def _v2_step_approved(r: Request):
             pd, slug, step, f"Step {step:02d} approved — check the steps that use it", origin_step=step)
     note = _record_approval(slug, step)
     step_lock.lock(pd, step)
+    from . import film_run
+    checked = film_run.after_approval(pd, slug, step)
     updated = list(applied["updated_steps"])
     if cascade.get("keyframes_updated"):
         updated.append(f"Step {step_numbers.KEYFRAMES:02d} (Storyboard Keyframes: {cascade['keyframes_updated']} prompt(s) rebuilt)")
@@ -69,6 +71,7 @@ def _v2_step_approved(r: Request):
         "held_back": applied["held_back"] + list(cascade.get("held_back") or []),
         "applied": applied["applied"],
         "note": note,
+        "check": checked,
         **step_lock_routes.view(pd),
         "cascade": {k: cascade.get(k) for k in ("downstream_steps", "keyframes_updated", "ai_steps_needed")},
     }

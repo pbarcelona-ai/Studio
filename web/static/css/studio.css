@@ -3933,6 +3933,46 @@
 .film-settings #fsFile { margin: 0; font-size: 12px; overflow-wrap: anywhere; }
 @media (max-width: 600px) { .film-settings .fs-row { grid-template-columns: minmax(0, 1fr); } }
 
+/* The Make Full Film window: the steps and the running log (film_run.js) */
+.film-run { width: min(1240px, 96vw); max-width: 96vw; max-height: 94vh; box-sizing: border-box; padding-bottom: 0; }
+.film-run progress { width: 100%; height: 8px; accent-color: var(--c-tungsten); }
+.film-run .fr-bar, .film-run .fr-filter, .film-run .fr-actions { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin: 8px 0; }
+.film-run .btn, .film-run select, .film-run input { min-height: 44px; }
+.film-run select, .film-run input { padding: 8px; font: inherit; background: var(--c-field); color: var(--c-strong); border: 1px solid var(--c-line); border-radius: 6px; }
+.film-run #frMsg { margin: 0; flex: 1 1 200px; }
+.film-run [hidden] { display: none; }
+.film-run section { min-width: 0; padding: 0; border: 0; background: none; box-shadow: none; }
+.film-run .err { color: var(--c-red); }
+.film-run .fr-cols { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 16px; }
+.film-run #frSteps, .film-run #frLog { height: calc(94vh - 330px); min-height: 220px; overflow: auto; border: 1px solid var(--c-line); border-radius: 8px; box-sizing: border-box; margin: 0; }
+.film-run .fr-filter { margin: 0 0 8px; min-height: 44px; }
+.film-run #frStepsTitle { margin-bottom: 58px; }
+.film-run .fs-foot { position: sticky; bottom: 0; display: flex; justify-content: space-between; gap: 12px; background: var(--c-sunk); padding: 8px 0; }
+.film-run h4 { margin: 8px 0 4px; font-size: 13px; }
+.film-run .fr-step { border-bottom: 1px solid var(--c-line); padding: 0 10px; }
+.film-run .fr-step > summary { cursor: pointer; min-height: 48px; display: flex; flex-wrap: wrap; gap: 2px 10px; align-items: center; }
+.film-run .fr-name { flex: 1 1 180px; color: var(--c-strong); }
+.film-run .fr-state { font-size: 12px; font-weight: 600; padding: 2px 8px; border: 1px solid currentColor; border-radius: 999px; }
+.film-run .fr-state--passed, .film-run .fr-state--accepted { color: var(--c-ok); }
+.film-run .fr-state--error { color: var(--c-red); }
+.film-run .fr-state--check, .film-run .fr-state--stopped, .film-run .fr-state--running, .film-run .fr-state--checking, .film-run .fr-state--redoing { color: var(--c-tungsten-soft); }
+.film-run .fr-more { flex-basis: 100%; font-size: 12px; color: var(--c-text); }
+.film-run .fr-more:empty { display: none; }
+.film-run .fr-info, .film-run .fr-lines { font-size: 13px; overflow-wrap: anywhere; }
+.film-run .fr-info ul { margin: 0; padding-left: 18px; }
+.film-run .fr-info details > summary { min-height: 32px; cursor: pointer; }
+.film-run .fr-problems li { color: var(--c-strong); }
+.film-run .fr-accept { display: grid; gap: 6px; margin: 8px 0; justify-items: start; }
+.film-run .fr-accept input { width: 100%; box-sizing: border-box; }
+.film-run ol { list-style: none; padding: 6px 10px; }
+.film-run .fr-lines { max-height: 260px; overflow: auto; margin: 0 0 10px; background: var(--c-field); border-radius: 6px; }
+.film-run .fr-line { display: grid; grid-template-columns: 84px minmax(0, 1fr); gap: 8px; padding: 2px 0; font-size: 12px; overflow-wrap: anywhere; }
+.film-run .fr-line time { color: var(--c-muted); }
+.film-run .fr-line--problem span { color: var(--c-red); }
+.film-run .fr-line--note span { color: var(--c-tungsten-soft); }
+.film-run .fr-line--step span { font-weight: 600; color: var(--c-strong); }
+@media (max-width: 800px) { .film-run .fr-cols { grid-template-columns: minmax(0, 1fr); } .film-run #frStepsTitle { margin-bottom: 6px; } .film-run #frSteps, .film-run #frLog { height: 40vh; } }
+
 /* Models & Hardware, run on this computer: models that are not downloaded fold away (models_downloaded.js) */
 .model-list label.opt.dl-hidden { display: none; }
 .dl-show-all label.opt.dl-hidden, .dl-show-all .model-list label.opt.dl-hidden { display: flex; opacity: .7; }

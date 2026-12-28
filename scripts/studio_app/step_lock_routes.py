@@ -72,6 +72,7 @@ UNATTENDED: dict[str, Rule] = {
     "/api/v2_sound_design_render": _always(S.SCORE),
     "/api/v2_lipsync_run": _always(S.POLISH),
     "/api/v2_audio_mix_render": _always(S.MIX),
+    "/api/edl_edit": _always(S.TIMELINE),
 }
 # The scripts a job runs, and the steps each writes
 SCRIPTS: dict[str, Steps] = {
@@ -114,7 +115,7 @@ def _refuse(pd: Path | None, steps: Steps) -> None:
 
 def guard(path: str, body: dict[str, Any]) -> None:
     """Raise LockedError when this request would rewrite a locked step."""
-    rule = REWRITES.get(path) or (UNATTENDED.get(path) if step_lock.is_automatic() else None)
+    rule = (UNATTENDED.get(path) if step_lock.is_automatic() else None) or REWRITES.get(path)
     if rule is None:
         return
     steps = rule(body)

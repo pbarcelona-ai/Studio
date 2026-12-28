@@ -1868,12 +1868,13 @@ def _step21(pd: Path, slug: str, run: _Run) -> None:
         seen.append(sid)
         if sec <= 0:
             run.flag(str(c.get("id") or sid), f"{sid} runs {sec:g} s in the cut.", severity="major")
-    missing = [s for s in order if s not in seen]
+    yours = set(cut.get("known") or []) if cut.get("edited") else set()        # the user's own cut: what is left out is on purpose
+    missing = [s for s in order if s not in seen and s.upper() not in yours]
     if missing:
         run.flag("cut", f"{len(missing)} shot(s) are not in the cut: {', '.join(missing[:8])}"
                  + ("…" if len(missing) > 8 else "") + ".", severity="major")
     pos = [order.index(s) for s in seen if s in order]
-    if any(b < a for a, b in zip(pos, pos[1:], strict=False)):
+    if not yours and any(b < a for a, b in zip(pos, pos[1:], strict=False)):
         run.flag("cut", "The cut plays shots out of story order: check it is on purpose (a flashback), else follow the "
                  "shot list.")
 

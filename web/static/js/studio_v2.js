@@ -714,6 +714,12 @@
       _showV2SyncToast({ updated_steps: (res && res.updated_steps) || [], preserved: (res && res.preserved) || [],
                          held_back: (res && res.held_back) || [] });
       if (window.V2StepLock) window.V2StepLock.refresh();
+      const found = res && res.check && res.check.state === "error" ? res.check.problems.filter((p) => !p.accepted) : [];
+      if (found.length) {
+        alert(`Step ${String(stepNum).padStart(2, "0")} is approved, but its check found ${found.length} thing(s) not made or to look at:\n\n`
+              + found.slice(0, 8).map((p) => `• ${p.text}`).join("\n") + (found.length > 8 ? `\n… and ${found.length - 8} more` : "")
+              + "\n\nThey are listed in File, Film Steps and Log.");
+      }
       if (res && res.note) alert(`Step ${String(stepNum).padStart(2, "0")} is locked, but it is not ready for the shots yet: ${res.note}`);
       return res;
     } catch (e) {
@@ -1353,6 +1359,7 @@
     const btnAuto = $("bV2AutopilotFilm");
     if (btnAuto) {
       btnAuto.addEventListener("click", () => launchV2AutopilotFilm());
+      window.v2LaunchFullFilm = launchV2AutopilotFilm;                             // Continue in film_run.js
     }
 
     // Step 01: Firecrawl MCP Research Buttons
@@ -1568,10 +1575,17 @@
               <option value="9999">All Shots in Film</option>
             </select>
           </div>
+          <div>
+            <label class="f" for="v2AutoAfterError">When a step ends with an error</label>
+            <select id="v2AutoAfterError" style="width:100%;padding:8px;background:var(--c-sunk);color:var(--c-strong);border:1px solid var(--c-line);border-radius:6px;font-size:13px">
+              <option value="pause" selected>Stop and wait for me</option>
+              <option value="go_on">Go on with the steps that do not need it</option>
+            </select>
+          </div>
         </div>
         <div style="display:flex;justify-content:flex-end;gap:10px">
           <button type="button" class="btn btn--ghost" id="bV2AutoCancel">Cancel</button>
-          <button type="button" class="btn btn--ghost" id="bV2AutoRestart" hidden title="Run every step again, from Step 04">↻ Force restart</button>
+          <button type="button" class="btn btn--ghost" id="bV2AutoRestart" hidden title="Go through every step again">↻ Force restart</button>
           <button type="button" class="btn btn--primary" id="bV2AutoStart">🚀 OK — Make Full Film</button>
         </div>
       `;
@@ -1583,7 +1597,7 @@
       // The project keeps the window's last choices (autopilot_run.py, <project>/autopilot_settings.json): the window opens
       // with them, and each change is saved at once (Cancel keeps it too).
       const FIELDS = { look: "#v2AutoLook", lengthMin: "#v2AutoLength", voiceEngine: "#v2AutoVoiceEng", visualEngine: "#v2AutoVisualEng",
-                       dialect: "#v2AutoDialect", scoreMood: "#v2AutoScoreMood", kfLimit: "#v2AutoKfLimit", rating: "#v2AutoRating" };
+                       dialect: "#v2AutoDialect", scoreMood: "#v2AutoScoreMood", kfLimit: "#v2AutoKfLimit", rating: "#v2AutoRating", afterError: "#v2AutoAfterError" };
       let savedLook = "";
       const touched = new Set();                        // changed before the saved choices came back: the user's choice wins
       const choose = (sel, v) => {                      // the option of that value (5 and 5.0 are the same length)
@@ -1608,7 +1622,7 @@
       }
       rawCallApi(`/api/v2_autopilot_settings?project=${encodeURIComponent(bookSlug)}`).then((res) => {
         const saved = (res && res.settings) || {};
-        // where the last run left off (autopilot_progress.json): the main button resumes there, Force restart runs every step
+        // where the last run left off (pipeline.json): the main button resumes there, Force restart runs every step
         const prog = (res && res.progress) || {};
         if (prog.started) {
           const note = box.querySelector("#v2AutoProgress");
@@ -1643,11 +1657,12 @@
         scoreMood: box.querySelector("#v2AutoScoreMood").value,
         kfLimit: parseInt(box.querySelector("#v2AutoKfLimit").value, 10) || 12,
         rating: box.querySelector("#v2AutoRating")?.value || "keep",
+        afterError: box.querySelector("#v2AutoAfterError")?.value || "pause",
         restart,
       });
       box.querySelector("#bV2AutoStart").addEventListener("click", () => finish(choices(false)));
       box.querySelector("#bV2AutoRestart").addEventListener("click", () => {
-        if (!confirm("Force restart runs every step again, from Step 04: the score, sound effects, lip-sync, edit, mix and film are made again. "
+        if (!confirm("Force restart goes through every step again: the score, sound effects, lip-sync, edit, mix and film are made again. "
                      + "Pictures and clips that exist are kept (delete one in its step to have it made again). Restart?")) return;
         finish(choices(true));
       });
@@ -1728,21 +1743,6 @@
     }
   }
 
-  function _sleepAbortable(ms, signal) {
-    return new Promise((resolve) => {
-      if (signal && signal.aborted) return resolve();
-      const tid = setTimeout(() => {
-        if (signal) signal.removeEventListener("abort", onAbort);
-        resolve();
-      }, ms);
-      const onAbort = () => {
-        clearTimeout(tid);
-        resolve();
-      };
-      if (signal) signal.addEventListener("abort", onAbort, { once: true });
-    });
-  }
-
   let _v2AutopilotRunning = false;
 
   async function launchV2AutopilotFilm(opts = {}) {
@@ -1770,172 +1770,28 @@
     if (!cfg && !(going && going.running)) return;
 
     _v2AutopilotRunning = true;
-
-    // Show live Autopilot progress overlay with graceful Stop button
-    let cancelled = false;
-    const ac = new AbortController();
-    const makeCancelErr = () => {
-      const e = new Error("Autopilot stopped by user");
-      e.name = "AutopilotCancelled";
-      return e;
-    };
-    const checkCancelled = () => {
-      if (cancelled || ac.signal.aborted) throw makeCancelErr();
-    };
-    const autoApi = async (url, body) => {
-      checkCancelled();
-      const res = await rawCallApi(url, body, ac.signal);
-      checkCancelled();
-      return res;
-    };
-    let autoJobId = "";                    // the Studio's run: Stop cancels it
-    const overlay = document.createElement("div");
-    overlay.id = "v2AutopilotProgressOverlay";
-    overlay.style.cssText = "position:fixed;inset:0;background:color-mix(in srgb, var(--c-sunk) 86%, transparent);backdrop-filter:blur(6px);display:flex;align-items:center;justify-content:center;z-index:9999;padding:16px;";
-    overlay.innerHTML = `
-      <div style="background:var(--c-field);border:1px solid var(--c-tungsten);border-radius:14px;max-width:560px;width:100%;padding:22px;color:var(--c-strong);box-shadow:0 24px 60px rgba(0,0,0,0.75)">
-        <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:10px">
-          <h3 style="margin:0;color:var(--c-tungsten);font-size:17px">🎬 Making Full Film: ${slug}</h3>
-          <button type="button" class="btn btn--ghost" id="bV2AutoStop" style="color:var(--c-red);padding:4px 10px;font-size:12px">⏹ Stop</button>
-        </div>
-        <div id="v2AutoStageText" style="font-size:13px;color:var(--c-tungsten-soft);font-weight:600;margin-bottom:8px">Starting Autopilot…</div>
-        <div style="background:var(--c-line-soft);height:8px;border-radius:999px;overflow:hidden;margin-bottom:12px">
-          <div id="v2AutoBar" style="height:100%;width:5%;background:linear-gradient(90deg,var(--c-tungsten),var(--c-ok));transition:width 0.35s"></div>
-        </div>
-        <pre id="v2AutoLog" style="background:var(--c-sunk);border:1px solid var(--c-line-soft);border-radius:8px;padding:10px;max-height:220px;overflow:auto;font-size:11px;color:var(--c-text);white-space:pre-wrap;margin:0"></pre>
-      </div>
-    `;
-    document.body.appendChild(overlay);
-    const stageEl = overlay.querySelector("#v2AutoStageText");
-    const barEl = overlay.querySelector("#v2AutoBar");
-    const logEl = overlay.querySelector("#v2AutoLog");
-    const btnStop = overlay.querySelector("#bV2AutoStop");
-    const log = (msg) => {
-      if (logEl) { logEl.textContent += msg + "\n"; logEl.scrollTop = logEl.scrollHeight; }
-    };
-
-    let canDismiss = false;
-    const closeOverlay = () => {
-      document.removeEventListener("keydown", handleKeyDown);
-      overlay.remove();
-      try { activateStep(currentStep); } catch (e) {}
-    };
-    const handleKeyDown = (e) => {
-      if (e.key === "Escape" && canDismiss) closeOverlay();
-    };
-    document.addEventListener("keydown", handleKeyDown);
-    overlay.addEventListener("click", (e) => {
-      if (e.target === overlay && canDismiss) closeOverlay();
-    });
-
-    const enableCloseButton = () => {
-      canDismiss = true;
-      btnStop.disabled = false;
-      btnStop.textContent = "Close";
-      btnStop.style.color = "var(--c-text)";
-      btnStop.onclick = closeOverlay;
-    };
-
-    btnStop.onclick = () => {
-      if (cancelled) return;
-      cancelled = true;
-      btnStop.disabled = true;
-      btnStop.textContent = "Stopping safely…";
-      if (stageEl) stageEl.textContent = "⏹ Stopping safely — halting active job…";
-      if (barEl) barEl.style.background = "var(--c-faint)";
-      log("⏹ Stop requested — halting current task safely…");
-      // Tell backend to gracefully stop any running job and clear queued steps
-      rawCallApi("/api/stop", {}).catch(() => {});
-      // and the clip render running now (a background render job: /api/stop does not reach it)
-      if (autoJobId) rawCallApi("/api/v2_render_job_cancel", { id: autoJobId }).catch(() => {});
-      // The run ends at its next check and says so in its log; abort the start request if it is still on its way.
-      if (!autoJobId) { try { ac.abort(); } catch (e) {} }
-    };
-
     try {
-      // The Studio makes the film (autopilot_run.py): every step from 02 to 23 runs as one background job of its own, so it
-      // goes on when this tab is in the background and Edge slows it down or puts it to sleep. This page only shows the job:
-      // its stage, its log and the progress of the picture or clip being made now.
-      let job = going && going.running ? going : null;
-      if (job) {
-        log("↻ Make Full Film is already running for this project: showing it.");
-      } else {
-        const autoWo = typeof window.options === "function" ? (window.options() || {}) : {};
-        job = await autoApi("/api/v2_autopilot_run", {
-          project: slug,
-          cfg,
-          look_recipe: V2_STYLE_RECIPES[cfg.look] || {},
-          writer: autoWo.engine ? { engine: autoWo.engine, ...(autoWo.claude_model ? { claude_model: autoWo.claude_model } : {}) } : {},
-          text_model: $("v2TextVideoModel")?.value || "",
-        });
-        if (job && job.already_running) log("↻ Make Full Film is already running for this project: showing it.");
-      }
-      autoJobId = job.job_id || "";
-      let shown = 0;
-      let rec = {};
-      for (;;) {
-        await _sleepAbortable(3000);
-        try {
-          rec = ((await rawCallApi(job.poll_url)) || {}).job || {};
-        } catch (e) {
-          continue;                                 // the Studio is busy or restarting: ask again
-        }
-        const lines = rec.log || [];
-        for (; shown < lines.length; shown++) {
-          if (logEl) logEl.textContent += lines[shown] + "\n";
-        }
-        if (logEl) logEl.scrollTop = logEl.scrollHeight;
-        const st = rec.stage || {};
-        if (barEl && st.pct >= 0) barEl.style.width = `${st.pct}%`;
-        if (stageEl && st.text) {
-          const p = rec.progress || {};
-          const now = p.phase && p.phase !== "clip" && typeof window.renderProgressText === "function" ? ` · ${window.renderProgressText(p)}` : "";
-          stageEl.textContent = st.text + now;
-        }
-        if (["done", "error", "cancelled"].includes(rec.status)) break;
-      }
-      autoJobId = "";
-      if (rec.status === "done") {
-        await new Promise(r => setTimeout(r, 900));
-        document.removeEventListener("keydown", handleKeyDown);
-        overlay.remove();
-        activateStep(23);
-        return;
-      }
-      if (rec.status === "cancelled" || cancelled) {
-        if (stageEl) stageEl.textContent = "⏹ Autopilot stopped cleanly — completed work saved";
-      } else {
-        if (!(rec.log || []).some(l => l.startsWith("❌"))) log("❌ Autopilot paused on error: " + (rec.error || "unknown error"));
-        if (stageEl) stageEl.textContent = "⚠️ Autopilot paused — see log below";
-        // Paused for the user after the keyframes or the clips: a button to that step, where each is listed with
-        // Accept, and Continue autopilot goes on.
-        const review = /need you in Step (18|19)/.exec(rec.error || "");
-        if (review) {
-          if (stageEl) stageEl.textContent = `⏸ Paused for you in Step ${review[1]}: check the shots listed, then press Continue autopilot there`;
-          const go = document.createElement("button");
-          go.type = "button";
-          go.className = "btn btn--primary";
-          go.style.cssText = "margin-top:12px;width:100%";
-          go.textContent = `Open Step ${review[1]} to check the shots`;
-          go.addEventListener("click", () => { closeOverlay(); activateStep(Number(review[1])); });
-          logEl.after(go);
-          go.focus();
-        }
-      }
-      enableCloseButton();
+      // The Studio makes the film (autopilot_run.py): it goes on when this tab is closed or put to sleep. The window
+      // (film_run.js) only shows it: every step, the running log and the buttons.
+      if (cfg) await rawCallApi("/api/v2_autopilot_run", { project: slug, cfg, ...v2FilmRunArgs(cfg.look) });
+      await window.FilmRun.open(slug);
     } catch (err) {
-      if (cancelled || err?.name === "AutopilotCancelled" || err?.name === "AbortError") {
-        log("✓ Stopped cleanly. All completed steps were saved — you can edit or resume from any step.");
-        if (stageEl) stageEl.textContent = "⏹ Autopilot stopped cleanly — completed work saved";
-      } else {
-        log("❌ Autopilot could not start: " + (err.message || err));
-        if (stageEl) stageEl.textContent = "⚠️ Autopilot paused — see log below";
-      }
-      enableCloseButton();
+      alert(`Make Full Film could not start: ${err.message || err}`);
     } finally {
       _v2AutopilotRunning = false;
     }
   }
+
+  // What the run takes from the page: the look's own words, the writer and the text to video model picked here.
+  function v2FilmRunArgs(look) {
+    const wo = typeof window.options === "function" ? (window.options() || {}) : {};
+    return {
+      look_recipe: V2_STYLE_RECIPES[look || v2SelectedLook] || {},
+      writer: wo.engine ? { engine: wo.engine, ...(wo.claude_model ? { claude_model: wo.claude_model } : {}) } : {},
+      text_model: $("v2TextVideoModel")?.value || "",
+    };
+  }
+  window.v2FilmRunArgs = v2FilmRunArgs;
 
   // ===== SCROLL POSITION PRESERVATION =====
   function preserveScroll(container, fn) {
@@ -4422,6 +4278,20 @@
   }
 
   // ===== STEP 09: CONTINUITY & WORLD RULES =====
+  // Which pictures each saved rule goes into (scripts/world_rules.py)
+  function showV2RuleUse(use) {
+    const list = $("v2ContRulesUse");
+    if (!list) return;
+    list.replaceChildren(...(use || []).map((u) => {
+      const li = document.createElement("li");
+      const b = document.createElement("strong");
+      b.textContent = u.rule.replace(/^[-*•]\s*/, "");
+      li.append(b, `: ${u.used}${u.how ? `, ${u.how}` : ""}`);
+      return li;
+    }));
+    list.hidden = !(use || []).length;
+  }
+
   let v2ContRulesRev = 0;
 
   async function loadV2Continuity() {
@@ -5664,7 +5534,8 @@
             rev: v2ContRulesRev
           });
           if (r && typeof r.rev === "number") v2ContRulesRev = r.rev;
-          if (rulesMsg) rulesMsg.textContent = "✓ World rules saved to project.";
+          if (rulesMsg) rulesMsg.textContent = "✓ World rules saved. Pictures made from now on follow them.";
+          showV2RuleUse(r && r.use);
         } catch (err) {
           if (rulesMsg) rulesMsg.textContent = "Error: " + err.message;
         } finally {

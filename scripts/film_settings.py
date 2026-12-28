@@ -148,6 +148,8 @@ SETTINGS: tuple[Setting, ...] = (
             (("kokoro", "Kokoro (this computer)"), ("gemini-tts", "Gemini (cloud)"), ("macos-say", "Quick preview (macOS)")), used_by=(16,)),
     Setting("make_film.picture_model", 0, "Picture model", "choice", "local", (_p(_AP, "visualEngine"),),
             (("local", "This computer"), ("gemini", "Google Gemini (cloud)")), used_by=(10, 12, 13, 18)),
+    Setting("make_film.after_error", 0, "When a step ends with an error", "choice", "pause", (_p(_AP, "afterError"),),
+            (("pause", "Stop and wait for me"), ("go_on", "Go on with the steps that do not need it"))),
     Setting("make_film.music", 0, "Music", "choice", "none", (_p(_AP, "scoreMood"),), _MOODS, used_by=(17,)),
 )
 BY_KEY = {s.key: s for s in SETTINGS}

@@ -630,6 +630,14 @@ def _collect_timeline_clips(book_dir: Path, slug: str) -> list[dict[str, Any]]:
                         break
                 clips.append({"name": name, "scene": sid, "shot": n, "seconds": dur, "media_path": media_path})
                 idx += 1
+    try:                                                       # the cut made in the timeline editor: its order, lengths and trims
+        import edl
+        cut = edl.film_cut(book_dir, {c["name"].upper(): c["seconds"] for c in clips}) if clips else None
+    except (edl.EditError, KeyError, TypeError, ValueError):
+        cut = None
+    if cut:
+        by = {c["name"].upper(): c for c in clips}
+        clips = [{**by[c["shot"]], "seconds": round(c["seconds"] - c["fade"], 3), "trim_in": c["trim_in"]} for c in cut if c["shot"] in by]
     if not clips:
         edl_path = book_dir / "edit" / "edl.json"
         if edl_path.is_file():
@@ -677,7 +685,7 @@ def export_otio_and_kdenlive(book_dir: Path, slug: str, *, fps: int = 24) -> dic
         for c in clips:
             frames = max(1, int(round(float(c["seconds"]) * fps)))
             tr = otio.opentime.TimeRange(
-                start_time=otio.opentime.RationalTime(0, fps),
+                start_time=otio.opentime.RationalTime(int(round(c.get("trim_in", 0.0) * fps)), fps),
                 duration=otio.opentime.RationalTime(frames, fps),
             )
             mref = (
@@ -724,7 +732,7 @@ def export_otio_and_kdenlive(book_dir: Path, slug: str, *, fps: int = 24) -> dic
                                 "name": c["name"],
                                 "source_range": {
                                     "OTIO_SCHEMA": "TimeRange.1",
-                                    "start_time": {"OTIO_SCHEMA": "RationalTime.1", "rate": fps, "value": 0},
+                                    "start_time": {"OTIO_SCHEMA": "RationalTime.1", "rate": fps, "value": int(round(c.get("trim_in", 0.0) * fps))},
                                     "duration": {
                                         "OTIO_SCHEMA": "RationalTime.1",
                                         "rate": fps,
@@ -752,15 +760,16 @@ def export_otio_and_kdenlive(book_dir: Path, slug: str, *, fps: int = 24) -> dic
     for idx, c in enumerate(clips, start=1):
         frames = max(1, int(round(float(c["seconds"]) * fps)))
         total_frames += frames
+        first = int(round(c.get("trim_in", 0.0) * fps))
         pid = f"producer_{idx}"
         res = escape(c["media_path"] or "color:#0f172a")
         producers.append(
-            f'  <producer id="{pid}" in="0" out="{frames - 1}">\n'
+            f'  <producer id="{pid}" in="0" out="{first + frames - 1}">\n'
             f'    <property name="resource">{res}</property>\n'
             f'    <property name="kdenlive:clipname">{escape(c["name"])}</property>\n'
             f"  </producer>"
         )
-        entries.append(f'    <entry producer="{pid}" in="0" out="{frames - 1}" />')
+        entries.append(f'    <entry producer="{pid}" in="{first}" out="{first + frames - 1}" />')
 
     audio_producer = ""
     audio_playlist = '  <playlist id="playlist_audio" />'

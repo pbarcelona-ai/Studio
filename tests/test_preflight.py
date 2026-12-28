@@ -40,16 +40,24 @@ def test_text_on_screen_follows_the_look(monkeypatch, book):
 
 
 def test_make_full_film_stops_on_the_final_check(monkeypatch):
-    said = []
+    """A problem of the final check is an error of Step 23, and the film is not made."""
+    said, calls = [], []
     monkeypatch.setattr(autopilot_run, "_say", said.append)
-    calls = []
 
     def call(method, path, body=None):
         calls.append(path)
-        if path == "/api/v2_preflight":
-            return {"problems": [{"shot": "S011-04", "text": "the picture is 0.1 s"}]}
-        return {}
+        return {"problems": [{"kind": "clip", "shot": "S011-04", "text": "the picture is 0.1 s"}]} if path == "/api/v2_preflight" else {}
     monkeypatch.setattr(autopilot_run, "_call", call)
-    import inspect
-    src = inspect.getsource(autopilot_run.run)
-    assert src.index("/api/v2_preflight") < src.index("/api/v2_export_make")
+
+    class Film:
+        slug, aspect = "demo", "16:9"
+        ok: set[str] = set()
+
+        def accepted(self, key):
+            return self.ok
+    autopilot_run._p23_film(Film())
+    assert calls == ["/api/v2_preflight"] and "  ✗ S011-04: the picture is 0.1 s" in said
+    Film.ok = {"final:clip:S011-04"}                             # the user accepted it: the film is made
+    monkeypatch.setattr(autopilot_run, "_audit", lambda *a: True)
+    autopilot_run._p23_film(Film())
+    assert "/api/v2_export_make" in calls

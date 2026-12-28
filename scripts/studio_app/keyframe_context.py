@@ -2124,6 +2124,13 @@ def collect_render_references(
     if wr.get("negative_rules"):
         effective_negatives = ", ".join(x for x in (effective_negatives, wr["negative_rules"]) if x)
 
+    import world_rules                                         # the user's own rules, those that apply to this shot
+    mine = world_rules.quietly(ctx["pd"], world_rules.KEYFRAMES, names=resolved_chars, place=f"{heading} {set_loc_lbl}", text=prompt or "")
+    if mine["say"]:
+        continuity_prefix = continuity_prefix + f"WORLD RULES: {mine['say']}.\n"
+    if mine["avoid"]:
+        effective_negatives = ", ".join(x for x in (effective_negatives, mine["avoid"]) if x)
+
     # Strict Monochrome guard for Film Noir (B&W) projects
     look_blob = f"{ctx.get('look', '')} {ctx.get('style_prefix', '')}"
     if re.search(r"\b(?:noir[\s_-]*bw|film[\s_-]*noir|black[\s_-]*and[\s_-]*white|b&w|monochrome|grayscale)\b", look_blob, re.I) and "full color" not in look_blob.lower():

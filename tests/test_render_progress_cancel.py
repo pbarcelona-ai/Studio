@@ -185,7 +185,9 @@ def test_the_pages_follow_the_job_and_offer_cancel():
     html = (web / "index.html").read_text(encoding="utf-8")
     assert "async function runRenderJob(" in core and "/api/v2_render_job_cancel" in core
     assert 'runRenderJob("/api/v2_single_prompt_render"' in prompts and 'id="bPRefCancel"' in html
-    assert "runV2ClipWithProgress(" in v2 and 'rawCallApi("/api/v2_render_job_cancel", { id: autoJobId })' in v2
+    assert "runV2ClipWithProgress(" in v2
+    run = (web / "static" / "js" / "film_run.js").read_text(encoding="utf-8")       # Make Full Film: Pause and Stop in its window
+    assert '{ action: "stop" }' in run and '{ action: "pause" }' in run
 
 
 # --- Wan 2.2 Lightning (4 steps) is used when its files are present ----------------------------------------------------

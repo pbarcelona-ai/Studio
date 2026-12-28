@@ -145,7 +145,10 @@ def dispatch(method: str, path: str, req: Request) -> tuple[int, Any]:
             from .step_lock_routes import guard               # an approved step is only changed by the user
             guard(path, req.body)
         _settings_typed_in(req)
-        out = fn(req)
+        from . import film_run                                # what the user makes on the page is in the film's log too
+        with film_run.page_request(method, path, req) as told:
+            out = fn(req)
+            told(out)
     except HttpError as e:
         return e.code, {"error": e.message, **e.extra}
     except PlanError as e:

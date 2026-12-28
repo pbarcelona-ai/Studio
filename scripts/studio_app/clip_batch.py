@@ -50,6 +50,7 @@ def render_all(slug: str, text_model: str = "", stage: tuple[int, int] | None = 
     fallbacks: list[dict[str, str]] = []
     for i, shot in enumerate(todo, start=1):
         render_jobs.check_cancelled()
+        render_jobs.check_paused()
         if not stage:                       # its own job: the label names the clip (Wan2GP's own progress comes after it)
             render_jobs.set_label(f"Clip {i} of {len(todo)} ({shot})")
         else:                               # inside Make Full Film: the run keeps its name, its bar names the clip

@@ -212,6 +212,7 @@ class Job:
                            step_pid=None, step_start_id="", step_pgid=None)
             nxt = None
             with self.lock:
+                failed = next((ln.strip() for ln in reversed(self.lines) if ln.lstrip().startswith("!!")), "")
                 self.current = ""
                 self.lines.append("\n===== job finished" + (" (stopped)" if self.stop_flag else ""))     # before `running` drops, so a reader sees it
                 if self.queue and not self.stop_flag:
@@ -219,6 +220,11 @@ class Job:
                 else:
                     self.running = False
                     self.queue.clear()
+            try:
+                from .film_run import script_ended
+                script_ended(steps, opt, self.stop_flag, failed)
+            except Exception:
+                log.exception("the end of the job was not written to the film's log")
             if nxt is not None:
                 self.log(f"\n===== next queued job starts ({len(self.queue)} still waiting)")
                 t = threading.Thread(target=self._run, args=nxt, daemon=True)

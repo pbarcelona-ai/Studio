@@ -51,7 +51,14 @@ def _recipe(r: Request):
 
 @route("GET", "/api/project_rules")
 def _rules(r: Request):
-    return crew.read_rules(_book(r.q("project")))
+    d = _book(r.q("project"))
+    return {**crew.read_rules(d), "use": _use(d)}
+
+
+def _use(d) -> list[dict[str, str]]:
+    """Which pictures each rule goes into (world_rules.py), for the page."""
+    import world_rules
+    return world_rules.report(d)
 
 
 @route("POST", "/api/project_rules")
@@ -62,7 +69,7 @@ def _rules_save(r: Request):
     except (TypeError, ValueError):
         raise PlanError("rev must be a number") from None
     try:
-        return crew.write_rules(d, r.body.get("body", ""), rev)
+        return {**crew.write_rules(d, r.body.get("body", ""), rev), "use": _use(d)}
     except crew.RevConflict as e:
         return 409, {"error": str(e), "current": crew.read_rules(d)}      # the page offers: keep mine / keep theirs
     except ValueError as e:

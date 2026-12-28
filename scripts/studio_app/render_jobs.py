@@ -12,9 +12,11 @@ between its stages, and a cancelled job ends with status "cancelled". Outside a 
 """
 from __future__ import annotations
 
-from collections.abc import Callable
+from collections.abc import Callable, Iterator
 from concurrent.futures import ThreadPoolExecutor
+import contextlib
 import contextvars
+import logging
 import threading
 import time
 import uuid
@@ -31,6 +33,10 @@ _PROGRESS_KEYS = ("phase", "progress", "step", "total", "label", "timing", "mess
 
 class Cancelled(Exception):
     """The render job was cancelled from the page."""
+
+
+class Paused(Cancelled):
+    """Pause was pressed: the job ends after the item it was making."""
 
 
 def current_job_id() -> str | None:
@@ -57,10 +63,25 @@ def report(event: dict[str, Any] | None = None, **fields: Any) -> None:
 
 
 _MAX_LOG = 2000
+_TEE: contextvars.ContextVar[Callable[[str], None] | None] = contextvars.ContextVar("render_job_tee", default=None)
+
+
+@contextlib.contextmanager
+def tee(fn: Callable[[str], None]) -> Iterator[None]:
+    """Inside this block every log_line also goes to fn."""
+    token = _TEE.set(fn)
+    try:
+        yield
+    finally:
+        _TEE.reset(token)
 
 
 def log_line(text: str) -> None:
-    """Add a line to the current job's log (a run of many steps tells the page what it did). No-op outside a job."""
+    """Add a line to the current job's log (a run of many steps tells the page what it did). No-op outside a job.
+    tee(fn) also gives each line to fn (a run keeps them in the film's own log)."""
+    also = _TEE.get()
+    if also is not None:
+        also(str(text))
     jid = _CURRENT.get()
     if not jid:
         return
@@ -120,6 +141,49 @@ def check_cancelled() -> None:
         raise Cancelled("Cancelled")
 
 
+def pause_render_job(job_id: str, on: bool = True) -> bool:
+    """Ask a running job to end after the item it makes now (a picture, a clip, a line). False when it is not running."""
+    with _LOCK:
+        rec = _JOBS.get(str(job_id or "").strip())
+        if rec is None or rec.get("status") not in ("queued", "running"):
+            return False
+        rec["pause_requested"] = bool(on)
+    return True
+
+
+def check_paused() -> None:
+    """Raise Paused when Pause was pressed for the current job (call it before the next item)."""
+    jid = _CURRENT.get()
+    with _LOCK:
+        asked = bool(jid and (_JOBS.get(jid) or {}).get("pause_requested"))
+    if asked:
+        raise Paused("Paused")
+
+
+def on_end(job_id: str, fn: Callable[[dict[str, Any]], None]) -> None:
+    """Call fn(the job's record) once the job ended (at once when it already has)."""
+    with _LOCK:
+        rec = _JOBS.get(job_id)
+        if rec is None:
+            return
+        if rec["status"] in ("queued", "running"):
+            rec.setdefault("on_end", []).append(fn)
+            return
+        rec = dict(rec)
+    fn(rec)
+
+
+def _tell(jid: str) -> None:
+    with _LOCK:
+        rec = _JOBS.get(jid) or {}
+        fns, rec = rec.pop("on_end", []), dict(rec)
+    for fn in fns:
+        try:
+            fn(rec)
+        except Exception:  # noqa: BLE001 - the job itself has ended
+            logging.getLogger("studio.render_jobs").exception("after job %s", jid)
+
+
 def cancel_render_job(job_id: str) -> bool:
     """Ask a queued or running job to stop, and stop what it runs now. False when unknown or already finished."""
     jid = str(job_id or "").strip()
@@ -177,6 +241,7 @@ def submit_render_job(label: str, fn: Callable[[], dict[str, Any]]) -> dict[str,
                 _JOBS[jid]["status"] = "cancelled"
                 _JOBS[jid]["finished_at"] = round(time.time(), 3)
                 _CURRENT.reset(token)
+                threading.Thread(target=_tell, args=(jid,), daemon=True).start()        # the lock is held here
                 return
             _JOBS[jid]["status"] = "running"
             _JOBS[jid]["started_at"] = round(time.time(), 3)
@@ -196,6 +261,7 @@ def submit_render_job(label: str, fn: Callable[[], dict[str, Any]]) -> dict[str,
             with _LOCK:
                 _CANCELLERS.pop(jid, None)
             _CURRENT.reset(token)
+            _tell(jid)
 
     _POOL.submit(_run)
     return {
@@ -216,6 +282,7 @@ def get_render_job(job_id: str) -> dict[str, Any] | None:
         if rec is None:
             return None
         out = dict(rec)
+        out.pop("on_end", None)
         if "log" in out:
             out["log"] = list(out["log"])                     # a copy: the job goes on adding to its own
         return out
@@ -224,4 +291,4 @@ def get_render_job(job_id: str) -> dict[str, Any] | None:
 def list_render_jobs(limit: int = 30) -> list[dict[str, Any]]:
     with _LOCK:
         items = sorted(_JOBS.values(), key=lambda r: float(r.get("created_at") or 0.0), reverse=True)
-        return [dict(r) for r in items[: max(1, int(limit))]]
+        return [{k: v for k, v in r.items() if k != "on_end"} for r in items[: max(1, int(limit))]]

@@ -10,6 +10,12 @@ move (reorder), trim, set_volume (clip or track), split, ripple_delete (the rest
 tempo), and alternative cuts (copy_cut, use_cut). timeline() turns a cut into times on the clock (dissolves overlap), which the animatic and
 film renders and the page's preview use. The Editor role suggests cuts and pacing fixes as notes the owner accepts in one click (apply_note).
 Clips are referred to by scene and shot, never by a file, so the same cut renders in every style.
+
+The film (Steps 21-23) follows the current cut: film_cut() and gains(). A cut the user edited is kept when the shot list
+changes (fitted()): new shots go in after the shot before them, shots that are gone go out, the user's order, lengths,
+splits, deletions and volumes stay. A cut nobody edited is simply made again from the shot list.
+  CUT also has "edited": true once the user (or an accepted note) changed it, and "known": the shots there were then,
+  so a shot that is missing from the cut but known was deleted by the user; CLIP "set": true: its length is the user's.
 """
 from __future__ import annotations
 
@@ -26,6 +32,8 @@ TRACKS = ("video", "voice", "music", "effects")
 TRANSITION_KINDS = ("cut", "dissolve", "j-cut", "l-cut")
 MIN_CLIP = 0.5
 WORDS_PER_SECOND = 2.6
+VOLUMES = {"video": 1.0, "voice": 1.0, "music": 0.35, "effects": 0.6}      # a new cut's; the film's mix is made to these
+DUCK_DB = 12.0
 Ask = Callable[[str, str | list[str], str, Callable[[dict], None]], dict]
 
 
@@ -61,6 +69,13 @@ def cut(d: dict, name: str = "") -> dict:
 
 # ---------------------------------------------------------------------------------------------- the first assembly
 def assemble(pdir: Path) -> dict:
+    """A new edit from the shot list (build), saved: any earlier edit is replaced."""
+    d = build(pdir)
+    save(pdir, d)
+    return d
+
+
+def build(pdir: Path) -> dict:
     """The Editor's assembly from the approved shot list and sound plan: every shot in order, its lines on the voice track, a music cue per
     span of scenes, the effects of each shot."""
     sl = shot_list.load(pdir)
@@ -95,10 +110,155 @@ def assemble(pdir: Path) -> dict:
         music.append({"id": f"m{i:03d}", "attach": sc["id"], "offset": 0.0, "seconds": None, "volume": 1.0, "ref": i,
                       "tempo_bpm": float(cue["tempo_bpm"]) if cue else None, "text": cue["prompt"] if cue else ""})
     main = {"name": "main", "tracks": {"video": video, "voice": voice, "music": music, "effects": effects},
-            "volumes": {"video": 1.0, "voice": 1.0, "music": 0.35, "effects": 0.6}, "duck_db": 12.0}
-    d = {"current": "main", "cuts": {"main": main}}
+            "volumes": dict(VOLUMES), "duck_db": DUCK_DB, "known": [shot_id(v) for v in video]}
+    return {"current": "main", "cuts": {"main": main}}
+
+
+# ---------------------------------------------------------------------------------------------- the user's cut and the film
+def shot_id(v: dict) -> str:
+    """A clip's shot as the clips and keyframes are named: S001-02."""
+    return f"{v['scene']}-{int(v['shot']):02d}".upper()
+
+
+def _changed_at(p: Path) -> float:
+    try:
+        return p.stat().st_mtime
+    except OSError:
+        return 0.0
+
+
+def _adopt(c: dict, new: dict, current: bool) -> None:
+    """A cut saved before edits were marked: what differs from a fresh assembly is the user's. `current`: the shot list
+    and the sound plan have not changed since it was saved, so a different length or a missing shot was the user's too."""
+    vids = c["tracks"]["video"]
+    fresh = {shot_id(v): v for v in new["tracks"]["video"]}
+    present = [shot_id(v) for v in vids]
+    for v in vids:
+        f = fresh.get(shot_id(v))
+        if v.get("trim_in") or present.count(shot_id(v)) > 1 or (current and f and abs(f["seconds"] - v["seconds"]) > 0.01):
+            v["set"] = True
+    c["known"] = list(fresh) if current else sorted(set(present))
+    order = [s for s in fresh if s in present]
+    kept = [s for i, s in enumerate(present) if s in fresh and s not in present[:i]]
+    c["edited"] = bool(any(v.get("set") for v in vids) or kept != order or (current and set(fresh) - set(present))
+                       or c.get("volumes", VOLUMES) != VOLUMES or float(c.get("duck_db", DUCK_DB)) != DUCK_DB
+                       or any(float(x.get("volume", 1.0)) != 1.0 for t in TRACKS for x in c["tracks"][t])
+                       or (current and any(v["transition"] != fresh[shot_id(v)]["transition"] for v in vids if shot_id(v) in fresh)))
+
+
+def _fit(c: dict, new: dict) -> dict:
+    """The cut on today's shot list: the user's edits kept, or, when there are none, a fresh assembly."""
+    if not c.get("edited"):
+        return {**copy.deepcopy(new), "name": c.get("name", "main")}
+    c = copy.deepcopy(c)
+    fresh = new["tracks"]["video"]
+    by = {shot_id(v): v for v in fresh}
+    vids = [v for v in c["tracks"]["video"] if shot_id(v) in by]
+    known, there, before = set(c.get("known") or []), {shot_id(v) for v in vids}, ""
+    attached: dict[str, str] = {}                              # a fresh clip's id -> the id it has in this cut
+    for f in fresh:
+        sid = shot_id(f)
+        if sid not in there and sid not in known:              # a shot made since: after the shot before it
+            at = max((i + 1 for i, v in enumerate(vids) if shot_id(v) == before), default=0)
+            ids, cid, n = {v["id"] for v in vids}, f["id"], 2
+            while cid in ids:
+                cid, n = f"{f['id']}n{n}", n + 1
+            vids.insert(at, {**copy.deepcopy(f), "id": cid})
+            there.add(sid)
+        if sid in there:
+            before = sid
+    for v in vids:
+        f = by[shot_id(v)]
+        v["row"] = f["row"]
+        attached.setdefault(f["id"], v["id"])                  # the first part of a split shot has its line
+        if not v.get("set"):
+            v["seconds"] = f["seconds"]
+    c["tracks"]["video"] = vids
+    for tr in ("voice", "effects"):
+        old = {x["attach"]: x for x in c["tracks"][tr]}
+        c["tracks"][tr] = [{**x, "attach": attached[x["attach"]],
+                            **{k: old[attached[x["attach"]]][k] for k in ("volume", "offset") if attached[x["attach"]] in old}}
+                           for x in new["tracks"][tr] if x["attach"] in attached]
+    whole = [m for m in c["tracks"]["music"] if m.get("whole")]
+    was = {m["attach"]: m for m in c["tracks"]["music"]}
+    c["tracks"]["music"] = whole or [{**m, **{k: was[m["attach"]][k] for k in ("volume", "offset") if m["attach"] in was}}
+                                     for m in new["tracks"]["music"]]
+    c["known"] = sorted(known | set(by))
+    return c
+
+
+def fitted(pdir: Path, lengths: dict[str, float] | None = None) -> dict:
+    """The saved edit on today's shot list, not saved. `lengths`: seconds per shot as the film shows them (a shot is at
+    least as long as its recorded lines); a clip whose length the user set keeps the user's."""
+    new = build(pdir)["cuts"]["main"]
+    for v in new["tracks"]["video"]:
+        if lengths and shot_id(v) in lengths:
+            v["seconds"] = round(float(lengths[shot_id(v)]), 3)
+    d = load(pdir)
+    if not d:
+        return {"current": "main", "cuts": {"main": new}}
+    unmarked = [c for c in d["cuts"].values() if "known" not in c]
+    if unmarked:
+        plain = build(pdir)["cuts"]["main"]
+        current = _changed_at(path(pdir)) >= max(_changed_at(shot_list.path(pdir)), _changed_at(sound_design.path(pdir)))
+        for c in unmarked:
+            _adopt(c, plain, current)
+    score = next((m for c in d["cuts"].values() for m in c["tracks"]["music"] if m.get("whole")), None)
+    out = {**d, "cuts": {n: _fit(c, new) for n, c in d["cuts"].items()}}
+    if score:                                                  # an uploaded score stays under every cut
+        for c in out["cuts"].values():
+            c["tracks"]["music"] = [copy.deepcopy(next((m for m in c["tracks"]["music"] if m.get("whole")), score))]
+    return out
+
+
+def update(pdir: Path, lengths: dict[str, float] | None = None) -> dict:
+    """The edit made ready for today's shot list and saved: the user's edits stay."""
+    d = fitted(pdir, lengths)
     save(pdir, d)
     return d
+
+
+def film_cut(pdir: Path, lengths: dict[str, float]) -> list[dict] | None:
+    """The current cut for the film: [{"shot", "seconds", "trim_in", "fade"}] in its order (fade: seconds this clip is
+    dissolved into the next). None when there is no edit yet: the film is the shot list in order."""
+    d = load(pdir)
+    if not d:
+        return None
+    c = cut(fitted(pdir, lengths))
+    return [{"shot": shot_id(v), "seconds": float(v["seconds"]), "trim_in": float(v.get("trim_in") or 0.0),
+             "fade": float(v["transition"].get("seconds") or 0.0) if v["transition"]["kind"] == "dissolve" else 0.0}
+            for v in c["tracks"]["video"]]
+
+
+def gains(pdir: Path) -> dict:
+    """The cut's volumes for the film's mix, 1 = as Step 22 sets it: {"voice", "effects", "video": {shot: gain}, "music": {scene: gain},
+    "duck_db"}. Empty when nobody changed a volume."""
+    d = load(pdir)
+    if not d:
+        return {}
+    c = cut(fitted(pdir))
+    if not c.get("edited"):
+        return {}
+    vol = {t: float(c["volumes"].get(t, VOLUMES[t])) / VOLUMES[t] for t in TRACKS}
+    shot = {v["id"]: shot_id(v) for v in c["tracks"]["video"]}
+    out: dict = {t: {shot[x["attach"]]: vol[t] * float(x.get("volume", 1.0)) for x in c["tracks"][t] if x["attach"] in shot}
+                 for t in ("voice", "effects")}
+    for t in ("voice", "effects"):                             # a shot with no item of its own follows its track
+        for sid in shot.values():
+            out[t].setdefault(sid, vol[t])
+    out["video"] = {}
+    for v in c["tracks"]["video"]:
+        out["video"].setdefault(shot_id(v), vol["video"] * float(v.get("volume", 1.0)))
+    scenes = {v["scene"] for v in c["tracks"]["video"]}
+    out["music"] = {}
+    for m in c["tracks"]["music"]:
+        for sc in scenes if m.get("whole") else [m["attach"]]:
+            out["music"][sc] = vol["music"] * float(m.get("volume", 1.0))
+    db = float(c.get("duck_db", DUCK_DB))
+    if db != DUCK_DB:
+        out["duck_db"] = db
+    same = all(abs(g - 1.0) < 1e-6 for t in (*TRACKS,) for g in out[t].values())
+    return {} if same and "duck_db" not in out else out
 
 
 # ---------------------------------------------------------------------------------------------- the clock
@@ -183,6 +343,8 @@ def trim(c: dict, iid: str, seconds: float, trim_in: float | None = None) -> Non
     if not math.isfinite(seconds) or seconds < MIN_CLIP or seconds > 600:
         raise EditError(f"a clip is {MIN_CLIP}-600 seconds long")
     x["seconds"] = round(float(seconds), 3)
+    if tr == "video":
+        x["set"] = True
     if trim_in is not None:
         if not 0 <= trim_in <= 600:
             raise EditError("trim_in is seconds from the start of the source")
@@ -204,6 +366,7 @@ def split(c: dict, cid: str, at: float) -> str:
     i, v = _clip(c, cid)
     if not MIN_CLIP <= at <= v["seconds"] - MIN_CLIP:
         raise EditError(f"split at least {MIN_CLIP} s from either end")
+    v["set"] = True
     ids = {x["id"] for x in c["tracks"]["video"]}
     n = 2
     while f"{cid}-{n}" in ids:
@@ -238,7 +401,7 @@ def snap_to_beats(c: dict, scene: str = "") -> int:
         beats = max(1, round(v["seconds"] / beat))
         new = round(max(MIN_CLIP, beats * beat), 3)
         if abs(new - v["seconds"]) > 1e-6:
-            v["seconds"], n = new, n + 1
+            v["seconds"], v["set"], n = new, True, n + 1
     return n
 
 
@@ -267,9 +430,9 @@ def use_cut(d: dict, name: str) -> None:
     d["current"] = name
 
 
-def apply(pdir: Path, op: str, args: dict) -> dict:
+def apply(pdir: Path, op: str, args: dict, lengths: dict[str, float] | None = None) -> dict:
     """One edit on the current cut, written to the EDL. Returns the EDL."""
-    d = load(pdir) or assemble(pdir)
+    d = fitted(pdir, lengths)
     if op == "copy_cut":
         copy_cut(d, str(args.get("name", "")), str(args.get("from", "")))
     elif op == "use_cut":
@@ -300,6 +463,7 @@ def apply(pdir: Path, op: str, args: dict) -> dict:
                 raise EditError(f"unknown edit {op!r}")
         except (KeyError, TypeError) as e:
             raise EditError(f"the {op} edit needs {e}") from None
+        c["edited"] = True
     save(pdir, d)
     return d
 

@@ -32,8 +32,8 @@ LIMIT = 6 * 3600                                           # seconds a whole fil
 BLENDER_SCRIPT = Path(blender_world_runner.__file__).resolve().parent / "templates" / "film-cut.py"
 
 
-def layout(seconds: list[float], crossfade: float) -> list[dict[str, int]]:
-    """Frame numbers per shot: where it starts, how many frames it shows, how many it fades in over (0 = a straight cut) and its
+def layout(seconds: list[float], crossfade: float, fades_out: list[float] | None = None) -> list[dict[str, int]]:
+    """Frame numbers per shot (fades_out: seconds the cut dissolves each shot into the next; the crossfade is for the other cuts): where it starts, how many frames it shows, how many it fades in over (0 = a straight cut) and its
     whole length with the tail that lies under the next shot's fade."""
     cuts, at = [0], 0.0
     for s in seconds:
@@ -41,18 +41,22 @@ def layout(seconds: list[float], crossfade: float) -> list[dict[str, int]]:
         cuts.append(max(cuts[-1] + 1, round(at * FPS)))
     shown = [b - a for a, b in zip(cuts, cuts[1:])]
     want = round(max(0.0, min(MAX_CROSSFADE, crossfade)) * FPS)
-    fades = [0] + [min(want, a // 2, b // 2) for a, b in zip(shown, shown[1:])]
+    own = [round(f * FPS) for f in fades_out or [0.0] * len(shown)]
+    fades = [0] + [min(own[i], b) if own[i] else min(want, a // 2, b // 2) for i, (a, b) in enumerate(zip(shown, shown[1:]))]
     return [{"start": cuts[i], "shown": n, "fade": fades[i], "frames": n + (fades[i + 1] if i + 1 < len(shown) else 0)} for i, n in enumerate(shown)]
 
 
-def film_pieces(timeline: list[tuple[Path, float]], plan: list[dict[str, int]], norm: str, folder: Path) -> list[Path]:
-    """Each shot as a silent clip of exactly its planned frames. A clip that is too short holds its last picture."""
+def film_pieces(timeline: list[tuple[Path, float]], plan: list[dict[str, int]], norm: str, folder: Path,
+                starts: list[float] | None = None) -> list[Path]:
+    """Each shot as a silent clip of exactly its planned frames, from `starts` seconds into it. A clip that is too short holds its last picture."""
     out = []
     for i, ((path, _s), p) in enumerate(zip(timeline, plan)):
         render_jobs.check_cancelled()
         render_jobs.report(phase="pieces", progress=0.05 + 0.35 * i / len(plan), step=i + 1, total=len(plan), label="Preparing the shots")
         piece = folder / f"shot-{i:04d}.mp4"
         still = ["-loop", "1", "-framerate", str(FPS)] if path.suffix.lower() == ".png" else []
+        if starts and starts[i] and not still:
+            still = ["-ss", f"{starts[i]:.3f}"]
         r = subprocess.run([post_tools._ffmpeg_bin(), "-v", "error", "-y", *still, "-i", str(path), "-an",
                             "-vf", f"{norm},fps={FPS},tpad=stop=-1:stop_mode=clone,setsar=1,{COLOUR}", "-frames:v", str(p["frames"]),
                             "-c:v", "libx264", "-crf", "14", "-preset", "fast", "-g", "12", "-movflags", "+faststart", str(piece)],
@@ -200,15 +204,15 @@ def frames_in(clip: Path) -> int:
 
 
 def assemble(runtime: str, timeline: list[tuple[Path, float]], out: Path, *, size: tuple[int, int], norm: str, crossfade: float = 0.0,
-             mix: Path | None = None) -> dict[str, Any]:
+             mix: Path | None = None, starts: list[float] | None = None, fades: list[float] | None = None) -> dict[str, Any]:
     """The whole film in `out`: the picture by `runtime`, then the sound mix laid under it."""
     if runtime not in RUNTIMES:
         raise PlanError(f"unknown runtime {runtime!r}: pick {', '.join(RUNTIMES.values())}")
-    plan = layout([s for _p, s in timeline], crossfade)
+    plan = layout([s for _p, s in timeline], crossfade, fades)
     total = plan[-1]["start"] + plan[-1]["frames"]
     with tempfile.TemporaryDirectory(prefix="studio-film-", ignore_cleanup_errors=True) as td:
         folder = Path(td).resolve()
-        pieces = film_pieces(timeline, plan, norm, folder)
+        pieces = film_pieces(timeline, plan, norm, folder, starts)
         render_jobs.report(phase=runtime, progress=0.45, label=f"{RUNTIMES[runtime]} is making the film")
         picture = folder / "film.mp4"
         _MAKERS[runtime](pieces, plan, picture, size, folder)

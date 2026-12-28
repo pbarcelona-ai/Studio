@@ -57,11 +57,13 @@ def _words(t: str) -> set[str]:
 def check_clips(pd: Path) -> list[dict[str, Any]]:
     from studio_app import clip_qc, routes_post
     out = []
-    planned = routes_post._shotlist_seconds(pd)
-    for path, _secs in routes_post._film_timeline(pd):
-        sid = path.stem.upper()
+    needs: dict[str, tuple[Path, float]] = {}      # each clip once, with the seconds of it the cut uses
+    for c in routes_post._film_cut(pd):
+        sid = c["path"].stem.upper()
+        needs[sid] = (c["path"], max(needs.get(sid, (None, 0.0))[1], c["trim_in"] + c["seconds"] + c["fade"]))
+    for sid, (path, secs) in needs.items():
         shot = routes_post._shot_entry(pd, sid) or {}
-        for p in clip_qc.check_shot(pd, sid, path, float(planned.get(sid, 0) or 0), shot):
+        for p in clip_qc.check_shot(pd, sid, path, secs, shot):
             out.append({"kind": "clip", "shot": sid, "text": p})
     return out
 
@@ -79,7 +81,7 @@ def check_lines(pd: Path) -> list[dict[str, Any]]:
     """Each line of a shot in the cut: recorded from its current words, and inside its shot."""
     import shot_sync
     from studio_app import dialogue_record, routes_post
-    slots = {s["shot_id"]: s for s in routes_post._rendered_timeline_slots(pd)}
+    slots = {s["shot_id"]: s for s in reversed(routes_post._rendered_timeline_slots(pd))}
     if not slots:
         return []
     texts = routes_post._load_screenplay_dialogue_texts(pd)
