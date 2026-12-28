@@ -34,7 +34,7 @@ from .log import get_logger
 log = get_logger("film_run")
 
 # state -> what the page says
-LABELS = {"waiting": "Not started", "ready": "Ready", "running": "Running", "checking": "Checking", "redoing": "Making again",
+LABELS = {"waiting": "Not started", "ready": "Ready", "running": "Running", "checking": "Checking", "redoing": "Making again", "fixing": "Making faulty items again",
           "passed": "Passed", "error": "Completed with error", "accepted": "Accepted by you", "check": "Needs checking",
           "stopped": "Stopped"}
 _WORST = ("error", "running", "stopped", "check", "waiting", "accepted", "passed")
@@ -77,18 +77,18 @@ def _row(pd: Path, step: int, steps: dict[str, dict[str, Any]], versions: dict[s
         why = "the score is done; the sound effects are made from the clips, after Step 19"
     now = next((r for r, s in zip(recs, states) if s == "running"), None)
     if now:
-        state = "checking" if now.get("doing") == "check" else "redoing" if int(now.get("try") or 0) > 1 else "running"
+        state = "checking" if now.get("doing") == "check" else "fixing" if now.get("doing") == "redo" else "redoing" if int(now.get("try") or 0) > 1 else "running"
     many = len(keys) > 1
 
     def every(name: str) -> list[Any]:
         return [x for r in recs for x in r.get(name) or []]
     title = step_numbers.STEPS[step - 1][3]
     ok = {i for r in recs for i in r.get("accepted") or {}}
-    return {"step": step, "title": title, "state": state, "label": LABELS[state], "why": why, "locked": step_lock.is_locked(pd, step),
+    return {"step": step, "title": title, "state": state, "label": LABELS[state] + (f" ({now['redo']} of {now.get('redos', 2)})" if state == "fixing" else ""), "why": why, "locked": step_lock.is_locked(pd, step),
             "try": max(int(r.get("try") or 0) for r in recs), "at": max(str(r.get("at") or "") for r in recs),
             "seconds": round(sum(float(r.get("seconds") or 0) for r in recs), 1),
             "problems": [{**p, "accepted": p["id"] in ok} for p in every("not_made")], "warnings": every("warnings"),
-            "products": [f"steps/{step_numbers.folder_name(step)}/{f}" for f in every("products")],
+            "mended": every("mended"), "products": [f"steps/{step_numbers.folder_name(step)}/{f}" for f in every("products")],
             "used": recs[0].get("used") or {} if not many else {k: r.get("used") or {} for k, r in zip(keys, recs)}}
 
 

@@ -3955,7 +3955,7 @@
 .film-run .fr-state { font-size: 12px; font-weight: 600; padding: 2px 8px; border: 1px solid currentColor; border-radius: 999px; }
 .film-run .fr-state--passed, .film-run .fr-state--accepted { color: var(--c-ok); }
 .film-run .fr-state--error { color: var(--c-red); }
-.film-run .fr-state--check, .film-run .fr-state--stopped, .film-run .fr-state--running, .film-run .fr-state--checking, .film-run .fr-state--redoing { color: var(--c-tungsten-soft); }
+.film-run .fr-state--check, .film-run .fr-state--stopped, .film-run .fr-state--running, .film-run .fr-state--checking, .film-run .fr-state--redoing, .film-run .fr-state--fixing { color: var(--c-tungsten-soft); }
 .film-run .fr-more { flex-basis: 100%; font-size: 12px; color: var(--c-text); }
 .film-run .fr-more:empty { display: none; }
 .film-run .fr-info, .film-run .fr-lines { font-size: 13px; overflow-wrap: anywhere; }

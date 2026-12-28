@@ -59,7 +59,7 @@ def test_a_change_reaches_every_copy_and_back(film, key):
         f.write_text(json.dumps({"lengthMin": 5, "runtime_minutes": 5}), encoding="utf-8")
     fs.settle(film)
     v = {"bool": not s.default, "choice": next((c for c, _n in s.choices if c != s.default), None)}.get(s.kind, VALUES.get(s.kind))
-    v = -9 if key == "mix.loudness" else v
+    v = {"mix.loudness": -9, "make_film.redos": 1}.get(key, v)
     fs.put(film, key, v)
     assert store(film)["settings"][key]["value"] == v and store(film)["settings"][key]["set_by"] == "user"
     files = fs._Files(fs._root(film))

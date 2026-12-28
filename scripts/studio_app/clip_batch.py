@@ -38,10 +38,11 @@ def clip_queue(slug: str) -> tuple[list[str], int]:
     return todo, len(ready) - len(todo)
 
 
-def render_all(slug: str, text_model: str = "", stage: tuple[int, int] | None = None) -> dict[str, Any]:
+def render_all(slug: str, text_model: str = "", stage: tuple[int, int] | None = None, fresh: bool = False) -> dict[str, Any]:
     """Make every missing clip of `slug`, one after the other. Returns {done, failed: [{id, error}], fallbacks: [{id, reason}],
     skipped, total}. Stop (the job's cancel) ends it between clips and stops the clip that is being made.
-    stage: (from, to) of the page's bar when Make Full Film runs it (autopilot_run.py): the bar then names the clip too."""
+    stage: (from, to) of the page's bar when Make Full Film runs it (autopilot_run.py): the bar then names the clip too.
+    fresh: with a new random start (a faulty clip is made again)."""
     from . import routes_post
 
     todo, skipped = clip_queue(slug)
@@ -57,7 +58,8 @@ def render_all(slug: str, text_model: str = "", stage: tuple[int, int] | None = 
             render_jobs.set_stage(stage[0] + round((stage[1] - stage[0]) * (i - 1) / len(todo)), f"Step 19: clip {i} of {len(todo)} ({shot})")
             render_jobs.log_line(f"  Animating {shot} ({i}/{len(todo)})…")
         try:
-            res = routes_post._v2_video_render(Request(query={}, body={"project": slug, "id": shot, "engine": "auto", "text_model": text_model}))
+            res = routes_post._v2_video_render(Request(query={}, body={"project": slug, "id": shot, "engine": "auto", "text_model": text_model,
+                                                                               **({"fresh_seed": True} if fresh else {})}))
         except render_jobs.Cancelled:
             raise
         except Exception as e:  # noqa: BLE001  one shot that fails does not stop the film

@@ -38,6 +38,7 @@
     const box = el("div", "fr-info");
     if (s.why) box.append(el("p", "", `${s.why[0].toUpperCase()}${s.why.slice(1)}.`));
     if (s.problems.length) box.append(list("Not made or needs you", s.problems.map((p) => p.text + (p.accepted ? " (accepted)" : "")), "fr-problems"));
+    if ((s.mended || []).length) box.append(list("Made again and right now", s.mended.map((i) => i.replace(":", " "))));
     if (s.warnings.length) box.append(list("Warnings", s.warnings));
     if (s.products.length) {
       const d = el("details"); d.append(el("summary", "", `Made or changed: ${s.products.length} file${s.products.length > 1 ? "s" : ""}`));

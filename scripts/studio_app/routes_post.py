@@ -7716,6 +7716,7 @@ def _render_set_view_plate(
     use_ref: bool = True,
     use_baseline: bool = True,
     style_strength: float | None = None,
+    fresh_seed: bool = False,
 ) -> dict[str, Any]:
     """Core Step 13 set/view renderer supporting imported photo style-conversion AND baselined view anchoring."""
     desc = _set_record_text(pd, name, desc)
@@ -7874,6 +7875,7 @@ def _render_set_view_plate(
         init_image=init_img,
         prefer_edit=bool(ref_imgs),
         bypass_cache=True,
+        fresh_seed=fresh_seed,
         extra_negative=style_neg,
     )
     # a set plate is the empty set: the cast check finds people in it (sixteen on the robot short's rooftop) and the
@@ -7952,6 +7954,7 @@ def _v2_set_render(r: Request):
         use_ref=bool(r.body.get("use_ref", True)),
         use_baseline=bool(r.body.get("use_baseline", True)),
         style_strength=style_strength,
+        fresh_seed=bool(r.body.get("fresh_seed", False)),
     )
 
 
@@ -13271,6 +13274,7 @@ def _render_prop_or_backdrop_plate(
         init_image=init_img,
         prefer_edit=bool(ref_imgs),
         bypass_cache=True,
+        fresh_seed=fresh_seed,
         extra_negative=eff_neg,
     )
     if _is_monochrome_project(pd=pd):
@@ -13680,6 +13684,7 @@ def _v2_prop_backdrop_render(r: Request):
         use_ref=bool(r.body.get("use_ref", True)),
         req_engine=str(r.body.get("engine") or "auto").strip().lower(),
         style_strength=style_strength,
+        fresh_seed=bool(r.body.get("fresh_seed", False)),
     )
 
 

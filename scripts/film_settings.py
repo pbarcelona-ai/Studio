@@ -150,6 +150,7 @@ SETTINGS: tuple[Setting, ...] = (
             (("local", "This computer"), ("gemini", "Google Gemini (cloud)")), used_by=(10, 12, 13, 18)),
     Setting("make_film.after_error", 0, "When a step ends with an error", "choice", "pause", (_p(_AP, "afterError"),),
             (("pause", "Stop and wait for me"), ("go_on", "Go on with the steps that do not need it"))),
+    Setting("make_film.redos", 0, "Times a faulty picture, sound or clip is made again", "integer", 2, (_p(_AP, "redos"),), low=0, high=2),
     Setting("make_film.music", 0, "Music", "choice", "none", (_p(_AP, "scoreMood"),), _MOODS, used_by=(17,)),
 )
 BY_KEY = {s.key: s for s in SETTINGS}

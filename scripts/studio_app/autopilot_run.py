@@ -15,6 +15,10 @@ The run starts at the first step that is not passed:
   its own files or a setting changed since          checked; gone through again only when something is missing
   a step it reads changed since                     gone through again: what is missing is made, what is there is kept
   locked by the user (step_lock.py)                 checked only
+Quality (film_qa.py): what is made is then looked at. An item of a picture, sound or clip step that was not made, or is
+faulty, is made again on its own, at most twice (make_film.redos), with a new random start; the faulty file is kept in
+<project>/tries/. Never made again: what the user approved or locked, a file that was there before this run and opens,
+text, and what cannot work at all (a missing model, a full disk).
 A step that ends with an error stops the run for the user, who fixes it, makes it again or accepts it. The setting
 "When a step ends with an error" (make_film.after_error) can let the run go on with the steps that do not need it.
 
@@ -23,7 +27,7 @@ finding the audit did not fix gets its recommended fix; how somebody or somethin
 cannot run is a warning. A step is not audited again when its saved audit is newer than every text file of that step and
 of the steps before it and than the audit code. After the audits the local writer is unloaded, so the renders have the GPU.
 
-cfg: {look, lengthMin, voiceEngine, visualEngine, dialect, scoreMood, kfLimit, rating, afterError, restart} from the Make
+cfg: {look, lengthMin, voiceEngine, visualEngine, dialect, scoreMood, kfLimit, rating, afterError, redos, restart} from the Make
 Full Film window. restart: true (never saved) goes through every step again; pictures and clips that exist are kept.
 look_recipe: {positives, negatives, motion_cadence} of the look (V2_STYLE_RECIPES in the page). writer: {engine, claude_model}.
 """
@@ -44,7 +48,7 @@ from urllib.parse import parse_qs, urlsplit
 import film_settings
 import step_reports
 
-from . import clip_batch, film_checks, render_jobs, step_numbers
+from . import clip_batch, film_checks, film_qa, render_jobs, step_numbers
 from .api import Request, dispatch, route
 from .common import PlanError
 
@@ -73,7 +77,9 @@ class _Doing:
         self.warnings: dict[str, list[str]] = {k: [] for k in keys}
         self.seconds = dict.fromkeys(keys, 0.0)
         self.before = {k: step_reports.files(pd, step_reports.step_of(k)) for k in keys}
+        self.redone: dict[str, dict[str, Any]] = {}        # item -> {"tries": files kept, "n"}
         self._since = time.monotonic()
+        self.began = time.time()
 
     def on(self, key: str) -> None:
         now = time.monotonic()
@@ -113,11 +119,11 @@ def _on(key: str) -> None:
         d.on(key)
 
 
-def _not_made(ident: str, text: str) -> None:
-    """A thing the step should have made and did not: the step is completed with an error."""
+def _not_made(ident: str, text: str, **more: Any) -> None:
+    """A thing the step should have made and did not, or made wrong: the step is completed with an error."""
     d = _doing()
     if d:
-        d.not_made[d.key].append({"id": ident, "text": text})
+        d.not_made[d.key].append({"id": ident, "text": text, **more})
     _say(f"  ✗ {text}")
 
 
@@ -168,6 +174,11 @@ def _apply_waiting(slug: str, key: str) -> None:
             _say(f"  ✓ {got['applied']} waiting change(s) of Step {step:02d} and before made in the later steps.")
     except Exception as e:  # noqa: BLE001  (a waiting change must not stop the film)
         log.warning("waiting changes of %s step %s: %s", slug, key, e)
+
+
+def _again() -> dict[str, Any]:
+    """What is added to a request while an item is made again: a new random start (the old one gives the same picture)."""
+    return {"fresh_seed": True} if getattr(_NOW, "redo", 0) else {}
 
 
 def _stage(pct: int, text: str) -> None:
@@ -266,7 +277,7 @@ def _turnarounds_of(slug: str, tc: dict[str, Any], look: str, visual: str) -> No
             try:
                 res = _call("POST", "/api/v2_turnaround_render", {"project": slug, "character": name, "outfit_id": oid, "view": vk,
                                                                   "desc": desc, "wardrobe": of.get("wardrobe") or "", "look": look,
-                                                                  "engine": visual}) or {}
+                                                                  "engine": visual, **_again()}) or {}
             except StepFailed as e:
                 # the views after it are turned from it (as the page, the ring of this outfit stops here)
                 _not_made(f"view:{name}/{oid}/{vk}", f"{vlabel} of {label} not made: {e}")
@@ -283,7 +294,7 @@ def _turnarounds_of(slug: str, tc: dict[str, Any], look: str, visual: str) -> No
         try:
             _call("POST", "/api/v2_turnaround_sheet", {"project": slug, "character": name, "outfit_id": oid, "sheet_mode": "auto",
                                                        "desc": desc, "wardrobe": of.get("wardrobe") or "", "look": look,
-                                                       "engine": visual})
+                                                       "engine": visual, **_again()})
         except StepFailed as e:
             _not_made(f"view:{name}/{oid}/sheet", f"3-Panel Pro Sheet of {label} not made: {e}")
 
@@ -380,6 +391,8 @@ def _audit(slug: str, *steps: int) -> bool:
     """The 🔍 Audit of each step, with its fixes applied; one that fails is noted and the run goes on (Stop still stops).
     A step whose saved audit is still current is not audited again. True when an audit ran."""
     ran = False
+    if _again():                                       # only one item is made again: its step was audited just now
+        return False
     for step in steps:
         _on(f"{step:02d}")
         saved = _fresh_report(slug, step)
@@ -471,9 +484,10 @@ def _props_and_backdrops(slug: str, q: str, visual: str) -> None:
     picture for each prop and backdrop that has none (an imported photo is converted as it is). One that fails is noted
     and the run goes on."""
     try:
-        got = _call("POST", "/api/v2_props_backdrops_extract", {"project": slug}) or {}
+        got = {} if _again() else _call("POST", "/api/v2_props_backdrops_extract", {"project": slug}) or {}
         c = got.get("counts") or {}
-        _say(f"  ✓ {int(c.get('props') or 0)} prop(s) and {int(c.get('backdrops') or 0)} backdrop(s) listed from the script.")
+        if got:
+            _say(f"  ✓ {int(c.get('props') or 0)} prop(s) and {int(c.get('backdrops') or 0)} backdrop(s) listed from the script.")
     except StepFailed as e:
         _not_made("list", f"props & backdrops not pulled from the script: {e}")
     _audit(slug, 10)
@@ -483,7 +497,7 @@ def _props_and_backdrops(slug: str, q: str, visual: str) -> None:
         _say(f"  Rendering Step 10 {'backdrop' if kind == 'backdrop' else 'prop'} {it['name']}…")
         try:
             _call("POST", "/api/v2_prop_backdrop_render", {"project": slug, "id": it.get("id") or "", "name": it["name"],
-                                                            "kind": kind, "use_ref": bool(it.get("ref_url")), "engine": visual})
+                                                            "kind": kind, "use_ref": bool(it.get("ref_url")), "engine": visual, **_again()})
         except StepFailed as e:
             _not_made(f"prop:{it['name']}", f"{it['name']} not made: {e}")
 
@@ -762,7 +776,7 @@ class _Film:
         return self._shots
 
     def want(self) -> dict[str, Any]:
-        return {"shots": self.shots, "score": self.engines["score"], "foley": self.engines["foley"]}
+        return {"shots": self.shots, "score": self.engines["score"], "foley": self.engines["foley"], "voice": self.engines.get("voice", "")}
 
     def accepted(self, key: str) -> set[str]:
         return set((step_reports.load(self.pd).get(key) or {}).get("accepted") or {})
@@ -870,7 +884,8 @@ def _p12_turnarounds(f: _Film) -> None:
     for tc in turn.get("characters") or []:
         if tc.get("name"):
             _turnarounds_of(f.slug, tc, f.look, f.visual)
-    _cast_lineup(f.slug)
+    if not _again():
+        _cast_lineup(f.slug)
 
 
 def _p13_sets(f: _Film) -> None:
@@ -882,7 +897,7 @@ def _p13_sets(f: _Film) -> None:
         _say(f"  Rendering Step 13 set plate for {p['name']}…")
         try:
             _call("POST", "/api/v2_set_render", {"project": f.slug, "name": p["name"], "view_id": "main", "view_label": "Establishing View",
-                                                 "description": p["description"], "lighting": p["lighting"], "engine": f.visual})
+                                                 "description": p["description"], "lighting": p["lighting"], "engine": f.visual, **_again()})
         except StepFailed as e:
             _not_made(f"set:{p['name']}", f"{p['name']} not made: {e}")
 
@@ -925,7 +940,8 @@ def _p15_voices(f: _Film) -> None:
     """Steps 15-16: voices and the spoken lines (only the scenes of the shots this run draws)."""
     slug, voice = f.slug, f.engines["voice"]
     _stage(58, f"Steps 15–16: Casting voices ({f.dialect}) & rendering dialogue via {voice}…")
-    _call("POST", "/api/redo_audio", {"project": slug, "mode": "dialogue", "dialect": f.dialect})
+    if not _again():
+        _call("POST", "/api/redo_audio", {"project": slug, "mode": "dialogue", "dialect": f.dialect})
     _on("16")
     lines = film_checks.lines_wanted(_quiet("GET", f"/api/v2_keyframes?{f.q}"), _call("GET", f"/api/v2_dialogue?{f.q}") or {}, f.shots(keep=True))
     todo = [ln for ln in lines if not ln.get("has_audio")]
@@ -961,7 +977,8 @@ def _p17_score(f: _Film) -> None:
 
 def _p18_keyframes(f: _Film) -> None:
     _stage(80, f"Step 18: Rendering storyboard keyframes (up to {'all' if f.limit == 9999 else f.limit} shots)…")
-    _keyframe_audits(f.slug)                     # before the keyframes are asked for: their prompts carry the fixes
+    if not _again():
+        _keyframe_audits(f.slug)                 # before the keyframes are asked for: their prompts carry the fixes
     shots = film_checks.shots_of(_call("GET", f"/api/v2_keyframes?{f.q}") or {})
     left = [s for s in shots if not film_checks.drawn(s) and not s.get("locked")]
     ids = set(f.shots(keep=True))
@@ -973,20 +990,21 @@ def _p18_keyframes(f: _Film) -> None:
         render_jobs.set_stage(80 + round(5 * (i - 1) / max(1, len(todo))), f"Step 18: keyframe {i} of {len(todo)} ({sh.get('id')})")
         try:
             _call("POST", "/api/v2_keyframe_render", {"project": f.slug, "id": sh.get("id"), "prompt": sh.get("prompt"),
-                                                      "aspect_ratio": f.aspect, "engine": f.visual, "fix_findings": True})
+                                                      "aspect_ratio": f.aspect, "engine": f.visual, "fix_findings": True, **_again()})
         except StepFailed as e:
             failed += 1
             _not_made(f"keyframe:{sh.get('id')}", f"Keyframe {sh.get('id')} failed: {e}")
     _say(f"  ✓ {len(todo) - failed} of {len(todo)} keyframe(s) made.")
-    if len(left) > len(todo):
+    if len(left) > len(todo) and not _again():
         _say(f"  ⚠ {len(left) - len(todo)} shot(s) have no keyframe yet: at most {f.limit} are drawn at a time (Redo this step draws the next ones).")
-    _plate_audit(f.slug)
+    if not _again():
+        _plate_audit(f.slug)
 
 
 def _p19_clips(f: _Film) -> None:
     _stage(85, "Step 19: Making the video clips…")
     _audit(f.slug, 19)
-    vids = clip_batch.render_all(f.slug, f.text_model, stage=(85, 88))
+    vids = clip_batch.render_all(f.slug, f.text_model, stage=(85, 88), **({"fresh": True} if _again() else {}))
     if vids.get("skipped"):
         _say(f"  ↻ Resuming: skipping {vids['skipped']} already-rendered video clip(s).")
     for x in vids.get("fallbacks") or []:
@@ -1113,6 +1131,98 @@ def _found(f: _Film, d: _Doing) -> None:
             thing = p["id"].split(":", 1)[-1].split("/")[0]
             if not any(p["id"] == q["id"] for q in d.not_made[k]) and not (":" in p["id"] and re.search(rf"(?<!\w){re.escape(thing)}(?!\w)", said)):
                 _not_made(p["id"], p["text"])
+        for p in film_qa.check(k, f.slug, f.pd, _ask, f.want()):
+            if p["level"] == "note":
+                if p["text"] not in d.warnings[k]:
+                    _say(f"  ⚠ {p['text']}")
+                continue
+            more = {x: p[x] for x in ("expected", "received", "file") if x in p}
+            same = next((q for q in d.not_made[k] if q["id"] == p["id"]), None)
+            if same is None:
+                _not_made(p["id"], p["text"], **more)
+            elif "file" in more and "file" not in same:       # an older finding (its cast check) must not hide a faulty file
+                same.update(more, text=p["text"])
+
+
+# ---------------------------------------------------------------- the redo rules
+REDO_STEPS = ("10", "12", "13", "16", "17", "18", "19", "17fx", "22", "23")      # their products are pictures, sound and clips
+_REDO_KINDS = ("prop", "view", "set", "line", "score", "foley", "keyframe", "clip", "mix", "film")
+_CANNOT = re.compile(r"(?i)not installed|not set up|is missing|no space|disk|out of memory|unavailable|not ready|is not running|no .{0,20}model|"
+                     r"choose|locked|approved|needs fixing first|required|final check found")
+
+
+def _to_redo(f: _Film, d: _Doing) -> list[dict[str, Any]]:
+    """The faults that making the item again can mend."""
+    key = d.key
+    if key not in REDO_STEPS or _locked(f.slug, step_reports.step_of(key)):
+        return []
+    ok = f.accepted(key)
+    faults = [p for p in d.not_made[key] if p["id"] not in ok and p["id"].split(":")[0] in _REDO_KINDS]
+    out = []
+    for p in faults:
+        kind, _, item = p["id"].partition(":")
+        there = {"keyframe": f"keyframes/{item}.png", "clip": f"videos/{item}.mp4"}.get(kind)
+        there = f.pd / there if there and not p.get("file") else None
+        if there is not None and there.is_file():              # its cast check failed, and its route made it again then
+            continue
+        if p.get("file"):                                      # a faulty file: made now, or broken (what the user has is left alone)
+            made = Path(p["file"])
+            if f.again or "does not open" in p["received"] or made.stat().st_mtime >= d.began - 1:
+                out.append(p)
+        elif not _CANNOT.search(p["text"]):                    # not made
+            out.append(p)
+    why = [p["text"].rsplit(": ", 1)[-1] for p in out if not p.get("file")]
+    if len(why) > 1 and len(set(why)) == 1:                    # all for the same reason: the step cannot run
+        out = [p for p in out if p.get("file")]
+    return out
+
+
+def _set_aside(pd: Path, key: str, p: dict[str, Any], n: int) -> tuple[Path, Path]:
+    """The faulty file goes to <project>/tries/step_NN/, so that the item counts as not made."""
+    src = Path(p["file"])
+    folder = Path(os.fspath(pd)) / "tries" / f"step_{key}"
+    folder.mkdir(parents=True, exist_ok=True)
+    to = folder / f"{src.stem}.{time.strftime('%Y%m%d-%H%M%S')}.try{n}{src.suffix}"
+    os.replace(src, to)
+    return src, to
+
+
+def _redo_faults(f: _Film, d: _Doing, fn: Callable[[_Film], None]) -> None:
+    """At most twice: only the faulty items are made again, and looked at again."""
+    most = max(0, min(2, int(_setting(f.pd, "make_film.redos", str(f.cfg.get("redos", 2))) or 0)))
+    for n in range(1, most + 1):
+        todo = _to_redo(f, d)
+        if not todo:
+            return
+        render_jobs.check_paused()
+        key = d.key
+        _say(f"  ↻ Redo {n} of {most}: " + "; ".join(p["text"] for p in todo))
+        step_reports.update(f.pd, key, doing="redo", redo=n, redos=most)
+        for p in todo:
+            d.redone.setdefault(p["id"], {"n": 0, "tries": []})["n"] = n
+        d.not_made[key] = [p for p in d.not_made[key] if p not in todo]
+        if key == "18":                                        # the shots of this run, and those whose picture is set aside
+            f._shots = list(dict.fromkeys([*f.shots(), *(p["id"].partition(":")[2] for p in todo)]))
+        moved: list[tuple[Path, Path]] = []
+        _NOW.redo = n
+        try:
+            for p in todo:
+                if p.get("file") and Path(p["file"]).is_file():
+                    src, kept = _set_aside(f.pd, key, p, n)
+                    moved.append((src, kept))
+                    d.redone[p["id"]]["tries"].append(kept.relative_to(Path(os.fspath(f.pd))).as_posix())
+            try:
+                fn(f)
+            except StepFailed as e:
+                _not_made("stopped", str(e))
+        finally:
+            _NOW.redo = 0
+            for src, kept in moved:                            # nothing new was made: the one before is put back
+                if not src.is_file():
+                    os.replace(kept, src)
+                    for r in d.redone.values():
+                        r["tries"] = [t for t in r["tries"] if not t.endswith(kept.name)]
+        _found(f, d)
 
 
 def _report(f: _Film, d: _Doing, how: str, finished: bool) -> list[str]:
@@ -1121,6 +1231,10 @@ def _report(f: _Film, d: _Doing, how: str, finished: bool) -> list[str]:
     d.on(d.key)
     for k in d.keys:
         rec = d_steps.get(k) or {}
+        for p in d.not_made[k]:
+            p.update(d.redone.get(p["id"], {}))
+            p.pop("file", None)
+        mended = [i for i in d.redone if not any(i == p["id"] for p in d.not_made[k])] if k == d.keys[-1] else []
         ok = rec.get("accepted") or {}
         locked = how == "check" and _left_alone(f.slug, k)
         new = [] if locked else [p for p in d.not_made[k] if p["id"] not in ok]
@@ -1129,7 +1243,7 @@ def _report(f: _Film, d: _Doing, how: str, finished: bool) -> list[str]:
             state = "stopped"                         # made together with the step that failed
         made = d.products(k)
         step_reports.finish(
-            f.pd, k, state, finished=finished, again=False, seconds=round(d.seconds[k], 1), not_made=d.not_made[k], warnings=d.warnings[k],
+            f.pd, k, state, finished=finished, again=False, redo=0, mended=mended, seconds=round(d.seconds[k], 1), not_made=d.not_made[k], warnings=d.warnings[k],
             products=made or (rec.get("products") or []), made_now=len(made), how=how,
             used={"steps": {x: step_reports.version(f.pd, x) for x in step_reports.NEEDS[k]},
                   "settings": step_reports.settings_of(f.pd, k),
@@ -1171,6 +1285,9 @@ def make_step(f: _Film, keys: tuple[str, ...], how: str = "run", why: str = "") 
                 broke = True
         if not broke:                            # what a step that broke off lacks is said by its error
             _found(f, d)
+            if how == "run":
+                _redo_faults(f, d, fn)
+                finished = not any(p["id"] in ("film", "stopped") for ps in d.not_made.values() for p in ps)
         if how == "check" and any(d.not_made.values()) and not _left_alone(f.slug, keys[0]):
             ok = {k: (steps.get(k) or {}).get("accepted") or {} for k in keys}
             if any(p["id"] not in ok[k] for k in keys for p in d.not_made[k]):
@@ -1333,13 +1450,13 @@ def _status(r: Request) -> dict[str, Any]:
 SETTINGS_FILE = "autopilot_settings.json"
 # the window's fields: name -> type the value is kept as (anything else is not saved)
 _SETTINGS = {"look": str, "lengthMin": float, "voiceEngine": str, "visualEngine": str, "dialect": str, "scoreMood": str,
-             "kfLimit": int, "rating": str, "afterError": str}
+             "kfLimit": int, "rating": str, "afterError": str, "redos": int}
 
 
 # the window's fields that are settings of the film
 _FILM_KEYS = {"look": "style.look", "lengthMin": "film.length_minutes", "voiceEngine": "make_film.voice_model",
               "visualEngine": "make_film.picture_model", "dialect": "voices.dialect", "scoreMood": "make_film.music",
-              "kfLimit": "make_film.keyframes", "afterError": "make_film.after_error"}
+              "kfLimit": "make_film.keyframes", "afterError": "make_film.after_error", "redos": "make_film.redos"}
 
 
 def _settings_path(slug: str) -> Path:

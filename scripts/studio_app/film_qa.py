@@ -1,0 +1,561 @@
+"""Quality assurance, levels 1 and 2: is what a step made sound, and is it what the story, the script and the settings ask for?
+
+film_checks.py says what is not there. This looks at what is there, without an AI:
+  level 1  a picture opens and is no flat colour, a recording is no silence, a clip moves, nothing is older than what it was made from
+  level 2  counts, lengths, ages, traits, names, loudness, against the story (story_facts.py), the script and the settings
+
+check(key, slug, pd, ask, want) -> [finding]. It changes nothing (want: see film_checks.py). finding:
+  id        names the thing, so what the user accepted is not reported again
+  text      in one line, for the log
+  expected, received
+  level     "error" (the step is not passed) or "note" (a warning in the log)
+  file      the file that is wrong, when making it again can help: the runner (autopilot_run.py) sets it aside and makes that
+            item again. Without it the finding is for the user: text you wrote or approved is never rewritten.
+A rule that cannot be worked out is a note, "not checked": never a pass that was not looked at.
+"""
+from __future__ import annotations
+
+import json
+import re
+import wave
+from array import array
+from collections.abc import Callable, Iterator
+from concurrent.futures import ThreadPoolExecutor
+from pathlib import Path
+from typing import Any
+from urllib.parse import unquote
+
+import step_layout
+import story_traits
+
+from . import film_checks, step_numbers
+from .log import get_logger
+
+log = get_logger("film_qa")
+Ask = Callable[[str], Any]
+Finding = dict[str, Any]
+LENGTH_OFF = 0.10                       # the shot list against Step 06's length
+_AT_ONCE = 4                            # clips looked at together (ffmpeg)
+
+
+def _bad(ident: str, thing: str, expected: str, received: str, file: Path | None = None, level: str = "error") -> Finding:
+    out: Finding = {"id": ident, "text": f"{thing}: expected {expected}, received {received}", "expected": expected, "received": received, "level": level}
+    if file is not None:
+        out["file"] = str(file)
+    return out
+
+
+def _note(ident: str, text: str) -> Finding:
+    return {"id": ident, "text": text, "level": "note"}
+
+
+def _json(p: Path) -> Any:
+    try:
+        return json.loads(p.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return None
+
+
+def _dict(x: Any) -> dict[str, Any]:
+    return x if isinstance(x, dict) else {}
+
+
+# ---------------------------------------------------------------- level 1: the files
+def picture(p: Path) -> str:
+    """What is wrong with a picture file, "" when it is sound."""
+    from PIL import Image, ImageStat
+    try:
+        with Image.open(p) as im:
+            im.load()
+            w, h = im.size
+            small = im.convert("RGB").resize((64, 64))
+    except (OSError, ValueError, SyntaxError):
+        return "a file that does not open"
+    if min(w, h) < 64:
+        return f"a picture of {w} x {h} points"
+    if max(ImageStat.Stat(small).stddev) < 1.5:
+        return "one flat colour"
+    return ""
+
+
+def sound(p: Path) -> tuple[float, float]:
+    """(seconds, loudest sample 0-1) of a sound file; (0, 0) when it does not open."""
+    try:
+        with wave.open(str(p), "rb") as w:
+            n, rate, width = w.getnframes(), w.getframerate(), w.getsampwidth()
+            if width == 2 and rate:
+                top = 0
+                while data := w.readframes(rate * 30):
+                    a = array("h", data[: len(data) // 2 * 2])
+                    top = max(top, max(a, default=0), -min(a, default=0))
+                return n / rate, top / 32768
+    except (OSError, EOFError, wave.Error):
+        pass
+    import subprocess
+
+    from . import clip_qc
+    try:
+        r = subprocess.run([clip_qc._ffmpeg(), "-v", "info", "-i", str(p), "-map", "0:a:0", "-af", "volumedetect", "-f", "null", "-"],
+                           capture_output=True, text=True, encoding="utf-8", errors="replace", stdin=subprocess.DEVNULL, timeout=300)
+    except (OSError, subprocess.SubprocessError):
+        raise film_checks.Unknown(f"{p.name}: ffmpeg did not run") from None
+    t, v = re.findall(r"time=(\d+):(\d+):([\d.]+)", r.stderr), re.findall(r"max_volume:\s*(-?[\d.]+) dB", r.stderr)
+    if not t or not v:
+        return 0.0, 0.0
+    hh, mm, ss = t[-1]
+    return int(hh) * 3600 + int(mm) * 60 + float(ss), 10 ** (float(v[-1]) / 20)
+
+
+QUIET = 0.003                           # -50 dB: nothing is heard
+
+
+def _sound_fault(p: Path) -> str:
+    secs, top = sound(p)
+    return "a file that does not open" if secs <= 0 else "silence" if top < QUIET else ""
+
+
+def _at(pd: Path, url: Any) -> Path | None:
+    """The file behind a page address (/file/<project>/...), None when there is none."""
+    parts = unquote(str(url or "").split("?")[0]).split("/", 3)
+    p = pd / parts[3] if len(parts) == 4 and parts[1] == "file" else None
+    return p if p is not None and p.is_file() else None
+
+
+def _picture(ident: str, thing: str, p: Path | None) -> Iterator[Finding]:
+    fault = picture(p) if p is not None else ""
+    if fault:
+        yield _bad(ident, thing, "a picture", fault, p)
+
+
+# ---------------------------------------------------------------- what the story says
+def _facts(pd: Path, names: list[str]) -> dict[str, str]:
+    """{character: all the story says of their look}."""
+    import story_facts
+    by = story_facts._facts_by_character(story_facts.load(pd), names)
+    return {n: "; ".join(str(f.get("text") or "") for f in fs) for n, fs in by.items()}
+
+
+def _book(pd: Path) -> dict[str, Any]:
+    import continuity_book
+    return _dict(continuity_book.load(pd))
+
+
+def _cast(pd: Path) -> list[dict[str, Any]]:
+    return [c for c in _book(pd).get("characters") or [] if isinstance(c, dict) and c.get("name")]
+
+
+def _look(c: dict[str, Any]) -> str:
+    rec = _dict(c.get("record"))
+    return "; ".join([str(c.get("token") or ""), *(str(rec.get(k) or "") for k in ("who", "build", "hair", "face", "features", "outfit"))])
+
+
+def _standard(pd: Path, slug: str, step: int, fields: str = "") -> Iterator[Finding]:
+    """The serious findings of the step's own standard (step_standards.py), which only looks here. fields: which of them."""
+    from . import step_standards
+    rep = step_standards.audit(pd, slug, step, auto_apply=False)
+    if rep.get("error"):
+        raise film_checks.Unknown(str(rep["error"]))
+    seen: set[str] = set()
+    for it in rep["issues"]:
+        text, name = str(it.get("issue") or ""), str(it.get("field") or it.get("target") or "")
+        if it.get("severity") not in ("major", "critical") or (fields and not re.search(fields, f"{name} {text}")):
+            continue
+        ident = f"rule:{name}:{re.sub(r'[^a-z]+', ' ', text.lower())[:60].strip()}"
+        if ident not in seen:
+            seen.add(ident)
+            yield {"id": ident, "text": text, "level": "error"}
+
+
+def _minutes(pd: Path) -> float:
+    """The film's length: Step 06's, in minutes (0: not set)."""
+    try:
+        return float(_dict(_json(pd / "production.json")).get("target_minutes") or 0)
+    except (TypeError, ValueError):
+        return 0.0
+
+
+# ---------------------------------------------------------------- one check per step
+def _01(slug: str, pd: Path, ask: Ask, want: dict) -> Iterator[Finding]:
+    import story_facts
+
+    from . import step_standards
+    text = story_facts.source_text(pd)
+    bad = step_standards.MOJIBAKE.search(text) or re.search("\ufffd", text)
+    if bad:
+        yield _bad("source:characters", "The story", "readable text", f"broken characters (\"{text[max(0, bad.start() - 12):bad.end() + 12]}\")")
+
+
+def _02(slug: str, pd: Path, ask: Ask, want: dict) -> Iterator[Finding]:
+    g = _dict(_json(pd / "global_params.json"))
+    want, avoid = ({t.strip().lower() for t in re.split(r"[,;.\n]", str(g.get(k) or "")) if t.strip()} for k in ("positives", "negatives"))
+    for t in sorted(want & avoid):
+        yield _bad(f"style:{t}", f"The style words \"{t}\"", "a word to use or a word to avoid", "both")
+
+
+def _ollama_models() -> set[str] | None:
+    """The models Ollama has on this computer, None when it does not answer."""
+    import urllib.request
+
+    from . import local_vision_qa
+    try:
+        with urllib.request.urlopen(f"{local_vision_qa.ollama_base_url()}/api/tags", timeout=3) as r:
+            return {str(m.get("name")) for m in json.loads(r.read()).get("models") or []}
+    except (OSError, ValueError):
+        return None
+
+
+def _03(slug: str, pd: Path, ask: Ask, want: dict) -> Iterator[Finding]:
+    from . import engines
+    local: dict[str, str] = {}
+    for step, v in _dict(_json(pd / "step_models.json")).items():
+        e, _, name = str(v or "").strip().partition("|")
+        if e.lower() in engines.ENGINES and not engines.ready(e.lower()):
+            yield _bad(f"model:{step}", f"The model of Step {step}", "one that is installed", f"{e}, which is not")
+        elif e == "local" and name and "/" not in name:              # an Ollama model (another program's has its name before the "/")
+            local[step] = name
+    if local:
+        have = _ollama_models()
+        if have is None:
+            yield _note("models", "The writing models were not looked for: Ollama is not running.")
+        for step, name in local.items() if have is not None else ():
+            if not {name, f"{name}:latest"} & have:
+                yield _bad(f"model:{step}", f"The model of Step {step}", "one that is installed in Ollama", f"{name}, which is not")
+
+
+def _04(slug: str, pd: Path, ask: Ask, want: dict) -> Iterator[Finding]:
+    chs = [c for c in _dict(_json(pd / "chapters.json")).get("chapters") or [] if isinstance(c, dict)]
+    if not chs:
+        return
+    if [c.get("n") for c in chs] != list(range(1, len(chs) + 1)):
+        yield _bad("chapters:order", "The chapters", f"numbers 1 to {len(chs)} in order", ", ".join(str(c.get("n")) for c in chs[:12]))
+    total, src = 0, pd / "source_text.txt"
+    for c in chs:
+        f = pd / str(c.get("file") or f"chapters/chapter-{int(c.get('n') or 0):03d}.txt")
+        text = f.read_text(encoding="utf-8", errors="replace") if f.is_file() else str(c.get("text") or "")
+        total += len(text.split())
+        if not text.strip() and (f.is_file() or not c.get("words")):
+            yield _bad(f"chapter:{c.get('n')}", f"Chapter {c.get('n')} ({c.get('title') or 'no title'})", "text", "nothing")
+    if src.is_file() and total:
+        words = len(src.read_text(encoding="utf-8", errors="replace").split())
+        if words and total < 0.95 * words:
+            yield _bad("chapters:text", "The chapters together", f"the story's {words} words", f"{total} words")
+
+
+def _05(slug: str, pd: Path, ask: Ask, want: dict) -> Iterator[Finding]:
+    cov = _dict(_json(pd / "readin" / "coverage.json"))
+    if cov and not cov.get("synced_from_screenplay"):              # an imported script has no reader's report
+        yield from _standard(pd, slug, 5)
+
+
+def _06(slug: str, pd: Path, ask: Ask, want: dict) -> Iterator[Finding]:
+    import film_settings
+    key = "film.length_minutes"
+    try:
+        yours = float(film_settings.value(pd, key)) if film_settings.set_by(pd, key) == "user" else 0.0
+    except (OSError, ValueError, TypeError, KeyError):
+        yours = 0.0
+    now = _minutes(pd)
+    if yours and now and abs(yours - now) > 0.01:
+        yield _bad("length:yours", "The film's length", f"{yours:g} min, as you set it", f"{now:g} min")
+
+
+def _07(slug: str, pd: Path, ask: Ask, want: dict) -> Iterator[Finding]:
+    d = _dict(_json(pd / "readin" / "beats.json"))
+    if d and not d.get("acts"):
+        yield _bad("outline:acts", "The outline", "acts with their beats", "none")
+    yield from _standard(pd, slug, 7)
+
+
+def _08(slug: str, pd: Path, ask: Ask, want: dict) -> Iterator[Finding]:
+    import screenplay_check
+
+    from . import step_standards
+    script = step_standards._screenplay(pd)
+    if not script:
+        return
+    yield from _standard(pd, slug, 8, r"heading|is not a character of the story")
+    cast = [str(c["name"]) for c in _cast(pd)]
+    import story_facts
+    names = cast or [str(c.get("name")) for c in story_facts.load(pd).get("characters") or [] if isinstance(c, dict)]
+    told = {n: story_traits.traits(t) for n, t in _facts(pd, names).items()}
+    for sid, doc in sorted(script.items()):
+        text = " ".join(str(e.get("text") or "") for e in step_standards._elements(doc) if e.get("type") == "action")
+        broken = step_standards.MOJIBAKE.search(" ".join(str(e.get("text") or "") for e in step_standards._elements(doc)))
+        if broken:
+            yield _bad(f"script:{sid}:characters", f"{sid}", "readable text", f"broken characters (\"{broken.group(0)}\")")
+        for n, t in told.items():
+            now = story_traits.traits(story_traits.about(text, n, names))
+            for trait, want, got in story_traits.differ(t, now, missing=False):
+                yield _bad(f"script:{sid}:{n}:{trait}", f"{sid}, {n}", f"{want} (as in the story)", got)
+    for x in screenplay_check.missing_lines(pd):
+        line = str(x.get("text") or x.get("line") or "")
+        if x.get("reworded"):
+            yield _note(f"story line:{line[:40]}", f"{x['reworded']} says the story's line in other words: \"{line[:80]}\"")
+        else:
+            yield _bad(f"story line:{line[:40]}", "The script", f"the story's line \"{line[:80]}\"", "a script without it")
+
+
+def _09(slug: str, pd: Path, ask: Ask, want: dict) -> Iterator[Finding]:
+    import story_facts
+
+    from . import step_standards
+    chars = _cast(pd)
+    if not chars:
+        return
+    names = [str(c["name"]) for c in chars]
+    if not story_facts.load(pd).get("characters"):
+        yield _note("facts", "The looks in the book were not compared with the story: Studio has not read the story's facts yet.")
+    told = _facts(pd, names)
+    for x in story_facts.check_book(pd):
+        yield _bad(f"book:{x['character']}:{x['garment']}", str(x["character"]), f"{x['input']} {'' if x['kind'] != 'colour' else x['garment']}".strip()
+                   + f" (the story: \"{x['quote']}\")", f"{x['book']} {x['garment']}" if x["kind"] == "colour" else x["book"] or "nothing about it")
+    for c in chars:
+        n = str(c["name"])
+        for trait, want, got in story_traits.differ(story_traits.traits(told.get(n, "")), story_traits.traits(_look(c))):
+            yield _bad(f"book:{n}:{trait}", n, f"{want} (as in the story)", got or "nothing about it")
+    script = step_standards._screenplay(pd)
+    for who in sorted(step_standards._speakers(pd)):
+        if not any(step_standards._named(n, who) or step_standards._named(who, n) for n in names):
+            yield _bad(f"book:speaker:{who}", "The book", f"an entry for {who}, who speaks in the script", "none")
+    places = {str(p.get("name") if isinstance(p, dict) else p).lower(): "" for p in _book(pd).get("locations") or []}
+    for place in sorted({step_standards.place_of(str(d.get("heading") or "")) for d in script.values()} - {""}):
+        if places and not step_standards._set_for(place, places):
+            yield _note(f"book:place:{place}", f"{place} is in the script and not in the book.")
+
+
+def _10(slug: str, pd: Path, ask: Ask, want: dict) -> Iterator[Finding]:
+    for i in film_checks._get(ask, f"/api/v2_props_backdrops?project={slug}").get("items") or []:
+        if isinstance(i, dict) and i.get("name"):
+            yield from _picture(f"prop:{i['name']}", str(i["name"]), _at(pd, i.get("image_url")))
+
+
+def _11(slug: str, pd: Path, ask: Ask, want: dict) -> Iterator[Finding]:
+    folder = Path(pd) / "steps" / step_layout.step_folder(step_numbers.CAST) / "characters"
+    files = [d for f in (sorted(folder.glob("*.json")) if folder.is_dir() else []) if (d := _dict(_json(f))).get("name")]
+    for c in _cast(pd):
+        d = next((x for x in files if str(x["name"]).strip().lower() == str(c["name"]).strip().lower()), None)
+        if d is None:
+            continue
+        now = "; ".join(str(d.get(k) or "") for k in ("description", "visual_token", "clothing", "consistency_notes"))
+        for trait, want, got in story_traits.differ(story_traits.traits(_look(c)), story_traits.traits(now)):
+            yield _bad(f"cast:{c['name']}:{trait}", f"{c['name']}'s cast card", f"{want} (as in Step 09)", got or "nothing about it")
+
+
+def _12(slug: str, pd: Path, ask: Ask, want: dict) -> Iterator[Finding]:
+    from .autopilot_run import TURN_VIEWS
+    for c in film_checks._get(ask, f"/api/v2_turnarounds?project={slug}").get("characters") or []:
+        for o in [o for o in c.get("outfits") or [] if isinstance(o, dict)]:
+            for k, label in (*TURN_VIEWS, ("sheet", "3-Panel Pro Sheet")):
+                v = _dict(o.get("sheet") if k == "sheet" else _dict(o.get("views")).get(k))
+                yield from _picture(f"view:{c['name']}/{o.get('id') or 'default'}/{k}", f"{label} of {c['name']}", _at(pd, v.get("image_url") or v.get("url")))
+
+
+def _13(slug: str, pd: Path, ask: Ask, want: dict) -> Iterator[Finding]:
+    book = _book(pd)
+    have = _dict(film_checks._get(ask, f"/api/v2_sets_hidden?project={slug}").get("set_images"))
+    for loc in book.get("locations") or []:
+        name = str((loc.get("name") if isinstance(loc, dict) else loc) or "").strip()
+        got = have.get(name.lower()) or have.get(re.sub(r"[^a-z0-9]+", "_", name.lower()).strip("_"))
+        yield from _picture(f"set:{name}", name, _at(pd, got))
+
+
+def _14(slug: str, pd: Path, ask: Ask, want: dict) -> Iterator[Finding]:
+    import shot_sync
+
+    from . import step_standards
+    for x in shot_sync.check(pd):
+        yield {"id": f"shots:{x['kind']}:{x.get('scene')}:{x.get('shot') or ''}:{str(x['text'])[:30]}", "level": "error",
+               "text": shot_sync.summary([x])}
+    film, target = step_standards._film_seconds(pd), _minutes(pd) * 60
+    if film and target and abs(film - target) > LENGTH_OFF * target:
+        yield _bad("shots:length", "The shot list", f"about {target / 60:.1f} min (Step 06), 10% more or less", f"{film / 60:.1f} min")
+    yield from _standard(pd, slug, 14, r"not in scene|no shot size|no [a-z_, ]*action")
+
+
+def _15(slug: str, pd: Path, ask: Ask, want: dict) -> Iterator[Finding]:
+    import cast_records
+    import character_identity
+
+    from . import step_standards
+    if not step_standards._speakers(pd):
+        return
+    names = [str(c["name"]) for c in _cast(pd)]
+    d = film_checks._get(ask, f"/api/v2_dialogue?project={slug}")
+    field = {"kokoro": "kokoro_voice", "gemini-tts": "gemini_voice", "macos-say": "macos_voice", "qwen3_tts": "qwen_voice"}.get(str(want.get("voice") or d.get("engine") or ""))
+    used: dict[str, set[str]] = {}
+    for ln in d.get("lines") or []:
+        voice = str(ln.get(field) or "") if field else ""
+        cues = cast_records.cue_names(str(ln.get("character") or ""))      # a line said together has no voice of its own
+        who = character_identity.canonical_character_key(cues[0], known_names=names).replace("_", " ").upper() if len(cues) == 1 else ""
+        if voice and who:
+            used.setdefault(f"{voice} {ln.get('kokoro_blend') or ''}".strip() if field == "kokoro_voice" else voice, set()).add(who)
+    for voice, whos in sorted(used.items()):
+        if len(whos) > 1:
+            yield _bad(f"voice:{voice}", " and ".join(sorted(whos)), "a voice each", f"the same one ({voice})")
+
+
+def _16(slug: str, pd: Path, ask: Ask, want: dict) -> Iterator[Finding]:
+    for ln in film_checks._get(ask, f"/api/v2_dialogue?project={slug}").get("lines") or []:
+        p = _at(pd, ln.get("audio_url")) if ln.get("has_audio") else None
+        if p is None:
+            continue
+        secs, top = sound(p)
+        words, ident, thing = len(re.findall(r"[\w']+", str(ln.get("text") or ""))), f"line:{ln['id']}", f"Line {ln['id']}"
+        if secs <= 0 or top < QUIET:
+            yield _bad(ident, thing, "speech", "silence" if secs > 0 else "a file that does not open", p)
+        elif words >= 3 and secs < words / 7:
+            yield _bad(ident, thing, f"{words} words", f"{secs:.1f} s of sound: it is cut off", p)
+        elif secs > 5 + words * 1.6:
+            yield _bad(ident, thing, f"{words} words", f"{secs:.1f} s of sound: more than its words", p)
+
+
+def _tracks(pd: Path, part: str) -> list[Path]:
+    d = pd / "audio" / part
+    return [p for p in sorted(d.rglob("*")) if p.suffix.lower() in (".wav", ".mp3", ".flac") and p.stat().st_size > 1000] if d.is_dir() else []
+
+
+def _silent_on_purpose(pd: Path, part: str) -> bool:
+    """The user picked no music / no effects in Step 17: its silent track is right."""
+    d = _dict(_dict(_json(pd / "sound_design_v2.json")).get(part))
+    return any(str(d.get(k) or "").strip().lower() in ("silent", "none") for k in ("preset", "mood")) \
+        or str(d.get("prompt") or "").lower().startswith("silent")
+
+
+def _17(slug: str, pd: Path, ask: Ask, want: dict) -> Iterator[Finding]:
+    if want.get("score") in ("", "none") or _silent_on_purpose(pd, "score"):      # no music was asked for
+        return
+    master = [p for p in _tracks(pd, "score") if "master" in p.stem] or _tracks(pd, "score")
+    for p in master:
+        if fault := _sound_fault(p):
+            yield _bad(f"score:{p.stem}", "The music", "sound", fault, p)
+
+
+def _17fx(slug: str, pd: Path, ask: Ask, want: dict) -> Iterator[Finding]:
+    tracks = _tracks(pd, "foley") if want.get("foley") and not _silent_on_purpose(pd, "foley") else []
+    for p in [p for p in tracks if "master" in p.stem] or tracks:      # one shot may well be silent, the whole track not
+        if fault := _sound_fault(p):
+            yield _bad(f"foley:{p.stem}", "The sound effects", "sound", fault, p)
+
+
+def _ratio(text: str) -> float:
+    m = re.fullmatch(r"\s*(\d+(?:\.\d+)?):(\d+(?:\.\d+)?)\s*", text)
+    return float(m.group(1)) / float(m.group(2)) if m else 0.0
+
+
+def _18(slug: str, pd: Path, ask: Ask, want: dict) -> Iterator[Finding]:
+    from PIL import Image
+
+    from . import card_shots, routes_post
+    want = _ratio(str(_dict(_json(pd / "production.json")).get("aspect") or ""))
+    for s in film_checks.shots_of(film_checks._get(ask, f"/api/v2_keyframes?project={slug}")):
+        sid = str(s.get("id") or "")
+        p = pd / "keyframes" / f"{sid}.png"
+        if s.get("locked") or not s.get("has_image") or not p.is_file() or card_shots.card_kind(routes_post._shot_entry(pd, sid) or {}):
+            continue
+        found = list(_picture(f"keyframe:{sid}", f"Keyframe {sid}", p))
+        yield from found
+        if not found and want:
+            with Image.open(p) as im:
+                w, h = im.size
+            if abs(w / h - want) > 0.08 * want:
+                yield _bad(f"keyframe:{sid}", f"Keyframe {sid}", f"the film's shape ({want:.2f}:1)", f"{w} x {h} ({w / h:.2f}:1)", p)
+
+
+def _19(slug: str, pd: Path, ask: Ask, want: dict) -> Iterator[Finding]:
+    from . import attention, clip_qc, routes_post
+    shots = film_checks.shots_of(film_checks._get(ask, f"/api/v2_keyframes?project={slug}"))
+    seconds = routes_post._shotlist_seconds(pd)
+    known = attention._read(attention._clip_checks_path(pd))
+    todo = []
+    for s in shots:
+        sid = str(s.get("id") or "")
+        mp4, png = pd / "videos" / f"{sid}.mp4", pd / "keyframes" / f"{sid}.png"
+        if s.get("locked") or not mp4.is_file():
+            continue
+        if png.is_file() and s.get("clip_source") != "text" and png.stat().st_mtime > mp4.stat().st_mtime + 2:
+            yield _bad(f"clip:{sid}:old", f"Clip {sid}", "one made from the keyframe as it is now", "one made from the keyframe before it", mp4)
+        if float(_dict(known.get(sid)).get("at") or 0) < mp4.stat().st_mtime - 2:      # not looked at since it was made (attention.py)
+            todo.append((sid, mp4))
+    with ThreadPoolExecutor(_AT_ONCE) as pool:
+        got = pool.map(lambda x: clip_qc.check_shot(pd, x[0], x[1], seconds.get(x[0], 0.0), routes_post._shot_entry(pd, x[0]) or {}), todo)
+        for (sid, mp4), faults in zip(todo, got):
+            if faults:
+                yield _bad(f"clip:{sid}", f"Clip {sid}", f"{seconds.get(sid, 0):.1f} s of moving picture", "; ".join(faults), mp4)
+
+
+def _20(slug: str, pd: Path, ask: Ask, want: dict) -> Iterator[Finding]:
+    """A finished clip keeps its length: its line was cut off otherwise."""
+    from . import clip_qc
+    before = pd / "videos" / "pre_lipsync"
+    pairs = [(b, pd / "videos" / b.name) for b in sorted(before.glob("*.mp4"))] if before.is_dir() else []
+    pairs = [(b, n) for b, n in pairs if n.is_file()]
+    with ThreadPoolExecutor(_AT_ONCE) as pool:
+        for (b, n), was, now in zip(pairs, pool.map(clip_qc.video_seconds, [b for b, _ in pairs]), pool.map(clip_qc.video_seconds, [n for _, n in pairs])):
+            if was[0] > 0 and now[0] < 0.9 * was[0]:
+                yield _bad(f"polish:{n.stem}", f"Clip {n.stem} after its lip-sync", f"{was[0]:.1f} s", f"{now[0]:.1f} s")
+
+
+def _21(slug: str, pd: Path, ask: Ask, want: dict) -> Iterator[Finding]:
+    yield from _standard(pd, slug, 21)
+
+
+def _cut_seconds(pd: Path) -> float:
+    from . import routes_post
+    return sum(c["seconds"] for c in routes_post._film_cut(pd))
+
+
+def _22(slug: str, pd: Path, ask: Ask, want: dict) -> Iterator[Finding]:
+    p = pd / "audio" / "mix" / "master_mix.wav"
+    if p.is_file():
+        secs, top = sound(p)
+        film = _cut_seconds(pd)
+        if secs <= 0 or top < QUIET:
+            yield _bad("mix:sound", "The mix", "sound", "silence" if secs > 0 else "a file that does not open", p)
+        elif film and abs(secs - film) > max(1.5, 0.03 * film):
+            yield _bad("mix:length", "The mix", f"{film:.1f} s, as long as the cut", f"{secs:.1f} s", p)
+    yield from _standard(pd, slug, 22)
+
+
+def _23(slug: str, pd: Path, ask: Ask, want: dict) -> Iterator[Finding]:
+    from . import clip_qc, routes_post
+    p = pd / "films" / "master_cut.mp4"
+    if not p.is_file():
+        return
+    secs, _frames = clip_qc.video_seconds(p)
+    film = _cut_seconds(pd)
+    if secs <= 0:
+        yield _bad("film:picture", "The film", "a film that plays", "a file that does not play", p)
+        return
+    if film and abs(secs - film) > max(1.5, 0.03 * film):
+        cut = routes_post._film_cut(pd)
+        with ThreadPoolExecutor(_AT_ONCE) as pool:
+            there = pool.map(lambda c: min(c["seconds"], clip_qc.video_seconds(c["path"])[0]) if c["path"].suffix.lower() == ".mp4" else c["seconds"], cut)
+            short = film - sum(there)
+        if secs < film and short > 0.5 * (film - secs):               # making the film again gives the same one
+            yield _bad("film:length", "The film", f"{film:.1f} s, as long as the cut",
+                       f"{secs:.1f} s: its clips (Step 19) are together {short:.1f} s shorter than their shots, so the picture ends before the sound")
+        else:
+            yield _bad("film:length", "The film", f"{film:.1f} s, as long as the cut", f"{secs:.1f} s", p)
+    heard, top = sound(p)
+    if (pd / "audio" / "mix" / "master_mix.wav").is_file() and (heard <= 0 or top < QUIET):
+        yield _bad("film:sound", "The film", "its sound", "silence", p)
+    yield from _standard(pd, slug, 23)
+
+
+CHECKS: dict[str, Callable[[str, Path, Ask, dict], Iterator[Finding]]] = {
+    "01": _01, "02": _02, "03": _03, "04": _04, "05": _05, "06": _06, "07": _07, "08": _08, "09": _09, "10": _10, "11": _11, "12": _12,
+    "13": _13, "14": _14, "15": _15, "16": _16, "17": _17, "17fx": _17fx, "18": _18, "19": _19, "20": _20, "21": _21, "22": _22, "23": _23}
+assert len({k[:2] for k in CHECKS}) == step_numbers.LAST
+
+
+def check(key: str, slug: str, pd: Path, ask: Ask, want: dict[str, Any]) -> list[Finding]:
+    out: list[Finding] = []
+    try:
+        for f in CHECKS[key](slug, step_layout.project_path(pd), ask, want):
+            out.append(f)
+    except film_checks.Unknown as e:
+        out.append(_note("unknown", f"not checked for quality: {e}"))
+    except Exception as e:  # noqa: BLE001 - a rule that breaks must not stop the film, and must not look like a pass
+        log.exception("the quality check of step %s of %s", key, slug)
+        out.append(_note("unknown", f"not checked for quality: {type(e).__name__}: {e}"))
+    return out

@@ -1,8 +1,15 @@
 """Make Full Film runs in the Studio (autopilot_run.py), step by step as the page did, so a sleeping tab cannot pause it."""
 from __future__ import annotations
 
+import functools
+import io
+import math
+import subprocess
+import tempfile
 import threading
 import time
+import wave
+from array import array
 from pathlib import Path
 
 import pytest
@@ -17,6 +24,29 @@ CFG = {"look": "pixar3d", "lengthMin": 0, "voiceEngine": "kokoro", "visualEngine
 # Step 12's full 360-degree ring, in the page's drawing order
 RING = ["front", "three_quarter", "profile", "back", "back_three_quarter", "three_quarter_left", "profile_left",
         "back_three_quarter_left"]
+
+
+@functools.cache
+def tone(seconds: float = 2.0, loud: float = 0.3) -> bytes:
+    """A recording that can be heard."""
+    out = io.BytesIO()
+    with wave.open(out, "wb") as w:
+        w.setnchannels(1)
+        w.setsampwidth(2)
+        w.setframerate(16000)
+        w.writeframes(array("h", [int(32767 * loud * math.sin(i * 0.17)) for i in range(int(16000 * seconds))]).tobytes())
+    return out.getvalue()
+
+
+@functools.cache
+def film() -> bytes:
+    """A film of two seconds that moves and can be heard."""
+    from studio_app import clip_qc
+    with tempfile.TemporaryDirectory() as d:
+        out = Path(d) / "f.mp4"
+        subprocess.run([clip_qc._ffmpeg(), "-v", "error", "-f", "lavfi", "-i", "testsrc=s=320x180:r=24:d=2", "-f", "lavfi", "-i",
+                        "sine=d=2", "-pix_fmt", "yuv420p", "-shortest", str(out)], check=True, stdin=subprocess.DEVNULL)
+        return out.read_bytes()
 
 
 class Studio:
@@ -60,7 +90,7 @@ class Studio:
             import step_layout
             f = step_layout.project_path(pd) / name
             f.parent.mkdir(parents=True, exist_ok=True)
-            f.write_bytes(b"x" * 200)
+            f.write_bytes(film() if f.suffix == ".mp4" else tone())
 
     def __call__(self, method, path, req):
         body = dict(req.body or {})
@@ -131,7 +161,7 @@ def studio(monkeypatch, tmp_path):
     monkeypatch.setattr(autopilot_run, "_audit_code_changed", lambda: 0.0)
     clips: list[str] = []
 
-    def render_all(slug, text_model="", stage=None):
+    def render_all(slug, text_model="", stage=None, fresh=False):
         clips.append(text_model)
         s.made |= {("clip", k[1]) for k in s.made if k[0] == "shot"} | {("clip", "S002-02")}
         return {"done": ["S001-01"], "failed": [], "fallbacks": [], "skipped": 0, "total": 1}

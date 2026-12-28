@@ -41,6 +41,14 @@ def test_every_missing_clip_is_made_and_one_failure_does_not_stop_the_rest(film)
     assert res["fallbacks"] == [{"id": "S002-02", "reason": "no video model"}]
 
 
+def test_a_faulty_clip_is_made_again_with_a_new_random_start(film) -> None:
+    clip_batch.render_all("demo")
+    assert not any("fresh_seed" in b for b in film)
+    film.clear()
+    clip_batch.render_all("demo", fresh=True)
+    assert film and all(b["fresh_seed"] is True for b in film)
+
+
 def _wait(jid: str, s: float = 10) -> dict:
     end = time.time() + s
     while time.time() < end:
