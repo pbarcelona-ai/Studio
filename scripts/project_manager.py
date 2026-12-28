@@ -16,6 +16,7 @@ from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
+import film_settings
 import history
 import layout
 from bookkit import slugify
@@ -120,11 +121,20 @@ def pstudio_path(pdir: Path, slug: str) -> Path:
 
 
 def write_pstudio_file(pdir: Path, manifest: dict[str, Any]) -> Path:
-    """Write a minimal `.pstudio` project file in `pdir` with just enough info to launch Studio and load the project."""
+    """Write the `.pstudio` project file in `pdir`: what launches Studio and loads the project. The film's settings that
+    are in it (film_settings.py) stay."""
     slug = str(manifest.get("slug") or pdir.name).strip()
     name = str(manifest.get("name") or slug.replace("_", " ").title()).strip()
     pf = pstudio_path(pdir, slug)
+    kept: dict[str, Any] = {}
+    if pf.is_file():
+        try:
+            raw = json.loads(pf.read_text(encoding="utf-8"))
+        except ValueError as e:
+            raise ProjectError(f"{pf.name} cannot be read ({e}), so it is not written over: it holds the film's settings.") from e
+        kept = raw if isinstance(raw, dict) else {}
     payload = {
+        **kept,
         "schema_version": 1,
         "type": "pistachios_studio_project",
         "slug": slug,
@@ -233,6 +243,7 @@ def _restore_moment_files(pdir: Path, moment: dict[str, Any]) -> None:
             continue
         if rel not in want:
             existing.unlink(missing_ok=True)
+    film_settings.settle(pdir, by="restore")
 
 
 def list_projects(
@@ -335,6 +346,7 @@ def new_project(
         },
     )
     import production
+    film_settings.settle(pdir)                              # every default, before the first step file: nothing to back up
     settings = production.load(pdir)
     settings["story_format"] = clean_fmt
     settings["story_genre"] = clean_genre
@@ -570,6 +582,7 @@ def save_project_as(
     if last_step is not None and 1 <= int(last_step) <= _last_step():
         manifest["last_step"] = int(last_step)
     _write_manifest(dst_dir, manifest)
+    film_settings.copy(src_dir, dst_dir)
 
     history.create(dst_dir, f"Saved As '{new_name.strip()}' (from {src_slug})", kind="manual")
     ms = history.moments(dst_dir)

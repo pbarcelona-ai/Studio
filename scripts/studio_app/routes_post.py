@@ -14,6 +14,7 @@ from typing import Callable, Any
 
 import character_tokens
 import detect_scene_changes
+import film_settings
 import look_guard
 import redo_audio
 import setup_check
@@ -447,6 +448,7 @@ def _global_params(r: Request):
         motion_cadence=str(r.body.get("motion_cadence", "") or ""),
         hybrid_mode=hm if isinstance(hm, dict) else None,
         target_minutes=r.body.get("target_minutes"),
+        words_by="default" if r.body.get("words_from") == "look" and film_settings.actor() == "user" else "",
     )
     try:                                                   # steps/02_style/prompts/Look - <look> style prompt.txt
         step_files.save_style_prompt(pdir(project, "book"))
@@ -1004,6 +1006,7 @@ def _redo_audio(r: Request):
     if dialect:
         vc_data["dialect"] = dialect
     vc_path.write_text(json.dumps(vc_data, indent=2), encoding="utf-8")
+    film_settings.settle(pd)
 
     # If audio_shots.csv exists, also reconfigure CSVs non-destructively; otherwise return cleanly
     has_csv = (pd / "audio_shots.csv").is_file() or (pd / "audio_shots.master.csv").is_file()
@@ -3033,6 +3036,7 @@ def _v2_sound_design_save(r: Request):
                 sc_map[str(sid)] = {**(raw_s if isinstance(raw_s, dict) else {}), **sinfo}
         cur["scenes"] = sc_map
     sd_path.write_text(json.dumps(cur, indent=2), encoding="utf-8")
+    film_settings.settle(pd)
     try:                                                   # steps/17_score_foley/prompts/<what> - <title>.txt
         step_files.save_sound_prompts(pd, cur)
     except OSError as e:
@@ -5623,6 +5627,7 @@ def _v2_step_models_save(r: Request):
     pd = pdir(slug, "book")                    # a project's pick stays in that project: the others keep their own
     with _STEP_MODELS_LOCK:                    # two picks at once (Models & Hardware ticks) never lose one
         _update_json_map(pd / "step_models.json")
+        film_settings.settle(pd)
     return {"status": "ok", "step": step, "model_id": model_id or "auto", "step_models": routes_get._read_step_models(pd)}
 
 
@@ -5639,6 +5644,7 @@ def _v2_hardware_save(r: Request):
     f = pdir(slug, "book") / "hardware.json"
     f.parent.mkdir(parents=True, exist_ok=True)
     f.write_text(json.dumps({"hardware": hw}, indent=2), encoding="utf-8")
+    film_settings.settle(pdir(slug, "book"))
     return {"status": "ok", "hardware": hw}
 
 
@@ -8472,6 +8478,7 @@ def _v2_postprod_save(r: Request):
         if isinstance(r.body.get(section), dict):
             cur[section] = {**(cur.get(section) or {}), **r.body[section]}
     pp_path.write_text(json.dumps(cur, indent=2), encoding="utf-8")
+    film_settings.settle(pd)
     return {"status": "ok", "saved": cur}
 
 
@@ -9664,10 +9671,14 @@ def _v2_audio_mix_render(r: Request):
     if not slug:
         raise PlanError("project is required")
     pd = pdir(slug, "book")
-    dlg_db = float(r.body.get("dialogue_db", 0.0))
-    foley_db = float(r.body.get("foley_db", -3.0))
-    score_db = float(r.body.get("score_db", -6.0))
-    ducking = bool(r.body.get("ducking", True))
+    def level(name: str, key: str) -> Any:                 # what is not sent is the film's own setting
+        return r.body[name] if name in r.body else film_settings.value(pd, key)
+
+    dlg_db = float(level("dialogue_db", "mix.dialogue_db"))
+    foley_db = float(level("foley_db", "mix.effects_db"))
+    score_db = float(level("score_db", "mix.music_db"))
+    ducking = bool(level("ducking", "mix.ducking"))
+    lufs = float(level("lufs", "mix.loudness"))
     use_score = bool(r.body.get("score", True))        # false: no background music, whatever score file is on disk
 
     # Save mix settings
@@ -9678,9 +9689,10 @@ def _v2_audio_mix_render(r: Request):
             cur = json.loads(pp_path.read_text(encoding="utf-8")) or {}
         except Exception:
             cur = {}
-    cur["mix"] = {"dialogue_db": dlg_db, "foley_db": foley_db, "score_db": score_db, "ducking": ducking, "lufs": int(r.body.get("lufs", -16)),
+    cur["mix"] = {"dialogue_db": dlg_db, "foley_db": foley_db, "score_db": score_db, "ducking": ducking, "lufs": int(lufs),
                   "score": use_score}
     pp_path.write_text(json.dumps(cur, indent=2), encoding="utf-8")
+    film_settings.settle(pd)
 
     dlg_files = _mix_dialogue_files(pd)
     foley_dir = pd / "audio" / "foley"
@@ -9701,7 +9713,7 @@ def _v2_audio_mix_render(r: Request):
     lufs_info: dict[str, Any] = {}
     if bool(r.body.get("normalize_lufs", False)):
         import audio_first_clock
-        target_lufs = float(r.body.get("lufs", -14.0))
+        target_lufs = lufs
         norm_tmp = out_dir / "master_mix_norm.wav"
         norm_res = audio_first_clock.normalize_to_lufs(out_wav, norm_tmp, target_lufs=target_lufs)
         if norm_res.get("ok") and norm_tmp.is_file():
@@ -9725,6 +9737,20 @@ def _v2_audio_mix_render(r: Request):
     }
 
 
+_EXPORT_SETTINGS = {"crossfade": "export.crossfade", "burn_captions": "export.captions", "caption_style": "export.caption_style",
+                    "silence_cut": "export.cut_silence", "filler_cut": "export.cut_fillers", "auto_reframe": "export.reframe"}
+
+
+def _export_settings(pd: Path, body: dict[str, Any]) -> None:
+    """The export choices: one that was sent is kept as the film's setting, one that was not is taken from it (Make Full
+    Film sends none, and used to leave out the captions the user had chosen)."""
+    for field, key in _EXPORT_SETTINGS.items():
+        if field not in body:
+            body[field] = film_settings.value(pd, key)
+        elif film_settings.store_file(pd) and body[field] != film_settings.value(pd, key):
+            film_settings.put(pd, key, body[field])
+
+
 @route("POST", "/api/v2_export_make")
 def _v2_export_make(r: Request):
     """Generate dynamic deliverables for the active book: fountain screenplay, EDL, WAV stems ZIP, or assembled MP4."""
@@ -9735,6 +9761,7 @@ def _v2_export_make(r: Request):
     if not slug or not target:
         raise PlanError("project and target are required")
     pd = pdir(slug, "book")
+    _export_settings(pd, r.body)
     exp_dir = pd / "exports"
     exp_dir.mkdir(parents=True, exist_ok=True)
 

@@ -3915,6 +3915,24 @@
 .data-folders .df-row input[type=text] { flex: 1; min-width: 0; min-height: 40px; }
 .data-folders .df-actions { justify-content: flex-end; margin-top: 16px; }
 
+/* File > Film Settings (film_settings.js) */
+.film-settings { width: min(860px, 96vw); max-width: 96vw; max-height: 92vh; overflow: auto; padding-bottom: 0; box-sizing: border-box; }
+.film-settings summary { cursor: pointer; padding: 12px 4px; min-height: 48px; font-weight: 600; box-sizing: border-box; }
+.film-settings ul { list-style: none; margin: 0; padding: 0 0 8px; }
+.film-settings .fs-row { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 4px 16px; align-items: center; padding: 10px 4px; border-top: 1px solid var(--c-line); }
+.film-settings .fs-row input:not([type=checkbox]), .film-settings .fs-row select, .film-settings .fs-row textarea { width: 100%; min-height: 44px; box-sizing: border-box; padding: 8px; font: inherit; background: var(--c-field); color: var(--c-strong); border: 1px solid var(--c-line); border-radius: 6px; }
+.film-settings .fs-row input[type=checkbox] { width: 24px; height: 24px; }
+.film-settings .fs-info, .film-settings .fs-conflict { grid-column: 1 / -1; margin: 0; font-size: 13px; color: var(--c-text); }
+.film-settings .fs-who--user { color: var(--c-strong); font-weight: 600; }
+.film-settings .fs-instep { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.film-settings .fs-value { overflow-wrap: anywhere; }
+.film-settings .fs-reset, .film-settings .fs-instep button { min-height: 44px; text-decoration: underline; }
+.film-settings .fs-conflict { border-left: 3px solid var(--c-tungsten); padding: 6px 10px; }
+.film-settings .fs-conflict button { margin-right: 8px; }
+.film-settings .fs-foot { position: sticky; bottom: 0; display: flex; gap: 12px; align-items: center; justify-content: space-between; background: var(--c-surface); padding: 8px 0; }
+.film-settings #fsFile { margin: 0; font-size: 12px; overflow-wrap: anywhere; }
+@media (max-width: 600px) { .film-settings .fs-row { grid-template-columns: minmax(0, 1fr); } }
+
 /* Models & Hardware, run on this computer: models that are not downloaded fold away (models_downloaded.js) */
 .model-list label.opt.dl-hidden { display: none; }
 .dl-show-all label.opt.dl-hidden, .dl-show-all .model-list label.opt.dl-hidden { display: flex; opacity: .7; }

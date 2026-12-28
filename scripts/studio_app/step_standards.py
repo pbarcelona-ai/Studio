@@ -72,6 +72,7 @@ from typing import Any
 
 import step_layout
 import look_guard
+import film_settings
 import story_standards as std
 
 from . import prompt_formulas, step_files, step_numbers
@@ -783,8 +784,9 @@ def _step7(pd: Path, slug: str, run: _Run) -> None:
         run.flag("positives", "There is no style prompt: every picture of the film is drawn from it.", severity="major")
     plow = {t.lower() for t in pos}
     both = [t for t in neg if t.lower() in plow]
+    may = run.auto and film_settings.may_change(pd, "style.words_avoid", "audit")      # the user's own words are not changed
     if both:
-        if run.auto:
+        if may:
             gp["negatives"] = ", ".join(t for t in neg if t.lower() not in plow)
             _write_json(path, gp)
             run.fixed("negatives", f"Asked for and forbidden at once ({', '.join(both)}): taken out of the negatives.",
@@ -795,7 +797,7 @@ def _step7(pd: Path, slug: str, run: _Run) -> None:
     low_neg = " ".join(neg_now).lower()
     add_neg = [t for t in std.AI_NEGATIVES if t not in low_neg]
     if add_neg:
-        if run.auto:
+        if may:
             gp["negatives"] = ", ".join([*neg_now, *add_neg])
             _write_json(path, gp)
             run.fixed("negatives", "Negative constraints against AI video artifacts added: " + ", ".join(add_neg) + ".")
@@ -1603,7 +1605,7 @@ def _step17(pd: Path, slug: str, run: _Run) -> None:
         except (TypeError, ValueError):
             dur = 0.0
         if film > 0 and (dur <= 0 or abs(dur - film) > max(2.0, 0.1 * film)):
-            if run.auto:
+            if run.auto and film_settings.may_change(pd, {"score": "sound.music_seconds", "foley": "sound.foley_seconds"}[part], "audit"):
                 sec["duration"] = int(round(film))
                 changed = True
                 run.fixed(part, f"The {part} ran {dur:g} s for a {film:g} s film: set to {int(round(film))} s.")
@@ -1890,7 +1892,7 @@ def _step22(pd: Path, slug: str, run: _Run) -> None:
         run.flag("mix", "The mix levels are not numbers.", severity="major")
         return
     if not -24 <= lufs <= -9:
-        if run.auto:
+        if run.auto and film_settings.may_change(pd, "mix.loudness", "audit"):
             mix["lufs"] = -14
             changed = True
             run.fixed("lufs", f"Loudness target {lufs:g} LUFS is outside -24..-9: set to -14 LUFS (YouTube/Spotify "
@@ -1899,7 +1901,7 @@ def _step22(pd: Path, slug: str, run: _Run) -> None:
             run.flag("lufs", f"Loudness target {lufs:g} LUFS is outside -24..-9.", severity="major")
     has_lines = bool(_speakers(pd))
     if has_lines and score > dlg - 6:
-        if run.auto:
+        if run.auto and film_settings.may_change(pd, "mix.music_db", "audit"):
             mix["score_db"] = dlg - 6
             changed = True
             run.fixed("score_db", f"The score ({score:g} dB) sat within 6 dB of dialogue ({dlg:g} dB): lowered to "
@@ -1907,7 +1909,7 @@ def _step22(pd: Path, slug: str, run: _Run) -> None:
         else:
             run.flag("score_db", "The score is within 6 dB of the dialogue.", severity="major")
     if has_lines and mix.get("ducking") is False:
-        if run.auto:
+        if run.auto and film_settings.may_change(pd, "mix.ducking", "audit"):
             mix["ducking"] = True
             changed = True
             run.fixed("ducking", "Ducking turned on: the score dips under the dialogue.")

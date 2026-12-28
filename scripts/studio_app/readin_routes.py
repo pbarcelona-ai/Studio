@@ -296,6 +296,13 @@ def _v2_scope_save(r: Request):
         except (OSError, ValueError):
             pass
 
+    import film_settings
+    if clip_sec is not None and film_settings.store_file(d):
+        try:
+            film_settings.put(d, "film.clip_seconds", clip_sec)
+        except film_settings.SettingError as e:
+            log.warning("clip length not kept: %s", e)
+
     return {
         "ok": True,
         "target_minutes": prod.get("target_minutes"),

@@ -94,7 +94,8 @@ def test_every_step_runs_in_order_with_the_requests_of_the_page(studio) -> None:
     firsts = [p for i, p in enumerate(posts) if p in order and p not in posts[:i]]      # each route's first call
     assert firsts == sorted(firsts, key=order.index)
     # Step 02: 29,000 words read in about 200 minutes, filmed at 70%: 140 minutes, and the look's recipe
-    assert studio.bodies("/api/global_params") == [{"project": "demo", "look": "pixar3d", "positives": "soft light", "target_minutes": 140.0}]
+    assert studio.bodies("/api/global_params") == [{"project": "demo", "look": "pixar3d", "words_from": "look", "positives": "soft light",
+                                                    "target_minutes": 140.0}]
     assert studio.bodies("/api/read_it_in") == [{"project": "demo", "engine": "local", "claude_model": "qwen", "minutes": 140.0}]
     # Step 12: every missing view of every outfit, the front first, then each outfit's 3-Panel Pro Sheet
     assert studio.bodies("/api/v2_turnaround_render")[0] == {"project": "demo", "character": "Tommy", "outfit_id": "pj", "view": "front",

@@ -615,7 +615,8 @@ class ReadItIn:
     # ---- 5.9 result: the Studio's plan + screenplay files, so every later step works from this script
     def result(self, scenes: list[dict], cov: dict, acts: list[dict], plan: dict, treatment: str) -> dict:
         self.say("result", "Your producer is putting the script on your desk")
-        clip = 4.0
+        import film_settings
+        clip = float(film_settings.value(self.pdir, "film.clip_seconds"))
         n_ch = max(1, len(read_json(self.pdir / "chapters.json", {}).get("chapters", []) if (self.pdir / "chapters.json").is_file() else []))
         plan_scenes = []
         for i, s in enumerate(scenes, 1):

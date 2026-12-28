@@ -1134,10 +1134,12 @@ def _merge_world_negatives_into_global_params(pdir: Path, negative_rules: str) -
     if not isinstance(gp, dict):
         gp = {}
     merged_neg = _dedupe_csv_rules(str(gp.get("negatives") or ""), negative_rules)
-    if merged_neg != str(gp.get("negatives") or "").strip():
+    import film_settings
+    if merged_neg != str(gp.get("negatives") or "").strip() and film_settings.may_change(pdir, "style.words_avoid", "audit"):
         gp["negatives"] = merged_neg
         gp.setdefault("positives", "")
         gp_path.write_text(json.dumps(gp, indent=1, ensure_ascii=False), encoding="utf-8")
+        film_settings.settle(pdir, by="audit")
 
 
 _FEMALE_WORDS = re.compile(r"\b(?:she|her|hers|herself|woman|women|girl|lady|mom|mother|daughter|wife|sister|grandmother|"

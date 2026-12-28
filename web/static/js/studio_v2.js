@@ -1588,7 +1588,11 @@
       const touched = new Set();                        // changed before the saved choices came back: the user's choice wins
       const choose = (sel, v) => {                      // the option of that value (5 and 5.0 are the same length)
         if (!sel || v === undefined || v === null || v === "") return false;
-        const o = [...sel.options].find((x) => x.value === String(v) || (x.value !== "" && !isNaN(x.value) && Number(x.value) === Number(v)));
+        let o = [...sel.options].find((x) => x.value === String(v) || (x.value !== "" && !isNaN(x.value) && Number(x.value) === Number(v)));
+        if (!o && (sel.id === "v2AutoLength" || sel.id === "v2AutoKfLimit") && Number(v) > 0) {   // a value set elsewhere (8 min) used to show as Auto
+          o = new Option(sel.id === "v2AutoLength" ? `${Number(v)} min (as set for this film)` : `First ${Number(v)} shots`, String(v));
+          sel.add(o);
+        }
         if (o) sel.value = o.value;
         return !!o;
       };
@@ -7476,6 +7480,8 @@
     } catch (_) {}
   }
 
+  window.v2ReloadSettings = () => { loadV2Style(); loadV2Scope(); loadV2PostProd(); };      // after File, Film Settings
+
   function initV2Styles() {
     const persistStyleSettings = async (showFeedback = false) => {
       const selProj = $("proj");
@@ -7504,6 +7510,11 @@
           negatives: ($("v2StyleNeg") || {}).value || "",
           motion_cadence: ($("v2StyleMotion") || {}).value || "",
           hybrid_mode,
+          // the look's own words, as they came: an audit may add to them. Words the user typed stay as they are.
+          ...(["StylePos:positives", "StyleNeg:negatives", "StyleMotion:motion_cadence"].every((x) => {
+            const [f, k] = x.split(":");
+            return (($("v2" + f) || {}).value || "") === ((V2_STYLE_RECIPES[v2SelectedLook] || {})[k] || "");
+          }) ? { words_from: "look" } : {}),
         });
         const lbl = (V2_STYLE_RECIPES[v2SelectedLook] || {}).label || v2SelectedLook;
         if (msg) msg.textContent = `✓ Applied "${lbl}"${hybEnabled ? " + 🎭 Hybrid 2D-Meets-Realism Mode" : ""} to "${slug}".`;
@@ -15821,7 +15832,18 @@
       const tl = data.timeline || {};
       if ($("v2TlBadge")) $("v2TlBadge").textContent = `${(tl.scenes || []).length} Scenes · ${c.total_shots || 0} Shots`;
       if ($("v2TlSummary")) $("v2TlSummary").textContent = `"${data.title}" · ${c.total_shots || 0} shots (~${c.total_seconds || 0}s) · ${c.videos || 0} video clips · ${c.keyframes || 0} keyframes · ${c.dialogue_wavs || 0} dialogue tracks`;
-      if ($("v2TlCrossfade")) $("v2TlCrossfade").value = String(tl.crossfade_sec ?? 0.5);
+      const xs = data.export_settings || {};             // the film's settings (File, Film Settings)
+      const xfade = $("v2TlCrossfade");
+      if (xfade) {
+        const v = Number(xs.crossfade ?? tl.crossfade_sec ?? 0);
+        let o = [...xfade.options].find((x) => Number(x.value) === v);
+        if (!o) { o = new Option(`Crossfade: ${v}s`, String(v)); xfade.add(o); }
+        xfade.value = o.value;
+      }
+      for (const [id, k] of [["v2ExpBurnCaptions", "burn_captions"], ["v2ExpSilenceCut", "silence_cut"], ["v2ExpFillerCut", "filler_cut"], ["v2ExpAutoReframe", "auto_reframe"]]) {
+        if ($(id) && k in xs) $(id).checked = Boolean(xs[k]);
+      }
+      if ($("v2ExpCaptionStyle") && xs.caption_style) $("v2ExpCaptionStyle").value = xs.caption_style;
       const tracksEl = $("v2TlTracks");
       if (tracksEl) {
         tracksEl.innerHTML = "";
@@ -16022,7 +16044,6 @@
             score_db: parseFloat($("v2MixScoRange")?.value || "-6"),
             ducking: Boolean($("v2MixDucking")?.checked),
             normalize_lufs: Boolean($("v2MixLufsNorm")?.checked),
-            lufs: -14,
           });
           const aud = _renderV2SoundPlayer("v2MixPlayerWrap", res.audio_url, "");
           const lufsTag = res.lufs_master && res.lufs_master.normalized && res.lufs_master.after_lufs != null
@@ -16058,6 +16079,18 @@
         } finally {
           btnLufsNorm.disabled = false;
         }
+      });
+    }
+
+    // The export choices are settings of the film: saved when changed, so Make Full Film uses them too
+    for (const [id, key] of [["v2TlCrossfade", "export.crossfade"], ["v2ExpBurnCaptions", "export.captions"], ["v2ExpCaptionStyle", "export.caption_style"],
+      ["v2ExpSilenceCut", "export.cut_silence"], ["v2ExpFillerCut", "export.cut_fillers"], ["v2ExpAutoReframe", "export.reframe"]]) {
+      const f = $(id);
+      if (f) f.addEventListener("change", () => {
+        const slug = getSlug();
+        if (!slug) return;
+        callApi("/api/film_settings", { project: slug, key, value: f.type === "checkbox" ? f.checked : key === "export.crossfade" ? Number(f.value) : f.value })
+          .catch((err) => { const st = $("v2ExpStatus"); if (st) { st.style.color = "var(--c-red)"; st.textContent = "Not saved: " + (err.message || err); } });
       });
     }
 

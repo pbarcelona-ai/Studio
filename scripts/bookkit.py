@@ -782,6 +782,16 @@ def apply_film_format(pdir, aspect=None, chain=None):
     if chain is not None:
         fmt["chain"] = bool(chain)
     write_json(pdir / FILM_FORMAT_FILE, fmt)
+    if aspect is not None or chain is not None:
+        import film_settings
+        film_settings.settle(pdir)
+        fmt = read_film_format(pdir)
+    write_format_rows(pdir, fmt)
+    return fmt
+
+
+def write_format_rows(pdir, fmt):
+    """The film format as the aspect and chain columns of all_shots.csv and all_chapters.csv."""
     for name in ("all_shots.csv", "all_chapters.csv"):
         rows = read_csv(pdir / name)
         if not rows:
@@ -796,7 +806,6 @@ def apply_film_format(pdir, aspect=None, chain=None):
             r["chain"] = "1" if fmt["chain"] and str(r.get("continues") or "") == "1" and not framing_cut else ""
             prev_tier = tier
         _write_csv(pdir / name, rows)
-    return fmt
 
 
 # Shot sizes by framing tier (keyframe_context.detect_camera_continuity uses the same tiers): a change of tier is a cut.

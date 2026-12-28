@@ -12,7 +12,10 @@ from schemas import clean_global_params
 
 from .adapt import summary as adaptation_summary
 
+from .log import get_logger
 from .config import AUDIO_KINDS, BOOK_EXTS, IMAGE_MODELS, LEGACY, LIBRARY, MODEL_RE, VIDEO_MODELS, get_character_series
+
+log = get_logger("projects")
 
 
 # ---------------------------------------------------------------- project discovery
@@ -130,8 +133,10 @@ def save_global_params(
     motion_cadence: str = "",
     hybrid_mode: dict[str, Any] | None = None,
     target_minutes: float | int | None = None,
+    words_by: str = "",
 ) -> None:
-    """Save global parameters for a project (preserving optional fields when omitted)."""
+    """Save global parameters for a project (preserving optional fields when omitted). words_by "default": the words are
+    the picked look's own, not the user's, so an audit may add to them (film_settings.py)."""
     path = pdir(project) / GLOBAL_PARAMS_FILE
     pdir(project).mkdir(parents=True, exist_ok=True)
     existing: dict[str, Any] = {}
@@ -171,23 +176,31 @@ def save_global_params(
     elif isinstance(existing.get("hybrid_mode"), dict):
         doc["hybrid_mode"] = existing["hybrid_mode"]
     path.write_text(json.dumps(doc, indent=1), encoding="utf-8")
+    import film_settings
+    who = dict.fromkeys(("style.words_use", "style.words_avoid", "style.motion"), words_by) if words_by else {}
+    film_settings.settle(pdir(project), by_key=who)
+    if film_settings.store_file(pdir(project)):
+        doc = {**doc, **load_global_params(project)}              # what was kept: the user's own values stay
+        eff_look = str(doc.get("look") or eff_look)
     if doc.get("target_minutes") or look:
         try:
             import production
             pd = pdir(project)
             had_prod = production.path(pd).is_file()
             prod = production.load(pd)
+            guess = {}
             if doc.get("target_minutes"):
                 prod["target_minutes"] = max(0.5, min(600.0, round(float(doc["target_minutes"]), 1)))
             elif not had_prod:
                 est_min = production.estimate_book_minutes(pd)
                 if est_min is not None:
                     prod["target_minutes"] = est_min
+                    guess = {"film.length_minutes": "default"}
             if look:
                 mapped_id = "realistic" if eff_look == "live_action" else eff_look
                 if mapped_id in production.STYLES:
                     prod["master"] = mapped_id
                     prod["styles"] = [{"id": mapped_id}]
-            production.save(pd, prod)
-        except Exception:
-            pass
+            production.save(pd, prod, by_key=guess)
+        except (OSError, ValueError) as e:
+            log.warning("the look and length were not kept in production.json: %s", e)

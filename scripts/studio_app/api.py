@@ -118,6 +118,21 @@ def has_route(method: str, path: str) -> bool:
     return resolve(method, path)[0] is not None
 
 
+def _settings_typed_in(req: Request) -> None:
+    """A film's settings changed in its .pstudio file since the last request reach the step files before they are read."""
+    slug = str(req.q("project") or req.body.get("project") or "").strip()
+    if not slug:
+        return
+    import film_settings
+    from bookkit import SLUG_RE
+    from layout import project_dir
+    if SLUG_RE.match(slug):
+        try:
+            film_settings.refresh(project_dir(slug, "book"))
+        except (OSError, ValueError) as e:
+            log.warning("the settings of %s were not read: %s", slug, e)
+
+
 def dispatch(method: str, path: str, req: Request) -> tuple[int, Any]:
     """Run the route for (method, path). Returns (status, json-able). Never raises."""
     fn, params = resolve(method, path)
@@ -129,6 +144,7 @@ def dispatch(method: str, path: str, req: Request) -> tuple[int, Any]:
         if method == "POST":
             from .step_lock_routes import guard               # an approved step is only changed by the user
             guard(path, req.body)
+        _settings_typed_in(req)
         out = fn(req)
     except HttpError as e:
         return e.code, {"error": e.message, **e.extra}

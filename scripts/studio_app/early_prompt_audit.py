@@ -2464,9 +2464,12 @@ def audit_step(
     or the screenplay is approved (story_lock.py): the audit then only suggests. Its AI checks use the step's audit model
     (audit_models.py)."""
     step = int(step_num)
-    with audit_models.using(pd, step):
-        return _run_audit_step(pd, slug, step, target_scene=target_scene, use_llm=use_llm, auto_apply=auto_apply,
-                               record_sync=record_sync)
+    import film_settings
+    with audit_models.using(pd, step), film_settings.acting("audit"):
+        rep = _run_audit_step(pd, slug, step, target_scene=target_scene, use_llm=use_llm, auto_apply=auto_apply,
+                              record_sync=record_sync)
+        film_settings.settle(pd)                       # what the audit fixed in a step file is the film's setting now
+    return rep
 
 
 def _run_audit_step(pd: Path, slug: str, step: int, *, target_scene: str, use_llm: bool, auto_apply: bool,
@@ -2727,10 +2730,15 @@ def resolve_audit_decision(
             if record_sync:
                 _record_sync_if_needed(pd, slug, 5, f"User resolved Step 05 coverage decision for {target or fld}")
         elif step == 6:
+            import film_settings
             import production
 
             settings = dict(production.load(pd) or {})
             fld = (field or target or "target_minutes").strip().lower()
+            key = {"target_minutes": "film.length_minutes", "aspect": "film.aspect", "faithfulness": "film.faithfulness",
+                   "tier": "film.quality"}.get(fld, "")
+            if auto and key and not film_settings.may_change(pd, key, "audit"):
+                return {"ok": False, "kept": True, "error": film_settings.refusal(pd, key)}
             if not new_txt:
                 return {"ok": False, "error": "replacement_text cannot be empty unless keep_original=True."}
             if fld == "target_minutes":
@@ -2750,7 +2758,8 @@ def resolve_audit_decision(
             else:
                 settings[fld] = new_txt
             try:                                 # checked as the settings card checks it ("All" is kept as "all")
-                production.save(pd, settings)
+                with film_settings.acting("audit" if auto else "user"):
+                    production.save(pd, settings)
             except ValueError as e:
                 return {"ok": False, "error": f"{fld}: {e}"}
             applied_file = "production.json"

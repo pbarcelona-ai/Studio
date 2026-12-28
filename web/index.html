@@ -233,6 +233,7 @@
           <button type="button" class="mb-action" role="menuitem" data-mb-action="file:open-file"><span>Open File…</span></button>
           <button type="button" class="mb-action" role="menuitem" data-mb-action="file:close"><span>Close Project</span></button>
           <button type="button" class="mb-action" role="menuitem" data-mb-action="file:folders"><span>Data Folders…</span></button>
+          <button type="button" class="mb-action" role="menuitem" data-mb-action="file:film-settings"><span>Film Settings…</span></button>
           <input type="file" id="mbOpenFileInput" aria-label="Open a project or book file" accept=".pstudio,.pdf,.epub,.docx,.odt,.rtf,.txt,.md,.html,.htm,.fountain,.fdx,.trelby" style="display:none">
           <div class="mb-sep" role="separator"></div>
           <button type="button" class="mb-action" role="menuitem" data-mb-action="file:save"><span>Save</span><kbd>Ctrl+S</kbd></button>
@@ -2559,9 +2560,9 @@
                   <option value="blender">Runtime: Blender (video editor)</option>
                 </select>
                 <select id="v2TlCrossfade" aria-label="Timeline transition crossfade" style="padding:5px 8px;background:var(--c-sunk);color:var(--c-strong);border:1px solid var(--c-line);border-radius:4px;font-size:var(--text-xs)">
-                  <option value="0">Cut: 0.0s</option>
+                  <option value="0" selected>Cut: 0.0s</option>
                   <option value="0.3">Crossfade: 0.3s</option>
-                  <option value="0.5" selected>Crossfade: 0.5s</option>
+                  <option value="0.5">Crossfade: 0.5s</option>
                   <option value="1.0">Crossfade: 1.0s</option>
                 </select>
                 <button type="button" class="btn btn--secondary" id="bV2TlQaCheck">🛡️ Pre-Render QA Check</button>
@@ -5459,6 +5460,15 @@ projects/characters/main/references/adam/ref_02.png" autocomplete="off"></textar
     </div>
   </form>
 </dialog>
+<dialog id="filmSettingsDlg" class="step-files-dialog film-settings" aria-labelledby="fsTitle" aria-describedby="fsIntro">
+  <h2 id="fsTitle">Film settings</h2>
+  <p id="fsIntro">Every setting of this film. A change is saved at once. What you set here is not changed by an audit or Make Full Film.</p>
+  <p id="fsAsk" class="warn" role="alert" hidden></p>
+  <div id="fsList"></div>
+  <p id="fsMsg" role="status" aria-live="polite"></p>
+  <div class="fs-foot"><p id="fsFile"></p>
+    <button type="button" class="btn btn--primary" id="fsClose">Close</button></div>
+</dialog>
 <dialog id="invCheckDlg" class="step-files-dialog inv-check" aria-labelledby="invCheckTitle" aria-describedby="invCheckIntro">
   <form method="dialog">
     <h2 id="invCheckTitle">Your models changed</h2>
@@ -5487,6 +5497,7 @@ projects/characters/main/references/adam/ref_02.png" autocomplete="off"></textar
 <script src="/static/js/models_downloaded.js" defer></script>
 <script src="/static/js/model_add.js" defer></script>
 <script src="/static/js/data_folders.js" defer></script>
+<script src="/static/js/film_settings.js" defer></script>
 <script src="/static/js/canvas_studio.js" defer></script>
 <script src="/static/js/draggable_popups.js" defer></script>
 <script src="/static/js/menubar.js" defer></script>

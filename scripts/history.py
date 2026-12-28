@@ -20,6 +20,7 @@ import time
 from pathlib import Path
 
 import assets
+import film_settings
 import layout
 
 RECORD_EXTS = (".json", ".csv", ".md", ".txt", ".jsonl", ".fountain")
@@ -153,6 +154,7 @@ def back_to(pdir: Path, mid: str) -> dict:
             continue
         if not f.is_file() or assets.sha_of(f) != sha:
             assets.copy_out(pdir, sha, f)
+    film_settings.settle(pdir, by="restore")
     return {"restored": m["label"], "saved_as": saved["id"]}
 
 
@@ -199,6 +201,11 @@ def branch(pdir: Path, mid: str, name: str) -> Path:
         if ".." not in Path(rel).parts and not rel.startswith("sets/"):
             assets.copy_out(pdir, sha, dest / rel)
     (dest / "branch.json").write_text(json.dumps({"from": pdir.name, "moment": mid, "label": m["label"], "at": time.strftime("%Y-%m-%dT%H:%M:%S")}), encoding="utf-8")
+    if film_settings.store_file(pdir) is not None:          # the film's settings go along, as they were at that moment
+        import project_manager                             # it imports this module
+        project_manager.write_pstudio_file(dest, {"slug": name, "name": name.replace("_", " ").title()})
+        film_settings.copy(pdir, dest)
+        film_settings.settle(dest, by="restore")
     create(dest, f"branched from {pdir.name}: {m['label']}", "branch")
     return dest
 

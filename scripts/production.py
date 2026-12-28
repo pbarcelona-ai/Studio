@@ -338,13 +338,18 @@ def load(pdir: Path) -> dict:
     return normalise(kept)[0]
 
 
-def save(pdir: Path, d: dict) -> tuple[dict, list[str]]:
+def save(pdir: Path, d: dict, by_key: dict[str, str] | None = None) -> tuple[dict, list[str]]:
+    """Keep the settings here and in the film's .pstudio file (film_settings.py: a value the user set is not changed by an
+    audit or Make Full Film). `by_key`: who set single settings, when it is not who saves. Returns them as kept."""
     if "rating_from" not in d:                    # a page that saves every setting (Step 06) keeps who set the rating;
         cur = load(pdir)                          # a rating changed there is the user's
         same = "rating" not in d or _choice(d.get("rating"), RATINGS) == cur["rating"]
         d = {**d, "rating_from": cur.get("rating_from", "default") if same else "user"}
     out, notes = normalise({**d, "recipe": crew.project_recipe(pdir)})
     path(pdir).write_text(json.dumps(out, indent=1, ensure_ascii=False), encoding="utf-8")
+    import film_settings
+    if film_settings.settle(pdir, by_key=by_key):
+        out = load(pdir)
     return out, notes
 
 

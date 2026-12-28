@@ -28,7 +28,7 @@ def test_new_open_save_and_save_as_create_minimal_pstudio_file(tmp_path):
     assert data["type"] == "pistachios_studio_project"
     assert data["slug"] == slug
     assert data["name"] == "My Test Film"
-    assert set(data.keys()) == {"schema_version", "type", "slug", "name", "project_dir"}
+    assert set(data.keys()) == {"schema_version", "type", "slug", "name", "project_dir", "settings", "settings_mark"}
 
     parsed = project_manager.read_pstudio_file(pf)
     assert parsed["slug"] == slug

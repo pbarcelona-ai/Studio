@@ -2099,7 +2099,8 @@ def _v2_postprod(r: Request):
     tl_cfg = saved.get("timeline") or {}
 
     from . import clip_sound
-    from .routes_post import _detect_local_lipsync_engines, _film_timeline
+    import film_settings
+    from .routes_post import _EXPORT_SETTINGS, _detect_local_lipsync_engines, _film_timeline
 
     ls_engines = _detect_local_lipsync_engines()
     default_lip = "latentsync" if ls_engines.get("latentsync") else ("liveportrait" if ls_engines.get("liveportrait") else "latentsync")
@@ -2128,7 +2129,7 @@ def _v2_postprod(r: Request):
             "lipsync_done": list(polish_cfg.get("lipsync_done") or []),
         },
         "timeline": {
-            "crossfade_sec": float(tl_cfg.get("crossfade_sec", 0.5)),
+            "crossfade_sec": float(film_settings.value(pd, "export.crossfade")),
             "use_keyframe_fallback": bool(tl_cfg.get("use_keyframe_fallback", True)),
             "scenes": tl_scenes,
             "master_video_url": _furl(film_master),
@@ -2141,6 +2142,7 @@ def _v2_postprod(r: Request):
             "lufs": int(mix_cfg.get("lufs", -16)),
             "master_audio_url": _furl(mix_master),
         },
+        "export_settings": {field: film_settings.value(pd, key) for field, key in _EXPORT_SETTINGS.items()},
         "exports": {
             "preview_video_url": preview_video,
             "master_mp4_url": _furl(film_master, "download"),

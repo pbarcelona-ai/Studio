@@ -42,6 +42,8 @@ from pathlib import Path
 from typing import Any
 from urllib.parse import parse_qs, urlsplit
 
+import film_settings
+
 from . import clip_batch, render_jobs
 from .api import Request, dispatch, route
 from .common import PlanError
@@ -420,6 +422,9 @@ def _audit(slug: str, *steps: int) -> bool:
     return ran
 
 
+_SCOPE_KEYS = {"target_minutes": "film.length_minutes", "aspect": "film.aspect", "faithfulness": "film.faithfulness", "tier": "film.quality"}
+
+
 def _pending(it: dict[str, Any]) -> bool:
     """A finding the audit did not fix that has a fix to choose: a decision, or a finding with options."""
     return not it.get("fixed") and bool(it.get("ambiguous") or it.get("needs_user_decision") or it.get("options"))
@@ -450,6 +455,10 @@ def _apply_recommended(slug: str, step: int, rep: dict[str, Any]) -> tuple[int, 
                 "field": it.get("field") or it.get("element_type") or "", "issue": it.get("issue") or "",
                 "replacement_text": text, "option_label": str(best.get("label") or "Kept as written (no fix offered)"),
                 "keep_original": not text, "record_sync": True, "auto": True}
+        key = _SCOPE_KEYS.get(str(it.get("field") or it.get("target") or "")) if step == 6 and text else None
+        if key and not film_settings.may_change(_project(slug), key, "audit"):
+            _say(f"    🔒 {film_settings.refusal(_project(slug), key)}. The audit suggested {text}.")
+            continue
         try:
             _call("POST", "/api/v2_early_audit_resolve", body)
             applied += 1
@@ -660,6 +669,39 @@ DEFAULT_ENGINES = {"voice": "qwen3_tts", "score": "ace_step", "foley": "mmaudio_
 _NO_SCORE = ("", "none", "no score", "silent", "off")     # no background music unless the user asks for it
 
 
+def _yours(slug: str, key: str) -> Any:
+    """A setting of the film when the user set it (File, Film Settings, or in its step); None: the run picks."""
+    try:
+        pd = _project(slug)
+    except (PlanError, ValueError):                    # no project: nothing was set
+        return None
+    return film_settings.value(pd, key) if film_settings.set_by(pd, key) == "user" else None
+
+
+def _with_step17_music(slug: str, cfg: dict[str, Any]) -> dict[str, Any]:
+    """The music mood picked in Step 17 counts when this window names none."""
+    mood = str(_yours(slug, "sound.music_mood") or "").strip()
+    return cfg if str(cfg.get("scoreMood") or "").strip() or mood.lower() in _NO_SCORE else {**cfg, "scoreMood": mood}
+
+
+def _finish_clips(slug: str) -> None:
+    """Step 20, when the user set it up: the clips enlarged and without flicker. Not fatal: the clips stay as they were."""
+    size, model, steady = (_yours(slug, k) for k in ("polish.upscale_size", "polish.upscale_model", "polish.deflicker"))
+    if size is None and model is None and steady is None:
+        return
+    body = {"project": slug, "engine": str(model or "none"), "target": str(size or "none"), "deflicker": bool(steady)}
+    if body["engine"] == "none" and body["target"] == "none" and not body["deflicker"]:
+        return
+    _stage(88, "Step 20: Finishing the clips (size and flicker, as you set them)…")
+    try:
+        up = _call("POST", "/api/v2_upscale_run", body) or {}
+        for f in up.get("failed") or []:
+            _say(f"  ⚠ {f.get('shot_id')} was not finished: {f.get('error')}")
+        _say(f"  ✓ {len(up.get('upscaled') or [])} clip(s) finished.")
+    except StepFailed as e:
+        _say(f"  ⚠ The clips were not enlarged: {e}")
+
+
 def pick_engines(slug: str, cfg: dict[str, Any], *, picks: dict[str, str] | None = None,
                  ready: Any = None) -> dict[str, str]:
     """The voice, score and effects engines of this run: the project's Step 03 picks (steps 16 and 17) first, then
@@ -679,8 +721,11 @@ def pick_engines(slug: str, cfg: dict[str, Any], *, picks: dict[str, str] | None
     if not voice and ready(DEFAULT_ENGINES["voice"]):
         voice = DEFAULT_ENGINES["voice"]
     sound_pick = str(picks.get(str(step_numbers.SCORE)) or "")
-    score = sound_pick if kind_of(sound_pick) == "music" else (DEFAULT_ENGINES["score"] if ready(DEFAULT_ENGINES["score"]) else "")
-    foley = sound_pick if kind_of(sound_pick) == "sfx" else (DEFAULT_ENGINES["foley"] if ready(DEFAULT_ENGINES["foley"]) else "")
+    music, effects = (str(_yours(slug, k) or "") for k in ("sound.music_model", "sound.foley_model"))       # as picked in Step 17
+    score = sound_pick if kind_of(sound_pick) == "music" else music if kind_of(music) == "music" else (
+        DEFAULT_ENGINES["score"] if ready(DEFAULT_ENGINES["score"]) else "")
+    foley = sound_pick if kind_of(sound_pick) == "sfx" else effects if kind_of(effects) == "sfx" else (
+        DEFAULT_ENGINES["foley"] if ready(DEFAULT_ENGINES["foley"]) else "")
     if str(cfg.get("scoreMood") or "").strip().lower() in _NO_SCORE and kind_of(sound_pick) != "music":
         score = "none"
     return {"voice": voice, "score": score, "foley": foley}
@@ -706,6 +751,7 @@ def run(slug: str, cfg: dict[str, Any], look_recipe: dict[str, Any] | None = Non
     look = str(cfg.get("look") or "")
     visual = str(cfg.get("visualEngine") or "local")
     kf_limit = int(cfg.get("kfLimit") or 12)
+    cfg = _with_step17_music(slug, cfg)
     dialect, mood = str(cfg.get("dialect") or ""), str(cfg.get("scoreMood") or "")
     eng = pick_engines(slug, cfg)
     voice = eng["voice"]
@@ -733,6 +779,10 @@ def run(slug: str, cfg: dict[str, Any], look_recipe: dict[str, Any] | None = Non
         chapters = list(((_quiet("GET", f"/api/chapters?{q}") or {}).get("chapters")) or [])
 
     minutes = float(cfg.get("lengthMin") or 0)
+    pd = _project(slug)
+    if minutes <= 0 and film_settings.set_by(pd, "film.length_minutes") == "user":
+        minutes = float(film_settings.value(pd, "film.length_minutes"))
+        _say(f"  ✓ Length: {minutes:g} min, as you set it.")
     if minutes <= 0:
         words = sum(float(c.get("words") or 0) for c in chapters if isinstance(c, dict))
         if words > 0:
@@ -745,6 +795,7 @@ def run(slug: str, cfg: dict[str, Any], look_recipe: dict[str, Any] | None = Non
         _stage(16, f"Step 02: Locking visual style ({look}) & target length ({length})…")
         recipe = look_recipe or {}
         _call("POST", "/api/global_params", {"project": slug, "look": look,
+                                             "words_from": "look",
                                              **{k: recipe[k] for k in ("positives", "negatives", "motion_cadence") if recipe.get(k)},
                                              **({"target_minutes": minutes} if minutes > 0 else {})})
         _audit(slug, 2)
@@ -965,7 +1016,7 @@ def run(slug: str, cfg: dict[str, Any], look_recipe: dict[str, Any] | None = Non
     if pg.todo('20'):
         _stage(88, "Step 20: Lip-syncing speaking shots (engine chosen by style)…")
         try:
-            ls = _call("POST", "/api/v2_lipsync_run", {"project": slug, "mode": "auto"}) or {}
+            ls = _call("POST", "/api/v2_lipsync_run", {"project": slug, "mode": str(_yours(slug, "polish.lipsync") or "auto")}) or {}
             for f in ls.get("failed") or []:
                 _say(f"  ⚠ {f.get('shot_id')} was not lip-synced: {f.get('error')}")
             for f in ls.get("prompt_driven") or []:
@@ -974,6 +1025,7 @@ def run(slug: str, cfg: dict[str, Any], look_recipe: dict[str, Any] | None = Non
             _say(f"  ✓ Lip-sync: {len(ls.get('synced') or [])} shot(s) synced" + (f", {skipped} skipped (wide or unsuited shots)." if skipped else "."))
         except StepFailed as e:
             _say(f"  ⚠ Lip-sync skipped: {e}")
+        _finish_clips(slug)
         _audit(slug, 20, 21)
         pg.done('20')
 
@@ -1004,8 +1056,8 @@ def run(slug: str, cfg: dict[str, Any], look_recipe: dict[str, Any] | None = Non
     # 9. Step 22: the mix
     if pg.todo('22'):
         _stage(90, "Step 22: Mixing Dialogue, Foley & Score stems…")
-        _call("POST", "/api/v2_audio_mix_render", {"project": slug, "dialogue_db": 0, "foley_db": -3, "score_db": -6, "ducking": True,
-                                                    "normalize_lufs": True, "lufs": -16, "score": eng["score"] not in ("", "none")})
+        _call("POST", "/api/v2_audio_mix_render", {"project": slug, "normalize_lufs": True,         # the film's own levels
+                                                    "score": eng["score"] not in ("", "none")})
         _say("  ✓ Master audio mixed.")
         _audit(slug, 22)
         pg.done('22')
@@ -1066,6 +1118,12 @@ _SETTINGS = {"look": str, "lengthMin": float, "voiceEngine": str, "visualEngine"
              "kfLimit": int, "rating": str}
 
 
+# the window's fields that are settings of the film
+_FILM_KEYS = {"look": "style.look", "lengthMin": "film.length_minutes", "voiceEngine": "make_film.voice_model",
+              "visualEngine": "make_film.picture_model", "dialect": "voices.dialect", "scoreMood": "make_film.music",
+              "kfLimit": "make_film.keyframes"}
+
+
 def _settings_path(slug: str) -> Path:
     from bookkit import SLUG_RE
     from layout import project_dir
@@ -1099,8 +1157,18 @@ def load_settings(slug: str) -> dict[str, Any]:
         import json
         doc = json.loads(_settings_path(slug).read_text(encoding="utf-8"))
     except (OSError, ValueError, PlanError):
-        return {}
-    return clean_settings(doc) if isinstance(doc, dict) else {}
+        doc = {}
+    out = clean_settings(doc) if isinstance(doc, dict) else {}
+    try:                                               # the film's settings (File, Film Settings) are what the window shows
+        pd = _settings_path(slug).parent
+        film = film_settings.entries(pd)
+    except PlanError:
+        return out
+    for field, key in _FILM_KEYS.items():
+        e = film.get(key)
+        if isinstance(e, dict) and e.get("set_by") != "default":
+            out.update(clean_settings({field: e.get("value")}))
+    return out
 
 
 def save_settings(slug: str, cfg: dict[str, Any]) -> dict[str, Any]:
@@ -1111,6 +1179,11 @@ def save_settings(slug: str, cfg: dict[str, Any]) -> dict[str, Any]:
     tmp = path.with_suffix(".json.tmp")
     tmp.write_text(json.dumps(keep, indent=2), encoding="utf-8")
     tmp.replace(path)
+    look = film_settings.value(_settings_path(slug).parent, "style.look")
+    film_settings.settle(path.parent, by="user")
+    if film_settings.value(_settings_path(slug).parent, "style.look") != look:       # another look brings its own words
+        for key in ("style.words_use", "style.words_avoid", "style.motion"):
+            film_settings.release(_settings_path(slug).parent, key)
     return keep
 
 
@@ -1126,6 +1199,8 @@ def _settings_post(r: Request) -> dict[str, Any]:
     cfg = r.body.get("cfg")
     if not slug or not isinstance(cfg, dict):
         raise PlanError("project and cfg are required")
+    if str(cfg.get("lengthMin", "")).strip() in ("0", "0.0"):        # Auto was picked: the length is Studio's to work out again
+        film_settings.release(_settings_path(slug).parent, "film.length_minutes")
     return {"project": slug, "settings": save_settings(slug, cfg)}
 
 
