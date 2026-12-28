@@ -307,9 +307,11 @@ def main(argv: list[str] | None = None) -> int:
         r = subprocess.run(script_argv(local_audio_step(pdir.name, kind)["argv"]), cwd=ROOT, env={**os.environ, "PYTHONUTF8": "1"}, check=False)
         if r.returncode != 0:
             raise RuntimeError(f"reading the {kind} aloud failed (exit {r.returncode})")
+    import step_lock
     try:
-        Autopilot(pdir, ask, image_ask, runner_gpu(a.service, a.gpu, a.kaggle_user), stops, a.confirm_spend, a.service, a.image_model, a.video_model,
-                  lambda t: print(t, flush=True), audio=None if a.engine == "fake" else audio).run()
+        with step_lock.automatic():                 # its own approvals lock no step (step_lock.py)
+            Autopilot(pdir, ask, image_ask, runner_gpu(a.service, a.gpu, a.kaggle_user), stops, a.confirm_spend, a.service, a.image_model, a.video_model,
+                      lambda t: print(t, flush=True), audio=None if a.engine == "fake" else audio).run()
     except Waiting as e:
         print(str(e), flush=True)
         return 0

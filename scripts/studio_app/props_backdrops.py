@@ -748,7 +748,7 @@ def sync_item_prompt_to_continuity_and_keyframes(
         if cand.is_file() and cand.resolve() not in {x.resolve() for x in cb_paths}:
             cb_paths.append(cand)
     held: dict[str, Any] = {}
-    if not may_write(step_numbers.PROPS, step_numbers.CONTINUITY, held, f"{clean_name} in the continuity book"):
+    if not may_write(step_numbers.PROPS, step_numbers.CONTINUITY, held, f"{clean_name} in the continuity book", pd=pd):
         cb_paths = []
 
     cb_updated = False
@@ -803,7 +803,7 @@ def sync_item_prompt_to_continuity_and_keyframes(
     keyframes_updated = 0
     keyframes_skipped_locked = 0
     sl_data = _read_json_dict(pd / "shots" / "shotlist.json")
-    if sl_data and isinstance(sl_data.get("scenes"), list)             and may_write(step_numbers.PROPS, step_numbers.KEYFRAMES, held, f"{clean_name} in the keyframe prompts"):
+    if sl_data and isinstance(sl_data.get("scenes"), list)             and may_write(step_numbers.PROPS, step_numbers.KEYFRAMES, held, f"{clean_name} in the keyframe prompts", pd=pd):
         meta_path = pd / "keyframes_v2.json"
         meta = _read_json_dict(meta_path)
         locked_ids = keyframe_store.kept(meta)  # locked, and the prompts you edited

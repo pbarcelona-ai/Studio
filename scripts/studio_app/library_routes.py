@@ -57,6 +57,8 @@ def _start_over(r: Request):
         a = attempts.start_over(d, [str(k) for k in keep])
     except attempts.AttemptError as e:
         raise PlanError(str(e)) from e
+    import step_lock
+    step_lock.clear(d)                                  # nothing is approved in a film that starts over
     library.refresh(d)
     return {"attempt": a, "attempts": attempts.attempts(d)}
 

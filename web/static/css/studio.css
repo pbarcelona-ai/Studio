@@ -3952,3 +3952,15 @@ fieldset.model-frame > small { margin-top: var(--space-3, 12px); padding-top: 0;
 /* a text box is as tall as its text: none of it is hidden (its handle still makes it taller or shorter) */
 .step-panel textarea { field-sizing: content; min-height: 2.6em; min-width: 0; max-width: 100%; }
 .step-panel textarea.v2-whole-text { min-height: 0; line-height: 1.4; font-family: inherit; overflow-wrap: anywhere; }
+
+/* The lock of an approved step (step_lock.js): one line under the step's title */
+.step-lock { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 8px 0; padding: 8px 12px; border: 1px solid var(--c-line);
+  border-radius: 8px; font-size: var(--text-sm); color: var(--c-muted); }
+.step-lock--on { border-color: color-mix(in srgb, var(--c-ok) 45%, transparent); color: var(--c-text); }
+.step-lock__say { flex: 1 1 280px; }
+.step-lock__changes { flex: 1 0 100%; max-height: 50vh; overflow: auto; }
+.step-lock__changes h4 { margin: 10px 0 4px; font-size: var(--text-sm); }
+.step-lock__changes p { margin: 2px 0; white-space: pre-wrap; overflow-wrap: anywhere; }
+.step-lock__was { color: var(--c-red); }
+.step-lock__now { color: var(--c-ok); }
+.step-pill.step-locked::after { content: " 🔒"; font-size: 0.85em; }

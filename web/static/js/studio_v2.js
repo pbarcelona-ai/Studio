@@ -713,16 +713,21 @@
       if (res && res.queue) v2WorkflowState = { project: slug, queue: res.queue };
       _showV2SyncToast({ updated_steps: (res && res.updated_steps) || [], preserved: (res && res.preserved) || [],
                          held_back: (res && res.held_back) || [] });
+      if (window.V2StepLock) window.V2StepLock.refresh();
+      if (res && res.note) alert(`Step ${String(stepNum).padStart(2, "0")} is locked, but it is not ready for the shots yet: ${res.note}`);
       return res;
     } catch (e) {
+      alert(`Step ${String(stepNum).padStart(2, "0")} could not be approved: ${e.message || e}`);
       return null;
     }
   }
 
+  window.v2ApproveStep = (stepNum) => approveV2StepForward(_activeBookSlug(), stepNum);     // step_lock.js
+
   async function handleV2ApproveNextClick() {
     const slug = _activeBookSlug();
     const approvedStep = currentStep;
-    if (slug) await approveV2StepForward(slug, approvedStep);
+    if (slug && !(await approveV2StepForward(slug, approvedStep))) return;
     activateStep(approvedStep + 1);
     renderV2SyncPills();
   }
@@ -791,7 +796,7 @@
       if (parts.length) el.appendChild(document.createElement("br"));
       const h = document.createElement("span");
       h.style.cssText = "color:var(--c-tungsten);font-size:11px";
-      h.textContent = `⏸ Earlier steps left as they were: ${held.slice(0, 3).join(" · ")}${held.length > 3 ? ` (+${held.length - 3} more)` : ""}`;
+      h.textContent = `⏸ Left as they were: ${held.slice(0, 3).join(" · ")}${held.length > 3 ? ` (+${held.length - 3} more)` : ""}`;
       el.appendChild(h);
     }
     if (waiting.length) {                    // text only, like the notes above
@@ -2519,6 +2524,7 @@
     // Check for storyline drift, update the step bar, and load step autopilot
     checkStepStorylineDrift();
     renderV2SyncPills();
+    if (window.V2StepLock) window.V2StepLock.refresh();
     loadStepAutopilot();
   }
 
@@ -5603,6 +5609,7 @@
         btnApproveCb.disabled = true;
         try {
           await callApi("/api/continuity_approve", { project: slug });
+          if (window.V2StepLock) window.V2StepLock.refresh();
           await loadV2Continuity();
         } catch (err) {
           alert("Could not approve continuity book: " + err.message);
@@ -9232,6 +9239,7 @@
         if (!slug) return;
         try {
           await callApi("/api/shot_list_approve", { project: slug });
+          if (window.V2StepLock) window.V2StepLock.refresh();
           await loadV2ShotList();
         } catch (err) {
           alert(err.message);

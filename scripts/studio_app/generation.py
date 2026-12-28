@@ -341,9 +341,14 @@ def generation_steps(opt, slug):
 
 
 def clean_stages(stages):
-    """A character's life stages from the page: a list of {"label", "chapters", "token"}. PlanError says what is wrong with one."""
-    out = []
+    """A character's life stages from the page: a list of {"label", "chapters", "token"}. PlanError says what is wrong with one.
+    A line of plain text (the AI's "Full-grown Pilot") names no chapters, so it is no stage: it is kept as the note it is."""
+    out: list = []
     for st in stages or []:
+        if isinstance(st, str):
+            if st.strip():
+                out.append(st.strip())
+            continue
         label, chapters, token = (str((st or {}).get(k) or "").strip() for k in ("label", "chapters", "token"))
         if not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9 _-]{0,39}", label):
             raise PlanError(f"life stage {label!r}: give it a short name with letters or digits")

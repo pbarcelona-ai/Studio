@@ -378,6 +378,12 @@ def _update_continuity_locations_normalized(
     return updated_any
 
 
+def _left_as_approved(step: int, **same: str) -> dict[str, Any]:
+    """The picture is imported, the approved text stays: nothing is read from the picture into a locked step."""
+    return {"ok": False, "engine": "", "step_locked": step, "updated_steps": [], "shots_reconciled": 0, "keyframes_updated": 0,
+            "keyframes_skipped_locked": 0, "error": f"Step {step:02d} is approved and locked: its text was left as it is", **same}
+
+
 def sync_baselined_set_from_image(
     pd: Path,
     slug: str,
@@ -390,6 +396,10 @@ def sync_baselined_set_from_image(
 ) -> dict[str, Any]:
     """Analyze a baselined Step 13 set image and propagate its exact visual text to Steps 09, 13, 14, and 18."""
     from studio_app import keyframe_context, keyframe_store
+    import step_lock
+    if step_lock.is_locked(pd, step_numbers.SETS):
+        return _left_as_approved(step_numbers.SETS)
+    shots_open, keys_open = (not step_lock.is_locked(pd, n) for n in (step_numbers.SHOTS, step_numbers.KEYFRAMES))
 
     norm_target = _norm_loc(name)
     sets_custom_path = pd / "sets_custom.json"
@@ -467,7 +477,7 @@ def sync_baselined_set_from_image(
 
     # 2. Step 02 (`Continuity Book`)
     held: dict[str, Any] = {}
-    if may_write(step_numbers.SETS, step_numbers.CONTINUITY, held, f"set {name} in the continuity book") and \
+    if may_write(step_numbers.SETS, step_numbers.CONTINUITY, held, f"set {name} in the continuity book", pd=pd) and \
             _update_continuity_locations_normalized(pd, slug, name, new_desc, new_light):
         updated_steps.append("Step 09 (Continuity Book)")
 
@@ -524,7 +534,7 @@ def sync_baselined_set_from_image(
                     }
                 )
 
-        if reconcile_shots and shots_to_align:
+        if reconcile_shots and shots_to_align and shots_open:
             # Batch up to 24 shots per call in parallel so 60+ shot sets sync in ~10 seconds
             chunks = [shots_to_align[i : i + 24] for i in range(0, len(shots_to_align), 24)]
             if len(chunks) == 1:
@@ -553,14 +563,14 @@ def sync_baselined_set_from_image(
                         shots_reconciled += 1
                         scene_touched = True
 
-        if scene_touched:
+        if scene_touched and shots_open:
             sl_path.write_text(json.dumps(sl_data, indent=1, ensure_ascii=False), encoding="utf-8")
             updated_steps.append(f"Step 14 (Shot List: {shots_reconciled} shot(s) aligned)")
 
     # 4. Step 18 (`keyframes_v2.json`) — rebuild unlocked prompts for all scenes at this location
     keyframes_updated = 0
     keyframes_skipped_locked = 0
-    if sl_data:
+    if sl_data and keys_open:
         meta_path = pd / "keyframes_v2.json"
         meta: dict[str, Any] = {}
         if meta_path.is_file():
@@ -683,6 +693,10 @@ def sync_character_from_imported_image(
 
     existing = character_tokens.load_character(slug, char_name)
     old_desc = str((existing or {}).get("description") or (existing or {}).get("visual_token") or "").strip() if isinstance(existing, dict) else ""
+    import step_lock
+    keys_open = not step_lock.is_locked(pd, step_numbers.KEYFRAMES)
+    if step_lock.is_locked(pd, step_numbers.CAST):
+        return _left_as_approved(step_numbers.CAST, description=old_desc, token=old_desc)
 
     vision = describe_character_image(image_path, char_name, existing_description=old_desc, timeout=timeout)
     if not vision.get("ok"):
@@ -775,7 +789,7 @@ def sync_character_from_imported_image(
     keyframes_updated = 0
     keyframes_skipped_locked = 0
     sl_path = pd / "shots" / "shotlist.json"
-    if sl_path.is_file():
+    if sl_path.is_file() and keys_open:
         try:
             sl_data = json.loads(sl_path.read_text(encoding="utf-8")) or {}
         except (OSError, ValueError):
@@ -925,6 +939,9 @@ def sync_prop_or_backdrop_from_imported_image(
         if str(it.get("id") or "") == item_id or props_backdrops.norm_item_key(str(it.get("name") or "")) == props_backdrops.norm_item_key(item_name):
             old_prompt = str(it.get("prompt") or "").strip()
             break
+    import step_lock
+    if step_lock.is_locked(pd, step_numbers.PROPS):
+        return _left_as_approved(step_numbers.PROPS, prompt=old_prompt)
 
     vision = describe_prop_or_backdrop_image(
         image_path,

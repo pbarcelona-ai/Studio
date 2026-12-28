@@ -131,6 +131,8 @@ class Job:
 
     def start(self, steps: list[dict], opt: dict, queue: bool = False) -> int:
         """Start the plan, or (queue=True) put it behind the running job. Returns how many jobs wait ahead of it: 0 = it started now."""
+        from .step_lock_routes import guard_job
+        guard_job(steps)                                     # an approved step is only changed by the user
         with self.lock:
             key = self.key_of(steps)                         # one lock per project + step + style (Section 12): never the same job twice
             if self.running and key and key == self.key_of((getattr(self, "state", {}) or {}).get("steps", [])):

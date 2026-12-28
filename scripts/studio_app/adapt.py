@@ -241,7 +241,11 @@ def screenplay_edit(b: dict) -> dict:
                 raise PlanError(f"The storyboard changed {sum(len(v) for v in flagged.values())} shot(s) in scene(s) {', '.join(sorted(flagged))}: "
                                 "update those scenes (red outline) or press Keep it, then approve.")
             sp.approve(d, plan)
+            import step_lock
+            step_lock.lock(d, 8)
         elif action == "unapprove":
+            import step_lock
+            step_lock.unlock(d, 8)
             sp.clear_approval(d)
         elif action == "rewrite_scene":
             sid = str(b.get("scene", ""))

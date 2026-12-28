@@ -24,7 +24,8 @@ JSDOM.fromURL(url, { beforeParse(w) { const N = class { observe() {} unobserve()
   const status = () => (d.getElementById("sbStatus") || { textContent: "loading" }).textContent;
   const answered = async act => { const was = status(); act(); await until(() => status() !== was && !/^loading/.test(status())); await wait(300); };
   const shown = () => d.querySelector("#sbShot-1 .clip-len small") && !/^loading/.test(status());
-  for (let i = 0; i < 12 && !shown(); i++) {            // a late project change empties the storyboard: press Show again
+  for (let i = 0; i < 30 && !shown(); i++) {            // a late project change empties the storyboard: press Show again
+    if (proj.value !== "demo") { proj.value = "demo"; proj.dispatchEvent(new w.Event("change")); await wait(500); }   // a slow start-up clears the choice
     d.getElementById("sbLoad").click();
     for (let k = 0; k < 20 && !shown(); k++) await wait(100);
   } await wait(300);

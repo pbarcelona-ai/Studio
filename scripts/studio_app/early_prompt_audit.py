@@ -110,6 +110,14 @@ def _added_garments(old: str, new: str) -> list[str]:
     return added
 
 
+def _suggestion(fx: dict[str, Any], current: str, new: str) -> dict[str, Any]:
+    """A fix the audit may not make itself (the step is approved and locked) becomes a question: use it, or keep yours."""
+    have = fx.get("options") if isinstance(fx.get("options"), list) else []
+    return {**fx, "highlight": fx.get("highlight") or current[:80], "options": have or [
+        {"label": "Keep it as it is", "summary": "no change", "replacement_text": current},
+        {"label": "Use the suggested text", "summary": new, "replacement_text": new}]}
+
+
 def _make_issue(
     target: str,
     field: str,
@@ -612,6 +620,8 @@ def _audit_step3(pd: Path, slug: str, *, use_llm: bool, auto_apply: bool, record
                         cur_val = str(c.get("description") or "")
                         break
             fixed = False
+            if not auto_apply and val and not is_amb and cur_val and val != cur_val.strip() and field in ("logline", "description", "key_events"):
+                is_amb, item = True, _suggestion(item, cur_val, val)
             if auto_apply and val and not is_amb:
                 if field == "logline":
                     cov["logline"] = val
@@ -1207,6 +1217,12 @@ def _audit_step5(pd: Path, slug: str, *, use_llm: bool, auto_apply: bool, record
             fixed = False
             sc_obj = by_id.get(sid)
             cur_val = str(sc_obj.get(field) or "") if (sc_obj is not None and field) else ""
+            if not auto_apply and not is_amb and sc_obj is not None and field:
+                import adaptation as ad
+                as_text = "; ".join(str(x).strip() for x in raw_val if str(x or "").strip()) if isinstance(raw_val, list) else val
+                now = "; ".join(str(x) for x in sc_obj[field]) if isinstance(sc_obj.get(field), list) else cur_val
+                if as_text and as_text != now.strip() and (field in sc_obj or field in ad.LIST_FIELDS):
+                    is_amb, fx, cur_val = True, _suggestion(fx, now, as_text), now
             if auto_apply and not is_amb and sc_obj is not None:
                 if field == "story_beats" and (isinstance(raw_val, list) or val):
                     sb_list = (
@@ -1543,6 +1559,8 @@ def _audit_step6(
                               "options": (fx.get("options") if isinstance(fx.get("options"), list) else []) + [
                                   {"label": "Apply the suggested rewrite", "summary": "adds " + ", ".join(added_garments), "replacement_text": new_txt},
                                   {"label": "Keep the line as written", "summary": "no wardrobe change", "replacement_text": cur_txt}]}
+                    if not auto_apply and not is_amb and cur_txt and new_txt and new_txt != cur_txt.strip():
+                        is_amb, fx = True, _suggestion(fx, cur_txt, new_txt)
                     if auto_apply and not is_amb and 0 <= idx < len(els) and isinstance(els[idx], dict) and new_txt:
                         if cur_txt.strip() != new_txt:
                             els[idx]["text"] = new_txt
@@ -1872,6 +1890,8 @@ def _audit_step8(pd: Path, slug: str, *, use_llm: bool, auto_apply: bool, record
                             cur_tok = str(item.get("token") or "")
                             break
             fixed = False
+            if not auto_apply and not is_amb and matched_item is not None and new_tok and new_tok != cur_tok.strip():
+                is_amb, fx = True, _suggestion(fx, cur_tok, new_tok)
             if auto_apply and not is_amb and matched_item is not None and new_tok:
                 if cur_tok.strip() != new_tok:
                     matched_item["token"] = new_tok
@@ -2421,6 +2441,7 @@ def _audit_step13(
         target_scene=target_scene,
         use_llm=use_llm,
         record_sync=record_sync,
+        apply=auto_apply,
     )
     return format_shot_audit_report(res)
 
@@ -2439,8 +2460,8 @@ def audit_step(
     record_sync: bool = True,
 ) -> dict[str, Any]:
     """Run the prompt continuity audit for a single pipeline step (5, 6, 7, 8, 9, 12 or 14) and persist its report.
-    Once the story is locked (the input is a screenplay, or the screenplay is approved: story_lock.py) the Steps 05-08
-    audits only report: a model no longer rewrites the user's story. Its AI checks use the step's audit model
+    Once the step is approved it is locked (step_lock.py), and the story steps 05-08 also when the input is a screenplay
+    or the screenplay is approved (story_lock.py): the audit then only suggests. Its AI checks use the step's audit model
     (audit_models.py)."""
     step = int(step_num)
     with audit_models.using(pd, step):
@@ -2451,10 +2472,12 @@ def audit_step(
 def _run_audit_step(pd: Path, slug: str, step: int, *, target_scene: str, use_llm: bool, auto_apply: bool,
                     record_sync: bool) -> dict[str, Any]:
     t0 = time.time()
+    import step_lock
     import story_lock
-    story_locked = step in story_lock.STORY_STEPS and story_lock.locked(pd)
-    if story_locked:
+    only_reports = step_lock.audit_only_reports(pd, step)
+    if only_reports:
         auto_apply = False
+        say(f"Step {step:02d} is approved and locked: the audit only suggests, nothing is changed.")
     if 1 <= step <= step_numbers.LAST:
         say(f"Step {step:02d} {step_numbers.STEPS[step - 1][3]}: checking the step against itself and the steps before it…")
     if step == 5:
@@ -2504,8 +2527,10 @@ def _run_audit_step(pd: Path, slug: str, step: int, *, target_scene: str, use_ll
     say(f"Step {step:02d} done in {time.time() - t0:.0f}s: {n_issues} finding(s)"
         + (f", {n_dec} need your decision" if n_dec else "") + ".")
     rep["audited_at"] = round(time.time(), 2)
-    if story_locked:
-        rep["story_locked"] = True
+    if only_reports:
+        rep["step_locked"] = True
+        if step in story_lock.STORY_STEPS:
+            rep["story_locked"] = True
     with contextlib.suppress(OSError):
         save_step_report(pd, step, rep)
     return rep
@@ -2927,7 +2952,7 @@ def resolve_audit_decision(
             # waits for Step 14's approval, which rebuilds unlocked keyframe prompts from the shot list.
             from . import keyframe_store
             meta_path = pd / "keyframes_v2.json"
-            meta = _read_json(meta_path) if upstream_policy.may_write(asked_from, 18) else None
+            meta = _read_json(meta_path) if upstream_policy.may_write(asked_from, 18, pd=pd) else None
             if isinstance(meta, dict):
                 shot_key = f"{sid}-{shot_n:02d}"
                 if shot_key not in keyframe_store.kept(meta):      # not locked, not edited by you

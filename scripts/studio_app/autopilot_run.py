@@ -128,6 +128,11 @@ class _Progress:
                  "↻ Every step was done in an earlier run: nothing to make again (choose Force restart to make the film again).")
 
     def todo(self, key: str) -> bool:
+        step = _WHOLE.get(key)
+        if step and _locked(self.slug, step):
+            _say(f"  🔒 {_LABEL[key]}: approved by you, left as it is.")
+            _apply_waiting(self.slug, key)
+            return False
         if key in self.done_map:
             _say(f"  ✓ {_LABEL[key]}: done in an earlier run, skipped.")
             _apply_waiting(self.slug, key)
@@ -145,6 +150,16 @@ class _Progress:
         except OSError as e:
             log.warning("autopilot progress of %s not saved: %s", self.slug, e)
         _apply_waiting(self.slug, key)
+
+
+# a phase that only changes its own step: skipped once the user approved it. The others are gone through (a missing line,
+# keyframe or clip is still made), with nothing already there rewritten: the routes refuse it (step_lock_routes).
+_WHOLE = {"02": 2, "10": 10, "11": 11, "12": 12, "13": 13, "17": 17, "17fx": 17, "20": 20, "21": 21, "22": 22}
+
+
+def _locked(slug: str, step: int) -> bool:
+    import step_lock
+    return step_lock.is_locked(_project(slug), step)
 
 
 def _apply_waiting(slug: str, key: str) -> None:
@@ -179,6 +194,9 @@ def _call(method: str, path: str, body: dict[str, Any] | None = None) -> Any:
     req = Request(query=parse_qs(parts.query), body=dict(body or {}))
     code, out = dispatch(method, parts.path, req)
     render_jobs.check_cancelled()
+    if code == 423:                                 # approved by the user: left as it is (step_lock_routes)
+        _say(f"  🔒 {out.get('error') or 'approved and locked'} Left as it is.")
+        return {}
     if code != 200:
         err = out.get("error") if isinstance(out, dict) else ""
         raise StepFailed(str(err or f"{parts.path} answered {code}"))
@@ -412,6 +430,12 @@ def _apply_recommended(slug: str, step: int, rep: dict[str, Any]) -> tuple[int, 
     whose fix cannot be applied is noted. How a character, a prop or a set looks is the user's: those findings are left
     waiting (look_guard). Returns (applied, failed)."""
     import look_guard
+    import step_lock
+    if step_lock.audit_only_reports(_project(slug), step):
+        n = sum(1 for i in rep.get("issues") or [] if isinstance(i, dict) and _pending(i))
+        if n:
+            _say(f"    🔒 Step {step:02d} is approved: {n} suggestion(s) wait for you, nothing was changed.")
+        return 0, 0
     applied = failed = 0
     waiting: list[str] = []
     for it in [i for i in rep.get("issues") or [] if isinstance(i, dict) and _pending(i)]:
@@ -528,7 +552,7 @@ def _check_screenplay(slug: str) -> dict[str, Any]:
     # the gate (#22): a heading still buried, the end still missing, or new scenes nobody has read stop the run
     written = (rep.get("written") or {}).get("added") or []
     left_end = [g for g in (rep.get("written") or {}).get("left") or [] if g.get("ending")]
-    if rep.get("buried_headings") or written or left_end:
+    if not rep.get("step_locked") and (rep.get("buried_headings") or written or left_end):
         why = (["scene headings are still inside other scenes: " + ", ".join(b["scene"] for b in rep["buried_headings"])]
                if rep.get("buried_headings") else [])
         why += [f"the end of the story was written as {', '.join(x['scenes'])}: read it" for x in written]
@@ -838,7 +862,9 @@ def run(slug: str, cfg: dict[str, Any], look_recipe: dict[str, Any] | None = Non
             _wait_for_studio_job()
         _merge_cast(slug)                            # the shot writer names CAPTAIN SAM as well as SAM
         sync = (_quiet("POST", "/api/v2_shot_sync", {"project": slug}) or {}).get("issues") or []
-        if sync:                                     # written from an older screenplay, or it lost scenes or lines: written again
+        if sync and _locked(slug, 14):
+            _say(f"  🔒 Step 14 is approved, but it does not match the screenplay ({len(sync)} problem(s)): it is not written again.")
+        elif sync:                                   # written from an older screenplay, or it lost scenes or lines: written again
             # first from the writer's saved scenes (a changed scene is written again; a line left out is put in a shot, a
             # reference to another shot taken out: seconds, not the half hour of every scene again), then all of it, once
             _say(f"  ↻ The shot list does not match the screenplay ({len(sync)} problem(s)); writing it again from the screenplay…")
@@ -1006,8 +1032,10 @@ def run(slug: str, cfg: dict[str, Any], look_recipe: dict[str, Any] | None = Non
 
 def _run_safely(slug: str, *args: Any) -> dict[str, Any]:
     """run(), with a route's error logged as the page did ("Autopilot paused on error") before the job ends as an error."""
+    import step_lock
     try:
-        return run(slug, *args)
+        with step_lock.automatic():                 # nobody is at the page: a step the user approved is left as it is
+            return run(slug, *args)
     except StepFailed as e:
         _say(f"❌ Autopilot paused on error: {e}")
         render_jobs.set_stage(-1, "⚠️ Autopilot paused — see log below")

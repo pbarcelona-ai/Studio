@@ -108,6 +108,8 @@ def test_one_blender_run_for_the_batch(tmp_path: Path) -> None:
     runs: list[list[str]] = []
 
     def fake_run(argv, **kw):
+        if argv[0] != "blender.exe":                        # the Studio's own update check, from another test's server
+            raise OSError("not in this test")
         runs.append(argv)
         jobs = json.loads(Path(argv[-1]).read_text(encoding="utf-8"))
         for j in jobs[:1]:                                  # the second shot fails in Blender

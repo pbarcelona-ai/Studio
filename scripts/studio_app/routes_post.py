@@ -4734,6 +4734,10 @@ def _v2_keyframe_render(r: Request):
             keyframe_store.record_render(pd, shot_id, {"model": "card", "card": card_shots.card_kind(card_shot)})
             return {"status": "ok", "id": shot_id, "image_url": rel_url, "model": "card", "card": card_shots.card_kind(card_shot)}
     names = prompt_review.character_names(pd, slug) if is_render else []
+    import step_lock
+    if step_lock.is_automatic() and step_lock.is_locked(pd, step_numbers.KEYFRAMES):
+        # Make Full Film draws a missing picture of an approved Step 18 from the prompt as it was approved
+        r.body.update(fix_findings=False, allow_findings=True)
     found = prompt_review.problems(prompt, names) if is_render else []
     if is_render:                             # a stored prompt naming someone who is not in the shot (#5)
         in_shot = list((_shot_entry(pd, shot_id) or {}).get("characters") or [])
@@ -5887,10 +5891,10 @@ def _v2_early_audit_resolve(r: Request):
     except (TypeError, ValueError) as e:
         raise PlanError("step must be a number") from e
     pd = pdir(slug, "book")
-    import story_lock
-    if r.body.get("auto") and step_num in story_lock.STORY_STEPS and story_lock.locked(pd):
-        # the autopilot never applies a story fix to a locked story; the user can still choose one by hand
-        return {"status": "ok", "ok": True, "skipped": "the story is locked (the user's screenplay, or an approved one)"}
+    import step_lock
+    if r.body.get("auto") and step_lock.audit_only_reports(pd, step_num):
+        # the autopilot never applies a fix to a locked step or story; the user can still choose one by hand
+        return {"status": "ok", "ok": True, "skipped": "the step is approved and locked (or the story is the user's own screenplay)"}
     if r.body.get("auto") and look_guard.waits(step_num, r.body.get("field")):
         return {"status": "ok", "ok": True, "skipped": "how a character, prop or set looks waits for the user"}
     res = early_prompt_audit.resolve_audit_decision(
@@ -8416,7 +8420,7 @@ def _v2_turnarounds_sync_descriptions(r: Request):
             cb_changed = True
 
     held: dict[str, Any] = {}
-    if cb_changed and cb_doc and upstream_policy.may_write(step_numbers.TURNAROUNDS, step_numbers.CONTINUITY, held, "character tokens in the continuity book"):
+    if cb_changed and cb_doc and upstream_policy.may_write(step_numbers.TURNAROUNDS, step_numbers.CONTINUITY, held, "character tokens in the continuity book", pd=pd):
         cb_path.write_text(json.dumps(cb_doc, indent=1, ensure_ascii=False), encoding="utf-8")
 
     return {"status": "ok", "updated": len(updated_names), "characters": updated_names, "held_back": held.get("held_back", [])}

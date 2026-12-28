@@ -455,6 +455,36 @@ def scenes_by_set(sc: dict[str, Any]) -> list[dict[str, Any]]:
              **({"set_name": n, "set_visual_description": "", "set_lighting": ""} if n else {})} for n in names]
 
 
+def _as_text(v: Any) -> str:
+    return ", ".join(str(x) for x in v) if isinstance(v, list) else str(v or "")
+
+
+def _as_questions(fixes: list[dict[str, Any]], as_was: dict[str, dict[str, Any]], scenes: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """The fixes of a locked step as decisions, one per shot and field: the text it has, or the suggested one. The
+    scenes hold the fixed text (in memory only)."""
+    now = {f"{sc.get('id') or sc.get('scene') or ''}-{int(sh.get('n') or i):02d}": sh
+           for sc in scenes for i, sh in enumerate(sc.get("shots") or [], start=1) if isinstance(sh, dict)}
+    out: dict[tuple[str, str], dict[str, Any]] = {}
+    for fx in fixes:
+        shot = str(fx.get("shot") or "")
+        for field in fx.get("fields") or [fx.get("field") or "composition"]:
+            old, new = _as_text((as_was.get(shot) or {}).get(field)), _as_text((now.get(shot) or {}).get(field))
+            if not new or new == old:
+                continue
+            q = out.get((shot, field))
+            if q:
+                q["issue"] += f"; {fx.get('issue')}"
+                continue
+            sc_id, _, n = shot.rpartition("-")
+            out[(shot, field)] = {
+                "shot": shot, "scene_id": sc_id, "shot_n": int(n), "field": field, "fields": [field],
+                "severity": fx.get("severity") or "major", "risk": fx.get("risk") or "", "ambiguous": True,
+                "needs_user_decision": True, "fixed": False, "issue": str(fx.get("issue") or ""), "current_text": old,
+                "options": [{"label": "Keep it as it is", "summary": "no change", "replacement_text": old},
+                            {"label": "Use the suggested text", "summary": new, "replacement_text": new}]}
+    return list(out.values())
+
+
 def run_project_shot_continuity_audit(
     pd: Path,
     slug: str,
@@ -464,15 +494,19 @@ def run_project_shot_continuity_audit(
     record_sync: bool = True,
     timeout: float = 45.0,
     source_step: int = 0,
+    apply: bool = True,
 ) -> dict[str, Any]:
     """Audit shot-to-shot continuity, prop persistence, and proportions, feeding fixes back to Steps 14, 18, and Workflow Sync.
     source_step: the step the audit was run from (Step 14 when 0). Run from Step 18, the fixes reach the Step 14 shot
     list never (upstream_policy: a later step never changes an earlier one); Step 18's own keyframe prompts get them.
     Run from Step 14, Step 18's prompts are not touched: they are rebuilt from the shot list when
-    Step 14 is approved (the audit checks its own step against earlier ones, never a later step)."""
+    Step 14 is approved (the audit checks its own step against earlier ones, never a later step).
+    apply=False, or a step that is approved and locked (step_lock.py): nothing is written, each fix is a question."""
     from studio_app import keyframe_context, upstream_policy, workflow_sync
 
     held: dict[str, Any] = {}
+    import step_lock
+    apply = apply and not step_lock.is_locked(pd, source_step or step_numbers.SHOTS)
 
     sl_path = pd / "shots" / "shotlist.json"
     if not sl_path.is_file():
@@ -494,6 +528,8 @@ def run_project_shot_continuity_audit(
         if target_scene and sc_id.upper() != target_scene.strip().upper():
             continue
         target_scenes.append(sc)
+    as_was = {} if apply else {f"{sc.get('id') or sc.get('scene') or ''}-{int(sh.get('n') or i):02d}": dict(sh)
+                               for sc in target_scenes for i, sh in enumerate(sc.get("shots") or [], start=1) if isinstance(sh, dict)}
 
     def _resolve_scene_set(sc_obj: dict[str, Any]) -> tuple[str, str]:
         desc = str(sc_obj.get("set_visual_description") or "").strip()
@@ -574,6 +610,10 @@ def run_project_shot_continuity_audit(
     if engine_used == "deterministic":
         blind_spots.append("Offline deterministic audit only — AI semantic continuity check did not run.")
 
+    if not apply:
+        ambiguous_items += _as_questions(all_fixes, as_was, target_scenes)
+        all_fixes, touched_scene_ids = [], set()
+
     all_fixes.sort(key=lambda x: _SEVERITY_RANK.get(_norm_severity(x.get("severity")), 1))
     ambiguous_items.sort(key=lambda x: _SEVERITY_RANK.get(_norm_severity(x.get("severity")), 1))
     scorecard = _build_shot_scorecard(all_fixes, ambiguous_items, unverified_sets=unverified_sets)
@@ -599,7 +639,7 @@ def run_project_shot_continuity_audit(
         meta_path = pd / "keyframes_v2.json"
         meta: dict[str, Any] = {}
         kf_allowed = upstream_policy.may_write(source_step or step_numbers.SHOTS, step_numbers.KEYFRAMES, held,
-                                               "the keyframe prompts of the fixed shots")
+                                               "the keyframe prompts of the fixed shots", pd=pd)
         if kf_allowed and meta_path.is_file():
             try:
                 raw_m = json.loads(meta_path.read_text(encoding="utf-8"))

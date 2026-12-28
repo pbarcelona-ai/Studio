@@ -36,6 +36,9 @@ def argv(jobs):
 class TestStartingJobs:
     def test_breakdown_and_styles(self, server, ready, jobs):
         assert server.api("POST", "/api/continuity_book", {"project": "demo", "engine": "fake"})[0] == 200
+        st, j = server.api("POST", "/api/shot_list", {"project": "demo", "engine": "fake", "force": True})
+        assert st == 423 and j["locked_steps"] == [14]                      # approved: not written again until the user unlocks it
+        assert server.api("POST", "/api/v2_step_lock", {"project": "demo", "step": 14, "locked": False})[0] == 200
         assert server.api("POST", "/api/shot_list", {"project": "demo", "engine": "fake", "force": True})[0] == 200
         assert server.api("POST", "/api/styles_write", {"project": "demo", "engine": "fake", "style": "claymation"})[0] == 200
         st, j = server.api("POST", "/api/styles_write", {"project": "demo", "style": "nope"})
@@ -75,8 +78,11 @@ class TestStartingJobs:
         st, j = server.api("POST", "/api/edl_approve", {"project": "demo"})
         assert st == 200 and j["gate"]["approved"]
         for op, extra in (("split", {"id": "v0001", "at": 2}), ("volume", {"target": "voice", "volume": 0.5}), ("snap", {}), ("duck", {"db": 9}),
-                          ("transition", {"id": "v0003", "kind": "dissolve"}), ("copy_cut", {"name": "short"}), ("use_cut", {"name": "main"}), ("reassemble", {})):
-            assert server.api("POST", "/api/edl_edit", {"project": "demo", "op": op, **extra})[0] == 200, op
+                          ("transition", {"id": "v0003", "kind": "dissolve"}), ("copy_cut", {"name": "short"}), ("use_cut", {"name": "main"})):
+            assert server.api("POST", "/api/edl_edit", {"project": "demo", "op": op, **extra})[0] == 200, op      # the user's own edits
+        assert server.api("POST", "/api/edl_edit", {"project": "demo", "op": "reassemble"})[0] == 423             # approved: locked
+        server.api("POST", "/api/v2_step_lock", {"project": "demo", "step": 21, "locked": False})
+        assert server.api("POST", "/api/edl_edit", {"project": "demo", "op": "reassemble"})[0] == 200
 
     def test_clips_render_checks(self, server, ready, jobs):
         px.write_prompts(ready)

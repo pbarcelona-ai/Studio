@@ -47,7 +47,19 @@ def approve(pdir: Path, step: str, data) -> dict:
     tmp.write_text(json.dumps(d, indent=1), encoding="utf-8")
     tmp.replace(_file(pdir))
     _after_approval(pdir, step)
+    _lock_step(pdir, step)
     return d[step]
+
+
+# the gates that are a whole step of the page
+_STEP_OF = {"continuity": 9, "shotlist": 14, "sound": 17, "edit": 21}
+
+
+def _lock_step(pdir: Path, step: str) -> None:
+    """The user's approval locks the step (step_lock.py). Make Full Film's own does not: nobody has read it."""
+    import step_lock
+    if step in _STEP_OF and not step_lock.is_automatic():
+        step_lock.lock(pdir, _STEP_OF[step])
 
 
 def _after_approval(pdir: Path, step: str) -> None:

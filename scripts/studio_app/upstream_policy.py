@@ -48,6 +48,7 @@ def step_number(step: object) -> int:
 
 
 _APPROVING: contextvars.ContextVar[int] = contextvars.ContextVar("studio_approving_step", default=0)
+_PROJECT: contextvars.ContextVar[Path | None] = contextvars.ContextVar("studio_sync_project", default=None)
 PENDING_FILE = "forward_pending.json"
 MAX_PENDING = 300
 _DEFERRABLE: dict[str, Callable[..., Any]] = {}
@@ -84,12 +85,15 @@ def _note(report: dict[str, Any] | None, key: str, note: str) -> None:
     log.info("%s", note)
 
 
-def may_write(source_step: object, target_step: object, report: dict[str, Any] | None = None, what: str = "") -> bool:
+def may_write(source_step: object, target_step: object, report: dict[str, Any] | None = None, what: str = "",
+              pd: Path | None = None) -> bool:
     """May an edit that came from `source_step` change `target_step` now?
 
     Its own step, yes; an earlier step, never (noted in
     report["held_back"]); a later step only once the user has approved the source step (inside approving()),
-    otherwise the write waits (noted in report["deferred"]). Unknown steps: yes, as before."""
+    otherwise the write waits (noted in report["deferred"]). A step the user approved is locked: another step's edit
+    never changes it (step_lock.py; the project is `pd`, or the one of the sync function that asks). Unknown steps:
+    yes, as before."""
     src, dst = step_number(source_step), step_number(target_step)
     if not src or not dst or dst == src:
         return True
@@ -97,6 +101,13 @@ def may_write(source_step: object, target_step: object, report: dict[str, Any] |
         _note(report, "held_back", f"Step {dst:02d} ({_title(dst)}) left as it was" + (f": {what}" if what else "")
               + f" — Step {src:02d} does not change earlier steps")
         return False
+    pd = pd or _PROJECT.get()
+    if pd is not None:
+        import step_lock
+        if step_lock.is_locked(pd, dst):
+            _note(report, "held_back", f"Step {dst:02d} ({_title(dst)}) is approved and locked, left as it was"
+                  + (f": {what}" if what else ""))
+            return False
     if _APPROVING.get() >= src:
         return True
     _note(report, "deferred", f"Step {dst:02d} ({_title(dst)})" + (f": {what}" if what else "")
@@ -145,7 +156,11 @@ def forward_on_approve(default_source: object) -> Callable[[Callable[..., Any]],
 
         @functools.wraps(fn)
         def inner(pd: Path, slug: str, *args: Any, **kwargs: Any) -> Any:
-            report = fn(pd, slug, *args, **kwargs)
+            token = _PROJECT.set(Path(pd))
+            try:
+                report = fn(pd, slug, *args, **kwargs)
+            finally:
+                _PROJECT.reset(token)
             if isinstance(report, dict) and report.get("deferred") and not _APPROVING.get():
                 bound = sig.bind(pd, slug, *args, **kwargs)
                 kw = {k: v for k, v in bound.arguments.items() if k not in ("pd", "slug")}

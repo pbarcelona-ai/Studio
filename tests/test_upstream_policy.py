@@ -240,7 +240,7 @@ def test_routes_and_page(server):
     js = (Path(__file__).resolve().parents[1] / "web" / "static" / "js" / "studio_v2.js").read_text(encoding="utf-8")
     assert "bidir" not in js.lower() and "proposeUpstreamSync" not in js
     assert 'rawCallApi("/api/v2_step_approved", { project: slug, step: stepNum })' in js
-    assert "if (slug) await approveV2StepForward(slug, approvedStep);" in js
+    assert "if (slug && !(await approveV2StepForward(slug, approvedStep))) return;" in js      # a failed approval does not go on
     assert 'if (!it || it.status === "done" || Number(it.step) < currentStep) return;' in js   # no red pill behind you
     assert "affectedStepNums: [7]" not in js and "affectedStepNums: [12]" not in js
     assert "⏳ Later steps update when you click Approve & Next" in js

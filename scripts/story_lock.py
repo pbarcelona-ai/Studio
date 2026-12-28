@@ -52,6 +52,9 @@ def locked(pd: Path) -> bool:
     screenplay Studio wrote."""
     if kind(pd) == "screenplay":
         return True
+    import step_lock
+    if 8 in step_lock.load(pd):                 # approved, and still locked after the user's own edits
+        return True
     try:
         import adaptation
         import screenplay

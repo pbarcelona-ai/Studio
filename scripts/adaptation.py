@@ -556,7 +556,10 @@ def _scene_summary_from_elements(elements: list[dict]) -> tuple[str, list[str], 
 def sync_beats_from_screenplay(pdir: Path) -> dict:
     """Reverse-sync Step 08 screenplay scenes into Step 07 Story Outline & Beat Sheet (`adaptation.json` & `readin/beats.json`)."""
     import screenplay as sp
+    import step_lock
 
+    if step_lock.is_locked(pdir, 7):                       # approved: the script no longer changes the outline
+        return {"synced": False, "scenes_synced": 0, "beats_synced": 0, "step_locked": True}
     sp_dir = pdir / "screenplay"
     plan = load(pdir) or {}
     existing_scenes: list[dict] = [

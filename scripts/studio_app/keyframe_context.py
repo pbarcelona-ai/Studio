@@ -2210,7 +2210,11 @@ def sync_unlocked_prompts(
     target_scene: str = "",
     overwrite_user_edited: bool = False,
 ) -> dict[str, Any]:
-    """Rebuild and persist Step 18 prompts in `keyframes_v2.json` from live Steps 02-14 context."""
+    """Rebuild and persist Step 18 prompts in `keyframes_v2.json` from live Steps 02-14 context (never once Step 18 is
+    approved and locked)."""
+    import step_lock
+    if step_lock.is_locked(pd, 18):
+        return {"updated": 0, "skipped_locked": 0, "skipped_user_edited": 0, "step_locked": True}
     sl_path = pd / "shots" / "shotlist.json"
     if not sl_path.is_file():
         return {"updated": 0, "skipped_locked": 0, "skipped_user_edited": 0}

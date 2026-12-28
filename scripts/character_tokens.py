@@ -886,10 +886,11 @@ def send_to_book(project_slug: str, series: str, names: list[str], dry_run: bool
             report["missing"].append(name)
             continue
         token = str(src["visual_token"]).strip()
+        stages = [s for s in src.get("stages") or [] if isinstance(s, dict)]      # a plain note is no stage of the book
         word = VOICE_WORD_OF.get(str(src.get("voice", "")).strip())
         cur = by_name.get(name.lower())
         if cur is None:
-            new = {"name": name, "token": token, "voice": word or "male", **({"stages": src["stages"]} if src.get("stages") else {})}
+            new = {"name": name, "token": token, "voice": word or "male", **({"stages": stages} if stages else {})}
             if not dry_run:
                 chars.append(new)
             report["added"] += 1
@@ -903,7 +904,6 @@ def send_to_book(project_slug: str, series: str, names: list[str], dry_run: bool
             changed = True
             if not dry_run:
                 cur["voice"] = word
-        stages = src.get("stages") or []
         if stages != (cur.get("stages") or []):      # life stages travel with the token (book_write.py picks one by chapter)
             changed = True
             if not dry_run:
@@ -926,6 +926,9 @@ def sync_characters_from_project(project_slug: str) -> int:
         # Add more mappings as needed
     }
     series = series_map.get(project_slug, project_slug)
+    import step_lock
+    if _book_dir(project_slug).is_dir() and step_lock.is_locked(_book_dir(project_slug), 11):
+        return 0                                    # Step 11 is approved: only the user adds to it
     return sync_from_book(project_slug, series, overwrite=False)["added"]
 
 

@@ -19,6 +19,7 @@ class HttpError(Exception):
     def __init__(self, code: int, message: str):
         super().__init__(message)
         self.code, self.message = code, message
+        self.extra: dict[str, Any] = {}                     # more fields of the answer (step_lock_routes: locked_steps)
 
 
 @dataclass
@@ -125,9 +126,12 @@ def dispatch(method: str, path: str, req: Request) -> tuple[int, Any]:
     req.path = path
     req.params = params
     try:
+        if method == "POST":
+            from .step_lock_routes import guard               # an approved step is only changed by the user
+            guard(path, req.body)
         out = fn(req)
     except HttpError as e:
-        return e.code, {"error": e.message}
+        return e.code, {"error": e.message, **e.extra}
     except PlanError as e:
         return 400, {"error": str(e)}
     except subprocess.TimeoutExpired:

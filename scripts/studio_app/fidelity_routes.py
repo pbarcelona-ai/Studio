@@ -47,7 +47,9 @@ def _screenplay_check(r: Request) -> dict[str, Any]:
     pd = _pd(r)
     story_facts.build(pd)                         # the input's lines are what the screenplay is checked against
     out: dict[str, Any] = {"status": "ok"}
-    if r.body.get("fix"):
+    import step_lock
+    locked = out["step_locked"] = step_lock.audit_only_reports(pd, 8)
+    if r.body.get("fix") and not locked:          # an approved script (or the user's own) is only reported on
         out["split"] = screenplay_check.split_headings(pd).get("fixed") or []
         out["written"] = screenplay_check.write_missing(pd)
         out["put_back"] = screenplay_check.put_back_lines(pd)    # a line the writer left out is said again
