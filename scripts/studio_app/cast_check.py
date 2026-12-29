@@ -222,13 +222,17 @@ def _for_look(figs: list[dict[str, Any]], want: list[dict[str, Any]], look: str)
     return figs, want
 
 
-def compare(desc: dict[str, Any], want: list[dict[str, Any]], *, part_shot: bool = False, look: str = "") -> list[str]:
+def compare(desc: dict[str, Any], want: list[dict[str, Any]], *, part_shot: bool = False, look: str = "", said: str = "") -> list[str]:
     """What the picture gets wrong against the cast. Lenient on purpose: only a clear extra, a missing kind, a wrong
     species or a plainly wrong colour counts (a small vision model miscounts by one in a crowd; that is no fault).
-    `look`: the project's look (no colour checks in black and white; toys are the cast in a toy look)."""
+    `look`: the project's look (no colour checks in black and white; toys are the cast in a toy look).
+    `said`: the shot in words: an animal, a toy or a machine it speaks of belongs in a shot without cast."""
     figs, want = _for_look([dict(f) for f in desc.get("figures") or []], list(want), look)
     problems: list[str] = []
     if not want:
+        words = set(re.findall(r"[a-z]+", said.lower()))
+        words |= {sp for sp, breeds in _BREEDS.items() if words & breeds}         # the copper robin is the bird that is seen
+        figs = [f for f in figs if f["kind"] == "person" or not words & set(re.findall(r"[a-z]+", f["what"] or f["kind"]))]
         if figs:
             from collections import Counter
             n = Counter(f["what"] or f["kind"] for f in figs)
@@ -307,6 +311,16 @@ def _start_vision() -> bool:
     return st.get("status") not in ("already_running", "autostart_off", "not_installed", "failed", "unreachable_remote")
 
 
+def _said(pd: Path, made: Path) -> str:
+    """What the shot list says is in the shot a picture or clip was made for ("S001-05.png"), "" when that is not known."""
+    try:
+        from studio_app import routes_post
+        sh = routes_post._shot_entry(pd, made.stem)
+    except Exception:  # noqa: BLE001 - no shot list: the check goes by the cast alone
+        return ""
+    return " ".join([str(sh.get("composition") or ""), str(sh.get("action") or ""), *(str(p) for p in sh.get("props") or [])])
+
+
 def check_picture(pd: Path, png: Path, names: list[str], *, part_shot: bool = False) -> dict[str, Any]:
     """{"ran", "passed", "problems", "figures", "model"} for one keyframe."""
     want = expected(pd, names)
@@ -315,7 +329,7 @@ def check_picture(pd: Path, png: Path, names: list[str], *, part_shot: bool = Fa
         d = _describe_sure(png, want)            # Ollama was down: started, asked again
     if d is None:
         return {"ran": False, "passed": True, "problems": [], "figures": [], "model": ""}
-    probs = compare(d, want, part_shot=part_shot, look=project_look(pd))
+    probs = compare(d, want, part_shot=part_shot, look=project_look(pd), said=_said(pd, png))
     return {"ran": True, "passed": not probs, "problems": probs, "figures": d["figures"], "model": d["model"]}
 
 
@@ -355,9 +369,9 @@ def check_clip(pd: Path, mp4: Path, names: list[str], *, part_shot: bool = False
     if not seen:
         return {"ran": False, "passed": True, "problems": [], "frames": [], "model": ""}
     problems: list[str] = []
-    look = project_look(pd)
+    look, said = project_look(pd), _said(pd, mp4)
     for i, d in enumerate(seen):
-        for p in compare(d, want, part_shot=part_shot, look=look):
+        for p in compare(d, want, part_shot=part_shot, look=look, said=said):
             tag = f"{p} (at {['the start', 'the middle', 'the end'][min(i, 2)]})"
             if p not in " ".join(problems):
                 problems.append(tag)

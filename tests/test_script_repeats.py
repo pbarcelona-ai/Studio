@@ -61,7 +61,7 @@ def test_the_auditor_takes_out_whole_sentences_only():
 
 
 def test_a_line_told_twice_and_other_clothes_in_the_same_evening(sound_film):  # noqa: F811
-    scene = lambda who, text: {"heading": "INT. SHOP - NIGHT", "elements": [{"type": "dialogue", "character": who, "text": text}]}  # noqa: E731
+    scene = lambda who, text: {"heading": "INT. SHOP - NIGHT", "elements": [{"type": "action", "text": "MARTA waits."}, {"type": "dialogue", "character": who, "text": text}]}  # noqa: E731
     script = {"S001": scene("MARTA", "It was only hungry."), "S002": scene("MARTA", "It was only hungry!"), "S003": scene("MARTA", "Oh, no.")}
     got = list(film_qa._twice_or_damaged(script, 'x "It was only hungry," y'))
     assert len(got) == 1 and "already in S001" in got[0]["text"] and got[0]["level"] == "error"
@@ -181,3 +181,50 @@ def test_an_option_that_changes_nothing_is_not_counted_as_mended(monkeypatch, tm
                       {**it, "options": [{"label": "Say it", "replacement_text": "Tobias comes in."}]}]}
     assert ar._apply_recommended("demo", 8, rep) == (2, 0) and len(called) == 2
     assert any("1 finding(s) without a fix wait for you" in s for s in said)
+
+
+BENCH = "A workbench under a single hanging brass lamp. Behind it, a window filled with grey daylight and slow-falling snow."
+
+
+def test_a_rewrite_of_another_line_is_not_put_here():
+    els = [{"type": "action", "text": BENCH}, {"type": "action", "text": "The door opens. TOBIAS, broad, forty, steps in carrying a warm loaf."}]
+    wide = BENCH.replace("A workbench", "A wide, scarred workbench")
+    assert epa._of_another_line(els, 1, wide)
+    assert not epa._of_another_line(els, 0, wide)
+    assert not epa._of_another_line(els, 1, "The door opens. TOBIAS, broad, forty, comes in with a warm loaf.")
+    assert not epa._of_another_line(els, -1, wide)
+
+
+def test_a_paragraph_told_twice_and_a_speaker_never_seen_are_named():
+    els = [{"type": "action", "text": BENCH + " MARTA sits there."}, {"type": "action", "text": BENCH.replace("single", "small") + " MARTA sits there."},
+           {"type": "dialogue", "character": "TOBIAS", "text": "You should stop."}, {"type": "dialogue", "character": "MARTA", "text": "It sang once."},
+           {"type": "dialogue", "character": "GUS (V.O.)", "text": "Hello there, Marta."}]
+    got = list(film_qa._twice_or_damaged({"S001": {"elements": els}}, ""))
+    text = " / ".join(str(g) for g in got)
+    assert len(got) == 2 and "same paragraph again" in text and "TOBIAS speaks before" in text
+
+
+def test_the_storys_own_things_get_an_entry_with_the_look_the_story_gives_them(tmp_path):
+    from studio_app import props_backdrops as pb
+    put(story_facts.facts_path(tmp_path), {"props": [
+        {"name": "copper robin", "facts": [{"text": "a red enamel breast"}, {"text": "had not moved for thirty years"}, {"text": "made of copper"}]},
+        {"name": "warm loaf", "facts": [{"text": "warm loaf under his arm"}]}, {"name": "old sledge", "facts": []}]})
+    assert pb.story_props(tmp_path, "The robin tilts its head. Tobias breaks the loaf.") == [("copper robin", "a red enamel breast, made of copper"), ("warm loaf", "")]
+    put(tmp_path / "screenplay" / "scene-S001.json", {"scene": "S001", "heading": "INT. SHOP - NIGHT", "elements": [
+        {"type": "action", "text": "The robin tilts its head beside a tiny brass key. Tobias breaks the loaf."}]})
+    items = {i["name"]: i for i in pb.extract_props_and_backdrops_from_script(tmp_path, "demo")["items"]}
+    assert {"Copper robin", "Warm loaf"} <= set(items) and "red enamel breast" in items["Copper robin"]["prompt"] and items["Copper robin"]["scenes"] == ["S001"]
+
+
+def test_the_more_exact_words_say_what_a_lamp_is():
+    assert item_sizes.thing({"name": "BRASS LAMP", "what": "a hanging lamp", "kind": "prop"}) == "a hanging lamp"
+    assert item_sizes.thing({"name": "DESK LAMP", "what": "a lamp that casts amber light", "kind": "prop"}) == "DESK LAMP"
+
+
+def test_a_bird_the_shot_speaks_of_is_no_stranger_in_an_empty_shot():
+    from studio_app import cast_check
+    bird = {"figures": [{"kind": "animal", "what": "bird", "colour": "copper", "hair": ""}]}
+    assert cast_check.compare(bird, [], said="The copper robin sits centre-frame.") == []
+    assert cast_check.compare(bird, [], said="An empty bench.") == ["an empty shot has 1 bird in it"]
+    boy = {"figures": [{"kind": "person", "what": "boy", "colour": "", "hair": ""}]}
+    assert cast_check.compare(boy, [], said="The boy is gone; only his cap lies there.")

@@ -367,15 +367,28 @@ def _08(slug: str, pd: Path, ask: Ask, want: dict) -> Iterator[Finding]:
 
 
 def _twice_or_damaged(script: dict[str, Any], story: str) -> Iterator[Finding]:
-    """The same line in two scenes (the ending told twice), and sentences with words cut out of them."""
+    """The same line in two scenes (the ending told twice), a paragraph told twice in a scene, someone who speaks and was never seen to
+    be there, and sentences with words cut out of them."""
     import screenplay
+    import screenplay_check
 
     from . import step_standards
     said: dict[tuple[str, str], str] = {}
     told = " ".join(re.findall(r"[\w']+", story.lower()))
     for sid, doc in sorted(script.items()):
+        shown: list[str] = []
+        unseen: set[str] = set()
         for n, e in enumerate(step_standards._elements(doc)):
             text = str(e.get("text") or "")
+            if e.get("type") == "action":
+                if len(text.split()) >= 12 and any(screenplay_check.alike(text, t) >= screenplay_check.SAME for t in shown):
+                    yield _bad(f"script:{sid}:again:{n}", sid, "each thing told once", f'the same paragraph again: "{text[:80]}"')
+                shown.append(text)
+            elif e.get("type") == "dialogue" and (name := str(e.get("character") or "").strip()) and name not in unseen \
+                    and not re.search(r"(?i)\(|\bv\.?o|\bo\.?s|narrator|voice", f"{name} {e.get('extension') or ''}"):
+                if not any(re.search(rf"(?i)\b{re.escape(w)}\b", " ".join(shown)) for w in name.split() if len(w) > 2):
+                    unseen.add(name)
+                    yield _note(f"script:{sid}:unseen:{name}", f"{sid}: {name} speaks before the script shows them there: was their entrance left out?")
             if (at := screenplay.damaged(text)):
                 yield _bad(f"script:{sid}:cut:{n}", sid, "whole sentences", f'one with words cut out of it ("{at}")')
             words = re.findall(r"[\w']+", text.lower())

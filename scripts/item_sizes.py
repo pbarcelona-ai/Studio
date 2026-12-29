@@ -192,6 +192,8 @@ def thing(it: dict) -> str:
     what, name = str(it.get("what") or ""), " ".join(str(it.get("name") or "").split())
     last = (noun(what).split() or [""])[-1].lower()
     exact = last and it.get("kind") in ("prop", "furniture") and len(name.split()) > 1 and name.lower().endswith(" " + last)
+    if exact and typical_row(name) == typical_row(last) != typical_row(what):
+        return what                                 # "BRASS LAMP" says no more than "lamp"; "a hanging lamp" does
     return name if exact else what or name
 
 

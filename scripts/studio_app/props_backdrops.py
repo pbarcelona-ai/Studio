@@ -407,6 +407,30 @@ def extract_hero_props(scene_texts: list[tuple[str, str]]) -> list[tuple[str, li
     return out
 
 
+_LOOK_NOT = re.compile(r"(?i)\b(?:not|never|no longer|his|her|their|he|she|they|moved?|came|turned|closed|opened|sang|sings?|flew|flies)\b")
+
+
+def story_props(pd: Path, action: str) -> list[tuple[str, str]]:
+    """[(name, what the story says of its look)] of the story's things that the script's action uses. The copper robin a whole film is
+    about was in no list, so every picture would have made up its own."""
+    import shot_sync
+    import story_facts
+    try:
+        facts = story_facts.load(pd).get("props") or []
+    except (OSError, ValueError):
+        return []
+    out = []
+    for p in facts:
+        name = " ".join(str(p.get("name") or "").split()) if isinstance(p, dict) else ""
+        head = shot_sync._head_noun(name) if name else ""
+        if not head or not re.search(rf"(?i)\b{re.escape(head.rstrip('s'))}(?:e?s)?\b", action):
+            continue
+        look = [t for f in p.get("facts") or [] if isinstance(f, dict) and (t := str(f.get("text") or "").strip()) and not _LOOK_NOT.search(t)
+                and t.lower() != name.lower()]
+        out.append((name, ", ".join(dict.fromkeys(look))))
+    return out
+
+
 def _story_era(pd: Path) -> str:
     """The story's era / period words from the continuity book's world rules ('1938 London'), or ''."""
     try:
@@ -603,6 +627,17 @@ def extract_props_and_backdrops_from_script(
         for cname, pat, dprompt in _SCRIPT_BACKDROP_PATTERNS:
             if re.search(pat, body, re.IGNORECASE):
                 _upsert(cname, "backdrop", prompt=dprompt, scene_id=sc_id, source="script")
+
+    # 5a. The story's own things that the script uses, as the story describes them (not one that is in the cast)
+    cast_names = " ".join(str(c.get("name") or "") for c in cb.get("characters") or [] if isinstance(c, dict)).lower().split()
+    for sp_name, look in story_props(pd, " ".join(t for _s, t in action_texts)):
+        head = norm_item_key(sp_name).split(" ")[-1]
+        if head in cast_names or any(norm_item_key(str(r.get("name") or "")).split(" ")[-1] == head for r in by_key.values()):
+            continue
+        named = _default_prompt_for(sp_name, "prop")
+        shown = [sid for sid, t in action_texts if re.search(rf"(?i)\b{re.escape(head)}", t)]
+        for i, sid in enumerate(dict.fromkeys(shown or [""])):
+            _upsert(sp_name[:1].upper() + sp_name[1:], "prop", prompt=(f"{sp_name}: {look}. {named}" if look else named) if i == 0 else "", scene_id=sid, source="script")
 
     # 5b. Hero props the action lines name ("revealing a tiny brass key", "the pocket watch"), so Pull from Script finds
     #     them even when Step 09 was a Quick-Build with no props list. Existing items with the same object noun win.

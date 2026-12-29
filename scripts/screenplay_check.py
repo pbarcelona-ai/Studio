@@ -169,6 +169,16 @@ def _stems(text: str) -> set[str]:
 EVENT_GONE, EVENT_THIN = 0.35, 0.50     # of an event's words: told events of five real films have 0.55 and more
 
 
+def alike(a: str, b: str) -> float:
+    """How far two paragraphs are the same words in the same order (0 to 1)."""
+    import difflib
+    one, two = (re.findall(r"[\w']+", str(t).lower()) for t in (a, b))
+    return difflib.SequenceMatcher(None, one, two, autojunk=False).ratio() if one and two else 0.0
+
+
+SAME = 0.75         # paragraphs this much alike tell the same thing
+
+
 def event_told(event: str, text: str) -> float:
     """The share of an event's words that a text has; 1.0 for an event of fewer than five ("Gus shows him how" says too little)."""
     words = _stems(event)

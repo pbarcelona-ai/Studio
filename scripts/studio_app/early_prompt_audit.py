@@ -200,6 +200,16 @@ def _story_lost(old: str, new: str, scene: str, stated: set[str]) -> list[str]:
     return sorted(w for w in (has(old) & stated) - after if w.rstrip("s") not in after and w + "s" not in after)
 
 
+def _of_another_line(els: list[Any], idx: int, new: str) -> bool:
+    """A rewrite that is another line's text: put here, it would tell that line twice and lose this one (Tobias's entrance was
+    overwritten by the description of the bench)."""
+    import screenplay_check
+    if not 0 <= idx < len(els) or not isinstance(els[idx], dict) or len(new.split()) < 6:
+        return False
+    own = screenplay_check.alike(new, str(els[idx].get("text") or ""))
+    return any(screenplay_check.alike(new, str(e.get("text") or "")) > max(own, 0.5) for i, e in enumerate(els) if i != idx and isinstance(e, dict))
+
+
 def _fallback_conflict_options(current_text: str, highlight: str, issue: str) -> list[dict[str, str]]:
     """Build concrete starter conflict options when an AI flags ambiguity without explicit options."""
     cur = str(current_text or "").strip()
@@ -1564,6 +1574,12 @@ def _audit_step6(
                     el_type = str(cur_el.get("type") or "action")
                     el_char = str(cur_el.get("character") or "")
                     fixed = False
+                    if isinstance(fx.get("options"), list):
+                        fx = {**fx, "options": [o for o in fx["options"] if not (isinstance(o, dict) and _of_another_line(els, idx, str(o.get("replacement_text") or "")))]}
+                    if new_txt and _of_another_line(els, idx, new_txt):
+                        new_txt, is_amb = "", True
+                        fx = {**fx, "issue": f"{fx.get('issue')} (the suggested fix was the text of another line and was not used)",
+                              "options": fx.get("options") or [{"label": "Keep the line as written", "summary": "no change", "replacement_text": cur_txt}]}
                     if new_txt and re.search(r"\[[^\]]{3,}", new_txt) and not re.search(r"\[[^\]]{3,}", cur_txt):
                         # the writer put its question into the "fixed" line ("[... NEEDS HUMAN DECISION ...]"): that
                         # went into the robot's clip prompt and drew treads. Never saved; asked instead.

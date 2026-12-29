@@ -319,7 +319,7 @@ def test_clip_check_follows_only_the_cast_through_the_clip(tmp_path, monkeypatch
     want = [{"name": "The Robot", "kind": "robot", "who": "robot", "nouns": {"robot"}, "colours": set(), "hair": set()}]
     monkeypatch.setattr(cast_check, "expected", lambda pd, names: want)
     monkeypatch.setattr(cast_check, "_frames", lambda mp4, out, count=3: [tmp_path / "a", tmp_path / "b", tmp_path / "c"])
-    monkeypatch.setattr(cast_check, "compare", lambda d, w, part_shot=False, look="": [])
+    monkeypatch.setattr(cast_check, "compare", lambda d, w, part_shot=False, look="", said="": [])
     robot = {"kind": "robot", "what": "robot", "colour": "grey", "hair": ""}
     crow = {"kind": "animal", "what": "crow", "colour": "black", "hair": ""}
     frames = iter([{"figures": [robot, crow], "model": "m"}, {"figures": [robot, crow, crow, crow], "model": "m"},
