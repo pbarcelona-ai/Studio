@@ -267,3 +267,10 @@ def test_hands_alone_do_not_tell_an_age():
     assert cast_check.compare(seen(""), marta, part_shot=True) == []
     assert "drawn as a child" in " ".join(cast_check.compare(seen("grey"), marta, part_shot=True))
     assert "drawn as a child" in " ".join(cast_check.compare(seen(""), marta))
+
+
+def test_a_small_bird_can_be_the_robin():
+    from studio_app import picture_qa as q
+    assert q._small_same("Copper robin", "bird figurine (small, ceramic; pink, white; in woman's hands)")
+    assert not q._small_same("Copper robin", "bird (plump, cooked; brown, red; on table)")
+    assert not q._small_same("Copper robin", "pig figurine (small, ceramic)") and not q._small_same("toy kite", "bird (small, in the sky)")

@@ -417,6 +417,15 @@ def place(pd: Path, png: Path, name: str, text: str, look: bool = True) -> list[
     return out
 
 
+def _small_same(name: str, seen: str) -> bool:
+    """The seen thing is the same kind of creature, small in the picture: too small to tell its material (the copper robin in a wide shot
+    was "a small ceramic bird")."""
+    from .cast_check import _BREEDS
+    want, got = set(re.findall(r"[a-z]+", name.lower())), set(re.findall(r"[a-z]+", seen.lower()))
+    want |= {sp for sp, breeds in _BREEDS.items() if want & breeds}
+    return bool(got & {"small", "tiny", "little"} and want & got & set(_BREEDS))
+
+
 def shot(pd: Path, png: Path, *, cast: list[dict[str, str]], props: list[str], place_name: str, place_text: str, heading: str, action: str, look: bool = True) -> list[Fault] | None:
     """A keyframe (Step 18): the looks of the cast, the props, the place, the light. How many people there are is the cast
     check's. cast: [{"name", "told", "card"}]; props: the film's props that this shot names."""
@@ -453,7 +462,7 @@ def shot(pd: Path, png: Path, *, cast: list[dict[str, str]], props: list[str], p
             if sure is None:
                 return None
             if sure != "want":
-                out.append(_fault(want, seen, f"The {_noun(str(t.get('name'))) or 'thing'} is {want}.", str(t.get("seen") or ""), "error" if sure == "seen" else "note"))
+                out.append(_fault(want, seen, f"The {_noun(str(t.get('name'))) or 'thing'} is {want}.", str(t.get("seen") or ""), "error" if sure == "seen" and not _small_same(str(t.get("name")), seen) else "note"))
         elif t.get("result") == "not seen":
             out.append(_fault(want, "a picture without it", level="note"))
     fits = _place_fits(pd, png, place_name, place_text, look, action) if j["place"] == "no" else True
