@@ -228,3 +228,11 @@ def test_a_bird_the_shot_speaks_of_is_no_stranger_in_an_empty_shot():
     assert cast_check.compare(bird, [], said="An empty bench.") == ["an empty shot has 1 bird in it"]
     boy = {"figures": [{"kind": "person", "what": "boy", "colour": "", "hair": ""}]}
     assert cast_check.compare(boy, [], said="The boy is gone; only his cap lies there.")
+
+
+def test_a_long_logline_does_not_stop_the_film(tmp_path, monkeypatch):
+    from studio_app import step_standards
+    long = {"severity": "major", "field": "logline", "issue": "The logline is 52 words in 1 sentences: the standard is 1-2 sentences."}
+    monkeypatch.setattr(step_standards, "audit", lambda *a, **k: {"issues": [long, {**long, "issue": "The logline is empty."}]})
+    put(tmp_path / "readin" / "coverage.json", {"logline": "x", "characters": []})
+    assert [g["level"] for g in film_qa._05("demo", tmp_path, None, {})] == ["note", "error"]

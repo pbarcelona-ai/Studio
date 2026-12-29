@@ -184,9 +184,10 @@ def _look(c: dict[str, Any]) -> str:
     return "; ".join([str(c.get("token") or ""), *(str(rec.get(k) or "") for k in ("who", "build", "hair", "face", "features", "outfit"))])
 
 
-def _standard(pd: Path, slug: str, step: int, fields: str = "", notes: str = "") -> Iterator[Finding]:
+def _standard(pd: Path, slug: str, step: int, fields: str = "", notes: str = "", craft: str = "") -> Iterator[Finding]:
     """The serious findings of the step's own standard (step_standards.py), which only looks here. fields: which of them.
-    notes: the lesser findings that are said too, as a note: matters of craft the film can do without."""
+    notes: the lesser findings that are said too, as a note: matters of craft the film can do without.
+    craft: findings the standard calls serious and the film can still do without, so only a note (a logline of 52 words)."""
     from . import step_standards
     rep = step_standards.audit(pd, slug, step, auto_apply=False)
     if rep.get("error"):
@@ -194,8 +195,8 @@ def _standard(pd: Path, slug: str, step: int, fields: str = "", notes: str = "")
     seen: set[str] = set()
     for it in rep["issues"]:
         text, name = str(it.get("issue") or ""), str(it.get("field") or it.get("target") or "")
-        serious = it.get("severity") in ("major", "critical") and (not fields or re.search(fields, f"{name} {text}"))
-        if not serious and not (notes and re.search(notes, text)):
+        serious = it.get("severity") in ("major", "critical") and (not fields or re.search(fields, f"{name} {text}")) and not (craft and re.search(craft, text))
+        if not serious and not any(rx and re.search(rx, text) for rx in (notes, craft)):
             continue
         ident = f"rule:{name}:{re.sub(r'[^a-z]+', ' ', text.lower())[:60].strip()}"
         if ident not in seen:
@@ -292,7 +293,7 @@ def _04(slug: str, pd: Path, ask: Ask, want: dict) -> Iterator[Finding]:
 def _05(slug: str, pd: Path, ask: Ask, want: dict) -> Iterator[Finding]:
     cov = _dict(_json(pd / "readin" / "coverage.json"))
     if cov and not cov.get("synced_from_screenplay"):              # an imported script has no reader's report
-        yield from _standard(pd, slug, 5, notes=r"^The logline names")
+        yield from _standard(pd, slug, 5, notes=r"^The logline names", craft=r"^The logline is \d+ words")
         people = [c for c in cov.get("characters") or [] if isinstance(c, dict) and c.get("name")]
         names = [str(c["name"]) for c in people] or [str(c.get("name")) for c in story_facts.load(pd).get("characters") or [] if isinstance(c, dict)]
         for n, told in _facts(pd, names).items():
