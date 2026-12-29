@@ -376,6 +376,7 @@ def sync_character_profile(
         if cb_updated:
             _record(report, "Step 09 (Continuity Book)", f"Updated {cname} in continuity book")
 
+    voice_set = False
     # 2. Step 11 Character Dossier (and Step 12 Turnarounds, which read Step 11 live)
     if source_step != "cast" and may_write(source_step, _S.CAST, report, f"{cname}'s dossier"):
         existing_ch = character_tokens.load_character(slug, cname)
@@ -394,7 +395,7 @@ def sync_character_profile(
                     ch_changed = True
             if voice_changed and existing_ch.get("voice") != new_voice.strip():
                 existing_ch["voice"] = new_voice.strip()
-                ch_changed = True
+                ch_changed = voice_set = True
             if ch_changed:
                 character_tokens.save_character(existing_ch)
                 _record(report, "Step 11 (Cast) & Step 12 (Turnarounds)", f"Updated {cname} dossier")
@@ -455,7 +456,7 @@ def sync_character_profile(
                 keyframe_store.save(pd, kf_meta, kf_ids)
                 _record(report, "Step 18 (Storyboard Keyframes)", f"Updated {cname} in {kf_hits} unlocked keyframe prompt(s)")
 
-    if voice_changed:
+    if voice_set:
         _record(report, "Step 15 (Voice Casting)", f"Synced {cname} voice to {new_voice.strip()}")
 
     return report

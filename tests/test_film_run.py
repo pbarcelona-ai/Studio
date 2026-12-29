@@ -334,3 +334,49 @@ def test_music_and_effects_each_watch_their_own_settings(tmp_path, monkeypatch):
     assert "sound.foley_model" not in sr.settings_of(tmp_path, "17") and "sound.music_model" in sr.settings_of(tmp_path, "17")
     assert "sound.music_model" not in sr.settings_of(tmp_path, "17fx") and "sound.foley_model" in sr.settings_of(tmp_path, "17fx")
     assert {"sound.foley_model", "sound.music_model"} <= set(sr.settings_of(tmp_path, "22"))
+
+
+# ---------------------------------------------------------------- what is found in a step the user approved
+def _too_long(monkeypatch):
+    from studio_app import film_qa
+    real = film_qa.check
+
+    def check(key, *a):
+        return real(key, *a) + ([{"id": "list:length", "level": "error", "text": "The shot list: expected 4 min, received 6 min",
+                                  "expected": "4 min", "received": "6 min"}] if key == "14" else [])
+    monkeypatch.setattr(film_qa, "check", check)
+
+
+def test_a_fault_in_an_approved_step_is_said_and_the_film_goes_on(film, monkeypatch):
+    _too_long(monkeypatch)
+    with pytest.raises(autopilot_run.StepFailed, match="received 6 min"):        # not approved: it waits for the user
+        _run()
+    step_lock.lock(film.pd, 14)
+    _run()
+    rows, _v = _view()
+    assert rows[14]["state"] == "accepted" and rows[14]["why"] == "approved by you" and rows[23]["state"] == "passed"
+    assert [p["accepted"] for p in rows[14]["problems"]] == [True]
+    assert any("for you to decide" in r["text"] for r in sr.read_log(film.pd)["rows"])
+
+
+def test_what_is_missing_in_an_approved_step_still_needs_the_user(film):
+    step_lock.lock(film.pd, 18)
+    film.fail = {"/api/v2_keyframe_render": "no GPU"}
+    with pytest.raises(autopilot_run.StepFailed, match="no GPU"):
+        _run()
+    assert _states(film.pd)["18"] == "error"
+
+
+def test_a_file_made_in_this_run_is_not_covered_by_the_approval(film, tmp_path):
+    import time
+    from types import SimpleNamespace
+    film.pd.mkdir(parents=True, exist_ok=True)
+    step_lock.lock(film.pd, 19)
+    old, new = tmp_path / "old.mp4", tmp_path / "new.mp4"
+    old.write_bytes(b"x")
+    new.write_bytes(b"x")
+    os.utime(old, (time.time() - 100, time.time() - 100))
+    faults = [{"id": "clip:a", "text": "a", "expected": "4 s", "file": str(old)}, {"id": "clip:b", "text": "b", "expected": "4 s", "file": str(new)},
+              {"id": "clip:c", "text": "c not made"}]
+    d = SimpleNamespace(began=time.time() - 10, not_made={"19": faults})
+    assert [p["id"] for p in autopilot_run._approved_as_it_is(SimpleNamespace(slug="demo"), d, "19")] == ["clip:a"]

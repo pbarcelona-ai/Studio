@@ -263,3 +263,15 @@ def test_every_waiting_function_is_in_a_module_the_approval_loads():
     marked = {".".join(f.relative_to(scripts).with_suffix("").parts) for f in [*scripts.glob("*.py"), *scripts.glob("studio_app/*.py")]
               if "\n@forward_on_approve(" in f.read_text(encoding="utf-8")}
     assert marked == set(upstream_policy._SYNC_MODULES)
+
+
+def test_a_change_a_lock_keeps_out_is_not_counted_as_made(tmp_path, monkeypatch):
+    import step_lock
+    pd = _tommy(tmp_path, monkeypatch)
+    _edit_tommy_in_cast(pd)
+    step_lock.lock(pd, S.SHOTS)
+    step_lock.lock(pd, S.KEYFRAMES)
+    later = _texts([pd / "shots" / "shotlist.json", pd / "keyframes_v2.json"])
+    with upstream_policy.approving(S.CAST):
+        got = upstream_policy.apply_approved(pd, SLUG, S.CAST)
+    assert got["applied"] == 0 and any("approved and locked" in x for x in got["held_back"]) and _texts(later) == later

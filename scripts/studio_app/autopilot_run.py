@@ -174,6 +174,9 @@ def _apply_waiting(slug: str, key: str) -> None:
             got = upstream_policy.apply_approved(pd, slug, step)
         if got.get("applied"):
             _say(f"  ✓ {got['applied']} waiting change(s) of Step {step:02d} and before made in the later steps.")
+        for x in got.get("held_back") or []:
+            if "approved and locked" in x:
+                _say(f"  🔒 {x}")
     except Exception as e:  # noqa: BLE001  (a waiting change must not stop the film)
         log.warning("waiting changes of %s step %s: %s", slug, key, e)
 
@@ -608,11 +611,21 @@ def _merge_cast(slug: str) -> None:
 def _approve_continuity(slug: str, again: bool = False) -> None:
     """Approve the Step 09 continuity book as it is now (the shot list is written only from an approved book). A refusal
     stops the run with its reason: without the approval Step 14 cannot start."""
+    was = _book_approved(slug)
     try:
         _call("POST", "/api/continuity_approve", {"project": slug})
     except StepFailed as e:
         raise StepFailed(f"Step 09 continuity book could not be approved: {e}") from e
-    _say("  ✓ Continuity book approved again (Steps 10–13 changed it)." if again else "  ✓ Continuity book locked & approved.")
+    if was and was == _book_approved(slug):
+        _say("  ✓ Continuity book: approved, and nothing changed in it since.")
+    else:
+        _say("  ✓ Continuity book approved again (Steps 10–13 changed it)." if again else "  ✓ Continuity book locked & approved.")
+
+
+def _book_approved(slug: str) -> str:
+    """The fingerprint of the book that was approved last."""
+    import gates
+    return str((gates._load(_project(slug)).get("continuity") or {}).get("hash") or "")
 
 
 def _keyframe_audits(slug: str) -> None:
@@ -1345,17 +1358,35 @@ def _redo(f: _Film, d: _Doing, fn: Callable[[_Film], None], earlier: dict[str, l
         _found(f, d)
 
 
+def _approved_as_it_is(f: _Film, d: _Doing, k: str) -> list[dict[str, Any]]:
+    """What the check finds in a step the user approved: theirs to change, so it is said and the film goes on. What is
+    missing, or was made in this run, still needs them."""
+    if not _locked(f.slug, step_reports.step_of(k)):
+        return []
+
+    def new(p: dict[str, Any]) -> bool:
+        try:
+            return bool(p.get("file")) and Path(p["file"]).stat().st_mtime >= d.began - 1
+        except OSError:
+            return True
+    return [p for p in d.not_made[k] if p.get("expected") and not new(p)]
+
+
 def _report(f: _Film, d: _Doing, how: str, finished: bool) -> list[str]:
     """Write each step's report; returns the steps completed with an error."""
     bad, d_steps = [], step_reports.load(f.pd)
     d.on(d.key)
     for k in d.keys:
         rec = d_steps.get(k) or {}
+        theirs = {p["id"]: p["text"] for p in _approved_as_it_is(f, d, k)}
         for p in d.not_made[k]:
             p.update(d.redone.get(p["id"], {}))
             p.pop("file", None)
         mended = [i for i in d.redone if not any(i == p["id"] for p in d.not_made[k])] if k == d.keys[-1] else []
         ok = step_reports.accepted(f.pd, rec)
+        if set(theirs) - set(ok):
+            _say(f"  🔒 {title(k)} is approved as it is: {len(theirs)} finding(s) in it are for you to decide, the film goes on.")
+        ok = {**ok, **theirs}
         locked = how == "check" and _left_alone(f.slug, k)
         new = [] if locked else [p for p in d.not_made[k] if p["id"] not in ok]
         state = "error" if new else "accepted" if ok and d.not_made[k] else "passed"
@@ -1368,7 +1399,8 @@ def _report(f: _Film, d: _Doing, how: str, finished: bool) -> list[str]:
             used={"steps": {x: step_reports.version(f.pd, x) for x in step_reports.NEEDS[k]},
                   "settings": step_reports.settings_of(f.pd, k),
                   "models": {"pictures": f.visual, **f.engines}},
-            **({"reason": "approved by you"} if locked else {"reason": "", "accepted": {}, "accepted_files": {}} if state == "passed" else {}))
+            **({"reason": "approved by you", "accepted": ok, "accepted_files": _files_of(f.pd, k, rec, theirs)} if theirs and state == "accepted" else
+               {"reason": "approved by you"} if locked else {"reason": "", "accepted": {}, "accepted_files": {}} if state == "passed" else {}))
         n_bad, n_warn = len(new), len(d.warnings[k])
         words = {"passed": "passed", "accepted": "accepted by you", "stopped": "not finished",
                  "error": f"completed with {n_bad} error{'s' if n_bad > 1 else ''}"}[state]
@@ -1377,6 +1409,13 @@ def _report(f: _Film, d: _Doing, how: str, finished: bool) -> list[str]:
         if state == "error":
             bad.append(k)
     return bad
+
+
+def _files_of(pd: Path, key: str, rec: dict[str, Any], theirs: dict[str, str]) -> dict[str, Any]:
+    """An item is accepted as it is now: made again, it is looked at again."""
+    from . import film_items
+    return {**(rec.get("accepted_files") or {}),
+            **{i: {"file": rel, "mark": step_reports.mark(pd, rel)} for i, rel in film_items.files_of(pd, key, set(theirs)).items()}}
 
 
 def make_step(f: _Film, keys: tuple[str, ...], how: str = "run", why: str = "") -> list[str]:

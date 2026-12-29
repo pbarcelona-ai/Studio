@@ -197,9 +197,11 @@ def apply_approved(pd: Path, slug: str, step: object) -> dict[str, Any]:
         except Exception as ex:  # one bad entry must not stop the approval
             log.warning("waiting change %s failed: %s", e.get("fn"), ex)
             continue
-        out["applied"] += 1
+        rep = rep if isinstance(rep, dict) else {}
+        if rep.get("updated_steps") or not any("approved and locked" in x for x in rep.get("held_back") or []):      # a lock kept it out: not made
+            out["applied"] += 1
         for key in ("updated_steps", "preserved", "held_back"):
-            for x in (rep or {}).get(key) or []:
+            for x in rep.get(key) or []:
                 if x not in out[key]:
                     out[key].append(x)
     _save_pending(pd, keep)
