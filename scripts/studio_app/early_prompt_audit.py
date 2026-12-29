@@ -183,6 +183,23 @@ def _make_issue(
     return item
 
 
+def _stated(pd: Path) -> set[str]:
+    """The words the input uses for its people, places, things and ending."""
+    import story_facts
+    d = story_facts.load(pd)
+    facts = [f for k in ("characters", "places", "props") for c in d.get(k) or [] if isinstance(c, dict) for f in c.get("facts") or [] if isinstance(f, dict)]
+    ending = d.get("ending") if isinstance(d.get("ending"), dict) else {}
+    return {w for f in [*facts, ending] for w in re.findall(r"[a-z]{4,}", f"{f.get('text', '')} {f.get('quote', '')}".lower())}
+
+
+def _story_lost(old: str, new: str, scene: str, stated: set[str]) -> list[str]:
+    """Words of the story's own facts that a rewritten line takes out of its scene: the baker's flour-dusted shirt became copper-dusted,
+    because no bakery was in the scene."""
+    has = lambda t: set(re.findall(r"[a-z]{4,}", str(t).lower()))  # noqa: E731
+    after = has(str(scene).replace(str(old), str(new), 1))
+    return sorted(w for w in (has(old) & stated) - after if w.rstrip("s") not in after and w + "s" not in after)
+
+
 def _fallback_conflict_options(current_text: str, highlight: str, issue: str) -> list[dict[str, str]]:
     """Build concrete starter conflict options when an AI flags ambiguity without explicit options."""
     cur = str(current_text or "").strip()
@@ -1494,6 +1511,8 @@ def _audit_step6(
 
     engine = "deterministic"
     if use_llm and scenes_loaded:
+        stated = _stated(pd)
+
         def _audit_one_scene(item: tuple[str, dict[str, Any]]) -> tuple[str, list[dict[str, Any]], list[str], bool, str]:
             sid, sc = item
             say(f"Scene {sid}: checking {sc.get('heading') or ''}")
@@ -1565,6 +1584,17 @@ def _audit_step6(
                               "options": (fx.get("options") if isinstance(fx.get("options"), list) else []) + [
                                   {"label": "Apply the suggested rewrite", "summary": "adds " + ", ".join(added_garments), "replacement_text": new_txt},
                                   {"label": "Keep the line as written", "summary": "no wardrobe change", "replacement_text": cur_txt}]}
+                    whole = "\n".join(str(e.get("text") or "") for e in els if isinstance(e, dict))
+                    if new_txt and not is_amb and (lost := _story_lost(cur_txt, new_txt, whole, stated)):
+                        # what the story says is not a mistake of the script: kept, and shown to the user
+                        is_amb = True
+                        fx = {**fx, "issue": f"{fx.get('issue')} (the suggested fix takes out what your story says: {', '.join(lost)})",
+                              "options": [{"label": "Keep the line as written", "summary": "your story says so", "replacement_text": cur_txt},
+                                          {"label": "Apply the suggested rewrite", "summary": "loses " + ", ".join(lost), "replacement_text": new_txt}]}
+                    elif isinstance(fx.get("options"), list):
+                        sound = [o for o in fx["options"] if isinstance(o, dict) and not _story_lost(cur_txt, str(o.get("replacement_text") or cur_txt), whole, stated)]
+                        if len(sound) < len(fx["options"]):
+                            fx = {**fx, "options": sound or [{"label": "Keep the line as written", "summary": "your story says so", "replacement_text": cur_txt}]}
                     if not auto_apply and not is_amb and cur_txt and new_txt and new_txt != cur_txt.strip():
                         is_amb, fx = True, _suggestion(fx, cur_txt, new_txt)
                     if auto_apply and not is_amb and 0 <= idx < len(els) and isinstance(els[idx], dict) and new_txt:

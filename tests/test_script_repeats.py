@@ -111,3 +111,29 @@ def test_the_lost_line_is_demanded_and_put_back(sound_film):  # noqa: F811
     put(f, {**doc, "lines": [{"speaker": "Tommy", "text": "Nobody wrote this line down.", "from": "prose"}]})
     change(pd / "production.json", lambda d: d.update(target_minutes=2)) if (pd / "production.json").is_file() else put(pd / "production.json", {"target_minutes": 2})
     assert [x["text"] for x in screenplay_check.missing_lines(pd)] == ["Nobody wrote this line down."]
+
+
+def test_a_short_film_is_written_in_one_piece_and_a_long_one_refuses_a_line_told_again():
+    import read_it_in as r
+    acts = [{"n": 1, "name": "One", "purpose": "a", "share": 0.6, "beats": [{"n": 1, "name": "x"}]}, {"n": 2, "name": "Two", "purpose": "b", "share": 0.4, "beats": [{"n": 1, "name": "y"}]}]
+    one = r.in_one_go(acts, 0.5)
+    assert len(one) == 1 and [(b["n"], b["name"]) for b in one[0]["beats"]] == [(1, "x"), (2, "y")] and one[0]["share"] == 1
+    assert r.in_one_go(acts, 10) == acts and acts[1]["beats"][0]["n"] == 1
+    block = {**dict.fromkeys(r.BLOCK_KEYS, ""), "characters": [], "props": [], "seconds": 10}
+    scene = lambda text: {"heading": "INT. SHOP - NIGHT", "elements": [{"type": "dialogue", "character": "MARTA", "text": text}], "block": block}  # noqa: E731
+    check = r.once_only([scene("It was only hungry.")])
+    check({"scenes": [scene("Come in, Tobias, come in.")]})
+    with pytest.raises(ValueError, match="already spoken in another act"):
+        check({"scenes": [scene("It was only hungry!")]})
+    check({"scenes": [scene("It was only hungry!")]})                      # never stuck: the check of Step 8 names it
+
+
+def test_an_automatic_fix_never_takes_out_what_the_story_says(tmp_path):
+    put(story_facts.facts_path(tmp_path), {"characters": [{"name": "Tobias", "facts": [{"text": "white flour-dusted shirt", "quote": "a white flour-dusted shirt"}]}],
+                                           "ending": {"text": "Marta laughs", "quote": "she laughed"}})
+    stated = epa._stated(tmp_path)
+    assert {"flour", "shirt", "laughed"} <= stated
+    line = "TOBIAS, flour-dusted solid white shirt, steps in."
+    assert epa._story_lost(line, "TOBIAS, copper-dusted solid white shirt, steps in.", line + "\nHe waits.", stated) == ["flour"]
+    assert not epa._story_lost(line, "TOBIAS, solid white shirt, steps in.", line + "\nThe flour-dusted man waits.", stated)      # still said in the scene
+    assert not epa._story_lost(line, "TOBIAS, flour-dusted white shirts, walks in slowly.", line, stated)

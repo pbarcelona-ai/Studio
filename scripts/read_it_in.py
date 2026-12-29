@@ -255,6 +255,39 @@ def check_block(b) -> None:
         raise ValueError("block 'seconds' is the scene's screen time in seconds")
 
 
+ONE_GO = 3.0        # minutes: a film no longer than this is written in one piece
+
+
+def in_one_go(acts: list[dict], minutes: float) -> list[dict]:
+    """The acts to write one by one. Those of a short film become one: written apart, a half-minute film was told twice, once in each act,
+    though each was told what belongs to the other."""
+    if len(acts) < 2 or not 0 < minutes <= ONE_GO:
+        return acts
+    beats = [b for a in acts for b in a.get("beats") or []]
+    return [{**acts[0], "n": 1, "name": "The film", "purpose": " ".join(str(a.get("purpose") or "") for a in acts).strip(), "share": 1,
+             "beats": [{**b, "n": i} if isinstance(b, dict) else b for i, b in enumerate(beats, 1)]}]
+
+
+def _lines(scenes: list[dict]) -> set[str]:
+    """What is spoken in the scenes, in plain words (lines of four words or more)."""
+    out = {" ".join(re.findall(r"[\w']+", str(e.get("text") or "").lower())) for s in scenes for e in s.get("elements") or [] if e.get("type") == "dialogue"}
+    return {x for x in out if len(x.split()) >= 4}
+
+
+def once_only(others: list[dict]) -> Callable[[dict], None]:
+    """check_scenes, and a script that says again what another act says is refused, once (then it is taken, and Step 8's check names it)."""
+    told, refused = _lines(others), []
+
+    def check(d: dict) -> None:
+        check_scenes(d)
+        again = sorted(told & _lines(d["scenes"]))
+        if again and not refused:
+            refused.append(1)
+            raise ValueError(f"these lines are already spoken in another act, so this act tells that act's story again: {'; '.join(again[:4])}. "
+                             "Write only what is new in this act.")
+    return check
+
+
 def check_scenes(d) -> None:
     _need(d, {"scenes": list})
     for s in d["scenes"]:
@@ -513,7 +546,7 @@ class ReadItIn:
                     + PROMPT_BASELINES["scene"] + " " + PROMPT_BASELINES["dialogue"] + " " + story_standards.brief(8))
 
     def act_scenes(self, act: dict, n: int, of: int, treatment: str, plan: dict, cov: dict, prev: dict | None, seconds: float,
-                   others: list[dict] | None = None) -> list[dict]:
+                   others: list[dict] | None = None, before: list[dict] | None = None) -> list[dict]:
         self.say("screenplay", f"Your screenwriter is writing act {n} of {of}" + (" (episode)" if self.series else ""))
         cont = f"\n\nTHE PREVIOUS ACT'S LAST SCENE (continue from it):\n{json.dumps(prev, ensure_ascii=False)}" if prev else ""
         if others:      # the plan and the treatment tell the whole film: act 1 wrote the ending too, and act 2 told it again
@@ -522,7 +555,7 @@ class ReadItIn:
         d = self.ask(f"Write the screenplay of act {n} ({act['name']}), about {round(seconds)} seconds of screen time in total, covering these beats in "
                      f"order. {self.SCREEN_RULES} " + self.rules() + f" Reply as JSON: {self.SCENE_SCHEMA}\n\nTHIS ACT:\n{json.dumps(act, ensure_ascii=False)}"
                      f"\n\nCHARACTERS:\n{json.dumps(cov.get('characters', []), ensure_ascii=False)}\n\nADAPTATION PLAN:\n{json.dumps(plan, ensure_ascii=False)}"
-                     f"\n\nTREATMENT:\n{treatment}{cont}", "screenwriter", f"read it in: screenplay act {n}", check_scenes)
+                     f"\n\nTREATMENT:\n{treatment}{cont}", "screenwriter", f"read it in: screenplay act {n}", once_only(before or []))
         return [{**screenplay.clean_scene(s), "block": s["block"], "act": n} for s in d["scenes"]]
 
     # ---- 5.8 critique
@@ -616,7 +649,7 @@ class ReadItIn:
             d = self.ask(f"Revise these scenes of act {a} using the notes. Keep what works; keep the scene blocks accurate. {self.SCREEN_RULES} "
                          f"{PROMPT_BASELINES['edit']} " + self.rules() + f" Reply with the whole revised act as JSON: {self.SCENE_SCHEMA}{rest}\n\nNOTES:\n{json.dumps(notes, ensure_ascii=False)}"
                          f"\n\nSCENES (numbered as in the whole script):\n" + json.dumps([{"number": i, **s} for i, s in mine], ensure_ascii=False),
-                         "screenwriter", f"read it in: revision round {r}", check_scenes)
+                         "screenwriter", f"read it in: revision round {r}", once_only(out + [s for i, s in numbered if s.get("act", 1) > a]))
             out += [{**screenplay.clean_scene(s), "block": s["block"], "act": a} for s in d["scenes"]]
         return out
 
@@ -701,7 +734,7 @@ class ReadItIn:
         beats = self.stage("beats", lambda: self.beats(story, plan))
         treat = self.stage("treatment", lambda: self.treatment(story, beats))
         (self.dir / "treatment.md").write_text(treat["treatment"].strip() + "\n", encoding="utf-8")
-        acts = beats["acts"]
+        acts = in_one_go(beats["acts"], float(self.settings["target_minutes"]))
         for i, a in enumerate(acts, 1):
             a.setdefault("n", i)
         scenes = self.stage("screenplay", lambda: self.write_acts(acts, treat["treatment"], plan, cov))["scenes"]
@@ -717,7 +750,7 @@ class ReadItIn:
                 continue
             prev = next((s for s in reversed(scenes)), None)
             scenes += self.act_scenes(a, i, len(acts), treatment, plan, cov, prev, float(a["share"]) / total * self.settings["target_minutes"] * 60,
-                                      [o for o in acts if o["n"] != a["n"]])
+                                      [o for o in acts if o["n"] != a["n"]], scenes)
             write_json(self.dir / "screenplay.partial.json", {"stamp": self.stamp, "scenes": scenes})      # a stopped job carries on per act
         (self.dir / "screenplay.partial.json").unlink(missing_ok=True)
         return {"scenes": scenes}
