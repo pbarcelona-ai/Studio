@@ -83,7 +83,7 @@ def _row(pd: Path, step: int, steps: dict[str, dict[str, Any]], versions: dict[s
     def every(name: str) -> list[Any]:
         return [x for r in recs for x in r.get(name) or []]
     title = step_numbers.STEPS[step - 1][3]
-    ok = {i for r in recs for i in r.get("accepted") or {}}
+    ok = {i for r in recs for i in step_reports.accepted(pd, r)}
     return {"step": step, "title": title, "state": state, "label": LABELS[state] + (f" ({now['redo']} of {now.get('redos', 2)})" if state == "fixing" else ""), "why": why, "locked": step_lock.is_locked(pd, step),
             "try": max(int(r.get("try") or 0) for r in recs), "at": max(str(r.get("at") or "") for r in recs),
             "seconds": round(sum(float(r.get("seconds") or 0) for r in recs), 1),
@@ -117,25 +117,36 @@ def _log(r: Request) -> dict[str, Any]:
 
 
 # ---------------------------------------------------------------- the buttons
-def _accept(pd: Path, step: int, reason: str) -> None:
+def accept(pd: Path, step: int, reason: str, only: set[str] | None = None, files: dict[str, str] | None = None) -> None:
     """Good enough: its errors are not reported again. A step that did not get to its end is gone through once more, past
-    what was accepted."""
+    what was accepted. only: these findings (one item of the pop-up, film_items.py); the step is accepted with its last one.
+    An item is accepted as it is now: made again, it is looked at again."""
+    from . import film_items
     steps = step_reports.load(pd)
     keys = [k for k in step_reports.keys_of(step) if (steps.get(k) or {}).get("state") == "error"]
     if not keys:
         raise PlanError(f"Step {step:02d} has no error to accept")
     for k in keys:
         rec = steps[k]
-        ok = {**(rec.get("accepted") or {}), **{p["id"]: p["text"] for p in rec.get("not_made") or []}}
-        for ident in ok:                                       # Steps 18 and 19 list them too
+        was = step_reports.accepted(pd, rec)
+        new = {p["id"]: p["text"] for p in rec.get("not_made") or [] if only is None or p["id"] in only}
+        ok = {**was, **new}
+        about = film_items.files_of(pd, k, set(new)) if files is None else {i: f for i, f in files.items() if i in new}
+        of = {**{i: v for i, v in (rec.get("accepted_files") or {}).items() if i in was},
+              **{i: {"file": rel, "mark": step_reports.mark(pd, rel)} for i, rel in about.items()}}
+        for ident in new:                                       # Steps 18 and 19 list them too
             kind, _, sid = ident.partition(":")
             if kind in ("keyframe", "clip") and sid:
                 attention.accept(pd, sid if kind == "keyframe" else f"clip:{sid}")
         note = reason or "no reason given"
+        if any(p["id"] not in ok for p in rec.get("not_made") or []):       # others still need the user
+            step_reports.update(pd, k, accepted=ok, accepted_files=of)
+            step_reports.add_log(pd, f"{autopilot_run.title(k)}: accepted by you: {', '.join(new.values())} ({note})", k, "step")
+            continue
         if rec.get("finished"):
-            step_reports.finish(pd, k, "accepted", accepted=ok, reason=note)
+            step_reports.finish(pd, k, "accepted", accepted=ok, accepted_files=of, reason=note)
         else:
-            step_reports.update(pd, k, state="check", again=True, accepted=ok, reason=f"accepted by you ({note}): it goes on from there")
+            step_reports.update(pd, k, state="check", again=True, accepted=ok, accepted_files=of, reason=f"accepted by you ({note}): it goes on from there")
         step_reports.add_log(pd, f"{autopilot_run.title(k)}: accepted by you: {note}", k, "step")
 
 
@@ -161,7 +172,7 @@ def _post(r: Request) -> dict[str, Any]:
     step = _step(r.body.get("step"))
     cfg = {**autopilot_run.load_settings(slug), **(r.body.get("cfg") if isinstance(r.body.get("cfg"), dict) else {})}
     if action == "accept":
-        _accept(pd, step, str(r.body.get("reason") or "").strip()[:500])
+        accept(pd, step, str(r.body.get("reason") or "").strip()[:500])
     elif action == "check":
         autopilot_run.check_step(slug, step, cfg)
     else:
@@ -211,7 +222,7 @@ def page_request(method: str, path: str, req: Request) -> Iterator[Callable[[Any
     """Around every route: a POST the user made (not the run's own) that makes something is written in the film's log, and
     during a run what it changed is kept from being taken for the run's own work."""
     slug = str(req.body.get("project") or "").strip() if method == "POST" and isinstance(req.body, dict) else ""
-    if not slug or step_lock.is_automatic() or not SLUG_RE.match(slug) or path == "/api/v2_film_run":
+    if not slug or step_lock.is_automatic() or not SLUG_RE.match(slug) or path in ("/api/v2_film_run", "/api/v2_film_item"):
         yield lambda _out: None
         return
     pd = project_dir(slug, "book")

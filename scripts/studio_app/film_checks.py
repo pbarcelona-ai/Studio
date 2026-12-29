@@ -16,6 +16,8 @@ from typing import Any
 
 import step_layout
 
+from . import item_edits
+
 Ask = Callable[[str], Any]
 Found = list[dict[str, str]]
 
@@ -171,7 +173,8 @@ def _clips(q: str, pd: Path, ask: Ask, want: dict) -> Found:
     shots = shots_of(_get(ask, f"/api/v2_keyframes?{q}"))
     if not any(drawn(s) for s in shots):
         return [_it("clips", "there is no keyframe to make a clip from (Step 18)")]
-    return [_it(f"clip:{s.get('id')}", f"{s.get('id')} has no clip") for s in shots if drawn(s) and not s.get("has_video")] \
+    return [_it(f"clip:{s.get('id')}", f"{s.get('id')} has no clip") for s in shots if drawn(s) and not s.get("has_video")
+            and not item_edits.left_out(pd, f"clip:{s.get('id')}")] \
         + _needs_you("clips", q, ask)
 
 

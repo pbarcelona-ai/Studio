@@ -17,7 +17,9 @@ import logging
 import threading
 from typing import Any
 
-from . import render_jobs
+from layout import project_dir as pdir
+
+from . import item_edits, render_jobs
 from .api import Request, route
 from .common import PlanError
 
@@ -34,8 +36,21 @@ def clip_queue(slug: str) -> tuple[list[str], int]:
     data = routes_get._v2_keyframes(Request(query={"project": [slug]}, body={}))
     shots = [sh for sc in (data.get("scenes") or []) for sh in (sc.get("shots") or []) if isinstance(sh, dict)]
     ready = [sh for sh in shots if sh.get("has_image") or sh.get("clip_source") == "text"]
-    todo = [str(sh.get("id") or "") for sh in ready if not sh.get("has_video") and sh.get("id")]
+    out = {i for i, e in item_edits.load(pdir(slug, "book")).items() if (e.get("values") or {}).get("left_out")}     # the user goes on without them
+    todo = [str(sh.get("id") or "") for sh in ready if not sh.get("has_video") and sh.get("id") and f"clip:{sh['id']}" not in out]
     return todo, len(ready) - len(todo)
+
+
+def request_of(slug: str, shot: str, text_model: str = "", fresh: bool = False) -> dict[str, Any]:
+    """What is asked of /api/v2_video_render for one clip: with the user's own motion prompt and model (film_items.py)."""
+    pd, mine = pdir(slug, "book"), f"clip:{shot}"
+    own = (item_edits.load(pd).get(mine) or {}).get("values") or {}
+    body: dict[str, Any] = {"project": slug, "id": shot, "engine": own.get("model") or "auto", "text_model": text_model}
+    if own.get("prompt"):
+        body["prompt"] = own["prompt"]
+    if "avoid" in own:
+        body["negative_prompt"] = own["avoid"]
+    return {**body, **({"fresh_seed": True} if fresh else {})}
 
 
 def render_all(slug: str, text_model: str = "", stage: tuple[int, int] | None = None, fresh: bool = False) -> dict[str, Any]:
@@ -58,8 +73,7 @@ def render_all(slug: str, text_model: str = "", stage: tuple[int, int] | None = 
             render_jobs.set_stage(stage[0] + round((stage[1] - stage[0]) * (i - 1) / len(todo)), f"Step 19: clip {i} of {len(todo)} ({shot})")
             render_jobs.log_line(f"  Animating {shot} ({i}/{len(todo)})…")
         try:
-            res = routes_post._v2_video_render(Request(query={}, body={"project": slug, "id": shot, "engine": "auto", "text_model": text_model,
-                                                                               **({"fresh_seed": True} if fresh else {})}))
+            res = routes_post._v2_video_render(Request(query={}, body=request_of(slug, shot, text_model, fresh)))
         except render_jobs.Cancelled:
             raise
         except Exception as e:  # noqa: BLE001  one shot that fails does not stop the film

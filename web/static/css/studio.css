@@ -3933,6 +3933,42 @@
 .film-settings #fsFile { margin: 0; font-size: 12px; overflow-wrap: anywhere; }
 @media (max-width: 600px) { .film-settings .fs-row { grid-template-columns: minmax(0, 1fr); } }
 
+/* On a phone nothing may be wider than the screen: the page would grow, and every window on it with it */
+@media (max-width: 600px) {
+  .home-topbar, .studio-header > div, .story-filename-box { flex-wrap: wrap; }
+  select, .story-filename-box input { max-width: 100%; min-width: 0; box-sizing: border-box; }
+}
+
+/* One item of a step in Make Full Film (film_items.js) */
+.film-item { width: min(860px, 96vw); max-width: 96vw; max-height: 94vh; overflow: auto; box-sizing: border-box; padding-bottom: 0; }
+.film-item [hidden] { display: none !important; }
+.film-item .btn, .film-item select, .film-item input:not([type=radio]) { min-height: 48px; }
+.film-item select, .film-item input:not([type=radio]), .film-item textarea { width: 100%; box-sizing: border-box; padding: 8px; font: inherit; background: var(--c-field); color: var(--c-strong); border: 1px solid var(--c-line); border-radius: 6px; }
+.film-item textarea { resize: vertical; min-height: 60px; }
+.film-item h2:focus { outline: none; }
+.film-item h3 { font-size: 15px; color: var(--c-strong); overflow-wrap: anywhere; }
+.film-item #fiState, .film-item .fi-hint { font-size: 13px; color: var(--c-text); margin: 4px 0; }
+.film-item .err { color: var(--c-red); }
+.film-item .fi-problem { border-left: 3px solid var(--c-red); padding: 2px 10px; margin: 8px 0; overflow-wrap: anywhere; }
+.film-item .fi-problem p { margin: 4px 0; color: var(--c-strong); }
+.film-item dl { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 2px 12px; margin: 4px 0; font-size: 13px; }
+.film-item dt { font-weight: 600; }
+.film-item dd { margin: 0; }
+.film-item fieldset { border: 1px solid var(--c-line); border-radius: 8px; padding: 8px; margin: 8px 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 220px), 1fr)); gap: 10px; min-width: 0; }
+.film-item .fi-try img, .film-item .fi-try video { width: 100%; height: 160px; object-fit: contain; background: var(--c-field); border-radius: 6px; display: block; }
+.film-item .fi-try audio { width: 100%; }
+.film-item .fi-try label { display: flex; gap: 8px; align-items: center; min-height: 48px; cursor: pointer; }
+.film-item input[type=radio] { width: 22px; height: 22px; margin: 0; }
+.film-item .fi-field { margin: 12px 0; }
+.film-item .fi-label { display: flex; gap: 8px; align-items: baseline; margin-bottom: 4px; }
+.film-item .fi-yours { font-size: 12px; color: var(--c-ok); }
+.film-item .fi-more { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 6px; }
+.film-item #fiReference img { max-width: 220px; max-height: 160px; margin-top: 6px; border-radius: 6px; }
+.film-item .fi-foot { position: sticky; bottom: 0; display: flex; flex-wrap: wrap; gap: 8px; background: var(--c-sunk); padding: 8px 0; border-top: 1px solid var(--c-line); }
+.film-item #fiMsg { flex: 1 0 100%; margin: 0; min-height: 1.3em; overflow-wrap: anywhere; }
+@media (max-width: 600px) { .film-item .fi-foot { gap: 6px; } .film-item .fi-foot .btn { flex: 1 1 45%; padding: 4px 8px; } .film-item dl { grid-template-columns: minmax(0, 1fr); } }
+@media (max-height: 560px) { .film-item .fi-foot { position: static; } }
+
 /* The Make Full Film window: the steps and the running log (film_run.js) */
 .film-run { width: min(1240px, 96vw); max-width: 96vw; max-height: 94vh; box-sizing: border-box; padding-bottom: 0; }
 .film-run progress { width: 100%; height: 8px; accent-color: var(--c-tungsten); }

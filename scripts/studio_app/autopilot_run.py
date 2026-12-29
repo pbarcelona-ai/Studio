@@ -48,7 +48,7 @@ from urllib.parse import parse_qs, urlsplit
 import film_settings
 import step_reports
 
-from . import clip_batch, film_checks, film_qa, render_jobs, step_numbers
+from . import clip_batch, film_checks, film_qa, item_edits, render_jobs, step_numbers
 from .api import Request, dispatch, route
 from .common import PlanError
 
@@ -390,9 +390,19 @@ def _stamp(slug: str, step: int) -> None:
 def _audit(slug: str, *steps: int) -> bool:
     """The 🔍 Audit of each step, with its fixes applied; one that fails is noted and the run goes on (Stop still stops).
     A step whose saved audit is still current is not audited again. True when an audit ran."""
-    ran = False
     if _again():                                       # only one item is made again: its step was audited just now
         return False
+    from . import film_items
+    pd = _project(slug)
+    mine = film_items.yours(slug, pd, steps)           # the texts the user wrote in the pop-up: no audit changes them
+    try:
+        return _audit_steps(slug, *steps)
+    finally:
+        film_items.keep(slug, pd, mine)
+
+
+def _audit_steps(slug: str, *steps: int) -> bool:
+    ran = False
     for step in steps:
         _on(f"{step:02d}")
         saved = _fresh_report(slug, step)
@@ -497,7 +507,7 @@ def _props_and_backdrops(slug: str, q: str, visual: str) -> None:
         _say(f"  Rendering Step 10 {'backdrop' if kind == 'backdrop' else 'prop'} {it['name']}…")
         try:
             _call("POST", "/api/v2_prop_backdrop_render", {"project": slug, "id": it.get("id") or "", "name": it["name"],
-                                                            "kind": kind, "use_ref": bool(it.get("ref_url")), "engine": visual, **_again()})
+                                                            "kind": kind, "use_ref": bool(it.get("ref_url")) and item_edits.value(_project(slug), f"prop:{it['name']}", "use_ref") != "no", "engine": visual, **_again()})
         except StepFailed as e:
             _not_made(f"prop:{it['name']}", f"{it['name']} not made: {e}")
 
@@ -748,6 +758,11 @@ class _Film:
         self.dialect, self.mood = str(self.cfg.get("dialect") or ""), str(self.cfg.get("scoreMood") or "")
         self.rating = str(self.cfg.get("rating") or "keep").strip().lower()
         self.engines = pick_engines(self.slug, self.cfg)
+        self.engines.update({k: m for k in ("score", "foley") if (m := item_edits.value(self.pd, k, "model"))})     # the user's own
+        if item_edits.left_out(self.pd, "score"):    # the user goes on without it (film_items.py)
+            self.engines["score"] = "none"
+        if item_edits.left_out(self.pd, "foley"):
+            self.engines["foley"] = ""
         w = {k: v for k, v in (self.writer or {}).items() if k in ("engine", "claude_model") and v}
         self.writer = w if w.get("engine") else {}
         self.aspect = _aspect(self.slug)             # the project's frame (Step 02): Steps 18 and 23 use it
@@ -779,7 +794,7 @@ class _Film:
         return {"shots": self.shots, "score": self.engines["score"], "foley": self.engines["foley"], "voice": self.engines.get("voice", "")}
 
     def accepted(self, key: str) -> set[str]:
-        return set((step_reports.load(self.pd).get(key) or {}).get("accepted") or {})
+        return set(step_reports.accepted(self.pd, step_reports.load(self.pd).get(key) or {}))
 
     def minutes(self) -> float:
         """The film's length (Step 06): the window's, else the user's, else worked out from the story."""
@@ -897,7 +912,8 @@ def _p13_sets(f: _Film) -> None:
         _say(f"  Rendering Step 13 set plate for {p['name']}…")
         try:
             _call("POST", "/api/v2_set_render", {"project": f.slug, "name": p["name"], "view_id": "main", "view_label": "Establishing View",
-                                                 "description": p["description"], "lighting": p["lighting"], "engine": f.visual, **_again()})
+                                                 "description": p["description"], "lighting": p["lighting"], "engine": f.visual,
+                                                 "use_ref": item_edits.value(f.pd, f"set:{p['name']}", "use_ref") != "no", **_again()})
         except StepFailed as e:
             _not_made(f"set:{p['name']}", f"{p['name']} not made: {e}")
 
@@ -956,6 +972,17 @@ def _p15_voices(f: _Film) -> None:
     _audit(slug, 15, 16)
 
 
+def make_sound(f: _Film, kind: str) -> None:
+    """The music ("score") or the sound effects ("foley"), from the user's own words and model when they gave them."""
+    engine = f.engines[kind]
+    if engine in ("", "none"):
+        raise StepFailed("this film has no music: choose a model for it here, and it has" if engine else "no model for it is installed (Models & Hardware)")
+    prompt = item_edits.value(f.pd, kind, "prompt") or (
+        _score_text(f.slug, f.mood) if kind == "score" else "the sounds of what is on screen, no music, no voices")
+    _call("POST", "/api/v2_sound_design_render", {"project": f.slug, "kind": kind, "engine": engine, "prompt": prompt,
+                                                  **({"mood": f.mood} if kind == "score" else {})})
+
+
 def _p17_score(f: _Film) -> None:
     """The music by a music model, or none (#1: the preview synth is never the film's score)."""
     engine = f.engines["score"]
@@ -969,8 +996,7 @@ def _p17_score(f: _Film) -> None:
         _say("  ✓ The score that is there is kept (Redo this step makes a new one).")
     else:
         _stage(70, f"Step 17: Scoring the film ({f.mood or 'cinematic'}) with {engine}…")
-        _call("POST", "/api/v2_sound_design_render", {"project": f.slug, "kind": "score", "mood": f.mood,
-                                                      "engine": engine, "prompt": _score_text(f.slug, f.mood)})
+        make_sound(f, "score")
         _say("  ✓ Score rendered.")
     _audit(f.slug, 17)
 
@@ -1015,6 +1041,25 @@ def _p19_clips(f: _Film) -> None:
 
 
 def _p20_polish(f: _Film) -> None:
+    kept = f.accepted("19")                      # a clip the user accepted stays accepted when its mouth or size is done
+    try:
+        _polish(f)
+    finally:
+        _still_accepted(f.pd, "19", kept)
+
+
+def _still_accepted(pd: Path, key: str, ids: set[str]) -> None:
+    """These items are still accepted, as their files are now."""
+    from . import attention
+    rec = step_reports.load(pd).get(key) or {}
+    of = {i: {**v, "mark": step_reports.mark(pd, v["file"])} if i in ids else v for i, v in (rec.get("accepted_files") or {}).items()}
+    if of != (rec.get("accepted_files") or {}):
+        step_reports.update(pd, key, accepted_files=of)
+    for sid in {i.split(":")[1] for i in ids if i.startswith("clip:")}:
+        attention.accept(pd, f"clip:{sid}")
+
+
+def _polish(f: _Film) -> None:
     _stage(88, "Step 20: Lip-syncing speaking shots (engine chosen by style)…")
     try:
         ls = _call("POST", "/api/v2_lipsync_run", {"project": f.slug, "mode": str(_yours(f.slug, "polish.lipsync") or "auto")}) or {}
@@ -1034,9 +1079,10 @@ def _p17_effects(f: _Film) -> None:
     """MMAudio listens to the clips themselves, so the sounds land on what is seen (#1)."""
     engine = f.engines["foley"]
     _stage(89, f"Step 17: Sound effects from the clips{f' ({engine})' if engine else ''}…")
-    if engine:
-        _call("POST", "/api/v2_sound_design_render", {"project": f.slug, "kind": "foley", "engine": engine,
-                                                      "prompt": "the sounds of what is on screen, no music, no voices"})
+    if item_edits.left_out(f.pd, "foley"):
+        _say("  ✓ No sound effects: you left them out.")
+    elif engine:
+        make_sound(f, "foley")
         _say("  ✓ Effects track rendered.")
     elif _yours(f.slug, "sound.foley_model"):
         _not_made("foley", "the effects model you picked is not installed: the film has no effects track")
@@ -1235,7 +1281,7 @@ def _report(f: _Film, d: _Doing, how: str, finished: bool) -> list[str]:
             p.update(d.redone.get(p["id"], {}))
             p.pop("file", None)
         mended = [i for i in d.redone if not any(i == p["id"] for p in d.not_made[k])] if k == d.keys[-1] else []
-        ok = rec.get("accepted") or {}
+        ok = step_reports.accepted(f.pd, rec)
         locked = how == "check" and _left_alone(f.slug, k)
         new = [] if locked else [p for p in d.not_made[k] if p["id"] not in ok]
         state = "error" if new else "accepted" if ok and d.not_made[k] else "passed"
@@ -1248,7 +1294,7 @@ def _report(f: _Film, d: _Doing, how: str, finished: bool) -> list[str]:
             used={"steps": {x: step_reports.version(f.pd, x) for x in step_reports.NEEDS[k]},
                   "settings": step_reports.settings_of(f.pd, k),
                   "models": {"pictures": f.visual, **f.engines}},
-            **({"reason": "approved by you"} if locked else {"reason": "", "accepted": {}} if state == "passed" else {}))
+            **({"reason": "approved by you"} if locked else {"reason": "", "accepted": {}, "accepted_files": {}} if state == "passed" else {}))
         n_bad, n_warn = len(new), len(d.warnings[k])
         words = {"passed": "passed", "accepted": "accepted by you", "stopped": "not finished",
                  "error": f"completed with {n_bad} error{'s' if n_bad > 1 else ''}"}[state]
@@ -1289,7 +1335,7 @@ def make_step(f: _Film, keys: tuple[str, ...], how: str = "run", why: str = "") 
                 _redo_faults(f, d, fn)
                 finished = not any(p["id"] in ("film", "stopped") for ps in d.not_made.values() for p in ps)
         if how == "check" and any(d.not_made.values()) and not _left_alone(f.slug, keys[0]):
-            ok = {k: (steps.get(k) or {}).get("accepted") or {} for k in keys}
+            ok = {k: step_reports.accepted(f.pd, steps.get(k) or {}) for k in keys}
             if any(p["id"] not in ok[k] for k in keys for p in d.not_made[k]):
                 return make_step(f, keys, "run", "something is missing")
         bad = _report(f, d, how, finished)
@@ -1361,7 +1407,7 @@ def run(slug: str, cfg: dict[str, Any], look_recipe: dict[str, Any] | None = Non
             _say("↻ Every step is done and nothing changed since: nothing to make again (choose Force restart to make the film again).")
         if bad:
             steps = step_reports.load(f.pd)
-            faults = [p for k in bad for p in steps[k].get("not_made") or [] if p["id"] not in (steps[k].get("accepted") or {})]
+            faults = [p for k in bad for p in steps[k].get("not_made") or [] if p["id"] not in step_reports.accepted(f.pd, steps[k])]
             raise StepFailed(f"{', '.join(title(k) for k in bad)}: completed with {len(faults)} error(s): {faults[0]['text']}"
                              + (" (all are listed above)" if len(faults) > 1 else "")
                              + ". Fix it, make the step again or accept it as it is, then press Continue.")
@@ -1393,12 +1439,12 @@ def run_step(slug: str, key: str, cfg: dict[str, Any], *args: Any) -> dict[str, 
         return {"status": "ok", "project": slug, "step": key}
 
 
-def check_step(slug: str, step: int, cfg: dict[str, Any]) -> dict[str, Any]:
-    """Only look at a step (Approve & Next, Check): its report, with nothing made."""
+def check_step(slug: str, step: int, cfg: dict[str, Any], keys: tuple[str, ...] = ()) -> dict[str, Any]:
+    """Only look at a step (Approve & Next, Check), or at these parts of it: its report, with nothing made."""
     with _logged(slug):
         f = _Film(slug, cfg)
         out: list[str] = []
-        for k in step_reports.keys_of(step):
+        for k in keys or step_reports.keys_of(step):
             old = step_reports.load(f.pd).get(k) or {}
             d = _NOW.doing = _Doing(f.pd, (k,), {k: int(old.get("try") or 0)})
             try:

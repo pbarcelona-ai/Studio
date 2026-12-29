@@ -5497,6 +5497,35 @@ projects/characters/main/references/adam/ref_02.png" autocomplete="off"></textar
   <div class="fs-foot"><button type="button" class="btn btn--ghost" id="frSave">Save the log as text</button>
     <button type="button" class="btn btn--primary" id="frClose">Close</button></div>
 </dialog>
+<dialog id="filmItemDlg" class="step-files-dialog film-item" aria-labelledby="fiTitle" aria-describedby="fiState">
+  <h2 id="fiTitle" tabindex="-1">Step</h2>
+  <p id="fiState"></p>
+  <p id="fiPick"><label for="fiItem">Item</label> <select id="fiItem"></select></p>
+  <p id="fiNone">This step has no items of its own. Open the step to change it.</p>
+  <div id="fiBody">
+    <h3 id="fiName"></h3>
+    <div id="fiWhat"></div>
+    <fieldset id="fiTries"></fieldset>
+    <button type="button" class="btn btn--secondary" id="fiUse">Use this one</button>
+    <div id="fiFields"></div>
+    <div class="fi-files">
+      <p id="fiUploadBox"><label for="fiUpload" id="fiUploadText">Use my own picture</label> <input type="file" id="fiUpload"></p>
+      <div id="fiReferBox"><label for="fiRefer">Draw it from my reference picture</label> <input type="file" id="fiRefer" accept="image/png,image/jpeg,image/webp"><div id="fiReference"></div></div>
+    </div>
+    <div class="fi-field"><label for="fiNote">What was wrong, what I did (optional)</label><textarea id="fiNote" rows="2" maxlength="2000"></textarea></div>
+  </div>
+  <div class="fi-foot">
+    <p id="fiMsg" role="status" aria-live="polite"></p>
+    <button type="button" class="btn btn--primary" id="fiGo">Save &amp; continue</button>
+    <button type="button" class="btn btn--secondary" id="fiTry">Try this item again</button>
+    <button type="button" class="btn btn--secondary" id="fiAccept">Accept as it is</button>
+    <button type="button" class="btn btn--ghost" id="fiLeave">Leave it out</button>
+    <button type="button" class="btn btn--ghost" id="fiSave">Save</button>
+    <button type="button" class="btn btn--ghost" id="fiOpen">Open step</button>
+    <button type="button" class="btn btn--ghost" id="fiStop" hidden>Stop the run</button>
+    <button type="button" class="btn btn--ghost" id="fiClose">Close</button>
+  </div>
+</dialog>
 <dialog id="invCheckDlg" class="step-files-dialog inv-check" aria-labelledby="invCheckTitle" aria-describedby="invCheckIntro">
   <form method="dialog">
     <h2 id="invCheckTitle">Your models changed</h2>
@@ -5527,6 +5556,7 @@ projects/characters/main/references/adam/ref_02.png" autocomplete="off"></textar
 <script src="/static/js/data_folders.js" defer></script>
 <script src="/static/js/film_settings.js" defer></script>
 <script src="/static/js/film_run.js" defer></script>
+<script src="/static/js/film_items.js" defer></script>
 <script src="/static/js/canvas_studio.js" defer></script>
 <script src="/static/js/draggable_popups.js" defer></script>
 <script src="/static/js/menubar.js" defer></script>

@@ -231,6 +231,22 @@ def stale(pd: Path, key: str, rec: dict[str, Any], versions: dict[str, str] | No
     return "", ""
 
 
+def mark(pd: Path, rel: str) -> str:
+    """What tells one version of a file from the next ("": it is not there)."""
+    import step_layout
+    try:
+        st = (step_layout.project_path(pd) / rel).stat()
+    except OSError:
+        return ""
+    return f"{st.st_size}-{st.st_mtime_ns}"
+
+
+def accepted(pd: Path, rec: dict[str, Any]) -> dict[str, str]:
+    """What the user accepted of a step and is still as it was then: an item that was made again since is not accepted."""
+    of = rec.get("accepted_files") or {}
+    return {i: t for i, t in (rec.get("accepted") or {}).items() if i not in of or mark(pd, of[i]["file"]) == of[i]["mark"]}
+
+
 def versions_now(pd: Path) -> dict[str, str]:
     return {k: version(pd, k) for k in KEYS}
 

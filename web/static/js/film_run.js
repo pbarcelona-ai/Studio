@@ -61,6 +61,7 @@
       box.append(d);
     }
     const act = el("div", "fr-actions"), name = `Step ${s.step}`, going = view.running;
+    if (window.FilmItems) act.append(button(s.state === "error" ? "Look and fix" : "Look at its items", `Look at the items of ${name}`, () => window.FilmItems.open(project, s.step), s.state === "error" ? "btn--primary" : ""));
     act.append(button("Edit this step", `Edit ${name}`, () => { close(); go(s.step); }));
     if (!going) {
       if (s.state !== "waiting") act.append(button("Check", `Check ${name}`, () => send({ action: "check", step: s.step }, `${name} was checked.`)));
@@ -168,15 +169,18 @@
     $("frGo").hidden = v.running || !v.next_step;
     $("frGo").textContent = v.started ? "Continue" : "Make Full Film";
     $("frWatch").hidden = v.running || !!v.next_step;
+    if (needs.length && !v.running && window.FilmItems && $("filmRunDlg").open) window.FilmItems.open(project, needs[0].step, "", true);      // not when the user closed it for these errors
     if (ended && needs.length) { const r = rows.get(needs[0].step); r.box.open = true; r.box.scrollIntoView({ block: "nearest" }); }
   }
 
-  function plan() { clearTimeout(timer); if ($("filmRunDlg").open) timer = setTimeout(tick, view && view.running ? EVERY : EVERY * 5); }
+  function plan() { clearTimeout(timer); if ($("filmRunDlg").open || (view && view.running)) timer = setTimeout(tick, view && view.running ? EVERY : EVERY * 5); }
   async function tick() {
     const of = project;
     try {
       const v = await api(`/api/v2_film_run?project=${encodeURIComponent(of)}`);
+      const was = view && view.running;
       if (of === project && !busy) { draw(v); await readLog(); if ($("frMsg").dataset.lost) { delete $("frMsg").dataset.lost; say(""); } }
+      if (was && !v.running && !$("filmRunDlg").open && v.steps.some((s) => s.state === "error") && ($("proj") || {}).value === of) await open(of);      // it waits for the user, who closed the window
     } catch (e) { $("frMsg").dataset.lost = "1"; say("Studio does not answer. Trying again…", true); }
     plan();
   }
@@ -192,7 +196,7 @@
     $("frTitle").textContent = `Making the film: ${project}`;
     if (!dlg.open) { if (typeof dlg.showModal === "function") dlg.showModal(); else dlg.setAttribute("open", ""); }
     $("frLog").scrollTop = $("frLog").scrollHeight;
-    plan();
+    draw(view); plan();
   }
   function close() { const dlg = $("filmRunDlg"); if (typeof dlg.close === "function") dlg.close(); else { dlg.removeAttribute("open"); dlg.dispatchEvent(new Event("close")); } }
 
@@ -207,8 +211,8 @@
     $("frStop").addEventListener("click", () => send({ action: "stop" }, "Stopped. Everything made so far is kept."));
     $("frGo").addEventListener("click", () => { const first = !view.started; if (first) close(); window.v2LaunchFullFilm({ continueRun: !first }); });
     $("frWatch").addEventListener("click", () => { close(); go(23); });
-    dlg.addEventListener("close", () => { clearTimeout(timer); const at = document.querySelector("#pipelinePhasesBar .step-pill.active"); if (at) at.click(); });   // the step shows what was made
+    dlg.addEventListener("close", () => { plan(); const at = document.querySelector("#pipelinePhasesBar .step-pill.active"); if (at) at.click(); });   // the step shows what was made
   }
-  window.FilmRun = { open };
+  window.FilmRun = { open, tell: (text) => say(text), edit: (n) => { close(); go(n); } };
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", init); else init();
 })();

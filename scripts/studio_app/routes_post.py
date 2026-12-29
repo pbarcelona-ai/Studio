@@ -4033,6 +4033,9 @@ def _render_keyframe_local_or_gemini(
     follows = prompt_formulas.report(prompt, formula or ("i2i" if is_edit else "t2i"), negative=extra_negative)
     if follows["message"]:
         log.info("prompt of %s: %s", out_png.name, follows["message"])
+    from studio_app import item_edits
+    if avoid := item_edits.of_picture(out_png).get("avoid", "").strip():      # the words the user wants kept out of this item
+        extra_negative = ", ".join(x for x in (extra_negative.strip(), avoid) if x)
     eng = _keyframe_engine(out_png, str(engine or "auto").strip().lower())
     ref_fingerprints: list[str] = []
     ref_digests: list[str] = []
@@ -5510,6 +5513,9 @@ def _v2_workflow_sync_event(r: Request):
 def _infer_step_default_model(out_path: Path) -> str:
     """Resolve the user's selected default local model for the pipeline step owning `out_path`."""
     low = out_path.as_posix().lower()
+    from studio_app import item_edits
+    if mine := item_edits.of_picture(out_path).get("model"):          # the item's own model (the pop-up of Make Full Film)
+        return mine
     step_num = ""
     for part, step in (("/assets/props/", step_numbers.PROPS), ("/assets/cast_refs/", step_numbers.CAST), (f"/{step_home.CAST_PICTURES}/", step_numbers.CAST),
                        ("/turnarounds/", step_numbers.TURNAROUNDS), ("/assets/sets/", step_numbers.SETS),
