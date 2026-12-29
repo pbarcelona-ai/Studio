@@ -112,14 +112,45 @@ def _worn(text: str) -> set[str]:
     return {g.lower() for g in re.findall(rf"(?i)\b({_GARMENT_RE})\b", str(text or ""))} - {"hair", "eyes", "fur", "coat"}
 
 
+_SAYS = (r"(?:said|says|asked|asks|replied|replies|answered|answers|whispered|whispers|shouted|shouts|cried|cries|called|calls|yelled|yells|muttered|mutters|"
+         r"murmured|murmurs|added|adds|exclaimed|laughed|laughs|sighed|sighs|repeated|repeats|began|continued|told|snapped|growled|breathed|gasped|agreed|"
+         r"announced|declared|explained|insisted|promised|warned|admitted|begged|joked|teased|sang|sings|mumbled|grumbled|screamed|hissed)")
+_WHO = r"((?:[A-Z][\w'’-]*)(?:\s[A-Z][\w'’-]*){0,2})"
+_QUOTE_RE = re.compile(r"[\"“]([^\"”“]{2,400})[\"”]")
+_AFTER = re.compile(rf"^\s*(?:{_WHO}\s+(?:[a-z]+ly\s+)?{_SAYS}|{_SAYS}\s+(?:the\s+)?(?:old\s+|young\s+|little\s+)?{_WHO})\b")
+_BEFORE = re.compile(rf"{_WHO}\s+(?:[a-z]+ly\s+)?{_SAYS}\b[^.!?\"”]{{0,40}}$")
+_NOBODY = {"He", "She", "It", "They", "I", "We", "You", "The", "A", "An", "Then", "But", "And", "His", "Her", "Their", "When", "As", "At", "In", "On", "No", "Yes"}
+
+
 def spoken_lines(text: str) -> list[dict[str, str]]:
-    """Lines written as Name: "words" in the input, word for word."""
-    out = []
-    for m in _LINE_RE.finditer(str(text or "")):
+    """The input's spoken lines, word for word and in its order: Name: "words", and the quotations of a story ("Still trying?"
+    Tobias asked.), these with "from": "prose". A quoted title or a word in quotation marks is no line. The speaker of a prose line is
+    "" when the text names nobody beside it."""
+    text = str(text or "")
+    found: dict[int, dict[str, str]] = {}
+    taken: list[tuple[int, int]] = []
+    for m in _LINE_RE.finditer(text):
         who = m.group(1).strip()
         if len(who.split()) <= 4:
-            out.append({"speaker": who, "text": " ".join(m.group(2).split())})
-    return out
+            found[m.start()] = {"speaker": who, "text": " ".join(m.group(2).split())}
+            taken.append(m.span())
+    at = 0
+    for par in re.split(r"(\n\s*\n)", text):
+        speaker, end = "", 0
+        for m in _QUOTE_RE.finditer(par):
+            words, start = " ".join(m.group(1).split()), at + m.start()
+            before, after = par[end:m.start()], par[m.end():m.end() + 80]
+            hit = _AFTER.search(after)
+            near = (hit.group(1) or hit.group(2)) if hit else (b.group(1) if (b := _BEFORE.search(before)) else "")
+            if not near and (s := re.search(rf"(?:^|[.!?]\s+){_WHO}\s+[a-z][^.!?]*[.!?]?\s*$", before.strip())):
+                near = s.group(1)                              # Marta looked up. "It sang once."
+            near = "" if near.split(" ")[0] in _NOBODY else re.sub(r"['’]s$", "", near)
+            speaker, end = near or speaker, m.end()
+            if any(a <= start < b for a, b in taken) or len(words.split()) < 2 or not (hit or near or re.search(r"[.!?,…—-]$", words)):
+                continue
+            found[start] = {"speaker": speaker, "text": words[:-1] + "." if words.endswith(",") else words, "from": "prose"}
+        at += len(par)
+    return [found[k] for k in sorted(found)]
 
 
 SYSTEM = ("You read a story, treatment or screenplay and list only the facts it states. You never add, guess or "

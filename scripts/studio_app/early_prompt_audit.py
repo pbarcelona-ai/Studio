@@ -33,6 +33,7 @@ from pathlib import Path
 from typing import Any
 
 import look_guard
+import screenplay
 from studio_app import audit_models
 from studio_app import upstream_policy
 from studio_app import step_home
@@ -167,6 +168,8 @@ def _make_issue(
             summ = str(opt.get("summary") or opt.get("description") or "").strip()
             if str(field or "").strip().lower() in ("token", "description", "appearance") and look_guard.is_advice(rep):
                 continue                                 # what to do about a description is not a description
+            if rep and element_type and screenplay.damaged(rep) and not screenplay.damaged(current_text):
+                continue                                 # words cut out of a sentence are no fix
             if lbl and (rep or opt.get("keep_original")):
                 clean_opts.append({
                     "label": lbl,
@@ -185,7 +188,10 @@ def _fallback_conflict_options(current_text: str, highlight: str, issue: str) ->
     cur = str(current_text or "").strip()
     hl = str(highlight or "").strip()
     opts: list[dict[str, str]] = []
-    if hl and hl.lower() in cur.lower():
+    at = cur.lower().find(hl.lower()) if hl else -1
+    # only whole sentences are taken out: a phrase out of the middle left "lifts from the bench,. It sings", and took the robin's flight
+    whole = at >= 0 and (at == 0 or cur[:at].rstrip()[-1:] in ".!?") and (hl[-1] in ".!?" or cur[at + len(hl):].strip() == "")
+    if whole:
         removed = re.sub(re.escape(hl), "", cur, count=1, flags=re.IGNORECASE)
         removed = re.sub(r"\s{2,}", " ", removed).replace(" ,", ",").replace(" .", ".").strip(" ,;-")
         if removed and removed != cur:

@@ -512,9 +512,13 @@ class ReadItIn:
                     "(visual match, sound bridge, thematic echo, or clean establishing handoff) so the story always reads and plays effortlessly. "
                     + PROMPT_BASELINES["scene"] + " " + PROMPT_BASELINES["dialogue"] + " " + story_standards.brief(8))
 
-    def act_scenes(self, act: dict, n: int, of: int, treatment: str, plan: dict, cov: dict, prev: dict | None, seconds: float) -> list[dict]:
+    def act_scenes(self, act: dict, n: int, of: int, treatment: str, plan: dict, cov: dict, prev: dict | None, seconds: float,
+                   others: list[dict] | None = None) -> list[dict]:
         self.say("screenplay", f"Your screenwriter is writing act {n} of {of}" + (" (episode)" if self.series else ""))
         cont = f"\n\nTHE PREVIOUS ACT'S LAST SCENE (continue from it):\n{json.dumps(prev, ensure_ascii=False)}" if prev else ""
+        if others:      # the plan and the treatment tell the whole film: act 1 wrote the ending too, and act 2 told it again
+            cont += ("\n\nTHE OTHER ACTS (written separately. NOT yours: nothing of these beats may happen in your act, and no line of them is spoken in it):\n"
+                     + json.dumps([{"act": o["n"], "beats": [f"{b.get('name', '')}: {b.get('description', '')}" for b in o.get("beats") or []]} for o in others], ensure_ascii=False))
         d = self.ask(f"Write the screenplay of act {n} ({act['name']}), about {round(seconds)} seconds of screen time in total, covering these beats in "
                      f"order. {self.SCREEN_RULES} " + self.rules() + f" Reply as JSON: {self.SCENE_SCHEMA}\n\nTHIS ACT:\n{json.dumps(act, ensure_ascii=False)}"
                      f"\n\nCHARACTERS:\n{json.dumps(cov.get('characters', []), ensure_ascii=False)}\n\nADAPTATION PLAN:\n{json.dumps(plan, ensure_ascii=False)}"
@@ -605,8 +609,12 @@ class ReadItIn:
                 out += [s for _, s in mine]
                 continue
             self.say("critique", f"Your screenwriter is revising act {a} of {len(acts_used)} (round {r})")
+            # without the other acts, each was revised as if it were the whole film: the ending came twice and the clothes changed
+            near = out[-2:] + [s for i, s in numbered if s.get("act", 1) > a][:2]
+            rest = ("\n\nTHE SCENES BESIDE THEM (other acts. Do NOT rewrite them or repeat what happens or is said in them; the clothes, places and props stay as "
+                    "they are there):\n" + json.dumps([{"heading": s.get("heading"), "elements": s.get("elements")} for s in near], ensure_ascii=False)) if near else ""
             d = self.ask(f"Revise these scenes of act {a} using the notes. Keep what works; keep the scene blocks accurate. {self.SCREEN_RULES} "
-                         f"{PROMPT_BASELINES['edit']} " + self.rules() + f" Reply with the whole revised act as JSON: {self.SCENE_SCHEMA}\n\nNOTES:\n{json.dumps(notes, ensure_ascii=False)}"
+                         f"{PROMPT_BASELINES['edit']} " + self.rules() + f" Reply with the whole revised act as JSON: {self.SCENE_SCHEMA}{rest}\n\nNOTES:\n{json.dumps(notes, ensure_ascii=False)}"
                          f"\n\nSCENES (numbered as in the whole script):\n" + json.dumps([{"number": i, **s} for i, s in mine], ensure_ascii=False),
                          "screenwriter", f"read it in: revision round {r}", check_scenes)
             out += [{**screenplay.clean_scene(s), "block": s["block"], "act": a} for s in d["scenes"]]
@@ -708,7 +716,8 @@ class ReadItIn:
             if a["n"] in written:
                 continue
             prev = next((s for s in reversed(scenes)), None)
-            scenes += self.act_scenes(a, i, len(acts), treatment, plan, cov, prev, float(a["share"]) / total * self.settings["target_minutes"] * 60)
+            scenes += self.act_scenes(a, i, len(acts), treatment, plan, cov, prev, float(a["share"]) / total * self.settings["target_minutes"] * 60,
+                                      [o for o in acts if o["n"] != a["n"]])
             write_json(self.dir / "screenplay.partial.json", {"stamp": self.stamp, "scenes": scenes})      # a stopped job carries on per act
         (self.dir / "screenplay.partial.json").unlink(missing_ok=True)
         return {"scenes": scenes}

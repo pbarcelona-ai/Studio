@@ -361,6 +361,9 @@ def _08(slug: str, pd: Path, ask: Ask, want: dict) -> Iterator[Finding]:
             now = story_traits.traits(story_traits.about(text, n, names))
             for trait, want, got in story_traits.differ(t, now, missing=False):
                 yield _bad(f"script:{sid}:{n}:{trait}", f"{sid}, {n}", f"{want} (as in the story)", got)
+    yield from _twice_or_damaged(script, story_facts.source_text(pd))
+    if not screenplay_check.prose_fits(pd, story_facts.load(pd).get("lines") or []):
+        yield _note("story lines", "The story's characters say more than fits in this film: which of their lines the script keeps was not checked.")
     for x in screenplay_check.missing_lines(pd):
         line = str(x.get("text") or x.get("line") or "")
         if x.get("reworded"):
@@ -380,6 +383,46 @@ def _08(slug: str, pd: Path, ask: Ask, want: dict) -> Iterator[Finding]:
         yield _note("script:length", f"The script has {pages:.1f} pages for a film of {now:g} min: a page is about a minute.")
 
 
+def _twice_or_damaged(script: dict[str, Any], story: str) -> Iterator[Finding]:
+    """The same line in two scenes (the ending told twice), and sentences with words cut out of them."""
+    import screenplay
+
+    from . import step_standards
+    said: dict[tuple[str, str], str] = {}
+    told = " ".join(re.findall(r"[\w']+", story.lower()))
+    for sid, doc in sorted(script.items()):
+        for n, e in enumerate(step_standards._elements(doc)):
+            text = str(e.get("text") or "")
+            if (at := screenplay.damaged(text)):
+                yield _bad(f"script:{sid}:cut:{n}", sid, "whole sentences", f'one with words cut out of it ("{at}")')
+            words = re.findall(r"[\w']+", text.lower())
+            if e.get("type") != "dialogue" or len(words) < 3:
+                continue
+            who, line = str(e.get("character") or "").upper(), " ".join(words)
+            if said.setdefault((who, line), sid) != sid and told.count(line) < 2:
+                yield _bad(f"script:{sid}:twice:{line[:40]}", sid, "each line once", f'{who} says "{text[:80]}" again: it is already in {said[(who, line)]}')
+
+
+def _clothes_change(chars: list[dict[str, Any]], script: dict[str, Any]) -> Iterator[Finding]:
+    """Other clothes in the next scene, in the same place at the same time."""
+    order = sorted(script)
+    for c in chars:
+        by: dict[str, str] = {}
+        for o in _dict(c.get("record")).get("outfits") or []:
+            said = str(_dict(o).get("scenes") or "")
+            ends = re.findall(r"S\d{3}", said)
+            span = len(ends) == 2 and bool(re.search(r"S\d{3}\s*[-–]\s*S\d{3}", said))
+            for s in order:
+                if s in ends or (span and ends[0] <= s <= ends[1]):
+                    by[s] = str(o.get("outfit") or "")
+        for a, b in zip(order, order[1:]):
+            if not by.get(a) or not by.get(b) or str(script[a].get("heading")) != str(script[b].get("heading")):
+                continue
+            was, now, colours = story_facts._worn(by[a]), story_facts._worn(by[b]), story_facts.pairs(by[b])
+            if (was - now and now - was) or any(colours.get(g, col) != col for g, col in story_facts.pairs(by[a]).items()):
+                yield _bad(f"book:{c['name']}:clothes:{b}", f"{c['name']} in {b}", f"the clothes of {a}, the same place and time ({by[a]})", by[b])
+
+
 def _09(slug: str, pd: Path, ask: Ask, want: dict) -> Iterator[Finding]:
     from . import step_standards
     chars = _cast(pd)
@@ -397,6 +440,7 @@ def _09(slug: str, pd: Path, ask: Ask, want: dict) -> Iterator[Finding]:
         for trait, want, got in story_traits.differ(story_traits.traits(told.get(n, "")), story_traits.traits(_look(c))):
             yield _bad(f"book:{n}:{trait}", n, f"{want} (as in the story)", got or "nothing about it")
     script = step_standards._screenplay(pd)
+    yield from _clothes_change(chars, script)
     for who in sorted(step_standards._speakers(pd)):
         if not any(step_standards._named(n, who) or step_standards._named(who, n) for n in names):
             yield _bad(f"book:speaker:{who}", "The book", f"an entry for {who}, who speaks in the script", "none")

@@ -1,0 +1,113 @@
+"""What the first real run of stage 6 found: the story's lines were not seen in prose, the ending was told in two acts, the auditor cut words
+out of sentences, clothes changed within one evening, and a counter became three metres tall."""
+from __future__ import annotations
+
+import json
+
+import pytest
+
+import cast_records
+import item_sizes
+import screenplay
+import screenplay_check
+import story_facts
+from studio_app import early_prompt_audit as epa, film_qa
+from tests.test_film_qa import change, put, sound_film  # noqa: F401
+
+STORY = '''TOBIAS, the baker from next door, came in with a loaf.
+
+"Still trying to wake that bird?" Tobias asked.
+
+"My husband made it," Marta said. "It sang once."
+
+She read "Moby Dick" by the "old" lamp. Marta looked up. "Is that you?"
+
+"We must go," said the old Gus.
+
+SAM: "Fetch the ball."
+'''
+
+
+def test_the_spoken_lines_of_a_story_are_seen_with_their_speakers():
+    got = [(x["speaker"], x["text"], x.get("from")) for x in story_facts.spoken_lines(STORY)]
+    assert got == [("Tobias", "Still trying to wake that bird?", "prose"), ("Marta", "My husband made it.", "prose"), ("Marta", "It sang once.", "prose"),
+                   ("Marta", "Is that you?", "prose"), ("Gus", "We must go", "prose") if got[4][1] == "We must go" else ("Gus", "We must go.", "prose"),
+                   ("SAM", "Fetch the ball.", None)]
+
+
+@pytest.mark.parametrize(("minutes", "words", "fits"), [(0.5, 20, True), (0.5, 200, False), (0, 20, False), (90, 5000, True)])
+def test_a_novel_does_not_have_to_be_spoken_whole(tmp_path, minutes, words, fits):
+    put(tmp_path / "production.json", {"target_minutes": minutes})
+    assert screenplay_check.prose_fits(tmp_path, [{"text": "word " * words, "from": "prose"}]) is fits
+    assert screenplay_check.prose_fits(tmp_path, [{"text": "word " * words}])          # Name: "words" was always demanded
+
+
+@pytest.mark.parametrize("text", ["The robin lifts from the bench,. It sings", ". Her mouth opens.", "He watches her for a beat, then."])
+def test_words_cut_out_of_a_sentence_are_seen(text):
+    assert screenplay.damaged(text)
+
+
+@pytest.mark.parametrize("text", ["He waits, then nods.", "... and then nothing.", "\"Wait...\" he says; she waits.", "It is 3:30. She waits until then.", "Well,... no."])
+def test_whole_sentences_are_left_in_peace(text):
+    assert not screenplay.damaged(text)
+
+
+def test_the_auditor_takes_out_whole_sentences_only():
+    line = "Wings open. The robin lifts from the bench, circles the hanging lamp once. It sings."
+    labels = [o["label"] for o in epa._fallback_conflict_options(line, "circles the hanging lamp once", "no lamp")]
+    assert not any(x.startswith("Remove") for x in labels)
+    got = epa._fallback_conflict_options("She looks. Removes her glasses. Folds them. She waits.", "Removes her glasses. Folds them.", "glasses")
+    assert got[0]["replacement_text"] == "She looks. She waits."
+
+
+def test_a_line_told_twice_and_other_clothes_in_the_same_evening(sound_film):  # noqa: F811
+    scene = lambda who, text: {"heading": "INT. SHOP - NIGHT", "elements": [{"type": "dialogue", "character": who, "text": text}]}  # noqa: E731
+    script = {"S001": scene("MARTA", "It was only hungry."), "S002": scene("MARTA", "It was only hungry!"), "S003": scene("MARTA", "Oh, no.")}
+    got = list(film_qa._twice_or_damaged(script, 'x "It was only hungry," y'))
+    assert len(got) == 1 and "already in S001" in got[0]["text"] and got[0]["level"] == "error"
+    assert not list(film_qa._twice_or_damaged(script, "It was only hungry. Again: it was only hungry."))       # the story says it twice
+    wear = lambda *o: [{"name": "Marta", "record": {"outfits": [{"scenes": s, "outfit": w} for s, w in o]}}]  # noqa: E731
+    assert len(list(film_qa._clothes_change(wear(("S001", "green apron, navy skirt"), ("S002-S003", "green apron, dark trousers")), script))) == 1
+    assert not list(film_qa._clothes_change(wear(("S001", "green apron, navy skirt"), ("S002", "green apron")), script))
+    script["S002"]["heading"] = "INT. SHOP - DAY"
+    assert not list(film_qa._clothes_change(wear(("S001", "navy skirt"), ("S002", "dark trousers"), ("S003", "dark trousers")), script))
+
+
+def test_hair_says_it_is_hair():
+    tok = lambda h: cast_records.compile_token({"kind": "person", "who": "a woman", "hair": h})  # noqa: E731
+    assert "silver hair, twisted into a bun" in tok("silver, twisted into a bun")
+    assert "thinning hair" in tok("short, grey, thinning") and tok("a silver bun, neat").count("hair") == 0 and tok("silver hair, in a bun").count("hair") == 1
+
+
+def test_a_counter_stays_as_tall_as_a_counter():
+    it = lambda name, what, w, d, h: {"name": name, "kind": "furniture", "what": what, "size": {"w": w, "d": d, "h": h}, "source": "estimate"}  # noqa: E731
+    items = [it("counter", "a counter", 0.6, 2.0, 0.9), it("desk lamp", "a lamp that casts amber light", 0.2, 0.2, 0.5), it("hanging lamp", "a hanging lamp", 0.3, 0.3, 0.5),
+             it("lamp", "a lamp", 0.4, 0.4, 0.1)]
+    said = item_sizes.check(items)
+    assert [x["size"] for x in items[:3]] == [{"w": 2.0, "d": 0.6, "h": 0.9}, {"w": 0.2, "d": 0.2, "h": 0.5}, {"w": 0.3, "d": 0.3, "h": 0.5}]
+    assert [x["item"] for x in said] == ["lamp"] * len(said) and said
+
+
+def test_each_act_is_told_what_belongs_to_the_others(tmp_path):
+    import read_it_in
+    asked = []
+    job = read_it_in.ReadItIn.__new__(read_it_in.ReadItIn)
+    job.series, job.say, job.rules = False, lambda *a: None, lambda: ""
+    scene = {"heading": "INT. SHOP - NIGHT", "elements": [{"type": "action", "text": "x"}], "block": {}}
+    job.ask = lambda prompt, *a: asked.append(prompt) or {"scenes": [scene]}
+    acts = [{"n": 1, "name": "One", "beats": [{"name": "the attempt", "description": "nothing happens"}]}, {"n": 2, "name": "Two", "beats": [{"name": "the song", "description": "it flies"}]}]
+    job.act_scenes(acts[0], 1, 2, "", {}, {}, None, 20, [acts[1]])
+    assert "NOT yours" in asked[0] and "the song: it flies" in asked[0].split("NOT yours")[1]
+    scenes = [{**scene, "act": 1, "elements": [{"type": "action", "text": "navy skirt"}]}, {**scene, "act": 2, "elements": [{"type": "action", "text": "the ending"}]}]
+    note = {"notes": [{"scene": 0, "severity": "major", "note": "more"}]}
+    job.revise(scenes, acts, note, note, 1)
+    assert "the ending" in asked[1].split("SCENES BESIDE THEM")[1] and "SCENES BESIDE THEM" in asked[2]
+
+
+def test_the_lost_line_is_demanded_and_put_back(sound_film):  # noqa: F811
+    pd = sound_film
+    f = story_facts.facts_path(pd)
+    doc = json.loads(f.read_text(encoding="utf-8")) if f.is_file() else {}
+    put(f, {**doc, "lines": [{"speaker": "Tommy", "text": "Nobody wrote this line down.", "from": "prose"}]})
+    change(pd / "production.json", lambda d: d.update(target_minutes=2)) if (pd / "production.json").is_file() else put(pd / "production.json", {"target_minutes": 2})
+    assert [x["text"] for x in screenplay_check.missing_lines(pd)] == ["Nobody wrote this line down."]

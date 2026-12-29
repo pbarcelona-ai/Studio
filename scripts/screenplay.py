@@ -109,6 +109,15 @@ def is_stage_direction_only(text: str, character: str = "") -> bool:
     return False
 
 
+_DAMAGED = re.compile(r"^\s*[,;:.](?!\.)|[,;:]\s*[.,;:](?!\.)|,\s*(?:then|and|but|or)\s*[.!?](?:\s|$)")
+
+
+def damaged(text: str) -> str:
+    """The place where words were taken out of a sentence ("lifts from the bench,. It sings"), "" when there is none."""
+    m = _DAMAGED.search(str(text or ""))
+    return " ".join(str(text)[max(0, m.start() - 30):m.end() + 20].split()) if m else ""
+
+
 def clean_scene(d: dict) -> dict:
     """Only the known keys, with whitespace tidied (what is stored).
     Converts misclassified visual stage directions inside dialogue elements back to 'action'."""

@@ -153,6 +153,18 @@ def _found(line: str, script_words: str) -> bool:
     return len(w) >= 3 and hits / len(w) >= 0.85
 
 
+def prose_fits(pd: Path, lines: list[dict]) -> bool:
+    """Whether everything the characters of a prose story say fits in the film (at most 60% of its time). A novel's lines do not: there the
+    adaptation chooses, and nothing is demanded."""
+    import shot_sync
+    words = sum(len(_words(ln.get("text"))) for ln in lines if ln.get("from") == "prose")
+    try:
+        minutes = float((json.loads((pd / "production.json").read_text(encoding="utf-8")) or {}).get("target_minutes") or 0)
+    except (OSError, ValueError, TypeError, AttributeError):
+        minutes = 0.0
+    return not words or words / shot_sync.WORDS_PER_SECOND <= 0.6 * 60 * minutes
+
+
 def required_lines(pd: Path) -> list[dict]:
     """The lines the screenplay must have: the input's spoken lines (story_facts) and the lines quoted in the plan's
     ending, in the input's order. [{text, speaker, from}]"""
@@ -160,7 +172,10 @@ def required_lines(pd: Path) -> list[dict]:
     import story_facts
     out: list[dict] = []
     seen: set[str] = set()
-    for ln in story_facts.load(pd).get("lines") or []:
+    told = story_facts.load(pd).get("lines") or []
+    if not prose_fits(pd, told):
+        told = [ln for ln in told if ln.get("from") != "prose"]
+    for ln in told:
         k = " ".join(_words(ln.get("text")))
         if k and k not in seen:
             seen.add(k)

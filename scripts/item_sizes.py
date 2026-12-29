@@ -103,6 +103,8 @@ TYPICAL: tuple[tuple[str, tuple[float, float, float]], ...] = (
     (r"console|control panel|dashboard", (1.80, 0.80, 1.00)),
     (r"door", (0.90, 0.05, 2.05)),
     (r"window", (1.20, 0.10, 1.20)),
+    (r"(?:desk|table|bedside|bench|reading|oil|banker'?s) lamp", (0.25, 0.25, 0.50)),
+    (r"(?:hanging|pendant|ceiling) (?:lamp|light)|chandelier", (0.45, 0.45, 0.60)),
     (r"lamp", (0.40, 0.40, 1.60)),
     (r"rug|carpet", (2.00, 1.40, 0.01)),
     (r"bicycle|bike", (0.60, 1.75, 1.05)),
@@ -183,6 +185,14 @@ def head(what: str) -> str:
 def noun(what: str) -> str:
     """The head without its article, for a sentence: "a large dog" -> "large dog"."""
     return re.sub(r"(?i)^(?:a|an|the)\s+", "", head(what))
+
+
+def thing(it: dict) -> str:
+    """What an item is, in its most exact words: the "desk lamp" that is "a lamp that casts amber light" is a desk lamp."""
+    what, name = str(it.get("what") or ""), " ".join(str(it.get("name") or "").split())
+    last = (noun(what).split() or [""])[-1].lower()
+    exact = last and it.get("kind") in ("prop", "furniture") and len(name.split()) > 1 and name.lower().endswith(" " + last)
+    return name if exact else what or name
 
 
 def typical_row(what: str, kind: str = "") -> tuple[str, tuple[float, float, float]] | None:
@@ -485,7 +495,7 @@ def size_item(it: dict, est: dict | None = None) -> dict:
     """The item with its size {"w","d","h"} and where it came from ("script", "estimate", "reference", "typical"):
     the script's own words decide; else the writer's estimate; else the web's numbers in the table's proportions;
     else the table."""
-    kind, what = it.get("kind") or "prop", it.get("what") or it.get("name") or ""
+    kind, what = it.get("kind") or "prop", thing(it)
     base = dict(zip(("w", "d", "h"), typical(what, kind) or (0.5, 0.5, 0.5)))
     stated = lengths(it.get("stated") or "")
     if not stated.get("h") and kind == "person" and age_height(f"{it.get('stated')} {what}"):
@@ -525,11 +535,15 @@ def check(items: list[dict]) -> list[dict]:
         if not it.get("size") or not all(float(it["size"].get(k) or 0) > 0 for k in ("w", "d", "h")):
             out.append({"item": it["name"], "issue": f"{it['name']} has no size.", "severity": "error", "fixed": False})
             continue
-        what = noun(it.get("what") or it["name"])
+        what = noun(thing(it))
         rd = (it.get("reference") or {}).get("dims") or {}
-        row = typical_row(it.get("what") or "", it.get("kind") or "") if it.get("kind") != "celestial" else None
+        row = typical_row(thing(it), it.get("kind") or "") if it.get("kind") != "celestial" else None
         if row and row[0] in _GENERIC_ROWS:
             row = None                              # "a toy" has no shape of its own to check against
+        z = it["size"]
+        if (row and it.get("source") != "script" and (z["w"] - z["d"]) * (row[1][0] - row[1][1]) < 0
+                and max(z["w"], z["d"]) > 1.5 * min(z["w"], z["d"]) and max(row[1][:2]) > 1.5 * min(row[1][:2])):
+            z["w"], z["d"] = z["d"], z["w"]     # a counter 60 cm wide and 2 m deep is one seen from its end: it became 6 m wide and 3 m tall
         ax, main = _main(it["size"], it.get("kind") or "")
         for k in ("w", "d", "h"):
             v = float(it["size"][k])
@@ -538,6 +552,8 @@ def check(items: list[dict]) -> list[dict]:
                 want, why = float(rd[k]), f"the web gives {_m(rd[k])} ({it['reference'].get('url')})"
             elif row and k != ax:                   # the other dimensions: the table's proportions
                 t = dict(zip(("w", "d", "h"), row[1]))
+                if t[k] and 1 / 1.5 <= v / t[k] <= 1.5:
+                    continue                    # as that thing is: a longer counter is not a taller one
                 tm = t[ax] or 1e-9
                 want, why, limit = t[k] * main / tm, f"a typical {what} in proportion is {_m(t[k] * main / tm)}", 3.0
             elif row and not rd:
@@ -639,7 +655,7 @@ def audit(pd: Path, ask: Ask | None = None, lookup: Callable[[str, str], dict] |
             if it.get("source") == "fitted":        # the check above says how big it must be
                 hint = f" (it must be at least {_dims(it['size'])}, width x depth x height, for what goes in it)"
             else:
-                row = typical_row(it.get("what") or "", it.get("kind") or "")
+                row = typical_row(thing(it), it.get("kind") or "")
                 hint = (f" (a typical {noun(it.get('what') or '') or it['kind']} is "
                         f"{_dims(dict(zip(('w', 'd', 'h'), row[1])))}, width x depth x height)") if row else ""
                 findings.append({"item": it["name"], "severity": "warning", "fixed": False, "needs": True,

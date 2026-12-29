@@ -252,7 +252,7 @@ def compile_token(rec: dict, kind: str = "character") -> str:
     k = f("kind") or "person"
     parts = [f("who"), f("build")]
     if k in ("person", "animal", "creature", "toy") and f("hair"):
-        hair = f("hair")
+        hair = _of_hair(f("hair")) if k == "person" else f("hair")
         if k == "person" and not re.search(r"(?i)\b(?:hair|bald|shaved|ponytail|braids?|curls|bun|cut|afro|"
                                            r"dreadlocks|mohawk|wig|hood|hat|cap)\b", hair):
             hair = f"{hair} hair"                       # "short, grey, thinning" said what, not of what
@@ -281,6 +281,15 @@ def compile_token(rec: dict, kind: str = "character") -> str:
     return ", ".join(out)
 
 
+def _of_hair(hair: str) -> str:
+    """"silver, twisted into a bun" -> "silver hair, twisted into a bun": the colour alone said not of what, for the picture model and for the check."""
+    first, comma, rest = hair.partition(",")
+    if comma and re.search(r"(?i)\b(?:bun|ponytail|braids?|knot|plait|topknot)\b", rest) and not re.search(r"(?i)\bhair(?:ed)?\b", hair) \
+            and not re.search(r"(?i)\b(?:bun|ponytail|braids?|knot|plait|topknot|bald|shaved|wig|curls|afro|dreadlocks)\b", first):
+        return f"{first} hair,{rest}"
+    return hair
+
+
 def short_identity(rec: dict) -> str:
     """Who someone is in a few words, for the lock of every clip: the same words in every shot."""
     rec = toy_kind(rec)
@@ -289,7 +298,7 @@ def short_identity(rec: dict) -> str:
         return _lc(str(rec.get(k) or "").strip().strip(".,; "))
     k = f("kind") or "person"
     if k == "person":
-        return ", ".join(x for x in (f("who"), f("hair"), f"wearing {f('outfit')}" if f("outfit") else "") if x)
+        return ", ".join(x for x in (f("who"), _of_hair(f("hair")), f"wearing {f('outfit')}" if f("outfit") else "") if x)
     if k == "animal":
         return ", ".join(x for x in (f("who"), f("hair"), "the same colour in every frame") if x)
     if k == "toy":
