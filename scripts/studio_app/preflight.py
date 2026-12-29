@@ -58,10 +58,10 @@ def _words(t: str) -> set[str]:
 def check_clips(pd: Path) -> list[dict[str, Any]]:
     from studio_app import clip_qc, routes_post
     out = []
-    needs: dict[str, tuple[Path, float]] = {}      # each clip once, with the seconds of it the cut uses
+    needs: dict[str, tuple[Path, float]] = {}      # each clip once, with the seconds of it the cut uses (under a crossfade its last picture is held)
     for c in routes_post._film_cut(pd):
         sid = c["path"].stem.upper()
-        needs[sid] = (c["path"], max(needs.get(sid, (None, 0.0))[1], c["trim_in"] + c["seconds"] + c["fade"]))
+        needs[sid] = (c["path"], max(needs.get(sid, (None, 0.0))[1], c["trim_in"] + c["seconds"]))
     for sid, (path, secs) in needs.items():
         shot = routes_post._shot_entry(pd, sid) or {}
         for p in clip_qc.check_shot(pd, sid, path, secs, shot):

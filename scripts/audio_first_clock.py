@@ -662,7 +662,7 @@ def burn_safe_captions_mp4(
         ff, "-y", "-v", "error",
         "-i", str(src_mp4.resolve()),
         "-vf", f"ass={ass_name}",
-        "-c:v", "libx264", "-pix_fmt", "yuv420p",
+        "-c:v", "libx264", "-crf", "17", "-pix_fmt", "yuv420p",
         "-c:a", "copy",
         "-movflags", "+faststart",
         str(dst_mp4.resolve()),

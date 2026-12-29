@@ -33,7 +33,7 @@ import sfx_local
 import templates
 from bookkit import KOKORO_VOICES
 
-from . import engines, gallery, pipeline_engines, render_jobs
+from . import clip_file, engines, gallery, pipeline_engines, render_jobs
 from .api import Request, route
 from .common import PlanError
 from .config import ROOT
@@ -386,7 +386,7 @@ def _lip_synced(engine: str, clip: Path, dlg: Path, work: Path, *, at: float, te
              "-ar", "16000", "-t", f"{length:.3f}", str(wav)])
     if hold:
         src = work / "long.mp4"
-        _ffmpeg(["-i", str(clip), "-vf", f"tpad=stop_mode=clone:stop_duration={hold:.3f}", "-an", "-c:v", "libx264", "-crf", "14", "-pix_fmt", "yuv420p",
+        _ffmpeg(["-i", str(clip), "-vf", f"tpad=stop_mode=clone:stop_duration={hold:.3f}", "-an", *clip_file.WORK,
                  "-t", f"{length:.3f}", str(src)])
     try:
         with engines.on_gpu(engine, engines.LIPSYNC_VRAM[engine]):
@@ -514,7 +514,7 @@ def _make_mix(r: Request) -> dict[str, Any]:
     video = ["-c:v", "copy"]
     if hold or lead:
         graph.append(f"[0:v]tpad=start_mode=clone:start_duration={lead:.3f}:stop_mode=clone:stop_duration={hold:.3f}[v]")
-        video = ["-c:v", "libx264", "-crf", "16", "-pix_fmt", "yuv420p"]
+        video = clip_file.KEEP[:-2]
 
     set_dir = gallery.PROMPT_SETS / clip.relative_to(gallery.PROMPT_SETS.resolve()).parts[0]
     out = set_dir / "videos" / f"single_{_stamp()}_mix.mp4"
@@ -525,7 +525,7 @@ def _make_mix(r: Request) -> dict[str, Any]:
         if lips != "none" and dlg:
             args[1] = str(_lip_synced(lips, clip, dlg, work, at=at, tempo=tempo, length=length, hold=hold))
             graph = [g for g in graph if not g.startswith("[0:v]")]
-            hold, video = 0.0, ["-c:v", "libx264", "-crf", "16", "-pix_fmt", "yuv420p"]
+            hold, video = 0.0, clip_file.KEEP[:-2]
             render_jobs.report(phase="mix", progress=0.9, label="Mixing")
         _ffmpeg([*args, "-filter_complex", ";".join(graph), "-map", "[v]" if hold or lead else "0:v:0", "-map", "[a]", *video,
                  "-c:a", "aac", "-b:a", "192k", "-t", f"{length:.3f}", "-movflags", "+faststart", "-f", "mp4", str(part)])

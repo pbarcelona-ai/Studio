@@ -23,7 +23,7 @@ from typing import Any
 import gpu_line
 from layout import project_dir
 
-from . import cast_check, clip_sound, engines, pipeline_engines, prompt_formulas, render_jobs, shot_compiler, single_prompts, step_files, step_numbers
+from . import cast_check, clip_file, clip_sound, engines, pipeline_engines, prompt_formulas, render_jobs, shot_compiler, single_prompts, step_files, step_numbers
 from .api import Request, route
 from .common import PlanError
 from .config import I2V_MODELS, MODEL_DEFAULTS, RETIRED_HERE, ROOT, VIDEO_MODELS
@@ -195,8 +195,7 @@ def pika_clip(engine: str, picture: Path, prompt: str, out: Path, *, seconds: fl
         render_jobs.set_canceller(runner.cancel)
         pika_flex.make_clip(engine, runner, picture=picture, prompt=prompt, seconds=seconds, seed=seed, out_mp4=raw, profile=profile,
                             on_progress=render_jobs.report)
-        pipeline_engines.ffmpeg(["-i", str(raw), "-t", f"{seconds:.3f}", "-an", "-c:v", "libx264", "-crf", "16", "-pix_fmt", "yuv420p",
-                                 "-movflags", "+faststart", str(part)])
+        pipeline_engines.ffmpeg(["-i", str(raw), "-t", f"{seconds:.3f}", "-an", *clip_file.KEEP, str(part)])
         os.replace(part, out)
         return clip_sound.take(*sound_for, raw, seconds) if sound_for else ""
     finally:

@@ -55,7 +55,7 @@ def write_video(path, frames, fps, w, h, sound_from):
     import imageio_ffmpeg
     part = path + ".part.mp4"
     cmd = [imageio_ffmpeg.get_ffmpeg_exe(), "-v", "error", "-y", "-f", "rawvideo", "-pix_fmt", "rgb24", "-s", f"{w}x{h}", "-r", f"{fps:.6f}",
-           "-i", "-", "-i", sound_from, "-map", "0:v:0", "-map", "1:a:0?", "-c:v", "libx264", "-crf", "16", "-preset", "medium",
+           "-i", "-", "-i", sound_from, "-map", "0:v:0", "-map", "1:a:0?", "-c:v", "libx264", "-crf", "6", "-preset", "medium",    # a working copy: Step 20 writes the clip that stays
            "-pix_fmt", "yuv420p", "-c:a", "copy", "-movflags", "+faststart", part]
     p = subprocess.Popen(cmd, stdin=subprocess.PIPE)
     n = 0

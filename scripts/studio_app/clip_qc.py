@@ -3,7 +3,8 @@
 A film had clips of 1 to 13 frames under 2.6-4 s of sound, and the old check passed them, because it read the
 file's length (which the soundtrack sets), not the picture. Now every clip is checked for:
 
-- a short picture: the video stream (its frames) is under 80% of the shot's planned length;
+- a short picture: more than one frame fewer than the shot's planned length. Of 49 clips of two films every clip made at the
+  asked length had one frame more than planned; 27 of 12-second shots were 1.96 s short, and 80% (the limit before) let them pass;
 - a frozen picture: one frame held for most of the clip;
 - a black or blank picture for most of the clip.
 
@@ -13,6 +14,8 @@ card (black, fade, title: card_shots) is never checked: it is still and black by
 """
 from __future__ import annotations
 
+import json
+import math
 import re
 import shutil
 import subprocess
@@ -46,6 +49,29 @@ def video_seconds(mp4: Path) -> tuple[float, int]:
     return secs, n
 
 
+def longest(app_dir: Path) -> int:
+    """The most seconds a ComfyUI app makes in one clip."""
+    try:
+        inputs = json.loads((app_dir / "app.json").read_text(encoding="utf-8")).get("inputs") or []
+        return int(next(i["max"] for i in inputs if i.get("id") == "duration"))
+    except (OSError, ValueError, KeyError, TypeError, StopIteration):
+        return 10
+
+
+def seconds_asked(app_dir: Path, planned: float) -> int:
+    """Whole seconds to ask of the app for a shot: never fewer than the shot has, as far as the app goes."""
+    return max(2, min(longest(app_dir), math.ceil(round(planned, 2) - 0.02)))
+
+
+def short(mp4: Path, planned: float) -> str:
+    """What the clip lacks of its shot's length: more than one frame. "" when it is long enough."""
+    from . import clip_file
+    f = clip_file.facts(mp4)
+    if not f or planned <= 0 or f["seconds"] + f["seconds"] / max(1, f["frames"]) + 0.002 >= planned:
+        return ""
+    return f"the picture is {f['seconds']:.2f} s ({f['frames']} frames) for a {planned:.2f} s shot"
+
+
 def _spans(stderr: str, key: str, total: float) -> float:
     """Total seconds of the detected spans (freezedetect / blackdetect lines). A span still open at the end of the
     clip (a start with no end: the picture froze and never moved again) runs to the end."""
@@ -61,10 +87,10 @@ def check(mp4: Path, planned: float, *, look: str = "", still_shot: bool = False
     """The picture's problems ([] when it is fine). `still_shot`: the shot is planned with nothing moving."""
     if not mp4.is_file():
         return ["there is no clip"]
-    secs, frames = video_seconds(mp4)
+    secs, _frames = video_seconds(mp4)
     out = []
-    if planned > 0 and secs < 0.8 * planned:
-        out.append(f"the picture is {secs:.1f} s ({frames} frames) for a {planned:.1f} s shot")
+    if (lacks := short(mp4, planned)):
+        out.append(lacks)
     if secs <= 0.2:
         return out or ["the clip has no picture"]
     hold = 1.0 if holds_frames(look) else 0.5

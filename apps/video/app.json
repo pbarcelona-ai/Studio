@@ -46,7 +46,7 @@
       "type": "slider",
       "label": "Seconds",
       "min": 2,
-      "max": 10,
+      "max": 15,
       "step": 1,
       "default": 5,
       "bind": [

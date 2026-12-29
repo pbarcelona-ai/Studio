@@ -20,7 +20,7 @@ from typing import Any
 import post_tools
 from layout import project_dir as pdir
 
-from . import engines, render_jobs
+from . import clip_file, engines, render_jobs
 from .api import Request, route
 from .common import PlanError
 from .log import get_logger
@@ -268,9 +268,9 @@ def scale_flags(pd: Path) -> str:
         return "lanczos"
 
 
-def _finish(src: Path, out: Path, want: dict[str, Any], flags: str = "lanczos") -> None:
+def _finish(src: Path, out: Path, want: dict[str, Any], flags: str = "lanczos", like: Path | None = None) -> None:
     """The last pass over an enlarged clip: steady brightness (FFmpeg's deflicker), then the exact size of the target
-    (`flags`: FFmpeg's resize, see scale_flags). Keeps its sound."""
+    (`flags`: FFmpeg's resize, see scale_flags). The frames, frame rate, colours and sound are those of `like`, the clip before."""
     size = _size(src)
     if not size:
         raise PlanError("the enlarged clip could not be read")
@@ -279,11 +279,13 @@ def _finish(src: Path, out: Path, want: dict[str, Any], flags: str = "lanczos") 
     if want["target"] != "none" and abs(_fit(size, want["target"]) - 1) > 0.002:
         box = sorted(TARGETS[want["target"]], reverse=w >= h)
         steps.append(f"scale={box[0]}:{box[1]}:force_original_aspect_ratio=decrease:force_divisible_by=2:flags={flags}")
-    if not steps:
+    if not steps and like in (None, src):
         shutil.copyfile(src, out)
         return
-    ffmpeg(["-i", str(src), "-vf", ",".join([*steps, "setsar=1", "format=yuv420p"]), "-map", "0:v:0", "-map", "0:a?", "-c:v", "libx264", "-crf", "16",
-            "-preset", "medium", "-c:a", "copy", "-movflags", "+faststart", str(out)], timeout=3600)
+    try:
+        clip_file.again(src, out, ",".join(steps), like=like)
+    except RuntimeError as e:
+        raise PlanError(str(e)) from e
 
 
 @route("POST", "/api/v2_upscale_run")
@@ -331,7 +333,7 @@ def _v2_upscale_run(r: Request):
             render_jobs.report(phase="finish", progress=0.95, step=n + 1, total=len(todo), label="Fitting the clips to the target size")
             ready = Path(td) / f"{p.stem}.ready.mp4"
             try:
-                _finish(Path(it["out"]), ready, want, flags)
+                _finish(Path(it["out"]), ready, want, flags, src)
             except (PlanError, subprocess.TimeoutExpired) as e:
                 failed.append({"shot_id": p.stem, "error": str(e)})
                 continue

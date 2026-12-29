@@ -26,7 +26,7 @@ def test_a_moving_clip_passes(tmp_path):
 
 def test_a_short_picture_under_long_sound_fails(tmp_path):
     f = make(tmp_path, "short.mp4", "testsrc2=s=160x90:r=24", 0.5, audio=3.0)
-    assert clip_qc.check(f, 3.0)[0].startswith("the picture is 0.5 s")
+    assert clip_qc.check(f, 3.0)[0].startswith("the picture is 0.50 s (12 frames)")
 
 
 def test_frozen_and_black(tmp_path):

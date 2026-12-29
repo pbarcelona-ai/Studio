@@ -751,11 +751,12 @@ def _19(slug: str, pd: Path, ask: Ask, want: dict) -> Iterator[Finding]:
         if float(_dict(known.get(sid)).get("at") or 0) < mp4.stat().st_mtime - 2:      # not looked at since it was made (attention.py)
             todo.append((sid, mp4))
     with ThreadPoolExecutor(_AT_ONCE) as pool:
-        got = pool.map(lambda x: clip_qc.check_shot(pd, x[0], x[1], seconds.get(x[0], 0.0), routes_post._shot_entry(pd, x[0]) or {}), todo)
+        got = pool.map(lambda x: clip_qc.check_shot(pd, x[0], x[1], 0.0, routes_post._shot_entry(pd, x[0]) or {}), todo)        # its length: _length()
         for (sid, mp4), faults in zip(todo, got):
             if faults:
                 faulty.add(sid)
-                yield _bad(f"clip:{sid}", f"Clip {sid}", f"{seconds.get(sid, 0):.1f} s of moving picture", "; ".join(faults), mp4)
+                yield _bad(f"clip:{sid}", f"Clip {sid}", "a moving picture", "; ".join(faults), mp4)
+    yield from _length(pd, [x for x in there if x[0] not in faulty], seconds)
     yield from _shape_and_rate(pd, there)
     looks = _Looks(want, "clip(s)")
     if there and want.get("look") is True:
@@ -764,6 +765,23 @@ def _19(slug: str, pd: Path, ask: Ask, want: dict) -> Iterator[Finding]:
         if sid not in faulty and not card_shots.card_kind(routes_post._shot_entry(pd, sid) or {}):
             yield from looks.at(f"clip:{sid}", f"Clip {sid}", mp4, lambda f, look: clip_watch.faults(pd, f, look))
     yield from looks.end()
+
+
+def _length(pd: Path, clips: list[tuple[str, Path]], seconds: dict[str, float]) -> Iterator[Finding]:
+    """Every clip, also one looked at before: the shot may have been made longer since. A shot longer than the model makes is yours to
+    change (making the clip again gives the same length)."""
+    from . import card_shots, clip_qc, made_from, routes_post
+    with ThreadPoolExecutor(_AT_ONCE) as pool:
+        for (sid, mp4), lacks in zip(clips, pool.map(lambda x: clip_qc.short(x[1], seconds.get(x[0], 0.0)), clips)):
+            if not lacks or card_shots.card_kind(routes_post._shot_entry(pd, sid) or {}):
+                continue
+            made = made_from.record_of(mp4)
+            most = clip_qc.longest(routes_post.ROOT / "apps" / "video") if "comfyui" in (made.get("engine"), made.get("model")) else 0
+            want = f"{seconds.get(sid, 0):.2f} s of moving picture"
+            if most and seconds.get(sid, 0) > most:
+                yield _bad(f"clip length:{sid}", f"Clip {sid}", want, f"{lacks}. The model makes at most {most} s: split the shot in Step 14 or take another video model")
+            else:
+                yield _bad(f"clip:{sid}", f"Clip {sid}", want, lacks, mp4)
 
 
 FEW_FRAMES = 15.0                       # below this movement is seen to jump
@@ -798,14 +816,21 @@ def _shape_and_rate(pd: Path, clips: list[tuple[str, Path]]) -> Iterator[Finding
 
 def _20(slug: str, pd: Path, ask: Ask, want: dict) -> Iterator[Finding]:
     """A finished clip keeps its length (its line was cut off otherwise), its size and its frame rate."""
-    from . import clip_qc
+    from . import clip_file
     before = pd / "videos" / "pre_lipsync"
     pairs = [(b, pd / "videos" / b.name) for b in sorted(before.glob("*.mp4"))] if before.is_dir() else []
     pairs = [(b, n) for b, n in pairs if n.is_file()]
     with ThreadPoolExecutor(_AT_ONCE) as pool:
-        for (b, n), was, now in zip(pairs, pool.map(clip_qc.video_seconds, [b for b, _ in pairs]), pool.map(clip_qc.video_seconds, [n for _, n in pairs])):
-            if was[0] > 0 and now[0] < 0.9 * was[0]:
-                yield _bad(f"polish:{n.stem}", f"Clip {n.stem} after its lip-sync", f"{was[0]:.1f} s", f"{now[0]:.1f} s")
+        for (b, n), was, now in zip(pairs, pool.map(clip_file.facts, [b for b, _ in pairs]), pool.map(clip_file.facts, [n for _, n in pairs])):
+            if not was or not now:
+                continue
+            lost = was["seconds"] - now["seconds"]
+            if lost > 1.01 / 24:
+                yield _bad(f"polish:{n.stem}", f"Clip {n.stem} after its lip-sync", f"{was['seconds']:.2f} s ({was['frames']} frames)", f"{now['seconds']:.2f} s ({now['frames']} frames)")
+            elif lost > 0.002:
+                yield _note(f"polish:{n.stem}", f"Clip {n.stem} lost a frame in its lip-sync ({was['frames']} before, {now['frames']} now).")
+            if was["matrix"] and not now["matrix"]:
+                yield _note(f"polish colour:{n.stem}", f"Clip {n.stem} lost its colour label ({was['matrix']}) in its lip-sync: its colours can look a little different in other programs.")
     first, last = _videos([b for b, _ in pairs]), _videos([n for _, n in pairs])
     for (b, n), v, w in zip(pairs, first, last):
         if not v or not w or not v["h"] or not w["h"]:

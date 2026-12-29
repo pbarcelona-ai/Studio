@@ -7564,12 +7564,12 @@ def _enforce_monochrome_mp4(mp4_path: Path) -> bool:
     tmp_bw = mp4_path.with_name(f".tmp_bw_{mp4_path.stem}_{os.getpid()}.mp4")
     try:
         import post_tools as _pt_bw
+        from studio_app import clip_file
         ffmpeg = _pt_bw._ffmpeg_bin()
         cmd = [
             ffmpeg, "-v", "error", "-y", "-i", str(mp4_path),
             "-vf", "hue=s=0",
-            "-c:v", "libx264", "-crf", "18", "-pix_fmt", "yuv420p",
-            "-c:a", "copy", "-movflags", "+faststart",
+            *clip_file.KEEP, "-c:a", "copy",
             str(tmp_bw),
         ]
         proc = subprocess.run(cmd, stdin=subprocess.DEVNULL, capture_output=True, text=True, timeout=120)
@@ -8618,62 +8618,16 @@ def _splice_lipsync_into_full_clip(
     *,
     crop_box: tuple[int, int, int, int] | None = None,
 ) -> bool:
-    """Restore the full original clip duration after LatentSync trims output to the shorter dialogue WAV.
-
-    - If `crop_box=(x, y, cw, ch)` is provided (two-shot speaker targeting), overlays the lip-synced speaker ROI
-      onto the full original clip (`eof_action=pass` seamlessly keeps the untouched tail after speech ends!).
-    - Otherwise, if `synced_mp4` is shorter than `orig_mp4`, splices `synced_mp4` + untouched tail `[sync_dur..orig_dur]`.
-    """
-    ffmpeg = shutil.which("ffmpeg")
-    if not ffmpeg or not orig_mp4.is_file() or not synced_mp4.is_file():
+    """The lip-synced part laid over the clip it was made from (over the speaker's `crop_box` when there is one): the clip
+    goes on after the speech, and keeps its frames, frame rate, colours and sound (clip_file.put_back)."""
+    from studio_app import clip_file
+    try:
+        clip_file.put_back(orig_mp4, synced_mp4, out_mp4, box=crop_box)
+    except (RuntimeError, OSError, subprocess.TimeoutExpired) as e:
+        log.warning("the lip-synced part of %s could not be put back: %s", orig_mp4.name, e)
+        out_mp4.unlink(missing_ok=True)
         return False
-    orig_dur, orig_w, orig_h = _probe_video_meta(orig_mp4)
-    sync_dur, _, _ = _probe_video_meta(synced_mp4)
-    if orig_w <= 0 or orig_h <= 0:
-        return False
-
-    if crop_box is not None:
-        cx, cy, cw, ch = crop_box
-        # Overlay synced speaker crop at (cx, cy); eof_action=pass preserves the full original clip & untouched tail!
-        fg = (
-            f"[1:v]scale={cw}:{ch},fps=24,setsar=1,format=yuv420p[ls];"
-            f"[0:v]fps=24,setsar=1,format=yuv420p[base];"
-            f"[base][ls]overlay=x={cx}:y={cy}:eof_action=pass[vout]"
-        )
-        cmd = [
-            ffmpeg, "-y", "-v", "error",
-            "-i", str(orig_mp4),
-            "-i", str(synced_mp4),
-            "-filter_complex", fg,
-            "-map", "[vout]", "-map", "0:a?",          # the clip's own sound stays with it (Gemini C5)
-            "-c:v", "libx264", "-pix_fmt", "yuv420p", "-r", "24", "-c:a", "aac", "-movflags", "+faststart",
-            str(out_mp4),
-        ]
-        proc = subprocess.run(cmd, stdin=subprocess.DEVNULL, capture_output=True, text=True, timeout=300)
-        return proc.returncode == 0 and out_mp4.is_file() and out_mp4.stat().st_size > 100
-
-    # Full-frame LatentSync trimmed to WAV length: splice synced head + untouched original tail!
-    if orig_dur > 0.2 and 0.05 < sync_dur < (orig_dur - 0.15):
-        fg = (
-            f"[0:v]scale={orig_w}:{orig_h}:force_original_aspect_ratio=decrease,"
-            f"pad={orig_w}:{orig_h}:(ow-iw)/2:(oh-ih)/2,fps=24,setsar=1,format=yuv420p[v0];"
-            f"[1:v]trim=start={sync_dur:.3f},setpts=PTS-STARTPTS,"
-            f"scale={orig_w}:{orig_h}:force_original_aspect_ratio=decrease,"
-            f"pad={orig_w}:{orig_h}:(ow-iw)/2:(oh-ih)/2,fps=24,setsar=1,format=yuv420p[v1];"
-            f"[v0][v1]concat=n=2:v=1:a=0[vout]"
-        )
-        cmd = [
-            ffmpeg, "-y", "-v", "error",
-            "-i", str(synced_mp4),
-            "-i", str(orig_mp4),
-            "-filter_complex", fg,
-            "-map", "[vout]", "-map", "1:a?",          # the original clip's sound, whole (Gemini C5)
-            "-c:v", "libx264", "-pix_fmt", "yuv420p", "-r", "24", "-c:a", "aac", "-movflags", "+faststart",
-            str(out_mp4),
-        ]
-        proc = subprocess.run(cmd, stdin=subprocess.DEVNULL, capture_output=True, text=True, timeout=300)
-        return proc.returncode == 0 and out_mp4.is_file() and out_mp4.stat().st_size > 100
-    return False
+    return True
 
 
 def _speaking_shot_pairs(pd: Path, shot_filter: str = "") -> list[dict[str, Any]]:
@@ -9044,6 +8998,7 @@ def _lipsync_auto(slug: str, pd: Path, pairs: list[dict[str, Any]], body: dict[s
     """Step 20 auto mode (story_flow_requirements.md STEP 20): each speaking shot is routed by the film's style and
     the shot (lipsync_router): its engine and parameters, 25 fps / 16 kHz prep, pauses-split segments, one speaker per
     pass, the style finisher, captions and a QC report."""
+    from studio_app import clip_file
     from studio_app import lipsync_router, render_jobs
 
     saved_targets = _lipsync_saved_targets(pd)
@@ -9060,7 +9015,7 @@ def _lipsync_auto(slug: str, pd: Path, pairs: list[dict[str, Any]], body: dict[s
         if not ff:
             return src, None
         c = subprocess.run([ff, "-y", "-v", "error", "-i", str(src), "-vf", f"crop={cw}:{chh}:{cx}:{cy}",
-                            "-c:v", "libx264", "-pix_fmt", "yuv420p", str(out)],
+                            *clip_file.WORK, "-an", str(out)],
                            stdin=subprocess.DEVNULL, capture_output=True, text=True, timeout=120)
         if c.returncode == 0 and out.is_file() and out.stat().st_size > 100:
             return out, (cx, cy, cw, chh)
@@ -9118,6 +9073,7 @@ def _v2_lipsync_plan(r: Request):
 @route("POST", "/api/v2_lipsync_run")
 def _v2_lipsync_run(r: Request):
     """Execute real local lip-sync (LatentSync / MuseTalk / LivePortrait / Wav2Lip) on speaking shots in Step 20."""
+    from studio_app import clip_file
     from studio_app import engines as extra_engines
 
     slug = str(r.body.get("project") or "").strip()
@@ -9208,7 +9164,7 @@ def _v2_lipsync_run(r: Request):
                     cx, cy, cw, chh = _lipsync_crop_rect(ow, oh, eff_side, eff_box)
                     c_proc = subprocess.run(
                         [ffmpeg_bin, "-y", "-v", "error", "-i", str(in_mp4), "-vf", f"crop={cw}:{chh}:{cx}:{cy}",
-                         "-c:v", "libx264", "-pix_fmt", "yuv420p", str(tmp_crop)],
+                         *clip_file.WORK, "-an", str(tmp_crop)],
                         stdin=subprocess.DEVNULL, capture_output=True, text=True, timeout=120,
                     )
                     if c_proc.returncode == 0 and tmp_crop.is_file() and tmp_crop.stat().st_size > 100:
@@ -10002,7 +9958,7 @@ def _v2_export_make(r: Request):
                 # Hold each clip to its planned length (Wan rounds up to 4n+1 frames; older takes ran 4 s) so the
                 # cut keeps the Step 14 / Step 21 timecodes and stays in step with the score.
                 trim = f"trim=duration={secs:.3f},setpts=PTS-STARTPTS,"
-            chains.append(f"[{idx}:v]{trim}{norm},fps=24,setsar=1,format=yuv420p[v{idx}]")
+            chains.append(f"[{idx}:v]{trim}{norm},fps=24,setsar=1,{film_assembly.COLOUR}[v{idx}]")
         n = len(timeline)
         has_mix = mix_wav.is_file()
         if has_mix:
@@ -10019,7 +9975,7 @@ def _v2_export_make(r: Request):
             # Pad the mix with silence so the picture, not the audio, decides where the film ends.
             cmd.extend(["-map", f"{n}:a:0", "-af", "apad", "-shortest", "-ar", "48000", "-ac", "2", "-c:a", "aac", "-b:a", "192k"])
         tmp_mp4 = films_dir / f".tmp_{out_mp4.name}"
-        cmd.extend(["-c:v", "libx264", "-pix_fmt", "yuv420p", "-r", "24", "-movflags", "+faststart", _arg(tmp_mp4)])
+        cmd.extend(["-c:v", "libx264", "-crf", "17", "-pix_fmt", "yuv420p", "-r", "24", "-movflags", "+faststart", _arg(tmp_mp4)])
         try:
             if runtime != "ffmpeg" or crossfade or any(as_cut["starts"]) or any(as_cut["fades"]):
                 film_assembly.assemble(runtime, timeline, tmp_mp4, size=(width, height), norm=norm, crossfade=crossfade,
@@ -10741,7 +10697,7 @@ def _render_clip(r: Request, slug: str, shot_id: str) -> dict[str, Any]:
     fallback_reason = ""
     from studio_app import render_jobs             # progress + Cancel when this runs as a background job (async)
     try:
-        from studio_app import model_add
+        from studio_app import clip_qc, model_add
         if engine.startswith("pack:") and model_add.step_app_for(engine):     # a video model added on Models & Hardware
             runner_used = model_add.step_render(engine, wan_prompt, out_mp4, negative=wan_neg_prompt, seed=vid_seed,
                                                 aspect_ratio="16:9", ref_image=kf_png if kf_png.is_file() else None)
@@ -10751,9 +10707,10 @@ def _render_clip(r: Request, slug: str, shot_id: str) -> dict[str, Any]:
                 render_jobs.set_canceller(comfy.cancel)
                 app_dir = ROOT / "apps" / ("video" if kf_png.is_file() else "video-t2v")
                 if app_dir.is_dir():
+                    # whole seconds, never fewer than the shot has (12 s came back as 10, 4.4 s as 4)
                     c_inputs: dict[str, Any] = {
                         "prompt": wan_prompt,
-                        "duration": max(2, min(10, int(round(duration)))),
+                        "duration": clip_qc.seconds_asked(app_dir, duration),
                         "enhance": False,
                         "aspect": "16:9 (Widescreen)",
                         "seed": vid_seed,
@@ -10896,6 +10853,8 @@ def _render_clip(r: Request, slug: str, shot_id: str) -> dict[str, Any]:
             f"zoompan=z='min(zoom+0.0010,1.10)':d={frames}:x='iw/2-(iw/zoom/2)':y='ih/2-(ih/zoom/2)':s=1280x720:fps=24",
             "-c:v",
             "libx264",
+            "-crf",
+            "12",
             "-pix_fmt",
             "yuv420p",
             "-r",
@@ -10915,6 +10874,10 @@ def _render_clip(r: Request, slug: str, shot_id: str) -> dict[str, Any]:
         runner_used = "local_animatic"
     if not keep_sound:
         clip_sound.drop(pd, shot_id)               # the sound of the clip this one replaces
+
+    from studio_app import clip_file
+    if out_mp4.is_file():
+        clip_file.label(out_mp4)                   # Wan and the still pictures' clips say nothing of their colours
 
     if _is_monochrome_project(pd=pd):
         _enforce_monochrome_mp4(out_mp4)
@@ -10954,7 +10917,9 @@ def _render_clip(r: Request, slug: str, shot_id: str) -> dict[str, Any]:
         part = _is_part_shot(_shot_entry(pd, shot_id))
         cast_qa = cast_check.check_clip(pd, out_mp4, list(beat["characters"]), part_shot=part)
         from studio_app import clip_qc            # the picture itself: short, frozen or black (#19), no vision model needed
-        pic = clip_qc.check_shot(pd, shot_id, out_mp4, duration, _shot_entry(pd, shot_id))
+        # a shot longer than the app makes is not made twice in vain: the step's check says it (film_qa._length)
+        most = clip_qc.longest(ROOT / "apps" / "video") if runner_used == "comfyui" else duration
+        pic = clip_qc.check_shot(pd, shot_id, out_mp4, min(duration, most), _shot_entry(pd, shot_id))
         if pic:
             cast_qa = {**cast_qa, "ran": True, "passed": False, "problems": list(cast_qa.get("problems") or []) + pic}
         if cast_qa.get("ran") and not cast_qa.get("passed") and r.body.get("cast_retry", True) is not False:

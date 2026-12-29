@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import json
 import os
+import re
 import shutil
 import subprocess
 import tempfile
@@ -26,7 +27,7 @@ FPS = 24
 RUNTIMES = {"ffmpeg": "FFmpeg", "remotion": "Remotion", "hyperframes": "HyperFrames", "blender": "Blender"}
 MAX_CROSSFADE = 2.0
 # HD colours, and labelled so: without the label each program guesses, and the browser ones guess differently
-COLOUR = "scale=out_color_matrix=bt709:out_range=tv,format=yuv420p,setparams=range=tv:color_primaries=bt709:color_trc=bt709:colorspace=bt709"
+COLOUR = "scale=out_color_matrix=bt709:out_range=tv:flags=bicubic+accurate_rnd+full_chroma_int,format=yuv420p,setparams=range=tv:color_primaries=bt709:color_trc=bt709:colorspace=bt709"
 HYPERFRAMES = ("hyperframes@0.10.39", "gsap@3.13.0")       # installed once into .local_ai/hyperframes
 LIMIT = 6 * 3600                                           # seconds a whole film may take
 BLENDER_SCRIPT = Path(blender_world_runner.__file__).resolve().parent / "templates" / "film-cut.py"
@@ -199,8 +200,8 @@ def frames_in(clip: Path) -> int:
     """How many frames a film really has, counted by FFmpeg (0 when it cannot be read)."""
     r = subprocess.run([post_tools._ffmpeg_bin(), "-hide_banner", "-i", str(clip), "-map", "0:v:0", "-c", "copy", "-f", "null", "-"], stdin=subprocess.DEVNULL,
                        capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=600)
-    counts = [x.split("=", 1)[1].split()[0] for x in (r.stderr or "").replace("frame= ", "frame=").replace("= ", "=").split() if x.startswith("frame=") and x != "frame="]
-    return int(counts[-1]) if counts and counts[-1].isdigit() else 0
+    counts = re.findall(r"frame=\s*(\d+)", r.stderr or "")        # "frame=   48": a film under 100 frames was read as 0
+    return int(counts[-1]) if counts else 0
 
 
 def assemble(runtime: str, timeline: list[tuple[Path, float]], out: Path, *, size: tuple[int, int], norm: str, crossfade: float = 0.0,

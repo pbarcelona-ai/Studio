@@ -36,7 +36,7 @@ from dataclasses import asdict, dataclass, field
 from pathlib import Path
 from typing import Any
 
-from studio_app import engines
+from studio_app import clip_file, engines
 
 log = logging.getLogger("studio.lipsync_router")
 
@@ -266,9 +266,8 @@ def _run(cmd: list[str], timeout: int = 300) -> None:
 
 
 def prep_video(src: Path, out: Path) -> Path:
-    """Constant 25 fps, visually lossless H.264, no audio."""
-    _run([_ffmpeg(), "-y", "-v", "error", "-i", str(src), "-r", str(FPS), "-c:v", "libx264", "-crf", "16",
-          "-pix_fmt", "yuv420p", "-an", str(out)])
+    """Constant 25 fps, H.264 without loss, no audio: a working copy."""
+    _run([_ffmpeg(), "-y", "-v", "error", "-i", str(src), "-vf", f"fps={FPS}", *clip_file.WORK, "-an", str(out)])
     return out
 
 
@@ -303,7 +302,7 @@ def pauses_in(wav: Path, noise_db: int = -35, min_s: float = 0.25) -> list[float
 def cut(src: Path, out: Path, start: float, end: float, audio: bool) -> Path:
     args = [_ffmpeg(), "-y", "-v", "error", "-ss", f"{start:.3f}", "-to", f"{end:.3f}", "-i", str(src)]
     args += (["-ar", str(SAMPLE_RATE), "-ac", "1", "-c:a", "pcm_s16le"] if audio else
-             ["-r", str(FPS), "-c:v", "libx264", "-crf", "16", "-pix_fmt", "yuv420p", "-an"])
+             ["-vf", f"fps={FPS}", *clip_file.WORK, "-an"])
     _run(args + [str(out)])
     return out
 
@@ -319,7 +318,7 @@ def concat(parts: list[Path], out: Path) -> Path:
 
 
 FINISH_FILTERS = {
-    "clay12": "fps=12,fps=25",                                                   # animated on twos, 25 fps container
+    "clay12": "fps=12",                                                          # animated on twos; the clip keeps its own frame rate
     "pixel": "scale=320:-2:flags=neighbor,scale=iw*4:ih*4:flags=neighbor",
     "chalk": "curves=all='0/0 0.35/0.12 0.65/0.92 1/1'",
     "grain": "noise=alls=7:allf=t+u",
@@ -367,8 +366,7 @@ def finish(src: Path, out: Path, finisher: str) -> bool:
         return False
     if finisher == "pixel":
         vf += ",scale=trunc(iw/2)*2:trunc(ih/2)*2:flags=neighbor"
-    _run([_ffmpeg(), "-y", "-v", "error", "-i", str(src), "-vf", vf, "-c:v", "libx264", "-crf", "16",
-          "-pix_fmt", "yuv420p", "-c:a", "copy", str(out)])
+    clip_file.again(src, out, vf)
     return True
 
 
@@ -846,7 +844,7 @@ def run_auto(root: Path, slug: str, pd: Path, pairs: list[dict[str, Any]], *,
                         concat(outs, tmp[2])
                     pic = picture_seconds(tmp[2])
                     want = min(secs, picture_seconds(v25)) if secs else 0.0
-                    if want and pic < 0.8 * want:
+                    if want and pic < 0.9 * want:
                         # One film: MuseTalk wrote 1-13 frames under 2.6-4 s of speech and QC passed it on the
                         # file's length. A short picture is this engine's failure: the next one is tried (#8).
                         raise RuntimeError(f"{engine} wrote {pic:.1f} s of picture for {secs:.1f} s of speech")
@@ -870,19 +868,21 @@ def run_auto(root: Path, slug: str, pd: Path, pairs: list[dict[str, Any]], *,
             bak = backup_dir / src.name
             if not bak.is_file():
                 shutil.copy2(src, bak)
+            clip_file.label(src)
             if not splice(src, tmp[2], tmp[3], box):
                 shutil.copy2(tmp[2], tmp[3])
             fin = sp["finisher"]
             if fin in _NOISE_FINISHERS and finished_with(pd, sid) == fin:
                 fin = "clean"                              # the clip has its grain from Step 19 (#17)
             final = tmp[4] if finish(tmp[3], tmp[4], fin) else tmp[3]
-            if picture_seconds(final) < 0.8 * picture_seconds(src):
-                raise RuntimeError(f"the lip-synced clip is {picture_seconds(final):.1f} s of picture against "
-                                   f"{picture_seconds(src):.1f} s before: the original clip is kept")
+            was, now = clip_file.facts(src), clip_file.facts(final)
+            if not was or not now or was["frames"] - now["frames"] > 1:
+                raise RuntimeError(f"the lip-synced clip has {now.get('frames', 0)} frames against "
+                                   f"{was.get('frames', 0)} before: the original clip is kept")
             shutil.copy2(final, src)
             vs, as_ = picture_seconds(src), secs
             qc = {"clip_seconds": round(vs, 2), "audio_seconds": round(as_, 2),
-                  "length_match": vs + 0.25 >= as_, "fps": FPS, "sample_rate": SAMPLE_RATE}
+                  "length_match": vs + 0.25 >= as_, "fps": round(now["frames"] / now["seconds"], 3), "sample_rate": SAMPLE_RATE}
             words = " ".join(texts.get(Path(w).stem, "") for w in wavs).strip()
             if words:
                 (cap_dir / f"{sid}.srt").write_text(srt([(0.0, max(as_, 0.5), words)]), encoding="utf-8")
