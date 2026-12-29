@@ -36,6 +36,8 @@ from dataclasses import asdict, dataclass, field
 from pathlib import Path
 from typing import Any
 
+from studio_app import engines
+
 log = logging.getLogger("studio.lipsync_router")
 
 FPS = 25                      # LatentSync / MuseTalk work at 25 fps: everything is resampled to it first
@@ -818,14 +820,16 @@ def run_auto(root: Path, slug: str, pd: Path, pairs: list[dict[str, Any]], *,
             for engine in tries:
                 try:
                     if len(pieces) == 1:
-                        sync_segment(root, engine, sp, v25, a16, tmp[2], latentsync, wav2lip, py, ready, still)
+                        with engines.on_gpu(f"lipsync:{engine}", engines.LIPSYNC_VRAM.get(engine, 18.0)):
+                            sync_segment(root, engine, sp, v25, a16, tmp[2], latentsync, wav2lip, py, ready, still)
                     else:
                         outs = []
                         for k, (a, b) in enumerate(pieces):
                             vk = cut(v25, work / f"{sid}_v{k}.mp4", a, b, audio=False)
                             ak = cut(a16, work / f"{sid}_a{k}.wav", a, b, audio=True)
                             ok = work / f"{sid}_s{k}.mp4"
-                            sync_segment(root, engine, sp, vk, ak, ok, latentsync, wav2lip, py, ready, still)
+                            with engines.on_gpu(f"lipsync:{engine}", engines.LIPSYNC_VRAM.get(engine, 18.0)):
+                                sync_segment(root, engine, sp, vk, ak, ok, latentsync, wav2lip, py, ready, still)
                             outs.append(ok)
                         concat(outs, tmp[2])
                     pic = picture_seconds(tmp[2])

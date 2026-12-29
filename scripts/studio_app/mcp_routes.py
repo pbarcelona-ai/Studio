@@ -1,6 +1,8 @@
 """MCP Integration API Routes for Pistachio's Studio."""
 from pathlib import Path
 
+import gpu_line
+
 from . import prompt_chat, step_numbers
 from .api import HttpError, Request, route
 from .log import get_logger
@@ -787,7 +789,8 @@ def _open_koboldcpp_mode(mode: str) -> dict:
     if koboldcpp.find_executable() is None:
         raise HttpError(400, "KoboldCpp is not installed: put koboldcpp.exe in .local_ai/koboldcpp")
     try:
-        url = koboldcpp.ensure_mode(mode)
+        with gpu_line.turn("Opening KoboldCpp", kind="write"):
+            url = koboldcpp.ensure_mode(mode)
     except koboldcpp.KoboldStartError as e:
         raise HttpError(400, str(e)) from e
     return {"status": "ok", "launched": True, "tool": f"koboldcpp_{mode}", "url": url, "model": "", "file": "", "title": "",

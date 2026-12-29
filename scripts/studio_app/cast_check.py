@@ -18,6 +18,8 @@ import urllib.request
 from pathlib import Path
 from typing import Any
 
+import gpu_line
+
 log = logging.getLogger(__name__)
 
 _FIGURE_KINDS = ("person", "animal", "robot", "creature", "toy")
@@ -125,7 +127,7 @@ def describe(png: Path, timeout: float = 90.0, px: int = 768) -> dict[str, Any] 
         return None
     req_body: dict[str, Any] = {"model": model, "stream": False, "format": "json", "keep_alive": "2m",
                                 # a reply that loops ("crow, crow, crow…") ran past 90 s: a list of figures fits in 400 tokens
-                                "options": {"temperature": 0.0, "num_predict": 400},
+                                "options": {"temperature": 0.0, "num_predict": 400, "num_ctx": 8192},
                                 "messages": [{"role": "user", "content": _DESCRIBE, "images": [image]}]}
     from studio_app import local_vision_qa
     if "thinking" in local_vision_qa.capabilities(model, base):
@@ -134,7 +136,7 @@ def describe(png: Path, timeout: float = 90.0, px: int = 768) -> dict[str, Any] 
     req = urllib.request.Request(f"{base}/api/chat", data=body, headers={"Content-Type": "application/json"},
                                  method="POST")
     try:
-        with urllib.request.urlopen(req, timeout=timeout) as r:
+        with gpu_line.asking(req, timeout, "Checking the cast in a picture", model) as r:
             content = str((json.loads(r.read().decode("utf-8")).get("message") or {}).get("content") or "")
     except Exception as e:  # noqa: BLE001 - a check that cannot run never stops a render
         log.debug("cast check: vision model failed: %s", e)

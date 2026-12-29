@@ -27,6 +27,7 @@ import urllib.request
 from pathlib import Path
 from typing import Any
 
+import gpu_line
 import story_facts
 import story_traits
 
@@ -95,7 +96,6 @@ def _chat(text: str, shape: dict[str, Any], image: str = "", most: int = 900, ti
         _OFF[0] = time.monotonic() + 60                 # not asked again for each of a hundred pictures
         return None
     base, model = v
-    _make_room(model)
     from . import local_vision_qa
     body: dict[str, Any] = {"model": model, "stream": False, "format": shape, "keep_alive": "2m", "options": {"temperature": 0.0, "num_predict": most, "num_ctx": 8192},
                             "messages": [{"role": "user", "content": text, **({"images": [image]} if image else {})}]}
@@ -103,8 +103,10 @@ def _chat(text: str, shape: dict[str, Any], image: str = "", most: int = 900, ti
         body["think"] = False
     req = urllib.request.Request(f"{base}/api/chat", data=json.dumps(body).encode(), headers={"Content-Type": "application/json"}, method="POST")
     try:
-        with urllib.request.urlopen(req, timeout=timeout) as r:
-            got = json.loads(str((json.loads(r.read().decode("utf-8")).get("message") or {}).get("content") or ""))
+        with gpu_line.turn("Checking a picture", kind="check", model=f"ollama:{model}", share=True):
+            _make_room(model)
+            with urllib.request.urlopen(req, timeout=timeout) as r:
+                got = json.loads(str((json.loads(r.read().decode("utf-8")).get("message") or {}).get("content") or ""))
     except (OSError, ValueError) as e:
         log.warning("the picture check got no answer from %s: %s", model, e)
         return None

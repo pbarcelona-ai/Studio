@@ -8,7 +8,7 @@ import threading
 from typing import Any
 
 from .base import LocalRunner, ProgressCallback
-from .gpu_lease import acquire_media_lease
+from .gpu_lease import acquire_media_lease, one_at_a_time
 
 WAN_VARIANTS: dict[str, dict[str, Any]] = {
     "wan2.2-ti2v-5b": {
@@ -161,6 +161,10 @@ class WanDiffusersRunner(LocalRunner):
 
     def run(self, spec: dict[str, Any], on_progress: ProgressCallback | None = None) -> dict[str, Any]:
         self._cancelled = False
+        return self._run_in_turn(spec, on_progress)
+
+    @one_at_a_time
+    def _run_in_turn(self, spec: dict[str, Any], on_progress: ProgressCallback | None = None) -> dict[str, Any]:
         profile = spec.get("profile")
         if profile is None:
             from studio_app import gpus

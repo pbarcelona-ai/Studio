@@ -576,10 +576,11 @@ def _unload_models(kobold_was_open: bool) -> None:
     import contextlib
     _close_kobold(kobold_was_open)
     with contextlib.suppress(Exception):
+        import gpu_line
         from local_runners.gpu_lease import get_default_manager
         mgr = get_default_manager()
         names, _gb, _warning = mgr.ollama_ps()
-        if names:
+        if names and not gpu_line.busy():
             mgr.evict_ollama(names)
 
 

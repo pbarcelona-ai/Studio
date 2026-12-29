@@ -1,0 +1,33 @@
+// Runs web/static/js/gpu_line.js in jsdom with a fake server (the view comes in on stdin). One JSON line for tests/test_gpu_line.py.
+const fs = require("fs");
+const path = require("path");
+const { JSDOM } = require("jsdom");
+const web = path.join(__dirname, "..", "..", "web");
+const html = fs.readFileSync(path.join(web, "index.html"), "utf8");
+const at = html.indexOf('<dialog id="gpuLineDlg"');
+const dlg = html.slice(at, html.indexOf("</dialog>", at) + 9);
+const btn = html.match(/<button[^>]*id="gpuLineBtn"[^>]*>[^<]*<\/button>/)[0];
+let view = JSON.parse(fs.readFileSync(0, "utf8"));
+const dom = new JSDOM(`<!doctype html><body>${btn}${dlg}</body>`, { runScripts: "outside-only", pretendToBeVisual: true });
+const w = dom.window, d = w.document, $ = (id) => d.getElementById(id), wait = () => new Promise((r) => setTimeout(r, 30));
+const D = w.HTMLDialogElement.prototype;
+if (!D.showModal) D.showModal = function () { this.setAttribute("open", ""); };
+if (!D.close) D.close = function () { this.removeAttribute("open"); };
+const sent = [];
+w.api = async (url, body) => { if (body) sent.push(body); return { ...JSON.parse(JSON.stringify(view)), ...(body ? { said: "done" } : {}) }; };
+w.eval(fs.readFileSync(path.join(web, "static", "js", "gpu_line.js"), "utf8"));
+(async () => {
+  await wait();
+  const out = { badge: $("gpuLineBtn").textContent };
+  $("gpuLineBtn").click(); await wait();
+  out.rows = $("glRows").children.length; out.warn = $("glWarn").textContent;
+  out.buttons = [...$("glRows").querySelectorAll("button")].map((b) => b.getAttribute("aria-label"));
+  d.querySelector('[aria-label="Do this next: Lips"]').click(); await wait();
+  d.querySelector('[aria-label="Stop: Writing"]').click(); await wait();
+  out.sent = sent; out.said = $("glMsg").textContent;
+  view = { rows: [], used: 2, total: 24, holds: [], warning: "" };
+  await w.GpuLine.read();
+  out.free = [$("gpuLineBtn").textContent, $("glNone").hidden];
+  console.log(JSON.stringify(out));
+  process.exit(0);
+})();

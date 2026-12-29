@@ -21,6 +21,7 @@ import urllib.request
 from dataclasses import dataclass, field
 from typing import Any, Callable
 
+import gpu_line
 from studio_app import gpus
 
 DEFAULT_48G_THRESHOLD_GB: float = 42.0
@@ -28,22 +29,16 @@ DEFAULT_TIMEOUT_S: float = 5.0
 DEFAULT_OLLAMA_URL: str = "http://127.0.0.1:11434"
 DEFAULT_COMFYUI_URL: str = "http://127.0.0.1:8188"
 
-_DRAWING = threading.RLock()
-
 
 def one_at_a_time(fn: Callable[..., Any]) -> Callable[..., Any]:
     """A runner's drawing waits until the one before it is done: four pictures started together each loaded their own
-    model on the one card, and the graphics driver reset (2026-12-26). A runner cancelled while it waits does not draw
-    (whoever starts the run clears an earlier cancel)."""
+    model on the one card, and the graphics driver reset (2026-12-26). It waits in the one line for the card (gpu_line.py), also for
+    the writer, the picture checker and other programs. A runner cancelled while it waits does not draw (whoever starts
+    the run clears an earlier cancel)."""
     @functools.wraps(fn)
     def run(self: Any, *a: Any, **k: Any) -> Any:
-        while not _DRAWING.acquire(timeout=0.25):
-            if self._cancelled:
-                raise RuntimeError("cancelled while waiting for the drawing before it")
-        try:
+        with gpu_line.turn("Drawing", kind="draw", stopped=lambda: bool(self._cancelled)):
             return fn(self, *a, **k)
-        finally:
-            _DRAWING.release()
     return run
 
 

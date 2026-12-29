@@ -23,6 +23,7 @@ import urllib.request
 from pathlib import Path
 from typing import Any
 
+import gpu_line
 from studio_app import step_numbers
 from studio_app.upstream_policy import may_write
 
@@ -115,7 +116,7 @@ def _call_ollama_vision_json(
         method="POST",
     )
     try:
-        with urllib.request.urlopen(req, timeout=timeout) as resp:
+        with gpu_line.asking(req, timeout, "Looking at a set", model) as resp:
             data = json.loads(resp.read().decode("utf-8"))
         content = str((data.get("message") or {}).get("content") or "")
         parsed = _extract_json_obj(content)

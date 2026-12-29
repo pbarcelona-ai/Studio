@@ -288,6 +288,12 @@ def local_chat(messages, model=None, max_tokens=4096, temperature=0.8, timeout=9
         model = default_local_model()
     if not (model or "").strip():
         raise RuntimeError("choose a local model name (the model box lists the ones your local server has)")
+    import gpu_line
+    with gpu_line.turn(f"Writing with {model.strip()}", kind="write", model=f"ollama:{model.strip()}", share=True):
+        return _local_chat(messages, model, max_tokens, temperature, timeout, think)
+
+
+def _local_chat(messages, model, max_tokens, temperature, timeout, think):
     free_gpu_for_writer()
     from local_runners import koboldcpp
     if koboldcpp.is_kobold_model(model):

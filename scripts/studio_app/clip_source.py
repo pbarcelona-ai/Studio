@@ -20,6 +20,7 @@ import uuid
 from pathlib import Path
 from typing import Any
 
+import gpu_line
 from layout import project_dir
 
 from . import cast_check, clip_sound, engines, pipeline_engines, prompt_formulas, render_jobs, shot_compiler, single_prompts, step_files, step_numbers
@@ -117,7 +118,7 @@ def make_text_clip(model: str, prompt: str, out: Path, *, seconds: float, seed: 
 
         with engines.on_gpu(f"t2v:{model}", TEXT_VRAM_GB):
             render_jobs.report(phase="loading", progress=0.05, label=f"Loading {model} (the first clip with a model also downloads it)")
-            code, tail = engines._stream(argv, timeout=TIMEOUT_S, env=env, on_line=line)
+            code, tail = engines._stream(argv, timeout=TIMEOUT_S, env={**env, **gpu_line.inherit()}, on_line=line)
         made = sorted((folder / "videos" / model).glob("shot-*.mp4"))
         if code != 0 or not made or made[0].stat().st_size <= 100:
             raise PlanError(f"{model} made no clip: {' | '.join(tail)[-500:] or f'it stopped (exit {code})'}")

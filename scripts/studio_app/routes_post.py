@@ -15,6 +15,7 @@ from typing import Callable, Any
 import character_tokens
 import detect_scene_changes
 import film_settings
+import gpu_line
 import look_guard
 import redo_audio
 import setup_check
@@ -1992,27 +1993,28 @@ def _render_lines_indextts2(jobs: list[dict[str, Any]], *, timeout: float | None
         Path(j["wav_path"]).parent.mkdir(parents=True, exist_ok=True)
         lines.append({"ref": str(Path(j["ref_wav"]).resolve()), "text": j["text"], "out": str(Path(j["wav_path"]).resolve()),
                       "emo": _indextts2_emo(j.get("emotion", ""), j.get("note", "")), "lang": j.get("lang") or "EN"})
-    try:                                            # free VRAM (Ollama / ComfyUI) the same way the other local engines do
-        from local_runners.gpu_lease import acquire_media_lease
-        acquire_media_lease(media_vram_gb=_INDEXTTS2_VRAM_GB, model_key=f"indextts{version}")
-    except Exception as e:                          # best effort: IndexTTS still runs (more slowly if memory is short)  # noqa: BLE001
-        log.debug("IndexTTS GPU lease skipped: %s", e)
     import tempfile
-    with tempfile.TemporaryDirectory() as td:
-        job_file, res_file = Path(td) / "jobs.json", Path(td) / "done.json"
-        job_file.write_text(json.dumps({"version": version, "model_dir": str(model_dir), "lines": lines}), encoding="utf-8")
-        env = {**os.environ, "PYTHONPATH": str(repo), "PYTHONIOENCODING": "utf-8"}
-        try:
-            proc = subprocess.run([str(py), "-c", _INDEXTTS2_SCRIPT, str(job_file), str(res_file)], cwd=str(repo), env=env,
-                                  stdin=subprocess.DEVNULL, capture_output=True, text=True, encoding="utf-8", errors="replace",
-                                  timeout=timeout)
-            tail = (proc.stderr or proc.stdout or "").strip()[-300:]
-        except subprocess.TimeoutExpired:
-            tail = f"IndexTTS took longer than {int(timeout)} s"
-        try:
-            done = {d["out"]: d for d in json.loads(res_file.read_text(encoding="utf-8"))}
-        except (OSError, ValueError):
-            done = {}
+    with gpu_line.turn(f"Recording {len(jobs)} line{'s' if len(jobs) != 1 else ''}", kind="sound", model=f"indextts{version}"):
+        try:                                            # free VRAM (Ollama / ComfyUI) the same way the other local engines do
+            from local_runners.gpu_lease import acquire_media_lease
+            acquire_media_lease(media_vram_gb=_INDEXTTS2_VRAM_GB, model_key=f"indextts{version}")
+        except Exception as e:                          # best effort: IndexTTS still runs (more slowly if memory is short)  # noqa: BLE001
+            log.debug("IndexTTS GPU lease skipped: %s", e)
+        with tempfile.TemporaryDirectory() as td:
+            job_file, res_file = Path(td) / "jobs.json", Path(td) / "done.json"
+            job_file.write_text(json.dumps({"version": version, "model_dir": str(model_dir), "lines": lines}), encoding="utf-8")
+            env = {**os.environ, "PYTHONPATH": str(repo), "PYTHONIOENCODING": "utf-8"}
+            try:
+                proc = subprocess.run([str(py), "-c", _INDEXTTS2_SCRIPT, str(job_file), str(res_file)], cwd=str(repo), env=env,
+                                      stdin=subprocess.DEVNULL, capture_output=True, text=True, encoding="utf-8", errors="replace",
+                                      timeout=timeout)
+                tail = (proc.stderr or proc.stdout or "").strip()[-300:]
+            except subprocess.TimeoutExpired:
+                tail = f"IndexTTS took longer than {int(timeout)} s"
+            try:
+                done = {d["out"]: d for d in json.loads(res_file.read_text(encoding="utf-8"))}
+            except (OSError, ValueError):
+                done = {}
     if not done:
         raise PlanError(f"IndexTTS 2 render failed: {tail or 'no output'}")
     out = []
@@ -9107,8 +9109,7 @@ def _v2_lipsync_run(r: Request):
                            "not rendered yet are synced when those shots are rendered."}
 
     if mode == "auto":
-        with extra_engines.on_gpu("lipsync:auto", extra_engines.LIPSYNC_VRAM["latentsync"]):
-            return _lipsync_auto(slug, pd, pairs, r.body)
+        return _lipsync_auto(slug, pd, pairs, r.body)
 
     engines = _detect_local_lipsync_engines()
     chosen = mode

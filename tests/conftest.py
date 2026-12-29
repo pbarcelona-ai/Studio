@@ -20,6 +20,7 @@ os.environ["STUDIO_ASK_FOLDERS"] = "0"     # nor does the folder chooser open ov
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "scripts"))
 os.environ.setdefault("STUDIO_NO_BUSY_CHECK", "1")        # a real run on this computer must not block the tests that start jobs
 os.environ.setdefault("STUDIO_JOB_DIR", tempfile.mkdtemp(prefix="studio-jobs-"))      # job logs and state of the tests stay out of the project
+os.environ["STUDIO_GPU_LINE"] = tempfile.mkdtemp(prefix="studio-gpu-line-")      # nor wait for a real drawing on this computer
 os.environ.setdefault("STUDIO_GEN_DIR", tempfile.mkdtemp(prefix="studio-gen-"))       # generated Studio_*.ipynb stay out of repo root
 os.environ.setdefault("STUDIO_DEFAULT_ENGINE", "claude")      # the writer a request without "engine" gets: fixed, not this computer's local LLM
 os.environ.setdefault("STUDIO_KEEP_COMFY", "1")          # tests never ask a real ComfyUI on this computer to unload

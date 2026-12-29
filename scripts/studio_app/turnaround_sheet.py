@@ -19,6 +19,8 @@ import urllib.request
 from pathlib import Path
 from typing import Any
 
+import gpu_line
+
 log = logging.getLogger("studio.turnaround_sheet")
 
 # Stage-direction / room / prop phrases that often appear in script-extracted descriptions and cause stray props or seated poses
@@ -633,7 +635,7 @@ def _ask_vision(image_path: Path, question: str, num_predict: int, *, size: int 
                               "stream": False, "options": {"temperature": 0.0, "num_predict": num_predict}}).encode("utf-8")
         req = urllib.request.Request("http://127.0.0.1:11434/api/generate", data=payload, method="POST",
                                      headers={"Content-Type": "application/json"})
-        with urllib.request.urlopen(req, timeout=timeout) as resp:
+        with gpu_line.asking(req, timeout, "Looking at a character picture", vmodel) as resp:
             return str(json.loads(resp.read().decode("utf-8", errors="replace")).get("response") or "").strip()
     except Exception as e:  # noqa: BLE001 - no answer is never a reason to stop drawing
         log.debug("vision question skipped for %s: %s", image_path.name, e)
@@ -711,7 +713,7 @@ def check_panel_anatomy_ollama(
             method="POST",
             headers={"Content-Type": "application/json"},
         )
-        with urllib.request.urlopen(req, timeout=12) as resp:
+        with gpu_line.asking(req, 12, "Checking a character sheet", vmodel) as resp:
             outer = json.loads(resp.read().decode("utf-8", errors="replace"))
         raw = str(outer.get("response") or "").strip()
         m = re.search(r"\{.*\}", raw, re.S)

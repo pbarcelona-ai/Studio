@@ -16,7 +16,7 @@ import urllib.request
 from typing import Any
 
 from .base import LocalRunner, ProgressCallback
-from .gpu_lease import acquire_media_lease
+from .gpu_lease import acquire_media_lease, one_at_a_time
 
 _ANSI_RE = re.compile(r"\x1b\[[0-9;]*[A-Za-z]")
 # ctypes' "AttributeError: function 'vmm_work_reset' not found" from a native library older than the Python calling it
@@ -420,6 +420,10 @@ class Wan2GPRunner(LocalRunner):
 
     def run(self, spec: dict[str, Any], on_progress: ProgressCallback | None = None) -> dict[str, Any]:
         self._cancelled = False
+        return self._run_in_turn(spec, on_progress)
+
+    @one_at_a_time
+    def _run_in_turn(self, spec: dict[str, Any], on_progress: ProgressCallback | None = None) -> dict[str, Any]:
         model_id = str(spec.get("model_id") or spec.get("model") or "wan2gp:wan21-t2v-1.3b")
         if not model_id.startswith("wan2gp:"):
             model_id = f"wan2gp:{model_id}"

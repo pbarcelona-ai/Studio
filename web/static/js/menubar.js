@@ -944,6 +944,7 @@
     if (action === "file:folders") return window.openDataFolders && window.openDataFolders();
     if (action === "file:film-settings") return window.openFilmSettings && window.openFilmSettings();
     if (action === "file:film-run") return window.FilmRun && window.FilmRun.open();
+    if (action === "file:gpu-line") return window.GpuLine && window.GpuLine.open();
     if (action === "file:save") return saveActiveProject();
     if (action === "file:save-as") return openSaveAsDialog();
     if (action === "file:exit") return exitStudio();

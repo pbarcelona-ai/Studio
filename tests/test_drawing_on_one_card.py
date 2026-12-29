@@ -6,6 +6,7 @@ from types import SimpleNamespace
 
 import pytest
 
+import gpu_line
 from local_runners import comfyui_lifecycle as life
 from local_runners import gpu_lease
 from studio_app import routes_post, set_views
@@ -42,7 +43,7 @@ def test_a_drawing_cancelled_while_it_waits_never_starts():
             r.run()
         except RuntimeError as e:
             seen.append(str(e))
-    with gpu_lease._DRAWING:
+    with gpu_line.turn("Writing"):
         t = threading.Thread(target=go)
         t.start()
         time.sleep(0.1)

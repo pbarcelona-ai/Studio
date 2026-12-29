@@ -235,6 +235,7 @@
           <button type="button" class="mb-action" role="menuitem" data-mb-action="file:folders"><span>Data Folders…</span></button>
           <button type="button" class="mb-action" role="menuitem" data-mb-action="file:film-settings"><span>Film Settings…</span></button>
           <button type="button" class="mb-action" role="menuitem" data-mb-action="file:film-run"><span>Film Steps and Log…</span></button>
+          <button type="button" class="mb-action" role="menuitem" data-mb-action="file:gpu-line"><span>Graphics Card Line…</span></button>
           <input type="file" id="mbOpenFileInput" aria-label="Open a project or book file" accept=".pstudio,.pdf,.epub,.docx,.odt,.rtf,.txt,.md,.html,.htm,.fountain,.fdx,.trelby" style="display:none">
           <div class="mb-sep" role="separator"></div>
           <button type="button" class="mb-action" role="menuitem" data-mb-action="file:save"><span>Save</span><kbd>Ctrl+S</kbd></button>
@@ -308,6 +309,7 @@
     <div style="display:flex;align-items:center;gap:1rem">
       <img id="livePreview" data-live-preview="1" class="live-preview-img hidden" alt="Live preview" width="64" height="48">
       <span class="status-badge" id="statusBadge"><span class="dot"></span><span>Connecting…</span></span>
+      <button type="button" id="gpuLineBtn" class="gpu-line-btn" title="What runs on the graphics card and what waits for it">Card</button>
       <button type="button" id="headerHomeBtn" aria-label="Home" title="Home: resume a project, start the Pipeline or Create Anything">🏠</button>
       <button type="button" id="setupBtn" aria-label="Setup" title="Setup: Kaggle login, keys and what this computer needs">⚙</button>
       <button type="button" id="fxToggle" aria-pressed="true" aria-label="Visual effects" title="Turn the animated effects on or off">✨</button>
@@ -5497,6 +5499,16 @@ projects/characters/main/references/adam/ref_02.png" autocomplete="off"></textar
   <div class="fs-foot"><button type="button" class="btn btn--ghost" id="frSave">Save the log as text</button>
     <button type="button" class="btn btn--primary" id="frClose">Close</button></div>
 </dialog>
+<dialog id="gpuLineDlg" class="step-files-dialog gpu-line" aria-labelledby="glTitle" aria-describedby="glAbout">
+  <h2 id="glTitle" tabindex="-1">Graphics card</h2>
+  <p id="glAbout">The writer, the picture checks, drawing, clips, voices and lip-sync take turns on the card. "Next" puts a waiting job in front; "Stop" ends it and what is made is kept.</p>
+  <p id="glWarn" class="warn" role="alert"></p>
+  <ol id="glRows" aria-label="What runs and what waits"></ol>
+  <p id="glNone">Nothing runs and nothing waits.</p>
+  <p id="glCard"></p>
+  <p id="glMsg" role="status" aria-live="polite"></p>
+  <div class="fs-foot"><button type="button" class="btn btn--primary" id="glClose">Close</button></div>
+</dialog>
 <dialog id="filmItemDlg" class="step-files-dialog film-item" aria-labelledby="fiTitle" aria-describedby="fiState">
   <h2 id="fiTitle" tabindex="-1">Step</h2>
   <p id="fiState"></p>
@@ -5557,6 +5569,7 @@ projects/characters/main/references/adam/ref_02.png" autocomplete="off"></textar
 <script src="/static/js/film_settings.js" defer></script>
 <script src="/static/js/film_run.js" defer></script>
 <script src="/static/js/film_items.js" defer></script>
+<script src="/static/js/gpu_line.js" defer></script>
 <script src="/static/js/canvas_studio.js" defer></script>
 <script src="/static/js/draggable_popups.js" defer></script>
 <script src="/static/js/menubar.js" defer></script>

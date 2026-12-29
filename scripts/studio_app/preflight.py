@@ -24,6 +24,7 @@ import time
 from pathlib import Path
 from typing import Any
 
+import gpu_line
 from bookkit import SLUG_RE
 from layout import project_dir
 
@@ -141,13 +142,13 @@ def _read_text(png: Path) -> list[str] | None:
     base, model = v
     import urllib.request
     body: dict[str, Any] = {"model": model, "stream": False, "format": "json", "keep_alive": "2m",
-                            "options": {"temperature": 0.0, "num_predict": 200},
+                            "options": {"temperature": 0.0, "num_predict": 200, "num_ctx": 8192},
                             "messages": [{"role": "user", "content": _TEXT_Q, "images": [cast_check._jpeg_b64(png, 1024)]}]}
     if "thinking" in local_vision_qa.capabilities(model, base):
         body["think"] = False
     try:
         req = urllib.request.Request(f"{base}/api/chat", data=json.dumps(body).encode(), headers={"Content-Type": "application/json"})
-        with urllib.request.urlopen(req, timeout=120) as r:
+        with gpu_line.asking(req, 120, "Looking for words in a picture", model) as r:
             content = str((json.loads(r.read().decode("utf-8")).get("message") or {}).get("content") or "")
         data = json.loads(content[content.find("{"):content.rfind("}") + 1] or "{}")
     except Exception as e:  # noqa: BLE001 - no answer: the check says it did not run

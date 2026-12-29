@@ -243,14 +243,16 @@ def test_step_20_musetalk_runs_musetalk():
     assert '"musetalk": lambda root, v, a, o, py: lipsync_router.run_musetalk(root, v, a, o, 0, py)}[chosen]' in src
 
 
-def test_a_lip_sync_gets_the_graphics_memory_first(monkeypatch):
+def test_a_lip_sync_gets_the_graphics_memory_first(monkeypatch, tmp_path):
     """LatentSync next to a loaded Ollama model ran out of graphics memory and took many times as long."""
+    import gpu_line
     from local_runners import gpu_lease
+    monkeypatch.setenv("STUDIO_GPU_LINE", str(tmp_path))
     asked = []
     monkeypatch.setattr(gpu_lease, "acquire_media_lease", lambda **kw: asked.append(kw))
     with engines.on_gpu("latentsync", engines.LIPSYNC_VRAM["latentsync"]):
-        assert engines._GPU.locked()
-    assert asked == [{"media_vram_gb": 18.0, "model_key": "latentsync", "free_comfyui": True}] and not engines._GPU.locked()
+        assert gpu_line.busy()
+    assert asked == [{"media_vram_gb": 18.0, "model_key": "latentsync", "free_comfyui": True}] and not gpu_line.busy()
     assert set(engines.LIPSYNC_VRAM) == set(ca.LIPSYNC)
 
 

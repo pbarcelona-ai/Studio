@@ -47,6 +47,7 @@ from typing import Any
 from urllib.parse import parse_qs, urlsplit
 
 import film_settings
+import gpu_line
 import step_reports
 
 from . import clip_batch, film_checks, film_qa, item_edits, picture_qa, render_jobs, step_numbers
@@ -307,7 +308,7 @@ def _free_gpu() -> None:
         from local_runners.gpu_lease import get_default_manager
         mgr = get_default_manager()
         names, _gb, _warning = mgr.ollama_ps()
-        if names:
+        if names and not gpu_line.busy():        # a model at work for something else is unloaded by the next render
             mgr.evict_ollama(names)
     except Exception as e:                       # Ollama not running: nothing to unload
         log.debug("could not unload the Ollama models: %s", e)

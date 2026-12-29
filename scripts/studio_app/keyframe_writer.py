@@ -22,6 +22,7 @@ import urllib.request
 from pathlib import Path
 from typing import Any
 
+import gpu_line
 from layout import project_dir
 
 from . import clip_audio_routes, describe_routes, engines, keyframe_context, local_vision_qa, prompt_formulas, prompt_review, render_jobs, shot_compiler
@@ -106,7 +107,7 @@ def answer(model: dict[str, Any], messages: list[dict[str, str]], schema: dict[s
                                  headers={"Content-Type": "application/json"}, method="POST")
     out: list[str] = []
     try:
-        with urllib.request.urlopen(req, timeout=300) as r:
+        with gpu_line.asking(req, 300, f"Writing with {model['id']}", model["id"], "write") as r:
             for line in r:
                 render_jobs.check_cancelled()
                 part = json.loads(line.decode("utf-8") or "{}")

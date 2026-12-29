@@ -16,6 +16,8 @@ import urllib.request
 from pathlib import Path
 from typing import Any
 
+import gpu_line
+
 log = logging.getLogger("studio.local_vision_qa")
 
 # Vision-capable local Ollama model prefixes, ranked best-first for visual QA. qwen3.8:27b first (#20): on one
@@ -196,7 +198,7 @@ def inspect_keyframe_with_ollama(
         method="POST",
     )
     try:
-        with urllib.request.urlopen(req, timeout=timeout) as resp:
+        with gpu_line.asking(req, timeout, "Checking a picture", chosen) as resp:
             data = json.loads(resp.read().decode("utf-8"))
         content = str((data.get("message") or {}).get("content") or "")
         parsed = _extract_json_obj(content)

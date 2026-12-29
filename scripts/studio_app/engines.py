@@ -21,6 +21,8 @@ from contextlib import contextmanager
 from pathlib import Path
 from typing import Any
 
+import gpu_line
+
 from . import procs, render_jobs
 from .api import Request, route
 from .common import PlanError
@@ -90,7 +92,6 @@ QWEN_VOICES = {"Ryan": "Ryan (man, lively)", "Aiden": "Aiden (man, American)", "
                "Uncle_Fu": "Uncle Fu (older man)", "Dylan": "Dylan (young man)", "Eric": "Eric (man, husky)",
                "Ono_Anna": "Ono Anna (woman, Japanese)", "Sohee": "Sohee (woman, Korean)"}
 LIPSYNC_VRAM = {"latentsync": 18.0, "musetalk": 8.0, "liveportrait": 8.0, "wav2lip": 6.0}      # GB
-_GPU = threading.Lock()                                    # one engine on the GPU at a time
 _INSTALL = threading.Lock()                                # one install at a time: several engines share an environment
 
 
@@ -259,22 +260,30 @@ def _worker(env: str, worker: str, job: dict[str, Any], timeout: float) -> list[
     return [done[i] if i < len(done) else {"ok": False, "error": why} for i in range(len(items))]
 
 
+def _line_words(key: str) -> tuple[str, str]:
+    """(kind, words) of an engine in the line for the card."""
+    name = key.partition(":")[2]
+    if key.startswith("ollama:"):
+        return "write", f"Working with {name}"
+    if key.startswith("lipsync:") or key in LIPSYNC_VRAM:
+        return "lips", f"Lip-sync with {name or key}"
+    if key.startswith("t2v:"):
+        return "video", f"Making a clip with {name}"
+    return "draw", str((ENGINES.get(key) or {}).get("label") or key)
+
+
 @contextmanager
 def on_gpu(key: str, vram_gb: float):
-    """The GPU for one engine: waits for the others here, and makes Ollama and ComfyUI give back the memory they only hold. Without
-    that a large engine spills into the computer's own memory and takes many times as long. Not for use inside itself."""
-    while not _GPU.acquire(timeout=1):
-        render_jobs.check_cancelled()
-        render_jobs.report(phase="waiting", progress=0.02, label="Waiting for the other engine to finish")
-    try:
+    """The GPU for one engine: waits for its turn (gpu_line.py), and makes Ollama and ComfyUI give back the memory they only
+    hold. Without that a large engine spills into the computer's own memory and takes many times as long."""
+    kind, what = _line_words(key)
+    with gpu_line.turn(what, kind=kind, model=key, share=key.startswith("ollama:")) as t:
         try:
             from local_runners.gpu_lease import acquire_media_lease
-            acquire_media_lease(media_vram_gb=vram_gb, model_key=key, free_comfyui=vram_gb >= 8)
+            acquire_media_lease(media_vram_gb=vram_gb, model_key=key, free_comfyui=vram_gb >= 8 and t["changed"])
         except Exception as err:  # noqa: BLE001           best effort: the engine still runs, more slowly
             log.debug("GPU lease skipped: %s", err)
         yield
-    finally:
-        _GPU.release()
 
 
 def run(engine: str, items: list[dict[str, Any]], *, timeout: float = 3600, **settings: Any) -> list[dict[str, Any]]:

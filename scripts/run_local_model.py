@@ -730,7 +730,9 @@ def main(argv=None):
         env.update({"PYTHONUNBUFFERED": "1", "STUDIO_CACHE": str(cache), "MPLBACKEND": "Agg"})
         print(f"== running {model} rows {start}-{end} on this computer (log: {log_path})", flush=True)
         t = time.time()
-        code = run_logged([str(py), str(tmp / "run.py")], log, cwd=str(work), env=env)
+        import gpu_line
+        with gpu_line.turn(f"{model}, rows {start} to {end}", kind="video" if "video" in shots_csv or "i2v" in model or "t2v" in model else "draw"):
+            code = run_logged([str(py), str(tmp / "run.py")], log, cwd=str(work), env=env)
         print(f"== finished in {(time.time() - t) / 60:.1f} min" + ("" if code == 0 else f" with errors (exit {code}); keeping whatever was made"), flush=True)
 
         outdir.mkdir(parents=True, exist_ok=True)
