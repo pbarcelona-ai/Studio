@@ -64,6 +64,7 @@ def film(sound_film, monkeypatch):  # noqa: F811
         return "stand-in"
     monkeypatch.setattr(routes_post, "_render_keyframe_local_or_gemini", paint)
     monkeypatch.setattr(autopilot_run, "pick_engines", lambda *a, **k: {"voice": "kokoro", "score": "ace_step", "foley": "mmaudio_video"})
+    monkeypatch.setattr("run_gemini_omni.get_gemini_api_key", lambda *a, **k: "")      # the voice engine does not depend on the keys of this computer
     monkeypatch.setattr(autopilot_run, "_free_gpu", lambda: None)
     return pd, drawn
 

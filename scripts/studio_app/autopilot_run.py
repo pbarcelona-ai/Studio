@@ -37,6 +37,7 @@ import contextlib
 import logging
 import os
 import re
+import shutil
 import threading
 import time
 from collections.abc import Callable
@@ -48,7 +49,7 @@ from urllib.parse import parse_qs, urlsplit
 import film_settings
 import step_reports
 
-from . import clip_batch, film_checks, film_qa, item_edits, render_jobs, step_numbers
+from . import clip_batch, film_checks, film_qa, item_edits, picture_qa, render_jobs, step_numbers
 from .api import Request, dispatch, route
 from .common import PlanError
 
@@ -747,6 +748,7 @@ class _Film:
     changed: str = ""                                # why a finished step is gone through again ("inputs", ...)
     _shots: list[str] | None = None
     _kept: bool = False
+    looking: Any = True                              # film_qa.py's want["look"]
 
     def __post_init__(self) -> None:
         self.cfg = _with_step17_music(self.slug, self.cfg)
@@ -791,7 +793,7 @@ class _Film:
         return self._shots
 
     def want(self) -> dict[str, Any]:
-        return {"shots": self.shots, "score": self.engines["score"], "foley": self.engines["foley"], "voice": self.engines.get("voice", "")}
+        return {"look": self.looking, "shots": self.shots, "score": self.engines["score"], "foley": self.engines["foley"], "voice": self.engines.get("voice", "")}
 
     def accepted(self, key: str) -> set[str]:
         return set(step_reports.accepted(self.pd, step_reports.load(self.pd).get(key) or {}))
@@ -1177,12 +1179,17 @@ def _found(f: _Film, d: _Doing) -> None:
             thing = p["id"].split(":", 1)[-1].split("/")[0]
             if not any(p["id"] == q["id"] for q in d.not_made[k]) and not (":" in p["id"] and re.search(rf"(?<!\w){re.escape(thing)}(?!\w)", said)):
                 _not_made(p["id"], p["text"])
-        for p in film_qa.check(k, f.slug, f.pd, _ask, f.want()):
+        if f.looking and k in _LOOKED_AT:
+            _say(f"  Looking at what {title(k)} made…" if k != "16" else "  Listening to the recorded lines…")
+        faults = film_qa.check(k, f.slug, f.pd, _ask, f.want())
+        if f.looking and k in _LOOKED_AT and k != "16":
+            _free_gpu()                                        # the picture model leaves the graphics card to what is made next
+        for p in faults:
             if p["level"] == "note":
                 if p["text"] not in d.warnings[k]:
                     _say(f"  ⚠ {p['text']}")
                 continue
-            more = {x: p[x] for x in ("expected", "received", "file") if x in p}
+            more = {x: p[x] for x in ("expected", "received", "file", "fix", "avoid", "wrong") if p.get(x)}
             same = next((q for q in d.not_made[k] if q["id"] == p["id"]), None)
             if same is None:
                 _not_made(p["id"], p["text"], **more)
@@ -1191,6 +1198,7 @@ def _found(f: _Film, d: _Doing) -> None:
 
 
 # ---------------------------------------------------------------- the redo rules
+_LOOKED_AT = ("10", "12", "13", "16", "18")      # film_qa.py's level 3: picture_qa.py
 REDO_STEPS = ("10", "12", "13", "16", "17", "18", "19", "17fx", "22", "23")      # their products are pictures, sound and clips
 _REDO_KINDS = ("prop", "view", "set", "line", "score", "foley", "keyframe", "clip", "mix", "film")
 _CANNOT = re.compile(r"(?i)not installed|not set up|is missing|no space|disk|out of memory|unavailable|not ready|is not running|no .{0,20}model|"
@@ -1207,6 +1215,8 @@ def _to_redo(f: _Film, d: _Doing) -> list[dict[str, Any]]:
     out = []
     for p in faults:
         kind, _, item = p["id"].partition(":")
+        if item_edits.is_own(f.pd, p["id"], p.get("file")):    # the user's own file, or the try they chose
+            continue
         there = {"keyframe": f"keyframes/{item}.png", "clip": f"videos/{item}.mp4"}.get(kind)
         there = f.pd / there if there and not p.get("file") else None
         if there is not None and there.is_file():              # its cast check failed, and its route made it again then
@@ -1230,10 +1240,49 @@ def _set_aside(pd: Path, key: str, p: dict[str, Any], n: int) -> tuple[Path, Pat
     folder.mkdir(parents=True, exist_ok=True)
     to = folder / f"{src.stem}.{time.strftime('%Y%m%d-%H%M%S')}.try{n}{src.suffix}"
     os.replace(src, to)
+    if _made_from(src).is_file():                              # what it was made from stays with it: the next try writes its own
+        shutil.copy2(_made_from(src), _made_from(to))
     return src, to
 
 
+def _made_from(p: Path) -> Path:
+    return p.with_suffix(".render.json")
+
+
 def _redo_faults(f: _Film, d: _Doing, fn: Callable[[_Film], None]) -> None:
+    """The faulty items are made again; of those still faulty after it, the best try is kept, not simply the last."""
+    earlier: dict[str, list[dict[str, Any]]] = {}
+    _redo(f, d, fn, earlier)
+    _keep_best(f, d, earlier)
+
+
+def _keep_best(f: _Film, d: _Doing, earlier: dict[str, list[dict[str, Any]]]) -> None:
+    """Fewer faults seen is better; with as many, the last try stays: it was told what was wrong."""
+    for p in d.not_made[d.key]:
+        tries = [t for t in earlier.get(p["id"], []) if t["kept"].is_file()]
+        if not tries or not p.get("file"):
+            continue
+        now = int(p.get("wrong") or 99)                        # blank, broken or of another shape: worse than any that could be looked at
+        best = min(tries, key=lambda t: t["fault"]["wrong"])
+        src = Path(p["file"])
+        if best["fault"]["wrong"] >= now or best["src"] != src or not src.is_file():
+            continue
+        _, kept = _set_aside(f.pd, d.key, p, d.redone[p["id"]]["n"] + 1)
+        os.replace(best["kept"], src)                          # its time stays the same: it is known what was seen in it
+        if _made_from(best["kept"]).is_file():
+            os.replace(_made_from(best["kept"]), _made_from(src))
+        else:
+            _made_from(src).unlink(missing_ok=True)            # the last try's: not true of this picture
+        picture_qa.put_seen(f.pd, src, best["seen"])
+        root, tried = Path(os.fspath(f.pd)), d.redone[p["id"]]["tries"]
+        tried[:] = [t for t in tried if not t.endswith(best["kept"].name)] + [kept.relative_to(root).as_posix()]
+        for x in ("fix", "avoid", "wrong"):
+            p.pop(x, None)
+        p.update({x: v for x, v in best["fault"].items() if x != "id"})
+        _say(f"  ↺ An earlier try has fewer faults and is kept: {p['text']}")
+
+
+def _redo(f: _Film, d: _Doing, fn: Callable[[_Film], None], earlier: dict[str, list[dict[str, Any]]]) -> None:
     """At most twice: only the faulty items are made again, and looked at again."""
     most = max(0, min(2, int(_setting(f.pd, "make_film.redos", str(f.cfg.get("redos", 2))) or 0)))
     for n in range(1, most + 1):
@@ -1254,7 +1303,12 @@ def _redo_faults(f: _Film, d: _Doing, fn: Callable[[_Film], None]) -> None:
         try:
             for p in todo:
                 if p.get("file") and Path(p["file"]).is_file():
+                    if p.get("fix"):                           # the painter is told what was wrong; the second time first of all
+                        picture_qa.set_fix(f.pd, Path(p["file"]), p["fix"], str(p.get("avoid") or ""), n > 1)
+                    seen = picture_qa.seen_of(f.pd, Path(p["file"]))
                     src, kept = _set_aside(f.pd, key, p, n)
+                    if p.get("wrong"):
+                        earlier.setdefault(p["id"], []).append({"fault": dict(p), "src": src, "kept": kept, "seen": seen})
                     moved.append((src, kept))
                     d.redone[p["id"]]["tries"].append(kept.relative_to(Path(os.fspath(f.pd))).as_posix())
             try:
@@ -1263,9 +1317,12 @@ def _redo_faults(f: _Film, d: _Doing, fn: Callable[[_Film], None]) -> None:
                 _not_made("stopped", str(e))
         finally:
             _NOW.redo = 0
+            picture_qa.clear_fixes(f.pd)
             for src, kept in moved:                            # nothing new was made: the one before is put back
                 if not src.is_file():
                     os.replace(kept, src)
+                    if _made_from(kept).is_file():
+                        os.replace(_made_from(kept), _made_from(src))
                     for r in d.redone.values():
                         r["tries"] = [t for t in r["tries"] if not t.endswith(kept.name)]
         _found(f, d)
@@ -1439,10 +1496,12 @@ def run_step(slug: str, key: str, cfg: dict[str, Any], *args: Any) -> dict[str, 
         return {"status": "ok", "project": slug, "step": key}
 
 
-def check_step(slug: str, step: int, cfg: dict[str, Any], keys: tuple[str, ...] = ()) -> dict[str, Any]:
-    """Only look at a step (Approve & Next, Check), or at these parts of it: its report, with nothing made."""
+def check_step(slug: str, step: int, cfg: dict[str, Any], keys: tuple[str, ...] = (), look: Any = False) -> dict[str, Any]:
+    """Only look at a step (Approve & Next, Check), or at these parts of it: its report, with nothing made. look: True
+    also looks at the pictures nobody looked at yet, which takes some seconds each (the page would wait for it); a file: at this one."""
     with _logged(slug):
         f = _Film(slug, cfg)
+        f.looking = look
         out: list[str] = []
         for k in keys or step_reports.keys_of(step):
             old = step_reports.load(f.pd).get(k) or {}

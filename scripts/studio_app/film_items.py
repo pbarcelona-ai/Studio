@@ -257,12 +257,18 @@ def _reference(slug: str, pd: Path, it: dict[str, Any]) -> str:
 
 
 def _suggested(pd: Path, it: dict[str, Any], prompt: str) -> str:
-    """The keyframe's prompt with one line for each fault the cast check found (prompt_rules.patch); "" when it has none."""
-    faults = [p["text"].partition(": ")[2] for p in it["problems"] if not p.get("expected") and ": " in p["text"]]
-    if it["id"].partition(":")[0] != "keyframe" or not faults or not prompt:
+    """The prompt with what the checks found put right: a sentence from picture_qa.py, and for a keyframe one line for each
+    fault the cast check found (prompt_rules.patch). "" when there is nothing to add."""
+    if not prompt:
         return ""
-    from .routes_post import _patched_prompt
-    new = _patched_prompt(step_layout.project_path(pd), prompt, faults)
+    new = prompt
+    faults = [p["text"].partition(": ")[2] for p in it["problems"] if not p.get("expected") and ": " in p["text"]]
+    if faults and it["id"].partition(":")[0] == "keyframe":
+        from .routes_post import _patched_prompt
+        new = _patched_prompt(step_layout.project_path(pd), prompt, faults)
+    fix = " ".join(dict.fromkeys(str(p["fix"]) for p in it["problems"] if p.get("fix")))
+    if fix and fix not in new:
+        new = f"{new.rstrip()} {fix}"
     return new if new.strip() != prompt.strip() else ""
 
 
@@ -466,14 +472,14 @@ def _get_again(slug: str, pd: Path, step: int, ident: str) -> dict[str, Any]:
     return it
 
 
-def _check(slug: str, pd: Path, step: int, cfg: dict[str, Any]) -> None:
+def _check(slug: str, pd: Path, step: int, cfg: dict[str, Any], look: Any = False) -> None:
     """Look at the step again. A part that was never made is not looked at (it would pass without its audits), and one that
     still has to go to its end does so."""
     was = step_reports.load(pd)
     keys = tuple(k for k in step_reports.keys_of(step) if (was.get(k) or {}).get("state", "waiting") != "waiting")
     if not keys:
         return
-    autopilot_run.check_step(slug, step, cfg, keys)
+    autopilot_run.check_step(slug, step, cfg, keys, look)
     now = step_reports.load(pd)
     for k in keys:
         if (was[k].get("again") or not was[k].get("finished", True)) and now[k].get("state") in step_reports.DONE:
@@ -499,7 +505,7 @@ def _try(slug: str, pd: Path, step: int, ident: str, cfg: dict[str, Any]) -> dic
             step_reports.add_log(pd, f"✗ {it['title']} was not made: {e or type(e).__name__}", it["key"], "problem")
             raise
         render_jobs.set_stage(90, f"Step {step:02d}: checking {it['title']}…")
-        _check(slug, pd, step, cfg)
+        _check(slug, pd, step, cfg, look=f)
     return {"status": "ok"}
 
 
@@ -531,6 +537,7 @@ def _take(pd: Path, it: dict[str, Any], put: Callable[[Path], None], what: str) 
     if it["id"].startswith("line:"):
         from . import dialogue_record
         dialogue_record.record(step_layout.project_path(pd), [(str(it["raw"]["id"]), str(it["raw"].get("text") or ""), str(it["raw"].get("character") or ""))])
+    item_edits.own(pd, it["id"], f)
     step_reports.add_log(pd, f"By you: {it['title']}: {what}", it["key"], "step")
 
 

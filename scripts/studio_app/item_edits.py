@@ -57,6 +57,27 @@ def restore(pd: Any, ident: str, rec: dict[str, Any]) -> None:
         _save(pd, d)
 
 
+def _mark(f: Path) -> str:
+    try:
+        st = Path(os.fspath(f)).stat()
+    except OSError:
+        return ""
+    return f"{st.st_size}-{st.st_mtime_ns}"
+
+
+def own(pd: Any, ident: str, f: Path) -> None:
+    """The file is the user's (uploaded, or a try they chose): a redo does not replace it."""
+    with _LOCK:
+        d = load(pd)
+        d[ident] = {"values": {}, "before": {}, **d.get(ident, {}), "own": _mark(f), "own_file": Path(os.fspath(f)).name}
+        _save(pd, d)
+
+
+def is_own(pd: Any, ident: str, f: Any) -> bool:
+    rec = load(pd).get(ident) or {}
+    return bool(f and rec.get("own") and rec.get("own_file") == Path(os.fspath(f)).name and rec["own"] == _mark(Path(os.fspath(f))))
+
+
 def drop(pd: Any, ident: str, field: str) -> None:
     with _LOCK:
         d = load(pd)

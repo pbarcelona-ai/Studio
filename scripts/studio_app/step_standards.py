@@ -293,8 +293,9 @@ def _set_for(place: str, sets: dict[str, str]) -> str:
     p = re.sub(r"\W+", " ", place).strip().lower()
     if not p:
         return ""
-    for name in sorted(sets, key=len, reverse=True):
-        n = re.sub(r"\W+", " ", name).strip().lower()
+    plain = {name: re.sub(r"\W+", " ", name).strip().lower() for name in sets}
+    for name in sorted(sets, key=lambda s: (plain[s] == p, len(s)), reverse=True):      # its own name first: LIGHTHOUSE is not BEACH / LIGHTHOUSE
+        n = plain[name]
         if n and (n == p or re.search(rf"\b{re.escape(n)}\b", p) or re.search(rf"\b{re.escape(p)}\b", n)):
             return name
     return ""

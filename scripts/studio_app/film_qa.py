@@ -1,14 +1,17 @@
-"""Quality assurance, levels 1 and 2: is what a step made sound, and is it what the story, the script and the settings ask for?
+"""Quality assurance: is what a step made sound, and is it what the story, the script and the settings ask for?
 
-film_checks.py says what is not there. This looks at what is there, without an AI:
+film_checks.py says what is not there. This looks at what is there:
   level 1  a picture opens and is no flat colour, a recording is no silence, a clip moves, nothing is older than what it was made from
   level 2  counts, lengths, ages, traits, names, loudness, against the story (story_facts.py), the script and the settings
+  level 3  what a picture shows and what a recording says (picture_qa.py), with the local vision model and Whisper. Only when
+           want["look"] is given: True looks at what was not looked at yet, False uses what was seen before, a file: only at that
 
 check(key, slug, pd, ask, want) -> [finding]. It changes nothing (want: see film_checks.py). finding:
   id        names the thing, so what the user accepted is not reported again
   text      in one line, for the log
   expected, received
   level     "error" (the step is not passed) or "note" (a warning in the log)
+  fix, avoid  what the painter is told when it is made again
   file      the file that is wrong, when making it again can help: the runner (autopilot_run.py) sets it aside and makes that
             item again. Without it the finding is for the user: text you wrote or approved is never rewritten.
 A rule that cannot be worked out is a note, "not checked": never a pass that was not looked at.
@@ -16,6 +19,7 @@ A rule that cannot be worked out is a note, "not checked": never a pass that was
 from __future__ import annotations
 
 import json
+import os
 import re
 import wave
 from array import array
@@ -26,9 +30,10 @@ from typing import Any
 from urllib.parse import unquote
 
 import step_layout
+import story_facts
 import story_traits
 
-from . import film_checks, step_numbers
+from . import film_checks, render_jobs, step_numbers
 from .log import get_logger
 
 log = get_logger("film_qa")
@@ -125,6 +130,33 @@ def _picture(ident: str, thing: str, p: Path | None) -> Iterator[Finding]:
     fault = picture(p) if p is not None else ""
     if fault:
         yield _bad(ident, thing, "a picture", fault, p)
+
+
+class _Looks:
+    """Level 3 of one step: a finding for each picture that shows something else, and one note for those not looked at."""
+
+    def __init__(self, want: dict[str, Any], of: str) -> None:
+        self.look, self.of, self.left = want.get("look"), of, 0
+
+    def at(self, ident: str, thing: str, p: Path | None, see: Callable[[Path, bool], list[dict[str, str]] | None]) -> Iterator[Finding]:
+        if self.look is None or p is None or not p.is_file():
+            return
+        only = self.look if isinstance(self.look, os.PathLike) else None
+        got = see(p, bool(self.look) if only is None else Path(os.fspath(only)) == Path(os.fspath(p)))
+        if got is None:
+            self.left += 1
+            return
+        for x in [x for x in got if x["level"] == "note"]:
+            yield _note(ident, f"{thing}: expected {x['expected']}, received {x['received']}")
+        bad = [x for x in got if x["level"] == "error"]
+        if bad:
+            out = _bad(ident, thing, "; ".join(x["expected"] for x in bad), "; ".join(x["received"] for x in bad), p)
+            yield {**out, "fix": " ".join(dict.fromkeys(x["fix"] for x in bad if x["fix"])), "avoid": ", ".join(dict.fromkeys(x["avoid"] for x in bad if x["avoid"])), "wrong": len(bad)}
+
+    def end(self) -> Iterator[Finding]:
+        if self.left:
+            yield _note("looks", f"{self.left} {self.of} not checked by looking or listening: "
+                        + ("the local model for it did not run." if self.look is True else "a run of the step does that."))
 
 
 # ---------------------------------------------------------------- what the story says
@@ -324,9 +356,16 @@ def _09(slug: str, pd: Path, ask: Ask, want: dict) -> Iterator[Finding]:
 
 
 def _10(slug: str, pd: Path, ask: Ask, want: dict) -> Iterator[Finding]:
+    from . import picture_qa
+    looks = _Looks(want, "prop picture(s)")
     for i in film_checks._get(ask, f"/api/v2_props_backdrops?project={slug}").get("items") or []:
         if isinstance(i, dict) and i.get("name"):
-            yield from _picture(f"prop:{i['name']}", str(i["name"]), _at(pd, i.get("image_url")))
+            ident, name, p = f"prop:{i['name']}", str(i["name"]), _at(pd, i.get("image_url"))
+            faults = list(_picture(ident, name, p))
+            yield from faults
+            if not faults and i.get("kind") != "backdrop":
+                yield from looks.at(ident, name, p, lambda f, look, name=name: picture_qa.thing(pd, f, name, look))
+    yield from looks.end()
 
 
 def _11(slug: str, pd: Path, ask: Ask, want: dict) -> Iterator[Finding]:
@@ -342,21 +381,40 @@ def _11(slug: str, pd: Path, ask: Ask, want: dict) -> Iterator[Finding]:
 
 
 def _12(slug: str, pd: Path, ask: Ask, want: dict) -> Iterator[Finding]:
+    from . import picture_qa
     from .autopilot_run import TURN_VIEWS
+    looks = _Looks(want, "view(s)")
+    cards = {str(c["name"]).lower(): _look(c) for c in _cast(pd)}
+    told = _facts(pd, [str(c["name"]) for c in _cast(pd)])
     for c in film_checks._get(ask, f"/api/v2_turnarounds?project={slug}").get("characters") or []:
         for o in [o for o in c.get("outfits") or [] if isinstance(o, dict)]:
             for k, label in (*TURN_VIEWS, ("sheet", "3-Panel Pro Sheet")):
                 v = _dict(o.get("sheet") if k == "sheet" else _dict(o.get("views")).get(k))
-                yield from _picture(f"view:{c['name']}/{o.get('id') or 'default'}/{k}", f"{label} of {c['name']}", _at(pd, v.get("image_url") or v.get("url")))
+                ident, thing, p = f"view:{c['name']}/{o.get('id') or 'default'}/{k}", f"{label} of {c['name']}", _at(pd, v.get("image_url") or v.get("url"))
+                faults = list(_picture(ident, thing, p))
+                yield from faults
+                card = cards.get(str(c["name"]).lower(), "")
+                if o is not next((x for x in c.get("outfits") or [] if isinstance(x, dict)), None):       # another outfit: its clothes are its own
+                    card = _NOT_CLOTHES.sub(" ", card)
+                if not faults and k != "sheet" and card:
+                    yield from looks.at(ident, thing, p, lambda f, look, c=c, card=card, k=k: picture_qa.person(pd, f, told.get(str(c["name"]), ""), card, k, look))
+    yield from looks.end()
 
 
 def _13(slug: str, pd: Path, ask: Ask, want: dict) -> Iterator[Finding]:
     book = _book(pd)
+    from . import picture_qa
+    looks = _Looks(want, "set picture(s)")
     have = _dict(film_checks._get(ask, f"/api/v2_sets_hidden?project={slug}").get("set_images"))
     for loc in book.get("locations") or []:
         name = str((loc.get("name") if isinstance(loc, dict) else loc) or "").strip()
         got = have.get(name.lower()) or have.get(re.sub(r"[^a-z0-9]+", "_", name.lower()).strip("_"))
-        yield from _picture(f"set:{name}", name, _at(pd, got))
+        faults = list(_picture(f"set:{name}", name, _at(pd, got)))
+        yield from faults
+        if not faults and name:
+            text = str(loc.get("token") or loc.get("description") or "") if isinstance(loc, dict) else ""
+            yield from looks.at(f"set:{name}", name, _at(pd, got), lambda f, look, name=name, text=text: picture_qa.place(pd, f, name, text, look))
+    yield from looks.end()
 
 
 def _14(slug: str, pd: Path, ask: Ask, want: dict) -> Iterator[Finding]:
@@ -395,6 +453,8 @@ def _15(slug: str, pd: Path, ask: Ask, want: dict) -> Iterator[Finding]:
 
 
 def _16(slug: str, pd: Path, ask: Ask, want: dict) -> Iterator[Finding]:
+    from . import picture_qa
+    looks = _Looks(want, "recording(s)")
     for ln in film_checks._get(ask, f"/api/v2_dialogue?project={slug}").get("lines") or []:
         p = _at(pd, ln.get("audio_url")) if ln.get("has_audio") else None
         if p is None:
@@ -407,6 +467,9 @@ def _16(slug: str, pd: Path, ask: Ask, want: dict) -> Iterator[Finding]:
             yield _bad(ident, thing, f"{words} words", f"{secs:.1f} s of sound: it is cut off", p)
         elif secs > 5 + words * 1.6:
             yield _bad(ident, thing, f"{words} words", f"{secs:.1f} s of sound: more than its words", p)
+        else:
+            yield from looks.at(ident, thing, p, lambda f, look, ln=ln: picture_qa.line(pd, f, str(ln.get("text") or ""), look))
+    yield from looks.end()
 
 
 def _tracks(pd: Path, part: str) -> list[Path]:
@@ -437,6 +500,9 @@ def _17fx(slug: str, pd: Path, ask: Ask, want: dict) -> Iterator[Finding]:
             yield _bad(f"foley:{p.stem}", "The sound effects", "sound", fault, p)
 
 
+_NOT_CLOTHES = re.compile(r"(?i)\bwear(?:s|ing)\b[^;.]*|\b(?:solid )?(?:" + "|".join(story_facts.COLOURS) + r")\b(?=\s+(?:[a-z-]+\s+){0,2}?(?:" + story_facts._GARMENT_RE + r")\b)")
+
+
 def _ratio(text: str) -> float:
     m = re.fullmatch(r"\s*(\d+(?:\.\d+)?):(\d+(?:\.\d+)?)\s*", text)
     return float(m.group(1)) / float(m.group(2)) if m else 0.0
@@ -446,7 +512,10 @@ def _18(slug: str, pd: Path, ask: Ask, want: dict) -> Iterator[Finding]:
     from PIL import Image
 
     from . import card_shots, routes_post
-    want = _ratio(str(_dict(_json(pd / "production.json")).get("aspect") or ""))
+    looks = _Looks(want, "keyframe(s)")
+    scenes = {f"{sc.get('id')}-{int(sh.get('n') or n):02d}": (sc, sh) for sc in _dict(_json(pd / "shots" / "shotlist.json")).get("scenes") or []
+              for n, sh in enumerate(sc.get("shots") or [], 1)}
+    shape = _ratio(str(_dict(_json(pd / "production.json")).get("aspect") or ""))
     for s in film_checks.shots_of(film_checks._get(ask, f"/api/v2_keyframes?project={slug}")):
         sid = str(s.get("id") or "")
         p = pd / "keyframes" / f"{sid}.png"
@@ -454,11 +523,33 @@ def _18(slug: str, pd: Path, ask: Ask, want: dict) -> Iterator[Finding]:
             continue
         found = list(_picture(f"keyframe:{sid}", f"Keyframe {sid}", p))
         yield from found
-        if not found and want:
-            with Image.open(p) as im:
-                w, h = im.size
-            if abs(w / h - want) > 0.08 * want:
-                yield _bad(f"keyframe:{sid}", f"Keyframe {sid}", f"the film's shape ({want:.2f}:1)", f"{w} x {h} ({w / h:.2f}:1)", p)
+        if found:
+            continue
+        with Image.open(p) as im:
+            w, h = im.size
+        if shape and abs(w / h - shape) > 0.08 * shape:
+            yield _bad(f"keyframe:{sid}", f"Keyframe {sid}", f"the film's shape ({shape:.2f}:1)", f"{w} x {h} ({w / h:.2f}:1)", p)
+        elif sid in scenes:
+            yield from looks.at(f"keyframe:{sid}", f"Keyframe {sid}", p, lambda f, look, sid=sid: shot_faults(pd, f, *scenes[sid], look))
+    yield from looks.end()
+
+
+def shot_faults(pd: Path, png: Path, scene: dict[str, Any], sh: dict[str, Any], look: bool = True) -> list[dict[str, str]] | None:
+    """Level 3 of a keyframe: what the story, the book and the shot list say of it, against what is seen in it."""
+    from . import picture_qa, step_standards
+    cast = _cast(pd)
+    told = _facts(pd, [str(c["name"]) for c in cast])
+    here = [{"name": str(c["name"]), "told": told.get(str(c["name"]), ""), "card": _look(c)}
+            for c in cast if any(step_standards._named(str(c["name"]), str(n)) for n in sh.get("characters") or [])]
+    heading = str(scene.get("heading") or "")
+    action = f"{sh.get('action') or ''} {sh.get('end') or ''}"
+    items = [str(i["name"]) for i in _dict(_json(pd / "props_backdrops.json")).get("items") or [] if isinstance(i, dict) and i.get("name") and i.get("kind") != "backdrop"]
+    listed = {str(p).lower() for p in sh.get("props") or []}
+    props = [n for n in items if n.lower() in listed or re.search(rf"(?i)\b{re.escape(n)}\b", action) or re.search(rf"(?i)\b{re.escape(picture_qa._noun(n))}\b", action)]
+    places = {str(p.get("name")).lower(): str(p.get("token") or p.get("description") or "") for p in _book(pd).get("locations") or [] if isinstance(p, dict)}
+    name = step_standards.place_of(heading)
+    return picture_qa.shot(pd, png, cast=here, props=props[:5], place_name=name, place_text=places.get(str(step_standards._set_for(name, places) or "").lower(), ""),
+                           heading=heading, action=action, look=look)
 
 
 def _19(slug: str, pd: Path, ask: Ask, want: dict) -> Iterator[Finding]:
@@ -553,6 +644,8 @@ def check(key: str, slug: str, pd: Path, ask: Ask, want: dict[str, Any]) -> list
     try:
         for f in CHECKS[key](slug, step_layout.project_path(pd), ask, want):
             out.append(f)
+    except render_jobs.Cancelled:                    # Stop or Pause, while the pictures are looked at
+        raise
     except film_checks.Unknown as e:
         out.append(_note("unknown", f"not checked for quality: {e}"))
     except Exception as e:  # noqa: BLE001 - a rule that breaks must not stop the film, and must not look like a pass

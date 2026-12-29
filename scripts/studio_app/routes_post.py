@@ -4036,6 +4036,10 @@ def _render_keyframe_local_or_gemini(
     from studio_app import item_edits
     if avoid := item_edits.of_picture(out_png).get("avoid", "").strip():      # the words the user wants kept out of this item
         extra_negative = ", ".join(x for x in (extra_negative.strip(), avoid) if x)
+    from studio_app import picture_qa
+    if fix := picture_qa.fix_of(out_png):                       # made again by the film's run: what was wrong with the one before
+        prompt = picture_qa.with_fix(prompt, fix)
+        extra_negative = ", ".join(x for x in (extra_negative.strip(), str(fix.get("avoid") or "")) if x)
     eng = _keyframe_engine(out_png, str(engine or "auto").strip().lower())
     ref_fingerprints: list[str] = []
     ref_digests: list[str] = []
