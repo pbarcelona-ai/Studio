@@ -190,16 +190,72 @@ def set_text(pdir: Path, sid: str, text: str, described: bool = True, extra: dic
 
 # ---------------------------------------------------------------------------------------------- adapters
 def from_idea(text: str, title: str = "") -> SourceDocument:
+    """What was typed or pasted in: an idea or a story; a pasted screenplay is one, and keeps its scenes and lines."""
     text = text.strip()
     if words(text) < 1:
         raise SourceError("Write the idea first: one line is enough.")
+    if looks_like_screenplay(text):
+        return from_screenplay_text(text, title.strip() or "Screenplay")
     return SourceDocument("idea", title.strip() or " ".join(text.split()[:6]), text)
 
 
+# A heading nobody writes by accident: INT. or EXT. (the full stop too, in small letters), then the place.
+_SURE_HEADING = re.compile(r"^\s*(?:\d+\s+)?(?:(?:INT|EXT|INT\.?/EXT|EXT\.?/INT|I/E)(?:\.|\s)|(?i:int|ext|int\.?/ext|ext\.?/int|i/e)\.)\s*[^\W_].*$")
+# "TOMMY: Hold on!" or "TOMMY (V.O.): Hold on!": who speaks and what, on one line
+_NAME_AND_LINE = re.compile(r"^\s*([A-Z][A-Z0-9 .'\-]{0,28}?(?:\s*\([^()]{1,30}\))?)\s*:\s+(\S.*)$")
+_NOT_A_SPEAKER = re.compile(r"^(?:TITLE|SUPER|SUBTITLE|CAPTION|CHYRON|INSERT|NOTE|SOUND|SFX|VFX|FX|MUSIC|CAMERA|ANGLE|CLOSE|WIDE|SHOT|POV|MONTAGE|CUT|FADE|DISSOLVE|"
+                            r"SMASH|MATCH|SCENE|SETTING|TIME|PLACE|LOCATION|ACT|CAST|CHARACTERS|LOGLINE|AUTHOR|WRITTEN BY|DRAFT|DATE|THE END|INT|EXT|ON SCREEN|TEXT)\b")
+TITLE_WORDS = 60          # a title, the writer's name, a logline: what may stand above the first scene of a short script
+
+
+def _speaks(line: str) -> re.Match[str] | None:
+    m = _NAME_AND_LINE.match(line)
+    return m if m and not _NOT_A_SPEAKER.match(m.group(1)) else None
+
+
+def _names_on_own_lines(lines: list[str]) -> bool:
+    """The usual layout: somewhere a name stands alone after an empty line, with what is said right under it."""
+    return any(not lines[i - 1].strip() and lines[i + 1].strip() and _CUE.match(lines[i].strip()) and any(c.isalpha() for c in lines[i])
+               and not _SURE_HEADING.match(lines[i]) for i in range(1, len(lines) - 1))
+
+
 def looks_like_screenplay(text: str) -> bool:
-    """Scene headings (INT. / EXT.) on their own lines, and enough of them for the length."""
+    """Scene headings (INT. / EXT.) on their own lines, and enough of them for the length. A script of one or two scenes
+    counts when it begins with its heading (a title may stand above it) and somebody speaks in it, or the heading names
+    the time of day."""
     heads = len(re.findall(r"(?m)^\s*(?:\d+\s+)?(?:INT|EXT|INT\./EXT|I/E|EST)[\.\s]", text))
-    return heads >= 3 and heads * 400 >= words(text) / 3
+    if heads >= 3 and heads * 400 >= words(text) / 3:
+        return True
+    lines = text.replace("\r\n", "\n").split("\n")
+    at = [i for i, ln in enumerate(lines) if _SURE_HEADING.match(ln) and len(ln.split()) <= 14]
+    if not at or len(at) * 1200 < words(text) or words("\n".join(lines[: at[0]])) > TITLE_WORDS:
+        return False
+    if any(re.search(r"\s[-\u2013\u2014]\s*\S", lines[i]) for i in at):
+        return True
+    return _names_on_own_lines(lines[at[0]:]) or any(_speaks(ln) for ln in lines[at[0] + 1:])
+
+
+def usual_layout(text: str) -> str:
+    """A screenplay as the readers expect it, no word changed: an empty line above each scene heading, and a speaker
+    written in front of the line ("TOMMY: Hold on!", read as action before) on a line of its own above it. Not in a script
+    that has its names on lines of their own: there "WARNING: core breach" is what the computer says, or a sign."""
+    out: list[str] = []
+    begun = False
+    lines = text.replace("\r\n", "\n").split("\n")
+    first = next((i for i, ln in enumerate(lines) if _SURE_HEADING.match(ln)), 0)
+    in_front = not _names_on_own_lines(lines[first:])
+    for ln in lines:
+        if _SURE_HEADING.match(ln) and len(ln.split()) <= 14:
+            begun = True
+            if out and out[-1].strip():
+                out.append("")
+        elif in_front and begun and (m := _speaks(ln)):
+            if out and out[-1].strip():
+                out.append("")
+            out += [m.group(1).strip(), m.group(2).strip(), ""]
+            continue
+        out.append(ln)
+    return "\n".join(out)
 
 
 def from_document(path: Path, ocr: bool = True) -> SourceDocument:
@@ -340,7 +396,7 @@ def scenes_to_text(scenes: list[dict]) -> str:
 
 
 def from_screenplay_text(text: str, title: str) -> SourceDocument:
-    scenes = parse_fountain(text)
+    scenes = parse_fountain(usual_layout(text))
     if not scenes:
         raise SourceError("No scenes were found: a screenplay needs scene headings such as INT. KITCHEN - NIGHT.")
     return SourceDocument("screenplay", title.replace("_", " "), scenes_to_text(scenes), metadata={"scenes": scenes, "scene_count": len(scenes)})

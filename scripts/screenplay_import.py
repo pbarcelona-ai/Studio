@@ -424,7 +424,7 @@ def screenplay_text_file(pdir: Path, src_file: Path) -> Path | None:
         return None
     out = pdir / "source" / f"{src_file.stem}.fountain"
     out.parent.mkdir(parents=True, exist_ok=True)
-    out.write_text(text + "\n", encoding="utf-8", newline="\n")      # a cue and its line stay on adjacent lines
+    out.write_text(sources.usual_layout(text) + "\n", encoding="utf-8", newline="\n")      # a cue and its line stay on adjacent lines
     return out
 
 

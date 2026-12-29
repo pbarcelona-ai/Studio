@@ -58,6 +58,24 @@ def built_from(pd: Path) -> str:
     return hashlib.sha256(json.dumps(data, ensure_ascii=False).encode()).hexdigest()[:16]
 
 
+def actions_of(pd: Path) -> dict[str, str]:
+    """{scene id: a fingerprint of what happens in it}: the words of its action, not its spaces, commas or capitals."""
+    import screenplay
+    out = {}
+    for s in screenplay_scenes(pd):
+        els = (screenplay.load_scene(pd, s["id"]) or {}).get("elements") or []
+        told = [w for e in els if isinstance(e, dict) and e.get("type") == "action" for w in _words(str(e.get("text") or ""))]
+        out[s["id"]] = hashlib.sha256(" ".join(told).encode()).hexdigest()[:16]
+    return out
+
+
+def actions_changed(pd: Path, sl: dict) -> list[str]:
+    """The scenes whose action was rewritten after the shot list was made. To look at, not a refusal: the shots may still
+    film it. (A film without dialogue was never out of date: check() compares headings and lines.)"""
+    was, now = sl.get("actions_of"), actions_of(pd)
+    return [s for s in now if s in was and was[s] != now[s]] if isinstance(was, dict) else []
+
+
 def _shot_lines(shot: dict) -> list[str]:
     """The spoken lines of one shot (its dialogue field, a speaker's name in front taken off)."""
     raw = str(shot.get("dialogue") or "").strip()

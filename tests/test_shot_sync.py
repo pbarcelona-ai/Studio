@@ -51,6 +51,26 @@ def test_a_changed_screenplay_makes_the_shot_list_out_of_date(film):
     assert [x["kind"] for x in shot_sync.check(film, sl)][0] == "stale"
 
 
+def test_a_rewritten_action_is_told_and_does_not_refuse_the_approval(film):
+    """A film without dialogue was never out of date, however much of its action changed."""
+    def scene(text):
+        screenplay.save_scene(film, "S002", {"heading": "INT. STARSHIP BRIDGE - NIGHT", "elements": [
+            {"type": "action", "text": text}, {"type": "dialogue", "character": "BITS", "text": "Aye, aye, Captain!"}]}, edited=True)
+    scene("The ship turns, slowly.")
+    sl = shots(("S001", "INT. LIVING ROOM - DAY", ["Hi! My name is Tommy!"]), ("S002", "INT. STARSHIP BRIDGE - NIGHT", ["Aye, aye, Captain!"]))
+    assert shot_sync.actions_changed(film, sl) == []                              # an older list has no marks: nothing is said
+    sl.update(built_from=shot_sync.built_from(film), actions_of=shot_sync.actions_of(film))
+    scene("The ship turns slowly")
+    assert shot_sync.actions_changed(film, sl) == []                              # a comma is not a rewrite
+    scene("The ship explodes.")
+    assert shot_sync.actions_changed(film, sl) == ["S002"] and shot_sync.check(film, sl) == []
+    from studio_app import film_qa
+    shot_list.path(film).parent.mkdir(parents=True, exist_ok=True)
+    shot_list.path(film).write_text(json.dumps(sl), encoding="utf-8")
+    said = [f for f in film_qa._14("demo", film, None, {}) if "rewritten" in f["text"]]
+    assert [(f["level"], "S002" in f["text"]) for f in said] == [("note", True)]
+
+
 def test_step_14_cannot_be_approved_until_it_matches(film, server):
     sl = shots(("S001", "INT. DINING ROOM - DAY", ["Hi! My name is Tommy!"]))
     shot_list.path(film).parent.mkdir(parents=True, exist_ok=True)

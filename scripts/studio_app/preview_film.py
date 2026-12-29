@@ -20,6 +20,7 @@ import time
 from pathlib import Path
 from typing import Any
 
+import edl
 import film_settings
 import step_layout
 import step_lock
@@ -94,13 +95,7 @@ def plan(pd: Path) -> list[dict[str, Any]]:
 
 def _mix(pd: Path) -> dict[str, Any]:
     levels: dict[str, Any] = {a: float(film_settings.value(pd, k)) for a, k in (("dlg_db", "mix.dialogue_db"), ("foley_db", "mix.effects_db"), ("score_db", "mix.music_db"))}
-    # without music only when the user said so ("none" is also what nobody chose), or when the film's last mix has none
-    said_no = film_settings.value(pd, "make_film.music") == "none" and film_settings.set_by(pd, "make_film.music") == "user"
-    try:
-        last = json.loads(Path(os.fspath(step_layout.project_path(pd) / "postprod_v2.json")).read_text(encoding="utf-8")).get("mix") or {}
-    except (OSError, ValueError, AttributeError):
-        last = {}
-    return {**levels, "ducking": bool(film_settings.value(pd, "mix.ducking")), "use_score": not said_no and last.get("score", True) is not False}
+    return {**levels, "ducking": bool(film_settings.value(pd, "mix.ducking")), "use_score": not edl.no_music(step_layout.project_path(pd))}
 
 
 def _mark(pd: Path, shots: list[dict[str, Any]]) -> str:

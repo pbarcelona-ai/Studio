@@ -1102,6 +1102,7 @@ def write(pdir: Path, ask: Ask, say: Callable[[str], None] = print, force: bool 
     if longer:
         data["checks"]["fitted_to_lines"] = longer
     data["built_from"] = shot_sync.built_from(pdir)      # the screenplay this list films (shot_sync.check: out of date when it changes)
+    data["actions_of"] = shot_sync.actions_of(pdir)
     save(pdir, data)
     # Run frame-by-frame AI shot continuity audit automatically on real book imports
     with contextlib.suppress(Exception):

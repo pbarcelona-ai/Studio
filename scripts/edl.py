@@ -25,8 +25,10 @@ import math
 from collections.abc import Callable
 from pathlib import Path
 
+import film_settings
 import shot_list
 import sound_design
+import step_layout
 
 TRACKS = ("video", "voice", "music", "effects")
 TRANSITION_KINDS = ("cut", "dissolve", "j-cut", "l-cut")
@@ -75,6 +77,27 @@ def assemble(pdir: Path) -> dict:
     return d
 
 
+def no_music(pdir: Path) -> bool:
+    """The film has no music: the user said so (Make Full Film, or a silent track in Step 17), or its last mix was made
+    without. What nobody chose is not a no."""
+    pdir = step_layout.project_path(pdir)
+
+    def read(name: str) -> dict:
+        try:
+            d = json.loads((pdir / name).read_text(encoding="utf-8"))
+            return d if isinstance(d, dict) else {}
+        except (OSError, ValueError):
+            return {}
+
+    if film_settings.set_by(pdir, "make_film.music") == "user" and str(film_settings.value(pdir, "make_film.music") or "none") == "none":
+        return True
+    score, mix = read("sound_design_v2.json").get("score"), read("postprod_v2.json").get("mix")
+    if isinstance(score, dict) and (str(score.get("mood") or "").strip().lower() in ("none", "silent")
+                                    or str(score.get("prompt") or "").lower().startswith("silent")):
+        return True
+    return isinstance(mix, dict) and mix.get("score") is False
+
+
 def build(pdir: Path) -> dict:
     """The Editor's assembly from the approved shot list and sound plan: every shot in order, its lines on the voice track, a music cue per
     span of scenes, the effects of each shot."""
@@ -105,7 +128,7 @@ def build(pdir: Path) -> dict:
             if fx:
                 effects.append({"id": f"e{row:04d}", "attach": cid, "offset": 0.0, "seconds": round(secs, 2), "volume": 1.0, "ref": row, "text": fx["sfx"]})
     order = [sc["id"] for sc in sl["scenes"]]
-    for i, sc in enumerate(sl["scenes"], 1):
+    for i, sc in enumerate([] if no_music(pdir) else sl["scenes"], 1):      # no bars of music in the timeline of a film without
         cue = sound_design.cue_for(plan, sc["id"], order) if plan.get("cues") else None
         music.append({"id": f"m{i:03d}", "attach": sc["id"], "offset": 0.0, "seconds": None, "volume": 1.0, "ref": i,
                       "tempo_bpm": float(cue["tempo_bpm"]) if cue else None, "text": cue["prompt"] if cue else ""})
@@ -180,7 +203,9 @@ def _fit(c: dict, new: dict) -> dict:
                             **{k: old[attached[x["attach"]]][k] for k in ("volume", "offset") if attached[x["attach"]] in old}}
                            for x in new["tracks"][tr] if x["attach"] in attached]
     whole = [m for m in c["tracks"]["music"] if m.get("whole")]
-    was = {m["attach"]: m for m in c["tracks"]["music"]}
+    if not whole and not new["tracks"]["music"] and c["tracks"]["music"]:
+        c["music_was"] = c["tracks"]["music"]                  # switched off: the volumes the user set come back with it
+    was = {m["attach"]: m for m in c["tracks"]["music"] or c.get("music_was") or []}
     c["tracks"]["music"] = whole or [{**m, **{k: was[m["attach"]][k] for k in ("volume", "offset") if m["attach"] in was}}
                                      for m in new["tracks"]["music"]]
     c["known"] = sorted(known | set(by))

@@ -9975,11 +9975,13 @@ def _v2_export_make(r: Request):
         # demuxer used before broke on mixed Wan (832x480 @ 16 fps) and animatic (1280x720 @ 24 fps) clips.
         # Step 20's 4K target makes a 4K film; its other choices make a 1080p one.
         width, height = (3840, 2160) if pipeline_engines.polish_wanted(pd)["target"] == "4k" else (1920, 1080)
+        # pixel art keeps its hard edges here too (Step 20 did, and then the join blurred them)
+        sharp = ":flags=neighbor" if pipeline_engines.scale_flags(pd) == "neighbor" else ""
         if target == "shorts_9x16":
             width, height = height, width
-            norm = f"scale={width}:{height}:force_original_aspect_ratio=increase,crop={width}:{height}"
+            norm = f"scale={width}:{height}:force_original_aspect_ratio=increase{sharp},crop={width}:{height}"
         else:
-            norm = f"scale={width}:{height}:force_original_aspect_ratio=decrease,pad={width}:{height}:(ow-iw)/2:(oh-ih)/2"
+            norm = f"scale={width}:{height}:force_original_aspect_ratio=decrease{sharp},pad={width}:{height}:(ow-iw)/2:(oh-ih)/2"
         # FFmpeg runs in the project folder and names its files from there: a long film's full paths alone
         # would pass the Windows command limit (32,767 characters).
         def _arg(p: Path) -> str:

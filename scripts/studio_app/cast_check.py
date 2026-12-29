@@ -220,7 +220,7 @@ def _for_look(figs: list[dict[str, Any]], want: list[dict[str, Any]], look: str)
                 if f["kind"] == "toy" else f for f in figs]
         want = [{**w, "kind": "person"} if w["kind"] == "toy" else w for w in want]
     else:
-        # a cast toy seen as a toy, or (a puppet looks like one) as a small person or creature: never an extra
+        # a cast toy seen as a toy, or (a puppet looks like one) as a small person or creature, or (a tin toy) a robot: never an extra
         n_toys = sum(1 for w in want if w["kind"] == "toy")
         got = [f for f in figs if f["kind"] == "toy"]
         if len(got) < n_toys:
@@ -228,7 +228,7 @@ def _for_look(figs: list[dict[str, Any]], want: list[dict[str, Any]], look: str)
             cast_nouns = {n for w in want if w["kind"] != "toy" for n in w["nouns"]}
             # the figure least like the rest of the cast is the toy ("small man" beside the boy who is Sam)
             for f in sorted(figs, key=lambda x: bool(set(re.findall(r"[a-z]+", x["what"])) & cast_nouns)):
-                if spare and f["kind"] in ("person", "creature") and sum(x["kind"] == f["kind"] for x in figs) > sum(
+                if spare and f["kind"] in ("person", "creature", "robot") and sum(x["kind"] == f["kind"] for x in figs) > sum(
                         w["kind"] == f["kind"] for w in want):
                     f["kind"] = "toy"
                     spare -= 1

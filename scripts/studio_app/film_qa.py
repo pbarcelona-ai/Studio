@@ -560,6 +560,8 @@ def _14(slug: str, pd: Path, ask: Ask, want: dict) -> Iterator[Finding]:
     for x in shot_sync.check(pd):
         yield {"id": f"shots:{x['kind']}:{x.get('scene')}:{x.get('shot') or ''}:{str(x['text'])[:30]}", "level": "error",
                "text": shot_sync.summary([x])}
+    if told := shot_sync.actions_changed(pd, shot_list.load(pd)):
+        yield _note(f"shots:action:{'+'.join(told)}", f"What happens in {', '.join(told)} was rewritten in the screenplay after the shot list was made: see whether its shots still show it.")
     film, target = step_standards._film_seconds(pd), _minutes(pd) * 60
     if film and target and abs(film - target) > LENGTH_OFF * target:
         yield _bad("shots:length", "The shot list", f"about {target / 60:.1f} min (Step 06), 10% more or less", f"{film / 60:.1f} min")
