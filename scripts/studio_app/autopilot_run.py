@@ -1235,6 +1235,8 @@ def _to_redo(f: _Film, d: _Doing) -> list[dict[str, Any]]:
     if key not in REDO_STEPS or _locked(f.slug, step_reports.step_of(key)):
         return []
     ok = f.accepted(key)
+    if any(p["id"].startswith("final:") and p["id"] not in ok for p in d.not_made[key]):
+        return []                                              # the final check stopped the film: joining it again mends nothing
     faults = [p for p in d.not_made[key] if p["id"] not in ok and p["id"].split(":")[0] in _REDO_KINDS]
     out = []
     for p in faults:

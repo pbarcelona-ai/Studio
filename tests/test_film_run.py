@@ -385,3 +385,25 @@ def test_a_file_made_in_this_run_is_not_covered_by_the_approval(film, tmp_path):
     faults.append({"id": "clip:d", "text": "d: 1 extra person"})
     d = SimpleNamespace(began=time.time() - 10, not_made={"19": faults})
     assert [p["id"] for p in autopilot_run._approved_as_it_is(SimpleNamespace(slug="demo", pd=root), d, "19")] == ["clip:a", "clip:d"]
+
+
+def test_a_film_the_final_check_stopped_is_not_tried_again_and_each_problem_counts_once(film, monkeypatch):
+    """27 short clips were reported as 85 errors, after two more tries that could mend nothing."""
+    from studio_app import film_qa
+    real, asked = film.__call__, []
+    _run()                                                                       # there is a film, from before
+
+    def call(method, path, req):
+        if path == "/api/v2_preflight":
+            asked.append(1)
+            return 200, {"problems": [{"kind": "clip", "shot": s, "text": "is 10 s for a 12 s shot"} for s in ("S001-01", "S001-02")], "checked": {}}
+        return real(method, path, req)
+    monkeypatch.setattr(autopilot_run, "dispatch", call)
+    look = film_qa.check
+    monkeypatch.setattr(film_qa, "check", lambda key, *a: look(key, *a) + ([{
+        "id": "film:length", "level": "error", "text": "The film: too short", "expected": "24 s", "received": "20 s",
+        "file": str(step_layout.project_path(film.pd) / "films" / "master_cut.mp4")}] if key == "23" else []))
+    _post(action="redo", step=23)
+    _wait(autopilot_run._RUNNING.get("demo") or render_jobs.list_render_jobs(1)[0]["job_id"])
+    ids = [p["id"] for p in sr.load(film.pd)["23"]["not_made"]]
+    assert len(asked) == 1 and len(ids) == len(set(ids)) and sum(i.startswith("final:") for i in ids) == 2
