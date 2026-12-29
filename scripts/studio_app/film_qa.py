@@ -29,8 +29,12 @@ from pathlib import Path
 from typing import Any
 from urllib.parse import unquote
 
+import film_settings
+import shot_list
+import shot_sync
 import step_layout
 import story_facts
+import story_standards as std
 import story_traits
 
 from . import film_checks, render_jobs, step_numbers
@@ -162,7 +166,6 @@ class _Looks:
 # ---------------------------------------------------------------- what the story says
 def _facts(pd: Path, names: list[str]) -> dict[str, str]:
     """{character: all the story says of their look}."""
-    import story_facts
     by = story_facts._facts_by_character(story_facts.load(pd), names)
     return {n: "; ".join(str(f.get("text") or "") for f in fs) for n, fs in by.items()}
 
@@ -181,8 +184,9 @@ def _look(c: dict[str, Any]) -> str:
     return "; ".join([str(c.get("token") or ""), *(str(rec.get(k) or "") for k in ("who", "build", "hair", "face", "features", "outfit"))])
 
 
-def _standard(pd: Path, slug: str, step: int, fields: str = "") -> Iterator[Finding]:
-    """The serious findings of the step's own standard (step_standards.py), which only looks here. fields: which of them."""
+def _standard(pd: Path, slug: str, step: int, fields: str = "", notes: str = "") -> Iterator[Finding]:
+    """The serious findings of the step's own standard (step_standards.py), which only looks here. fields: which of them.
+    notes: the lesser findings that are said too, as a note: matters of craft the film can do without."""
     from . import step_standards
     rep = step_standards.audit(pd, slug, step, auto_apply=False)
     if rep.get("error"):
@@ -190,12 +194,13 @@ def _standard(pd: Path, slug: str, step: int, fields: str = "") -> Iterator[Find
     seen: set[str] = set()
     for it in rep["issues"]:
         text, name = str(it.get("issue") or ""), str(it.get("field") or it.get("target") or "")
-        if it.get("severity") not in ("major", "critical") or (fields and not re.search(fields, f"{name} {text}")):
+        serious = it.get("severity") in ("major", "critical") and (not fields or re.search(fields, f"{name} {text}"))
+        if not serious and not (notes and re.search(notes, text)):
             continue
         ident = f"rule:{name}:{re.sub(r'[^a-z]+', ' ', text.lower())[:60].strip()}"
         if ident not in seen:
             seen.add(ident)
-            yield {"id": ident, "text": text, "level": "error"}
+            yield {"id": ident, "text": text, "level": "error" if serious else "note"}
 
 
 def _minutes(pd: Path) -> float:
@@ -206,10 +211,38 @@ def _minutes(pd: Path) -> float:
         return 0.0
 
 
+_PLAIN = frozenset(re.findall(r"[a-z]+", "the a an and or of to in on at by for with from his her their its it is are was were as into who that which they he she him them then "
+                   "but be has have after before while when where through"))
+
+
+def _stems(text: str) -> set[str]:
+    out = set()
+    for w in re.findall(r"[a-z]+", text.lower().replace("'s", "").replace("\u2019s", "")):
+        if len(w) > 2 and w not in _PLAIN:
+            end = next((e for e in ("ing", "ed", "es", "ly", "s") if w.endswith(e) and len(w) - len(e) >= 3), "")
+            out.add((w[:-len(end)] if end else w).rstrip("e"))
+    return out
+
+
+EVENT_GONE, EVENT_THIN = 0.35, 0.50     # of an event's words: told events of five real films have 0.55 and more
+
+
+def _events(pd: Path, where: str, text: str) -> Iterator[Finding]:
+    """The story's events (Step 05) that `text` does not tell. It compares words, so an event told in quite other words
+    is a note."""
+    have = _stems(text)
+    for e in _dict(_json(pd / "readin" / "coverage.json")).get("key_events") or []:
+        event = " ".join(str(_dict(e).get("event") or _dict(e).get("text") or _dict(e).get("description") or "" if isinstance(e, dict) else e).split())
+        words = _stems(event)
+        share = len(words & have) / len(words) if len(words) >= 5 else 1.0      # "Gus shows him how" says too little
+        if share < EVENT_GONE:
+            yield _bad(f"event:{event[:40]}", where, f"the story's event \"{event[:90]}\"", "nothing about it")
+        elif share < EVENT_THIN:
+            yield _note(f"event:{event[:40]}", f"{where} may leave out the story's event \"{event[:90]}\": look at it.")
+
+
 # ---------------------------------------------------------------- one check per step
 def _01(slug: str, pd: Path, ask: Ask, want: dict) -> Iterator[Finding]:
-    import story_facts
-
     from . import step_standards
     text = story_facts.source_text(pd)
     bad = step_standards.MOJIBAKE.search(text) or re.search("\ufffd", text)
@@ -276,11 +309,17 @@ def _04(slug: str, pd: Path, ask: Ask, want: dict) -> Iterator[Finding]:
 def _05(slug: str, pd: Path, ask: Ask, want: dict) -> Iterator[Finding]:
     cov = _dict(_json(pd / "readin" / "coverage.json"))
     if cov and not cov.get("synced_from_screenplay"):              # an imported script has no reader's report
-        yield from _standard(pd, slug, 5)
+        yield from _standard(pd, slug, 5, notes=r"^The logline names")
+        people = [c for c in cov.get("characters") or [] if isinstance(c, dict) and c.get("name")]
+        names = [str(c["name"]) for c in people] or [str(c.get("name")) for c in story_facts.load(pd).get("characters") or [] if isinstance(c, dict)]
+        for n, told in _facts(pd, names).items():
+            card = next((" ".join(str(v) for k, v in c.items() if k != "name" and isinstance(v, str)) for c in people if str(c["name"]) == n), "")
+            said = story_traits.about(f"{cov.get('logline') or ''} {cov.get('synopsis') or ''}", n, names)
+            for trait, expected, got in story_traits.differ(story_traits.traits(told), story_traits.traits(f"{said} . {card}"), missing=False):
+                yield _bad(f"coverage:{n}:{trait}", f"The coverage, {n}", f"{expected} (as in the story)", got)
 
 
 def _06(slug: str, pd: Path, ask: Ask, want: dict) -> Iterator[Finding]:
-    import film_settings
     key = "film.length_minutes"
     try:
         yours = float(film_settings.value(pd, key)) if film_settings.set_by(pd, key) == "user" else 0.0
@@ -289,13 +328,17 @@ def _06(slug: str, pd: Path, ask: Ask, want: dict) -> Iterator[Finding]:
     now = _minutes(pd)
     if yours and now and abs(yours - now) > 0.01:
         yield _bad("length:yours", "The film's length", f"{yours:g} min, as you set it", f"{now:g} min")
+    words = len(story_facts.source_text(pd).split())
+    pages = words / std.WORDS_PER_PAGE
+    if now and pages > 3 * now:
+        yield _note("length:story", f"The story has {words} words, about {pages:.0f} minutes when all of it is filmed: a film of {now:g} min leaves most of it out.")
 
 
 def _07(slug: str, pd: Path, ask: Ask, want: dict) -> Iterator[Finding]:
     d = _dict(_json(pd / "readin" / "beats.json"))
     if d and not d.get("acts"):
         yield _bad("outline:acts", "The outline", "acts with their beats", "none")
-    yield from _standard(pd, slug, 7)
+    yield from _standard(pd, slug, 7, notes=r"^Act \w+ takes|does not show these beats|follows with \"and then")
 
 
 def _08(slug: str, pd: Path, ask: Ask, want: dict) -> Iterator[Finding]:
@@ -307,7 +350,6 @@ def _08(slug: str, pd: Path, ask: Ask, want: dict) -> Iterator[Finding]:
         return
     yield from _standard(pd, slug, 8, r"heading|is not a character of the story")
     cast = [str(c["name"]) for c in _cast(pd)]
-    import story_facts
     names = cast or [str(c.get("name")) for c in story_facts.load(pd).get("characters") or [] if isinstance(c, dict)]
     told = {n: story_traits.traits(t) for n, t in _facts(pd, names).items()}
     for sid, doc in sorted(script.items()):
@@ -325,11 +367,20 @@ def _08(slug: str, pd: Path, ask: Ask, want: dict) -> Iterator[Finding]:
             yield _note(f"story line:{line[:40]}", f"{x['reworded']} says the story's line in other words: \"{line[:80]}\"")
         else:
             yield _bad(f"story line:{line[:40]}", "The script", f"the story's line \"{line[:80]}\"", "a script without it")
+    els = [e for d in script.values() for e in step_standards._elements(d)]
+    whole = " ".join([*(str(d.get("heading") or "") for d in script.values()), *(f"{e.get('character') or ''} {e.get('text') or ''}" for e in els)])
+    yield from _events(pd, "The script", whole)
+    now, pages = _minutes(pd), sum(len(str(e.get("text") or "").split()) for e in els) / std.WORDS_PER_PAGE
+    speech = sum(len(re.findall(r"[\w']+", str(e.get("text") or ""))) for e in els if e.get("type") == "dialogue") / shot_sync.WORDS_PER_SECOND / 60
+    if now and speech > 1.1 * now:                                        # its lines alone do not fit
+        yield _bad("script:length", "The script", f"lines that fit in {now:g} min (Step 06)", f"{speech:.1f} min of speech")
+    elif now >= 3 and pages > 2 * now:                                    # a very short film has more words to its minute
+        yield _bad("script:length", "The script", f"about {now:g} pages for {now:g} min (Step 06)", f"{pages:.1f} pages")
+    elif now >= 1 and not 0.5 * now <= pages <= 1.5 * now:
+        yield _note("script:length", f"The script has {pages:.1f} pages for a film of {now:g} min: a page is about a minute.")
 
 
 def _09(slug: str, pd: Path, ask: Ask, want: dict) -> Iterator[Finding]:
-    import story_facts
-
     from . import step_standards
     chars = _cast(pd)
     if not chars:
@@ -352,7 +403,8 @@ def _09(slug: str, pd: Path, ask: Ask, want: dict) -> Iterator[Finding]:
     places = {str(p.get("name") if isinstance(p, dict) else p).lower(): "" for p in _book(pd).get("locations") or []}
     for place in sorted({step_standards.place_of(str(d.get("heading") or "")) for d in script.values()} - {""}):
         if places and not step_standards._set_for(place, places):
-            yield _note(f"book:place:{place}", f"{place} is in the script and not in the book.")
+            yield _bad(f"book:place:{place}", "The book", f"an entry for {place}, a place of the script", "none")
+    yield from _standard(pd, slug, 9, r"the look shows an action|holds notes no picture can show")
 
 
 def _10(slug: str, pd: Path, ask: Ask, want: dict) -> Iterator[Finding]:
@@ -366,6 +418,23 @@ def _10(slug: str, pd: Path, ask: Ask, want: dict) -> Iterator[Finding]:
             if not faults and i.get("kind") != "backdrop":
                 yield from looks.at(ident, name, p, lambda f, look, name=name: picture_qa.thing(pd, f, name, look))
     yield from looks.end()
+    yield from _story_props(pd)
+    yield from _standard(pd, slug, 10, r"^$", notes=r"no tier")
+
+
+def _story_props(pd: Path) -> Iterator[Finding]:
+    """The story's things that the script uses and Step 10 has not."""
+    from . import step_standards
+    script = " ".join(str(e.get("text") or "") for d in step_standards._screenplay(pd).values() for e in step_standards._elements(d) if e.get("type") == "action").lower()
+    have = {w for i in _dict(_json(pd / "props_backdrops.json")).get("items") or [] if isinstance(i, dict) for w in _stems(str(i.get("name") or ""))}
+    cast = {w for c in _cast(pd) for w in _stems(str(c["name"]))}
+    gone = []
+    for p in story_facts.load(pd).get("props") or []:
+        head = shot_sync._head_noun(str(_dict(p).get("name") or ""))
+        if head and re.search(rf"\b{re.escape(head.rstrip('s'))}(?:e?s)?\b", script) and not _stems(head) & (have | cast):
+            gone.append(str(p["name"]))
+    if gone:
+        yield _note("prop:story", f"In the story and the script, with no entry here: {', '.join(gone)}.")
 
 
 def _11(slug: str, pd: Path, ask: Ask, want: dict) -> Iterator[Finding]:
@@ -378,6 +447,32 @@ def _11(slug: str, pd: Path, ask: Ask, want: dict) -> Iterator[Finding]:
         now = "; ".join(str(d.get(k) or "") for k in ("description", "visual_token", "clothing", "consistency_notes"))
         for trait, want, got in story_traits.differ(story_traits.traits(_look(c)), story_traits.traits(now)):
             yield _bad(f"cast:{c['name']}:{trait}", f"{c['name']}'s cast card", f"{want} (as in Step 09)", got or "nothing about it")
+    yield from _outfits(pd)
+
+
+def _outfits(pd: Path) -> Iterator[Finding]:
+    """Someone who changes clothes has an outfit in every scene they are in. An animal or a toy may well wear nothing."""
+    import cast_records
+
+    from . import step_standards
+    script = step_standards._screenplay(pd)
+    cast = _cast(pd)
+    names = [str(c["name"]) for c in cast]
+    for c in cast:
+        rec, n = _dict(c.get("record")), str(c["name"])
+        if not script or not rec.get("outfits") or not _sex_and_age(c)[0]:
+            continue
+        bare = [sid for sid, d in sorted(script.items()) if n in step_standards._scene_people(d, names) and not cast_records.outfit_for(rec, sid).strip()]
+        if bare:
+            yield _bad(f"outfit:{n}", f"{n}'s outfits", "clothes for every scene they are in", f"none for {', '.join(bare)}")
+
+
+def _sex_and_age(c: dict[str, Any]) -> tuple[str, str]:
+    """(woman | man | "" when the book does not say, child | adult | old) of a character."""
+    from . import pipeline_engines
+    text = f"{c.get('token') or ''} {_dict(c.get('record')).get('who') or ''}"
+    a, b = pipeline_engines.who_speaks(text, "af_x"), pipeline_engines.who_speaks(text, "am_x")      # the voice decides only when the words do not
+    return (a[0] if a == b else ""), a[1]
 
 
 def _12(slug: str, pd: Path, ask: Ask, want: dict) -> Iterator[Finding]:
@@ -418,8 +513,6 @@ def _13(slug: str, pd: Path, ask: Ask, want: dict) -> Iterator[Finding]:
 
 
 def _14(slug: str, pd: Path, ask: Ask, want: dict) -> Iterator[Finding]:
-    import shot_sync
-
     from . import step_standards
     for x in shot_sync.check(pd):
         yield {"id": f"shots:{x['kind']}:{x.get('scene')}:{x.get('shot') or ''}:{str(x['text'])[:30]}", "level": "error",
@@ -428,6 +521,26 @@ def _14(slug: str, pd: Path, ask: Ask, want: dict) -> Iterator[Finding]:
     if film and target and abs(film - target) > LENGTH_OFF * target:
         yield _bad("shots:length", "The shot list", f"about {target / 60:.1f} min (Step 06), 10% more or less", f"{film / 60:.1f} min")
     yield from _standard(pd, slug, 14, r"not in scene|no shot size|no [a-z_, ]*action")
+    sl = shot_list.load(pd)
+    if not sl.get("scenes"):
+        return
+    yield from _events(pd, "The shot list", json.dumps(sl, ensure_ascii=False))
+    few: dict[str, list[str]] = {}
+    unknown: dict[str, list[str]] = {}
+    for x in shot_sync.invented_props(pd, sl):
+        unknown.setdefault(str(x["prop"]), []).append(f"{x['scene']}-{x['shot']:02d}")
+    for prop, where in unknown.items():
+        yield _bad(f"shots:prop:{prop}", ", ".join(where), "a prop of the script or of Step 10", prop)
+    for prop, where in shot_sync.props_without_entry(pd, sl).items():
+        if len(where) >= 3:
+            yield _bad(f"shots:entry:{prop}", f"{prop}, in {len(where)} shots", "an entry in Step 10, so that it looks the same in each", "none")
+        else:
+            few[prop] = where
+    if few:
+        yield _note("shots:props", "Props without an entry in Step 10: " + "; ".join(f"{p} ({', '.join(w)})" for p, w in few.items()) + ".")
+    crowd = [f"{i} ({len(sh.get('characters') or [])})" for sc in step_standards._scenes(pd) for i, sh in step_standards._shots(sc) if len(sh.get("characters") or []) > 2]
+    if crowd:
+        yield _note("shots:crowd", f"More than 2 characters in {len(crowd)} shot(s), which the video models mix up easily: {', '.join(crowd)}.")
 
 
 def _15(slug: str, pd: Path, ask: Ask, want: dict) -> Iterator[Finding]:
@@ -441,10 +554,19 @@ def _15(slug: str, pd: Path, ask: Ask, want: dict) -> Iterator[Finding]:
     d = film_checks._get(ask, f"/api/v2_dialogue?project={slug}")
     field = {"kokoro": "kokoro_voice", "gemini-tts": "gemini_voice", "macos-say": "macos_voice", "qwen3_tts": "qwen_voice"}.get(str(want.get("voice") or d.get("engine") or ""))
     used: dict[str, set[str]] = {}
+    people = {character_identity.canonical_character_key(str(c["name"]), known_names=names).replace("_", " ").upper(): c for c in _cast(pd)}
+    mute, wrong = set(), set()
     for ln in d.get("lines") or []:
         voice = str(ln.get(field) or "") if field else ""
         cues = cast_records.cue_names(str(ln.get("character") or ""))      # a line said together has no voice of its own
         who = character_identity.canonical_character_key(cues[0], known_names=names).replace("_", " ").upper() if len(cues) == 1 else ""
+        if field and who and not voice and who not in mute:
+            mute.add(who)
+            yield _bad(f"voice:none:{who}", who, "a voice", "none")
+        fault = _voice_fault(field, voice, people[who]) if voice and who in people else None
+        if fault and (who, voice) not in wrong:
+            wrong.add((who, voice))
+            yield _bad(f"voice:fit:{who}:{voice}", f"The voice of {who}", *fault)
         if voice and who:
             used.setdefault(f"{voice} {ln.get('kokoro_blend') or ''}".strip() if field == "kokoro_voice" else voice, set()).add(who)
     for voice, whos in sorted(used.items()):
@@ -452,9 +574,32 @@ def _15(slug: str, pd: Path, ask: Ask, want: dict) -> Iterator[Finding]:
             yield _bad(f"voice:{voice}", " and ".join(sorted(whos)), "a voice each", f"the same one ({voice})")
 
 
+def _voice_fault(field: str, voice: str, c: dict[str, Any]) -> tuple[str, str] | None:
+    """(expected, received) when a voice does not suit the character's sex or age; None when it does or nobody can tell."""
+    from . import pipeline_engines as pe
+    sex, age = _sex_and_age(c)
+    if field == "kokoro_voice":
+        m = re.match(r"[a-z]([fm])_", voice)
+        sexes, ages = {"woman" if m.group(1) == "f" else "man"} if m else set(), set()
+    elif field == "qwen_voice":
+        fits = [k for k, vs in pe._QWEN_BY.items() if voice in vs]
+        sexes, ages = {s for s, _ in fits}, {a for _, a in fits}
+    else:
+        return None
+    if sex and sexes and sex not in sexes:
+        return f"a {_VOICE_OF[sex, age]}'s voice", f"a {'woman' if sex == 'man' else 'man'}'s ({voice})"
+    if sex and age == "child" and ages == {"old"}:
+        return f"a {_VOICE_OF[sex, age]}'s voice", f"an old one ({voice})"
+    return None
+
+
+_VOICE_OF = {(s, a): {"child": {"man": "boy", "woman": "girl"}[s]}.get(a, s) for s in ("man", "woman") for a in ("child", "adult", "old")}
+
+
 def _16(slug: str, pd: Path, ask: Ask, want: dict) -> Iterator[Finding]:
     from . import picture_qa
     looks = _Looks(want, "recording(s)")
+    lasts: dict[str, float] = {}
     for ln in film_checks._get(ask, f"/api/v2_dialogue?project={slug}").get("lines") or []:
         p = _at(pd, ln.get("audio_url")) if ln.get("has_audio") else None
         if p is None:
@@ -468,8 +613,24 @@ def _16(slug: str, pd: Path, ask: Ask, want: dict) -> Iterator[Finding]:
         elif secs > 5 + words * 1.6:
             yield _bad(ident, thing, f"{words} words", f"{secs:.1f} s of sound: more than its words", p)
         else:
+            lasts[str(ln["id"])] = secs
             yield from looks.at(ident, thing, p, lambda f, look, ln=ln: picture_qa.line(pd, f, str(ln.get("text") or ""), look))
     yield from looks.end()
+    yield from _lines_in_shots(pd, lasts)
+
+
+def _lines_in_shots(pd: Path, lasts: dict[str, float]) -> Iterator[Finding]:
+    """The recordings of a shot end with it, or run on a little over the next one: what the final check allows too."""
+    from . import routes_post
+    seconds, by = routes_post._shotlist_seconds(pd), {}
+    for (scene, n), shot in shot_sync.line_shots(pd).items():
+        lid = next((x for x in (f"{scene}-{n:02d}", f"{scene}-{n}") if x in lasts), "")
+        if lid and seconds.get(shot):
+            by.setdefault(shot, []).append(lid)
+    for shot, lids in sorted(by.items()):
+        said = sum(lasts[x] for x in lids)
+        if said > seconds[shot] + max(1.0, 0.5 * lasts[lids[-1]]):
+            yield _bad(f"fits:{shot}", f"Shot {shot}", f"at least {said:.1f} s, for its line(s) {', '.join(lids)}", f"{seconds[shot]:g} s: make the shot longer in Step 14")
 
 
 def _tracks(pd: Path, part: str) -> list[Path]:
@@ -491,6 +652,20 @@ def _17(slug: str, pd: Path, ask: Ask, want: dict) -> Iterator[Finding]:
     for p in master:
         if fault := _sound_fault(p):
             yield _bad(f"score:{p.stem}", "The music", "sound", fault, p)
+        elif "master" in p.stem:
+            yield from _long_enough(pd, f"score:{p.stem}", "The music", p, "sound.music_seconds")
+
+
+def _long_enough(pd: Path, ident: str, thing: str, p: Path, key: str) -> Iterator[Finding]:
+    """A track that ends before the film leaves its end silent; a longer one is cut to it."""
+    from . import step_standards
+    film, secs = step_standards._film_seconds(pd), sound(p)[0]
+    if not film or secs >= film - max(2.0, 0.1 * film):
+        return
+    if film_settings.set_by(pd, key) == "user":
+        yield _note(ident, f"{thing} ends after {secs:.0f} s, as you set it; the film goes on to {film:.0f} s.")
+    else:
+        yield _bad(ident, thing, f"{film:.0f} s, as long as the film", f"{secs:.0f} s", p)
 
 
 def _17fx(slug: str, pd: Path, ask: Ask, want: dict) -> Iterator[Finding]:
@@ -498,6 +673,8 @@ def _17fx(slug: str, pd: Path, ask: Ask, want: dict) -> Iterator[Finding]:
     for p in [p for p in tracks if "master" in p.stem] or tracks:      # one shot may well be silent, the whole track not
         if fault := _sound_fault(p):
             yield _bad(f"foley:{p.stem}", "The sound effects", "sound", fault, p)
+        elif "master" in p.stem:
+            yield from _long_enough(pd, f"foley:{p.stem}", "The sound effects", p, "sound.foley_seconds")
 
 
 _NOT_CLOTHES = re.compile(r"(?i)\bwear(?:s|ing)\b[^;.]*|\b(?:solid )?(?:" + "|".join(story_facts.COLOURS) + r")\b(?=\s+(?:[a-z-]+\s+){0,2}?(?:" + story_facts._GARMENT_RE + r")\b)")
@@ -557,12 +734,13 @@ def _19(slug: str, pd: Path, ask: Ask, want: dict) -> Iterator[Finding]:
     shots = film_checks.shots_of(film_checks._get(ask, f"/api/v2_keyframes?project={slug}"))
     seconds = routes_post._shotlist_seconds(pd)
     known = attention._read(attention._clip_checks_path(pd))
-    todo = []
+    todo, there = [], []
     for s in shots:
         sid = str(s.get("id") or "")
         mp4, png = pd / "videos" / f"{sid}.mp4", pd / "keyframes" / f"{sid}.png"
         if s.get("locked") or not mp4.is_file():
             continue
+        there.append((sid, mp4))
         if png.is_file() and s.get("clip_source") != "text" and png.stat().st_mtime > mp4.stat().st_mtime + 2:
             yield _bad(f"clip:{sid}:old", f"Clip {sid}", "one made from the keyframe as it is now", "one made from the keyframe before it", mp4)
         if float(_dict(known.get(sid)).get("at") or 0) < mp4.stat().st_mtime - 2:      # not looked at since it was made (attention.py)
@@ -572,10 +750,41 @@ def _19(slug: str, pd: Path, ask: Ask, want: dict) -> Iterator[Finding]:
         for (sid, mp4), faults in zip(todo, got):
             if faults:
                 yield _bad(f"clip:{sid}", f"Clip {sid}", f"{seconds.get(sid, 0):.1f} s of moving picture", "; ".join(faults), mp4)
+    yield from _shape_and_rate(pd, there)
+
+
+FEW_FRAMES = 15.0                       # below this movement is seen to jump
+
+
+def _videos(files: list[Path]) -> list[dict[str, Any]]:
+    """{w, h, fps} of each file; {} for one that says nothing."""
+    from . import step_standards
+    if files and not step_standards.shutil.which("ffprobe"):
+        raise film_checks.Unknown("ffprobe is not installed, so the size and frame rate of the clips are not known")
+    with ThreadPoolExecutor(_AT_ONCE) as pool:
+        return list(pool.map(step_standards._probe, files))
+
+
+def _shape_and_rate(pd: Path, clips: list[tuple[str, Path]]) -> Iterator[Finding]:
+    """Making such a clip again gives the same one (its model draws that size), so these carry no file: they are yours."""
+    from . import card_shots, film_assembly, routes_post
+    shape = _ratio(str(_dict(_json(pd / "production.json")).get("aspect") or ""))
+    slow: dict[float, list[str]] = {}
+    for (sid, _p), v in zip(clips, _videos([p for _, p in clips])):
+        if not v or not v["h"] or not v["fps"] or card_shots.card_kind(routes_post._shot_entry(pd, sid) or {}):
+            continue
+        if shape and abs(v["w"] / v["h"] - shape) > 0.08 * shape:
+            yield _bad(f"clip shape:{sid}", f"Clip {sid}", f"the film's shape ({shape:.2f}:1)", f"{v['w']} x {v['h']} ({v['w'] / v['h']:.2f}:1)")
+        if v["fps"] < FEW_FRAMES:
+            yield _bad(f"clip rate:{sid}", f"Clip {sid}", f"{film_assembly.FPS:g} frames a second", f"{v['fps']:.3g}")
+        elif v["fps"] < film_assembly.FPS - 1:
+            slow.setdefault(round(v["fps"], 2), []).append(sid)
+    for fps, ids in slow.items():
+        yield _note(f"clip rate:{fps:g}", f"{len(ids)} clip(s) have {fps:g} frames a second in a film of {film_assembly.FPS:g}: some of their frames are shown twice ({', '.join(ids)}).")
 
 
 def _20(slug: str, pd: Path, ask: Ask, want: dict) -> Iterator[Finding]:
-    """A finished clip keeps its length: its line was cut off otherwise."""
+    """A finished clip keeps its length (its line was cut off otherwise), its size and its frame rate."""
     from . import clip_qc
     before = pd / "videos" / "pre_lipsync"
     pairs = [(b, pd / "videos" / b.name) for b in sorted(before.glob("*.mp4"))] if before.is_dir() else []
@@ -584,10 +793,21 @@ def _20(slug: str, pd: Path, ask: Ask, want: dict) -> Iterator[Finding]:
         for (b, n), was, now in zip(pairs, pool.map(clip_qc.video_seconds, [b for b, _ in pairs]), pool.map(clip_qc.video_seconds, [n for _, n in pairs])):
             if was[0] > 0 and now[0] < 0.9 * was[0]:
                 yield _bad(f"polish:{n.stem}", f"Clip {n.stem} after its lip-sync", f"{was[0]:.1f} s", f"{now[0]:.1f} s")
+    first, last = _videos([b for b, _ in pairs]), _videos([n for _, n in pairs])
+    for (b, n), v, w in zip(pairs, first, last):
+        if not v or not w or not v["h"] or not w["h"]:
+            continue
+        if w["w"] < 0.95 * v["w"] or abs(w["w"] / w["h"] - v["w"] / v["h"]) > 0.05 * v["w"] / v["h"]:      # larger is the upscaler's work
+            yield _bad(f"polish size:{n.stem}", f"Clip {n.stem} after its lip-sync", f"{v['w']} x {v['h']}", f"{w['w']} x {w['h']}")
+        if abs(w["fps"] - v["fps"]) > 2:
+            yield _bad(f"polish rate:{n.stem}", f"Clip {n.stem} after its lip-sync", f"{v['fps']:.3g} frames a second", f"{w['fps']:.3g}")
+        elif abs(w["fps"] - v["fps"]) > 0.1:
+            yield _note(f"polish rate:{n.stem}", f"Clip {n.stem} went from {v['fps']:.3g} to {w['fps']:.3g} frames a second in its lip-sync.")
 
 
 def _21(slug: str, pd: Path, ask: Ask, want: dict) -> Iterator[Finding]:
-    yield from _standard(pd, slug, 21)
+    for x in _standard(pd, slug, 21, notes=r"out of story order"):          # never said of a cut you edited
+        yield {**x, "level": "error"}
 
 
 def _cut_seconds(pd: Path) -> float:
@@ -604,6 +824,13 @@ def _22(slug: str, pd: Path, ask: Ask, want: dict) -> Iterator[Finding]:
             yield _bad("mix:sound", "The mix", "sound", "silence" if secs > 0 else "a file that does not open", p)
         elif film and abs(secs - film) > max(1.5, 0.03 * film):
             yield _bad("mix:length", "The mix", f"{film:.1f} s, as long as the cut", f"{secs:.1f} s", p)
+        else:
+            from . import preflight
+            lufs, target = preflight.loudness(p), preflight.loudness_target(pd)
+            if lufs is None:
+                yield _note("mix:loudness", "The loudness of the mix was not measured.")
+            elif abs(lufs - target) > preflight.LUFS_TOLERANCE:
+                yield _bad("mix:loudness", "The mix", f"{target:g} LUFS, 2 more or less (Step 22)", f"{lufs:.1f} LUFS", p)
     yield from _standard(pd, slug, 22)
 
 

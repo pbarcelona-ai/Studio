@@ -103,7 +103,7 @@ def sound_film(book):
         put(pd / "audio" / "dialogue" / f"{sid}.wav", tone(2.0))
     put(pd / "audio" / "score" / "master_score.wav", tone(6.0))
     put(pd / "audio" / "foley" / "master_foley.wav", tone(6.0))
-    put(pd / "audio" / "mix" / "master_mix.wav", tone(6.0))
+    put(pd / "audio" / "mix" / "master_mix.wav", tone(6.0, 0.2))                   # about -16 LUFS
     movie(pd / "films" / "master_cut.mp4", 6.0)
     return pd
 
@@ -169,6 +169,36 @@ def _your_length(pd):
     change(pd / "production.json", lambda d: d.update(target_minutes=6))
 
 
+def _coverage(**new):
+    return lambda pd: change(pd / "readin" / "coverage.json", lambda d: d.update(new))
+
+
+def _shots(fn):
+    """fn(scenes) on the shot list."""
+    return lambda pd: change(pd / "shots" / "shotlist.json", lambda d: fn(d["scenes"]))
+
+
+def _in_three_shots(scenes, prop):
+    shots = scenes[0]["shots"]
+    shots.append({**shots[1], "n": 3})
+    for s in shots:
+        s["props"] = [prop]
+
+
+def _changes_clothes(pd):
+    change(_book(pd), lambda d: d["characters"][0].update(record={"who": "a boy", "outfit": "", "outfits": [{"scenes": "S002", "outfit": "blue coat"}]}))
+
+
+def _cut(*ids):
+    clips = [{"id": str(n), "scene": sc, "shot": i, "seconds": 2} for n, (sc, i) in enumerate(ids)]
+    return lambda pd: put(pd / "edit" / "edl.json", {"current": "main", "cuts": {"main": {"tracks": {"video": clips}}}})
+
+
+def _long_film(pd):
+    change(pd / "production.json", lambda d: d.update(target_minutes=3))
+    _scene(pd, "S001", "His kite climbs.", "His kite climbs. " * 500)
+
+
 # step: (what is planted, how, what the finding must say)
 FAULTS = [
     ("01", "broken characters", lambda pd: put(pd / "source_text.txt", "Tommy said \u00e2\u20ac\u0153hello\u00e2\u20ac\u009d"), "broken characters"),
@@ -178,35 +208,59 @@ FAULTS = [
     ("04", "an empty chapter", lambda pd: put(pd / "chapters" / "chapter-001.txt", " "), "nothing"),
     ("04", "half the story lost", lambda pd: put(pd / "chapters" / "chapter-001.txt", "Tommy is a boy."), "words"),
     ("05", "a logline of 80 words", lambda pd: put(pd / "readin" / "coverage.json", {"logline": "word " * 80}), "80 words"),
+    ("05", "a fact against the story", _coverage(synopsis="Tommy is a 40-year-old man. " * 20), "40 years old"),
+    ("05", "no synopsis", _coverage(synopsis=""), "no synopsis"),
+    ("05", "no verdict", _coverage(verdict=""), "no verdict"),
     ("06", "your length doubled", _your_length, "3 min"),
     ("07", "an outline without acts", lambda pd: put(pd / "readin" / "beats.json", {"title": "x"}), "none"),
     ("08", "a changed age", lambda pd: _scene(pd, "S001", "9-year-old", "12-year-old"), "12 years old"),
     ("08", "another beard", lambda pd: _scene(pd, "S002", "grey beard", "black beard"), "black beard"),
     ("08", "a lost line", lambda pd: _scene(pd, "S001", LINES["S001-01"], "Wow!"), "Look at the kite"),
+    ("08", "a wrong heading", lambda pd: _scene(pd, "S001", "EXT. MEADOW - DAY", "meadow in the day"), "not a scene heading"),
+    ("08", "a script far too long", _long_film, "pages"),
+    ("08", "more speech than the film has time", lambda pd: _scene(pd, "S002", LINES["S002-01"], LINES["S002-01"] + " Hold it tight." * 20), "min of speech"),
+    ("08", "an event left out", _coverage(key_events=["Tommy flies the kite", "The barn burns down and Gus saves the horse"]), "The barn burns down"),
+    ("09", "a place that is not in it", lambda pd: change(_book(pd), lambda d: d.update(locations=[{"name": "Harbour"}])), "MEADOW"),
+    ("09", "a held thing in a look", lambda pd: change(_book(pd), _token("Gus", "blue coat", "blue coat, holding a kite and running")), "holding a kite"),
     ("09", "a changed age", lambda pd: change(_book(pd), _token("Tommy", "9-year-old", "12-year-old")), "12 years old"),
     ("09", "a lost beard", lambda pd: change(_book(pd), _token("Gus", " with a grey beard", "")), "grey beard"),
     ("09", "a speaker who is not in it", lambda pd: change(_book(pd), lambda d: d["characters"].pop(0)), "TOMMY"),
     ("10", "a blank picture", lambda pd: picture(pd / "assets" / "props" / "kite.png", flat=True), "one flat colour"),
     ("11", "a lost beard", lambda pd: put(Path(pd).joinpath(*CAST_DIR, "gus.json"), {"name": "Gus", "description": "a 70-year-old man"}), "grey beard"),
+    ("11", "a scene without clothes", _changes_clothes, "none for S001"),
     ("12", "a broken picture", lambda pd: put(pd / "assets" / "turnarounds" / "tommy_front.png", b"x" * 500), "does not open"),
     ("13", "a blank picture", lambda pd: picture(pd / "assets" / "sets" / "meadow.png", flat=True), "one flat colour"),
     ("14", "a double length", lambda pd: change(pd / "shots" / "shotlist.json", _double), "0.2 min"),
     ("14", "a line that is not filmed", lambda pd: change(pd / "shots" / "shotlist.json", lambda d: d["scenes"][1]["shots"][0].update(dialogue="")), "not filmed"),
+    ("14", "an event left out", _coverage(key_events=["The barn burns down and Gus saves the horse"]), "The barn burns down"),
+    ("14", "a prop nobody has", _shots(lambda s: s[0]["shots"][0].update(props=["Brass Telescope"])), "Brass Telescope"),
+    ("14", "a prop without an entry", _shots(lambda s: _in_three_shots(s, "Kite")), "Kite, in 3 shots"),
+    ("16", "a line longer than its shot", lambda pd: put(pd / "audio" / "dialogue" / "S001-01.wav", tone(6.0)), "Shot S001-01"),
     ("16", "a silent line", lambda pd: put(pd / "audio" / "dialogue" / "S001-01.wav", tone(2.0, 0.0)), "silence"),
     ("16", "a line cut off", lambda pd: put(pd / "audio" / "dialogue" / "S001-01.wav", tone(0.4)), "cut off"),
     ("16", "a line that goes on", lambda pd: put(pd / "audio" / "dialogue" / "S001-01.wav", tone(40.0)), "more than its words"),
     ("17", "silent music", lambda pd: put(pd / "audio" / "score" / "master_score.wav", tone(6.0, 0.0)), "silence"),
     ("17fx", "silent effects", lambda pd: put(pd / "audio" / "foley" / "master_foley.wav", tone(6.0, 0.0)), "silence"),
+    ("17", "music of a third of the film", lambda pd: put(pd / "audio" / "score" / "master_score.wav", tone(2.0)), "as long as the film"),
+    ("17fx", "effects of a third of the film", lambda pd: put(pd / "audio" / "foley" / "master_foley.wav", tone(2.0)), "as long as the film"),
     ("18", "a square keyframe", lambda pd: picture(pd / "keyframes" / "S001-02.png", (300, 300)), "300 x 300"),
     ("18", "a blank keyframe", lambda pd: picture(pd / "keyframes" / "S001-02.png", flat=True), "one flat colour"),
     ("19", "a frozen clip", lambda pd: movie(pd / "videos" / "S001-02.mp4", source="color=c=gray:s=320x180:r=24"), "S001-02"),
     ("19", "a clip of half the length", lambda pd: movie(pd / "videos" / "S001-02.mp4", 0.8), "S001-02"),
     ("19", "a keyframe changed after it", lambda pd: os.utime(pd / "keyframes" / "S001-02.png", (time.time() + 60,) * 2), "the keyframe before it"),
+    ("19", "a square clip", lambda pd: movie(pd / "videos" / "S001-02.mp4", 2.0, "testsrc=s=240x240:r=24"), "240 x 240"),
+    ("19", "a clip of 12 frames a second", lambda pd: movie(pd / "videos" / "S001-02.mp4", 2.0, "testsrc=s=320x180:r=12"), "received 12"),
+    ("20", "a clip made smaller", lambda pd: movie(pd / "videos" / "S001-01.mp4", 2.0, "testsrc=s=160x90:r=24"), "160 x 90"),
+    ("20", "a clip that lost frames", lambda pd: movie(pd / "videos" / "S001-01.mp4", 2.0, "testsrc=s=320x180:r=15"), "received 15"),
     ("20", "a clip cut by its lip-sync", lambda pd: movie(pd / "videos" / "S001-01.mp4", 1.0), "after its lip-sync"),
+    ("21", "shots out of order", _cut(("S002", 1), ("S001", 1), ("S001", 2)), "out of story order"),
+    ("22", "a mix far too quiet", lambda pd: put(pd / "audio" / "mix" / "master_mix.wav", tone(6.0, 0.02)), "LUFS"),
+    ("22", "music as loud as speech", lambda pd: put(pd / "postprod_v2.json", {"mix": {"dialogue_db": -6, "score_db": 0}}), "within 6 dB"),
     ("22", "a mix of half the film", lambda pd: put(pd / "audio" / "mix" / "master_mix.wav", tone(3.0)), "as long as the cut"),
     ("22", "a silent mix", lambda pd: put(pd / "audio" / "mix" / "master_mix.wav", tone(6.0, 0.0)), "silence"),
     ("23", "a film of double the length", lambda pd: movie(pd / "films" / "master_cut.mp4", 12.0), "as long as the cut"),
     ("23", "a film that does not play", lambda pd: put(pd / "films" / "master_cut.mp4", b"x" * 5000), "does not play"),
+    ("23", "a film of 12 frames a second", lambda pd: movie(pd / "films" / "master_cut.mp4", 6.0, "testsrc=s=320x180:r=12"), "12.000 fps"),
     ("23", "a film of another shape", lambda pd: movie(pd / "films" / "master_cut.mp4", 6.0, "testsrc=s=240x240:r=24"), "240x240"),
 ]
 
@@ -232,6 +286,91 @@ def test_one_voice_for_two_is_found(sound_film, monkeypatch):
     assert "GUS and TOMMY" in found("15", sound_film)[0]["text"]
 
 
+@pytest.mark.parametrize(("voice", "says"), [("af_heart", "a boy's voice"), ("", "a voice, received none")])
+def test_a_voice_that_does_not_suit_or_is_missing_is_found(sound_film, monkeypatch, voice, says):
+    monkeypatch.setitem(VOICES, "TOMMY", voice)
+    got = found("15", sound_film)
+    assert [f["level"] for f in got] == ["error"] and says in got[0]["text"]
+
+
+def test_a_voice_is_not_judged_for_someone_of_no_stated_sex(sound_film):
+    for token in ("a five-inch soldier action figure", "a big black dog"):
+        c = {"name": "Kibble", "token": token}
+        assert film_qa._voice_fault("kokoro_voice", "af_heart", c) is film_qa._voice_fault("kokoro_voice", "am_puck", c) is None
+    boy = {"name": "Tommy", "token": "a 9-year-old boy"}
+    assert "old one" in film_qa._voice_fault("qwen_voice", "Uncle_Fu", boy)[1]
+    assert film_qa._voice_fault("qwen_voice", "Dylan", boy) is None
+
+
+# what is said, and does not stop the film
+NOTES = [
+    ("05", "the hero's name in the logline", lambda pd: (_coverage(characters=[{"name": "Tommy"}])(pd), change(pd / "readin" / "coverage.json", lambda d: d.update(
+        logline=d["logline"].replace("A boy", "Tommy")))), "The logline names Tommy"),
+    ("06", "a story for an hour", lambda pd: put(pd / "source_text.txt", "Tommy runs home and meets a friend. " * 1500), "leaves most of it out"),
+    ("07", "acts of 60/20/20", lambda pd: put(pd / "readin" / "beats.json", {"acts": [
+        {"name": f"Act {n}", "share": s, "beats": [{"name": "Opening", "description": "Tommy flies his kite."}, {"name": "Next", "description": "and then he runs home"}]}
+        for n, s in enumerate((.6, .2, .2), 1)]}), "Act I takes 60 %"),
+    ("10", "a thing of the story without an entry", lambda pd: (_scene(pd, "S001", "His kite climbs.", "He lifts a brass telescope."), change(
+        story_facts.facts_path(pd), lambda d: d.update(props=[{"name": "brass telescope"}]))), "brass telescope"),
+    ("14", "three people in a shot", _shots(lambda s: s[0]["shots"][0].update(characters=["Tommy", "Tommy", "Tommy"])), "More than 2 characters"),
+    ("19", "a clip of 16 frames a second", lambda pd: movie(pd / "videos" / "S001-02.mp4", 2.0, "testsrc=s=320x180:r=16"), "shown twice"),
+    ("20", "25 frames after the lip-sync", lambda pd: movie(pd / "videos" / "S001-01.mp4", 2.0, "testsrc=s=320x180:r=25"), "from 24 to 25"),
+]
+
+
+@pytest.mark.parametrize(("key", "what", "plant", "says"), NOTES, ids=[f"{k}-{w}" for k, w, *_ in NOTES])
+def test_a_matter_of_craft_is_a_note(sound_film, key, what, plant, says):
+    plant(sound_film)
+    got = found(key, sound_film)
+    assert [f for f in got if says in f["text"]] and {f["level"] for f in got} == {"note"}, got
+
+
+def test_a_cut_you_edited_may_have_its_own_order(sound_film):
+    _cut(("S002", 1), ("S001", 1), ("S001", 2))(sound_film)
+    change(sound_film / "edit" / "edl.json", lambda d: d["cuts"]["main"].update(edited=True, known=SHOTS))
+    assert found("21", sound_film) == []
+
+
+def test_music_you_made_shorter_is_a_note(sound_film):
+    import film_settings
+    put(Path(os.fspath(sound_film)) / f"{Path(sound_film).name}.pstudio", {"name": "demo"})
+    film_settings.settle(sound_film)
+    film_settings.put(sound_film, "sound.music_seconds", 2)
+    put(sound_film / "audio" / "score" / "master_score.wav", tone(2.0))
+    assert [f["level"] for f in found("17", sound_film)] == ["note"]
+
+
+def test_the_loudness_you_set_is_the_one_looked_for(sound_film):
+    import film_settings
+    from studio_app import preflight
+    put(Path(os.fspath(sound_film)) / f"{Path(sound_film).name}.pstudio", {"name": "demo"})
+    film_settings.settle(sound_film)
+    film_settings.put(sound_film, "mix.loudness", -24)
+    assert "-24 LUFS" in found("22", sound_film)[0]["text"]
+    assert "the target is -24" in preflight.check_loudness(sound_film)[0][0]["text"]
+
+
+def test_a_prop_named_with_a_remark_is_the_same_prop():
+    assert shot_sync._head_noun("Wooden Toybox (closed)") == "toybox"
+
+
+def test_without_ffprobe_the_clips_are_not_passed(sound_film, monkeypatch):
+    from studio_app import step_standards
+    monkeypatch.setattr(step_standards.shutil, "which", lambda _n: None)
+    assert "not checked" in found("20", sound_film)[0]["text"]
+
+
+def test_an_unknown_prop_in_many_shots_is_said_once(sound_film):
+    _shots(lambda s: _in_three_shots(s, "Brass Telescope"))(sound_film)
+    got = [f["text"] for f in found("14", sound_film) if "Telescope" in f["text"]]
+    assert len(got) == 1 and "S001-01, S001-02, S001-03" in got[0]
+
+
+def test_an_event_in_other_words_or_too_short_is_no_error(sound_film):
+    _coverage(key_events=["Gus smiles.", "Tommy runs through the meadow while his kite climbs above the fence", "Tommy bravely runs and his yellow kite climbs skyward"])(sound_film)
+    assert [f for f in found("08", sound_film) if f["level"] == "error"] == []
+
+
 def test_silence_that_was_asked_for_is_right(sound_film):
     for part in ("score", "foley"):
         put(sound_film / "audio" / part / f"master_{part}.wav", tone(6.0, 0.0))
@@ -240,7 +379,7 @@ def test_silence_that_was_asked_for_is_right(sound_film):
 
 
 def test_every_step_has_a_planted_fault():
-    assert {k for k, *_ in FAULTS} | {"15", "21"} == set(film_qa.CHECKS)
+    assert {k for k, *_ in FAULTS} | {"15"} == set(film_qa.CHECKS)
 
 
 def test_a_rule_that_cannot_be_worked_out_is_no_pass(sound_film, monkeypatch):

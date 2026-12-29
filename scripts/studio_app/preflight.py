@@ -197,13 +197,23 @@ def loudness(wav: Path) -> float | None:
     return float(m[-1]) if m else None
 
 
+def loudness_target(pd: Path) -> float:
+    """The film's loudness setting (Step 22). It was always -16 here, so a film set to -20 could never be made."""
+    import film_settings
+    try:
+        return float(film_settings.value(pd, "mix.loudness"))
+    except (OSError, KeyError, TypeError, ValueError):
+        return LUFS_TARGET
+
+
 def check_loudness(pd: Path) -> tuple[list[dict[str, Any]], float | None]:
     mix = pd / "audio" / "mix" / "master_mix.wav"
     lufs = loudness(mix)
     if lufs is None:
         return [{"kind": "loudness", "shot": "", "text": "there is no mix to measure (Step 22)"}], None
-    if abs(lufs - LUFS_TARGET) > LUFS_TOLERANCE:
-        return [{"kind": "loudness", "shot": "", "text": f"the mix is {lufs:.1f} LUFS, the target is {LUFS_TARGET:g}"}], lufs
+    target = loudness_target(pd)
+    if abs(lufs - target) > LUFS_TOLERANCE:
+        return [{"kind": "loudness", "shot": "", "text": f"the mix is {lufs:.1f} LUFS, the target is {target:g}"}], lufs
     return [], lufs
 
 

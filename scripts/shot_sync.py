@@ -202,7 +202,8 @@ _SAME = {"tv": {"television"}, "television": {"tv"}, "sofa": {"couch"}, "couch":
 def _head_noun(name: str) -> str:
     """The object a prop name is ("cold tea mug on the table" -> mug, "block of yellow cheese" -> cheese,
     "Rex's cheese toy" -> toy)."""
-    t = re.split(r"(?i)\s+(?:on|with|in|by|from|at|that|which|near|under|over|beside|inside)\s+", str(name or ""))[0]
+    name = re.sub(r"\s*\([^)]*\)", "", str(name or ""))      # "Wooden Toybox (closed)" is the toybox
+    t = re.split(r"(?i)\s+(?:on|with|in|by|from|at|that|which|near|under|over|beside|inside)\s+", name)[0]
     m = re.match(r"(?i)^\s*(?:a\s+|the\s+)?(?:block|piece|slice|pile|stack|cup|glass|bowl|bottle|box|bag|jar)s?\s+of\s+(.+)$", t)
     if m:
         t = m.group(1)
@@ -237,6 +238,29 @@ def invented_props(pd: Path, sl: dict) -> list[dict[str, Any]]:
                 if any(any(_plural_ok(x, it) for x in pool) for it in items):
                     continue
                 out.append({"scene": sid, "shot": int(sh.get("n") or i), "prop": str(p)})
+    return out
+
+
+def props_without_entry(pd: Path, sl: dict) -> dict[str, list[str]]:
+    """{prop: [shot ids]} for the shot props the script has and Step 10 has not: nothing says how they look, so each
+    shot draws them otherwise. Cast members, and things that are part of the scene's set, are not props."""
+    cast = _cast_words(pd)
+    invented = {(b["scene"], b["shot"], b["prop"]) for b in invented_props(pd, sl)}
+    out: dict[str, list[str]] = {}
+    cache: dict[str, list[set[str]]] = {}
+    for sc in sl.get("scenes") or []:
+        sid = str(sc.get("id") or "")
+        items = cache.setdefault(sid, _allowed_words(pd, sid)[1])
+        here = set(_words(str(sc.get("set_visual_description") or "")))
+        for i, sh in enumerate(sc.get("shots") or [], 1):
+            n = int(sh.get("n") or i)
+            for p in sh.get("props") or []:
+                head = _head_noun(p)
+                pool = {head} | _SAME.get(head, set())
+                if not head or cast & set(_words(p)) or (sid, n, str(p)) in invented or any(_plural_ok(x, here) for x in pool):
+                    continue
+                if not any(any(_plural_ok(x, it) for x in pool) for it in items):
+                    out.setdefault(str(p), []).append(f"{sid}-{n:02d}")
     return out
 
 
