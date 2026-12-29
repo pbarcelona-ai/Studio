@@ -83,12 +83,16 @@ def keyframes(pd: Path) -> list[dict[str, Any]]:
     out = []
     for rj in sorted(kdir.glob("*.render.json")):
         sid = rj.name[: -len(".render.json")]
-        qa = _read(rj).get("cast_check") or {}
+        rec = _read(rj)
+        qa = rec.get("cast_check") or {}
         png = kdir / f"{sid}.png"
         if not png.is_file() or sid in locked or _is_accepted(acc, sid, png) or not qa:
             continue
         if qa.get("ran") and qa.get("passed") is False:
-            out.append({"id": sid, "problems": list(qa.get("problems") or [])})
+            from . import cast_check
+            wrong = cast_check.still_wrong(root, qa, [str(n) for n in rec.get("characters") or []])
+            if wrong or not qa.get("problems"):
+                out.append({"id": sid, "problems": wrong})
         elif qa.get("ran") is False and not qa.get("off"):
             out.append({"id": sid, "problems": [UNCHECKED]})
     return out

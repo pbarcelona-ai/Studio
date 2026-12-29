@@ -63,6 +63,19 @@ _COLOURS = ("white", "black", "red", "orange", "grey", "gray", "silver", "brown"
 _SAME_COLOUR = {"gray": "grey", "golden": "gold", "rust": "rusty", "copper": "rusty", "bronze": "rusty",
                 "tan": "brown", "beige": "brown", "cream": "white", "navy": "blue", "burgundy": "red"}
 
+# A red fox is orange, and brown in the shade: every good picture of one was failed and drawn three times
+_FURRED = {"fox", "squirrel", "dog", "cat", "cow", "calf", "deer", "horse", "pony", "panda", "wolf", "kangaroo", "ox", "goat", "pig"}
+
+
+def _coat_fits(got: set[str], wanted: set[str], nouns: set[str]) -> bool:
+    """Is this the animal's colour, as people name colours of animals?"""
+    if wanted & {"red", "orange", "rusty"}:
+        wanted = wanted | {"red", "orange", "rusty"} | ({"brown"} if nouns & _FURRED else set())
+    elif "brown" in wanted:
+        wanted = wanted | {"rusty"}
+    return bool(got & wanted)
+
+
 _DESCRIBE = ("List every person, animal, robot, creature and toy figure (a doll, puppet, plush or action figure) you can "
              "see in this picture, also small or distant ones, silhouettes and ones seen only in part. For each give: "
              "\"kind\" (person / animal / robot / creature / toy), \"what\" (one or two "
@@ -222,6 +235,19 @@ def _for_look(figs: list[dict[str, Any]], want: list[dict[str, Any]], look: str)
     return figs, want
 
 
+_PLAIN = {"a", "an", "the", "of", "with", "and", "in", "small", "large", "big", "young", "old", *_COLOURS}
+
+
+def still_wrong(pd: Path, qa: dict[str, Any], names: list[str]) -> list[str]:
+    """The faults of an earlier check that today's rule still finds in what was seen then. Only a wrong colour is judged
+    again; the picture is not looked at."""
+    old = [str(p) for p in qa.get("problems") or []]
+    if not qa.get("figures") or not any(re.search(r" is [\w -]+, not ", p) for p in old):
+        return old
+    now = compare({"figures": qa["figures"]}, expected(pd, names), look=project_look(pd))
+    return [p for p in old if p in now or not re.search(r" is [\w -]+, not ", p)] or [p for p in now if " is drawn as a " in p]
+
+
 def compare(desc: dict[str, Any], want: list[dict[str, Any]], *, part_shot: bool = False, look: str = "", said: str = "") -> list[str]:
     """What the picture gets wrong against the cast. Lenient on purpose: only a clear extra, a missing kind, a wrong
     species or a plainly wrong colour counts (a small vision model miscounts by one in a crowd; that is no fault).
@@ -258,11 +284,15 @@ def compare(desc: dict[str, Any], want: list[dict[str, Any]], *, part_shot: bool
                 problems.append(f"{need[0]['name']} is not in the picture")
             if len(seen_same) > len(need):
                 problems.append(f"{len(seen_same)} {need[0]['name'] if need else 'animals'} instead of {len(need)}")
-            for w in need:
-                for f in seen_same[:1]:
-                    col = {_SAME_COLOUR.get(c, c) for c in re.findall(r"[a-z]+", f["colour"]) if c in _COLOURS}
-                    if w["colours"] and col and not (col & w["colours"]):
-                        problems.append(f"{w['name']} is {f['colour']}, not {' '.join(sorted(w['colours']))}")
+            for w in need:                                   # each beside its own figure: the fox was held against the panther's black
+                own = [f for f in seen_same if set(re.findall(r"[a-z]+", f["what"])) & (w["nouns"] - _PLAIN)]
+                cols = [{_SAME_COLOUR.get(c, c) for c in re.findall(r"[a-z]+", f["colour"]) if c in _COLOURS} for f in own]
+                if own and w["colours"] and all(cols) and not any(_coat_fits(c, w["colours"], w["nouns"]) for c in cols):
+                    problems.append(f"{w['name']} is {own[0]['colour']}, not {' '.join(sorted(w['colours']))}")
+                strange = [f for f in seen if f not in seen_same and f["colour"] and not (
+                    {_SAME_COLOUR.get(c, c) for c in re.findall(r"[a-z]+", f["colour"])} & w["colours"])]
+                if seen_same and not own and w["colours"] and strange and not part_shot:
+                    problems.append(f"{w['name']} is drawn as a {strange[0]['what'] or 'different animal'}")
             continue
         if kind == "person" and len(need) == 1 and len(seen) == 1:
             w, f = need[0], seen[0]

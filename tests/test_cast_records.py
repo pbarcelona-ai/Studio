@@ -437,3 +437,44 @@ def test_a_chosen_look_reaches_the_record_and_stays():
     book = {"characters": [ent]}
     cr.apply(book, {}, None)
     assert book["characters"][0]["token"].endswith("no hat")                                         # kept by apply
+
+
+# ---------------------------------------------------------------- an animal's colour, as people name it
+_FOX = {"name": "Red Fox", "kind": "animal", "who": "a small red fox", "nouns": {"a", "small", "red", "fox"}, "colours": {"red"}, "hair": set()}
+_PANTHER = {"name": "Black Panther", "kind": "animal", "who": "a black panther", "nouns": {"a", "black", "panther"}, "colours": {"black"}, "hair": set()}
+
+
+def _seen(*figs):
+    return {"figures": [{"kind": "animal", "what": w, "colour": c, "hair": ""} for w, c in figs]}
+
+
+def test_a_red_fox_is_orange():
+    """17 of the 28 good keyframes of a film were failed for it, and each was drawn three times."""
+    from studio_app import cast_check
+    for colour in ("orange", "reddish brown", "brown", "red", "copper"):
+        assert cast_check.compare(_seen(("fox", colour)), [_FOX]) == []
+    assert cast_check.compare(_seen(("fox", "grey")), [_FOX]) == ["Red Fox is grey, not red"]
+    parrot = {**_FOX, "name": "Polly", "who": "a red parrot", "nouns": {"red", "parrot"}}
+    assert cast_check.compare(_seen(("parrot", "brown")), [parrot]) == ["Polly is brown, not red"]
+
+
+def test_two_animals_are_each_held_against_their_own_figure():
+    from studio_app import cast_check
+    for figs in ((("panther", "black"), ("fox", "orange")), (("fox", "orange"), ("panther", "black"))):
+        assert cast_check.compare(_seen(*figs), [_FOX, _PANTHER]) == []
+    assert cast_check.compare(_seen(("fox", "orange"), ("panther", "white")), [_FOX, _PANTHER]) == ["Black Panther is white, not black"]
+    assert cast_check.compare(_seen(("bear", "brown"), ("fox", "orange")), [_FOX, _PANTHER]) == ["Black Panther is drawn as a bear"]
+    assert cast_check.compare(_seen(("cat", "black"), ("fox", "orange")), [_FOX, _PANTHER]) == []      # its colour: the word is a slip
+
+
+def test_an_earlier_wrong_colour_is_judged_again_without_a_new_look(monkeypatch, tmp_path):
+    from studio_app import cast_check
+    monkeypatch.setattr(cast_check, "expected", lambda pd, names: [_FOX])
+    monkeypatch.setattr(cast_check, "project_look", lambda pd: "")
+    old = {"problems": ["Red Fox is orange, not red"], **_seen(("fox", "orange"))}
+    assert cast_check.still_wrong(tmp_path, old, ["Red Fox"]) == []
+    grey = {"problems": ["Red Fox is grey, not red"], **_seen(("fox", "grey"))}
+    assert cast_check.still_wrong(tmp_path, grey, ["Red Fox"]) == grey["problems"]
+    other = {"problems": ["1 extra person", "Red Fox is orange, not red"], **_seen(("fox", "orange"))}
+    assert cast_check.still_wrong(tmp_path, other, ["Red Fox"]) == ["1 extra person"]
+    assert cast_check.still_wrong(tmp_path, {"problems": ["Red Fox is orange, not red"]}, []) == ["Red Fox is orange, not red"]      # not known what was seen
