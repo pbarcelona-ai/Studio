@@ -1364,12 +1364,17 @@ def _approved_as_it_is(f: _Film, d: _Doing, k: str) -> list[dict[str, Any]]:
     if not _locked(f.slug, step_reports.step_of(k)):
         return []
 
-    def new(p: dict[str, Any]) -> bool:
+    def there(p: dict[str, Any]) -> bool:
+        """Is it about something that was there before this run?"""
+        kind, _, item = p["id"].partition(":")
+        file = p.get("file") or {"keyframe": f.pd / "keyframes" / f"{item}.png", "clip": f.pd / "videos" / f"{item}.mp4"}.get(kind)
+        if not file:
+            return bool(p.get("expected"))
         try:
-            return bool(p.get("file")) and Path(p["file"]).stat().st_mtime >= d.began - 1
+            return Path(os.fspath(file)).stat().st_mtime < d.began - 1
         except OSError:
-            return True
-    return [p for p in d.not_made[k] if p.get("expected") and not new(p)]
+            return False
+    return [p for p in d.not_made[k] if there(p)]
 
 
 def _report(f: _Film, d: _Doing, how: str, finished: bool) -> list[str]:

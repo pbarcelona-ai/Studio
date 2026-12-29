@@ -378,5 +378,10 @@ def test_a_file_made_in_this_run_is_not_covered_by_the_approval(film, tmp_path):
     os.utime(old, (time.time() - 100, time.time() - 100))
     faults = [{"id": "clip:a", "text": "a", "expected": "4 s", "file": str(old)}, {"id": "clip:b", "text": "b", "expected": "4 s", "file": str(new)},
               {"id": "clip:c", "text": "c not made"}]
+    root = step_layout.project_path(film.pd)
+    (root / "videos").mkdir(parents=True, exist_ok=True)
+    (root / "videos" / "d.mp4").write_bytes(b"x")                                 # an older cast finding, without a file named
+    os.utime(root / "videos" / "d.mp4", (time.time() - 100, time.time() - 100))
+    faults.append({"id": "clip:d", "text": "d: 1 extra person"})
     d = SimpleNamespace(began=time.time() - 10, not_made={"19": faults})
-    assert [p["id"] for p in autopilot_run._approved_as_it_is(SimpleNamespace(slug="demo"), d, "19")] == ["clip:a"]
+    assert [p["id"] for p in autopilot_run._approved_as_it_is(SimpleNamespace(slug="demo", pd=root), d, "19")] == ["clip:a", "clip:d"]
