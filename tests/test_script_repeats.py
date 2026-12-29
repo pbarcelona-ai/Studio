@@ -236,3 +236,34 @@ def test_a_long_logline_does_not_stop_the_film(tmp_path, monkeypatch):
     monkeypatch.setattr(step_standards, "audit", lambda *a, **k: {"issues": [long, {**long, "issue": "The logline is empty."}]})
     put(tmp_path / "readin" / "coverage.json", {"logline": "x", "characters": []})
     assert [g["level"] for g in film_qa._05("demo", tmp_path, None, {})] == ["note", "error"]
+
+
+def test_a_song_that_rings_is_no_ring_and_brass_is_golden():
+    from studio_app import picture_qa, props_backdrops as pb
+    names = lambda t: [n for n, _s in pb.extract_hero_props([("S001", t)])]  # noqa: E731
+    assert names("The song rings in the air.") == [] and names("The bell rings.") in ([], ["Bell"]) and names("She holds the gold rings.") == ["Gold Ring"]
+    assert picture_qa._metal_seen("Tiny brass key", "A golden key: ornate Gold, Grey") and not picture_qa._metal_seen("Tiny brass key", "a blue key")
+    assert not picture_qa._metal_seen("red ball", "a golden ball")
+
+
+def test_only_the_user_changes_the_films_shape_and_a_run_reads_it_when_it_draws(tmp_path, monkeypatch):
+    import film_settings
+    from studio_app import autopilot_run as ar
+    monkeypatch.setattr(film_settings, "set_by", lambda *_a: "default")
+    monkeypatch.setattr(film_settings, "value", lambda *_a: "16:9")
+    assert not film_settings.may_change(tmp_path, "film.aspect", "audit") and film_settings.may_change(tmp_path, "film.aspect", "user")
+    assert film_settings.may_change(tmp_path, "film.quality", "audit") and "only you change it" in film_settings.refusal(tmp_path, "film.aspect")
+    f = ar._Film.__new__(ar._Film)
+    f.slug, shape = "demo", ["1:1"]
+    monkeypatch.setattr(ar, "_aspect", lambda _s: shape[0])
+    was, shape[0] = f.aspect, "16:9"
+    assert (was, f.aspect) == ("1:1", "16:9")
+
+
+def test_hands_alone_do_not_tell_an_age():
+    from studio_app import cast_check
+    marta = [{"name": "Marta", "kind": "person", "who": "a seventy-year-old woman", "nouns": {"woman"}, "colours": set(), "hair": {"grey"}}]
+    seen = lambda hair: {"figures": [{"kind": "person", "what": "child", "colour": "", "hair": hair}]}  # noqa: E731
+    assert cast_check.compare(seen(""), marta, part_shot=True) == []
+    assert "drawn as a child" in " ".join(cast_check.compare(seen("grey"), marta, part_shot=True))
+    assert "drawn as a child" in " ".join(cast_check.compare(seen(""), marta))

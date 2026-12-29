@@ -207,7 +207,6 @@ FAULTS = [
     ("03", "a writing model that is not there", lambda pd: put(pd / "step_models.json", {"5": "local|gone:9b", "8": "local|here"}), "gone:9b"),
     ("04", "an empty chapter", lambda pd: put(pd / "chapters" / "chapter-001.txt", " "), "nothing"),
     ("04", "half the story lost", lambda pd: put(pd / "chapters" / "chapter-001.txt", "Tommy is a boy."), "words"),
-    ("05", "a logline of 80 words", lambda pd: put(pd / "readin" / "coverage.json", {"logline": "word " * 80}), "80 words"),
     ("05", "a fact against the story", _coverage(synopsis="Tommy is a 40-year-old man. " * 20), "40 years old"),
     ("05", "no synopsis", _coverage(synopsis=""), "no synopsis"),
     ("05", "no verdict", _coverage(verdict=""), "no verdict"),
@@ -304,6 +303,7 @@ def test_a_voice_is_not_judged_for_someone_of_no_stated_sex(sound_film):
 
 # what is said, and does not stop the film
 NOTES = [
+    ("05", "a logline of 80 words", lambda pd: change(pd / "readin" / "coverage.json", lambda d: d.update(logline="A boy " + "word " * 78)), "80 words"),
     ("05", "the hero's name in the logline", lambda pd: (_coverage(characters=[{"name": "Tommy"}])(pd), change(pd / "readin" / "coverage.json", lambda d: d.update(
         logline=d["logline"].replace("A boy", "Tommy")))), "The logline names Tommy"),
     ("06", "a story for an hour", lambda pd: put(pd / "source_text.txt", "Tommy runs home and meets a friend. " * 1500), "leaves most of it out"),

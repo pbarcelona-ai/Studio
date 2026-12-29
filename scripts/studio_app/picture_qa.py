@@ -267,6 +267,18 @@ _SAME_THING = ("Things have more than one name, and a picture may be a model, a 
                "instead of a boat. A name can mean two things (a kite is a toy and a bird, a crane is a machine and a bird): the story says which is meant. ")
 
 
+# a metal, and the colours it is seen as: a brass key was drawn again and again for being "golden"
+_METAL = {"brass": {"gold", "golden", "yellow", "bronze"}, "copper": {"orange", "bronze", "brown", "rust", "red", "rose"}, "bronze": {"brown", "gold", "golden", "copper"},
+          "gold": {"yellow", "golden", "brass"}, "silver": {"grey", "gray", "white", "metallic"}, "steel": {"grey", "gray", "silver", "metallic"},
+          "iron": {"grey", "gray", "black", "metallic"}, "pewter": {"grey", "gray", "silver"}}
+
+
+def _metal_seen(name: str, seen: str) -> bool:
+    """The colour seen is the one the named metal has."""
+    has = set(re.findall(r"[a-z]+", seen.lower()))
+    return any(has & (_METAL[w] | {w}) for w in re.findall(r"[a-z]+", name.lower()) if w in _METAL)
+
+
 def thing(pd: Path, png: Path, name: str, look: bool = True) -> list[Fault] | None:
     """A prop's picture (Step 10)."""
     s = saw(pd, png, "thing", look)
@@ -293,7 +305,7 @@ def thing(pd: Path, png: Path, name: str, look: bool = True) -> list[Fault] | No
     out = []
     if same == "unsure":
         out.append(_fault(want, seen, level="note"))
-    if j["colour"] == "wrong":
+    if j["colour"] == "wrong" and not _metal_seen(name, f"{got} {' '.join(s.get('colours') or [])}"):
         out.append(_fault(want, f"{seen} in {', '.join(s.get('colours') or [])}", f"Its colour is right only as in: {want}."))
     if int(s.get("people") or 0) > 0:
         out.append(_fault(f"only {want}", "a picture with a person in it", "Only the thing itself, with nobody in the picture.", "person, hands"))

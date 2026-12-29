@@ -562,14 +562,21 @@ def set_by(pd: Path | str, key: str) -> str:
     return str(e.get("set_by") or "default") if isinstance(e, dict) else "default"
 
 
+USERS_ALONE = frozenset({"film.aspect"})     # an audit once made a film square, and another made it wide again when it was half drawn
+
+
 def may_change(pd: Path | str, key: str, by: str | None = None) -> bool:
-    """An audit and Make Full Film may not change what the user set."""
+    """An audit and Make Full Film may not change what the user set, and an audit never the picture's shape."""
+    if key in USERS_ALONE and (by or actor()) == "audit":
+        return False
     return (by or actor()) in ("user", "default") or set_by(pd, key) != "user"
 
 
 def refusal(pd: Path | str, key: str) -> str:
     s = setting(key)
     where = f"Step {s.step:02d}" if s.step else "the Make Full Film window"
+    if key in USERS_ALONE and set_by(pd, key) != "user":
+        return f"{s.label}: it is {value(pd, key)} and only you change it, in {where} or in File, Film Settings"
     return f"{s.label}: you set it to {value(pd, key)}, so it is not changed; change it in {where} or in File, Film Settings"
 
 

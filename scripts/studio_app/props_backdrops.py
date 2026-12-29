@@ -360,6 +360,8 @@ def _not_an_object(noun: str, m: re.Match, text: str) -> bool:
     if noun in _WORN_NOUNS and before and (before[-1] in ("his", "her", "their", "its", "my", "your", "our")
                                            or (len(before) >= 2 and before[-2] in _WEAR_VERBS)):
         return True                                         # "in his hat", "wears a scarf": wardrobe (Step 11's)
+    if noun in ("ring", "watch") and words[-1] in ("rings", "watches") and len(words) > 2 and words[-2] not in _HERO_PROP_MODIFIERS:
+        return True                                         # "the song rings in the air": what the song does, not a ring
     if noun == "note":
         start = max(text.rfind(".", 0, m.start()), text.rfind("!", 0, m.start()), text.rfind("?", 0, m.start())) + 1
         end = min([i for i in (text.find(".", m.end()), text.find("!", m.end()), text.find("?", m.end())) if i >= 0]

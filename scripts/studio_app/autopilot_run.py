@@ -757,6 +757,11 @@ class _Film:
     _kept: bool = False
     looking: Any = True                              # film_qa.py's want["look"]
 
+    @property
+    def aspect(self) -> str:
+        """The film's shape as it is set now (Steps 18 and 23): read once at the start, it missed a change made on the way."""
+        return _aspect(self.slug)
+
     def __post_init__(self) -> None:
         self.cfg = _with_step17_music(self.slug, self.cfg)
         self.pd = _project(self.slug)
@@ -774,7 +779,6 @@ class _Film:
             self.engines["foley"] = ""
         w = {k: v for k, v in (self.writer or {}).items() if k in ("engine", "claude_model") and v}
         self.writer = w if w.get("engine") else {}
-        self.aspect = _aspect(self.slug)             # the project's frame (Step 02): Steps 18 and 23 use it
 
     def shots(self, keep: bool = False) -> list[str]:
         """The shots this film draws now, at most the window's limit: chosen once and kept in Step 18's report (keep), so
@@ -1292,10 +1296,16 @@ def _keep_best(f: _Film, d: _Doing, earlier: dict[str, list[dict[str, Any]]]) ->
 def _redo(f: _Film, d: _Doing, fn: Callable[[_Film], None], earlier: dict[str, list[dict[str, Any]]]) -> None:
     """At most twice: only the faulty items are made again, and looked at again."""
     most = max(0, min(2, int(_setting(f.pd, "make_film.redos", str(f.cfg.get("redos", 2))) or 0)))
+    before: dict[str, str] = {}
     for n in range(1, most + 1):
         todo = _to_redo(f, d)
         if not todo:
             return
+        got = {p["id"]: str(p.get("received") or "") for p in todo}
+        if len(got) > 2 and len(set(got.values())) == 1 and "" not in got.values() and all(before.get(k) == v for k, v in got.items()):
+            _say(f"  ⚠ Not made again: all {len(got)} came out the same way as before, so the cause is not in the pictures themselves.")
+            return
+        before = got
         render_jobs.check_paused()
         key = d.key
         _say(f"  ↻ Redo {n} of {most}: " + "; ".join(p["text"] for p in todo))

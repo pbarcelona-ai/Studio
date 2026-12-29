@@ -1,2 +1,0 @@
-{"at": "2026-12-29 02:11:19", "project": "the_clockwork_robin", "picture": "S001-02.png", "faults": ["1 extra person in the picture"], "fixed_by": "prompt patch", "left": [], "tries": 3}
-{"at": "2026-12-29 02:12:58", "project": "the_clockwork_robin", "picture": "S001-05.png", "faults": ["an empty shot has 1 bird in it"], "fixed_by": "", "left": ["an empty shot has 1 bird in it"], "tries": 1}

@@ -272,7 +272,9 @@ def compare(desc: dict[str, Any], want: list[dict[str, Any]], *, part_shot: bool
             want_child = bool(_CHILD.search(w["who"]))
             got_child = bool(_CHILD.search(f["what"]))
             got_adult = bool(_ADULT.search(f["what"]))
-            if want_child and got_adult and not got_child:
+            if part_shot and not f["hair"]:
+                pass                                 # a pair of hands: no telling whose age that is
+            elif want_child and got_adult and not got_child:
                 problems.append(f"{w['name']} is drawn as an adult ({f['what']}), not a child")
             elif not want_child and got_child and not got_adult and _ADULT.search(w["who"]):
                 problems.append(f"{w['name']} is drawn as a child ({f['what']}), not an adult")
