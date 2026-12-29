@@ -4067,11 +4067,13 @@ def _render_keyframe_local_or_gemini(
         except OSError:
             mask_digest = str(mask_image)
 
+    from studio_app import made_from
     # Every image render is deterministic from its inputs (prompt, reference image bytes, mask/init bytes,
     # aspect ratio, view, angle, negative prompt) unless fresh_seed=True (explicit Re-roll) is requested.
     effective_seed = int(seed)
-    if fresh_seed:
-        effective_seed = -1
+    if fresh_seed:                                             # chosen here, not in the runner: the record names it
+        import random
+        effective_seed = random.randint(1, 2_000_000_000)
     elif effective_seed < 0:
         det_h = hashlib.sha256()
         det_blob = json.dumps(
@@ -4114,6 +4116,7 @@ def _render_keyframe_local_or_gemini(
         ckey = compute_cache_key("v2_image_render", "1.0", cache_inputs, output_path=str(out_png))
         hit = cache.try_restore(ckey, out_png)
         if hit and hit.get("model") != "local_storyboard_synth" and out_png.is_file():
+            made_from.drawn(out_png, effective_seed, prompt)
             return f"cache:{hit.get('model') or eng}"
 
     api_key = run_gemini_omni.get_gemini_api_key()
@@ -4248,6 +4251,7 @@ def _render_keyframe_local_or_gemini(
         cache = get_default_asset_cache()
         ckey = compute_cache_key("v2_image_render", "1.0", cache_inputs, output_path=str(out_png))
         cache.store(ckey, out_png, tool_name="v2_image_render", model=model_used)
+    made_from.drawn(out_png, effective_seed, prompt)
     return model_used
 
 
@@ -4506,7 +4510,7 @@ def _render_compiled_keyframe(r: Request, slug: str, pd: Path, shot_id: str, pro
     picture's role and says only what the shot adds. No previous keyframe is chained in (a wrong leg was copied from
     shot to shot), the prompt is never cut, and the shot's end keyframe (`<shot>.end.png`) is rendered after it from
     the start keyframe, for Step 19. None when the shot is not in the shot list (the legacy builder takes it)."""
-    from studio_app import crowd_passes, keyframe_context, keyframe_store, shot_compiler, shot_layout
+    from studio_app import crowd_passes, keyframe_context, keyframe_store, made_from, shot_compiler, shot_layout
 
     kf_ctx = keyframe_context.load_keyframe_project_context(slug, pd)
     plan = shot_compiler.plan_shot(pd, slug, shot_id, ctx=kf_ctx)
@@ -4578,8 +4582,11 @@ def _render_compiled_keyframe(r: Request, slug: str, pd: Path, shot_id: str, pro
             return None
 
         def fix(faults: list[str]) -> None:
+            before = made_from.drawn_with(png)
             fix_note.update(crowd_passes.fix(pd, png, names, faults, random.randint(0, 2**31 - 1), pictures=pics,
                                              model=edit_id), faults=faults, model=edit_id)
+            if before:                         # still that drawing, corrected
+                made_from.drawn(png, before["seed"], before["sent_prompt"])
         return fix
 
     def retries(n: int) -> int:                # the edit is one more try than the draws asked for
@@ -4587,10 +4594,11 @@ def _render_compiled_keyframe(r: Request, slug: str, pd: Path, shot_id: str, pro
 
     crowd: dict[str, Any] = {}
     if crowded:
+        seed = seed if seed >= 0 else random.randint(1, 2_000_000_000)
         try:
             crowd = crowd_passes.draw(
                 pd, slug, shot_id, out_png, list(plan["cast"]), ctx=kf_ctx, render=draw, plan=plan,
-                seed=seed if seed >= 0 else random.randint(0, 2**31 - 1),
+                seed=seed,
                 check=lambda png, names, again, n: _cast_checked_picture(
                     pd, png, names, part_shot=_is_part_shot(shot_entry), again=again, tries=retries(n),
                     edit_fix=edit_fixer(png, names)))
@@ -4647,6 +4655,8 @@ def _render_compiled_keyframe(r: Request, slug: str, pd: Path, shot_id: str, pro
     elif end_png.is_file():
         end_png.unlink(missing_ok=True)       # a stale end picture would steer a clip of a changed shot
 
+    drawn = made_from.drawn_with(out_png)      # of several tries, the one that was kept
+    sent, seed = str(drawn.get("sent_prompt") or sent), int(drawn.get("seed", seed))
     keyframe_store.record_render(pd, shot_id, {
         "at": time.strftime("%Y-%m-%d %H:%M:%S"),
         "prompt": prompt,
@@ -4656,6 +4666,7 @@ def _render_compiled_keyframe(r: Request, slug: str, pd: Path, shot_id: str, pro
         "engine": req_engine,
         "seed": seed,
         "references": [str(x) for x in refs],
+        "sources": made_from.sources(pd, plan["refs"], plan["roles"]),      # also those a size guide put into one picture
         "roles": [{k: v for k, v in x.items() if k != "path"} for x in plan["roles"]],
         "characters": plan["cast"],
         "layout": str(layout) if layout is not None else "",
@@ -4987,6 +4998,9 @@ def _v2_keyframe_render(r: Request):
             extra_negative=style_negatives, formula="t2i"),
         tries=0 if r.body.get("cast_retry") is False else 2)
 
+    from studio_app import made_from
+    drawn = made_from.drawn_with(out_png)          # of several tries, the one that was kept
+    final_prompt, seed_to_use = str(drawn.get("sent_prompt") or final_prompt), int(drawn.get("seed", seed_to_use))
     keyframe_store.record_render(pd, shot_id, {     # keyframes/<shot>.render.json: what made this picture
         "at": time.strftime("%Y-%m-%d %H:%M:%S"),
         "prompt": prompt,
@@ -9022,6 +9036,8 @@ def _lipsync_record(pd: Path, mode: str, synced: list[str], shots: dict[str, Any
         pol["lipsync_shots"] = {**(pol.get("lipsync_shots") or {}), **shots}
     cur["polish"] = pol
     pp_path.write_text(json.dumps(cur, indent=2), encoding="utf-8")
+    from studio_app import made_from
+    made_from.lip_synced(pd, synced, shots, mode)
 
 
 def _lipsync_auto(slug: str, pd: Path, pairs: list[dict[str, Any]], body: dict[str, Any]) -> dict[str, Any]:
@@ -10565,13 +10581,15 @@ def _v2_video_render(r: Request):
         )
 
     res = _render_clip(r, slug, shot_id)
-    from studio_app import lipsync_router
+    from studio_app import lipsync_router, made_from
     lipsync_router.forget_before(pdir(slug, "book"), shot_id)
+    made_from.clip_made(pdir(slug, "book"), shot_id, res)
     return res
 
 
 def _render_clip(r: Request, slug: str, shot_id: str) -> dict[str, Any]:
     """The clip of one shot, made and checked."""
+    from studio_app import made_from
     import random
     from local_runners.comfyui_runner import ComfyUIRunner
     from local_runners.wan2gp_runner import Wan2GPRunner
@@ -10975,6 +10993,8 @@ def _render_clip(r: Request, slug: str, shot_id: str) -> dict[str, Any]:
         "motion_cfg": wgp_cfg,
         "end_frame_used": bool(end_frame) and runner_used == "wan2gp",
         "engine": runner_used,
+        "model_used": Wan2GPRunner().i2v_model_id(standard=wan_standard) if runner_used == "wan2gp" else
+                      made_from.app_model(ROOT / "apps" / ("video" if kf_png.is_file() else "video-t2v")) or runner_used if runner_used == "comfyui" else runner_used,
         "engine_selection_reason": engine_selection_reason,
         "hardware_tier": str(prof.get("tier") or ""),
         "duration": duration,

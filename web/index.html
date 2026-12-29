@@ -310,6 +310,7 @@
       <img id="livePreview" data-live-preview="1" class="live-preview-img hidden" alt="Live preview" width="64" height="48">
       <span class="status-badge" id="statusBadge"><span class="dot"></span><span>Connecting…</span></span>
       <button type="button" id="gpuLineBtn" class="gpu-line-btn" title="What runs on the graphics card and what waits for it">Card</button>
+      <button type="button" class="gpu-line-btn" id="madeFromBtn" hidden>Made with old pictures</button>
       <button type="button" id="headerHomeBtn" aria-label="Home" title="Home: resume a project, start the Pipeline or Create Anything">🏠</button>
       <button type="button" id="setupBtn" aria-label="Setup" title="Setup: Kaggle login, keys and what this computer needs">⚙</button>
       <button type="button" id="fxToggle" aria-pressed="true" aria-label="Visual effects" title="Turn the animated effects on or off">✨</button>
@@ -5509,6 +5510,20 @@ projects/characters/main/references/adam/ref_02.png" autocomplete="off"></textar
   <p id="glMsg" role="status" aria-live="polite"></p>
   <div class="fs-foot"><button type="button" class="btn btn--primary" id="glClose">Close</button></div>
 </dialog>
+<dialog id="madeFromDlg" class="step-files-dialog made-from" aria-labelledby="mfTitle" aria-describedby="mfAbout">
+  <h2 id="mfTitle" tabindex="-1">Made with old pictures</h2>
+  <p id="mfAbout">These keyframes and clips were made with a prop, a view, a set or a keyframe that has changed since. Choose which are made again. The ones before are kept as tries. Your own and locked ones are never made again.</p>
+  <p id="mfNone">Every keyframe and clip was made with the pictures as they are now.</p>
+  <p id="mfAllBox"><label><input type="checkbox" id="mfAll"> All of them</label></p>
+  <ul id="mfRows" aria-label="Keyframes and clips made with old pictures"></ul>
+  <div class="fi-foot">
+    <p id="mfMsg" role="status" aria-live="polite"></p>
+    <button type="button" class="btn btn--primary" id="mfRedraw">Make the chosen again</button>
+    <button type="button" class="btn btn--secondary" id="mfKeep">Keep the chosen as they are</button>
+    <button type="button" class="btn btn--ghost" id="mfStop" hidden>Stop</button>
+    <button type="button" class="btn btn--ghost" id="mfClose">Close</button>
+  </div>
+</dialog>
 <dialog id="filmItemDlg" class="step-files-dialog film-item" aria-labelledby="fiTitle" aria-describedby="fiState">
   <h2 id="fiTitle" tabindex="-1">Step</h2>
   <p id="fiState"></p>
@@ -5517,6 +5532,7 @@ projects/characters/main/references/adam/ref_02.png" autocomplete="off"></textar
   <div id="fiBody">
     <h3 id="fiName"></h3>
     <div id="fiWhat"></div>
+    <details id="fiMade"><summary>What it was made from</summary><dl></dl></details>
     <fieldset id="fiTries"></fieldset>
     <button type="button" class="btn btn--secondary" id="fiUse">Use this one</button>
     <div id="fiFields"></div>
@@ -5569,6 +5585,7 @@ projects/characters/main/references/adam/ref_02.png" autocomplete="off"></textar
 <script src="/static/js/film_settings.js" defer></script>
 <script src="/static/js/film_run.js" defer></script>
 <script src="/static/js/film_items.js" defer></script>
+<script src="/static/js/made_from.js" defer></script>
 <script src="/static/js/gpu_line.js" defer></script>
 <script src="/static/js/canvas_studio.js" defer></script>
 <script src="/static/js/draggable_popups.js" defer></script>

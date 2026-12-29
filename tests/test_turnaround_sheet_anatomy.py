@@ -11,7 +11,7 @@ SCRIPTS_DIR = ROOT / "scripts"
 if str(SCRIPTS_DIR) not in sys.path:
     sys.path.insert(0, str(SCRIPTS_DIR))
 
-from studio_app import routes_post, turnaround_sheet  # noqa: E402
+from studio_app import made_from, routes_post, turnaround_sheet  # noqa: E402
 from studio_app.api import Request  # noqa: E402
 
 
@@ -210,8 +210,9 @@ def test_global_render_helper_derives_deterministic_seed_from_inputs(tmp_path: P
     assert len(seen_seeds) == 4
     assert seen_seeds[0] > 0
     assert seen_seeds[0] == seen_seeds[1] == seen_seeds[2]
-    # Only explicit fresh_seed=True uses -1 for a fresh random re-roll
-    assert seen_seeds[3] == -1
+    # a re-roll gets a new seed, chosen here and not in the runner: the picture's record names it (made_from.py)
+    assert seen_seeds[3] > 0 and seen_seeds[3] != seen_seeds[0]
+    assert made_from.drawn_with(out4)["seed"] == seen_seeds[3]
 
 
 def test_deterministic_video_seed_matches_for_identical_inputs(tmp_path: Path):

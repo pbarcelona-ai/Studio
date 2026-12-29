@@ -86,6 +86,7 @@
       }
       if (!it.problems.length) w.append(el("p", "", "No error was found on it."));
       if (it.from) w.append(el("p", "fi-hint", `From: ${it.from}`));
+      const made = $("fiMade"); made.hidden = !(it.made || []).length; made.lastElementChild.replaceChildren(...(it.made || []).flatMap((m) => [el("dt", "", m.label), el("dd", "", m.text)]));
       tries(it);
       $("fiFields").replaceChildren(...it.fields.map((f) => field(f, off)));
       if (!it.fields.length) $("fiFields").append(el("p", "", "It has nothing to edit here: open the step to change it."));

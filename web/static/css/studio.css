@@ -3970,7 +3970,20 @@
 @media (max-height: 560px) { .film-item .fi-foot { position: static; } }
 
 /* The Make Full Film window: the steps and the running log (film_run.js) */
+.gpu-line-btn[hidden] { display: none; }
 .gpu-line-btn { max-width: 280px; min-height: 2.75rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; padding: 0 12px; font: inherit; font-size: var(--text-sm); background: transparent; color: var(--fg-muted); border: 1px solid var(--border, currentColor); border-radius: 6px; cursor: pointer; }
+/* What was made with old pictures (made_from.js) */
+.made-from { width: min(820px, 96vw); box-sizing: border-box; padding-bottom: 0; }
+.made-from [hidden] { display: none !important; }
+.made-from ul { list-style: none; margin: 0; padding: 0; }
+.made-from li label { display: grid; grid-template-columns: 24px 128px minmax(0, 1fr); gap: 12px; align-items: center; min-height: 48px; padding: 6px 0; border-top: 1px solid var(--c-line); cursor: pointer; }
+.made-from li img { width: 128px; height: 72px; object-fit: contain; background: var(--c-field); border-radius: 6px; }
+.made-from li strong, .made-from li small { display: block; color: var(--c-strong); }
+.made-from li small { color: var(--c-text); font-size: 13px; }
+.made-from .fi-foot { position: sticky; bottom: 0; z-index: 30; display: flex; flex-wrap: wrap; gap: 8px; background: var(--c-sunk); padding: 8px 0; border-top: 1px solid var(--c-line); }
+.made-from .fi-foot p { flex: 1 1 100%; margin: 0; }
+.made-from .btn { min-height: 44px; }
+@media (max-width: 600px) { .made-from li label { grid-template-columns: 24px minmax(0, 1fr); } .made-from li img { display: none; } }
 .gpu-line-btn:hover { background: var(--bg-hover); color: var(--fg); }
 .gpu-line #glWarn { color: var(--c-red); font-size: inherit; }
 .gpu-line { width: min(720px, 96vw); box-sizing: border-box; }

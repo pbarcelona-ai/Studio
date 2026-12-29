@@ -30,7 +30,7 @@ import step_layout
 import step_lock
 import step_reports
 
-from . import attention, autopilot_run, film_checks, film_run, item_edits, render_jobs, step_numbers
+from . import attention, autopilot_run, film_checks, film_run, item_edits, made_from, render_jobs, step_numbers
 from .api import Request, dispatch, route
 from .common import PlanError
 from .log import get_logger
@@ -316,7 +316,20 @@ def _keep_try(pd: Path, it: dict[str, Any], *, move: bool) -> Path | None:
     while (to := d / f"{base}.yours{n or ''}{f.suffix}").exists():
         n += 1
     os.replace(f, to) if move else shutil.copy2(f, to)
+    rec = f.with_suffix(".render.json")
+    if rec.is_file():                                               # what it was made from stays with it
+        shutil.copy2(rec, to.with_suffix(".render.json"))
     return to
+
+
+def _its_record(kept: Path | None, f: Path) -> None:
+    """The record beside f is that of the file that is there now: the one of the try, or none."""
+    f = Path(os.fspath(f))
+    rec, old = f.with_suffix(".render.json"), kept.with_suffix(".render.json") if kept else None
+    if old is not None and old.is_file():
+        shutil.copy2(old, rec)
+    else:
+        rec.unlink(missing_ok=True)
 
 
 def _detail(slug: str, pd: Path, it: dict[str, Any], locked: bool) -> dict[str, Any]:
@@ -334,6 +347,7 @@ def _detail(slug: str, pd: Path, it: dict[str, Any], locked: bool) -> dict[str, 
         url = str(((o.get("sheet") if it["raw"]["view"] == "sheet" else (o.get("views") or {}).get(it["raw"]["view"])) or {}).get("image_url") or "")
     return {"id": it["id"], "title": it["title"], "kind": kind, "media": "video" if kind in ("clip", "lips") else "audio" if kind in _AUDIO else "picture" if it["rel"] else "",
             "problems": it["problems"], "fields": got, "suggested": _suggested(pd, it, prompt), "note": rec.get("note") or "",
+            "made": made_from.words(f) if f is not None and now else [],
             "now": url, "tries": [{"n": n, "url": _url(slug, pd, p)} for n, p in enumerate(tries(pd, it), 1)],
             "from": _from(kind, it["raw"]), "reference": _reference(slug, pd, it), "can_refer": kind in ("prop", "set") and bool(got) and not locked,
             "can_try": bool(got) and not locked, "can_upload": kind in ("prop", "view", "set", "keyframe", *_AUDIO) and bool(got) and not locked,
@@ -538,6 +552,8 @@ def _try(slug: str, pd: Path, step: int, ident: str, cfg: dict[str, Any]) -> dic
                 os.replace(kept, f)                             # what was there before is there again
             elif kept is not None and f is not None and it["key"] == "20":
                 shutil.copy2(kept, f)
+            if kept is not None and f is not None:
+                _its_record(kept, f)
             step_reports.add_log(pd, f"✗ {it['title']} was not made: {e or type(e).__name__}", it["key"], "problem")
             raise
         render_jobs.set_stage(90, f"Step {step:02d}: checking {it['title']}…")
@@ -553,8 +569,8 @@ def _forget_accept(pd: Path, it: dict[str, Any]) -> None:
 
 
 # ---------------------------------------------------------------- the user decides
-def _take(pd: Path, it: dict[str, Any], put: Callable[[Path], None], what: str) -> None:
-    """Something the user chose takes the item's place: it is new now, and it is accepted."""
+def _take(pd: Path, it: dict[str, Any], put: Callable[[Path], None], what: str, was: Path | None = None) -> None:
+    """Something the user chose takes the item's place: it is new now, and it is accepted. was: the try it is."""
     f = file_of(pd, it)
     if f is None:
         raise PlanError(f"{it['title']} has no file")
@@ -570,6 +586,7 @@ def _take(pd: Path, it: dict[str, Any], put: Callable[[Path], None], what: str) 
     if not f.is_file():
         raise PlanError(f"{it['title']}: nothing was put in its place")
     os.utime(f)                                                     # what is made from it sees that it is another one
+    _its_record(was, f)
     if it["id"].startswith("line:"):
         from . import dialogue_record
         dialogue_record.record(step_layout.project_path(pd), [(str(it["raw"]["id"]), str(it["raw"].get("text") or ""), str(it["raw"].get("character") or ""))])
@@ -666,7 +683,7 @@ def _post(r: Request) -> dict[str, Any]:
         if not isinstance(n, int) or isinstance(n, bool) or not 1 <= n <= len(was):
             raise PlanError("choose one of the tries")
         src = was[n - 1]
-        _take(pd, it, lambda f: shutil.copyfile(src, Path(os.fspath(f))), f"try {n} is used")
+        _take(pd, it, lambda f: shutil.copyfile(src, Path(os.fspath(f))), f"try {n} is used", src)
         item_edits.drop(pd, ident, "left_out")
     elif action == "upload":
         if it["id"].partition(":")[0] in ("clip", "lips") or not it["rel"]:

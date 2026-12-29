@@ -144,6 +144,9 @@ def record_render(pd: Path, sid: str, info: dict[str, Any]) -> None:
     """Keep what a render used (the prompt it sent, references, seed, model) next to the picture:
     `keyframes/<shot>.render.json`, so a picture can always be traced back to its prompt."""
     p = step_layout.project_path(pd) / "keyframes" / f"{sid}.render.json"
+    if "sources" not in info and "references" in info:
+        from . import made_from
+        info = {**info, "sources": made_from.sources(pd, info["references"], info.get("roles"))}
     try:
         p.parent.mkdir(parents=True, exist_ok=True)
         tmp = p.with_suffix(".json.tmp")
