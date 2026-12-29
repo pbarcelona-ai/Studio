@@ -631,3 +631,25 @@ def test_the_window_says_which_redo_is_being_made(at_18, tmp_path, monkeypatch):
     pd = step_layout.project_path(tmp_path / "demo")
     assert seen == ["Running", "Making faulty items again (1 of 2)"]
     assert film_run._row(pd, 18, sr.load(pd), {}, False)["mended"] == ["keyframe:S001-02"]
+
+
+# ---------------------------------------------------------------- Step 22: the lines are listened for in the whole mix
+def test_a_line_is_found_in_what_was_heard_or_not():
+    from studio_app import picture_qa
+    whole = "My husband made it. It sang once. It was only hungry."
+    assert picture_qa.is_heard("My husband made it. It sang once.", whole)
+    assert picture_qa.is_heard("It was only hungry.", whole)
+    assert picture_qa.is_heard("(laughing) Oh!", whole)                       # too short to judge
+    assert not picture_qa.is_heard("Still trying to wake that bird?", whole)
+    assert not picture_qa.is_heard("Still trying to wake that bird?", "")
+
+
+@pytest.mark.parametrize("whole, said", [("It was only hungry", "S001-01"), (None, "Not checked"), ("still trying to wake that bird it was only hungry", "")])
+def test_a_line_not_made_out_in_the_mix_is_a_note(monkeypatch, tmp_path, whole, said):
+    from studio_app import film_qa, picture_qa
+    lines = [{"id": "S001-01", "text": "Still trying to wake that bird?", "has_audio": True},
+             {"id": "S001-02", "text": "It was only hungry.", "has_audio": True}, {"id": "S001-03", "text": "Never recorded at all.", "has_audio": False}]
+    monkeypatch.setattr(picture_qa, "heard", lambda *_a: whole)
+    got = list(film_qa._lines_in_mix("x", tmp_path, lambda *_a, **_k: {"lines": lines}, tmp_path / "m.wav", True))
+    assert len(got) == (1 if said else 0)
+    assert not said or said in str(got[0])

@@ -167,3 +167,40 @@ def test_a_film_without_music_leaves_an_old_score_out(film):
     wav(film / "audio" / "score" / "score_master.wav", 0.3, seconds=3)
     assert levels(film, ducking=False) == [0.4, 0.4, 0.4]
     assert levels(film, ducking=False, use_score=False) == [0.1, 0.1, 0.1]
+
+
+# ---------------------------------------------------------------- a line stays above what lies under it
+def _under(effects=0.4, music=0.2, voice=0.1):
+    n = 48000
+    line = [voice if k % 2 else -voice for k in range(n)]
+    fx, mus = routes_post._under_speech([(n, line)], 3 * n, 1.0, ([effects] * n, 1.0), ([music] * n, 1.0), 0.45)
+    return n, fx, mus
+
+
+def test_loud_effects_go_well_under_the_line_and_come_back():
+    n, fx, mus = _under()
+    assert fx[0] == mus[0] == fx[-1] == mus[-1] == 1.0
+    mid = n + n // 2
+    bed = ((0.4 * fx[mid]) ** 2 + (0.2 * mus[mid]) ** 2) ** 0.5
+    assert abs(bed - 0.1 * 10 ** (-0.5)) < 0.001                       # 10 dB under the voice
+    assert max(abs(fx[i + 1] - fx[i]) for i in range(3 * n - 1)) < 0.001      # no steps to be heard
+
+
+def test_quiet_effects_are_lowered_no_more_than_before():
+    n, fx, mus = _under(effects=0.01, music=0.01)
+    assert abs(fx[n + 100] - 0.75) < 1e-6 and abs(mus[n + 100] - 0.45) < 1e-6
+
+
+def test_the_mix_keeps_a_line_above_the_effects(film):
+    wav(film / "audio" / "foley" / "foley_master.wav", 0.5)
+    line = film / "audio" / "dialogue" / "S001-01.wav"
+    wav(line, 0.2)
+    said = {}
+    for ducking in (True, False):
+        out = film / "mix.wav"
+        n = routes_post._mix_stems_to_wav(film, [line], out, foley_db=0, score_db=0, ducking=ducking)
+        with wave.open(str(out), "rb") as w:
+            pcm = array.array("h")
+            pcm.frombytes(w.readframes(n))
+        said[ducking] = [round(pcm[int((i + 0.5) * 48000) * 2] / 32767, 2) for i in range(3)]
+    assert 0.7 in said[False] and 0.7 not in said[True] and 0.26 in said[True] and 0.5 in said[True]

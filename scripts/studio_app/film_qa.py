@@ -927,6 +927,21 @@ def _cut_seconds(pd: Path) -> float:
     return sum(c["seconds"] for c in routes_post._film_cut(pd))
 
 
+def _lines_in_mix(slug: str, pd: Path, ask: Ask, mix: Path, look: bool) -> Iterator[Finding]:
+    """The whole mix is listened to once, as an audience does: a recorded line that is not made out in it is said."""
+    from . import picture_qa
+    lines = [x for x in film_checks._get(ask, f"/api/v2_dialogue?project={slug}").get("lines") or [] if x.get("has_audio")]
+    if not lines:
+        return
+    whole = picture_qa.heard(pd, mix, look)
+    if whole is None:
+        yield _note("mix:lines", "Not checked whether the lines can be understood in the mix: listen to it yourself.")
+        return
+    for x in lines:
+        if not picture_qa.is_heard(str(x.get("text") or ""), whole):
+            yield _note(f"mix:line:{x['id']}", f'Line {x["id"]} was not made out in the mix, listen to it there: "{x.get("text")}"')
+
+
 def _22(slug: str, pd: Path, ask: Ask, want: dict) -> Iterator[Finding]:
     p = pd / "audio" / "mix" / "master_mix.wav"
     if p.is_file():
@@ -943,6 +958,8 @@ def _22(slug: str, pd: Path, ask: Ask, want: dict) -> Iterator[Finding]:
                 yield _note("mix:loudness", "The loudness of the mix was not measured.")
             elif abs(lufs - target) > preflight.LUFS_TOLERANCE:
                 yield _bad("mix:loudness", "The mix", f"{target:g} LUFS, 2 more or less (Step 22)", f"{lufs:.1f} LUFS", p)
+            if want.get("look") is not None:
+                yield from _lines_in_mix(slug, pd, ask, p, bool(want["look"]))
     yield from _standard(pd, slug, 22)
 
 

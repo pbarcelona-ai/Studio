@@ -9517,6 +9517,45 @@ def _read_mono_22k(path: Path) -> list[float]:
     return [(l + r) * 0.5 for l, r in zip(left, right)]
 
 
+_UNDER_SPEECH_DB = 10.0        # effects and music together stay this far below a line while it is spoken
+_DUCK_RAMP_S = 0.15
+
+
+def _under_speech(lines: list[tuple[int, list[float]]], total: int, voice: float, effects: tuple[list[float], float],
+                  music: tuple[list[float], float], duck_to: float) -> tuple[Any, Any]:
+    """(effects, music) gain per sample: lowered for the whole of each line, with soft edges, and as far as that line
+    needs to be understood. Loud effects used to be 2 dB above the voice."""
+    import array
+    import math
+
+    fx, mus = array.array("f", [1.0]) * total, array.array("f", [1.0]) * total
+    ramp = int(_DUCK_RAMP_S * _MIX_RATE)
+
+    def power(track: tuple[list[float], float], a: int, b: int) -> float:
+        src, gain = track
+        n = len(src)
+        some = range(a, b, 4)                                # every fourth sample tells the level well enough
+        return sum(src[i % n] ** 2 for i in some) * gain * gain / len(some) if n else 0.0
+
+    for start, line in lines:
+        loud = [k for k, v in enumerate(line) if abs(v) > 0.01]
+        if not loud:
+            continue
+        a, b = start + loud[0], min(total, start + loud[-1] + 1)
+        if b <= a:
+            continue
+        spoken = [line[k] ** 2 for k in loud]
+        room = math.sqrt(sum(spoken) / len(spoken)) * voice * 10.0 ** (-_UNDER_SPEECH_DB / 20.0)
+        under = math.sqrt(power(effects, a, b) * 0.75 ** 2 + power(music, a, b) * duck_to ** 2)
+        more = min(1.0, room / under) if under > 0 else 1.0
+        low_fx, low_mus = 0.75 * more, duck_to * more
+        for i in range(max(0, a - ramp), min(total, b + ramp)):
+            part = 1.0 - max(a - i, i - b + 1, 0) / ramp
+            fx[i] = min(fx[i], 1.0 - (1.0 - low_fx) * part)
+            mus[i] = min(mus[i], 1.0 - (1.0 - low_mus) * part)
+    return fx, mus
+
+
 def _mix_stems_to_wav(
     pd: Path,
     dlg_files: list[Path],
@@ -9556,8 +9595,8 @@ def _mix_stems_to_wav(
 
     # Build dialogue mono track (centered in stereo mix) at exact timecodes or sequential preview
     dlg_len_est = max(film_len, _MIX_RATE * 4)
+    placed: list[tuple[int, list[float]]] = []
     if timeline and scheduled:
-        placed: list[tuple[int, list[float]]] = []
         cursor = 0
         gap_samples = int(_MIX_RATE * _MIX_DIALOGUE_GAP_S)
         for dlg_file, start_sec in scheduled:
@@ -9590,7 +9629,8 @@ def _mix_stems_to_wav(
             try:
                 dl, dr = _read_stereo_48k(dlg_file)
                 if dl:
-                    dlg_track.extend((l + r) * 0.5 for l, r in zip(dl, dr))
+                    placed.append((len(dlg_track), [(l + r) * 0.5 for l, r in zip(dl, dr)]))
+                    dlg_track.extend(placed[-1][1])
                     dlg_track.extend(gap)
             except Exception as e:
                 log.debug("skipping dialogue file %s: %s", dlg_file.name, e)
@@ -9681,22 +9721,22 @@ def _mix_stems_to_wav(
     music_gain = cut_gain.get("music") or {}
     spans = [(int(round(x["start"] * _MIX_RATE)), float(music_gain.get(x["shot_id"].split("-")[0], 1.0))) for x in cut_slots]
     span, g_mus = 0, 1.0
+    low_fx, low_mus = _under_speech(placed if ducking else [], total_len, g_dlg, (foley_l, g_fol), (score_l, g_sco), duck_to)
     for i in range(total_len):
         while span < len(spans) and i >= spans[span][0]:
             g_mus = spans[span][1]
             span += 1
         d = dlg_track[i] * g_dlg if i < n_dlg else 0.0
-        duck = duck_to if (ducking and (d > 0.02 or d < -0.02)) else 1.0
         if n_fol:
             fi = i % n_fol
-            fg = g_fol * (0.75 if duck < 1.0 else 1.0)
+            fg = g_fol * low_fx[i]
             fl = foley_l[fi] * fg
             fr = foley_r[fi] * fg
         else:
             fl = fr = 0.0
         if n_sco:
             si = i % n_sco
-            sg = g_sco * duck * g_mus
+            sg = g_sco * low_mus[i] * g_mus
             sl_v = score_l[si] * sg
             sr_v = score_r[si] * sg
         else:

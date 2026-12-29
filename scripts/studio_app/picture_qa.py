@@ -530,26 +530,40 @@ def _hear(wav: Path) -> str | None:
         return None
 
 
-def line(pd: Path, wav: Path, words: str, look: bool = True) -> list[Fault] | None:
-    """Are these the words of the script? Names and short lines are often written otherwise by Whisper, so only a line
-    that is mostly something else counts."""
-    import tts_audit
+def heard(pd: Path, wav: Path, look: bool = True) -> str | None:
+    """The words Whisper hears in a recording, kept until the file changes; None: not listened to."""
     st, key = wav.stat(), _rel(pd, wav)
     mark = f"{st.st_size}-{st.st_mtime_ns}"
     old = _load(pd)["seen"].get(key) or {}
     if old.get("mark") == mark:
-        heard: str | None = str(old["saw"])
-    elif not look:
+        return str(old["saw"])
+    if not look:
         return None
-    else:
-        render_jobs.check_cancelled()
-        render_jobs.check_paused()
-        heard = _hear(wav)
-        if heard is None:
-            return None
-        _put(pd, "seen", key, {"mark": mark, "ask": "words", "model": "whisper", "saw": heard})
+    render_jobs.check_cancelled()
+    render_jobs.check_paused()
+    got = _hear(wav)
+    if got is not None:
+        _put(pd, "seen", key, {"mark": mark, "ask": "words", "model": "whisper", "saw": got})
+    return got
+
+
+def is_heard(words: str, whole: str) -> bool:
+    """Is this line somewhere in what was heard in the whole film? Half of its words, close together, are enough."""
+    import tts_audit
+    said, got = tts_audit.normalize_words(re.sub(r"\([^)]*\)|\[[^\]]*\]", " ", words)), tts_audit.normalize_words(whole)
+    n = len(said)
+    return n < 3 or any(sum(1 for w in set(said) if w in got[i:i + n + 2]) >= len(set(said)) / 2 for i in range(max(1, len(got))))
+
+
+def line(pd: Path, wav: Path, words: str, look: bool = True) -> list[Fault] | None:
+    """Are these the words of the script? Names and short lines are often written otherwise by Whisper, so only a line
+    that is mostly something else counts."""
+    import tts_audit
+    got = heard(pd, wav, look)
+    if got is None:
+        return None
     said = re.sub(r"\([^)]*\)|\[[^\]]*\]", " ", words)                 # "(laughing)" is not spoken
-    n, wrong = len(tts_audit.normalize_words(said)), tts_audit.word_error_rate(said, heard or "")
+    n, wrong = len(tts_audit.normalize_words(said)), tts_audit.word_error_rate(said, got)
     if n < 3 or wrong <= WORDS_OFF:
         return []
-    return [_fault(f'"{" ".join(said.split())}"', f'"{heard}"' if heard else "no words")]
+    return [_fault(f'"{" ".join(said.split())}"', f'"{got}"' if got else "no words")]
