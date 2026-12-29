@@ -85,8 +85,10 @@ def _make_room(model: str) -> None:
         log.debug("no room was made for %s: %s", model, e)
 
 
-def _chat(text: str, shape: dict[str, Any], image: str = "", most: int = 900, timeout: float = 150.0) -> tuple[dict[str, Any], str] | None:
-    """The model's answer in this shape and the model's name; None when none answers."""
+def _chat(text: str, shape: dict[str, Any], image: str | list[str] = "", most: int = 900, timeout: float = 150.0, *, before: list[dict[str, Any]] | None = None, room: int = 8192,
+          what: str = "Checking a picture") -> tuple[dict[str, Any], str] | None:
+    """The model's answer in this shape and the model's name; None when none answers. image: one picture, or those of a clip.
+    before: what was said earlier in this talk; room: tokens for all of it."""
     if os.environ.get("STUDIO_NO_VISION") or time.monotonic() < _OFF[0]:
         return None
     v = cast_check._vision()
@@ -97,13 +99,13 @@ def _chat(text: str, shape: dict[str, Any], image: str = "", most: int = 900, ti
         return None
     base, model = v
     from . import local_vision_qa
-    body: dict[str, Any] = {"model": model, "stream": False, "format": shape, "keep_alive": "2m", "options": {"temperature": 0.0, "num_predict": most, "num_ctx": 8192},
-                            "messages": [{"role": "user", "content": text, **({"images": [image]} if image else {})}]}
+    body: dict[str, Any] = {"model": model, "stream": False, "format": shape, "keep_alive": "2m", "options": {"temperature": 0.0, "num_predict": most, "num_ctx": room},
+                            "messages": [*(before or []), {"role": "user", "content": text, **({"images": [image] if isinstance(image, str) else image} if image else {})}]}
     if "thinking" in local_vision_qa.capabilities(model, base):
         body["think"] = False
     req = urllib.request.Request(f"{base}/api/chat", data=json.dumps(body).encode(), headers={"Content-Type": "application/json"}, method="POST")
     try:
-        with gpu_line.turn("Checking a picture", kind="check", model=f"ollama:{model}", share=True):
+        with gpu_line.turn(what, kind="check", model=f"ollama:{model}", share=True):
             _make_room(model)
             with urllib.request.urlopen(req, timeout=timeout) as r:
                 got = json.loads(str((json.loads(r.read().decode("utf-8")).get("message") or {}).get("content") or ""))

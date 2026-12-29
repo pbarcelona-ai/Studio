@@ -1199,7 +1199,7 @@ def _found(f: _Film, d: _Doing) -> None:
 
 
 # ---------------------------------------------------------------- the redo rules
-_LOOKED_AT = ("10", "12", "13", "16", "18")      # film_qa.py's level 3: picture_qa.py
+_LOOKED_AT = ("10", "12", "13", "16", "18", "19", "20")      # film_qa.py's level 3: picture_qa.py, clip_watch.py, lip_check.py
 REDO_STEPS = ("10", "12", "13", "16", "17", "18", "19", "17fx", "22", "23")      # their products are pictures, sound and clips
 _REDO_KINDS = ("prop", "view", "set", "line", "score", "foley", "keyframe", "clip", "mix", "film")
 _CANNOT = re.compile(r"(?i)not installed|not set up|is missing|no space|disk|out of memory|unavailable|not ready|is not running|no .{0,20}model|"

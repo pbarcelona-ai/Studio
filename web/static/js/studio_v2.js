@@ -15621,7 +15621,7 @@
       box.textContent = "No speaking shots yet (needs a Step 19 clip and a Step 16 dialogue line).";
       return;
     }
-    const sides = [["auto", "Auto"], ["left", "Speaker on left"], ["center", "Speaker in center"], ["right", "Speaker on right"], ["full", "Full frame (largest face)"]];
+    const sides = [["auto", "Auto"], ["left", "Speaker on left"], ["center", "Speaker in center"], ["right", "Speaker on right"], ["full", "Full frame (largest face)"], ["none", "Do not lip-sync this shot"]];
     shots.forEach(sh => {
       const row = document.createElement("label");
       row.style.cssText = "display:flex;align-items:center;gap:8px;flex-wrap:wrap";
@@ -15634,7 +15634,7 @@
       sides.forEach(([v, t]) => {
         const o = document.createElement("option");
         o.value = v;
-        o.textContent = v === "auto" ? `Auto${sh.inferred_side ? ` (${sh.inferred_side})` : " (largest face)"}` : t;
+        o.textContent = v === "auto" ? `Auto${sh.inferred_side ? ` (${sh.inferred_side})` : sh.is_two_shot ? " (Studio looks for the speaker)" : " (largest face)"}` : t;
         sel.appendChild(o);
       });
       sel.value = sh.box ? "auto" : (sh.side || "auto");
@@ -15796,6 +15796,9 @@
 
     // Step 20 Run Real Local Lip-Sync
     const btnRunLip = $("bV2RunLipsync");
+    if (btnRunLip && window.studioEngines) {
+      btnRunLip.parentElement.appendChild(window.studioEngines.installButton(() => "syncnet", [], (t) => { if ($("v2PolishStatus")) $("v2PolishStatus").textContent = t; }).btn);
+    }
     if (btnRunLip) {
       btnRunLip.addEventListener("click", async () => {
         const slug = getSlug();
@@ -15829,6 +15832,8 @@
             }
           }
           await loadV2PostProd();
+          const ask = failedArr.find((f) => /^choose where/.test(String(f.error || "")));      // two people, and it is not known who speaks
+          if (ask && window.FilmItems) await window.FilmItems.open(slug, 20, `lips:${ask.shot_id}`);
         } catch (err) {
           if (err && err.name === "RenderCancelled") {
             if (st) { st.style.color = "var(--c-tungsten)"; st.textContent = "⏹ Lip-sync cancelled."; }

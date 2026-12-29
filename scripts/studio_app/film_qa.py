@@ -711,13 +711,18 @@ def _18(slug: str, pd: Path, ask: Ask, want: dict) -> Iterator[Finding]:
     yield from looks.end()
 
 
+def people(pd: Path, names: list[Any]) -> list[dict[str, str]]:
+    """[{"name", "told": by the story, "card": in the continuity book}] of the characters with these names."""
+    from . import step_standards
+    cast = _cast(pd)
+    told = _facts(pd, [str(c["name"]) for c in cast])
+    return [{"name": str(c["name"]), "told": told.get(str(c["name"]), ""), "card": _look(c)} for c in cast if any(step_standards._named(str(c["name"]), str(n)) for n in names)]
+
+
 def shot_faults(pd: Path, png: Path, scene: dict[str, Any], sh: dict[str, Any], look: bool = True) -> list[dict[str, str]] | None:
     """Level 3 of a keyframe: what the story, the book and the shot list say of it, against what is seen in it."""
     from . import picture_qa, step_standards
-    cast = _cast(pd)
-    told = _facts(pd, [str(c["name"]) for c in cast])
-    here = [{"name": str(c["name"]), "told": told.get(str(c["name"]), ""), "card": _look(c)}
-            for c in cast if any(step_standards._named(str(c["name"]), str(n)) for n in sh.get("characters") or [])]
+    here = people(pd, sh.get("characters") or [])
     heading = str(scene.get("heading") or "")
     action = f"{sh.get('action') or ''} {sh.get('end') or ''}"
     items = [str(i["name"]) for i in _dict(_json(pd / "props_backdrops.json")).get("items") or [] if isinstance(i, dict) and i.get("name") and i.get("kind") != "backdrop"]
@@ -730,11 +735,11 @@ def shot_faults(pd: Path, png: Path, scene: dict[str, Any], sh: dict[str, Any], 
 
 
 def _19(slug: str, pd: Path, ask: Ask, want: dict) -> Iterator[Finding]:
-    from . import attention, clip_qc, routes_post
+    from . import attention, card_shots, clip_qc, clip_watch, routes_post
     shots = film_checks.shots_of(film_checks._get(ask, f"/api/v2_keyframes?project={slug}"))
     seconds = routes_post._shotlist_seconds(pd)
     known = attention._read(attention._clip_checks_path(pd))
-    todo, there = [], []
+    todo, there, faulty = [], [], set()
     for s in shots:
         sid = str(s.get("id") or "")
         mp4, png = pd / "videos" / f"{sid}.mp4", pd / "keyframes" / f"{sid}.png"
@@ -749,8 +754,16 @@ def _19(slug: str, pd: Path, ask: Ask, want: dict) -> Iterator[Finding]:
         got = pool.map(lambda x: clip_qc.check_shot(pd, x[0], x[1], seconds.get(x[0], 0.0), routes_post._shot_entry(pd, x[0]) or {}), todo)
         for (sid, mp4), faults in zip(todo, got):
             if faults:
+                faulty.add(sid)
                 yield _bad(f"clip:{sid}", f"Clip {sid}", f"{seconds.get(sid, 0):.1f} s of moving picture", "; ".join(faults), mp4)
     yield from _shape_and_rate(pd, there)
+    looks = _Looks(want, "clip(s)")
+    if there and want.get("look") is True:
+        yield _note("clips:action", "Not checked: whether the planned action happens in each clip. No model on this computer tells that well enough: watch the clips yourself.")
+    for sid, mp4 in there:
+        if sid not in faulty and not card_shots.card_kind(routes_post._shot_entry(pd, sid) or {}):
+            yield from looks.at(f"clip:{sid}", f"Clip {sid}", mp4, lambda f, look: clip_watch.faults(pd, f, look))
+    yield from looks.end()
 
 
 FEW_FRAMES = 15.0                       # below this movement is seen to jump
@@ -803,6 +816,37 @@ def _20(slug: str, pd: Path, ask: Ask, want: dict) -> Iterator[Finding]:
             yield _bad(f"polish rate:{n.stem}", f"Clip {n.stem} after its lip-sync", f"{v['fps']:.3g} frames a second", f"{w['fps']:.3g}")
         elif abs(w["fps"] - v["fps"]) > 0.1:
             yield _note(f"polish rate:{n.stem}", f"Clip {n.stem} went from {v['fps']:.3g} to {w['fps']:.3g} frames a second in its lip-sync.")
+    yield from _speaking(pd, want, {n.stem for _, n in pairs})
+
+
+def _speaking(pd: Path, want: dict, before: set[str]) -> Iterator[Finding]:
+    """Level 3 of Step 20: the mouth matches the line (lip_check.py), and the one who says it moves it (clip_watch.py)."""
+    from . import cast_check, clip_watch, engines, lip_check, lipsync_router, routes_post, step_standards
+    if want.get("look") is None:
+        return
+    pairs = [p for p in routes_post._speaking_shot_pairs(pd) if p["wavs"] and lipsync_router.media_seconds(p["wavs"][0]) > 0]
+    look, saved = bool(want["look"]), routes_post._lipsync_saved_targets(pd)
+    knows, left = lip_check.knows(cast_check.project_look(pd)), []
+    synced = [p for p in pairs if p["shot_id"] in before and len(p["wavs"]) == 1]
+    scored = dict(zip([p["shot_id"] for p in synced], lip_check.scores(pd, [(p["video"], p["wavs"][0]) for p in synced], look)))
+    for p in pairs:
+        sid, who, secs = p["shot_id"], str(p.get("speaker") or ""), lipsync_router.media_seconds(p["wavs"][0])
+        side, _box = routes_post._lipsync_target_for(sid, {}, {}, saved)
+        here = people(pd, p.get("characters") or [])
+        if p.get("is_two_shot") and not side:
+            side = str(clip_watch.side_of(pd, p["video"], who, here, False) or "")
+        got = lip_check.faults(scored.get(sid), secs, who, side, knows)
+        if p.get("is_two_shot") and len(here) > 1 and not got:
+            talks = clip_watch.who_talks(pd, p["video"], here, look)
+            if talks in {c["name"] for c in here} and not step_standards._named(talks, who):
+                got = [{"expected": f"{who} says the line", "received": f"{talks} talks", "level": "error", "fix": "", "avoid": ""}]
+        if got:
+            yield _bad(f"lips:{sid}", f"Clip {sid}", "; ".join(x["expected"] for x in got), "; ".join(x["received"] for x in got))
+        elif got is None and sid in before:
+            left.append(sid)
+    if left:
+        why = "" if engines.ready(lip_check.ENGINE) else " (the lip-sync check is not installed: Step 20)"
+        yield _note("lips", f"Not checked whether the mouth matches the line, look at them yourself: {', '.join(left)}{why}.")
 
 
 def _21(slug: str, pd: Path, ask: Ask, want: dict) -> Iterator[Finding]:

@@ -764,6 +764,15 @@ class ShotResult:
     qc: dict[str, Any] = field(default_factory=dict)
 
 
+def forget_before(pd: Path, sid: str) -> None:
+    """Step 19 made this clip again: what was kept from before the lip-sync is of the clip that was there. It goes to pre_lipsync/earlier,
+    so that the new clip counts as not lip-synced and undoing a lip-sync does not bring the old one back."""
+    old = pd / "videos" / "pre_lipsync" / f"{sid}.mp4"
+    if old.is_file():
+        (old.parent / "earlier").mkdir(exist_ok=True)
+        old.replace(old.parent / "earlier" / old.name)
+
+
 def run_auto(root: Path, slug: str, pd: Path, pairs: list[dict[str, Any]], *,
              latentsync: Callable[..., None], wav2lip: Callable[[Path, Path, Path], None], py: str,
              splice: Callable[[Path, Path, Path, Any], bool], backup_dir: Path,
@@ -789,6 +798,9 @@ def run_auto(root: Path, slug: str, pd: Path, pairs: list[dict[str, Any]], *,
         sp = by_id[sid]
         report(phase="lipsync", progress=round((idx - 1) / max(1, len(pairs)), 3), step=idx, total=len(pairs),
                label=f"Lip-syncing {sid} ({sp['engine']}, {sp['finisher']})", timing="")
+        if pair.get("stop"):                               # who speaks is not known, or nobody's mouth is to be moved
+            results.append(ShotResult(sid, *pair["stop"]))
+            continue
         if sp["action"] != "sync":
             results.append(ShotResult(sid, "prompt" if sp["action"] == "prompt" else "skipped", sp["engine"],
                                       error="; ".join(sp["issues"])))

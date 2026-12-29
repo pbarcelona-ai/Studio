@@ -8755,7 +8755,7 @@ def _speaking_shot_pairs(pd: Path, shot_filter: str = "") -> list[dict[str, Any]
     return pairs
 
 
-_LIPSYNC_SIDES = ("auto", "left", "center", "right", "full")
+_LIPSYNC_SIDES = ("auto", "left", "center", "right", "full", "none")
 
 
 def _lipsync_saved_targets(pd: Path) -> dict[str, dict[str, Any]]:
@@ -8795,12 +8795,37 @@ def _lipsync_target_for(sid: str, pair: dict[str, Any], body: dict[str, Any], sa
             side = str(src.get("side") or "auto").strip().lower()
             if box:
                 return "box", box
-            if side in ("left", "center", "right", "full"):
+            if side in ("left", "center", "right", "full", "none"):
                 return side, None
     glob = str(body.get("speaker_side") or "").strip().lower()
     if glob in ("left", "center", "right", "full"):
         return glob, None
     return str(pair.get("speaker_side") or "").strip().lower(), None
+
+
+def _find_speakers(pd: Path, pairs: list[dict[str, Any]], body: dict[str, Any]) -> None:
+    """Before lip-sync: whose mouth is moved? With more people in the shot the engine takes the largest face, which gave the line
+    to the wrong one. Yours goes first, then what is seen in the clip, then what the shot list says; still unknown: the shot is
+    not synced and says so (pair["stop"]: status, engine, "", "", 0, reason)."""
+    from studio_app import clip_watch, film_qa, lipsync_router, render_jobs
+    saved = _lipsync_saved_targets(pd)
+    slug = str(body.get("project") or "")
+    moved = {str(s["shot_id"]) for s in lipsync_router.plan(slug, pd, pairs)["shots"] if s["action"] == "sync"}      # the others are not synced anyway: too small, or no mouth
+    for n, pair in enumerate(pairs, 1):
+        sid, who = str(pair["shot_id"]), str(pair.get("speaker") or "")
+        side, box = _lipsync_target_for(sid, {}, body, saved)
+        if side == "none":
+            pair["stop"] = ("skipped", "", "", "", 0, "you chose not to lip-sync this shot")
+        if side or box or not pair.get("is_two_shot") or sid not in moved:
+            continue
+        render_jobs.report(phase="lipsync", progress=0.0, step=n, total=len(pairs), label=f"Looking for {who or 'the speaker'} in {sid}")
+        seen = clip_watch.side_of(pd, pair["video"], who, film_qa.people(pd, pair.get("characters") or [])) if who else "unsure"
+        if seen in ("left", "center", "right"):
+            pair["speaker_side"] = seen
+        elif seen == "away":
+            pair["stop"] = ("skipped", "", "", "", 0, f"{who}'s mouth is not to be seen in this shot: the line plays over it")
+        elif not pair.get("speaker_side"):
+            pair["stop"] = ("failed", "", "", "", 0, f"choose where {who or 'the speaker'} is: {len(pair.get('characters') or [])} people are in this shot, and the wrong mouth could be moved")
 
 
 def _lipsync_crop_rect(ow: int, oh: int, side: str, box: list[float] | None) -> tuple[int, int, int, int]:
@@ -8905,7 +8930,7 @@ def _v2_lipsync_targets(r: Request):
             raise PlanError("shot_id looks like S001-01")
         side = str(r.body.get("side") or "auto").strip().lower()
         if side not in _LIPSYNC_SIDES:
-            raise PlanError("side is auto, left, center, right or full")
+            raise PlanError("side is auto, left, center, right, full or none")
         box = _clean_speaker_box(r.body.get("box")) if r.body.get("box") is not None else None
         if r.body.get("box") is not None and box is None:
             raise PlanError("box is [x, y, w, h] as fractions of the frame (each 0-1, at least 0.15 wide and tall)")
@@ -9108,6 +9133,7 @@ def _v2_lipsync_run(r: Request):
                 "message": "No rendered shot has a dialogue line, so there is nothing to lip-sync. Lines in shots "
                            "not rendered yet are synced when those shots are rendered."}
 
+    _find_speakers(pd, pairs, r.body)
     if mode == "auto":
         return _lipsync_auto(slug, pd, pairs, r.body)
 
@@ -9134,6 +9160,10 @@ def _v2_lipsync_run(r: Request):
     for idx, pair in enumerate(pairs, start=1):
         render_jobs.check_cancelled()
         sid = pair["shot_id"]
+        if pair.get("stop"):
+            if pair["stop"][0] == "failed":
+                failed.append({"shot_id": sid, "error": pair["stop"][-1]})
+            continue
         in_mp4: Path = pair["video"]
         in_wav: Path = pair["wavs"][0]
         render_jobs.report(
@@ -10518,13 +10548,6 @@ def _move_comfyui_video_output(res: Any, out_mp4: Path) -> bool:
 @route("POST", "/api/v2_video_render")
 def _v2_video_render(r: Request):
     """Synthesize a Step 19 shot video clip using WanDiffusersRunner, Wan2GPRunner, ComfyUIRunner, or local FFmpeg motion animatic."""
-    import random
-    from local_runners.comfyui_runner import ComfyUIRunner
-    from local_runners.wan2gp_runner import Wan2GPRunner
-    from local_runners.wan_diffusers_runner import WanDiffusersRunner
-    import post_tools
-    from .gpus import gpu_profile
-
     slug = str(r.body.get("project") or "").strip()
     shot_id = "".join(c for c in str(r.body.get("id") or "S001-01").strip() if c.isalnum() or c in "-_")
     if not slug or not shot_id:
@@ -10540,6 +10563,21 @@ def _v2_video_render(r: Request):
             f"video:{slug}:{shot_id}",
             lambda: _v2_video_render(Request(query=r.query, body=sync_body)),
         )
+
+    res = _render_clip(r, slug, shot_id)
+    from studio_app import lipsync_router
+    lipsync_router.forget_before(pdir(slug, "book"), shot_id)
+    return res
+
+
+def _render_clip(r: Request, slug: str, shot_id: str) -> dict[str, Any]:
+    """The clip of one shot, made and checked."""
+    import random
+    from local_runners.comfyui_runner import ComfyUIRunner
+    from local_runners.wan2gp_runner import Wan2GPRunner
+    from local_runners.wan_diffusers_runner import WanDiffusersRunner
+    import post_tools
+    from .gpus import gpu_profile
 
     pd = pdir(slug, "book")
     vid_dir = pd / "videos"

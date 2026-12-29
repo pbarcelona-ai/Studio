@@ -86,8 +86,11 @@ ENGINES: dict[str, dict[str, Any]] = {
                       licence="face model: " + NC, repos=["InstantID"],
                       models=[_SDXL, ("InstantX/InstantID", ["ControlNetModel/*", "ip-adapter.bin"], ""),
                               ("DIAMONIK7777/antelopev2", ["*.onnx"], "engines/models/insightface/models/antelopev2")]),
+    "syncnet": dict(kind="check", label="Lip-sync check (SyncNet)", env="LatentSync", worker="lipsync_score", vram=3, gb=0.15, licence="OpenRAIL++",
+                    models=[("ByteDance/LatentSync-1.6", ["auxiliary/syncnet_v2.model", "auxiliary/sfd_face.pth"], "engines/models/syncnet/checkpoints")],
+                    note="tells whether a real face says the line you hear"),
 }
-PROGRAM_ENVS = {"Wan2GP": "Wan2GP", "ACE-Step-1.5": "ACE-Step 1.5"}      # engines that run inside a program of its own, in .local_ai/<name>/.venv
+PROGRAM_ENVS = {"Wan2GP": "Wan2GP", "ACE-Step-1.5": "ACE-Step 1.5", "LatentSync": "LatentSync 1.6"}      # engines that run inside a program of its own, in .local_ai/<name>/.venv
 QWEN_VOICES = {"Ryan": "Ryan (man, lively)", "Aiden": "Aiden (man, American)", "Serena": "Serena (woman, warm)", "Vivian": "Vivian (woman, bright)",
                "Uncle_Fu": "Uncle Fu (older man)", "Dylan": "Dylan (young man)", "Eric": "Eric (man, husky)",
                "Ono_Anna": "Ono Anna (woman, Japanese)", "Sohee": "Sohee (woman, Korean)"}
@@ -267,6 +270,8 @@ def _line_words(key: str) -> tuple[str, str]:
         return "write", f"Working with {name}"
     if key.startswith("lipsync:") or key in LIPSYNC_VRAM:
         return "lips", f"Lip-sync with {name or key}"
+    if (ENGINES.get(key) or {}).get("kind") == "check":
+        return "check", "Checking the lip-sync"
     if key.startswith("t2v:"):
         return "video", f"Making a clip with {name}"
     return "draw", str((ENGINES.get(key) or {}).get("label") or key)
@@ -302,6 +307,15 @@ def run(engine: str, items: list[dict[str, Any]], *, timeout: float = 3600, **se
         if r.get("ok") and not (Path(it["out"]).is_file() and Path(it["out"]).stat().st_size > 100):
             r.update(ok=False, error="it made no file")
     return res
+
+
+def measure(engine: str, items: list[dict[str, Any]], *, timeout: float = 1800) -> list[dict[str, Any]]:
+    """run() for an engine that looks at files and makes none."""
+    e = ENGINES[engine]
+    if not ready(engine):
+        raise PlanError(f"{e['label']} is not installed yet")
+    with on_gpu(engine, float(e["vram"])):
+        return _worker(e["env"], e["worker"], {"engine": engine, "items": items, "tool": str(LOCAL_AI / e["env"]), "models": str(LOCAL_AI / "engines" / "models" / engine)}, timeout)
 
 
 def run_one(engine: str, item: dict[str, Any], **settings: Any) -> dict[str, Any]:

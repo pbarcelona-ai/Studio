@@ -25,6 +25,7 @@ from collections.abc import Callable
 from pathlib import Path
 from typing import Any
 
+import film_settings
 import step_layout
 import step_lock
 import step_reports
@@ -36,11 +37,13 @@ from .log import get_logger
 
 log = get_logger("film_items")
 S = step_numbers
-KINDS = {"10": "prop", "12": "view", "13": "set", "16": "line", "17": "score", "17fx": "foley", "18": "keyframe", "19": "clip"}
+KINDS = {"10": "prop", "12": "view", "13": "set", "16": "line", "17": "score", "17fx": "foley", "18": "keyframe", "19": "clip", "20": "lips"}
 LEAVE = {"prop": "The film is made without its picture, and it is not listed again.",
          "clip": "The film holds the shot's keyframe still for its length.",
          "score": "The film plays without music.", "foley": "The film plays without sound effects."}
 _AUDIO = ("line", "score", "foley")
+LIP_SIDES = (("", "Studio looks for the speaker"), ("left", "On the left"), ("center", "In the middle"), ("right", "On the right"), ("full", "The largest face in the picture"),
+             ("none", "Do not lip-sync this shot"))
 
 
 def _call(method: str, path: str, body: dict[str, Any] | None = None) -> Any:
@@ -99,6 +102,11 @@ def _found(slug: str, pd: Path, key: str) -> list[dict[str, Any]]:
             shots = [s for s in shots if film_checks.drawn(s) or s.get("has_video")]
         return [{"id": f"{kind}:{s['id']}", "title": str(s["id"]), "raw": {**s, "choices": d.get("model_choices") or {}},
                  "rel": f"keyframes/{s['id']}.png" if kind == "keyframe" else f"videos/{s['id']}.mp4"} for s in shots]
+    if kind == "lips":
+        from . import routes_post
+        at = step_layout.project_path(pd)
+        return [{"id": f"lips:{p['shot_id']}", "title": f"{p['shot_id']} {p.get('speaker') or ''}".strip(), "raw": p, "rel": f"videos/{p['shot_id']}.mp4"}
+                for p in routes_post._speaking_shot_pairs(at)]
     if kind:
         name = {"score": "Music", "foley": "Sound effects"}[kind]
         return [{"id": kind, "title": name, "raw": _call("GET", f"/api/v2_sound_design?{q}"), "rel": f"audio/{kind}/{kind}_master.wav"}]
@@ -236,6 +244,12 @@ def fields(slug: str, pd: Path, it: dict[str, Any]) -> list[dict[str, Any]]:
                    ("local_animatic", "Moving still (no AI)"), *((m["id"], m["label"]) for m in model_pack_choices()[1] if m.get("ready"))]
         return [_field("prompt", "What moves", raw.get("motion_prompt"), "area"), _field("avoid", "Avoid", raw.get("negative_motion_prompt"), "area"),
                 _field("model", "Model", own("model"), "select", options=[{"id": k, "label": v} for k, v in engines])]
+    if kind == "lips":
+        from . import routes_post
+        at = step_layout.project_path(pd)
+        side, box = routes_post._lipsync_target_for(str(raw["shot_id"]), {}, {}, routes_post._lipsync_saved_targets(at))
+        return [_field("side", f"Where is {raw.get('speaker') or 'the speaker'}?", "" if side == "box" else side, "select", hint="Only the mouth on that side is moved." + (" A face box you drew is used now." if box else ""),
+                       options=[{"id": k, "label": v} for k, v in LIP_SIDES])]
     from . import engines as sound_engines
     d = raw.get(kind) if isinstance(raw.get(kind), dict) else {}
     return [_field("prompt", "What it should sound like", own("prompt") or d.get("prompt"), "area", hint="Empty: Studio writes it from the film."),
@@ -318,7 +332,7 @@ def _detail(slug: str, pd: Path, it: dict[str, Any], locked: bool) -> dict[str, 
     if not url and kind == "view":                                  # an outfit without its own picture shows the character's
         o = it["raw"]["o"]
         url = str(((o.get("sheet") if it["raw"]["view"] == "sheet" else (o.get("views") or {}).get(it["raw"]["view"])) or {}).get("image_url") or "")
-    return {"id": it["id"], "title": it["title"], "kind": kind, "media": "video" if kind == "clip" else "audio" if kind in _AUDIO else "picture" if it["rel"] else "",
+    return {"id": it["id"], "title": it["title"], "kind": kind, "media": "video" if kind in ("clip", "lips") else "audio" if kind in _AUDIO else "picture" if it["rel"] else "",
             "problems": it["problems"], "fields": got, "suggested": _suggested(pd, it, prompt), "note": rec.get("note") or "",
             "now": url, "tries": [{"n": n, "url": _url(slug, pd, p)} for n, p in enumerate(tries(pd, it), 1)],
             "from": _from(kind, it["raw"]), "reference": _reference(slug, pd, it), "can_refer": kind in ("prop", "set") and bool(got) and not locked,
@@ -331,7 +345,7 @@ def _from(kind: str, raw: dict[str, Any]) -> str:
     if kind == "prop":
         return "Step 10" + (f"; scenes {', '.join(str(s) for s in raw['scenes'])}" if raw.get("scenes") else "")
     return {"view": "Step 9 and Step 11, the character's card", "set": "Step 9, the continuity book", "line": f"the script (Step 8), scene {raw.get('scene')}",
-            "keyframe": f"the shot list (Step 14): {raw.get('action') or ''}", "clip": f"the shot list (Step 14): {raw.get('action') or ''}"}.get(kind, "").rstrip(": ")
+            "keyframe": f"the shot list (Step 14): {raw.get('action') or ''}", "clip": f"the shot list (Step 14): {raw.get('action') or ''}", "lips": "Step 16, who says the line"}.get(kind, "").rstrip(": ")
 
 
 # ---------------------------------------------------------------- saving
@@ -393,6 +407,8 @@ def _save(slug: str, pd: Path, it: dict[str, Any], values: dict[str, Any], note:
                 _call("POST", "/api/v2_keyframe_shot_model", {**base, "id": raw["id"], "kind": "draw", "model": new["model"]})
         elif kind in ("score", "foley") and "prompt" in new:
             _call("POST", "/api/v2_sound_design_save", {**base, kind: {"prompt": new["prompt"]}})
+        elif kind == "lips":
+            _call("POST", "/api/v2_lipsync_targets", {**base, "shot_id": raw["shot_id"], "side": new["side"] or "auto"})
         elif kind == "clip" and {"prompt", "avoid"} & set(new):
             _save_motion(pd, raw["id"], at("prompt"), at("avoid"))
         for k, v in new.items():
@@ -461,8 +477,26 @@ def _make(slug: str, pd: Path, it: dict[str, Any], cfg: dict[str, Any]) -> None:
     elif kind == "clip":
         from . import clip_batch
         _call("POST", "/api/v2_video_render", clip_batch.request_of(slug, str(raw["id"]), f.text_model, fresh=True))
+    elif kind == "lips":
+        _lip_sync(slug, pd, str(raw["shot_id"]))
     elif key in ("17", "17fx"):
         autopilot_run.make_sound(f, kind)
+
+
+def _lip_sync(slug: str, pd: Path, sid: str) -> None:
+    """One shot again, from the clip as it was before its lip-sync."""
+    at = Path(os.fspath(step_layout.project_path(pd)))
+    clip, before = at / "videos" / f"{sid}.mp4", at / "videos" / "pre_lipsync" / f"{sid}.mp4"
+    if before.is_file():
+        shutil.copy2(before, clip)
+    from .routes_post import _lipsync_saved_targets
+    if (_lipsync_saved_targets(at).get(sid) or {}).get("side") == "none":
+        return
+    res = _call("POST", "/api/v2_lipsync_run", {"project": slug, "mode": film_settings.value(pd, "polish.lipsync") or "auto", "shot_id": sid})
+    if res.get("failed"):
+        raise PlanError(str(res["failed"][0].get("error") or "it was not lip-synced"))
+    if not res.get("synced"):
+        raise PlanError(str(((res.get("skipped") or [{}])[0] if isinstance(res.get("skipped"), list) else {}).get("reason") or "this shot is not lip-synced"))
 
 
 def _get_again(slug: str, pd: Path, step: int, ident: str) -> dict[str, Any]:
@@ -492,7 +526,7 @@ def _try(slug: str, pd: Path, step: int, ident: str, cfg: dict[str, Any]) -> dic
     with autopilot_run._logged(slug):
         render_jobs.set_stage(5, f"Step {step:02d}: making {it['title']} again…")
         step_reports.add_log(pd, f"By you: {it['title']} is made again", it["key"], "step")
-        kept = _keep_try(pd, it, move=True)
+        kept = _keep_try(pd, it, move=it["key"] != "20")             # a lip-sync is made on the clip that is there
         _forget_accept(pd, it)
         item_edits.drop(pd, ident, "left_out")
         try:
@@ -502,6 +536,8 @@ def _try(slug: str, pd: Path, step: int, ident: str, cfg: dict[str, Any]) -> dic
         except BaseException as e:
             if kept is not None and f is not None and not f.is_file():
                 os.replace(kept, f)                             # what was there before is there again
+            elif kept is not None and f is not None and it["key"] == "20":
+                shutil.copy2(kept, f)
             step_reports.add_log(pd, f"✗ {it['title']} was not made: {e or type(e).__name__}", it["key"], "problem")
             raise
         render_jobs.set_stage(90, f"Step {step:02d}: checking {it['title']}…")
@@ -633,7 +669,7 @@ def _post(r: Request) -> dict[str, Any]:
         _take(pd, it, lambda f: shutil.copyfile(src, Path(os.fspath(f))), f"try {n} is used")
         item_edits.drop(pd, ident, "left_out")
     elif action == "upload":
-        if it["id"].partition(":")[0] == "clip" or not it["rel"]:
+        if it["id"].partition(":")[0] in ("clip", "lips") or not it["rel"]:
             raise PlanError(f"{it['title']}: a file cannot be put in its place here")
         _take(pd, it, _upload(slug, it, str(r.body.get("data") or ""), str(r.body.get("name") or "file")), "your own file is used")
         item_edits.drop(pd, ident, "left_out")
