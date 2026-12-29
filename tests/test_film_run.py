@@ -299,3 +299,38 @@ def test_the_window_in_the_page(film):
     assert out["launched"] == {"continueRun": True} and out["running"] == [False, False, True, False] and out["saved"]
     assert out["edit"] == [False, True]
     assert out["links"] == ["/file/demo/steps/12_x/a%20b.png"]          # a text file is named, not linked
+
+
+# ---------------------------------------------------------------- a step made again reaches the steps made from it
+def test_a_new_mix_reaches_the_film(film):
+    """The film was left with the mix of before: the run stamped Step 23 as if it had used the new one."""
+    _run()
+    assert _post(action="redo", step=22)[0] == 200
+    _wait(autopilot_run._RUNNING.get("demo") or render_jobs.list_render_jobs(1)[0]["job_id"])
+    rows, _v = _view()
+    assert rows[23]["state"] == "check" and "Step 22 changed since" in rows[23]["why"] and rows[21]["state"] == "passed"
+    film.calls.clear()
+    _run()
+    assert "/api/v2_export_make" in film.paths("POST") and "/api/v2_audio_mix_render" not in film.paths("POST")
+    assert set(_states(film.pd).values()) == {"passed"}
+    film.calls.clear()
+    _run()
+    assert not film.paths("POST")                                               # and then all is up to date
+
+
+def test_a_changed_mix_setting_makes_the_mix_and_the_film_in_one_run(film, monkeypatch):
+    values = {"mix.loudness": {"value": -16, "set_by": "user"}}
+    monkeypatch.setattr(film_settings, "entries", lambda pd: values)
+    _run()
+    values["mix.loudness"] = {"value": -14, "set_by": "user"}
+    film.calls.clear()
+    _run()
+    assert "/api/v2_audio_mix_render" in film.paths("POST") and "/api/v2_export_make" in film.paths("POST")
+
+
+def test_music_and_effects_each_watch_their_own_settings(tmp_path, monkeypatch):
+    got = {k: {"value": 1} for k in ("sound.foley_model", "sound.music_model", "mix.loudness")}
+    monkeypatch.setattr(film_settings, "entries", lambda pd: got)
+    assert "sound.foley_model" not in sr.settings_of(tmp_path, "17") and "sound.music_model" in sr.settings_of(tmp_path, "17")
+    assert "sound.music_model" not in sr.settings_of(tmp_path, "17fx") and "sound.foley_model" in sr.settings_of(tmp_path, "17fx")
+    assert {"sound.foley_model", "sound.music_model"} <= set(sr.settings_of(tmp_path, "22"))

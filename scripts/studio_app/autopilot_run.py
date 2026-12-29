@@ -1418,7 +1418,7 @@ def make_step(f: _Film, keys: tuple[str, ...], how: str = "run", why: str = "") 
             step_reports.update(f.pd, keys[-1], warnings=d.warnings[keys[-1]])
         if finished:
             _apply_waiting(f.slug, keys[-1])
-        step_reports.restamp(f.pd)
+        step_reports.restamp(f.pd, keys if how == "run" else ())
         return bad
     except render_jobs.Cancelled:
         for k in keys:

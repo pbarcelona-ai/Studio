@@ -3150,6 +3150,7 @@ def _v2_sound_design_render(r: Request):
             ("preset" if kind == "foley" else "mood"): str(r.body.get("preset") or r.body.get("mood") or ""),
         }
     sd_path.write_text(json.dumps(cur, indent=2), encoding="utf-8")
+    film_settings.settle(pd)
     # Report the length actually written, not the length requested (the synthesisers clamp it).
     try:
         with wave.open(str(wav_path), "rb") as wf_out:

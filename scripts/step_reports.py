@@ -118,12 +118,13 @@ def version(pd: Path, key: str) -> str:
 def settings_of(pd: Path, key: str) -> dict[str, Any]:
     """The film's settings this step uses, with their values now."""
     n = step_of(key)
+    other = {"17": "sound.foley_", "17fx": "sound.music_"}.get(key, "-")      # Step 17's two parts have their own settings
     try:
         got = film_settings.entries(pd)
     except (OSError, ValueError):
         return {}
     return {s.key: got[s.key].get("value") for s in film_settings.SETTINGS
-            if (n in s.used_by or n == s.step) and isinstance(got.get(s.key), dict)}
+            if (n in s.used_by or n == s.step) and not s.key.startswith(other) and isinstance(got.get(s.key), dict)}
 
 
 def _stamp(pd: Path, key: str, versions: dict[str, str] | None = None) -> dict[str, Any]:
@@ -188,14 +189,18 @@ def finish(pd: Path, key: str, state: str, **fields: Any) -> dict[str, Any]:
     return update(pd, key, state=state, at=at, **extra, **fields)
 
 
-def restamp(pd: Path) -> None:
-    """After a step of the run: what it changed in the other finished steps (an audit's fix) is not a change to look at."""
+def restamp(pd: Path, made: tuple[str, ...] = ()) -> None:
+    """After a step of the run: what it changed in the other finished steps (an audit's fix) is not a change to look at.
+    What it made itself (`made`) is one for the steps made from it: a new mix has to reach the film."""
     with _LOCK:
         steps, versions = load(pd), {}
         for key, rec in steps.items():
             if rec.get("state") in DONE and not rec.get("changed_by_user"):
-                kept = (rec.get("stamp") or {}).get("settings")
+                old = rec.get("stamp") or {}
+                kept = old.get("settings")
                 rec["stamp"] = _stamp(pd, key, versions)
+                if key not in made:
+                    rec["stamp"]["inputs"].update({k: v for k, v in (old.get("inputs") or {}).items() if k in made and k in NEEDS[key]})
                 if kept is not None:                                 # a setting is only changed by the user or an audit's fix
                     rec["stamp"]["settings"] = kept
         _save(pd, steps)
