@@ -168,7 +168,8 @@ class TestPipeline:
         screenplay.approve(idea_book, adaptation.load(idea_book))
         assert story_lock.locked(idea_book)
 
-    def test_the_critique_stops_when_both_are_happy(self, idea_book):
+    def test_the_critique_stops_when_both_are_happy(self, idea_book, monkeypatch):
+        monkeypatch.setattr(ri.ReadItIn, "left_out", lambda *_a: [])      # and nothing of the story is left out (tests/test_script_repeats.py)
         fake = ri.fake_ask(idea_book)
 
         def happy(prompt, role, step, validate):

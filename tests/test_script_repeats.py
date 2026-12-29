@@ -137,3 +137,47 @@ def test_an_automatic_fix_never_takes_out_what_the_story_says(tmp_path):
     assert epa._story_lost(line, "TOBIAS, copper-dusted solid white shirt, steps in.", line + "\nHe waits.", stated) == ["flour"]
     assert not epa._story_lost(line, "TOBIAS, solid white shirt, steps in.", line + "\nThe flour-dusted man waits.", stated)      # still said in the scene
     assert not epa._story_lost(line, "TOBIAS, flour-dusted white shirts, walks in slowly.", line, stated)
+
+
+def test_the_writer_is_told_what_the_draft_leaves_out(tmp_path, monkeypatch):
+    import read_it_in as r
+    monkeypatch.setattr(story_facts, "source_text", lambda _pd: STORY)
+    put(tmp_path / "production.json", {"target_minutes": 1})
+    put(tmp_path / "coverage.json", {"key_events": ["Tobias arrives with bread and asks about the bird."]})
+    told = [("TOBIAS", "Still trying to wake that bird?"), ("MARTA", "My husband made it. It sang once."), ("MARTA", "Is that you?"), ("GUS", "We must go."), ("SAM", "Fetch the ball.")]
+    lines = [{"type": "dialogue", "character": w, "text": t} for w, t in told]
+    enters = {"type": "action", "text": "TOBIAS arrives, a loaf of bread under his arm, and asks after the bird."}
+    draft = [{"heading": "INT. SHOP - NIGHT", "act": 1, "elements": lines[1:]}]
+    job = r.ReadItIn.__new__(r.ReadItIn)
+    job.dir = job.pdir = tmp_path
+    gone = job.left_out(draft)
+    assert len(gone) == 2 and "Tobias arrives with bread" in gone[0] and "Still trying to wake that bird?" in gone[1]
+    assert job.left_out([{**draft[0], "elements": [enters, *lines]}]) == []
+    acts = [{"n": 1, "beats": [{"description": "Marta alone"}]}, {"n": 2, "beats": [{"description": "Tobias brings bread, asks about the bird, wakes it"}]}]
+    assert [n["scene"] for n in job.gap_notes(gone, [*draft, {"act": 2}], acts)] == [[2], [2]]
+    # the whole critique: a draft both readers love is still revised when it leaves something out
+    job.max_rounds, job.min_score, job.say, job.rules, job.series = 1, 7, lambda *a: None, lambda: "", False
+    asked = []
+    block = {**dict.fromkeys(r.BLOCK_KEYS, ""), "characters": [], "props": [], "seconds": 10}
+
+    def ask(prompt, role, step, check):
+        asked.append(step)
+        return {"scenes": [{"heading": "INT. SHOP - NIGHT", "elements": [enters, *lines], "block": block}]} if "revision" in step else {"score": 9, "notes": []}
+    job.ask = ask
+    scenes, _rounds = job.critique([{**draft[0], "block": block}], acts[:1], [])
+    assert any("revision" in s for s in asked) and not job.left_out(scenes)
+
+
+def test_an_option_that_changes_nothing_is_not_counted_as_mended(monkeypatch, tmp_path):
+    from studio_app import autopilot_run as ar
+    said, called = [], []
+    monkeypatch.setattr(ar, "_say", said.append)
+    monkeypatch.setattr(ar, "_call", lambda *a: called.append(a))
+    monkeypatch.setattr(ar, "_project", lambda _s: tmp_path)
+    monkeypatch.setattr(ar, "_pending", lambda _i: True)
+    it = {"target": "S001 line 6", "field": "action", "current_text": "He waits.", "issue": "Tobias never enters"}
+    rep = {"issues": [{**it, "options": [{"label": "Clarify & anchor in scene (edit below)", "replacement_text": "He waits."}]},
+                      {**it, "options": [{"label": "Keep the line as written", "replacement_text": "He waits."}]},
+                      {**it, "options": [{"label": "Say it", "replacement_text": "Tobias comes in."}]}]}
+    assert ar._apply_recommended("demo", 8, rep) == (2, 0) and len(called) == 2
+    assert any("1 finding(s) without a fix wait for you" in s for s in said)

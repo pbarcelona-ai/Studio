@@ -153,6 +153,41 @@ def _found(line: str, script_words: str) -> bool:
     return len(w) >= 3 and hits / len(w) >= 0.85
 
 
+_PLAIN = frozenset(re.findall(r"[a-z]+", "the a an and or of to in on at by for with from his her their its it is are was were as into who that which they he she him them then "
+                   "but be has have after before while when where through"))
+
+
+def _stems(text: str) -> set[str]:
+    out = set()
+    for w in re.findall(r"[a-z]+", text.lower().replace("'s", "").replace("\u2019s", "")):
+        if len(w) > 2 and w not in _PLAIN:
+            end = next((e for e in ("ing", "ed", "es", "ly", "s") if w.endswith(e) and len(w) - len(e) >= 3), "")
+            out.add((w[:-len(end)] if end else w).rstrip("e"))
+    return out
+
+
+EVENT_GONE, EVENT_THIN = 0.35, 0.50     # of an event's words: told events of five real films have 0.55 and more
+
+
+def event_told(event: str, text: str) -> float:
+    """The share of an event's words that a text has; 1.0 for an event of fewer than five ("Gus shows him how" says too little)."""
+    words = _stems(event)
+    return len(words & _stems(text)) / len(words) if len(words) >= 5 else 1.0
+
+
+def left_out(pd: Path, scenes: list[dict], events: list[str]) -> list[str]:
+    """What a draft lacks of the story, in words for its writer: events not told, spoken lines not said."""
+    import story_facts
+    text = " ".join(f"{s.get('heading') or ''} " + " ".join(f"{e.get('character') or ''} {e.get('text') or ''}" for e in s.get("elements") or []) for s in scenes)
+    said = " ".join(_words(text))
+    out = [f'The script leaves out this event of the story: "{e}". Show it, in its place, for the camera to see.' for e in events if event_told(e, text) < EVENT_GONE]
+    lines = story_facts.spoken_lines(story_facts.source_text(pd))
+    if prose_fits(pd, lines):
+        out += [f'The script leaves out a line of the story: {ln["speaker"] or "someone"} says "{ln["text"]}". It is spoken word for word, in its place.'
+                for ln in lines if not _found(ln["text"], said)]
+    return out
+
+
 def prose_fits(pd: Path, lines: list[dict]) -> bool:
     """Whether everything the characters of a prose story say fits in the film (at most 60% of its time). A novel's lines do not: there the
     adaptation chooses, and nothing is demanded."""

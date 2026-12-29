@@ -583,13 +583,40 @@ class ReadItIn:
                                 '"notes": [{"scene": 3, "severity": "critical|major|minor", "note": "...", "risk": "...", "ambiguous": false}], '
                                 '"blind_spots": ["..."]}\n\n' + script, "director",
                                 f"read it in: critique round {r}", check_notes)
+            gone = [] if as_written else self.left_out(scenes)
+            doctor["notes"] = self.gap_notes(gone, scenes, acts) + doctor["notes"]
             rounds.append({"round": r, "doctor": doctor, "director": director})
             write_json(self.dir / "critique.json", rounds)
-            if as_written or (doctor["score"] >= self.min_score and director["score"] >= self.min_score):
+            if as_written or (not gone and doctor["score"] >= self.min_score and director["score"] >= self.min_score):
                 break
             scenes = self.revise(scenes, acts, doctor, director, r)
             write_json(self.dir / "screenplay.json", {"scenes": scenes})
+        if not as_written and (gone := self.left_out(scenes)):       # the last revision dropped something: only that is mended
+            better = self.revise(scenes, acts, {"notes": self.gap_notes(gone, scenes, acts)}, {"notes": []}, len(rounds) + 1)
+            if len(self.left_out(better)) < len(gone):
+                scenes = better
+                write_json(self.dir / "screenplay.json", {"scenes": scenes})
         return scenes, rounds
+
+    @staticmethod
+    def gap_notes(gone: list[str], scenes: list[dict], acts: list[dict]) -> list[dict]:
+        """What is left out, as notes for the act whose beats speak of it (told to every act, every act would tell it)."""
+        import screenplay_check
+        out = []
+        for g in gone:
+            words = screenplay_check._stems(g.partition(": ")[2])
+            best = max(acts, key=lambda a: len(words & screenplay_check._stems(json.dumps(a.get("beats") or [], ensure_ascii=False))), default={})
+            nums = [i for i, s in enumerate(scenes, 1) if s.get("act", 1) == best.get("n", 1)]
+            out.append({"scene": nums or 0, "severity": "critical", "note": g, "risk": "the film would not tell the story", "ambiguous": False})
+        return out
+
+    def left_out(self, scenes: list[dict]) -> list[str]:
+        """The story's events and spoken lines a draft does not have (screenplay_check): Tobias came in to ask about the bird, and a
+        revision had left his entrance out."""
+        import screenplay_check
+        cov = read_json(self.dir / "coverage.json", {}) or {}
+        events = [str(e.get("event") or e.get("text") or "") if isinstance(e, dict) else str(e) for e in cov.get("key_events") or []]
+        return screenplay_check.left_out(self.pdir, scenes, events)
 
     @staticmethod
     def _parse_scene_nums(raw) -> set[int]:

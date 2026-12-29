@@ -211,33 +211,16 @@ def _minutes(pd: Path) -> float:
         return 0.0
 
 
-_PLAIN = frozenset(re.findall(r"[a-z]+", "the a an and or of to in on at by for with from his her their its it is are was were as into who that which they he she him them then "
-                   "but be has have after before while when where through"))
-
-
-def _stems(text: str) -> set[str]:
-    out = set()
-    for w in re.findall(r"[a-z]+", text.lower().replace("'s", "").replace("\u2019s", "")):
-        if len(w) > 2 and w not in _PLAIN:
-            end = next((e for e in ("ing", "ed", "es", "ly", "s") if w.endswith(e) and len(w) - len(e) >= 3), "")
-            out.add((w[:-len(end)] if end else w).rstrip("e"))
-    return out
-
-
-EVENT_GONE, EVENT_THIN = 0.35, 0.50     # of an event's words: told events of five real films have 0.55 and more
-
-
 def _events(pd: Path, where: str, text: str) -> Iterator[Finding]:
     """The story's events (Step 05) that `text` does not tell. It compares words, so an event told in quite other words
     is a note."""
-    have = _stems(text)
+    import screenplay_check
     for e in _dict(_json(pd / "readin" / "coverage.json")).get("key_events") or []:
         event = " ".join(str(_dict(e).get("event") or _dict(e).get("text") or _dict(e).get("description") or "" if isinstance(e, dict) else e).split())
-        words = _stems(event)
-        share = len(words & have) / len(words) if len(words) >= 5 else 1.0      # "Gus shows him how" says too little
-        if share < EVENT_GONE:
+        share = screenplay_check.event_told(event, text)
+        if share < screenplay_check.EVENT_GONE:
             yield _bad(f"event:{event[:40]}", where, f"the story's event \"{event[:90]}\"", "nothing about it")
-        elif share < EVENT_THIN:
+        elif share < screenplay_check.EVENT_THIN:
             yield _note(f"event:{event[:40]}", f"{where} may leave out the story's event \"{event[:90]}\": look at it.")
 
 
@@ -468,14 +451,16 @@ def _10(slug: str, pd: Path, ask: Ask, want: dict) -> Iterator[Finding]:
 
 def _story_props(pd: Path) -> Iterator[Finding]:
     """The story's things that the script uses and Step 10 has not."""
+    import screenplay_check
+
     from . import step_standards
     script = " ".join(str(e.get("text") or "") for d in step_standards._screenplay(pd).values() for e in step_standards._elements(d) if e.get("type") == "action").lower()
-    have = {w for i in _dict(_json(pd / "props_backdrops.json")).get("items") or [] if isinstance(i, dict) for w in _stems(str(i.get("name") or ""))}
-    cast = {w for c in _cast(pd) for w in _stems(str(c["name"]))}
+    have = {w for i in _dict(_json(pd / "props_backdrops.json")).get("items") or [] if isinstance(i, dict) for w in screenplay_check._stems(str(i.get("name") or ""))}
+    cast = {w for c in _cast(pd) for w in screenplay_check._stems(str(c["name"]))}
     gone = []
     for p in story_facts.load(pd).get("props") or []:
         head = shot_sync._head_noun(str(_dict(p).get("name") or ""))
-        if head and re.search(rf"\b{re.escape(head.rstrip('s'))}(?:e?s)?\b", script) and not _stems(head) & (have | cast):
+        if head and re.search(rf"\b{re.escape(head.rstrip('s'))}(?:e?s)?\b", script) and not screenplay_check._stems(head) & (have | cast):
             gone.append(str(p["name"]))
     if gone:
         yield _note("prop:story", f"In the story and the script, with no entry here: {', '.join(gone)}.")

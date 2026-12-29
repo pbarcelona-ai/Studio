@@ -452,6 +452,7 @@ def _apply_recommended(slug: str, step: int, rep: dict[str, Any]) -> tuple[int, 
         return 0, 0
     applied = failed = 0
     waiting: list[str] = []
+    unsolved: list[str] = []
     for it in [i for i in rep.get("issues") or [] if isinstance(i, dict) and _pending(i)]:
         if it.get("look") or look_guard.waits(step, it.get("field")):
             waiting.append(str(it.get("character") or it.get("target") or it.get("field") or "?").split(":", 1)[-1])
@@ -464,6 +465,9 @@ def _apply_recommended(slug: str, step: int, rep: dict[str, Any]) -> tuple[int, 
                 "field": it.get("field") or it.get("element_type") or "", "issue": it.get("issue") or "",
                 "replacement_text": text, "option_label": str(best.get("label") or "Kept as written (no fix offered)"),
                 "keep_original": not text, "record_sync": True, "auto": True}
+        if text and text == str(it.get("current_text") or "").strip() and not re.search(r"(?i)\b(?:keep|as written)\b", str(best.get("label") or "")):
+            unsolved.append(str(it.get("target") or "?"))      # "Clarify it below" changes nothing: it was counted as mended
+            continue
         key = _SCOPE_KEYS.get(str(it.get("field") or it.get("target") or "")) if step == 6 and text else None
         if key and not film_settings.may_change(_project(slug), key, "audit"):
             _say(f"    🔒 {film_settings.refusal(_project(slug), key)}. The audit suggested {text}.")
@@ -474,6 +478,8 @@ def _apply_recommended(slug: str, step: int, rep: dict[str, Any]) -> tuple[int, 
         except StepFailed as e:
             failed += 1
             _say(f"    ⚠ Step {step:02d}: fix for \"{str(it.get('issue') or '')[:80]}\" not applied: {e}")
+    if unsolved:
+        _say(f"    ⚖ Step {step:02d}: {len(unsolved)} finding(s) without a fix wait for you ({', '.join(dict.fromkeys(unsolved))}). Open Step {step:02d} and press Resolve Decisions.")
     if waiting:
         _say(f"    ⚖ Step {step:02d}: {len(waiting)} suggested description change(s) wait for you, nothing was changed "
              f"({', '.join(dict.fromkeys(waiting))}). Open Step {step:02d} and press Resolve Decisions.")
