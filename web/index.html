@@ -2175,6 +2175,7 @@
           </div>
           <span class="status-badge status-badge--synced" id="v2KfBadge">Loading Shots…</span>
         </div>
+        <p class="pv-open"><button type="button" class="btn btn--secondary" data-preview-film>Preview the film without clips</button> <span>The keyframes with the voices and music, at the real timing.</span></p>
         <div class="v2-app-bar" role="toolbar" aria-label="Open an app for step 18" data-step="18" data-apps="krita,blender,comfyui,koboldcpp_image,koboldcpp_chat" hidden></div>
         <details class="v2-chat-paste" data-step="18">
           <summary>Paste the chat's reply (keyframe prompts)</summary>
@@ -2289,6 +2290,7 @@
           </div>
           <span class="status-badge status-badge--synced">✓ Video Synthesized</span>
         </div>
+        <p class="pv-open"><button type="button" class="btn btn--secondary" data-preview-film>Preview the film without clips</button> <span>The keyframes with the voices and music, at the real timing. Watch it before the clips are made: a clip takes minutes, this does not.</span></p>
         <div class="v2-app-bar" role="toolbar" aria-label="Open an app for step 19" data-step="19" data-apps="comfyui" hidden></div>
         <div class="step-flow-guide" role="note" aria-label="Step 19 workflow order">
           <span class="step-flow-guide__label">Workflow Order</span>
@@ -5510,6 +5512,26 @@ projects/characters/main/references/adam/ref_02.png" autocomplete="off"></textar
   <p id="glMsg" role="status" aria-live="polite"></p>
   <div class="fs-foot"><button type="button" class="btn btn--primary" id="glClose">Close</button></div>
 </dialog>
+<dialog id="previewDlg" class="step-files-dialog preview-film" aria-labelledby="pvTitle" aria-describedby="pvAbout">
+  <h2 id="pvTitle" tabindex="-1">The film without clips</h2>
+  <p id="pvAbout">Every keyframe for the time of its shot, with the voices, effects and music. Each shot lasts as long as in the shot list, or as its line if that is longer. Change a length and preview again: no clip is made.</p>
+  <video id="pvFilm" controls preload="metadata" aria-label="Preview of the film" hidden></video>
+  <p id="pvOld" hidden>A picture, a length, a voice or the music has changed since this preview was made.</p>
+  <p id="pvLocked" hidden>The shot list (Step 14) is approved and locked: unlock it there to change the lengths.</p>
+  <p id="pvTotal"></p>
+  <div class="pv-table" tabindex="0" role="region" aria-label="Shots and their lengths">
+    <table>
+      <thead><tr><th scope="col">Shot</th><th scope="col">Starts at</th><th scope="col">Seconds</th><th scope="col">Note</th><th scope="col">What happens</th></tr></thead>
+      <tbody id="pvRows"></tbody>
+    </table>
+  </div>
+  <div class="fi-foot">
+    <p id="pvMsg" role="status" aria-live="polite"></p>
+    <button type="button" class="btn btn--primary" id="pvMake">Make the preview</button>
+    <button type="button" class="btn btn--ghost" id="pvStop" hidden>Stop</button>
+    <button type="button" class="btn btn--ghost" id="pvClose">Close</button>
+  </div>
+</dialog>
 <dialog id="madeFromDlg" class="step-files-dialog made-from" aria-labelledby="mfTitle" aria-describedby="mfAbout">
   <h2 id="mfTitle" tabindex="-1">Made with old pictures</h2>
   <p id="mfAbout">These keyframes and clips were made with a prop, a view, a set or a keyframe that has changed since. Choose which are made again. The ones before are kept as tries. Your own and locked ones are never made again.</p>
@@ -5586,6 +5608,7 @@ projects/characters/main/references/adam/ref_02.png" autocomplete="off"></textar
 <script src="/static/js/film_run.js" defer></script>
 <script src="/static/js/film_items.js" defer></script>
 <script src="/static/js/made_from.js" defer></script>
+<script src="/static/js/preview_film.js" defer></script>
 <script src="/static/js/gpu_line.js" defer></script>
 <script src="/static/js/canvas_studio.js" defer></script>
 <script src="/static/js/draggable_popups.js" defer></script>

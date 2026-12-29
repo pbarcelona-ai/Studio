@@ -10328,12 +10328,17 @@ def _film_timeline(pd: Path) -> list[tuple[Path, float]]:
     return [(c["path"], c["seconds"]) for c in _film_cut(pd)]
 
 
+_PREVIEW = threading.local()          # .cut: the shots the preview film (preview_film.py) lays its sound on, in its own thread
+
+
 def _film_cut(pd: Path) -> list[dict[str, Any]]:
     """The film as it is cut: {"path", "seconds", "trim_in", "fade"} per clip, its Step 19 clip when rendered, else its
     Step 18 keyframe held for the time. The order, lengths, trims, splits, deleted shots and dissolves are those of the
     timeline editor's current cut (edl.film_cut; the film used to ignore it); without one, the shots in Step 14 order.
     `seconds` run until the next clip starts, `fade` is how long this clip still lies under the next one. Files that are
     not `<shot id>.mp4/.png` are ignored."""
+    if getattr(_PREVIEW, "cut", None):
+        return [dict(c) for c in _PREVIEW.cut]
     clips: dict[str, Path] = {}
     for vdir in (pd / "videos" / "gemini_omni_12_flash", pd / "videos"):  # cloud takes win over local ones
         if vdir.is_dir():

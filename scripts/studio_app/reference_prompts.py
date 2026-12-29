@@ -27,6 +27,7 @@ from pathlib import Path
 from typing import Any
 
 from . import step_files
+from .common import write_whole
 
 log = logging.getLogger("studio.reference_prompts")
 
@@ -50,9 +51,7 @@ def _load(pd: Path) -> dict[str, dict[str, Any]]:
 
 
 def _save(pd: Path, data: dict[str, dict[str, Any]]) -> None:
-    tmp = pd / (STORE + ".tmp")
-    tmp.write_text(json.dumps(data, indent=1, ensure_ascii=False), encoding="utf-8")
-    os.replace(tmp, pd / STORE)
+    write_whole(Path(os.fspath(pd / STORE)), json.dumps(data, indent=1, ensure_ascii=False))
 
 
 def media_of(path: Path) -> str:

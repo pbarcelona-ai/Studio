@@ -27,7 +27,7 @@ import step_reports
 
 from . import item_edits, render_jobs
 from .api import Request, route
-from .common import PlanError
+from .common import PlanError, write_whole
 from .log import get_logger
 
 log = get_logger("made_from")
@@ -124,10 +124,8 @@ def record_of(f: Path) -> dict[str, Any]:
 
 def _write(f: Path, d: dict[str, Any]) -> None:
     to = f.with_suffix(".render.json")
-    part = to.with_name(to.name + ".part")
     try:
-        part.write_text(json.dumps(d, indent=2, ensure_ascii=False, default=str), encoding="utf-8")
-        os.replace(part, to)
+        write_whole(to, json.dumps(d, indent=2, ensure_ascii=False, default=str))
     except OSError as e:
         log.warning("could not record what %s was made from: %s", f.name, e)
 

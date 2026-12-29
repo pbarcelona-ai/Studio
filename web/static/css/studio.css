@@ -3972,6 +3972,22 @@
 /* The Make Full Film window: the steps and the running log (film_run.js) */
 .gpu-line-btn[hidden] { display: none; }
 .gpu-line-btn { max-width: 280px; min-height: 2.75rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; padding: 0 12px; font: inherit; font-size: var(--text-sm); background: transparent; color: var(--fg-muted); border: 1px solid var(--border, currentColor); border-radius: 6px; cursor: pointer; }
+/* The film without clips (preview_film.js) */
+.pv-open { display: flex; flex-wrap: wrap; gap: 6px 12px; align-items: center; margin: 0 0 12px; }
+.pv-open .btn, .preview-film .btn { min-height: 44px; }
+.preview-film { width: min(980px, 96vw); max-width: 96vw; max-height: 94vh; overflow: auto; box-sizing: border-box; padding-bottom: 0; }
+.preview-film [hidden] { display: none !important; }
+.preview-film video { width: 100%; max-height: 46vh; background: #000; border-radius: 6px; }
+.preview-film #pvOld { color: var(--c-tungsten-soft); }
+.preview-film .err { color: var(--c-red); }
+.preview-film .pv-table { max-height: 34vh; min-height: 140px; overflow: auto; border: 1px solid var(--c-line); border-radius: 6px; }
+.preview-film table { width: 100%; border-collapse: collapse; font-size: 13px; }
+.preview-film th, .preview-film td { text-align: left; padding: 4px 8px; border-bottom: 1px solid var(--c-line); vertical-align: middle; }
+.preview-film th { white-space: nowrap; }
+.preview-film thead th { position: sticky; top: 0; background: var(--c-sunk); z-index: 2; }
+.preview-film td input { width: 84px; min-height: 44px; box-sizing: border-box; padding: 6px 8px; font: inherit; background: var(--c-field); color: var(--c-strong); border: 1px solid var(--c-line); border-radius: 6px; }
+.preview-film .fi-foot { position: sticky; bottom: 0; z-index: 30; display: flex; flex-wrap: wrap; gap: 8px; background: var(--c-sunk); padding: 8px 0; border-top: 1px solid var(--c-line); }
+.preview-film .fi-foot p { flex: 1 1 100%; margin: 0; }
 /* What was made with old pictures (made_from.js) */
 .made-from { width: min(820px, 96vw); box-sizing: border-box; padding-bottom: 0; }
 .made-from [hidden] { display: none !important; }
