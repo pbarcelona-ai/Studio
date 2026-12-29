@@ -153,6 +153,9 @@ def test_the_writer_is_told_what_the_draft_leaves_out(tmp_path, monkeypatch):
     gone = job.left_out(draft)
     assert len(gone) == 2 and "Tobias arrives with bread" in gone[0] and "Still trying to wake that bird?" in gone[1]
     assert job.left_out([{**draft[0], "elements": [enters, *lines]}]) == []
+    put(tmp_path / "plan.json", {"cut": [{"event": "Tobias arrives with bread", "reason": "time"}]})
+    assert len(job.left_out(draft)) == 1                                   # what the plan cuts is not asked for
+    (tmp_path / "plan.json").unlink()
     acts = [{"n": 1, "beats": [{"description": "Marta alone"}]}, {"n": 2, "beats": [{"description": "Tobias brings bread, asks about the bird, wakes it"}]}]
     assert [n["scene"] for n in job.gap_notes(gone, [*draft, {"act": 2}], acts)] == [[2], [2]]
     # the whole critique: a draft both readers love is still revised when it leaves something out
@@ -274,3 +277,12 @@ def test_a_small_bird_can_be_the_robin():
     assert q._small_same("Copper robin", "bird figurine (small, ceramic; pink, white; in woman's hands)")
     assert not q._small_same("Copper robin", "bird (plump, cooked; brown, red; on table)")
     assert not q._small_same("Copper robin", "pig figurine (small, ceramic)") and not q._small_same("toy kite", "bird (small, in the sky)")
+
+
+def test_who_the_keyframe_shows_is_no_stranger_in_its_clip(tmp_path):
+    from studio_app import cast_check
+    kf = {"characters": ["Marta", "Tobias"], "cast_check": {"ran": True, "passed": True, "figures": [{"kind": "person"}, {"kind": "person"}]}}
+    put(tmp_path / "keyframes" / "S002-05.render.json", kf)
+    assert cast_check.with_keyframe(tmp_path, "S002-05", ["Marta"]) == ["Marta", "Tobias"]
+    put(tmp_path / "keyframes" / "S002-05.render.json", {**kf, "cast_check": {**kf["cast_check"], "passed": False}})
+    assert cast_check.with_keyframe(tmp_path, "S002-05", ["Marta"]) == ["Marta"] == cast_check.with_keyframe(tmp_path, "S009-01", ["Marta"])

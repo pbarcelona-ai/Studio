@@ -616,6 +616,9 @@ class ReadItIn:
         import screenplay_check
         cov = read_json(self.dir / "coverage.json", {}) or {}
         events = [str(e.get("event") or e.get("text") or "") if isinstance(e, dict) else str(e) for e in cov.get("key_events") or []]
+        plan = read_json(self.dir / "plan.json", {}) or {}
+        cut = [screenplay_check._stems(str(c.get("event") if isinstance(c, dict) else c)) for c in plan.get("cut") or []]       # left out on purpose
+        events = [e for e in events if not any(c and len(c & screenplay_check._stems(e)) >= 0.5 * len(c) for c in cut)]
         return screenplay_check.left_out(self.pdir, scenes, events)
 
     @staticmethod
@@ -761,7 +764,7 @@ class ReadItIn:
         beats = self.stage("beats", lambda: self.beats(story, plan))
         treat = self.stage("treatment", lambda: self.treatment(story, beats))
         (self.dir / "treatment.md").write_text(treat["treatment"].strip() + "\n", encoding="utf-8")
-        acts = in_one_go(beats["acts"], float(self.settings["target_minutes"]))
+        acts = beats["acts"] if self.series else in_one_go(beats["acts"], float(self.settings["target_minutes"]))
         for i, a in enumerate(acts, 1):
             a.setdefault("n", i)
         scenes = self.stage("screenplay", lambda: self.write_acts(acts, treat["treatment"], plan, cov))["scenes"]

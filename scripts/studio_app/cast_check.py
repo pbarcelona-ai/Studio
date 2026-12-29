@@ -361,6 +361,18 @@ def _frames(mp4: Path, out_dir: Path, count: int = 3) -> list[Path]:
     return shots
 
 
+def with_keyframe(pd: Path, shot_id: str, names: list[str]) -> list[str]:
+    """The cast of a shot, and whoever its keyframe shows and passed with: a clip begins on that picture, so a man in its background is
+    no stranger though the shot's words leave him out."""
+    try:
+        rec = json.loads((pd / "keyframes" / f"{shot_id}.render.json").read_text(encoding="utf-8")) or {}
+        qa = rec.get("cast_check") or {}
+        more = [str(c) for c in rec.get("characters") or []] if qa.get("ran") and qa.get("passed") and len(qa.get("figures") or []) > len(names) else []
+    except (OSError, ValueError, AttributeError):
+        more = []
+    return list(dict.fromkeys([*names, *more]))
+
+
 def check_clip(pd: Path, mp4: Path, names: list[str], *, part_shot: bool = False) -> dict[str, Any]:
     """The picture check on frames across the clip, and whether the cast stays the same from frame to frame (a
     character that changes species or colour mid-clip, or a second one that appears)."""

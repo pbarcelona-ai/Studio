@@ -10915,7 +10915,8 @@ def _render_clip(r: Request, slug: str, shot_id: str) -> dict[str, Any]:
             and out_mp4.is_file() and r.body.get("cast_check", True) is not False):
         from studio_app import cast_check
         part = _is_part_shot(_shot_entry(pd, shot_id))
-        cast_qa = cast_check.check_clip(pd, out_mp4, list(beat["characters"]), part_shot=part)
+        in_clip = cast_check.with_keyframe(pd, shot_id, list(beat["characters"]))
+        cast_qa = cast_check.check_clip(pd, out_mp4, in_clip, part_shot=part)
         from studio_app import clip_qc            # the picture itself: short, frozen or black (#19), no vision model needed
         # a shot longer than the app makes is not made twice in vain: the step's check says it (film_qa._length)
         most = clip_qc.longest(ROOT / "apps" / "video") if runner_used == "comfyui" else duration
