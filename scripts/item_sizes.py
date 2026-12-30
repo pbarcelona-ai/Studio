@@ -524,9 +524,17 @@ def _main(dims: dict, kind: str) -> tuple[str, float]:
     return k, float(dims.get(k) or 0)
 
 
-def check(items: list[dict]) -> list[dict]:
+_KEPT = ("script", "user", "relative")     # sizes the checks never change: the screenplay's, the Sizes table's
+
+
+def _kept_why(src: str) -> str:
+    return "the script says so" if src == "script" else "it is set in the Sizes table"
+
+
+def check(items: list[dict], fix: bool = True) -> list[dict]:
     """The auditor's findings, fixing what it may: [{"item", "issue", "severity": "error" | "warning" | "note",
-    "fixed": bool}]. Each dimension is checked against the web's numbers (off by more than 2x) and the table's
+    "fixed": bool}]. `fix` False (the Sizes table): nothing is changed, each fix is said as what would fit.
+    A size the user set in the Sizes table (sizes_table.py) is kept as a stated one is. Each dimension is checked against the web's numbers (off by more than 2x) and the table's
     typical size of that thing (off by more than 3x, measured in proportion to its main dimension); an estimate that
     is off takes the reference's value. A thing a figure gets into is made big enough to hold it; a place big enough
     for the figures and furniture in its scenes. A size the script states is never changed: a finding says what it
@@ -543,7 +551,7 @@ def check(items: list[dict]) -> list[dict]:
         if row and row[0] in _GENERIC_ROWS:
             row = None                              # "a toy" has no shape of its own to check against
         z = it["size"]
-        if (row and it.get("source") != "script" and (z["w"] - z["d"]) * (row[1][0] - row[1][1]) < 0
+        if (fix and row and it.get("source") not in _KEPT and (z["w"] - z["d"]) * (row[1][0] - row[1][1]) < 0
                 and max(z["w"], z["d"]) > 1.5 * min(z["w"], z["d"]) and max(row[1][:2]) > 1.5 * min(row[1][:2])):
             z["w"], z["d"] = z["d"], z["w"]     # a counter 60 cm wide and 2 m deep is one seen from its end: it became 6 m wide and 3 m tall
         ax, main = _main(it["size"], it.get("kind") or "")
@@ -563,8 +571,10 @@ def check(items: list[dict]) -> list[dict]:
             if not want or 1 / limit <= v / want <= limit:
                 continue
             say = f"{it['name']} is {_m(v)} {_AXN[k]}; {why}"
-            if it.get("source") == "script":
-                out.append({"item": it["name"], "issue": say + ": the script says so, kept.", "severity": "note", "fixed": False})
+            if it.get("source") in _KEPT:
+                out.append({"item": it["name"], "issue": say + f": {_kept_why(it.get('source'))}, kept.", "severity": "note", "fixed": False})
+            elif not fix:
+                out.append({"item": it["name"], "issue": say + ".", "severity": "warning", "fixed": False})
             else:
                 it["size"][k] = round(want, 4)
                 it["source"] = "checked"
@@ -582,8 +592,10 @@ def check(items: list[dict]) -> list[dict]:
                 continue
             say = (f"{it['name']} ({_m(it['size']['h'])} tall) gets into {outer['name']}, which is only {_m(have)}: it must be at "
                    f"least {_m(need)}")
-            if outer.get("source") == "script":
-                out.append({"item": outer["name"], "issue": say + " (the script gives its size: please check).", "severity": "error", "fixed": False})
+            if outer.get("source") in _KEPT:
+                out.append({"item": outer["name"], "issue": say + f" ({_kept_why(outer.get('source'))}: please check).", "severity": "error", "fixed": False})
+            elif not fix:
+                out.append({"item": outer["name"], "issue": say + ".", "severity": "warning", "fixed": False})
             else:
                 f = need / have
                 outer["size"] = {k: round(x * f, 4) for k, x in outer["size"].items()}
@@ -603,8 +615,10 @@ def check(items: list[dict]) -> list[dict]:
         if grow <= 1.0:
             continue
         say = f"{pl['name']} ({_dims(pl['size'])}) is too small for {tall['name'] if grow == 1.1 * tall['size']['h'] / pl['size']['h'] else wide['name']}"
-        if pl.get("source") == "script":
-            out.append({"item": pl["name"], "issue": say + " (the script gives its size: please check).", "severity": "error", "fixed": False})
+        if pl.get("source") in _KEPT:
+            out.append({"item": pl["name"], "issue": say + f" ({_kept_why(pl.get('source'))}: please check).", "severity": "error", "fixed": False})
+        elif not fix:
+            out.append({"item": pl["name"], "issue": say + f": it should be at least {_dims({k: x * grow for k, x in pl['size'].items()})}.", "severity": "warning", "fixed": False})
         else:
             pl["size"] = {k: round(x * grow, 4) for k, x in pl["size"].items()}
             pl["source"] = "fitted"
@@ -643,7 +657,7 @@ def audit(pd: Path, ask: Ask | None = None, lookup: Callable[[str, str], dict] |
     names = [it["name"] for it in items] + [w for it in items for w in it["name"].split() if len(w) > 2]
     _REFUSED.clear()
     if not web:
-        sized = [size_item(it, None) for it in items]
+        sized = _with_table(pd, [size_item(it, None) for it in items])
         findings = check(sized)
         for it in sized:
             if it.get("source") == "script" and hedged(it.get("stated") or ""):
@@ -652,7 +666,7 @@ def audit(pd: Path, ask: Ask | None = None, lookup: Callable[[str, str], dict] |
                                           f"\"{hedged(it['stated'])}\"): write one exact size, for example "
                                           f"{_m(_main(it['size'], it.get('kind') or '')[1])}."})
                 continue
-            if it.get("source") == "script" or it.get("kind") == "celestial" or _NO_SIZE.search(noun(it.get("what") or it["name"])):
+            if it.get("source") in _KEPT or it.get("kind") == "celestial" or _NO_SIZE.search(noun(it.get("what") or it["name"])):
                 continue                            # a real planet has its size; open space has none
             if it.get("source") == "fitted":        # the check above says how big it must be
                 hint = f" (it must be at least {_dims(it['size'])}, width x depth x height, for what goes in it)"
@@ -671,9 +685,9 @@ def audit(pd: Path, ask: Ask | None = None, lookup: Callable[[str, str], dict] |
         ref = (lookup or web_lookup)(queries[it["name"]], it.get("kind") or "") or {}
         it["reference"] = {k: v for k, v in ref.items() if k in ("text", "url", "dims")}
     est = estimate(items, ask)
-    sized = [size_item(it, est.get(it["name"])) for it in items]
+    sized = _with_table(pd, [size_item(it, est.get(it["name"])) for it in items])
     findings = check(sized)
-    unchecked = [it["name"] for it in sized if not (it.get("reference") or {}).get("dims") and it.get("source") != "script"]
+    unchecked = [it["name"] for it in sized if not (it.get("reference") or {}).get("dims") and it.get("source") not in _KEPT]
     if unchecked:
         why = "the web search refused or was not reached" if "ddg" in _REFUSED else "the web gave no agreeing numbers"
         findings.append({"item": "", "severity": "warning", "fixed": False,
@@ -685,6 +699,12 @@ def audit(pd: Path, ask: Ask | None = None, lookup: Callable[[str, str], dict] |
     return doc
 
 
+def _with_table(pd: Path, items: list[dict]) -> list[dict]:
+    """The items with the Sizes table's rows applied (sizes_table.py): the user's sizes override the screenplay's."""
+    import sizes_table
+    return sizes_table.apply(pd, items)
+
+
 def _write(pd: Path, doc: dict) -> None:
     path = pd / FILE                                  # pd / name: a project folder maps it to steps/08_script
     path.parent.mkdir(parents=True, exist_ok=True)
@@ -692,11 +712,17 @@ def _write(pd: Path, doc: dict) -> None:
 
 
 def load(pd: Path) -> dict:
+    """The last audit, with the Sizes table's rows applied (the user's sizes override the screenplay's) and the
+    items the user added; {} when there is neither."""
     try:
         d = json.loads((pd / FILE).read_text(encoding="utf-8"))
-        return d if isinstance(d, dict) else {}
+        d = d if isinstance(d, dict) else {}
     except (OSError, ValueError):
-        return {}
+        d = {}
+    items = _with_table(pd, [it for it in d.get("items") or [] if isinstance(it, dict)])
+    if items or d:
+        d["items"] = items
+    return d
 
 
 def size_of(pd: Path, name: str) -> dict:
