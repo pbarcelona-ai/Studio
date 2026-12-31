@@ -70,7 +70,8 @@ window.V2SizesTable = (() => {
     const body = el("div", { className: "sizes-table__body" });
     const close = el("button", { type: "button", className: "btn btn--primary", textContent: "Close" });
     close.addEventListener("click", () => dlg.close());
-    dlg.append(h, intro, units, say, body, el("div", { className: "sizes-table__buttons" }, close));
+    // the status line sits in the footer pinned to the window's bottom: seen whatever part of the table is in view
+    dlg.append(h, intro, units, body, el("div", { className: "sizes-table__buttons" }, say, close));
     dlg.addEventListener("close", () => dlg.remove());
     document.body.appendChild(dlg);
     dlg.showModal();

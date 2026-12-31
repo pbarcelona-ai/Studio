@@ -3775,6 +3775,26 @@
 .sizes-table__acts .btn + .btn { margin-left: 4px; }
 .sizes-table__deleted ul { list-style: none; padding: 0; margin: 4px 0 0; display: flex; flex-wrap: wrap; gap: 6px 16px; }
 .sizes-table__deleted li { display: inline-flex; gap: 6px; align-items: center; font-size: 13px; }
+/* Step 13's Room layout (room_layout.js) */
+.room-layout { width: min(1100px, 96vw); }
+.room-layout__intro, .room-layout__hint { font-size: 13px; color: var(--c-muted); max-width: 80ch; margin: 4px 0; }
+.room-layout__say { min-height: 1.4em; font-size: 13px; }
+.room-layout fieldset { border: 1px solid var(--c-line); border-radius: 6px; padding: 8px 12px; margin: 0 0 12px; }
+.room-layout legend { font-weight: 600; padding: 0 4px; }
+.room-layout__room { display: flex; flex-wrap: wrap; gap: 10px 18px; align-items: flex-end; }
+.room-layout__field { display: inline-flex; flex-direction: column; gap: 2px; font-size: 12px; }
+.room-layout__len { width: 8em; }
+.room-layout__num { width: 5em; }
+.room-layout__rows { display: flex; flex-direction: column; gap: 8px; margin: 6px 0; }
+.room-layout__row { display: flex; flex-wrap: wrap; gap: 6px 10px; align-items: flex-end; padding-bottom: 8px; border-bottom: 1px solid var(--c-line-soft); }
+.room-layout__row small { font-size: 12px; color: var(--c-muted); align-self: center; }
+.room-layout__acts { display: flex; gap: 8px; margin: 0 0 12px; }
+.room-layout__pics { display: flex; flex-wrap: wrap; gap: 12px; }
+.room-layout__pics figure { margin: 0; flex: 1 1 320px; }
+.room-layout__pics img { width: 100%; height: auto; border: 1px solid var(--c-line); border-radius: 4px; }
+.room-layout__pics figcaption { font-size: 12px; color: var(--c-muted); }
+.room-layout__scale { display: flex; flex-wrap: wrap; gap: 8px 14px; align-items: flex-end; margin-top: 8px; }
+.room-layout__scale > p { flex-basis: 100%; margin: 2px 0; }
 .sizes-table__add { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin: 14px 0 6px; }
 .sizes-table__add h3 { flex-basis: 100%; }
 .sizes-table__add input[type="text"]:last-of-type { min-width: 22ch; }
@@ -3785,7 +3805,12 @@
 .sizes-table__ref { fill: color-mix(in srgb, var(--c-muted) 40%, transparent); stroke: var(--c-muted); stroke-dasharray: 3 2; }
 .sizes-table__label { fill: var(--c-text); font-size: 11px; }
 .sizes-table__label--dim { fill: var(--c-muted); }
-.sizes-table__buttons { display: flex; justify-content: flex-end; margin-top: 10px; }
+.sizes-table__buttons, .room-layout__buttons { position: sticky; bottom: -16px; display: flex; align-items: center; gap: 12px;
+  justify-content: flex-end; margin: 10px -16px -16px; padding: 10px 16px; background: var(--c-sunk); border-top: 1px solid var(--c-line); }
+.sizes-table__buttons .sizes-table__say, .room-layout__buttons .room-layout__say { flex: 1; margin: 0; }
+.room-layout__say.is-error { color: var(--c-danger, #ff8a80); font-weight: 600; }
+.room-layout__len.is-missing { outline: 2px solid var(--c-danger, #ff8a80); outline-offset: 1px; }
+.room-layout input::placeholder { font-style: italic; color: #8a8f98; opacity: 1; }
 .sizes-table .visually-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 .step-files-dialog::backdrop { background: color-mix(in srgb, var(--c-sunk) 70%, transparent); }
 .step-files-dialog h2 { margin: 0 0 10px; font-size: 16px; }

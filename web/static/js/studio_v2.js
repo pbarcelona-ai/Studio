@@ -8130,8 +8130,17 @@
           btnAngles.textContent = "🎥 Make Camera Angles";
         }
       });
+      // the set's room in true size, measured or imported, built in Blender (room_layout.js, set3d.py)
+      const btnRoom = document.createElement("button");
+      btnRoom.type = "button";
+      btnRoom.className = "btn btn--secondary v2-room-layout";
+      btnRoom.style.cssText = "padding:3px 8px;font-size:11px;";
+      btnRoom.textContent = "📐 Room layout";
+      btnRoom.title = "Measure this set's room (or import a model or floor plan) and build it in 3D at its true size";
+      btnRoom.dataset.set = loc.name;
       viewsHdr.appendChild(vCountLbl);
       viewsHdr.appendChild(btnAngles);
+      viewsHdr.appendChild(btnRoom);
       viewsHdr.appendChild(btnAddView);
       setPlateWrap.appendChild(viewsHdr);
 

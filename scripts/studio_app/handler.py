@@ -14,11 +14,12 @@ import threading
 from typing import Any
 from urllib.parse import parse_qs, urlparse
 
+import set3d
 import shares
 from bookkit import SLUG_RE, slugify
 from layout import project_dir as pdir     # a name -> its folder (books/, characters/ or prompts/); see layout.py
 
-from . import audit_log, audit_models, attention, autopilot_run, breakdown_routes, cast_merge, character_links, fidelity_routes, card_shots, preflight, clip_audio_routes, clip_batch, clip_sound, clip_source, clip_writer, clips_routes, collab_routes, crew_routes, describe_routes, edit_routes, engines, film_items, film_run, film_settings_routes, film_tools, gpu_line_routes, inventory_check, keyframe_writer, library_routes, made_from, marketing_hooks, media_routes, mcp_routes, menu_routes, data_folders, model_add, model_inventory, pictures_routes, pipeline_engines, preview_film, prompt_set_routes, readin_routes, reference_prompts_routes, routes_get, routes_post, series_routes, set_views, size_guide, setup_install, sound_routes, sources_routes, step_files_routes, step_lock_routes, styles_routes, upstream_policy_routes, v1_routes, lora_routes  # noqa: F401  (importing them registers the routes)
+from . import audit_log, audit_models, attention, autopilot_run, breakdown_routes, cast_merge, character_links, fidelity_routes, card_shots, preflight, clip_audio_routes, clip_batch, clip_sound, clip_source, clip_writer, clips_routes, collab_routes, crew_routes, describe_routes, edit_routes, engines, film_items, film_run, film_settings_routes, film_tools, gpu_line_routes, inventory_check, keyframe_writer, library_routes, made_from, marketing_hooks, media_routes, mcp_routes, menu_routes, data_folders, model_add, model_inventory, pictures_routes, pipeline_engines, preview_film, prompt_set_routes, readin_routes, reference_prompts_routes, routes_get, routes_post, series_routes, set3d_routes, set_views, size_guide, setup_install, sound_routes, sources_routes, step_files_routes, step_lock_routes, styles_routes, upstream_policy_routes, v1_routes, lora_routes  # noqa: F401  (importing them registers the routes)
 import step_layout
 from .api import ROUTES, Request, dispatch, has_route  # noqa: F401  (ROUTES kept for legacy callers/tests)
 
@@ -483,6 +484,8 @@ class Handler(BaseHTTPRequestHandler):
             return self._source_upload(url)
         if url.path == "/api/describe_upload":
             return self._describe_upload(url)
+        if url.path == "/api/set3d_upload":
+            return self._set3d_upload(url)
         if not has_route("POST", url.path):
             return self._refuse(404, {"error": "not found"})
         size = self._content_length()
@@ -566,6 +569,23 @@ class Handler(BaseHTTPRequestHandler):
             except sources.SourceError as e:
                 return self._json(400, {"error": str(e)})
         return self._json(200, {"added": entry, **sources.summary(book)})
+
+    def _set3d_upload(self, url):
+        """A model or floor plan for a Step 13 set's Room layout, streamed into the set's import folder (set3d_routes.py)."""
+        q = parse_qs(url.query)
+        one = lambda k: (q.get(k) or [""])[0]                       # noqa: E731
+        size = self._content_length() or 0
+        try:
+            set3d.safe_file(one("filename"))
+        except ValueError as e:
+            return self._refuse(400, {"error": str(e)})
+        if size <= 0 or size > set3d.MAX_IMPORT:
+            return self._refuse(400, {"error": f"the file must be 1 byte to {set3d.MAX_IMPORT // 2**20} MB"})
+        try:
+            return self._json(200, set3d_routes.import_file(one("project"), one("set"), one("filename"), self.rfile, size))
+        except (PlanError, OSError) as e:
+            self.close_connection = True
+            return self._json(400, {"error": str(e)})
 
     def _describe_upload(self, url):
         """A clip for Create Anything's Video to Text frame, streamed to the temp folder (describe_routes.py)."""

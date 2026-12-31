@@ -1046,6 +1046,10 @@ def render_set_multi_angle(
     height: int = 576,
 ) -> dict[str, Any]:
     """Render multiple consistent camera angles from one true-scale 3D set blockout and register them in sets_views.json."""
+    import set3d
+    if set3d.has_build(pd, set_name):                 # the user's own room (Step 13's Room layout), not the stock one
+        from local_runners import blender_room
+        return blender_room.multi_angle(pd, slug, set_name, tuple(angles), width, height)
     safe_set = _safe_slug(set_name, "set")
     out_dir = pd / "assets" / "sets" / "blender_3d"
     exports_dir = pd / "exports"
