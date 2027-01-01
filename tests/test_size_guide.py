@@ -115,3 +115,15 @@ def test_places_are_kept_with_the_shot_and_4b_is_not_given_the_guide(tmp_path):
     assert not routes_post._size_guide_model_ok(tmp_path, "S001-01")            # nothing picked: 4B draws
     (tmp_path / "step_models.json").write_text(json.dumps({"18": "flux2-klein-9b"}))
     assert routes_post._size_guide_model_ok(tmp_path, "S001-01") and not routes_post._size_guide_model_ok(tmp_path, "S001-01", "flux2-klein-4b")
+
+
+def test_a_picture_with_no_scale_says_where_to_set_it(pd, monkeypatch):
+    from studio_app import shot_compiler
+    _save()                                                                  # lists the den's main picture
+    monkeypatch.setattr(shot_compiler, "plan_shot", lambda *a, **k: _plan(pd))
+    got = size_guide._size_guide(Request(body={"project": "demo", "shot_id": "S001-01"}))
+    assert "no scale" in got["why"] and got["scale_at"] == {"name": "DEN", "view": "main", "label": "Main view"}
+    assert size_guide._scale_at(pd, pd / "assets/sets/nowhere.png") is None  # a picture no set lists
+    _save(marks=[DOOR, CHAIR], floor=[[0.3, 0.9], [0.7, 0.9]])
+    got = size_guide._size_guide(Request(body={"project": "demo", "shot_id": "S001-01"}))
+    assert got["scale_at"] is None and got["figures"]

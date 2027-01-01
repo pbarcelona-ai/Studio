@@ -397,7 +397,7 @@ def test_a_piece_can_stand_above_the_floor(tmp_path):
     assert lay["items"][0]["above"] == 1.45 and "above" not in lay["items"][1]
     cab = next(b for b in set3d.boxes(tmp_path, lay) if b["name"] == "wall cabinets")
     assert cab["at"][2] == pytest.approx(1.45 + 0.35)
-    with pytest.raises(ValueError, match="reaches 2.70 m up"):
+    with pytest.raises(ValueError, match="reaches 2.7 m up"):
         _save(tmp_path, items=[{"name": "high shelf", "from_left": "0", "from_back": "0", "above": "2.2 m",
                                 "size": {"w": "1 m", "d": "0.3 m", "h": "0.5 m"}}])
     import set3d_finish

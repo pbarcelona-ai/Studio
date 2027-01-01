@@ -45,6 +45,7 @@ from typing import Any
 
 import item_sizes as z
 import sizes_table
+import units
 
 log = logging.getLogger("studio.set3d")
 
@@ -202,9 +203,9 @@ def validate(pd: Path, body: dict[str, Any], old: dict[str, Any] | None = None) 
             sill = o.get("sill")
             row["sill"] = SILL[kind] if sill in (None, "") else _len(sill, what + " (sill: length from the floor up)", zero=True)
             if row["from_left"] + row["width"] > _wall_len(room, wall) + 1e-6:
-                raise ValueError(f"{what} ends {row['from_left'] + row['width']:.3f} m along a wall {_wall_len(room, wall):.3f} m long")
+                raise ValueError(f"{what} ends {units.length(row['from_left'] + row['width'])} along a wall {units.length(_wall_len(room, wall))} long")
             if row["sill"] + row["height"] > room["h"] + 1e-6:
-                raise ValueError(f"{what} reaches {row['sill'] + row['height']:.3f} m up a room {room['h']:.3f} m high")
+                raise ValueError(f"{what} reaches {units.length(row['sill'] + row['height'])} up a room {units.length(room['h'])} high")
             openings.append(row)
         for wall in WALLS:
             mine = sorted((o for o in openings if o["wall"] == wall), key=lambda o: o["from_left"])
@@ -232,10 +233,10 @@ def validate(pd: Path, body: dict[str, Any], old: dict[str, Any] | None = None) 
         size, _ = item_size(pd, row)
         fx, fy = _footprint(size, faces)
         if row["from_left"] + fx > room["w"] + 0.01 or row["from_back"] + fy > room["d"] + 0.01:
-            raise ValueError(f"{name} ({fx:.2f} m by {fy:.2f} m across) does not fit there: the room is {room['w']:.2f} m wide "
-                             f"and {room['d']:.2f} m deep")
+            raise ValueError(f"{name} ({units.length(fx)} by {units.length(fy)} across) does not fit there: the room is "
+                             f"{units.length(room['w'])} wide and {units.length(room['d'])} deep")
         if row.get("above", 0.0) + size["h"] > room["h"] + 0.01:
-            raise ValueError(f"{name} reaches {row.get('above', 0.0) + size['h']:.2f} m up, in a room {room['h']:.2f} m high")
+            raise ValueError(f"{name} reaches {units.length(row.get('above', 0.0) + size['h'])} up, in a room {units.length(room['h'])} high")
         items.append(row)
 
     out = {"format": FORMAT, "kind": "interior", "units": "m", "up": "+z", "front": "-y",
@@ -280,7 +281,7 @@ def sync_sizes(pd: Path, name: str, room: dict[str, float]) -> str:
     if it is None:
         sizes_table.add_item(pd, label, "place", "a set (Step 13)")
     sizes_table.set_row(pd, label, {"typed": {a: f"{room[a]} m" for a in "wdh"}})
-    return f"The Sizes table has {label} at {room['w']} x {room['d']} x {room['h']} m."
+    return f"The Sizes table has {label} at {units.length(room['w'])} x {units.length(room['d'])} x {units.length(room['h'])}."
 
 
 # ---- saving ----------------------------------------------------------------------------------------------------------
@@ -338,8 +339,8 @@ def validate_area(a: dict[str, Any], room: dict[str, float]) -> dict[str, float]
             "from_back": _len(a.get("from_back"), "The area (length from the back wall)", zero=True),
             "w": _len(a.get("w"), "The area's width (a length)"), "d": _len(a.get("d"), "The area's depth (a length)")}
     if area["from_left"] + area["w"] > room["w"] + 0.01 or area["from_back"] + area["d"] > room["d"] + 0.01:
-        raise ValueError(f"the area ({area['w']:.2f} m by {area['d']:.2f} m) does not fit there: the room is "
-                         f"{room['w']:.2f} m wide and {room['d']:.2f} m deep")
+        raise ValueError(f"the area ({units.length(area['w'])} by {units.length(area['d'])}) does not fit there: the room is "
+                         f"{units.length(room['w'])} wide and {units.length(room['d'])} deep")
     return {k: round(v, 4) for k, v in area.items()}
 
 
@@ -530,7 +531,7 @@ def set_model(pd: Path, name: str, fname: str, raw: dict[str, float], unit: str 
     if not all(room[a] > 0 for a in "wdh") and ext != ".svg":
         raise ValueError("the model is flat: it has no size in one direction")
     if max(room.values()) > 2000:
-        raise ValueError(f"at that scale the model is {max(room.values()):.0f} m across: check its units")
+        raise ValueError(f"at that scale the model is {units.length(max(room.values()))} across: check its units")
     layout = {"format": FORMAT, "kind": "interior", "units": "m", "up": "+z", "front": "-y", "set": str(name).strip(),
               "room": room, "openings": [], "items": list(old.get("items") or []),
               "model": {"file": fname, "ext": ext, "scale": round(k, 8), "raw": {a: float(raw.get(a) or 0) for a in "wdh"},

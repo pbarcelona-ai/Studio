@@ -235,7 +235,11 @@ def fix_prompt(pd: Path, order: list[str], faults: list[str]) -> str:
     for f in faults:
         m = re.match(r"(?i)(.+?) is not in the picture", f)
         hit = next((n for n in order if m and _bare(n).lower() == m.group(1).strip().lower()), None)
-        if hit:
+        if re.match(r"(?i)remove\b", f):
+            todo.append(f"{named(f)}, filling the space with the set behind it")
+        elif re.match(r"(?i)make\b", f):
+            todo.append(named(f))
+        elif hit:
             todo.append(f"add {whats[hit]} ({place[hit]} from the left in image 2) at the same size next to the "
                         f"others as in image 2")
         elif re.search(r"(?i)\bextra\b|\btwice\b|\btwo\b", f):

@@ -12950,17 +12950,47 @@
           guide.style.cssText = "font-size:11px;padding:3px 8px;margin:4px 0";
           guide.textContent = "📏 Size guide";
           guide.title = "See the characters at their true size in this set, and move them";
-          guide.addEventListener("click", async () => {
+          // why there is no guide is said under the button (the page's status line is at the top, out of sight)
+          const guideWhy = document.createElement("div");
+          guideWhy.className = "v2-kf-size-guide-why";
+          guideWhy.setAttribute("role", "status");
+          guideWhy.hidden = true;
+          const openGuide = async () => {
             guide.disabled = true;
+            guideWhy.hidden = true;
+            guideWhy.textContent = "";
             try {
-              const why = await window.V2SizeGuide.shotGuide({ project: v2KfState.project, scene: sc.id, shot, callApi,
+              const no = await window.V2SizeGuide.shotGuide({ project: v2KfState.project, scene: sc.id, shot, callApi,
                 done: async () => { await loadV2Keyframes(); setV2KfStatus(`✓ ${shot.id}: places saved. Generate the picture again to use them.`); } });
-              if (why) setV2KfStatus(`${shot.id}: ${why}`, true);
+              if (no) {
+                const words = typeof no === "string" ? no : no.why;
+                const at = typeof no === "string" ? null : no.scaleAt;
+                guideWhy.append(document.createTextNode("📏 " + (at ? `${at.name} (${at.label}) has no scale yet: mark something of known height on it, then the guide opens.` : words)));
+                if (at) {
+                  const fix = document.createElement("button");
+                  fix.type = "button";
+                  fix.className = "btn btn--secondary";
+                  fix.textContent = "Set scale on this picture";
+                  fix.addEventListener("click", () => window.V2SizeGuide.setScale({ project: v2KfState.project, name: at.name, view: at.view, label: at.label, callApi,
+                    done: async (kept) => { if (kept) openGuide(); } })
+                    .catch(err => { guideWhy.textContent = "Could not open the scale: " + (err.message || err); }));
+                  guideWhy.append(" ", fix);
+                } else if (/no scale/.test(words)) {
+                  guideWhy.append(" This picture is not listed on a set's card in Step 13; choose another set picture, or use 🎬 Shot setup (it sizes everyone from the set's 3D room).");
+                } else if (/Close-ups/.test(words)) {
+                  guideWhy.append(" 🎬 Shot setup places and sizes the character from the set's 3D room for any framing.");
+                }
+                guideWhy.hidden = false;
+                setV2KfStatus(`${shot.id}: ${words}`, true);
+              }
             } catch (err) {
-              setV2KfStatus("Could not open the size guide: " + (err.message || err), true);
+              guideWhy.textContent = "Could not open the size guide: " + (err.message || err);
+              guideWhy.hidden = false;
             } finally { guide.disabled = false; }
-          });
+          };
+          guide.addEventListener("click", openGuide);
           card.appendChild(guide);
+          card.appendChild(guideWhy);
         }
       }
       (shot.cast_notes || []).forEach(t => {              // who the scene check changed or left out (keyframe_context.scene_forms)

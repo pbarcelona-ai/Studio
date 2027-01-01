@@ -32,6 +32,8 @@ log = logging.getLogger("studio.size_guide")
 CAMERA_M = 1.5                      # a room is usually photographed from about here
 SEATED = 0.62                       # a person sitting on the floor or a low seat reaches this share of their height
 LYING = 0.35                        # a person lying down
+# the share of the standing picture left when the pose has no picture of its own (shot_setup.POSE_HEIGHT)
+POSE_KEEP = {"sit": SEATED, "lie": LYING, "bend": 0.75, "crouch": 0.6, "head_down": 0.8}
 FLOOR = [[0.4, 0.88], [0.6, 0.88]]        # the free floor when none is marked
 GUIDE_DIR = ("assets", "previs", "size_guides")
 # how much of the picture's height the main figure fills in the closer shots; the wide ones keep the whole set
@@ -76,7 +78,7 @@ def digest(png: Path) -> str:
 
 def compose(plate: Path, figures: list[dict[str, Any]], scale: dict[str, float], out: Path, *, fill: float = 0.0) -> dict[str, Any]:
     """The set's picture with the figures in it, saved to `out`. `figures`: [{"name", "picture", "height_m", "x", "y",
-    "pose": "stand" | "sit" | "lie"}], x and y where it touches the floor (shares); with "share" (its standing height as a
+    "pose": "stand" | one of POSE_KEEP}], x and y where it touches the floor (shares); with "share" (its standing height as a
     share of the picture's height, from a 3D camera: shot_setup.py) the scale is not needed. `fill`: how much of the frame's height the
     first figure fills (0: the whole set's picture). Returns {"box": the part of the plate used, "figures": [...]}."""
     from PIL import Image, ImageDraw, ImageFilter
@@ -94,8 +96,8 @@ def compose(plate: Path, figures: list[dict[str, Any]], scale: dict[str, float],
         if full < 6:
             continue
         cut = cut.resize((max(1, round(cut.width * full / cut.height)), max(1, round(full))), Image.LANCZOS)
-        if f.get("pose") in ("sit", "lie"):                    # what is left above the floor: the head keeps its true size
-            keep = SEATED if f["pose"] == "sit" else LYING
+        if f.get("pose") in POSE_KEEP:                         # what is left above the floor: the head keeps its true size
+            keep = POSE_KEEP[f["pose"]]
             cut = cut.crop((0, 0, cut.width, max(1, round(cut.height * keep))))
         x, y = round(f["x"] * w - cut.width / 2), round(f["y"] * h - cut.height)
         shade = Image.new("L", base.size, 0)
@@ -396,6 +398,29 @@ def _set_scale(r: Request) -> dict[str, Any]:
             "cast": [{"name": n.upper(), "m": round(h["m"], 3), "height": words(h["m"])} for n, h in heights(pd).items()]}
 
 
+def _scale_at(pd: Path, plate: Path, set_name: str = "") -> dict[str, str] | None:
+    """The set and view whose picture `plate` is ({"name", "view", "label"}), where its scale marks are kept: a set's listed
+    view, else the main picture of the shot's set (`set_name`, as Set scale finds it with no record); None when it is
+    neither (a picture only on disk)."""
+    from . import routes_post, set_views
+    want = Path(plate).resolve()
+    for key, rec in routes_post._load_sets_views_doc(pd)["sets"].items():
+        if not isinstance(rec, dict):
+            continue
+        name = str(rec.get("name") or key)
+        for v in rec.get("views") or []:
+            rel = str(v.get("converted_image") or "") if isinstance(v, dict) else ""
+            if rel and (pd / rel).resolve() == want:
+                return {"name": name, "view": str(v.get("id") or set_views.MAIN), "label": str(v.get("label") or v.get("id") or "")}
+        main = set_views.main_picture(pd, name)
+        if main is not None and main.resolve() == want:
+            return {"name": name, "view": set_views.MAIN, "label": "Main view"}
+    main = set_views.main_picture(pd, set_name) if set_name else None
+    if main is not None and main.resolve() == want:
+        return {"name": set_name, "view": set_views.MAIN, "label": "Main view"}
+    return None
+
+
 @route("POST", "/api/v2_size_guide")
 def _size_guide(r: Request) -> dict[str, Any]:
     """Step 18: what a shot's size guide shows, for the page to draw and drag. Nothing is saved."""
@@ -411,6 +436,8 @@ def _size_guide(r: Request) -> dict[str, Any]:
     why = got.get("why") or ("" if routes_post._size_guide_model_ok(pd, sid) else
                              "FLUX.2 Klein 4B does not follow the size guide. Choose FLUX.2 Klein 9B at the top of Step 18.")
     plate = got.get("plate")
-    return {"status": "ok", "why": why, "image_url": _url(slug, pd, plate) if plate else "",
+    # a picture with no scale yet: which set and view it is, so the page can open Set scale on it right there
+    scale_at = _scale_at(pd, plate, str(plan.get("set") or "")) if plate and got.get("plate") and got.get("scale") is None and "no scale" in why else None
+    return {"status": "ok", "why": why, "scale_at": scale_at, "image_url": _url(slug, pd, plate) if plate else "",
             "pic": digest(plate) if plate else "", "scale": got.get("scale"), "closer": bool(got.get("fill")), "off": is_off(plan),
             "figures": [_shown(slug, pd, f) for f in got.get("figures") or []]}

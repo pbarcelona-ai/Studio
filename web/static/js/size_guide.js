@@ -161,7 +161,8 @@ window.V2SizeGuide = (() => {
 
   async function shotGuide({ project, scene, shot, callApi, done }) {
     const info = await callApi("/api/v2_size_guide", { project, shot_id: shot.id });
-    if (info.why && !info.figures.length) return info.why;
+    // no guide for this shot: why, and (a picture with no scale yet) the set and view to set its scale on
+    if (info.why && !info.figures.length) return { why: info.why, scaleAt: info.scale_at || null };
     const ui = frame(`Size guide: ${shot.id}`, "Everyone is at their true size for this set. Drag them to where they stand in this shot. They get smaller as they go farther away."
       + (info.closer ? " Studio then moves the camera in on the first one for this closer shot." : ""), info.image_url);
     const layer = el("div", { className: "size-guide__layer" });

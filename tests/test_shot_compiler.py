@@ -46,12 +46,12 @@ def _png(p: Path) -> Path:
     return p
 
 
-def _plan(pd: Path, sid: str) -> dict:
+def _plan(pd: Path, sid: str, changes: dict | None = None) -> dict:
     with patch("character_tokens.list_characters", return_value=[]), \
          patch("character_tokens.load_character", return_value=None), \
          patch("continuity_book.load", return_value=json.loads((pd / "kf_demo.json").read_text(encoding="utf-8"))):
         ctx = keyframe_context.load_keyframe_project_context("kf_demo", pd)
-        return shot_compiler.plan_shot(pd, "kf_demo", sid, ctx=ctx)
+        return shot_compiler.plan_shot(pd, "kf_demo", sid, ctx=ctx, changes=changes)
 
 
 def test_compiled_prompt_binds_pictures_by_role_and_never_redescribes(tmp_path: Path) -> None:
@@ -330,3 +330,21 @@ def test_the_scenes_acting_notes_are_the_expression_of_a_shot_without_one(tmp_pa
     except RuntimeError:
         pass
     assert seen["sh"]["expression"] == "Sam is quietly thrilled" and "expression" not in sh   # the shot list is not changed
+
+
+def test_a_prop_with_no_picture_and_no_words_is_a_sentence(tmp_path: Path) -> None:
+    """A prop with nothing but its name went in as a stray fragment ("patterned area rug.")."""
+    pd = _project(tmp_path)
+    shots = json.loads((pd / "shots" / "shotlist.json").read_text(encoding="utf-8"))
+    shots["scenes"][0]["shots"][0]["props"] = ["patterned area rug"]
+    (pd / "shots" / "shotlist.json").write_text(json.dumps(shots), encoding="utf-8")
+    p = _plan(pd, "S001-01")["prompt"]
+    assert "A patterned area rug is in the shot." in p and " patterned area rug." not in p
+
+
+def test_shot_setups_lens_sentence_follows_the_framing_line(tmp_path: Path) -> None:
+    pd = _project(tmp_path)
+    lens = "Shot on a 24 mm wide-angle lens: deep perspective; everything in sharp focus from front to back."
+    p = _plan(pd, "S001-01", {"lens": lens})["prompt"]
+    assert lens in p
+    assert "mm wide-angle" not in _plan(pd, "S001-01")["prompt"]              # a shot not laid out has none

@@ -31,6 +31,7 @@ from .adapt import adaptation_edit, budget_data, cast_lock_edit, grading_edit, s
 from .chapters import chapter_edit_action
 from .export import credits_set, export_step, share_create, share_revoke
 from .cleanup import cleanup_delete, trash_files
+from . import keyframe_busy
 from .common import SETS_VIEWS_LOCK, write_whole, PlanError, resolve_project_file
 from .config import ADULT_FLAG, ENV_PATH, PROJECTS, ROOT
 import studio_paths  # noqa: E402  (the projects and books folders the user chose)
@@ -4682,10 +4683,11 @@ def _render_compiled_keyframe(r: Request, slug: str, pd: Path, shot_id: str, pro
     setup_note: dict[str, Any] = {}
     if setup is not None:
         # is each character where it was put, and the same character as its picture (the local vision model)
+        looked = shot_setup._file_digest(out_png)           # the picture the checks look at (another tool may replace it)
         checks = shot_setup.identity_checks(pd, out_png, setup["res"]) if out_png.is_file() else []
         setup_note = {"camera": setup["res"]["cam"].get("label"), "model": setup["model"], "guide": str(guide["path"]),
-                      "checks": checks}
-        shot_setup.update(pd, lambda d: d["shots"].setdefault(shot_id, {}).update(checks=checks, kept=None))
+                      "checks": checks, "picture": looked}
+        shot_setup.update(pd, lambda d: d["shots"].setdefault(shot_id, {}).update(checks=checks, checks_for=looked, kept=None))
     keyframe_store.record_render(pd, shot_id, {
         "at": time.strftime("%Y-%m-%d %H:%M:%S"),
         "prompt": prompt,
@@ -4754,6 +4756,7 @@ def cast_records_strip(text: str) -> str:
 
 
 @route("POST", "/api/v2_keyframe_render")
+@keyframe_busy.one_at_a_time("Drawing the keyframe")
 def _v2_keyframe_render(r: Request):
     """Generate or upload a storyboard keyframe PNG in <project>/keyframes/<shot_id>.png."""
 
@@ -5115,6 +5118,7 @@ def _v2_keyframe_anchor(r: Request):
 
 
 @route("POST", "/api/v2_keyframe_clone_edit")
+@keyframe_busy.one_at_a_time("Clone and edit")
 def _v2_keyframe_clone_edit(r: Request):
     """Clone a previous shot or Scene Anchor into <shot_id>.png, optionally applying a low-strength targeted action edit."""
     import shutil
@@ -5248,6 +5252,7 @@ def _v2_keyframe_clone_edit(r: Request):
 
 
 @route("POST", "/api/v2_keyframe_mask_inpaint")
+@keyframe_busy.one_at_a_time("Painting over part of the keyframe")
 def _v2_keyframe_mask_inpaint(r: Request):
     """Pixel-locked masked inpainting for a Step 18 keyframe using Canvas Studio box/lasso regions.
 
@@ -5393,6 +5398,7 @@ def _v2_keyframe_mask_inpaint(r: Request):
 
 
 @route("POST", "/api/v2_keyframe_angle_shift")
+@keyframe_busy.one_at_a_time("Render Angle")
 def _v2_keyframe_angle_shift(r: Request):
     """Generate a new camera angle of the Scene Anchor / previous shot / Step 13 Set Plate via ComfyUI `apps/angles` (Qwen-Image-Edit) with free local Kontext/FLUX.2 fallback."""
     from studio_app import keyframe_context
@@ -6025,6 +6031,7 @@ def _v2_keyframe_prompts_save(r: Request):
 
 
 @route("POST", "/api/v2_keyframe_edit")
+@keyframe_busy.one_at_a_time("Editing the keyframe")
 def _v2_keyframe_edit(r: Request):
     """Apply an ordered cascade of modification boxes to an existing unlocked Step 18 keyframe image."""
     slug = str(r.body.get("project") or "").strip()
@@ -6215,6 +6222,7 @@ def _v2_keyframe_lock(r: Request):
 
 
 @route("POST", "/api/v2_keyframe_delete")
+@keyframe_busy.one_at_a_time("Deleting the keyframe")
 def _v2_keyframe_delete(r: Request):
     """Delete an individual unlocked Step 18 keyframe PNG so it is not used as a reference."""
     slug = str(r.body.get("project") or "").strip()
@@ -12292,6 +12300,7 @@ def _v2_turnaround_sheet(r: Request):
 
 
 @route("POST", "/api/v2_keyframe_hybrid_pass")
+@keyframe_busy.one_at_a_time("The hybrid pass")
 def _v2_keyframe_hybrid_pass(r: Request):
     """Two-Pass 2D-Meets-Realism Keyframe Renderer:
     - pass_num=1: Render Live-Action Plate with planned empty spaces (FREE SPACE gaps) -> keyframes/<sid>_pass1.png

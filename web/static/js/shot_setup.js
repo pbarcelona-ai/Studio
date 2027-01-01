@@ -22,8 +22,12 @@ window.V2ShotSetup = (() => {
     if (!r.ok) throw new Error(j.error || r.statusText || `HTTP ${r.status}`);
     return j;
   }
-  const m = (v) => (v || v === 0) && v !== "" ? `${+Number(v).toFixed(2)} m` : "";
-  const POSE_WORDS = { stand: "Standing", sit: "Sitting", lie: "Lying" };
+  // lengths in Studio's units (units.js); a box filled from a stored length gives it back exactly unless changed
+  const m = (v) => (v || v === 0) && v !== "" ? window.StudioUnits.len(v, 2) : "";
+  const val = (i) => window.StudioUnits.read(i);
+  const imperial = () => window.StudioUnits.get() === "imperial";
+  const POSE_WORDS = { stand: "Standing", sit: "Sitting", lie: "Lying", bend: "Bending at the waist",
+    crouch: "Bending at the knees (crouching)", head_down: "Head down (eating, sniffing)" };
   // what a background job is called while it runs, when it is done, and when it fails
   const JOBS = {
     "Making the 3D preview": ["Blender is making the preview", "The preview is made. Check the camera and the places.", "No preview: "],
@@ -31,10 +35,14 @@ window.V2ShotSetup = (() => {
     "Making the guide": ["Making the guide", "The guide is made: the set from this camera with everyone in place.", "No guide: "],
     "Drawing the keyframe": ["Drawing the keyframe", "The keyframe is drawn. Check it below.", "The keyframe was not drawn: "],
     "Fixing the keyframe with the edit model": ["The edit model is fixing the keyframe", "Fixed. Check it below.", "Not fixed: "],
+    "Checking the keyframe": ["The vision model is checking the keyframe", "Checked. See below.", "Not checked: "],
+    "Drawing the pose picture": ["The edit model is drawing the pose picture, then the vision model checks it (up to 3 tries)",
+      "The pose picture is drawn. Check it under How each character is seen, then Keep it.", "No pose picture: "],
   };
 
   const JOBS_BY_ACTION = { preview: "Making the 3D preview", draw_set: "Drawing the set from this camera", guide: "Making the guide",
-    draw: "Drawing the keyframe", fix: "Fixing the keyframe with the edit model" };
+    draw: "Drawing the keyframe", fix: "Fixing the keyframe with the edit model", check: "Checking the keyframe",
+    pose_make: "Drawing the pose picture" };
 
   async function open(shotId, onClose) {
     const slug = project();
@@ -51,7 +59,15 @@ window.V2ShotSetup = (() => {
     const body = el("div", { className: "room-layout__body" });
     const close = el("button", { type: "button", className: "btn btn--primary", textContent: "Close" });
     close.addEventListener("click", () => dlg.close());
-    dlg.append(h, intro, body, el("div", { className: "room-layout__buttons" }, say, close));
+    await window.StudioUnits.ready();
+    // switching units: drawn again in the new units when nothing typed is waiting to be saved, else only the boxes not
+    // changed since they were filled are rewritten (what the user typed stays as typed)
+    const unitPick = window.StudioUnits.picker((u) => {
+      const typed = [...body.querySelectorAll("input[data-metres]")].some(i => String(i.value || "").trim() !== i.dataset.shown);
+      const said = `Lengths are shown in ${u} units now.`;
+      if (typed || !st || st.working) { window.StudioUnits.refresh(body); tell(said); } else run({}, said);
+    });
+    dlg.append(h, intro, unitPick, body, el("div", { className: "room-layout__buttons" }, say, close));
     dlg.addEventListener("close", () => { dlg.remove(); if (onClose) onClose(); });
     document.body.appendChild(dlg);
     dlg.showModal();
@@ -66,6 +82,8 @@ window.V2ShotSetup = (() => {
         const job = JOBS[JOBS_BY_ACTION[req.action]];
         // a job that finished (or failed) before the first answer came back: say how it went, not "Saved."
         if (job && !st.working && JOBS_BY_ACTION[req.action] === st.work_what) {
+          // the answer may have been put together just before the job ended: ask again, so the pictures say fresh
+          try { st = await api({}); } catch (e) { /* the first answer is still shown */ }
           tell(st.work_error ? job[2] + st.work_error : job[1], !!st.work_error);
         } else {
           tell(st.note || done || "Saved.");
@@ -159,14 +177,15 @@ window.V2ShotSetup = (() => {
       const send = (change) => run({ action: "camera_save", camera: Object.assign({}, c, { base: base.value, aim: aim.value,
         framing: framing.value }, change) }, "Camera saved.", () => run({ action: "preview" }));
       [base, aim, framing].forEach(s => s.addEventListener("change", () => send({})));
-      const num = (k, d) => (+c[k] || 0) + d;
+      const num = (k, d) => +((+c[k] || 0) + d).toFixed(4);
+      const near = imperial() ? 0.3048 : 0.25, lift = imperial() ? 0.1524 : 0.2;     // 1 ft and 6 in, or 0.25 m and 0.2 m
       const moves = el("div", { className: "room-layout__acts shot-setup__moves" },
         btn("⟲ Turn left", () => send({ turn: num("turn", -15) }), "", "Turn the camera 15° round what it looks at"),
         btn("Turn right ⟳", () => send({ turn: num("turn", 15) }), "", "Turn the camera 15° round what it looks at"),
-        btn("Closer", () => send({ closer: num("closer", 0.25) }), "", "Move the camera 0.25 m towards what it looks at"),
-        btn("Back", () => send({ closer: num("closer", -0.25) }), "", "Move the camera 0.25 m away"),
-        btn("Higher", () => send({ up: num("up", 0.2) }), "", "Raise the camera 0.2 m"),
-        btn("Lower", () => send({ up: num("up", -0.2) }), "", "Lower the camera 0.2 m"),
+        btn("Closer", () => send({ closer: num("closer", near) }), "", `Move the camera ${m(near)} towards what it looks at`),
+        btn("Back", () => send({ closer: num("closer", -near) }), "", `Move the camera ${m(near)} away`),
+        btn("Higher", () => send({ up: num("up", lift) }), "", `Raise the camera ${m(lift)}`),
+        btn("Lower", () => send({ up: num("up", -lift) }), "", `Lower the camera ${m(lift)}`),
         btn("Wider lens", () => send({ zoom: +((+c.zoom || 1) / 1.2).toFixed(3) }), "", "See more of the room"),
         btn("Narrower lens", () => send({ zoom: +((+c.zoom || 1) * 1.2).toFixed(3) }), "", "See less of the room, bigger"),
         btn("Back to the shot list's camera", () => run({ action: "camera_reset" }, "", () => run({ action: "preview" }))));
@@ -200,7 +219,7 @@ window.V2ShotSetup = (() => {
         const fl = x + room.w / 2, fb = room.d / 2 - y;
         if (fl < 0 || fl > room.w || fb < 0 || fb > room.d) { tell("That is outside the room: click inside its walls.", true); return; }
         const row = rows.find(x => x.name === placing);
-        if (row) { row.fl.value = m(fl); row.fb.value = m(fb); }
+        if (row) { row.fl.value = m(fl); row.fb.value = m(fb); }     // typed, as if by hand: read as shown
         tell(`${placing}: ${m(fl)} from the left wall, ${m(fb)} from the back wall. Press Save the places to keep it.`);
       });
       return stage;
@@ -211,10 +230,10 @@ window.V2ShotSetup = (() => {
       const list = el("div", { className: "room-layout__rows" });
       const guessed = (st.places || []).some(p => p.guessed);
       (st.places || []).forEach(p => {
-        const fl = txt(m(p.from_left), `${p.name}: length from the left wall`, "2.5 m");
-        const fb = txt(m(p.from_back), `${p.name}: length from the back wall`, "1.5 m");
+        const fl = window.StudioUnits.fill(txt("", `${p.name}: length from the left wall`, imperial() ? "8 ft" : "2.5 m"), p.from_left);
+        const fb = window.StudioUnits.fill(txt("", `${p.name}: length from the back wall`, imperial() ? "5 ft" : "1.5 m"), p.from_back);
         const faces = pick((st.facings || []).map(x => [x.key, x.label]), p.faces, `${p.name}: faces`);
-        const pose = pick((st.poses || []).map(x => [x, POSE_WORDS[x]]), p.pose, `${p.name}: pose`);
+        const pose = pick((p.poses || st.poses || []).map(x => [x, POSE_WORDS[x] || x]), p.pose, `${p.name}: pose`);
         const on = pick([["", "The floor"], ...(st.furniture || []).map(n => [n, n])], p.on || "", `${p.name}: on`);
         const holds = txt(p.holds || "", `${p.name}: holds`, "a toy rocket");
         const put = btn("Put on the plan", () => { placing = p.name; tell(`Click on the plan (above) where ${p.name} is.`); });
@@ -227,7 +246,7 @@ window.V2ShotSetup = (() => {
       });
       const save = btn("Save the places", () => {
         const places = {};
-        rows.forEach(r => { places[r.name] = { from_left: r.fl.value, from_back: r.fb.value, faces: r.faces.value, pose: r.pose.value,
+        rows.forEach(r => { places[r.name] = { from_left: val(r.fl), from_back: val(r.fb), faces: r.faces.value, pose: r.pose.value,
           on: r.on.value, holds: r.holds.value }; });
         run({ action: "places_save", places }, "", () => run({ action: "preview" }));
       }, "btn--secondary");
@@ -286,15 +305,74 @@ window.V2ShotSetup = (() => {
         wrap.append(el("figure", {}, img, field(name, s)));
       });
       const names = Object.keys(st.views || {});
+      // a character who sits or lies: their pose picture, drawn once from the front picture and kept for every such shot
+      const poses = el("div", { className: "shot-setup__poses" }, ...Object.entries(st.pose_pictures || {}).map(([name, pz]) => {
+        const ck = pz.check || {};
+        const say = !pz.url ? `${name} is ${pz.label} here but has no picture of that yet: the guide shows the standing picture `
+            + "cut off. Make one (the edit model draws it from the front picture, about a minute)."
+          : pz.kept ? `Kept: the guide shows ${name} ${pz.label}.`
+          : (ck.ran ? (ck.passed ? `The check passed${ck.tries > 1 ? ` on try ${ck.tries}` : ""}: the same character, in the pose, whole. `
+            : `${ck.tries > 1 ? `None of ${ck.tries} tries passed the check; the last one: ` : ""}${ck.why} `) : "Not checked yet. ")
+            + "Keep it to use it in the guide.";
+        return el("figure", { className: "shot-setup__pose" },
+          pz.url ? el("img", { src: pz.url, alt: `${name}, ${pz.label}`, className: "shot-setup__thumb" }) : null,
+          el("figcaption", {}, el("strong", { textContent: `${name}, ${pz.label}` }),
+            el("span", { className: ck.ran && !ck.passed && !pz.kept ? "is-error" : "", textContent: " " + say }),
+            el("span", { className: "room-layout__acts" },
+              btn(pz.url ? "Make it again" : `Make the ${pz.label} picture`, () => run({ action: "pose_make", name }), "btn--secondary"),
+              pz.url && !pz.kept ? btn("Keep it", () => {
+                if (ck.ran && !ck.passed && !window.confirm(`The check says: ${ck.why}\n\nKeep this picture anyway?`)) return;
+                run({ action: "pose_keep", name }, "", () => run({ action: "guide", anyway: true }));
+              },
+                "btn--primary", "Use this picture in the guide (then the guide is made again)") : null)));
+      }));
       return section("views", "How each character is seen", false,
         el("p", { className: "room-layout__hint", textContent: names.length ? "The Step 12 picture of each character that the "
           + "keyframe model gets, worked out from which way they face and where the camera is." : "Nobody is in this shot." }),
         wrap,
+        Object.keys(st.pose_pictures || {}).length ? el("h4", { textContent: "Pose pictures (sitting, lying, bending, head down)" }) : null,
+        Object.keys(st.pose_pictures || {}).length ? poses : null,
         names.length ? el("div", { className: "room-layout__acts" }, btn("Save the pictures", () => {
           const views = {};
           names.forEach(n => { views[n] = sels[n].value; });
           run({ action: "views_save", views });
         }, "btn--secondary")) : null);
+    }
+
+    // every picture of the room (its angles, other sets of the same room, Blender views): the one the keyframe uses, and the
+    // look of the set drawn from this camera. Kept in the shot list (set_view), as the Step 18 card's Set view.
+    function setPicturePart() {
+      const sp = st.set_pictures || {};
+      const opts = sp.options || [];
+      if (!opts.length) return null;
+      const choose = async (id, words) => {
+        tell("Saving…");
+        try {
+          await post("/api/shot_edit", { project: slug, scene: sp.scene, n: Number(sp.n), action: "edit", fields: { set_view: id } });
+          await run({}, id ? `The set's picture is ${words} now. Make the guide and draw again to use it.`
+            : "The set's picture is chosen by the camera again.");
+        } catch (e) { tell("Not saved: " + (e.message || e), true); }
+      };
+      const tile = (id, label, url) => {
+        const on = (sp.chosen || "") === id;
+        const b = el("button", { type: "button", className: "shot-setup__tile" + (on ? " is-on" : "") },
+          // no Save-as button on these pictures: a button inside the tile's button is not allowed (media_save_as.js)
+          url ? el("img", { src: url, alt: "", loading: "lazy", "data-no-save-as": "1" }) : el("span", { className: "shot-setup__auto", textContent: "Auto" }),
+          el("span", { textContent: label }));
+        b.setAttribute("aria-pressed", on ? "true" : "false");
+        b.title = on ? "This is the set's picture" : "Use this picture";
+        b.addEventListener("click", () => { if (!on) choose(id, label); });
+        return b;
+      };
+      const grid = el("div", { className: "shot-setup__tiles" },
+        tile("", `Chosen by the camera (${sp.by === "user" ? "automatic" : sp.now || "Main view"})`, ""),
+        ...opts.map(o => tile(o.id, o.label, o.url)));
+      return section("setpic", "The set's picture", false,
+        el("p", { className: "room-layout__hint", textContent: `Every picture of ${st.set || "this set"}'s room (its angles, other sets of the `
+          + `same room, and 3D room views). The one picked is the set the keyframe is drawn in, and the look of the set drawn from `
+          + `this camera. Now: ${sp.now || "Main view"}${sp.by === "user" ? " (your pick)" : sp.by === "camera" ? " (from the shot's camera words)" : ""}. `
+          + "The same choice as the Set view on the shot's card." }),
+        grid);
     }
 
     function promptPart() {
@@ -316,13 +394,29 @@ window.V2ShotSetup = (() => {
         el("p", { className: "room-layout__hint", textContent: st.has_look === false ? `${st.set} has no set picture yet: make it in `
           + "Step 13 first, it gives the drawn set its look." : "Make the guide: the set is drawn from this camera in the set "
           + "picture's look (about half a minute), then everyone is put in at the size the camera sees them." }),
-        el("div", { className: "room-layout__acts" }, btn("Make the guide", () => run({ action: "guide" }), "btn--secondary"),
+        el("div", { className: "room-layout__acts" }, btn("Make the guide", () => { const go = goAhead(); if (go) run(Object.assign({ action: "guide" }, go)); }, "btn--secondary"),
           field("The model that draws", model)),
         made,
         el("h4", { textContent: "The pictures the keyframe model gets" }), pics,
         el("h4", { textContent: "The prompt, sentence by sentence (where each comes from)" }), sents,
         (pr.lint || []).length ? el("h4", { textContent: "To check" }) : el("p", { className: "room-layout__hint", textContent: "Nothing to check in the prompt." }),
         lint);
+    }
+
+    // what to put right before drawing: someone the camera cuts off (the guide waits for it), an empty 3D room, a view
+    // that does not match the camera
+    const cutOff = () => (st.warnings || []).filter(w => w.kind === "frame");
+    const goAhead = () => {
+      const cut = cutOff();
+      if (!cut.length) return {};
+      return window.confirm(cut.map(w => w.text).join("\n\n") + "\n\nGo ahead anyway?") ? { anyway: true } : null;
+    };
+    function warningsPart() {
+      const ws = st.warnings || [];
+      if (!ws.length) return null;
+      return el("div", { className: "shot-setup__warnings", role: "status" },
+        el("h4", { textContent: "Before you draw" }),
+        el("ul", {}, ...ws.map(w => el("li", { className: w.kind === "frame" ? "is-error" : "is-warn", textContent: w.text }))));
     }
 
     function drawPart() {
@@ -335,8 +429,13 @@ window.V2ShotSetup = (() => {
             + ". Draw again for another try, or Fix with the edit model; How to: fix a wrong keyframe (at the top) says what to change." }));
       }
       (kf.checks || []).forEach(c => checks.append(el("li", { className: c.passed ? "is-ok" : "is-error",
-        textContent: c.passed ? `${c.name}: in their place and looks like their picture.` : c.why })));
-      if (kf.url && !cc.ran && !(kf.checks || []).length) {
+        textContent: c.passed ? (c.check === "count" ? "Everyone: each character once, nobody extra."
+          : `${c.name}: in their place and looks like their picture.`) : c.why })));
+      if (kf.changed) {
+        checks.append(el("li", { className: "is-warn" }, "This picture was changed by another tool (Render Angle, an edit or the "
+          + "card's draw) after the last checks, so they are not shown. ",
+          btn("Check this picture", () => run({ action: "check" }), "btn--secondary")));
+      } else if (kf.url && !cc.ran && !(kf.checks || []).length) {
         checks.append(el("li", { className: "is-warn", textContent: "Not checked: the local vision model (Ollama) did not answer." }));
       }
       const failed = (kf.checks || []).some(c => !c.passed);
@@ -347,7 +446,8 @@ window.V2ShotSetup = (() => {
           btn(kf.url ? "Draw again (new seed)" : "Draw the keyframe", () => {
             if (kf.kept && !window.confirm("This keyframe is kept (locked, so no automatic run draws it again). Draw it again "
               + "anyway? The lock comes off; press Keep it again when the new one is right.")) return;
-            run({ action: "draw", fresh: !!kf.url, unkeep: !!kf.kept });
+            const go = goAhead();
+            if (go) run(Object.assign({ action: "draw", fresh: !!kf.url, unkeep: !!kf.kept }, go));
           }, "btn--primary"),
           kf.url ? btn("Fix with the edit model", () => failed ? run({ action: "fix" })
             : tell("The checks found nothing to fix. Draw again for another try, or Keep it.", true), "btn--secondary") : null,
@@ -361,10 +461,11 @@ window.V2ShotSetup = (() => {
       body.textContent = "";
       body.append(guides());
       if (st.why) {
-        body.append(el("p", { className: "room-layout__hint shot-setup__why", textContent: st.why }), promptPart(), drawPart());
+        body.append(el("p", { className: "room-layout__hint shot-setup__why", textContent: st.why }), setPicturePart(), promptPart(), drawPart());
         return;
       }
-      body.append(cameraPart(), placesPart(), momentPart(), viewsPart(), promptPart(), drawPart());
+      body.append(...[warningsPart(), cameraPart(), placesPart(), momentPart(), viewsPart(), setPicturePart(), promptPart(), drawPart()]
+        .filter(Boolean));
     }
 
     tell("Loading…");

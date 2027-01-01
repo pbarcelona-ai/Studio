@@ -146,7 +146,47 @@ def options(ctx: dict[str, Any], plate: Path | None) -> list[dict[str, Any]]:
             if v.get("source") == "angle" and not current:
                 label += ", from an older picture"
             out.append({"id": f"{key}/{v['id']}", "view": v["id"], "label": label, "path": pd / rel, "auto": current})
+    out += _room_files(plate, out, sets)
     seen[str(plate)] = out
+    return out
+
+
+def _family(stem: str) -> str:
+    """The room a set picture's name is of: "living_room", "the_living_room" and "living_room_2" are one room."""
+    return re.sub(r"_?\d+$", "", re.sub(r"^the_", "", stem.lower()))
+
+
+def _room_files(plate: Path, listed: list[dict[str, Any]], sets: dict[str, Any]) -> list[dict[str, Any]]:
+    """Every other picture of the same room in the plate's folder: each set of that room's main picture and its views
+    (angles, Blender views), also those no record lists. The user's to pick (never chosen by Studio by itself); a picture
+    of another set of the room says whose it is."""
+    folder = plate.parent
+    fam = _family(plate.stem.split("__view_")[0])
+    have = {str(plate).lower(), *(str(o["path"]).lower() for o in listed)}
+    names = {re.sub(r"[^a-z0-9]+", "_", str((r or {}).get("name") or k).lower()).strip("_"): str((r or {}).get("name") or k)
+             for k, r in sets.items() if isinstance(r, dict)}
+    stems = sorted({f.stem for f in folder.glob("*.png") if "__view_" not in f.stem and _family(f.stem) == fam})
+    own = plate.stem.split("__view_")[0]
+    out: list[dict[str, Any]] = []
+    for stem in sorted(stems, key=lambda x: (x != own, x)):
+        whose = "" if stem == own else f" ({names.get(stem) or stem.replace('_', ' ').upper()})"
+        order = [*ANGLES, "blender_reverse", "blender_ots"]
+        views = sorted(folder.glob(f"{stem}__view_*.png"),
+                       key=lambda f: (order.index(f.stem.split("__view_")[1]) if f.stem.split("__view_")[1] in order else 99, f.name))
+        for f in [folder / f"{stem}.png", *views]:
+            if str(f).lower() in have or not _ok(f):
+                continue
+            vid = f.stem.split("__view_")[1] if "__view_" in f.stem else MAIN
+            if vid in ANGLES:
+                label = ANGLES[vid][0]
+            elif vid == MAIN:
+                label = "Main view"
+            elif vid.startswith("blender_"):
+                label = "3D room: " + {"ots": "over the shoulder"}.get(vid[len("blender_"):], vid[len("blender_"):].replace("_", " "))
+            else:
+                label = vid.replace("_", " ").capitalize()
+            out.append({"id": f"file/{f.name}", "view": vid, "label": label + whose, "path": f, "auto": False})
+            have.add(str(f).lower())
     return out
 
 

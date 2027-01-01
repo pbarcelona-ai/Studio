@@ -22,7 +22,11 @@ window.V2RoomLayout = (() => {
     if (!r.ok) throw new Error(j.error || r.statusText || `HTTP ${r.status}`);
     return j;
   }
-  const m = (v) => (v || v === 0) && v !== "" ? `${+Number(v).toFixed(3)} m` : "";
+  // lengths are shown in Studio's units (units.js); a box filled from a stored length gives it back exactly unless changed
+  const m = (v) => (v || v === 0) && v !== "" ? window.StudioUnits.len(v) : "";
+  const val = (i) => window.StudioUnits.read(i);
+  const EX = { "5 m": "16 ft", "4 m": "13 ft", "2.6 m": "8 ft 6 in", "1 m": "3 ft", "0.9 m": "3 ft", "2.1 m": "6 ft 10 in", "3.5 m": "11 ft 6 in" };
+  const ex = (p) => EX[p] ? window.StudioUnits.example(p, EX[p]) : p;
   const WALL_WORDS = { back: "Back wall", left: "Left wall", right: "Right wall", front: "Front wall (camera side)" };
   const FACE_WORDS = { front: "the front (camera side)", right: "the right wall", back: "the back wall", left: "the left wall" };
 
@@ -42,7 +46,10 @@ window.V2RoomLayout = (() => {
     const close = el("button", { type: "button", className: "btn btn--primary", textContent: "Close" });
     close.addEventListener("click", () => dlg.close());
     // the status line sits in the footer pinned to the window's bottom: seen wherever the window is scrolled
-    dlg.append(h, intro, body, el("div", { className: "room-layout__buttons" }, say, close));
+    await window.StudioUnits.ready();
+    // switching units rewrites the boxes not changed since they were filled; what the user typed stays as typed
+    const unitPick = window.StudioUnits.picker(() => window.StudioUnits.refresh(body));
+    dlg.append(h, intro, unitPick, body, el("div", { className: "room-layout__buttons" }, say, close));
     dlg.addEventListener("close", () => dlg.remove());
     document.body.appendChild(dlg);
     dlg.showModal();
@@ -98,6 +105,12 @@ window.V2RoomLayout = (() => {
     // an example is shown as "such as 5 m" (grey, slanted), so an empty box never looks filled in
     const txt = (value, label, ph) => el("input", { type: "text", value: value ?? "", "aria-label": label,
       placeholder: ph ? (/^such as|^or /.test(ph) ? ph : "such as " + ph) : "", spellcheck: false, autocomplete: "off", className: "room-layout__len" });
+    // a length box filled from a stored length in metres ("" for none)
+    const box = (metres, label, ph) => {
+      const i = txt("", label, ex(ph));
+      if (metres !== "" && metres !== undefined && metres !== null) window.StudioUnits.fill(i, metres);
+      return i;
+    };
     const pick = (options, value, label) => {
       const s = el("select", { "aria-label": label });
       Object.entries(options).forEach(([v, t]) => s.append(el("option", { value: v, textContent: t, selected: v === value })));
@@ -112,8 +125,8 @@ window.V2RoomLayout = (() => {
       const isPlan = model && model.ext === ".svg";
 
       // the room
-      const rw = txt(room.w ? m(room.w) : "", "Room width", "5 m"), rd = txt(room.d ? m(room.d) : "", "Room depth", "4 m"),
-        rh = txt(room.h ? m(room.h) : "", "Room height", "2.6 m");
+      const rw = box(room.w ? room.w : "", "Room width", "5 m"), rd = box(room.d ? room.d : "", "Room depth", "4 m"),
+        rh = box(room.h ? room.h : "", "Room height", "2.6 m");
       if (model && !isPlan) [rw, rd, rh].forEach(i => { i.disabled = true; i.title = "The imported model's size"; });
       if (isPlan) [rw, rd].forEach(i => { i.disabled = true; i.title = "The floor plan's size"; });
       const roomBox = el("fieldset", { className: "room-layout__room" }, el("legend", { textContent: "The room (inside)" }),
@@ -129,14 +142,14 @@ window.V2RoomLayout = (() => {
         o = o || {};
         const kind = pick({ door: "Door", window: "Window", opening: "Opening (no door)" }, o.kind || "door", "Kind");
         const wall = pick(WALL_WORDS, o.wall || "back", "Wall");
-        const fl = txt(o.from_left !== undefined ? m(o.from_left) : "", "Length from the wall's left end", "1 m");
-        const w = txt(o.width ? m(o.width) : "", "Width", "0.9 m");
-        const hh = txt(o.height ? m(o.height) : "", "Height", "2.1 m");
-        const sill = txt(o.sill ? m(o.sill) : "", "Sill (window: length from the floor up to its bottom edge)", "0.9 m");
+        const fl = box(o.from_left !== undefined ? o.from_left : "", "Length from the wall's left end", "1 m");
+        const w = box(o.width ? o.width : "", "Width", "0.9 m");
+        const hh = box(o.height ? o.height : "", "Height", "2.1 m");
+        const sill = box(o.sill ? o.sill : "", "Sill (window: length from the floor up to its bottom edge)", "0.9 m");
         const rm = el("button", { type: "button", className: "btn btn--ghost", textContent: "Remove", "aria-label": "Remove this door or window" });
         const row = el("div", { className: "room-layout__row" }, kind, wall, field("Length from the wall's left end", fl), field("Width", w),
           field("Height", hh), field("Sill", sill), rm);
-        const rec = { row, get: () => ({ kind: kind.value, wall: wall.value, from_left: fl.value, width: w.value, height: hh.value, sill: sill.value }) };
+        const rec = { row, get: () => ({ kind: kind.value, wall: wall.value, from_left: val(fl), width: val(w), height: val(hh), sill: val(sill) }) };
         rm.addEventListener("click", () => { row.remove(); opRows.splice(opRows.indexOf(rec), 1); });
         opRows.push(rec); opTable.append(row);
       };
@@ -156,13 +169,13 @@ window.V2RoomLayout = (() => {
         const nm = el("input", { type: "text", value: it.name || "", "aria-label": "Name", placeholder: "the sofa", autocomplete: "off" });
         nm.setAttribute("list", dl.id);
         const kind = pick(Object.fromEntries((st.kinds || []).map(k => [k, k])), it.kind || "furniture", "Kind");
-        const fl = txt(it.from_left !== undefined ? m(it.from_left) : "", "Length from the left wall", "1 m");
-        const fb = txt(it.from_back !== undefined ? m(it.from_back) : "", "Length from the back wall", "0");
+        const fl = box(it.from_left !== undefined ? it.from_left : "", "Length from the left wall", "1 m");
+        const fb = box(it.from_back !== undefined ? it.from_back : "", "Length from the back wall", "0");
         const faces = pick(Object.fromEntries((st.faces || []).map(f => [f, "Faces " + FACE_WORDS[f]])), it.faces || "front", "Faces");
         const own = it.size || {};
         const shown = it.shown || {};
-        const sz = ["w", "d", "h"].map(a => txt(own[a] ? m(own[a]) : "", { w: "Width", d: "Depth", h: "Height" }[a], shown[a] ? m(shown[a]) : ""));
-        const up = txt(it.above ? m(it.above) : "", "Length from the floor up to its bottom", "0");
+        const sz = ["w", "d", "h"].map(a => box(own[a] ? own[a] : "", { w: "Width", d: "Depth", h: "Height" }[a], shown[a] ? m(shown[a]) : ""));
+        const up = box(it.above ? it.above : "", "Length from the floor up to its bottom", "0");
         const from = el("small", { textContent: it.size_from === "sizes" ? "Size from the Sizes table" : it.size_from === "typical" ? "A typical size (type one, or set it in the Sizes table)" : it.size_from === "layout" ? "Size typed here" : "" });
         const rm = el("button", { type: "button", className: "btn btn--ghost", textContent: "Remove", "aria-label": "Remove this piece of furniture" });
         const keep = el("button", { type: "button", className: "btn btn--ghost", textContent: "Keep as a helper" });
@@ -170,13 +183,13 @@ window.V2RoomLayout = (() => {
         const row = el("div", { className: "room-layout__row" }, field("Name", nm), kind, field("Length from the left wall", fl), field("Length from the back wall", fb),
           faces, field("Width", sz[0]), field("Depth", sz[1]), field("Height", sz[2]), field("Length above the floor", up), from, keep, rm);
         const rec = { row, first: fl, get: () => {
-          const o = { name: nm.value, kind: kind.value, from_left: fl.value, from_back: fb.value, faces: faces.value, above: up.value };
-          if (sz.some(i => i.value.trim())) o.size = { w: sz[0].value, d: sz[1].value, h: sz[2].value };
+          const o = { name: nm.value, kind: kind.value, from_left: val(fl), from_back: val(fb), faces: faces.value, above: val(up) };
+          if (sz.some(i => i.value.trim())) o.size = { w: val(sz[0]), d: val(sz[1]), h: val(sz[2]) };
           return o;
         } };
         keep.addEventListener("click", async () => {
           const o = rec.get();
-          const size = o.size || { w: shown.w ? m(shown.w) : "", d: shown.d ? m(shown.d) : "", h: shown.h ? m(shown.h) : "" };
+          const size = o.size || { w: shown.w ? `${shown.w} m` : "", d: shown.d ? `${shown.d} m` : "", h: shown.h ? `${shown.h} m` : "" };
           say.classList.remove("is-error");
           try { st = Object.assign(st, await api({ action: "helper_keep", item: { name: o.name, kind: o.kind, size, above: o.above } }));
             say.textContent = st.note; drawHelpers(); }
@@ -199,7 +212,7 @@ window.V2RoomLayout = (() => {
             const b = el("button", { type: "button", className: "btn btn--ghost room-layout__chip", textContent: hp.name });
             b.title = `${m(hp.w)} wide, ${m(hp.d)} deep, ${m(hp.h)} tall` + (hp.ceiling ? ", hanging from the ceiling" : hp.above ? `, its bottom ${m(hp.above)} above the floor` : "");
             b.addEventListener("click", () => {
-              const roomH = metres(rh.value) || parseFloat(room.h) || 0;     // the height as typed, else as saved
+              const roomH = metres(val(rh)) || parseFloat(room.h) || 0;     // the height as typed, else as saved
               let above = hp.above || 0;
               if (hp.ceiling) above = roomH ? Math.max(0, roomH - hp.h - (hp.drop || 0)) : "";
               const rec = addIt({ name: hp.name, kind: hp.kind || "furniture", size: { w: hp.w, d: hp.d, h: hp.h }, above, size_from: "layout" });
@@ -237,9 +250,9 @@ window.V2RoomLayout = (() => {
       const roomOf = pick(hosts, sh.part_of || "", "Which room this set is in");
       if ((sh.parts || []).length) roomOf.disabled = true;
       const ar = sh.area || {};
-      const aFl = txt(ar.from_left !== undefined ? m(ar.from_left) : "", "Length from the room's left wall to the area", "0"),
-        aFb = txt(ar.from_back !== undefined ? m(ar.from_back) : "", "Length from the room's back wall to the area", "0"),
-        aW = txt(ar.w ? m(ar.w) : "", "Width of the area (a length)", "4 m"), aD = txt(ar.d ? m(ar.d) : "", "Depth of the area (a length)", "3.5 m");
+      const aFl = box(ar.from_left !== undefined ? ar.from_left : "", "Length from the room's left wall to the area", "0"),
+        aFb = box(ar.from_back !== undefined ? ar.from_back : "", "Length from the room's back wall to the area", "0"),
+        aW = box(ar.w ? ar.w : "", "Width of the area (a length)", "4 m"), aD = box(ar.d ? ar.d : "", "Depth of the area (a length)", "3.5 m");
       const areaLabel = el("p", { className: "room-layout__hint" });
       const sharedHint = el("p", { className: "room-layout__hint" });
       const goHost = el("button", { type: "button", className: "btn btn--secondary" });
@@ -273,9 +286,9 @@ window.V2RoomLayout = (() => {
 
       // save and build
       const save = el("button", { type: "button", className: "btn btn--secondary", textContent: "Save the layout" });
-      const area = () => ({ from_left: aFl.value, from_back: aFb.value, w: aW.value, d: aD.value });
+      const area = () => ({ from_left: val(aFl), from_back: val(aFb), w: val(aW), d: val(aD) });
       const gather = () => roomOf.value ? { action: "save", part_of: roomOf.value, area: area() }
-        : { action: "save", room: { w: rw.value, d: rd.value, h: rh.value }, openings: opRows.map(r => r.get()), items: itRows.map(r => r.get()), area: area() };
+        : { action: "save", room: { w: val(rw), d: val(rd), h: val(rh) }, openings: opRows.map(r => r.get()), items: itRows.map(r => r.get()), area: area() };
       const meant = () => !(roomOf.value && lay.room) || confirm(`${name} becomes part of ${roomOf.value}'s room: its own room, doors, `
         + "windows and furniture measured here are let go. Go on?");
       save.addEventListener("click", () => { if (meant()) run(gather(), "Layout saved."); });

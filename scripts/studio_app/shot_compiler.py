@@ -217,12 +217,17 @@ def turnaround_view(pd: Path, name: str, shot: dict[str, Any], outfit: str = "")
     want = str((shot.get("turn_views") or {}).get(name) or "")     # the view chosen in Shot setup (shot_setup.py)
     if want:
         order = [want, *(v for v in order if v != want)]
-    tags = [f"_{outfit}"] if outfit and outfit != "default" else []
-    for tag in [*tags, ""]:
+    # Step 12 keeps the first outfit's front as <name>_front.png and the views turned from it as <name>_outfit1_<view>.png:
+    # both are one outfit, looked through together (else a three-quarter view was taken before the front asked for)
+    first = ("_outfit1", "")
+    tag = f"_{outfit}" if outfit and outfit != "default" else ""
+    groups = [first] if tag in first else [(tag,), first]
+    for group in groups:
         for view in order:
-            p = _png(t_dir / f"{safe}{tag}_{view}.png")
-            if p is not None:
-                return p, view
+            for t in group:
+                p = _png(t_dir / f"{safe}{t}_{view}.png")
+                if p is not None:
+                    return p, view
     return None, ""
 
 
@@ -452,7 +457,13 @@ def plan_for(pd: Path, slug: str, sc: dict[str, Any], sh: dict[str, Any], *,
             # as in the shot before (a toybox drawn from its name alone came out another box)
             tok = tok or cast_records.clean_field(re.sub(r"(?i),?\s*(?:clean\s+)?neutral framing.*$|,?\s*with no characters.*$",
                                                          "", str((ent or {}).get("prompt") or "")), NO_LIMIT)
-            prop_lines.append(f"{disp}: {tok}." if tok else f"{disp}.")
+            if tok:
+                prop_lines.append(f"{disp}: {tok}.")
+            else:
+                # its name alone ("patterned area rug.") read as a stray fragment: a sentence saying it is there
+                low = disp if disp[:1].isupper() and disp.upper() == disp else disp.lower()
+                what = low if re.match(r"(?i)(?:the|a|an)\s", low) else (("an " if low[:1] in "aeiou" else "a ") + low)
+                prop_lines.append(f"{what[:1].upper()}{what[1:]} is in the shot.")
 
     size = str(sh.get("type") or "").upper()
     framing = _SIZE_WORDS.get(size, (f"{size} shot" if size else "Shot"))
@@ -507,6 +518,9 @@ def plan_for(pd: Path, slug: str, sc: dict[str, Any], sh: dict[str, Any], *,
     parts = ["EMPTY FRAME: nobody is in the shot, only the place." if not people else ""]
     parts.append(" ".join(r["label"] for r in roles if r.get("label")))
     parts.append(f"{framing}{', ' + angle if angle else ''}, {set_line}.")
+    # Shot setup's real camera: how its lens draws (shot_setup.lens_phrase); only set by a shot laid out there
+    if str(sh.get("lens") or "").strip():
+        parts.append(str(sh["lens"]).strip())
     parts += cast_lines + prop_lines
     for who, how in off:
         if "shadow" in how.lower() or "silhouette" in how.lower():

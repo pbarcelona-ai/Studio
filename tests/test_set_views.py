@@ -115,3 +115,23 @@ def test_a_shots_words_are_never_cut_for_their_length():
     out = shot_list.clean_shot(shot, 1)
     assert out["action"] == long and out["composition"] == long
     assert shot_compiler._sentences(long) == long
+
+
+def test_every_picture_of_the_room_is_offered(pd):
+    set_views.make(pd.path, "Den", "angle_top")
+    sets = pd.path / "assets" / "sets"
+    # another set of the same room, its angles and a Blender view no record lists; another room is not offered
+    for f in ("den_2.png", "den_2__view_angle_left.png", "den_2__view_blender_ots.png", "the_den__view_angle_low.png",
+              "den__view_blender_reverse.png", "kitchen.png", "kitchen__view_angle_left.png"):
+        (sets / f).write_bytes(PIC)
+    (sets / "den_2__view_angle_close.png").write_bytes(b"tiny")             # not a finished picture
+    got = set_views.options(_ctx(pd), pd.plate)
+    assert [(o["id"], o["label"]) for o in got] == [
+        ("den/angle_top", "From above"),
+        ("file/den__view_blender_reverse.png", "3D room: reverse"),
+        ("file/den_2.png", "Main view (DEN 2)"),
+        ("file/den_2__view_angle_left.png", "Camera 45° left (DEN 2)"),
+        ("file/den_2__view_blender_ots.png", "3D room: over the shoulder (DEN 2)")]
+    assert not any(o["auto"] for o in got[1:])                              # the user's to pick, never Studio's
+    picked = set_views.for_shot(_ctx(pd), pd.plate, {"set_view": "file/den_2__view_angle_left.png", "height": "overhead"})
+    assert picked["by"] == "user" and picked["path"].name == "den_2__view_angle_left.png"

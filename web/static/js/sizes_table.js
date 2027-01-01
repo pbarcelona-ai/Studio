@@ -12,7 +12,7 @@ window.V2SizesTable = (() => {
     animal: "height at the shoulder, or length", vehicle: "length", furniture: "all three", prop: "all three",
     place: "floor size and height (or floors)", celestial: "diameter" };
   const LINEUP_KINDS = ["person", "animal", "toy", "creature", "machine", "vehicle", "furniture", "prop"];
-  let feet = false;
+  const imperial = () => window.StudioUnits && window.StudioUnits.get() === "imperial";   // units.js: Studio's one choice
 
   const el = (tag, props, ...kids) => {
     const n = document.createElement(tag);
@@ -36,7 +36,7 @@ window.V2SizesTable = (() => {
   function len(m) {
     m = Number(m) || 0;
     if (!m) return "";
-    if (feet) {
+    if (imperial()) {
       if (m >= 1609.34) return `${+(m / 1609.34).toFixed(2)} mi`;
       const inch = m / 0.0254;
       if (inch < 12) return `${+inch.toFixed(1)} in`;
@@ -50,7 +50,7 @@ window.V2SizesTable = (() => {
   function vol(v) {
     v = Number(v) || 0;
     if (!v) return "";
-    if (feet) { const f = v / 0.0283168; return f >= 1e6 ? `${f.toExponential(2)} ft³` : `${+f.toFixed(f < 10 ? 2 : 0)} ft³`; }
+    if (imperial()) { const f = v / 0.0283168; return f >= 1e6 ? `${f.toExponential(2)} ft³` : `${+f.toFixed(f < 10 ? 2 : 0)} ft³`; }
     return v >= 1e6 ? `${v.toExponential(2)} m³` : v < 0.01 ? `${+(v * 1e6).toFixed(0)} cm³` : `${+v.toFixed(v < 10 ? 3 : 1)} m³`;
   }
 
@@ -63,9 +63,9 @@ window.V2SizesTable = (() => {
     const intro = el("p", { className: "sizes-table__intro", textContent: "The box each character, prop and place fits in. "
       + "Type a size in any unit (1.8 m, 180 cm, 5 ft 10 in) to override the screenplay's; the sizes you don't type follow "
       + "in proportion and are shown in grey. Only one exact number is taken." });
-    const units = el("label", { className: "sizes-table__units" });
-    const unitBox = el("input", { type: "checkbox", checked: feet });
-    units.append(unitBox, " Show feet and inches");
+    await window.StudioUnits.ready();
+    const units = window.StudioUnits.picker(() => draw());
+    units.classList.add("sizes-table__units");
     const say = el("p", { className: "sizes-table__say" }); say.setAttribute("role", "status");
     const body = el("div", { className: "sizes-table__body" });
     const close = el("button", { type: "button", className: "btn btn--primary", textContent: "Close" });
@@ -85,7 +85,6 @@ window.V2SizesTable = (() => {
         draw();
       } catch (e) { say.textContent = "Not saved: " + (e.message || e); }
     };
-    unitBox.addEventListener("change", () => { feet = unitBox.checked; draw(); });
     const audit = el("button", { type: "button", className: "btn btn--secondary", textContent: "Read sizes from the screenplay" });
     audit.title = "The local writer lists every character, prop and place and the sizes the screenplay gives. Your own sizes here are kept.";
     // reading runs on the server in the background (the local writer takes minutes); the window asks how it goes
@@ -215,7 +214,7 @@ window.V2SizesTable = (() => {
       }
       if (it.kind === "place") {
         const fl = el("input", { type: "number", min: 1, max: 300, step: 1, value: r.floors ?? "", className: "sizes-table__num" });
-        fl.addEventListener("change", () => send({ action: "set", name: it.name, floors: fl.value }, fl.value ? `${it.name} is ${fl.value} floors (${(doc.floor_m || 3) * fl.value} m) tall.` : "Floors taken away."));
+        fl.addEventListener("change", () => send({ action: "set", name: it.name, floors: fl.value }, fl.value ? `${it.name} is ${fl.value} floors (${len((doc.floor_m || 3) * fl.value)}) tall.` : "Floors taken away."));
         wrap.append(field(`Floors of a building (${doc.floor_m || 3} m each):`, fl));
       }
       const pre = el("select");
