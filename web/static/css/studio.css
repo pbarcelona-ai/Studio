@@ -3809,6 +3809,26 @@
   justify-content: flex-end; margin: 10px -16px -16px; padding: 10px 16px; background: var(--c-sunk); border-top: 1px solid var(--c-line); }
 .sizes-table__buttons .sizes-table__say, .room-layout__buttons .room-layout__say { flex: 1; margin: 0; }
 .room-layout__say.is-error { color: var(--c-danger, #ff8a80); font-weight: 600; }
+.room-layout__match { margin: 12px 0; }
+.room-layout__guide, .room-layout__shared { margin: 0 0 8px; padding: 8px 12px; border: 1px solid var(--c-line); border-radius: 6px; }
+.room-layout__guides { margin: 0 0 12px; }
+.room-layout__helpers { margin: 6px 0 10px; }
+.room-layout__helpgroup { margin: 4px 0; }
+.room-layout__helpgroup summary { cursor: pointer; }
+.room-layout__chips { display: flex; flex-wrap: wrap; gap: 6px; margin: 6px 0 4px; align-items: center; }
+.room-layout__chip { border: 1px solid var(--c-line); border-radius: 14px; padding: 4px 12px; min-height: 32px; }
+.room-layout__chipx { padding: 2px 8px; margin-left: -6px; }
+.room-layout__guide summary, .room-layout__shared summary { cursor: pointer; font-weight: 600; }
+.room-layout__guide ol { margin: 8px 0 6px 20px; padding: 0; line-height: 1.45; max-width: 80ch; }
+.room-layout [hidden] { display: none !important; }
+.room-layout__stage { position: relative; display: inline-block; max-width: 100%; line-height: 0; cursor: crosshair; }
+.room-layout__stage img { max-width: 100%; height: auto; display: block; }
+.room-layout__dot { position: absolute; transform: translate(-50%, -50%); min-width: 22px; height: 22px; border-radius: 11px;
+  background: #ffd84a; color: #1a1a1a; border: 2px solid #1a1a1a; font: 700 12px/18px sans-serif; text-align: center; pointer-events: none; }
+.room-layout__clicks li > span { margin-right: 10px; }
+.room-layout__match figure { margin: 10px 0; }
+.room-layout__match figure img { max-width: 100%; height: auto; display: block; }
+.room-layout__which { max-width: 100%; }
 .room-layout__len.is-missing { outline: 2px solid var(--c-danger, #ff8a80); outline-offset: 1px; }
 .room-layout input::placeholder { font-style: italic; color: #8a8f98; opacity: 1; }
 .sizes-table .visually-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }

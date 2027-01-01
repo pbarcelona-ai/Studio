@@ -22,6 +22,7 @@ if __name__ == "__main__":                          # run as a command: Studio's
 import json
 import logging
 import tempfile
+import threading
 from pathlib import Path
 from typing import Any
 
@@ -177,6 +178,60 @@ for o in bpy.data.objects:
 bpy.ops.export_scene.gltf(filepath=JOB["glb"], export_format="GLB", use_selection=True)
 
 
+def flat(name, build):
+    """A material that shows one thing as plain light, for the guide pictures (no lamp, no shading)."""
+    m = bpy.data.materials.new(name)
+    m.use_nodes = True
+    nt = m.node_tree
+    nt.nodes.clear()
+    emit, out = nt.nodes.new("ShaderNodeEmission"), nt.nodes.new("ShaderNodeOutputMaterial")
+    nt.links.new(build(nt), emit.inputs["Color"])
+    nt.links.new(emit.outputs["Emission"], out.inputs["Surface"])
+    return m
+
+
+def _depth(nt):
+    cd, mr = nt.nodes.new("ShaderNodeCameraData"), nt.nodes.new("ShaderNodeMapRange")
+    mr.clamp = True
+    mr.inputs["To Min"].default_value, mr.inputs["To Max"].default_value = 1.0, 0.0      # near white, far black
+    nt.links.new(cd.outputs["View Z Depth"], mr.inputs["Value"])
+    return mr.outputs["Result"]
+
+
+def _facing(nt):
+    g, vt, vm = nt.nodes.new("ShaderNodeNewGeometry"), nt.nodes.new("ShaderNodeVectorTransform"), nt.nodes.new("ShaderNodeVectorMath")
+    vt.vector_type, vt.convert_from, vt.convert_to = "NORMAL", "WORLD", "CAMERA"
+    vm.operation = "MULTIPLY_ADD"
+    vm.inputs[1].default_value, vm.inputs[2].default_value = (0.5, 0.5, 0.5), (0.5, 0.5, 0.5)
+    nt.links.new(g.outputs["Normal"], vt.inputs["Vector"])
+    nt.links.new(vt.outputs["Vector"], vm.inputs[0])
+    return vm.outputs["Vector"]
+
+
+DEPTH_MAT, FACING_MAT = flat("Guide_Depth", _depth), flat("Guide_Facing", _facing)
+
+
+def guides(c):
+    """Depth (near white, far black) and which way each surface faces, from the camera just used: the shape of the room
+    for the picture drawn over it."""
+    corners = [Vector((x, y, z)) for x in (-W / 2, W / 2) for y in (-D / 2, D / 2) for z in (0.0, H)]
+    far = max((cam.location - p).length for p in corners) + 0.5
+    mr = next(n for n in DEPTH_MAT.node_tree.nodes if n.type == "MAP_RANGE")
+    mr.inputs["From Min"].default_value, mr.inputs["From Max"].default_value = 0.3, far
+    keep = (bg.inputs["Strength"].default_value, scene.view_settings.view_transform)
+    bg.inputs["Strength"].default_value = 0.0
+    scene.view_settings.view_transform = "Standard"
+    try:
+        for key, m in (("depth_out", DEPTH_MAT), ("facing_out", FACING_MAT)):
+            if c.get(key):
+                scene.view_layers[0].material_override = m
+                scene.render.filepath = c[key]
+                bpy.ops.render.render(write_still=True)
+    finally:
+        scene.view_layers[0].material_override = None
+        bg.inputs["Strength"].default_value, scene.view_settings.view_transform = keep
+
+
 def shoot(c):
     scene.render.resolution_x, scene.render.resolution_y = c["size"]
     for o in bpy.data.objects:
@@ -196,10 +251,17 @@ def shoot(c):
         cam.data.type = "PERSP"
         cam.data.clip_start, cam.data.clip_end = 0.05, 500.0
         cam.location = Vector(c["pos"])
+        cam.data.sensor_fit, cam.data.sensor_width = "HORIZONTAL", 36.0
         cam.data.lens = c["lens"]
-        cam.rotation_euler = (Vector(c["tgt"]) - Vector(c["pos"])).to_track_quat("-Z", "Y").to_euler()
-    scene.render.filepath = c["out"]
-    bpy.ops.render.render(write_still=True)
+        if c.get("rot_matrix"):                         # a camera fitted to a picture: its exact turn
+            from mathutils import Matrix
+            cam.rotation_euler = Matrix(c["rot_matrix"]).to_euler()
+        else:
+            cam.rotation_euler = (Vector(c["tgt"]) - Vector(c["pos"])).to_track_quat("-Z", "Y").to_euler()
+    if c.get("out"):
+        scene.render.filepath = c["out"]
+        bpy.ops.render.render(write_still=True)
+    guides(c)
 
 
 for c in JOB["cameras"]:
@@ -237,9 +299,13 @@ def measure(path: Path, *, timeout: float = 300.0) -> dict[str, float]:
 
 
 def _job(pd: Path, name: str, cameras: list[dict[str, Any]]) -> dict[str, Any]:
-    lay = set3d.load(pd, name)
+    sp = set3d.space(pd, name)
+    if sp["missing"]:
+        raise ValueError(f"{name} is part of {sp['missing']}'s room, which has no room layout any more")
+    lay = sp["layout"]
     if not set3d.has_build(pd, name):
         raise ValueError(f"{name} has no room layout yet")
+    name = sp["host"]                                  # the room is built once, in the folder of the set holding it
     f = set3d.folder(pd, name)
     job = {"do": "build", "room": lay["room"], "wall_t": set3d.WALL_T, "boxes": set3d.boxes(pd, lay), "colours": set3d.COLOURS,
            "glb": str(f / "room.glb"), "blend": str(f / "room.blend"), "cameras": cameras}
@@ -252,28 +318,70 @@ def _job(pd: Path, name: str, cameras: list[dict[str, Any]]) -> dict[str, Any]:
     return job
 
 
+_ROOM_LOCKS: dict[str, threading.Lock] = {}
+_ROOM_LOCKS_LOCK = threading.Lock()
+
+
+def _room_lock(pd: Path, name: str) -> threading.Lock:
+    """One build at a time of a room: the sets of an open-plan room write the same room.glb and room.blend."""
+    key = str(set3d.folder(pd, set3d.space(pd, name)["host"]))
+    with _ROOM_LOCKS_LOCK:
+        return _ROOM_LOCKS.setdefault(key, threading.Lock())
+
+
 def build(pd: Path, slug: str, name: str, extra_cameras: list[dict[str, Any]] | tuple = (), *, timeout: float = 600.0) -> dict[str, Any]:
     """Build the set from its layout: room.glb, room.blend, plan.png (from above) and view.png (from the front wall)."""
     f = set3d.folder(pd, name)
-    lay = set3d.load(pd, name)
+    sp = set3d.space(pd, name)
+    lay = sp["layout"]
     room = lay.get("room") or {}
     # a measured room is seen from the middle of its front wall; an imported one from its front-left corner, as walls
-    # of a plan or a model may stand anywhere (one down the middle would fill the view)
-    wide = set3d.angles(room)["corner" if lay.get("model") else "wide"] if room else None
+    # of a plan or a model may stand anywhere (one down the middle would fill the view); a set that is an area of an
+    # open-plan room from the front of its area
+    wide = set3d.angles(room, sp["area"])["corner" if lay.get("model") and not sp["area"] else "wide"] if room else None
+    f.mkdir(parents=True, exist_ok=True)
     cams = [{"plan": True, "no_ceiling": True, "size": list(PLAN_SIZE), "out": str(f / "plan.png")}]
     if wide:
         cams.append({"pos": list(wide[0]), "tgt": list(wide[1]), "lens": wide[2], "size": list(VIEW_SIZE), "out": str(f / "view.png")})
-    _run(_job(pd, name, cams + list(extra_cameras)), f, timeout)
+    with _room_lock(pd, name):
+        _run(_job(pd, name, cams + list(extra_cameras)), f, timeout)
+    mark_areas(f / "plan.png", room, sp["parts"], name)
     return set3d.state(pd, slug, name)
+
+
+def mark_areas(plan: Path, room: dict[str, float], parts: dict[str, Any], mine: str) -> None:
+    """Outline each set's area of an open-plan room on the plan, with its name; this set's area stands out."""
+    if not plan.is_file() or not room or not any(parts.values()):
+        return
+    from PIL import Image, ImageDraw, ImageFont
+    im = Image.open(plan).convert("RGB")
+    W, H = im.size
+    mpp = max(room["w"] + 0.6, (room["d"] + 0.6) * W / H) / W         # metres a pixel: the plan camera's ortho_scale
+    px = lambda x, y: (W / 2 + x / mpp, H / 2 - y / mpp)             # noqa: E731
+    dr = ImageDraw.Draw(im)
+    try:
+        font = ImageFont.load_default(size=16)
+    except TypeError:                                                  # an old Pillow
+        font = ImageFont.load_default()
+    for n, a in sorted(parts.items(), key=lambda kv: kv[0] == mine):
+        if not a:
+            continue
+        x0, x1, y0, y1 = set3d.area_box(room, a)
+        (l, t), (r, b) = px(x0, y1), px(x1, y0)
+        colour = (230, 60, 40) if n == mine else (40, 110, 220)
+        dr.rectangle([l, t, r, b], outline=colour, width=4 if n == mine else 2)
+        dr.text((l + 6, t + 4), n, fill=colour, font=font)
+    im.save(plan)
 
 
 def multi_angle(pd: Path, slug: str, name: str, keys: tuple[str, ...], width: int, height: int) -> dict[str, Any]:
     """Step 13's 3D angles of a set built from its layout, in the same files and views as the stock room's."""
-    lay = set3d.load(pd, name)
+    sp = set3d.space(pd, name)
+    lay = sp["layout"]
     out_dir = pd / "assets" / "sets" / "blender_3d"
     out_dir.mkdir(parents=True, exist_ok=True)
     safe = blender_runner._safe_slug(name, "set")
-    places = set3d.angles(lay["room"])
+    places = set3d.angles(lay["room"], sp["area"])
     cams, views = [], []
     for k in keys:
         if k not in places:

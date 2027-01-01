@@ -20,9 +20,16 @@ back wall, and which way it faces. Every length is one exact number in any unit 
 The furniture's sizes come from Step 08's Sizes table (one size for the whole film), unless the layout gives its own.
 The room's size is written to the Sizes table, so the line-up and later steps read the same room.
 
+An open-plan room (a kitchen, a dining room and a living room with no walls between them) is one room: one set holds
+it (its size, walls, doors, windows and all the furniture), and each of the others is "part_of" that set, with its
+"area": where in the room it is (from the left wall and the back wall to the area's nearest edges, its width and its
+depth). A set that holds the room may have an area too. Each set's cameras stand in and look at its own area;
+room.glb and room.blend are built once, in the holding set's folder.
+
     load(pd, name) / save(pd, name, body) / state(pd, slug, name)
+    space(pd, name)        the room a set is in: the set holding it, its layout, the set's area, the other parts
     boxes(pd, layout)      every box Blender builds (walls cut round the openings, the furniture), in the format above
-    angles(room)           the camera places of Step 13's 3D angles, fitted to the room
+    angles(room, area)     the camera places of Step 13's 3D angles, fitted to the room (or to the set's area of it)
 """
 from __future__ import annotations
 
@@ -56,6 +63,43 @@ PLAN_EXTS = (".jpg", ".jpeg", ".webp", ".png", ".pdf")     # a plan as a picture
 UNITS = {"m": 1.0, "cm": 0.01, "mm": 0.001, "in": 0.0254, "ft": 0.3048}
 MAX_IMPORT = 300 * 1024 * 1024
 FURNITURE_KINDS = ("furniture", "prop", "machine", "vehicle", "toy")
+# common pieces to start a layout from, at standard sizes (w across its front, d front to back, h tall, in metres);
+# "above": how high its bottom is off the floor; "ceiling": it hangs from the ceiling (above = the room's height - h)
+HELPERS: dict[str, list[dict[str, Any]]] = {
+    "Bedroom": [
+        {"name": "double bed", "w": 1.40, "d": 2.00, "h": 0.55}, {"name": "queen bed", "w": 1.60, "d": 2.05, "h": 0.55},
+        {"name": "single bed", "w": 0.90, "d": 2.00, "h": 0.55}, {"name": "nightstand", "w": 0.50, "d": 0.40, "h": 0.55},
+        {"name": "wardrobe", "w": 1.20, "d": 0.60, "h": 2.00}, {"name": "chest of drawers", "w": 0.90, "d": 0.50, "h": 0.85},
+        {"name": "dressing table", "w": 1.00, "d": 0.45, "h": 0.75}],
+    "Kitchen": [
+        {"name": "counter", "w": 2.40, "d": 0.60, "h": 0.90}, {"name": "kitchen island", "w": 2.00, "d": 1.00, "h": 0.90},
+        {"name": "wall cabinets", "w": 2.40, "d": 0.35, "h": 0.70, "above": 1.45},
+        {"name": "tall cabinet", "w": 0.60, "d": 0.60, "h": 2.10},
+        {"name": "fridge", "kind": "machine", "w": 0.90, "d": 0.70, "h": 1.80},
+        {"name": "cooker", "kind": "machine", "w": 0.60, "d": 0.60, "h": 0.90},
+        {"name": "bar stool", "w": 0.40, "d": 0.40, "h": 0.75}],
+    "Dining": [
+        {"name": "dining table", "w": 1.80, "d": 0.90, "h": 0.75}, {"name": "round dining table", "w": 1.20, "d": 1.20, "h": 0.75},
+        {"name": "dining chair", "w": 0.45, "d": 0.50, "h": 0.90}, {"name": "sideboard", "w": 1.60, "d": 0.45, "h": 0.80}],
+    "Living room": [
+        {"name": "sofa", "w": 2.00, "d": 0.90, "h": 0.85}, {"name": "armchair", "w": 0.85, "d": 0.85, "h": 0.95},
+        {"name": "coffee table", "w": 1.20, "d": 0.60, "h": 0.45}, {"name": "tv unit", "w": 1.60, "d": 0.40, "h": 0.50},
+        {"name": "television", "kind": "machine", "w": 1.25, "d": 0.08, "h": 0.72, "above": 0.50},
+        {"name": "bookcase", "w": 0.80, "d": 0.30, "h": 1.80}, {"name": "rug", "kind": "prop", "w": 2.00, "d": 1.40, "h": 0.01}],
+    "Office": [
+        {"name": "desk", "w": 1.40, "d": 0.70, "h": 0.75}, {"name": "office chair", "w": 0.65, "d": 0.65, "h": 1.10},
+        {"name": "filing cabinet", "w": 0.45, "d": 0.60, "h": 1.30},
+        {"name": "wall shelf", "w": 1.00, "d": 0.25, "h": 0.03, "above": 1.50}],
+    "Bathroom": [
+        {"name": "bathtub", "w": 1.70, "d": 0.75, "h": 0.55}, {"name": "shower", "w": 0.90, "d": 0.90, "h": 2.00},
+        {"name": "toilet", "w": 0.40, "d": 0.70, "h": 0.80}, {"name": "washbasin", "w": 0.60, "d": 0.45, "h": 0.85}],
+    "Lamps and lights": [
+        {"name": "floor lamp", "kind": "prop", "w": 0.40, "d": 0.40, "h": 1.60},
+        {"name": "table lamp", "kind": "prop", "w": 0.25, "d": 0.25, "h": 0.50, "above": 0.55},
+        {"name": "pendant light", "kind": "prop", "w": 0.45, "d": 0.45, "h": 0.40, "ceiling": True, "drop": 0.60},
+        {"name": "ceiling light", "kind": "prop", "w": 0.40, "d": 0.40, "h": 0.10, "ceiling": True}],
+}
+HELPERS_FILE = "furniture_helpers.json"         # the user's own helpers, beside Studio's settings (all projects)
 COLOURS = {"furniture": (0.46, 0.33, 0.22), "prop": (0.62, 0.50, 0.32), "machine": (0.45, 0.48, 0.52),
            "vehicle": (0.35, 0.40, 0.55), "toy": (0.75, 0.42, 0.30)}
 
@@ -153,10 +197,10 @@ def validate(pd: Path, body: dict[str, Any], old: dict[str, Any] | None = None) 
             if wall not in WALLS:
                 raise ValueError(f"Opening {i}: which wall? back, left, right or front")
             what = f"The {kind} on the {wall} wall"
-            row = {"kind": kind, "wall": wall, "from_left": _len(o.get("from_left"), what + " (from the wall's left end)", zero=True),
+            row = {"kind": kind, "wall": wall, "from_left": _len(o.get("from_left"), what + " (length from the wall's left end)", zero=True),
                    "width": _len(o.get("width"), what + " (width)"), "height": _len(o.get("height"), what + " (height)")}
             sill = o.get("sill")
-            row["sill"] = SILL[kind] if sill in (None, "") else _len(sill, what + " (sill)", zero=True)
+            row["sill"] = SILL[kind] if sill in (None, "") else _len(sill, what + " (sill: length from the floor up)", zero=True)
             if row["from_left"] + row["width"] > _wall_len(room, wall) + 1e-6:
                 raise ValueError(f"{what} ends {row['from_left'] + row['width']:.3f} m along a wall {_wall_len(room, wall):.3f} m long")
             if row["sill"] + row["height"] > room["h"] + 1e-6:
@@ -177,18 +221,21 @@ def validate(pd: Path, body: dict[str, Any], old: dict[str, Any] | None = None) 
         if faces not in FACES:
             raise ValueError(f"{name}: it faces front, right, back or left")
         row = {"name": name, "kind": str(it.get("kind") or "furniture"), "faces": faces,
-               "from_left": _len(it.get("from_left"), f"{name} (from the left wall)", zero=True),
-               "from_back": _len(it.get("from_back"), f"{name} (from the back wall)", zero=True)}
+               "from_left": _len(it.get("from_left"), f"{name} (length from the left wall)", zero=True),
+               "from_back": _len(it.get("from_back"), f"{name} (length from the back wall)", zero=True)}
         own = it.get("size") or {}
         if any(str(own.get(a) or "").strip() for a in "wdh"):
             row["size"] = {a: _len(own.get(a), f"{name} ({n})") for a, n in (("w", "width"), ("d", "depth"), ("h", "height"))}
+        above = _len(it.get("above"), f"{name} (length from the floor up to its bottom)", zero=True)
+        if above > 0:
+            row["above"] = round(above, 4)
         size, _ = item_size(pd, row)
         fx, fy = _footprint(size, faces)
         if row["from_left"] + fx > room["w"] + 0.01 or row["from_back"] + fy > room["d"] + 0.01:
             raise ValueError(f"{name} ({fx:.2f} m by {fy:.2f} m across) does not fit there: the room is {room['w']:.2f} m wide "
                              f"and {room['d']:.2f} m deep")
-        if size["h"] > room["h"] + 0.01:
-            raise ValueError(f"{name} is {size['h']:.2f} m tall, in a room {room['h']:.2f} m high")
+        if row.get("above", 0.0) + size["h"] > room["h"] + 0.01:
+            raise ValueError(f"{name} reaches {row.get('above', 0.0) + size['h']:.2f} m up, in a room {room['h']:.2f} m high")
         items.append(row)
 
     out = {"format": FORMAT, "kind": "interior", "units": "m", "up": "+z", "front": "-y",
@@ -239,9 +286,17 @@ def sync_sizes(pd: Path, name: str, room: dict[str, float]) -> str:
 # ---- saving ----------------------------------------------------------------------------------------------------------
 
 def save(pd: Path, name: str, body: dict[str, Any]) -> dict[str, Any]:
-    """Save the layout the user typed; the Sizes table takes the room's size. Returns the saved layout and a note."""
+    """Save the layout the user typed; the Sizes table takes the room's size. Returns the saved layout and a note.
+    With "part_of", the set is an area of another set's room: only that and its area are kept."""
+    name = str(name).strip()
+    host = str(body.get("part_of") or "").strip()
+    if host:
+        return _save_part(pd, name, host, body.get("area") or {})
     layout = validate(pd, body, load(pd, name))
-    layout["set"] = str(name).strip()
+    layout["set"] = name
+    a = body.get("area") or {}
+    if any(str(a.get(k) or "").strip() for k in ("w", "d")):
+        layout["area"] = validate_area(a, layout["room"])
     _write(pd, name, layout)
     try:
         note = sync_sizes(pd, name, layout["room"])
@@ -257,6 +312,152 @@ def clear(pd: Path, name: str) -> None:
     f = folder(pd, name)
     if f.is_dir():
         shutil.rmtree(f)
+
+
+# ---- an open-plan room: several sets in one room ---------------------------------------------------------------------
+
+def all_layouts(pd: Path) -> dict[str, dict[str, Any]]:
+    """Every set's layout in the project, by the set's name."""
+    out: dict[str, dict[str, Any]] = {}
+    base = pd.joinpath(*DIR)
+    if not base.is_dir():
+        return out
+    for f in sorted(base.glob(f"*/{LAYOUT}")):
+        try:
+            d = json.loads(f.read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            continue
+        if isinstance(d, dict) and str(d.get("set") or "").strip():
+            out[str(d["set"]).strip()] = d
+    return out
+
+
+def validate_area(a: dict[str, Any], room: dict[str, float]) -> dict[str, float]:
+    """A set's area of the room, in metres: from the left wall and the back wall to its nearest edges, its width and depth."""
+    area = {"from_left": _len(a.get("from_left"), "The area (length from the left wall)", zero=True),
+            "from_back": _len(a.get("from_back"), "The area (length from the back wall)", zero=True),
+            "w": _len(a.get("w"), "The area's width (a length)"), "d": _len(a.get("d"), "The area's depth (a length)")}
+    if area["from_left"] + area["w"] > room["w"] + 0.01 or area["from_back"] + area["d"] > room["d"] + 0.01:
+        raise ValueError(f"the area ({area['w']:.2f} m by {area['d']:.2f} m) does not fit there: the room is "
+                         f"{room['w']:.2f} m wide and {room['d']:.2f} m deep")
+    return {k: round(v, 4) for k, v in area.items()}
+
+
+def parts_of(pd: Path, host: str, layouts: dict[str, dict[str, Any]] | None = None) -> list[str]:
+    """The sets that are areas of this set's room."""
+    layouts = all_layouts(pd) if layouts is None else layouts
+    return sorted(n for n, d in layouts.items() if str(d.get("part_of") or "").strip() == host)
+
+
+def _save_part(pd: Path, name: str, host: str, area: dict[str, Any]) -> dict[str, Any]:
+    if host == name:
+        raise ValueError("a set cannot be part of its own room")
+    layouts = all_layouts(pd)
+    h = layouts.get(host) or {}
+    if not h.get("room") or h.get("part_of"):
+        raise ValueError(f"{host} has no room of its own: measure the room in {host}'s Room layout first")
+    mine = parts_of(pd, name, layouts)
+    if mine:
+        raise ValueError(f"{', '.join(mine)} {'is' if len(mine) == 1 else 'are'} part of this set's room: make "
+                         f"{'it its' if len(mine) == 1 else 'them their'} own room or part of {host}'s first")
+    layout = {"format": FORMAT, "kind": "interior", "units": "m", "up": "+z", "front": "-y", "set": name,
+              "part_of": host, "area": validate_area(area, h["room"]), "updated": time.strftime("%Y-%m-%dT%H:%M:%S")}
+    _write(pd, name, layout)
+    return {"layout": layout, "note": f"{name} is part of {host}'s room."}
+
+
+def space(pd: Path, name: str) -> dict[str, Any]:
+    """The room a set is in. host: the set holding the room (the set itself when it has its own room); layout: the
+    room's layout (the host's); area: this set's area of it, or None (the whole room); parts: every set in the room
+    with its area; missing: the host named but gone (then layout is {})."""
+    lay = load(pd, name)
+    host = str(lay.get("part_of") or "").strip()
+    if not host:
+        layouts = all_layouts(pd) if lay.get("room") else {}
+        parts = {name: lay.get("area")}
+        parts.update({n: layouts[n].get("area") for n in parts_of(pd, name, layouts)})
+        return {"host": name, "layout": lay, "area": lay.get("area"), "parts": parts, "missing": ""}
+    h = load(pd, host)
+    if not h.get("room") or h.get("part_of"):
+        return {"host": host, "layout": {}, "area": lay.get("area"), "parts": {}, "missing": host}
+    layouts = all_layouts(pd)
+    parts = {host: h.get("area")}
+    parts.update({n: layouts[n].get("area") for n in parts_of(pd, host, layouts)})
+    return {"host": host, "layout": h, "area": lay.get("area"), "parts": parts, "missing": ""}
+
+
+def room_of(pd: Path, name: str) -> dict[str, Any]:
+    """The layout of the room the set is in: its own, or the room it is part of."""
+    return space(pd, name)["layout"]
+
+
+def area_box(room: dict[str, float], area: dict[str, float] | None) -> tuple[float, float, float, float]:
+    """The area's edges in the shared format: (left x, right x, front y, back y); the whole room without an area."""
+    if not area:
+        return (-room["w"] / 2, room["w"] / 2, -room["d"] / 2, room["d"] / 2)
+    x0 = -room["w"] / 2 + area["from_left"]
+    y1 = room["d"] / 2 - area["from_back"]
+    return (x0, x0 + area["w"], y1 - area["d"], y1)
+
+
+# ---- furniture helpers -------------------------------------------------------------------------------------------------
+
+def _helpers_path() -> Path:
+    import studio_paths
+    return studio_paths.settings_file().parent / HELPERS_FILE
+
+
+def own_helpers() -> list[dict[str, Any]]:
+    """The helpers the user kept (Keep as a helper on a piece of furniture), for every project."""
+    try:
+        d = json.loads(_helpers_path().read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return []
+    return [h for h in d if isinstance(h, dict) and h.get("name")] if isinstance(d, list) else []
+
+
+def helpers() -> dict[str, list[dict[str, Any]]]:
+    """The helpers by group: Studio's, then the user's own ("Mine")."""
+    out = {g: [dict(h, kind=h.get("kind") or "furniture") for h in hs] for g, hs in HELPERS.items()}
+    mine = own_helpers()
+    if mine:
+        out["Mine"] = mine
+    return out
+
+
+def keep_helper(it: dict[str, Any]) -> list[dict[str, Any]]:
+    """Keep a piece of furniture as one of the user's helpers (its name, kind, exact size and height above the floor);
+    one of the same name is replaced."""
+    name = " ".join(str(it.get("name") or "").split())[:120]
+    if not name:
+        raise ValueError("a helper needs a name")
+    kind = str(it.get("kind") or "furniture")
+    if kind not in FURNITURE_KINDS:
+        raise ValueError(f"a helper is one of: {', '.join(FURNITURE_KINDS)}")
+    own = it.get("size") or {}
+    h = {"name": name, "kind": kind}
+    h.update({a: round(_len(own.get(a), f"{name} ({n})"), 4) for a, n in (("w", "width"), ("d", "depth"), ("h", "height"))})
+    above = _len(it.get("above"), f"{name} (length from the floor up to its bottom)", zero=True)
+    if above > 0:
+        h["above"] = round(above, 4)
+    mine = [x for x in own_helpers() if x["name"].lower() != name.lower()] + [h]
+    p = _helpers_path()
+    p.parent.mkdir(parents=True, exist_ok=True)
+    tmp = p.with_name(p.name + ".tmp")
+    tmp.write_text(json.dumps(mine, indent=1, ensure_ascii=False), encoding="utf-8")
+    tmp.replace(p)
+    return mine
+
+
+def drop_helper(name: str) -> list[dict[str, Any]]:
+    """Take one of the user's helpers away."""
+    mine = [x for x in own_helpers() if x["name"].lower() != str(name or "").strip().lower()]
+    p = _helpers_path()
+    if p.is_file():
+        tmp = p.with_name(p.name + ".tmp")
+        tmp.write_text(json.dumps(mine, indent=1, ensure_ascii=False), encoding="utf-8")
+        tmp.replace(p)
+    return mine
 
 
 # ---- importing a model -----------------------------------------------------------------------------------------------
@@ -317,6 +518,9 @@ def set_model(pd: Path, name: str, fname: str, raw: dict[str, float], unit: str 
     """Make the imported file the set: its size in metres becomes the room. A floor plan's walls stand as tall as the
     height typed (or the room's height already saved)."""
     ext = Path(fname).suffix.lower()
+    host = str(load(pd, name).get("part_of") or "")
+    if host:
+        raise ValueError(f"{name} is part of {host}'s room: import the model or plan in {host}'s Room layout")
     k = scale_of(ext, raw, unit, width)
     room = {a: round(float(raw.get(a) or 0) * k, 4) for a in "wdh"}
     old = load(pd, name)
@@ -415,7 +619,7 @@ def boxes(pd: Path, layout: dict[str, Any]) -> list[dict[str, Any]]:
         fx, fy = _footprint(size, it.get("faces") or "front")
         cx = -room["w"] / 2 + it["from_left"] + fx / 2
         cy = room["d"] / 2 - it["from_back"] - fy / 2
-        out.append({"name": it["name"], "at": [round(cx, 4), round(cy, 4), round(size["h"] / 2, 4)],
+        out.append({"name": it["name"], "at": [round(cx, 4), round(cy, 4), round(float(it.get("above") or 0) + size["h"] / 2, 4)],
                     "size": [size["w"], size["d"], size["h"]], "turn": FACES.get(it.get("faces") or "front", 0),
                     "mat": it.get("kind") if it.get("kind") in COLOURS else "furniture", "item": True, "from": src})
     return out
@@ -428,9 +632,17 @@ def _lens(span: float, dist: float) -> float:
     return round(min(35.0, max(14.0, 36.0 * dist / max(span, 0.1))), 1)
 
 
-def angles(room: dict[str, float]) -> dict[str, tuple[tuple[float, float, float], tuple[float, float, float], float, str]]:
+def angles(room: dict[str, float], area: dict[str, float] | None = None
+           ) -> dict[str, tuple[tuple[float, float, float], tuple[float, float, float], float, str]]:
     """Step 13's five 3D camera places in this room (blender_runner.SET_ANGLES' keys): eye height 1.45 m, inside the
-    walls; the plan from above the room with the ceiling left out."""
+    walls; the plan from above the room with the ceiling left out. With an area (a set that is part of an open-plan
+    room) they stand in and look at that area, as if it were the room; nothing stops the view at its edges."""
+    if area:
+        x0, x1, y0, y1 = area_box(room, area)
+        cx, cy = (x0 + x1) / 2, (y0 + y1) / 2
+        sub = angles({"w": x1 - x0, "d": y1 - y0, "h": room["h"]})
+        move = lambda p: (round(p[0] + cx, 4), round(p[1] + cy, 4), p[2])      # noqa: E731
+        return {k: (move(v[0]), move(v[1]), v[2], v[3]) for k, v in sub.items()}
     w, d, h = room["w"], room["d"], room["h"]
     eye = min(1.45, h * 0.6)
     m = min(0.35, d / 6, w / 6)
@@ -446,8 +658,9 @@ def angles(room: dict[str, float]) -> dict[str, tuple[tuple[float, float, float]
 
 
 def has_build(pd: Path, name: str) -> bool:
-    """A layout to build the set from (Step 13's 3D angles then use it, not the stock room)."""
-    lay = load(pd, name)
+    """A layout to build the set from (Step 13's 3D angles then use it, not the stock room): its own room, or the
+    room it is part of."""
+    lay = room_of(pd, name)
     return bool(lay.get("room")) and all(float(lay["room"].get(a) or 0) > 0 for a in "wdh")
 
 
@@ -462,8 +675,10 @@ def state(pd: Path, slug: str, name: str) -> dict[str, Any]:
     the furniture the Sizes table knows, and the plan, view and model built last (and whether the layout changed since)."""
     f = folder(pd, name)
     lay = load(pd, name)
+    sp = space(pd, name)
+    hf = folder(pd, sp["host"])                       # room.glb and room.blend are the room's, kept by the set holding it
     built = {}
-    glb = f / "room.glb"
+    glb = hf / "room.glb"
     for key, fn in (("plan", "plan.png"), ("view", "view.png")):
         p = f / fn
         if p.is_file():
@@ -471,7 +686,14 @@ def state(pd: Path, slug: str, name: str) -> dict[str, Any]:
     if glb.is_file():
         built["glb"] = f"/download/{slug}/{glb.relative_to(pd).as_posix()}"
         built["at"] = time.strftime("%Y-%m-%dT%H:%M:%S", time.localtime(glb.stat().st_mtime))
-    built["stale"] = bool(lay) and (not glb.is_file() or (f / LAYOUT).stat().st_mtime > glb.stat().st_mtime)
+    newest = max([(x / LAYOUT).stat().st_mtime for x in (f, hf) if (x / LAYOUT).is_file()] or [0])
+    built["stale"] = bool(lay) and (not glb.is_file() or not (f / "view.png").is_file() or newest > glb.stat().st_mtime
+                                    or newest > (f / "view.png").stat().st_mtime)
+    layouts = all_layouts(pd)
+    shared = {"part_of": str(lay.get("part_of") or ""), "area": lay.get("area") or None, "missing": sp["missing"],
+              "room": (sp["layout"] or {}).get("room") or {}, "parts": parts_of(pd, name, layouts),
+              "others": sorted(n for n, d in layouts.items() if n != name and d.get("room") and not d.get("part_of")),
+              "in_room": sorted(n for n in sp["parts"] if n != name)}
     sizes = [{"name": it["name"], "kind": it.get("kind") or "prop", "size": it.get("size") or {}}
              for it in z.load(pd).get("items") or [] if it.get("kind") in FURNITURE_KINDS]
     items = []
@@ -479,7 +701,7 @@ def state(pd: Path, slug: str, name: str) -> dict[str, Any]:
         size, src = item_size(pd, it)
         items.append(dict(it, shown=size, size_from=src))
     imports = sorted(p.name for p in import_dir(pd, name).glob("*") if p.is_file()) if import_dir(pd, name).is_dir() else []
-    return {"set": name, "layout": dict(lay, items=items) if lay else {}, "start_room": room_from_sizes(pd, name),
+    return {"set": name, "layout": dict(lay, items=items) if lay else {}, "start_room": room_from_sizes(pd, name), "shared": shared,
             "sizes": sizes, "built": built, "imports": imports, "walls": list(WALLS), "faces": list(FACES),
             "openings": list(OPENINGS), "units": list(UNITS), "model_exts": sorted(MODEL_EXTS) + list(PLAN_EXTS),
-            "needs_addon": NEEDS_ADDON, "kinds": list(FURNITURE_KINDS)}
+            "needs_addon": NEEDS_ADDON, "kinds": list(FURNITURE_KINDS), "helpers": helpers()}

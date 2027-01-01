@@ -278,3 +278,144 @@ def test_room_layout_opens_a_plan_or_the_built_set(tmp_path, monkeypatch):
     (set3d.folder(tmp_path, SET) / "room.blend").write_bytes(b"BLENDER")
     monkeypatch.setattr(blender_runner, "launch_blender_live", lambda blend: {"ok": True, "blend": str(blend)})
     assert call()["opened"]["blend"].endswith("room.blend")
+
+
+# ---- an open-plan room -------------------------------------------------------------------------------------------------
+
+OPEN = {"room": {"w": "10 m", "d": "6 m", "h": "2.8 m"}, "area": {"from_left": "5 m", "from_back": "0", "w": "5 m", "d": "6 m"},
+        "items": [{"name": "the sofa", "from_left": "6 m", "from_back": "3 m", "size": {"w": "2 m", "d": "0.9 m", "h": "0.85 m"}}]}
+KITCHEN_AREA = {"from_left": "0", "from_back": "0", "w": "5 m", "d": "6 m"}
+
+
+def test_an_open_plan_room_is_one_room_with_an_area_for_each_set(tmp_path):
+    set3d.save(tmp_path, "LIVING ROOM", OPEN)
+    got = set3d.save(tmp_path, "KITCHEN", {"part_of": "LIVING ROOM", "area": KITCHEN_AREA, "room": {"w": "ignored"}})
+    assert got["layout"]["part_of"] == "LIVING ROOM" and "room" not in got["layout"] and "part of" in got["note"]
+    sp = set3d.space(tmp_path, "KITCHEN")
+    assert sp["host"] == "LIVING ROOM" and sp["layout"]["room"]["w"] == 10.0 and sp["area"]["w"] == 5.0
+    assert set(sp["parts"]) == {"LIVING ROOM", "KITCHEN"} and set3d.has_build(tmp_path, "KITCHEN")
+    assert set3d.space(tmp_path, "LIVING ROOM")["parts"]["KITCHEN"]["w"] == 5.0
+    assert set3d.area_box(sp["layout"]["room"], sp["area"]) == (-5.0, 0.0, -3.0, 3.0)
+    for k, (pos, tgt, _lens, _label) in set3d.angles(sp["layout"]["room"], sp["area"]).items():
+        if k != "top_down":                                   # the kitchen's cameras stand in the kitchen's half
+            assert -5.0 < pos[0] < 0.0 and -3.0 < pos[1] < 3.0, k
+    st = set3d.state(tmp_path, "p", "KITCHEN")["shared"]
+    assert st["part_of"] == "LIVING ROOM" and st["room"]["w"] == 10.0 and st["in_room"] == ["LIVING ROOM"]
+    host = set3d.state(tmp_path, "p", "LIVING ROOM")["shared"]
+    assert host["parts"] == ["KITCHEN"] and host["others"] == []
+
+
+def test_an_open_plan_room_refuses_what_cannot_be(tmp_path):
+    set3d.save(tmp_path, "LIVING ROOM", OPEN)
+    with pytest.raises(ValueError, match="its own room"):
+        set3d.save(tmp_path, "LIVING ROOM", {"part_of": "LIVING ROOM", "area": KITCHEN_AREA})
+    with pytest.raises(ValueError, match="no room of its own"):
+        set3d.save(tmp_path, "KITCHEN", {"part_of": "NOWHERE", "area": KITCHEN_AREA})
+    with pytest.raises(ValueError, match="does not fit"):
+        set3d.save(tmp_path, "KITCHEN", {"part_of": "LIVING ROOM", "area": dict(KITCHEN_AREA, w="11 m")})
+    with pytest.raises(ValueError, match="exact"):
+        set3d.save(tmp_path, "KITCHEN", {"part_of": "LIVING ROOM", "area": dict(KITCHEN_AREA, d="about 6 m")})
+    set3d.save(tmp_path, "KITCHEN", {"part_of": "LIVING ROOM", "area": KITCHEN_AREA})
+    with pytest.raises(ValueError, match="no room of its own"):           # a part of a part
+        set3d.save(tmp_path, "DINING ROOM", {"part_of": "KITCHEN", "area": KITCHEN_AREA})
+    set3d.save(tmp_path, "OTHER", OPEN)
+    with pytest.raises(ValueError, match="KITCHEN is part of this set's room"):    # its parts would lose their room
+        set3d.save(tmp_path, "LIVING ROOM", {"part_of": "OTHER", "area": KITCHEN_AREA})
+    with pytest.raises(ValueError, match="import the model"):
+        set3d.set_model(tmp_path, "KITCHEN", "room.obj", {"w": 1, "d": 1, "h": 1}, "m")
+    set3d.clear(tmp_path, "LIVING ROOM")                     # the room gone: the part says so and builds nothing
+    assert set3d.space(tmp_path, "KITCHEN")["missing"] == "LIVING ROOM" and not set3d.has_build(tmp_path, "KITCHEN")
+
+
+def test_the_route_keeps_the_open_plan_room_whole(tmp_path, monkeypatch):
+    from studio_app.api import Request
+    from studio_app.common import PlanError
+    sr = _route(tmp_path, monkeypatch)
+    call = lambda name, **b: sr._set3d(Request(body=dict(project="p", name=name, **b)))     # noqa: E731
+    call("LIVING ROOM", action="save", **OPEN)
+    got = call("KITCHEN", action="save", part_of="LIVING ROOM", area=KITCHEN_AREA)
+    assert got["shared"]["part_of"] == "LIVING ROOM" and got["match"]["points"]
+    with pytest.raises(PlanError, match="KITCHEN is part of this set's room"):
+        call("LIVING ROOM", action="clear")
+    (set3d.import_dir(tmp_path, "KITCHEN")).mkdir(parents=True)
+    (set3d.import_dir(tmp_path, "KITCHEN") / "a.obj").write_text("v 0 0 0\n")
+    with pytest.raises(PlanError, match="LIVING ROOM's Room layout"):
+        call("KITCHEN", action="measure", file="a.obj")
+    with pytest.raises(PlanError, match="Build the set first"):
+        call("KITCHEN", action="open")
+    call("KITCHEN", action="save", part_of="", **ROOM)       # its own room again
+    assert call("LIVING ROOM", action="clear")["layout"] == {}
+
+
+def test_blender_builds_the_open_plan_room_once_and_outlines_the_areas(tmp_path):
+    from PIL import Image
+    from local_runners import blender_room, blender_runner
+    if blender_runner.find_blender_executable() is None:
+        pytest.skip("Blender is not installed")
+    set3d.save(tmp_path, "LIVING ROOM", OPEN)
+    set3d.save(tmp_path, "KITCHEN", {"part_of": "LIVING ROOM", "area": KITCHEN_AREA})
+    st = blender_room.build(tmp_path, "p", "KITCHEN")
+    assert (set3d.folder(tmp_path, "LIVING ROOM") / "room.glb").is_file() and not (set3d.folder(tmp_path, "KITCHEN") / "room.glb").exists()
+    assert st["built"]["plan"] and st["built"]["view"] and st["built"]["glb"] and not st["built"]["stale"]
+    import numpy as np
+    px = np.asarray(Image.open(set3d.folder(tmp_path, "KITCHEN") / "plan.png").convert("RGB")).astype(int)
+    r, g, b = px[..., 0], px[..., 1], px[..., 2]
+    assert ((r > 200) & (g < 90) & (b < 70)).sum() > 500      # the kitchen's area, red
+    assert ((b > 190) & (r < 70)).sum() > 300                 # the living room's, blue
+    res = blender_runner.render_set_multi_angle(tmp_path, "p", "KITCHEN", angles=("wide",), width=320, height=180)
+    assert res["views_rendered"] == 1
+
+
+# ---- furniture helpers and pieces above the floor ----------------------------------------------------------------------
+
+def test_the_helpers_give_common_furniture_at_exact_sizes(tmp_path, monkeypatch):
+    monkeypatch.setenv("STUDIO_PATHS_FILE", str(tmp_path / "settings" / "paths.json"))
+    hs = set3d.helpers()
+    assert {"Bedroom", "Kitchen", "Dining", "Living room", "Office", "Bathroom", "Lamps and lights"} <= set(hs) and "Mine" not in hs
+    for group in hs.values():
+        for h in group:
+            assert h["kind"] in set3d.FURNITURE_KINDS and all(isinstance(h[a], float) and h[a] > 0 for a in "wdh"), h
+    assert next(h for h in hs["Kitchen"] if h["name"] == "wall cabinets")["above"] == 1.45
+    set3d.keep_helper({"name": "bunk bed", "kind": "furniture", "size": {"w": "3 ft", "d": "2 m", "h": "1.6 m"}, "above": "0"})
+    set3d.keep_helper({"name": "Bunk Bed", "kind": "furniture", "size": {"w": "1 m", "d": "2 m", "h": "1.6 m"}})   # replaces it
+    mine = set3d.helpers()["Mine"]
+    assert mine == [{"name": "Bunk Bed", "kind": "furniture", "w": 1.0, "d": 2.0, "h": 1.6}]
+    assert (tmp_path / "settings" / set3d.HELPERS_FILE).is_file()
+    with pytest.raises(ValueError, match="exact"):
+        set3d.keep_helper({"name": "shelf", "size": {"w": "about 1 m", "d": "0.3 m", "h": "0.03 m"}})
+    with pytest.raises(ValueError, match="name"):
+        set3d.keep_helper({"name": " ", "size": {"w": "1 m", "d": "1 m", "h": "1 m"}})
+    set3d.drop_helper("bunk bed")
+    assert "Mine" not in set3d.helpers()
+
+
+def test_a_piece_can_stand_above_the_floor(tmp_path):
+    lay = _save(tmp_path, items=[{"name": "wall cabinets", "from_left": "0", "from_back": "0", "above": "1.45 m",
+                                  "size": {"w": "2 m", "d": "0.35 m", "h": "0.7 m"}},
+                                 {"name": "the table", "from_left": "2 m", "from_back": "1 m", "above": "0",
+                                  "size": {"w": "1 m", "d": "1 m", "h": "0.75 m"}}])
+    assert lay["items"][0]["above"] == 1.45 and "above" not in lay["items"][1]
+    cab = next(b for b in set3d.boxes(tmp_path, lay) if b["name"] == "wall cabinets")
+    assert cab["at"][2] == pytest.approx(1.45 + 0.35)
+    with pytest.raises(ValueError, match="reaches 2.70 m up"):
+        _save(tmp_path, items=[{"name": "high shelf", "from_left": "0", "from_back": "0", "above": "2.2 m",
+                                "size": {"w": "1 m", "d": "0.3 m", "h": "0.5 m"}}])
+    import set3d_finish
+    known = set3d_finish.points(tmp_path, SET)
+    words = {w: xyz for w, xyz in known.values()}
+    assert words["wall cabinets: bottom, front-left corner"][2] == pytest.approx(1.45)
+    assert words["wall cabinets: top, back-left corner"][2] == pytest.approx(2.15)
+    assert words["the table: floor, front-left corner"][2] == 0.0
+
+
+def test_the_route_keeps_and_drops_helpers(tmp_path, monkeypatch):
+    from studio_app.api import Request
+    from studio_app.common import PlanError
+    monkeypatch.setenv("STUDIO_PATHS_FILE", str(tmp_path / "settings" / "paths.json"))
+    sr = _route(tmp_path, monkeypatch)
+    call = lambda **b: sr._set3d(Request(body=dict(project="p", name=SET, **b)))     # noqa: E731
+    got = call(action="helper_keep", item={"name": "piano", "kind": "furniture", "size": {"w": "1.5 m", "d": "0.6 m", "h": "1.2 m"}})
+    assert "Mine" in got["note"] and got["helpers"]["Mine"][0]["name"] == "piano"
+    with pytest.raises(PlanError, match="piano .width.: type a length"):        # an empty size is not kept
+        call(action="helper_keep", item={"name": "piano", "size": {"w": "", "d": "0.6 m", "h": "1.2 m"}})
+    assert "Mine" not in call(action="helper_drop", helper="piano")["helpers"]
