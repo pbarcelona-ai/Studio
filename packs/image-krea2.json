@@ -1,6 +1,7 @@
 {
   "pack": "image-krea2",
   "apps": [
+    "krea-2",
     "style-reference",
     "styles"
   ],
@@ -17,6 +18,7 @@
       "gated": false,
       "license": "Krea 2 Community License",
       "used_by": [
+        "krea-2",
         "style-reference",
         "styles"
       ]
@@ -150,6 +152,7 @@
       "gated": false,
       "license": "Krea 2 Community License",
       "used_by": [
+        "krea-2",
         "style-reference",
         "styles"
       ]
@@ -163,9 +166,11 @@
       "gated": false,
       "license": "Krea 2 Community License",
       "used_by": [
+        "krea-2",
         "style-reference",
         "styles"
       ]
     }
-  ]
+  ],
+  "step_app": "krea-2"
 }

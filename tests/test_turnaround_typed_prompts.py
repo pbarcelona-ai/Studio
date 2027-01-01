@@ -94,3 +94,33 @@ def test_a_typed_description_replaces_the_old_notes(tmp_path, monkeypatch):
     routes_post._v2_turnaround_text_save(Request(body={"project": "film", "character": "SAM", "text": "a boy with red hair"}))
     assert saved["description"] == saved["consistency_notes"] == "a boy with red hair"
     assert saved["clothing"] == ""
+
+
+def test_a_typed_prompt_on_a_turned_view_draws_it_anew_from_the_front(tmp_path, monkeypatch):
+    """2027-01-01, the user's choice: a prompt typed on a turned view (the rear 3/4) draws that view anew from the front
+    picture with the typed words; left empty, the view is turned from its neighbour as before."""
+    t_dir = tmp_path / "assets" / "turnarounds"
+    t_dir.mkdir(parents=True)
+    front = t_dir / "sam_front.png"
+    front.write_bytes(b"\x89PNG\r\n\x1a\n" + b"front" * 80)
+    monkeypatch.setattr(routes_post, "pdir", lambda slug, kind="book": tmp_path)
+    monkeypatch.setattr(routes_post, "_load_project_cast_profiles", lambda slug, pd: [{"name": "SAM", "desc": "a boy in a red cape"}])
+    turned, drawn = [], []
+    monkeypatch.setattr(routes_post, "_turn_ring_view", lambda *a, **k: turned.append(a[4]) or "comfyui:angles (turned 45 degrees)")
+
+    def fake_render(prompt, out_png, aspect_ratio="1:1", ref_images=None, engine="auto", **kw):
+        drawn.append((prompt, list(ref_images or []), kw.get("require_ref")))
+        out_png.write_bytes(b"\x89PNG\r\n\x1a\n" + b"rear" * 80)
+        return "sd_cli:flux2-klein-4b"
+    monkeypatch.setattr(routes_post, "_render_keyframe_local_or_gemini", fake_render)
+    body = {"project": "film", "character": "SAM", "view": "back_three_quarter", "desc": "a boy in a red cape"}
+
+    res = routes_post._v2_turnaround_render(Request(body=dict(body)))
+    assert turned == ["back_three_quarter"] and drawn == [] and "turned" in res["model"]        # empty: turned as before
+
+    typed = "Sam seen from behind and to the right, the red cape hanging down his back."
+    for saved in (typed, f"Turned from the 90° side view (Angles app): Rotate the camera 45 degrees to the right. {typed}"):
+        _save(tmp_path, monkeypatch, "back_three_quarter", saved, outfit="default")
+        routes_post._v2_turnaround_render(Request(body=dict(body)))
+        assert drawn[-1] == (typed, [front], True)                    # the typed words alone, from the front picture
+    assert turned == ["back_three_quarter"]                           # never turned once a prompt is typed

@@ -4,7 +4,8 @@ Enforces three core rules across Step 12 (Turnarounds) and Step 18 (Keyframes):
 1. Same canonical character = same face/body regardless of a bracket note or scene state
    (e.g. ``SAM``, ``SAM (CRAYON-MARKED)``, ``SAM - SPACESUIT`` all share identity ``sam``).
    A title, rank or age in front of a name is a character of its own (2026-12-24): ``CAPTAIN SAM`` is not ``SAM``,
-   it gets its own cast sheet, as a change of form does.
+   it gets its own cast sheet, as a change of form does. Only when the user links the two in Step 11 (cast_ids) does
+   Step 12 draw it with the other's face (2027-01-01).
 2. Whenever a generated picture already exists for a character (any outfit or variant),
    use it as the visual reference for subsequent costume/scene changes.
 3. Two characters with different canonical names must look visibly distinct UNLESS

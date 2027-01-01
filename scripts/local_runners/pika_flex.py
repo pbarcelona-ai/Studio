@@ -64,8 +64,31 @@ def _adult_enabled() -> bool:
         return False
 
 
-def problem(engine: str, runner: ComfyUIRunner) -> str:
-    """Why the engine cannot make a clip now, or ""."""
+# comfyui_lifecycle's status when ComfyUI did not come up -> what to say
+_LOG = "see .local_ai/ComfyUI/comfyui_autostart.log"
+_NOT_STARTED = {
+    "started": f"it was started but was not ready in time ({_LOG})", "starting": f"it is still starting ({_LOG})",
+    "exited_early": f"it was started and stopped at once ({_LOG})", "spawn_failed": "Studio could not start its program",
+    "not_installed": "it is not installed in .local_ai/ComfyUI", "no_python": "its Python was not found",
+    "disabled": "starting it is switched off (STUDIO_AUTOSTART_COMFYUI)", "remote_unreachable": "it is on another computer",
+    "lost_the_card": "it lost the graphics card and could not be restarted",
+}
+
+
+def _start_comfyui(runner: ComfyUIRunner, wait_s: float) -> dict[str, Any]:
+    """Start the local ComfyUI as the picture steps do (comfyui_lifecycle); {"status", "ready", ...}, {} when it cannot."""
+    try:
+        from .comfyui_lifecycle import ensure_comfyui_started
+        return ensure_comfyui_started(base_url=runner.base_url, wait_ready_s=wait_s)
+    except Exception:          # noqa: BLE001        no way to start it here: it stays "not answering"
+        return {}
+
+
+def problem(engine: str, runner: ComfyUIRunner, *, wait_s: float = 90.0) -> str:
+    """Why the engine cannot make a clip now, or "". A ComfyUI that is not answering is started first, as the picture
+    steps do: a clip waits up to wait_s seconds for it. The Models page asks with wait_s 0: ComfyUI starts in the
+    background and the engine is not blocked while it starts. Before, the page greyed Pika out and a clip failed while
+    ComfyUI was off or still starting, though Studio could start it."""
     label = name(engine)
     if engine in ADULT_ENGINES and not _adult_enabled():
         return f"{label} is an adult model: switch adult models on first (Models tab, Advanced)."
@@ -75,7 +98,13 @@ def problem(engine: str, runner: ComfyUIRunner) -> str:
         pack = str(manifest(engine).get("pack") or PACK)
         return f"{label} is not downloaded yet ({len(missing)} files, {gb:.1f} GB): download the model pack {pack!r} first."
     if not runner.is_installed():
-        return f"{label} runs on ComfyUI, which is not answering at {runner.base_url}. Start it (run_comfyui.bat) or restart the Studio."
+        st = _start_comfyui(runner, wait_s)
+        if wait_s <= 0 and st.get("status") in ("started", "starting"):
+            return ""                                  # starting now: ready by the time a clip is made
+        if not (st.get("ready") or runner.is_installed()):
+            why = _NOT_STARTED.get(str(st.get("status") or ""), "Studio could not start it")
+            return (f"{label} runs on ComfyUI, which is not answering at {runner.base_url}: {why}. "
+                    "Start it (run_comfyui.bat) or restart the Studio.")
     node = _SPEC.get(engine, (0, 0, ""))[2]
     if node and not runner.has_node(node):
         return f"{label} needs a newer ComfyUI (no {node} node): update it."

@@ -4217,7 +4217,11 @@ def _render_keyframe_local_or_gemini(
         sd_blocked_policy = False
         if step_pref.startswith("pack:"):              # a model added on Models & Hardware draws with its own workflow
             from . import model_add
-            if model_add.step_app_for(step_pref):
+            # a text-only app (Krea 2, MOSS-Image) draws only pictures made from words: one drawn from reference
+            # pictures, masked, turned or started from another picture stays on the usual engines below
+            from_pictures = has_valid_refs or has_mask or bool(angle_move) or bool(
+                init_image and init_image.is_file() and init_image.stat().st_size > 100)
+            if model_add.step_app_for(step_pref) and (not from_pictures or model_add.step_app_takes_image(step_pref)):
                 model_used = model_add.step_render(step_pref, prompt, out_png, negative=extra_negative, seed=effective_seed,
                                                    aspect_ratio=aspect_ratio, ref_image=next(
                                                        (rp for rp in (ref_images or []) if rp and rp.is_file()), None))
@@ -6570,6 +6574,24 @@ def _turn_ring_view(pd: Path, t_dir: Path, safe: str, outfit_id: str, view: str,
     return "comfyui:angles (turned 45 degrees" + {1: "", 2: " twice"}.get(len(steps), f" {len(steps)} times") + ")"
 
 
+def _linked_face_refs(pd: Path, t_dir: Path, char_name: str, cast_names: list[str],
+                      overrides: dict[str, str]) -> list[tuple[Path, str]]:
+    """[(picture, source)] of the first character linked to char_name in Step 11 (cast_ids.links) that has a turnaround
+    picture, for its face; [] when it is linked to nobody or they have no picture yet."""
+    import cast_ids
+    import character_identity
+    try:
+        linked = cast_ids.links(pd).get(str(char_name).lower()) or []
+    except (OSError, ValueError, TypeError) as e:
+        log.debug("character links of %s: %s", char_name, e)
+        return []
+    for other in linked:
+        refs = character_identity.find_canonical_character_refs(t_dir, other, known_names=cast_names, overrides=overrides, limit=1)
+        if refs:
+            return [(refs[0][0], f"{other} (linked in Step 11)")]
+    return []
+
+
 @route("POST", "/api/v2_turnaround_render")
 def _v2_turnaround_render(r: Request):
     """Generate or upload a character turnaround view (front, three_quarter, profile) per outfit state in assets/turnarounds/."""
@@ -6620,7 +6642,15 @@ def _v2_turnaround_render(r: Request):
     # dressed dog's back stayed a rear 3/4 on every seed, also when the turn was told where to end); drawn, it was
     # straight behind with its vest on the first try.
     drawn_back = view == "back"
-    turned = "" if insect_back or drawn_back else _turn_ring_view(pd, t_dir, safe, outfit_id, view, out_png, char_name,
+    # A prompt typed on a turned view (the rear 3/4 views, an animal's left side) draws that view anew from the front
+    # picture with the typed words, instead of turning its neighbour (2027-01-01, the user's choice). Left empty, the
+    # view is turned as before.
+    draw_anew = bool(hand) and view != "front" and not insect_back
+    if draw_anew:
+        head, words = turnaround_prompts.split_turn(hand["prompt"])     # an older save kept the "Turned from ..." lines
+        if head and words.strip():
+            hand = {**hand, "prompt": words}
+    turned = "" if insect_back or drawn_back or draw_anew else _turn_ring_view(pd, t_dir, safe, outfit_id, view, out_png, char_name,
                                                     fresh=bool(r.body.get("fresh_seed", False)),
                                                     engine=str(r.body.get("engine") or ""), plan_only=prompt_only_ring,
                                                     hand_details=turnaround_prompts.ring_details(hand["prompt"]) if hand else "",
@@ -6679,6 +6709,10 @@ def _v2_turnaround_render(r: Request):
         "three_quarter_left": "315-degree three-quarter view, the body turned 45 degrees from the front the other way",
         "profile_left": "strict 270-degree side profile view, the other side",
         "back": "180-degree back view seen from directly behind, facing straight away from the camera",
+        # drawn only from a typed prompt (otherwise turned from the side view with the Angles app)
+        "back_three_quarter": "135-degree rear three-quarter view, the body turned 135 degrees from the front, seen mostly from behind",
+        "back_three_quarter_left": "225-degree rear three-quarter view, the body turned 135 degrees from the front the other way, "
+                                   "seen mostly from behind",
     }[view]
 
     import character_identity
@@ -6709,7 +6743,7 @@ def _v2_turnaround_render(r: Request):
     other_non_twin: list[dict[str, str]] = []
     other_front_pngs: list[tuple[str, Path]] = []
 
-    if view in DRAWN_VIEWS:
+    if view in DRAWN_VIEWS or draw_anew:
         if front_ref is None:
             raise PlanError(f"Generate or upload the Front View of {char_name} first — 3/4 Angle and Side Profile require the Front View as a visual reference.")
         tq_name = "three_quarter_left" if view in _LEFT_OF else "three_quarter"      # the 270 view is drawn from the 315
@@ -6773,6 +6807,13 @@ def _v2_turnaround_render(r: Request):
                     canon_refs = [(cand_p, f"{char_name} (Step 11 Reference)")]
                     ref_reason = "uploaded_cast_photo_restyle"
                     break
+        # 1d. A character the user linked in Step 11 as another form of one ("CAPTAIN SAM" linked to "SAM"): with no
+        #     picture of its own yet, it takes the face of the linked one's picture and wears its own card's clothes.
+        #     Unlinked, a titled character is a character of its own and never borrows a face (2027-01-01, the user's rule).
+        if not canon_refs:
+            linked_refs = _linked_face_refs(pd, t_dir, char_name, cast_names, overrides)
+            if linked_refs:
+                canon_refs = linked_refs
         if canon_refs:
             ref_imgs = [p for p, _src in canon_refs]
             ref_source = canon_refs[0][1]
@@ -7004,7 +7045,8 @@ def _v2_turnaround_render(r: Request):
     )
     seed_blob = f"{slug}:{canon_id}:{safe}:{outfit_id}:{effective_look}:{view}:{clean_desc or desc}:{ref_digests}"
     char_seed = -1 if fresh_seed else ((int.from_bytes(hashlib.sha256(seed_blob.encode("utf-8", errors="ignore")).digest()[:4], "little") % 2_000_000_000) + 1)
-    must_use_ref = bool(ref_imgs) and (view in DRAWN_VIEWS or ref_reason in ("same_character_costume_change", "explicit_twin"))
+    must_use_ref = bool(ref_imgs) and (view in DRAWN_VIEWS or draw_anew
+                                       or ref_reason in ("same_character_costume_change", "explicit_twin"))
     model_used = _render_keyframe_local_or_gemini(
         prompt, out_png, aspect_ratio="1:1", ref_images=ref_imgs, engine=req_engine,
         view=view, seed=char_seed, init_strength=None,

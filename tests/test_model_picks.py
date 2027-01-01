@@ -38,7 +38,7 @@ def test_each_downloaded_model_lists_the_steps_that_draw_with_it(monkeypatch):
     assert steps["still"] == [(19, "local_animatic")]                       # the animated still is Step 19's animatic
     assert steps["flux2_klein_4b"] == [(11, "flux2-klein-4b")]
     assert steps["pack:image"] == [(11, "pack:image")]                      # Z-Image draws by name
-    assert steps["pack:image-krea2"] == []                                  # nothing draws with Krea 2 for a step: not offered
+    assert steps["pack:image-krea2"] == [(11, "pack:image-krea2")]          # Krea 2 draws with its krea-2 app
     assert steps["kokoro"] == [(16, "kokoro")]                              # not the LLM step 08
     assert steps["qwen3_tts"] == []                                         # the step's picker has it, not ready
     assert "ltx25" not in got                                               # only part downloaded
@@ -47,7 +47,8 @@ def test_each_downloaded_model_lists_the_steps_that_draw_with_it(monkeypatch):
 
 def test_a_flux3_or_z_image_pick_draws_with_its_app():
     assert routes_get._step_draws_with("pack:image") and routes_get._step_draws_with("pack:image-flux3")
-    assert not routes_get._step_draws_with("pack:image-moss")
+    assert routes_get._step_draws_with("pack:image-moss") and routes_get._step_draws_with("pack:image-krea2")
+    assert not routes_get._step_draws_with("pack:image-qwen-edit")          # no step app and not drawn by name
     src = (ROOT / "scripts" / "studio_app" / "routes_post.py").read_text(encoding="utf-8")
     assert "if not model and step_pref.lower() in FLUX3_MODEL_NAMES | ZIMAGE_MODEL_NAMES:" in src
 
@@ -102,3 +103,47 @@ def test_a_pick_in_the_steps_folder_is_the_one_that_draws(tmp_path):
     assert routes_post._infer_step_default_model(pd / "assets/turnarounds/fox_front.png") == "flux1-schnell"     # the cast's
     assert routes_post._infer_step_default_model(pd / "keyframes/S001-01.png") == "flux2-klein-9b"
     assert routes_post._infer_step_default_model(pd / "assets/sets/den.png") == "flux1-dev"
+
+
+def test_krea_2_and_moss_draw_text_only_with_their_rewriters_off(tmp_path, monkeypatch):
+    """2027-01-01: Krea 2 and MOSS-Image can be picked for Steps 10-13. Each pack names its step app; both are text only,
+    and a film step's prompt is drawn as written (the apps' own prompt rewriters off)."""
+    from local_runners import pantry
+    from studio_app import model_add
+    assert model_add.step_app_for("pack:image-krea2")[1]["id"] == "krea-2"
+    assert model_add.step_app_for("pack:image-moss")[1]["id"] == "moss-image"
+    assert not model_add.step_app_takes_image("pack:image-krea2") and not model_add.step_app_takes_image("pack:image-moss")
+    assert pantry.validate_app(ROOT / "apps" / "krea-2") == []
+    wf = json.loads((ROOT / "apps" / "krea-2" / "workflow.api.json").read_text(encoding="utf-8"))
+    assert not any(n["class_type"].startswith("Lora") for n in wf.values())          # no style LoRA: Krea 2 itself
+    seen = {}
+
+    class Runner:
+        def run(self, spec, on_progress=None):
+            seen[Path(spec["app_dir"]).name] = spec["values"]
+            made = Path(spec["output_dir"]) / "out.png"
+            from PIL import Image
+            Image.new("RGB", (8, 8)).save(made)
+            return {"output_path": str(made)}
+    import local_runners.comfyui_runner as cr
+    monkeypatch.setattr(cr, "ComfyUIRunner", Runner)
+    for pick in ("pack:image-krea2", "pack:image-moss"):
+        assert model_add.step_render(pick, "a red kite over a field", tmp_path / "set.png", seed=3, aspect_ratio="16:9") == pick
+    assert seen["krea-2"]["enhance"] is False and seen["moss-image"]["rewrite"] is False
+    assert seen["krea-2"]["prompt"] == "a red kite over a field" and seen["krea-2"]["width"] > seen["krea-2"]["height"]
+    assert (seen["moss-image"]["width"], seen["moss-image"]["height"]) == (1280, 768)      # from its list of sizes, nearest 16:9
+
+
+def test_a_picture_drawn_from_other_pictures_stays_on_the_usual_engines():
+    src = (ROOT / "scripts" / "studio_app" / "routes_post.py").read_text(encoding="utf-8")
+    assert ("if model_add.step_app_for(step_pref) and (not from_pictures or model_add.step_app_takes_image(step_pref)):"
+            in src)
+    assert "from_pictures = has_valid_refs or has_mask or bool(angle_move)" in src
+
+
+def test_the_step_lists_name_the_picture_packs():
+    images, videos = routes_get.model_pack_choices()
+    names = {p["id"]: p["label"] for p in images}
+    assert names["pack:image-krea2"] == "Krea 2" and names["pack:image-moss"] == "MOSS-Image"
+    assert names["pack:image"] == "Z-Image-Turbo" and names["pack:image-flux3"] == "FLUX 3 Image Klein"
+    assert {p["id"]: p["label"] for p in videos}["pack:video-wan-camera"] == "Wan camera moves"      # the Models page's name

@@ -494,6 +494,32 @@ def step_app_for(pick: str) -> tuple[Path, dict[str, Any]] | None:
         return None
 
 
+def step_app_takes_image(pick: str) -> bool:
+    """True when the step app of a "pack:<id>" pick has an "image" input (it can use a reference picture). A text-only
+    app (Krea 2, MOSS-Image) cannot: a picture drawn from reference pictures or turned from another stays on the usual
+    engines, so a character's views and edits still follow their pictures."""
+    found = step_app_for(pick)
+    return bool(found) and any(i.get("id") == "image" for i in found[1].get("inputs") or [])
+
+
+def _option_values(inp: dict[str, Any]) -> list[int]:
+    """The sizes a select input lists ([] for a free number)."""
+    if inp.get("type") != "select":
+        return []
+    out = []
+    for o in inp.get("options") or []:
+        try:
+            out.append(int(o.get("value") if isinstance(o, dict) else o))
+        except (TypeError, ValueError):
+            continue
+    return out
+
+
+# an app's own prompt rewriter (Krea 2's "Enhance prompt", MOSS-Image's "Rewrite my prompt"): off for a film step, whose
+# prompt is already written in full; Krea 2's rewriter also picks a style and medium of its own
+_REWRITE_INPUTS = ("enhance", "rewrite", "expand")
+
+
 def step_render(pick: str, prompt: str, out_path: Path, *, negative: str = "", seed: int = -1, aspect_ratio: str = "16:9",
                 ref_image: Path | None = None) -> str:
     """Draw with the app of an added model; returns "pack:<id>", or "" when the pick has no step app."""
@@ -503,6 +529,7 @@ def step_render(pick: str, prompt: str, out_path: Path, *, negative: str = "", s
     app_dir, manifest = found
     ids = {i["id"]: i for i in manifest.get("inputs") or []}
     values: dict[str, Any] = {"prompt": prompt}
+    values.update({k: False for k in _REWRITE_INPUTS if ids.get(k, {}).get("type") == "toggle"})
     if "negative" in ids:
         values["negative"] = negative
     if "seed" in ids:
@@ -510,11 +537,21 @@ def step_render(pick: str, prompt: str, out_path: Path, *, negative: str = "", s
     if "width" in ids and "height" in ids:
         try:
             a, b = (float(x) for x in aspect_ratio.split(":", 1))
-        except ValueError:
-            a, b = 16.0, 9.0
+            want = a / b
+        except (ValueError, ZeroDivisionError):
+            want = 16.0 / 9.0
         area = float(ids["width"].get("default", 1024)) * float(ids["height"].get("default", 1024))
-        w = (area * a / b) ** 0.5
+        w = (area * want) ** 0.5
         values["width"], values["height"] = int(round(w / 16) * 16), int(round(area / w / 16) * 16)
+        ws, hs = (_option_values(ids[k]) for k in ("width", "height"))
+        if ws or hs:
+            # a size chosen from a list (MOSS-Image's 768-1536): the listed pair nearest the aspect, then the area; the
+            # app refuses any other value
+            import math
+            ws, hs = ws or [values["width"]], hs or [values["height"]]
+            values["width"], values["height"] = min(((x, y) for x in ws for y in hs if x > 0 and y > 0),
+                                                    key=lambda s: (round(abs(math.log(s[0] / s[1] / want)), 2),
+                                                                   abs(s[0] * s[1] - area)))
     if "image" in ids and ref_image is not None and Path(ref_image).is_file():
         values["image"] = str(ref_image)
     from local_runners.comfyui_runner import ComfyUIRunner

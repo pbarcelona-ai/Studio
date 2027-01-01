@@ -72,7 +72,7 @@ def test_no_vision_model_or_no_answer_is_not_a_failure(tmp_path, monkeypatch):
 def test_the_back_is_drawn_with_its_angle_and_checked():
     src = Path(routes_post.__file__).read_text(encoding="utf-8")
     assert 'drawn_back = view == "back"\n' in src
-    assert 'turned = "" if insect_back or drawn_back else _turn_ring_view(' in src
+    assert 'turned = "" if insect_back or drawn_back or draw_anew else _turn_ring_view(' in src
     assert '"back": "180-degree back view seen from directly behind' in src
     assert '"three_quarter": "45-degree three-quarter view' in src
     assert 'if view == "back" and out_png.is_file() and turnaround_sheet.is_straight_back(out_png) is False:' in src

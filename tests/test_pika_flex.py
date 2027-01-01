@@ -208,3 +208,41 @@ def test_pika_on_this_computer_needs_its_files_and_the_memory(monkeypatch):
     monkeypatch.setattr(gpus, "gpu_memory", lambda s, g: (16, True))
     assert "GPU memory" in gpus.model_blocker("pika_h3_flex_i2v", "computer", "local")
     assert "Hugging Face Space" in gpus.model_blocker("pika_h3_flex_i2v", "kaggle", "NvidiaTeslaT4")     # no Kaggle notebook
+
+
+# ---- ComfyUI off: Studio starts it, as for pictures (2027-01-01: the Models page greyed Pika out, "ComfyUI is not answering")
+class OffComfy(FakeComfy):
+    up = False
+
+    def is_installed(self):
+        return type(self).up
+
+
+def test_a_comfyui_that_is_off_is_started_not_reported(monkeypatch):
+    from local_runners import comfyui_lifecycle as life
+    monkeypatch.setattr(pika_flex, "missing_files", lambda e: [])
+    calls = []
+
+    def ensure(base_url=None, wait_ready_s=0.0, **k):
+        calls.append(wait_ready_s)
+        if wait_ready_s > 0:
+            OffComfy.up = True                           # ready within the wait
+        return {"status": "started", "ready": wait_ready_s > 0}
+    monkeypatch.setattr(life, "ensure_comfyui_started", ensure)
+    OffComfy.up = False
+    assert pika_flex.problem("pika_h3_flex", OffComfy(), wait_s=0.0) == ""          # the page: starting, not greyed
+    assert pika_flex.problem("pika_h3_flex", OffComfy()) == ""                      # a clip: waits until it answers
+    assert calls == [0.0, 90.0]
+
+
+def test_a_comfyui_that_cannot_start_says_why(monkeypatch):
+    from local_runners import comfyui_lifecycle as life
+    monkeypatch.setattr(pika_flex, "missing_files", lambda e: [])
+    OffComfy.up = False
+    for status, words in (("not_installed", "not installed"), ("exited_early", "comfyui_autostart.log"),
+                          ("started", "not ready in time")):
+        monkeypatch.setattr(life, "ensure_comfyui_started", lambda _s=status, **k: {"status": _s, "ready": False})
+        why = pika_flex.problem("pika_h3_flex", OffComfy(), wait_s=0.0 if status != "started" else 90.0)
+        assert "not answering" in why and words in why, why
+    monkeypatch.setattr(life, "ensure_comfyui_started", lambda **k: 1 / 0)             # no way to start it
+    assert "could not start it" in pika_flex.problem("pika_h3_flex", OffComfy())

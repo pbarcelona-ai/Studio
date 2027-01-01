@@ -296,3 +296,41 @@ def test_a_card_that_says_identical_to_another_is_drawn_from_its_picture(tmp_pat
     monkeypatch.setattr(rp, "_render_keyframe_local_or_gemini", fake_render)
     rp._v2_turnaround_render(SimpleNamespace(body={"project": "book", "character": "FIRST OFFICER REX", "view": "front", "desc": card}))
     assert seen[0] == [rex]
+
+
+def test_a_titled_character_borrows_the_face_only_when_linked_in_step_11(tmp_path, monkeypatch):
+    """2027-01-01, the user's rule: CAPTAIN SAM is a character of its own; Step 12 draws it with Sam's face only when the
+    two are linked in Step 11, and then in its own card's clothes."""
+    import json
+    import cast_ids
+    proj = tmp_path / "book"
+    t_dir = proj / "assets" / "turnarounds"
+    t_dir.mkdir(parents=True)
+    sam = t_dir / "sam_front.png"
+    sam.write_bytes(b"\x89PNG\r\n\x1a\n" + b"sam" * 80)
+    cards = proj / "steps" / "11_cast" / "characters"
+    cards.mkdir(parents=True)
+    for n in ("SAM", "CAPTAIN SAM"):
+        (cards / f"{n.lower().replace(' ', '_')}.json").write_text(json.dumps({"name": n}), encoding="utf-8")
+    monkeypatch.setattr(rp, "pdir", lambda slug, kind="book": proj)
+    monkeypatch.setattr(rp, "_load_project_cast_profiles", lambda slug, pd: [
+        {"name": "SAM", "desc": "5-year-old boy in a brown t-shirt"},
+        {"name": "CAPTAIN SAM", "desc": "5-year-old boy in a gold starship tunic"}])
+    seen: list[tuple[list, str]] = []
+
+    def fake_render(prompt, out_png, aspect_ratio="1:1", ref_images=None, engine="auto", **kw):
+        seen.append((list(ref_images or []), prompt))
+        out_png.write_bytes(b"\x89PNG\r\n\x1a\n" + b"captain" * 40)
+        return "sd_cli:flux2-klein-4b"
+
+    monkeypatch.setattr(rp, "_render_keyframe_local_or_gemini", fake_render)
+    body = {"project": "book", "character": "CAPTAIN SAM", "view": "front", "desc": "5-year-old boy in a gold starship tunic"}
+    res = rp._v2_turnaround_render(SimpleNamespace(body=dict(body)))
+    assert seen[0][0] == [] and res["character_control"]["reference_reason"] != "same_character_costume_change"
+    (t_dir / "captain_sam_front.png").unlink()
+
+    cast_ids.set_link(proj, "CAPTAIN SAM", "SAM")
+    res = rp._v2_turnaround_render(SimpleNamespace(body=dict(body)))
+    assert seen[-1][0] == [sam]                                        # Sam's face
+    assert res["character_control"]["reference_reason"] == "same_character_costume_change"
+    assert "gold starship tunic" in seen[-1][1]                        # in Captain Sam's own clothes

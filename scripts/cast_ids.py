@@ -2,8 +2,10 @@
 """Every character has an id of its own, and two of them can be linked by hand.
 
 A link says "these two are the same one in another form" (JUDAH at home, FIRST OFFICER JUDAH on the starship). It is off until the
-user sets it in Step 11, and it does one thing: when a shot names the form its scene does not have, the scene's own form is used
-(shot_list.keep_scene_cast). Looks are never copied by a link: how a character looks is what the user writes on its card.
+user sets it in Step 11, and it does two things: when a shot names the form its scene does not have, the scene's own form is used
+(shot_list.keep_scene_cast); and in Step 12 a linked character with no picture of its own yet is drawn with the face of the
+other one's picture (routes_post._linked_face_refs, 2027-01-01), wearing the clothes on its own card. Nothing else is copied:
+how a character looks is what the user writes on its card. An unlinked titled character never borrows a face.
 
     python scripts/cast_ids.py --project NAME        the ids, the links and the shots' names that have no id (reads only)
 

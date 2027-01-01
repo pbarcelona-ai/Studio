@@ -98,6 +98,7 @@
   },
   "image-krea2": {
     "apps": [
+      "krea-2",
       "style-reference",
       "styles"
     ],

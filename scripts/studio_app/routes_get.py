@@ -952,6 +952,19 @@ def _app_video_engines(comfy_ok: bool) -> list[dict[str, Any]]:
     return out
 
 
+# a bundled pack's name in a step's model list (the catalogue has ids, not titles): the model the step draws with
+_PACK_PICK_NAMES = {"image": "Z-Image-Turbo", "image-flux3": "FLUX 3 Image Klein", "image-krea2": "Krea 2", "image-moss": "MOSS-Image"}
+
+
+def _pack_page_name(pid: str) -> str:
+    """The Models & Hardware page's name of a pack, else its id."""
+    try:
+        from studio_app import model_inventory
+        return str(model_inventory.PACK_NAMES.get(pid) or pid)
+    except ImportError:
+        return pid
+
+
 def model_pack_choices() -> tuple[list[dict[str, Any]], list[dict[str, Any]]]:
     """The model packs (packs/*.json) as picks: (image packs, video packs), each {"id": "pack:<id>", "label", "ready",
     "missing_gb", "summary"}; ready when every file of the pack is in models/."""
@@ -974,7 +987,7 @@ def model_pack_choices() -> tuple[list[dict[str, Any]], list[dict[str, Any]]]:
             entry = {
                 "id": f"pack:{pid}",
                 "pack_id": pid,
-                "label": str(pdata.get("title") or pid),
+                "label": str(pdata.get("title") or _PACK_PICK_NAMES.get(pid) or _pack_page_name(pid)),
                 "ready": missing_gb == 0.0,
                 "missing_gb": round(missing_gb, 2),
                 "summary": f"Model pack ({pid}) · {round(float(pdata.get('download_gb') or missing_gb), 1)} GB",
@@ -1223,9 +1236,11 @@ _MODEL_STEP_KINDS = ("image", "video", "voice", "audio", "lipsync")      # the s
 
 
 def _step_draws_with(pick: str) -> bool:
-    """A pick the step's render honours. A model pack draws only when its app is named (an added model's "step_app") or
-    Studio draws it by name (FLUX 3 Image Klein, Z-Image-Turbo, the video engines); Krea 2 and MOSS have neither yet,
-    so they are not offered (a pick of them would be ignored)."""
+    """A pick the step's render honours. A model pack draws only when its pack names the app it draws with ("step_app":
+    an added model's, Krea 2's krea-2, MOSS-Image's moss-image) or Studio draws it by name (FLUX 3 Image Klein,
+    Z-Image-Turbo, the video engines); any other pack is not offered (a pick of it would be ignored). Krea 2 and MOSS are
+    text only: Steps 10-13 offer them, and a picture drawn from other pictures stays on the usual engines; Step 18 lists
+    only the models that follow the character and set pictures, so not them."""
     if not pick.startswith("pack:"):
         return True
     from . import model_add, routes_post

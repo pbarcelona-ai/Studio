@@ -43,5 +43,6 @@
         "moss-image"
       ]
     }
-  ]
+  ],
+  "step_app": "moss-image"
 }

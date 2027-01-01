@@ -14785,7 +14785,8 @@
     if (!next.hidden) {
       next.querySelector("textarea").value = row.next.text;
       const move = next.querySelector(".v2-turn-prompt__move");
-      move.textContent = row.next.head ? `${row.next.head}\nThe Angles app turns that picture; the words below go with the move.` : "";
+      move.textContent = row.next.head ? `${row.next.head}\nThe Angles app turns that picture; the words below go with the move. `
+        + "Type a prompt of your own and this view is drawn anew from the front picture instead." : "";
       move.hidden = !row.next.head;
       move.style.whiteSpace = "pre-line";
       next.querySelector("textarea").rows = row.hand ? Math.max(5, Math.min(12, Math.ceil(row.next.text.length / 90))) : 5;

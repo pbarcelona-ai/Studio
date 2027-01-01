@@ -553,10 +553,12 @@ def shlex_quote(p):
 
 
 def app_problem(model: str) -> str:
-    """Why a LOCAL_APP_I2V model cannot run here now (not downloaded, ComfyUI not answering, ...), or ""."""
+    """Why a LOCAL_APP_I2V model cannot run here now (not downloaded, ComfyUI not answering and not startable, ...), or "".
+    For the pages (gpus.model_blocker): a ComfyUI that is off is started in the background, not waited for; app_clips
+    waits for it when the clips are made."""
     from local_runners import pika_flex
     from local_runners.comfyui_runner import ComfyUIRunner
-    return pika_flex.problem(LOCAL_APP_I2V[model], ComfyUIRunner(timeout=pika_flex.RUN_TIMEOUT_S))
+    return pika_flex.problem(LOCAL_APP_I2V[model], ComfyUIRunner(timeout=pika_flex.RUN_TIMEOUT_S), wait_s=0.0)
 
 
 def app_clips(model: str, shots_csv: Path, rows: range, kfdir: Path, outdir: Path) -> int:

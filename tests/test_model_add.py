@@ -110,7 +110,7 @@ def test_saved_it_is_a_pack_the_steps_offer_and_draw_with(roots, monkeypatch):
     out = roots / "shot.png"
     assert ma.step_render("pack:image-user-new-model", "a fox", out, negative="text", seed=7, aspect_ratio="16:9") == "pack:image-user-new-model"
     assert out.is_file() and seen["prompt"] == "a fox" and seen["seed"] == 7 and seen["width"] > seen["height"]
-    assert ma.step_render("pack:image-krea2", "a fox", out) == ""            # a pack without a step app: the usual engines
+    assert ma.step_render("pack:image-none", "a fox", out) == ""              # a pack without a step app: the usual engines
 
     (roots / "models" / "diffusion_models").mkdir()
     (roots / "models" / "diffusion_models" / "newmodel_fp8.safetensors").write_bytes(b"x" * 10)
