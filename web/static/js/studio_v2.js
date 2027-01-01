@@ -12930,6 +12930,19 @@
         if (setRow) card.appendChild(setRow);
         const viewRow = v2KfSetViewRow(sc, shot);
         if (viewRow) card.appendChild(viewRow);
+        // the shot laid out in its set's 3D room before it is drawn (shot_setup.js, shot_setup.py)
+        const setupBtn = document.createElement("button");
+        setupBtn.type = "button";
+        setupBtn.className = "btn btn--secondary v2-kf-shot-setup";
+        setupBtn.style.cssText = "font-size:11px;padding:3px 8px;margin:4px 6px 4px 0";
+        setupBtn.textContent = "🎬 Shot setup";
+        setupBtn.title = "Lay this shot out in its set's 3D room: the camera, where everyone is, the moment, the pictures; then draw and check it";
+        setupBtn.dataset.shot = shot.id;
+        setupBtn.addEventListener("click", () => window.V2ShotSetup.open(shot.id, async () => {
+          await loadV2Keyframes();
+          setV2KfStatus(`${shot.id}: Shot setup closed.`);
+        }));
+        card.appendChild(setupBtn);
         if (shot.set_ref_url && (shot.characters || []).length) {
           const guide = document.createElement("button");
           guide.type = "button";

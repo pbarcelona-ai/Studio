@@ -214,6 +214,9 @@ def turnaround_view(pd: Path, name: str, shot: dict[str, Any], outfit: str = "")
         order = ["back", "front"]
     elif _PROFILE_RE.search(seen):
         order = ["profile", "three_quarter", "front"]
+    want = str((shot.get("turn_views") or {}).get(name) or "")     # the view chosen in Shot setup (shot_setup.py)
+    if want:
+        order = [want, *(v for v in order if v != want)]
     tags = [f"_{outfit}"] if outfit and outfit != "default" else []
     for tag in [*tags, ""]:
         for view in order:

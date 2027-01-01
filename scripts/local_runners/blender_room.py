@@ -115,6 +115,8 @@ for b in JOB["boxes"]:
     o.data.materials.append(MATS.get(b["mat"]) or MATS["wall"])
     if b.get("cutaway"):
         o["cutaway"] = True
+    if b.get("figure"):                              # a character or prop of a shot (shot_setup.py): hidden for the empty set
+        o["figure"] = True
 
 model = JOB.get("model")
 if model:
@@ -237,6 +239,8 @@ def shoot(c):
     for o in bpy.data.objects:
         if o.get("cutaway"):
             o.hide_render = bool(c.get("no_ceiling"))
+        if o.get("figure"):
+            o.hide_render = bool(c.get("no_figures"))
     roofed = bool(model) and model["ext"] != ".svg"    # an imported model may have a ceiling; a built one is hidden
     lamp.location.z = (H - 0.25 if roofed else H + 0.3) if c.get("no_ceiling") else H - 0.05
     if c.get("plan"):
@@ -347,6 +351,18 @@ def build(pd: Path, slug: str, name: str, extra_cameras: list[dict[str, Any]] | 
         _run(_job(pd, name, cams + list(extra_cameras)), f, timeout)
     mark_areas(f / "plan.png", room, sp["parts"], name)
     return set3d.state(pd, slug, name)
+
+
+def render_extra(pd: Path, name: str, boxes: list[dict[str, Any]], colours: dict[str, list[float]],
+                 cameras: list[dict[str, Any]], out_dir: Path, *, timeout: float = 600.0) -> None:
+    """The set's room with more boxes in it (a shot's characters and props, shot_setup.py), seen from `cameras`. Its .blend and
+    .glb go to `out_dir` (shot.blend, shot.glb), never over the room's own."""
+    job = _job(pd, name, cameras)
+    job["boxes"] = job["boxes"] + list(boxes)
+    job["colours"] = {**job["colours"], **colours}
+    out_dir.mkdir(parents=True, exist_ok=True)
+    job["glb"], job["blend"] = str(out_dir / "shot.glb"), str(out_dir / "shot.blend")
+    _run(job, out_dir, timeout)
 
 
 def mark_areas(plan: Path, room: dict[str, float], parts: dict[str, Any], mine: str) -> None:

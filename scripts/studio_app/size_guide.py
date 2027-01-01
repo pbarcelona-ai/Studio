@@ -76,7 +76,8 @@ def digest(png: Path) -> str:
 
 def compose(plate: Path, figures: list[dict[str, Any]], scale: dict[str, float], out: Path, *, fill: float = 0.0) -> dict[str, Any]:
     """The set's picture with the figures in it, saved to `out`. `figures`: [{"name", "picture", "height_m", "x", "y",
-    "pose": "stand" | "sit" | "lie"}], x and y where it touches the floor (shares). `fill`: how much of the frame's height the
+    "pose": "stand" | "sit" | "lie"}], x and y where it touches the floor (shares); with "share" (its standing height as a
+    share of the picture's height, from a 3D camera: shot_setup.py) the scale is not needed. `fill`: how much of the frame's height the
     first figure fills (0: the whole set's picture). Returns {"box": the part of the plate used, "figures": [...]}."""
     from PIL import Image, ImageDraw, ImageFilter
 
@@ -89,7 +90,7 @@ def compose(plate: Path, figures: list[dict[str, Any]], scale: dict[str, float],
             cut = im.copy() if im.mode == "RGBA" else size_scale.cutout(Path(f["picture"]))
         if cut is None:
             continue
-        full = share(scale, f["y"], f["height_m"]) * h
+        full = float(f["share"]) * h if f.get("share") else share(scale, f["y"], f["height_m"]) * h
         if full < 6:
             continue
         cut = cut.resize((max(1, round(cut.width * full / cut.height)), max(1, round(full))), Image.LANCZOS)

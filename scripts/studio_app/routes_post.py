@@ -4514,11 +4514,17 @@ def _render_compiled_keyframe(r: Request, slug: str, pd: Path, shot_id: str, pro
     from studio_app import crowd_passes, keyframe_context, keyframe_store, made_from, shot_compiler, shot_layout
 
     kf_ctx = keyframe_context.load_keyframe_project_context(slug, pd)
-    plan = shot_compiler.plan_shot(pd, slug, shot_id, ctx=kf_ctx)
+    # the shot laid out in its set's 3D room (Step 18's Shot setup, shot_setup.py): the camera, everyone's place and size, one
+    # moment each and the view of each character. None when the set has no 3D room: drawn the usual way below.
+    import shot_setup
+    setup = shot_setup.for_render(pd, slug, shot_id, r.body, kf_ctx)
+    plan = shot_compiler.plan_shot(pd, slug, shot_id, ctx=kf_ctx, changes=setup["changes"] if setup else None)
     if plan is None:
         return None
+    if setup is not None:
+        prompt = plan["prompt"]          # the setup's words (its moments, no blocking): the card's stored prompt is the old one
     # three or more characters: drawn in two passes, the rest added at their true sizes (crowd_passes.py)
-    crowded = crowd_passes.applies(pd, list(plan["cast"]), r.body, shot_id)
+    crowded = crowd_passes.applies(pd, list(plan["cast"]), r.body, shot_id) and setup is None
     # the keyframe model draws; the edit model (Step 18's Edit model, or the shot's own) fixes what the check finds
     edit_id = crowd_passes.edit_model(pd, shot_id, r.body)
     edit_ok = bool(edit_id) and crowd_passes.edit_ready(edit_id) and r.body.get("edit_fix") is not False
@@ -4534,7 +4540,14 @@ def _render_compiled_keyframe(r: Request, slug: str, pd: Path, shot_id: str, pro
     # the set's picture with the cast in it at their true sizes (size_guide.py) instead of the empty set, once the user
     # has given the set its scale in Step 13
     guide = None
-    if r.body.get("size_guide") is not False and _size_guide_model_ok(pd, shot_id, str(r.body.get("engine") or "")):
+    if setup is not None:
+        # the 3D guide is image 1 in the place of the empty set: the keyframe redraws it
+        guide = setup["guide"]
+        if any(x.get("role") == "set" for x in plan["roles"]):
+            sent, refs = size_guide_apply(sent, refs, plan["roles"], guide, str(plan.get("set") or "set"))
+        else:
+            sent, refs = f"{shot_setup.QWEN_LEAD} {sent}", [Path(guide["path"]), *refs]
+    elif r.body.get("size_guide") is not False and _size_guide_model_ok(pd, shot_id, str(r.body.get("engine") or "")):
         from studio_app import size_guide
         try:
             guide = size_guide.make(pd, plan, shot_id)
@@ -4568,6 +4581,14 @@ def _render_compiled_keyframe(r: Request, slug: str, pd: Path, shot_id: str, pro
     style_negatives = str(kf_ctx.get("style_negatives") or "")
 
     def draw(text: str, out: Path, images: list[Path], sd: int, fresh: bool) -> str:
+        if setup is not None and setup["model"] == "qwen_edit" and images:
+            # Qwen-Image-Edit paints over the guide (image 1) with up to two character pictures
+            import random as _r
+            sd = sd if sd >= 0 else _r.randint(1, 2_000_000_000)
+            words = shot_setup.qwen_prompt(text) if not text.startswith(shot_setup.QWEN_LEAD) else text
+            crowd_passes.qwen_edit(images[0], list(images[1:3]), words, out, sd)
+            made_from.drawn(out, sd, words)
+            return "qwen-image-edit-2509 (shot setup)"
         with _ref_limit(max(4, len(images))):
             return _render_keyframe_local_or_gemini(
                 text, out, aspect_ratio=aspect, ref_images=images, engine=req_engine, seed=sd, bypass_cache=fresh,
@@ -4658,6 +4679,13 @@ def _render_compiled_keyframe(r: Request, slug: str, pd: Path, shot_id: str, pro
 
     drawn = made_from.drawn_with(out_png)      # of several tries, the one that was kept
     sent, seed = str(drawn.get("sent_prompt") or sent), int(drawn.get("seed", seed))
+    setup_note: dict[str, Any] = {}
+    if setup is not None:
+        # is each character where it was put, and the same character as its picture (the local vision model)
+        checks = shot_setup.identity_checks(pd, out_png, setup["res"]) if out_png.is_file() else []
+        setup_note = {"camera": setup["res"]["cam"].get("label"), "model": setup["model"], "guide": str(guide["path"]),
+                      "checks": checks}
+        shot_setup.update(pd, lambda d: d["shots"].setdefault(shot_id, {}).update(checks=checks, kept=None))
     keyframe_store.record_render(pd, shot_id, {
         "at": time.strftime("%Y-%m-%d %H:%M:%S"),
         "prompt": prompt,
@@ -4679,6 +4707,7 @@ def _render_compiled_keyframe(r: Request, slug: str, pd: Path, shot_id: str, pro
         "crowd_passes": crowd_note,
         "edit_model": edit_id,
         "edit_fix": fix_note,
+        "shot_setup": setup_note,
     })
     if _is_monochrome_project(str(kf_ctx.get("look") or ""), str(kf_ctx.get("style_prefix") or ""), pd):
         _enforce_monochrome_png(out_png)
@@ -4712,6 +4741,11 @@ def _shot_layout_picture(pd: Path, shot_id: str, plan: dict[str, Any]) -> Path |
     except Exception as e:  # noqa: BLE001  the keyframe is drawn without a layout
         log.warning("Step 18 %s: no Blender layout (%s)", shot_id, e)
         return None
+
+
+def size_guide_apply(sent: str, refs: list[Path], roles: list[dict[str, Any]], guide: dict[str, Any], place: str):
+    from studio_app import size_guide
+    return size_guide.apply(sent, refs, roles, guide, place)
 
 
 def cast_records_strip(text: str) -> str:

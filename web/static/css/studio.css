@@ -3821,6 +3821,24 @@
 .room-layout__guide summary, .room-layout__shared summary { cursor: pointer; font-weight: 600; }
 .room-layout__guide ol { margin: 8px 0 6px 20px; padding: 0; line-height: 1.45; max-width: 80ch; }
 .room-layout [hidden] { display: none !important; }
+.shot-setup__part > summary { font-size: 15px; }
+.shot-setup__part h4 { margin: 12px 0 4px; font-size: 13px; }
+.shot-setup__who { min-width: 8em; align-self: center; }
+.shot-setup__moves { flex-wrap: wrap; }
+.shot-setup__moment { margin: 0; }
+.shot-setup__choice { display: block; margin: 3px 0; font-size: 13px; }
+.shot-setup__own { width: min(40em, 70vw); }
+.shot-setup__views, .shot-setup__pictures { display: flex; flex-wrap: wrap; gap: 12px; }
+.shot-setup__views figure, .shot-setup__pictures figure { margin: 0; width: 180px; font-size: 12px; }
+.shot-setup__thumb { width: 180px; height: 140px; object-fit: contain; background: var(--c-sunk); border: 1px solid var(--c-line); border-radius: 4px; display: block; }
+.shot-setup__sents { margin: 4px 0 8px 20px; padding: 0; font-size: 13px; line-height: 1.45; max-width: 90ch; }
+.shot-setup__src { display: inline-block; font-size: 11px; padding: 0 6px; border: 1px solid var(--c-line); border-radius: 8px; color: var(--c-muted); }
+.shot-setup__lint, .shot-setup__checks { margin: 4px 0; padding-left: 20px; font-size: 13px; line-height: 1.45; }
+.shot-setup__lint .is-error, .shot-setup__checks .is-error { color: var(--c-danger, #ff8a80); }
+.shot-setup__lint .is-warn, .shot-setup__checks .is-warn { color: var(--c-warn, #ffcc80); }
+.shot-setup__checks .is-ok { color: var(--c-ok, #a5d6a7); }
+.shot-setup__kf img { max-width: 100%; height: auto; border: 1px solid var(--c-line); border-radius: 4px; }
+.shot-setup__why { color: var(--c-warn, #ffcc80); font-weight: 600; }
 .room-layout__stage { position: relative; display: inline-block; max-width: 100%; line-height: 0; cursor: crosshair; }
 .room-layout__stage img { max-width: 100%; height: auto; display: block; }
 .room-layout__dot { position: absolute; transform: translate(-50%, -50%); min-width: 22px; height: 22px; border-radius: 11px;
