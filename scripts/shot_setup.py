@@ -41,10 +41,13 @@ DIR = ("keyframes", "setup")
 DOC = "shot_setup.json"
 SIZE = (1344, 760)                     # the guides and the drawn set: about one megapixel, 16:9
 SENSOR_W = 36.0                        # Blender's camera: 36 mm wide sensor, fitted horizontally
-POSES = ("stand", "sit", "lie", "bend", "crouch", "head_down")
+POSES = ("stand", "sit", "lie_side", "lie_back", "lie_front", "bend", "crouch", "head_down")
+# lying on the side, on the back or on the stomach (2027-01-01); a place saved before as "lie" was drawn on the back
+# (a person) or on the belly (an animal), and keeps that (norm_pose)
+LIE_POSES = ("lie_side", "lie_back", "lie_front")
 # the poses each kind can take: bending at the waist and at the knees for people, the head down (eating, sniffing) for animals
-PERSON_POSES = ("stand", "sit", "lie", "bend", "crouch")
-ANIMAL_POSES = ("stand", "sit", "lie", "head_down")
+PERSON_POSES = ("stand", "sit", *LIE_POSES, "bend", "crouch")
+ANIMAL_POSES = ("stand", "sit", *LIE_POSES, "head_down")
 FACINGS = ("camera", "front", "back", "left", "right")
 FACE_WORDS = {"camera": "towards the camera", "front": "towards the front wall", "back": "towards the back wall",
               "left": "towards the left wall", "right": "towards the right wall"}
@@ -61,12 +64,30 @@ FRAMING = {"ECU": 0.12, "BCU": 0.18, "CU": 0.25, "MCU": 0.42, "MS": 0.6, "MLS": 
 FRAMING_WORDS = {"ECU": "Extreme close-up", "BCU": "Big close-up", "CU": "Close-up", "MCU": "Medium close-up", "MS": "Medium shot",
                  "MLS": "Medium wide shot", "FS": "Full shot (head to feet)", "WS": "Wide (the whole room: not aimed)"}
 SEATED = 0.62                          # a sitting person reaches this share of their height (size_guide.SEATED)
-LYING = 0.35
+# lying: a person's body depth on the back or stomach, its shoulders' width on the side; an animal on its belly keeps its
+# head up, on its back its legs are in the air
+LYING = {"lie_side": 0.25, "lie_back": 0.15, "lie_front": 0.15}
+ANIMAL_LYING = {"lie_side": 0.35, "lie_back": 0.45, "lie_front": 0.55}
 BENT = 0.75                             # bending at the waist: the back is the top
 CROUCHED = 0.6                          # bending at the knees, squatting
 HEAD_DOWN = 0.8                         # an animal with its head down to the floor: its back is the top
 # the share of the standing height each pose reaches (size_guide.POSE_KEEP)
-POSE_HEIGHT = {"stand": 1.0, "sit": SEATED, "lie": LYING, "bend": BENT, "crouch": CROUCHED, "head_down": HEAD_DOWN}
+POSE_HEIGHT = {"stand": 1.0, "sit": SEATED, **LYING, "bend": BENT, "crouch": CROUCHED, "head_down": HEAD_DOWN}
+
+
+def norm_pose(pose: Any, animal: bool = False) -> str:
+    """A saved pose as one of POSES: "lie" (before lying was split) is on the back for a person, on the belly for an animal."""
+    pose = str(pose or "stand")
+    if pose == "lie":
+        return "lie_front" if animal else "lie_back"
+    return pose
+
+
+def pose_height(pose: str, animal: bool = False) -> float:
+    """The share of the standing height a pose reaches."""
+    if animal and pose in ANIMAL_LYING:
+        return ANIMAL_LYING[pose]
+    return POSE_HEIGHT.get(pose, 1.0)
 SEATS = {"sofa": 0.45, "couch": 0.45, "settee": 0.45, "armchair": 0.45, "chair": 0.46, "bench": 0.45, "stool": 0.0,
          "bed": 0.0, "ottoman": 0.0, "pouf": 0.0, "step": 0.0, "stairs": 0.0}     # 0: on its top
 FIGURE_COLOURS = [(0.85, 0.25, 0.22), (0.20, 0.45, 0.85), (0.20, 0.65, 0.30), (0.85, 0.60, 0.15), (0.60, 0.30, 0.75),
@@ -227,6 +248,19 @@ def _mentions(sent: str, name: str) -> bool:
     return bool(re.search(rf"(?i)\b(?:{re.escape(bare)}|{re.escape(first)})\b", sent))
 
 
+def _lie_of(low: str, animal: bool) -> str:
+    """Which way a lying figure lies, from the shot's words: on its back, its stomach or its side; said no way, a person
+    lies on the back and an animal on its belly (as drawn before lying was split)."""
+    own = r"(?:his|her|its|their|the)"
+    if re.search(rf"\b(?:on {own} back|face up|facing up|belly up|tummy up|paws in the air)\b", low):
+        return "lie_back"
+    if re.search(rf"\b(?:on {own} (?:stomach|belly|tummy|front|chest)|face ?down|prone)\b", low):
+        return "lie_front"
+    if re.search(rf"\b(?:on {own} side|curled up|stretched out on {own} side)\b", low):
+        return "lie_side"
+    return "lie_front" if animal else "lie_back"
+
+
 def guess_places(pd: Path, set_name: str, figures: list[tuple[str, str]], texts: list[str]) -> dict[str, dict[str, Any]]:
     """First guesses of where each (name, kind) is, from the shot list's words and the room's furniture: "sits on the sofa"
     puts him on the sofa, "by the window" in front of it; the rest spread across the middle of the room (or of the set's
@@ -252,8 +286,8 @@ def guess_places(pd: Path, set_name: str, figures: list[tuple[str, str]], texts:
                 pose = "head_down"
             elif re.search(r"\b(?:sits?|sitting|seated|perched|kneel(?:s|ing)?)\b", low):
                 pose = "sit"
-            elif re.search(r"\b(?:lies|lying|lays|laying|asleep|sleeping)\b", low):
-                pose = "lie"
+            elif re.search(r"\b(?:lies|lying|lays|laying|asleep|sleeping|sprawl(?:s|ed|ing)?|prone|curled up)\b", low):
+                pose = _lie_of(low, animal)
             elif re.search(r"\b(?:crouch(?:es|ing)?|squat(?:s|ting)?|hunker(?:s|ing)?|bends? (?:his |her |their )?knees|"
                            r"bending (?:his |her |their )?knees)\b", low):
                 pose = "crouch" if not animal else "sit"
@@ -304,12 +338,12 @@ def validate_place(p: dict[str, Any], room: dict[str, float], name: str, pieces:
     fb = _len(p.get("from_back"), f"{name} (length from the back wall)")
     if fl > room["w"] + 1e-6 or fb > room["d"] + 1e-6:
         raise ValueError(f"{name} is outside the room: it is {units.length(room['w'])} wide and {units.length(room['d'])} deep")
-    pose = str(p.get("pose") or "stand")
+    pose = norm_pose(p.get("pose"), bool(animal))
     faces = str(p.get("faces") or "front")
     if pose not in POSES:
-        raise ValueError(f"{name}: standing, sitting, lying, bending or head down")
+        raise ValueError(f"{name}: standing, sitting, lying (on the side, back or stomach), bending or head down")
     if animal is True and pose not in ANIMAL_POSES:
-        raise ValueError(f"{name} is an animal: standing, sitting, lying or head down")
+        raise ValueError(f"{name} is an animal: standing, sitting, lying (on the side, back or stomach) or head down")
     if animal is False and pose not in PERSON_POSES:
         raise ValueError(f"{name}: head down is for animals; pick bending at the waist or at the knees")
     if faces not in FACINGS:
@@ -381,8 +415,8 @@ def figure_points(pd: Path, set_name: str, name: str, kind: str, place: dict[str
         piece = next((p for p in furniture(pd, set_name) if p["name"] == place["on"]), None)
         if piece is not None:
             z0 = _seat(piece) if place.get("pose") == "sit" else piece["top"]
-    pose = place.get("pose") or "stand"
-    shown = size["h"] * POSE_HEIGHT.get(pose, 1.0)
+    pose = norm_pose(place.get("pose"), bool(size.get("animal")))
+    shown = size["h"] * pose_height(pose, bool(size.get("animal")))
     return {"x": x, "y": y, "z0": z0, "h": size["h"], "shown_h": shown, "size": size, "pose": pose,
             "faces": str(place.get("faces") or "front")}
 
@@ -683,6 +717,8 @@ def resolved(pd: Path, slug: str, shot_id: str, doc: dict[str, Any] | None = Non
         p = saved_places.get(n)
         places[n] = dict(p, kind=kind) if isinstance(p, dict) and p.get("from_left") is not None else dict(guessed[n], kind=kind)
     for n, p in places.items():
+        if p.get("pose") == "lie":                      # saved before lying was split: as it was drawn then
+            p["pose"] = norm_pose("lie", p["kind"] == "character" and _is_animal(pd, n))
         p["from_left"] = min(max(float(p["from_left"]), 0.0), room["w"])
         p["from_back"] = min(max(float(p["from_back"]), 0.0), room["d"])
     out["places"] = places
@@ -762,12 +798,20 @@ def changes_for(res: dict[str, Any]) -> dict[str, Any]:
             "turn_views": {n: v["view"] for n, v in res["views"].items()}}
 
 
+def _footprint(f: dict[str, Any]) -> tuple[float, float]:
+    """A figure's width and depth on the floor: a person lying down is as long as they are tall."""
+    s = f["size"]
+    if f["pose"] in LIE_POSES and not s.get("animal"):
+        return s["w"], s["h"]
+    return s["w"], s["d"]
+
+
 def _boxes(res: dict[str, Any]) -> tuple[list[dict[str, Any]], dict[str, list[float]]]:
     boxes, colours = [], {}
     for i, (n, f) in enumerate(res["figs"].items()):
         s = f["size"]
-        tall = f["shown_h"] if f["pose"] != "lie" else min(f["shown_h"], 0.35)
-        w, d = (s["w"], s["d"]) if f["pose"] != "lie" else (s["w"], s["h"])
+        tall = f["shown_h"]
+        w, d = _footprint(f)
         key = f"figure_{i}"
         colours[key] = list(FIGURE_COLOURS[i % len(FIGURE_COLOURS)])
         boxes.append({"name": f"Figure_{n}", "at": [round(f["x"], 4), round(f["y"], 4), round(f["z0"] + tall / 2, 4)],
@@ -891,17 +935,25 @@ def _paste_picture(pd: Path, res: dict[str, Any], name: str) -> Path | None:
 
 # ---- pose pictures: a character sitting, lying, bending or head down, drawn once from its front picture ---------------------------------------
 
-POSE_PICS = {"sit_floor": "sitting on the floor", "sit_chair": "sitting on a seat", "lie": "lying down",
+POSE_PICS = {"sit_floor": "sitting on the floor", "sit_chair": "sitting on a seat", "lie_side": "lying on the side",
+             "lie_back": "lying on the back", "lie_front": "lying on the stomach",
              "bend": "bending at the waist", "crouch": "bending at the knees", "head_down": "eating with the head down"}
-_WIDE_POSES = ("lie", "bend", "head_down")           # seen from the side: a wide picture
+_WIDE_POSES = (*LIE_POSES, "bend", "head_down")           # seen from the side: a wide picture
 _POSE_DRAW = {
     ("person", "sit_floor"): "sitting cross-legged on the floor, facing the viewer, hands resting on the knees",
     ("person", "sit_chair"): ("sitting upright on a plain light grey box the same colour as the background, facing the viewer, "
                               "knees bent, feet flat on the ground"),
-    ("person", "lie"): "lying on the floor on the back, seen from the side, head to the left",
+    ("person", "lie_back"): "lying flat on the back on the floor, face up, arms by the sides, seen from the side, head to the left",
+    ("person", "lie_front"): ("lying flat on the stomach on the floor, face down with the head turned to one side, arms "
+                              "folded under the chin, seen from the side, head to the left"),
+    ("person", "lie_side"): ("lying on one side on the floor, facing the viewer, the head resting on the lower arm, knees "
+                             "a little bent, head to the left"),
     ("animal", "sit_floor"): "sitting on its haunches, facing the viewer",
     ("animal", "sit_chair"): "sitting on its haunches, facing the viewer",
-    ("animal", "lie"): "lying down on its belly with the head up, seen from the side, head to the left",
+    ("animal", "lie_front"): "lying down on its belly with the head up, seen from the side, head to the left",
+    ("animal", "lie_side"): ("lying flat on its side on the floor, legs stretched out, the head resting on the floor, "
+                             "seen from the side, head to the left"),
+    ("animal", "lie_back"): "lying on its back on the floor, belly up, legs in the air, seen from the side, head to the left",
     ("person", "bend"): ("bending forward at the waist, back tipped forward, legs straight, hands reaching down towards the "
                          "knees, seen from the side, head to the left"),
     ("person", "crouch"): ("crouching down with the knees deeply bent and the back upright, feet flat on the ground, forearms "
@@ -917,10 +969,10 @@ _POSE_Q = ("Image 1 should show the character of image 2 {pose}. Is it the same 
 
 def pose_key(place: dict[str, Any]) -> str:
     """The pose picture a place needs ("" for standing)."""
-    pose = str(place.get("pose") or "stand")
+    pose = norm_pose(place.get("pose"), bool(place.get("animal")))
     if pose == "sit":
         return "sit_chair" if place.get("on") else "sit_floor"
-    return pose if pose in ("lie", "bend", "crouch", "head_down") else ""
+    return pose if pose in (*LIE_POSES, "bend", "crouch", "head_down") else ""
 
 
 def _pose_file(pd: Path, name: str, key: str, outfit_tag: str = "") -> Path:
@@ -935,10 +987,20 @@ def pose_record(doc: dict[str, Any], name: str, key: str, outfit_tag: str = "") 
     return rec if isinstance(rec, dict) else {}
 
 
+def stored_key(pd: Path, doc: dict[str, Any], name: str, key: str, outfit_tag: str = "") -> str:
+    """The name a pose picture is stored under: one made before lying was split is stored as "lie", and it is still the
+    picture of lying on the back (a person) or on the belly (an animal) until that pose is drawn again."""
+    if (key in LIE_POSES and not _pose_file(pd, name, key, outfit_tag).is_file()
+            and _pose_file(pd, name, "lie", outfit_tag).is_file() and key == norm_pose("lie", _is_animal(pd, name))):
+        return "lie"
+    return key
+
+
 def pose_picture(pd: Path, doc: dict[str, Any], name: str, key: str, outfit_tag: str = "") -> Path | None:
     """The kept pose picture (the user kept it, or it passed its check when Studio made it on its own); None when there is none."""
     if not key:
         return None
+    key = stored_key(pd, doc, name, key, outfit_tag)
     f = _pose_file(pd, name, key, outfit_tag)
     rec = pose_record(doc, name, key, outfit_tag)
     return f if f.is_file() and rec.get("kept") and rec["kept"] == _file_digest(f) else None
@@ -1009,6 +1071,7 @@ def make_pose(pd: Path, name: str, key: str, outfit_tag: str = "", *, keep_if_pa
 
 
 def keep_pose(pd: Path, name: str, key: str, outfit_tag: str = "") -> None:
+    key = stored_key(pd, load(pd), name, key, outfit_tag)
     f = _pose_file(pd, name, key, outfit_tag)
     if not f.is_file():
         raise ValueError(f"{name} has no {POSE_PICS.get(key, key)} picture yet: make it first")
@@ -1100,8 +1163,8 @@ def frame_warnings(res: dict[str, Any]) -> list[dict[str, str]]:
     for n, f in res["figs"].items():
         kind = res["places"][n]["kind"]
         s = f["size"]
-        tall = f["shown_h"] if f["pose"] != "lie" else min(f["shown_h"], 0.35)
-        w, d = (s["w"], s["d"]) if f["pose"] != "lie" else (s["w"], s["h"])
+        tall = f["shown_h"]
+        w, d = _footprint(f)
         whole = kind != "character" or not share or share >= 1.2 or bool(aim and n != aim)
         z_lo = f["z0"] if whole else f["z0"] + tall - max(0.15, 0.2 * tall)
         # the body's middle line, not its box: the box's near corners stand out past the head and the feet
@@ -1191,7 +1254,7 @@ def make_guide(pd: Path, slug: str, res: dict[str, Any], draw=None) -> dict[str,
             # the pose picture is the figure as it is: from the floor (a seat's feet) or what it lies on, to the head
             fg = res["figs"][p["name"]]
             low = 0.0 if pose_key(res["places"][p["name"]]) == "sit_chair" else fg["z0"]
-            high = fg["z0"] + (fg["shown_h"] if fg["pose"] != "lie" else min(fg["shown_h"], 0.35))
+            high = fg["z0"] + fg["shown_h"]
             u, vb, _zb = project(res["cam"], (fg["x"], fg["y"], low))
             _u, vt, _zt = project(res["cam"], (fg["x"], fg["y"], high))
             if not (math.isnan(vb) or math.isnan(vt)) and vb > vt:
@@ -1199,7 +1262,8 @@ def make_guide(pd: Path, slug: str, res: dict[str, Any], draw=None) -> dict[str,
                              "pose": "stand"})
                 continue
         figs.append({"name": p["name"], "picture": cut, "height_m": p["height_m"], "x": p["x"], "y": p["y"],
-                     "share": p["share"], "pose": p["pose"] if p["pose"] in POSE_HEIGHT else "stand"})
+                     "share": p["share"], "pose": p["pose"] if p["pose"] in POSE_HEIGHT else "stand",
+                     "keep": res["figs"][p["name"]]["shown_h"] / res["figs"][p["name"]]["h"]})
     done = size_guide.compose(f / "set.png", figs, {}, f / "guide.png")
     _mark(pd, res, "guide", _inputs(pd, res, "guide"))
     by = {p["name"]: p for p in placed(res)}
@@ -1676,8 +1740,9 @@ def state(pd: Path, slug: str, shot_id: str) -> dict[str, Any]:
         if not key:
             continue
         outfit = (res["views"].get(n) or {}).get("outfit") or ""
-        f = _pose_file(pd, n, key, outfit)
-        rec = pose_record(doc, n, key, outfit)
+        sk = stored_key(pd, doc, n, key, outfit)
+        f = _pose_file(pd, n, sk, outfit)
+        rec = pose_record(doc, n, sk, outfit)
         poses[n] = {"pose": key, "label": POSE_PICS[key], "url": _url(slug, pd, f) if f.is_file() else "",
                     "kept": pose_picture(pd, doc, n, key, outfit) is not None, "check": rec.get("check") or {}}
     out["pose_pictures"] = poses

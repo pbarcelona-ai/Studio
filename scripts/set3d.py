@@ -71,14 +71,14 @@ HELPERS: dict[str, list[dict[str, Any]]] = {
         {"name": "double bed", "w": 1.40, "d": 2.00, "h": 0.55}, {"name": "queen bed", "w": 1.60, "d": 2.05, "h": 0.55},
         {"name": "single bed", "w": 0.90, "d": 2.00, "h": 0.55}, {"name": "nightstand", "w": 0.50, "d": 0.40, "h": 0.55},
         {"name": "wardrobe", "w": 1.20, "d": 0.60, "h": 2.00}, {"name": "chest of drawers", "w": 0.90, "d": 0.50, "h": 0.85},
-        {"name": "dressing table", "w": 1.00, "d": 0.45, "h": 0.75}],
+        {"name": "dressing table", "w": 1.00, "d": 0.45, "h": 0.75}, {"name": "closet bench", "w": 1.00, "d": 0.40, "h": 0.45}],
     "Kitchen": [
         {"name": "counter", "w": 2.40, "d": 0.60, "h": 0.90}, {"name": "kitchen island", "w": 2.00, "d": 1.00, "h": 0.90},
         {"name": "wall cabinets", "w": 2.40, "d": 0.35, "h": 0.70, "above": 1.45},
         {"name": "tall cabinet", "w": 0.60, "d": 0.60, "h": 2.10},
         {"name": "fridge", "kind": "machine", "w": 0.90, "d": 0.70, "h": 1.80},
         {"name": "cooker", "kind": "machine", "w": 0.60, "d": 0.60, "h": 0.90},
-        {"name": "bar stool", "w": 0.40, "d": 0.40, "h": 0.75}],
+        {"name": "kitchen chair", "w": 0.45, "d": 0.50, "h": 0.90}, {"name": "bar stool", "w": 0.40, "d": 0.40, "h": 0.75}],
     "Dining": [
         {"name": "dining table", "w": 1.80, "d": 0.90, "h": 0.75}, {"name": "round dining table", "w": 1.20, "d": 1.20, "h": 0.75},
         {"name": "dining chair", "w": 0.45, "d": 0.50, "h": 0.90}, {"name": "sideboard", "w": 1.60, "d": 0.45, "h": 0.80}],
@@ -86,20 +86,34 @@ HELPERS: dict[str, list[dict[str, Any]]] = {
         {"name": "sofa", "w": 2.00, "d": 0.90, "h": 0.85}, {"name": "armchair", "w": 0.85, "d": 0.85, "h": 0.95},
         {"name": "coffee table", "w": 1.20, "d": 0.60, "h": 0.45}, {"name": "tv unit", "w": 1.60, "d": 0.40, "h": 0.50},
         {"name": "television", "kind": "machine", "w": 1.25, "d": 0.08, "h": 0.72, "above": 0.50},
-        {"name": "bookcase", "w": 0.80, "d": 0.30, "h": 1.80}, {"name": "rug", "kind": "prop", "w": 2.00, "d": 1.40, "h": 0.01}],
+        {"name": "bookcase", "w": 0.80, "d": 0.30, "h": 1.80}, {"name": "rug", "kind": "prop", "w": 2.00, "d": 1.40, "h": 0.01},
+        {"name": "living room cabinet", "w": 1.00, "d": 0.40, "h": 1.80},
+        {"name": "living room buffet", "w": 1.60, "d": 0.45, "h": 0.85},
+        {"name": "living room foot stool", "w": 0.45, "d": 0.35, "h": 0.40},
+        {"name": "living room fireplace", "w": 1.50, "d": 0.40, "h": 1.20}],
     "Office": [
         {"name": "desk", "w": 1.40, "d": 0.70, "h": 0.75}, {"name": "office chair", "w": 0.65, "d": 0.65, "h": 1.10},
         {"name": "filing cabinet", "w": 0.45, "d": 0.60, "h": 1.30},
         {"name": "wall shelf", "w": 1.00, "d": 0.25, "h": 0.03, "above": 1.50}],
     "Bathroom": [
         {"name": "bathtub", "w": 1.70, "d": 0.75, "h": 0.55}, {"name": "shower", "w": 0.90, "d": 0.90, "h": 2.00},
-        {"name": "toilet", "w": 0.40, "d": 0.70, "h": 0.80}, {"name": "washbasin", "w": 0.60, "d": 0.45, "h": 0.85}],
+        {"name": "toilet", "w": 0.40, "d": 0.70, "h": 0.80}, {"name": "washbasin", "w": 0.60, "d": 0.45, "h": 0.85},
+        {"name": "shower stool", "w": 0.35, "d": 0.35, "h": 0.45},
+        {"name": "bathroom towel rack", "w": 0.60, "d": 0.15, "h": 0.50, "above": 1.00}],
     "Lamps and lights": [
         {"name": "floor lamp", "kind": "prop", "w": 0.40, "d": 0.40, "h": 1.60},
         {"name": "table lamp", "kind": "prop", "w": 0.25, "d": 0.25, "h": 0.50, "above": 0.55},
         {"name": "pendant light", "kind": "prop", "w": 0.45, "d": 0.45, "h": 0.40, "ceiling": True, "drop": 0.60},
         {"name": "ceiling light", "kind": "prop", "w": 0.40, "d": 0.40, "h": 0.10, "ceiling": True}],
 }
+# a fireplace's firebox: the opening cut into the side it faces, as parts of its width, height and depth, and its bottom
+# above the floor as a part of its height (a 1.50 m wide, 1.20 m tall, 0.40 m deep fireplace: 0.825 m wide, 0.66 m tall,
+# 0.28 m deep, its bottom 0.12 m up)
+FIREBOX = {"w": 0.55, "h": 0.55, "d": 0.70, "above": 0.10}
+# a ceiling: flat (the room's height everywhere) or vaulted (two slopes from the walls' tops up to a ridge); the ridge
+# runs from the left wall to the right wall (the slopes rise from the front and back walls) or from the front wall to the back
+CEILINGS = ("flat", "vaulted")
+RIDGES = {"left_right": "from the left wall to the right wall", "front_back": "from the front wall to the back wall"}
 HELPERS_FILE = "furniture_helpers.json"         # the user's own helpers, beside Studio's settings (all projects)
 COLOURS = {"furniture": (0.46, 0.33, 0.22), "prop": (0.62, 0.50, 0.32), "machine": (0.45, 0.48, 0.52),
            "vehicle": (0.35, 0.40, 0.55), "toy": (0.75, 0.42, 0.30)}
@@ -187,6 +201,7 @@ def validate(pd: Path, body: dict[str, Any], old: dict[str, Any] | None = None) 
         raise ValueError("the room needs its width, depth and height")
     if max(room.values()) > 2000:
         raise ValueError("a set is at most 2 km across; a city or a landscape comes in a later step")
+    ceiling = None if model else validate_ceiling(body.get("ceiling") or {}, room)
 
     openings = []
     if not model:
@@ -235,16 +250,51 @@ def validate(pd: Path, body: dict[str, Any], old: dict[str, Any] | None = None) 
         if row["from_left"] + fx > room["w"] + 0.01 or row["from_back"] + fy > room["d"] + 0.01:
             raise ValueError(f"{name} ({units.length(fx)} by {units.length(fy)} across) does not fit there: the room is "
                              f"{units.length(room['w'])} wide and {units.length(room['d'])} deep")
-        if row.get("above", 0.0) + size["h"] > room["h"] + 0.01:
-            raise ValueError(f"{name} reaches {units.length(row.get('above', 0.0) + size['h'])} up, in a room {units.length(room['h'])} high")
+        x0 = -room["w"] / 2 + row["from_left"]
+        y1 = room["d"] / 2 - row["from_back"]
+        top = ceiling_over(room, ceiling, x0, x0 + fx, y1 - fy, y1)
+        if row.get("above", 0.0) + size["h"] > top + 0.01:
+            raise ValueError(f"{name} reaches {units.length(row.get('above', 0.0) + size['h'])} up, where the ceiling is {units.length(top)} high")
         items.append(row)
 
     out = {"format": FORMAT, "kind": "interior", "units": "m", "up": "+z", "front": "-y",
            "room": {a: round(float(room[a]), 4) for a in "wdh"}, "openings": openings, "items": items,
            "updated": time.strftime("%Y-%m-%dT%H:%M:%S")}
+    if ceiling:
+        out["ceiling"] = ceiling
     if model:
         out["model"] = model
     return out
+
+
+def validate_ceiling(c: dict[str, Any], room: dict[str, float]) -> dict[str, Any] | None:
+    """A vaulted ceiling from what was typed ({"shape", "peak", "ridge"}), in metres; None for a flat one. ValueError when
+    the ridge is not above the walls' tops."""
+    shape = str(c.get("shape") or "flat")
+    if shape not in CEILINGS:
+        raise ValueError("The ceiling is flat or vaulted")
+    if shape == "flat":
+        return None
+    ridge = str(c.get("ridge") or "left_right")
+    if ridge not in RIDGES:
+        raise ValueError("The ridge runs " + " or ".join(RIDGES.values()))
+    peak = _len(c.get("peak"), "The vaulted ceiling (height at the ridge)")
+    if peak <= room["h"] + 0.05:
+        raise ValueError(f"The vaulted ceiling's ridge ({units.length(peak)}) has to be higher than the walls "
+                         f"({units.length(room['h'])}); for a ceiling the same height everywhere, pick flat")
+    if peak > room["h"] + 20:
+        raise ValueError(f"The vaulted ceiling's ridge is at most {units.length(room['h'] + 20)} high")
+    return {"shape": "vaulted", "peak": round(peak, 4), "ridge": ridge}
+
+
+def ceiling_over(room: dict[str, float], ceiling: dict[str, Any] | None, x0: float, x1: float, y0: float, y1: float) -> float:
+    """The ceiling's lowest height over a footprint (left x, right x, front y, back y in the shared format)."""
+    if not ceiling or ceiling.get("shape") != "vaulted":
+        return room["h"]
+    half = room["w"] / 2 if ceiling["ridge"] == "front_back" else room["d"] / 2
+    far = max(abs(x0), abs(x1)) if ceiling["ridge"] == "front_back" else max(abs(y0), abs(y1))
+    rise = (ceiling["peak"] - room["h"]) / half
+    return room["h"] + rise * max(0.0, half - far)
 
 
 # ---- the Sizes table ---------------------------------------------------------------------------------------------------
@@ -613,8 +663,12 @@ def boxes(pd: Path, layout: dict[str, Any]) -> list[dict[str, Any]]:
                     "turn": 0, "mat": "floor"})
     if not model:
         out += wall_boxes(room, layout.get("openings") or [])
-        out.append({"name": "Ceiling", "at": [0, 0, room["h"] + 0.05], "size": [room["w"] + 2 * WALL_T, room["d"] + 2 * WALL_T, 0.1],
-                    "turn": 0, "mat": "ceiling", "cutaway": True})
+        ceiling = layout.get("ceiling") or {}
+        if ceiling.get("shape") == "vaulted":
+            out += vault_meshes(room, ceiling)
+        else:
+            out.append({"name": "Ceiling", "at": [0, 0, room["h"] + 0.05], "size": [room["w"] + 2 * WALL_T, room["d"] + 2 * WALL_T, 0.1],
+                        "turn": 0, "mat": "ceiling", "cutaway": True})
     for it in layout.get("items") or []:
         size, src = item_size(pd, it)
         fx, fy = _footprint(size, it.get("faces") or "front")
@@ -623,6 +677,56 @@ def boxes(pd: Path, layout: dict[str, Any]) -> list[dict[str, Any]]:
         out.append({"name": it["name"], "at": [round(cx, 4), round(cy, 4), round(float(it.get("above") or 0) + size["h"] / 2, 4)],
                     "size": [size["w"], size["d"], size["h"]], "turn": FACES.get(it.get("faces") or "front", 0),
                     "mat": it.get("kind") if it.get("kind") in COLOURS else "furniture", "item": True, "from": src})
+        hole = firebox(it["name"], size)
+        if hole:
+            out[-1]["hole"] = hole
+    return out
+
+
+def firebox(name: str, size: dict[str, float]) -> dict[str, float] | None:
+    """A fireplace's opening in the side it faces (its own width, height, depth and bottom above the floor, in metres),
+    centred across it; None for anything that is not a fireplace."""
+    words = re.findall(r"[a-z]+", str(name).lower())
+    if not words or words[-1] not in ("fireplace", "fireplaces"):
+        return None
+    return {"w": round(size["w"] * FIREBOX["w"], 4), "h": round(size["h"] * FIREBOX["h"], 4),
+            "d": round(size["d"] * FIREBOX["d"], 4), "above": round(size["h"] * FIREBOX["above"], 4)}
+
+
+def _mesh(name: str, verts: list[tuple[float, float, float]], faces: list[tuple[int, ...]], mat: str, **kw: Any) -> dict[str, Any]:
+    """A shape that is not a box, as its corners and faces; "at" and "size" are its bounding box."""
+    lo = [min(v[i] for v in verts) for i in range(3)]
+    hi = [max(v[i] for v in verts) for i in range(3)]
+    return dict({"name": name, "at": [round((a + b) / 2, 4) for a, b in zip(lo, hi)], "size": [round(b - a, 4) for a, b in zip(lo, hi)],
+                 "turn": 0, "mat": mat, "mesh": {"verts": [[round(c, 4) for c in v] for v in verts], "faces": [list(f) for f in faces]}}, **kw)
+
+
+_SLAB_FACES = [(0, 1, 2, 3), (7, 6, 5, 4), (0, 4, 5, 1), (1, 5, 6, 2), (2, 6, 7, 3), (3, 7, 4, 0)]
+_GABLE_FACES = [(0, 1, 2), (5, 4, 3), (0, 3, 4, 1), (1, 4, 5, 2), (2, 5, 3, 0)]
+
+
+def vault_meshes(room: dict[str, float], ceiling: dict[str, Any]) -> list[dict[str, Any]]:
+    """A vaulted ceiling: two slabs 0.1 m thick sloping from the walls' tops up to the ridge (hidden for the plan, as the
+    flat ceiling is), and the two walls under the ridge's ends filled up to the slopes (gables). Blender turns the faces
+    outward (their corner order is not relied on)."""
+    w, d, h, peak, t = room["w"], room["d"], room["h"], ceiling["peak"], WALL_T
+    along_y = ceiling["ridge"] == "front_back"
+    half, run = (w / 2, d / 2) if along_y else (d / 2, w / 2)        # across the slopes; along the ridge
+    low = h - (peak - h) / half * t                                  # the slope carried on over the wall's thickness
+    # built as if the ridge ran along x (slopes rising from y = -half and y = +half), then turned when it runs along y
+    put = (lambda a, b, z: (b, a, z)) if along_y else (lambda a, b, z: (a, b, z))
+    out = []
+    for side, s in (("front", -1), ("back", 1)) if not along_y else (("left", -1), ("right", 1)):
+        e, r = s * (half + t), 0.0                                   # the eave (outside the wall) and the ridge, across
+        base = [(-run - t, e, low), (-run - t, r, peak), (run + t, r, peak), (run + t, e, low)]
+        verts = [put(a, b, z) for a, b, z in base] + [put(a, b, z + 0.1) for a, b, z in base]
+        out.append(_mesh(f"Ceiling_{side}", verts, _SLAB_FACES, "ceiling", cutaway=True))
+    ends = ("front", "back") if along_y else ("left", "right")
+    for wall, s in zip(ends, (-1, 1)):
+        a0, a1 = s * run, s * (run + t)                              # the wall's inner and outer faces, along the ridge
+        tri = [(-half - t, h), (0.0, peak + 0.1), (half + t, h)]
+        verts = [put(a0, b, z) for b, z in tri] + [put(a1, b, z) for b, z in tri]
+        out.append(_mesh(f"Gable_{wall}", verts, _GABLE_FACES, "wall"))
     return out
 
 
@@ -705,4 +809,5 @@ def state(pd: Path, slug: str, name: str) -> dict[str, Any]:
     return {"set": name, "layout": dict(lay, items=items) if lay else {}, "start_room": room_from_sizes(pd, name), "shared": shared,
             "sizes": sizes, "built": built, "imports": imports, "walls": list(WALLS), "faces": list(FACES),
             "openings": list(OPENINGS), "units": list(UNITS), "model_exts": sorted(MODEL_EXTS) + list(PLAN_EXTS),
-            "needs_addon": NEEDS_ADDON, "kinds": list(FURNITURE_KINDS), "helpers": helpers()}
+            "needs_addon": NEEDS_ADDON, "kinds": list(FURNITURE_KINDS), "helpers": helpers(),
+            "ridges": RIDGES}

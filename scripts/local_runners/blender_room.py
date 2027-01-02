@@ -106,13 +106,60 @@ MATS = {k: mat(k, tuple(v)) for k, v in JOB["colours"].items()}
 MATS.update({"floor": mat("floor", (0.55, 0.47, 0.38)), "wall": mat("wall", (0.80, 0.78, 0.74), 0.9),
              "ceiling": mat("ceiling", (0.86, 0.86, 0.84), 0.9), "glass": mat("glass", (0.62, 0.74, 0.86), 0.1, 0.8)})
 
+MATS["soot"] = mat("soot", (0.05, 0.045, 0.04), 0.95)
+
+
+def from_mesh(b):
+    """A shape given by its corners and faces (a vaulted ceiling's slope, a gable), its faces turned outward."""
+    import bmesh
+    me = bpy.data.meshes.new(b["name"])
+    me.from_pydata([tuple(v) for v in b["mesh"]["verts"]], [], [tuple(f) for f in b["mesh"]["faces"]])
+    bm = bmesh.new()
+    bm.from_mesh(me)
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+    bm.to_mesh(me)
+    bm.free()
+    o = bpy.data.objects.new(b["name"], me)
+    bpy.context.scene.collection.objects.link(o)
+    return o
+
+
+def cut_hole(o, b):
+    """A fireplace's firebox: a box cut into the side it faces (the box's -y side before its turn), dark inside."""
+    hole, (w, d, h) = b["hole"], b["size"]
+    bpy.ops.mesh.primitive_cube_add(size=1.0)
+    c = bpy.context.active_object
+    c.name = b["name"] + "_firebox"
+    c.data.materials.append(MATS["soot"])
+    c.parent = o                                     # in the box's own (unit cube) space, so its turn comes along
+    c.matrix_parent_inverse.identity()
+    c.location = (0.0, (-d / 2 + (hole["d"] - 0.02) / 2) / d, (-h / 2 + hole["above"] + hole["h"] / 2) / h)
+    c.scale = (hole["w"] / w, (hole["d"] + 0.02) / d, hole["h"] / h)   # 2 cm past the front, so the cut is clean
+    m = o.modifiers.new("firebox", "BOOLEAN")
+    m.operation, m.object = "DIFFERENCE", c
+    if hasattr(m, "material_mode"):
+        m.material_mode = "TRANSFER"                 # the cut faces take the soot
+    bpy.context.view_layer.update()
+    with bpy.context.temp_override(object=o, active_object=o, selected_objects=[o]):
+        bpy.ops.object.modifier_apply(modifier=m.name)
+    bpy.data.objects.remove(c, do_unlink=True)
+
+
 for b in JOB["boxes"]:
+    if b.get("mesh"):
+        o = from_mesh(b)
+        o.data.materials.append(MATS.get(b["mat"]) or MATS["wall"])
+        if b.get("cutaway"):
+            o["cutaway"] = True
+        continue
     bpy.ops.mesh.primitive_cube_add(size=1.0, location=b["at"])
     o = bpy.context.active_object
     o.name = b["name"]
     o.scale = b["size"]
     o.rotation_euler = (0.0, 0.0, math.radians(b.get("turn") or 0))
     o.data.materials.append(MATS.get(b["mat"]) or MATS["wall"])
+    if b.get("hole"):
+        cut_hole(o, b)
     if b.get("cutaway"):
         o["cutaway"] = True
     if b.get("figure"):                              # a character or prop of a shot (shot_setup.py): hidden for the empty set

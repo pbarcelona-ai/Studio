@@ -491,7 +491,8 @@ def _front(pd, name="sam"):
 def test_the_pose_a_place_needs():
     assert shot_setup.pose_key({"pose": "stand"}) == ""
     assert shot_setup.pose_key({"pose": "sit"}) == "sit_floor" and shot_setup.pose_key({"pose": "sit", "on": "sofa"}) == "sit_chair"
-    assert shot_setup.pose_key({"pose": "lie"}) == "lie"
+    assert shot_setup.pose_key({"pose": "lie_side"}) == "lie_side"
+    assert shot_setup.pose_key({"pose": "lie"}) == "lie_back"                 # saved before lying was split
 
 
 def test_a_pose_picture_is_drawn_checked_and_used_only_once_kept(pd, monkeypatch):
@@ -523,10 +524,10 @@ def test_a_pose_picture_is_drawn_checked_and_used_only_once_kept(pd, monkeypatch
     Image.new("RGB", (1024, 1024), (1, 2, 3)).save(pd / "assets" / "turnarounds" / "poses" / "sam_outfit1_sit_floor.png")
     assert shot_setup.pose_picture(pd, shot_setup.load(pd), "SAM", "sit_floor") is None
     # lying: a wide picture; Studio on its own keeps one that passed its check
-    rec = shot_setup.make_pose(pd, "SAM", "lie", keep_if_passed=True)
+    rec = shot_setup.make_pose(pd, "SAM", "lie_side", keep_if_passed=True)
     assert drawn[-1][0] == (1344, 768) and rec["kept"]
     with pytest.raises(ValueError, match="no Step 12 front picture"):
-        shot_setup.make_pose(pd, "NOBODY", "lie")
+        shot_setup.make_pose(pd, "NOBODY", "lie_back")
     # a draw that fails its check is drawn again, up to three times
     results = iter([False, False, True])
     monkeypatch.setattr(shot_setup, "_pose_check", lambda png, front, words: {"ran": True, "passed": next(results), "why": "x"})
@@ -665,3 +666,94 @@ def test_the_keyframe_prompt_says_how_the_shots_lens_draws():
     assert shot_setup.changes_for(full)["lens"].startswith("Shot on a 24 mm")
     src = shot_setup.sources("Shot on a 24 mm wide-angle lens: deep perspective.", {**full, "moments": {}, "places": {}})
     assert src[0]["source"] == "3D camera (its lens)"
+
+
+def test_lying_on_the_side_the_back_or_the_stomach():
+    """2027-01-01: lying is on the side, the back or the stomach; each has its own height, guess words and pose picture."""
+    lie = shot_setup._lie_of
+    assert lie("sam lies on his back, face up", False) == "lie_back" and lie("rex sleeps belly up", True) == "lie_back"
+    assert lie("sam lies on his stomach reading", False) == "lie_front" and lie("she lies face down", False) == "lie_front"
+    assert lie("rex lies on his side by the fire", True) == "lie_side" and lie("the cat is curled up", True) == "lie_side"
+    assert lie("sam lies on the rug", False) == "lie_back" and lie("rex lies on the rug", True) == "lie_front"   # as before
+    for poses in (shot_setup.PERSON_POSES, shot_setup.ANIMAL_POSES):
+        assert set(shot_setup.LIE_POSES) <= set(poses) and "lie" not in poses
+    # how much of the standing height shows: a person flat, an animal on its belly with its head up
+    assert shot_setup.pose_height("lie_back") == 0.15 and shot_setup.pose_height("lie_side") == 0.25
+    assert shot_setup.pose_height("lie_front", animal=True) == 0.55 and shot_setup.pose_height("lie_side", animal=True) == 0.35
+    assert shot_setup.norm_pose("lie") == "lie_back" and shot_setup.norm_pose("lie", animal=True) == "lie_front"
+    assert shot_setup.norm_pose("sit") == "sit"
+    # a place saved with the old "lie" is still accepted, as the pose it was drawn in
+    room = {"w": 4.0, "d": 4.0}
+    assert shot_setup.validate_place({"from_left": 1, "from_back": 1, "pose": "lie"}, room, "SAM", [], animal=False)["pose"] == "lie_back"
+    assert shot_setup.validate_place({"from_left": 1, "from_back": 1, "pose": "lie"}, room, "REX", [], animal=True)["pose"] == "lie_front"
+    # each way of lying has its own words and drawing, for people and animals
+    for key in shot_setup.LIE_POSES:
+        assert key in shot_setup.POSE_PICS and key in shot_setup._WIDE_POSES
+        assert ("person", key) in shot_setup._POSE_DRAW and ("animal", key) in shot_setup._POSE_DRAW
+    assert "stomach" in shot_setup._POSE_DRAW[("person", "lie_front")] and "belly up" in shot_setup._POSE_DRAW[("animal", "lie_back")]
+    # a person lying down is as long on the floor as they are tall; an animal keeps its own length
+    person = {"pose": "lie_back", "size": {"w": 0.4, "d": 0.25, "h": 1.2}}
+    dog = {"pose": "lie_side", "size": {"w": 0.3, "d": 0.8, "h": 0.6, "animal": True}}
+    assert shot_setup._footprint(person) == (0.4, 1.2) and shot_setup._footprint(dog) == (0.3, 0.8)
+    js = (Path(__file__).resolve().parents[1] / "web" / "static" / "js" / "shot_setup.js").read_text(encoding="utf-8")
+    assert 'lie_side: "Lying on the side"' in js and 'lie_front: "Lying on the stomach"' in js
+
+
+def test_a_lying_picture_made_before_the_split_is_still_used(pd, monkeypatch):
+    """A pose picture kept as "lie" before lying was split is the person on the back (an animal on its belly): it is
+    still found for that pose, not for the other two, until that pose is drawn again."""
+    from PIL import Image
+    d = pd / "assets" / "turnarounds" / "poses"
+    d.mkdir(parents=True, exist_ok=True)
+    old = d / "sam_outfit1_lie.png"
+    Image.new("RGB", (64, 32), (9, 9, 9)).save(old)
+    shot_setup.update(pd, lambda doc: doc.setdefault("poses", {}).setdefault("SAM", {}).update(
+        {"_outfit1:lie": {"file": old.name, "kept": shot_setup._file_digest(old)}}))
+    monkeypatch.setattr(shot_setup, "_is_animal", lambda pd_, name: False)
+    doc = shot_setup.load(pd)
+    assert shot_setup.pose_picture(pd, doc, "SAM", "lie_back") == old
+    assert shot_setup.pose_picture(pd, doc, "SAM", "lie_side") is None and shot_setup.pose_picture(pd, doc, "SAM", "lie_front") is None
+    monkeypatch.setattr(shot_setup, "_is_animal", lambda pd_, name: True)
+    assert shot_setup.pose_picture(pd, doc, "SAM", "lie_front") == old and shot_setup.pose_picture(pd, doc, "SAM", "lie_back") is None
+    # drawn again on the back: the new picture is the one used once kept, the old one is left alone
+    monkeypatch.setattr(shot_setup, "_is_animal", lambda pd_, name: False)
+    new = d / "sam_outfit1_lie_back.png"
+    Image.new("RGB", (64, 32), (1, 1, 1)).save(new)
+    assert shot_setup.pose_picture(pd, shot_setup.load(pd), "SAM", "lie_back") is None
+    shot_setup.keep_pose(pd, "SAM", "lie_back")
+    assert shot_setup.pose_picture(pd, shot_setup.load(pd), "SAM", "lie_back") == new and old.is_file()
+
+
+def test_the_kitchen_helpers_have_a_chair_to_sit_on():
+    """2027-01-01: the Kitchen helpers have a chair, at a chair's standard size, and a character sits on its seat."""
+    chair = next(h for h in shot_setup.set3d.HELPERS["Kitchen"] if h["name"] == "kitchen chair")
+    assert (chair["w"], chair["d"], chair["h"]) == (0.45, 0.50, 0.90)
+    assert shot_setup._seat({"name": "kitchen chair", "top": 0.90}) == shot_setup.SEATS["chair"]
+
+
+def test_the_living_room_helpers_have_a_cabinet_and_a_buffet():
+    """2027-01-01: the Living room helpers have a cabinet, a buffet and a foot stool at their standard sizes."""
+    got = {h["name"]: (h["w"], h["d"], h["h"]) for h in shot_setup.set3d.HELPERS["Living room"]}
+    assert got["living room cabinet"] == (1.00, 0.40, 1.80) and got["living room buffet"] == (1.60, 0.45, 0.85)
+    assert got["living room foot stool"] == (0.45, 0.35, 0.40)
+    assert shot_setup._seat({"name": "living room foot stool", "top": 0.40}) == 0.40      # sat on its top
+
+
+def test_a_closet_bench_and_a_shower_stool_to_sit_on():
+    """2027-01-01: the Bedroom helpers have a closet bench, the Bathroom ones a shower stool; a character sits on each."""
+    H = shot_setup.set3d.HELPERS
+    bench = next(h for h in H["Bedroom"] if h["name"] == "closet bench")
+    stool = next(h for h in H["Bathroom"] if h["name"] == "shower stool")
+    assert (bench["w"], bench["d"], bench["h"]) == (1.00, 0.40, 0.45) and (stool["w"], stool["d"], stool["h"]) == (0.35, 0.35, 0.45)
+    assert shot_setup._seat({"name": "closet bench", "top": 0.45}) == shot_setup.SEATS["bench"]
+    assert shot_setup._seat({"name": "shower stool", "top": 0.45}) == 0.45                  # sat on its top
+
+
+def test_a_towel_rack_on_the_wall_and_a_fireplace():
+    """2027-01-01: the Bathroom helpers have a towel rack on the wall (its bottom 1.00 above the floor), the Living room
+    ones a fireplace."""
+    H = shot_setup.set3d.HELPERS
+    rack = next(h for h in H["Bathroom"] if h["name"] == "bathroom towel rack")
+    fire = next(h for h in H["Living room"] if h["name"] == "living room fireplace")
+    assert (rack["w"], rack["d"], rack["h"], rack["above"]) == (0.60, 0.15, 0.50, 1.00)
+    assert (fire["w"], fire["d"], fire["h"]) == (1.50, 0.40, 1.20) and "above" not in fire

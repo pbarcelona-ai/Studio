@@ -131,6 +131,18 @@ window.V2RoomLayout = (() => {
       if (isPlan) [rw, rd].forEach(i => { i.disabled = true; i.title = "The floor plan's size"; });
       const roomBox = el("fieldset", { className: "room-layout__room" }, el("legend", { textContent: "The room (inside)" }),
         field("Width", rw), field("Depth", rd), field(isPlan ? "Wall height" : "Height", rh));
+      // the ceiling: flat, or vaulted (two slopes from the walls' tops up to a ridge)
+      const ceil = lay.ceiling || {};
+      const cShape = pick({ flat: "Flat", vaulted: "Vaulted (sloping up to a ridge)" }, ceil.shape || "flat", "Ceiling");
+      const cPeak = box(ceil.peak ? ceil.peak : "", "Height at the ridge", "4 m");
+      cPeak.title = "The length from the floor up to the ceiling's highest line (the ridge); the walls' height is the Height above";
+      const cRidge = pick(st.ridges || { left_right: "from the left wall to the right wall", front_back: "from the front wall to the back wall" },
+        ceil.ridge || "left_right", "The ridge runs");
+      const cMore = el("span", { className: "room-layout__ceil" }, field("Height at the ridge", cPeak), field("The ridge runs", cRidge));
+      const showCeil = () => { cMore.hidden = cShape.value !== "vaulted"; };
+      cShape.addEventListener("change", showCeil);
+      showCeil();
+      if (!model) roomBox.append(field("Ceiling", cShape), cMore);
       if (!lay.room && st.start_room && st.start_room.w) roomBox.append(el("p", { className: "room-layout__hint", textContent: "From the Sizes table (Step 08)." }));
       if (model) roomBox.append(el("p", { className: "room-layout__hint", textContent: `From the imported ${model.file}.` }));
 
@@ -288,7 +300,7 @@ window.V2RoomLayout = (() => {
       const save = el("button", { type: "button", className: "btn btn--secondary", textContent: "Save the layout" });
       const area = () => ({ from_left: val(aFl), from_back: val(aFb), w: val(aW), d: val(aD) });
       const gather = () => roomOf.value ? { action: "save", part_of: roomOf.value, area: area() }
-        : { action: "save", room: { w: val(rw), d: val(rd), h: val(rh) }, openings: opRows.map(r => r.get()), items: itRows.map(r => r.get()), area: area() };
+        : { action: "save", room: { w: val(rw), d: val(rd), h: val(rh) }, ceiling: { shape: cShape.value, peak: val(cPeak), ridge: cRidge.value }, openings: opRows.map(r => r.get()), items: itRows.map(r => r.get()), area: area() };
       const meant = () => !(roomOf.value && lay.room) || confirm(`${name} becomes part of ${roomOf.value}'s room: its own room, doors, `
         + "windows and furniture measured here are let go. Go on?");
       save.addEventListener("click", () => { if (meant()) run(gather(), "Layout saved."); });
@@ -374,7 +386,9 @@ window.V2RoomLayout = (() => {
         + "bottom, the left wall on the left. Every length is one exact number in any unit (3.5 m, 350 cm, 11 ft 6 in); against a wall is 0.";
       return el("div", { className: "room-layout__guides" },
         section("How to: a single room (a bedroom, an office, a bathroom)", [ways,
-          "The room (inside): type its width (left wall to right wall), depth (front wall to back wall) and height (floor to ceiling). "
+          "The room (inside): type its width (left wall to right wall), depth (front wall to back wall) and height (floor to ceiling; "
+            + "for a vaulted ceiling, floor to the top of the walls). For a vaulted ceiling, pick Vaulted, type the height at the ridge "
+            + "(floor to the ceiling's highest line) and pick which way the ridge runs. "
             + "If the Sizes table (Step 08) has the room, its size is filled in for you. Leave Open-plan room closed.",
           "Doors and windows: Add a door or window for each one. Pick its wall, then stand inside the room facing that wall and measure "
             + "the length from the wall's left end to the opening's left edge; then its width and height. A window also has its sill: "

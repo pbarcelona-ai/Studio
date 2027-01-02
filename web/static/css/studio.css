@@ -3784,6 +3784,8 @@
 .room-layout fieldset { border: 1px solid var(--c-line); border-radius: 6px; padding: 8px 12px; margin: 0 0 12px; }
 .room-layout legend { font-weight: 600; padding: 0 4px; }
 .room-layout__room { display: flex; flex-wrap: wrap; gap: 10px 18px; align-items: flex-end; }
+.room-layout__ceil { display: flex; flex-wrap: wrap; gap: 10px 18px; align-items: flex-end; }
+.room-layout__ceil[hidden] { display: none; }
 .room-layout__field { display: inline-flex; flex-direction: column; gap: 2px; font-size: 12px; }
 .room-layout__len { width: 8em; }
 .room-layout__num { width: 5em; }
@@ -3832,6 +3834,9 @@
 .shot-setup__own { width: min(40em, 70vw); }
 .shot-setup__views, .shot-setup__pictures { display: flex; flex-wrap: wrap; gap: 12px; }
 .shot-setup__views figure, .shot-setup__pictures figure { margin: 0; width: 180px; font-size: 12px; }
+/* a character's picture: the box grows to its pulldown ("Chosen by the camera (Back three-quarter (other side))") */
+.shot-setup__views figure { width: auto; min-width: 180px; max-width: 100%; display: flex; flex-direction: column; align-items: flex-start; gap: 2px; }
+.shot-setup__views select { max-width: 100%; }
 .shot-setup__thumb { width: 180px; height: 140px; object-fit: contain; background: var(--c-sunk); border: 1px solid var(--c-line); border-radius: 4px; display: block; }
 .shot-setup__sents { margin: 4px 0 8px 20px; padding: 0; font-size: 13px; line-height: 1.45; max-width: 90ch; }
 .shot-setup__src { display: inline-block; font-size: 11px; padding: 0 6px; border: 1px solid var(--c-line); border-radius: 8px; color: var(--c-muted); }

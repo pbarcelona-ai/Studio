@@ -223,6 +223,63 @@ def test_blender_builds_the_room_and_step_13s_angles(tmp_path):
     assert res["views_rendered"] == 2 and "room layout" in res["built"]
 
 
+def test_blender_builds_a_vaulted_ceiling_and_a_fireplace_with_its_opening(tmp_path):
+    from local_runners import blender_room, blender_runner
+    if blender_runner.find_blender_executable() is None:
+        pytest.skip("Blender is not installed")
+    _save(tmp_path, ceiling={"shape": "vaulted", "peak": "4 m", "ridge": "front_back"},
+          items=[{"name": "living room fireplace", "from_left": "1.5 m", "from_back": "0", "size": {"w": "1.5 m", "d": "0.4 m", "h": "1.2 m"}}])
+    st = blender_room.build(tmp_path, "p", SET)
+    assert st["built"]["plan"] and st["built"]["view"] and st["built"]["glb"] and not st["built"]["stale"]
+
+
+# ---- a vaulted ceiling and a fireplace's opening ---------------------------------------------------------------------
+
+def test_a_vaulted_ceiling_rises_from_the_walls_to_its_ridge(tmp_path):
+    lay = _save(tmp_path, ceiling={"shape": "vaulted", "peak": "13 ft", "ridge": "left_right"})
+    assert lay["ceiling"] == {"shape": "vaulted", "peak": pytest.approx(3.9624), "ridge": "left_right"}
+    parts = {b["name"]: b for b in set3d.boxes(tmp_path, lay)}
+    assert "Ceiling" not in parts and parts["Ceiling_front"]["cutaway"] and parts["Ceiling_back"]["cutaway"]
+    assert not parts["Gable_left"].get("cutaway") and parts["Gable_right"]["mat"] == "wall"
+    top = max(v[2] for v in parts["Ceiling_front"]["mesh"]["verts"])
+    assert top == pytest.approx(3.9624 + 0.1, abs=1e-3)
+    # the slope meets the wall's inner face at the wall's height
+    slope = [v for v in parts["Ceiling_back"]["mesh"]["verts"][:4]]
+    eave, ridge = min(slope, key=lambda v: v[2]), max(slope, key=lambda v: v[2])
+    at_wall = eave[2] + (ridge[2] - eave[2]) * (eave[1] - 2.0) / (eave[1] - ridge[1])
+    assert at_wall == pytest.approx(2.6, abs=1e-3)
+    assert set3d.load(tmp_path, SET)["ceiling"]["ridge"] == "left_right"
+    assert "ceiling" not in _save(tmp_path, ceiling={"shape": "flat", "peak": "5 m"})
+
+
+def test_a_vaulted_ceiling_refuses_a_ridge_below_the_walls(tmp_path):
+    with pytest.raises(ValueError, match="higher than the walls"):
+        _save(tmp_path, ceiling={"shape": "vaulted", "peak": "2.6 m"})
+    with pytest.raises(ValueError, match="height at the ridge"):
+        _save(tmp_path, ceiling={"shape": "vaulted", "peak": "about 4 m"})
+    with pytest.raises(ValueError, match="ridge runs"):
+        _save(tmp_path, ceiling={"shape": "vaulted", "peak": "4 m", "ridge": "diagonal"})
+
+
+def test_under_a_vaulted_ceiling_tall_furniture_fits_by_the_ridge_only(tmp_path):
+    vault = {"shape": "vaulted", "peak": "4 m", "ridge": "front_back"}
+    tall = {"w": "0.5 m", "d": "0.5 m", "h": "3 m"}
+    lay = _save(tmp_path, ceiling=vault, items=[{"name": "the tree", "kind": "prop", "from_left": "2.25 m", "from_back": "1 m", "size": tall}])
+    assert lay["items"][0]["size"]["h"] == 3.0
+    with pytest.raises(ValueError, match="where the ceiling is"):
+        _save(tmp_path, ceiling=vault, items=[{"name": "the tree", "kind": "prop", "from_left": "0", "from_back": "1 m", "size": tall}])
+
+
+def test_a_fireplace_has_an_opening_in_the_side_it_faces(tmp_path):
+    lay = _save(tmp_path, items=[{"name": "living room fireplace", "from_left": "1 m", "from_back": "0", "faces": "front",
+                                  "size": {"w": "1.5 m", "d": "0.4 m", "h": "1.2 m"}},
+                                 {"name": "the sofa", "from_left": "1 m", "from_back": "2 m", "size": {"w": "2 m", "d": "0.9 m", "h": "0.8 m"}}])
+    parts = {b["name"]: b for b in set3d.boxes(tmp_path, lay)}
+    assert parts["living room fireplace"]["hole"] == {"w": 0.825, "h": 0.66, "d": 0.28, "above": 0.12}
+    assert "hole" not in parts["the sofa"]
+    assert set3d.firebox("fireplace screen", {"w": 1, "d": 1, "h": 1}) is None
+
+
 # ---- Blender's window with an SVG ------------------------------------------------------------------------------------
 
 def _no_window(monkeypatch):

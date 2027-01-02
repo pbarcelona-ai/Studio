@@ -31,9 +31,11 @@ log = logging.getLogger("studio.size_guide")
 
 CAMERA_M = 1.5                      # a room is usually photographed from about here
 SEATED = 0.62                       # a person sitting on the floor or a low seat reaches this share of their height
-LYING = 0.35                        # a person lying down
-# the share of the standing picture left when the pose has no picture of its own (shot_setup.POSE_HEIGHT)
-POSE_KEEP = {"sit": SEATED, "lie": LYING, "bend": 0.75, "crouch": 0.6, "head_down": 0.8}
+LYING = 0.35                        # a person lying down (the size guide page's figures, shot_layout)
+# the share of the standing picture left when the pose has no picture of its own (shot_setup.POSE_HEIGHT); a figure's own
+# "keep" wins (an animal lying on its belly keeps more of itself than a person does)
+POSE_KEEP = {"sit": SEATED, "lie": LYING, "lie_side": 0.25, "lie_back": 0.15, "lie_front": 0.15, "bend": 0.75, "crouch": 0.6,
+             "head_down": 0.8}
 FLOOR = [[0.4, 0.88], [0.6, 0.88]]        # the free floor when none is marked
 GUIDE_DIR = ("assets", "previs", "size_guides")
 # how much of the picture's height the main figure fills in the closer shots; the wide ones keep the whole set
@@ -97,7 +99,7 @@ def compose(plate: Path, figures: list[dict[str, Any]], scale: dict[str, float],
             continue
         cut = cut.resize((max(1, round(cut.width * full / cut.height)), max(1, round(full))), Image.LANCZOS)
         if f.get("pose") in POSE_KEEP:                         # what is left above the floor: the head keeps its true size
-            keep = POSE_KEEP[f["pose"]]
+            keep = float(f.get("keep") or POSE_KEEP[f["pose"]])
             cut = cut.crop((0, 0, cut.width, max(1, round(cut.height * keep))))
         x, y = round(f["x"] * w - cut.width / 2), round(f["y"] * h - cut.height)
         shade = Image.new("L", base.size, 0)

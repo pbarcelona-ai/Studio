@@ -173,7 +173,7 @@ window.V2SizeGuide = (() => {
       n.setAttribute("aria-label", `${f.name}, ${f.height} tall (arrow keys move it)`);
       n.dataset.figure = f.name;
       const place = () => {
-        const full = share(info.scale, f.y, f.stands_m), h = full * (f.pose === "sit" ? SEATED : f.pose === "lie" ? LYING : 1);
+        const full = share(info.scale, f.y, f.stands_m), h = full * (f.pose === "sit" ? SEATED : String(f.pose).startsWith("lie") ? LYING : 1);
         const r = ui.img.naturalHeight / (ui.img.naturalWidth || 1);
         n.style.cssText = `left:${f.x * 100}%;top:${(f.y - h) * 100}%;height:${h * 100}%;width:${full * f.aspect * r * 100}%;z-index:${Math.round(f.y * 1000)}`;
         pic.style.height = (h ? full / h : 1) * 100 + "%";

@@ -26,7 +26,7 @@ window.V2ShotSetup = (() => {
   const m = (v) => (v || v === 0) && v !== "" ? window.StudioUnits.len(v, 2) : "";
   const val = (i) => window.StudioUnits.read(i);
   const imperial = () => window.StudioUnits.get() === "imperial";
-  const POSE_WORDS = { stand: "Standing", sit: "Sitting", lie: "Lying", bend: "Bending at the waist",
+  const POSE_WORDS = { stand: "Standing", sit: "Sitting", lie_side: "Lying on the side", lie_back: "Lying on the back", lie_front: "Lying on the stomach", bend: "Bending at the waist",
     crouch: "Bending at the knees (crouching)", head_down: "Head down (eating, sniffing)" };
   // what a background job is called while it runs, when it is done, and when it fails
   const JOBS = {
@@ -74,11 +74,26 @@ window.V2ShotSetup = (() => {
 
     let st = null;
     const opened = {};              // which sections the user opened, kept open when the window is drawn again
+    // what the user picked or typed in Who and where and has not saved yet, by the box's label: the window is drawn again
+    // when a job ends or the units change, and that must not put the boxes back to the saved places
+    const held = {};
+    const HELD = /: (?:pose|faces|on|holds|length from the left wall|length from the back wall)$/;
+    const hold = (e) => {
+      const label = e.target.getAttribute && e.target.getAttribute("aria-label");
+      if (label && HELD.test(label)) held[label] = e.target.value;
+    };
+    body.addEventListener("change", hold);
+    body.addEventListener("input", hold);
+    const putBack = () => Object.entries(held).forEach(([label, v]) => {
+      const box = [...body.querySelectorAll("select, input")].find(x => x.getAttribute("aria-label") === label);
+      if (box && (box.tagName !== "SELECT" || [...box.options].some(o => o.value === v))) box.value = v;
+    });
     const tell = (text, bad) => { say.textContent = text; say.classList.toggle("is-error", !!bad); };
     const run = async (req, done, then) => {
       tell("Working…");
       try {
         st = await api(req);
+        if (req.action === "places_save" || req.action === "places_reset") Object.keys(held).forEach(k => delete held[k]);
         const job = JOBS[JOBS_BY_ACTION[req.action]];
         // a job that finished (or failed) before the first answer came back: say how it went, not "Saved."
         if (job && !st.working && JOBS_BY_ACTION[req.action] === st.work_what) {
@@ -219,7 +234,10 @@ window.V2ShotSetup = (() => {
         const fl = x + room.w / 2, fb = room.d / 2 - y;
         if (fl < 0 || fl > room.w || fb < 0 || fb > room.d) { tell("That is outside the room: click inside its walls.", true); return; }
         const row = rows.find(x => x.name === placing);
-        if (row) { row.fl.value = m(fl); row.fb.value = m(fb); }     // typed, as if by hand: read as shown
+        if (row) {                                                   // typed, as if by hand: read as shown
+          row.fl.value = m(fl); row.fb.value = m(fb);
+          held[row.fl.getAttribute("aria-label")] = row.fl.value; held[row.fb.getAttribute("aria-label")] = row.fb.value;
+        }
         tell(`${placing}: ${m(fl)} from the left wall, ${m(fb)} from the back wall. Press Save the places to keep it.`);
       });
       return stage;
@@ -238,6 +256,7 @@ window.V2ShotSetup = (() => {
         const holds = txt(p.holds || "", `${p.name}: holds`, "a toy rocket");
         const put = btn("Put on the plan", () => { placing = p.name; tell(`Click on the plan (above) where ${p.name} is.`); });
         rows.push({ name: p.name, fl, fb, faces, pose, on, holds });
+        [faces, pose, on].forEach(s => s.addEventListener("change", () => tell(`${p.name}: not saved yet. Press Save the places to keep it.`)));
         list.append(el("div", { className: "room-layout__row" },
           el("strong", { textContent: `${p.name}${p.kind === "prop" ? " (prop)" : ""}`, className: "shot-setup__who" }),
           field("Length from the left wall (to its middle)", fl), field("Length from the back wall (to its middle)", fb),
@@ -301,7 +320,12 @@ window.V2ShotSetup = (() => {
           v.user ? v.view : "", `${name}: which picture`);
         sels[name] = s;
         const img = el("img", { src: (v.urls || {})[v.view] || "", alt: `${name}, ${words[v.view] || v.view}`, className: "shot-setup__thumb" });
-        s.addEventListener("change", () => { img.src = (v.urls || {})[s.value || v.auto] || img.src; });
+        s.addEventListener("change", () => {
+          img.src = (v.urls || {})[s.value || v.auto] || img.src;
+          const views = {};
+          Object.entries(sels).forEach(([n, x]) => { views[n] = x.value; });
+          run({ action: "views_save", views }, `${name}: ${s.options[s.selectedIndex].text}, saved.`);
+        });
         wrap.append(el("figure", {}, img, field(name, s)));
       });
       const names = Object.keys(st.views || {});
@@ -466,6 +490,7 @@ window.V2ShotSetup = (() => {
       }
       body.append(...[warningsPart(), cameraPart(), placesPart(), momentPart(), viewsPart(), setPicturePart(), promptPart(), drawPart()]
         .filter(Boolean));
+      putBack();
     }
 
     tell("Loading…");
